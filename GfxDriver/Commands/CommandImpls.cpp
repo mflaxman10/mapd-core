@@ -47,6 +47,14 @@ void CmdDrawIndexed::executeImpl(CommandExecutor& executor) {
                        start_instance);
 }
 
+void CmdClearPixelsTexture2d::executeImpl(CommandExecutor& executor) {
+  executor.clearPixels(texture);
+}
+
+void CmdClearPixelsTexture2dArray::executeImpl(CommandExecutor& executor) {
+  executor.clearPixels(texture_array);
+}
+
 void CmdSetIntUniformAttribute::executeImpl(CommandExecutor& executor) {
   executor.setIntUniformAttribute(material, name, value);
 }

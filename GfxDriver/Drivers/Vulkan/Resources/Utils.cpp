@@ -185,4 +185,24 @@ VkIndexType index_buffer_data_type_to_vk_index_type(IndexBufferDataType data_typ
   return VK_INDEX_TYPE_UINT16;
 }
 
+VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,
+                                              bool is_color_attachment) {
+  switch (layout) {
+    case ImageLayout::kUndefined:
+      return VK_IMAGE_LAYOUT_UNDEFINED;
+    case ImageLayout::kAttachment:
+      if (is_color_attachment) {
+        return VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+      } else {
+        return VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+      }
+    case ImageLayout::kShaderReadOnly:
+      return VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    case ImageLayout::kTransferSrc:
+      return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  }
+  UNREACHABLE();
+  return VK_IMAGE_LAYOUT_UNDEFINED;
+}
+
 }  // namespace gfx

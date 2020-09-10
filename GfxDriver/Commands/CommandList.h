@@ -114,6 +114,12 @@ class CommandList : boost::noncopyable {
                            uint32_t start_instance = 0u);
 
   //
+  // Texture clearing
+  //
+  CommandList& clearPixels(Texture2d& texture);
+  CommandList& clearPixels(Texture2dArray& texture_array);
+
+  //
   // TEMP commands
   //
   // setIntUniformAttribute - Used by SymbolMark. Replace with push constant

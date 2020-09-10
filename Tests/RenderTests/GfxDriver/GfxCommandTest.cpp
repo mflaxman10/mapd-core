@@ -312,6 +312,9 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
+  void clearPixels(Texture2d& texture) override { maybe_throw(); }
+  void clearPixels(Texture2dArray& texture_array) override { maybe_throw(); }
+
   void setIntUniformAttribute(Material& material,
                               std::string_view name,
                               int value) override {

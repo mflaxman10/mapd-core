@@ -173,6 +173,14 @@ void GLCommandExecutor::drawIndexed(Pipeline& pipeline,
       primitive_mode, first_index, index_count, first_instance, instance_count);
 }
 
+void GLCommandExecutor::clearPixels(Texture2d& texture) {
+  texture.clear(texture.getPixelFormat());
+}
+
+void GLCommandExecutor::clearPixels(Texture2dArray& texture_array) {
+  texture_array.clear(texture_array.getPixelFormat());
+}
+
 void GLCommandExecutor::setIntUniformAttribute(Material& material,
                                                std::string_view name,
                                                int value) {

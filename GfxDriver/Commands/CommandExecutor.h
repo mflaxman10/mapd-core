@@ -70,6 +70,9 @@ class CommandExecutor : boost::noncopyable {
                            uint32_t instance_count,
                            uint32_t start_instance) = 0;
 
+  virtual void clearPixels(Texture2d& texture) = 0;
+  virtual void clearPixels(Texture2dArray& texture_array) = 0;
+
   virtual void setIntUniformAttribute(Material& material,
                                       std::string_view name,
                                       int value) = 0;

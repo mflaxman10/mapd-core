@@ -127,6 +127,19 @@ struct CmdDrawIndexed final : public Command<CmdDrawIndexed> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdClearPixelsTexture2d final : public Command<CmdClearPixelsTexture2d> {
+  Texture2d& texture;
+  CmdClearPixelsTexture2d(Texture2d& texture) : texture{texture} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdClearPixelsTexture2dArray final : public Command<CmdClearPixelsTexture2dArray> {
+  Texture2dArray& texture_array;
+  CmdClearPixelsTexture2dArray(Texture2dArray& texture_array)
+      : texture_array{texture_array} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdSetIntUniformAttribute final : public Command<CmdSetIntUniformAttribute> {
   Material& material;
   std::string_view name;

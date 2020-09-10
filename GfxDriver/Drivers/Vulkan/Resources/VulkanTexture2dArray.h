@@ -26,6 +26,7 @@ class VulkanTexture2dArray : public Texture2dArray {
   ResourceHandle getResourceHandle() const final {
     return reinterpret_cast<ResourceHandle>(vk_image_);
   }
+  VkImage getImage() const { return vk_image_; }
   VkImageView getImageView() const { return vk_image_view_; }
   VkSampler getSampler() const { return vk_sampler_; }
 

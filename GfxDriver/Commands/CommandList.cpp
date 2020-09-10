@@ -173,6 +173,16 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
   return *this;
 }
 
+CommandList& CommandList::clearPixels(Texture2d& texture) {
+  addCommand<CmdClearPixelsTexture2d>(texture);
+  return *this;
+}
+
+CommandList& CommandList::clearPixels(Texture2dArray& texture_array) {
+  addCommand<CmdClearPixelsTexture2dArray>(texture_array);
+  return *this;
+}
+
 CommandList& CommandList::setIntUniformAttribute(Material& material,
                                                  std::string_view name,
                                                  int value) {

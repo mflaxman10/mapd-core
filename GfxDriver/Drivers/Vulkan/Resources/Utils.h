@@ -26,4 +26,7 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
 
 VkIndexType index_buffer_data_type_to_vk_index_type(IndexBufferDataType data_type);
 
+VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,
+                                              bool is_color_attachment);
+
 }  // namespace gfx

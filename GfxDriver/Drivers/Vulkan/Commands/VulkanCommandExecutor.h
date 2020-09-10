@@ -72,6 +72,9 @@ class VulkanCommandExecutor : public CommandExecutor {
                    uint32_t instance_count,
                    uint32_t start_instance) final;
 
+  void clearPixels(Texture2d& texture) final;
+  void clearPixels(Texture2dArray& texture_array) final;
+
   void setIntUniformAttribute(Material& material, std::string_view name, int value) final;
 
  private:

@@ -4,6 +4,8 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -306,6 +308,55 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
   // draw
   vkCmdDrawIndexed(
       vk_cmd_buffer, index_count, instance_count, first_index, 0, first_instance);
+}
+
+void VulkanCommandExecutor::clearPixels(Texture2d& texture) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  auto const& vk_texture = static_cast<const VulkanTexture2d&>(texture);
+
+  auto vk_image_aspect = pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat());
+
+  VkImageSubresourceRange subresource_range{vk_image_aspect, 0, 1, 0, 1};
+
+  if (vk_image_aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
+    VkClearColorValue black{};
+    vkCmdClearColorImage(vk_cmd_buffer,
+                         vk_texture.getImage(),
+                         VK_IMAGE_LAYOUT_GENERAL,
+                         &black,
+                         1,
+                         &subresource_range);
+  } else {
+    VkClearDepthStencilValue zero{};
+    vkCmdClearDepthStencilImage(vk_cmd_buffer,
+                                vk_texture.getImage(),
+                                VK_IMAGE_LAYOUT_GENERAL,
+                                &zero,
+                                1,
+                                &subresource_range);
+  }
+}
+
+void VulkanCommandExecutor::clearPixels(Texture2dArray& texture_array) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  auto const& vk_texture_array = static_cast<const VulkanTexture2dArray&>(texture_array);
+
+  VkImageSubresourceRange subresource_range{
+      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, vk_texture_array.getDepth()};
+
+  VkClearColorValue black{};
+  vkCmdClearColorImage(vk_cmd_buffer,
+                       vk_texture_array.getImage(),
+                       VK_IMAGE_LAYOUT_GENERAL,
+                       &black,
+                       1,
+                       &subresource_range);
 }
 
 void VulkanCommandExecutor::setIntUniformAttribute(Material& material,

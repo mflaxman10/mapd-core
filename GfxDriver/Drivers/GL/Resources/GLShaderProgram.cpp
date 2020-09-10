@@ -49,7 +49,7 @@ GLShaderProgram::~GLShaderProgram() {
 }
 
 GLShaderProgram::CompileResult GLShaderProgram::compileShader(ShaderCache& cache) {
-  GLuint id;
+  GLuint id{0U};
   switch (cache.getShaderStage()) {
     case ShaderStage::kVertex:
       CHECK_GL_ERROR(vert_shader_id_ = glCreateShader(GL_VERTEX_SHADER));

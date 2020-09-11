@@ -123,7 +123,7 @@ void SysCatalog::init(const std::string& basePath,
     basePath_ = basePath;
     dataMgr_ = dataMgr;
     authMetadata_ = &authMetadata;
-#ifdef ENABLE_LDAP
+#ifdef HAVE_LDAP
     ldap_server_.reset(new LdapServer(*authMetadata_));
 #endif
     rest_server_.reset(new RestServer(*authMetadata_));
@@ -827,7 +827,7 @@ void SysCatalog::loginImpl(std::string& username,
     }
   }
 #endif
-#ifdef ENABLE_LDAP
+#ifdef HAVE_LDAP
   if (ldap_server_->isRoleSyncInUse()) {
     try {
       ldap_server_->login(username, password);
@@ -1322,7 +1322,7 @@ bool SysCatalog::allowLocalLogin() const {
 #ifdef HAVE_SAML
       saml_server_->inUse() ||
 #endif  // HAVE_SAML
-#ifdef ENABLE_LDAP
+#ifdef HAVE_LDAP
       ldap_server_->inUse() ||
 #endif  // HAVE_LDAP
       rest_server_->inUse() || pki_server_->inUse();
@@ -1364,7 +1364,7 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       LOG(WARNING) << "PKI login failed: " << e.what();
     }
   }
-#ifdef ENABLE_LDAP
+#ifdef HAVE_LDAP
   if (ldap_server_->inUse()) {
     try {
       std::vector<std::string> ldap_roles;

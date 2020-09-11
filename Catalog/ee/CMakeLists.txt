@@ -1,25 +1,26 @@
-set(AUTH_LIBRARIES RestServer)
 add_library(RestServer RestServer.cpp RestServer.h)
+set(AUTH_LIBRARIES RestServer)
 target_link_libraries(RestServer cpr ${LibAwsS3_SUPPORT_LIBRARIES})
 
 add_library(PkiServer PkiServer.cpp PkiServer.h)
 target_link_libraries(PkiServer ${OPENSSL_LIBRARIES})
-set(AUTH_LIBRARIES ${AUTH_LIBRARIES} PkiServer)
+list(APPEND AUTH_LIBRARIES PkiServer)
 
 if(ENABLE_LDAP)
   add_library(LdapServer LdapServer.cpp LdapServer.h)
   find_library(LDAP_LIBRARIES NAMES ldap)
   find_library(LDAP_LIBRARIES2 NAMES lber)
   target_link_libraries(LdapServer ${LDAP_LIBRARIES} ${LDAP_LIBRARIES2})
-  set(AUTH_LIBRARIES ${AUTH_LIBRARIES} LdapServer)
+  list(APPEND AUTH_LIBRARIES LdapServer)
 endif()
 
 if(ENABLE_SAML)
   add_library(SamlServer SamlServer.cpp SamlServer.h)
   target_link_libraries(SamlServer ${OpenSaml_LIBRARIES})
-  set(AUTH_LIBRARIES ${AUTH_LIBRARIES} SamlServer)
+  list(APPEND AUTH_LIBRARIES SamlServer)
   include_directories(${OpenSaml_INCLUDE_DIRS})
 endif()
+
 set(AUTH_LIBRARIES ${AUTH_LIBRARIES} PARENT_SCOPE)
 
 if(ENABLE_KRB5)

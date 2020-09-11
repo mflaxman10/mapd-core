@@ -339,21 +339,22 @@ void QueryBuffer::initCudaGraphicsResource() {
 }
 
 void QueryBuffer::removeCudaGraphicsResource() {
-  CHECK(cuda_resource_ctx_ != nullptr);
-  CHECK(cuda_gfx_resource_ != nullptr);
-  CHECK(buffer_resource_);
+  if (cuda_gfx_resource_) {
+    CHECK(cuda_resource_ctx_ != nullptr);
+    CHECK(buffer_resource_);
 
-  auto gpu_id = getGpuId();
-  validate_active_cuda_context(gpu_id, cuda_resource_ctx_);
+    auto gpu_id = getGpuId();
+    validate_active_cuda_context(gpu_id, cuda_resource_ctx_);
 
-  GLuint resource_handle = buffer_resource_->getResourceHandle();
-  CHECK(resource_handle);
+    GLuint resource_handle = buffer_resource_->getResourceHandle();
+    CHECK(resource_handle);
 
-  CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnregisterResource(cuda_gfx_resource_),
-                                    gpu_id,
-                                    "unregistering query buffer " + std::string(*this));
-  cuda_gfx_resource_ = nullptr;
-  cuda_resource_ctx_ = nullptr;
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsUnregisterResource(cuda_gfx_resource_),
+                                      gpu_id,
+                                      "unregistering query buffer " + std::string(*this));
+    cuda_gfx_resource_ = nullptr;
+    cuda_resource_ctx_ = nullptr;
+  }
 }
 
 #endif  // HAVE_CUDA

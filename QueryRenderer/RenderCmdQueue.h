@@ -37,22 +37,23 @@ class RenderCmdQueue {
   void stop();
 
  private:
+  using CommandId = int64_t;
   struct RenderCommand {
     RenderFunc render_func;
     CleanupFunc clean_func;
-    ssize_t id;
+    CommandId id;
     std::exception_ptr err;
 
-    RenderCommand() : id(-1) {}
-    RenderCommand(RenderFunc rf, CleanupFunc cf, const ssize_t i)
-        : render_func(rf), clean_func(cf), id(i) {}
+    RenderCommand() : id{-1} {}
+    RenderCommand(RenderFunc rf, CleanupFunc cf, const CommandId i)
+        : render_func{rf}, clean_func{cf}, id{i} {}
   };
 
   std::list<RenderCommand> command_queue_;
   std::mutex start_command_mutex_;
   std::condition_variable start_command_condv_;
 
-  ssize_t current_command_id_;
+  CommandId current_command_id_;
   RenderCommand finished_command_;
   std::mutex end_command_mutex_;
   std::condition_variable end_command_condv_;

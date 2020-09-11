@@ -226,9 +226,10 @@ T convertTypeAtIndex(const QueryDataType type,
 
 class AnyDataType {
  private:
+  using SizeType = int64_t;
   QueryDataType type_;
   boost::any value_;
-  ssize_t size_;
+  SizeType size_;
 
  public:
   AnyDataType() : type_{QueryDataType::INT}, value_{int(0)}, size_{-1} {}
@@ -240,14 +241,14 @@ class AnyDataType {
   AnyDataType(const std::vector<T>& values)
       : type_{TypeToQueryDataTypeSelector<T>::getQueryDataType()}
       , value_{values}
-      , size_{static_cast<ssize_t>(values.size())} {}
+      , size_{static_cast<SizeType>(values.size())} {}
 
   template <typename T,
             typename std::enable_if_t<std::is_arithmetic<T>::value>* = nullptr>
   AnyDataType(const std::vector<T>&& values)
       : type_{TypeToQueryDataTypeSelector<T>::getQueryDataType()}
       , value_{std::move(values)}
-      , size_{static_cast<ssize_t>(values.size())} {}
+      , size_{static_cast<SizeType>(values.size())} {}
 
   ~AnyDataType() {}
 

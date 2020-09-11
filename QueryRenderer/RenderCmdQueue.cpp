@@ -69,7 +69,7 @@ void RenderCmdQueue::stop() {
 
 void RenderCmdQueue::submitToQueue(RenderFunc render_func, CleanupFunc clean_func) {
   CHECK(!stopped_);
-  ssize_t cmd_id(-1);
+  CommandId cmd_id{-1};
   {
     std::lock_guard<std::mutex> lock(start_command_mutex_);
     cmd_id = ++current_command_id_;

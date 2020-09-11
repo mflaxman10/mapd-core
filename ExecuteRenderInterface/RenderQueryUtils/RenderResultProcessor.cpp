@@ -1560,14 +1560,11 @@ class PolyResultBufferInfo {
       PolyTableByteData polyByteData(
           // allocate space for uncompressed verts. If verts are compressed, they will be
           // uncompressed in the 2nd thrust stage
-          {static_cast<ssize_t>(stage1_vert_count * sizeof(double) * 2),
-           static_cast<ssize_t>(stage1_row_count *
-                                sizeof(GfxDriver::IndirectDrawVertexData)),
-           static_cast<ssize_t>(stage1_poly_count *
-                                sizeof(GfxDriver::IndirectDrawVertexData)),
-           static_cast<ssize_t>(stage1_row_count *
-                                sizeof(GfxDriver::IndirectDrawVertexData)),
-           static_cast<ssize_t>(ssbo_align_bytes * stage1_row_count)});
+          {stage1_vert_count * sizeof(double) * 2,
+           stage1_row_count * sizeof(GfxDriver::IndirectDrawVertexData),
+           stage1_poly_count * sizeof(GfxDriver::IndirectDrawVertexData),
+           stage1_row_count * sizeof(GfxDriver::IndirectDrawVertexData),
+           ssbo_align_bytes * stage1_row_count});
 
       // create the in-situ buffers
       auto& poly_mgr = render_manager.getPolyMgr();
@@ -2613,11 +2610,11 @@ void RenderResultProcessor::renderGeoInSitu(
 
         // allocate cache buffers now that we know what size they need to be
         PolyTableByteData polyByteData(
-            {static_cast<ssize_t>(vert_count * sizeof(double) * 2),
-             static_cast<ssize_t>(row_count * sizeof(GfxDriver::IndirectDrawVertexData)),
-             static_cast<ssize_t>(poly_count * sizeof(GfxDriver::IndirectDrawVertexData)),
-             static_cast<ssize_t>(row_count * sizeof(GfxDriver::IndirectDrawVertexData)),
-             static_cast<ssize_t>(data_query_result.align_bytes * row_count)});
+            {vert_count * sizeof(double) * 2,
+             row_count * sizeof(GfxDriver::IndirectDrawVertexData),
+             poly_count * sizeof(GfxDriver::IndirectDrawVertexData),
+             row_count * sizeof(GfxDriver::IndirectDrawVertexData),
+             data_query_result.align_bytes * row_count});
 
         // create the in-situ buffers
         auto& poly_mgr = render_manager.getPolyMgr();

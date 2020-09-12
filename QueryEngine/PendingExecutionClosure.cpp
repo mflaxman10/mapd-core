@@ -150,7 +150,8 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
         col_ranges, string_dictionary_generations, table_generations);
   }
   const auto subqueries = ra_executor_->getSubqueries();
-  if (crt_subquery_idx_ < static_cast<ssize_t>(subqueries.size())) {
+  CHECK_LT(subqueries.size(), std::numeric_limits<int32_t>::max());
+  if (crt_subquery_idx_ < static_cast<int32_t>(subqueries.size())) {
     // TODO(adb): extend the multi-step framework to subqueries
     const auto subquery_seq =
         RaExecutionSequence(subqueries[crt_subquery_idx_]->getRelAlg());
@@ -161,11 +162,11 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
         subquery_seq, 0, rel_alg_eo_.co, rel_alg_eo_.eo, rel_alg_eo_.render_info);
   }
   ++crt_query_step_idx_;
-  CHECK_GE(crt_subquery_idx_, static_cast<ssize_t>(subqueries.size()));
+  CHECK_GE(crt_subquery_idx_, static_cast<int32_t>(subqueries.size()));
 
   auto crt_desc = ed_seq_.next();
   CHECK(crt_desc);
-  CHECK_LT(crt_query_step_idx_, static_cast<ssize_t>(ed_seq_.size()));
+  CHECK_LT(crt_query_step_idx_, static_cast<int32_t>(ed_seq_.size()));
 
   VLOG(1) << "Executing query step " << crt_query_step_idx_ << " : "
           << crt_desc->getBody()->toString();
@@ -185,8 +186,8 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     result.is_outermost_query = true;
   } else {
     const auto next_step_id = ed_seq_.nextStepId(/*after_broadcast=*/true);
-    CHECK_GT(next_step_id, 0);
-    for (ssize_t i = crt_query_step_idx_; i < next_step_id - 1; ++i) {
+    CHECK(next_step_id);
+    for (auto i = crt_query_step_idx_; i < *next_step_id - 1; ++i) {
       ed_seq_.next();
       ++crt_query_step_idx_;
     }
@@ -199,7 +200,7 @@ void PendingExecutionClosure::setCurrentSubqueryResult(
     const std::shared_ptr<const ExecutionResult> result) {
   CHECK_GE(crt_subquery_idx_, 0);
   const auto subqueries = ra_executor_->getSubqueries();
-  if (crt_subquery_idx_ < static_cast<ssize_t>(subqueries.size())) {
+  if (crt_subquery_idx_ < static_cast<int32_t>(subqueries.size())) {
     subqueries[crt_subquery_idx_]->setExecutionResult(result);
   } else {
     auto crt_desc = ed_seq_.getDescriptor(crt_query_step_idx_);

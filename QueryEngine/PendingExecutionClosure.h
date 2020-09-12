@@ -68,8 +68,8 @@ class PendingExecutionClosure {
   static PendingExecutionClosure* getClosureById(const int64_t query_id);
 
   const int64_t id_;
-  ssize_t crt_subquery_idx_;
-  ssize_t crt_query_step_idx_;
+  int32_t crt_subquery_idx_;
+  int32_t crt_query_step_idx_;
   std::unique_ptr<RelAlgExecutor> ra_executor_;
   RelAlgExecutionOptions rel_alg_eo_;
   AggregatedColRange col_range_cache_;

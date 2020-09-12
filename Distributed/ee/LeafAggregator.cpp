@@ -581,11 +581,15 @@ AggregatedResult LeafAggregator::execute(
   executor->catalog_ = &cat;
   executor->table_generations_ = ra_executor.computeTableGenerations();
 
-  ssize_t crt_subquery_idx = -1;
-  ssize_t crt_query_step_idx = -1;
+  int32_t crt_subquery_idx = -1;
+  int32_t crt_query_step_idx = -1;
   const auto subqueries = ra_executor.getSubqueries();
   auto ed_seq =
       RaExecutionSequence(&ra_executor.getRootRelAlgNode(), /*build_sequence=*/false);
+  // maximum number of queries / subqueries is 1 less than int32_t max, to allow the
+  // counter to spill over
+  CHECK_LT(subqueries.size(), static_cast<size_t>(std::numeric_limits<int32_t>::max()));
+  CHECK_LT(ed_seq.size(), static_cast<size_t>(std::numeric_limits<int32_t>::max()));
   if (eo.just_explain && !subqueries.empty()) {
     throw std::runtime_error("EXPLAIN is not supported with sub-queries");
   }
@@ -596,14 +600,14 @@ AggregatedResult LeafAggregator::execute(
     // new execution step
     bool replicated = false;
     const RelAlgNode* step_ra{nullptr};
-    if (crt_subquery_idx < static_cast<ssize_t>(subqueries.size())) {
+    if (crt_subquery_idx < static_cast<int32_t>(subqueries.size())) {
       CHECK_GE(crt_subquery_idx, 0);
       step_ra = subqueries[crt_subquery_idx]->getRelAlg();
     } else {
       ++crt_query_step_idx;
       auto next_desc = ed_seq.next();
       CHECK(next_desc);
-      CHECK_LT(crt_query_step_idx, static_cast<ssize_t>(ed_seq.size()));
+      CHECK_LT(crt_query_step_idx, static_cast<int32_t>(ed_seq.size()));
       step_ra = next_desc->getBody();
     }
     CHECK(step_ra);
@@ -623,7 +627,7 @@ AggregatedResult LeafAggregator::execute(
     AggregatedResult leaves_result{reduced_rs, target_meta_infos};
     CompilationOptions co = CompilationOptions::defaults(ExecutorDeviceType::CPU);
 
-    if (crt_subquery_idx < static_cast<ssize_t>(subqueries.size())) {
+    if (crt_subquery_idx < static_cast<int32_t>(subqueries.size())) {
       CHECK_GE(crt_subquery_idx, 0);
       CHECK(!step_executor.execution_finished);
       RelAlgExecutor subquery_executor(executor, cat);
@@ -643,17 +647,18 @@ AggregatedResult LeafAggregator::execute(
 
       const auto next_leaf_step_id = ed_seq.nextStepId(/*after_broadcast=*/true);
       size_t additional_steps_to_execute = 0;
-      if (next_leaf_step_id > 0) {
-        CHECK_GT(next_leaf_step_id, crt_query_step_idx);
-        additional_steps_to_execute = next_leaf_step_id - crt_query_step_idx - 1;
+      if (next_leaf_step_id) {
+        CHECK_GT(static_cast<int32_t>(*next_leaf_step_id), crt_query_step_idx);
+        additional_steps_to_execute =
+            static_cast<int32_t>(*next_leaf_step_id) - crt_query_step_idx - 1;
       }
 
       for (size_t i = 0; i < additional_steps_to_execute; i++) {
         ed_seq.next();
       }
 
-      CHECK_LE(crt_query_step_idx + static_cast<ssize_t>(additional_steps_to_execute),
-               static_cast<ssize_t>(ed_seq.size()));
+      CHECK_LE(crt_query_step_idx + static_cast<int32_t>(additional_steps_to_execute),
+               static_cast<int32_t>(ed_seq.size()));
       VLOG(1) << "Executing " << additional_steps_to_execute + 1
               << " query step(s) on the aggregator for query step " << crt_query_step_idx
               << " of " << ed_seq.totalDescriptorsCount() - 1;

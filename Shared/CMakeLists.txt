@@ -1,12 +1,10 @@
 set(shared_source_files
     Datum.cpp
     timegm.cpp
-    mapd_glob.cpp
     StringTransform.cpp
     geo_compression.cpp
     geo_types.cpp
     Compressor.cpp
-    SysInfo.cpp
     File.cpp
     StackTrace.cpp
     base64.cpp

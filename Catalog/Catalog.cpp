@@ -3843,6 +3843,12 @@ std::shared_ptr<Catalog> Catalog::get(const int32_t db_id) {
   return nullptr;
 }
 
+std::shared_ptr<Catalog> Catalog::checkedGet(const int32_t db_id) {
+  auto catalog = get(db_id);
+  CHECK(catalog);
+  return catalog;
+}
+
 void Catalog::updateLeaves(const LeafHostInfo& string_dict_host) {
   for (auto& cat_it : mapd_cat_map_) {
     auto& cat = cat_it.second;

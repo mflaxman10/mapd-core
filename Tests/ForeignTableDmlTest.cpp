@@ -25,8 +25,10 @@
 #include "Archive/S3Archive.h"
 #include "DBHandlerTestHelpers.h"
 #include "DataMgr/ForeignStorage/ForeignStorageCache.h"
-#include "DataMgr/ForeignStorage/ForeignStorageMgr.h"
 #include "ImportExport/DelimitedParserUtils.h"
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#include "Shared/ee/Encryption.h"
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Shared/geo_types.h"
 #include "TestHelpers.h"
 
@@ -70,8 +72,16 @@ class ForeignTableTest : public DBHandlerTestFixture {
     if (table_number) {
       query += "_" + std::to_string(table_number);
     }
-    std::string filename =
-        file_name_base + "." + (extension.size() > 0 ? extension : data_wrapper_type);
+
+    std::string filename = file_name_base;
+    if (extension == "dir") {
+      filename += "_" + data_wrapper_type + "_dir";
+    } else if (extension.empty()) {
+      filename += "." + data_wrapper_type;
+    } else {
+      filename += "." + extension;
+    }
+
     query += " " + columns + " SERVER omnisci_local_" + data_wrapper_type +
              " WITH (file_path = '" + getDataFilesPath() + filename + "'";
     for (auto& [key, value] : options) {
@@ -176,14 +186,17 @@ class CacheControllingSelectQueryTest : public SelectQueryTest,
 };
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-class S3SelectQueryTest : public SelectQueryTest {
+class S3SelectQueryTest : public SelectQueryTest,
+                          public ::testing::WithParamInterface<std::string> {
  protected:
   void SetUp() override {
     SelectQueryTest::SetUp();
-    sql("DROP SERVER IF EXISTS s3_server;");
-    sql("CREATE SERVER s3_server FOREIGN DATA WRAPPER omnisci_csv "s +
-        "WITH (storage_type = 'AWS_S3', s3_bucket = 'mapd-parquet-testdata', "
-        "AWS_REGION = 'us-east-1');");
+
+    dropServers();
+    createServer("s3_public_server", "omnisci-fsi-test-public");
+    createServer("s3_private_server", "omnisci-fsi-test");
+    createServer("s3_invalid_server", "invalid-bucket");
+
     // Currently a s3_archive is instantiated in MapDServer to initialize the S3 API
     // This should be done in a cleaner way, but need to investigate how this impacts the
     // Arrow API
@@ -193,72 +206,155 @@ class S3SelectQueryTest : public SelectQueryTest {
 
   void TearDown() override {
     sql("DROP FOREIGN TABLE IF EXISTS test_foreign_table;");
-    sql("DROP SERVER IF EXISTS s3_server;");
+    sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER s3_private_server;");
+    dropServers();
     SelectQueryTest::TearDown();
   }
 
-  inline static const std::string trip_schema = R"(
-      medallion               TEXT ENCODING DICT,
-      hack_license            TEXT ENCODING DICT,
-      vendor_id               TEXT ENCODING DICT,
-      rate_code_id            SMALLINT,
-      store_and_fwd_flag      TEXT ENCODING DICT,
-      pickup_datetime         TIMESTAMP,
-      dropoff_datetime        TIMESTAMP,
-      passenger_count         SMALLINT,
-      trip_time_in_secs       INTEGER,
-      trip_distance           DECIMAL(14,2),
-      pickup_longitude        DECIMAL(14,2),
-      pickup_latitude         DECIMAL(14,2),
-      dropoff_longitude       DECIMAL(14,2),
-      dropoff_latitude        DECIMAL(14,2)
-    )";
+  void createServer(const std::string& server_name, const std::string& bucket_name) {
+    std::string data_wrapper;
+    std::string data_wrapper_param = GetParam();
+    if (data_wrapper_param == "csv") {
+      data_wrapper = "omnisci_csv";
+    } else if (data_wrapper_param == "parquet") {
+      data_wrapper = "omnisci_parquet";
+    } else {
+      UNREACHABLE();
+    }
+
+    sql("CREATE SERVER " + server_name + " FOREIGN DATA WRAPPER " + data_wrapper +
+        " WITH (storage_type = 'AWS_S3', s3_bucket = '" + bucket_name +
+        "', AWS_REGION = 'us-west-1');");
+  }
+
+  void dropServers() {
+    sql("DROP SERVER IF EXISTS s3_public_server;");
+    sql("DROP SERVER IF EXISTS s3_private_server;");
+    sql("DROP SERVER IF EXISTS s3_invalid_server;");
+  }
+
+  void createForeignTable(const std::string& server_name, const std::string& file_name) {
+    std::string query =
+        "CREATE FOREIGN TABLE test_foreign_table (t TEXT, i INTEGER, f DOUBLE) "s +
+        "SERVER " + server_name + " WITH (file_path = 'FsiDataFiles/" + file_name + "');";
+    sql(query);
+  }
+
+  void createUserMapping(const std::string& access_key, const std::string& secret_key) {
+    sql("CREATE USER MAPPING FOR PUBLIC SERVER s3_private_server WITH (s3_access_key = "
+        "'" +
+        access_key + "', s3_secret_key = '" + secret_key + "');");
+  }
+
+  void createUserMappingFromEnv() {
+    auto access_key = std::getenv("AWS_ACCESS_KEY_ID");
+    ASSERT_NE(access_key, nullptr);
+    auto secret_key = std::getenv("AWS_SECRET_ACCESS_KEY");
+    ASSERT_NE(secret_key, nullptr);
+    createUserMapping(access_key, secret_key);
+  }
+
+  std::string getExample2FileName() {
+    std::string data_wrapper_type = GetParam();
+    return "example_2." + data_wrapper_type;
+  }
+
+  std::string getExample2DirectoryName() {
+    std::string data_wrapper_type = GetParam();
+    return "example_2_" + data_wrapper_type + "_dir";
+  }
+
+  void queryAndAssertExample2Result() {
+    TQueryResult result;
+    sql(result, "SELECT * FROM test_foreign_table;");
+    assertResultSetEqual({{"a", i(1), 1.1},
+                          {"aa", i(1), 1.1},
+                          {"aa", i(2), 2.2},
+                          {"aaa", i(1), 1.1},
+                          {"aaa", i(2), 2.2},
+                          {"aaa", i(3), 3.3}},
+                         result);
+  }
+
+  void queryAndAssertFileAccessException(const std::string& file_path) {
+    try {
+      sql("SELECT * FROM test_foreign_table;");
+      FAIL() << "An exception should have been thrown for this test case.";
+    } catch (const TOmniSciException& e) {
+      std::string error_message = e.error_msg;
+      std::string expected_prefix = "Exception: Unable to access s3 file: " + file_path;
+      ASSERT_EQ(expected_prefix, error_message.substr(0, expected_prefix.length()));
+    }
+  }
 };
 
-TEST_F(S3SelectQueryTest, SingleFile) {
-  std::string query =
-      "CREATE FOREIGN TABLE test_foreign_table ("s + trip_schema +
-      " ) SERVER s3_server WITH (file_path = 'trip.compressed/trip_data_9.csv');";
-  sql(query);
-  TQueryResult result;
-  sql(result, "SELECT COUNT(*), AVG(trip_distance) FROM test_foreign_table;");
-  assertResultSetEqual({{i(100), 1.0}}, result);
+TEST_P(S3SelectQueryTest, SingleFile) {
+  // TODO: Undo skipping when Arrow alloc/dealloc issue is resolved
+  std::string data_wrapper_type = GetParam();
+  if (data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server", getExample2FileName());
+  queryAndAssertExample2Result();
 }
 
-TEST_F(S3SelectQueryTest, MultiFile) {
-  std::string query = "CREATE FOREIGN TABLE test_foreign_table ("s + trip_schema +
-                      " ) SERVER s3_server WITH (file_path = 'trip.compressed/');";
-  sql(query);
-  TQueryResult result;
-  sql(result, "SELECT COUNT(*), AVG(trip_distance) FROM test_foreign_table;");
-  assertResultSetEqual({{i(1000), 1.0}}, result);
+TEST_P(S3SelectQueryTest, Directory) {
+  // TODO: Undo skipping when Arrow alloc/dealloc issue is resolved
+  std::string data_wrapper_type = GetParam();
+  if (data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server", getExample2DirectoryName());
+  queryAndAssertExample2Result();
 }
 
-TEST_F(S3SelectQueryTest, FileMissing) {
-  std::string query =
-      "CREATE FOREIGN TABLE test_foreign_table ("s + trip_schema +
-      " ) SERVER s3_server WITH (file_path = 'trip.compressed/trip_data_missing.csv');";
-  sql(query);
-  queryAndAssertException(
-      "SELECT * FROM test_foreign_table;",
-      "Exception: No object was found with s3 url "
-      "'s3://mapd-parquet-testdata/trip.compressed/trip_data_missing.csv'");
+TEST_P(S3SelectQueryTest, FileMissing) {
+  createForeignTable("s3_public_server", "missing_file");
+  queryAndAssertFileAccessException("omnisci-fsi-test-public/FsiDataFiles/missing_file");
 }
 
-TEST_F(S3SelectQueryTest, InvalidBucket) {
-  sql("CREATE SERVER s3_server_bucket FOREIGN DATA WRAPPER omnisci_csv "s +
-      "WITH (storage_type = 'AWS_S3', s3_bucket = 'mapd-invalid-bucket', "
-      "AWS_REGION = 'us-east-1');");
-  std::string query =
-      "CREATE FOREIGN TABLE test_foreign_table ("s + trip_schema +
-      " ) SERVER s3_server_bucket WITH (file_path = 'trip.compressed/trip_data_9.csv');";
-  sql(query);
-  queryAndAssertException("SELECT * FROM test_foreign_table;",
-                          "Exception: Could not list objects for s3 url "
-                          "'s3://mapd-invalid-bucket/trip.compressed/trip_data_9.csv'");
-  sql("DROP FOREIGN TABLE test_foreign_table;");
-  sql("DROP SERVER s3_server_bucket;");
+TEST_P(S3SelectQueryTest, InvalidBucket) {
+  createForeignTable("s3_invalid_server", getExample2FileName());
+  queryAndAssertFileAccessException("invalid-bucket/FsiDataFiles/" +
+                                    getExample2FileName());
 }
+
+TEST_P(S3SelectQueryTest, PrivateBucketWithoutUserMapping) {
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
+                                    getExample2FileName());
+}
+
+TEST_P(S3SelectQueryTest, PrivateBucketWithUnauthorizedPublicUserMapping) {
+  createUserMapping("invalid_access_key", "invalid_secret_key");
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
+                                    getExample2FileName());
+}
+
+// TODO: Setup expected environment variables on test machines. For now, tests
+// can be enabled and run locally with the access key and secret key environment
+// variables set.
+TEST_P(S3SelectQueryTest,
+       DISABLED_PrivateBucketWithAuthorizedPublicUserMapping_SingleFile) {
+  createUserMappingFromEnv();
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertExample2Result();
+}
+
+// TODO: Setup expected environment variables on test machines. For now, tests
+// can be enabled and run locally with the access key and secret key environment
+// variables set.
+TEST_P(S3SelectQueryTest,
+       DISABLED_PrivateBucketWithAuthorizedPublicUserMapping_Directory) {
+  createUserMappingFromEnv();
+  createForeignTable("s3_private_server", getExample2DirectoryName());
+  queryAndAssertExample2Result();
+}
+
+INSTANTIATE_TEST_SUITE_P(S3SelectQueryTest,
+                         S3SelectQueryTest,
+                         ::testing::Values("csv", "parquet"));
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 class DataWrapperSelectQueryTest : public SelectQueryTest,
@@ -759,6 +855,41 @@ TEST_F(SelectQueryTest, ParquetDateDays32Encoding) {
                         {"1/1/2200"},
                         {"8/25/2020"}},
                        result);
+}
+
+TEST_F(SelectQueryTest, DirectoryWithDifferentSchema_SameNumberOfColumns) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TIMESTAMP) "s +
+                      "SERVER omnisci_local_parquet WITH (file_path = '" +
+                      getDataFilesPath() + "/different_parquet_schemas_1');";
+  sql(query);
+  queryAndAssertException("SELECT * FROM test_foreign_table;",
+                          "Exception: Parquet file \"" + getDataFilesPath() +
+                              "different_parquet_schemas_1/timestamp_millis.parquet\" "
+                              "has a different schema. Please ensure that all Parquet "
+                              "files use the same schema. Reference Parquet file: " +
+                              getDataFilesPath() +
+                              "different_parquet_schemas_1/timestamp_micros.parquet, "
+                              "column name: timestamp_micros. New Parquet file: " +
+                              getDataFilesPath() +
+                              "different_parquet_schemas_1/timestamp_millis.parquet, "
+                              "column name: timestamp_millis.");
+}
+
+TEST_F(SelectQueryTest, DirectoryWithDifferentSchema_DifferentNumberOfColumns) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (i INTEGER) "s +
+                      "SERVER omnisci_local_parquet WITH (file_path = '" +
+                      getDataFilesPath() + "/different_parquet_schemas_2');";
+  sql(query);
+  queryAndAssertException(
+      "SELECT * FROM test_foreign_table;",
+      "Exception: Parquet file \"" + getDataFilesPath() +
+          "different_parquet_schemas_2/two_col_1_2.parquet\" has a different schema. "
+          "Please ensure that all Parquet files use the same schema. Reference Parquet "
+          "file: \"" +
+          getDataFilesPath() +
+          "different_parquet_schemas_2/1.parquet\" has 1 columns. New Parquet file \"" +
+          getDataFilesPath() +
+          "different_parquet_schemas_2/two_col_1_2.parquet\" has 2 columns.");
 }
 
 TEST_P(CacheControllingSelectQueryTest, CacheExists) {
@@ -1281,7 +1412,7 @@ TEST_F(RefreshMetadataTypeTest, ScalarTypes) {
 
 TEST_F(RefreshMetadataTypeTest, ArrayTypes) {
   const auto& query = getCreateForeignTableQuery(
-      "(b BOOLEAN[], t TINYINT[], s SMALLINT[], i INTEGER[], bi BIGINT[], f "
+      "(index int, b BOOLEAN[], t TINYINT[], s SMALLINT[], i INTEGER[], bi BIGINT[], f "
       "FLOAT[], "
       "tm "
       "TIME[], tp TIMESTAMP[], "
@@ -1300,7 +1431,7 @@ TEST_F(RefreshMetadataTypeTest, ArrayTypes) {
 
 TEST_F(RefreshMetadataTypeTest, GeoTypes) {
   const auto& query = getCreateForeignTableQuery(
-      "(p POINT, l LINESTRING, poly POLYGON, multipoly MULTIPOLYGON)",
+      "(index int, p POINT, l LINESTRING, poly POLYGON, multipoly MULTIPOLYGON)",
       {},
       "geo_types",
       "csv",
@@ -1928,14 +2059,20 @@ INSTANTIATE_TEST_SUITE_P(
     DataTypeFragmentSizeAndDataWrapperTest,
     ::testing::Values(
         DataTypeFragmentSizeAndDataWrapperParam{1, "csv", "csv"},
+        DataTypeFragmentSizeAndDataWrapperParam{1, "csv", "dir"},
         DataTypeFragmentSizeAndDataWrapperParam{1, "csv", "zip"},
         DataTypeFragmentSizeAndDataWrapperParam{1, "parquet", "parquet"},
+        DataTypeFragmentSizeAndDataWrapperParam{1, "parquet", "dir"},
         DataTypeFragmentSizeAndDataWrapperParam{2, "csv", "csv"},
+        DataTypeFragmentSizeAndDataWrapperParam{2, "csv", "dir"},
         DataTypeFragmentSizeAndDataWrapperParam{2, "csv", "zip"},
         DataTypeFragmentSizeAndDataWrapperParam{2, "parquet", "parquet"},
+        DataTypeFragmentSizeAndDataWrapperParam{2, "parquet", "dir"},
         DataTypeFragmentSizeAndDataWrapperParam{32000000, "csv", "csv"},
+        DataTypeFragmentSizeAndDataWrapperParam{32000000, "csv", "dir"},
         DataTypeFragmentSizeAndDataWrapperParam{32000000, "csv", "zip"},
-        DataTypeFragmentSizeAndDataWrapperParam{32000000, "parquet", "parquet"}),
+        DataTypeFragmentSizeAndDataWrapperParam{32000000, "parquet", "parquet"},
+        DataTypeFragmentSizeAndDataWrapperParam{32000000, "parquet", "dir"}),
     PrintToStringParamName());
 
 TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ScalarTypes) {
@@ -1956,7 +2093,7 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ScalarTypes) {
   sql(query);
 
   TQueryResult result;
-  sql(result, "SELECT * FROM test_foreign_table;");
+  sql(result, "SELECT * FROM test_foreign_table ORDER BY t;");
   // clang-format off
   assertResultSetEqual({
     {
@@ -1984,8 +2121,10 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ArrayTypes) {
   if (data_wrapper_type == "parquet") {
     GTEST_SKIP();
   }
+
+  // index column added for sorting, since order of files in a directory may vary
   const auto& query = getCreateForeignTableQuery(
-      "(b BOOLEAN[], t TINYINT[], s SMALLINT[], i INTEGER[], bi BIGINT[], f "
+      "(index int, b BOOLEAN[], t TINYINT[], s SMALLINT[], i INTEGER[], bi BIGINT[], f "
       "FLOAT[], "
       "tm "
       "TIME[], tp TIMESTAMP[], "
@@ -1999,23 +2138,23 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ArrayTypes) {
   sql(query);
 
   TQueryResult result;
-  sql(result, "SELECT * FROM test_foreign_table;");
+  sql(result, "SELECT * FROM test_foreign_table ORDER BY index;");
   // clang-format off
   assertResultSetEqual({
     {
-      array({True}), array({i(50), i(100)}), array({i(30000), i(20000)}), array({i(2000000000)}),
+      i(1), array({True}), array({i(50), i(100)}), array({i(30000), i(20000)}), array({i(2000000000)}),
       array({i(9000000000000000000)}), array({10.1f, 11.1f}), array({"00:00:10"}),
       array({"1/1/2000 00:00:59", "1/1/2010 00:00:59"}), array({"1/1/2000", "2/2/2000"}),
       array({"text_1"}), array({"quoted text"})
     },
     {
-      array({False, True}), array({i(110)}), array({i(30500)}), array({i(2000500000)}),
+      i(2), array({False, True}), array({i(110)}), array({i(30500)}), array({i(2000500000)}),
       array({i(9000000050000000000)}), array({100.12f}), array({"00:10:00", "00:20:00"}),
       array({"6/15/2020 00:59:59"}), array({"6/15/2020"}),
       array({"text_2", "text_3"}), array({"quoted text 2"})
     },
     {
-      array({True}), array({i(120)}), array({i(31000)}), array({i(2100000000), i(200000000)}),
+      i(3), array({True}), array({i(120)}), array({i(31000)}), array({i(2100000000), i(200000000)}),
       array({i(9100000000000000000), i(9200000000000000000)}), array({1000.123f}), array({"10:00:00"}),
       array({"12/31/2500 23:59:59"}), array({"12/31/2500"}),
       array({"text_4"}), array({"quoted text 3", "quoted text 4"})
@@ -2029,8 +2168,10 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, GeoTypes) {
   int fragment_size = param.fragment_size;
   std::string data_wrapper_type = param.wrapper;
   std::string extension = param.extension;
+
+  // index column added for sorting, since order of files in a directory may vary
   const auto& query = getCreateForeignTableQuery(
-      "(p POINT, l LINESTRING, poly POLYGON, multipoly MULTIPOLYGON)",
+      "(index int, p POINT, l LINESTRING, poly POLYGON, multipoly MULTIPOLYGON)",
       {{"fragment_size", std::to_string(fragment_size)}},
       "geo_types",
       data_wrapper_type,
@@ -2040,19 +2181,19 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, GeoTypes) {
   sql(query);
 
   TQueryResult result;
-  sql(result, "SELECT * FROM test_foreign_table;");
+  sql(result, "SELECT * FROM test_foreign_table ORDER BY index;");
   // clang-format off
   assertResultSetEqual({
     {
-      "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
+      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
     },
     {
-      "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
+      i(2), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
     },
     {
-      "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
+      i(3), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
       "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
     }},
     result);
@@ -2480,9 +2621,12 @@ TEST_F(RecoverCacheQueryTest, RecoverThenPopulateDataWrappersOnDemandVarLen) {
 }
 
 int main(int argc, char** argv) {
+  g_enable_fsi = true;
   TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
-  g_enable_fsi = true;
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
   // get dirname of test binary
   test_binary_file_path = bf::canonical(argv[0]).parent_path().string();

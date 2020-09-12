@@ -16,6 +16,9 @@
 
 #pragma once
 
+#include "Catalog/OptionsContainer.h"
+#include "Shared/ee/Encryption.h"
+
 namespace foreign_storage {
 struct UserMappingType {
   static constexpr char const* USER = "USER";
@@ -23,6 +26,9 @@ struct UserMappingType {
 };
 
 struct UserMapping {
+  static constexpr std::string_view S3_ACCESS_KEY = "S3_ACCESS_KEY";
+  static constexpr std::string_view S3_SECRET_KEY = "S3_SECRET_KEY";
+
   int32_t id;
   int32_t user_id;
   int32_t foreign_server_id;
@@ -41,5 +47,12 @@ struct UserMapping {
       , foreign_server_id(foreign_server_id)
       , type(type)
       , options(options) {}
+
+  std::map<std::string, std::string, std::less<>> getUnencryptedOptions() const {
+    const auto& plain_text = PkiEncryptor::privateKeyDecrypt(options);
+    OptionsContainer options_container{};
+    options_container.populateOptionsMap(plain_text);
+    return options_container.options;
+  }
 };
 }  // namespace foreign_storage

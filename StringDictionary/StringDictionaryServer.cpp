@@ -1,6 +1,6 @@
 #include "Shared/File.h"
 
-#include "Shared/SysInfo.h"
+#include "OSDependent/omnisci_hostname.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "StringDictionary.h"
 #include "gen-cpp/RemoteStringDictionary.h"
@@ -216,7 +216,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
   void get_status(TDictStatus& return_) override {
     return_.start_time = start_time_;
-    return_.host_name = get_hostname();
+    return_.host_name = omnisci::get_hostname();
     return_.version = MAPD_RELEASE;
   }
 

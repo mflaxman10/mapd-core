@@ -23,10 +23,10 @@ static int max_driver_index = 0;
 
 #if USE_EGL_ICD_ALLOWLIST
 static constexpr char g_icd_allowlist_env_key[] = "__EGL_VENDOR_LIBRARY_FILENAMES";
-static constexpr char g_icd_allowlist_nvidia[] =
+[[maybe_unused]] static constexpr char g_icd_allowlist_nvidia[] =
     "/usr/share/glvnd/egl_vendor.d/10_nvidia.json:/etc/glvnd/egl_vendor.d/"
     "10_nvidia.json:/usr/local/share/glvnd/egl_vendor.d/10_nvidia.json";
-static constexpr char g_icd_allowlist_mesa[] =
+[[maybe_unused]] static constexpr char g_icd_allowlist_mesa[] =
     "/usr/share/glvnd/egl_vendor.d/50_mesa.json:/etc/glvnd/egl_vendor.d/50_mesa.json:/"
     "usr/local/share/glvnd/egl_vendor.d/50_mesa.json";
 #endif

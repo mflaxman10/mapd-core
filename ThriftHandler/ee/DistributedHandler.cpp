@@ -751,10 +751,9 @@ TableGenerations table_generations_from_thrift(
     const std::vector<TTableGeneration>& thrift_table_generations) {
   TableGenerations table_generations;
   for (const auto& thrift_table_generation : thrift_table_generations) {
-    table_generations.setGeneration(
-        thrift_table_generation.table_id,
-        TableGeneration{static_cast<size_t>(thrift_table_generation.tuple_count),
-                        static_cast<size_t>(thrift_table_generation.start_rowid)});
+    table_generations.setGeneration(thrift_table_generation.table_id,
+                                    TableGeneration{thrift_table_generation.tuple_count,
+                                                    thrift_table_generation.start_rowid});
   }
   return table_generations;
 }

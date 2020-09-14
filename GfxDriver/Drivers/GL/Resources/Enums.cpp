@@ -1,7 +1,7 @@
 #include "Enums.h"
 #include <glbinding/gl/bitfield.h>
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 using namespace gl;
 

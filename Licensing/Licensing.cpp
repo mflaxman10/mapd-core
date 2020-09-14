@@ -7,7 +7,7 @@
 #include <fstream>
 #include <iostream>
 #include <string>
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "Shared/mapd_shared_mutex.h"
 #include "libjwt.hpp"
 #include "rapidjson/document.h"

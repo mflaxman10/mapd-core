@@ -8,8 +8,8 @@
 #include <openssl/x509v3.h>
 
 #include "Catalog/Catalog.h"
+#include "Logger/Logger.h"
 #include "PkiServer.h"
-#include "Shared/Logger.h"
 
 std::string get_subj_from_x509_name(X509_NAME* x509_name) {
   std::stringstream subject;

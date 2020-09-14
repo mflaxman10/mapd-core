@@ -20,7 +20,7 @@
 #include <string>
 #include <thread>
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "rapidjson/document.h"
 #include "rapidjson/error/en.h"
 #include "rapidjson/stringbuffer.h"

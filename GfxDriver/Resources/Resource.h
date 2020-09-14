@@ -6,7 +6,7 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Types.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

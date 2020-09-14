@@ -1,6 +1,6 @@
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

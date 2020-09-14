@@ -1,6 +1,6 @@
 #include "QueryRenderer/Interface/Distributed/RawRenderData.h"
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace QueryRenderer {
 

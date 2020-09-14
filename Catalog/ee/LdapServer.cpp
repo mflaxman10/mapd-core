@@ -10,7 +10,7 @@
 #include <lber.h>
 #include <boost/regex.hpp>
 #include "Catalog/Catalog.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 LdapServer::LdapServer() : authMetadata_(nullptr) {
   LOG(INFO) << "No LDAP server defined, will not attempt to authenticate via ldap";

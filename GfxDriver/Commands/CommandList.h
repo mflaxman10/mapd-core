@@ -5,7 +5,7 @@
 #include "GfxDriver/Commands/MemoryArena.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/Types.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

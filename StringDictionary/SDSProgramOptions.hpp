@@ -16,7 +16,7 @@
 
 #include <boost/program_options.hpp>
 #include <string>
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 extern bool g_sds_cache_string_hash;
 extern bool g_enable_thrift_logs;

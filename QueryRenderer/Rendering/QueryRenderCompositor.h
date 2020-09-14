@@ -2,10 +2,10 @@
 
 #include <memory>
 
+#include "Logger/Logger.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/Types.h"
 #include "QueryRenderer/Types.h"
-#include "Shared/Logger.h"
 
 namespace CudaMgr_Namespace {
 class CudaMgr;

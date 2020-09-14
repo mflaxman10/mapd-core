@@ -2,7 +2,7 @@
 #include <algorithm>
 #include "ColorInitializer.h"
 #include "ColorUnion.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

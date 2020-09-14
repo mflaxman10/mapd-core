@@ -15,7 +15,7 @@
 #include "VegaRenderTestCpuSetup.h"
 #endif  // HAVE_CUDA
 
-#include <Shared/Logger.h>
+#include <Logger/Logger.h>
 #include <Shared/scope.h>
 
 #include <rapidjson/document.h>

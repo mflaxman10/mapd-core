@@ -1,6 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

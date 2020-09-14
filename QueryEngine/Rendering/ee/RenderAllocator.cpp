@@ -15,8 +15,8 @@
  */
 
 #include "QueryEngine/Rendering/RenderAllocator.h"
+#include "Logger/Logger.h"
 #include "QueryEngine/GpuInitGroups.h"
-#include "Shared/Logger.h"
 #include "Shared/checked_alloc.h"
 
 #ifdef HAVE_RENDERING

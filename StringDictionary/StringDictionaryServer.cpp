@@ -19,9 +19,9 @@
 #include <boost/range/iterator_range.hpp>
 #include <regex>
 
+#include "Logger/Logger.h"
 #include "MapDRelease.h"
 #include "SDSProgramOptions.hpp"
-#include "Shared/Logger.h"
 #include "Shared/file_delete.h"
 #include "Shared/measure.h"
 

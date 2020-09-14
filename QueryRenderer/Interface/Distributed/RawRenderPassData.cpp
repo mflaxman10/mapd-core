@@ -2,8 +2,8 @@
 
 #include <cstring>
 
+#include "Logger/Logger.h"
 #include "Shared/Compressor.h"
-#include "Shared/Logger.h"
 
 #define LOG_COMPRESSOR_TIMES_AND_RATIO 0
 

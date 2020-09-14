@@ -7,7 +7,7 @@
 #include <spirv_cross/spirv_parser.hpp>
 
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 #define DEBUG_LOG_REFLECTION false
 

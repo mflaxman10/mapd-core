@@ -29,7 +29,7 @@
 #include <cstdio>
 #include <string>
 #include <vector>
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 class Cluster;
 

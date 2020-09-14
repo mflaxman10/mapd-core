@@ -1,5 +1,5 @@
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

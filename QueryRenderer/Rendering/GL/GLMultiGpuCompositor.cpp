@@ -8,6 +8,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "Logger/Logger.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
@@ -15,7 +16,6 @@
 #include "QueryRenderer/ResourceTracking.h"
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
 #include "QueryRenderer/Scales/ScaleAccumState.h"
-#include "Shared/Logger.h"
 #include "Shared/scope.h"
 
 // TODO(scb) Use a header with defines for selection and make it sharable with the shader

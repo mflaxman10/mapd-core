@@ -12,7 +12,7 @@
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "Tests/TestHelpers.h"
 
 using namespace gfx;

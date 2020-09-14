@@ -4,7 +4,7 @@
 #include <openssl/err.h>
 #include <openssl/pem.h>
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "Shared/ee/OpenSSLTypes.h"
 
 namespace {

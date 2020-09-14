@@ -32,8 +32,8 @@
 #include <thrust/tuple.h>
 
 #include "GfxDriver/RenderError.h"
+#include "Logger/Logger.h"
 #include "QueryEngine/GpuRtConstants.h"
-#include "Shared/Logger.h"
 
 namespace QueryRenderer {
 

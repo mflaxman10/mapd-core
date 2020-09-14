@@ -3,7 +3,7 @@
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "Shared/scope.h"
 
 namespace gfx {

@@ -1,6 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"

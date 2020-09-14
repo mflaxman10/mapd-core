@@ -15,7 +15,7 @@
 #include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/Pipeline.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "Shared/scope.h"
 #include "Tests/TestHelpers.h"
 

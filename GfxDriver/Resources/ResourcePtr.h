@@ -23,7 +23,7 @@
 #include <type_traits>
 
 #include "GfxDriver/Resources/Resource.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

@@ -20,7 +20,7 @@
 #include <fstream>
 #include <sstream>
 #include "Catalog/Catalog.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "Shared/base64.h"
 
 using namespace opensaml;

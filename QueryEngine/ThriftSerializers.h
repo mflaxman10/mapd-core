@@ -30,7 +30,7 @@
 #include "Descriptors/Types.h"
 
 #include <Shared/ThriftTypesConvert.h>
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace ThriftSerializers {
 

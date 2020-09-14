@@ -13,7 +13,7 @@
 #include <boost/filesystem.hpp>
 
 #include "GfxDriver/ShaderCompiler/SpirvCrossUtils.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace filesys = boost::filesystem;
 

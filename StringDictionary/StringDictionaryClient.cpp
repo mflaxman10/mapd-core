@@ -1,5 +1,5 @@
 #include "StringDictionaryClient.h"
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_ptr.h"
 

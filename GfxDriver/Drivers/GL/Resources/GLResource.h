@@ -19,7 +19,7 @@
 #include "../State/GLBindState.h"
 
 #include <thread>
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

@@ -7,10 +7,10 @@
 #include <future>
 #include "Catalog/Catalog.h"
 #include "LeafAggregator.h"
+#include "Logger/Logger.h"
 #include "MapDServer.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
-#include "Shared/Logger.h"
 #include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"

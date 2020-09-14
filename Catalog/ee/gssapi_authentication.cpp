@@ -25,7 +25,7 @@
 #include <iostream>
 #include <sstream>
 #include <string>
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 #include "gen-cpp/omnisci_types.h"
 
 /*

@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <stdexcept>
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 

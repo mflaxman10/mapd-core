@@ -9,13 +9,13 @@
 #include <future>
 
 #include "Catalog/Catalog.h"
+#include "Logger/Logger.h"
 #include "MapDServer.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
 #include "QueryRenderer/Interface/RenderSession.h"
 #include "Shared/Compressor.h"
-#include "Shared/Logger.h"
 #include "Shared/scope.h"
 #include "ThriftHandler/DBHandler.h"
 

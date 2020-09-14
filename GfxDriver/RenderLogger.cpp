@@ -6,7 +6,7 @@
 
 #include <boost/filesystem.hpp>
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace render_logger {
 

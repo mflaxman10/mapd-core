@@ -5,7 +5,7 @@
 
 #include <boost/filesystem.hpp>
 
-#include "Shared/Logger.h"
+#include "Logger/Logger.h"
 
 namespace filesys =
     boost::filesystem;  // TODO(croot): change this to std::filesystem when we go C++17

@@ -52,7 +52,7 @@ class ColSlotContext {
   ColSlotContext() {}
 
   ColSlotContext(const std::vector<Analyzer::Expr*>& col_expr_list,
-                 const std::vector<ssize_t>& col_exprs_to_not_project);
+                 const std::vector<int64_t>& col_exprs_to_not_project);
 
 #ifdef MAPD_EDITION_EE
   ColSlotContext(const TColSlotContext& thrift_col_slot_context);

@@ -66,7 +66,12 @@ void end_renderdoc_vulkan_capture() {
 
 static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_REPORT_EXTENSION_NAME};
 #if USE_VALIDATION_LAYERS
+// @TODO(se) REMOVE AFTER VERSION TRANSITION
+#if VK_HEADER_VERSION >= 148
+static const CStrVector g_validation_layers = {"VK_LAYER_KHRONOS_validation"};
+#else
 static const CStrVector g_validation_layers = {"VK_LAYER_LUNARG_standard_validation"};
+#endif
 #endif
 
 static const CStrVector g_required_device_extensions = {

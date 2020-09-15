@@ -49,8 +49,13 @@ std::string to_string(const SPIRType& type) {
       return "SampledImage";
     case spt::Sampler:
       return "Sampler";
-    case spt::AccelerationStructureNV:
-      return "AccelerationStructureNV";
+// @TODO(se) REMOVE AFTER VERSION TRANSITION
+#if SPV_VERSION >= 0x10500
+    case spt::AccelerationStructure:
+      return "AccelerationStructure";
+    case spt::RayQuery:
+      return "RayQuery";
+#endif
 
     // spirv-cross internal
     case spt::ControlPointArray:

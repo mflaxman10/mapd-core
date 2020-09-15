@@ -87,7 +87,6 @@ void GlslangIncluder::releaseInclude(glslang::TShader::Includer::IncludeResult* 
 //
 // DefaultIoMapResolver
 //
-#if GLSLANG_MINOR_VERSION > 11
 
 class DefaultIoMapResolver : public glslang::TIoMapResolver {
  public:
@@ -175,110 +174,6 @@ class DefaultIoMapResolver : public glslang::TIoMapResolver {
  private:
   bool use_vulkan_rules_;
 };
-
-#else
-
-class DefaultIoMapResolver : public glslang::TIoMapResolver {
- public:
-  explicit DefaultIoMapResolver(bool use_vulkan_rules)
-      : use_vulkan_rules_(use_vulkan_rules) {}
-  DefaultIoMapResolver() = delete;
-  ~DefaultIoMapResolver() override = default;
-
-  bool validateBinding(EShLanguage stage,
-                       const char* name,
-                       const glslang::TType& type,
-                       bool is_live) override {
-    return true;
-  }
-
-  int resolveBinding(EShLanguage stage,
-                     const char* name,
-                     const glslang::TType& type,
-                     bool is_live) override {
-    if (!type.getQualifier().hasBinding()) {
-      return ShaderRedecorator::kUninitializedDecoration;
-    }
-    return -1;
-  }
-
-  int resolveSet(EShLanguage stage,
-                 const char* name,
-                 const glslang::TType& type,
-                 bool is_live) override {
-    if (use_vulkan_rules_) {
-      if (!type.getQualifier().hasSet()) {
-        return ShaderRedecorator::kUninitializedDecoration;
-      }
-    }
-    return -1;
-  }
-
-  int resolveUniformLocation(EShLanguage stage,
-                             const char* name,
-                             const glslang::TType& type,
-                             bool is_live) override {
-    // we have no regular (non-opaque) uniforms
-    // opaque uniforms (samplers, images) have binding, not location
-    return -1;
-  }
-
-  bool validateInOut(EShLanguage stage,
-                     const char* name,
-                     const glslang::TType& type,
-                     bool is_live) override {
-    return true;
-  }
-
-  int resolveInOutLocation(EShLanguage stage,
-                           const char* name,
-                           const glslang::TType& type,
-                           bool is_live) override {
-    // assign only non-built-in vertex shader pipeline inputs
-    if (!type.getQualifier().hasLocation()) {
-      if (stage == EShLangVertex && type.getQualifier().isPipeInput() && name &&
-          std::string(name).substr(0, 3) != "gl_") {
-        return ShaderRedecorator::kUninitializedDecoration;
-      }
-    }
-    return -1;
-  }
-
-  int resolveInOutComponent(EShLanguage stage,
-                            const char* name,
-                            const glslang::TType& type,
-                            bool is_live) override {
-    // do not assign
-    return -1;
-  }
-
-  int resolveInOutIndex(EShLanguage stage,
-                        const char* name,
-                        const glslang::TType& type,
-                        bool is_live) override {
-    // do not assign
-    return -1;
-  }
-
-  // all the rest, do nothing
-  void notifyBinding(EShLanguage stage,
-                     const char* name,
-                     const glslang::TType& type,
-                     bool is_live) override {}
-  void notifyInOut(EShLanguage stage,
-                   const char* name,
-                   const glslang::TType& type,
-                   bool is_live) override {}
-  void endNotifications(EShLanguage stage) override {}
-  void beginNotifications(EShLanguage stage) override {}
-  void beginResolve(EShLanguage stage) override {}
-  void endResolve(EShLanguage stage) override {}
-
- private:
-  bool use_vulkan_rules_;
-};
-
-#endif
 
 //
 // GlslangWrapper

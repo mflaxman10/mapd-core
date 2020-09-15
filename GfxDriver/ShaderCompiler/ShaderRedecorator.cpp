@@ -148,24 +148,13 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
   reflection.initialize(use_vulkan_rules_);
 
   // helper lambdas
-  auto validate_decoration_placeholder = [&compiler](
-                                             uint32_t id,
-                                             const LocalResourceType local_resource_type,
-                                             std::string_view name,
-                                             const spv::Decoration decoration) {
+  auto check_has_decoration = [&compiler](uint32_t id,
+                                          const LocalResourceType local_resource_type,
+                                          std::string_view name,
+                                          const spv::Decoration decoration) {
     CHECK(compiler.has_decoration(id, decoration))
         << "    " << local_resource_type_to_string(local_resource_type) << " '" << name
         << "' has no existing " << decoration_to_string(decoration) << " decoration!";
-    auto const& existing_decoration = compiler.get_decoration(id, decoration);
-    // tolerate an existing Set decoration of 0
-    if (decoration == spv::Decoration::DecorationDescriptorSet &&
-        existing_decoration == 0U) {
-      return;
-    }
-    CHECK(existing_decoration == kUninitializedDecoration)
-        << "    " << local_resource_type_to_string(local_resource_type) << " '" << name
-        << "' has invalid existing " << decoration_to_string(decoration)
-        << " decoration (" << existing_decoration << ")";
   };
   auto update_decoration = [&compiler, &spirv](
                                uint32_t id,
@@ -192,10 +181,10 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
       LOG_IF(INFO, DEBUG_LOG_REFLECTION)
           << "  " << resources.stage_inputs.size() << " Vertex Inputs";
       for (auto& input : resources.stage_inputs) {
-        validate_decoration_placeholder(input.id,
-                                        LocalResourceType::kVertexAttr,
-                                        input.name,
-                                        spv::DecorationLocation);
+        check_has_decoration(input.id,
+                             LocalResourceType::kVertexAttr,
+                             input.name,
+                             spv::DecorationLocation);
 
         // how many locations?
         uint32_t num_locations = get_resource_count(input.type_id);
@@ -237,10 +226,10 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
     for (auto& buffer : buffers) {
       // validate set (Vulkan only) and binding
       if (use_vulkan_rules_) {
-        validate_decoration_placeholder(
+        check_has_decoration(
             buffer.id, local_resource_type, buffer.name, spv::DecorationDescriptorSet);
       }
-      validate_decoration_placeholder(
+      check_has_decoration(
           buffer.id, local_resource_type, buffer.name, spv::DecorationBinding);
 
       // how many bindings?
@@ -365,12 +354,12 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
           LocalResourceType local_resource_type) {
         for (auto& resource : resources) {
           if (use_vulkan_rules_) {
-            validate_decoration_placeholder(resource.id,
-                                            local_resource_type,
-                                            resource.name,
-                                            spv::DecorationDescriptorSet);
+            check_has_decoration(resource.id,
+                                 local_resource_type,
+                                 resource.name,
+                                 spv::DecorationDescriptorSet);
           }
-          validate_decoration_placeholder(
+          check_has_decoration(
               resource.id, local_resource_type, resource.name, spv::DecorationBinding);
 
           // how many bindings?

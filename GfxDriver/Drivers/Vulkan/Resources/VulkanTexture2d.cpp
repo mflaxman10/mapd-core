@@ -82,7 +82,7 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
   // allocate memory
   result = vk_device.getMemoryManager().alloc(vk_memory_requirements_,
                                               VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                                              true,  // enable export
+                                              false,  // no export
                                               &vk_device_memory_);
   CHECK_VKRESULT(result, "allocating image memory");
 

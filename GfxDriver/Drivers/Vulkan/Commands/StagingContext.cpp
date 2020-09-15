@@ -107,7 +107,7 @@ void StagingContext::getPixelsFromTexture2d(const VulkanTexture2d& texture,
   result = device_context_.getMemoryManager().alloc(
       mem_requirements,
       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-      false,  // enable export
+      false,  // no export
       &vk_device_memory);
   CHECK_VKRESULT(result, "allocating image memory");
 

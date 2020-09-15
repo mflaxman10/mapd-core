@@ -150,7 +150,7 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
         col_ranges, string_dictionary_generations, table_generations);
   }
   const auto subqueries = ra_executor_->getSubqueries();
-  CHECK_LT(subqueries.size(), std::numeric_limits<int32_t>::max());
+  CHECK_LT(static_cast<int32_t>(subqueries.size()), std::numeric_limits<int32_t>::max());
   if (crt_subquery_idx_ < static_cast<int32_t>(subqueries.size())) {
     // TODO(adb): extend the multi-step framework to subqueries
     const auto subquery_seq =
@@ -187,7 +187,7 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   } else {
     const auto next_step_id = ed_seq_.nextStepId(/*after_broadcast=*/true);
     CHECK(next_step_id);
-    for (auto i = crt_query_step_idx_; i < *next_step_id - 1; ++i) {
+    for (auto i = crt_query_step_idx_; i < static_cast<int32_t>(*next_step_id) - 1; ++i) {
       ed_seq_.next();
       ++crt_query_step_idx_;
     }

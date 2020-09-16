@@ -1,6 +1,8 @@
-add_library(RestServer RestServer.cpp RestServer.h)
-set(AUTH_LIBRARIES RestServer)
-target_link_libraries(RestServer cpr ${LibAwsS3_SUPPORT_LIBRARIES})
+if (NOT MSVC)
+  add_library(RestServer RestServer.cpp RestServer.h)
+  set(AUTH_LIBRARIES RestServer)
+  target_link_libraries(RestServer cpr ${LibAwsS3_SUPPORT_LIBRARIES})
+endif()
 
 add_library(PkiServer PkiServer.cpp PkiServer.h)
 target_link_libraries(PkiServer ${OPENSSL_LIBRARIES})

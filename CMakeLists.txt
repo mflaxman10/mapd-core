@@ -555,7 +555,7 @@ endif()
 
 add_subdirectory(SqliteConnector)
 
-if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND NOT MSVC)
   set(BUILD_CPR_TESTS OFF CACHE BOOL "Don't build cpr tests")
   find_package(CURL REQUIRED QUIET)
   if(CURL_FOUND)

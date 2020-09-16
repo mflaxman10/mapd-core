@@ -189,6 +189,7 @@ std::string to_string(const BufferType value);
 
 uint32_t pixelFormatDataSize(const PixelFormat pixelFormat);
 bool is_color_pixel_format(const PixelFormat pixel_format);
+bool is_blendable_pixel_format(PixelFormat pixel_format);
 BufferAttrType getFloatEquivalentType(const BufferAttrType intype);
 
 /**

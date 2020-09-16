@@ -20,6 +20,8 @@ class VulkanRenderPass : public RenderPass {
 
   uint32_t getNumSubpasses() const override { return num_subpasses_; }
   uint32_t getSubpassColorAttachmentCount(uint32_t subpass_index) const;
+  bool subpassColorAttachmentIsBlendable(uint32_t subpass_index,
+                                         uint32_t color_attachment_index) const;
 
   ResourceHandle getResourceHandle() const override {
     return reinterpret_cast<ResourceHandle>(vk_render_pass_);
@@ -29,6 +31,7 @@ class VulkanRenderPass : public RenderPass {
   VkRenderPass vk_render_pass_;
   uint32_t num_subpasses_;
   std::vector<uint32_t> subpass_color_attachment_counts_;
+  std::vector<std::vector<bool>> subpass_color_attachments_blendable_;
   std::vector<VkClearValue> vk_clear_values_;
 
   void makeEmpty() override;

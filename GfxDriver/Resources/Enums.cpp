@@ -386,6 +386,26 @@ bool is_color_pixel_format(const PixelFormat value) {
   return false;
 }
 
+bool is_blendable_pixel_format(PixelFormat pixel_format) {
+  switch (pixel_format) {
+    case PixelFormat::kR8:
+    case PixelFormat::kRG8:
+    case PixelFormat::kRGBA8:
+      return true;
+    case PixelFormat::kR32UI:
+    case PixelFormat::kR32I:
+    case PixelFormat::kDepth24:
+    case PixelFormat::kDepth32F:
+    case PixelFormat::kDepth24Stencil8:
+    case PixelFormat::kDepth32FStencil8:
+      return false;
+    case PixelFormat::kCOUNT:
+      CHECK(false);
+  }
+  UNREACHABLE();
+  return false;
+}
+
 BufferAttrType getFloatEquivalentType(const BufferAttrType intype) {
   switch (intype) {
     case BufferAttrType::kInt:

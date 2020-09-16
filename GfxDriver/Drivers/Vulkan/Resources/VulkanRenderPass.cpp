@@ -55,6 +55,7 @@ VulkanRenderPass::VulkanRenderPass(
                   ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
                   : VK_ATTACHMENT_LOAD_OP_LOAD;
   }
+  std::vector<bool> all_color_attachments_blendable;
   for (auto const& item : layout.attachments) {
     auto attachment_index = layout.getIndex(item.bind_point);
     VkAttachmentDescription vk_desc = {};
@@ -70,6 +71,7 @@ VulkanRenderPass::VulkanRenderPass(
       ref.attachment = attachment_index;
       ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
       vk_color_refs.push_back(ref);
+      all_color_attachments_blendable.push_back(is_blendable_pixel_format(item.format));
     } else {
       CHECK_EQ(have_depth_stencil, false)
           << "Only one depth / stencil attachment supported";
@@ -97,6 +99,7 @@ VulkanRenderPass::VulkanRenderPass(
   vk_subpass_descs.reserve(num_subpasses);
   std::vector<SubpassData> subpass_data(num_subpasses);
   subpass_color_attachment_counts_.reserve(num_subpasses);
+  subpass_color_attachments_blendable_.reserve(num_subpasses);
 
   if (subpass_descriptors.empty()) {
     // No subpass specified so use all attachments for required subpass 0
@@ -108,6 +111,7 @@ VulkanRenderPass::VulkanRenderPass(
       desc.pDepthStencilAttachment = &vk_depth_stencil_ref;
     }
     vk_subpass_descs.push_back(desc);
+    subpass_color_attachments_blendable_.push_back(all_color_attachments_blendable);
   } else {
     // Iterate subpasses building SubpassData to hold temp vectors
     // and create VkSubpassDescriptions
@@ -118,6 +122,7 @@ VulkanRenderPass::VulkanRenderPass(
       // unused attachments set needed to populate pPreserveAttachments
       auto unused_attachments = attachment_id_set;
       uint32_t color_attachment_count = 0;
+      std::vector<bool> color_attachments_blendable;
       for (auto const& attachment : subpass.attachments) {
         auto attachment_index = layout.getIndex(attachment);
         if (AttachmentManager::isColorAttachment(attachment)) {
@@ -126,12 +131,22 @@ VulkanRenderPass::VulkanRenderPass(
           ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
           data.color_attachments.push_back(ref);
           color_attachment_count++;
+          bool is_blendable = false;
+          for (auto const& item : layout.attachments) {
+            if (attachment_index == layout.getIndex(item.bind_point)) {
+              is_blendable = is_blendable_pixel_format(item.format);
+              break;
+            }
+          }
+          color_attachments_blendable.resize(attachment_index + 1);
+          color_attachments_blendable[attachment_index] = is_blendable;
         } else {
           data.depth_stencil_attachment = vk_depth_stencil_ref;
         }
         unused_attachments.erase(attachment_index);
       }
       subpass_color_attachment_counts_.push_back(color_attachment_count);
+      subpass_color_attachments_blendable_.push_back(color_attachments_blendable);
 
       // Input attachments
       for (auto const& input_attachment : subpass_descriptors[i].input_attachments) {
@@ -216,6 +231,15 @@ VulkanRenderPass::~VulkanRenderPass() {
 uint32_t VulkanRenderPass::getSubpassColorAttachmentCount(uint32_t subpass_index) const {
   CHECK_LT(subpass_index, subpass_color_attachment_counts_.size());
   return subpass_color_attachment_counts_[subpass_index];
+}
+
+bool VulkanRenderPass::subpassColorAttachmentIsBlendable(
+    uint32_t subpass_index,
+    uint32_t color_attachment_index) const {
+  CHECK_LT(subpass_index, subpass_color_attachments_blendable_.size());
+  CHECK_LT(color_attachment_index,
+           subpass_color_attachments_blendable_[subpass_index].size());
+  return subpass_color_attachments_blendable_[subpass_index][color_attachment_index];
 }
 
 void VulkanRenderPass::cleanupResourceBase() {

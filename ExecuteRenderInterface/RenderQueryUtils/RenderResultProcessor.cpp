@@ -2,6 +2,7 @@
 
 #include <numeric>
 
+#include "Geospatial/Transforms.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/Execute.h"
@@ -10,7 +11,6 @@
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
-#include "Shared/geosupport.h"
 #include "Shared/scope.h"
 #include "Shared/thread_count.h"
 #include "Utils/ChunkAccessorTable.h"

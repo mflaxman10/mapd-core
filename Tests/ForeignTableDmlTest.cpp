@@ -29,7 +29,7 @@
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Shared/ee/Encryption.h"
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-#include "Shared/geo_types.h"
+#include "Geospatial/Types.h"
 #include "TestHelpers.h"
 
 #ifndef BASE_PATH

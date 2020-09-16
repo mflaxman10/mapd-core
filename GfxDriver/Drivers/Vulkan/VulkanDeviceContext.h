@@ -27,6 +27,7 @@ class VulkanDeviceContext : public DeviceContext {
 
   const DeviceId getGpuId() const final { return gpu_id_; }
   const omnisci::UUID& getGpuUUID() const final { return physical_device_.getUUID(); }
+  DeviceVendor getVendor() const final { return physical_device_.getVendor(); }
   const DeviceLimits& getLimits() const final { return limits_; }
   const bool isPixelFormatSupported(PixelFormat pixel_format) const final;
 

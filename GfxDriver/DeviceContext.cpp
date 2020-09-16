@@ -104,4 +104,8 @@ const bool DeviceContext::queryDriverCapability(const DriverCapability flag) con
   return driver_.queryCapability(flag);
 }
 
+DriverType DeviceContext::getDriverType() const {
+  return driver_.getDriverType();
+}
+
 }  // namespace gfx

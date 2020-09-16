@@ -15,7 +15,7 @@
 #ifdef HAVE_CUDA
 #include "DataMgr/Allocators/ThrustAllocator.h"
 #include "DataMgr/DataMgr.h"
-#include "QueryRenderer/Utils/CudaUtils.h"
+#include "GfxInterop/Utils/CudaErrorCheck.h"
 #endif  // HAVE_CUDA
 
 using ::GfxDriver::BufferAttrType;

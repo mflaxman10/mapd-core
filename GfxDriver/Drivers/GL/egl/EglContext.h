@@ -16,6 +16,7 @@ class EglContext : public OpenGLContext {
   // from DeviceContext
   const omnisci::UUID& getGpuUUID() const final { return device_info_.uuid; }
   const DeviceId getGpuId() const final { return device_info_.cuda_handle; }
+  DeviceVendor getVendor() const final { return device_info_.device_vendor; }
   const DeviceLimits& getLimits() const final { return device_info_.limits; }
   const bool isPixelFormatSupported(PixelFormat pixel_format) const final { return true; }
 

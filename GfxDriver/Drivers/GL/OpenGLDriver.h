@@ -23,6 +23,7 @@ class OpenGLDriver : public BaseDriver {
 
   // from BaseDriver
   std::string_view getName() const final { return "OpenGL"; }
+  DriverType getDriverType() const final { return DriverType::kOpenGL; }
 
   uint32_t getNumGpus() const final;
   bool queryCapability(const DriverCapability cap) const final;
@@ -32,8 +33,7 @@ class OpenGLDriver : public BaseDriver {
   std::vector<omnisci::UUID> getUUIDs() const override;
 
   DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
-                                                 const DeviceId gpu_id,
-                                                 const BaseDriver& driver) final;
+                                                 const DeviceId gpu_id) final;
 
   std::string_view getShaderExtensionStr() const override;
 

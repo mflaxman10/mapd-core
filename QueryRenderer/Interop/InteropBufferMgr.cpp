@@ -5,9 +5,9 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/LayoutBuffer.h"
+#include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
-#include "QueryRenderer/Utils/CudaUtils.h"
 #include "Shared/scope.h"
 
 namespace QueryRenderer {

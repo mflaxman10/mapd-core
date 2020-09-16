@@ -60,6 +60,8 @@ class DeviceContext : boost::noncopyable {
 
   // System accessors
   const bool queryDriverCapability(const DriverCapability flag) const;
+  DriverType getDriverType() const;
+  virtual DeviceVendor getVendor() const = 0;
 
   // Device Limits
   virtual const DeviceLimits& getLimits() const = 0;

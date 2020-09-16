@@ -32,7 +32,7 @@ class DriverInstance : boost::noncopyable {
  public:
   explicit DriverInstance(DriverType type, const GfxContext& gfx_context);
   DriverInstance() = delete;
-  ~DriverInstance();
+  ~DriverInstance() = default;
 
   uint32_t getNumGpus() const;
 
@@ -59,7 +59,6 @@ class DriverInstance : boost::noncopyable {
   static const std::thread::id main_thread_id_;
 
   BaseDriverUqPtr driver_;
-  DriverType driver_type_;
   const GfxContext& gfx_context_;
   omnisci::DeviceGroup device_group_;
 };
@@ -79,6 +78,7 @@ class BaseDriver : boost::noncopyable {
    * If you can't make it const, it probably shouldn't be here!
    * */
   virtual std::string_view getName() const = 0;
+  virtual DriverType getDriverType() const = 0;
 
   virtual bool queryCapability(const DriverCapability capability) const = 0;
   virtual uint32_t getNumGpus() const = 0;
@@ -87,8 +87,7 @@ class BaseDriver : boost::noncopyable {
   virtual std::vector<omnisci::UUID> getUUIDs() const = 0;
 
   virtual DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
-                                                         const DeviceId gpu_id,
-                                                         const BaseDriver& driver) = 0;
+                                                         const DeviceId gpu_id) = 0;
 
   virtual std::string_view getShaderExtensionStr() const = 0;
 

@@ -3,8 +3,8 @@
 
 #include <GfxDriver/Resources/Types.h>
 #include "../../../Utils/AnyDataType.h"
-#include "../../../Utils/CudaUtils.h"
 #include "../Types.h"
+#include "GfxInterop/Utils/CudaErrorCheck.h"
 
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
 

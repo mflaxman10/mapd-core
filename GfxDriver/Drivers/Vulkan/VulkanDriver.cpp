@@ -44,8 +44,7 @@ bool VulkanDriver::queryCapability(const DriverCapability capability) const {
 
 // From BaseDriver
 DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(const omnisci::UUID& uuid,
-                                                             const DeviceId gpu_id,
-                                                             const BaseDriver& driver) {
+                                                             const DeviceId gpu_id) {
   return platform_->createDeviceContext(uuid, gpu_id);
 }
 

@@ -1,7 +1,7 @@
 #pragma once
 
+#include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryRenderer/Rendering/GL/GLTextureTransferContext.h"
-#include "QueryRenderer/Utils/CudaUtils.h"
 
 #if CUDA_VERSION < 10010
 using namespace gl;  // note, we need to do this before importing from cudaGL.h

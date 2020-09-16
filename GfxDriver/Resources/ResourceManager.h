@@ -25,6 +25,7 @@ class ResourceManager {
 
   ResourceManager() = delete;
 
+  const DeviceContext& getDeviceContext() const { return device_ctx_; }
   const ShaderManager& getShaderManager() const { return shader_mgr_; }
 
   //

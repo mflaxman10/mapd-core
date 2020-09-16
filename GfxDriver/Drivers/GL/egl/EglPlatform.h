@@ -29,6 +29,7 @@ struct EglDeviceInfo {
   EGLSurface surface = EGL_NO_SURFACE;
   EGLContext context = EGL_NO_CONTEXT;
   DeviceLimits limits;
+  DeviceVendor device_vendor;
 };
 
 // Return true if external memory extension is available allowing UUID support

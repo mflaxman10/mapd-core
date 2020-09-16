@@ -228,7 +228,7 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
 
  private:
   QueryDataLayoutShPtr queryDataLayoutPtr;
-  InteropBufferHandle cudaHandle;
+  InteropMappedBufferDescriptor cudaHandle;
   const int seedDiff;
   int runtimeSeedToUse;
 };

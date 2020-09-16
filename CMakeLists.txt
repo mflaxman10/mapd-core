@@ -601,11 +601,12 @@ if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
 
     add_definitions("-DHAVE_RENDERING")
     add_subdirectory(GfxDriver)
+    add_subdirectory(GfxInterop)
     add_subdirectory(QueryRenderer)
     add_subdirectory(ExecuteRenderInterface)
 
     include_directories(${GFXDRIVER_INCLUDE_DIRS})
-    set(MAPD_RENDERING_LIBRARIES ExecuteRenderInterface QueryRenderer GfxDriver)
+    set(MAPD_RENDERING_LIBRARIES ExecuteRenderInterface QueryRenderer GfxInterop GfxDriver)
 
     set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-render")
   endif()

@@ -19,7 +19,7 @@ namespace gfx {
 const std::thread::id DriverInstance::main_thread_id_ = std::this_thread::get_id();
 
 DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
-    : driver_{nullptr}, driver_type_{type}, gfx_context_{gfx_context} {
+    : driver_{nullptr}, gfx_context_{gfx_context} {
   if (std::this_thread::get_id() != main_thread_id_) {
     THROW_RUNTIME_EX("A GLDevice instance can only be created on the main thread");
   }
@@ -40,10 +40,10 @@ DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
       THROW_RUNTIME_EX("Vulkan is not supported in this build");
 #endif
       break;
-    default:
-      THROW_RUNTIME_EX("Unknown GfxDriver type " +
-                       std::to_string(static_cast<int>(type)));
   }
+  CHECK(driver_ != nullptr);
+
+  CHECK_EQ(static_cast<int>(driver_->getDriverType()), static_cast<int>(type));
   LOG(INFO) << "Using GfxDriver: " << driver_->getName();
 
   auto uuids = driver_->getUUIDs();
@@ -52,24 +52,19 @@ DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
   }
 }
 
-DriverInstance::~DriverInstance() {}
-
 bool DriverInstance::queryCapability(DriverCapability capability) const {
-  CHECK(driver_ != nullptr);
   return driver_->queryCapability(capability);
 }
 
 std::string_view DriverInstance::getName() const {
-  CHECK(driver_ != nullptr);
   return driver_->getName();
 }
 
 DriverType DriverInstance::getType() const {
-  return driver_type_;
+  return driver_->getDriverType();
 }
 
 uint32_t DriverInstance::getNumGpus() const {
-  CHECK(driver_ != nullptr);
   return driver_->getNumGpus();
 }
 
@@ -78,20 +73,17 @@ const omnisci::DeviceGroup& DriverInstance::getDeviceGroup() const {
 }
 
 std::vector<omnisci::UUID> DriverInstance::getUUIDs() const {
-  CHECK(driver_ != nullptr);
   return driver_->getUUIDs();
 }
 
 void DriverInstance::initShaderManager(ShaderManager& shader_mgr) const {
-  bool use_vulkan_rules = driver_type_ == DriverType::kVulkan;
+  bool use_vulkan_rules = getType() == DriverType::kVulkan;
   shader_mgr.init(driver_->getShaderExtensionStr(), use_vulkan_rules);
 }
 
 DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid,
                                                        const DeviceId gpu_id) const {
-  CHECK(driver_ != nullptr);
-
-  auto device_context = driver_->createDeviceContextInternal(uuid, gpu_id, *driver_);
+  auto device_context = driver_->createDeviceContextInternal(uuid, gpu_id);
 
   RUNTIME_EX_ASSERT(device_context != nullptr,
                     "Failed to create DeviceContext for gpu " + std::to_string(gpu_id) +

@@ -1,28 +1,23 @@
 #pragma once
 
-#include <cstdint>
+#include "GfxInterop/InteropMappedBufferDescriptor.h"
 
 namespace QueryRenderer {
 
-struct InteropBufferHandle {
-  // TODO(croot): consider using std::byte* here when we move to CUDA 11, which has c++17
-  // support. See: https://omnisci.atlassian.net/browse/BE-5248
-  int8_t* handle = nullptr;
-  uint64_t num_bytes = 0;
-};
+using gfx::InteropMappedBufferDescriptor;
 
 struct PolyInteropBufferHandles {
-  InteropBufferHandle vbo_handle;
-  InteropBufferHandle line_indirect_vbo_handle;
-  InteropBufferHandle poly_indirect_vbo_handle;
-  InteropBufferHandle bounds_indirect_vbo_handle;
-  InteropBufferHandle ssbo_handle;
+  InteropMappedBufferDescriptor vbo_handle;
+  InteropMappedBufferDescriptor line_indirect_vbo_handle;
+  InteropMappedBufferDescriptor poly_indirect_vbo_handle;
+  InteropMappedBufferDescriptor bounds_indirect_vbo_handle;
+  InteropMappedBufferDescriptor ssbo_handle;
 };
 
 struct LineInteropBufferHandles {
-  InteropBufferHandle vbo_handle;
-  InteropBufferHandle line_indirect_vbo_handle;
-  InteropBufferHandle ssbo_handle;
+  InteropMappedBufferDescriptor vbo_handle;
+  InteropMappedBufferDescriptor line_indirect_vbo_handle;
+  InteropMappedBufferDescriptor ssbo_handle;
 };
 
 }  // namespace QueryRenderer

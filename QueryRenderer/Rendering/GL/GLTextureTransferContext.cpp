@@ -1,8 +1,8 @@
 #include "QueryRenderer/Rendering/GL/GLTextureTransferContext.h"
 
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryRenderer/Rendering/GL/GLTransferContextCudaUtils.h"
-#include "QueryRenderer/Utils/CudaUtils.h"
 #include "Shared/scope.h"
 
 #if CUDA_VERSION < 10010

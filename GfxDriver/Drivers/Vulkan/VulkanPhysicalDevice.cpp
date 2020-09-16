@@ -7,9 +7,24 @@
 
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
-#include "GfxDriver/Types.h"
 
 namespace gfx {
+
+namespace {
+
+// this must align with the VkPhyicalDeviceType enum:
+// https://www.khronos.org/registry/vulkan/specs/1.2-extensions/man/html/VkPhysicalDeviceType.html
+static std::array<std::string_view, 5> g_device_type_to_string = {"Other",
+                                                                  "Integrated GPU",
+                                                                  "Discrete GPU",
+                                                                  "Virtual GPU",
+                                                                  "CPU"};
+
+#define VENDOR_ID_AMD 0x1002
+#define VENDOR_ID_NVIDIA 0x10DE
+#define VENDOR_ID_INTEL 0x8086
+
+}  // namespace
 
 VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     : vk_physical_device_(device)
@@ -26,6 +41,22 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
                     VK_VERSION_MINOR(properties_.base.apiVersion) > 0);
 
   RUNTIME_EX_ASSERT(is_vk_1_1, "Vulkan version 1.1 or greater is required");
+
+  // extract the vendor
+  switch (properties_.base.vendorID) {
+    case VENDOR_ID_NVIDIA:
+      properties_.vendor = DeviceVendor::kNvidia;
+      break;
+    case VENDOR_ID_INTEL:
+      properties_.vendor = DeviceVendor::kIntel;
+      break;
+    case VENDOR_ID_AMD:
+      properties_.vendor = DeviceVendor::kAMD;
+      break;
+    default:
+      properties_.vendor = DeviceVendor::kOther;
+      break;
+  }
 
   // query general properties
   // 1.1 or VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME
@@ -230,20 +261,10 @@ static void logMemoryHeapProperties(const VkPhysicalDeviceMemoryProperties& mem_
   }
 }
 
-static std::vector<std::string> g_device_type_to_string = {"Other",
-                                                           "Integrated GPU",
-                                                           "Discrete GPU",
-                                                           "Virtual GPU",
-                                                           "CPU"};
-
-#define VENDOR_ID_AMD 0x1002
-#define VENDOR_ID_NVIDIA 0x10DE
-#define VENDOR_ID_INTEL 0x8086
-
 void VulkanPhysicalDevice::logInfo(bool do_log_queue_families,
                                    bool do_log_memory_props) const {
   VLOG(1) << "Found Vulkan device: " << properties_.base.deviceName;
-  VLOG(1) << " Type: " << g_device_type_to_string[properties_.base.deviceType].c_str();
+  VLOG(1) << " Type: " << g_device_type_to_string[properties_.base.deviceType];
 
   VLOG(1) << " API version: " << VK_VERSION_MAJOR(properties_.base.apiVersion) << "."
           << VK_VERSION_MINOR(properties_.base.apiVersion) << "."

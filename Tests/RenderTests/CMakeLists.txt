@@ -10,6 +10,9 @@ add_executable(GfxDriverTest
   GfxDriver/GfxRenderTest.cpp
   Utils/ImageUtils.cpp)
 
+add_executable(GfxInteropTest
+  GfxInterop/GfxInteropTest.cpp)
+
 add_executable(QueryRendererTest
   QueryRenderer/QueryRendererTest.cpp
   Utils/ImageUtils.cpp)
@@ -19,10 +22,17 @@ add_compile_definitions(RENDER_TESTS_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(GfxDriverTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
+target_include_directories(GfxInteropTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 
 target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared ShaderTemplates)
 target_link_libraries(GfxDriverTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
+
+set(GFX_INTEROP_TEST_LIBS gtest GfxDriver GfxInterop Shared)
+if (ENABLE_CUDA)
+  list(APPEND GFX_INTEROP_TEST_LIBS ${CUDA_LIBRARIES})
+endif()
+target_link_libraries(GfxInteropTest ${GFX_INTEROP_TEST_LIBS} ${CMAKE_DL_LIBS})
 
 set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES})
 target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})
@@ -30,11 +40,13 @@ target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})
 set(TEST_ARGS "--gtest_output=xml:../../")
 add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})
 add_test(GfxDriverTest GfxDriverTest ${TEST_ARGS})
+add_test(GfxInteropTest GfxInteropTest ${TEST_ARGS})
 add_test(QueryRendererTest QueryRendererTest ${TEST_ARGS})
 
 set(RENDER_SANITY_TESTS
   ShaderCompilerTest
   GfxDriverTest
+  GfxInteropTest
   QueryRendererTest
 )
 
@@ -62,6 +74,11 @@ add_custom_target(gfx_driver_tests
     COMMAND ${TEST_COMMAND} --tests-regex "\"(GfxDriverTest)\""
     DEPENDS GfxDriverTest
     USES_TERMINAL)
+
+add_custom_target(gfx_interop_tests
+  COMMAND ${TEST_COMMAND} --tests-regex "\"(GfxInteropTest)\""
+  DEPENDS GfxInteropTest
+  USES_TERMINAL)
 
 # Symlink to build/QueryEngine to enable locating runtime files for native codegen and cuda (.bc and .fatbin)
 add_custom_target(symlink_query_engine_target

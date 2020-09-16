@@ -1,14 +1,12 @@
 #pragma once
 
-#ifdef HAVE_CUDA
-#include <cuda.h>
-#endif  // HAVE_CUDA
-
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
+#include "GfxInterop/InteropMappableBuffer.h"
+#include "GfxInterop/InteropMappedBuffer.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Types.h"
@@ -74,26 +72,16 @@ class QueryBuffer {
   const gfx::BufferWrapper* getBufferWrapper() const;
   gfx::BufferWrapper* getBufferWrapper();
 
-  InteropBufferHandle getHandleForInteropUse(const bool use_all_allocated_bytes = false);
+  gfx::InteropMappedBufferDescriptor getHandleForInteropUse();
   void releaseHandleForRenderUse();
   void updateMappedBytesUsedPostQuery(const uint64_t num_used_bytes);
 
-  operator std::string() const;
-
- protected:
-  gfx::ResourceManager& resource_mgr_;
-  gfx::resource_ptr<gfx::BufferWrapper> buffer_resource_;
-
  private:
-  InteropBufferHandle mapped_buffer_handle_;
-  uint64_t mapped_used_byte_size_;
+  gfx::ResourceManager& resource_mgr_;
+  std::unique_ptr<gfx::InteropMappableBuffer> mappable_buffer_;
+  std::unique_ptr<gfx::InteropMappedBuffer> mapped_buffer_;
 
-#ifdef HAVE_CUDA
-  CUcontext cuda_resource_ctx_;
-  CUgraphicsResource cuda_gfx_resource_;
-  void initCudaGraphicsResource();
-  void removeCudaGraphicsResource();
-#endif  // HAVE_CUDA
+  uint64_t mapped_used_byte_size_;
 };
 
 class QueryLayoutBuffer {
@@ -113,7 +101,7 @@ class QueryLayoutBuffer {
   uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
   uint64_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
 
-  InteropBufferHandle getHandleForInteropUse(const bool use_all_allocated_bytes = false);
+  gfx::InteropMappedBufferDescriptor getHandleForInteropUse();
   void releaseHandleForRenderUse();
   void updateMappedBytesUsedPostQuery(const uint64_t num_used_bytes);
   void rebuild(const uint64_t num_bytes);
@@ -161,8 +149,6 @@ class QueryLayoutBuffer {
         static_cast<gfx::LayoutBuffer*>(src_interop_buffer_.getBufferWrapper());
     layout_buffer->createWithLayout(data, num_bytes, layout_ptr);
   }
-
-  // const gfx::LayoutBuffer* getGfxLayoutBuffer() const;
 };
 
 class QueryVertexBuffer : public QueryLayoutBuffer {

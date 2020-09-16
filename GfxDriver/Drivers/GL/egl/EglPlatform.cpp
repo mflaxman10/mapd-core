@@ -14,6 +14,36 @@
 namespace gfx {
 namespace GL {
 
+namespace {
+
+DeviceVendor get_device_vendor_from_gl_vendor_string() {
+  // NOTE: this is a temporary way to determine the vendor of the current device. We're
+  // doing it here at the GL layer since there's some documentation as to possible values
+  // for vendor strings here:
+  // https://feedback.wildfiregames.com/report/opengl/feature/GL_VENDOR This would
+  // probably be better done at the egl layer but there isn't a similar egl resource for
+  // available values for EGL_VENDOR. So we'd have to add new strings as we encounter
+  // them or just do a regex looking for the known baseline vendor names in the hope
+  // that's decent coverage. The above resource felt more official to use for now.
+  const char* vendor_str = (const char*)CHECK_GL_ERROR(gl::glGetString(gl::GL_VENDOR));
+
+  if (vendor_str) {
+    if (std::strcmp(vendor_str, "NVIDIA Corporation") == 0) {
+      return DeviceVendor::kNvidia;
+    } else if (std::strncmp(vendor_str, "Intel", 5) == 0) {
+      return DeviceVendor::kIntel;
+    } else if (std::strcmp(vendor_str, "ATI Technologies Inc.") == 0) {
+      return DeviceVendor::kAMD;
+    }
+
+    LOG(DEBUG2) << "Could not find a supported vendor with GL_VENDOR = \"" << vendor_str
+                << "\"";
+  }
+  return DeviceVendor::kOther;
+}
+
+}  // namespace
+
 //
 // EglPlatform
 //
@@ -300,6 +330,10 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
       RUNTIME_EX_ASSERT(
           info.limits.areValid(),
           "Failed to get valid Device Limits for EglDevice " + to_string(info.uuid));
+
+      // capture vendor
+      info.device_vendor = get_device_vendor_from_gl_vendor_string();
+
 #ifdef HAVE_CUDA
       // Check if the device is cuda enabled. In cases where the the
       // CUDA_VISIBLE_DEVICES environment variable has excluded a GPU:

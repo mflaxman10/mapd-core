@@ -98,9 +98,8 @@ bool OpenGLDriver::supportsSpirvExtension(const std::string& extension) const {
 }
 
 DeviceContextUqPtr OpenGLDriver::createDeviceContextInternal(const omnisci::UUID& uuid,
-                                                             const DeviceId gpu_id,
-                                                             const BaseDriver& driver) {
-  return platform_->createDeviceContext(driver, uuid, gpu_id);
+                                                             const DeviceId gpu_id) {
+  return platform_->createDeviceContext(*this, uuid, gpu_id);
 }
 
 void OpenGLDriver::initExtensionsAndCapabilities() {

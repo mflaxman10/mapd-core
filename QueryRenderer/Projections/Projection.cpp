@@ -2,10 +2,10 @@
 
 #include "GfxDriver/Math/Matrix2d.h"
 #include "GfxDriver/Pipeline/BufferLayoutManager.h"
+#include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/Projections/Mercator/MercatorPolicy.h"
 #include "QueryRenderer/Projections/Utils.h"
-#include "QueryRenderer/Utils/CudaUtils.h"
 
 #ifdef HAVE_CUDA
 #include <thrust/device_ptr.h>

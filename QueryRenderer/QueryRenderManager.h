@@ -3,6 +3,7 @@
 #include <mutex>
 
 #include "GfxDriver/GfxContext.h"
+#include "GfxInterop/InteropMappedBufferDescriptor.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
@@ -22,7 +23,6 @@ class RenderSessionMgr;
 class PolyMgr;
 class LineMgr;
 class GlobalRenderContext;
-struct InteropBufferHandle;
 
 class QueryRenderManager {
  public:
@@ -68,7 +68,7 @@ class QueryRenderManager {
   //
   // Cuda interop
   //
-  InteropBufferHandle getCudaHandle(size_t gpu_index);
+  gfx::InteropMappedBufferDescriptor getCudaHandle(size_t gpu_index);
   void setCudaHandleUsedBytes(size_t gpu_index,
                               size_t num_used_bytes,
                               const QueryDataLayoutShPtr& vert_layout);

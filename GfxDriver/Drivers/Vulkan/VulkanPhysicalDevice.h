@@ -6,6 +6,7 @@
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/Enums.h"
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
@@ -32,6 +33,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
   const VkPhysicalDevice getHandle() const { return vk_physical_device_; }
   const omnisci::UUID& getUUID() const { return uuid_; }
 
+  DeviceVendor getVendor() const { return properties_.vendor; }
   const VkPhysicalDeviceFeatures& getFeatures() const { return device_features_; }
   const VkPhysicalDeviceLimits& getLimits() const { return properties_.base.limits; }
   const QueueFamilyIndices& getQueueFamilyIndices() const {
@@ -64,6 +66,8 @@ class VulkanPhysicalDevice : boost::noncopyable {
   struct {
     // General properties and features
     VkPhysicalDeviceProperties base;
+
+    DeviceVendor vendor;
 
     // Extended properties of interest
     VkPhysicalDeviceMaintenance3Properties maintenance3;

@@ -9,7 +9,7 @@
 #include "QueryRenderer/QueryRendererContext.h"
 
 #ifdef HAVE_CUDA
-#include "../../Utils/CudaUtils.h"
+#include "GfxInterop/Utils/CudaErrorCheck.h"
 #endif  // HAVE_CUDA
 
 #include <QueryEngine/Execute.h>

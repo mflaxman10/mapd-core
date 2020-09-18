@@ -783,8 +783,10 @@ void HAHandler::sql_execute_df(TDataFrame& _return,
                                const std::string& query,
                                const TDeviceType::type device_type,
                                const int32_t device_id,
-                               const int32_t first_n) {
-  db_handler_->sql_execute_df(_return, session, query, device_type, device_id, first_n);
+                               const int32_t first_n,
+                               const TArrowTransport::type transport_method) {
+  db_handler_->sql_execute_df(
+      _return, session, query, device_type, device_id, first_n, transport_method);
 };
 
 void HAHandler::deallocate_df(const TSessionId& session,

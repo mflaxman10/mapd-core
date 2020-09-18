@@ -88,7 +88,7 @@ class Cluster : protected Etcd {
   void waitAllLeaves();
   bool checkAllLeaves();
   static std::string getHostip(const std::string& host_name);
-  static constexpr uint startup_timeout_sec = 30;
+  static constexpr uint32_t startup_timeout_sec = 30;
 
  protected:
   Cluster() {
@@ -107,7 +107,7 @@ class Cluster : protected Etcd {
   bool member_started_ = false;
 
   static Cluster* instance_;
-  static constexpr uint leaf_notify_delay = 5;  // duration in seconds
+  static constexpr uint32_t leaf_notify_delay = 5;  // duration in seconds
 };
 
 };  // namespace Distributed

@@ -1,9 +1,6 @@
 #include "QueryRenderer/Rendering/DistributedCompositor.h"
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
-#include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -20,8 +17,6 @@
 #include "Shared/measure.h"
 #include "Shared/scope.h"
 
-using namespace gl;
-
 using ::gfx::DeviceContext;
 using ::gfx::ImageUsageBits;
 using ::gfx::InterleavedBufferLayout;
@@ -29,7 +24,6 @@ using ::gfx::InterleavedBufferLayoutShPtr;
 using ::gfx::PixelFormat;
 using ::gfx::ShaderManager;
 using ::gfx::TextureSamplerState;
-using ::gfx::GL::OpenGLContext;
 
 // TODO(scb) Once we can count on glslang, use a header with defines
 // for selection and make it sharable between with the shader and standard
@@ -218,6 +212,7 @@ void DistributedCompositor::initAccumMaterialBindingCache() {
 
 void DistributedCompositor::combineAccumulationLayers(
     const DeviceContext& device_context,
+    gfx::RenderPass& render_pass,
     const std::vector<RawRenderData>::const_iterator& start_data_itr,
     const std::vector<RawRenderData>::const_iterator& end_data_itr,
     const int layer_index) {
@@ -268,7 +263,9 @@ void DistributedCompositor::combineAccumulationLayers(
     }
   }
 
-  accumulation_texture_array_->clear(PixelFormat::kR32UI, nullptr);
+  auto& cmd_list = device_context.getCommandList();
+
+  cmd_list.clearPixels(*accumulation_texture_array_);
 
   // deactivate writing to the id/depth buffers - do that by disabling hit/depth
   // on the fbo before binding
@@ -280,28 +277,25 @@ void DistributedCompositor::combineAccumulationLayers(
     framebuffer_.setDepthTest(curr_depth_test);
   };
 
-  auto* gl_context = OpenGLContext::getGLFromDevice(device_context);
-  ScopeGuard const reset_pipeline = [&] { gl_context->unbindPipeline(); };
-
   framebuffer_.setHitTest(false);
   framebuffer_.setDepthTest(false);
-  framebuffer_.bind();
 
   device_context.getCommandExecutor().setRenderArea(0, 0, width, height);
 
-  gl_context->bindPipeline(*accumulator_pipeline_);
-
   for (auto const& accum_layer_ptr : all_accum_layers) {
-    accumulator_material_->setUniformAttribute(
-        "numAccumTextures", static_cast<int32_t>(accum_layer_ptr->accum_depth));
+    cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer(), false);
+    // TODO: make numAccumTextures a push constant [BE-5366]
+    cmd_list.setIntUniformAttribute(*accumulator_material_,
+                                    "numAccumTextures",
+                                    static_cast<int32_t>(accum_layer_ptr->accum_depth));
     accumulation_copy_texture_array_->setPixels(
         width,
         height,
         accum_layer_ptr->accum_depth,
         PixelFormat::kR32UI,
         accum_layer_ptr->getUncompressedAccumData(width, height).data());
-
-    gl_context->drawFullscreenQuad();
+    cmd_list.drawFullscreen(*accumulator_pipeline_);
+    cmd_list.endRenderPass().flush();
   }
 }
 
@@ -341,8 +335,13 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
   framebuffer_.setDepthTest(do_depth_test);
   framebuffer_.bind();
 
+  auto& cmd_list = device_context.getCommandList();
+
   device_context.getCommandExecutor().setRenderArea(0, 0, width, height);
   device_context.clearAttachmentsToZero();
+
+  auto& gpu_data = ctx.getGlobalContext().getGpuData(device_context.getGpuId());
+  auto& render_pass = gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments);
 
   for (int i = pass_index_range[0]; i <= pass_index_range[1]; i++) {
     bool pass_found{false};
@@ -360,7 +359,12 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
           if (!pass_found) {
             pass_found = true;
             if (itr->second.isAccumulationLayer()) {
-              combineAccumulationLayers(device_context, leaf_itr, pixel_data.end(), i);
+              combineAccumulationLayers(
+                  device_context,
+                  gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
+                  leaf_itr,
+                  pixel_data.end(),
+                  i);
               is_accum_pass = true;
 
               auto mark_configs = ctx.getMarkConfigsForPassIndex(i);
@@ -431,10 +435,10 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
           // the actual render pass here
           //
           if (do_hit_test || !is_accum_pass) {
-            auto* gl_context = OpenGLContext::getGLFromDevice(device_context);
-            ScopeGuard const reset_pipeline = [&] { gl_context->unbindPipeline(); };
-            gl_context->bindPipeline(*compositor_pipeline_);
-            gl_context->drawFullscreenQuad();
+            // The `clear_to_zero` arg is `false` because we zero attachments above
+            cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer(), false);
+            cmd_list.drawFullscreen(*compositor_pipeline_);
+            cmd_list.endRenderPass().flush();
           }
         }
       }

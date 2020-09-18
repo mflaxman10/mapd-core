@@ -52,7 +52,8 @@ class DistributedCompositor {
   void initBaseCompositorMaterialBindingCache();
   void initAccumMaterialBindingCache();
   void combineAccumulationLayers(
-      const ::gfx::DeviceContext& device_context,
+      const gfx::DeviceContext& device_context,
+      gfx::RenderPass& render_pass,
       const std::vector<RawRenderData>::const_iterator& start_data_itr,
       const std::vector<RawRenderData>::const_iterator& end_data_itr,
       const int layer_index);

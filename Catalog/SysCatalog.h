@@ -318,6 +318,7 @@ class SysCatalog : private CommonFileOperations {
   std::unordered_map<std::string, std::vector<std::string>> getGranteesOfSharedDashboards(
       const std::vector<std::string>& dashboard_ids);
   void check_for_session_encryption(const std::string& pki_cert, std::string& session);
+  std::vector<std::shared_ptr<Catalog>> getCatalogsForAllDbs();
 
  private:
   using GranteeMap = std::map<std::string, Grantee*>;
@@ -347,9 +348,6 @@ class SysCatalog : private CommonFileOperations {
   void updateBlankPasswordsToRandom();
   void updateSupportUserDeactivation();
   void migrateDBAccessPrivileges();
-#ifdef MAPD_EDITION_EE
-  std::vector<std::shared_ptr<Catalog>> getCatalogsForAllDbs();
-#endif  // MAPD_EDITION_EE
   void loginImpl(std::string& username,
                  const std::string& password,
                  UserMetadata& user_meta);

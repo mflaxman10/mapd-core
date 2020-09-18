@@ -981,7 +981,6 @@ void SysCatalog::dropUser(const string& name) {
   sqliteConnector_->query("END TRANSACTION");
 }
 
-#ifdef MAPD_EDITION_EE
 std::vector<std::shared_ptr<Catalog>> SysCatalog::getCatalogsForAllDbs() {
   std::vector<std::shared_ptr<Catalog>> catalogs{};
   const auto& db_metadata_list = getAllDBMetadata();
@@ -991,7 +990,6 @@ std::vector<std::shared_ptr<Catalog>> SysCatalog::getCatalogsForAllDbs() {
   }
   return catalogs;
 }
-#endif  // MAPD_EDITION_EE
 
 namespace {  // anonymous namespace
 

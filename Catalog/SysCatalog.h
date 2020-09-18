@@ -42,7 +42,9 @@
 #include <vector>
 
 #include "Grantee.h"
+#ifdef HAVE_LDAP
 #include "LdapServer.h"
+#endif  // HAVE_LDAP
 #include "ObjectRoleDescriptor.h"
 #include "PkiServer.h"
 #ifdef HAVE_REST_AUTH
@@ -50,7 +52,7 @@
 #endif  // HAVE_REST_AUTH
 #ifdef HAVE_SAML
 #include "SamlServer.h"
-#endif /* HAVE_SAML */
+#endif  // HAVE_SAML
 
 #include "../DataMgr/DataMgr.h"
 #include "../SqliteConnector/SqliteConnector.h"
@@ -410,14 +412,16 @@ class SysCatalog : private CommonFileOperations {
   std::unique_ptr<SqliteConnector> sqliteConnector_;
 
   std::shared_ptr<Data_Namespace::DataMgr> dataMgr_;
+#ifdef HAVE_LDAP
   std::unique_ptr<LdapServer> ldap_server_;
+#endif  // HAVE_LDAP
 #ifdef HAVE_REST_AUTH
   std::unique_ptr<RestServer> rest_server_;
 #endif  // HAVE_REST_AUTH
   std::unique_ptr<PkiServer> pki_server_;
 #ifdef HAVE_SAML
   std::unique_ptr<SamlServer> saml_server_;
-#endif /* HAVE_SAML */
+#endif  // HAVE_SAML
   const AuthMetadata* authMetadata_;
   std::shared_ptr<Calcite> calciteMgr_;
   std::vector<LeafHostInfo> string_dict_hosts_;

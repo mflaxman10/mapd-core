@@ -2749,8 +2749,14 @@ void Catalog::createUserMapping(
 const foreign_storage::UserMapping* Catalog::getUserMapping(
     const int32_t user_id,
     const int32_t foreign_server_id) const {
-  foreign_storage::UserMapping* user_mapping = nullptr;
   cat_read_lock read_lock(this);
+  return getUserMappingUnlocked(user_id, foreign_server_id);
+}
+
+const foreign_storage::UserMapping* Catalog::getUserMappingUnlocked(
+    const int32_t user_id,
+    const int32_t foreign_server_id) const {
+  foreign_storage::UserMapping* user_mapping = nullptr;
   if (const auto user_mapping_entry =
           userMappingMap_.find(UserMappingKey{user_id, foreign_server_id});
       user_mapping_entry != userMappingMap_.end()) {

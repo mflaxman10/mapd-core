@@ -392,6 +392,10 @@ class Catalog final {
       const int32_t user_id,
       const int32_t foreign_server_id) const;
 
+  // Unlocked version of getUserMapping
+  const foreign_storage::UserMapping* getUserMappingUnlocked(
+      const int32_t user_id,
+      const int32_t foreign_server_id) const;
   /**
    * Gets a pointer to a struct containing user mapping details fetched from storage.
    * This is mainly used for testing when asserting that expected catalog data is

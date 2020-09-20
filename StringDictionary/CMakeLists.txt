@@ -15,9 +15,9 @@ include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
 add_library(StringDictionary StringDictionary.cpp StringDictionaryClient.cpp StringDictionaryProxy.cpp ${CMAKE_SOURCE_DIR}/Distributed/ee/LeafHostInfo.cpp ${string_dictionary_service_thrift_files})
 if(ENABLE_FOLLY)
-  target_link_libraries(StringDictionary Utils ${Boost_LIBRARIES} ${Thrift_LIBRARIES} ${PROFILER_LIBS} ThriftClient ${Folly_LIBRARIES} ${TBB_LIBS})
+  target_link_libraries(StringDictionary OSDependent Utils ${Boost_LIBRARIES} ${Thrift_LIBRARIES} ${PROFILER_LIBS} ThriftClient ${Folly_LIBRARIES} ${TBB_LIBS})
 else()
-  target_link_libraries(StringDictionary Utils ${Boost_LIBRARIES} ${Thrift_LIBRARIES} ${PROFILER_LIBS} ThriftClient ${TBB_LIBS})
+  target_link_libraries(StringDictionary OSDependent Utils ${Boost_LIBRARIES} ${Thrift_LIBRARIES} ${PROFILER_LIBS} ThriftClient ${TBB_LIBS})
 endif()
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")

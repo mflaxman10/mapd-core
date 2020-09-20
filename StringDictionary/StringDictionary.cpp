@@ -14,43 +14,37 @@
  * limitations under the License.
  */
 
-#include "StringDictionary.h"
-#include "../Shared/sqltypes.h"
-#include "../Utils/Regexp.h"
-#include "../Utils/StringLike.h"
-#include "LeafHostInfo.h"
-#include "Logger/Logger.h"
-#include "Shared/thread_count.h"
-#include "StringDictionaryClient.h"
-#include "gen-cpp/string_dictionary_types.h"
+#include "StringDictionary/StringDictionary.h"
 
-#include <sys/fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-
+#include <tbb/parallel_for.h>
 #include <boost/filesystem/operations.hpp>
 #include <boost/filesystem/path.hpp>
 #include <boost/sort/spreadsort/string_sort.hpp>
-
-#include <tbb/parallel_for.h>
-
 #include <future>
 #include <iostream>
 #include <string_view>
 #include <thread>
 
-namespace {
-const int SYSTEM_PAGE_SIZE = getpagesize();
+// TODO(adb): remove on windows?
+#include <sys/fcntl.h>
 
-size_t file_size(const int fd) {
-  struct stat buf;
-  int err = fstat(fd, &buf);
-  CHECK_EQ(0, err);
-  return buf.st_size;
-}
+#include "Logger/Logger.h"
+#include "OSDependent/omnisci_fs.h"
+#include "Shared/sqltypes.h"
+#include "Shared/thread_count.h"
+#include "StringDictionaryClient.h"
+#include "Utils/Regexp.h"
+#include "Utils/StringLike.h"
+
+#include "LeafHostInfo.h"
+#include "gen-cpp/string_dictionary_types.h"
+
+namespace {
+
+const int SYSTEM_PAGE_SIZE = omnisci::get_page_size();
 
 int checked_open(const char* path, const bool recover) {
-  auto fd = open(path, O_RDWR | O_CREAT | (recover ? O_APPEND : O_TRUNC), 0644);
+  auto fd = omnisci::open(path, O_RDWR | O_CREAT | (recover ? O_APPEND : O_TRUNC), 0644);
   if (fd > 0) {
     return fd;
   }
@@ -58,22 +52,6 @@ int checked_open(const char* path, const bool recover) {
              std::string(" does not exist.");
   LOG(ERROR) << err;
   throw DictPayloadUnavailable(err);
-}
-
-void* checked_mmap(const int fd, const size_t sz) {
-  auto ptr = mmap(nullptr, sz, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
-  CHECK(ptr != reinterpret_cast<void*>(-1));
-#ifdef __linux__
-#ifdef MADV_HUGEPAGE
-  madvise(ptr, sz, MADV_RANDOM | MADV_WILLNEED | MADV_HUGEPAGE);
-#else
-  madvise(ptr, sz, MADV_RANDOM | MADV_WILLNEED);
-#endif
-#endif
-  return ptr;
-}
-void checked_munmap(void* addr, size_t length) {
-  CHECK_EQ(0, munmap(addr, length));
 }
 
 const uint64_t round_up_p2(const uint64_t num) {
@@ -140,8 +118,8 @@ StringDictionary::StringDictionary(const std::string& folder,
         (storage_path / boost::filesystem::path("DictPayload")).string();
     payload_fd_ = checked_open(payload_path.c_str(), recover);
     offset_fd_ = checked_open(offsets_path_.c_str(), recover);
-    payload_file_size_ = file_size(payload_fd_);
-    offset_file_size_ = file_size(offset_fd_);
+    payload_file_size_ = omnisci::file_size(payload_fd_);
+    offset_file_size_ = omnisci::file_size(offset_fd_);
   }
   bool storage_is_empty = false;
   if (payload_file_size_ == 0) {
@@ -152,11 +130,12 @@ StringDictionary::StringDictionary(const std::string& folder,
     addOffsetCapacity();
   }
   if (!isTemp_) {  // we never mmap or recover temp dictionaries
-    payload_map_ = reinterpret_cast<char*>(checked_mmap(payload_fd_, payload_file_size_));
-    offset_map_ =
-        reinterpret_cast<StringIdxEntry*>(checked_mmap(offset_fd_, offset_file_size_));
+    payload_map_ =
+        reinterpret_cast<char*>(omnisci::checked_mmap(payload_fd_, payload_file_size_));
+    offset_map_ = reinterpret_cast<StringIdxEntry*>(
+        omnisci::checked_mmap(offset_fd_, offset_file_size_));
     if (recover) {
-      const size_t bytes = file_size(offset_fd_);
+      const size_t bytes = omnisci::file_size(offset_fd_);
       if (bytes % sizeof(StringIdxEntry) != 0) {
         LOG(WARNING) << "Offsets " << offsets_path_ << " file is truncated";
       }
@@ -250,8 +229,8 @@ void StringDictionary::processDictionaryFutures(
  * canary
  * @return number of strings in storage
  */
-size_t StringDictionary::getNumStringsFromStorage(const size_t storage_slots) const
-    noexcept {
+size_t StringDictionary::getNumStringsFromStorage(
+    const size_t storage_slots) const noexcept {
   if (storage_slots == 0) {
     return 0;
   }
@@ -286,12 +265,12 @@ StringDictionary::~StringDictionary() noexcept {
   if (payload_map_) {
     if (!isTemp_) {
       CHECK(offset_map_);
-      checked_munmap(payload_map_, payload_file_size_);
-      checked_munmap(offset_map_, offset_file_size_);
+      omnisci::checked_munmap(payload_map_, payload_file_size_);
+      omnisci::checked_munmap(offset_map_, offset_file_size_);
       CHECK_GE(payload_fd_, 0);
-      close(payload_fd_);
+      omnisci::close(payload_fd_);
       CHECK_GE(offset_fd_, 0);
-      close(offset_fd_);
+      omnisci::close(offset_fd_);
     } else {
       CHECK(offset_map_);
       free(payload_map_);
@@ -598,8 +577,8 @@ std::string StringDictionary::getStringUnlocked(int32_t string_id) const noexcep
   return getStringChecked(string_id);
 }
 
-std::pair<char*, size_t> StringDictionary::getStringBytes(int32_t string_id) const
-    noexcept {
+std::pair<char*, size_t> StringDictionary::getStringBytes(
+    int32_t string_id) const noexcept {
   mapd_shared_lock<mapd_shared_mutex> read_lock(rw_mutex_);
   CHECK(!client_);
   CHECK_LE(0, string_id);
@@ -1129,10 +1108,10 @@ std::pair<char*, size_t> StringDictionary::getStringBytesChecked(
 }
 
 template <class String>
-uint32_t StringDictionary::computeBucket(const uint32_t hash,
-                                         const String& str,
-                                         const std::vector<int32_t>& data) const
-    noexcept {
+uint32_t StringDictionary::computeBucket(
+    const uint32_t hash,
+    const String& str,
+    const std::vector<int32_t>& data) const noexcept {
   auto bucket = hash & (data.size() - 1);
   while (true) {
     const int32_t candidate_string_id = data[bucket];
@@ -1233,11 +1212,11 @@ void StringDictionary::checkAndConditionallyIncreasePayloadCapacity(
         write_length - (payload_file_size_ - payload_file_off_);
     if (!isTemp_) {
       CHECK_GE(payload_fd_, 0);
-      checked_munmap(payload_map_, payload_file_size_);
+      omnisci::checked_munmap(payload_map_, payload_file_size_);
       addPayloadCapacity(min_capacity_needed);
       CHECK(payload_file_off_ + write_length <= payload_file_size_);
       payload_map_ =
-          reinterpret_cast<char*>(checked_mmap(payload_fd_, payload_file_size_));
+          reinterpret_cast<char*>(omnisci::checked_mmap(payload_fd_, payload_file_size_));
     } else {
       addPayloadCapacity(min_capacity_needed);
       CHECK(payload_file_off_ + write_length <= payload_file_size_);
@@ -1253,11 +1232,11 @@ void StringDictionary::checkAndConditionallyIncreaseOffsetCapacity(
         write_length - (offset_file_size_ - offset_file_off);
     if (!isTemp_) {
       CHECK_GE(offset_fd_, 0);
-      checked_munmap(offset_map_, offset_file_size_);
+      omnisci::checked_munmap(offset_map_, offset_file_size_);
       addOffsetCapacity(min_capacity_needed);
       CHECK(offset_file_off + write_length <= offset_file_size_);
-      offset_map_ =
-          reinterpret_cast<StringIdxEntry*>(checked_mmap(offset_fd_, offset_file_size_));
+      offset_map_ = reinterpret_cast<StringIdxEntry*>(
+          omnisci::checked_mmap(offset_fd_, offset_file_size_));
     } else {
       addOffsetCapacity(min_capacity_needed);
       CHECK(offset_file_off + write_length <= offset_file_size_);
@@ -1300,8 +1279,8 @@ void StringDictionary::appendToStorageBulk(
   }
 }
 
-std::string_view StringDictionary::getStringFromStorageFast(const int string_id) const
-    noexcept {
+std::string_view StringDictionary::getStringFromStorageFast(
+    const int string_id) const noexcept {
   const StringIdxEntry* str_meta = offset_map_ + string_id;
   return {payload_map_ + str_meta->off, str_meta->size};
 }
@@ -1404,10 +1383,12 @@ bool StringDictionary::checkpoint() noexcept {
   }
   CHECK(!isTemp_);
   bool ret = true;
-  ret = ret && (msync((void*)offset_map_, offset_file_size_, MS_SYNC) == 0);
-  ret = ret && (msync((void*)payload_map_, payload_file_size_, MS_SYNC) == 0);
-  ret = ret && (fsync(offset_fd_) == 0);
-  ret = ret && (fsync(payload_fd_) == 0);
+  ret = ret &&
+        (omnisci::msync((void*)offset_map_, offset_file_size_, /*async=*/false) == 0);
+  ret = ret &&
+        (omnisci::msync((void*)payload_map_, payload_file_size_, /*async=*/false) == 0);
+  ret = ret && (omnisci::fsync(offset_fd_) == 0);
+  ret = ret && (omnisci::fsync(payload_fd_) == 0);
   return ret;
 }
 

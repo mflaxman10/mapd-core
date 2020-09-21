@@ -25,8 +25,12 @@
 #include <string_view>
 #include <thread>
 
-// TODO(adb): remove on windows?
+// TODO(adb): fixup
+#ifdef _MSC_VER
+#include <fcntl.h>
+#else
 #include <sys/fcntl.h>
+#endif
 
 #include "Logger/Logger.h"
 #include "OSDependent/omnisci_fs.h"
@@ -38,6 +42,8 @@
 
 #include "LeafHostInfo.h"
 #include "gen-cpp/string_dictionary_types.h"
+
+bool g_cache_string_hash{true};
 
 namespace {
 
@@ -229,8 +235,8 @@ void StringDictionary::processDictionaryFutures(
  * canary
  * @return number of strings in storage
  */
-size_t StringDictionary::getNumStringsFromStorage(
-    const size_t storage_slots) const noexcept {
+size_t StringDictionary::getNumStringsFromStorage(const size_t storage_slots) const
+    noexcept {
   if (storage_slots == 0) {
     return 0;
   }
@@ -577,8 +583,8 @@ std::string StringDictionary::getStringUnlocked(int32_t string_id) const noexcep
   return getStringChecked(string_id);
 }
 
-std::pair<char*, size_t> StringDictionary::getStringBytes(
-    int32_t string_id) const noexcept {
+std::pair<char*, size_t> StringDictionary::getStringBytes(int32_t string_id) const
+    noexcept {
   mapd_shared_lock<mapd_shared_mutex> read_lock(rw_mutex_);
   CHECK(!client_);
   CHECK_LE(0, string_id);
@@ -1108,10 +1114,10 @@ std::pair<char*, size_t> StringDictionary::getStringBytesChecked(
 }
 
 template <class String>
-uint32_t StringDictionary::computeBucket(
-    const uint32_t hash,
-    const String& str,
-    const std::vector<int32_t>& data) const noexcept {
+uint32_t StringDictionary::computeBucket(const uint32_t hash,
+                                         const String& str,
+                                         const std::vector<int32_t>& data) const
+    noexcept {
   auto bucket = hash & (data.size() - 1);
   while (true) {
     const int32_t candidate_string_id = data[bucket];
@@ -1279,8 +1285,8 @@ void StringDictionary::appendToStorageBulk(
   }
 }
 
-std::string_view StringDictionary::getStringFromStorageFast(
-    const int string_id) const noexcept {
+std::string_view StringDictionary::getStringFromStorageFast(const int string_id) const
+    noexcept {
   const StringIdxEntry* str_meta = offset_map_ + string_id;
   return {payload_map_ + str_meta->off, str_meta->size};
 }

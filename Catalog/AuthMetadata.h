@@ -27,8 +27,10 @@ struct AuthMetadata {
   std::string ldapRoleRegex;
   std::string ldapSuperUserRole;
   std::string domainComp;
+#ifdef HAVE_REST_AUTH
   std::string restUrl;
   std::string restToken;
+#endif
   bool pki_db_client_auth = false;
   std::string pki_db_client_auth_x509_subj_fields = "CN";
   std::string ca_file_name;

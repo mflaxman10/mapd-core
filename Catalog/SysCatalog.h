@@ -45,7 +45,9 @@
 #include "LdapServer.h"
 #include "ObjectRoleDescriptor.h"
 #include "PkiServer.h"
+#ifdef HAVE_REST_AUTH
 #include "RestServer.h"
+#endif  // HAVE_REST_AUTH
 #ifdef HAVE_SAML
 #include "SamlServer.h"
 #endif /* HAVE_SAML */
@@ -409,7 +411,9 @@ class SysCatalog : private CommonFileOperations {
 
   std::shared_ptr<Data_Namespace::DataMgr> dataMgr_;
   std::unique_ptr<LdapServer> ldap_server_;
+#ifdef HAVE_REST_AUTH
   std::unique_ptr<RestServer> rest_server_;
+#endif  // HAVE_REST_AUTH
   std::unique_ptr<PkiServer> pki_server_;
 #ifdef HAVE_SAML
   std::unique_ptr<SamlServer> saml_server_;

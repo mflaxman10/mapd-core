@@ -1,6 +1,8 @@
-if (NOT MSVC)
+set(AUTH_LIBRARIES)
+
+if(ENABLE_REST_AUTH)
   add_library(RestServer RestServer.cpp RestServer.h)
-  set(AUTH_LIBRARIES RestServer)
+  list(APPEND AUTH_LIBRARIES RestServer)
   target_link_libraries(RestServer cpr ${LibAwsS3_SUPPORT_LIBRARIES})
 endif()
 

@@ -563,7 +563,7 @@ void CommandLineOptions::fillOptions() {
 
 void CommandLineOptions::fillAdvancedOptions() {
   developer_desc.add_options()("dev-options", "Print internal developer options.");
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_REST_AUTH)
   developer_desc.add_options()(
       "auth-rest-token",
       po::value<std::string>(&authMetadata.restToken)->default_value(std::string("")),
@@ -1417,8 +1417,10 @@ boost::optional<int> CommandLineOptions::parse_command_line(
   boost::algorithm::trim_if(authMetadata.ldapQueryUrl, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.ldapRoleRegex, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.ldapSuperUserRole, boost::is_any_of("\"'"));
+#ifdef HAVE_REST_AUTH
   boost::algorithm::trim_if(authMetadata.restToken, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.restUrl, boost::is_any_of("\"'"));
+#endif  // HAVE_REST_AUTH
 #ifdef HAVE_SAML
   boost::algorithm::trim_if(authMetadata.samlIdpMetadataFile, boost::is_any_of("\"'"));
   boost::algorithm::trim_if(authMetadata.samlSpTargetUrl, boost::is_any_of("\"'"));

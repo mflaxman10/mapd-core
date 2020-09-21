@@ -126,7 +126,9 @@ void SysCatalog::init(const std::string& basePath,
 #ifdef HAVE_LDAP
     ldap_server_.reset(new LdapServer(*authMetadata_));
 #endif
+#ifdef HAVE_REST_AUTH
     rest_server_.reset(new RestServer(*authMetadata_));
+#endif  // HAVE_REST_AUTH
     pki_server_.reset(new PkiServer(*authMetadata_));
 #ifdef HAVE_SAML
     saml_server_.reset(new SamlServer(*authMetadata_));
@@ -1325,7 +1327,10 @@ bool SysCatalog::allowLocalLogin() const {
 #ifdef HAVE_LDAP
       ldap_server_->inUse() ||
 #endif  // HAVE_LDAP
-      rest_server_->inUse() || pki_server_->inUse();
+#ifdef HAVE_REST_AUTH
+      rest_server_->inUse() ||
+#endif  // HAVE_REST_AUTH
+      pki_server_->inUse();
   return (remote_auth_in_use && authMetadata_->allowLocalAuthFallback) ||
          !remote_auth_in_use;
 }
@@ -1380,6 +1385,7 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
     }
   }
 #endif
+#ifdef HAVE_REST_AUTH
   if (rest_server_->inUse()) {
     try {
       sys_write_lock write_lock(this);
@@ -1393,6 +1399,7 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
       LOG(WARNING) << "REST login failed: " << e.what();
     }
   }
+#endif  // HAVE_REST_AUTH
 
   if (allowLocalLogin()) {
     if (!checkPasswordForUserImpl(passwd, name, user)) {

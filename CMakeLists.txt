@@ -555,7 +555,12 @@ endif()
 
 add_subdirectory(SqliteConnector)
 
-if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND NOT MSVC)
+option(ENABLE_REST_AUTH "Enable custom REST authentication service" ON)
+if(MSVC)
+  set(ENABLE_REST_AUTH OFF)
+endif()
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND ENABLE_REST_AUTH)
+  add_definitions("-DHAVE_REST_AUTH")
   set(BUILD_CPR_TESTS OFF CACHE BOOL "Don't build cpr tests")
   find_package(CURL REQUIRED QUIET)
   if(CURL_FOUND)

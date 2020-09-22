@@ -89,6 +89,7 @@ if(ENABLE_VULKAN)
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/VulkanDriver.cpp
     Drivers/Vulkan/VulkanPlatform.cpp
+    Drivers/Vulkan/VulkanPlatformUtils.cpp
     Drivers/Vulkan/VulkanResult.cpp
     Drivers/Vulkan/VulkanPhysicalDevice.cpp
     Drivers/Vulkan/VulkanQueue.cpp

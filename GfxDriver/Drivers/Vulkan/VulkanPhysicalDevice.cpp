@@ -1,10 +1,10 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanPhysicalDevice.h"
 
 #include <set>
-#include <sstream>
 #include <string>
 #include <vector>
 
+#include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
 
@@ -58,69 +58,66 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
       break;
   }
 
-  // query general properties
-  // 1.1 or VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME
+  // Vulkan 1.1 Core
+
+  // General properties
   VkPhysicalDeviceProperties2 props2;
+  VkStructChainBuilder chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &props2);
 
-  props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
-  VkPhysicalDeviceIDProperties id_props = {};
-  props2.pNext = &id_props;
+  // deviceUUID, driverUUID, and deviceLUID (LUID is Windows only)
+  chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES, &properties_.id_props);
 
-  // deviceUUID, driverUUID, and deviceLUID
-  id_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES;
-  id_props.pNext = &properties_.external_buffer;
+  // External memory support
+  // NOTE: Vulkan 1.1 core added vkGetPhysicalDeviceExternal*Properties functions to query
+  // these directly as well
+  chain.add(VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES, &properties_.external_buffer);
+  chain.add(VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES,
+            &properties_.external_image_format);
+  chain.add(VK_STRUCTURE_TYPE_EXTERNAL_FENCE_PROPERTIES, &properties_.external_fence);
+  chain.add(VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES,
+            &properties_.external_semaphore);
 
-  // External object support
-  // 1.1 or VK_KHR_EXTERNAL_MEMORY_CAPABILITIES_EXTENSION_NAME
-  properties_.external_buffer.sType = VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES;
-  properties_.external_buffer.pNext = &properties_.external_image_format;
-
-  properties_.external_image_format.sType =
-      VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
-  properties_.external_image_format.pNext = &properties_.external_fence;
-
-  // 1.1 or VK_KHR_EXTERNAL_FENCE_CAPABILITIES_EXTENSION_NAME
-  properties_.external_fence.sType = VK_STRUCTURE_TYPE_EXTERNAL_FENCE_PROPERTIES;
-  properties_.external_fence.pNext = &properties_.external_semaphore;
-
-  // 1.1 or VK_KHR_EXTERNAL_SEMAPHORE_CAPABILITIES_EXTENSION_NAME
-  properties_.external_semaphore.sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES;
-  properties_.external_semaphore.pNext = &properties_.shader_atomic_int64;
-
-  // VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME
-  properties_.shader_atomic_int64.sType =
-      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES_KHR;
-  properties_.shader_atomic_int64.pNext = nullptr;
-
-  // for max memory allocation size
+  // Max memory allocation size
   if (supportsExtension(VK_KHR_MAINTENANCE3_EXTENSION_NAME)) {
-    properties_.external_semaphore.pNext = &properties_.maintenance3;
-    properties_.maintenance3.sType =
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES;
-    properties_.maintenance3.pNext = nullptr;
+    chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES,
+              &properties_.maintenance3);
   }
 
+  // Vulkan 1.1 extensions (1.2 core)
+
+  // Shader atomic int64
+  chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES_KHR,
+            &properties_.shader_atomic_int64);
+
+  // Driver information
+  if (supportsExtension(VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
+    chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR,
+              &properties_.driver_properties);
+  }
+
+  // Get everything
   vkGetPhysicalDeviceProperties2(device, &props2);
-  uuid_ = omnisci::UUID(id_props.deviceUUID);
+  uuid_ = omnisci::UUID(properties_.id_props.deviceUUID);
+  driver_uuid_ = omnisci::UUID(properties_.id_props.driverUUID);
+
   vkGetPhysicalDeviceFeatures(device, &device_features_);
   findQueueFamilies();
 }
 
-#if TEST_MEMORY_BUDGET_EXT
-VkPhysicalDeviceMemoryBudgetPropertiesEXT
-VulkanPhysicalDevice::queryMemoryBudgetProperties() const {
-  VkPhysicalDeviceProperties2 props2{};
-  props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
-
+VkPhysicalDeviceMemoryBudgetPropertiesEXT VulkanPhysicalDevice::queryMemoryBudget() {
   VkPhysicalDeviceMemoryBudgetPropertiesEXT mem_budget{};
-  mem_budget.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
-  mem_budget.pNext = nullptr;
-  props2.pNext = &mem_budget;
+  if (supportsExtension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME)) {
+    VkPhysicalDeviceProperties2 props2{};
+    props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
 
-  vkGetPhysicalDeviceProperties2(vk_physical_device_, &props2);
+    mem_budget.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+    mem_budget.pNext = nullptr;
+    props2.pNext = &mem_budget;
+
+    vkGetPhysicalDeviceProperties2(vk_physical_device_, &props2);
+  }
   return mem_budget;
 }
-#endif
 
 bool VulkanPhysicalDevice::supportsExtension(const std::string& extension_name) {
   if (!are_extensions_enumerated_) {
@@ -198,103 +195,137 @@ VkFormatProperties VulkanPhysicalDevice::getFormatProperties(VkFormat format) co
   return props;
 }
 
-static void logQueueFamilyProperties(const std::vector<VkQueueFamilyProperties>& props) {
+static void logQueueFamilyProperties(std::stringstream& stream,
+                                     const std::vector<VkQueueFamilyProperties>& props) {
   size_t num_families = props.size();
-  VLOG(1) << " Found " << num_families << " queue families:";
+  stream << "Vulkan queue families:" << '\n';
   for (size_t i = 0; i < num_families; ++i) {
-    std::ostringstream logmsg;
     const VkQueueFamilyProperties& p = props[i];
-    logmsg << "  family: " << i;
-    logmsg << "  queues: " << p.queueCount;
+    stream << "  family: " << i;
+    stream << "  queues: " << p.queueCount;
     if (p.queueCount < 10) {
-      logmsg << " ";
+      stream << " ";
     }
-    logmsg << "  timestamp bits: " << p.timestampValidBits;
-    logmsg << "  types: ";
+    stream << "  timestamp bits: " << p.timestampValidBits;
+    stream << "  types: ";
     if ((p.queueFlags & VK_QUEUE_GRAPHICS_BIT) == VK_QUEUE_GRAPHICS_BIT) {
-      logmsg << "[Gfx]";
+      stream << "[Gfx]";
     }
     if ((p.queueFlags & VK_QUEUE_COMPUTE_BIT) == VK_QUEUE_COMPUTE_BIT) {
-      logmsg << "[Cmp]";
+      stream << "[Cmp]";
     }
     if ((p.queueFlags & VK_QUEUE_TRANSFER_BIT) == VK_QUEUE_TRANSFER_BIT) {
-      logmsg << "[Xfr]";
+      stream << "[Xfr]";
     }
     if ((p.queueFlags & VK_QUEUE_SPARSE_BINDING_BIT) == VK_QUEUE_SPARSE_BINDING_BIT) {
-      logmsg << "[SpB]";
+      stream << "[SpB]";
     }
-    VLOG(1) << logmsg.str();
+    stream << '\n';
   }
 }
 
-static void logMemoryHeapProperties(const VkPhysicalDeviceMemoryProperties& mem_props) {
-  VLOG(1) << " Memory heap properties:";
-  VLOG(1) << "  # types: " << mem_props.memoryTypeCount;
-  VLOG(1) << "  # heaps: " << mem_props.memoryHeapCount;
+static void logMemoryHeapProperties(std::stringstream& stream,
+                                    const VkPhysicalDeviceMemoryProperties& mem_props) {
+  stream << "Vulkan memory heap properties:\n";
+  int num_usable_types = 0;
   for (uint32_t i = 0; i < mem_props.memoryTypeCount; i++) {
-    std::stringstream logmsg;
+    if (mem_props.memoryTypes[i].propertyFlags) {
+      num_usable_types++;
+    }
+  }
+  stream << "  # types: " << mem_props.memoryTypeCount << " (" << num_usable_types
+         << " usable)\n";
+  stream << "  # heaps: " << mem_props.memoryHeapCount << '\n';
+  for (uint32_t i = 0; i < mem_props.memoryTypeCount; i++) {
     uint32_t heap_index = mem_props.memoryTypes[i].heapIndex;
     VkMemoryPropertyFlags flags = mem_props.memoryTypes[i].propertyFlags;
-    logmsg << "    heap " << heap_index
-           << ": size: " << mem_props.memoryHeaps[heap_index].size << " flags: ";
-    if ((flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) ==
-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) {
-      logmsg << "[DvcLocal]";
+    if (flags) {
+      stream << "    heap " << heap_index
+             << ": size: " << mem_props.memoryHeaps[heap_index].size << " flags: ";
+      if ((flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) ==
+          VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) {
+        stream << "[DvcLocal]";
+      }
+      if ((flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) ==
+          VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
+        stream << "[HostVis]";
+      }
+      if ((flags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) ==
+          VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) {
+        stream << "[HostCoherent]";
+      }
+      if ((flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) ==
+          VK_MEMORY_PROPERTY_HOST_CACHED_BIT) {
+        stream << "[HostCached]";
+      }
+      if ((flags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) ==
+          VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) {
+        stream << "[LazyAlloc]";
+      }
+      stream << '\n';
     }
-    if ((flags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) ==
-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT) {
-      logmsg << "[HostVis]";
-    }
-    if ((flags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) ==
-        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) {
-      logmsg << "[HostCoherent]";
-    }
-    if ((flags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) ==
-        VK_MEMORY_PROPERTY_HOST_CACHED_BIT) {
-      logmsg << "[HostCached]";
-    }
-    if ((flags & VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) ==
-        VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT) {
-      logmsg << "[LazyAlloc]";
-    }
-    VLOG(1) << logmsg.str();
   }
 }
 
-void VulkanPhysicalDevice::logInfo(bool do_log_queue_families,
-                                   bool do_log_memory_props) const {
-  VLOG(1) << "Found Vulkan device: " << properties_.base.deviceName;
-  VLOG(1) << " Type: " << g_device_type_to_string[properties_.base.deviceType];
+std::stringstream VulkanPhysicalDevice::buildLog(bool do_log_queue_families,
+                                                 bool do_log_memory_props) const {
+  std::stringstream stream;
+  {
+    // Base properties
+    {
+      auto const& p = properties_.base;
+      stream << "Vulkan device properties:\n";
+      stream << " Name: " << p.deviceName << '\n';
+      stream << " Type: " << g_device_type_to_string[p.deviceType] << '\n';
+      stream << " Vulkan API version: " << vulkan_version_to_string(p.apiVersion) << '\n';
+    }
 
-  VLOG(1) << " API version: " << VK_VERSION_MAJOR(properties_.base.apiVersion) << "."
-          << VK_VERSION_MINOR(properties_.base.apiVersion) << "."
-          << VK_VERSION_PATCH(properties_.base.apiVersion);
-
-  if (properties_.base.vendorID == VENDOR_ID_NVIDIA) {
-    VLOG(1) << " Vendor: NVidia";
-    uint32_t ver = properties_.base.driverVersion;
-    // Unpack NVidia driver version
-    VLOG(1) << " Driver Version: " << ((ver >> 22) & 0x3ff) << "."
-            << ((ver >> 14) & 0x0ff) << "." << ((ver >> 6) & 0x0ff);
-  } else if (properties_.base.vendorID == VENDOR_ID_INTEL) {
-    VLOG(1) << " Vendor: Intel";
-    VLOG(1) << " Driver Version: " << properties_.base.driverVersion;
-  } else if (properties_.base.vendorID == VENDOR_ID_AMD) {
-    VLOG(1) << " Vendor: AMD";
-    VLOG(1) << " Driver Version: " << properties_.base.driverVersion;
-  } else {
-    VLOG(1) << " Vendor: " << properties_.base.vendorID;
-    VLOG(1) << " Driver Version: " << properties_.base.driverVersion;
+    // Driver properties
+    // Use the driver properties extension if available, otherwise use the less
+    // descriptive base properties
+    if (properties_.driver_properties.sType ==
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR) {
+      auto const& p = properties_.driver_properties;
+      stream << "Vulkan device driver Properties:" << '\n';
+      stream << " Id: " << vk_driver_id_to_string(p.driverID) << '\n';
+      stream << " Name: " << std::string(p.driverName) << '\n';
+      stream << " Info: " << std::string(p.driverInfo) << '\n';
+      auto const& v = p.conformanceVersion;
+      stream << " Conformance Version: " << +v.major << "." << +v.minor << "."
+             << +v.subminor << "." << +v.patch << '\n';
+    } else {
+      auto const& p = properties_.base;
+      switch (getVendor()) {
+        case DeviceVendor::kNvidia:
+          stream << " Vendor: NVidia" << '\n';
+          stream << " Driver Version: "
+                 << nvidia_driver_version_to_string(getDriverVersion()) << '\n';
+          break;
+        case DeviceVendor::kIntel:
+          stream << " Vendor: Intel";
+          stream << " Driver Version: " << p.driverVersion << '\n';
+          break;
+        case DeviceVendor::kAMD:
+          stream << " Vendor: AMD";
+          stream << " Driver Version: " << p.driverVersion << '\n';
+          break;
+        case DeviceVendor::kOther:
+          stream << " Vendor: <unknown> id = " << p.vendorID << '\n';
+          stream << " Driver Version: " << p.driverVersion << '\n';
+          break;
+      }
+    }
   }
 
   if (do_log_queue_families) {
-    logQueueFamilyProperties(queue_family_props_);
+    logQueueFamilyProperties(stream, queue_family_props_);
   }
   if (do_log_memory_props) {
     VkPhysicalDeviceMemoryProperties mem_props;
     vkGetPhysicalDeviceMemoryProperties(vk_physical_device_, &mem_props);
-    logMemoryHeapProperties(mem_props);
+    logMemoryHeapProperties(stream, mem_props);
   }
+  return stream;
 }
 
 }  // namespace gfx

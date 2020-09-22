@@ -67,6 +67,9 @@ class VulkanPlatform : boost::noncopyable {
   // Physical device management
   void enumerateDevices();
   bool isDeviceSuitable(const VulkanPhysicalDevice& device) const;
+
+  // Device groups
+  void logDeviceGroups();
 };
 
 }  // namespace gfx

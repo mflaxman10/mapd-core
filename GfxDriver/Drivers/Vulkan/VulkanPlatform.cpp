@@ -6,6 +6,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
 #include "MapDRelease.h"
@@ -257,6 +258,25 @@ std::vector<omnisci::UUID> VulkanPlatform::getUUIDs() const {
   return ids;
 }
 
+// Experimental (unused)
+void VulkanPlatform::logDeviceGroups() {
+  uint32_t group_count = 0;
+  auto result = vkEnumeratePhysicalDeviceGroups(vk_instance_, &group_count, nullptr);
+  if (result == VK_SUCCESS && group_count) {
+    std::stringstream stream;
+    stream << "Found " << group_count << " physical device groups\n";
+    std::vector<VkPhysicalDeviceGroupProperties> device_groups(group_count);
+    vkEnumeratePhysicalDeviceGroups(vk_instance_, &group_count, device_groups.data());
+    for (uint32_t i = 0; i < group_count; ++i) {
+      stream << "  group " << i << " : "
+             << "device count - " << device_groups[i].physicalDeviceCount << '\n';
+    }
+    VLOG(1) << stream.str();
+  } else {
+    VLOG(1) << "No device groups found";
+  }
+}
+
 void VulkanPlatform::enumerateDevices() {
   CHECK(physical_devices_.empty());
   uint32_t device_count = 0;
@@ -266,42 +286,90 @@ void VulkanPlatform::enumerateDevices() {
                  "Error getting Vulkan device count");
   RUNTIME_EX_ASSERT(device_count > 0, "No Vulkan compatible devices found");
 
-  VLOG(1) << "Found " << device_count << " Vulkan compatible devices.";
+  LOG(INFO) << "Found " << device_count << " Vulkan compatible devices.\n";
 
   std::vector<VkPhysicalDevice> vk_devices(device_count);
   CHECK_VKRESULT(
       vkEnumeratePhysicalDevices(vk_instance_, &device_count, vk_devices.data()),
       "Error enumerating Vulkan devices");
 
-  for (const auto vk_device : vk_devices) {
+  for (auto const& vk_device : vk_devices) {
     auto physical_device = std::make_unique<VulkanPhysicalDevice>(vk_device);
-    auto const& [itr, result] = physical_devices_.try_emplace(physical_device->getUUID(),
-                                                              std::move(physical_device));
-    RUNTIME_EX_ASSERT(result, "Failed to insert Vulkan physical device into map");
-    // TODO(scb): expose logging options (cmake or command line?)
-    // Most device logging is at verbose level 1 so will not show up a default INFO level
-    itr->second->logInfo(true, true);
+    if (isDeviceSuitable(*physical_device)) {
+      auto const& [itr, result] = physical_devices_.try_emplace(
+          physical_device->getUUID(), std::move(physical_device));
+      if (!result) {
+        LOG(ERROR) << "Failed to insert Vulkan physical device into map:\n"
+                   << physical_device->buildLog(true, true).str();
+      } else {
+        LOG(INFO) << "Found usable Vulkan device: " << itr->second->getName();
+        VLOG(1) << "Found usable Vulkan device:\n"
+                << itr->second->buildLog(true, true).str();
+      }
+    } else {
+      LOG(INFO) << "Skipping Vulkan device (enable verbose logging for details): "
+                << physical_device->getUUID();
+      VLOG(1) << "Skipping Vulkan device: "
+              << physical_device->buildLog(true, true).str();
+    }
   }
+
+  LOG_IF(FATAL, physical_devices_.empty()) << "No suitable Vulkan devices found";
 }
 
-// TODO(scb) rework suitability checks. Could just pass a lambda to createDevice so
-// the caller can filter (will revisit when integratng CudaMgr changes)
 bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const {
-#if 0
-  // Look for a discrete GPU (don't want to run on the integrated GPU on laptops yet)
-  if (device.getProperties().deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
-    if (!device.supportsExtensions(requiredDeviceExtensions)) {
-      return false;
-    }
+  //
+  // TODO: check type
+  //
 
-    // TODO: required features should be app controllable
-    const VkPhysicalDeviceFeatures& supportedFeatures = device.getFeatures();
-    bool featuresSupported = supportedFeatures.samplerAnisotropy;
-
-    if (!featuresSupported) {
-      return false;
+  //
+  // check vendor and driver revision
+  //
+  auto driver_version = device.getDriverVersion();
+  switch (device.getVendor()) {
+    case DeviceVendor::kNvidia: {
+      auto [major, minor, patch] = unpack_nvidia_driver_version(driver_version);
+      // Just check major number for now
+      if (major < 418) {
+        LOG(WARNING) << "Incompatible Nvidia driver version. Found " << major << '.'
+                     << +minor << '.' << +patch << " but require at least 418.0.0";
+        return false;
+      }
+      break;
     }
-#endif
+    case DeviceVendor::kIntel:
+      // TODO: check driver version
+      break;
+    case DeviceVendor::kAMD:
+      LOG(WARNING) << "AMD GPUs have not been tested";
+      return false;
+    case DeviceVendor::kOther:
+      LOG(WARNING) << "Unknown Vulkan Device vendor ID for device:\n"
+                   << device.buildLog(false, false).str();
+      return false;
+  }
+
+  //
+  // Check API version
+  // This is theoretically redundant with the driver version check
+  // but play it safe
+  //
+  static constexpr auto min_api_version = VK_API_VERSION_1_1;
+  if (device.getApiVersion() < min_api_version) {
+    LOG(WARNING) << "Incompatible Vulkan API version detected. Driver supports "
+                 << vulkan_version_to_string(device.getApiVersion())
+                 << " but require at least " << vulkan_version_to_string(min_api_version);
+    return false;
+  }
+
+  // Check for duplicate UUID (frequently occurs with T4 gcp nodes - 9-20-2020)
+  // Should be after driver revision since dup IDs could be driver related
+  auto const& uuid = device.getUUID();
+  if (physical_devices_.count(uuid)) {
+    LOG(WARNING) << "Duplicate device UUID found (See verbose log for details): " << uuid;
+    return false;
+  }
+
   return true;
 }
 
@@ -316,25 +384,28 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     // we need to enable before attempting to created the device. We can either check
     // each feature explicitly to allow detailed logging, or just do a brute force && of
     // each VkBool32 in the struct.
-    VkPhysicalDeviceFeatures required_features = {};
-    required_features.geometryShader = VK_TRUE;
-    required_features.multiDrawIndirect = VK_TRUE;
-    required_features.largePoints = VK_TRUE;
-    required_features.fragmentStoresAndAtomics = VK_TRUE;
-    required_features.shaderFloat64 = VK_TRUE;
-    required_features.shaderInt64 = VK_TRUE;
-    required_features.independentBlend = VK_TRUE;
+    VkPhysicalDeviceFeatures enable_features = {};
+    enable_features.geometryShader = VK_TRUE;
+    enable_features.multiDrawIndirect = VK_TRUE;
+    enable_features.largePoints = VK_TRUE;
+    enable_features.fragmentStoresAndAtomics = VK_TRUE;
+    enable_features.shaderFloat64 = VK_TRUE;
+    enable_features.shaderInt64 = VK_TRUE;
+    enable_features.independentBlend = VK_TRUE;
 
     // Optional features
     if (physical_device.getFeatures().pipelineStatisticsQuery) {
-      required_features.pipelineStatisticsQuery = VK_TRUE;
+      enable_features.pipelineStatisticsQuery = VK_TRUE;
     }
 
+    // NOTE: All external memory queries were promoted to core in Vulkan 1.1
+    // and are no longer optional. Keeping these around for potential future
+    // exploration of Vulkan 1.0 constrained platforms
     CStrVector required_extensions{VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
                                    VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
                                    VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME};
 
-    device->createDevice(required_extensions, required_features);
+    device->createDevice(required_extensions, enable_features);
 #if LOAD_RENDERDOC_API
     rdoc_device_ptr = RENDERDOC_DEVICEPOINTER_FROM_VKINSTANCE(vk_instance_);
 #endif

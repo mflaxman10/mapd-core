@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <sstream>
 #include <vector>
 
 #include <vulkan/vulkan.h>
@@ -30,28 +31,36 @@ class VulkanPhysicalDevice : boost::noncopyable {
   ~VulkanPhysicalDevice() = default;
 
   void init(VkPhysicalDevice device, VkSurfaceKHR surface);
+
+  // Identifiers and feature support
   const VkPhysicalDevice getHandle() const { return vk_physical_device_; }
   const omnisci::UUID& getUUID() const { return uuid_; }
 
+  std::string getName() const { return {properties_.base.deviceName}; }
   DeviceVendor getVendor() const { return properties_.vendor; }
+  uint32_t getApiVersion() const { return properties_.base.apiVersion; }
+  uint32_t getDriverVersion() const { return properties_.base.driverVersion; }
   const VkPhysicalDeviceFeatures& getFeatures() const { return device_features_; }
   const VkPhysicalDeviceLimits& getLimits() const { return properties_.base.limits; }
+
+  // Supported queue families
   const QueueFamilyIndices& getQueueFamilyIndices() const {
     return queue_family_indices_;
   }
 
-#if TEST_MEMORY_BUDGET_EXT
-  VkPhysicalDeviceMemoryBudgetPropertiesEXT queryMemoryBudgetProperties() const;
-#endif
+  // Get current memory utilization for all memory heaps
+  VkPhysicalDeviceMemoryBudgetPropertiesEXT queryMemoryBudget();
 
+  // Image format support
   VkFormatProperties getFormatProperties(VkFormat format) const;
 
   // Detailed logging
-  void logInfo(bool do_log_queue_families, bool do_log_memory_props) const;
+  std::stringstream buildLog(bool do_log_queue_families, bool do_log_memory_props) const;
 
  private:
   VkPhysicalDevice vk_physical_device_;
   omnisci::UUID uuid_;
+  omnisci::UUID driver_uuid_;
 
   // extensions
   bool are_extensions_enumerated_;
@@ -70,12 +79,14 @@ class VulkanPhysicalDevice : boost::noncopyable {
     DeviceVendor vendor;
 
     // Extended properties of interest
+    VkPhysicalDeviceIDProperties id_props;
     VkPhysicalDeviceMaintenance3Properties maintenance3;
     VkExternalBufferProperties external_buffer;
     VkExternalImageFormatProperties external_image_format;
     VkExternalFenceProperties external_fence;
     VkExternalSemaphoreProperties external_semaphore;
     VkPhysicalDeviceShaderAtomicInt64FeaturesKHR shader_atomic_int64;
+    VkPhysicalDeviceDriverPropertiesKHR driver_properties;
   } properties_;
 
   void findQueueFamilies();

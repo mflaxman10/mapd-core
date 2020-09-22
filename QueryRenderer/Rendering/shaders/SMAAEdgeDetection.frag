@@ -68,7 +68,7 @@ layout(std140) uniform SMAA_EDGE_DETECTION_FRAG_UBO_TYPE {
 layout(location = 0) out vec4 color;
 
 uniform sampler2D colorTex;
-in vec2 fTexCoord;
+layout(location = 0) in vec2 fTexCoord;
 
 void SMAAEdgeDetectionCalcOffsets(vec2 texcoord,
                                   out vec4 offset[3]) {

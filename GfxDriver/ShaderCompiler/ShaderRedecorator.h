@@ -14,7 +14,7 @@ class ShaderRedecorator {
   void initialize(bool use_vulkan_rules, std::string_view shader_name);
   void clear();
 
-  // public for use by DefaultIoMapResolver
+  // public for use by IoMapResolver
   // using a magic value is not ideal
   // values above 1023 will get wrapped
   constexpr static uint32_t kUninitializedDecoration = 999;

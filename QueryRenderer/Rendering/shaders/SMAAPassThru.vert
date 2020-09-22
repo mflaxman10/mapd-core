@@ -1,4 +1,4 @@
-out vec2 fTexCoord;
+layout(location = 0) out vec2 fTexCoord;
 
 layout(std140) uniform SMAA_PASS_THRU_VERT_UBO_TYPE {
   vec2 VIEWPORT_SCALING;

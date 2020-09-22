@@ -537,7 +537,7 @@ uniform sampler2D edgeTex;
 uniform sampler2D areaTex;
 uniform sampler2D searchTex;
 
-in vec2 fTexCoord;
+layout(location = 0) in vec2 fTexCoord;
 
 void main(void)
 {

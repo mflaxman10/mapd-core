@@ -85,15 +85,14 @@ void GlslangIncluder::releaseInclude(glslang::TShader::Includer::IncludeResult* 
 }
 
 //
-// DefaultIoMapResolver
+// IoMapResolver
 //
 
-class DefaultIoMapResolver : public glslang::TIoMapResolver {
+class IoMapResolver : public glslang::TIoMapResolver {
  public:
-  explicit DefaultIoMapResolver(bool use_vulkan_rules)
-      : use_vulkan_rules_(use_vulkan_rules) {}
-  DefaultIoMapResolver() = delete;
-  ~DefaultIoMapResolver() override = default;
+  explicit IoMapResolver(bool use_vulkan_rules) : use_vulkan_rules_(use_vulkan_rules) {}
+  IoMapResolver() = delete;
+  ~IoMapResolver() override = default;
 
   bool validateBinding(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
     return true;
@@ -280,10 +279,11 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     return {rtn_spirv, error_string};
   }
 
-  auto io_map_resolver = std::make_unique<DefaultIoMapResolver>(use_vulkan_rules);
-  if (!program->mapIO(io_map_resolver.get())) {
+  IoMapResolver io_map_resolver(use_vulkan_rules);
+  glslang::TGlslIoMapper glsl_io_mapper;
+  if (!program->mapIO(&io_map_resolver, &glsl_io_mapper)) {
     error_string =
-        "Error mapping IO for shader \"" + pretty_name + "\":\n" + program->getInfoLog();
+        "Error mapping I/O for shader \"" + pretty_name + "\":\n" + program->getInfoLog();
     program = nullptr;
     return {rtn_spirv, error_string};
   }

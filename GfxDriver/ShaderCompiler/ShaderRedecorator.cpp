@@ -155,6 +155,21 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
     CHECK(compiler.has_decoration(id, decoration))
         << "    " << local_resource_type_to_string(local_resource_type) << " '" << name
         << "' has no existing " << decoration_to_string(decoration) << " decoration!";
+    auto const& existing_decoration = compiler.get_decoration(id, decoration);
+    // tolerate an existing Set decoration of 0
+    // @TODO(se/scb) 9/18/20
+    // This is still necessary despite the IoMapResolver clarification
+    // some things just seem to get assigned to Set 0
+    // Dig into this further but probably not an issue until we have
+    // more than one Set
+    if (decoration == spv::Decoration::DecorationDescriptorSet &&
+        existing_decoration == 0U) {
+      return;
+    }
+    CHECK(existing_decoration == kUninitializedDecoration)
+        << "    " << local_resource_type_to_string(local_resource_type) << " '" << name
+        << "' has invalid existing " << decoration_to_string(decoration)
+        << " decoration (" << existing_decoration << ")";
   };
   auto update_decoration = [&compiler, &spirv](
                                uint32_t id,

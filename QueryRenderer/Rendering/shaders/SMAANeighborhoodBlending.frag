@@ -132,7 +132,7 @@ uniform sampler2D blendTex;
 uniform sampler2D velocityTex;
 #endif
 
-in vec2 fTexCoord;
+layout(location = 0) in vec2 fTexCoord;
 
 void main(void)
 {

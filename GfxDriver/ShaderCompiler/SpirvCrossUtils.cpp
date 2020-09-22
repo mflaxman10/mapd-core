@@ -50,7 +50,10 @@ std::string to_string(const SPIRType& type) {
     case spt::Sampler:
       return "Sampler";
 // @TODO(se) REMOVE AFTER VERSION TRANSITION
-#if SPV_VERSION >= 0x10500
+#if SPV_VERSION < 0x10500
+    case spt::AccelerationStructureNV:
+      return "AccelerationStructureNV";
+#else
     case spt::AccelerationStructure:
       return "AccelerationStructure";
     case spt::RayQuery:

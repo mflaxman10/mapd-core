@@ -9,12 +9,15 @@
 
 namespace gfx {
 
+enum class InteropType { kHostDevice, kExternalProprietaryApi };
+
 struct InteropBufferFactory {
   static std::unique_ptr<InteropMappableBuffer> createInteropMappableBuffer(
       ResourceManager& resource_mgr,
       BufferType buffer_type,
       std::string_view resource_tracking_string,
-      const uint64_t num_bytes);
+      const uint64_t num_bytes,
+      const InteropType interop_type);
 
   static void destroyInteropMappableBuffer(
       ResourceManager& resource_mgr,

@@ -16,7 +16,8 @@ QueryBuffer::QueryBuffer(gfx::ResourceManager& resource_mgr,
           resource_mgr_,
           buffer_type,
           "QueryBuffer (" + to_string(buffer_type) + ")",
-          num_bytes)}
+          num_bytes,
+          gfx::InteropType::kExternalProprietaryApi)}
     , mapped_used_byte_size_{0} {
   CHECK(mappable_buffer_);
 }

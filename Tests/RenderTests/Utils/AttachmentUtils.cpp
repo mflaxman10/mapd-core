@@ -1,0 +1,21 @@
+#include "Tests/RenderTests/Utils/AttachmentUtils.h"
+
+RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
+                                     const uint32_t width,
+                                     const uint32_t height,
+                                     const std::vector<RenderTargetDesc>& target_descs) {
+  gfx::AttachmentManager attachment_mgr;
+  std::vector<gfx::resource_ptr<gfx::Texture2d>> textures;
+  for (auto const& [pixel_format, attachment] : target_descs) {
+    gfx::ImageUsageBits usage_bits =
+        gfx::AttachmentManager::isColorAttachment(attachment)
+            ? gfx::ImageUsageBits::kColorAttachmentBit
+            : gfx::ImageUsageBits::kDepthStencilAttachmentBit;
+    usage_bits |= gfx::ImageUsageBits::kTransferSrcBit;
+    textures.emplace_back(
+        resource_mgr.createTexture2d("Test", width, height, pixel_format, 1, usage_bits));
+    CHECK(textures.back());
+    attachment_mgr.setAttachment(attachment, textures.back().get());
+  }
+  return {attachment_mgr, std::move(textures)};
+}

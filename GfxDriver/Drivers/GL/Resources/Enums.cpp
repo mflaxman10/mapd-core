@@ -11,25 +11,43 @@ namespace GL {
 GLbitfield buildBufferStorageMask(BufferAccessType accessType,
                                   BufferAccessFreq accessFreq) {
   GLbitfield flags = static_cast<GLbitfield>(BufferStorageMask::GL_NONE_BIT);
-  if (accessType == BufferAccessType::kHostVisible) {
-    flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_READ_BIT);
-    if (accessFreq == BufferAccessFreq::kDynamic) {
-      flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_WRITE_BIT);
 
-      // TODO(croot): if writes are only done via the mapping, then DYNAMIC_STORAGE_BIT
-      // doesn't have to be set.
-      flags |= static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT);
-    }
+  switch (accessType) {
+    case BufferAccessType::kHostVisible: {
+      flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_READ_BIT);
 
-    // NOTE: Current use-cases of host-mapped buffers on the GL side unmap before any GL
-    // use. Unmapping seems to do an implicit sync under the hood, which means we don't
-    // have to include the GL_MAP_PERSISTENT_BIT nor GL_MAP_COHERENT_BITs here. But if we
-    // find a need to include those bits, be sure to read up on the synchronization
-    // details here: https://www.khronos.org/opengl/wiki/Buffer_Object#Persistent_mapping
-  } else if (accessFreq == BufferAccessFreq::kDynamic) {
-    flags |= static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT);
+      switch (accessFreq) {
+        case BufferAccessFreq::kDynamic: {
+          flags |= static_cast<GLbitfield>(BufferStorageMask::GL_MAP_WRITE_BIT);
+
+          // TODO(croot): if writes are only done via the mapping, then
+          // DYNAMIC_STORAGE_BIT doesn't have to be set.
+          flags |= static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT);
+        } break;
+        case BufferAccessFreq::kStatic:
+          // noop
+          break;
+      }
+
+      // NOTE: Current use-cases of host-mapped buffers on the GL side unmap before any GL
+      // use. Unmapping seems to do an implicit sync under the hood, which means we don't
+      // have to include the GL_MAP_PERSISTENT_BIT nor GL_MAP_COHERENT_BITs here. But if
+      // we find a need to include those bits, be sure to read up on the synchronization
+      // details here:
+      // https://www.khronos.org/opengl/wiki/Buffer_Object#Persistent_mapping
+    } break;
+    case BufferAccessType::kDeviceLocal:
+    case BufferAccessType::kExternalApi: {
+      switch (accessFreq) {
+        case BufferAccessFreq::kDynamic:
+          flags |= static_cast<GLbitfield>(BufferStorageMask::GL_DYNAMIC_STORAGE_BIT);
+          break;
+        case BufferAccessFreq::kStatic:
+          // for device-local static, we leave the flags = 0
+          break;
+      }
+    } break;
   }
-  // for device-local static, we leave the flags = 0
 
   return flags;
 }

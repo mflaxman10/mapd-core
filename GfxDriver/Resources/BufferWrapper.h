@@ -38,6 +38,7 @@ class BufferWrapper {
 
   friend class ResourceManager;
   friend class HostVisibleBufferWrapper;
+  friend struct BufferWrapperInternalsAccessor;
 };
 
 }  // namespace gfx

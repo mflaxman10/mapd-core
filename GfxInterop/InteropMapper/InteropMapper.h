@@ -2,12 +2,14 @@
 
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/Resources/BufferWrapper.h"
+#include "GfxDriver/Resources/BufferWrapperInternalsAccessor.h"
 #include "GfxInterop/InteropMappedBufferDescriptor.h"
 
 namespace gfx {
 
-class InteropMapper : boost::noncopyable {
+using BufferAccessFlags = std::pair<BufferAccessType, BufferAccessFreq>;
+
+class InteropMapper : boost::noncopyable, public BufferWrapperInternalsAccessor {
  public:
   InteropMapper(BufferWrapper& source_buffer);
   virtual ~InteropMapper() = default;
@@ -22,6 +24,7 @@ class InteropMapper : boost::noncopyable {
   bool is_mapped_;
 
   DeviceId getDeviceId() const;
+  const DeviceContext& getDeviceContext() const;
 
  private:
   virtual InteropMappedBufferDescriptor mapImpl() = 0;

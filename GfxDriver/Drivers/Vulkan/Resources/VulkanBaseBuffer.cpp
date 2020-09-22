@@ -37,24 +37,15 @@ VkFlags buffer_type_to_usage_bits(BufferType buffer_type) {
   return 0;
 }
 
-bool buffer_type_to_enable_export(BufferType buffer_type) {
-  switch (buffer_type) {
-    case BufferType::kVertexBuffer:
-    case BufferType::kUniformBuffer:
-    case BufferType::kShaderStorageBuffer:
-    case BufferType::kIndexBuffer:
-    case BufferType::kIndirectDrawVertexBuffer:
-    case BufferType::kIndirectDrawIndexBuffer:
+bool buffer_access_type_to_enable_export(BufferAccessType access_type) {
+  switch (access_type) {
+    case BufferAccessType::kHostVisible:
+    case BufferAccessType::kDeviceLocal:
       return false;
-    case BufferType::kTransferSource:
-    case BufferType::kTransferDestination:
-      return false;
-    case BufferType::kPixelBuffer:
-      CHECK(false) << "PixelBuffers not supported on Vulkan!";
-    case BufferType::kCOUNT:
-      break;
+    case BufferAccessType::kExternalApi:
+      return true;
   }
-  CHECK(false) << "Unsupported BufferType!";
+  UNREACHABLE();
   return false;
 }
 
@@ -63,6 +54,7 @@ bool buffer_type_to_enable_export(BufferType buffer_type) {
 VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_type) {
   switch (access_type) {
     case BufferAccessType::kDeviceLocal:
+    case BufferAccessType::kExternalApi:
       return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
     case BufferAccessType::kHostVisible:
       return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -158,10 +150,11 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
                                 &vk_memory_requirements_);
 
   // allocate memory
+  const auto access_type = getAccessType();
   result = vk_device.getMemoryManager().alloc(
       vk_memory_requirements_,
-      buffer_access_type_to_memory_properties_bits(getAccessType()),
-      buffer_type_to_enable_export(getType()),
+      buffer_access_type_to_memory_properties_bits(access_type),
+      buffer_access_type_to_enable_export(access_type),
       &vk_device_memory_);
   CHECK_VKRESULT(result, "allocating buffer memory");
 

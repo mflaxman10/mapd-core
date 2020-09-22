@@ -8,6 +8,7 @@ using namespace gl;  // note, we need to do this before importing from cudaGL.h
 #endif               // CUDA_VERSION < 10010
 #include <cudaGL.h>
 
+#include "GfxInterop/InteropMapper/Utils/CudaContextUtils.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "Shared/scope.h"
 
@@ -20,31 +21,6 @@ constexpr uint64_t max_buffer_size() {
 
 constexpr uint64_t max_4byte_int() {
   return 0xFFFFFFFF;
-}
-
-//
-// validates that the currently active cuda context matches a device id.
-// returns current active context
-//
-CUcontext validate_active_cuda_context(DeviceId device_id) {
-  CUcontext cuda_context;
-  CUdevice cuda_context_device;
-
-  CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&cuda_context), device_id);
-  CHECK(cuda_context);
-
-  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&cuda_context_device), device_id);
-  CHECK_EQ(cuda_context_device, static_cast<int>(device_id));
-
-  return cuda_context;
-}
-
-//
-// validates that the currently active cuda context matches a device id/cuda_context.
-//
-void validate_active_cuda_context(DeviceId device_id, CUcontext in_cuda_context) {
-  auto current_cuda_context = validate_active_cuda_context(device_id);
-  CHECK_EQ(current_cuda_context, in_cuda_context);
 }
 
 }  // namespace
@@ -86,7 +62,8 @@ void CudaGLInteropMapper::initCudaGraphicsResource() {
     CHECK(cuda_resource_ctx_ == nullptr);
 
     auto device_id = getDeviceId();
-    auto active_cuda_context = validate_active_cuda_context(device_id);
+    auto active_cuda_context =
+        CudaContextUtils::validateActiveCudaContext(getDeviceContext());
     CHECK(active_cuda_context != nullptr);
     auto resource_handle = static_cast<GLuint>(source_buffer_.getResourceHandle());
     CHECK_NE(resource_handle, GLuint(0));
@@ -111,6 +88,9 @@ void CudaGLInteropMapper::initCudaGraphicsResource() {
 
     cuda_gfx_resource_ = internal_cuda_gfx_resource;
     cuda_resource_ctx_ = active_cuda_context;
+  } else {
+    CHECK(cuda_resource_ctx_ != nullptr);
+    CudaContextUtils::validateActiveCudaContext(getDeviceContext(), cuda_resource_ctx_);
   }
 }
 
@@ -196,13 +176,13 @@ void CudaGLInteropMapper::unmapImpl() noexcept {
   // unmap buffer object
   CHECK(isMapped());
   CHECK(cuda_gfx_resource_);
-  auto device_id = getDeviceId();
-  validate_active_cuda_context(device_id, cuda_resource_ctx_);
+  CudaContextUtils::validateActiveCudaContext(getDeviceContext(), cuda_resource_ctx_);
 
   CHECK_RENDER_CUDA_ERRORS(
       cuGraphicsUnmapResources(1, (CUgraphicsResource*)&cuda_gfx_resource_, 0),
-      device_id);
-  CHECK_RENDER_CUDA_ERRORS(cuGraphicsUnregisterResource(cuda_gfx_resource_), device_id);
+      getDeviceId());
+  CHECK_RENDER_CUDA_ERRORS(cuGraphicsUnregisterResource(cuda_gfx_resource_),
+                           getDeviceId());
 
   cuda_gfx_resource_ = nullptr;
   cuda_resource_ctx_ = nullptr;

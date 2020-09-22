@@ -17,9 +17,8 @@ class CudaGLInteropMapper : public InteropMapper {
   CudaGLInteropMapper() = delete;
   ~CudaGLInteropMapper() override;
 
-  static constexpr std::pair<BufferAccessType, BufferAccessFreq>
-  generateSourceBufferAccessFlags() {
-    return std::make_pair(BufferAccessType::kDeviceLocal, BufferAccessFreq::kDynamic);
+  static constexpr BufferAccessFlags generateSourceBufferAccessFlags() {
+    return {BufferAccessType::kExternalApi, BufferAccessFreq::kDynamic};
   }
 
  private:

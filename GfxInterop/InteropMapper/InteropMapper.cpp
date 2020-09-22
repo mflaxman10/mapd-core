@@ -11,6 +11,10 @@ DeviceId InteropMapper::getDeviceId() const {
   return source_buffer_.getDeviceContext().getGpuId();
 }
 
+const DeviceContext& InteropMapper::getDeviceContext() const {
+  return source_buffer_.getDeviceContext();
+}
+
 InteropMappedBufferDescriptor InteropMapper::map() {
   CHECK(!isMapped());
   auto mapped_handle = mapImpl();

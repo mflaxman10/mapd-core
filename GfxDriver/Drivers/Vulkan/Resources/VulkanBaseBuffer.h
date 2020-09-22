@@ -41,6 +41,7 @@ class VulkanBaseBuffer : public Buffer {
   VkMemoryRequirements vk_memory_requirements_;
 
   friend class VulkanHostVisibleBufferWrapper;
+  friend struct VulkanBaseBufferInternalsAccessor;
 };
 
 }  // namespace gfx

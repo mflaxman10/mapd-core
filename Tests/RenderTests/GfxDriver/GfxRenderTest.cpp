@@ -12,6 +12,7 @@
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/ImageUtils.h"
 
 /**
@@ -44,30 +45,6 @@ static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
                                         "GfxDriver/golden_images/");
 static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
 }  // namespace
-
-//
-// build_attachments utility
-//
-using RenderTargetDesc = std::pair<PixelFormat, Framebuffer::Attachment>;
-using RenderTargetReturn =
-    std::pair<AttachmentManager, std::vector<resource_ptr<Texture2d>>>;
-
-RenderTargetReturn build_attachments(ResourceManager& resource_mgr,
-                                     const std::vector<RenderTargetDesc>& target_descs) {
-  AttachmentManager attachment_mgr;
-  std::vector<resource_ptr<Texture2d>> textures;
-  for (auto const& [pixel_format, attachment] : target_descs) {
-    ImageUsageBits usage_bits = AttachmentManager::isColorAttachment(attachment)
-                                    ? ImageUsageBits::kColorAttachmentBit
-                                    : ImageUsageBits::kDepthStencilAttachmentBit;
-    usage_bits |= ImageUsageBits::kTransferSrcBit;
-    textures.emplace_back(resource_mgr.createTexture2d(
-        "Test", render_width, render_height, pixel_format, 1, usage_bits));
-    CHECK(textures.back());
-    attachment_mgr.setAttachment(attachment, textures.back().get());
-  }
-  return {attachment_mgr, std::move(textures)};
-}
 
 //
 // GfxRenderTestShaderLibrary
@@ -148,8 +125,11 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
   material->updateDescriptorSets();
 
   // attachment manager and textures
-  auto [attachment_mgr, textures] = build_attachments(
-      resource_mgr, {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+  auto [attachment_mgr, textures] =
+      build_attachments(resource_mgr,
+                        render_width,
+                        render_height,
+                        {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
 
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",
@@ -218,8 +198,11 @@ TEST_F(RenderTest, DrawOneTriangle) {
   ASSERT_NE(material, nullptr);
 
   // attachment manager and textures
-  auto [attachment_mgr, textures] = build_attachments(
-      resource_mgr, {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+  auto [attachment_mgr, textures] =
+      build_attachments(resource_mgr,
+                        render_width,
+                        render_height,
+                        {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
 
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",

@@ -10,10 +10,13 @@ set(GFXINTEROP_LIBS "")
 
 if (ENABLE_CUDA)
   list(APPEND GFXINTEROP_SOURCES
-    Utils/CudaErrorCheck.cpp)
+    Utils/CudaErrorCheck.cpp
+    InteropMapper/Utils/CudaContextUtils.cpp)
 endif()
 
 if(ENABLE_VULKAN)
+  list(APPEND GFXINTEROP_SOURCES
+    InteropMapper/Drivers/Vulkan/CudaVulkanInteropMapper.cpp)
 endif()
 
 if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")

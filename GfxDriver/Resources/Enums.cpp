@@ -106,6 +106,8 @@ std::string to_string(const BufferAccessType value) {
       return "Host Visible";
     case BufferAccessType::kDeviceLocal:
       return "Device Local";
+    case BufferAccessType::kExternalApi:
+      return "External API Accessible";
   }
   return "";
 }

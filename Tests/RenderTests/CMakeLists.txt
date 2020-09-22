@@ -8,10 +8,13 @@ add_executable(GfxDriverTest
   GfxDriver/GfxDriverTest.cpp
   GfxDriver/GfxCommandTest.cpp
   GfxDriver/GfxRenderTest.cpp
+  Utils/AttachmentUtils.cpp
   Utils/ImageUtils.cpp)
 
 add_executable(GfxInteropTest
-  GfxInterop/GfxInteropTest.cpp)
+  GfxInterop/GfxInteropTest.cpp
+  Utils/AttachmentUtils.cpp
+  Utils/ImageUtils.cpp)
 
 add_executable(QueryRendererTest
   QueryRenderer/QueryRendererTest.cpp

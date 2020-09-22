@@ -2,6 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxInterop/InteropMapper/Drivers/GL/CudaGLInteropMapper.h"
+#include "GfxInterop/InteropMapper/Drivers/Vulkan/CudaVulkanInteropMapper.h"
 #include "GfxInterop/InteropMapper/UnsupportedMapperImpl.h"
 
 namespace gfx {
@@ -56,22 +57,34 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
     ResourceManager& resource_mgr,
     BufferType buffer_type,
     std::string_view resource_tracking_string,
-    const uint64_t num_bytes) {
+    const uint64_t num_bytes,
+    const InteropType interop_type) {
   auto mappable_buffer = std::make_unique<InteropMappableBuffer>();
   auto const& device_ctx = resource_mgr.getDeviceContext();
+
+  CHECK(interop_type != InteropType::kHostDevice) << "To be implemented";
+
   switch (device_ctx.getVendor()) {
     case DeviceVendor::kNvidia: {
 #ifdef HAVE_CUDA
       switch (device_ctx.getDriverType()) {
         case DriverType::kOpenGL: {
+#ifdef OMNISCI_GL
           std::tie(mappable_buffer->source_buffer_, mappable_buffer->interop_mapper_) =
               build_mappable_buffer_internals<CudaGLInteropMapper>(
                   resource_mgr, buffer_type, resource_tracking_string, num_bytes);
+#else
+          LOG(FATAL) << "OpenGL not supported";
+#endif  // OMNISCI_GL
         } break;
         case DriverType::kVulkan:
+#ifdef HAVE_VULKAN
           std::tie(mappable_buffer->source_buffer_, mappable_buffer->interop_mapper_) =
-              build_mappable_buffer_internals<UnsupportedMapperImpl>(
+              build_mappable_buffer_internals<CudaVulkanInteropMapper>(
                   resource_mgr, buffer_type, resource_tracking_string, num_bytes);
+#else
+          LOG(FATAL) << "Vulkan not supported";
+#endif  // HAVE_VULKAN
           break;
       }
 #else

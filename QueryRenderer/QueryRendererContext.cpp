@@ -105,7 +105,7 @@ void QueryRendererContext::updateConfigGpuResources() {
   }
 
   for (auto& mark : mark_configs_) {
-    mark->_initGpuResources(*this, false);
+    mark->initGpuResources(*this, false);
   }
 }
 
@@ -309,7 +309,7 @@ void QueryRendererContext::buildMarkShaders(
 
   auto caches = getShaderManager().createCacheVector(std::move(builders));
 
-  for (auto& itr : mark._perGpuData) {
+  for (auto& itr : mark.per_gpu_data_) {
     auto& mark_per_gpu_data = itr.second;
     auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
     ctx_guard.activate(&root_per_gpu_data.getDeviceContext());
@@ -317,10 +317,10 @@ void QueryRendererContext::buildMarkShaders(
         resource_tracking_string, caches);
     switch (slot) {
       case MarkGpuResourceSlot::kFill:
-        mark_per_gpu_data.fillMaterials.push_back(std::move(material));
+        mark_per_gpu_data.fill_materials.push_back(std::move(material));
         break;
       case MarkGpuResourceSlot::kStroke:
-        mark_per_gpu_data.strokeMaterials.push_back(std::move(material));
+        mark_per_gpu_data.stroke_materials.push_back(std::move(material));
         break;
       default:
         CHECK(false);
@@ -330,12 +330,12 @@ void QueryRendererContext::buildMarkShaders(
 
 void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
   gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
-  for (auto& itr : mark._perGpuData) {
+  for (auto& itr : mark.per_gpu_data_) {
     auto& mark_per_gpu_data = itr.second;
     auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
     ctx_guard.activate(&root_per_gpu_data.getDeviceContext());
-    mark_per_gpu_data.fillMaterials.clear();
-    mark_per_gpu_data.strokeMaterials.clear();
+    mark_per_gpu_data.fill_materials.clear();
+    mark_per_gpu_data.stroke_materials.clear();
   }
 }
 
@@ -344,8 +344,8 @@ bool QueryRendererContext::drawMark(const uint32_t mark_config_index,
                                     gfx::Framebuffer& framebuffer) const {
   CHECK(mark_config_index < mark_configs_.size());
   auto& mark = *mark_configs_[mark_config_index];
-  auto itr = mark._perGpuData.find(device_context.getGpuId());
-  if (itr == mark._perGpuData.end() || mark._isEmpty) {
+  auto itr = mark.per_gpu_data_.find(device_context.getGpuId());
+  if (itr == mark.per_gpu_data_.end() || mark.is_empty_) {
     return false;
   }
   return mark.draw(device_context, itr->second, framebuffer);

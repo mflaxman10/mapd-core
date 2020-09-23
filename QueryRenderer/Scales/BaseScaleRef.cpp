@@ -154,14 +154,14 @@ void BaseScaleRef::initScalePtr(const ScaleDomainRangeDataShPtr& domainDataPtr,
   }
 
   if (accumulates) {
-    rndr_prop_->_setAccumulatorFromScale(scale_);
+    rndr_prop_->setAccumulatorFromScale(scale_);
   } else {
-    rndr_prop_->_clearAccumulatorFromScale(scale_);
+    rndr_prop_->clearAccumulatorFromScale(scale_);
   }
 }
 
 void BaseScaleRef::deleteScalePtr() {
-  rndr_prop_->_clearScalePtrForReplacement(scale_);
+  rndr_prop_->clearScalePtrForReplacement(scale_);
   scale_ = nullptr;
 }
 

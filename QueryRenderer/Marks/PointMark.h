@@ -9,36 +9,36 @@ class PointMark : public BaseMark {
   PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~PointMark() override;
 
-  bool draw(const GfxDriver::DeviceContext& deviceContext,
-            const PerGpuData& markGpuData,
-            GfxDriver::Framebuffer& framebuffer) final;
+  bool draw(const gfx::DeviceContext& device_ctx,
+            const PerGpuData& mark_gpu_data,
+            gfx::Framebuffer& framebuffer) final;
 
   operator std::string() const final;
 
  private:
-  RenderProperty<float> _size;
-  ColorRenderProperty _fillColor;
-  RenderProperty<float> _fillOpacity;
+  RenderProperty<float> size_;
+  ColorRenderProperty fill_color_;
+  RenderProperty<float> fill_opacity_;
 
-  BaseRenderPropertySet _usedProps;
-  BaseRenderPropertyConstSet _usedPropsConst;
+  BaseRenderPropertySet used_props_;
+  BaseRenderPropertyConstSet used_props_const_;
 
-  gfx::PipelineDescriptorUqPtr _pipelineDescriptor;
+  gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
-  BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                  const bool dataChanged,
-                                  const bool init) final;
-  void _updateShader() final;
-  void _setUniformAttributes(PerGpuData& markGpuData) final;
+  BaseRenderPropertyConstSet getUsedProps() const final;
+  void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                 const bool data_changed,
+                                 const bool init) final;
+  void updateShader() final;
+  void setUniformAttributes(PerGpuData& mark_gpu_data) final;
 
-  void _buildPipelineDescriptors() final;
-  void _buildPipelines(PerGpuData& gpuData) final;
-  void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
+  void buildPipelineDescriptors() final;
+  void buildPipelines(PerGpuData& gpu_data) final;
+  void buildFillPrimitiveAssemblies(PerGpuData& gpu_data) final;
 
-  void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                         const std::set<GpuId>& usedGpus,
-                                         const std::set<GpuId>& unusedGpus) final;
+  void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                        const std::set<GpuId>& used_gpus,
+                                        const std::set<GpuId>& unused_gpus) final;
 };
 
 }  // namespace QueryRenderer

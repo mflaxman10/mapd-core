@@ -17,35 +17,35 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::ShaderStage;
-using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+using ::gfx::ShaderStage;
+using ::gfx::VboLayoutAttrToShaderAttrMap;
+using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::POINTS, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
-    , _size(this, "size", ctx)
-    , _fillColor(this, "fillColor", ctx)
-    , _fillOpacity(this, "fillOpacity", ctx, true, false) {
-  _usedProps = {&_x, &_y, &_size, &_opacity, &_fillColor, &_fillOpacity};
+    : BaseMark(GeomType::kPoints, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
+    , size_{this, "size", ctx}
+    , fill_color_{this, "fillColor", ctx}
+    , fill_opacity_{this, "fillOpacity", ctx, true, false} {
+  used_props_ = {&x_, &y_, &size_, &opacity_, &fill_color_, &fill_opacity_};
 
-  _usedPropsConst.insert(_usedProps.begin(), _usedProps.end());
-  _initPropertiesFromJSONObj(obj_loc, true, true);
-  _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx, true);
-  _jsonPath = obj_loc.getPathRef();
-  _updateShader();
+  used_props_const_.insert(used_props_.begin(), used_props_.end());
+  initPropertiesFromJSONObj(obj_loc, true, true);
+  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initGpuResources(ctx_, true);
+  json_path_ = obj_loc.getPathRef();
+  updateShader();
 }
 
 PointMark::~PointMark() {}
 
-BaseRenderPropertyConstSet PointMark::_getUsedProps() const {
-  return _usedPropsConst;
+BaseRenderPropertyConstSet PointMark::getUsedProps() const {
+  return used_props_const_;
 }
 
-void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                           const bool dataChanged,
-                                           const bool init) {
-  const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
+void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                          const bool data_changed,
+                                          const bool init) {
+  auto const prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(prop_loc.isValid() && prop_loc.isObject(),
                     RapidJSONUtils::createJsonParseError(
                         prop_loc.isValid() ? prop_loc : obj_loc,
@@ -53,312 +53,313 @@ void PointMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                             std::string(JSONSchema_v1::Marks::kPropertiesProp) +
                             "\" property and it must be a JSON object."));
 
-  auto prevPath = _propertiesJsonPath;
-  _propertiesJsonPath = prop_loc.getPathRef();
-  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
-    const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
-    const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
-    const auto initPropFunc = [this, dataChanged](const auto& prop_loc,
-                                                  auto* prop,
-                                                  auto validateTypeFunc,
-                                                  auto postUpdateFunc,
-                                                  auto postDataUpdateFunc,
-                                                  auto postUpToDateFunc,
-                                                  auto postEmptyFunc) {
-      return BaseMark::initPropFromJSONObj(&_ctx,
-                                           _dataPtr,
-                                           dataChanged,
+  auto prev_path = properties_json_path_;
+  properties_json_path_ = prop_loc.getPathRef();
+  if (!ctx_.isJSONCacheUpToDate(prev_path, prop_loc) || data_changed || init) {
+    auto const obj_num_check = BaseMark::validateNumPropFunc(*this);
+    auto const obj_color_check = BaseMark::validateColorPropFunc(*this);
+    auto const init_prop_func = [this, data_changed](auto const& prop_loc,
+                                                     auto* prop,
+                                                     auto validate_type_func,
+                                                     auto post_update_func,
+                                                     auto post_data_update_func,
+                                                     auto post_up_to_date_func,
+                                                     auto post_empty_func) {
+      return BaseMark::initPropFromJSONObj(&ctx_,
+                                           data_,
+                                           data_changed,
                                            prop_loc,
                                            prop,
-                                           _propertiesJsonPath,
-                                           validateTypeFunc,
-                                           postUpdateFunc,
-                                           postDataUpdateFunc,
-                                           postUpToDateFunc,
-                                           postEmptyFunc);
+                                           properties_json_path_,
+                                           validate_type_func,
+                                           post_update_func,
+                                           post_data_update_func,
+                                           post_up_to_date_func,
+                                           post_empty_func);
     };
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_x,
-        objNumCheck,
+        &x_,
+        obj_num_check,
         nullptr,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               prop_loc,
-              "\"" + _x.getName() + "\" mark property must exist for point marks."));
+              "\"" + x_.getName() + "\" mark property must exist for point marks."));
         });
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_y,
-        objNumCheck,
+        &y_,
+        obj_num_check,
         nullptr,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               prop_loc,
-              "\"" + _y.getName() + "\" mark property must exist for point marks."));
+              "\"" + y_.getName() + "\" mark property must exist for point marks."));
         });
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_size,
-        objNumCheck,
+        &size_,
+        obj_num_check,
         nullptr,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               prop_loc,
-              "\"" + _size.getName() + "\" mark property must exist for point marks."));
+              "\"" + size_.getName() + "\" mark property must exist for point marks."));
         });
 
-    const auto prevFillColorType = _fillColor.getColorType();
-    initPropFunc(prop_loc,
-                 &_fillColor,
-                 objColorCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this, &prop_loc](const JSONLocation&) {
-                   THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                       prop_loc,
-                       "\"" + _fillColor.getName() +
-                           "\" mark property must exist for point marks."));
-                 });
+    auto const prev_fill_color_type = fill_color_.getColorType();
+    init_prop_func(prop_loc,
+                   &fill_color_,
+                   obj_color_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this, &prop_loc](const JSONLocation&) {
+                     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                         prop_loc,
+                         "\"" + fill_color_.getName() +
+                             "\" mark property must exist for point marks."));
+                   });
 
     // TODO(scb): the vertex shader ends up multiplying the opacities together and storing
     // them in fColor.a which is necessary to allow scales to be bound. Shader code could
     // be simplified in cases where opacities are uniform, since we could just premultiply
     // all the values and feed the final opacity in fillColor.a. I'm not sure if this
     // optimization is worth worrying about.
-    initPropFunc(prop_loc,
-                 &_opacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _opacity.initializeValue(1.0f); });
+    init_prop_func(prop_loc,
+                   &opacity_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { opacity_.initializeValue(1.0f); });
 
-    initPropFunc(prop_loc,
-                 &_fillOpacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _fillOpacity.initializeValue(1.0f); });
+    init_prop_func(prop_loc,
+                   &fill_opacity_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { fill_opacity_.initializeValue(1.0f); });
 
     // validate the opacities with accumulation rendering
     // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
     // is activated on the fillColor
     // TODO(croot): use opacity as a weight when accumulating
-    const auto& fillColorScale = _fillColor.getScaleReference();
+    auto const& fill_color_scale = fill_color_.getScaleReference();
     RUNTIME_EX_ASSERT(
-        !fillColorScale ||
-            fillColorScale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
-             !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
+        !fill_color_scale ||
+            fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
+            (!opacity_.isDataDriven() && opacity_.getUniformValue() >= 1.0f &&
+             !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(
             prop_loc,
-            "Color property \"" + _fillColor.getName() +
-                "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
-                "\" and \"" + _fillOpacity.getName() +
+            "Color property \"" + fill_color_.getName() +
+                "\" is referencing an accumulator scale. The \"" + opacity_.getName() +
+                "\" and \"" + fill_opacity_.getName() +
                 "\" properties need to be explicitly set to 1 (without a scale "
                 "reference) or removed "
                 "from the vega. Opacities < 1 are currently unsupported with "
                 "accumulation rendering."));
 
-    _initIds(dataChanged);
+    initIds(data_changed);
 
-    if (_fillColor.getColorType() != prevFillColorType) {
+    if (fill_color_.getColorType() != prev_fill_color_type) {
       setShaderDirty();
     }
 
-    if (init || dataChanged) {
-      _updateProps(_getUsedProps());
+    if (init || data_changed) {
+      updateProps(getUsedProps());
     }
   }
 }
 
-void PointMark::_updateShader() {
+void PointMark::updateShader() {
   RENDER_LOG_SCOPE();
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
+  if (!shader_dirty_ || !per_gpu_data_.size() || is_empty_ ||
+      !ctx_.isReadyForRender(*this)) {
     // early out
     RENDER_LOG() << "nothing to do";
     return;
   }
   RENDER_LOG() << "building shaders";
 
-  auto& shader_mgr = _ctx.getShaderManager();
+  auto& shader_mgr = ctx_.getShaderManager();
 
   auto builders = shader_mgr.createBuilderVector(
       {{"Marks/pointTemplate.vert"}, {"Marks/pointTemplate.frag"}});
 
-  BaseMark::_setKeyInShaderBuilder(*builders[0]);
+  BaseMark::setKeyInShaderBuilder(*builders[0]);
 
-  for (auto prop : _propBufLocState.vboProps) {
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    auto const& scale_ref = prop->getScaleReference();
+    if (scale_ref != nullptr) {
       for (auto& builder : builders) {
-        scaleRefPtr->buildSubroutineBindings(*builder, "_" + prop->getName());
+        scale_ref->buildSubroutineBindings(*builder, "_" + prop->getName());
       }
     }
   }
 
-  for (auto prop : _propBufLocState.uniformProps) {
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
+    auto const& scale_ref = prop->getScaleReference();
+    if (scale_ref != nullptr) {
       for (auto& builder : builders) {
-        scaleRefPtr->buildSubroutineBindings(*builder, "_" + prop->getName());
+        scale_ref->buildSubroutineBindings(*builder, "_" + prop->getName());
       }
     }
   }
 
   // Inject scale code as needed and handle projections
-  BaseMark::_insertPropertyCodeInShaderBuilders(
-      builders, _usedPropsConst, MarkProjectionShaderPolicy({&_x, &_y}));
+  BaseMark::insertPropertyCodeInShaderBuilders(
+      builders, used_props_const_, MarkProjectionShaderPolicy({&x_, &y_}));
 
-  BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
+  BaseMark::setColorConvertSubroutines(*builders[0], fill_color_);
 
-  _ctx.clearMarkShaders(*this);
-  _ctx.buildMarkShaders(
+  ctx_.clearMarkShaders(*this);
+  ctx_.buildMarkShaders(
       *this, MarkGpuResourceSlot::kFill, "PointMark Fill", std::move(builders));
-  _shaderDirty = false;
+  shader_dirty_ = false;
 
   // set the props and pipeline dirty to force a rebind with the new shader
   setPropsDirty();
   setPipelinesDirty();
 }
 
-void PointMark::_buildPipelineDescriptors() {
-  if (!_pipelineDescriptor) {
-    _pipelineDescriptor = std::make_unique<gfx::PipelineDescriptor>();
-    CHECK(_pipelineDescriptor);
+void PointMark::buildPipelineDescriptors() {
+  if (!pipeline_descriptor_) {
+    pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(pipeline_descriptor_);
   }
 
-  _pipelineDescriptor->setEnableProgramPointSize(true);
-  _pipelineDescriptor->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptor_->setEnableProgramPointSize(true);
+  pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
 }
 
-void PointMark::_buildPipelines(PerGpuData& perGpuData) {
-  CHECK(perGpuData.fillPrimitiveAssemblies.size());
-  CHECK(perGpuData.fillPrimitiveAssemblies[0]);
-  CHECK(perGpuData.fillMaterials.size());
-  CHECK(perGpuData.fillMaterials[0]);
+void PointMark::buildPipelines(PerGpuData& per_gpu_data) {
+  CHECK(per_gpu_data.fill_primitive_assemblies.size());
+  CHECK(per_gpu_data.fill_primitive_assemblies[0]);
+  CHECK(per_gpu_data.fill_materials.size());
+  CHECK(per_gpu_data.fill_materials[0]);
 
-  perGpuData.destroyPipelines();
-  perGpuData.pipelines.push_back(perGpuData.getResourceManager().createPipeline(
+  per_gpu_data.destroyPipelines();
+  per_gpu_data.pipelines.push_back(per_gpu_data.getResourceManager().createPipeline(
       "PointMark Fill",
-      _pipelineDescriptor.get(),
-      perGpuData.fillMaterials[0].get(),
-      perGpuData.fillPrimitiveAssemblies[0].get()));
-  CHECK(perGpuData.pipelines[0]);
+      pipeline_descriptor_.get(),
+      per_gpu_data.fill_materials[0].get(),
+      per_gpu_data.fill_primitive_assemblies[0].get()));
+  CHECK(per_gpu_data.pipelines[0]);
 }
 
-void PointMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.fillMaterials.empty());
+void PointMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+  CHECK(!gpu_data.fill_materials.empty());
 
-  int cnt = 0;
-  int vboSize = 0;
-  int itrSize = 0;
+  int attr_count = 0;
+  int vbo_size = 0;
+  int prop_size = 0;
 
-  VboLayoutAttrToShaderAttrMap attrMap;
-  for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.fillMaterials[0]->hasVertexAttribute(itr->getName())) {
+  VboLayoutAttrToShaderAttrMap attr_map;
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
       continue;
     }
 
-    cnt++;
-    auto gpuId = gpuData.getGpuId();
-    itrSize = itr->size(gpuId);
-    if (cnt == 1) {
-      vboSize = itrSize;
+    attr_count++;
+    auto gpu_id = gpu_data.getGpuId();
+    prop_size = prop->size(gpu_id);
+    if (attr_count == 1) {
+      vbo_size = prop_size;
     } else {
-      RUNTIME_EX_ASSERT(itrSize == vboSize,
+      RUNTIME_EX_ASSERT(prop_size == vbo_size,
                         std::string(*this) +
                             ": Invalid point mark. The sizes of the vertex buffer "
                             "attributes do not match for gpuId " +
-                            std::to_string(gpuId) + ". " + std::to_string(vboSize) +
-                            "!=" + std::to_string(itrSize));
+                            std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
+                            "!=" + std::to_string(prop_size));
     }
 
-    itr->addToVboAttrMap(gpuId, attrMap);
+    prop->addToVboAttrMap(gpu_id, attr_map);
   }
-  gpuData.fillPrimitiveAssemblies.clear();
-  gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getResourceManager().createPrimitiveAssembly(
+  gpu_data.fill_primitive_assemblies.clear();
+  gpu_data.fill_primitive_assemblies.push_back(
+      gpu_data.getResourceManager().createPrimitiveAssembly(
           "PointMark",
           gfx::PrimitiveTopology::kPointList,
-          *gpuData.fillMaterials[0],
-          attrMap));
+          *gpu_data.fill_materials[0],
+          attr_map));
 }
 
-void PointMark::_setUniformAttributes(PerGpuData& gpuData) {
+void PointMark::setUniformAttributes(PerGpuData& gpu_data) {
   RENDER_LOG_SCOPE();
-  auto& material = *gpuData.fillMaterials[0];
+  auto& material = *gpu_data.fill_materials[0];
   material.clearResourceBindingCache();
 
-  BaseMark::_bindKeyPropUniformAttributes(material);
+  BaseMark::bindKeyPropUniformAttributes(material);
 
-  for (auto prop : _propBufLocState.vboProps) {
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(material, "_" + prop->getName());
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    auto const& scale_ref = prop->getScaleReference();
+    if (scale_ref != nullptr) {
+      scale_ref->bindUniforms(material, "_" + prop->getName());
     }
   }
 
-  for (auto prop : _propBufLocState.uniformProps) {
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(material, "_" + prop->getName());
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
+    auto const& scale_ref = prop->getScaleReference();
+    if (scale_ref != nullptr) {
+      scale_ref->bindUniforms(material, "_" + prop->getName());
     }
 
     prop->setUniformAttribute(material, prop->getName());
   }
 
-  for (auto prop : _propBufLocState.decimalProps) {
+  for (auto const* prop : prop_buf_loc_state_.decimal_props) {
     prop->setDecimalScaleUniformAttribute(material);
   }
 
-  BaseMark::_bindIDPropUniformAttributes(material);
-  BaseMark::_setProjectionUniformAttributes(material);
+  BaseMark::bindIDPropUniformAttributes(material);
+  BaseMark::setProjectionUniformAttributes(material);
 
   material.setUniformAttribute("uViewProjMatrix",
-                               _ctx.getViewProjMatrix().getDataArrayRef());
+                               ctx_.getViewProjMatrix().getDataArrayRef());
   if (hasProjection()) {
-    material.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+    material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
   }
 }
 
-void PointMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                                  const std::set<GpuId>& usedGpus,
-                                                  const std::set<GpuId>& unusedGpus) {
-  for (auto prop : _usedProps) {
-    prop->initGpuResources(ctx, usedGpus, unusedGpus);
+void PointMark::updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                                 const std::set<GpuId>& used_gpus,
+                                                 const std::set<GpuId>& unused_gpus) {
+  for (auto const& prop : used_props_) {
+    prop->initGpuResources(ctx, used_gpus, unused_gpus);
   }
 }
 
-bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
-                     const PerGpuData& markGpuData,
-                     GfxDriver::Framebuffer& framebuffer) {
-  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
+bool PointMark::draw(const gfx::DeviceContext& device_ctx,
+                     const PerGpuData& mark_gpu_data,
+                     gfx::Framebuffer& framebuffer) {
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   // NOTE: shader should have been updated before calling this
-  CHECK(!markGpuData.fillMaterials.empty() &&
-        !markGpuData.fillPrimitiveAssemblies.empty());
+  CHECK(!mark_gpu_data.fill_materials.empty() &&
+        !mark_gpu_data.fill_primitive_assemblies.empty());
 
-  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
-  auto& primitive_assembly = markGpuData.fillPrimitiveAssemblies[0];
+  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
+  auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
   // TODO: color only if accumulation?
   root_gpu_data.getCommandList()
       .beginRenderPass(
           root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
           framebuffer,
           false)
-      .drawVertices(*markGpuData.pipelines[0],
+      .drawVertices(*mark_gpu_data.pipelines[0],
                     *primitive_assembly->getVertexBuffer(),
                     primitive_assembly->numVertices())
       .endRenderPass()
@@ -368,7 +369,7 @@ bool PointMark::draw(const GfxDriver::DeviceContext& deviceContext,
 }
 
 PointMark::operator std::string() const {
-  return "PointMark " + std::string(_ctx.getRenderSession());
+  return "PointMark " + std::string(ctx_.getRenderSession());
 }
 
 }  // namespace QueryRenderer

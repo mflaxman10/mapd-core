@@ -14,35 +14,35 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::InterleavedBufferLayout;
-using ::GfxDriver::InterleavedBufferLayoutShPtr;
-using ::GfxDriver::ShaderManager;
-using ::GfxDriver::ShaderStage;
-using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ::GfxDriver::VertexBuffer;
-using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+using ::gfx::InterleavedBufferLayout;
+using ::gfx::InterleavedBufferLayoutShPtr;
+using ::gfx::ShaderManager;
+using ::gfx::ShaderStage;
+using ::gfx::VboLayoutAttrToShaderAttrMap;
+using ::gfx::VertexBuffer;
+using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 namespace {
-bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
-  if (gpuId >= 0) {
-    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr(gpuId) &&
-           !enumProp.hasSsboPtr(gpuId);
+bool isEnumExplicitlyDefined(const EnumRenderProperty& enum_prop, int gpu_id = -1) {
+  if (gpu_id >= 0) {
+    return !enum_prop.usesScaleConfig() && !enum_prop.hasVboPtr(gpu_id) &&
+           !enum_prop.hasSsboPtr(gpu_id);
   } else {
-    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr() && !enumProp.hasSsboPtr();
+    return !enum_prop.usesScaleConfig() && !enum_prop.hasVboPtr() &&
+           !enum_prop.hasSsboPtr();
   }
 }
 
-void buildInstancedGeomData(
-    GfxDriver::ResourceManager& rsrcMgr,
-    GfxDriver::resource_ptr<GfxDriver::BufferWrapper>& instancedGeomVboPtr,
-    GfxDriver::resource_ptr<GfxDriver::BufferWrapper>& instancedGeomIboPtr,
-    std::vector<GfxDriver::IndirectDrawIndexData>& geomFillData,
-    std::vector<GfxDriver::IndirectDrawVertexData>& geomStrokeData) {
+void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
+                            gfx::resource_ptr<gfx::BufferWrapper>& instanced_geom_vbo,
+                            gfx::resource_ptr<gfx::BufferWrapper>& instanced_geom_ibo,
+                            std::vector<gfx::IndirectDrawIndexData>& geom_fill_data,
+                            std::vector<gfx::IndirectDrawVertexData>& geom_stroke_data) {
   // clang-format off
-  if (!instancedGeomVboPtr) {
+  if (!instanced_geom_vbo) {
     // Attributes in 2 pairs [x, y], [u, v]
     // All vertex attributes for stroke shape first, followed by fill shape
-    std::vector<float> rectData({
+    std::vector<float> rect_data({
         -0.5,    -0.5,  0,       0,     0.5,    -0.5,    1,       0,      0.5,    0.5,     1,      1,      -0.5,
         0.5,     0,     1,  // circle
 
@@ -83,7 +83,7 @@ void buildInstancedGeomData(
         -0.125, -0.1667,   0.0, 0.0,   0.125, -0.1667,   1.0, 0.0,    0.0, 0.8333,   0.5, 1.0,
         -0.125, -0.1667,   0.0, 0.0,   0.125, -0.1667,   1.0, 0.0,    0.0, 0.8333,   0.5, 1.0, // wedge
     });
-    std::vector<unsigned int> rectIbo({
+    std::vector<unsigned int> rect_ibo({
         0,  1,  2,  0,  2,  3,                                                   // circle
         4,  5,  6,  4,  6,  7,                                                   // square
         11, 12, 13, 11, 13, 22, 21, 14, 15, 21, 15, 20, 19, 16, 17, 19, 17, 18,  // cross
@@ -98,92 +98,91 @@ void buildInstancedGeomData(
     });
     // clang-format on
 
-    if (!geomFillData.size()) {
-      geomFillData = {{6, 0},    // circle
-                      {6, 6},    // square
-                      {18, 12},  // cross
-                      {6, 30},   // diamond
-                      {3, 36},   // triangle-up
-                      {3, 39},   // triangle-down
-                      {3, 42},   // triangle-right
-                      {3, 45},   // triangle-left
-                      {12, 48},  // hexagon-horiz
-                      {12, 60},  // hexagon-vert
-                      {3, 72}};  // wedge
+    if (!geom_fill_data.size()) {
+      geom_fill_data = {{6, 0},    // circle
+                        {6, 6},    // square
+                        {18, 12},  // cross
+                        {6, 30},   // diamond
+                        {3, 36},   // triangle-up
+                        {3, 39},   // triangle-down
+                        {3, 42},   // triangle-right
+                        {3, 45},   // triangle-left
+                        {12, 48},  // hexagon-horiz
+                        {12, 60},  // hexagon-vert
+                        {3, 72}};  // wedge
 
-      geomStrokeData = {{4, 0},    // circle
-                        {7, 4},    // square
-                        {15, 11},  // cross
-                        {7, 26},   // diamond
-                        {6, 33},   // triangle-up
-                        {6, 39},   // triangle-down
-                        {6, 45},   // triangle-right
-                        {6, 51},   // triangle-left
-                        {9, 57},   // hexgon-horiz
-                        {9, 66},   // hexagon-vert
-                        {6, 75}};  // wedge
+      geom_stroke_data = {{4, 0},    // circle
+                          {7, 4},    // square
+                          {15, 11},  // cross
+                          {7, 26},   // diamond
+                          {6, 33},   // triangle-up
+                          {6, 39},   // triangle-down
+                          {6, 45},   // triangle-right
+                          {6, 51},   // triangle-left
+                          {9, 57},   // hexgon-horiz
+                          {9, 66},   // hexagon-vert
+                          {6, 75}};  // wedge
     }
 
-    auto rectLayoutPtr = std::make_shared<InterleavedBufferLayout>();
-    rectLayoutPtr->addAttribute<float>("x");
-    rectLayoutPtr->addAttribute<float>("y");
-    rectLayoutPtr->addAttribute<float>("u");
-    rectLayoutPtr->addAttribute<float>("v");
+    auto rect_layout = std::make_shared<InterleavedBufferLayout>();
+    rect_layout->addAttribute<float>("x");
+    rect_layout->addAttribute<float>("y");
+    rect_layout->addAttribute<float>("u");
+    rect_layout->addAttribute<float>("v");
 
     // destroy any existing buffers
-    if (instancedGeomVboPtr) {
-      rsrcMgr.destroyBuffer(std::move(instancedGeomVboPtr));
+    if (instanced_geom_vbo) {
+      rsrc_mgr.destroyBuffer(std::move(instanced_geom_vbo));
     }
-    if (instancedGeomIboPtr) {
-      rsrcMgr.destroyBuffer(std::move(instancedGeomIboPtr));
+    if (instanced_geom_ibo) {
+      rsrc_mgr.destroyBuffer(std::move(instanced_geom_ibo));
     }
 
     // create new buffers
     // the freq below is kDynamic only because of the createWithLayout line after
     // it. Otherwise this buffer would be static (which doesn't matter in vulkan)
-    instancedGeomVboPtr = rsrcMgr.createBuffer(GfxDriver::BufferType::kVertexBuffer,
+    instanced_geom_vbo = rsrc_mgr.createBuffer(gfx::BufferType::kVertexBuffer,
                                                "SymbolMark (old) VBO",
-                                               GfxDriver::BufferAccessType::kDeviceLocal,
-                                               GfxDriver::BufferAccessFreq::kDynamic);
-    static_cast<GfxDriver::VertexBuffer*>(instancedGeomVboPtr.get())
-        ->createWithLayout(&rectData[0], rectData.size() * sizeof(float), rectLayoutPtr);
-    instancedGeomIboPtr =
-        rsrcMgr.createIndexBuffer("SymbolMark (old) IBO",
-                                  rectIbo,
-                                  GfxDriver::BufferAccessType::kDeviceLocal,
-                                  GfxDriver::BufferAccessFreq::kStatic);
+                                               gfx::BufferAccessType::kDeviceLocal,
+                                               gfx::BufferAccessFreq::kDynamic);
+    static_cast<gfx::VertexBuffer*>(instanced_geom_vbo.get())
+        ->createWithLayout(&rect_data[0], rect_data.size() * sizeof(float), rect_layout);
+    instanced_geom_ibo = rsrc_mgr.createIndexBuffer("SymbolMark (old) IBO",
+                                                    rect_ibo,
+                                                    gfx::BufferAccessType::kDeviceLocal,
+                                                    gfx::BufferAccessFreq::kStatic);
   }
 }
 
 SymbolMark::CoordDimensionTypes getPosAndDimensionTypes(
-    const rapidjson::Pointer& xJsonPath,
-    const rapidjson::Pointer& x2JsonPath,
-    const rapidjson::Pointer& xcJsonPath,
-    const rapidjson::Pointer& yJsonPath,
-    const rapidjson::Pointer& y2JsonPath,
-    const rapidjson::Pointer& ycJsonPath) {
-  SymbolMark::CoordinateType x(SymbolMark::CoordinateType::PRIMARY),
-      y(SymbolMark::CoordinateType::PRIMARY);
-  SymbolMark::DimensionType width(SymbolMark::DimensionType::VALUE),
-      height(SymbolMark::DimensionType::VALUE);
-  if (!RapidJSONUtils::isValidPath(xJsonPath)) {
-    if (RapidJSONUtils::isValidPath(x2JsonPath)) {
-      x = SymbolMark::CoordinateType::SECONDARY;
-    } else if (RapidJSONUtils::isValidPath(xcJsonPath)) {
-      x = SymbolMark::CoordinateType::CENTER;
+    const rapidjson::Pointer& x_json_path,
+    const rapidjson::Pointer& x2_json_path,
+    const rapidjson::Pointer& xc_json_path,
+    const rapidjson::Pointer& y_json_path,
+    const rapidjson::Pointer& y2_json_path,
+    const rapidjson::Pointer& yc_json_path) {
+  SymbolMark::CoordinateType x(SymbolMark::CoordinateType::kPrimary),
+      y(SymbolMark::CoordinateType::kPrimary);
+  SymbolMark::DimensionType width(SymbolMark::DimensionType::kValue),
+      height(SymbolMark::DimensionType::kValue);
+  if (!RapidJSONUtils::isValidPath(x_json_path)) {
+    if (RapidJSONUtils::isValidPath(x2_json_path)) {
+      x = SymbolMark::CoordinateType::kSecondary;
+    } else if (RapidJSONUtils::isValidPath(xc_json_path)) {
+      x = SymbolMark::CoordinateType::kCenter;
     }
-  } else if (RapidJSONUtils::isValidPath(x2JsonPath)) {
-    width = SymbolMark::DimensionType::COORDS;
+  } else if (RapidJSONUtils::isValidPath(x2_json_path)) {
+    width = SymbolMark::DimensionType::kCoords;
   }
 
-  if (!RapidJSONUtils::isValidPath(yJsonPath)) {
-    if (RapidJSONUtils::isValidPath(y2JsonPath)) {
-      y = SymbolMark::CoordinateType::SECONDARY;
-    } else if (RapidJSONUtils::isValidPath(ycJsonPath)) {
-      y = SymbolMark::CoordinateType::CENTER;
+  if (!RapidJSONUtils::isValidPath(y_json_path)) {
+    if (RapidJSONUtils::isValidPath(y2_json_path)) {
+      y = SymbolMark::CoordinateType::kSecondary;
+    } else if (RapidJSONUtils::isValidPath(yc_json_path)) {
+      y = SymbolMark::CoordinateType::kCenter;
     }
-  } else if (RapidJSONUtils::isValidPath(y2JsonPath)) {
-    height = SymbolMark::DimensionType::COORDS;
+  } else if (RapidJSONUtils::isValidPath(y2_json_path)) {
+    height = SymbolMark::DimensionType::kCoords;
   }
 
   return {x, y, width, height};
@@ -195,11 +194,11 @@ const RenderProperty<float>* getPropFromCoordType(
     const RenderProperty<float>& secondary,
     const RenderProperty<float>& center) {
   switch (coord_type) {
-    case SymbolMark::CoordinateType::PRIMARY:
+    case SymbolMark::CoordinateType::kPrimary:
       return &primary;
-    case SymbolMark::CoordinateType::SECONDARY:
+    case SymbolMark::CoordinateType::kSecondary:
       return &secondary;
-    case SymbolMark::CoordinateType::CENTER:
+    case SymbolMark::CoordinateType::kCenter:
       return &center;
   }
   CHECK(false);
@@ -207,16 +206,16 @@ const RenderProperty<float>* getPropFromCoordType(
 }
 }  // namespace
 
-std::vector<::GfxDriver::IndirectDrawIndexData> SymbolMark::geomFillData = {};
-std::vector<::GfxDriver::IndirectDrawVertexData> SymbolMark::geomStrokeData = {};
+std::vector<::gfx::IndirectDrawIndexData> SymbolMark::geom_fill_data = {};
+std::vector<::gfx::IndirectDrawVertexData> SymbolMark::geom_stroke_data = {};
 
 SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::LEGACY_SYMBOLS,
+    : BaseMark(GeomType::kLegacySymbols,
                ctx,
                obj_loc,
                QueryDataTableBaseType::BASIC_VBO,
                false)
-    , _shape(this,
+    , shape_(this,
              "shape",
              QueryDataType::SYMBOL_SHAPE_ENUM,
              ctx,
@@ -225,97 +224,97 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
              false,
              convertStringToSymbolShapeEnum)
     ,  // lineJoin, do not support scales at first
-    _x2(this, "x2", ctx)
-    , _xc(this, "xc", ctx)
-    , _y2(this, "y2", ctx)
-    , _yc(this, "yc", ctx)
-    , _width(this, "width", ctx)
-    , _height(this, "height", ctx)
-    , _angle(this, "angle", ctx)
-    , _angleUnit(this,
-                 "angleUnit",
-                 QueryDataType::ANGLE_UNIT_ENUM,
+    x2_(this, "x2", ctx)
+    , xc_(this, "xc", ctx)
+    , y2_(this, "y2", ctx)
+    , yc_(this, "yc", ctx)
+    , width_(this, "width", ctx)
+    , height_(this, "height", ctx)
+    , angle_(this, "angle", ctx)
+    , angle_unit_(this,
+                  "angleUnit",
+                  QueryDataType::ANGLE_UNIT_ENUM,
+                  ctx,
+                  false,
+                  true,
+                  false,
+                  convertStringToAngleUnitEnum)
+    , fill_color_(this, "fillColor", ctx)
+    , fill_opacity_(this, "fillOpacity", ctx)
+    , stroke_color_(this, "strokeColor", ctx, true, false)
+    , stroke_width_(this, "strokeWidth", ctx)
+    , stroke_opacity_(this, "strokeOpacity", ctx)
+    , line_join_(this,
+                 "lineJoin",
+                 QueryDataType::LINE_JOIN_ENUM,
                  ctx,
                  false,
                  true,
                  false,
-                 convertStringToAngleUnitEnum)
-    , _fillColor(this, "fillColor", ctx)
-    , _fillOpacity(this, "fillOpacity", ctx)
-    , _strokeColor(this, "strokeColor", ctx, true, false)
-    , _strokeWidth(this, "strokeWidth", ctx)
-    , _strokeOpacity(this, "strokeOpacity", ctx)
-    , _lineJoin(this,
-                "lineJoin",
-                QueryDataType::LINE_JOIN_ENUM,
-                ctx,
-                false,
-                true,
-                false,
-                convertStringToLineJoinEnum)
+                 convertStringToLineJoinEnum)
     ,  // lineJoin, do not support scales at first
-    _miterLimit(this, "miterLimit", ctx, false)
+    miter_limit_(this, "miterLimit", ctx, false)
     ,
 
-    _posDimTypes({CoordinateType::PRIMARY,
-                  CoordinateType::PRIMARY,
-                  DimensionType::VALUE,
-                  DimensionType::VALUE}) {
-  _usedFillProps = {&_shape,
-                    &_x,
-                    &_x2,
-                    &_xc,
-                    &_y,
-                    &_y2,
-                    &_yc,
-                    &_width,
-                    &_height,
-                    &_angle,
-                    &_angleUnit,
-                    &_opacity,
-                    &_fillColor,
-                    &_fillOpacity};
+    pos_dim_types_({CoordinateType::kPrimary,
+                    CoordinateType::kPrimary,
+                    DimensionType::kValue,
+                    DimensionType::kValue}) {
+  used_fill_props_ = {&shape_,
+                      &x_,
+                      &x2_,
+                      &xc_,
+                      &y_,
+                      &y2_,
+                      &yc_,
+                      &width_,
+                      &height_,
+                      &angle_,
+                      &angle_unit_,
+                      &opacity_,
+                      &fill_color_,
+                      &fill_opacity_};
 
-  _usedStrokeProps = {&_shape,
-                      &_x,
-                      &_x2,
-                      &_xc,
-                      &_y,
-                      &_y2,
-                      &_yc,
-                      &_width,
-                      &_height,
-                      &_angle,
-                      &_angleUnit,
-                      &_opacity,
-                      &_strokeColor,
-                      &_strokeWidth,
-                      &_strokeOpacity,
-                      &_lineJoin,
-                      &_miterLimit};
+  used_stroke_props_ = {&shape_,
+                        &x_,
+                        &x2_,
+                        &xc_,
+                        &y_,
+                        &y2_,
+                        &yc_,
+                        &width_,
+                        &height_,
+                        &angle_,
+                        &angle_unit_,
+                        &opacity_,
+                        &stroke_color_,
+                        &stroke_width_,
+                        &stroke_opacity_,
+                        &line_join_,
+                        &miter_limit_};
 
-  _usedFillPropsConst.insert(_usedFillProps.begin(), _usedFillProps.end());
-  _usedStrokePropsConst.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
+  used_fill_props_const_.insert(used_fill_props_.begin(), used_fill_props_.end());
+  used_stroke_props_const_.insert(used_stroke_props_.begin(), used_stroke_props_.end());
 
-  _initPropertiesFromJSONObj(obj_loc, true, true);
-  _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx, true);
-  _jsonPath = obj_loc.getPathRef();
-  _updateShader();
+  initPropertiesFromJSONObj(obj_loc, true, true);
+  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initGpuResources(ctx_, true);
+  json_path_ = obj_loc.getPathRef();
+  updateShader();
 }
 
 SymbolMark::~SymbolMark() {}
 
-BaseRenderPropertyConstSet SymbolMark::_getUsedProps() const {
-  BaseRenderPropertyConstSet rtn(_usedFillPropsConst);
-  rtn.insert(_usedStrokePropsConst.begin(), _usedStrokePropsConst.end());
+BaseRenderPropertyConstSet SymbolMark::getUsedProps() const {
+  BaseRenderPropertyConstSet rtn(used_fill_props_const_);
+  rtn.insert(used_stroke_props_const_.begin(), used_stroke_props_const_.end());
   return rtn;
 }
 
-void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                            const bool dataChanged,
-                                            const bool init) {
-  const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
+void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                           const bool data_changed,
+                                           const bool init) {
+  auto const prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(
       prop_loc.isValid(),
       RapidJSONUtils::createJsonParseError(
@@ -323,44 +322,44 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
           "Mark objects must have a \"" +
               std::string(JSONSchema_v1::Marks::kPropertiesProp) + "\" property."));
 
-  const auto prevPath = _propertiesJsonPath;
-  _propertiesJsonPath = obj_loc.getPathRef();
-  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
+  auto const prev_path = properties_json_path_;
+  properties_json_path_ = obj_loc.getPathRef();
+  if (!ctx_.isJSONCacheUpToDate(prev_path, prop_loc) || data_changed || init) {
     RUNTIME_EX_ASSERT(prop_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
 
-    const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
-    const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
-    const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
-    const auto initPropFunc = [this, dataChanged](const auto& prop_loc,
-                                                  auto* prop,
-                                                  auto validateTypeFunc,
-                                                  auto postUpdateFunc,
-                                                  auto postDataUpdateFunc,
-                                                  auto postUpToDateFunc,
-                                                  auto postEmptyFunc) {
-      return BaseMark::initPropFromJSONObj(&_ctx,
-                                           _dataPtr,
-                                           dataChanged,
+    auto const obj_num_check = BaseMark::validateNumPropFunc(*this);
+    auto const obj_color_check = BaseMark::validateColorPropFunc(*this);
+    auto const obj_enum_check = BaseMark::validateEnumPropFunc(*this);
+    auto const init_prop_func = [this, data_changed](auto const& prop_loc,
+                                                     auto* prop,
+                                                     auto validate_type_func,
+                                                     auto post_update_func,
+                                                     auto post_data_update_func,
+                                                     auto post_up_to_date_func,
+                                                     auto post_empty_func) {
+      return BaseMark::initPropFromJSONObj(&ctx_,
+                                           data_,
+                                           data_changed,
                                            prop_loc,
                                            prop,
-                                           _propertiesJsonPath,
-                                           validateTypeFunc,
-                                           postUpdateFunc,
-                                           postDataUpdateFunc,
-                                           postUpToDateFunc,
-                                           postEmptyFunc);
+                                           properties_json_path_,
+                                           validate_type_func,
+                                           post_update_func,
+                                           post_data_update_func,
+                                           post_up_to_date_func,
+                                           post_empty_func);
     };
 
-    const auto preIsStaticShape = isEnumExplicitlyDefined(_shape);
-    auto preShape = static_cast<int>(SymbolShapeType::CIRCLE);
-    if (preIsStaticShape) {
-      preShape = _shape.getUniformValue();
+    auto const pre_is_static_shape = isEnumExplicitlyDefined(shape_);
+    auto pre_shape = static_cast<int>(SymbolShapeType::kCircle);
+    if (pre_is_static_shape) {
+      pre_shape = shape_.getUniformValue();
     }
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_shape,
+        &shape_,
         [](const std::string& prop_name, const JSONLocation& shape_loc) {
           RUNTIME_EX_ASSERT(
               shape_loc.isObject() || shape_loc.isInt() || shape_loc.isUint64() ||
@@ -376,334 +375,342 @@ void SymbolMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         [this](const JSONLocation&) {
           // set default shape to "square"
-          _shape.initializeValue(static_cast<int>(SymbolShapeType::SQUARE));
+          shape_.initializeValue(static_cast<int>(SymbolShapeType::kSquare));
         });
 
-    const auto isCurrStaticShape = isEnumExplicitlyDefined(_shape);
-    if (preIsStaticShape != isCurrStaticShape) {
+    auto const is_curr_static_shape = isEnumExplicitlyDefined(shape_);
+    if (pre_is_static_shape != is_curr_static_shape) {
       setShaderDirty();
-    } else if (isCurrStaticShape) {
-      const auto currShape = _shape.getUniformValue();
-      const auto circleVal = static_cast<int>(SymbolShapeType::CIRCLE);
-      if (currShape != preShape && (currShape == circleVal || preShape == circleVal)) {
+    } else if (is_curr_static_shape) {
+      auto const curr_shape = shape_.getUniformValue();
+      auto const circle_val = static_cast<int>(SymbolShapeType::kCircle);
+      if (curr_shape != pre_shape &&
+          (curr_shape == circle_val || pre_shape == circle_val)) {
         setShaderDirty();
       }
     }
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_x,
-        objNumCheck,
+        &x_,
+        obj_num_check,
         [&](const JSONLocation&) {
-          initPropFunc(prop_loc, &_x2, objNumCheck, nullptr, nullptr, nullptr, nullptr);
-          _xc.clear();
+          init_prop_func(
+              prop_loc, &x2_, obj_num_check, nullptr, nullptr, nullptr, nullptr);
+          xc_.clear();
         },
         nullptr,
         nullptr,
         [&](const JSONLocation&) {
-          initPropFunc(
+          init_prop_func(
               prop_loc,
-              &_x2,
-              objNumCheck,
-              [&](const JSONLocation&) { _xc.clear(); },
+              &x2_,
+              obj_num_check,
+              [&](const JSONLocation&) { xc_.clear(); },
               nullptr,
               nullptr,
               [&](const JSONLocation&) {
-                initPropFunc(prop_loc,
-                             &_xc,
-                             objNumCheck,
-                             nullptr,
-                             nullptr,
-                             nullptr,
-                             [this, &prop_loc](const JSONLocation&) {
-                               THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                                   prop_loc,
-                                   "An \"" + _x.getName() + "\", \"" + _x2.getName() +
-                                       "\", or \"" + _xc.getName() +
-                                       "\" mark property must exist for symbol marks."));
-                             });
+                init_prop_func(
+                    prop_loc,
+                    &xc_,
+                    obj_num_check,
+                    nullptr,
+                    nullptr,
+                    nullptr,
+                    [this, &prop_loc](const JSONLocation&) {
+                      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                          prop_loc,
+                          "An \"" + x_.getName() + "\", \"" + x2_.getName() +
+                              "\", or \"" + xc_.getName() +
+                              "\" mark property must exist for symbol marks."));
+                    });
               });
         });
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_y,
-        objNumCheck,
+        &y_,
+        obj_num_check,
         [&](const JSONLocation&) {
-          initPropFunc(prop_loc, &_y2, objNumCheck, nullptr, nullptr, nullptr, nullptr);
-          _yc.clear();
+          init_prop_func(
+              prop_loc, &y2_, obj_num_check, nullptr, nullptr, nullptr, nullptr);
+          yc_.clear();
         },
         nullptr,
         nullptr,
         [&](const JSONLocation&) {
-          initPropFunc(
+          init_prop_func(
               prop_loc,
-              &_y2,
-              objNumCheck,
-              [&](const JSONLocation&) { _yc.clear(); },
+              &y2_,
+              obj_num_check,
+              [&](const JSONLocation&) { yc_.clear(); },
               nullptr,
               nullptr,
               [&](const JSONLocation&) {
-                initPropFunc(prop_loc,
-                             &_yc,
-                             objNumCheck,
-                             nullptr,
-                             nullptr,
-                             nullptr,
-                             [this, &prop_loc](const JSONLocation&) {
-                               THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                                   prop_loc,
-                                   "An \"" + _y.getName() + "\", \"" + _y2.getName() +
-                                       "\", or \"" + _yc.getName() +
-                                       "\" mark property must exist for symbol marks."));
-                             });
+                init_prop_func(
+                    prop_loc,
+                    &yc_,
+                    obj_num_check,
+                    nullptr,
+                    nullptr,
+                    nullptr,
+                    [this, &prop_loc](const JSONLocation&) {
+                      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                          prop_loc,
+                          "An \"" + y_.getName() + "\", \"" + y2_.getName() +
+                              "\", or \"" + yc_.getName() +
+                              "\" mark property must exist for symbol marks."));
+                    });
               });
         });
 
-    if (!RapidJSONUtils::isValidPath(_x.getJsonPath()) ||
-        !RapidJSONUtils::isValidPath(_x2.getJsonPath())) {
-      initPropFunc(
+    if (!RapidJSONUtils::isValidPath(x_.getJsonPath()) ||
+        !RapidJSONUtils::isValidPath(x2_.getJsonPath())) {
+      init_prop_func(
           prop_loc,
-          &_width,
-          objNumCheck,
+          &width_,
+          obj_num_check,
           nullptr,
           nullptr,
           nullptr,
           [this, &prop_loc](const JSONLocation&) {
             THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                 prop_loc,
-                "A \"" + _width.getName() +
+                "A \"" + width_.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
-                    _x.getName() + "\" or \"" + _x2.getName() + "\" aren't defined."));
+                    x_.getName() + "\" or \"" + x2_.getName() + "\" aren't defined."));
           });
     } else {
-      _width.clear();
+      width_.clear();
     }
 
-    if (!RapidJSONUtils::isValidPath(_y.getJsonPath()) ||
-        !RapidJSONUtils::isValidPath(_y2.getJsonPath())) {
-      initPropFunc(
+    if (!RapidJSONUtils::isValidPath(y_.getJsonPath()) ||
+        !RapidJSONUtils::isValidPath(y2_.getJsonPath())) {
+      init_prop_func(
           prop_loc,
-          &_height,
-          objNumCheck,
+          &height_,
+          obj_num_check,
           nullptr,
           nullptr,
           nullptr,
           [this, &prop_loc](const JSONLocation&) {
             THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                 prop_loc,
-                "A \"" + _height.getName() +
+                "A \"" + height_.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
-                    _y.getName() + "\" or \"" + _y2.getName() + "\" aren't defined."));
+                    y_.getName() + "\" or \"" + y2_.getName() + "\" aren't defined."));
           });
     } else {
-      _height.clear();
+      height_.clear();
     }
 
-    initPropFunc(prop_loc,
-                 &_angle,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _angle.initializeValue(0.0f); });
+    init_prop_func(prop_loc,
+                   &angle_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { angle_.initializeValue(0.0f); });
 
-    initPropFunc(prop_loc,
-                 &_angleUnit,
-                 objEnumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   _angleUnit.initializeValue(static_cast<int>(AngleUnit::kDegrees));
-                 });
+    init_prop_func(prop_loc,
+                   &angle_unit_,
+                   obj_enum_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) {
+                     angle_unit_.initializeValue(static_cast<int>(AngleUnit::kDegrees));
+                   });
 
-    auto posDimTypes = getPosAndDimensionTypes(_x.getJsonPath(),
-                                               _x2.getJsonPath(),
-                                               _xc.getJsonPath(),
-                                               _y.getJsonPath(),
-                                               _y2.getJsonPath(),
-                                               _yc.getJsonPath());
+    auto pos_dim_types = getPosAndDimensionTypes(x_.getJsonPath(),
+                                                 x2_.getJsonPath(),
+                                                 xc_.getJsonPath(),
+                                                 y_.getJsonPath(),
+                                                 y2_.getJsonPath(),
+                                                 yc_.getJsonPath());
 
-    if (posDimTypes != _posDimTypes) {
-      _posDimTypes = posDimTypes;
+    if (pos_dim_types != pos_dim_types_) {
+      pos_dim_types_ = pos_dim_types;
       setShaderDirty();
     }
 
-    const bool prevIsFillEnabled = _doFill();
-    const bool prevIsStrokeEnabled = _doStroke();
+    const bool prev_is_fill_enabled = doFill();
+    const bool prev_is_stroke_enabled = doStroke();
 
-    const auto prevFillColorType = _fillColor.getColorType();
-    initPropFunc(
+    auto const prev_fill_color_type = fill_color_.getColorType();
+    init_prop_func(
         prop_loc,
-        &_fillColor,
-        objColorCheck,
+        &fill_color_,
+        obj_color_check,
         nullptr,
         nullptr,
         nullptr,
         [this](const JSONLocation&) {
-          _fillColor.initializeValue(::GfxDriver::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+          fill_color_.initializeValue(::gfx::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
         });
 
-    initPropFunc(prop_loc,
-                 &_opacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _opacity.initializeValue(1.0f); });
+    init_prop_func(prop_loc,
+                   &opacity_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { opacity_.initializeValue(1.0f); });
 
-    initPropFunc(prop_loc,
-                 &_fillOpacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _fillOpacity.initializeValue(1.0f); });
+    init_prop_func(prop_loc,
+                   &fill_opacity_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { fill_opacity_.initializeValue(1.0f); });
 
     // validate the opacities with accumulation rendering
     // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
     // is activated on the fillColor
     // TODO(croot): use opacity as a weight when accumulating
     // TODO(scb): Boilerplate to move into scale builder validation
-    const auto& fillColorScale = _fillColor.getScaleReference();
+    auto const& fill_color_scale = fill_color_.getScaleReference();
     RUNTIME_EX_ASSERT(
-        !fillColorScale ||
-            fillColorScale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
-             !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
+        !fill_color_scale ||
+            fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
+            (!opacity_.isDataDriven() && opacity_.getUniformValue() >= 1.0f &&
+             !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(
             prop_loc,
-            "Color property \"" + _fillColor.getName() +
-                "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
-                "\" and \"" + _fillOpacity.getName() +
+            "Color property \"" + fill_color_.getName() +
+                "\" is referencing an accumulator scale. The \"" + opacity_.getName() +
+                "\" and \"" + fill_opacity_.getName() +
                 "\" properties need to be explicitly set to 1 (without a scale "
                 "reference) or removed "
                 "from the vega. Opacities < 1 are currently unsupported with "
                 "accumulation rendering."));
 
-    const auto isFillEnabled = _doFill();
-    if (isFillEnabled != prevIsFillEnabled ||
-        (isFillEnabled && _fillColor.getColorType() != prevFillColorType)) {
+    auto const is_fill_enabled = doFill();
+    if (is_fill_enabled != prev_is_fill_enabled ||
+        (is_fill_enabled && fill_color_.getColorType() != prev_fill_color_type)) {
       setShaderDirty();
     }
 
-    const auto prevStrokeColorType = _strokeColor.getColorType();
-    initPropFunc(
+    auto const prev_stroke_color_type = stroke_color_.getColorType();
+    init_prop_func(
         prop_loc,
-        &_strokeColor,
-        objColorCheck,
+        &stroke_color_,
+        obj_color_check,
         nullptr,
         nullptr,
         nullptr,
         [this](const JSONLocation&) {
-          _strokeColor.initializeValue(::GfxDriver::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+          stroke_color_.initializeValue(::gfx::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
 
-    initPropFunc(prop_loc,
-                 &_strokeWidth,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _strokeWidth.initializeValue(0); });
+    init_prop_func(prop_loc,
+                   &stroke_width_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { stroke_width_.initializeValue(0); });
 
-    initPropFunc(prop_loc,
-                 &_strokeOpacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _strokeOpacity.initializeValue(1.0f); });
+    init_prop_func(
+        prop_loc,
+        &stroke_opacity_,
+        obj_num_check,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) { stroke_opacity_.initializeValue(1.0f); });
 
-    initPropFunc(prop_loc,
-                 &_lineJoin,
-                 objEnumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   _lineJoin.initializeValue(static_cast<int>(LineJoinType::MITER));
-                 });
+    init_prop_func(prop_loc,
+                   &line_join_,
+                   obj_enum_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) {
+                     line_join_.initializeValue(static_cast<int>(LineJoinType::kMiter));
+                   });
 
-    initPropFunc(prop_loc,
-                 &_miterLimit,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   // set default miterLimit to 10.0
-                   _miterLimit.initializeValue(10.0);
-                 });
+    init_prop_func(prop_loc,
+                   &miter_limit_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) {
+                     // set default miterLimit to 10.0
+                     miter_limit_.initializeValue(10.0);
+                   });
 
-    const auto isStrokeEnabled = _doStroke();
-    if (isStrokeEnabled != prevIsStrokeEnabled ||
-        (isStrokeEnabled && _strokeColor.getColorType() != prevStrokeColorType)) {
+    auto const is_stroke_enabled = doStroke();
+    if (is_stroke_enabled != prev_is_stroke_enabled ||
+        (is_stroke_enabled && stroke_color_.getColorType() != prev_stroke_color_type)) {
       setShaderDirty();
     }
 
-    _initIds(dataChanged);
+    initIds(data_changed);
 
-    if (init || dataChanged) {
-      _updateProps(_getUsedProps());
+    if (init || data_changed) {
+      updateProps(getUsedProps());
     }
   }
 }
 
-bool SymbolMark::_doFill() {
-  return (_fillColor.isDataDriven() || _fillColor.getUniformValue().opacity() > 0) &&
-         (_fillOpacity.isDataDriven() || _fillOpacity.getUniformValue() > 0) &&
-         (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
+bool SymbolMark::doFill() {
+  return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
+         (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
+         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
 }
 
-bool SymbolMark::_doStroke() {
-  return (_strokeWidth.isDataDriven() || _strokeWidth.getUniformValue() > 0) &&
-         (_strokeColor.isDataDriven() || _strokeColor.getUniformValue().opacity() > 0) &&
-         (_strokeOpacity.isDataDriven() || _strokeOpacity.getUniformValue() > 0) &&
-         (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
+bool SymbolMark::doStroke() {
+  return (stroke_width_.isDataDriven() || stroke_width_.getUniformValue() > 0) &&
+         (stroke_color_.isDataDriven() ||
+          stroke_color_.getUniformValue().opacity() > 0) &&
+         (stroke_opacity_.isDataDriven() || stroke_opacity_.getUniformValue() > 0) &&
+         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
 }
 
-void SymbolMark::_buildShaders(ShaderBuilderVector& builders,
-                               const BaseRenderPropertyConstSet& props) {
+void SymbolMark::buildShaders(ShaderBuilderVector& builders,
+                              const BaseRenderPropertyConstSet& props) {
   // TODO(croot): support per vertex colors?
-  bool usePerVertColor = false;
+  bool use_per_vert_color = false;
   for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertColor", std::to_string(usePerVertColor));
+    builder->replaceFirstTag("usePerVertColor", std::to_string(use_per_vert_color));
   }
 
   // TODO(scb): support per vertex opacity?
-  bool usePerVertOpacity = false;
+  bool use_per_vert_opacity = false;
   for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertOpacity", std::to_string(usePerVertOpacity));
+    builder->replaceFirstTag("usePerVertOpacity", std::to_string(use_per_vert_opacity));
   }
 
   // TODO(croot): support per vertex widths?
-  bool usePerVertWidth = false;
+  bool use_per_vert_width = false;
   for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertWidth", std::to_string(usePerVertWidth));
+    builder->replaceFirstTag("usePerVertWidth", std::to_string(use_per_vert_width));
   }
 
   // TODO(scb): support per vertex stroke opacity?
-  bool usePerVertStrokeOpacity = false;
+  bool use_per_vert_stroke_opacity = false;
   for (auto& builder : builders) {
     builder->replaceFirstTag("usePerVertStrokeOpacity",
-                             std::to_string(usePerVertStrokeOpacity));
+                             std::to_string(use_per_vert_stroke_opacity));
   }
 
-  bool usePerVertId = false;
+  bool use_per_vert_id = false;
   for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertId", std::to_string(usePerVertId));
+    builder->replaceFirstTag("usePerVertId", std::to_string(use_per_vert_id));
   }
 
   // Inject additional code (prop types, scales, projection, casting, etc.)
-  BaseMark::_insertPropertyCodeInShaderBuilders(
-      builders, props, MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
+  BaseMark::insertPropertyCodeInShaderBuilders(
+      builders, props, MarkProjectionShaderPolicy({&x_, &x2_, &xc_, &y_, &y2_, &yc_}));
 }
 
-void SymbolMark::_updateShader() {
+void SymbolMark::updateShader() {
   RENDER_LOG_SCOPE();
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
+  if (!shader_dirty_ || !per_gpu_data_.size() || is_empty_ ||
+      !ctx_.isReadyForRender(*this)) {
     // early out
     RENDER_LOG() << "nothing to do";
     return;
@@ -713,39 +720,39 @@ void SymbolMark::_updateShader() {
   ShaderManager::BuilderUqPtrVector circle_fill_builders, geom_fill_builders;
   ShaderManager::BuilderUqPtrVector circle_stroke_builders, geom_stroke_builders;
 
-  const bool is_static_shape = isEnumExplicitlyDefined(_shape);
-  const bool do_fill = _doFill();
+  const bool is_static_shape = isEnumExplicitlyDefined(shape_);
+  const bool do_fill = doFill();
   bool requires_circle_shaders =
       (!is_static_shape ||
-       _shape.getUniformValue() == static_cast<int>(SymbolShapeType::CIRCLE));
+       shape_.getUniformValue() == static_cast<int>(SymbolShapeType::kCircle));
   bool requires_non_circle_shaders =
       (!is_static_shape ||
-       _shape.getUniformValue() != static_cast<int>(SymbolShapeType::CIRCLE));
+       shape_.getUniformValue() != static_cast<int>(SymbolShapeType::kCircle));
 
-  auto& shader_mgr = _ctx.getShaderManager();
+  auto& shader_mgr = ctx_.getShaderManager();
   if (do_fill) {
     circle_fill_builders = shader_mgr.createBuilderVector(
         {{"Marks/symbolTemplate.vert"}, {"Marks/symbolTemplate.frag"}});
 
     // vertex shader
     circle_fill_builders[0]->replaceFirstTag(
-        "computeX", std::to_string(static_cast<int>(_posDimTypes.xType)));
+        "computeX", std::to_string(static_cast<int>(pos_dim_types_.x_type)));
     circle_fill_builders[0]->replaceFirstTag(
-        "computeY", std::to_string(static_cast<int>(_posDimTypes.yType)));
+        "computeY", std::to_string(static_cast<int>(pos_dim_types_.y_type)));
     circle_fill_builders[0]->replaceFirstTag(
-        "computeWidth", std::to_string(static_cast<int>(_posDimTypes.widthType)));
+        "computeWidth", std::to_string(static_cast<int>(pos_dim_types_.width_type)));
     circle_fill_builders[0]->replaceFirstTag(
-        "computeHeight", std::to_string(static_cast<int>(_posDimTypes.heightType)));
+        "computeHeight", std::to_string(static_cast<int>(pos_dim_types_.height_type)));
     circle_fill_builders[0]->replaceFirstTag("isFillPass", "1");
-    BaseMark::_setKeyInShaderBuilder(*circle_fill_builders[0]);
-    BaseMark::_setColorConvertSubroutines(*circle_fill_builders[0], _fillColor);
+    BaseMark::setKeyInShaderBuilder(*circle_fill_builders[0]);
+    BaseMark::setColorConvertSubroutines(*circle_fill_builders[0], fill_color_);
 
     // fragment shader
     circle_fill_builders[1]->replaceFirstTag("isFillPass", "1");
 
     // subroutines
-    _buildSubroutineBindings(*circle_fill_builders[0], _usedFillPropsConst);
-    _buildSubroutineBindings(*circle_fill_builders[1], _usedFillPropsConst);
+    buildSubroutineBindings(*circle_fill_builders[0], used_fill_props_const_);
+    buildSubroutineBindings(*circle_fill_builders[1], used_fill_props_const_);
 
     if (requires_non_circle_shaders) {
       // TODO(scb) this is inefficient, but this Mark is the only place we try something
@@ -753,34 +760,34 @@ void SymbolMark::_updateShader() {
       geom_fill_builders = shader_mgr.cloneBuilderVector(circle_fill_builders);
       geom_fill_builders[0]->replaceFirstTag("isCircle", "0");
       geom_fill_builders[1]->replaceFirstTag("isCircle", "0");
-      _buildShaders(geom_fill_builders, _usedFillPropsConst);
+      buildShaders(geom_fill_builders, used_fill_props_const_);
     }
 
     if (requires_circle_shaders) {
       circle_fill_builders[0]->replaceFirstTag("isCircle", "1");
       circle_fill_builders[1]->replaceFirstTag("isCircle", "1");
-      _buildShaders(circle_fill_builders, _usedFillPropsConst);
+      buildShaders(circle_fill_builders, used_fill_props_const_);
     }
   }
 
-  const bool do_stroke = _doStroke();
+  const bool do_stroke = doStroke();
   if (do_stroke) {
     auto stroke_vert_builder = shader_mgr.createBuilder("Marks/symbolTemplate.vert");
 
     stroke_vert_builder->replaceFirstTag(
-        "computeX", std::to_string(static_cast<int>(_posDimTypes.xType)));
+        "computeX", std::to_string(static_cast<int>(pos_dim_types_.x_type)));
     stroke_vert_builder->replaceFirstTag(
-        "computeY", std::to_string(static_cast<int>(_posDimTypes.yType)));
+        "computeY", std::to_string(static_cast<int>(pos_dim_types_.y_type)));
     stroke_vert_builder->replaceFirstTag(
-        "computeWidth", std::to_string(static_cast<int>(_posDimTypes.widthType)));
+        "computeWidth", std::to_string(static_cast<int>(pos_dim_types_.width_type)));
     stroke_vert_builder->replaceFirstTag(
-        "computeHeight", std::to_string(static_cast<int>(_posDimTypes.heightType)));
+        "computeHeight", std::to_string(static_cast<int>(pos_dim_types_.height_type)));
 
-    BaseMark::_setKeyInShaderBuilder(*stroke_vert_builder);
+    BaseMark::setKeyInShaderBuilder(*stroke_vert_builder);
 
     stroke_vert_builder->replaceFirstTag("isFillPass", "0");
-    BaseMark::_setColorConvertSubroutines(*stroke_vert_builder, _strokeColor);
-    _buildSubroutineBindings(*stroke_vert_builder, _usedStrokePropsConst);
+    BaseMark::setColorConvertSubroutines(*stroke_vert_builder, stroke_color_);
+    buildSubroutineBindings(*stroke_vert_builder, used_stroke_props_const_);
 
     if (requires_circle_shaders) {
       auto circle_stroke_vert_builder = shader_mgr.cloneBuilder(*stroke_vert_builder);
@@ -794,7 +801,7 @@ void SymbolMark::_updateShader() {
       circle_stroke_builders.push_back(std::move(circle_stroke_vert_builder));
       circle_stroke_builders.push_back(std::move(circle_stroke_frag_builder));
 
-      _buildShaders(circle_stroke_builders, _usedStrokePropsConst);
+      buildShaders(circle_stroke_builders, used_stroke_props_const_);
     }
 
     // requires non-circle shaders (stroke is geometry shader driven)
@@ -807,7 +814,7 @@ void SymbolMark::_updateShader() {
       geom_stroke_builders.push_back(std::move(stroke_frag_builder));
       geom_stroke_builders.push_back(std::move(stroke_geom_builder));
 
-      _buildShaders(geom_stroke_builders, _usedStrokePropsConst);
+      buildShaders(geom_stroke_builders, used_stroke_props_const_);
     }
   }
 
@@ -822,10 +829,10 @@ void SymbolMark::_updateShader() {
   //      shader and have a `shapeu` vertex attribute, the second shader will be the
   //      shader that generates geometry for all the other symbol shapes
 
-  _ctx.clearMarkShaders(*this);
+  ctx_.clearMarkShaders(*this);
   if (is_static_shape) {
     if (do_fill) {
-      _ctx.buildMarkShaders(*this,
+      ctx_.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kFill,
                             requires_circle_shaders ? "SymbolMark (old) Circle Fill"
                                                     : "SymbolMark (old) Geom Fill",
@@ -833,7 +840,7 @@ void SymbolMark::_updateShader() {
                                                     : std::move(geom_fill_builders));
     }
     if (do_stroke) {
-      _ctx.buildMarkShaders(*this,
+      ctx_.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kStroke,
                             requires_circle_shaders ? "SymbolMark (old) Circle Stroke"
                                                     : "SymbolMark (old) Geom Stroke",
@@ -842,76 +849,76 @@ void SymbolMark::_updateShader() {
     }
   } else {
     if (do_fill) {
-      _ctx.buildMarkShaders(*this,
+      ctx_.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kFill,
                             "SymbolMark (old) Circle Fill",
                             std::move(circle_fill_builders));
-      _ctx.buildMarkShaders(*this,
+      ctx_.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kFill,
                             "SymbolMark (old) Geom Fill",
                             std::move(geom_fill_builders));
     }
     if (do_stroke) {
-      _ctx.buildMarkShaders(*this,
+      ctx_.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kStroke,
                             "SymbolMark (old) Circle Stroke",
                             std::move(circle_stroke_builders));
-      _ctx.buildMarkShaders(*this,
+      ctx_.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kStroke,
                             "SymbolMark (old) Geom Stroke",
                             std::move(geom_stroke_builders));
     }
   }
 
-  _shaderDirty = false;
+  shader_dirty_ = false;
 
   // set the props dirty to force a rebind with the new shader
   setPropsDirty();
 }
 
-void SymbolMark::_buildPipelineDescriptors() {
+void SymbolMark::buildPipelineDescriptors() {
   //
   // just one shared PD for now
   //
 
-  if (!_pipelineDescriptor) {
-    _pipelineDescriptor = std::make_unique<gfx::PipelineDescriptor>();
-    CHECK(_pipelineDescriptor);
+  if (!pipeline_descriptor_) {
+    pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(pipeline_descriptor_);
   }
 
-  _pipelineDescriptor->setEnableMultisample(!hasAccumulator());
-  _pipelineDescriptor->setEnableDepthTest(true);
-  _pipelineDescriptor->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
+  pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptor_->setEnableDepthTest(true);
+  pipeline_descriptor_->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
 }
 
-void SymbolMark::_buildPipelines(PerGpuData& perGpuData) {
-  perGpuData.destroyPipelines();
-  perGpuData.pipelines.resize(4);
+void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
+  per_gpu_data.destroyPipelines();
+  per_gpu_data.pipelines.resize(4);
 
   //
   // fill pipelines
   //
 
-  if (!perGpuData.fillMaterials.empty()) {
-    CHECK(!perGpuData.fillPrimitiveAssemblies.empty());
+  if (!per_gpu_data.fill_materials.empty()) {
+    CHECK(!per_gpu_data.fill_primitive_assemblies.empty());
 
     // fill 0
-    perGpuData.pipelines[kFill0] = perGpuData.getResourceManager().createPipeline(
+    per_gpu_data.pipelines[kFill0] = per_gpu_data.getResourceManager().createPipeline(
         "LegacySymbol Fill 0",
-        _pipelineDescriptor.get(),
-        perGpuData.fillMaterials[0].get(),
-        perGpuData.fillPrimitiveAssemblies[0].get());
+        pipeline_descriptor_.get(),
+        per_gpu_data.fill_materials[0].get(),
+        per_gpu_data.fill_primitive_assemblies[0].get());
 
-    if (!isEnumExplicitlyDefined(_shape, perGpuData.getGpuId())) {
-      CHECK(perGpuData.fillMaterials.size() == 2 &&
-            perGpuData.fillPrimitiveAssemblies.size() == 2);
+    if (!isEnumExplicitlyDefined(shape_, per_gpu_data.getGpuId())) {
+      CHECK(per_gpu_data.fill_materials.size() == 2 &&
+            per_gpu_data.fill_primitive_assemblies.size() == 2);
 
       // fill 1
-      perGpuData.pipelines[kFill1] = perGpuData.getResourceManager().createPipeline(
+      per_gpu_data.pipelines[kFill1] = per_gpu_data.getResourceManager().createPipeline(
           "LegacySymbol Fill 1",
-          _pipelineDescriptor.get(),
-          perGpuData.fillMaterials[1].get(),
-          perGpuData.fillPrimitiveAssemblies[1].get());
+          pipeline_descriptor_.get(),
+          per_gpu_data.fill_materials[1].get(),
+          per_gpu_data.fill_primitive_assemblies[1].get());
     }
   }
 
@@ -919,126 +926,126 @@ void SymbolMark::_buildPipelines(PerGpuData& perGpuData) {
   // stroke pipelines
   //
 
-  if (!perGpuData.strokeMaterials.empty()) {
-    CHECK(!perGpuData.strokePrimitiveAssemblies.empty());
+  if (!per_gpu_data.stroke_materials.empty()) {
+    CHECK(!per_gpu_data.stroke_primitive_assemblies.empty());
 
     // stroke 0
-    perGpuData.pipelines[kStroke0] = perGpuData.getResourceManager().createPipeline(
+    per_gpu_data.pipelines[kStroke0] = per_gpu_data.getResourceManager().createPipeline(
         "LegacySymbol Stroke 0",
-        _pipelineDescriptor.get(),
-        perGpuData.fillMaterials[0].get(),
-        perGpuData.fillPrimitiveAssemblies[0].get());
+        pipeline_descriptor_.get(),
+        per_gpu_data.fill_materials[0].get(),
+        per_gpu_data.fill_primitive_assemblies[0].get());
 
-    if (!isEnumExplicitlyDefined(_shape, perGpuData.getGpuId())) {
-      CHECK(perGpuData.strokeMaterials.size() == 2 &&
-            perGpuData.strokePrimitiveAssemblies.size() == 2);
+    if (!isEnumExplicitlyDefined(shape_, per_gpu_data.getGpuId())) {
+      CHECK(per_gpu_data.stroke_materials.size() == 2 &&
+            per_gpu_data.stroke_primitive_assemblies.size() == 2);
 
       // stroke 1
-      perGpuData.pipelines[kStroke1] = perGpuData.getResourceManager().createPipeline(
+      per_gpu_data.pipelines[kStroke1] = per_gpu_data.getResourceManager().createPipeline(
           "LegacySymbol Stroke 1",
-          _pipelineDescriptor.get(),
-          perGpuData.strokeMaterials[1].get(),
-          perGpuData.strokePrimitiveAssemblies[1].get());
+          pipeline_descriptor_.get(),
+          per_gpu_data.stroke_materials[1].get(),
+          per_gpu_data.stroke_primitive_assemblies[1].get());
     }
   }
 }
 
-void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.fillMaterials.empty());
-  VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
-  auto& rsrcMgr = gpuData.getResourceManager();
-  auto gpuId = gpuData.getGpuId();
+void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+  CHECK(!gpu_data.fill_materials.empty());
+  VboLayoutAttrToShaderAttrMap attr_map, instanced_attr_map;
+  auto& rsrc_mgr = gpu_data.getResourceManager();
+  auto gpu_id = gpu_data.getGpuId();
 
-  buildInstancedGeomData(rsrcMgr,
-                         gpuData.instancedGeomVboPtr,
-                         gpuData.instancedGeomIboPtr,
-                         geomFillData,
-                         geomStrokeData);
+  buildInstancedGeomData(rsrc_mgr,
+                         gpu_data.instanced_geom_vbo,
+                         gpu_data.instanced_geom_ibo,
+                         geom_fill_data,
+                         geom_stroke_data);
 
-  auto vbo = static_cast<GfxDriver::VertexBuffer*>(gpuData.instancedGeomVboPtr.get());
+  auto vbo = static_cast<gfx::VertexBuffer*>(gpu_data.instanced_geom_vbo.get());
   CHECK(vbo);
   CHECK(vbo->getLayoutManager().getNumBufferLayouts() == 1);
 
-  int cnt = 0;
-  int vboSize = 0;
-  int itrSize = 0;
+  int attr_count = 0;
+  int vbo_size = 0;
+  int prop_size = 0;
 
-  for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.fillMaterials[0]->hasVertexAttribute(itr->getName())) {
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
       continue;
     }
 
-    cnt++;
-    itrSize = itr->size(gpuId);
-    if (cnt == 1) {
-      vboSize = itrSize;
+    attr_count++;
+    prop_size = prop->size(gpu_id);
+    if (attr_count == 1) {
+      vbo_size = prop_size;
     } else {
-      RUNTIME_EX_ASSERT(itrSize == vboSize,
+      RUNTIME_EX_ASSERT(prop_size == vbo_size,
                         std::string(*this) +
                             ": Invalid symbol mark. The sizes of the vertex buffer "
                             "attributes do not match for gpuId " +
-                            std::to_string(gpuId) + ". " + std::to_string(vboSize) +
-                            "!=" + std::to_string(itrSize));
+                            std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
+                            "!=" + std::to_string(prop_size));
     }
 
-    itr->addToVboAttrMap(gpuId, attrMap);
+    prop->addToVboAttrMap(gpu_id, attr_map);
   }
 
-  gpuData.fillPrimitiveAssemblies.clear();
-  gpuData.fillPrimitiveAssemblies.resize(gpuData.fillMaterials.size());
+  gpu_data.fill_primitive_assemblies.clear();
+  gpu_data.fill_primitive_assemblies.resize(gpu_data.fill_materials.size());
 
-  if (gpuData.fillMaterials.size() == 1) {
+  if (gpu_data.fill_materials.size() == 1) {
     // using the vertex attribute to identify the circle shader
-    if (gpuData.fillMaterials[0]->hasVertexAttribute("shapeu")) {
-      instancedAttrMap = {
+    if (gpu_data.fill_materials[0]->hasVertexAttribute("shapeu")) {
+      instanced_attr_map = {
           {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
            {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
     } else {
-      instancedAttrMap = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+      instanced_attr_map = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+                             {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
     }
 
-    gpuData.fillPrimitiveAssemblies[0] =
-        gpuData.getResourceManager().createPrimitiveAssembly(
+    gpu_data.fill_primitive_assemblies[0] =
+        gpu_data.getResourceManager().createPrimitiveAssembly(
             "SymbolMark (Fill 0)",
             gfx::PrimitiveTopology::kTriangleList,
-            *gpuData.fillMaterials[0],
-            instancedAttrMap,
-            attrMap,
+            *gpu_data.fill_materials[0],
+            instanced_attr_map,
+            attr_map,
             1,
-            static_cast<GfxDriver::IndexBuffer*>(gpuData.instancedGeomIboPtr.get()));
-  } else if (gpuData.fillMaterials.size() > 1) {
-    CHECK(gpuData.fillMaterials.size() == 2);
+            static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
+  } else if (gpu_data.fill_materials.size() > 1) {
+    CHECK(gpu_data.fill_materials.size() == 2);
     // The circle will be the first shader
-    instancedAttrMap = {
+    instanced_attr_map = {
         {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-    gpuData.fillPrimitiveAssemblies[0] =
-        gpuData.getResourceManager().createPrimitiveAssembly(
+    gpu_data.fill_primitive_assemblies[0] =
+        gpu_data.getResourceManager().createPrimitiveAssembly(
             "SymbolMark (Fill 0)",
             gfx::PrimitiveTopology::kTriangleList,
-            *gpuData.fillMaterials[0],
-            instancedAttrMap,
-            attrMap,
+            *gpu_data.fill_materials[0],
+            instanced_attr_map,
+            attr_map,
             1,
-            static_cast<GfxDriver::IndexBuffer*>(gpuData.instancedGeomIboPtr.get()));
+            static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
 
-    instancedAttrMap = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-                         {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-    for (size_t i = 1; i < gpuData.fillMaterials.size(); ++i) {
-      gpuData.fillPrimitiveAssemblies[i] =
-          gpuData.getResourceManager().createPrimitiveAssembly(
+    instanced_attr_map = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+    for (size_t i = 1; i < gpu_data.fill_materials.size(); ++i) {
+      gpu_data.fill_primitive_assemblies[i] =
+          gpu_data.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Fill " + std::to_string(i) + ")",
               gfx::PrimitiveTopology::kTriangleList,
-              *gpuData.fillMaterials[i],
-              instancedAttrMap,
-              attrMap,
+              *gpu_data.fill_materials[i],
+              instanced_attr_map,
+              attr_map,
               1,
-              static_cast<GfxDriver::IndexBuffer*>(gpuData.instancedGeomIboPtr.get()));
+              static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
     }
   }
 
-  CHECK(!gpuData.fillPrimitiveAssemblies.empty());
+  CHECK(!gpu_data.fill_primitive_assemblies.empty());
 }
 
 // NOTES: There are 4 possible combinations of stroke shaders:
@@ -1052,316 +1059,314 @@ void SymbolMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
 //      shader and have a `shapeu` vertex attribute, the second shader will be the
 //      shader that generates geometry for all the other symbol shapes
 
-void SymbolMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.strokeMaterials.empty());
-  VboLayoutAttrToShaderAttrMap attrMap, instancedAttrMap;
-  auto& rsrcMgr = gpuData.getResourceManager();
-  auto gpuId = gpuData.getGpuId();
+void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
+  CHECK(!gpu_data.stroke_materials.empty());
+  VboLayoutAttrToShaderAttrMap attr_map, instanced_attr_map;
+  auto& rsrc_mgr = gpu_data.getResourceManager();
+  auto gpu_id = gpu_data.getGpuId();
 
-  buildInstancedGeomData(rsrcMgr,
-                         gpuData.instancedGeomVboPtr,
-                         gpuData.instancedGeomIboPtr,
-                         geomFillData,
-                         geomStrokeData);
+  buildInstancedGeomData(rsrc_mgr,
+                         gpu_data.instanced_geom_vbo,
+                         gpu_data.instanced_geom_ibo,
+                         geom_fill_data,
+                         geom_stroke_data);
 
-  auto ibo = static_cast<GfxDriver::IndexBuffer*>(gpuData.instancedGeomIboPtr.get());
-  auto vbo = static_cast<GfxDriver::VertexBuffer*>(gpuData.instancedGeomVboPtr.get());
+  auto ibo = static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get());
+  auto vbo = static_cast<gfx::VertexBuffer*>(gpu_data.instanced_geom_vbo.get());
   CHECK(vbo);
   CHECK(vbo->getLayoutManager().getNumBufferLayouts() == 1);
-  instancedAttrMap = {
+  instanced_attr_map = {
       {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
        {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
 
-  int cnt = 0;
-  int vboSize = 0;
-  int itrSize = 0;
+  int attr_count = 0;
+  int vbo_size = 0;
+  int prop_size = 0;
 
-  for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.strokeMaterials[0]->hasVertexAttribute(itr->getName())) {
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    if (!gpu_data.stroke_materials[0]->hasVertexAttribute(prop->getName())) {
       continue;
     }
 
-    cnt++;
-    itrSize = itr->size(gpuId);
-    if (cnt == 1) {
-      vboSize = itrSize;
+    attr_count++;
+    prop_size = prop->size(gpu_id);
+    if (attr_count == 1) {
+      vbo_size = prop_size;
     } else {
-      RUNTIME_EX_ASSERT(itrSize == vboSize,
+      RUNTIME_EX_ASSERT(prop_size == vbo_size,
                         std::string(*this) +
                             ": Invalid symbol mark. The sizes of the vertex buffer "
                             "attributes do not match for gpuId " +
-                            std::to_string(gpuId) + ". " + std::to_string(vboSize) +
-                            "!=" + std::to_string(itrSize));
+                            std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
+                            "!=" + std::to_string(prop_size));
     }
 
-    itr->addToVboAttrMap(gpuId, attrMap);
+    prop->addToVboAttrMap(gpu_id, attr_map);
   }
 
-  gpuData.strokePrimitiveAssemblies.clear();
-  gpuData.strokePrimitiveAssemblies.resize(gpuData.strokeMaterials.size());
+  gpu_data.stroke_primitive_assemblies.clear();
+  gpu_data.stroke_primitive_assemblies.resize(gpu_data.stroke_materials.size());
 
-  CHECK_LE(gpuData.strokeMaterials.size(), 2u);
+  CHECK_LE(gpu_data.stroke_materials.size(), 2u);
 
-  if (gpuData.strokeMaterials.size() == 1) {
+  if (gpu_data.stroke_materials.size() == 1) {
     // is this a circle (this is fragile)
-    if (gpuData.strokeMaterials[0]->hasVertexAttribute("shapeu")) {
-      instancedAttrMap = {
+    if (gpu_data.stroke_materials[0]->hasVertexAttribute("shapeu")) {
+      instanced_attr_map = {
           {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
            {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-      gpuData.strokePrimitiveAssemblies[0] =
-          gpuData.getResourceManager().createPrimitiveAssembly(
+      gpu_data.stroke_primitive_assemblies[0] =
+          gpu_data.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Stroke 0)",
               gfx::PrimitiveTopology::kTriangleList,
-              *gpuData.strokeMaterials[0],
-              instancedAttrMap,
-              attrMap,
+              *gpu_data.stroke_materials[0],
+              instanced_attr_map,
+              attr_map,
               1,
               ibo);
     } else {
-      instancedAttrMap = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-      gpuData.strokePrimitiveAssemblies[0] =
-          gpuData.getResourceManager().createPrimitiveAssembly(
+      instanced_attr_map = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+                             {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+      gpu_data.stroke_primitive_assemblies[0] =
+          gpu_data.getResourceManager().createPrimitiveAssembly(
               "SymbolMark (Stroke 0)",
               gfx::PrimitiveTopology::kLineStripAdjacency,
-              *gpuData.strokeMaterials[0],
-              instancedAttrMap,
-              attrMap,
+              *gpu_data.stroke_materials[0],
+              instanced_attr_map,
+              attr_map,
               1);
     }
-  } else if (gpuData.strokeMaterials.size() == 2) {
+  } else if (gpu_data.stroke_materials.size() == 2) {
     // The circle will be the first shader
-    instancedAttrMap = {
+    instanced_attr_map = {
         {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
          {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-    gpuData.strokePrimitiveAssemblies[0] =
-        gpuData.getResourceManager().createPrimitiveAssembly(
+    gpu_data.stroke_primitive_assemblies[0] =
+        gpu_data.getResourceManager().createPrimitiveAssembly(
             "SymbolMark (Stroke 0)",
             gfx::PrimitiveTopology::kTriangleList,
-            *gpuData.strokeMaterials[0],
-            instancedAttrMap,
-            attrMap,
+            *gpu_data.stroke_materials[0],
+            instanced_attr_map,
+            attr_map,
             1,
             ibo);
 
-    instancedAttrMap = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-                         {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-    gpuData.strokePrimitiveAssemblies[1] =
-        gpuData.getResourceManager().createPrimitiveAssembly(
+    instanced_attr_map = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+    gpu_data.stroke_primitive_assemblies[1] =
+        gpu_data.getResourceManager().createPrimitiveAssembly(
             "SymbolMark (Stroke 1)",
             gfx::PrimitiveTopology::kLineStripAdjacency,
-            *gpuData.strokeMaterials[1],
-            instancedAttrMap,
-            attrMap,
+            *gpu_data.stroke_materials[1],
+            instanced_attr_map,
+            attr_map,
             1);
   }
-  CHECK(!gpuData.strokePrimitiveAssemblies.empty());
+  CHECK(!gpu_data.stroke_primitive_assemblies.empty());
 }
 
-void SymbolMark::_buildSubroutineBindings(ShaderBuilder& builder,
-                                          const BaseRenderPropertyConstSet& props) {
-  for (auto prop : _propBufLocState.vboProps) {
+void SymbolMark::buildSubroutineBindings(ShaderBuilder& builder,
+                                         const BaseRenderPropertyConstSet& props) {
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     if ((props.find(prop) != props.end()) || prop->hasAccumulatorScale()) {
-      const auto& scaleRefPtr = prop->getScaleReference();
-      if (scaleRefPtr != nullptr) {
-        scaleRefPtr->buildSubroutineBindings(builder, "_" + prop->getName());
+      auto const& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
+        scale_ref->buildSubroutineBindings(builder, "_" + prop->getName());
       }
     }
   }
 
-  for (auto prop : _propBufLocState.uniformProps) {
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
     if ((props.find(prop) != props.end()) || prop->hasAccumulatorScale()) {
-      const auto& scaleRefPtr = prop->getScaleReference();
-      if (scaleRefPtr != nullptr) {
-        scaleRefPtr->buildSubroutineBindings(builder, "_" + prop->getName());
+      auto const& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
+        scale_ref->buildSubroutineBindings(builder, "_" + prop->getName());
       }
     }
   }
 }
 
-void SymbolMark::_setUniformAttributes(const BaseRenderPropertyConstSet& props,
-                                       GfxDriver::Material& activeMaterial) {
+void SymbolMark::setUniformAttributes(const BaseRenderPropertyConstSet& props,
+                                      gfx::Material& active_material) {
   RENDER_LOG_SCOPE();
-  BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
-  for (auto prop : _propBufLocState.vboProps) {
+  BaseMark::bindKeyPropUniformAttributes(active_material);
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     if ((props.find(prop) != props.end() &&
-         activeMaterial.hasVertexAttribute(prop->getName())) ||
+         active_material.hasVertexAttribute(prop->getName())) ||
         prop->hasAccumulatorScale()) {
-      const auto& scaleRefPtr = prop->getScaleReference();
-      if (scaleRefPtr != nullptr) {
-        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+      auto const& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
+        scale_ref->bindUniforms(active_material, "_" + prop->getName());
       }
     }
   }
 
-  for (auto prop : _propBufLocState.uniformProps) {
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
     if ((props.find(prop) != props.end() &&
-         activeMaterial.hasUniformAttribute(prop->getName())) ||
+         active_material.hasUniformAttribute(prop->getName())) ||
         prop->hasAccumulatorScale()) {
-      const auto& scaleRefPtr = prop->getScaleReference();
-
-      if (scaleRefPtr != nullptr) {
-        scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+      auto const& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
+        scale_ref->bindUniforms(active_material, "_" + prop->getName());
       }
-
-      prop->setUniformAttribute(activeMaterial, prop->getName());
+      prop->setUniformAttribute(active_material, prop->getName());
     }
   }
 
-  for (auto prop : _propBufLocState.decimalProps) {
+  for (auto const* prop : prop_buf_loc_state_.decimal_props) {
     if (props.find(prop) != props.end()) {
-      prop->setDecimalScaleUniformAttribute(activeMaterial);
+      prop->setDecimalScaleUniformAttribute(active_material);
     }
   }
 
-  BaseMark::_bindIDPropUniformAttributes(activeMaterial);
-  BaseMark::_setProjectionUniformAttributes(activeMaterial);
+  BaseMark::bindIDPropUniformAttributes(active_material);
+  BaseMark::setProjectionUniformAttributes(active_material);
 
-  float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
-  float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
+  float pivotx = (pos_dim_types_.x_type == CoordinateType::kCenter ? 0.0f : 0.5f);
+  float pivoty = (pos_dim_types_.y_type == CoordinateType::kCenter ? 0.0f : 0.5f);
 
-  activeMaterial.setUniformAttribute("uViewProjMatrix",
-                                     _ctx.getViewProjMatrix().getDataArrayRef());
-  activeMaterial.setUniformAttribute("uPivotx", pivotx);
-  activeMaterial.setUniformAttribute("uPivoty", pivoty);
-  if (!_angle.isDataDriven()) {
-    float angle = -_angle.getUniformValue();
-    if (_angleUnit.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {
+  active_material.setUniformAttribute("uViewProjMatrix",
+                                      ctx_.getViewProjMatrix().getDataArrayRef());
+  active_material.setUniformAttribute("uPivotx", pivotx);
+  active_material.setUniformAttribute("uPivoty", pivoty);
+  if (!angle_.isDataDriven()) {
+    float angle = -angle_.getUniformValue();
+    if (angle_unit_.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {
       angle = angle * 3.14159265359f / 180.0f;
     }
-    activeMaterial.setUniformAttribute("uSinAngle", std::sin(angle));
-    activeMaterial.setUniformAttribute("uCosAngle", std::cos(angle));
+    active_material.setUniformAttribute("uSinAngle", std::sin(angle));
+    active_material.setUniformAttribute("uCosAngle", std::cos(angle));
   }
   if (hasProjection()) {
-    activeMaterial.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+    active_material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
   }
 }
 
-void SymbolMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                                   const std::set<GpuId>& usedGpus,
-                                                   const std::set<GpuId>& unusedGpus) {
-  BaseRenderPropertySet props(_usedFillProps);
-  props.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
-  for (auto prop : props) {
-    prop->initGpuResources(ctx, usedGpus, unusedGpus);
+void SymbolMark::updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                                  const std::set<GpuId>& used_gpus,
+                                                  const std::set<GpuId>& unused_gpus) {
+  BaseRenderPropertySet props(used_fill_props_);
+  props.insert(used_stroke_props_.begin(), used_stroke_props_.end());
+  for (auto const& prop : props) {
+    prop->initGpuResources(ctx, used_gpus, unused_gpus);
   }
 }
 
-void SymbolMark::_setUniformAttributes(PerGpuData& gpuData) {
+void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
   // now draw symbols, starting with fill
-  auto gpuId = gpuData.getGpuId();
-  if (gpuData.pipelines[kFill0]) {
-    auto& mat0 = gpuData.fillMaterials[0];
-    auto& pa0 = gpuData.fillPrimitiveAssemblies[0];
+  auto gpu_id = gpu_data.getGpuId();
+  if (gpu_data.pipelines[kFill0]) {
+    auto& mat0 = gpu_data.fill_materials[0];
+    auto& pa0 = gpu_data.fill_primitive_assemblies[0];
 
-    _setUniformAttributes(_usedFillPropsConst, *mat0);
+    setUniformAttributes(used_fill_props_const_, *mat0);
 
-    auto numInstances = pa0->numInstances();
+    auto num_instances = pa0->numInstances();
     mat0->setUniformAttribute("totalNumInstances",
-                              std::max(static_cast<int>(numInstances) - 1, 1));
-    if (isEnumExplicitlyDefined(_shape, gpuId)) {
-      auto idx = _shape.getUniformValue();
+                              std::max(static_cast<int>(num_instances) - 1, 1));
+    if (isEnumExplicitlyDefined(shape_, gpu_id)) {
+      auto idx = shape_.getUniformValue();
       mat0->setUniformAttribute("currShapeType", idx);
     } else {
-      const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
-      mat0->setUniformAttribute("currShapeType", circleIdx);
+      auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
+      mat0->setUniformAttribute("currShapeType", circle_idx);
 
-      auto& mat1 = gpuData.fillMaterials[1];
-      auto& pa1 = gpuData.fillPrimitiveAssemblies[1];
+      auto& mat1 = gpu_data.fill_materials[1];
+      auto& pa1 = gpu_data.fill_primitive_assemblies[1];
 
       if (hasProjection()) {
-        mat1->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+        mat1->setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
       }
 
-      _setUniformAttributes(_usedFillPropsConst, *mat1);
-      numInstances = pa1->numInstances();
+      setUniformAttributes(used_fill_props_const_, *mat1);
+      num_instances = pa1->numInstances();
       mat1->setUniformAttribute("totalNumInstances",
-                                std::max(static_cast<int>(numInstances) - 1, 1));
+                                std::max(static_cast<int>(num_instances) - 1, 1));
     }
   }
 
-  if (gpuData.pipelines[kStroke0]) {
-    auto& mat0 = gpuData.strokeMaterials[0];
-    auto& pa0 = gpuData.strokePrimitiveAssemblies[0];
-    _setUniformAttributes(_usedStrokePropsConst, *mat0);
-    const auto numInstances = pa0->numInstances();
+  if (gpu_data.pipelines[kStroke0]) {
+    auto& mat0 = gpu_data.stroke_materials[0];
+    auto& pa0 = gpu_data.stroke_primitive_assemblies[0];
+    setUniformAttributes(used_stroke_props_const_, *mat0);
+    auto const num_instances = pa0->numInstances();
     mat0->setUniformAttribute("totalNumInstances",
-                              std::max(static_cast<int>(numInstances) - 1, 1));
+                              std::max(static_cast<int>(num_instances) - 1, 1));
 
-    if (isEnumExplicitlyDefined(_shape, gpuId)) {
-      auto idx = _shape.getUniformValue();
+    if (isEnumExplicitlyDefined(shape_, gpu_id)) {
+      auto idx = shape_.getUniformValue();
       mat0->setUniformAttribute("currShapeType", idx);
 
-      if (idx != static_cast<int>(SymbolShapeType::CIRCLE)) {
-        mat0->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+      if (idx != static_cast<int>(SymbolShapeType::kCircle)) {
+        mat0->setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
       }
     } else {
-      const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
-      mat0->setUniformAttribute("currShapeType", circleIdx);
+      auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
+      mat0->setUniformAttribute("currShapeType", circle_idx);
 
-      auto& mat1 = gpuData.strokeMaterials[1];
-      auto& pa1 = gpuData.strokePrimitiveAssemblies[1];
+      auto& mat1 = gpu_data.stroke_materials[1];
+      auto& pa1 = gpu_data.stroke_primitive_assemblies[1];
 
-      _setUniformAttributes(_usedStrokePropsConst, *mat1);
-      const auto numInstances = pa1->numInstances();
+      setUniformAttributes(used_stroke_props_const_, *mat1);
+      auto const num_instances = pa1->numInstances();
       mat1->setUniformAttribute("totalNumInstances",
-                                std::max(static_cast<int>(numInstances) - 1, 1));
+                                std::max(static_cast<int>(num_instances) - 1, 1));
 
-      mat1->setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+      mat1->setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
     }
   }
 }
 
-bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
-                      const PerGpuData& markGpuData,
-                      GfxDriver::Framebuffer& framebuffer) {
-  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
+bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
+                      const PerGpuData& mark_gpu_data,
+                      gfx::Framebuffer& framebuffer) {
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
 
   static constexpr std::string_view kCurrShapeTypeName{"currShapeType"};
 
   // NOTE: shader should have been updated before calling this
-  deviceContext.clearDepthAttachmentToZero();
+  device_ctx.clearDepthAttachmentToZero();
 
-  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
+  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& cmd_list = root_gpu_data.getCommandList();
   auto& render_pass =
       root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments);
 
   auto const* instanced_ibo =
-      static_cast<GfxDriver::IndexBuffer*>(markGpuData.instancedGeomIboPtr.get());
+      static_cast<gfx::IndexBuffer*>(mark_gpu_data.instanced_geom_ibo.get());
   auto const* instanced_vbo =
-      static_cast<GfxDriver::VertexBuffer*>(markGpuData.instancedGeomVboPtr.get());
+      static_cast<gfx::VertexBuffer*>(mark_gpu_data.instanced_geom_vbo.get());
 
   // now draw symbols, starting with fill
-  if (markGpuData.pipelines[kFill0]) {
-    auto& pa0 = markGpuData.fillPrimitiveAssemblies[0];
-    auto numInstances = pa0->numInstances();
+  if (mark_gpu_data.pipelines[kFill0]) {
+    auto& pa0 = mark_gpu_data.fill_primitive_assemblies[0];
+    auto num_instances = pa0->numInstances();
 
     cmd_list.beginRenderPass(render_pass, framebuffer, false);
 
-    if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
-      auto idx = _shape.getUniformValue();
-      cmd_list.drawIndexed(*markGpuData.pipelines[kFill0],
+    if (isEnumExplicitlyDefined(shape_, device_ctx.getGpuId())) {
+      auto idx = shape_.getUniformValue();
+      cmd_list.drawIndexed(*mark_gpu_data.pipelines[kFill0],
                            *instanced_vbo,
                            *instanced_ibo,
-                           geomFillData[idx].count,
-                           geomFillData[idx].firstIndex,
-                           numInstances);
+                           geom_fill_data[idx].count,
+                           geom_fill_data[idx].firstIndex,
+                           num_instances);
     } else {
-      const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
-      cmd_list.drawIndexed(*markGpuData.pipelines[kFill0],
+      auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
+      cmd_list.drawIndexed(*mark_gpu_data.pipelines[kFill0],
                            *instanced_vbo,
                            *instanced_ibo,
-                           geomFillData[circleIdx].count,
-                           geomFillData[circleIdx].firstIndex,
-                           numInstances);
+                           geom_fill_data[circle_idx].count,
+                           geom_fill_data[circle_idx].firstIndex,
+                           num_instances);
 
-      auto& mat1 = *markGpuData.fillMaterials[1];
-      auto num_instances = markGpuData.fillPrimitiveAssemblies[1]->numInstances();
+      auto& mat1 = *mark_gpu_data.fill_materials[1];
+      auto num_instances = mark_gpu_data.fill_primitive_assemblies[1]->numInstances();
 
-      auto& pipeline = *markGpuData.pipelines[kFill1];
-      for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
-        if (i == circleIdx) {
+      auto& pipeline = *mark_gpu_data.pipelines[kFill1];
+      for (int i = 0; i < static_cast<int>(SymbolShapeType::kCOUNT); ++i) {
+        if (i == circle_idx) {
           continue;
         }
         // TODO(scb) use push constant [BE-5366]
@@ -1369,8 +1374,8 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
         cmd_list.drawIndexed(pipeline,
                              *instanced_vbo,
                              *instanced_ibo,
-                             geomFillData[i].count,
-                             geomFillData[i].firstIndex,
+                             geom_fill_data[i].count,
+                             geom_fill_data[i].firstIndex,
                              num_instances);
       }
     }
@@ -1378,28 +1383,29 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
   }
 
   // now draw outlines
-  if (markGpuData.pipelines[kStroke0]) {
-    const auto numInstances = markGpuData.strokePrimitiveAssemblies[0]->numInstances();
+  if (mark_gpu_data.pipelines[kStroke0]) {
+    auto const num_instances =
+        mark_gpu_data.stroke_primitive_assemblies[0]->numInstances();
 
     cmd_list.beginRenderPass(render_pass, framebuffer, false);
 
-    if (isEnumExplicitlyDefined(_shape, deviceContext.getGpuId())) {
-      auto idx = _shape.getUniformValue();
+    if (isEnumExplicitlyDefined(shape_, device_ctx.getGpuId())) {
+      auto idx = shape_.getUniformValue();
 
-      if (idx == static_cast<int>(SymbolShapeType::CIRCLE)) {
-        cmd_list.drawIndexed(*markGpuData.pipelines[kStroke0],
+      if (idx == static_cast<int>(SymbolShapeType::kCircle)) {
+        cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
                              *instanced_vbo,
                              *instanced_ibo,
-                             geomFillData[idx].count,
-                             geomFillData[idx].firstIndex,
-                             numInstances);
+                             geom_fill_data[idx].count,
+                             geom_fill_data[idx].firstIndex,
+                             num_instances);
       } else {
-        cmd_list.drawIndexed(*markGpuData.pipelines[kStroke0],
+        cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
                              *instanced_vbo,
                              *instanced_ibo,
-                             geomStrokeData[idx].count,
-                             geomStrokeData[idx].firstIndex,
-                             numInstances);
+                             geom_stroke_data[idx].count,
+                             geom_stroke_data[idx].firstIndex,
+                             num_instances);
       }
     } else {
       // TODO(croot): if a scale is being used, just traverse the shapes that are actually
@@ -1413,31 +1419,32 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
       // do circle first, it's rendered differently than the rest, so it uses a different
       // shader. Circle shader will be the first one in the extra list
-      const auto circleIdx = static_cast<int>(SymbolShapeType::CIRCLE);
+      auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
 
-      cmd_list.drawIndexed(*markGpuData.pipelines[kStroke0],
+      cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
                            *instanced_vbo,
                            *instanced_ibo,
-                           geomFillData[circleIdx].count,
-                           geomFillData[circleIdx].firstIndex,
-                           numInstances);
+                           geom_fill_data[circle_idx].count,
+                           geom_fill_data[circle_idx].firstIndex,
+                           num_instances);
 
-      auto& mat1 = *markGpuData.strokeMaterials[1];
+      auto& mat1 = *mark_gpu_data.stroke_materials[1];
 
-      const auto numInstances = markGpuData.strokePrimitiveAssemblies[1]->numInstances();
-      for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
-        if (i == circleIdx) {
+      auto const num_instances =
+          mark_gpu_data.stroke_primitive_assemblies[1]->numInstances();
+      for (int i = 0; i < static_cast<int>(SymbolShapeType::kCOUNT); ++i) {
+        if (i == circle_idx) {
           continue;
         }
         // TODO(scb) use push constant [BE-5366]
         cmd_list.setIntUniformAttribute(mat1, kCurrShapeTypeName, i);
 
-        cmd_list.drawIndexed(*markGpuData.pipelines[kStroke1],
+        cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke1],
                              *instanced_vbo,
                              *instanced_ibo,
-                             geomStrokeData[i].count,
-                             geomStrokeData[i].firstIndex,
-                             numInstances);
+                             geom_stroke_data[i].count,
+                             geom_stroke_data[i].firstIndex,
+                             num_instances);
       }
     }
 
@@ -1449,19 +1456,19 @@ bool SymbolMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
 std::vector<BaseMark::CoordAttrInfo2d> SymbolMark::getCoordProps() const {
   std::vector<CoordAttrInfo2d> rtn;
-  rtn.emplace_back(getPropFromCoordType(_posDimTypes.xType, _x, _x2, _xc),
-                   getPropFromCoordType(_posDimTypes.yType, _y, _y2, _yc));
+  rtn.emplace_back(getPropFromCoordType(pos_dim_types_.x_type, x_, x2_, xc_),
+                   getPropFromCoordType(pos_dim_types_.y_type, y_, y2_, yc_));
 
-  if (_posDimTypes.widthType == DimensionType::COORDS ||
-      _posDimTypes.heightType == DimensionType::COORDS) {
-    rtn.emplace_back(&_x2, &_y2);
+  if (pos_dim_types_.width_type == DimensionType::kCoords ||
+      pos_dim_types_.height_type == DimensionType::kCoords) {
+    rtn.emplace_back(&x2_, &y2_);
   }
 
   return rtn;
 }
 
 SymbolMark::operator std::string() const {
-  return "SymbolMark " + std::string(_ctx.getRenderSession());
+  return "SymbolMark " + std::string(ctx_.getRenderSession());
 }
 
 }  // namespace QueryRenderer

@@ -9,11 +9,11 @@ namespace QueryRenderer {
 
 std::string to_string(const LineJoinType value) {
   switch (value) {
-    case LineJoinType::BEVEL:
+    case LineJoinType::kBevel:
       return "BEVEL";
-    case LineJoinType::ROUND:
+    case LineJoinType::kRound:
       return "ROUND";
-    case LineJoinType::MITER:
+    case LineJoinType::kMiter:
       return "MITER";
     default:
       return std::to_string(static_cast<int>(value));
@@ -23,14 +23,14 @@ std::string to_string(const LineJoinType value) {
 }
 
 int convertStringToLineJoinEnum(const std::string& val) {
-  std::string uppercase = makeUpperCase(val);
+  std::string upper_case = makeUpperCase(val);
 
-  if (uppercase == to_string(LineJoinType::BEVEL)) {
-    return static_cast<int>(LineJoinType::BEVEL);
-  } else if (uppercase == to_string(LineJoinType::ROUND)) {
-    return static_cast<int>(LineJoinType::ROUND);
-  } else if (uppercase == to_string(LineJoinType::MITER)) {
-    return static_cast<int>(LineJoinType::MITER);
+  if (upper_case == to_string(LineJoinType::kBevel)) {
+    return static_cast<int>(LineJoinType::kBevel);
+  } else if (upper_case == to_string(LineJoinType::kRound)) {
+    return static_cast<int>(LineJoinType::kRound);
+  } else if (upper_case == to_string(LineJoinType::kMiter)) {
+    return static_cast<int>(LineJoinType::kMiter);
   }
 
   return -1;
@@ -38,29 +38,29 @@ int convertStringToLineJoinEnum(const std::string& val) {
 
 std::string to_string(const SymbolShapeType value) {
   switch (value) {
-    case SymbolShapeType::CIRCLE:
+    case SymbolShapeType::kCircle:
       return "CIRCLE";
-    case SymbolShapeType::SQUARE:
+    case SymbolShapeType::kSquare:
       return "SQUARE";
-    case SymbolShapeType::CROSS:
+    case SymbolShapeType::kCross:
       return "CROSS";
-    case SymbolShapeType::DIAMOND:
+    case SymbolShapeType::kDiamond:
       return "DIAMOND";
-    case SymbolShapeType::TRIANGLE_UP:
+    case SymbolShapeType::kTriangleUp:
       return "TRIANGLE-UP";
-    case SymbolShapeType::TRIANGLE_DOWN:
+    case SymbolShapeType::kTriangleDown:
       return "TRIANGLE-DOWN";
-    case SymbolShapeType::TRIANGLE_RIGHT:
+    case SymbolShapeType::kTriangleRight:
       return "TRIANGLE-RIGHT";
-    case SymbolShapeType::TRIANGLE_LEFT:
+    case SymbolShapeType::kTriangleLeft:
       return "TRIANGLE-LEFT";
-    case SymbolShapeType::HEXAGON_HORIZ:
+    case SymbolShapeType::kHexagonHoriz:
       return "HEXAGON-HORIZ";
-    case SymbolShapeType::HEXAGON_VERT:
+    case SymbolShapeType::kHexagonVert:
       return "HEXAGON-VERT";
-    case SymbolShapeType::WEDGE:
+    case SymbolShapeType::kWedge:
       return "WEDGE";
-    case SymbolShapeType::MAX_SHAPE_TYPE:
+    case SymbolShapeType::kCOUNT:
       CHECK(false);
   }
 
@@ -68,30 +68,30 @@ std::string to_string(const SymbolShapeType value) {
 }
 
 int convertStringToSymbolShapeEnum(const std::string& val) {
-  std::string uppercase = makeUpperCase(val);
+  std::string upper_case = makeUpperCase(val);
 
-  if (uppercase == to_string(SymbolShapeType::CIRCLE)) {
-    return static_cast<int>(SymbolShapeType::CIRCLE);
-  } else if (uppercase == to_string(SymbolShapeType::SQUARE)) {
-    return static_cast<int>(SymbolShapeType::SQUARE);
-  } else if (uppercase == to_string(SymbolShapeType::CROSS)) {
-    return static_cast<int>(SymbolShapeType::CROSS);
-  } else if (uppercase == to_string(SymbolShapeType::DIAMOND)) {
-    return static_cast<int>(SymbolShapeType::DIAMOND);
-  } else if (uppercase == to_string(SymbolShapeType::TRIANGLE_UP)) {
-    return static_cast<int>(SymbolShapeType::TRIANGLE_UP);
-  } else if (uppercase == to_string(SymbolShapeType::TRIANGLE_DOWN)) {
-    return static_cast<int>(SymbolShapeType::TRIANGLE_DOWN);
-  } else if (uppercase == to_string(SymbolShapeType::TRIANGLE_RIGHT)) {
-    return static_cast<int>(SymbolShapeType::TRIANGLE_RIGHT);
-  } else if (uppercase == to_string(SymbolShapeType::TRIANGLE_LEFT)) {
-    return static_cast<int>(SymbolShapeType::TRIANGLE_LEFT);
-  } else if (uppercase == to_string(SymbolShapeType::HEXAGON_HORIZ)) {
-    return static_cast<int>(SymbolShapeType::HEXAGON_HORIZ);
-  } else if (uppercase == to_string(SymbolShapeType::HEXAGON_VERT)) {
-    return static_cast<int>(SymbolShapeType::HEXAGON_VERT);
-  } else if (uppercase == to_string(SymbolShapeType::WEDGE)) {
-    return static_cast<int>(SymbolShapeType::WEDGE);
+  if (upper_case == to_string(SymbolShapeType::kCircle)) {
+    return static_cast<int>(SymbolShapeType::kCircle);
+  } else if (upper_case == to_string(SymbolShapeType::kSquare)) {
+    return static_cast<int>(SymbolShapeType::kSquare);
+  } else if (upper_case == to_string(SymbolShapeType::kCross)) {
+    return static_cast<int>(SymbolShapeType::kCross);
+  } else if (upper_case == to_string(SymbolShapeType::kDiamond)) {
+    return static_cast<int>(SymbolShapeType::kDiamond);
+  } else if (upper_case == to_string(SymbolShapeType::kTriangleUp)) {
+    return static_cast<int>(SymbolShapeType::kTriangleUp);
+  } else if (upper_case == to_string(SymbolShapeType::kTriangleDown)) {
+    return static_cast<int>(SymbolShapeType::kTriangleDown);
+  } else if (upper_case == to_string(SymbolShapeType::kTriangleRight)) {
+    return static_cast<int>(SymbolShapeType::kTriangleRight);
+  } else if (upper_case == to_string(SymbolShapeType::kTriangleLeft)) {
+    return static_cast<int>(SymbolShapeType::kTriangleLeft);
+  } else if (upper_case == to_string(SymbolShapeType::kHexagonHoriz)) {
+    return static_cast<int>(SymbolShapeType::kHexagonHoriz);
+  } else if (upper_case == to_string(SymbolShapeType::kHexagonVert)) {
+    return static_cast<int>(SymbolShapeType::kHexagonVert);
+  } else if (upper_case == to_string(SymbolShapeType::kWedge)) {
+    return static_cast<int>(SymbolShapeType::kWedge);
   }
 
   return -1;
@@ -102,8 +102,8 @@ static std::unordered_map<std::string, QueryRenderer::AngleUnit>
                                    {"DEGREES", QueryRenderer::AngleUnit::kDegrees}};
 
 int convertStringToAngleUnitEnum(const std::string& val) {
-  std::string uppercase = makeUpperCase(val);
-  auto rtn = string_to_symbol_angle_enum.find(uppercase);
+  std::string upper_case = makeUpperCase(val);
+  auto rtn = string_to_symbol_angle_enum.find(upper_case);
   if (rtn == string_to_symbol_angle_enum.end()) {
     return -1;
   } else {
@@ -124,15 +124,15 @@ std::string to_string(const AngleUnit value) {
 
 std::string to_string(const GeomType value) {
   switch (value) {
-    case GeomType::POINTS:
+    case GeomType::kPoints:
       return "POINTS";
-    case GeomType::POLYS:
+    case GeomType::kPolys:
       return "POLYS";
-    case GeomType::SYMBOLS:
+    case GeomType::kSymbols:
       return "SYMBOLS";
-    case GeomType::LINES:
+    case GeomType::kLines:
       return "LINES";
-    case GeomType::LEGACY_SYMBOLS:
+    case GeomType::kLegacySymbols:
       return "LEGACY_SYMBOLS";
   }
 

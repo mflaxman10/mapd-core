@@ -336,8 +336,8 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
     } else {
       unsubscribePropCB();
       if (type == ScaleType::kOrdinal && (lower_case == "symbol")) {
-        data_vector_ = std::vector<T>(static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE));
-        for (int i = 0; i < static_cast<int>(SymbolShapeType::MAX_SHAPE_TYPE); ++i) {
+        data_vector_ = std::vector<T>(static_cast<int>(SymbolShapeType::kCOUNT));
+        for (int i = 0; i < static_cast<int>(SymbolShapeType::kCOUNT); ++i) {
           data_vector_[i] = static_cast<T>(i);
         }
       } else {

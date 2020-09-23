@@ -14,11 +14,11 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
+using ::gfx::VboLayoutAttrToShaderAttrMap;
 
 OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
     const RenderProperty<float>& coord_prop) {
-  const auto& coord_attr = coord_prop.getDataColumnNameRef();
+  auto const& coord_attr = coord_prop.getDataColumnNameRef();
   if (coord_attr.size()) {
     return coord_attr;
   }
@@ -40,45 +40,45 @@ OptionalStr BaseMark::CoordAttrInfo2d::getYAttr() const {
 }
 
 JSONLocation BaseMark::initPropFromJSONObj(const QueryRendererContext* ctx,
-                                           const QueryDataTableShPtr& dataPtr,
-                                           const bool dataChanged,
+                                           const QueryDataTableShPtr& data,
+                                           const bool data_changed,
                                            const JSONLocation& prop_loc,
                                            BaseRenderProperty* prop,
-                                           const rapidjson::Pointer& propertiesJsonPath,
-                                           ValidateFunc validateTypeFunc,
-                                           JSONParseCBFunc postUpdateFunc,
-                                           JSONParseCBFunc postDataUpdateFunc,
-                                           JSONParseCBFunc postUpToDateFunc,
-                                           JSONParseCBFunc postEmptyFunc) {
-  auto propName = prop->getName();
-  const auto prop_item_loc = prop_loc.getMember(propName);
+                                           const rapidjson::Pointer& properties_json_path,
+                                           ValidateFunc validate_type_func,
+                                           JSONParseCBFunc post_update_func,
+                                           JSONParseCBFunc post_data_update_func,
+                                           JSONParseCBFunc post_up_to_date_func,
+                                           JSONParseCBFunc post_empty_func) {
+  auto prop_name = prop->getName();
+  auto const prop_item_loc = prop_loc.getMember(prop_name);
   if (prop_item_loc.isValid()) {
-    const auto prevPath = prop->getJsonPath();
-    const auto propJsonPath = prop_item_loc.getPathRef();
-    if (!ctx->isJSONCacheUpToDate(prevPath, prop_item_loc)) {
-      if (validateTypeFunc) {
-        validateTypeFunc(propName, prop_item_loc);
+    auto const prev_path = prop->getJsonPath();
+    auto const prop_json_path = prop_item_loc.getPathRef();
+    if (!ctx->isJSONCacheUpToDate(prev_path, prop_item_loc)) {
+      if (validate_type_func) {
+        validate_type_func(prop_name, prop_item_loc);
       }
-      prop->initializeFromJSONObj(prop_item_loc, dataPtr);
-      if (postUpdateFunc) {
-        postUpdateFunc(prop_item_loc);
+      prop->initializeFromJSONObj(prop_item_loc, data);
+      if (post_update_func) {
+        post_update_func(prop_item_loc);
       }
-    } else if (dataChanged) {
-      prop->initializeFromJSONObj(prop_item_loc, dataPtr);
-      if (postDataUpdateFunc) {
-        postDataUpdateFunc(prop_item_loc);
+    } else if (data_changed) {
+      prop->initializeFromJSONObj(prop_item_loc, data);
+      if (post_data_update_func) {
+        post_data_update_func(prop_item_loc);
       }
     } else {
-      prop->updateJsonPath(propJsonPath);
-      if (postUpToDateFunc) {
-        postUpToDateFunc(prop_item_loc);
+      prop->updateJsonPath(prop_json_path);
+      if (post_up_to_date_func) {
+        post_up_to_date_func(prop_item_loc);
       }
     }
   } else {
     // clear the property of all scale/data references
     prop->clear();
-    if (postEmptyFunc) {
-      postEmptyFunc(prop_loc);
+    if (post_empty_func) {
+      post_empty_func(prop_loc);
     }
   }
 
@@ -111,71 +111,71 @@ BaseMark::ValidateFunc BaseMark::validateColorPropFunc(BaseMark& mark) {
 }
 
 BaseMark::ValidateFunc BaseMark::validateEnumPropFunc(BaseMark& mark) {
-  return [](const std::string& propName, const JSONLocation& json_loc) {
+  return [](const std::string& prop_name, const JSONLocation& json_loc) {
     CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
     RUNTIME_EX_ASSERT(
         json_loc.isInt() || json_loc.isUint64() || json_loc.isString(),
         RapidJSONUtils::createJsonParseError(json_loc,
-                                             "\"" + propName +
+                                             "\"" + prop_name +
                                                  "\" mark enum property must be an enum "
                                                  "value (i.e. an int or a string)."));
   };
 }
 
-BaseMark::BaseMark(GeomType geomType,
+BaseMark::BaseMark(GeomType geom_type,
                    QueryRendererContext& ctx,
                    const JSONLocation& obj_loc,
-                   QueryDataTableBaseType baseType,
-                   bool mustUseDataRef)
-    : _type(geomType)
-    , _key(this, "key", ctx, true)
-    , _invalidKey(std::numeric_limits<int64_t>::max())
-    , _dataPtr(nullptr)
-    , _perGpuData()
-    , _ctx(ctx)
-    , _baseType(baseType)
-    , _isEmpty(true)
-    , _shaderDirty(true)
-    , _propsDirty(true)
-    , _pipelinesDirty(true)
-    , _uniformsDirty(true)
-    , _x(this, "x", ctx)
-    , _y(this, "y", ctx)
-    , _opacity(this, "opacity", ctx) {
-  _initFromJSONObj(obj_loc, mustUseDataRef);
+                   QueryDataTableBaseType base_type,
+                   bool must_use_data_ref)
+    : type_{geom_type}
+    , key_{this, "key", ctx, true}
+    , invalid_key_{std::numeric_limits<int64_t>::max()}
+    , data_{nullptr}
+    , per_gpu_data_{}
+    , ctx_{ctx}
+    , base_type_{base_type}
+    , is_empty_{true}
+    , shader_dirty_{true}
+    , props_dirty_{true}
+    , pipelines_dirty_{true}
+    , uniforms_dirty_{true}
+    , x_{this, "x", ctx}
+    , y_{this, "y", ctx}
+    , opacity_{this, "opacity", ctx} {
+  initFromJSONObj(obj_loc, must_use_data_ref);
 }
 
 BaseMark::~BaseMark() {
-  _ctx.clearMarkShaders(*this);
-  _unsubscribeFromProjectionEvent();
-  _unsubscribeFromDataEvent();
+  ctx_.clearMarkShaders(*this);
+  unsubscribeFromProjectionEvent();
+  unsubscribeFromDataEvent();
 }
 
-void BaseMark::_initIds(const bool dataChanged) {
-  bool idsChanged = dataChanged;
-  const auto prevSize = _ids.size();
+void BaseMark::initIds(const bool data_changed) {
+  bool ids_changed = data_changed;
+  auto const prev_size = ids_.size();
 
-  if (_ctx.doHitTest()) {
-    BaseQueryDataTableSQL* sqlDataTablePtr = nullptr;
-    const RowIdHitTestOffsetData* rowidOffsets = nullptr;
-    bool rowidOffsetsFound = false;
-    if (!idsChanged) {
-      if (!_dataPtr) {
+  if (ctx_.doHitTest()) {
+    BaseQueryDataTableSQL* sql_data_table = nullptr;
+    const RowIdHitTestOffsetData* rowid_offsets = nullptr;
+    bool rowid_offsets_found = false;
+    if (!ids_changed) {
+      if (!data_) {
         // This mark isn't referencing any data tables, so there's no rowids to be found.
-        _ids.clear();
+        ids_.clear();
       } else {
-        sqlDataTablePtr = dynamic_cast<BaseQueryDataTableSQL*>(_dataPtr.get());
-        rowidOffsets = sqlDataTablePtr ? sqlDataTablePtr->getRowIdOffsetData() : nullptr;
-        rowidOffsetsFound = true;
+        sql_data_table = dynamic_cast<BaseQueryDataTableSQL*>(data_.get());
+        rowid_offsets = sql_data_table ? sql_data_table->getRowIdOffsetData() : nullptr;
+        rowid_offsets_found = true;
 
-        if (rowidOffsets && rowidOffsets->rowid_cols.size() != _ids.size()) {
-          idsChanged = true;
+        if (rowid_offsets && rowid_offsets->rowid_cols.size() != ids_.size()) {
+          ids_changed = true;
         } else {
           // Double check existing ids for discrepencies between data references. All id
           // properties should reference the same data table.
-          for (auto& id : _ids) {
-            if (id.getDataTablePtr() != _dataPtr) {
-              idsChanged = true;
+          for (auto const& id : ids_) {
+            if (id.getDataTablePtr() != data_) {
+              ids_changed = true;
               break;
             }
           }
@@ -183,41 +183,41 @@ void BaseMark::_initIds(const bool dataChanged) {
       }
     }
 
-    if (idsChanged) {
+    if (ids_changed) {
       // Set id properties according to all rowids columns from data table - named
       // "rowid", "rowid0", "rowid1".
-      CHECK(_dataPtr);
+      CHECK(data_);
 
-      if (!rowidOffsetsFound) {
-        sqlDataTablePtr = dynamic_cast<BaseQueryDataTableSQL*>(_dataPtr.get());
-        rowidOffsets = sqlDataTablePtr ? sqlDataTablePtr->getRowIdOffsetData() : nullptr;
+      if (!rowid_offsets_found) {
+        sql_data_table = dynamic_cast<BaseQueryDataTableSQL*>(data_.get());
+        rowid_offsets = sql_data_table ? sql_data_table->getRowIdOffsetData() : nullptr;
       }
-      if (rowidOffsets && rowidOffsets->rowid_cols.size()) {
+      if (rowid_offsets && rowid_offsets->rowid_cols.size()) {
         // NOTE: in the case that an aggregate query is performed, "rowid" is injected
         // into the rendered result set for hit-testing. In this case, the rowid_cols from
         // the offset data should be empty, hence the rowid_cols.size() check above.
-        const auto& rowidAttrs = rowidOffsets->rowid_cols;
-        auto numIds = rowidAttrs.size();
+        auto const& rowid_attrs = rowid_offsets->rowid_cols;
+        auto const num_ids = rowid_attrs.size();
 
-        if (numIds != _ids.size()) {
+        if (num_ids != ids_.size()) {
           // Destroy/create id properties where appropriate
-          if (numIds < _ids.size()) {
+          if (num_ids < ids_.size()) {
             // deleting unused id properties off the end of the vector. NOTE: not using
             // vector::rebuild() here because the RenderProperty class does not have a
             // default constructor defined, nor can we use vector::erase() because
             // RenderProperty class is not MoveAssignable. Popping each off the end is the
             // only way given constructor limitations.
-            for (auto i = numIds; i < _ids.size(); ++i) {
-              _ids.pop_back();
+            for (auto i = num_ids; i < ids_.size(); ++i) {
+              ids_.pop_back();
             }
           } else {
-            auto start_idx = _ids.size();
+            auto start_idx = ids_.size();
             if (!start_idx) {
               // The first id prop must be named "id" to align with shaders.
-              _ids.emplace_back(
+              ids_.emplace_back(
                   this,
                   "id",   // property name
-                  _ctx,   // context
+                  ctx_,   // context
                   false,  // cannot use scales
                   true,   // is a flexible type, so can be int/uint/int64/uint64
                   false,  // cannot use accumulation
@@ -226,48 +226,48 @@ void BaseMark::_initIds(const bool dataChanged) {
               start_idx++;
             }
             // Build other ids, with the name id[1-2]
-            for (auto i = start_idx; i < numIds; ++i) {
-              _ids.emplace_back(
-                  this, "id" + std::to_string(i), _ctx, false, true, false, false, true);
+            for (auto i = start_idx; i < num_ids; ++i) {
+              ids_.emplace_back(
+                  this, "id" + std::to_string(i), ctx_, false, true, false, false, true);
             }
           }
         }
 
-        for (size_t i = 0; i < numIds; ++i) {
-          _ids[i].initializeFromData(rowidAttrs[i]->get_resname(), _dataPtr);
+        for (size_t i = 0; i < num_ids; ++i) {
+          ids_[i].initializeFromData(rowid_attrs[i]->get_resname(), data_);
         }
       } else {
         // Look for a "rowid" column in the data.
-        auto dataAttrs = _dataPtr->getAllAttrNames();
-        bool foundRowId = false;
-        for (auto& attr : dataAttrs) {
+        auto data_attrs = data_->getAllAttrNames();
+        bool found_row_id = false;
+        for (auto const& attr : data_attrs) {
           if (attr == DataTable::kDefaultIdColumnName) {
-            foundRowId = true;
+            found_row_id = true;
             break;
           }
         }
 
-        if (foundRowId) {
-          if (_ids.size() == 0) {
-            _ids.emplace_back(this, "id", _ctx, false, true, false, false, true);
+        if (found_row_id) {
+          if (ids_.size() == 0) {
+            ids_.emplace_back(this, "id", ctx_, false, true, false, false, true);
           } else {
-            for (size_t i = 1; i < _ids.size(); ++i) {
-              _ids.pop_back();
+            for (size_t i = 1; i < ids_.size(); ++i) {
+              ids_.pop_back();
             }
           }
 
-          _ids[0].initializeFromData(DataTable::kDefaultIdColumnName, _dataPtr);
+          ids_[0].initializeFromData(DataTable::kDefaultIdColumnName, data_);
         } else {
-          _ids.clear();
+          ids_.clear();
         }
       }
     }
   } else {
     // Hit-testing is not configured for this user
-    _ids.clear();
+    ids_.clear();
   }
 
-  if (idsChanged || _ids.size() != prevSize) {
+  if (ids_changed || ids_.size() != prev_size) {
     setPropsDirty();
     setShaderDirty();
   }
@@ -275,16 +275,16 @@ void BaseMark::_initIds(const bool dataChanged) {
 
 const std::unordered_set<QueryDataTableShPtr> BaseMark::getDataRefs() const {
   std::unordered_set<QueryDataTableShPtr> rtn;
-  if (_dataPtr) {
-    rtn.insert(_dataPtr);
+  if (data_) {
+    rtn.insert(data_);
   }
-  const auto usedProps = _getUsedProps();
-  for (const auto& prop : usedProps) {
-    const auto scaleRef = prop->getScale();
-    if (scaleRef) {
-      const auto dataRefs = scaleRef->getDataRefs();
-      for (const auto& dataRef : dataRefs) {
-        rtn.insert(dataRef);
+  auto const used_props = getUsedProps();
+  for (auto const& prop : used_props) {
+    auto const scale_ref = prop->getScale();
+    if (scale_ref) {
+      auto const data_refs = scale_ref->getDataRefs();
+      for (auto const& data_ref : data_refs) {
+        rtn.insert(data_ref);
       }
     }
   }
@@ -293,22 +293,22 @@ const std::unordered_set<QueryDataTableShPtr> BaseMark::getDataRefs() const {
 
 const std::unordered_set<ScaleShPtr> BaseMark::getScaleRefs() const {
   std::unordered_set<ScaleShPtr> rtn;
-  const auto usedProps = _getUsedProps();
-  for (const auto& prop : usedProps) {
-    const auto scaleRef = prop->getScale();
-    if (scaleRef) {
-      rtn.insert(scaleRef);
+  auto const used_props = getUsedProps();
+  for (auto const& prop : used_props) {
+    auto const scale_ref = prop->getScale();
+    if (scale_ref) {
+      rtn.insert(scale_ref);
     }
   }
   return rtn;
 }
 
 bool BaseMark::hasAccumulator() const {
-  return !_activeAccumulator.expired();
+  return !active_accumulator_.expired();
 }
 
 std::string BaseMark::getAccumulatorScaleName() const {
-  auto scale = _activeAccumulator.lock();
+  auto scale = active_accumulator_.lock();
   if (scale) {
     return scale->getName();
   }
@@ -316,65 +316,64 @@ std::string BaseMark::getAccumulatorScaleName() const {
 }
 
 ScaleShPtr BaseMark::getAccumulatorScale() const {
-  return _activeAccumulator.lock();
+  return active_accumulator_.lock();
 }
 
-void BaseMark::setAccumulatorScale(const ScaleShPtr& scalePtr,
-                                   const ScaleRefShPtr& scaleRefPtr) {
-  CHECK(scalePtr);
-  RUNTIME_EX_ASSERT(_activeAccumulator.expired() ||
-                        _activeAccumulator.lock()->getName() == scalePtr->getName(),
+void BaseMark::setAccumulatorScale(const ScaleShPtr& scale,
+                                   const ScaleRefShPtr& scale_ref) {
+  CHECK(scale);
+  RUNTIME_EX_ASSERT(active_accumulator_.expired() ||
+                        active_accumulator_.lock()->getName() == scale->getName(),
                     std::string(*this) + ": An accumulator scale named: \"" +
-                        _activeAccumulator.lock()->getName() +
+                        active_accumulator_.lock()->getName() +
                         "\" is already set active on the mark. Only one accumulator "
                         "scale per mark is currently supported.");
 
-  _activeAccumulator = scalePtr;
+  active_accumulator_ = scale;
 }
 
 void BaseMark::clearAccumulatorScale() {
-  _activeAccumulator.reset();
+  active_accumulator_.reset();
 }
 
 bool BaseMark::hasProjection() const {
-  return (!_activeProjection.expired());
+  return (!active_projection_.expired());
 }
 
 ProjectionShPtr BaseMark::getProjection() const {
-  return _activeProjection.lock();
+  return active_projection_.lock();
 }
 
-void BaseMark::setProjection(const std::string& projectionName,
-                             ProjectionShPtr projectionPtr) {
-  CHECK(projectionPtr);
-  RUNTIME_EX_ASSERT(_activeProjection.expired() ||
-                        _activeProjection.lock()->getName() == projectionPtr->getName(),
+void BaseMark::setProjection(const std::string& projection_name,
+                             ProjectionShPtr projection) {
+  CHECK(projection);
+  RUNTIME_EX_ASSERT(active_projection_.expired() ||
+                        active_projection_.lock()->getName() == projection->getName(),
                     std::string(*this) + ": A projection named: \"" +
-                        _activeProjection.lock()->getName() +
+                        active_projection_.lock()->getName() +
                         "\" is already set active on the mark. Only one projection per "
                         "mark is currently supported.");
-  _activeProjection = projectionPtr;
-  _subscribeToProjectionEvent(projectionPtr);
-
+  active_projection_ = projection;
+  subscribeToProjectionEvent(projection);
   setShaderDirty();
 }
 
-bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef) {
-  bool dataRefChanged = false;
+bool BaseMark::initFromJSONObj(const JSONLocation& obj_loc, bool must_use_data_ref) {
+  bool data_ref_changed = false;
   CHECK(obj_loc.isValid()) << RapidJSONUtils::getPointerPath(obj_loc.getPathRef());
   RUNTIME_EX_ASSERT(obj_loc.isObject(),
                     RapidJSONUtils::createJsonParseError(
                         obj_loc, "Definition for marks must be an object."));
 
-  const auto from_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFromProp);
-  QueryDataTableShPtr currDataPtr;
+  auto const from_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFromProp);
+  QueryDataTableShPtr curr_data;
   if (from_loc.isValid()) {
-    if (!_ctx.isJSONCacheUpToDate(_dataPtrJsonPath, from_loc)) {
+    if (!ctx_.isJSONCacheUpToDate(data_ptr_json_path_, from_loc)) {
       RUNTIME_EX_ASSERT(from_loc.isObject(),
                         RapidJSONUtils::createJsonParseError(
                             from_loc, "Mark data reference must be an object."));
 
-      const auto data_loc = from_loc.getMember(JSONSchema_v1::Marks::kDataProp);
+      auto const data_loc = from_loc.getMember(JSONSchema_v1::Marks::kDataProp);
       RUNTIME_EX_ASSERT(
           data_loc.isValid() && data_loc.isString(),
           RapidJSONUtils::createJsonParseError(
@@ -382,55 +381,55 @@ bool BaseMark::_initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef
               "Mark data reference must contain a \"" +
                   std::string(JSONSchema_v1::Marks::kDataProp) + "\" string property."));
 
-      currDataPtr = _ctx.getDataTable(data_loc.getString());
-      RUNTIME_EX_ASSERT(currDataPtr,
+      curr_data = ctx_.getDataTable(data_loc.getString());
+      RUNTIME_EX_ASSERT(curr_data,
                         RapidJSONUtils::createJsonParseError(
                             data_loc,
                             "Data reference \"" + std::string(data_loc.getString()) +
                                 "\" does not exist in the vega."));
 
-      RUNTIME_EX_ASSERT(currDataPtr->getType() != QueryDataTableType::SOURCED,
+      RUNTIME_EX_ASSERT(curr_data->getType() != QueryDataTableType::SOURCED,
                         RapidJSONUtils::createJsonParseError(
                             data_loc,
                             "\"" + std::string(data_loc.getString()) + "\" is a " +
-                                to_string(currDataPtr->getType()) +
+                                to_string(curr_data->getType()) +
                                 " data table. Referencing tables of type " +
-                                to_string(currDataPtr->getType()) +
+                                to_string(curr_data->getType()) +
                                 " by marks is not currently supported."));
 
-      RUNTIME_EX_ASSERT(currDataPtr->getBaseType() == _baseType,
+      RUNTIME_EX_ASSERT(curr_data->getBaseType() == base_type_,
                         RapidJSONUtils::createJsonParseError(
                             data_loc,
                             "Mark data table reference is the wrong type. It is a " +
-                                to_string(currDataPtr->getBaseType()) + " table but a " +
-                                to_string(_baseType) + " table is required."));
+                                to_string(curr_data->getBaseType()) + " table but a " +
+                                to_string(base_type_) + " table is required."));
 
-      dataRefChanged = (currDataPtr != _dataPtr);
+      data_ref_changed = (curr_data != data_);
     }
-    _dataPtrJsonPath = from_loc.getPathRef();
+    data_ptr_json_path_ = from_loc.getPathRef();
   } else {
-    dataRefChanged = (_dataPtr != nullptr);
+    data_ref_changed = (data_ != nullptr);
     RUNTIME_EX_ASSERT(
-        !mustUseDataRef,
+        !must_use_data_ref,
         RapidJSONUtils::createJsonParseError(
             obj_loc,
             "A data reference (i.e. \"" + std::string(JSONSchema_v1::Marks::kFromProp) +
                 "\") is not defined for mark. It is required."));
   }
 
-  if (dataRefChanged) {
-    _updateDataPtr(currDataPtr);
+  if (data_ref_changed) {
+    updateDataPtr(curr_data);
   }
 
-  return dataRefChanged;
+  return data_ref_changed;
 }
 
-void BaseMark::_initTransformsFromJSONObj(
+void BaseMark::initTransformsFromJSONObj(
     const JSONLocation& obj_loc,
     const std::vector<CoordAttrInfo2d>& coord_props) {
-  const auto xform_loc = obj_loc.getMember(JSONSchema_v1::Marks::kTransformProp);
+  auto const xform_loc = obj_loc.getMember(JSONSchema_v1::Marks::kTransformProp);
   if (xform_loc.isValid()) {
-    if (!_ctx.isJSONCacheUpToDate(_transformPtrJsonPath, xform_loc)) {
+    if (!ctx_.isJSONCacheUpToDate(transform_ptr_json_path_, xform_loc)) {
       RUNTIME_EX_ASSERT(xform_loc.isObject(),
                         RapidJSONUtils::createJsonParseError(
                             xform_loc, "Mark transform reference must be an object."));
@@ -441,26 +440,26 @@ void BaseMark::_initTransformsFromJSONObj(
       // transform, we will need to ensure that we clear each type of transform
       // independently (if, for example, the user switches from a projection transform
       // to a different type of transform)
-      const auto proj_loc = xform_loc.getMember(JSONSchema_v1::Marks::kProjectionProp);
+      auto const proj_loc = xform_loc.getMember(JSONSchema_v1::Marks::kProjectionProp);
       if (proj_loc.isValid()) {
         RUNTIME_EX_ASSERT(proj_loc.isString(),
                           std::string(*this) + ": The \"" +
                               std::string(JSONSchema_v1::Marks::kProjectionProp) +
                               "\" member of a mark transform must be a string.");
-        const auto projectionName = proj_loc.getString();
-        const auto projectionPtr = _ctx.getProjection(projectionName);
+        auto const projection_name = proj_loc.getString();
+        auto const projection = ctx_.getProjection(projection_name);
         RUNTIME_EX_ASSERT(
-            projectionPtr,
+            projection,
             RapidJSONUtils::createJsonParseError(proj_loc,
                                                  "Unable to find projection \"" +
-                                                     std::string(projectionName) +
+                                                     std::string(projection_name) +
                                                      "\" in projections list for mark."));
 
         // validate the state of the projected attrs. All projections currently require
         // both x/y to be data driven and in the same buffer
         // TODO(croot): handle a validate function on the projection for this for
         // per-projection customization
-        for (const auto coord_prop : coord_props) {
+        for (auto const& coord_prop : coord_props) {
           RUNTIME_EX_ASSERT(
               coord_prop.getXAttr(),
               RapidJSONUtils::createJsonParseError(
@@ -478,9 +477,9 @@ void BaseMark::_initTransformsFromJSONObj(
                       " must reference a data field to support transform projections"));
         }
         if (hasProjection()) {
-          _clearProjection();
+          clearProjection();
         }
-        setProjection(projectionName, projectionPtr);
+        setProjection(projection_name, projection);
       } else {
         THROW_RUNTIME_EX(
             std::string(*this) +
@@ -488,18 +487,18 @@ void BaseMark::_initTransformsFromJSONObj(
       }
     }
 
-    _transformPtrJsonPath = xform_loc.getPathRef();
+    transform_ptr_json_path_ = xform_loc.getPathRef();
   } else {
-    _clearTransforms();
-    _transformPtrJsonPath = rapidjson::Pointer();
+    clearTransforms();
+    transform_ptr_json_path_ = rapidjson::Pointer();
   }
 }
 
 BaseRenderPropertyConstSet BaseMark::PropBufferState::getAllUsedProps() const {
   BaseRenderPropertyConstSet rtn;
-  rtn.insert(vboProps.begin(), vboProps.end());
-  rtn.insert(ssboProps.begin(), ssboProps.end());
-  rtn.insert(uniformProps.begin(), uniformProps.end());
+  rtn.insert(vbo_props.begin(), vbo_props.end());
+  rtn.insert(ssbo_props.begin(), ssbo_props.end());
+  rtn.insert(uniform_props.begin(), uniform_props.end());
 
   // NOTE: not adding any of the decimal props because all those properties will be found
   // in the vbo, ssbo, or ubo
@@ -520,20 +519,20 @@ namespace {
  */
 class PropBufferStateHandler {
  public:
-  PropBufferStateHandler(const GeomType inType,
-                         BaseMark::PropBufferState& inPropBufState,
-                         const QueryDataLayout* inVboLayout,
-                         const QueryDataLayout* inSsboLayout)
-      : _type(inType)
-      , _isEmpty(false)
-      , _isDirty(false)
-      , _vboCnt(0)
-      , _ssboCnt(0)
-      , _propBufState(inPropBufState)
-      , _vboLayout(inVboLayout)
-      , _ssboLayout(inSsboLayout)
-      , _unvisitedProps(inPropBufState.getAllUsedProps())
-      , _finished(false) {}
+  PropBufferStateHandler(const GeomType in_type,
+                         BaseMark::PropBufferState& in_prop_buf_state,
+                         const QueryDataLayout* in_vbo_layout,
+                         const QueryDataLayout* in_ssbo_layout)
+      : type_{in_type}
+      , is_empty_{false}
+      , is_dirty_{false}
+      , vbo_count_{0}
+      , ssbo_count_{0}
+      , prop_buf_state_{in_prop_buf_state}
+      , vbo_layout_{in_vbo_layout}
+      , ssbo_layout_{in_ssbo_layout}
+      , unvisited_props_{in_prop_buf_state.getAllUsedProps()}
+      , finished_{false} {}
 
   // not moveable/copy-constructable.
   PropBufferStateHandler() = delete;
@@ -547,41 +546,41 @@ class PropBufferStateHandler {
    * instance, if a property is completely empty, then all properties must be empty.
    */
   void handleProp(const BaseRenderProperty* prop) {
-    const QueryDataLayout* layoutToUse = nullptr;
+    const QueryDataLayout* layout_to_use = nullptr;
     if (prop->hasVboPtr()) {
       // Polys can have vbos even when they're technically "empty" since their vbo
       // data can be cached.
       // TODO(croot): are there other mark types that need this
       // specification? Should we handle this logic in derived classes?
-      CHECK(!_isEmpty || _type == GeomType::POLYS)
-          << " (isEmpty? " << _isEmpty << ") - property: " << prop->getName();
+      CHECK(!is_empty_ || type_ == GeomType::kPolys)
+          << " (isEmpty? " << is_empty_ << ") - property: " << prop->getName();
 
-      ++_vboCnt;
+      ++vbo_count_;
 
-      if (_propBufState.vboProps.insert(prop).second) {
+      if (prop_buf_state_.vbo_props.insert(prop).second) {
         // This prop was newly added to the vbo, so mark ourselves as dirty
         // and remove the prop from the ssbo or ubo.
-        _isDirty = true;
-        if (!_propBufState.ssboProps.erase(prop)) {
-          _propBufState.uniformProps.erase(prop);
+        is_dirty_ = true;
+        if (!prop_buf_state_.ssbo_props.erase(prop)) {
+          prop_buf_state_.uniform_props.erase(prop);
         }
       }
-      layoutToUse = _vboLayout;
+      layout_to_use = vbo_layout_;
     } else if (prop->hasSsboPtr()) {
-      CHECK(!_isEmpty) << " (isEmpty? " << _isEmpty
-                       << ") - property: " << prop->getName();
+      CHECK(!is_empty_) << " (isEmpty? " << is_empty_
+                        << ") - property: " << prop->getName();
 
-      ++_ssboCnt;
+      ++ssbo_count_;
 
-      if (_propBufState.ssboProps.insert(prop).second) {
+      if (prop_buf_state_.ssbo_props.insert(prop).second) {
         // This prop was newly added to the ssbo, so mark ourselves as dirty
         // and remove the prop from the vbo or ubo.
-        _isDirty = true;
-        if (!_propBufState.vboProps.erase(prop)) {
-          _propBufState.uniformProps.erase(prop);
+        is_dirty_ = true;
+        if (!prop_buf_state_.vbo_props.erase(prop)) {
+          prop_buf_state_.uniform_props.erase(prop);
         }
       }
-      layoutToUse = _ssboLayout;
+      layout_to_use = ssbo_layout_;
     } else {
       if (prop->isUndefined()) {
         // If we hit this state, then all properties should be marked as undefined.
@@ -591,18 +590,18 @@ class PropBufferStateHandler {
         // since that data can be cached, so we need to handle that special case.
         // TODO(croot): are there other mark types that need this
         // specification? Should we handle this logic in derived classes?
-        CHECK(_isEmpty || (!_ssboCnt && (!_vboCnt || _type == GeomType::POLYS)))
-            << "(isEmpty? " << _isEmpty << ") - property: \"" << prop->getName()
-            << "\", vbo prop size: " << _vboCnt << ", ssbo prop size: " << _ssboCnt;
-        _isEmpty = true;
+        CHECK(is_empty_ || (!ssbo_count_ && (!vbo_count_ || type_ == GeomType::kPolys)))
+            << "(isEmpty? " << is_empty_ << ") - property: \"" << prop->getName()
+            << "\", vbo prop size: " << vbo_count_ << ", ssbo prop size: " << ssbo_count_;
+        is_empty_ = true;
       }
 
-      if (_propBufState.uniformProps.insert(prop).second) {
+      if (prop_buf_state_.uniform_props.insert(prop).second) {
         // This prop was newly added to the ubo, so mark ourselves as dirty
         // and remove the prop from the vbo or ssbo.
-        _isDirty = true;
-        if (!_propBufState.vboProps.erase(prop)) {
-          _propBufState.ssboProps.erase(prop);
+        is_dirty_ = true;
+        if (!prop_buf_state_.vbo_props.erase(prop)) {
+          prop_buf_state_.ssbo_props.erase(prop);
         }
       }
     }
@@ -610,12 +609,12 @@ class PropBufferStateHandler {
     // Handle the 'decimal' state of the driving data ptr. This is required as special
     // uniform attributes are used for decimals to handle the decimal->floating pt
     // conversion in the shaders
-    if (layoutToUse && layoutToUse->isDecimalAttr(prop->getDataColumnName())) {
-      if (_propBufState.decimalProps.insert(prop).second) {
-        _isDirty = true;
+    if (layout_to_use && layout_to_use->isDecimalAttr(prop->getDataColumnName())) {
+      if (prop_buf_state_.decimal_props.insert(prop).second) {
+        is_dirty_ = true;
       }
-    } else if (_propBufState.decimalProps.erase(prop)) {
-      _isDirty = true;
+    } else if (prop_buf_state_.decimal_props.erase(prop)) {
+      is_dirty_ = true;
     }
 
     _postPropHandle(prop);
@@ -626,39 +625,39 @@ class PropBufferStateHandler {
    * that is an externally hidden prop so requires special handling. The key property is
    * also only found in the vbo of in-situ point/symbol renders.
    */
-  void handleKey(KeyRenderProperty& key, QueryDataTableShPtr dataPtr) {
-    bool keyAdded = false;
+  void handleKey(KeyRenderProperty& key, QueryDataTableShPtr data) {
+    bool key_added = false;
 
     // NOTE: key is only found in vbos and would be present only from in-situ point
     // queries. Insitu lines/polys filter out empty keys in ExecuteRenderInterface when
     // building out the render buffers.
-    if (_propBufState.vboProps.size()) {
-      auto keyName = key.getName();
-      auto& vboProps = _propBufState.vboProps;
+    if (prop_buf_state_.vbo_props.size()) {
+      auto key_name = key.getName();
+      auto& vbo_props = prop_buf_state_.vbo_props;
 
       // only look at the first vbo prop that has been visited. Unvisited props are to be
       // removed from the vbo list at a later step.
-      auto itr = std::find_if(vboProps.begin(), vboProps.end(), [&](const auto prop) {
-        return _unvisitedProps.find(prop) == _unvisitedProps.end();
+      auto itr = std::find_if(vbo_props.begin(), vbo_props.end(), [&](auto const prop) {
+        return unvisited_props_.find(prop) == unvisited_props_.end();
       });
 
-      if (itr != vboProps.end()) {
-        auto vboPtr = (*itr)->getVboPtr();
-        if (vboPtr && dataPtr && dataPtr->getType() == QueryDataTableType::SQLQUERY &&
-            vboPtr->hasAttribute(keyName, _vboLayout)) {
-          key.initializeFromData(keyName, dataPtr);
-          if (vboProps.insert(&key).second) {
-            _isDirty = true;
+      if (itr != vbo_props.end()) {
+        auto vbo = (*itr)->getVboPtr();
+        if (vbo && data && data->getType() == QueryDataTableType::SQLQUERY &&
+            vbo->hasAttribute(key_name, vbo_layout_)) {
+          key.initializeFromData(key_name, data);
+          if (vbo_props.insert(&key).second) {
+            is_dirty_ = true;
           }
-          keyAdded = true;
+          key_added = true;
         }
       }
     }
 
-    if (!keyAdded) {
+    if (!key_added) {
       key.initializeValue(0);
-      if (_propBufState.vboProps.erase(&key)) {
-        _isDirty = true;
+      if (prop_buf_state_.vbo_props.erase(&key)) {
+        is_dirty_ = true;
       }
     }
 
@@ -671,112 +670,113 @@ class PropBufferStateHandler {
    * removed from the state, and we mark ourselves as dirty.
    */
   void propHandlingFinished() {
-    if (_unvisitedProps.size()) {
-      for (auto prop : _unvisitedProps) {
-        if (!_propBufState.vboProps.erase(prop)) {
-          if (!_propBufState.ssboProps.erase(prop)) {
-            _propBufState.uniformProps.erase(prop);
+    if (unvisited_props_.size()) {
+      for (auto const& prop : unvisited_props_) {
+        if (!prop_buf_state_.vbo_props.erase(prop)) {
+          if (!prop_buf_state_.ssbo_props.erase(prop)) {
+            prop_buf_state_.uniform_props.erase(prop);
           }
         }
-        _propBufState.decimalProps.erase(prop);
+        prop_buf_state_.decimal_props.erase(prop);
       }
-      _unvisitedProps.clear();
-      _isDirty = true;
+      unvisited_props_.clear();
+      is_dirty_ = true;
     }
 
-    _finished = true;
+    finished_ = true;
   }
 
   bool isEmpty() {
-    CHECK(_finished);
-    return _isEmpty;
+    CHECK(finished_);
+    return is_empty_;
   }
 
   bool isDirty() {
-    CHECK(_finished);
-    return _isDirty;
+    CHECK(finished_);
+    return is_dirty_;
   }
 
  private:
   // Parent mark type, used for type handling
-  GeomType _type;
+  GeomType type_;
 
   // True when all props do not have data (i.e. query was empty)
-  bool _isEmpty;
+  bool is_empty_;
 
   // True when at least 1 prop switches state
-  bool _isDirty;
+  bool is_dirty_;
 
   // Counters used for validating 'empty' state
-  uint16_t _vboCnt;
-  uint16_t _ssboCnt;
+  uint16_t vbo_count_;
+  uint16_t ssbo_count_;
 
-  BaseMark::PropBufferState& _propBufState;
+  BaseMark::PropBufferState& prop_buf_state_;
 
   // Parent mark's buffer layouts.
-  const QueryDataLayout* _vboLayout;
-  const QueryDataLayout* _ssboLayout;
+  const QueryDataLayout* vbo_layout_;
+  const QueryDataLayout* ssbo_layout_;
 
   // Captures unhandled props.
-  BaseRenderPropertyConstSet _unvisitedProps;
+  BaseRenderPropertyConstSet unvisited_props_;
 
   // True when all props are handled.
-  bool _finished;
+  bool finished_;
 
   inline void _postPropHandle(const BaseRenderProperty* prop) {
     // set prop as visited.
-    _unvisitedProps.erase(prop);
+    unvisited_props_.erase(prop);
   }
 };
+
 }  // namespace
 
-void BaseMark::_updateProps(const BaseRenderPropertyConstSet& usedProps) {
+void BaseMark::updateProps(const BaseRenderPropertyConstSet& used_props) {
   // Now update which props are vbo/ssbo/ubo-defined,
   // while auto adding the invalid key property along the way
 
-  QueryDataLayoutShPtr vbolayout, ssbolayout;
-  if (_dataPtr) {
-    auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
-    if (dataPtr) {
-      vbolayout = dataPtr->getVboQueryDataLayout();
-      ssbolayout = dataPtr->getSsboQueryDataLayout();
+  QueryDataLayoutShPtr vbo_layout, ssbo_layout;
+  if (data_) {
+    auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+    if (data) {
+      vbo_layout = data->getVboQueryDataLayout();
+      ssbo_layout = data->getSsboQueryDataLayout();
     }
   }
 
-  PropBufferStateHandler propStateHandler(
-      _type, _propBufLocState, vbolayout.get(), ssbolayout.get());
+  PropBufferStateHandler prop_state_handler(
+      type_, prop_buf_loc_state_, vbo_layout.get(), ssbo_layout.get());
 
   // props used from the mark implementations
-  for (const auto& prop : usedProps) {
-    propStateHandler.handleProp(prop);
+  for (auto const& prop : used_props) {
+    prop_state_handler.handleProp(prop);
   }
 
   // Ids
-  for (const auto& id : _ids) {
-    propStateHandler.handleProp(&id);
+  for (auto const& id : ids_) {
+    prop_state_handler.handleProp(&id);
   }
 
   // Invalid key property (special-case)
-  propStateHandler.handleKey(_key, _dataPtr);
+  prop_state_handler.handleKey(key_, data_);
 
   // Finalize and dirty shader if necessary
-  propStateHandler.propHandlingFinished();
+  prop_state_handler.propHandlingFinished();
 
-  _isEmpty = propStateHandler.isEmpty();
-  if (propStateHandler.isDirty()) {
+  is_empty_ = prop_state_handler.isEmpty();
+  if (prop_state_handler.isDirty()) {
     setShaderDirty();
   }
 }
 
 bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
   bool rtn = false;
-  if (!_ctx.isJSONCacheUpToDate(_jsonPath, obj_loc)) {
-    const auto dataChanged = BaseMark::_initFromJSONObj(obj_loc, false);
-    _initPropertiesFromJSONObj(obj_loc, dataChanged, false);
-    _initTransformsFromJSONObj(obj_loc, getCoordProps());
-    _initGpuResources(_ctx, false);
+  if (!ctx_.isJSONCacheUpToDate(json_path_, obj_loc)) {
+    auto const data_changed = BaseMark::initFromJSONObj(obj_loc, false);
+    initPropertiesFromJSONObj(obj_loc, data_changed, false);
+    initTransformsFromJSONObj(obj_loc, getCoordProps());
+    initGpuResources(ctx_, false);
     rtn = true;
-  } else if (_jsonPath != obj_loc.getPathRef()) {
+  } else if (json_path_ != obj_loc.getPathRef()) {
     // TODO(croot) - Bug! What if the cache is up-to-date, but the path has changed --
     // we need to update the paths for this and all sub-objects that manage paths. NOTE:
     // We should never get in here since marks are stored as an array but if we ever
@@ -785,7 +785,7 @@ bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
     THROW_RUNTIME_EX(std::string(*this) + ": The cache for mark \"" +
                      RapidJSONUtils::getPointerPath(obj_loc.getPathRef()) +
                      "\" is up-to-date, but the path in the JSON has changed from " +
-                     RapidJSONUtils::getPointerPath(_jsonPath) + " to " +
+                     RapidJSONUtils::getPointerPath(json_path_) + " to " +
                      RapidJSONUtils::getPointerPath(obj_loc.getPathRef()) +
                      ", so the path caches need updating. This "
                      "has yet to be implemented.");
@@ -794,398 +794,398 @@ bool BaseMark::updateFromJSONObj(const JSONLocation& obj_loc) {
   // TODO(croot): if the obj hasn't changed, but the path has, we need
   // to trickle that path change to all subobjects who cache their
   // json data. How should we handle this?
-  _jsonPath = obj_loc.getPathRef();
+  json_path_ = obj_loc.getPathRef();
 
   return rtn;
 }
 
 void BaseMark::update() {
-  std::shared_ptr<SqlQueryDataTableJSON> dataPtr;
-  bool forceFill = false, forceStroke = false;
+  std::shared_ptr<SqlQueryDataTableJSON> data;
+  bool force_fill = false, force_stroke = false;
   RENDER_LOG_SCOPE();
-  if (!_perGpuData.size()) {
+  if (!per_gpu_data_.size()) {
     return;
-  } else if (!_propsDirty) {
-    dataPtr = std::dynamic_pointer_cast<SqlQueryDataTableJSON>(_dataPtr);
-    if (!dataPtr ||
-        !dataPtr->hasLayoutChanged(QDTLayoutChangedFlags::kVboContentsOrOffset)) {
-      for (auto& itr : _perGpuData) {
-        if (!forceFill) {
-          for (auto& pa : itr.second.fillPrimitiveAssemblies) {
+  } else if (!props_dirty_) {
+    data = std::dynamic_pointer_cast<SqlQueryDataTableJSON>(data_);
+    if (!data || !data->hasLayoutChanged(QDTLayoutChangedFlags::kVboContentsOrOffset)) {
+      for (auto const& itr : per_gpu_data_) {
+        if (!force_fill) {
+          for (auto const& pa : itr.second.fill_primitive_assemblies) {
             if (pa->isDirty()) {
-              forceFill = true;
+              force_fill = true;
               break;
             }
           }
         }
 
-        if (!forceStroke) {
-          for (auto& pa : itr.second.strokePrimitiveAssemblies) {
+        if (!force_stroke) {
+          for (auto const& pa : itr.second.stroke_primitive_assemblies) {
             if (pa->isDirty()) {
-              forceStroke = true;
+              force_stroke = true;
               break;
             }
           }
         }
 
-        if (forceFill && forceStroke) {
+        if (force_fill && force_stroke) {
           break;
         }
       }
 
-      if (!forceFill && !forceStroke && !_shaderDirty) {
+      if (!force_fill && !force_stroke && !shader_dirty_) {
         RENDER_LOG() << "No structural updates";
-        if (_uniformsDirty) {
-          _updateUniformProperties();
+        if (uniforms_dirty_) {
+          updateUniformProperties();
         }
         return;
       }
     } else {
-      forceFill = forceStroke = true;
+      force_fill = force_stroke = true;
     }
   }
 
-  _initIds(_propsDirty);
-  _updateProps(_getUsedProps());
-  _updateShader();
-  _updatePrimitiveAssemblies(dataPtr, forceFill, forceStroke);
-  _updatePipelines();
-  _updateUniformProperties();
+  initIds(props_dirty_);
+  updateProps(getUsedProps());
+  updateShader();
+  updatePrimitiveAssemblies(data, force_fill, force_stroke);
+  updatePipelines();
+  updateUniformProperties();
 }
 
 std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
-  return {{&_x, &_y}};
+  return {{&x_, &y_}};
 }
 
-void BaseMark::_insertAccumulationShaderCode(ShaderBuilder& fragBuilder) {
+void BaseMark::insertAccumulationShaderCode(ShaderBuilder& frag_builder) {
   if (hasAccumulator()) {
-    auto scale = _ctx.getScale(getAccumulatorScaleName());
+    auto scale = ctx_.getScale(getAccumulatorScaleName());
     auto* accum_state = scale->getAccumState();
     CHECK(accum_state);
-    fragBuilder.replaceFunctionDefinition(
-        "getFragColor", accum_state->get1stPassFragSource(fragBuilder), true);
+    frag_builder.replaceFunctionDefinition(
+        "getFragColor", accum_state->get1stPassFragSource(frag_builder), true);
   }
 }
 
-void BaseMark::_setKeyInShaderBuilder(ShaderBuilder& builder) {
-  bool useKey = _key.hasVboPtr();
-  builder.replaceFirstTag("useKey", std::to_string(useKey));
+void BaseMark::setKeyInShaderBuilder(ShaderBuilder& builder) {
+  bool use_key = key_.hasVboPtr();
+  builder.replaceFirstTag("useKey", std::to_string(use_key));
 }
 
-void BaseMark::_setProjectionUniformAttributes(GfxDriver::Material& activeMaterial) {
+void BaseMark::setProjectionUniformAttributes(gfx::Material& active_material) {
   if (hasProjection()) {
     // bind projection properties separately from viewport, since we need renderer
     // context to bind viewport uniform
-    const auto projectionPtr = getProjection();
-    RUNTIME_EX_ASSERT(projectionPtr,
+    auto const projection = getProjection();
+    RUNTIME_EX_ASSERT(projection,
                       "Mark references a projection but no projection object was found.");
-    projectionPtr->setUniformAttributes(activeMaterial);
+    projection->setUniformAttributes(active_material);
   }
 }
 
-void BaseMark::_bindIDPropUniformAttributes(GfxDriver::Material& activeMaterial) {
-  if (_ctx.doHitTest() && _dataPtr) {
-    auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
-    auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
-    if (sqlDataPtr && jsonDataPtr) {
-      auto tableId = sqlDataPtr->getPrimaryTableId();
-      auto idx = _ctx.getDataIndex(jsonDataPtr->getNameRef());
+void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
+  if (ctx_.doHitTest() && data_) {
+    auto sql_data = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
+    auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+    if (sql_data && json_data) {
+      auto table_id = sql_data->getPrimaryTableId();
+      auto idx = ctx_.getDataIndex(json_data->getNameRef());
       CHECK(idx >= 0 && idx < 31);
-      activeMaterial.setUniformAttribute("uTableId", static_cast<int32_t>(tableId));
-      activeMaterial.setUniformAttribute("uDataId", static_cast<int32_t>(idx));
-      activeMaterial.setUniformAttribute("uNodeIdx",
-                                         static_cast<int32_t>(_ctx.getNodeIdx()));
+      active_material.setUniformAttribute("uTableId", static_cast<int32_t>(table_id));
+      active_material.setUniformAttribute("uDataId", static_cast<int32_t>(idx));
+      active_material.setUniformAttribute("uNodeIdx",
+                                          static_cast<int32_t>(ctx_.getNodeIdx()));
 
-      if (_ids.size() > 1) {
-        auto rowidOffsets = sqlDataPtr->getRowIdOffsetData();
-        CHECK(rowidOffsets);
-        CHECK_EQ(_ids.size(), rowidOffsets->rowid_offsets.size());
+      if (ids_.size() > 1) {
+        auto* rowid_offsets = sql_data->getRowIdOffsetData();
+        CHECK(rowid_offsets);
+        CHECK_EQ(ids_.size(), rowid_offsets->rowid_offsets.size());
         // don't include the last bit-shift info. Only N-1 offset bits are required. See:
         // https://github.com/omnisci/omniscidb-internal/blob/master/QueryRenderer/Marks/shaders/polyTemplate.vert#L89
         // So going to copy the offsets and pop the last one off.
-        auto rowid_offset_copy = rowidOffsets->rowid_offsets;
+        auto rowid_offset_copy = rowid_offsets->rowid_offsets;
         rowid_offset_copy.pop_back();
-        activeMaterial.setUniformAttribute("id_offsets", rowid_offset_copy);
+        active_material.setUniformAttribute("id_offsets", rowid_offset_copy);
       }
     }
   }
 }
 
-void BaseMark::_bindKeyPropUniformAttributes(GfxDriver::Material& activeMaterial) {
+void BaseMark::bindKeyPropUniformAttributes(gfx::Material& active_material) {
   // TODO(croot): create a static invalidKeyAttrName string on the class
-  static const std::string invalidKeyAttrName = "invalidKey";
-  if (_key.hasVboPtr()) {
-    if (activeMaterial.hasUniformAttribute(invalidKeyAttrName)) {
-      auto vboPtr = _key.getVboPtr();
-      CHECK(vboPtr);
-      auto queryResultBuffer = dynamic_cast<QueryVertexBuffer*>(vboPtr.get());
-      if (queryResultBuffer) {
-        auto queryDataLayoutPtr = queryResultBuffer->getQueryDataLayout();
-        CHECK(queryDataLayoutPtr);
-        activeMaterial.setUniformAttribute<int64_t>(invalidKeyAttrName,
-                                                    queryDataLayoutPtr->invalidKey);
+  static const std::string invalid_key_attr_name = "invalidKey";
+  if (key_.hasVboPtr()) {
+    if (active_material.hasUniformAttribute(invalid_key_attr_name)) {
+      auto vbo = key_.getVboPtr();
+      CHECK(vbo);
+      auto* query_result_buffer = dynamic_cast<QueryVertexBuffer*>(vbo.get());
+      if (query_result_buffer) {
+        auto query_data_layout = query_result_buffer->getQueryDataLayout();
+        CHECK(query_data_layout);
+        active_material.setUniformAttribute<int64_t>(invalid_key_attr_name,
+                                                     query_data_layout->invalidKey);
       }
     }
   }
 }
 
-void BaseMark::_setColorConvertSubroutines(ShaderBuilder& builder,
-                                           const ColorRenderProperty& colorProp) {
-  std::string unpack_name("unpack" + colorProp.getName());
-  std::string transform_name("transform" + colorProp.getName() + "ToRGB");
+void BaseMark::setColorConvertSubroutines(ShaderBuilder& builder,
+                                          const ColorRenderProperty& color_prop) {
+  std::string unpack_name("unpack" + color_prop.getName());
+  std::string transform_name("transform" + color_prop.getName() + "ToRGB");
 
   // Unpacking is made optional just in case the optimizer has removed it. This should
   // match the original logic
-  auto unpack_color = colorProp.isColorPacked();
-  switch (colorProp.getColorType()) {
-    case ::GfxDriver::ColorType::RGBA:
+  auto unpack_color = color_prop.isColorPacked();
+  switch (color_prop.getColorType()) {
+    case gfx::ColorType::RGBA:
       builder.addSubroutineBinding(transform_name, "transformRGBtoRGB", true);
       if (unpack_color) {
         builder.addSubroutineBinding(unpack_name, "unpackRGBAColor", false);
       }
       break;
-    case ::GfxDriver::ColorType::HSL:
+    case gfx::ColorType::HSL:
       builder.addSubroutineBinding(transform_name, "transformHSLtoRGB", true);
       break;
-    case ::GfxDriver::ColorType::LAB:
+    case gfx::ColorType::LAB:
       builder.addSubroutineBinding(transform_name, "transformLABtoRGB", true);
       if (unpack_color) {
         builder.addSubroutineBinding(unpack_name, "unpackLABColor", false);
       }
       break;
-    case ::GfxDriver::ColorType::HCL:
+    case gfx::ColorType::HCL:
       builder.addSubroutineBinding(transform_name, "transformHCLtoRGB", true);
       break;
     default:
       THROW_RUNTIME_EX(std::string(*this) + ": unsupported fill color type " +
-                       std::to_string(static_cast<int>(colorProp.getColorType())) +
+                       std::to_string(static_cast<int>(color_prop.getColorType())) +
                        ". Cannot bind fill color uniform");
   }
 }
 
-void BaseMark::_updateUniformProperties() {
+void BaseMark::updateUniformProperties() {
   RENDER_LOG_SCOPE();
-  for (auto& itr : _perGpuData) {
-    auto& markGpuData = itr.second;
-    auto const& deviceContext = markGpuData.getDeviceContext();
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
-    _setUniformAttributes(markGpuData);
+  for (auto& itr : per_gpu_data_) {
+    auto& mark_gpu_data = itr.second;
+    auto const& device_ctx = mark_gpu_data.getDeviceContext();
+    gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
+    setUniformAttributes(mark_gpu_data);
   }
-  _uniformsDirty = false;
+  uniforms_dirty_ = false;
 }
 
-void BaseMark::_updatePrimitiveAssemblies(
-    const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
-    const bool forceFill,
-    const bool forceStroke) {
-  if (!_propsDirty && !forceFill && !forceStroke) {
+void BaseMark::updatePrimitiveAssemblies(
+    const std::shared_ptr<SqlQueryDataTableJSON>& data,
+    const bool force_fill,
+    const bool force_stroke) {
+  if (!props_dirty_ && !force_fill && !force_stroke) {
     return;
   }
 
   // TODO(croot): make thread safe?
-  for (auto& itr : _perGpuData) {
-    auto& markGpuData = itr.second;
-    auto const& deviceContext = markGpuData.getDeviceContext();
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
+  for (auto& itr : per_gpu_data_) {
+    auto& mark_gpu_data = itr.second;
+    auto const& device_ctx = mark_gpu_data.getDeviceContext();
+    gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
 
-    if (markGpuData.fillMaterials.empty()) {
-      markGpuData.fillPrimitiveAssemblies.clear();
-    } else if (markGpuData.fillPrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
-               forceFill) {
-      CHECK(markGpuData.fillMaterials[0]);
+    if (mark_gpu_data.fill_materials.empty()) {
+      mark_gpu_data.fill_primitive_assemblies.clear();
+    } else if (mark_gpu_data.fill_primitive_assemblies.empty() || props_dirty_ || !data ||
+               force_fill) {
+      CHECK(mark_gpu_data.fill_materials[0]);
       // build vertex array object that binds buffers and maps how vertex buffer
       // attributes will be attached to shader attributes
-      _buildFillPrimitiveAssemblies(markGpuData);
+      buildFillPrimitiveAssemblies(mark_gpu_data);
     }
 
-    if (markGpuData.strokeMaterials.empty()) {
-      markGpuData.strokePrimitiveAssemblies.clear();
-    } else if (markGpuData.strokePrimitiveAssemblies.empty() || _propsDirty || !dataPtr ||
-               forceStroke) {
-      CHECK(markGpuData.strokeMaterials[0]);
-      _buildStrokePrimitiveAssemblies(markGpuData);
+    if (mark_gpu_data.stroke_materials.empty()) {
+      mark_gpu_data.stroke_primitive_assemblies.clear();
+    } else if (mark_gpu_data.stroke_primitive_assemblies.empty() || props_dirty_ ||
+               !data || force_stroke) {
+      CHECK(mark_gpu_data.stroke_materials[0]);
+      buildStrokePrimitiveAssemblies(mark_gpu_data);
     }
   }
 
-  _propsDirty = false;
+  props_dirty_ = false;
 
   // mark pipelines dirty
   setPipelinesDirty();
 }
 
-void BaseMark::_updatePipelines() {
-  if (!_pipelinesDirty) {
+void BaseMark::updatePipelines() {
+  if (!pipelines_dirty_) {
     return;
   }
 
   // shared stuff
-  _buildPipelineDescriptors();
+  buildPipelineDescriptors();
 
   // per-GPU stuff
-  for (auto& itr : _perGpuData) {
-    auto& markGpuData = itr.second;
-    auto const& deviceContext = markGpuData.getDeviceContext();
-    GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
-    _buildPipelines(markGpuData);
+  for (auto& itr : per_gpu_data_) {
+    auto& mark_gpu_data = itr.second;
+    auto const& device_ctx = mark_gpu_data.getDeviceContext();
+    gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
+    buildPipelines(mark_gpu_data);
   }
 
-  _pipelinesDirty = false;
+  pipelines_dirty_ = false;
 }
 
-std::set<GpuId> BaseMark::_initUnusedGpus() const {
-  std::set<GpuId> unusedGpus;
-  for (const auto& kv : _perGpuData) {
-    unusedGpus.insert(kv.first);
+std::set<GpuId> BaseMark::initUnusedGpus() const {
+  std::set<GpuId> unused_gpus;
+  for (auto const& kv : per_gpu_data_) {
+    unused_gpus.insert(kv.first);
   }
-  return unusedGpus;
+  return unused_gpus;
 }
 
 void BaseMark::PerGpuData::cloneShaders(PerGpuData& dest) {
   auto& dest_device_ctx = dest.getDeviceContext();
-  GfxDriver::DeviceContext::ContextGuard ctx_guard(&dest_device_ctx, false);
+  gfx::DeviceContext::ContextGuard ctx_guard(&dest_device_ctx, false);
 
-  const auto fill_size = fillMaterials.size();
-  dest.fillMaterials.resize(fill_size);
+  auto const fill_size = fill_materials.size();
+  dest.fill_materials.resize(fill_size);
   for (size_t i = 0; i < fill_size; ++i) {
-    dest.fillMaterials[i] =
-        dest_device_ctx.getResourceManager().cloneMaterial(*fillMaterials[i]);
+    dest.fill_materials[i] =
+        dest_device_ctx.getResourceManager().cloneMaterial(*fill_materials[i]);
   }
 
-  const auto stroke_size = strokeMaterials.size();
-  dest.strokeMaterials.resize(stroke_size);
+  auto const stroke_size = stroke_materials.size();
+  dest.stroke_materials.resize(stroke_size);
   for (size_t i = 0; i < stroke_size; ++i) {
-    dest.strokeMaterials[i] =
-        dest_device_ctx.getResourceManager().cloneMaterial(*strokeMaterials[i]);
+    dest.stroke_materials[i] =
+        dest_device_ctx.getResourceManager().cloneMaterial(*stroke_materials[i]);
   }
 }
 
-void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializing) {
+void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializing) {
   RENDER_LOG_SCOPE();
-  auto& qrmPerGpuData = ctx.getGlobalContext().getRootPerGpuData();
+  auto& qrm_per_gpu_data = ctx.getGlobalContext().getRootPerGpuData();
 
-  int numGpus = _perGpuData.size();
-  bool update = (numGpus > 0 && (!_perGpuData.begin()->second.fillMaterials.empty() ||
-                                 !_perGpuData.begin()->second.strokeMaterials.empty()));
-  bool createdNewGpuRsrc = false;
+  int num_gpus = per_gpu_data_.size();
+  bool update =
+      (num_gpus > 0 && (!per_gpu_data_.begin()->second.fill_materials.empty() ||
+                        !per_gpu_data_.begin()->second.stroke_materials.empty()));
+  bool created_new_gpu_rsrc = false;
 
-  std::set<GpuId> usedGpuIds;
-  auto unusedGpus = _initUnusedGpus();
+  std::set<GpuId> used_gpu_ids;
+  auto unused_gpus = initUnusedGpus();
 
-  auto qrmItr = qrmPerGpuData.begin();
+  auto qrm_itr = qrm_per_gpu_data.begin();
 
-  if (!_dataPtr) {
-    usedGpuIds.insert((*qrmItr)->getGpuId());
-    auto perGpuItr = _perGpuData.find((*qrmItr)->getGpuId());
-    if (perGpuItr == _perGpuData.end()) {
+  if (!data_) {
+    used_gpu_ids.insert((*qrm_itr)->getGpuId());
+    auto per_gpu_itr = per_gpu_data_.find((*qrm_itr)->getGpuId());
+    if (per_gpu_itr == per_gpu_data_.end()) {
       auto [per_gpu_itr, emplace_succeeded] =
-          _perGpuData.try_emplace((*qrmItr)->getGpuId(), **qrmItr);
+          per_gpu_data_.try_emplace((*qrm_itr)->getGpuId(), **qrm_itr);
       CHECK(emplace_succeeded);
 
-      auto& gpuData = per_gpu_itr->second;
+      auto& gpu_data = per_gpu_itr->second;
       if (update) {
-        auto beginItr = _perGpuData.begin();
-        if (beginItr == per_gpu_itr) {
-          beginItr++;
+        auto begin_itr = per_gpu_data_.begin();
+        if (begin_itr == per_gpu_itr) {
+          begin_itr++;
         }
-        CHECK(beginItr != _perGpuData.end());
+        CHECK(begin_itr != per_gpu_data_.end());
 
         // TODO(scb): This clone is wasted in cases where the shader is going to be
-        // dirtied by a render property, but we don't have the _shaderDirty flag isn't
+        // dirtied by a render property, but we don't have the shader_dirty_ flag isn't
         // updated until later when update is called.
-        beginItr->second.cloneShaders(gpuData);
+        begin_itr->second.cloneShaders(gpu_data);
 
         // NOTE: we need to create the PrimitiveAssembly after the properties have
         // been updated.
-        createdNewGpuRsrc = true;
+        created_new_gpu_rsrc = true;
       }
     }
-    unusedGpus.erase((*qrmItr)->getGpuId());
+    unused_gpus.erase((*qrm_itr)->getGpuId());
   } else {
-    usedGpuIds = _dataPtr->getUsedGpuIds();
+    used_gpu_ids = data_->getUsedGpuIds();
 
     // Create PerGpuData chunks for any new Gpus
-    for (auto& gpuId : usedGpuIds) {
-      auto perGpuItr = _perGpuData.find(gpuId);
-      if (perGpuItr == _perGpuData.end()) {
-        qrmItr = qrmPerGpuData.find(gpuId);
-        CHECK(qrmItr != qrmPerGpuData.end());
+    for (auto const& gpu_id : used_gpu_ids) {
+      auto per_gpu_itr = per_gpu_data_.find(gpu_id);
+      if (per_gpu_itr == per_gpu_data_.end()) {
+        qrm_itr = qrm_per_gpu_data.find(gpu_id);
+        CHECK(qrm_itr != qrm_per_gpu_data.end());
 
         auto [per_gpu_itr, emplace_succeeded] =
-            _perGpuData.try_emplace((*qrmItr)->getGpuId(), **qrmItr);
+            per_gpu_data_.try_emplace((*qrm_itr)->getGpuId(), **qrm_itr);
         CHECK(emplace_succeeded);
-        auto& gpuData = per_gpu_itr->second;
+        auto& gpu_data = per_gpu_itr->second;
         if (update) {
-          auto beginItr = _perGpuData.begin();
-          if (beginItr == per_gpu_itr) {
-            beginItr++;
+          auto begin_itr = per_gpu_data_.begin();
+          if (begin_itr == per_gpu_itr) {
+            begin_itr++;
           }
-          CHECK(beginItr != _perGpuData.end() &&
-                (!beginItr->second.fillMaterials.empty() ||
-                 !beginItr->second.strokeMaterials.empty()));
+          CHECK(begin_itr != per_gpu_data_.end() &&
+                (!begin_itr->second.fill_materials.empty() ||
+                 !begin_itr->second.stroke_materials.empty()));
 
           // TODO(scb): This clone is wasted in cases where the shader is going to be
-          // dirtied by a render property, but we don't have the _shaderDirty flag isn't
+          // dirtied by a render property, but we don't have the shader_dirty_ flag isn't
           // updated until later when update is called.
-          beginItr->second.cloneShaders(gpuData);
+          begin_itr->second.cloneShaders(gpu_data);
 
           // NOTE: we need to create the PrimitiveAssembly after the properties have
           // been updated.
-          createdNewGpuRsrc = true;
+          created_new_gpu_rsrc = true;
         }
       }
 
-      unusedGpus.erase(gpuId);
+      unused_gpus.erase(gpu_id);
     }
   }
 
   // Remove PerGpuData for GPUs that are no longer in use
-  for (auto gpuId : unusedGpus) {
+  for (auto const& gpu_id : unused_gpus) {
     // If there is no overlap between the old set of gpus and the new set, dirty flags may
     // be lost that were set by data changes during query execution. We need to ensure the
     // dirty state is captured.
-    auto itr = _perGpuData.find(gpuId);
-    if (itr != _perGpuData.end()) {
-      if (!_propsDirty) {
-        for (auto& pa : itr->second.fillPrimitiveAssemblies) {
+    auto itr = per_gpu_data_.find(gpu_id);
+    if (itr != per_gpu_data_.end()) {
+      if (!props_dirty_) {
+        for (auto const& pa : itr->second.fill_primitive_assemblies) {
           if (pa->isDirty()) {
-            _propsDirty = true;
+            props_dirty_ = true;
             break;
           }
         }
       }
-      if (!_propsDirty) {
-        for (auto& pa : itr->second.strokePrimitiveAssemblies) {
+      if (!props_dirty_) {
+        for (auto const& pa : itr->second.stroke_primitive_assemblies) {
           if (pa->isDirty()) {
-            _propsDirty = true;
+            props_dirty_ = true;
             break;
           }
         }
       }
-      _perGpuData.erase(itr);
+      per_gpu_data_.erase(itr);
     }
   }
 
-  if (numGpus && _perGpuData.size() == 0) {
+  if (num_gpus && per_gpu_data_.size() == 0) {
     // TODO(croot): make a makeAllDirty() function
     setShaderDirty();
     setPropsDirty();
   }
 
-  _key.initGpuResources(ctx, usedGpuIds, unusedGpus);
+  key_.initGpuResources(ctx, used_gpu_ids, unused_gpus);
 
   if (!initializing) {
-    for (auto& id : _ids) {
-      id.initGpuResources(ctx, usedGpuIds, unusedGpus);
+    for (auto& id : ids_) {
+      id.initGpuResources(ctx, used_gpu_ids, unused_gpus);
     }
-    _updateRenderPropertyGpuResources(ctx, usedGpuIds, unusedGpus);
+    updateRenderPropertyGpuResources(ctx, used_gpu_ids, unused_gpus);
   }
 
-  if (createdNewGpuRsrc) {
-    for (auto& itr : _perGpuData) {
-      auto& markGpuData = itr.second;
-      if (markGpuData.fillPrimitiveAssemblies.empty()) {
-        auto const& deviceContext = markGpuData.getDeviceContext();
-        GfxDriver::DeviceContext::ContextGuard ctx_guard(&deviceContext, false);
+  if (created_new_gpu_rsrc) {
+    for (auto& itr : per_gpu_data_) {
+      auto& mark_gpu_data = itr.second;
+      if (mark_gpu_data.fill_primitive_assemblies.empty()) {
+        auto const& device_ctx = mark_gpu_data.getDeviceContext();
+        gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
 
         // need to ensure the the props are updated before building any new VAOs.
         // Fixes: https://jira.omnisci.com/browse/BE-3451
@@ -1196,62 +1196,62 @@ void BaseMark::_initGpuResources(const QueryRendererContext& ctx, bool initializ
         // handle all the updates required from dirty flags as intended. However, since
         // VAOs are likely to be completely removed soon anyway, it doesn't make sense to
         // put a lot of effort here.
-        if (_propsDirty) {
-          _updateProps(_getUsedProps());
+        if (props_dirty_) {
+          updateProps(getUsedProps());
         }
 
-        if (!markGpuData.fillMaterials.empty()) {
-          _buildFillPrimitiveAssemblies(markGpuData);
+        if (!mark_gpu_data.fill_materials.empty()) {
+          buildFillPrimitiveAssemblies(mark_gpu_data);
         } else {
-          markGpuData.fillPrimitiveAssemblies.clear();
+          mark_gpu_data.fill_primitive_assemblies.clear();
         }
 
-        if (!markGpuData.strokeMaterials.empty()) {
-          _buildStrokePrimitiveAssemblies(markGpuData);
+        if (!mark_gpu_data.stroke_materials.empty()) {
+          buildStrokePrimitiveAssemblies(mark_gpu_data);
         } else {
-          markGpuData.strokePrimitiveAssemblies.clear();
+          mark_gpu_data.stroke_primitive_assemblies.clear();
         }
 
-        if (markGpuData.pipelines.empty()) {
-          _buildPipelines(markGpuData);
+        if (mark_gpu_data.pipelines.empty()) {
+          buildPipelines(mark_gpu_data);
         }
       }
     }
   }
 }
 
-void BaseMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
+void BaseMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(false) << "Unsupported";
   return;
 }
 
-void BaseMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
+void BaseMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(false) << "Unsupported";
   return;
 }
 
-void BaseMark::_unsubscribeFromProjectionEvent() {
-  auto projectionPtr = _activeProjection.lock();
-  if (projectionPtr && _projectionRefSubscriptionId) {
-    _ctx.unsubscribeFromRefEvent(
-        RefEventType::kAll, projectionPtr, _projectionRefSubscriptionId);
-    _projectionRefSubscriptionId = 0;
+void BaseMark::unsubscribeFromProjectionEvent() {
+  auto projection = active_projection_.lock();
+  if (projection && projection_ref_subscription_id_) {
+    ctx_.unsubscribeFromRefEvent(
+        RefEventType::kAll, projection, projection_ref_subscription_id_);
+    projection_ref_subscription_id_ = 0;
   }
 }
 
-void BaseMark::_subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr) {
-  CHECK_EQ(_projectionRefSubscriptionId, RefCallbackId(0));
-  _projectionRefSubscriptionId =
-      _ctx.subscribeToRefEvent(RefEventType::kAll, projectionPtr, [this](auto&&... args) {
-        return this->_projectionRefUpdateCB(std::forward<decltype(args)>(args)...);
+void BaseMark::subscribeToProjectionEvent(const ProjectionShPtr& projection) {
+  CHECK_EQ(projection_ref_subscription_id_, RefCallbackId(0));
+  projection_ref_subscription_id_ =
+      ctx_.subscribeToRefEvent(RefEventType::kAll, projection, [this](auto&&... args) {
+        return this->projectionRefUpdateCB(std::forward<decltype(args)>(args)...);
       });
 }
 
-void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
-                                      const RefObjShPtr& refObjPtr) {
-  auto projectionPtr = std::dynamic_pointer_cast<Projection>(refObjPtr);
-  CHECK(projectionPtr);
-  switch (refEventType) {
+void BaseMark::projectionRefUpdateCB(RefEventType ref_event_type,
+                                     const RefObjShPtr& ref_obj) {
+  auto projection = std::dynamic_pointer_cast<Projection>(ref_obj);
+  CHECK(projection);
+  switch (ref_event_type) {
     case RefEventType::kUpdate: {
       // NOTE(adb): Currently, no need to mark shaders dirty when the mercator
       // projection changes. However, if we add attributes to the projection that
@@ -1259,20 +1259,20 @@ void BaseMark::_projectionRefUpdateCB(RefEventType refEventType,
       break;
     }
     case RefEventType::kReplace: {
-      auto curProjectionPtr = _activeProjection.lock();
-      if (curProjectionPtr != projectionPtr) {
-        _updateProjectionPtr(projectionPtr);
+      auto current_projection = active_projection_.lock();
+      if (current_projection != projection) {
+        updateProjectionPtr(projection);
       }
       break;
     }
     case RefEventType::kRemove:
       THROW_RUNTIME_EX(
-          std::string(*this) + ": error, projection: " + refObjPtr->getName() +
+          std::string(*this) + ": error, projection: " + ref_obj->getName() +
           " has been removed but is still being referenced by this render property.")
       break;
     default:
       THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " +
-                       std::to_string(static_cast<int>(refEventType)) +
+                       std::to_string(static_cast<int>(ref_event_type)) +
                        " isn't currently supported for projection reference updates.");
   }
 }
@@ -1281,7 +1281,7 @@ namespace {
 
 class GLSLAbstractPropWriter {
  public:
-  GLSLAbstractPropWriter(const BaseRenderProperty* prop) : prop_(prop), prnt_(nullptr) {}
+  GLSLAbstractPropWriter(const BaseRenderProperty* prop) : prop_{prop}, prnt_{nullptr} {}
 
   GLSLAbstractPropWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
       : prop_(prnt->prop_), prnt_(std::move(prnt)) {}
@@ -1297,26 +1297,26 @@ class GLSLAbstractPropWriter {
 
 class PropArgWriter : public GLSLAbstractPropWriter {
  public:
-  PropArgWriter(const BaseRenderProperty* prop, const std::string* ssboInstanceName)
-      : GLSLAbstractPropWriter(prop), ssboInstanceName_(ssboInstanceName) {
-    CHECK(!ssboInstanceName || prop->getDataColumnNameRef().length() > 0)
+  PropArgWriter(const BaseRenderProperty* prop, const std::string* ssbo_instance_name)
+      : GLSLAbstractPropWriter(prop), ssbo_instance_name_{ssbo_instance_name} {
+    CHECK(!ssbo_instance_name || prop->getDataColumnNameRef().length() > 0)
         << "prop " << prop->getName() << " isn't initialized with buffer data";
   }
 
   std::string getTemplateStr() const final {
-    return (ssboInstanceName_
-                ? *ssboInstanceName_ + "[iSSBOIndex].<" + prop_->getName() + ">"
+    return (ssbo_instance_name_
+                ? *ssbo_instance_name_ + "[iSSBOIndex].<" + prop_->getName() + ">"
                 : prop_->getName());
   }
 
   std::string getFinalStr() const final {
-    return (ssboInstanceName_
-                ? *ssboInstanceName_ + "[iSSBOIndex]." + prop_->getDataColumnName()
+    return (ssbo_instance_name_
+                ? *ssbo_instance_name_ + "[iSSBOIndex]." + prop_->getDataColumnName()
                 : prop_->getName());
   }
 
  protected:
-  const std::string* ssboInstanceName_;
+  const std::string* ssbo_instance_name_;
 };
 
 class DecimalWriter : public GLSLAbstractPropWriter {
@@ -1351,7 +1351,7 @@ class PackedPixelCoordWriter : public GLSLAbstractPropWriter {
 class ProjectWriter : public GLSLAbstractPropWriter {
  public:
   ProjectWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt, const bool has_proj)
-      : GLSLAbstractPropWriter(std::move(prnt)), has_proj_(has_proj) {}
+      : GLSLAbstractPropWriter(std::move(prnt)), has_proj_{has_proj} {}
 
   std::string getTemplateStr() const final {
     return "project" + prop_->getName() + "(" + prnt_->getTemplateStr() + ")";
@@ -1369,7 +1369,7 @@ class ProjectWriter : public GLSLAbstractPropWriter {
 class CastWriter : public GLSLAbstractPropWriter {
  public:
   CastWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt, const std::string& cast_str)
-      : GLSLAbstractPropWriter(std::move(prnt)), cast_str_(cast_str) {}
+      : GLSLAbstractPropWriter(std::move(prnt)), cast_str_{cast_str} {}
 
   std::string getTemplateStr() const final {
     // there should be no casting done in the templatized shaders
@@ -1390,8 +1390,8 @@ class ScaleFunctionWriter : public GLSLAbstractPropWriter {
                       const std::string& orig_func_name,
                       const std::string& alt_func_name = "")
       : GLSLAbstractPropWriter(std::move(prnt))
-      , orig_func_name_(orig_func_name)
-      , alt_func_name_(alt_func_name) {}
+      , orig_func_name_{orig_func_name}
+      , alt_func_name_{alt_func_name} {}
 
   std::string getTemplateStr() const final {
     return orig_func_name_ + "(" + prnt_->getTemplateStr() + ")";
@@ -1405,7 +1405,7 @@ class ScaleFunctionWriter : public GLSLAbstractPropWriter {
  private:
   const std::string orig_func_name_;
   std::string alt_func_name_;
-};  // namespace
+};
 
 }  // namespace
 
@@ -1482,12 +1482,12 @@ class ScaleFunctionWriter : public GLSLAbstractPropWriter {
 //    getx(projectx(x));
 //
 ////////////////////////////////////////////////////////////////////////////////////////
-void BaseMark::_insertPropertyCodeInShaderBuilders(
+void BaseMark::insertPropertyCodeInShaderBuilders(
     ShaderBuilderVector& builders,
     const BaseRenderPropertyConstSet& props,
     const MarkProjectionShaderPolicy& projection_policy,
-    const std::string* ssboName,
-    const std::string* ssboInstanceName) {
+    const std::string* ssbo_name,
+    const std::string* ssbo_instance_name) {
   // update all the property types first
   // This updates this macro property block:
   //      #define inTx <inTxType>
@@ -1501,7 +1501,7 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
   //      #define outTxEnum 5130
   //
   // The enum is the gl type enum (i.e. GL_DOUBLE) cast as an int
-  for (const auto& prop : props) {
+  for (auto const& prop : props) {
     for (auto& builder : builders) {
       builder->setPropertyInOutTypes(
           prop->getName(), *prop->getInTypeGLSL(), *prop->getOutTypeGLSL());
@@ -1514,38 +1514,36 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
   // different input source. See:
   // https://www.khronos.org/opengl/wiki/Interface_Block_(GLSL) for more on interface
   // block structures if curious
-  const bool useSSBO =
-      (ssboName && ssboInstanceName && _propBufLocState.ssboProps.size() > 0);
+  const bool use_ssbo =
+      (ssbo_name && ssbo_instance_name && prop_buf_loc_state_.ssbo_props.size() > 0);
   for (auto& builder : builders) {
-    builder->replaceFirstTag("useSSBO", std::to_string(useSSBO));
+    builder->replaceFirstTag("useSSBO", std::to_string(use_ssbo));
   }
-  if (useSSBO) {
+  if (use_ssbo) {
     // double check the ssbo block layout
     // matches that in the shader
-    CHECK(_dataPtr);
-    auto ssbo = (_perGpuData.size() ? (*_propBufLocState.ssboProps.begin())
-                                          ->getSsboPtr(_perGpuData.begin()->first)
-                                    : nullptr);
+    CHECK(data_);
+    auto ssbo = (per_gpu_data_.size() ? (*prop_buf_loc_state_.ssbo_props.begin())
+                                            ->getSsboPtr(per_gpu_data_.begin()->first)
+                                      : nullptr);
     CHECK(ssbo);
 
-    auto glSsbo = ssbo->getShaderStorageBufferPtr();
-    CHECK_EQ(glSsbo->getLayoutManager().getNumBufferLayouts(), 1u);
-    auto shader_block_layout = std::dynamic_pointer_cast<GfxDriver::ShaderBlockLayout>(
-        glSsbo->getLayoutManager().getBufferLayoutAtIndex(0));
+    auto const* gl_ssbo = ssbo->getShaderStorageBufferPtr();
+    CHECK_EQ(gl_ssbo->getLayoutManager().getNumBufferLayouts(), 1u);
+    auto shader_block_layout = std::dynamic_pointer_cast<gfx::ShaderBlockLayout>(
+        gl_ssbo->getLayoutManager().getBufferLayoutAtIndex(0));
 
-    std::string shaderBlockCode = shader_block_layout->buildShaderBlockCode(
-        *ssboName,
-        *ssboInstanceName,
-        GfxDriver::ShaderBlockStorageQualifierType::kBuffer);
+    std::string shader_block_code = shader_block_layout->buildShaderBlockCode(
+        *ssbo_name, *ssbo_instance_name, gfx::ShaderBlockStorageQualifierType::kBuffer);
 
     for (auto& builder : builders) {
-      builder->replaceFirstTag(*ssboInstanceName, shaderBlockCode);
+      builder->replaceFirstTag(*ssbo_instance_name, shader_block_code);
     }
   }
 
   // set the uniform flag for all vbo props to false
   // i.e. #define useUx <useUx> is set to #define useUx 0
-  for (auto& prop : _propBufLocState.vboProps) {
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     for (auto& builder : builders) {
       builder->setAttributeType(prop->getName(), false);
     }
@@ -1553,7 +1551,7 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
 
   // set the uniform flag for all ssbo props to false
   // i.e. #define useUx <useUx> is set to #define useUx 0
-  for (auto& prop : _propBufLocState.ssboProps) {
+  for (auto const* prop : prop_buf_loc_state_.ssbo_props) {
     for (auto& builder : builders) {
       builder->setAttributeType(prop->getName(), false);
     }
@@ -1561,30 +1559,30 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
 
   // set the uniform flag for all uniform props to true
   // i.e. #define useUx <useUx> is set to #define useUx 1
-  for (auto& prop : _propBufLocState.uniformProps) {
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
     for (auto& builder : builders) {
       builder->setAttributeType(prop->getName(), true);
     }
   }
 
   // Now update id properties
-  if (_ctx.doHitTest() && _ids.size()) {
-    const bool has_vbo = _ids[0].hasVboPtr();
-    const bool has_ssbo = _ids[0].hasSsboPtr();
-    for (const auto& id : _ids) {
+  if (ctx_.doHitTest() && ids_.size()) {
+    const bool has_vbo = ids_[0].hasVboPtr();
+    const bool has_ssbo = ids_[0].hasSsboPtr();
+    for (auto const& id : ids_) {
       CHECK_EQ(has_vbo, id.hasVboPtr());
       CHECK_EQ(has_ssbo, id.hasSsboPtr());
       auto prop_writer = std::make_unique<PropArgWriter>(
           &id,
-          (ssboInstanceName && _propBufLocState.ssboProps.find(&id) !=
-                                   _propBufLocState.ssboProps.end()
-               ? ssboInstanceName
+          (ssbo_instance_name && prop_buf_loc_state_.ssbo_props.find(&id) !=
+                                     prop_buf_loc_state_.ssbo_props.end()
+               ? ssbo_instance_name
                : nullptr));
-      const auto templateProp = prop_writer->getTemplateStr();
-      const auto finalProp = prop_writer->getFinalStr();
-      if (templateProp != finalProp) {
+      auto const template_prop = prop_writer->getTemplateStr();
+      auto const final_prop = prop_writer->getFinalStr();
+      if (template_prop != final_prop) {
         for (auto& builder : builders) {
-          builder->replaceAll(templateProp, finalProp);
+          builder->replaceAll(template_prop, final_prop);
         }
       }
     }
@@ -1592,26 +1590,26 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
 
   for (auto& builder : builders) {
     // set the number of separate rowids we need to handle
-    builder->replaceFirstTag("numid", std::to_string(_ids.size()));
+    builder->replaceFirstTag("numid", std::to_string(ids_.size()));
   }
 
   // for symbol/legacysymbol marks only...
   // check if the query generates a packed pixel coord data column
   bool has_packed_pixel_coord_data_column{false};
   std::string packed_pixel_coord_data_column_name;
-  if (getType() == GeomType::SYMBOLS || getType() == GeomType::LEGACY_SYMBOLS) {
+  if (getType() == GeomType::kSymbols || getType() == GeomType::kLegacySymbols) {
     has_packed_pixel_coord_data_column =
-        _hasPackedPixelCoordDataColumn(packed_pixel_coord_data_column_name);
+        hasPackedPixelCoordDataColumn(packed_pixel_coord_data_column_name);
   }
 
   // now inject extra function calls on the property. This can be done either via
   // scales, projections, decimal-to-double conversion, and/or casting.
-  for (auto prop : props) {
+  for (auto const& prop : props) {
     std::unique_ptr<GLSLAbstractPropWriter> prop_writer = std::make_unique<PropArgWriter>(
         prop,
-        (ssboInstanceName &&
-                 _propBufLocState.ssboProps.find(prop) != _propBufLocState.ssboProps.end()
-             ? ssboInstanceName
+        (ssbo_instance_name && prop_buf_loc_state_.ssbo_props.find(prop) !=
+                                   prop_buf_loc_state_.ssbo_props.end()
+             ? ssbo_instance_name
              : nullptr));
 
     if (has_packed_pixel_coord_data_column &&
@@ -1627,7 +1625,7 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
       // all other possible prop replacements
       //
 
-      const auto is_decimal = prop->isDecimal();
+      auto const is_decimal = prop->isDecimal();
       if (is_decimal) {
         // adds the decimal conversion function convertDecimalToDouble() around the
         // property. So:
@@ -1642,8 +1640,8 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
             std::make_unique<ProjectWriter>(std::move(prop_writer), hasProjection());
       }
 
-      const auto& scaleRefPtr = prop->getScaleReference();
-      if (scaleRefPtr != nullptr) {
+      auto const& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
         // Replace the getter function with the appropriate scale function. Note these are
         // generally found in the vertex shader, but they can be found in other shaders,
         // so we need to loop through them all.
@@ -1664,37 +1662,36 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
         // done there as well, but it is likely rare that the same
         // scale be referenced many times at this point (11/9/15), so
         // it's probably not worth the effort to optimize.
-        const auto suffix = "_" + prop->getName();
-        const auto propFuncName = prop->getGLSLFunc();
-        const auto scaleBuilder = scaleRefPtr->getShaderSubBuilder(suffix);
-        const auto domainType = scaleRefPtr->getDomainGLSLTypeName(suffix);
-        const auto funcName = scaleRefPtr->getScaleGLSLFuncName(suffix);
+        auto const suffix = "_" + prop->getName();
+        auto const prop_func_name = prop->getGLSLFunc();
+        auto const scale_builder = scale_ref->getShaderSubBuilder(suffix);
+        auto const domain_type = scale_ref->getDomainGLSLTypeName(suffix);
+        auto const func_name = scale_ref->getScaleGLSLFuncName(suffix);
 
-        if ((!is_decimal &&
-             *prop->getInTypeGLSL() != *scaleRefPtr->getDomainTypeGLSL()) ||
+        if ((!is_decimal && *prop->getInTypeGLSL() != *scale_ref->getDomainTypeGLSL()) ||
             (is_decimal &&
-             *prop->getDecimalTypeGLSL() != *scaleRefPtr->getDomainTypeGLSL())) {
-          prop_writer = std::make_unique<CastWriter>(std::move(prop_writer), domainType);
+             *prop->getDecimalTypeGLSL() != *scale_ref->getDomainTypeGLSL())) {
+          prop_writer = std::make_unique<CastWriter>(std::move(prop_writer), domain_type);
         }
 
         prop_writer = std::make_unique<ScaleFunctionWriter>(
-            std::move(prop_writer), propFuncName, funcName);
+            std::move(prop_writer), prop_func_name, func_name);
 
         for (auto& builder : builders) {
           // Replace original function definition with the entirety of the scale code,
           // including supporting functions, UBO, etc.
           builder->replaceFunctionWithSubBuilder(
-              propFuncName, std::move(scaleBuilder), false);
+              prop_func_name, std::move(scale_builder), false);
         }
       }
     }
 
     // do the actual replacement for this prop
-    const auto templateProp = prop_writer->getTemplateStr();
-    const auto finalProp = prop_writer->getFinalStr();
-    if (templateProp != finalProp) {
+    auto const template_prop = prop_writer->getTemplateStr();
+    auto const final_prop = prop_writer->getFinalStr();
+    if (template_prop != final_prop) {
       for (auto& builder : builders) {
-        builder->replaceAll(templateProp, finalProp);
+        builder->replaceAll(template_prop, final_prop);
       }
     }
   }
@@ -1702,75 +1699,76 @@ void BaseMark::_insertPropertyCodeInShaderBuilders(
   // now inject the projection code:
   // replace projectx {} with the true projection function
   if (hasProjection()) {
-    const auto projectionPtr = getProjection();
+    auto const projection = getProjection();
     RUNTIME_EX_ASSERT(
-        projectionPtr,
+        projection,
         "Mark " + std::string(*this) +
             " references a projection but projection object is uninitialized.");
     for (auto& builder : builders) {
-      projectionPtr->updateShader(*builder, projection_policy);
+      projection->updateShader(*builder, projection_policy);
     }
   }
 
   // Now inject any accumulation functionality into the shader
-  BaseMark::_insertAccumulationShaderCode(*builders[1]);
+  BaseMark::insertAccumulationShaderCode(*builders[1]);
 }
 
-void BaseMark::_updateProjectionPtr(ProjectionShPtr projectionPtr) {
-  _unsubscribeFromProjectionEvent();
+void BaseMark::updateProjectionPtr(ProjectionShPtr projection) {
+  unsubscribeFromProjectionEvent();
 
-  _activeProjection = projectionPtr;
-  _subscribeToProjectionEvent(projectionPtr);
+  active_projection_ = projection;
+  subscribeToProjectionEvent(projection);
   setShaderDirty();
 }
 
-void BaseMark::_clearProjection() {
-  _unsubscribeFromProjectionEvent();
+void BaseMark::clearProjection() {
+  unsubscribeFromProjectionEvent();
 
-  _activeProjection.reset();
+  active_projection_.reset();
   setShaderDirty();
 }
 
-void BaseMark::_clearTransforms() {
-  _clearProjection();
+void BaseMark::clearTransforms() {
+  clearProjection();
 }
 
-void BaseMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
+void BaseMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) {
   // noop: let derived classes override if needed
 }
 
-void BaseMark::_updateDataPtr(QueryDataTableShPtr& dataPtr) {
-  if (dataPtr != _dataPtr) {
-    _unsubscribeFromDataEvent();
-    _dataPtr = dataPtr;
-    if (dataPtr) {
-      _subscribeToDataEvent();
+void BaseMark::updateDataPtr(QueryDataTableShPtr& data) {
+  if (data != data_) {
+    unsubscribeFromDataEvent();
+    data_ = data;
+    if (data) {
+      subscribeToDataEvent();
     }
   }
 }
 
-void BaseMark::_unsubscribeFromDataEvent() {
-  if (_dataPtr && _dataRefSubscriptionId) {
-    auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
-    CHECK(dataJSONPtr);
-    _ctx.unsubscribeFromRefEvent(RefEventType::kAll, dataJSONPtr, _dataRefSubscriptionId);
-    _dataRefSubscriptionId = 0;
+void BaseMark::unsubscribeFromDataEvent() {
+  if (data_ && data_ref_subscription_id_) {
+    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+    CHECK(data_json);
+    ctx_.unsubscribeFromRefEvent(
+        RefEventType::kAll, data_json, data_ref_subscription_id_);
+    data_ref_subscription_id_ = 0;
   }
 }
 
-void BaseMark::_subscribeToDataEvent() {
+void BaseMark::subscribeToDataEvent() {
   // setup callbacks for data updates
-  CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
-  auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
-  CHECK(dataJSONPtr);
-  _dataRefSubscriptionId =
-      _ctx.subscribeToRefEvent(RefEventType::kAll, dataJSONPtr, [this](auto&&... args) {
-        return this->_dataRefUpdateCB(std::forward<decltype(args)>(args)...);
+  CHECK_EQ(data_ref_subscription_id_, RefCallbackId(0));
+  auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+  CHECK(data_json);
+  data_ref_subscription_id_ =
+      ctx_.subscribeToRefEvent(RefEventType::kAll, data_json, [this](auto&&... args) {
+        return this->dataRefUpdateCB(std::forward<decltype(args)>(args)...);
       });
 }
 
-bool BaseMark::_hasPackedPixelCoordDataColumn(std::string& data_column_name) const {
-  auto sql_data_ptr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
+bool BaseMark::hasPackedPixelCoordDataColumn(std::string& data_column_name) const {
+  auto sql_data_ptr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
   if (sql_data_ptr) {
     auto const& sql_str = sql_data_ptr->getSqlQueryStr();
     // check for any pixel_bin_packed function and capture its "AS" name

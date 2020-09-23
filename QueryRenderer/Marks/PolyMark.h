@@ -1,7 +1,6 @@
-#ifndef QUERYRENDERER_MARKS_POLYMARK_H_
-#define QUERYRENDERER_MARKS_POLYMARK_H_
+#pragma once
 
-#include "BaseMark.h"
+#include "QueryRenderer/Marks/BaseMark.h"
 
 namespace QueryRenderer {
 
@@ -10,68 +9,66 @@ class PolyMark : public BaseMark {
   PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~PolyMark() override;
 
-  bool draw(const GfxDriver::DeviceContext& deviceContext,
-            const PerGpuData& markGpuData,
-            GfxDriver::Framebuffer& framebuffer) final;
+  bool draw(const gfx::DeviceContext& device_ctx,
+            const PerGpuData& mark_gpu_data,
+            gfx::Framebuffer& framebuffer) final;
 
   operator std::string() const final;
 
  private:
-  ColorRenderProperty _fillColor;
-  RenderProperty<float> _fillOpacity;
-  ColorRenderProperty _strokeColor;
-  RenderProperty<float> _strokeWidth;
-  RenderProperty<float> _strokeOpacity;
-  EnumRenderProperty _lineJoin;
-  RenderProperty<float> _miterLimit;
+  ColorRenderProperty fill_color_;
+  RenderProperty<float> fill_opacity_;
+  ColorRenderProperty stroke_color_;
+  RenderProperty<float> stroke_width_;
+  RenderProperty<float> stroke_opacity_;
+  EnumRenderProperty line_join_;
+  RenderProperty<float> miter_limit_;
 
-  BaseRenderPropertySet _usedFillProps;
-  BaseRenderPropertySet _usedStrokeProps;
-  BaseRenderPropertyConstSet _usedFillPropsConst;
-  BaseRenderPropertyConstSet _usedStrokePropsConst;
+  BaseRenderPropertySet used_fill_props_;
+  BaseRenderPropertySet used_stroke_props_;
+  BaseRenderPropertyConstSet used_fill_props_const_;
+  BaseRenderPropertyConstSet used_stroke_props_const_;
 
   enum DrawStage { kStencil = 0, kCover = 1, kOutline = 2 };
   gfx::PipelineDescriptorUqPtr pipeline_descriptors_[3];
 
-  void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) final;
-  bool _doFill();
-  bool _doStroke();
-  BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                  const bool dataChanged,
-                                  const bool init) final;
+  void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) final;
+  bool doFill();
+  bool doStroke();
+  BaseRenderPropertyConstSet getUsedProps() const final;
+  void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                 const bool data_changed,
+                                 const bool init) final;
 
-  void _buildShaders(ShaderBuilderVector& builders,
-                     const BaseRenderPropertyConstSet& props,
-                     const std::string& ssboName,
-                     const std::string& ssboInstanceName);
+  void buildShaders(ShaderBuilderVector& builders,
+                    const BaseRenderPropertyConstSet& props,
+                    const std::string& ssbo_name,
+                    const std::string& ssbo_instance_name);
 
-  void _updateShader() final;
-  void _setUniformAttributes(PerGpuData& gpuData) final;
+  void updateShader() final;
+  void setUniformAttributes(PerGpuData& gpu_data) final;
 
-  void _buildPipelineDescriptors() final;
-  void _buildPipelines(PerGpuData& gpuData) final;
-  void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
-  void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
+  void buildPipelineDescriptors() final;
+  void buildPipelines(PerGpuData& gpu_data) final;
+  void buildFillPrimitiveAssemblies(PerGpuData& gpu_data) final;
+  void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) final;
 
   // Only the vertex shader uses subroutines
-  void _buildSubroutineBindings(ShaderBuilder& builder,
-                                const BaseRenderPropertyConstSet& props);
+  void buildSubroutineBindings(ShaderBuilder& builder,
+                               const BaseRenderPropertyConstSet& props);
 
-  void _setUniformAttributes(GfxDriver::Material& activeMaterial,
-                             const BaseRenderPropertyConstSet& props,
-                             const bool is_stencil_pass);
+  void setUniformAttributes(gfx::Material& active_material,
+                            const BaseRenderPropertyConstSet& props,
+                            const bool is_stencil_pass);
 
-  void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                         const std::set<GpuId>& usedGpus,
-                                         const std::set<GpuId>& unusedGpus) final;
+  void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                        const std::set<GpuId>& used_gpus,
+                                        const std::set<GpuId>& unused_gpus) final;
 
-  static void _buildAttrMap(const GpuId& gpuId,
-                            const BaseRenderPropertyConstSet& vboProps,
-                            GfxDriver::Material& activeMaterial,
-                            GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap);
+  static void buildAttrMap(const GpuId& gpu_id,
+                           const BaseRenderPropertyConstSet& vbo_props,
+                           gfx::Material& active_material,
+                           gfx::VboLayoutAttrToShaderAttrMap& attr_map);
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_POLYMARK_H_

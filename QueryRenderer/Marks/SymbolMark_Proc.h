@@ -1,6 +1,6 @@
 #pragma once
 
-#include "BaseMark.h"
+#include "QueryRenderer/Marks/BaseMark.h"
 
 namespace QueryRenderer {
 
@@ -9,72 +9,72 @@ class SymbolMark_Proc : public BaseMark {
   SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~SymbolMark_Proc() override;
 
-  bool draw(const GfxDriver::DeviceContext& deviceContext,
-            const PerGpuData& markGpuData,
-            GfxDriver::Framebuffer& framebuffer) final;
+  bool draw(const gfx::DeviceContext& device_ctx,
+            const PerGpuData& mark_gpu_data,
+            gfx::Framebuffer& framebuffer) final;
 
   std::vector<CoordAttrInfo2d> getCoordProps() const final;
 
   operator std::string() const final;
 
-  enum class CoordinateType { PRIMARY = 0, SECONDARY, CENTER };
-  enum class DimensionType { VALUE = 0, COORDS };
+  enum class CoordinateType { kPrimary = 0, kSecondary, kCenter };
+  enum class DimensionType { kValue = 0, kCoords };
   struct CoordDimensionTypes {
-    CoordinateType xType;
-    CoordinateType yType;
-    DimensionType widthType;
-    DimensionType heightType;
+    CoordinateType x_type;
+    CoordinateType y_type;
+    DimensionType width_type;
+    DimensionType height_type;
 
     bool operator==(const CoordDimensionTypes& a) const {
-      return xType == a.xType && yType == a.yType && widthType == a.widthType &&
-             heightType == a.heightType;
+      return x_type == a.x_type && y_type == a.y_type && width_type == a.width_type &&
+             height_type == a.height_type;
     }
 
     bool operator!=(const CoordDimensionTypes& a) const { return !operator==(a); }
   };
 
  private:
-  EnumRenderProperty _shape;
-  RenderProperty<float> _x2;
-  RenderProperty<float> _xc;
-  RenderProperty<float> _y2;
-  RenderProperty<float> _yc;
-  RenderProperty<float> _width;
-  RenderProperty<float> _height;
-  RenderProperty<float> _angle;
-  EnumRenderProperty _angleUnit;
-  ColorRenderProperty _fillColor;
-  RenderProperty<float> _fillOpacity;
-  ColorRenderProperty _strokeColor;
-  RenderProperty<float> _strokeWidth;
-  RenderProperty<float> _strokeOpacity;
+  EnumRenderProperty shape_;
+  RenderProperty<float> x2_;
+  RenderProperty<float> xc_;
+  RenderProperty<float> y2_;
+  RenderProperty<float> yc_;
+  RenderProperty<float> width_;
+  RenderProperty<float> height_;
+  RenderProperty<float> angle_;
+  EnumRenderProperty angle_unit_;
+  ColorRenderProperty fill_color_;
+  RenderProperty<float> fill_opacity_;
+  ColorRenderProperty stroke_color_;
+  RenderProperty<float> stroke_width_;
+  RenderProperty<float> stroke_opacity_;
 
-  CoordDimensionTypes _posDimTypes;
+  CoordDimensionTypes pos_dim_types_;
 
-  BaseRenderPropertySet _usedProps;
-  BaseRenderPropertyConstSet _usedPropsConst;
+  BaseRenderPropertySet used_props_;
+  BaseRenderPropertyConstSet used_props_const_;
 
-  gfx::PipelineDescriptorUqPtr _pipelineDescriptor;
+  gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
-  BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                  const bool dataChanged,
-                                  const bool init) final;
+  BaseRenderPropertyConstSet getUsedProps() const final;
+  void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                 const bool data_changed,
+                                 const bool init) final;
 
-  bool _doFill();
-  bool _doStroke();
-  bool _doAngle();
-  bool _doStandardBlend();
+  bool doFill();
+  bool doStroke();
+  bool doAngle();
+  bool doStandardBlend();
 
-  void _updateShader() final;
-  void _setUniformAttributes(PerGpuData& markGpuData) final;
+  void updateShader() final;
+  void setUniformAttributes(PerGpuData& mark_gpu_data) final;
 
-  void _buildPipelineDescriptors() final;
-  void _buildPipelines(PerGpuData& gpuData) final;
-  void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
-  void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                         const std::set<GpuId>& usedGpus,
-                                         const std::set<GpuId>& unusedGpus) final;
+  void buildPipelineDescriptors() final;
+  void buildPipelines(PerGpuData& gpu_data) final;
+  void buildFillPrimitiveAssemblies(PerGpuData& gpu_data) final;
+  void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                        const std::set<GpuId>& used_gpus,
+                                        const std::set<GpuId>& unused_gpus) final;
 };
 
 }  // namespace QueryRenderer

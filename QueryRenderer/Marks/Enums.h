@@ -4,26 +4,23 @@
 
 namespace QueryRenderer {
 
-enum class GeomType { POINTS = 0, POLYS, SYMBOLS, LINES, LEGACY_SYMBOLS };
-enum class LineJoinType { BEVEL = 0, ROUND, MITER };
+enum class GeomType { kPoints = 0, kPolys, kSymbols, kLines, kLegacySymbols };
+enum class LineJoinType { kBevel = 0, kRound, kMiter };
 enum class SymbolShapeType {
-  CIRCLE = 0,
-  SQUARE,
-  CROSS,
-  DIAMOND,
-  TRIANGLE_UP,
-  TRIANGLE_DOWN,
-  TRIANGLE_RIGHT,
-  TRIANGLE_LEFT,
-  HEXAGON_HORIZ,
-  HEXAGON_VERT,
-  WEDGE,
-
-  MAX_SHAPE_TYPE  // ALWAYS LEAVE THIS LAST, AND DO NOT USE
+  kCircle = 0,
+  kSquare,
+  kCross,
+  kDiamond,
+  kTriangleUp,
+  kTriangleDown,
+  kTriangleRight,
+  kTriangleLeft,
+  kHexagonHoriz,
+  kHexagonVert,
+  kWedge,
+  kCOUNT
 };
-
 enum class AngleUnit { kRadians, kDegrees };
-
 enum class MarkGpuResourceSlot { kFill, kStroke };
 
 std::string to_string(const LineJoinType value);

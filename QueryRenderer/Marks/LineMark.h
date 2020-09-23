@@ -1,7 +1,6 @@
-#ifndef QUERYRENDERER_MARKS_LINEMARK_H_
-#define QUERYRENDERER_MARKS_LINEMARK_H_
+#pragma once
 
-#include "BaseMark.h"
+#include "QueryRenderer/Marks/BaseMark.h"
 
 namespace QueryRenderer {
 
@@ -10,57 +9,54 @@ class LineMark : public BaseMark {
   LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~LineMark() override;
 
-  bool draw(const GfxDriver::DeviceContext& deviceContext,
-            const PerGpuData& markGpuData,
-            GfxDriver::Framebuffer& framebuffer) final;
+  bool draw(const gfx::DeviceContext& device_ctx,
+            const PerGpuData& mark_gpu_data,
+            gfx::Framebuffer& framebuffer) final;
 
   operator std::string() const final;
 
  private:
-  ColorRenderProperty _strokeColor;
-  RenderProperty<float> _strokeWidth;
-  RenderProperty<float> _strokeOpacity;
-  EnumRenderProperty _lineJoin;
-  RenderProperty<float> _miterLimit;
+  ColorRenderProperty stroke_color_;
+  RenderProperty<float> stroke_width_;
+  RenderProperty<float> stroke_opacity_;
+  EnumRenderProperty line_join_;
+  RenderProperty<float> miter_limit_;
 
-  BaseRenderPropertySet _usedProps;
-  BaseRenderPropertyConstSet _usedPropsConst;
+  BaseRenderPropertySet used_props_;
+  BaseRenderPropertyConstSet used_props_const_;
 
-  gfx::PipelineDescriptorUqPtr _pipelineDescriptor;
+  gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
-  void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) final;
-  bool _doStroke();
-  BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                  const bool dataChanged,
-                                  const bool init) final;
-  void _buildShaders(ShaderBuilderVector& builders,
-                     const BaseRenderPropertyConstSet& props,
-                     const std::string& ssboName,
-                     const std::string& ssboInstanceName);
+  void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) final;
+  bool doStroke();
+  BaseRenderPropertyConstSet getUsedProps() const final;
+  void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                 const bool data_changed,
+                                 const bool init) final;
+  void buildShaders(ShaderBuilderVector& builders,
+                    const BaseRenderPropertyConstSet& props,
+                    const std::string& ssbo_name,
+                    const std::string& ssbo_instance_name);
 
-  void _updateShader() final;
-  void _setUniformAttributes(PerGpuData& gpuData) final;
+  void updateShader() final;
+  void setUniformAttributes(PerGpuData& gpu_data) final;
 
-  void _buildPipelineDescriptors() final;
-  void _buildPipelines(PerGpuData& gpuData) final;
-  void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
+  void buildPipelineDescriptors() final;
+  void buildPipelines(PerGpuData& gpu_data) final;
+  void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) final;
 
-  void _buildSubroutineBindings(ShaderBuilder& builder);
+  void buildSubroutineBindings(ShaderBuilder& builder);
 
-  void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                         const std::set<GpuId>& usedGpus,
-                                         const std::set<GpuId>& unusedGpus) final;
+  void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                        const std::set<GpuId>& used_gpus,
+                                        const std::set<GpuId>& unused_gpus) final;
 
-  static void _buildPrimitiveAssemblyData(
-      const GpuId& gpuId,
-      const BaseRenderPropertyConstSet& vboProps,
-      const QueryDataTableShPtr& dataPtr,
-      GfxDriver::Material& activeMaterial,
-      GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap,
-      const GfxDriver::IndexBuffer*& ibo);
+  static void buildPrimitiveAssemblyData(const GpuId& gpu_id,
+                                         const BaseRenderPropertyConstSet& vbo_props,
+                                         const QueryDataTableShPtr& data,
+                                         gfx::Material& active_material,
+                                         gfx::VboLayoutAttrToShaderAttrMap& attr_map,
+                                         const gfx::IndexBuffer*& ibo);
 };
 
 };  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_LINEMARK_H_

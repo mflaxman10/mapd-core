@@ -18,10 +18,10 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::ShaderBlockLayout;
-using ::GfxDriver::ShaderStage;
-using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+using ::gfx::ShaderBlockLayout;
+using ::gfx::ShaderStage;
+using ::gfx::VboLayoutAttrToShaderAttrMap;
+using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 namespace {
 inline std::string getFillBlockName() {
@@ -34,52 +34,52 @@ inline std::string getStrokeBlockName() {
 }  // namespace
 
 PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::POLYS, ctx, obj_loc, QueryDataTableBaseType::POLY, true)
-    , _fillColor(this, "fillColor", ctx, true, false)
-    , _fillOpacity(this, "fillOpacity", ctx, true, false)
-    , _strokeColor(this, "strokeColor", ctx, true, false)
-    , _strokeWidth(this, "strokeWidth", ctx)
-    , _strokeOpacity(this, "strokeOpacity", ctx)
-    , _lineJoin(this,
-                "lineJoin",
-                QueryDataType::LINE_JOIN_ENUM,
-                ctx,
-                false,
-                true,
-                false,
-                convertStringToLineJoinEnum)
+    : BaseMark(GeomType::kPolys, ctx, obj_loc, QueryDataTableBaseType::POLY, true)
+    , fill_color_(this, "fillColor", ctx, true, false)
+    , fill_opacity_(this, "fillOpacity", ctx, true, false)
+    , stroke_color_(this, "strokeColor", ctx, true, false)
+    , stroke_width_(this, "strokeWidth", ctx)
+    , stroke_opacity_(this, "strokeOpacity", ctx)
+    , line_join_(this,
+                 "lineJoin",
+                 QueryDataType::LINE_JOIN_ENUM,
+                 ctx,
+                 false,
+                 true,
+                 false,
+                 convertStringToLineJoinEnum)
     ,  // lineJoin, do not support scales at first
-    _miterLimit(this, "miterLimit", ctx, false) {
-  _usedFillProps = {&_x, &_y, &_opacity, &_fillColor, &_fillOpacity},
-  _usedStrokeProps = {&_x,
-                      &_y,
-                      &_opacity,
-                      &_strokeColor,
-                      &_strokeWidth,
-                      &_strokeOpacity,
-                      &_lineJoin,
-                      &_miterLimit};
+    miter_limit_(this, "miterLimit", ctx, false) {
+  used_fill_props_ = {&x_, &y_, &opacity_, &fill_color_, &fill_opacity_},
+  used_stroke_props_ = {&x_,
+                        &y_,
+                        &opacity_,
+                        &stroke_color_,
+                        &stroke_width_,
+                        &stroke_opacity_,
+                        &line_join_,
+                        &miter_limit_};
 
-  _usedFillPropsConst.insert(_usedFillProps.begin(), _usedFillProps.end());
-  _usedStrokePropsConst.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
-  _initPropertiesFromJSONObj(obj_loc, true, true);
-  _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx, true);
-  _jsonPath = obj_loc.getPathRef();
-  _updateShader();
+  used_fill_props_const_.insert(used_fill_props_.begin(), used_fill_props_.end());
+  used_stroke_props_const_.insert(used_stroke_props_.begin(), used_stroke_props_.end());
+  initPropertiesFromJSONObj(obj_loc, true, true);
+  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initGpuResources(ctx_, true);
+  json_path_ = obj_loc.getPathRef();
+  updateShader();
 }
 
 PolyMark::~PolyMark() {}
 
-BaseRenderPropertyConstSet PolyMark::_getUsedProps() const {
-  BaseRenderPropertyConstSet rtn(_usedFillPropsConst);
-  rtn.insert(_usedStrokePropsConst.begin(), _usedStrokePropsConst.end());
+BaseRenderPropertyConstSet PolyMark::getUsedProps() const {
+  BaseRenderPropertyConstSet rtn(used_fill_props_const_);
+  rtn.insert(used_stroke_props_const_.begin(), used_stroke_props_const_.end());
   return rtn;
 }
 
-void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                          const bool dataChanged,
-                                          const bool init) {
+void PolyMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                         const bool data_changed,
+                                         const bool init) {
   const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(
       prop_loc.isValid(),
@@ -88,92 +88,91 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
           "Poly mark objects must have a \"" +
               std::string(JSONSchema_v1::Marks::kPropertiesProp) + "\" property."));
 
-  auto prevPath = _propertiesJsonPath;
-  _propertiesJsonPath = obj_loc.getPathRef();
-  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
+  auto prev_path = properties_json_path_;
+  properties_json_path_ = obj_loc.getPathRef();
+  if (!ctx_.isJSONCacheUpToDate(prev_path, prop_loc) || data_changed || init) {
     RUNTIME_EX_ASSERT(prop_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
 
-    const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
-    const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
-    const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
-    const auto initPropFunc = [this, dataChanged](const auto& prop_loc,
-                                                  auto* prop,
-                                                  auto validateTypeFunc,
-                                                  auto postUpdateFunc,
-                                                  auto postDataUpdateFunc,
-                                                  auto postUpToDateFunc,
-                                                  auto postEmptyFunc) {
-      return BaseMark::initPropFromJSONObj(&_ctx,
-                                           _dataPtr,
-                                           dataChanged,
+    const auto obj_num_check = BaseMark::validateNumPropFunc(*this);
+    const auto obj_color_check = BaseMark::validateColorPropFunc(*this);
+    const auto obj_enum_check = BaseMark::validateEnumPropFunc(*this);
+    const auto init_prop_func = [this, data_changed](const auto& prop_loc,
+                                                     auto* prop,
+                                                     auto validate_type_func,
+                                                     auto post_update_func,
+                                                     auto post_data_update_func,
+                                                     auto post_up_to_date_func,
+                                                     auto post_empty_func) {
+      return BaseMark::initPropFromJSONObj(&ctx_,
+                                           data_,
+                                           data_changed,
                                            prop_loc,
                                            prop,
-                                           _propertiesJsonPath,
-                                           validateTypeFunc,
-                                           postUpdateFunc,
-                                           postDataUpdateFunc,
-                                           postUpToDateFunc,
-                                           postEmptyFunc);
+                                           properties_json_path_,
+                                           validate_type_func,
+                                           post_update_func,
+                                           post_data_update_func,
+                                           post_up_to_date_func,
+                                           post_empty_func);
     };
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_x,
-        objNumCheck,
+        &x_,
+        obj_num_check,
         nullptr,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               prop_loc,
-              "\"" + _x.getName() + "\" mark property must exist for poly marks."));
+              "\"" + x_.getName() + "\" mark property must exist for poly marks."));
         });
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_y,
-        objNumCheck,
+        &y_,
+        obj_num_check,
         nullptr,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               prop_loc,
-              "\"" + _y.getName() + "\" mark property must exist for poly marks."));
+              "\"" + y_.getName() + "\" mark property must exist for poly marks."));
         });
 
-    const bool prevIsFillEnabled = _doFill();
-    const bool prevIsStrokeEnabled = _doStroke();
+    const bool prev_is_fill_enabled = doFill();
+    const bool prev_is_stroke_enabled = doStroke();
 
-    initPropFunc(prop_loc,
-                 &_opacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _opacity.initializeValue(1.0f); });
+    init_prop_func(prop_loc,
+                   &opacity_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { opacity_.initializeValue(1.0f); });
 
-    const auto prevFillColorType = _fillColor.getColorType();
-    initPropFunc(
-        prop_loc,
-        &_fillColor,
-        objColorCheck,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this](const JSONLocation&) {
-          _fillColor.initializeValue(::GfxDriver::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
-        });
+    const auto prev_fill_color_type = fill_color_.getColorType();
+    init_prop_func(prop_loc,
+                   &fill_color_,
+                   obj_color_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) {
+                     fill_color_.initializeValue(gfx::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
+                   });
 
-    initPropFunc(prop_loc,
-                 &_fillOpacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _fillOpacity.initializeValue(1.0f); });
+    init_prop_func(prop_loc,
+                   &fill_opacity_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { fill_opacity_.initializeValue(1.0f); });
 
     // validate the opacities with accumulation rendering
     // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
@@ -182,173 +181,177 @@ void PolyMark::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     // NOTE: as of 02/22/2018, accumulation rendering has not been activated
     // for polys, but leaving the following check preemptively.
     // TODO(scb): Boilerplate to move into scale builder validation
-    const auto& fillColorScale = _fillColor.getScaleReference();
+    const auto& fill_color_scale = fill_color_.getScaleReference();
     RUNTIME_EX_ASSERT(
-        !fillColorScale ||
-            fillColorScale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
-             !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
+        !fill_color_scale ||
+            fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
+            (!opacity_.isDataDriven() && opacity_.getUniformValue() >= 1.0f &&
+             !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(
             prop_loc,
-            "Color property \"" + _fillColor.getName() +
-                "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
-                "\" and \"" + _fillOpacity.getName() +
+            "Color property \"" + fill_color_.getName() +
+                "\" is referencing an accumulator scale. The \"" + opacity_.getName() +
+                "\" and \"" + fill_opacity_.getName() +
                 "\" properties need to be explicitly set to 1 (without a scale "
                 "reference) or removed "
                 "from the vega. Opacities < 1 are currently unsupported with "
                 "accumulation rendering."));
 
-    const auto isFillEnabled = _doFill();
-    if (isFillEnabled != prevIsFillEnabled ||
-        (isFillEnabled && _fillColor.getColorType() != prevFillColorType)) {
+    const auto is_fill_enabled = doFill();
+    if (is_fill_enabled != prev_is_fill_enabled ||
+        (is_fill_enabled && fill_color_.getColorType() != prev_fill_color_type)) {
       setShaderDirty();
     }
 
-    initPropFunc(prop_loc,
-                 &_strokeWidth,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _strokeWidth.initializeValue(0); });
+    init_prop_func(prop_loc,
+                   &stroke_width_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { stroke_width_.initializeValue(0); });
 
-    initPropFunc(prop_loc,
-                 &_lineJoin,
-                 objEnumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   _lineJoin.initializeValue(static_cast<int>(LineJoinType::MITER));
-                 });
+    init_prop_func(prop_loc,
+                   &line_join_,
+                   obj_enum_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) {
+                     line_join_.initializeValue(static_cast<int>(LineJoinType::kMiter));
+                   });
 
-    initPropFunc(prop_loc,
-                 &_miterLimit,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) {
-                   // set default miterLimit to 10.0
-                   _miterLimit.initializeValue(10.0);
-                 });
+    init_prop_func(prop_loc,
+                   &miter_limit_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) {
+                     // set default miterLimit to 10.0
+                     miter_limit_.initializeValue(10.0);
+                   });
 
-    const auto prevStrokeColorType = _strokeColor.getColorType();
-    initPropFunc(
+    const auto prev_stroke_color_type = stroke_color_.getColorType();
+    init_prop_func(
         prop_loc,
-        &_strokeColor,
-        objColorCheck,
+        &stroke_color_,
+        obj_color_check,
         nullptr,
         nullptr,
         nullptr,
         [this](const JSONLocation&) {
-          _strokeColor.initializeValue(::GfxDriver::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+          stroke_color_.initializeValue(gfx::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
 
-    initPropFunc(prop_loc,
-                 &_strokeOpacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _strokeOpacity.initializeValue(1.0f); });
+    init_prop_func(
+        prop_loc,
+        &stroke_opacity_,
+        obj_num_check,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) { stroke_opacity_.initializeValue(1.0f); });
 
-    const auto isStrokeEnabled = _doStroke();
-    if (isStrokeEnabled != prevIsStrokeEnabled ||
-        (isStrokeEnabled && _strokeColor.getColorType() != prevStrokeColorType)) {
+    const auto is_stroke_enabled = doStroke();
+    if (is_stroke_enabled != prev_is_stroke_enabled ||
+        (is_stroke_enabled && stroke_color_.getColorType() != prev_stroke_color_type)) {
       setShaderDirty();
     }
 
-    _initIds(dataChanged);
+    initIds(data_changed);
 
-    if (init || dataChanged) {
-      _updateProps(_getUsedProps());
+    if (init || data_changed) {
+      updateProps(getUsedProps());
     }
   }
 }
 
-void PolyMark::_buildShaders(ShaderBuilderVector& builders,
-                             const BaseRenderPropertyConstSet& props,
-                             const std::string& ssboName,
-                             const std::string& ssboInstanceName) {
+void PolyMark::buildShaders(ShaderBuilderVector& builders,
+                            const BaseRenderPropertyConstSet& props,
+                            const std::string& ssbo_name,
+                            const std::string& ssbo_instance_name) {
   // TODO(croot): support per vertex colors?
-  bool usePerVertColor = false;
+  bool use_per_vert_color = false;
   for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertColor", std::to_string(usePerVertColor));
+    builder->replaceFirstTag("usePerVertColor", std::to_string(use_per_vert_color));
   }
 
   // TODO(scb): support per vertex opacity?
-  bool usePerVertOpacity = false;
+  bool use_per_vert_opacity = false;
   for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertOpacity", std::to_string(usePerVertOpacity));
+    builder->replaceFirstTag("usePerVertOpacity", std::to_string(use_per_vert_opacity));
   }
 
   // TODO(scb): support per vertex fill opacity?
-  bool usePerVertFillOpacity = false;
+  bool use_per_vert_fill_opacity = false;
   for (auto& builder : builders) {
     builder->replaceFirstTag("usePerVertFillOpacity",
-                             std::to_string(usePerVertFillOpacity));
+                             std::to_string(use_per_vert_fill_opacity));
   }
 
   // TODO(croot): support per vertex widths?
-  bool usePerVertWidth = false;
+  bool use_per_vert_width = false;
   for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertWidth", std::to_string(usePerVertWidth));
+    builder->replaceFirstTag("usePerVertWidth", std::to_string(use_per_vert_width));
   }
 
   // TODO(scb): support per vertex stroke opacity?
-  bool usePerVertStrokeOpacity = false;
+  bool use_per_vert_stroke_opacity = false;
   for (auto& builder : builders) {
     builder->replaceFirstTag("usePerVertStrokeOpacity",
-                             std::to_string(usePerVertStrokeOpacity));
+                             std::to_string(use_per_vert_stroke_opacity));
   }
 
-  bool usePerVertId = false;
+  bool use_per_vert_id = false;
   for (auto& builder : builders) {
-    builder->replaceFirstTag("usePerVertId", std::to_string(usePerVertId));
+    builder->replaceFirstTag("usePerVertId", std::to_string(use_per_vert_id));
   }
 
   // Inject remaining code (prop types, scales, projections, casting, etc.)
-  auto* ssbo_name_p = ssboName.size() ? &ssboName : nullptr;
-  auto* ssbo_instance_name_p = ssboInstanceName.size() ? &ssboInstanceName : nullptr;
-  BaseMark::_insertPropertyCodeInShaderBuilders(builders,
-                                                props,
-                                                MarkProjectionShaderPolicy({&_x, &_y}),
-                                                ssbo_name_p,
-                                                ssbo_instance_name_p);
+  auto* ssbo_name_p = ssbo_name.size() ? &ssbo_name : nullptr;
+  auto* ssbo_instance_name_p = ssbo_instance_name.size() ? &ssbo_instance_name : nullptr;
+  BaseMark::insertPropertyCodeInShaderBuilders(builders,
+                                               props,
+                                               MarkProjectionShaderPolicy({&x_, &y_}),
+                                               ssbo_name_p,
+                                               ssbo_instance_name_p);
 }
 
-void PolyMark::_dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr) {
-  if (!_shaderDirty && _perGpuData.size() &&
-      (refEventType == RefEventType::kUpdate || refEventType == RefEventType::kReplace)) {
-    auto dataPtr = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(refObjPtr);
-    if (dataPtr) {
-      if (dataPtr->hasLayoutChanged(QDTLayoutChangedFlags::kSsboContents)) {
+void PolyMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) {
+  if (!shader_dirty_ && per_gpu_data_.size() &&
+      (ref_event_type == RefEventType::kUpdate ||
+       ref_event_type == RefEventType::kReplace)) {
+    auto data = std::dynamic_pointer_cast<SqlQueryPolyDataTableJSON>(ref_obj);
+    if (data) {
+      if (data->hasLayoutChanged(QDTLayoutChangedFlags::kSsboContents)) {
         setShaderDirty();
       }
-      if (dataPtr->hasQueryTypeChanged()) {
+      if (data->hasQueryTypeChanged()) {
         setPropsDirty();
       }
     }
   }
 }
 
-bool PolyMark::_doFill() {
-  return (_fillColor.isDataDriven() || _fillColor.getUniformValue().opacity() > 0) &&
-         (_fillOpacity.isDataDriven() || _fillOpacity.getUniformValue() > 0) &&
-         (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
+bool PolyMark::doFill() {
+  return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
+         (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
+         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
 }
 
-bool PolyMark::_doStroke() {
-  return (_strokeWidth.isDataDriven() || _strokeWidth.getUniformValue() > 0) &&
-         (_strokeColor.isDataDriven() || _strokeColor.getUniformValue().opacity() > 0) &&
-         (_strokeOpacity.isDataDriven() || _strokeOpacity.getUniformValue() > 0) &&
-         (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
+bool PolyMark::doStroke() {
+  return (stroke_width_.isDataDriven() || stroke_width_.getUniformValue() > 0) &&
+         (stroke_color_.isDataDriven() ||
+          stroke_color_.getUniformValue().opacity() > 0) &&
+         (stroke_opacity_.isDataDriven() || stroke_opacity_.getUniformValue() > 0) &&
+         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
 }
 
-void PolyMark::_updateShader() {
+void PolyMark::updateShader() {
   RENDER_LOG_SCOPE();
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
+  if (!shader_dirty_ || !per_gpu_data_.size() || is_empty_ ||
+      !ctx_.isReadyForRender(*this)) {
     // early out
     RENDER_LOG() << "nothing to do";
     return;
@@ -357,8 +360,8 @@ void PolyMark::_updateShader() {
 
   ShaderBuilderVector poly_stencil_builders, poly_cover_builders, line_builders;
 
-  bool do_fill = _doFill();
-  auto& shader_mgr = _ctx.getShaderManager();
+  bool do_fill = doFill();
+  auto& shader_mgr = ctx_.getShaderManager();
   if (do_fill) {
     poly_stencil_builders =
         shader_mgr.createBuilderVector({{"Marks/polyTemplate_stencil.vert"}});
@@ -366,54 +369,55 @@ void PolyMark::_updateShader() {
     poly_cover_builders = shader_mgr.createBuilderVector(
         {{"Marks/polyTemplate_cover.vert"}, {"Marks/polyTemplate_cover.frag"}});
 
-    _buildShaders(
-        poly_stencil_builders, _usedFillPropsConst, getFillBlockName(), "polyData");
-    _buildShaders(
-        poly_cover_builders, _usedFillPropsConst, getFillBlockName(), "polyData");
+    buildShaders(
+        poly_stencil_builders, used_fill_props_const_, getFillBlockName(), "polyData");
+    buildShaders(
+        poly_cover_builders, used_fill_props_const_, getFillBlockName(), "polyData");
 
     // only cover shaders have these
-    _buildSubroutineBindings(*poly_cover_builders[0], _usedFillPropsConst);
-    _buildSubroutineBindings(*poly_cover_builders[1], _usedFillPropsConst);
-    BaseMark::_setColorConvertSubroutines(*poly_cover_builders[0], _fillColor);
+    buildSubroutineBindings(*poly_cover_builders[0], used_fill_props_const_);
+    buildSubroutineBindings(*poly_cover_builders[1], used_fill_props_const_);
+    BaseMark::setColorConvertSubroutines(*poly_cover_builders[0], fill_color_);
   }
 
-  bool do_stroke = _doStroke();
+  bool do_stroke = doStroke();
   if (do_stroke) {
     line_builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
                                                     {"Marks/lineTemplate.frag"},
                                                     {"Marks/lineTemplate.geom"}});
 
-    _buildShaders(line_builders, _usedStrokePropsConst, getStrokeBlockName(), "lineData");
+    buildShaders(
+        line_builders, used_stroke_props_const_, getStrokeBlockName(), "lineData");
     line_builders[2]->replaceFirstTag("doStrokeAccum", std::to_string(false));
 
-    _buildSubroutineBindings(*line_builders[0], _usedStrokePropsConst);
-    _buildSubroutineBindings(*line_builders[1], _usedStrokePropsConst);
-    BaseMark::_setColorConvertSubroutines(*line_builders[0], _strokeColor);
+    buildSubroutineBindings(*line_builders[0], used_stroke_props_const_);
+    buildSubroutineBindings(*line_builders[1], used_stroke_props_const_);
+    BaseMark::setColorConvertSubroutines(*line_builders[0], stroke_color_);
   }
 
-  _ctx.clearMarkShaders(*this);
+  ctx_.clearMarkShaders(*this);
   if (do_fill) {
-    _ctx.buildMarkShaders(*this,
+    ctx_.buildMarkShaders(*this,
                           MarkGpuResourceSlot::kFill,
                           "PolyMark Stencil",
                           std::move(poly_stencil_builders));
-    _ctx.buildMarkShaders(*this,
+    ctx_.buildMarkShaders(*this,
                           MarkGpuResourceSlot::kFill,
                           "PolyMark Fill",
                           std::move(poly_cover_builders));
   }
   if (do_stroke) {
-    _ctx.buildMarkShaders(
+    ctx_.buildMarkShaders(
         *this, MarkGpuResourceSlot::kStroke, "PolyMark Stroke", std::move(line_builders));
   }
 
-  _shaderDirty = false;
+  shader_dirty_ = false;
 
   // set the props dirty to force a rebind with the new shader
   setPropsDirty();
 }
 
-void PolyMark::_buildPipelineDescriptors() {
+void PolyMark::buildPipelineDescriptors() {
   if (!pipeline_descriptors_[kStencil]) {
     CHECK(!pipeline_descriptors_[kCover]);
     CHECK(!pipeline_descriptors_[kOutline]);
@@ -460,368 +464,368 @@ void PolyMark::_buildPipelineDescriptors() {
   pipeline_descriptors_[kOutline]->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
 }
 
-void PolyMark::_buildPipelines(PerGpuData& perGpuData) {
-  perGpuData.destroyPipelines();
-  perGpuData.pipelines.resize(3);
+void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
+  per_gpu_data.destroyPipelines();
+  per_gpu_data.pipelines.resize(3);
 
-  CHECK(_dataPtr);
-  auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
-  CHECK(polyTable);
+  CHECK(data_);
+  auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
+  CHECK(poly_table);
 
-  if (perGpuData.fillPrimitiveAssemblies.size() &&
-      perGpuData.fillPrimitiveAssemblies[0]) {
-    CHECK(perGpuData.fillMaterials.size() && perGpuData.fillMaterials[0]);
+  if (per_gpu_data.fill_primitive_assemblies.size() &&
+      per_gpu_data.fill_primitive_assemblies[0]) {
+    CHECK(per_gpu_data.fill_materials.size() && per_gpu_data.fill_materials[0]);
 
     auto indvbo_polys =
-        polyTable->getIndirectDrawVertexBuffer_polys(perGpuData.getGpuId());
+        poly_table->getIndirectDrawVertexBuffer_polys(per_gpu_data.getGpuId());
     auto indvbo_bounds =
-        polyTable->getIndirectDrawVertexBuffer_bounds(perGpuData.getGpuId());
+        poly_table->getIndirectDrawVertexBuffer_bounds(per_gpu_data.getGpuId());
     CHECK(indvbo_polys && indvbo_bounds);
 
     //
     // stencil
     //
 
-    perGpuData.pipelines[kStencil] = perGpuData.getResourceManager().createPipeline(
+    per_gpu_data.pipelines[kStencil] = per_gpu_data.getResourceManager().createPipeline(
         "PolyMark Stencil",
         pipeline_descriptors_[kStencil].get(),
-        perGpuData.fillMaterials[kStencil].get(),
-        perGpuData.fillPrimitiveAssemblies[kStencil].get(),
+        per_gpu_data.fill_materials[kStencil].get(),
+        per_gpu_data.fill_primitive_assemblies[kStencil].get(),
         indvbo_polys);
 
     //
     // cover
     //
 
-    perGpuData.pipelines[kCover] = perGpuData.getResourceManager().createPipeline(
+    per_gpu_data.pipelines[kCover] = per_gpu_data.getResourceManager().createPipeline(
         "PolyMark Cover",
         pipeline_descriptors_[kCover].get(),
-        perGpuData.fillMaterials[kCover].get(),
-        perGpuData.fillPrimitiveAssemblies[kCover].get(),
+        per_gpu_data.fill_materials[kCover].get(),
+        per_gpu_data.fill_primitive_assemblies[kCover].get(),
         indvbo_bounds);
   }
 
-  if (perGpuData.strokePrimitiveAssemblies.size() &&
-      perGpuData.strokePrimitiveAssemblies[0]) {
-    CHECK(perGpuData.strokeMaterials.size() && perGpuData.strokeMaterials[0]);
+  if (per_gpu_data.stroke_primitive_assemblies.size() &&
+      per_gpu_data.stroke_primitive_assemblies[0]) {
+    CHECK(per_gpu_data.stroke_materials.size() && per_gpu_data.stroke_materials[0]);
 
     auto indvbo_lines =
-        polyTable->getIndirectDrawVertexBuffer_lines(perGpuData.getGpuId());
+        poly_table->getIndirectDrawVertexBuffer_lines(per_gpu_data.getGpuId());
     CHECK(indvbo_lines);
 
     //
     // outline
     //
 
-    perGpuData.pipelines[kOutline] = perGpuData.getResourceManager().createPipeline(
+    per_gpu_data.pipelines[kOutline] = per_gpu_data.getResourceManager().createPipeline(
         "PolyMark Outline",
         pipeline_descriptors_[kOutline].get(),
-        perGpuData.strokeMaterials[0].get(),
-        perGpuData.strokePrimitiveAssemblies[0].get(),
+        per_gpu_data.stroke_materials[0].get(),
+        per_gpu_data.stroke_primitive_assemblies[0].get(),
         indvbo_lines);
   }
 }
 
-void PolyMark::_buildSubroutineBindings(ShaderBuilder& builder,
-                                        const BaseRenderPropertyConstSet& props) {
-  for (auto prop : _propBufLocState.vboProps) {
+void PolyMark::buildSubroutineBindings(ShaderBuilder& builder,
+                                       const BaseRenderPropertyConstSet& props) {
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     if (props.find(prop) != props.end()) {
-      const auto& scale_ref_ptr = prop->getScaleReference();
-      if (scale_ref_ptr != nullptr) {
-        scale_ref_ptr->buildSubroutineBindings(builder, "_" + prop->getName());
+      const auto& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
+        scale_ref->buildSubroutineBindings(builder, "_" + prop->getName());
       }
     }
   }
 
-  for (auto prop : _propBufLocState.ssboProps) {
+  for (auto const* prop : prop_buf_loc_state_.ssbo_props) {
     if (props.find(prop) != props.end()) {
-      const auto& scale_ref_ptr = prop->getScaleReference();
-      if (scale_ref_ptr != nullptr) {
-        scale_ref_ptr->buildSubroutineBindings(builder, "_" + prop->getName());
+      const auto& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
+        scale_ref->buildSubroutineBindings(builder, "_" + prop->getName());
       }
     }
   }
 
-  for (auto prop : _propBufLocState.uniformProps) {
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
     if (props.find(prop) != props.end()) {
-      const auto& scale_ref_ptr = prop->getScaleReference();
-      if (scale_ref_ptr != nullptr) {
-        scale_ref_ptr->buildSubroutineBindings(builder, "_" + prop->getName());
+      const auto& scale_ref = prop->getScaleReference();
+      if (scale_ref != nullptr) {
+        scale_ref->buildSubroutineBindings(builder, "_" + prop->getName());
       }
     }
   }
 }
 
-void PolyMark::_buildAttrMap(const GpuId& gpuId,
-                             const BaseRenderPropertyConstSet& vboProps,
-                             GfxDriver::Material& activeMaterial,
-                             GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) {
-  int cnt = 0;
-  int vboSize = 0;
-  int itrSize = 0;
-  for (auto& itr : vboProps) {
-    if (!activeMaterial.hasVertexAttribute(itr->getName())) {
+void PolyMark::buildAttrMap(const GpuId& gpu_id,
+                            const BaseRenderPropertyConstSet& vbo_props,
+                            gfx::Material& active_material,
+                            gfx::VboLayoutAttrToShaderAttrMap& attr_map) {
+  int attr_count = 0;
+  int vbo_size = 0;
+  int prop_size = 0;
+  for (auto const* prop : vbo_props) {
+    if (!active_material.hasVertexAttribute(prop->getName())) {
       continue;
     }
 
-    cnt++;
-    itrSize = itr->size(gpuId);
-    if (cnt == 1) {
-      vboSize = itrSize;
+    attr_count++;
+    prop_size = prop->size(gpu_id);
+    if (attr_count == 1) {
+      vbo_size = prop_size;
     } else {
-      RUNTIME_EX_ASSERT(itrSize == vboSize,
+      RUNTIME_EX_ASSERT(prop_size == vbo_size,
                         "Invalid poly mark. The sizes of the vertex buffer attributes do "
                         "not match for gpuId " +
-                            std::to_string(gpuId) + ". " + std::to_string(vboSize) +
-                            "!=" + std::to_string(itrSize));
+                            std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
+                            "!=" + std::to_string(prop_size));
     }
 
-    itr->addToVboAttrMap(gpuId, attrMap);
+    prop->addToVboAttrMap(gpu_id, attr_map);
   }
 }
 
-void PolyMark::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.fillMaterials.empty());
-  gpuData.fillPrimitiveAssemblies.clear();
+void PolyMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+  CHECK(!gpu_data.fill_materials.empty());
+  gpu_data.fill_primitive_assemblies.clear();
   VboLayoutAttrToShaderAttrMap attr_map_stencil, attr_map_cover;
-  _buildAttrMap(gpuData.getGpuId(),
-                _propBufLocState.vboProps,
-                *gpuData.fillMaterials[kStencil],
-                attr_map_stencil);
-  _buildAttrMap(gpuData.getGpuId(),
-                _propBufLocState.vboProps,
-                *gpuData.fillMaterials[kCover],
-                attr_map_cover);
-  gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getResourceManager().createPrimitiveAssembly(
+  buildAttrMap(gpu_data.getGpuId(),
+               prop_buf_loc_state_.vbo_props,
+               *gpu_data.fill_materials[kStencil],
+               attr_map_stencil);
+  buildAttrMap(gpu_data.getGpuId(),
+               prop_buf_loc_state_.vbo_props,
+               *gpu_data.fill_materials[kCover],
+               attr_map_cover);
+  gpu_data.fill_primitive_assemblies.push_back(
+      gpu_data.getResourceManager().createPrimitiveAssembly(
           "PolyMark (Fill, Stencil)",
           gfx::PrimitiveTopology::kTriangleFan,
-          *gpuData.fillMaterials[kStencil],
+          *gpu_data.fill_materials[kStencil],
           attr_map_stencil,
           nullptr));
-  gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getResourceManager().createPrimitiveAssembly(
+  gpu_data.fill_primitive_assemblies.push_back(
+      gpu_data.getResourceManager().createPrimitiveAssembly(
           "PolyMark (Fill, Cover)",
           gfx::PrimitiveTopology::kTriangleFan,
-          *gpuData.fillMaterials[kCover],
+          *gpu_data.fill_materials[kCover],
           attr_map_cover,
           nullptr));
 }
 
-void PolyMark::_buildStrokePrimitiveAssemblies(PerGpuData& gpuData) {
-  CHECK(!gpuData.strokeMaterials.empty());
-  VboLayoutAttrToShaderAttrMap attrMap;
-  _buildAttrMap(gpuData.getGpuId(),
-                _propBufLocState.vboProps,
-                *gpuData.strokeMaterials[0],
-                attrMap);
-  gpuData.strokePrimitiveAssemblies.clear();
-  gpuData.strokePrimitiveAssemblies.push_back(
-      gpuData.getResourceManager().createPrimitiveAssembly(
+void PolyMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
+  CHECK(!gpu_data.stroke_materials.empty());
+  VboLayoutAttrToShaderAttrMap attr_map;
+  buildAttrMap(gpu_data.getGpuId(),
+               prop_buf_loc_state_.vbo_props,
+               *gpu_data.stroke_materials[0],
+               attr_map);
+  gpu_data.stroke_primitive_assemblies.clear();
+  gpu_data.stroke_primitive_assemblies.push_back(
+      gpu_data.getResourceManager().createPrimitiveAssembly(
           "PolyMark (Stroke)",
           gfx::PrimitiveTopology::kLineStripAdjacency,
-          *gpuData.strokeMaterials[0],
-          attrMap,
+          *gpu_data.stroke_materials[0],
+          attr_map,
           nullptr));
 }
 
-void PolyMark::_setUniformAttributes(PerGpuData& gpuData) {
+void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
   RENDER_LOG_SCOPE();
-  auto gpuId = gpuData.getGpuId();
-  CHECK(_dataPtr);
-  auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
-  CHECK(polyTable);
-  if (!gpuData.fillMaterials.empty()) {
-    auto& stencil_material = *gpuData.fillMaterials[kStencil];
+  auto gpu_id = gpu_data.getGpuId();
+  CHECK(data_);
+  auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
+  CHECK(poly_table);
+  if (!gpu_data.fill_materials.empty()) {
+    auto& stencil_material = *gpu_data.fill_materials[kStencil];
     stencil_material.clearResourceBindingCache();
-    _setUniformAttributes(stencil_material, _usedFillPropsConst, true);
+    setUniformAttributes(stencil_material, used_fill_props_const_, true);
 
-    auto& cover_material = *gpuData.fillMaterials[kCover];
+    auto& cover_material = *gpu_data.fill_materials[kCover];
     cover_material.clearResourceBindingCache();
-    _setUniformAttributes(cover_material, _usedFillPropsConst, false);
-    if (_propBufLocState.ssboProps.size()) {
+    setUniformAttributes(cover_material, used_fill_props_const_, false);
+    if (prop_buf_loc_state_.ssbo_props.size()) {
       // the same ssbo should be used for all ssbo
       // props, so only need to grab from first one
-      auto* ssbo = (*_propBufLocState.ssboProps.begin())
-                       ->getSsboPtr(gpuId)
+      auto* ssbo = (*prop_buf_loc_state_.ssbo_props.begin())
+                       ->getSsboPtr(gpu_id)
                        ->getShaderStorageBufferPtr();
       CHECK(ssbo);
 
       // Validate SSBO item counts
-      auto indvbo_bounds = polyTable->getIndirectDrawVertexBuffer_bounds(gpuId);
+      auto indvbo_bounds = poly_table->getIndirectDrawVertexBuffer_bounds(gpu_id);
       CHECK(indvbo_bounds);
       CHECK(ssbo->getLayoutManager().numItems() == indvbo_bounds->numItems());
 
       cover_material.bindShaderStorageBufferToBlock(getFillBlockName(), ssbo);
     }
   }
-  if (!gpuData.strokeMaterials.empty()) {
-    auto& strokeMaterial = *gpuData.strokeMaterials[0];
-    strokeMaterial.clearResourceBindingCache();
-    _setUniformAttributes(strokeMaterial, _usedStrokePropsConst, false);
+  if (!gpu_data.stroke_materials.empty()) {
+    auto& stroke_material = *gpu_data.stroke_materials[0];
+    stroke_material.clearResourceBindingCache();
+    setUniformAttributes(stroke_material, used_stroke_props_const_, false);
 
-    if (_propBufLocState.ssboProps.size()) {
+    if (prop_buf_loc_state_.ssbo_props.size()) {
       // the same SSBO should be used for all SSBO
       // props, so only need to grab from first one
-      auto* ssbo = (*_propBufLocState.ssboProps.begin())
-                       ->getSsboPtr(gpuId)
+      auto* ssbo = (*prop_buf_loc_state_.ssbo_props.begin())
+                       ->getSsboPtr(gpu_id)
                        ->getShaderStorageBufferPtr();
       CHECK(ssbo);
 
       // Validate SSBO item counts
-      auto indvbo_lines = polyTable->getIndirectDrawVertexBuffer_lines(gpuId);
+      auto indvbo_lines = poly_table->getIndirectDrawVertexBuffer_lines(gpu_id);
       CHECK(indvbo_lines);
       CHECK(ssbo->getLayoutManager().numItems() == indvbo_lines->numItems());
 
-      strokeMaterial.bindShaderStorageBufferToBlock(getStrokeBlockName(), ssbo);
-      strokeMaterial.setUniformAttribute("uSSBOIndexBase", static_cast<int32_t>(0));
+      stroke_material.bindShaderStorageBufferToBlock(getStrokeBlockName(), ssbo);
+      stroke_material.setUniformAttribute("uSSBOIndexBase", static_cast<int32_t>(0));
     }
   }
 }
 
-void PolyMark::_setUniformAttributes(GfxDriver::Material& activeMaterial,
-                                     const BaseRenderPropertyConstSet& props,
-                                     const bool is_stencil_pass) {
+void PolyMark::setUniformAttributes(gfx::Material& active_material,
+                                    const BaseRenderPropertyConstSet& props,
+                                    const bool is_stencil_pass) {
   RENDER_LOG_SCOPE();
 
   if (!is_stencil_pass) {
-    for (auto prop : _propBufLocState.vboProps) {
+    for (auto const* prop : prop_buf_loc_state_.vbo_props) {
       if (props.find(prop) != props.end() &&
-          activeMaterial.hasVertexAttribute(prop->getName())) {
-        const auto& scaleRefPtr = prop->getScaleReference();
-        if (scaleRefPtr != nullptr) {
+          active_material.hasVertexAttribute(prop->getName())) {
+        const auto& scale_ref = prop->getScaleReference();
+        if (scale_ref != nullptr) {
           RENDER_LOG() << "bind vbo property: " << prop->getName();
-          scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+          scale_ref->bindUniforms(active_material, "_" + prop->getName());
         }
       }
     }
 
-    for (auto prop : _propBufLocState.ssboProps) {
+    for (auto const* prop : prop_buf_loc_state_.ssbo_props) {
       if (props.find(prop) != props.end()) {
-        const auto& scaleRefPtr = prop->getScaleReference();
-        if (scaleRefPtr != nullptr) {
+        const auto& scale_ref = prop->getScaleReference();
+        if (scale_ref != nullptr) {
           RENDER_LOG() << "bind ssbo property: " << prop->getName();
-          scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+          scale_ref->bindUniforms(active_material, "_" + prop->getName());
         }
       }
     }
 
-    for (auto prop : _propBufLocState.uniformProps) {
+    for (auto const* prop : prop_buf_loc_state_.uniform_props) {
       if (props.find(prop) != props.end()) {
-        const auto& scaleRefPtr = prop->getScaleReference();
-        if (scaleRefPtr != nullptr) {
-          scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+        const auto& scale_ref = prop->getScaleReference();
+        if (scale_ref != nullptr) {
+          scale_ref->bindUniforms(active_material, "_" + prop->getName());
         }
 
-        prop->setUniformAttribute(activeMaterial, prop->getName());
+        prop->setUniformAttribute(active_material, prop->getName());
       }
     }
 
-    for (auto prop : _propBufLocState.decimalProps) {
+    for (auto const* prop : prop_buf_loc_state_.decimal_props) {
       if (props.find(prop) != props.end()) {
-        prop->setDecimalScaleUniformAttribute(activeMaterial);
+        prop->setDecimalScaleUniformAttribute(active_material);
       }
     }
 
-    BaseMark::_bindIDPropUniformAttributes(activeMaterial);
+    BaseMark::bindIDPropUniformAttributes(active_material);
   }
 
-  BaseMark::_setProjectionUniformAttributes(activeMaterial);
+  BaseMark::setProjectionUniformAttributes(active_material);
 
-  activeMaterial.setUniformAttribute("uViewProjMatrix",
-                                     _ctx.getViewProjMatrix().getDataArrayRef());
+  active_material.setUniformAttribute("uViewProjMatrix",
+                                      ctx_.getViewProjMatrix().getDataArrayRef());
   if (hasProjection()) {
-    activeMaterial.setViewportAttributes(0, 0, _ctx.getWidth(), _ctx.getHeight());
+    active_material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
   }
 }
 
-void PolyMark::_updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                                 const std::set<GpuId>& usedGpus,
-                                                 const std::set<GpuId>& unusedGpus) {
-  BaseRenderPropertySet props(_usedFillProps);
-  props.insert(_usedStrokeProps.begin(), _usedStrokeProps.end());
-  for (auto prop : props) {
-    prop->initGpuResources(ctx, usedGpus, unusedGpus);
+void PolyMark::updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                                const std::set<GpuId>& used_gpus,
+                                                const std::set<GpuId>& unused_gpus) {
+  BaseRenderPropertySet props(used_fill_props_);
+  props.insert(used_stroke_props_.begin(), used_stroke_props_.end());
+  for (auto const& prop : props) {
+    prop->initGpuResources(ctx, used_gpus, unused_gpus);
   }
 }
 
-bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
-                    const PerGpuData& markGpuData,
-                    GfxDriver::Framebuffer& framebuffer) {
-  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
+bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
+                    const PerGpuData& mark_gpu_data,
+                    gfx::Framebuffer& framebuffer) {
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   // NOTE: shader should have been updated before calling this
-  CHECK(_dataPtr);
-  auto polyTable = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(_dataPtr);
-  CHECK(polyTable);
+  CHECK(data_);
+  auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
+  CHECK(poly_table);
 
   // TODO(scb): clear attachment in beginRenderPass
-  deviceContext.clearDepthAttachmentToZero();
+  device_ctx.clearDepthAttachmentToZero();
 
-  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
+  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& cmd_list = root_gpu_data.getCommandList();
 
-  if (!markGpuData.fillMaterials.empty()) {
-    CHECK(!markGpuData.fillPrimitiveAssemblies.empty());
-    auto const gpuId = deviceContext.getGpuId();
-    auto const* vbo = markGpuData.fillPrimitiveAssemblies[0]->getVertexBuffer();
+  if (!mark_gpu_data.fill_materials.empty()) {
+    CHECK(!mark_gpu_data.fill_primitive_assemblies.empty());
+    auto const gpu_id = device_ctx.getGpuId();
+    auto const* vbo = mark_gpu_data.fill_primitive_assemblies[0]->getVertexBuffer();
     CHECK(vbo);
-    auto const* indvbo_polys = polyTable->getIndirectDrawVertexBuffer_polys(gpuId);
+    auto const* indvbo_polys = poly_table->getIndirectDrawVertexBuffer_polys(gpu_id);
     CHECK(indvbo_polys);
-    auto const* indvbo_bounds = polyTable->getIndirectDrawVertexBuffer_bounds(gpuId);
+    auto const* indvbo_bounds = poly_table->getIndirectDrawVertexBuffer_bounds(gpu_id);
     CHECK(indvbo_bounds);
 
-    auto const& rowsAndPolysPerRenderGroup =
-        polyTable->getRowsAndPolysPerRenderGroup(gpuId);
+    auto const& rows_and_polys_per_render_group =
+        poly_table->getRowsAndPolysPerRenderGroup(gpu_id);
 
-    auto const numPolys = indvbo_bounds->numItems();
+    auto const num_polys = indvbo_bounds->numItems();
     // TODO(scb) use push constant [BE-5366]
-    markGpuData.fillMaterials[kCover]->setUniformAttribute(
-        "totalNumPolys", static_cast<uint32_t>(numPolys));
+    mark_gpu_data.fill_materials[kCover]->setUniformAttribute(
+        "totalNumPolys", static_cast<uint32_t>(num_polys));
 
     auto& render_pass =
         root_gpu_data.getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll);
 
     // TODO(scb): clear attachment in beginRenderPass
-    deviceContext.clearStencilAttachmentToZero();
+    device_ctx.clearStencilAttachmentToZero();
 
     // do we have any render groups?
-    if (rowsAndPolysPerRenderGroup.size()) {
+    if (rows_and_polys_per_render_group.size()) {
       //
       // stencil-then-cover each render group in turn
       //
 
-      int polyFanStart = 0, boundsStart = 0;
-      for (auto const& rp : rowsAndPolysPerRenderGroup) {
+      int poly_fan_start = 0, bounds_start = 0;
+      for (auto const& rp : rows_and_polys_per_render_group) {
         // how many polys and bounds in this group
-        int numBounds = rp.second.first;
-        int numPolyFans = rp.second.second;
-        CHECK_GE(numBounds, 1);
-        CHECK_GE(numPolyFans, 1);
+        int num_bounds = rp.second.first;
+        int num_poly_fans = rp.second.second;
+        CHECK_GE(num_bounds, 1);
+        CHECK_GE(num_poly_fans, 1);
 
         // set SSBO index base
-        if (_propBufLocState.ssboProps.size()) {
+        if (prop_buf_loc_state_.ssbo_props.size()) {
           // TODO(scb) use push constant [BE-5366]
-          markGpuData.fillMaterials[kCover]->setUniformAttribute(
-              "uSSBOIndexBase", static_cast<int32_t>(boundsStart));
+          mark_gpu_data.fill_materials[kCover]->setUniformAttribute(
+              "uSSBOIndexBase", static_cast<int32_t>(bounds_start));
         }
 
         cmd_list.beginRenderPass(render_pass, framebuffer, false)
-            .drawIndirect(*markGpuData.pipelines[kStencil],
+            .drawIndirect(*mark_gpu_data.pipelines[kStencil],
                           *vbo,
                           *indvbo_polys,
-                          numPolyFans,
-                          polyFanStart)
+                          num_poly_fans,
+                          poly_fan_start)
             .nextSubpass()
-            .drawIndirect(*markGpuData.pipelines[kCover],
+            .drawIndirect(*mark_gpu_data.pipelines[kCover],
                           *vbo,
                           *indvbo_bounds,
-                          numBounds,
-                          boundsStart)
+                          num_bounds,
+                          bounds_start)
             .endRenderPass()
             .flush();
 
-        polyFanStart += numPolyFans;
-        boundsStart += numBounds;
+        poly_fan_start += num_poly_fans;
+        bounds_start += num_bounds;
       }
     } else {
       //
@@ -829,12 +833,12 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
       // Render all the polys and bounds in one pass this may result in overlap artifacts
       //
       cmd_list.beginRenderPass(render_pass, framebuffer, false)
-          .drawIndirect(*markGpuData.pipelines[kStencil],
+          .drawIndirect(*mark_gpu_data.pipelines[kStencil],
                         *vbo,
                         *indvbo_polys,
                         indvbo_polys->numItems())
           .nextSubpass()
-          .drawIndirect(*markGpuData.pipelines[kCover],
+          .drawIndirect(*mark_gpu_data.pipelines[kCover],
                         *vbo,
                         *indvbo_bounds,
                         indvbo_bounds->numItems())
@@ -845,27 +849,27 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 
   // now draw outlines
 
-  if (!markGpuData.strokeMaterials.empty()) {
+  if (!mark_gpu_data.stroke_materials.empty()) {
     // reset the ubo to null and re-grab if there are stroke-related props in it
-    CHECK(!markGpuData.strokePrimitiveAssemblies.empty());
+    CHECK(!mark_gpu_data.stroke_primitive_assemblies.empty());
 
-    auto const gpuId = deviceContext.getGpuId();
-    auto* vbo = markGpuData.strokePrimitiveAssemblies[0]->getVertexBuffer();
+    auto const gpu_id = device_ctx.getGpuId();
+    auto* vbo = mark_gpu_data.stroke_primitive_assemblies[0]->getVertexBuffer();
     CHECK(vbo);
-    auto* indvbo_lines = polyTable->getIndirectDrawVertexBuffer_lines(gpuId);
+    auto* indvbo_lines = poly_table->getIndirectDrawVertexBuffer_lines(gpu_id);
     CHECK(indvbo_lines);
 
     // TODO(scb) use push constant [BE-5366]
-    auto const numItems = indvbo_lines->numItems();
-    markGpuData.strokeMaterials[0]->setUniformAttribute<int>("totalNumItems",
-                                                             static_cast<int>(numItems));
+    auto const num_items = indvbo_lines->numItems();
+    mark_gpu_data.stroke_materials[0]->setUniformAttribute<int>(
+        "totalNumItems", static_cast<int>(num_items));
 
     cmd_list
         .beginRenderPass(
             root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
             framebuffer,
             false)
-        .drawIndirect(*markGpuData.pipelines[kOutline], *vbo, *indvbo_lines, numItems)
+        .drawIndirect(*mark_gpu_data.pipelines[kOutline], *vbo, *indvbo_lines, num_items)
         .endRenderPass()
         .flush();
   }
@@ -874,7 +878,7 @@ bool PolyMark::draw(const GfxDriver::DeviceContext& deviceContext,
 }
 
 PolyMark::operator std::string() const {
-  return "PolyMark " + std::string(_ctx.getRenderSession());
+  return "PolyMark " + std::string(ctx_.getRenderSession());
 }
 
 }  // namespace QueryRenderer

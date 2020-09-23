@@ -1,10 +1,8 @@
-#ifndef QUERYRENDERER_MARKS_PROJECTIONPOLICY_H_
-#define QUERYRENDERER_MARKS_PROJECTIONPOLICY_H_
+#pragma once
 
-#include "../Projections/Projection.h"
-#include "BaseMark.h"
-
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/Projections/Projection.h"
 
 namespace QueryRenderer {
 class MarkProjectionShaderPolicy : public ProjectionShaderPolicy {
@@ -21,16 +19,13 @@ class MarkProjectionShaderPolicy : public ProjectionShaderPolicy {
     return prop_name_lookup.find(prop_name) != prop_name_lookup.end();
   }
 
-  void updateShader(::GfxDriver::ShaderManager::Builder& builder,
-                    const ProjectionShaderShPtr& xProjectionShaderSrcPtr,
-                    const ProjectionShaderShPtr& yProjectionShaderSrcPtr) const final;
+  void updateShader(gfx::ShaderManager::Builder& builder,
+                    const ProjectionShaderShPtr& x_projection_shader_src,
+                    const ProjectionShaderShPtr& y_projection_shader_src) const final;
 
  private:
   // stores the properties from the mark that are projection-enabled
   BaseMark::PropMap proj_props_;
-  static constexpr char DeclFuncNameStr[] = "projectx";
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_PROJECTIONPOLICY_H_

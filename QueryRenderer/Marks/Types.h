@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_MARKS_TYPES_H_
-#define QUERYRENDERER_MARKS_TYPES_H_
+#pragma once
 
 #include <memory>
 
@@ -11,5 +10,3 @@ using BaseMarkUqPtr = std::unique_ptr<BaseMark>;
 class BaseRenderProperty;
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_TYPES_H_

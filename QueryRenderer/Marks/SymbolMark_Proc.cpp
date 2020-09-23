@@ -20,53 +20,54 @@ using namespace gl;
 
 namespace QueryRenderer {
 
-using ::GfxDriver::ShaderManager;
-using ::GfxDriver::ShaderStage;
-using ::GfxDriver::VboLayoutAttrToShaderAttrMap;
-using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
+using ::gfx::ShaderManager;
+using ::gfx::ShaderStage;
+using ::gfx::VboLayoutAttrToShaderAttrMap;
+using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 namespace {
 
 // This determines if the shape is constant or scale mapped
-bool isEnumExplicitlyDefined(const EnumRenderProperty& enumProp, int gpuId = -1) {
-  if (gpuId >= 0) {
-    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr(gpuId) &&
-           !enumProp.hasSsboPtr(gpuId);
+bool isEnumExplicitlyDefined(const EnumRenderProperty& enum_prop, int gpu_id = -1) {
+  if (gpu_id >= 0) {
+    return !enum_prop.usesScaleConfig() && !enum_prop.hasVboPtr(gpu_id) &&
+           !enum_prop.hasSsboPtr(gpu_id);
   } else {
-    return !enumProp.usesScaleConfig() && !enumProp.hasVboPtr() && !enumProp.hasSsboPtr();
+    return !enum_prop.usesScaleConfig() && !enum_prop.hasVboPtr() &&
+           !enum_prop.hasSsboPtr();
   }
 }
 
 SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(
-    const rapidjson::Pointer& xJsonPath,
-    const rapidjson::Pointer& x2JsonPath,
-    const rapidjson::Pointer& xcJsonPath,
-    const rapidjson::Pointer& yJsonPath,
-    const rapidjson::Pointer& y2JsonPath,
-    const rapidjson::Pointer& ycJsonPath) {
-  SymbolMark_Proc::CoordinateType x(SymbolMark_Proc::CoordinateType::PRIMARY),
-      y(SymbolMark_Proc::CoordinateType::PRIMARY);
-  SymbolMark_Proc::DimensionType width(SymbolMark_Proc::DimensionType::VALUE),
-      height(SymbolMark_Proc::DimensionType::VALUE);
+    const rapidjson::Pointer& x_json_path,
+    const rapidjson::Pointer& x2_json_path,
+    const rapidjson::Pointer& xc_json_path,
+    const rapidjson::Pointer& y_json_path,
+    const rapidjson::Pointer& y2_json_path,
+    const rapidjson::Pointer& yc_json_path) {
+  SymbolMark_Proc::CoordinateType x(SymbolMark_Proc::CoordinateType::kPrimary),
+      y(SymbolMark_Proc::CoordinateType::kPrimary);
+  SymbolMark_Proc::DimensionType width(SymbolMark_Proc::DimensionType::kValue),
+      height(SymbolMark_Proc::DimensionType::kValue);
 
-  if (!RapidJSONUtils::isValidPath(xJsonPath)) {
-    if (RapidJSONUtils::isValidPath(x2JsonPath)) {
-      x = SymbolMark_Proc::CoordinateType::SECONDARY;
-    } else if (RapidJSONUtils::isValidPath(xcJsonPath)) {
-      x = SymbolMark_Proc::CoordinateType::CENTER;
+  if (!RapidJSONUtils::isValidPath(x_json_path)) {
+    if (RapidJSONUtils::isValidPath(x2_json_path)) {
+      x = SymbolMark_Proc::CoordinateType::kSecondary;
+    } else if (RapidJSONUtils::isValidPath(xc_json_path)) {
+      x = SymbolMark_Proc::CoordinateType::kCenter;
     }
-  } else if (RapidJSONUtils::isValidPath(x2JsonPath)) {
-    width = SymbolMark_Proc::DimensionType::COORDS;
+  } else if (RapidJSONUtils::isValidPath(x2_json_path)) {
+    width = SymbolMark_Proc::DimensionType::kCoords;
   }
 
-  if (!RapidJSONUtils::isValidPath(yJsonPath)) {
-    if (RapidJSONUtils::isValidPath(y2JsonPath)) {
-      y = SymbolMark_Proc::CoordinateType::SECONDARY;
-    } else if (RapidJSONUtils::isValidPath(ycJsonPath)) {
-      y = SymbolMark_Proc::CoordinateType::CENTER;
+  if (!RapidJSONUtils::isValidPath(y_json_path)) {
+    if (RapidJSONUtils::isValidPath(y2_json_path)) {
+      y = SymbolMark_Proc::CoordinateType::kSecondary;
+    } else if (RapidJSONUtils::isValidPath(yc_json_path)) {
+      y = SymbolMark_Proc::CoordinateType::kCenter;
     }
-  } else if (RapidJSONUtils::isValidPath(y2JsonPath)) {
-    height = SymbolMark_Proc::DimensionType::COORDS;
+  } else if (RapidJSONUtils::isValidPath(y2_json_path)) {
+    height = SymbolMark_Proc::DimensionType::kCoords;
   }
 
   return {x, y, width, height};
@@ -78,11 +79,11 @@ const RenderProperty<float>* getPropFromCoordType(
     const RenderProperty<float>& secondary,
     const RenderProperty<float>& center) {
   switch (coord_type) {
-    case SymbolMark_Proc::CoordinateType::PRIMARY:
+    case SymbolMark_Proc::CoordinateType::kPrimary:
       return &primary;
-    case SymbolMark_Proc::CoordinateType::SECONDARY:
+    case SymbolMark_Proc::CoordinateType::kSecondary:
       return &secondary;
-    case SymbolMark_Proc::CoordinateType::CENTER:
+    case SymbolMark_Proc::CoordinateType::kCenter:
       return &center;
   }
   CHECK(false);
@@ -91,8 +92,8 @@ const RenderProperty<float>* getPropFromCoordType(
 }  // namespace
 
 SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::SYMBOLS, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
-    , _shape(this,
+    : BaseMark(GeomType::kSymbols, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
+    , shape_(this,
              "shape",
              QueryDataType::SYMBOL_SHAPE_ENUM,
              ctx,
@@ -100,99 +101,99 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
              true,
              false,
              convertStringToSymbolShapeEnum)
-    , _x2(this, "x2", ctx)
-    , _xc(this, "xc", ctx)
-    , _y2(this, "y2", ctx)
-    , _yc(this, "yc", ctx)
-    , _width(this, "width", ctx)
-    , _height(this, "height", ctx)
-    , _angle(this, "angle", ctx)
-    , _angleUnit(this,
-                 "angleUnit",
-                 QueryDataType::ANGLE_UNIT_ENUM,
-                 ctx,
-                 false,
-                 true,
-                 false,
-                 convertStringToAngleUnitEnum)
-    , _fillColor(this, "fillColor", ctx)
-    , _fillOpacity(this, "fillOpacity", ctx)
-    , _strokeColor(this, "strokeColor", ctx, true, false)
-    , _strokeWidth(this, "strokeWidth", ctx)
-    , _strokeOpacity(this, "strokeOpacity", ctx)
+    , x2_(this, "x2", ctx)
+    , xc_(this, "xc", ctx)
+    , y2_(this, "y2", ctx)
+    , yc_(this, "yc", ctx)
+    , width_(this, "width", ctx)
+    , height_(this, "height", ctx)
+    , angle_(this, "angle", ctx)
+    , angle_unit_(this,
+                  "angleUnit",
+                  QueryDataType::ANGLE_UNIT_ENUM,
+                  ctx,
+                  false,
+                  true,
+                  false,
+                  convertStringToAngleUnitEnum)
+    , fill_color_(this, "fillColor", ctx)
+    , fill_opacity_(this, "fillOpacity", ctx)
+    , stroke_color_(this, "strokeColor", ctx, true, false)
+    , stroke_width_(this, "strokeWidth", ctx)
+    , stroke_opacity_(this, "strokeOpacity", ctx)
     ,
 
-    _posDimTypes({CoordinateType::PRIMARY,
-                  CoordinateType::PRIMARY,
-                  DimensionType::VALUE,
-                  DimensionType::VALUE}) {
-  _initPropertiesFromJSONObj(obj_loc, true, true);
-  _initTransformsFromJSONObj(obj_loc, getCoordProps());
-  _initGpuResources(_ctx, true);
-  _jsonPath = obj_loc.getPathRef();
-  _updateShader();
+    pos_dim_types_({CoordinateType::kPrimary,
+                    CoordinateType::kPrimary,
+                    DimensionType::kValue,
+                    DimensionType::kValue}) {
+  initPropertiesFromJSONObj(obj_loc, true, true);
+  initTransformsFromJSONObj(obj_loc, getCoordProps());
+  initGpuResources(ctx_, true);
+  json_path_ = obj_loc.getPathRef();
+  updateShader();
 }
 
 SymbolMark_Proc::~SymbolMark_Proc() {}
 
-BaseRenderPropertyConstSet SymbolMark_Proc::_getUsedProps() const {
-  return _usedPropsConst;
+BaseRenderPropertyConstSet SymbolMark_Proc::getUsedProps() const {
+  return used_props_const_;
 }
 
-void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                                 const bool dataChanged,
-                                                 const bool init) {
-  const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
+void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                                const bool data_changed,
+                                                const bool init) {
+  auto const prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(prop_loc.isValid(),
                     RapidJSONUtils::createJsonParseError(
                         obj_loc, "Mark objects must have a \"properties\" property."));
 
-  const auto prevPath = _propertiesJsonPath;
-  _propertiesJsonPath = obj_loc.getPathRef();
-  if (!_ctx.isJSONCacheUpToDate(prevPath, prop_loc) || dataChanged || init) {
+  auto const prev_path = properties_json_path_;
+  properties_json_path_ = obj_loc.getPathRef();
+  if (!ctx_.isJSONCacheUpToDate(prev_path, prop_loc) || data_changed || init) {
     RUNTIME_EX_ASSERT(prop_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
 
-    const auto objNumCheck = BaseMark::validateNumPropFunc(*this);
-    const auto objColorCheck = BaseMark::validateColorPropFunc(*this);
-    const auto objEnumCheck = BaseMark::validateEnumPropFunc(*this);
-    const auto initPropFunc = [&](const JSONLocation& prop_loc,
-                                  BaseRenderProperty* prop,
-                                  ValidateFunc validateTypeFunc = nullptr,
-                                  JSONParseCBFunc postUpdateFunc = nullptr,
-                                  JSONParseCBFunc postDataUpdateFunc = nullptr,
-                                  JSONParseCBFunc postUpToDateFunc = nullptr,
-                                  JSONParseCBFunc postEmptyFunc =
-                                      nullptr) -> JSONLocation {
-      return BaseMark::initPropFromJSONObj(&_ctx,
-                                           _dataPtr,
-                                           dataChanged,
+    auto const obj_num_check = BaseMark::validateNumPropFunc(*this);
+    auto const obj_color_check = BaseMark::validateColorPropFunc(*this);
+    auto const obj_enum_check = BaseMark::validateEnumPropFunc(*this);
+    auto const init_prop_func = [&](const JSONLocation& prop_loc,
+                                    BaseRenderProperty* prop,
+                                    ValidateFunc validate_type_func = nullptr,
+                                    JSONParseCBFunc post_update_func = nullptr,
+                                    JSONParseCBFunc post_data_update_func = nullptr,
+                                    JSONParseCBFunc post_up_to_date_func = nullptr,
+                                    JSONParseCBFunc post_empty_func =
+                                        nullptr) -> JSONLocation {
+      return BaseMark::initPropFromJSONObj(&ctx_,
+                                           data_,
+                                           data_changed,
                                            prop_loc,
                                            prop,
-                                           _propertiesJsonPath,
-                                           validateTypeFunc,
-                                           postUpdateFunc,
-                                           postDataUpdateFunc,
-                                           postUpToDateFunc,
-                                           postEmptyFunc);
+                                           properties_json_path_,
+                                           validate_type_func,
+                                           post_update_func,
+                                           post_data_update_func,
+                                           post_up_to_date_func,
+                                           post_empty_func);
     };
 
-    const auto preIsStaticShape = isEnumExplicitlyDefined(_shape);
-    auto preShape = static_cast<int>(SymbolShapeType::CIRCLE);
-    if (preIsStaticShape) {
-      preShape = _shape.getUniformValue();
+    auto const pre_is_static_shape = isEnumExplicitlyDefined(shape_);
+    auto pre_shape = static_cast<int>(SymbolShapeType::kCircle);
+    if (pre_is_static_shape) {
+      pre_shape = shape_.getUniformValue();
     }
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_shape,
-        [](const std::string& propName, const JSONLocation& shape_loc) {
+        &shape_,
+        [](const std::string& prop_name, const JSONLocation& shape_loc) {
           RUNTIME_EX_ASSERT(shape_loc.isObject() || shape_loc.isInt() ||
                                 shape_loc.isUint64() || shape_loc.isString(),
                             RapidJSONUtils::createJsonParseError(
                                 shape_loc,
-                                "\"" + propName +
+                                "\"" + prop_name +
                                     "\" symbol mark property must be a "
                                     "scale/data references or an enum "
                                     "value (i.e. an int or a string)"));
@@ -202,319 +203,325 @@ void SymbolMark_Proc::_initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         [this](const JSONLocation&) {
           // set default shape to "square"
-          _shape.initializeValue(static_cast<int>(SymbolShapeType::SQUARE));
+          shape_.initializeValue(static_cast<int>(SymbolShapeType::kSquare));
         });
 
-    const auto isCurrStaticShape = isEnumExplicitlyDefined(_shape);
-    if (preIsStaticShape != isCurrStaticShape) {
+    auto const is_curr_static_shape = isEnumExplicitlyDefined(shape_);
+    if (pre_is_static_shape != is_curr_static_shape) {
       setShaderDirty();
-    } else if (isCurrStaticShape) {
-      const auto currShape = _shape.getUniformValue();
-      const auto circleVal = static_cast<int>(SymbolShapeType::CIRCLE);
-      if (currShape != preShape && (currShape == circleVal || preShape == circleVal)) {
+    } else if (is_curr_static_shape) {
+      auto const curr_shape = shape_.getUniformValue();
+      auto const circle_val = static_cast<int>(SymbolShapeType::kCircle);
+      if (curr_shape != pre_shape &&
+          (curr_shape == circle_val || pre_shape == circle_val)) {
         setShaderDirty();
       }
     }
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_x,
-        objNumCheck,
+        &x_,
+        obj_num_check,
         [&](const JSONLocation&) {
-          initPropFunc(prop_loc, &_x2, objNumCheck, nullptr, nullptr, nullptr, nullptr);
-          _xc.clear();
+          init_prop_func(
+              prop_loc, &x2_, obj_num_check, nullptr, nullptr, nullptr, nullptr);
+          xc_.clear();
         },
         nullptr,
         nullptr,
         [&](const JSONLocation&) {
-          initPropFunc(
+          init_prop_func(
               prop_loc,
-              &_x2,
-              objNumCheck,
-              [&](const JSONLocation&) { _xc.clear(); },
+              &x2_,
+              obj_num_check,
+              [&](const JSONLocation&) { xc_.clear(); },
               nullptr,
               nullptr,
               [&](const JSONLocation&) {
-                initPropFunc(prop_loc,
-                             &_xc,
-                             objNumCheck,
-                             nullptr,
-                             nullptr,
-                             nullptr,
-                             [this, &prop_loc](const JSONLocation&) {
-                               THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                                   prop_loc,
-                                   "An \"" + _x.getName() + "\", \"" + _x2.getName() +
-                                       "\", or \"" + _xc.getName() +
-                                       "\" mark property must exist for symbol marks."));
-                             });
+                init_prop_func(
+                    prop_loc,
+                    &xc_,
+                    obj_num_check,
+                    nullptr,
+                    nullptr,
+                    nullptr,
+                    [this, &prop_loc](const JSONLocation&) {
+                      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                          prop_loc,
+                          "An \"" + x_.getName() + "\", \"" + x2_.getName() +
+                              "\", or \"" + xc_.getName() +
+                              "\" mark property must exist for symbol marks."));
+                    });
               });
         });
 
-    initPropFunc(
+    init_prop_func(
         prop_loc,
-        &_y,
-        objNumCheck,
+        &y_,
+        obj_num_check,
         [&](const JSONLocation&) {
-          initPropFunc(prop_loc, &_y2, objNumCheck, nullptr, nullptr, nullptr, nullptr);
-          _yc.clear();
+          init_prop_func(
+              prop_loc, &y2_, obj_num_check, nullptr, nullptr, nullptr, nullptr);
+          yc_.clear();
         },
         nullptr,
         nullptr,
         [&](const JSONLocation&) {
-          initPropFunc(
+          init_prop_func(
               prop_loc,
-              &_y2,
-              objNumCheck,
-              [&](const JSONLocation&) { _yc.clear(); },
+              &y2_,
+              obj_num_check,
+              [&](const JSONLocation&) { yc_.clear(); },
               nullptr,
               nullptr,
               [&](const JSONLocation&) {
-                initPropFunc(prop_loc,
-                             &_yc,
-                             objNumCheck,
-                             nullptr,
-                             nullptr,
-                             nullptr,
-                             [this, &prop_loc](const JSONLocation&) {
-                               THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                                   prop_loc,
-                                   "An \"" + _y.getName() + "\", \"" + _y2.getName() +
-                                       "\", or \"" + _yc.getName() +
-                                       "\" mark property must exist for symbol marks."));
-                             });
+                init_prop_func(
+                    prop_loc,
+                    &yc_,
+                    obj_num_check,
+                    nullptr,
+                    nullptr,
+                    nullptr,
+                    [this, &prop_loc](const JSONLocation&) {
+                      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+                          prop_loc,
+                          "An \"" + y_.getName() + "\", \"" + y2_.getName() +
+                              "\", or \"" + yc_.getName() +
+                              "\" mark property must exist for symbol marks."));
+                    });
               });
         });
 
-    if (!RapidJSONUtils::isValidPath(_x.getJsonPath()) ||
-        !RapidJSONUtils::isValidPath(_x2.getJsonPath())) {
-      initPropFunc(
+    if (!RapidJSONUtils::isValidPath(x_.getJsonPath()) ||
+        !RapidJSONUtils::isValidPath(x2_.getJsonPath())) {
+      init_prop_func(
           prop_loc,
-          &_width,
-          objNumCheck,
+          &width_,
+          obj_num_check,
           nullptr,
           nullptr,
           nullptr,
           [this, &prop_loc](const JSONLocation&) {
             THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                 prop_loc,
-                "A \"" + _width.getName() +
+                "A \"" + width_.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
-                    _x.getName() + "\" or \"" + _x2.getName() + "\" aren't defined."));
+                    x_.getName() + "\" or \"" + x2_.getName() + "\" aren't defined."));
           });
     } else {
-      _width.clear();
+      width_.clear();
     }
 
-    if (!RapidJSONUtils::isValidPath(_y.getJsonPath()) ||
-        !RapidJSONUtils::isValidPath(_y2.getJsonPath())) {
-      initPropFunc(
+    if (!RapidJSONUtils::isValidPath(y_.getJsonPath()) ||
+        !RapidJSONUtils::isValidPath(y2_.getJsonPath())) {
+      init_prop_func(
           prop_loc,
-          &_height,
-          objNumCheck,
+          &height_,
+          obj_num_check,
           nullptr,
           nullptr,
           nullptr,
           [this, &prop_loc](const JSONLocation&) {
             THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                 prop_loc,
-                "A \"" + _height.getName() +
+                "A \"" + height_.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
-                    _y.getName() + "\" or \"" + _y2.getName() + "\" aren't defined."));
+                    y_.getName() + "\" or \"" + y2_.getName() + "\" aren't defined."));
           });
     } else {
-      _height.clear();
+      height_.clear();
     }
 
-    bool prevIsAngleEnabled = _doAngle();
-    initPropFunc(prop_loc,
-                 &_angle,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _angle.initializeValue(0.0f); });
+    bool prev_is_angle_enabled = doAngle();
+    init_prop_func(prop_loc,
+                   &angle_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { angle_.initializeValue(0.0f); });
 
-    bool doAngle = _doAngle();
-    if (doAngle != prevIsAngleEnabled) {
+    bool do_angle = doAngle();
+    if (do_angle != prev_is_angle_enabled) {
       setShaderDirty();
     }
 
-    if (doAngle) {
-      initPropFunc(prop_loc,
-                   &_angleUnit,
-                   objEnumCheck,
+    if (do_angle) {
+      init_prop_func(prop_loc,
+                     &angle_unit_,
+                     obj_enum_check,
+                     nullptr,
+                     nullptr,
+                     nullptr,
+                     [this](const JSONLocation&) {
+                       angle_unit_.initializeValue(static_cast<int>(AngleUnit::kDegrees));
+                     });
+    }
+    auto pos_dim_types = getPosAndDimensionTypes(x_.getJsonPath(),
+                                                 x2_.getJsonPath(),
+                                                 xc_.getJsonPath(),
+                                                 y_.getJsonPath(),
+                                                 y2_.getJsonPath(),
+                                                 yc_.getJsonPath());
+
+    if (pos_dim_types != pos_dim_types_) {
+      pos_dim_types_ = pos_dim_types;
+      setShaderDirty();
+    }
+
+    const bool prev_is_fill_enabled = doFill();
+    const bool prev_is_stroke_enabled = doStroke();
+
+    auto const prev_fill_color_type = fill_color_.getColorType();
+    init_prop_func(prop_loc,
+                   &fill_color_,
+                   obj_color_check,
                    nullptr,
                    nullptr,
                    nullptr,
                    [this](const JSONLocation&) {
-                     _angleUnit.initializeValue(static_cast<int>(AngleUnit::kDegrees));
+                     fill_color_.initializeValue(gfx::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
                    });
-    }
-    auto posDimTypes = getPosAndDimensionTypes(_x.getJsonPath(),
-                                               _x2.getJsonPath(),
-                                               _xc.getJsonPath(),
-                                               _y.getJsonPath(),
-                                               _y2.getJsonPath(),
-                                               _yc.getJsonPath());
 
-    if (posDimTypes != _posDimTypes) {
-      _posDimTypes = posDimTypes;
-      setShaderDirty();
-    }
+    init_prop_func(prop_loc,
+                   &opacity_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { opacity_.initializeValue(1.0f); });
 
-    const bool prevIsFillEnabled = _doFill();
-    const bool prevIsStrokeEnabled = _doStroke();
-
-    const auto prevFillColorType = _fillColor.getColorType();
-    initPropFunc(
-        prop_loc,
-        &_fillColor,
-        objColorCheck,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this](const JSONLocation&) {
-          _fillColor.initializeValue(::GfxDriver::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
-        });
-
-    initPropFunc(prop_loc,
-                 &_opacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _opacity.initializeValue(1.0f); });
-
-    initPropFunc(prop_loc,
-                 &_fillOpacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _fillOpacity.initializeValue(1.0f); });
+    init_prop_func(prop_loc,
+                   &fill_opacity_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { fill_opacity_.initializeValue(1.0f); });
 
     // validate the opacities with accumulation rendering
     // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
     // is activated on the fillColor
     // TODO(croot): use opacity as a weight when accumulating
     // TODO(scb): Boilerplate to move into scale builder validation
-    const auto& fillColorScale = _fillColor.getScaleReference();
+    auto const& fill_color_scale = fill_color_.getScaleReference();
     RUNTIME_EX_ASSERT(
-        !fillColorScale ||
-            fillColorScale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!_opacity.isDataDriven() && _opacity.getUniformValue() >= 1.0f &&
-             !_fillOpacity.isDataDriven() && _fillOpacity.getUniformValue() >= 1.0f),
+        !fill_color_scale ||
+            fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
+            (!opacity_.isDataDriven() && opacity_.getUniformValue() >= 1.0f &&
+             !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(
             prop_loc,
-            "Color property \"" + _fillColor.getName() +
-                "\" is referencing an accumulator scale. The \"" + _opacity.getName() +
-                "\" and \"" + _fillOpacity.getName() +
+            "Color property \"" + fill_color_.getName() +
+                "\" is referencing an accumulator scale. The \"" + opacity_.getName() +
+                "\" and \"" + fill_opacity_.getName() +
                 "\" properties need to be explicitly set to 1 (without a scale "
                 "reference) or removed "
                 "from the vega. Opacities < 1 are currently unsupported with "
                 "accumulation rendering."));
 
-    const auto isFillEnabled = _doFill();
-    if (isFillEnabled != prevIsFillEnabled ||
-        (isFillEnabled && _fillColor.getColorType() != prevFillColorType)) {
+    auto const is_fill_enabled = doFill();
+    if (is_fill_enabled != prev_is_fill_enabled ||
+        (is_fill_enabled && fill_color_.getColorType() != prev_fill_color_type)) {
       setShaderDirty();
     }
 
-    const auto prevStrokeColorType = _strokeColor.getColorType();
-    initPropFunc(
+    auto const prev_stroke_color_type = stroke_color_.getColorType();
+    init_prop_func(
         prop_loc,
-        &_strokeColor,
-        objColorCheck,
+        &stroke_color_,
+        obj_color_check,
         nullptr,
         nullptr,
         nullptr,
         [this](const JSONLocation&) {
-          _strokeColor.initializeValue(::GfxDriver::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
+          stroke_color_.initializeValue(gfx::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
         });
 
-    initPropFunc(prop_loc,
-                 &_strokeWidth,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _strokeWidth.initializeValue(0); });
+    init_prop_func(prop_loc,
+                   &stroke_width_,
+                   obj_num_check,
+                   nullptr,
+                   nullptr,
+                   nullptr,
+                   [this](const JSONLocation&) { stroke_width_.initializeValue(0); });
 
-    initPropFunc(prop_loc,
-                 &_strokeOpacity,
-                 objNumCheck,
-                 nullptr,
-                 nullptr,
-                 nullptr,
-                 [this](const JSONLocation&) { _strokeOpacity.initializeValue(1.0f); });
+    init_prop_func(
+        prop_loc,
+        &stroke_opacity_,
+        obj_num_check,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) { stroke_opacity_.initializeValue(1.0f); });
 
-    const auto isStrokeEnabled = _doStroke();
-    if (isStrokeEnabled != prevIsStrokeEnabled ||
-        (isStrokeEnabled && _strokeColor.getColorType() != prevStrokeColorType)) {
+    auto const is_stroke_enabled = doStroke();
+    if (is_stroke_enabled != prev_is_stroke_enabled ||
+        (is_stroke_enabled && stroke_color_.getColorType() != prev_stroke_color_type)) {
       setShaderDirty();
     }
 
-    _initIds(dataChanged);
+    initIds(data_changed);
 
-    BaseRenderPropertySet used_props = {&_shape,
-                                        &_x,
-                                        &_x2,
-                                        &_xc,
-                                        &_y,
-                                        &_y2,
-                                        &_yc,
-                                        &_width,
-                                        &_height,
-                                        &_opacity,
-                                        &_fillColor,
-                                        &_fillOpacity,
-                                        &_strokeColor,
-                                        &_strokeWidth,
-                                        &_strokeOpacity};
-    if (doAngle) {
-      used_props.insert(&_angle);
-      used_props.insert(&_angleUnit);
+    BaseRenderPropertySet used_props = {&shape_,
+                                        &x_,
+                                        &x2_,
+                                        &xc_,
+                                        &y_,
+                                        &y2_,
+                                        &yc_,
+                                        &width_,
+                                        &height_,
+                                        &opacity_,
+                                        &fill_color_,
+                                        &fill_opacity_,
+                                        &stroke_color_,
+                                        &stroke_width_,
+                                        &stroke_opacity_};
+    if (do_angle) {
+      used_props.insert(&angle_);
+      used_props.insert(&angle_unit_);
     }
 
-    bool used_props_changed = _usedProps != used_props;
+    bool used_props_changed = used_props_ != used_props;
     if (used_props_changed) {
-      _usedProps = std::move(used_props);
-      _usedPropsConst.clear();
-      _usedPropsConst.insert(_usedProps.cbegin(), _usedProps.cend());
+      used_props_ = std::move(used_props);
+      used_props_const_.clear();
+      used_props_const_.insert(used_props_.cbegin(), used_props_.cend());
     }
 
-    if (init || dataChanged || used_props_changed) {
-      _propBufLocState.clear();
-      _updateProps(_getUsedProps());
+    if (init || data_changed || used_props_changed) {
+      prop_buf_loc_state_.clear();
+      updateProps(getUsedProps());
     }
   }
 }
 
-bool SymbolMark_Proc::_doFill() {
-  return (_fillColor.isDataDriven() || _fillColor.getUniformValue().opacity() > 0) &&
-         (_fillOpacity.isDataDriven() || _fillOpacity.getUniformValue() > 0) &&
-         (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
+bool SymbolMark_Proc::doFill() {
+  return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
+         (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
+         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
 }
 
-bool SymbolMark_Proc::_doStroke() {
-  return (_strokeWidth.isDataDriven() || _strokeWidth.getUniformValue() > 0) &&
-         (_strokeColor.isDataDriven() || _strokeColor.getUniformValue().opacity() > 0) &&
-         (_strokeOpacity.isDataDriven() || _strokeOpacity.getUniformValue() > 0) &&
-         (_opacity.isDataDriven() || _opacity.getUniformValue() > 0);
+bool SymbolMark_Proc::doStroke() {
+  return (stroke_width_.isDataDriven() || stroke_width_.getUniformValue() > 0) &&
+         (stroke_color_.isDataDriven() ||
+          stroke_color_.getUniformValue().opacity() > 0) &&
+         (stroke_opacity_.isDataDriven() || stroke_opacity_.getUniformValue() > 0) &&
+         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
 }
 
-bool SymbolMark_Proc::_doAngle() {
-  return (_angle.isDataDriven() || _angle.getUniformValue() != 0);
+bool SymbolMark_Proc::doAngle() {
+  return (angle_.isDataDriven() || angle_.getUniformValue() != 0);
 }
 
-bool SymbolMark_Proc::_doStandardBlend() {
-  if (_width.isDataDriven() || _height.isDataDriven()) {
+bool SymbolMark_Proc::doStandardBlend() {
+  if (width_.isDataDriven() || height_.isDataDriven()) {
     return true;
   }
-  auto sqlDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(_dataPtr);
-  if (sqlDataPtr) {
-    std::string sql_str = sqlDataPtr->getSqlQueryStr();
+  auto sql_data = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
+  if (sql_data) {
+    std::string sql_str = sql_data->getSqlQueryStr();
     // check if we're doing any type of pixel bin query
     std::regex pixel_bin_regex(
         "(?:rect_|reg_hex_(?:horiz_|vert_))?pixel_bin(?:_x|_y|_packed)?");
@@ -530,13 +537,13 @@ bool SymbolMark_Proc::_doStandardBlend() {
       while (regex_search(search_str, fn_match, fn_regex)) {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
-          if (std::stof(val_match[0]) != _width.getUniformValue()) {
+          if (std::stof(val_match[0]) != width_.getUniformValue()) {
             return true;
           }
         }
         search_str = val_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
-          if (std::stof(val_match[0]) != _height.getUniformValue()) {
+          if (std::stof(val_match[0]) != height_.getUniformValue()) {
             return true;
           }
         }
@@ -547,13 +554,13 @@ bool SymbolMark_Proc::_doStandardBlend() {
       while (regex_search(search_str, fn_match, fn_regex)) {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
-          if (std::stof(val_match[0]) != _width.getUniformValue()) {
+          if (std::stof(val_match[0]) != width_.getUniformValue()) {
             return true;
           }
         }
         search_str = val_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
-          if (std::stof(val_match[0]) != _height.getUniformValue()) {
+          if (std::stof(val_match[0]) != height_.getUniformValue()) {
             return true;
           }
         }
@@ -564,7 +571,7 @@ bool SymbolMark_Proc::_doStandardBlend() {
       while (regex_search(search_str, fn_match, fn_regex)) {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
-          if (std::stof(val_match[0]) != _width.getUniformValue()) {
+          if (std::stof(val_match[0]) != width_.getUniformValue()) {
             return true;
           }
         }
@@ -575,7 +582,7 @@ bool SymbolMark_Proc::_doStandardBlend() {
       while (regex_search(search_str, fn_match, fn_regex)) {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
-          if (std::stof(val_match[0]) != _height.getUniformValue()) {
+          if (std::stof(val_match[0]) != height_.getUniformValue()) {
             return true;
           }
         }
@@ -587,17 +594,18 @@ bool SymbolMark_Proc::_doStandardBlend() {
   return true;
 }
 
-void SymbolMark_Proc::_updateShader() {
+void SymbolMark_Proc::updateShader() {
   RENDER_LOG_SCOPE();
-  if (!_shaderDirty || !_perGpuData.size() || _isEmpty || !_ctx.isReadyForRender(*this)) {
+  if (!shader_dirty_ || !per_gpu_data_.size() || is_empty_ ||
+      !ctx_.isReadyForRender(*this)) {
     // early out
     RENDER_LOG() << "nothing to do";
     return;
   }
   RENDER_LOG() << "building shaders";
 
-  auto& shader_mgr = _ctx.getShaderManager();
-  auto do_angle = _doAngle();
+  auto& shader_mgr = ctx_.getShaderManager();
+  auto do_angle = doAngle();
   ShaderManager::BuilderUqPtrVector builders;
   if (do_angle) {
     builders = shader_mgr.createBuilderVector({{"Marks/fastSymbolTemplate_passthru.vert"},
@@ -609,15 +617,15 @@ void SymbolMark_Proc::_updateShader() {
   }
 
   builders[0]->replaceFirstTag("computeX",
-                               std::to_string(static_cast<int>(_posDimTypes.xType)));
+                               std::to_string(static_cast<int>(pos_dim_types_.x_type)));
   builders[0]->replaceFirstTag("computeY",
-                               std::to_string(static_cast<int>(_posDimTypes.yType)));
-  builders[0]->replaceFirstTag("computeWidth",
-                               std::to_string(static_cast<int>(_posDimTypes.widthType)));
-  builders[0]->replaceFirstTag("computeHeight",
-                               std::to_string(static_cast<int>(_posDimTypes.heightType)));
+                               std::to_string(static_cast<int>(pos_dim_types_.y_type)));
+  builders[0]->replaceFirstTag(
+      "computeWidth", std::to_string(static_cast<int>(pos_dim_types_.width_type)));
+  builders[0]->replaceFirstTag(
+      "computeHeight", std::to_string(static_cast<int>(pos_dim_types_.height_type)));
 
-  BaseMark::_setKeyInShaderBuilder(*builders[0]);
+  BaseMark::setKeyInShaderBuilder(*builders[0]);
 
   // Fragment shader needs to switch out fUV for gl_PointCoord when using geometry
   // shader billboards
@@ -626,44 +634,44 @@ void SymbolMark_Proc::_updateShader() {
   // Insert accumIdx passthrough in the geometry shader for accumulation support
   if (do_angle) {
     builders[2]->replaceFirstTag("doAccumIndex",
-                                 std::to_string(_fillColor.hasAccumulator()));
+                                 std::to_string(fill_color_.hasAccumulator()));
   }
 
-  for (auto prop : _propBufLocState.vboProps) {
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
-      scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
-      scaleRefPtr->buildSubroutineBindings(*builders[1], "_" + prop->getName());
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    auto const& scale_ref = prop->getScaleReference();
+    if (scale_ref != nullptr) {
+      scale_ref->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+      scale_ref->buildSubroutineBindings(*builders[1], "_" + prop->getName());
       if (do_angle) {
-        scaleRefPtr->buildSubroutineBindings(*builders[2], "_" + prop->getName());
+        scale_ref->buildSubroutineBindings(*builders[2], "_" + prop->getName());
       }
     }
   }
 
-  for (auto prop : _propBufLocState.uniformProps) {
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
-      scaleRefPtr->buildSubroutineBindings(*builders[0], "_" + prop->getName());
-      scaleRefPtr->buildSubroutineBindings(*builders[1], "_" + prop->getName());
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
+    auto const& scale_ref = prop->getScaleReference();
+    if (scale_ref != nullptr) {
+      scale_ref->buildSubroutineBindings(*builders[0], "_" + prop->getName());
+      scale_ref->buildSubroutineBindings(*builders[1], "_" + prop->getName());
       if (do_angle) {
-        scaleRefPtr->buildSubroutineBindings(*builders[2], "_" + prop->getName());
+        scale_ref->buildSubroutineBindings(*builders[2], "_" + prop->getName());
       }
     }
   }
 
-  BaseMark::_insertPropertyCodeInShaderBuilders(
+  BaseMark::insertPropertyCodeInShaderBuilders(
       builders,
-      _usedPropsConst,
-      MarkProjectionShaderPolicy({&_x, &_x2, &_xc, &_y, &_y2, &_yc}));
+      used_props_const_,
+      MarkProjectionShaderPolicy({&x_, &x2_, &xc_, &y_, &y2_, &yc_}));
 
   // color props in either vertex or geometry shader
-  BaseMark::_setColorConvertSubroutines(*builders[0], _fillColor);
-  BaseMark::_setColorConvertSubroutines(*builders[0], _strokeColor);
+  BaseMark::setColorConvertSubroutines(*builders[0], fill_color_);
+  BaseMark::setColorConvertSubroutines(*builders[0], stroke_color_);
 
   // TODO(scb): add special handlers for stroke width < 1.0 which needs slightly
   // different antialiasing (stroke never fully covers pixel)
-  bool do_fill = _doFill();
-  bool do_stroke = _doStroke();
+  bool do_fill = doFill();
+  bool do_stroke = doStroke();
 
   if (do_fill && do_stroke) {
     builders[1]->addSubroutineBinding(
@@ -676,22 +684,22 @@ void SymbolMark_Proc::_updateShader() {
         "mapDistanceToColor", "mapDistanceToColorStroke", true);
   }
 
-  _ctx.clearMarkShaders(*this);
-  _ctx.buildMarkShaders(
+  ctx_.clearMarkShaders(*this);
+  ctx_.buildMarkShaders(
       *this, MarkGpuResourceSlot::kFill, "SymbolMark Fill", std::move(builders));
-  _shaderDirty = false;
+  shader_dirty_ = false;
 
   // set the props dirty to force a rebind with the new shader
   setPropsDirty();
 }
 
-void SymbolMark_Proc::_buildPipelineDescriptors() {
-  if (!_pipelineDescriptor) {
-    _pipelineDescriptor = std::make_unique<gfx::PipelineDescriptor>();
-    CHECK(_pipelineDescriptor);
+void SymbolMark_Proc::buildPipelineDescriptors() {
+  if (!pipeline_descriptor_) {
+    pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+    CHECK(pipeline_descriptor_);
   }
 
-  _pipelineDescriptor->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
 
   // TODO(scb): this is a fix for visible symbol
   // boundaries when rendering binned queries (for
@@ -720,151 +728,151 @@ void SymbolMark_Proc::_buildPipelineDescriptors() {
   // feels very ad hoc. We should define a more explicit
   // API for this going forward.
 
-  if (!_doStandardBlend()) {
-    _pipelineDescriptor->setBlendEquation(gfx::BlendEquation::kMax);
+  if (!doStandardBlend()) {
+    pipeline_descriptor_->setBlendEquation(gfx::BlendEquation::kMax);
   }
 
-  if (!_doAngle()) {
-    _pipelineDescriptor->setEnableProgramPointSize(true);
+  if (!doAngle()) {
+    pipeline_descriptor_->setEnableProgramPointSize(true);
   }
 }
 
-void SymbolMark_Proc::_buildPipelines(PerGpuData& perGpuData) {
-  CHECK(perGpuData.fillPrimitiveAssemblies.size());
-  CHECK(perGpuData.fillPrimitiveAssemblies[0]);
-  CHECK(perGpuData.fillMaterials.size());
-  CHECK(perGpuData.fillMaterials[0]);
+void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {
+  CHECK(per_gpu_data.fill_primitive_assemblies.size());
+  CHECK(per_gpu_data.fill_primitive_assemblies[0]);
+  CHECK(per_gpu_data.fill_materials.size());
+  CHECK(per_gpu_data.fill_materials[0]);
 
-  perGpuData.destroyPipelines();
-  perGpuData.pipelines.push_back(perGpuData.getResourceManager().createPipeline(
+  per_gpu_data.destroyPipelines();
+  per_gpu_data.pipelines.push_back(per_gpu_data.getResourceManager().createPipeline(
       "PointMark Fill",
-      _pipelineDescriptor.get(),
-      perGpuData.fillMaterials[0].get(),
-      perGpuData.fillPrimitiveAssemblies[0].get()));
+      pipeline_descriptor_.get(),
+      per_gpu_data.fill_materials[0].get(),
+      per_gpu_data.fill_primitive_assemblies[0].get()));
 }
 
-void SymbolMark_Proc::_buildFillPrimitiveAssemblies(PerGpuData& gpuData) {
-  int cnt = 0;
-  int vboSize = 0;
-  int itrSize = 0;
-  auto gpuId = gpuData.getGpuId();
-  CHECK(!gpuData.fillMaterials.empty());
+void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
+  int attr_count = 0;
+  int vbo_size = 0;
+  int prop_size = 0;
+  auto gpu_id = gpu_data.getGpuId();
+  CHECK(!gpu_data.fill_materials.empty());
 
-  VboLayoutAttrToShaderAttrMap attrMap;
-  for (auto& itr : _propBufLocState.vboProps) {
-    if (!gpuData.fillMaterials[0]->hasVertexAttribute(itr->getName())) {
+  VboLayoutAttrToShaderAttrMap attr_map;
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
       continue;
     }
 
-    cnt++;
-    itrSize = itr->size(gpuId);
-    if (cnt == 1) {
-      vboSize = itrSize;
+    attr_count++;
+    prop_size = prop->size(gpu_id);
+    if (attr_count == 1) {
+      vbo_size = prop_size;
     } else {
-      RUNTIME_EX_ASSERT(itrSize == vboSize,
+      RUNTIME_EX_ASSERT(prop_size == vbo_size,
                         std::string(*this) +
                             ": Invalid symbol mark. The sizes of the vertex buffer "
                             "attributes do not match for gpuId " +
-                            std::to_string(gpuId) + ". " + std::to_string(vboSize) +
-                            "!=" + std::to_string(itrSize));
+                            std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
+                            "!=" + std::to_string(prop_size));
     }
 
-    itr->addToVboAttrMap(gpuId, attrMap);
+    prop->addToVboAttrMap(gpu_id, attr_map);
   }
 
-  gpuData.fillPrimitiveAssemblies.clear();
-  gpuData.fillPrimitiveAssemblies.push_back(
-      gpuData.getResourceManager().createPrimitiveAssembly(
+  gpu_data.fill_primitive_assemblies.clear();
+  gpu_data.fill_primitive_assemblies.push_back(
+      gpu_data.getResourceManager().createPrimitiveAssembly(
           "SymbolMark_Proc",
           gfx::PrimitiveTopology::kPointList,
-          *gpuData.fillMaterials[0],
-          attrMap));
+          *gpu_data.fill_materials[0],
+          attr_map));
 }
 
-void SymbolMark_Proc::_setUniformAttributes(PerGpuData& markGpuData) {
+void SymbolMark_Proc::setUniformAttributes(PerGpuData& mark_gpu_data) {
   RENDER_LOG_SCOPE();
-  auto& activeMaterial = *markGpuData.fillMaterials[0];
-  auto viewport_width = _ctx.getWidth();
-  auto viewport_height = _ctx.getHeight();
+  auto& active_material = *mark_gpu_data.fill_materials[0];
+  auto viewport_width = ctx_.getWidth();
+  auto viewport_height = ctx_.getHeight();
 
-  activeMaterial.clearResourceBindingCache();
+  active_material.clearResourceBindingCache();
 
-  BaseMark::_bindKeyPropUniformAttributes(activeMaterial);
+  BaseMark::bindKeyPropUniformAttributes(active_material);
 
   if (hasProjection()) {
-    activeMaterial.setViewportAttributes(0, 0, viewport_width, viewport_height);
+    active_material.setViewportAttributes(0, 0, viewport_width, viewport_height);
   }
 
-  for (auto prop : _propBufLocState.vboProps) {
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
+  for (auto const* prop : prop_buf_loc_state_.vbo_props) {
+    auto const& scale_ref = prop->getScaleReference();
+    if (scale_ref != nullptr) {
       RENDER_LOG() << "binding VBO property: " << prop->getName();
-      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+      scale_ref->bindUniforms(active_material, "_" + prop->getName());
     }
   }
 
-  for (auto prop : _propBufLocState.uniformProps) {
-    const auto& scaleRefPtr = prop->getScaleReference();
-    if (scaleRefPtr != nullptr) {
-      scaleRefPtr->bindUniforms(activeMaterial, "_" + prop->getName());
+  for (auto const* prop : prop_buf_loc_state_.uniform_props) {
+    auto const& scale_ref = prop->getScaleReference();
+    if (scale_ref != nullptr) {
+      scale_ref->bindUniforms(active_material, "_" + prop->getName());
     }
 
-    prop->setUniformAttribute(activeMaterial, prop->getName());
+    prop->setUniformAttribute(active_material, prop->getName());
   }
 
-  for (auto prop : _propBufLocState.decimalProps) {
-    prop->setDecimalScaleUniformAttribute(activeMaterial);
+  for (auto const* prop : prop_buf_loc_state_.decimal_props) {
+    prop->setDecimalScaleUniformAttribute(active_material);
   }
 
-  BaseMark::_bindIDPropUniformAttributes(activeMaterial);
-  BaseMark::_setProjectionUniformAttributes(activeMaterial);
+  BaseMark::bindIDPropUniformAttributes(active_material);
+  BaseMark::setProjectionUniformAttributes(active_material);
 
-  float pivotx = (_posDimTypes.xType == CoordinateType::CENTER ? 0.0f : 0.5f);
-  float pivoty = (_posDimTypes.yType == CoordinateType::CENTER ? 0.0f : 0.5f);
+  float pivotx = (pos_dim_types_.x_type == CoordinateType::kCenter ? 0.0f : 0.5f);
+  float pivoty = (pos_dim_types_.y_type == CoordinateType::kCenter ? 0.0f : 0.5f);
 
-  activeMaterial.setUniformAttribute("uVPmatrix",
-                                     _ctx.getViewProjMatrix().getDataArrayRef());
-  activeMaterial.setUniformAttribute("uPivotx", pivotx);
-  activeMaterial.setUniformAttribute("uPivoty", pivoty);
+  active_material.setUniformAttribute("uVPmatrix",
+                                      ctx_.getViewProjMatrix().getDataArrayRef());
+  active_material.setUniformAttribute("uPivotx", pivotx);
+  active_material.setUniformAttribute("uPivoty", pivoty);
 
-  if (_doAngle()) {
-    activeMaterial.setUniformAttribute("uInvWidth", 1.0f / (float)viewport_width);
-    activeMaterial.setUniformAttribute("uInvHeight", 1.0f / (float)viewport_height);
-    if (!_angle.isDataDriven()) {
-      float angle = -_angle.getUniformValue();
-      if (_angleUnit.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {
+  if (doAngle()) {
+    active_material.setUniformAttribute("uInvWidth", 1.0f / (float)viewport_width);
+    active_material.setUniformAttribute("uInvHeight", 1.0f / (float)viewport_height);
+    if (!angle_.isDataDriven()) {
+      float angle = -angle_.getUniformValue();
+      if (angle_unit_.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {
         angle = angle * 3.14159265359f / 180.0f;
       }
-      activeMaterial.setUniformAttribute("uSinAngle", std::sin(angle));
-      activeMaterial.setUniformAttribute("uCosAngle", std::cos(angle));
+      active_material.setUniformAttribute("uSinAngle", std::sin(angle));
+      active_material.setUniformAttribute("uCosAngle", std::cos(angle));
     }
   }
 }
 
-void SymbolMark_Proc::_updateRenderPropertyGpuResources(
+void SymbolMark_Proc::updateRenderPropertyGpuResources(
     const QueryRendererContext& ctx,
-    const std::set<GpuId>& usedGpus,
-    const std::set<GpuId>& unusedGpus) {
-  for (auto prop : _usedProps) {
-    prop->initGpuResources(ctx, usedGpus, unusedGpus);
+    const std::set<GpuId>& used_gpus,
+    const std::set<GpuId>& unused_gpus) {
+  for (auto const& prop : used_props_) {
+    prop->initGpuResources(ctx, used_gpus, unused_gpus);
   }
 }
 
-bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
-                           const PerGpuData& markGpuData,
-                           GfxDriver::Framebuffer& framebuffer) {
-  RENDER_LOG_SCOPE_P(deviceContext.getGpuId());
+bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
+                           const PerGpuData& mark_gpu_data,
+                           gfx::Framebuffer& framebuffer) {
+  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   // NOTE: shader should have been updated before calling this
 
-  auto const& root_gpu_data = markGpuData.getRootPerGpuData();
-  auto& primitive_assembly = markGpuData.fillPrimitiveAssemblies[0];
+  auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
+  auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
 
   root_gpu_data.getCommandList()
       .beginRenderPass(
           root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
           framebuffer,
           false)
-      .drawVertices(*markGpuData.pipelines[0],
+      .drawVertices(*mark_gpu_data.pipelines[0],
                     *primitive_assembly->getVertexBuffer(),
                     primitive_assembly->numVertices())
       .endRenderPass()
@@ -875,19 +883,19 @@ bool SymbolMark_Proc::draw(const GfxDriver::DeviceContext& deviceContext,
 
 std::vector<BaseMark::CoordAttrInfo2d> SymbolMark_Proc::getCoordProps() const {
   std::vector<CoordAttrInfo2d> rtn;
-  rtn.emplace_back(getPropFromCoordType(_posDimTypes.xType, _x, _x2, _xc),
-                   getPropFromCoordType(_posDimTypes.yType, _y, _y2, _yc));
+  rtn.emplace_back(getPropFromCoordType(pos_dim_types_.x_type, x_, x2_, xc_),
+                   getPropFromCoordType(pos_dim_types_.y_type, y_, y2_, yc_));
 
-  if (_posDimTypes.widthType == DimensionType::COORDS ||
-      _posDimTypes.heightType == DimensionType::COORDS) {
-    rtn.emplace_back(&_x2, &_y2);
+  if (pos_dim_types_.width_type == DimensionType::kCoords ||
+      pos_dim_types_.height_type == DimensionType::kCoords) {
+    rtn.emplace_back(&x2_, &y2_);
   }
 
   return rtn;
 }
 
 SymbolMark_Proc::operator std::string() const {
-  return "SymbolMark_Proc " + std::string(_ctx.getRenderSession());
+  return "SymbolMark_Proc " + std::string(ctx_.getRenderSession());
 }
 
 }  // namespace QueryRenderer

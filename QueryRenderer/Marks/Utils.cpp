@@ -1,10 +1,11 @@
-#include "Utils.h"
-#include "../Utils/RapidJSONUtils.h"
-#include "LineMark.h"
-#include "PointMark.h"
-#include "PolyMark.h"
-#include "SymbolMark.h"
-#include "SymbolMark_Proc.h"
+#include "QueryRenderer/Marks/Utils.h"
+
+#include "QueryRenderer/Marks/LineMark.h"
+#include "QueryRenderer/Marks/PointMark.h"
+#include "QueryRenderer/Marks/PolyMark.h"
+#include "QueryRenderer/Marks/SymbolMark.h"
+#include "QueryRenderer/Marks/SymbolMark_Proc.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -17,23 +18,23 @@ GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc) {
           "A mark object must have a \"" + std::string(JSONSchema_v1::Marks::kTypeProp) +
               "\" string property."));
 
-  std::string strGeomType(type_loc.getString());
+  std::string str_geom_type(type_loc.getString());
 
-  if (strGeomType == "points") {
-    return GeomType::POINTS;
-  } else if (strGeomType == "polys") {
-    return GeomType::POLYS;
-  } else if (strGeomType == "lines") {
-    return GeomType::LINES;
-  } else if (strGeomType == "symbol") {
-    return GeomType::SYMBOLS;
-  } else if (strGeomType == "legacysymbol") {
-    return GeomType::LEGACY_SYMBOLS;
+  if (str_geom_type == "points") {
+    return GeomType::kPoints;
+  } else if (str_geom_type == "polys") {
+    return GeomType::kPolys;
+  } else if (str_geom_type == "lines") {
+    return GeomType::kLines;
+  } else if (str_geom_type == "symbol") {
+    return GeomType::kSymbols;
+  } else if (str_geom_type == "legacysymbol") {
+    return GeomType::kLegacySymbols;
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-        type_loc, "A mark of type \"" + strGeomType + "\" is unsupported."));
+        type_loc, "A mark of type \"" + str_geom_type + "\" is unsupported."));
   }
-  return GeomType::POINTS;
+  return GeomType::kPoints;
 }
 
 BaseMarkUqPtr createMark(const JSONLocation& json_loc, QueryRendererContext& ctx) {
@@ -42,15 +43,15 @@ BaseMarkUqPtr createMark(const JSONLocation& json_loc, QueryRendererContext& ctx
       RapidJSONUtils::createJsonParseError(json_loc, "Marks must be objects."));
 
   switch (getMarkTypeFromJSONObj(json_loc)) {
-    case GeomType::POINTS:
+    case GeomType::kPoints:
       return std::make_unique<PointMark>(json_loc, ctx);
-    case GeomType::POLYS:
+    case GeomType::kPolys:
       return std::make_unique<PolyMark>(json_loc, ctx);
-    case GeomType::SYMBOLS:
+    case GeomType::kSymbols:
       return std::make_unique<SymbolMark_Proc>(json_loc, ctx);
-    case GeomType::LINES:
+    case GeomType::kLines:
       return std::make_unique<LineMark>(json_loc, ctx);
-    case GeomType::LEGACY_SYMBOLS:
+    case GeomType::kLegacySymbols:
       return std::make_unique<SymbolMark>(json_loc, ctx);
   }
 

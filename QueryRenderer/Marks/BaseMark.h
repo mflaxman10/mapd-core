@@ -1,21 +1,19 @@
-#ifndef QUERYRENDERER_MARKS_MARK_H_
-#define QUERYRENDERER_MARKS_MARK_H_
-
-#include "../PerGpuData.h"
-#include "../Types.h"
-#include "Enums.h"
-#include "RenderProperty.h"
-
-#include <GfxDriver/DeviceContext.h>
-#include <GfxDriver/Pipeline/PipelineDescriptor.h>
-#include <GfxDriver/RenderLogger.h>
-#include <GfxDriver/ShaderCompiler/ShaderManager.h>
-#include <GfxDriver/Types.h>
+#pragma once
 
 #include <boost/multi_index_container.hpp>
 
-#include "rapidjson/document.h"
-#include "rapidjson/pointer.h"
+#include <rapidjson/document.h>
+#include <rapidjson/pointer.h>
+
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "GfxDriver/Types.h"
+#include "QueryRenderer/Marks/Enums.h"
+#include "QueryRenderer/Marks/RenderProperty.h"
+#include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
 
@@ -41,29 +39,29 @@ class BaseMark {
                                                 &BaseRenderProperty::getName>>>>;
   using PropMap_by_Name = PropMap::index<PropertyName>::type;
 
-  BaseMark(GeomType geomType,
+  BaseMark(GeomType geom_type,
            QueryRendererContext& ctx,
            const JSONLocation& obj_loc,
-           QueryDataTableBaseType baseType,
-           bool mustUseDataRef);
+           QueryDataTableBaseType base_type,
+           bool must_use_data_ref);
   virtual ~BaseMark();
 
-  GeomType getType() { return _type; }
-  size_t numGpus() const { return _perGpuData.size(); }
-  std::set<GpuId> getUsedGpus() const { return _initUnusedGpus(); }
+  GeomType getType() { return type_; }
+  size_t numGpus() const { return per_gpu_data_.size(); }
+  std::set<GpuId> getUsedGpus() const { return initUnusedGpus(); }
 
-  void setShaderDirty() { _shaderDirty = true; }
-  void setPropsDirty() { _propsDirty = true; }
-  void setPipelinesDirty() { _pipelinesDirty = true; }
-  void setUniformsDirty() { _uniformsDirty = true; }
+  void setShaderDirty() { shader_dirty_ = true; }
+  void setPropsDirty() { props_dirty_ = true; }
+  void setPipelinesDirty() { pipelines_dirty_ = true; }
+  void setUniformsDirty() { uniforms_dirty_ = true; }
 
-  const QueryDataTableShPtr getDataPtr() const { return _dataPtr; }
+  const QueryDataTableShPtr getDataPtr() const { return data_; }
   const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
   const std::unordered_set<ScaleShPtr> getScaleRefs() const;
 
   bool hasProjection() const;
   ProjectionShPtr getProjection() const;
-  void setProjection(const std::string& projectionName, ProjectionShPtr projectionPtr);
+  void setProjection(const std::string& projection_name, ProjectionShPtr projection);
 
   bool hasAccumulator() const;
   std::string getAccumulatorScaleName() const;
@@ -71,14 +69,14 @@ class BaseMark {
 
   // set/clear accumulator should only be called by render property
   // TODO(croot): make these functions private and make render properties friends?
-  void setAccumulatorScale(const ScaleShPtr& scalePtr, const ScaleRefShPtr& scaleRefPtr);
+  void setAccumulatorScale(const ScaleShPtr& scale, const ScaleRefShPtr& scale_ref);
   void clearAccumulatorScale();
 
-  virtual bool draw(const GfxDriver::DeviceContext& deviceContext,
-                    const PerGpuData& markGpuData,
+  virtual bool draw(const gfx::DeviceContext& device_ctx,
+                    const PerGpuData& mark_gpu_data,
                     gfx::Framebuffer& framebuffer) = 0;
 
-  void setInvalidKey(const int64_t invalidKey) { _invalidKey = invalidKey; }
+  void setInvalidKey(const int64_t invalid_key) { invalid_key_ = invalid_key; }
 
   bool updateFromJSONObj(const JSONLocation& obj_loc);
   void update();
@@ -89,7 +87,7 @@ class BaseMark {
 
     CoordAttrInfo2d(const RenderProperty<float>* in_x_prop,
                     const RenderProperty<float>* in_y_prop)
-        : x_prop(in_x_prop), y_prop(in_y_prop) {}
+        : x_prop{in_x_prop}, y_prop{in_y_prop} {}
 
     static OptionalStr constructOptFromPropCoord(const RenderProperty<float>& coord_prop);
 
@@ -101,17 +99,17 @@ class BaseMark {
   virtual operator std::string() const = 0;
 
   struct PropBufferState {
-    BaseRenderPropertyConstSet vboProps;
-    BaseRenderPropertyConstSet ssboProps;
-    BaseRenderPropertyConstSet uniformProps;
-    BaseRenderPropertyConstSet decimalProps;
+    BaseRenderPropertyConstSet vbo_props;
+    BaseRenderPropertyConstSet ssbo_props;
+    BaseRenderPropertyConstSet uniform_props;
+    BaseRenderPropertyConstSet decimal_props;
 
     BaseRenderPropertyConstSet getAllUsedProps() const;
     void clear() {
-      vboProps.clear();
-      ssboProps.clear();
-      uniformProps.clear();
-      decimalProps.clear();
+      vbo_props.clear();
+      ssbo_props.clear();
+      uniform_props.clear();
+      decimal_props.clear();
     }
   };
 
@@ -119,57 +117,57 @@ class BaseMark {
   using ValidateFunc = std::function<void(const std::string&, const JSONLocation&)>;
   using JSONParseCBFunc = std::function<void(const JSONLocation&)>;
   static JSONLocation initPropFromJSONObj(const QueryRendererContext* ctx,
-                                          const QueryDataTableShPtr& dataPtr,
-                                          const bool dataChanged,
+                                          const QueryDataTableShPtr& data,
+                                          const bool data_changed,
                                           const JSONLocation& prop_loc,
                                           BaseRenderProperty* prop,
-                                          const rapidjson::Pointer& propertiesJsonPath,
-                                          ValidateFunc validateTypeFunc = nullptr,
-                                          JSONParseCBFunc postUpdateFunc = nullptr,
-                                          JSONParseCBFunc postDataUpdateFunc = nullptr,
-                                          JSONParseCBFunc postUpToDateFunc = nullptr,
-                                          JSONParseCBFunc postEmptyFunc = nullptr);
+                                          const rapidjson::Pointer& properties_json_path,
+                                          ValidateFunc validate_type_func = nullptr,
+                                          JSONParseCBFunc post_update_func = nullptr,
+                                          JSONParseCBFunc post_data_update_func = nullptr,
+                                          JSONParseCBFunc post_up_to_date_func = nullptr,
+                                          JSONParseCBFunc post_empty_func = nullptr);
 
   static ValidateFunc validateNumPropFunc(BaseMark& mark);
   static ValidateFunc validateColorPropFunc(BaseMark& mark);
   static ValidateFunc validateEnumPropFunc(BaseMark& mark);
 
-  GeomType _type;
+  GeomType type_;
 
   // all query-based shaders should have a "key"
 
-  KeyRenderProperty _key;
-  int64_t _invalidKey;
+  KeyRenderProperty key_;
+  int64_t invalid_key_;
 
-  QueryDataTableShPtr _dataPtr;
+  QueryDataTableShPtr data_;
 
   class PerGpuData : public BasePerGpuData {
    public:
     // Standard Mark components
-    std::vector<GfxDriver::MaterialUqPtr> fillMaterials;
-    std::vector<GfxDriver::MaterialUqPtr> strokeMaterials;
-    std::vector<GfxDriver::PrimitiveAssemblyUqPtr> fillPrimitiveAssemblies;
-    std::vector<GfxDriver::PrimitiveAssemblyUqPtr> strokePrimitiveAssemblies;
+    std::vector<gfx::MaterialUqPtr> fill_materials;
+    std::vector<gfx::MaterialUqPtr> stroke_materials;
+    std::vector<gfx::PrimitiveAssemblyUqPtr> fill_primitive_assemblies;
+    std::vector<gfx::PrimitiveAssemblyUqPtr> stroke_primitive_assemblies;
 
-    std::vector<GfxDriver::resource_ptr<GfxDriver::Pipeline>> pipelines;
+    std::vector<gfx::resource_ptr<gfx::Pipeline>> pipelines;
 
     // Legacy Symbols (geometry) only
-    GfxDriver::resource_ptr<GfxDriver::BufferWrapper> instancedGeomVboPtr;
-    GfxDriver::resource_ptr<GfxDriver::BufferWrapper> instancedGeomIboPtr;
+    gfx::resource_ptr<gfx::BufferWrapper> instanced_geom_vbo;
+    gfx::resource_ptr<gfx::BufferWrapper> instanced_geom_ibo;
 
-    explicit PerGpuData(RootPerGpuData& rootData) : BasePerGpuData(rootData) {}
+    explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
 
     ~PerGpuData() override {
       // need to make active to properly delete all GL resources
       // TODO(croot): reset to previously active device?
-      ::GfxDriver::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
-      if (instancedGeomVboPtr) {
+      gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
+      if (instanced_geom_vbo) {
         getDeviceContext().getResourceManager().destroyBuffer(
-            std::move(instancedGeomVboPtr));
+            std::move(instanced_geom_vbo));
       }
-      if (instancedGeomIboPtr) {
+      if (instanced_geom_ibo) {
         getDeviceContext().getResourceManager().destroyBuffer(
-            std::move(instancedGeomIboPtr));
+            std::move(instanced_geom_ibo));
       }
       destroyPipelines();
     }
@@ -186,109 +184,107 @@ class BaseMark {
   };
 
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
-  using ShaderBuilder = ::GfxDriver::ShaderManager::Builder;
-  using shaderBuilderUqPtr = ::GfxDriver::ShaderManager::BuilderUqPtr;
-  using ShaderBuilderVector = ::GfxDriver::ShaderManager::BuilderUqPtrVector;
+  using ShaderBuilder = ::gfx::ShaderManager::Builder;
+  using shaderBuilderUqPtr = ::gfx::ShaderManager::BuilderUqPtr;
+  using ShaderBuilderVector = ::gfx::ShaderManager::BuilderUqPtrVector;
 
-  PerGpuDataMap _perGpuData;
-  QueryRendererContext& _ctx;
-  QueryDataTableBaseType _baseType;
+  PerGpuDataMap per_gpu_data_;
+  QueryRendererContext& ctx_;
+  QueryDataTableBaseType base_type_;
 
-  rapidjson::Pointer _dataPtrJsonPath;
-  rapidjson::Pointer _propertiesJsonPath;
-  rapidjson::Pointer _transformPtrJsonPath;
-  rapidjson::Pointer _jsonPath;
+  rapidjson::Pointer data_ptr_json_path_;
+  rapidjson::Pointer properties_json_path_;
+  rapidjson::Pointer transform_ptr_json_path_;
+  rapidjson::Pointer json_path_;
 
-  bool _isEmpty;
-  bool _shaderDirty;
-  bool _propsDirty;
-  bool _pipelinesDirty;
-  bool _uniformsDirty;
+  bool is_empty_;
+  bool shader_dirty_;
+  bool props_dirty_;
+  bool pipelines_dirty_;
+  bool uniforms_dirty_;
 
-  PropBufferState _propBufLocState;
+  PropBufferState prop_buf_loc_state_;
 
   // common mark properties
-  void _initIds(const bool dataChanged);
-  std::vector<RenderProperty<uint64_t>> _ids;
-  RenderProperty<float> _x;
-  RenderProperty<float> _y;
-  RenderProperty<float> _opacity;
+  void initIds(const bool data_changed);
+  std::vector<RenderProperty<uint64_t>> ids_;
+  RenderProperty<float> x_;
+  RenderProperty<float> y_;
+  RenderProperty<float> opacity_;
 
-  bool _initFromJSONObj(const JSONLocation& obj_loc, bool mustUseDataRef);
+  bool initFromJSONObj(const JSONLocation& obj_loc, bool must_use_data_ref);
 
-  void _initTransformsFromJSONObj(const JSONLocation& obj_loc,
-                                  const std::vector<CoordAttrInfo2d>& coord_props);
+  void initTransformsFromJSONObj(const JSONLocation& obj_loc,
+                                 const std::vector<CoordAttrInfo2d>& coord_props);
 
-  void _initGpuResources(const QueryRendererContext& ctx, bool initializing = true);
+  void initGpuResources(const QueryRendererContext& ctx, bool initializing = true);
 
-  virtual BaseRenderPropertyConstSet _getUsedProps() const = 0;
+  virtual BaseRenderPropertyConstSet getUsedProps() const = 0;
 
-  void _updateProps(const BaseRenderPropertyConstSet& usedProps);
-  void _insertAccumulationShaderCode(ShaderBuilder& fragBuilder);
-  void _setKeyInShaderBuilder(ShaderBuilder& builder);
-  void _setColorConvertSubroutines(ShaderBuilder& builder,
-                                   const ColorRenderProperty& colorProp);
+  void updateProps(const BaseRenderPropertyConstSet& used_props);
+  void insertAccumulationShaderCode(ShaderBuilder& frag_builder);
+  void setKeyInShaderBuilder(ShaderBuilder& builder);
+  void setColorConvertSubroutines(ShaderBuilder& builder,
+                                  const ColorRenderProperty& color_prop);
 
-  void _setProjectionUniformAttributes(GfxDriver::Material& activeMaterial);
-  void _bindIDPropUniformAttributes(GfxDriver::Material& activeMaterial);
-  void _bindKeyPropUniformAttributes(GfxDriver::Material& activeMaterial);
+  void setProjectionUniformAttributes(gfx::Material& active_material);
+  void bindIDPropUniformAttributes(gfx::Material& active_material);
+  void bindKeyPropUniformAttributes(gfx::Material& active_material);
 
-  void _insertPropertyCodeInShaderBuilders(
+  void insertPropertyCodeInShaderBuilders(
       ShaderBuilderVector& builders,
       const BaseRenderPropertyConstSet& props,
       const MarkProjectionShaderPolicy& projection_policy,
-      const std::string* ssboName = nullptr,
-      const std::string* ssboInstanceName = nullptr);
+      const std::string* ssbo_name = nullptr,
+      const std::string* ssbo_instance_name = nullptr);
 
-  virtual void _dataRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
+  virtual void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj);
 
  private:
-  void _updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& dataPtr,
-                                  const bool forceFill,
-                                  const bool forceStroke);
-  void _updateUniformProperties();
+  void updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& data,
+                                 const bool force_fill,
+                                 const bool force_stroke);
+  void updateUniformProperties();
 
-  virtual void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                          const bool dataChanged,
-                                          const bool init) = 0;
-  virtual void _updateShader() = 0;
-  virtual void _setUniformAttributes(PerGpuData& gpuData) = 0;
+  virtual void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                         const bool data_changed,
+                                         const bool init) = 0;
+  virtual void updateShader() = 0;
+  virtual void setUniformAttributes(PerGpuData& gpu_data) = 0;
 
-  virtual void _updatePipelines();
+  virtual void updatePipelines();
 
-  virtual void _buildPipelineDescriptors() = 0;
-  virtual void _buildPipelines(PerGpuData& gpuData) = 0;
-  virtual void _buildFillPrimitiveAssemblies(PerGpuData& gpuData);
-  virtual void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData);
+  virtual void buildPipelineDescriptors() = 0;
+  virtual void buildPipelines(PerGpuData& gpu_data) = 0;
+  virtual void buildFillPrimitiveAssemblies(PerGpuData& gpu_data);
+  virtual void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data);
 
-  std::set<GpuId> _initUnusedGpus() const;
+  std::set<GpuId> initUnusedGpus() const;
 
-  virtual void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                                 const std::set<GpuId>& usedGpus,
-                                                 const std::set<GpuId>& unusedGpus) = 0;
+  virtual void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                                const std::set<GpuId>& used_gpus,
+                                                const std::set<GpuId>& unused_gpus) = 0;
 
-  void _unsubscribeFromProjectionEvent();
-  void _subscribeToProjectionEvent(const ProjectionShPtr& projectionPtr);
-  void _projectionRefUpdateCB(RefEventType refEventType, const RefObjShPtr& refObjPtr);
-  void _updateProjectionPtr(ProjectionShPtr projectionPtr);
+  void unsubscribeFromProjectionEvent();
+  void subscribeToProjectionEvent(const ProjectionShPtr& projection);
+  void projectionRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj);
+  void updateProjectionPtr(ProjectionShPtr projection);
 
-  void _clearProjection();
-  void _clearTransforms();
+  void clearProjection();
+  void clearTransforms();
 
-  void _updateDataPtr(QueryDataTableShPtr& dataPtr);
-  void _unsubscribeFromDataEvent();
-  void _subscribeToDataEvent();
+  void updateDataPtr(QueryDataTableShPtr& data);
+  void unsubscribeFromDataEvent();
+  void subscribeToDataEvent();
 
-  bool _hasPackedPixelCoordDataColumn(std::string& name) const;
+  bool hasPackedPixelCoordDataColumn(std::string& name) const;
 
-  ScaleWkPtr _activeAccumulator;
-  ProjectionWkPtr _activeProjection;
-  RefCallbackId _projectionRefSubscriptionId = 0;
-  RefCallbackId _dataRefSubscriptionId = 0;
+  ScaleWkPtr active_accumulator_;
+  ProjectionWkPtr active_projection_;
+  RefCallbackId projection_ref_subscription_id_ = 0;
+  RefCallbackId data_ref_subscription_id_ = 0;
 
   friend class QueryRendererContext;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_MARK_H_

@@ -1,60 +1,61 @@
-#include "RenderProperty.h"
-#include "../Data/BaseQueryDataTable.h"
-#include "../Data/QueryDataTable.h"
-#include "../Data/QueryLineDataTable.h"
-#include "../Data/QueryPolyDataTable.h"
-#include "../Scales/BaseScale.h"
-#include "BaseMark.h"
-#include "QueryRenderer/GlobalRenderContext.h"
-#include "Shared/sqltypes.h"
-#include "Utils.h"
+#include "QueryRenderer/Marks/RenderProperty.h"
 
 #include <boost/algorithm/string/join.hpp>
 
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Data/QueryLineDataTable.h"
+#include "QueryRenderer/Data/QueryPolyDataTable.h"
+#include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/Marks/Utils.h"
+#include "QueryRenderer/Scales/BaseScale.h"
+#include "Shared/sqltypes.h"
+
 namespace QueryRenderer {
 
-using ::GfxDriver::ColorUnion;
-using ::GfxDriver::TypeGLSLShPtr;
+using ::gfx::ColorUnion;
+using ::gfx::TypeGLSLShPtr;
 
 BaseRenderProperty::~BaseRenderProperty() {
-  _unsubscribeFromDataEvent();
-  _unsubscribeFromScaleEvent(_scalePtr);
+  unsubscribeFromDataEvent();
+  unsubscribeFromScaleEvent(scale_);
 }
 
 void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
-                                               const QueryDataTableShPtr& dataPtr) {
+                                               const QueryDataTableShPtr& data) {
   if (obj_loc.isObject()) {
-    bool hasData = false;
-    bool hasScale = false, updateScale = false;
+    bool has_data = false;
+    bool has_scale = false, update_scale = false;
 
-    const auto scale_loc = obj_loc.getMember(JSONSchema_v1::Marks::kScaleProp);
+    auto const scale_loc = obj_loc.getMember(JSONSchema_v1::Marks::kScaleProp);
     if (scale_loc.isValid()) {
-      if (!_ctx.isJSONCacheUpToDate(_scaleJsonPath, scale_loc)) {
+      if (!ctx_.isJSONCacheUpToDate(scale_json_path_, scale_loc)) {
         RUNTIME_EX_ASSERT(
-            _useScale,
+            use_scale_,
             RapidJSONUtils::createJsonParseError(
                 scale_loc,
-                "Render property \"" + _name + "\" does not support scale references."));
-        updateScale = true;
-      } else if (_scalePtr && _ctx.getScale(_scalePtr->getName()) != _scalePtr) {
-        updateScale = true;
+                "Render property \"" + name_ + "\" does not support scale references."));
+        update_scale = true;
+      } else if (scale_ && ctx_.getScale(scale_->getName()) != scale_) {
+        update_scale = true;
       }
 
-      _scaleJsonPath = scale_loc.getPathRef();
-      hasScale = true;
+      scale_json_path_ = scale_loc.getPathRef();
+      has_scale = true;
     } else {
-      // need to clear out the _scaleJsonPath
-      _scaleJsonPath = rapidjson::Pointer();
+      // need to clear out the scale_json_path_
+      scale_json_path_ = rapidjson::Pointer();
     }
 
-    const auto field_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFieldProp);
+    auto const field_loc = obj_loc.getMember(JSONSchema_v1::Marks::kFieldProp);
     if (field_loc.isValid()) {
       // need to clear out the value path
-      _valueJsonPath = rapidjson::Pointer();
+      value_json_path_ = rapidjson::Pointer();
 
-      if (!_ctx.isJSONCacheUpToDate(_fieldJsonPath, field_loc) || dataPtr != _dataPtr) {
+      if (!ctx_.isJSONCacheUpToDate(field_json_path_, field_loc) || data != data_) {
         RUNTIME_EX_ASSERT(
-            dataPtr != nullptr,
+            data != nullptr,
             RapidJSONUtils::createJsonParseError(
                 field_loc,
                 "A data reference for the mark is not defined. Cannot access \"" +
@@ -63,177 +64,177 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
                           RapidJSONUtils::createJsonParseError(
                               field_loc, "Property must be a string."));
 
-        _internalInitFromData(field_loc.getString(), dataPtr, hasScale, updateScale);
+        internalInitFromData(field_loc.getString(), data, has_scale, update_scale);
       }
 
-      _fieldJsonPath = field_loc.getPathRef();
+      field_json_path_ = field_loc.getPathRef();
 
-      hasData = true;
+      has_data = true;
     } else {
       // need to clear out the field path
-      _clearFieldPath();
+      clearFieldPath();
     }
 
-    const auto value_loc = obj_loc.getMember(JSONSchema_v1::Marks::kValueProp);
+    auto const value_loc = obj_loc.getMember(JSONSchema_v1::Marks::kValueProp);
     if (value_loc.isValid()) {
-      if (!_ctx.isJSONCacheUpToDate(_valueJsonPath, value_loc)) {
-        _initValueFromJSONObj(value_loc, hasScale, !hasData);
-      } else if (!hasData && _vboInitType == VboInitType::FROM_DATAREF) {
-        if (!hasScale) {
-          _resetTypes();
+      if (!ctx_.isJSONCacheUpToDate(value_json_path_, value_loc)) {
+        initValueFromJSONObj(value_loc, has_scale, !has_data);
+      } else if (!has_data && vbo_init_type_ == VboInitType::kFromDataRef) {
+        if (!has_scale) {
+          resetTypes();
         } else {
-          _resetTypes(true, false);
+          resetTypes(true, false);
         }
-        _validateValue(hasScale, value_loc.getPathRef());
+        validateValue(has_scale, value_loc.getPathRef());
       }
-      _valueJsonPath = value_loc.getPathRef();
+      value_json_path_ = value_loc.getPathRef();
 
-      hasData = true;
+      has_data = true;
     } else {
-      _resetValue();
-      _valueJsonPath = rapidjson::Pointer();
+      resetValue();
+      value_json_path_ = rapidjson::Pointer();
     }
 
-    if (updateScale) {
+    if (update_scale) {
       // initialize according to the scale
-      _clearScalePtr();
+      clearScalePtr();
 
       // NOTE: not resetting the in/out types as they will be set in
-      // the following _initScaleFromJSONobj() call
+      // the following initScaleFromJSONobj() call
 
-      _initScaleFromJSONObj(scale_loc);
-      _validateScale();
+      initScaleFromJSONObj(scale_loc);
+      validateScale();
     }
 
-    if (!hasScale) {
+    if (!has_scale) {
       // need some value source, either by "field" or by "value" if there's no scale
       // reference
-      RUNTIME_EX_ASSERT(hasData,
+      RUNTIME_EX_ASSERT(has_data,
                         RapidJSONUtils::createJsonParseError(
                             obj_loc,
                             "Invalid mark property object. Must contain a data reference "
                             "via a \"field\" property or a \"value\" property."));
 
-      _clearScalePtr();
-      if (_vboInitType == VboInitType::FROM_SCALEREF) {
-        _resetTypes();
-        _validateValue(
+      clearScalePtr();
+      if (vbo_init_type_ == VboInitType::kFromScaleRef) {
+        resetTypes();
+        validateValue(
             false, value_loc.isValid() ? value_loc.getPathRef() : obj_loc.getPathRef());
-      } else if (_vboInitType == VboInitType::FROM_DATAREF) {
-        if (!_outType || !_inType || !_validateOutType(_outType)) {
-          if (_flexibleType || !_inType) {
-            _outType = _inType;
+      } else if (vbo_init_type_ == VboInitType::kFromDataRef) {
+        if (!out_type_ || !in_type_ || !validateOutType(out_type_)) {
+          if (flexible_type_ || !in_type_) {
+            out_type_ = in_type_;
           } else {
-            _outType = _createDefaultType();
+            out_type_ = createDefaultType();
           }
-          _setShaderDirty();
+          setShaderDirty();
         }
       } else {
-        _resetTypes(false, true);
+        resetTypes(false, true);
       }
     }
 
-    _initFromJSONObj(obj_loc);
+    initFromJSONObj(obj_loc);
 
   } else {
     // need to clear out the object paths
-    _clearFieldPath();
-    _clearScalePtr();
+    clearFieldPath();
+    clearScalePtr();
 
-    _valueJsonPath = rapidjson::Pointer();
-    _scaleJsonPath = rapidjson::Pointer();
-    _initValueFromJSONObj(obj_loc, false, true);
+    value_json_path_ = rapidjson::Pointer();
+    scale_json_path_ = rapidjson::Pointer();
+    initValueFromJSONObj(obj_loc, false, true);
   }
-  _json_path = obj_loc.getPathRef();
+  json_path_ = obj_loc.getPathRef();
 }
 
-bool BaseRenderProperty::initializeFromData(const std::string& attrName,
-                                            const QueryDataTableShPtr& dataPtr) {
-  return _internalInitFromData(attrName, dataPtr, false, false);
+bool BaseRenderProperty::initializeFromData(const std::string& attr_name,
+                                            const QueryDataTableShPtr& data) {
+  return internalInitFromData(attr_name, data, false, false);
 }
 
-bool BaseRenderProperty::_internalInitFromData(const std::string& attrName,
-                                               const QueryDataTableShPtr& dataPtr,
-                                               const bool hasScale,
-                                               const bool updatingScale) {
-  RUNTIME_EX_ASSERT(dataPtr != nullptr,
-                    std::string(*this) + ": Cannot initialize mark property " + _name +
+bool BaseRenderProperty::internalInitFromData(const std::string& attr_name,
+                                              const QueryDataTableShPtr& data,
+                                              const bool has_scale,
+                                              const bool updating_scale) {
+  RUNTIME_EX_ASSERT(data != nullptr,
+                    std::string(*this) + ": Cannot initialize mark property " + name_ +
                         " from data. A valid data reference hasn't been initialized.");
 
-  bool dataPtrChanged = dataPtr != _dataPtr;
-  if (dataPtrChanged) {
-    _unsubscribeFromDataEvent();
+  bool data_changed = data != data_;
+  if (data_changed) {
+    unsubscribeFromDataEvent();
   }
 
-  _dataPtr = dataPtr;
-  _vboAttrName = attrName;
+  data_ = data;
+  vbo_attr_name_ = attr_name;
 
-  RUNTIME_EX_ASSERT(_initBuffers(_dataPtr->getAttributeDataBuffers(attrName)),
-                    "Cannot initialize mark property " + _name +
-                        " from data. The attr \"" + attrName +
+  RUNTIME_EX_ASSERT(initBuffers(data_->getAttributeDataBuffers(attr_name)),
+                    "Cannot initialize mark property " + name_ +
+                        " from data. The attr \"" + attr_name +
                         "\" does not exist in the data buffers.");
-  _vboInitType = VboInitType::FROM_DATAREF;
+  vbo_init_type_ = VboInitType::kFromDataRef;
 
-  bool inchanged, outchanged;
-  std::tie(inchanged, outchanged) = _initTypeFromBuffer(hasScale);
+  auto [in_changed, out_changed] = initTypeFromBuffer(has_scale);
 
-  int realColId = -1, realTableId = -1;
-  auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
-  if (layout && layout->isKnownAlias(_vboAttrName)) {
-    const auto& aliasinfo = layout->getAliasInfo(_vboAttrName);
-    realTableId = aliasinfo.tableid;
-    realColId = aliasinfo.colid;
+  int real_col_id = -1, real_table_id = -1;
+  auto layout = getDataLayoutForAttribute(data_, vbo_attr_name_);
+  if (layout && layout->isKnownAlias(vbo_attr_name_)) {
+    auto const& aliasinfo = layout->getAliasInfo(vbo_attr_name_);
+    real_table_id = aliasinfo.tableid;
+    real_col_id = aliasinfo.colid;
   }
-  bool realcolchanged = (realColId != _realColId || realTableId != _realTableId);
-  _realColId = realColId;
-  _realTableId = realTableId;
+  bool real_col_changed =
+      (real_col_id != real_col_id_ || real_table_id != real_table_id_);
+  real_col_id_ = real_col_id;
+  real_table_id_ = real_table_id;
 
-  if (inchanged || outchanged) {
-    if (inchanged && hasScale && !updatingScale && _scalePtr) {
+  if (in_changed || out_changed) {
+    if (in_changed && has_scale && !updating_scale && scale_) {
       // need to make sure our scale reference is properly
       // adjusted for a possible new data type
-      _updateScalePtr(_scalePtr);
+      updateScalePtr(scale_);
     }
-    _setPropsDirty();
-  } else if (realcolchanged && hasScale && !updatingScale && _scalePtr &&
-             _scalePtr->getPrimaryDomainDataType() == QueryDataType::STRING) {
-    // we've got a scenario where the _vboAttrName hasn't changed between queries, but it
-    // is an alias and the column it references has changed and it is a dictionary-encoded
-    // string column. The scale in this case should be using strings for its domain, so
-    // the scale ref needs to be rebuilt to account for the new column so the
-    // dictionary-encoded values for the new column are rebuilt
-    _updateScalePtr(_scalePtr);
+    setPropsDirty();
+  } else if (real_col_changed && has_scale && !updating_scale && scale_ &&
+             scale_->getPrimaryDomainDataType() == QueryDataType::STRING) {
+    // we've got a scenario where the vbo_attr_name_ hasn't changed between queries, but
+    // it is an alias and the column it references has changed and it is a
+    // dictionary-encoded string column. The scale in this case should be using strings
+    // for its domain, so the scale ref needs to be rebuilt to account for the new column
+    // so the dictionary-encoded values for the new column are rebuilt
+    updateScalePtr(scale_);
   }
 
-  if (dataPtrChanged) {
+  if (data_changed) {
     // setup callbacks for data updates
-    CHECK_EQ(_dataRefSubscriptionId, RefCallbackId(0));
-    auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(dataPtr);
-    CHECK(dataJSONPtr);
-    _dataRefSubscriptionId =
-        _ctx.subscribeToRefEvent(RefEventType::kAll, dataJSONPtr, [this](auto&&... args) {
-          return this->_dataRefUpdateCB(std::forward<decltype(args)>(args)...);
+    CHECK_EQ(data_ref_subscription_id_, RefCallbackId(0));
+    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data);
+    CHECK(data_json);
+    data_ref_subscription_id_ =
+        ctx_.subscribeToRefEvent(RefEventType::kAll, data_json, [this](auto&&... args) {
+          return this->dataRefUpdateCB(std::forward<decltype(args)>(args)...);
         });
 
-    _setPropsDirty();  // if the data reference changed in any way, be sure to set the
-                       // props dirty to rebuild the vao
+    setPropsDirty();  // if the data reference changed in any way, be sure to set the
+                      // props dirty to rebuild the vao
   }
 
-  return inchanged || outchanged;
+  return in_changed || out_changed;
 }
 
-int BaseRenderProperty::size(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  if (itr != _perGpuData.end() && !itr->second.vbo.expired()) {
-    auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
-    return itr->second.vbo.lock()->numVertices(dataPtr ? dataPtr->getVboQueryDataLayout()
-                                                       : nullptr);
+int BaseRenderProperty::size(const GpuId& gpu_id) const {
+  auto itr = per_gpu_data_.find(gpu_id);
+  if (itr != per_gpu_data_.end() && !itr->second.vbo.expired()) {
+    auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+    return itr->second.vbo.lock()->numVertices(data ? data->getVboQueryDataLayout()
+                                                    : nullptr);
   }
   return 0;
 }
 
 bool BaseRenderProperty::hasVboPtr() const {
-  for (auto& itr : _perGpuData) {
+  for (auto const& itr : per_gpu_data_) {
     if (!itr.second.vbo.expired()) {
       return true;
     }
@@ -241,15 +242,15 @@ bool BaseRenderProperty::hasVboPtr() const {
   return false;
 }
 
-bool BaseRenderProperty::hasVboPtr(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
+bool BaseRenderProperty::hasVboPtr(const GpuId& gpu_id) const {
+  auto itr = per_gpu_data_.find(gpu_id);
 
-  return (itr != _perGpuData.end() && !itr->second.vbo.expired());
+  return (itr != per_gpu_data_.end() && !itr->second.vbo.expired());
 }
 
-QueryVertexBufferShPtr BaseRenderProperty::getVboPtr(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  if (itr != _perGpuData.end()) {
+QueryVertexBufferShPtr BaseRenderProperty::getVboPtr(const GpuId& gpu_id) const {
+  auto itr = per_gpu_data_.find(gpu_id);
+  if (itr != per_gpu_data_.end()) {
     return itr->second.vbo.lock();
   }
 
@@ -257,8 +258,8 @@ QueryVertexBufferShPtr BaseRenderProperty::getVboPtr(const GpuId& gpuId) const {
 }
 
 QueryVertexBufferShPtr BaseRenderProperty::getVboPtr() const {
-  auto itr = _perGpuData.begin();
-  if (itr != _perGpuData.end()) {
+  auto itr = per_gpu_data_.begin();
+  if (itr != per_gpu_data_.end()) {
     return itr->second.vbo.lock();
   }
 
@@ -266,7 +267,7 @@ QueryVertexBufferShPtr BaseRenderProperty::getVboPtr() const {
 }
 
 bool BaseRenderProperty::hasSsboPtr() const {
-  for (auto& itr : _perGpuData) {
+  for (auto const& itr : per_gpu_data_) {
     if (!itr.second.ssbo.expired()) {
       return true;
     }
@@ -274,15 +275,15 @@ bool BaseRenderProperty::hasSsboPtr() const {
   return false;
 }
 
-bool BaseRenderProperty::hasSsboPtr(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
+bool BaseRenderProperty::hasSsboPtr(const GpuId& gpu_id) const {
+  auto itr = per_gpu_data_.find(gpu_id);
 
-  return (itr != _perGpuData.end() && !itr->second.ssbo.expired());
+  return (itr != per_gpu_data_.end() && !itr->second.ssbo.expired());
 }
 
-QueryShaderStorageBufferShPtr BaseRenderProperty::getSsboPtr(const GpuId& gpuId) const {
-  auto itr = _perGpuData.find(gpuId);
-  if (itr != _perGpuData.end()) {
+QueryShaderStorageBufferShPtr BaseRenderProperty::getSsboPtr(const GpuId& gpu_id) const {
+  auto itr = per_gpu_data_.find(gpu_id);
+  if (itr != per_gpu_data_.end()) {
     return itr->second.ssbo.lock();
   }
 
@@ -290,8 +291,8 @@ QueryShaderStorageBufferShPtr BaseRenderProperty::getSsboPtr(const GpuId& gpuId)
 }
 
 QueryShaderStorageBufferShPtr BaseRenderProperty::getSsboPtr() const {
-  auto itr = _perGpuData.begin();
-  if (itr != _perGpuData.end()) {
+  auto itr = per_gpu_data_.begin();
+  if (itr != per_gpu_data_.end()) {
     return itr->second.ssbo.lock();
   }
 
@@ -299,110 +300,110 @@ QueryShaderStorageBufferShPtr BaseRenderProperty::getSsboPtr() const {
 }
 
 std::string BaseRenderProperty::getInGLSLType() const {
-  RUNTIME_EX_ASSERT(_inType != nullptr,
-                    std::string(*this) + " getInGLSLType(): input type for \"" + _name +
+  RUNTIME_EX_ASSERT(in_type_ != nullptr,
+                    std::string(*this) + " getInGLSLType(): input type for \"" + name_ +
                         "\" is uninitialized.");
 
-  return _inType->declString();
+  return in_type_->declString();
 }
 
-const ::GfxDriver::TypeGLSLShPtr& BaseRenderProperty::getInTypeGLSL() const {
-  RUNTIME_EX_ASSERT(_inType != nullptr,
-                    std::string(*this) + " getInTypeGLSL(): input type for \"" + _name +
+const gfx::TypeGLSLShPtr& BaseRenderProperty::getInTypeGLSL() const {
+  RUNTIME_EX_ASSERT(in_type_ != nullptr,
+                    std::string(*this) + " getInTypeGLSL(): input type for \"" + name_ +
                         "\" is uninitialized.");
 
-  return _inType;
+  return in_type_;
 }
 
 std::string BaseRenderProperty::getOutGLSLType() const {
-  if (_scaleConfigPtr) {
-    return _scaleConfigPtr->getRangeTypeGLSL()->declString();
-  } else if (_scalePtr) {
-    return _scalePtr->getRangeTypeGLSL()->declString();
+  if (scale_config_) {
+    return scale_config_->getRangeTypeGLSL()->declString();
+  } else if (scale_) {
+    return scale_->getRangeTypeGLSL()->declString();
   }
 
-  RUNTIME_EX_ASSERT(_outType != nullptr,
+  RUNTIME_EX_ASSERT(out_type_ != nullptr,
                     std::string(*this) +
-                        " getOutGLSLType(): output type for mark property \"" + _name +
+                        " getOutGLSLType(): output type for mark property \"" + name_ +
                         "\" is uninitialized.");
 
-  return (_outType->declString());
+  return (out_type_->declString());
 }
 
-const ::GfxDriver::TypeGLSLShPtr& BaseRenderProperty::getOutTypeGLSL() const {
-  if (_scaleConfigPtr) {
-    return _scaleConfigPtr->getRangeTypeGLSL();
-  } else if (_scalePtr) {
-    return _scalePtr->getRangeTypeGLSL();
+const gfx::TypeGLSLShPtr& BaseRenderProperty::getOutTypeGLSL() const {
+  if (scale_config_) {
+    return scale_config_->getRangeTypeGLSL();
+  } else if (scale_) {
+    return scale_->getRangeTypeGLSL();
   }
 
-  RUNTIME_EX_ASSERT(_outType != nullptr,
-                    std::string(*this) + " getOutTypeGLSL(): input type for \"" + _name +
+  RUNTIME_EX_ASSERT(out_type_ != nullptr,
+                    std::string(*this) + " getOutTypeGLSL(): input type for \"" + name_ +
                         "\" is uninitialized.");
 
-  return _outType;
+  return out_type_;
 }
 
 void BaseRenderProperty::addToVboAttrMap(
-    const GpuId& gpuId,
-    ::GfxDriver::VboLayoutAttrToShaderAttrMap& attrMap) const {
-  auto itr = _perGpuData.find(gpuId);
+    const GpuId& gpu_id,
+    gfx::VboLayoutAttrToShaderAttrMap& attr_map) const {
+  auto itr = per_gpu_data_.find(gpu_id);
 
-  CHECK(itr != _perGpuData.end()) << std::string(*this);
+  CHECK(itr != per_gpu_data_.end()) << std::string(*this);
   RUNTIME_EX_ASSERT(
       !itr->second.vbo.expired(),
       std::string(*this) +
           " addToVboAttrMap(): A vertex buffer is not defined. Cannot add vbo attrs to "
           "vbo->shader attr map.");
 
-  auto const* glVbo = itr->second.vbo.lock()->getVertexBufferPtr();
-  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(_dataPtr);
-  auto pair =
-      std::make_pair(glVbo, (dataPtr ? dataPtr->getVboGLBufferLayout() : nullptr));
-  auto attrMapItr = attrMap.find(pair);
-  if (attrMapItr == attrMap.end()) {
-    attrMap.insert({pair, {{_vboAttrName, _name}}});
+  auto const* gl_vbo = itr->second.vbo.lock()->getVertexBufferPtr();
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
+  auto pair = std::make_pair(gl_vbo, (data ? data->getVboGLBufferLayout() : nullptr));
+  auto attr_map_itr = attr_map.find(pair);
+  if (attr_map_itr == attr_map.end()) {
+    attr_map.insert({pair, {{vbo_attr_name_, name_}}});
   } else {
-    attrMapItr->second.emplace_back(_vboAttrName, _name);
+    attr_map_itr->second.emplace_back(vbo_attr_name_, name_);
   }
 }
 
 void BaseRenderProperty::setDecimalScaleUniformAttribute(
-    GfxDriver::Material& activeMaterial) const {
-  if (_decimalExpScale > 0 && _outType) {
-    activeMaterial.setUniformAttribute<uint64_t>(_name + "_ExpScale", _decimalExpScale);
+    gfx::Material& active_material) const {
+  if (decimal_exp_scale_ > 0 && out_type_) {
+    active_material.setUniformAttribute<uint64_t>(name_ + "_ExpScale",
+                                                  decimal_exp_scale_);
   }
 }
 
 bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
-                                          const std::set<GpuId>& usedGpus,
-                                          const std::set<GpuId>& unusedGpus) {
-  auto& qrmPerGpuData = ctx.getGlobalContext().getRootPerGpuData();
+                                          const std::set<GpuId>& used_gpus,
+                                          const std::set<GpuId>& unused_gpus) {
+  auto& qrm_per_gpu_data = ctx.getGlobalContext().getRootPerGpuData();
 
   bool reset = false;
-  for (auto gpuId : usedGpus) {
-    if (_perGpuData.find(gpuId) == _perGpuData.end()) {
-      auto qrmItr = qrmPerGpuData.find(gpuId);
-      CHECK(qrmItr != qrmPerGpuData.end());
-      auto [per_gpu_itr, emplace_succeeded] = _perGpuData.try_emplace(gpuId, **qrmItr);
+  for (auto const& gpu_id : used_gpus) {
+    if (per_gpu_data_.find(gpu_id) == per_gpu_data_.end()) {
+      auto qrm_itr = qrm_per_gpu_data.find(gpu_id);
+      CHECK(qrm_itr != qrm_per_gpu_data.end());
+      auto [per_gpu_itr, emplace_succeeded] =
+          per_gpu_data_.try_emplace(gpu_id, **qrm_itr);
       CHECK(emplace_succeeded);
-      auto& gpuData = per_gpu_itr->second;
-      if (_dataPtr) {
-        if (_dataPtr->hasAttribute(_vboAttrName)) {
-          QueryLayoutBufferShPtr bufferPtr =
-              _dataPtr->getAttributeDataBuffer(gpuId, _vboAttrName).lock();
-          switch (bufferPtr->getResourceType()) {
-            case ::GfxDriver::ResourceType::kVertexBuffer:
-              gpuData.vbo = std::dynamic_pointer_cast<QueryVertexBuffer>(bufferPtr);
-              CHECK(!gpuData.vbo.expired());
+      auto& gpu_data = per_gpu_itr->second;
+      if (data_) {
+        if (data_->hasAttribute(vbo_attr_name_)) {
+          QueryLayoutBufferShPtr buffer =
+              data_->getAttributeDataBuffer(gpu_id, vbo_attr_name_).lock();
+          switch (buffer->getResourceType()) {
+            case gfx::ResourceType::kVertexBuffer:
+              gpu_data.vbo = std::dynamic_pointer_cast<QueryVertexBuffer>(buffer);
+              CHECK(!gpu_data.vbo.expired());
               break;
-            case ::GfxDriver::ResourceType::kShaderStorageBuffer:
-              gpuData.ssbo =
-                  std::dynamic_pointer_cast<QueryShaderStorageBuffer>(bufferPtr);
-              CHECK(!gpuData.ssbo.expired());
+            case gfx::ResourceType::kShaderStorageBuffer:
+              gpu_data.ssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(buffer);
+              CHECK(!gpu_data.ssbo.expired());
               break;
             default:
-              CHECK(false) << "Unsupported resource type " << bufferPtr->getResourceType()
+              CHECK(false) << "Unsupported resource type " << buffer->getResourceType()
                            << " for render properties.";
           }
         } else if (!isUndefined()) {
@@ -418,293 +419,293 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
     }
   }
 
-  for (auto gpuId : unusedGpus) {
-    _perGpuData.erase(gpuId);
+  for (auto const& gpu_id : unused_gpus) {
+    per_gpu_data_.erase(gpu_id);
   }
 
   if (reset) {
     // reaching this code likely means that there was an attempt to initGpuResources
     // before a complete update was performed, so clearing everything out first.
-    LOG(WARNING) << "Possible sync issue when updating render property " << _printInfo();
-    _clearFieldPath();
-    _clearScalePtr();
-    _resetTypes();
+    LOG(WARNING) << "Possible sync issue when updating render property " << printInfo();
+    clearFieldPath();
+    clearScalePtr();
+    resetTypes();
   }
 
   return !reset;
 }
 
-void BaseRenderProperty::_setShaderDirty() {
-  _prntMark->setShaderDirty();
+void BaseRenderProperty::setShaderDirty() {
+  parent_mark_->setShaderDirty();
 }
 
-void BaseRenderProperty::_setPropsDirty() {
-  _prntMark->setPropsDirty();
+void BaseRenderProperty::setPropsDirty() {
+  parent_mark_->setPropsDirty();
 }
 
-void BaseRenderProperty::_setUniformsDirty() {
-  _prntMark->setUniformsDirty();
+void BaseRenderProperty::setUniformsDirty() {
+  parent_mark_->setUniformsDirty();
 }
 
-std::string BaseRenderProperty::_printInfo() const {
-  return "(property name: " + _name + ", vbo attr name: \"" + _vboAttrName +
-         "\", parent mark type: " + to_string(_prntMark->getType()) + ") " +
-         std::string(_ctx.getRenderSession());
+std::string BaseRenderProperty::printInfo() const {
+  return "(property name: " + name_ + ", vbo attr name: \"" + vbo_attr_name_ +
+         "\", parent mark type: " + to_string(parent_mark_->getType()) + ") " +
+         std::string(ctx_.getRenderSession());
 }
 
-std::set<GpuId> BaseRenderProperty::_initUnusedGpus(
-    const std::map<GpuId, QueryLayoutBufferWkPtr>& bufferMap) {
-  std::set<GpuId> usedGpus;
-  std::set<GpuId> unusedGpus;
-  for (const auto& kv : _perGpuData) {
-    if (bufferMap.find(kv.first) == bufferMap.end()) {
-      unusedGpus.insert(kv.first);
+std::set<GpuId> BaseRenderProperty::initUnusedGpus(
+    const std::map<GpuId, QueryLayoutBufferWkPtr>& buffer_map) {
+  std::set<GpuId> used_gpus;
+  std::set<GpuId> unused_gpus;
+  for (auto const& kv : per_gpu_data_) {
+    if (buffer_map.find(kv.first) == buffer_map.end()) {
+      unused_gpus.insert(kv.first);
     }
   }
-  return unusedGpus;
+  return unused_gpus;
 }
 
-std::set<GpuId> BaseRenderProperty::_initUnusedGpus(const std::set<GpuId>& usedGpus) {
-  std::set<GpuId> unusedGpus;
-  for (const auto& kv : _perGpuData) {
-    if (usedGpus.find(kv.first) == usedGpus.end()) {
-      unusedGpus.insert(kv.first);
+std::set<GpuId> BaseRenderProperty::initUnusedGpus(const std::set<GpuId>& used_gpus) {
+  std::set<GpuId> unused_gpus;
+  for (auto const& kv : per_gpu_data_) {
+    if (used_gpus.find(kv.first) == used_gpus.end()) {
+      unused_gpus.insert(kv.first);
     }
   }
-  return unusedGpus;
+  return unused_gpus;
 }
 
-bool BaseRenderProperty::_initBuffers(
-    const std::map<GpuId, QueryLayoutBufferWkPtr>& bufferMap) {
-  std::set<GpuId> usedGpus;
-  for (auto itr : bufferMap) {
-    usedGpus.insert(itr.first);
+bool BaseRenderProperty::initBuffers(
+    const std::map<GpuId, QueryLayoutBufferWkPtr>& buffer_map) {
+  std::set<GpuId> used_gpus;
+  for (auto const& itr : buffer_map) {
+    used_gpus.insert(itr.first);
   }
-  auto unusedGpus = _initUnusedGpus(bufferMap);
+  auto unused_gpus = initUnusedGpus(buffer_map);
 
-  auto rtn = initGpuResources(_ctx, usedGpus, unusedGpus);
+  auto rtn = initGpuResources(ctx_, used_gpus, unused_gpus);
   if (!rtn) {
     return false;
   }
-  CHECK(bufferMap.size() == _perGpuData.size());
+  CHECK(buffer_map.size() == per_gpu_data_.size());
 
-  if (!bufferMap.size()) {
+  if (!buffer_map.size()) {
     return true;
   }
 
-  auto firstItem = bufferMap.begin();
-  CHECK(!firstItem->second.expired());
-  auto rsrcType = firstItem->second.lock()->getResourceType();
+  auto first_item = buffer_map.begin();
+  CHECK(!first_item->second.expired());
+  auto rsrc_type = first_item->second.lock()->getResourceType();
 
-  switch (rsrcType) {
-    case ::GfxDriver::ResourceType::kVertexBuffer: {
+  switch (rsrc_type) {
+    case gfx::ResourceType::kVertexBuffer: {
       QueryVertexBufferShPtr qvbo;
-      for (const auto& itr : bufferMap) {
-        auto myItr = _perGpuData.find(itr.first);
-        CHECK(myItr != _perGpuData.end() && !itr.second.expired());
+      for (auto const& itr : buffer_map) {
+        auto my_itr = per_gpu_data_.find(itr.first);
+        CHECK(my_itr != per_gpu_data_.end() && !itr.second.expired());
         auto rsrc = itr.second.lock();
-        CHECK(rsrcType == rsrc->getResourceType());
+        CHECK(rsrc_type == rsrc->getResourceType());
         qvbo = std::dynamic_pointer_cast<QueryVertexBuffer>(rsrc);
         CHECK(qvbo);
-        myItr->second.vbo = qvbo;
+        my_itr->second.vbo = qvbo;
       }
       break;
     }
-    case ::GfxDriver::ResourceType::kShaderStorageBuffer: {
+    case gfx::ResourceType::kShaderStorageBuffer: {
       QueryShaderStorageBufferShPtr qssbo;
-      for (const auto& itr : bufferMap) {
-        auto myItr = _perGpuData.find(itr.first);
-        CHECK(myItr != _perGpuData.end() && !itr.second.expired());
+      for (auto const& itr : buffer_map) {
+        auto my_itr = per_gpu_data_.find(itr.first);
+        CHECK(my_itr != per_gpu_data_.end() && !itr.second.expired());
         auto rsrc = itr.second.lock();
-        CHECK(rsrcType == rsrc->getResourceType());
+        CHECK(rsrc_type == rsrc->getResourceType());
         qssbo = std::dynamic_pointer_cast<QueryShaderStorageBuffer>(rsrc);
-        myItr->second.ssbo = qssbo;
+        my_itr->second.ssbo = qssbo;
       }
       break;
     }
 
     default:
-      CHECK(false) << "Unsupported resource type " << rsrcType
+      CHECK(false) << "Unsupported resource type " << rsrc_type
                    << " for render properties.";
   }
 
   return true;
 }
 
-void BaseRenderProperty::_dataRefUpdateCB(RefEventType refEventType,
-                                          const RefObjShPtr& refObjPtr) {
-  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTable>(refObjPtr);
-  CHECK(dataPtr);
-  switch (refEventType) {
+void BaseRenderProperty::dataRefUpdateCB(RefEventType ref_event_type,
+                                         const RefObjShPtr& ref_obj) {
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTable>(ref_obj);
+  CHECK(data);
+  switch (ref_event_type) {
     case RefEventType::kUpdate:
-      CHECK(dataPtr == _dataPtr);
+      CHECK(data == data_);
     // pass thru to the REPLACE code
     case RefEventType::kReplace: {
-      CHECK(_vboAttrName.size());
-      const auto* sqlDataPtr = dynamic_cast<BaseQueryDataTableSQLJSON*>(dataPtr.get());
+      CHECK(vbo_attr_name_.size());
+      auto const* sql_data = dynamic_cast<BaseQueryDataTableSQLJSON*>(data.get());
       // TODO(croot): do an improved check here for when we're doing a distributed render?
       // The getResultRows() check here verifies that the query was actually performed
       // on this node, but the chris/vega_xforms branch has some slightly improved ways
       // of determining distributed queries that might be better here.
-      if ((!sqlDataPtr || sqlDataPtr->getResultRows()) && dataPtr->hasData() &&
-          !dataPtr->hasAttribute(_vboAttrName)) {
-        if (_resetOnEmptyDataUpdate) {
-          _clearReferences();
+      if ((!sql_data || sql_data->getResultRows()) && data->hasData() &&
+          !data->hasAttribute(vbo_attr_name_)) {
+        if (reset_on_empty_data_update_) {
+          clearReferences();
         } else {
           THROW_RUNTIME_EX(std::string(*this) + " The data table " +
-                           RapidJSONUtils::getPointerPath(refObjPtr->getJsonPathRef()) +
-                           " does not contain the attribute \"" + _vboAttrName +
+                           RapidJSONUtils::getPointerPath(ref_obj->getJsonPathRef()) +
+                           " does not contain the attribute \"" + vbo_attr_name_ +
                            "\". Cannot update render property from a " +
-                           to_string(refEventType) + " data event.");
+                           to_string(ref_event_type) + " data event.");
         }
       } else {
-        if (_internalInitFromData(
-                _vboAttrName,
-                dataPtr,
-                _scaleConfigPtr != nullptr || _scalePtr != nullptr,
-                (_scalePtr ? _scalePtr->isMarkedForDeletion() : false))) {
-          _setShaderDirty();
+        if (internalInitFromData(vbo_attr_name_,
+                                 data,
+                                 scale_config_ != nullptr || scale_ != nullptr,
+                                 (scale_ ? scale_->isMarkedForDeletion() : false))) {
+          setShaderDirty();
         }
       }
       break;
     }
     case RefEventType::kRemove:
       THROW_RUNTIME_EX(
-          std::string(*this) + ": Error, data table " + refObjPtr->getName() +
+          std::string(*this) + ": Error, data table " + ref_obj->getName() +
           " has been removed but is still being referenced by this render property.")
       break;
     default:
       THROW_RUNTIME_EX(std::string(*this) + ": Ref event type: " +
-                       std::to_string(static_cast<int>(refEventType)) +
+                       std::to_string(static_cast<int>(ref_event_type)) +
                        " isn't currently supported for data reference updates.");
       break;
   }
 }
 
-void BaseRenderProperty::_clearFieldPath() {
-  _fieldJsonPath = rapidjson::Pointer();
-  _clearDataPtr();
-  _vboAttrName = "";
-  _decimalExpScale = 0;
+void BaseRenderProperty::clearFieldPath() {
+  field_json_path_ = rapidjson::Pointer();
+  clearDataPtr();
+  vbo_attr_name_ = "";
+  decimal_exp_scale_ = 0;
 }
 
-void BaseRenderProperty::_clearDataPtr() {
-  _unsubscribeFromDataEvent();
-  _dataPtr = nullptr;
+void BaseRenderProperty::clearDataPtr() {
+  unsubscribeFromDataEvent();
+  data_ = nullptr;
 }
 
-void BaseRenderProperty::_clearScalePtr() {
-  if (_scaleConfigPtr || _scalePtr) {
-    _setShaderDirty();
+void BaseRenderProperty::clearScalePtr() {
+  if (scale_config_ || scale_) {
+    setShaderDirty();
   }
 
-  _unsubscribeFromScaleEvent(_scalePtr);
-  _clearAccumulatorFromScale(_scalePtr);
-  _scaleConfigPtr = nullptr;
-  _scalePtr = nullptr;
+  unsubscribeFromScaleEvent(scale_);
+  clearAccumulatorFromScale(scale_);
+  scale_config_ = nullptr;
+  scale_ = nullptr;
 }
 
-void BaseRenderProperty::_clearScalePtrForReplacement(const ScaleShPtr& scalePtr) {
-  _unsubscribeFromScaleEvent(scalePtr);
-  _clearAccumulatorFromScale(scalePtr);
-  _setShaderDirty();
+void BaseRenderProperty::clearScalePtrForReplacement(const ScaleShPtr& scale) {
+  unsubscribeFromScaleEvent(scale);
+  clearAccumulatorFromScale(scale);
+  setShaderDirty();
 }
 
-bool BaseRenderProperty::_checkAccumulator(const ScaleShPtr& scalePtr) {
-  bool scaleAccumulation = scalePtr->hasAccumulator();
-  RUNTIME_EX_ASSERT(_allowsAccumulatorScale || !scaleAccumulation,
-                    std::string(*this) + " The scale \"" + scalePtr->getName() +
+bool BaseRenderProperty::checkAccumulator(const ScaleShPtr& scale) {
+  bool scale_accumulation = scale->hasAccumulator();
+  RUNTIME_EX_ASSERT(allows_accumulator_scale_ || !scale_accumulation,
+                    std::string(*this) + " The scale \"" + scale->getName() +
                         "\" is an accumulator scale but " +
-                        to_string(_prntMark->getType()) + " mark property \"" + _name +
+                        to_string(parent_mark_->getType()) + " mark property \"" + name_ +
                         "\" doesn't accept accumulator scales.");
-  return scaleAccumulation;
+  return scale_accumulation;
 }
 
-void BaseRenderProperty::_setAccumulatorFromScale(const ScaleShPtr& scalePtr) {
-  if (scalePtr && scalePtr->hasAccumulator()) {
+void BaseRenderProperty::setAccumulatorFromScale(const ScaleShPtr& scale) {
+  if (scale && scale->hasAccumulator()) {
     // TODO(croot): what if there are two accumulator scales in the
     // same mark properties?
-    RUNTIME_EX_ASSERT(!_prntMark->hasAccumulator() ||
-                          scalePtr->getName() == _prntMark->getAccumulatorScaleName(),
-                      std::string(*_prntMark) +
+    RUNTIME_EX_ASSERT(!parent_mark_->hasAccumulator() ||
+                          scale->getName() == parent_mark_->getAccumulatorScaleName(),
+                      std::string(*parent_mark_) +
                           " has more that one accumulator scale attached to it. There "
                           "can only be one accumulator scale per mark.");
-    _prntMark->setAccumulatorScale(scalePtr, _scaleConfigPtr);
+    parent_mark_->setAccumulatorScale(scale, scale_config_);
   }
 }
 
-void BaseRenderProperty::_clearAccumulatorFromScale(const ScaleShPtr& scalePtr) {
-  if (_prntMark && scalePtr &&
-      scalePtr->getName() == _prntMark->getAccumulatorScaleName()) {
+void BaseRenderProperty::clearAccumulatorFromScale(const ScaleShPtr& scale) {
+  if (parent_mark_ && scale &&
+      scale->getName() == parent_mark_->getAccumulatorScaleName()) {
     // TODO(croot): what if there are two accumulator scales in the
     // same mark properties?
-    _prntMark->clearAccumulatorScale();
+    parent_mark_->clearAccumulatorScale();
   }
 }
 
-void BaseRenderProperty::_unsubscribeFromScaleEvent(const ScaleShPtr& scalePtr) {
-  if (scalePtr && _scaleRefSubscriptionId) {
-    _ctx.unsubscribeFromRefEvent(RefEventType::kAll, scalePtr, _scaleRefSubscriptionId);
-    _scaleRefSubscriptionId = 0;
+void BaseRenderProperty::unsubscribeFromScaleEvent(const ScaleShPtr& scale) {
+  if (scale && scale_ref_subscription_id_) {
+    ctx_.unsubscribeFromRefEvent(RefEventType::kAll, scale, scale_ref_subscription_id_);
+    scale_ref_subscription_id_ = 0;
   }
 }
 
-void BaseRenderProperty::_unsubscribeFromDataEvent() {
-  if (_dataPtr && _dataRefSubscriptionId) {
-    auto dataJSONPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
-    CHECK(dataJSONPtr);
-    _ctx.unsubscribeFromRefEvent(RefEventType::kAll, dataJSONPtr, _dataRefSubscriptionId);
-    _dataRefSubscriptionId = 0;
+void BaseRenderProperty::unsubscribeFromDataEvent() {
+  if (data_ && data_ref_subscription_id_) {
+    auto data_json = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+    CHECK(data_json);
+    ctx_.unsubscribeFromRefEvent(
+        RefEventType::kAll, data_json, data_ref_subscription_id_);
+    data_ref_subscription_id_ = 0;
   }
 }
 
-void BaseRenderProperty::_updateScalePtr(const ScaleShPtr& scalePtr) {
-  _scalePtr = scalePtr;
-  _setAccumulatorFromScale(scalePtr);
+void BaseRenderProperty::updateScalePtr(const ScaleShPtr& scale) {
+  scale_ = scale;
+  setAccumulatorFromScale(scale);
 }
 
 template <>
-RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* prntMark,
+RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* parent_mark,
                                               const std::string& name,
                                               QueryRendererContext& ctx,
-                                              const bool useScale,
-                                              const bool flexibleType,
-                                              const bool allowsAccumulatorScale,
-                                              const bool allowsNonColorStrings,
-                                              const bool resetOnEmptyDataUpdate)
-    : BaseRenderProperty(prntMark,
+                                              const bool use_scale,
+                                              const bool flexible_type,
+                                              const bool allows_accumulator_scale,
+                                              const bool allows_non_color_strings,
+                                              const bool reset_on_empty_data_update)
+    : BaseRenderProperty(parent_mark,
                          name,
                          ctx,
-                         useScale,
-                         flexibleType,
-                         allowsAccumulatorScale,
-                         allowsNonColorStrings,
-                         resetOnEmptyDataUpdate)
-    , _mult()
-    , _offset() {
-  _resetValue();
-  _inType = ColorUnion::getTypeGLSLPtr();
-  _outType = ColorUnion::getTypeGLSLPtr();
+                         use_scale,
+                         flexible_type,
+                         allows_accumulator_scale,
+                         allows_non_color_strings,
+                         reset_on_empty_data_update)
+    , mult_{}
+    , offset_{} {
+  resetValue();
+  in_type_ = ColorUnion::getTypeGLSLPtr();
+  out_type_ = ColorUnion::getTypeGLSLPtr();
 }
 
 template <>
-::GfxDriver::TypeGLSLShPtr RenderProperty<ColorUnion, 1>::_createDefaultType() const {
+gfx::TypeGLSLShPtr RenderProperty<ColorUnion, 1>::createDefaultType() const {
   return ColorUnion::getTypeGLSLPtr();
 }
 
 template <>
-void RenderProperty<::GfxDriver::ColorUnion, 1>::_resetValue() {
-  _uniformVal.set(QueryDataType::COLOR, ColorUnion());
+void RenderProperty<gfx::ColorUnion, 1>::resetValue() {
+  uniform_val_.set(QueryDataType::COLOR, ColorUnion());
 }
 
 template <>
 ColorUnion RenderProperty<ColorUnion, 1>::getUniformValue() const {
-  if (_uniformVal.getType() == QueryDataType::COLOR) {
-    return _uniformVal.getColorRef<ColorUnion>();
+  if (uniform_val_.getType() == QueryDataType::COLOR) {
+    return uniform_val_.getColorRef<ColorUnion>();
   }
 
   THROW_RUNTIME_EX(std::string(*this) +
-                   " Cannot get the uniform value of the color property \"" + _name +
+                   " Cannot get the uniform value of the color property \"" + name_ +
                    "\". The property is referencing a scale with a domain that is not a "
                    "color type and therefore its "
                    "uniform value is not a color.");
@@ -714,35 +715,35 @@ ColorUnion RenderProperty<ColorUnion, 1>::getUniformValue() const {
 
 template <>
 void RenderProperty<ColorUnion, 1>::setUniformAttribute(
-    GfxDriver::Material& activeMaterial,
-    const std::string& uniformAttrName) const {
-  if (_inType) {
-    if (_vboInitType == VboInitType::FROM_SCALEREF) {
-      if (dynamic_cast<::GfxDriver::TypeGLSL<int, 1>*>(_inType.get())) {
-        activeMaterial.setUniformAttribute<int>(uniformAttrName,
-                                                _uniformVal.getVal<int>());
-      } else if (dynamic_cast<::GfxDriver::TypeGLSL<unsigned int, 1>*>(_inType.get())) {
-        activeMaterial.setUniformAttribute<unsigned int>(
-            uniformAttrName, _uniformVal.getVal<unsigned int>());
-      } else if (dynamic_cast<::GfxDriver::TypeGLSL<float, 1>*>(_inType.get())) {
-        activeMaterial.setUniformAttribute<float>(uniformAttrName,
-                                                  _uniformVal.getVal<float>());
-      } else if (dynamic_cast<::GfxDriver::TypeGLSL<double, 1>*>(_inType.get())) {
-        activeMaterial.setUniformAttribute<double>(uniformAttrName,
-                                                   _uniformVal.getVal<double>());
-      } else if (dynamic_cast<::GfxDriver::TypeGLSL<int64_t, 1>*>(_inType.get())) {
-        activeMaterial.setUniformAttribute<int64_t>(uniformAttrName,
-                                                    _uniformVal.getVal<int64_t>());
-      } else if (dynamic_cast<::GfxDriver::TypeGLSL<uint64_t, 1>*>(_inType.get())) {
-        activeMaterial.setUniformAttribute<uint64_t>(uniformAttrName,
-                                                     _uniformVal.getVal<uint64_t>());
+    gfx::Material& active_material,
+    const std::string& uniform_attr_name) const {
+  if (in_type_) {
+    if (vbo_init_type_ == VboInitType::kFromScaleRef) {
+      if (dynamic_cast<gfx::TypeGLSL<int, 1>*>(in_type_.get())) {
+        active_material.setUniformAttribute<int>(uniform_attr_name,
+                                                 uniform_val_.getVal<int>());
+      } else if (dynamic_cast<gfx::TypeGLSL<unsigned int, 1>*>(in_type_.get())) {
+        active_material.setUniformAttribute<unsigned int>(
+            uniform_attr_name, uniform_val_.getVal<unsigned int>());
+      } else if (dynamic_cast<gfx::TypeGLSL<float, 1>*>(in_type_.get())) {
+        active_material.setUniformAttribute<float>(uniform_attr_name,
+                                                   uniform_val_.getVal<float>());
+      } else if (dynamic_cast<gfx::TypeGLSL<double, 1>*>(in_type_.get())) {
+        active_material.setUniformAttribute<double>(uniform_attr_name,
+                                                    uniform_val_.getVal<double>());
+      } else if (dynamic_cast<gfx::TypeGLSL<int64_t, 1>*>(in_type_.get())) {
+        active_material.setUniformAttribute<int64_t>(uniform_attr_name,
+                                                     uniform_val_.getVal<int64_t>());
+      } else if (dynamic_cast<gfx::TypeGLSL<uint64_t, 1>*>(in_type_.get())) {
+        active_material.setUniformAttribute<uint64_t>(uniform_attr_name,
+                                                      uniform_val_.getVal<uint64_t>());
       } else {
-        CHECK(false) << "Unsupported type: " << _uniformVal.getType() << " "
-                     << _inType->declString();
+        CHECK(false) << "Unsupported type: " << uniform_val_.getType() << " "
+                     << in_type_->declString();
       }
     } else {
-      activeMaterial.setUniformAttribute<std::array<float, 4>>(
-          uniformAttrName, _uniformVal.getColorRef<ColorUnion>().getColorArrayRef());
+      active_material.setUniformAttribute<std::array<float, 4>>(
+          uniform_attr_name, uniform_val_.getColorRef<ColorUnion>().getColorArrayRef());
     }
   }
 }
@@ -751,75 +752,76 @@ bool ColorRenderProperty::isPackedColorType(const SQLTypeInfo& attr_type) {
   return IS_INTEGER(attr_type.get_type());
 }
 
-void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
+void ColorRenderProperty::initFromJSONObj(const JSONLocation& obj_loc) {
   // TODO: what about offsets / mults for colors?
 
   // NOTE: this function is called by the base class during initialization, so we
   // know at this point that obj is an json Object
 
   // TODO(croot): move the following prop strings to a const somewhere
-  const auto colorspace_loc = obj_loc.getMember(JSONSchema_v1::Marks::kColorSpaceProp);
+  auto const colorspace_loc = obj_loc.getMember(JSONSchema_v1::Marks::kColorSpaceProp);
   if (colorspace_loc.isValid()) {
-    auto colorType = ::GfxDriver::ColorType::RGBA;
+    auto color_type = gfx::ColorType::RGBA;
 
     RUNTIME_EX_ASSERT(colorspace_loc.isString(),
                       RapidJSONUtils::createJsonParseError(colorspace_loc,
                                                            "Property must be a string"));
 
-    auto colorString = std::string(colorspace_loc.getString());
+    auto color_string = std::string(colorspace_loc.getString());
     try {
-      colorType = ::GfxDriver::getColorTypeFromColorPrefix(colorString);
-    } catch (::GfxDriver::RenderError& err) {
+      color_type = gfx::getColorTypeFromColorPrefix(color_string);
+    } catch (gfx::RenderError& err) {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
           colorspace_loc,
-          "The string \"" + colorString +
+          "The string \"" + color_string +
               "\" is not a valid color space. The supported color spaces are: [" +
-              boost::algorithm::join(::GfxDriver::getAllColorPrefixes(), ",") + "]"));
+              boost::algorithm::join(gfx::getAllColorPrefixes(), ",") + "]"));
     }
 
-    if (_vboInitType == VboInitType::FROM_VALUE) {
-      auto& uniformColor = _uniformVal.getColorRef<ColorUnion>();
-      if (_colorInitType == ColorInitType::FROM_PACKED_UINT) {
+    if (vbo_init_type_ == VboInitType::kFromValue) {
+      auto& uniform_color = uniform_val_.getColorRef<ColorUnion>();
+      if (color_init_type_ == ColorInitType::kFromPackedUInt) {
         // re-initialize the color based on this new space
-        if (colorType != uniformColor.getType()) {
-          auto packedColor = uniformColor.getPackedColor();
+        if (color_type != uniform_color.getType()) {
+          auto packed_color = uniform_color.getPackedColor();
           try {
-            uniformColor.initFromPackedUInt(packedColor, colorType);
-          } catch (::GfxDriver::RenderError& err) {
+            uniform_color.initFromPackedUInt(packed_color, color_type);
+          } catch (gfx::RenderError& err) {
             THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                 obj_loc,
-                "The packed color " + std::to_string(packedColor) +
+                "The packed color " + std::to_string(packed_color) +
                     " is not a valid packed color. " + err.getDetails()));
           }
         }
       } else {
         RUNTIME_EX_ASSERT(
-            uniformColor.getType() == colorType,
+            uniform_color.getType() == color_type,
             RapidJSONUtils::createJsonParseError(
                 obj_loc,
-                "The color space \"" + colorString + "\" does not match the " +
-                    ::GfxDriver::to_string(uniformColor.getType()) +
+                "The color space \"" + color_string + "\" does not match the " +
+                    gfx::to_string(uniform_color.getType()) +
                     " color space defined by value"));
       }
-    } else if (_vboInitType == VboInitType::FROM_DATAREF) {
-      bool isPackedType = false;
-      if (_inType) {
-        isPackedType = ColorUnion::isPackedTypeGLSL(_inType);
+    } else if (vbo_init_type_ == VboInitType::kFromDataRef) {
+      bool is_packed_type = false;
+      if (in_type_) {
+        is_packed_type = ColorUnion::isPackedTypeGLSL(in_type_);
       } else {
-        auto layout = getDataLayoutForAttribute(_dataPtr, _vboAttrName);
+        auto layout = getDataLayoutForAttribute(data_, vbo_attr_name_);
         if (layout) {
-          isPackedType = isPackedColorType(layout->getAttrSQLTypeInfoRef(_vboAttrName));
+          is_packed_type =
+              isPackedColorType(layout->getAttrSQLTypeInfoRef(vbo_attr_name_));
         }
       }
-      if (isPackedType) {
+      if (is_packed_type) {
         // verify that the color type is valid
         RUNTIME_EX_ASSERT(
-            ColorUnion::isValidPackedType(colorType),
+            ColorUnion::isValidPackedType(color_type),
             RapidJSONUtils::createJsonParseError(
                 obj_loc,
-                "The data attribute \"" + _vboAttrName +
+                "The data attribute \"" + vbo_attr_name_ +
                     "\" is being used as a packed color, but the color space \"" +
-                    colorString +
+                    color_string +
                     "\" is not a valid packed color type. The supported packed color "
                     "types are [" +
                     boost::algorithm::join(ColorUnion::getPackedColorPrefixes(), ",") +
@@ -827,67 +829,63 @@ void ColorRenderProperty::_initFromJSONObj(const JSONLocation& obj_loc) {
       }
 
       // TODO(croot)
-      _uniformVal.set(QueryDataType::COLOR,
-                      ColorUnion(0.0f, 0.0f, 0.0f, 1.0f, colorType));
+      uniform_val_.set(QueryDataType::COLOR,
+                       ColorUnion(0.0f, 0.0f, 0.0f, 1.0f, color_type));
     }
   }
 }
 
-void ColorRenderProperty::_validateValue(const bool hasScale,
-                                         const rapidjson::Pointer& value_path) {
-  if (!hasScale) {
-    auto type = _uniformVal.getType();
+void ColorRenderProperty::validateValue(const bool has_scale,
+                                        const rapidjson::Pointer& value_path) {
+  if (!has_scale) {
+    auto type = uniform_val_.getType();
     RUNTIME_EX_ASSERT(type == QueryDataType::COLOR || type == QueryDataType::INT ||
                           type == QueryDataType::UINT,
                       JSONRefErrorLogger(
-                          _ctx.getRenderSession(),
+                          ctx_.getRenderSession(),
                           value_path,
-                          "value for color property \"" + _name +
+                          "value for color property \"" + name_ +
                               "\" must be a string or a color packed into an int/uint."));
 
     if (type == QueryDataType::INT || type == QueryDataType::UINT) {
       ColorUnion color;
-      auto num = _uniformVal.getVal<uint32_t>();
+      auto num = uniform_val_.getVal<uint32_t>();
       try {
         color.initFromPackedUInt(num);
-      } catch (::GfxDriver::RenderError& err) {
-        THROW_RUNTIME_EX(JSONRefErrorLogger(_ctx.getRenderSession(),
+      } catch (gfx::RenderError& err) {
+        THROW_RUNTIME_EX(JSONRefErrorLogger(ctx_.getRenderSession(),
                                             value_path,
                                             "The packed color " + std::to_string(num) +
                                                 " is not a valid packed color. " +
                                                 err.what()));
       }
-      _colorInitType = ColorInitType::FROM_PACKED_UINT;
-      _uniformVal.set(QueryDataType::COLOR, color);
+      color_init_type_ = ColorInitType::kFromPackedUInt;
+      uniform_val_.set(QueryDataType::COLOR, color);
     }
   }
 }
 
 template <typename T>
-static ScaleRefShPtr createColorScaleRef(const ::GfxDriver::ColorType colorType,
+static ScaleRefShPtr createColorScaleRef(const gfx::ColorType color_type,
                                          QueryRendererContext& ctx,
-                                         const ScaleShPtr& scalePtr,
-                                         BaseRenderProperty* rndrProp) {
-  switch (colorType) {
-    case ::GfxDriver::ColorType::RGBA:
-      return ScaleRefShPtr(
-          new ScaleRef<T, ::GfxDriver::ColorRGBA>(ctx, scalePtr, rndrProp));
+                                         const ScaleShPtr& scale,
+                                         BaseRenderProperty* rndr_prop) {
+  switch (color_type) {
+    case gfx::ColorType::RGBA:
+      return ScaleRefShPtr(new ScaleRef<T, gfx::ColorRGBA>(ctx, scale, rndr_prop));
       break;
-    case ::GfxDriver::ColorType::HSL:
-      return ScaleRefShPtr(
-          new ScaleRef<T, ::GfxDriver::ColorHSL>(ctx, scalePtr, rndrProp));
+    case gfx::ColorType::HSL:
+      return ScaleRefShPtr(new ScaleRef<T, gfx::ColorHSL>(ctx, scale, rndr_prop));
       break;
-    case ::GfxDriver::ColorType::LAB:
-      return ScaleRefShPtr(
-          new ScaleRef<T, ::GfxDriver::ColorLAB>(ctx, scalePtr, rndrProp));
+    case gfx::ColorType::LAB:
+      return ScaleRefShPtr(new ScaleRef<T, gfx::ColorLAB>(ctx, scale, rndr_prop));
       break;
-    case ::GfxDriver::ColorType::HCL:
-      return ScaleRefShPtr(
-          new ScaleRef<T, ::GfxDriver::ColorHCL>(ctx, scalePtr, rndrProp));
+    case gfx::ColorType::HCL:
+      return ScaleRefShPtr(new ScaleRef<T, gfx::ColorHCL>(ctx, scale, rndr_prop));
       break;
     default:
       THROW_RUNTIME_EX(
-          "Unsupported color type: " + std::to_string(static_cast<int>(colorType)) +
+          "Unsupported color type: " + std::to_string(static_cast<int>(color_type)) +
           ". Cannot create a color scale ref.");
   }
 
@@ -895,54 +893,52 @@ static ScaleRefShPtr createColorScaleRef(const ::GfxDriver::ColorType colorType,
 }
 
 template <>
-void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
-    const ScaleShPtr& scalePtr) {
-  CHECK(scalePtr);
-  const bool isCurrentScale = (scalePtr == _scalePtr);
+void RenderProperty<gfx::ColorUnion, 1>::updateScalePtr(const ScaleShPtr& scale) {
+  CHECK(scale);
+  const bool is_current_scale = (scale == scale_);
 
-  const bool scaleAccumulation = _checkAccumulator(scalePtr);
-  const bool scaleDensityPctAccumulation =
-      (scaleAccumulation &&
-       (scalePtr->getAccumulatorType() == AccumulatorType::kDensity ||
-        scalePtr->getAccumulatorType() == AccumulatorType::kPct));
+  const bool scale_accumulation = checkAccumulator(scale);
+  const bool scale_density_pct_accumulation =
+      (scale_accumulation && (scale->getAccumulatorType() == AccumulatorType::kDensity ||
+                              scale->getAccumulatorType() == AccumulatorType::kPct));
 
-  auto inTypeToUse = _inType;
-  if (inTypeToUse) {
-    if (!_scaleConfigPtr) {
-      _setShaderDirty();
+  auto in_type_to_use = in_type_;
+  if (in_type_to_use) {
+    if (!scale_config_) {
+      setShaderDirty();
     }
 
-    if (_vboInitType != VboInitType::FROM_DATAREF) {
-      auto* scale_accum_state = scalePtr->getAccumState();
+    if (vbo_init_type_ != VboInitType::kFromDataRef) {
+      auto* scale_accum_state = scale->getAccumState();
       // FIXME(scb): accum renderer should handle this logic
-      if (scaleAccumulation && scale_accum_state &&
+      if (scale_accumulation && scale_accum_state &&
           scale_accum_state->getType() == AccumulatorType::kPct) {
-        inTypeToUse = scale_accum_state->getPercentTypeGLSL();
+        in_type_to_use = scale_accum_state->getPercentTypeGLSL();
       } else {
-        inTypeToUse = scalePtr->getDomainTypeGLSL();
+        in_type_to_use = scale->getDomainTypeGLSL();
       }
-      CHECK(inTypeToUse);
-      if (_inType != inTypeToUse && (*_inType) != (*inTypeToUse)) {
-        _setShaderDirty();
+      CHECK(in_type_to_use);
+      if (in_type_ != in_type_to_use && (*in_type_) != (*in_type_to_use)) {
+        setShaderDirty();
       }
-      _inType = inTypeToUse;
-      _vboInitType = VboInitType::FROM_SCALEREF;
-      _validateValue(
+      in_type_ = in_type_to_use;
+      vbo_init_type_ = VboInitType::kFromScaleRef;
+      validateValue(
           true,
-          RapidJSONUtils::isValidPath(_valueJsonPath) ? _valueJsonPath : _json_path);
+          RapidJSONUtils::isValidPath(value_json_path_) ? value_json_path_ : json_path_);
     }
 
-    auto* rangeData = scalePtr->getRangeData();
+    auto* range_data = scale->getRangeData();
 
-    ::GfxDriver::ColorType colorType = ::GfxDriver::ColorType::RGBA;
-    if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorRGBA>*>(rangeData)) {
-      colorType = ::GfxDriver::ColorType::RGBA;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHSL>*>(rangeData)) {
-      colorType = ::GfxDriver::ColorType::HSL;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorLAB>*>(rangeData)) {
-      colorType = ::GfxDriver::ColorType::LAB;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHCL>*>(rangeData)) {
-      colorType = ::GfxDriver::ColorType::HCL;
+    gfx::ColorType color_type = gfx::ColorType::RGBA;
+    if (dynamic_cast<ScaleDomainRangeData<gfx::ColorRGBA>*>(range_data)) {
+      color_type = gfx::ColorType::RGBA;
+    } else if (dynamic_cast<ScaleDomainRangeData<gfx::ColorHSL>*>(range_data)) {
+      color_type = gfx::ColorType::HSL;
+    } else if (dynamic_cast<ScaleDomainRangeData<gfx::ColorLAB>*>(range_data)) {
+      color_type = gfx::ColorType::LAB;
+    } else if (dynamic_cast<ScaleDomainRangeData<gfx::ColorHCL>*>(range_data)) {
+      color_type = gfx::ColorType::HCL;
     } else {
       THROW_RUNTIME_EX(
           std::string(*this) +
@@ -950,119 +946,117 @@ void RenderProperty<::GfxDriver::ColorUnion, 1>::_updateScalePtr(
     }
 
     if (isDecimal()) {
-      _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::TypeGLSL<unsigned int, 1>*>(inTypeToUse.get())) {
-      _scaleConfigPtr =
-          createColorScaleRef<unsigned int>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::TypeGLSL<int, 1>*>(inTypeToUse.get())) {
-      _scaleConfigPtr = createColorScaleRef<int>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::TypeGLSL<float, 1>*>(inTypeToUse.get())) {
-      _scaleConfigPtr = createColorScaleRef<float>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::TypeGLSL<double, 1>*>(inTypeToUse.get())) {
-      _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::TypeGLSL<int64_t, 1>*>(inTypeToUse.get())) {
-      _scaleConfigPtr = createColorScaleRef<int64_t>(colorType, _ctx, scalePtr, this);
-    } else if (dynamic_cast<::GfxDriver::TypeGLSL<uint64_t, 1>*>(inTypeToUse.get())) {
-      _scaleConfigPtr = createColorScaleRef<uint64_t>(colorType, _ctx, scalePtr, this);
+      scale_config_ = createColorScaleRef<double>(color_type, ctx_, scale, this);
+    } else if (dynamic_cast<gfx::TypeGLSL<unsigned int, 1>*>(in_type_to_use.get())) {
+      scale_config_ = createColorScaleRef<unsigned int>(color_type, ctx_, scale, this);
+    } else if (dynamic_cast<gfx::TypeGLSL<int, 1>*>(in_type_to_use.get())) {
+      scale_config_ = createColorScaleRef<int>(color_type, ctx_, scale, this);
+    } else if (dynamic_cast<gfx::TypeGLSL<float, 1>*>(in_type_to_use.get())) {
+      scale_config_ = createColorScaleRef<float>(color_type, ctx_, scale, this);
+    } else if (dynamic_cast<gfx::TypeGLSL<double, 1>*>(in_type_to_use.get())) {
+      scale_config_ = createColorScaleRef<double>(color_type, ctx_, scale, this);
+    } else if (dynamic_cast<gfx::TypeGLSL<int64_t, 1>*>(in_type_to_use.get())) {
+      scale_config_ = createColorScaleRef<int64_t>(color_type, ctx_, scale, this);
+    } else if (dynamic_cast<gfx::TypeGLSL<uint64_t, 1>*>(in_type_to_use.get())) {
+      scale_config_ = createColorScaleRef<uint64_t>(color_type, ctx_, scale, this);
     } else {
-      RUNTIME_EX_ASSERT(scaleDensityPctAccumulation,
+      RUNTIME_EX_ASSERT(scale_density_pct_accumulation,
                         std::string(*this) + ": Scale domain with shader type \"" +
-                            scalePtr->getDomainTypeGLSL()->declString() +
+                            scale->getDomainTypeGLSL()->declString() +
                             "\" and data with shader type \"" +
-                            inTypeToUse->declString() +
+                            in_type_to_use->declString() +
                             "\" are not supported to work together.");
 
-      switch (scalePtr->getDomainDataType()) {
+      switch (scale->getDomainDataType()) {
         case QueryDataType::DOUBLE:
-          _scaleConfigPtr = createColorScaleRef<double>(colorType, _ctx, scalePtr, this);
+          scale_config_ = createColorScaleRef<double>(color_type, ctx_, scale, this);
           break;
         default:
           THROW_RUNTIME_EX(
               std::string(*this) +
               ": Unsupported density accumulator scale with domain of type " +
-              to_string(scalePtr->getDomainDataType()));
+              to_string(scale->getDomainDataType()));
       }
     }
   } else {
-    if (_scaleConfigPtr) {
-      _setShaderDirty();
+    if (scale_config_) {
+      setShaderDirty();
     }
-    _scaleConfigPtr = nullptr;
+    scale_config_ = nullptr;
   }
 
-  if (!isCurrentScale) {
-    _clearScalePtrForReplacement(_scalePtr);
+  if (!is_current_scale) {
+    clearScalePtrForReplacement(scale_);
   }
-  BaseRenderProperty::_updateScalePtr(scalePtr);
-  if (!isCurrentScale) {
-    _setupScaleCB(scalePtr);
+  BaseRenderProperty::updateScalePtr(scale);
+  if (!is_current_scale) {
+    setupScaleCB(scale);
   }
 }
 
 template <>
-bool RenderProperty<ColorUnion, 1>::_validateInType(
-    const ::GfxDriver::TypeGLSLShPtr& type) {
-  auto& uniformColor = _uniformVal.getColorRef<ColorUnion>();
-  return uniformColor.isValidTypeGLSL(type);
+bool RenderProperty<ColorUnion, 1>::validateInType(const gfx::TypeGLSLShPtr& type) {
+  auto& uniform_color = uniform_val_.getColorRef<ColorUnion>();
+  return uniform_color.isValidTypeGLSL(type);
 }
 
 template <>
-void RenderProperty<ColorUnion, 1>::_validateScale() {
-  RUNTIME_EX_ASSERT(_scaleConfigPtr != nullptr || _scalePtr != nullptr,
+void RenderProperty<ColorUnion, 1>::validateScale() {
+  RUNTIME_EX_ASSERT(scale_config_ != nullptr || scale_ != nullptr,
                     std::string(*this) + ": Cannot verify scale for mark property \"" +
-                        _name + "\". Scale reference is uninitialized.");
+                        name_ + "\". Scale reference is uninitialized.");
 
   // colors need to be a specific type
-  auto* rangeData =
-      (_scaleConfigPtr ? _scaleConfigPtr->getRangeData() : _scalePtr->getRangeData());
+  auto* range_data =
+      (scale_config_ ? scale_config_->getRangeData() : scale_->getRangeData());
 
   RUNTIME_EX_ASSERT(
-      dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorRGBA>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHSL>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorLAB>*>(rangeData) ||
-          dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHCL>*>(rangeData),
+      dynamic_cast<ScaleDomainRangeData<gfx::ColorRGBA>*>(range_data) ||
+          dynamic_cast<ScaleDomainRangeData<gfx::ColorHSL>*>(range_data) ||
+          dynamic_cast<ScaleDomainRangeData<gfx::ColorLAB>*>(range_data) ||
+          dynamic_cast<ScaleDomainRangeData<gfx::ColorHCL>*>(range_data),
       std::string(*this) + ": The scale \"" +
-          (_scaleConfigPtr ? _scaleConfigPtr->getName() : _scalePtr->getName()) +
-          " does not have a range with a valid color type for mark property \"" + _name +
+          (scale_config_ ? scale_config_->getName() : scale_->getName()) +
+          " does not have a range with a valid color type for mark property \"" + name_ +
           "\".");
 }
 
-::GfxDriver::ColorType ColorRenderProperty::getColorType() const {
-  if (_scaleConfigPtr || _scalePtr) {
-    auto* rangeData =
-        (_scaleConfigPtr ? _scaleConfigPtr->getRangeData() : _scalePtr->getRangeData());
+gfx::ColorType ColorRenderProperty::getColorType() const {
+  if (scale_config_ || scale_) {
+    auto* range_data =
+        (scale_config_ ? scale_config_->getRangeData() : scale_->getRangeData());
 
-    if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorRGBA>*>(rangeData)) {
-      return ::GfxDriver::ColorType::RGBA;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHSL>*>(rangeData)) {
-      return ::GfxDriver::ColorType::HSL;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorLAB>*>(rangeData)) {
-      return ::GfxDriver::ColorType::LAB;
-    } else if (dynamic_cast<ScaleDomainRangeData<::GfxDriver::ColorHCL>*>(rangeData)) {
-      return ::GfxDriver::ColorType::HCL;
+    if (dynamic_cast<ScaleDomainRangeData<gfx::ColorRGBA>*>(range_data)) {
+      return gfx::ColorType::RGBA;
+    } else if (dynamic_cast<ScaleDomainRangeData<gfx::ColorHSL>*>(range_data)) {
+      return gfx::ColorType::HSL;
+    } else if (dynamic_cast<ScaleDomainRangeData<gfx::ColorLAB>*>(range_data)) {
+      return gfx::ColorType::LAB;
+    } else if (dynamic_cast<ScaleDomainRangeData<gfx::ColorHCL>*>(range_data)) {
+      return gfx::ColorType::HCL;
     } else {
       THROW_RUNTIME_EX(
           std::string(*this) +
           ": Trying to add a color scale with an unsupported color type for its range.");
     }
-  } else if (_dataPtr) {
-    auto embeddedData = std::dynamic_pointer_cast<DataTable>(_dataPtr);
-    if (embeddedData) {
-      auto column = embeddedData->getColumn(_vboAttrName);
-      if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::ColorRGBA>>(column)) {
-        return ::GfxDriver::ColorType::RGBA;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::ColorHSL>>(column)) {
-        return ::GfxDriver::ColorType::HSL;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::ColorLAB>>(column)) {
-        return ::GfxDriver::ColorType::LAB;
-      } else if (std::dynamic_pointer_cast<TDataColumn<::GfxDriver::ColorHCL>>(column)) {
-        return ::GfxDriver::ColorType::HCL;
+  } else if (data_) {
+    auto embedded_data = std::dynamic_pointer_cast<DataTable>(data_);
+    if (embedded_data) {
+      auto column = embedded_data->getColumn(vbo_attr_name_);
+      if (std::dynamic_pointer_cast<TDataColumn<gfx::ColorRGBA>>(column)) {
+        return gfx::ColorType::RGBA;
+      } else if (std::dynamic_pointer_cast<TDataColumn<gfx::ColorHSL>>(column)) {
+        return gfx::ColorType::HSL;
+      } else if (std::dynamic_pointer_cast<TDataColumn<gfx::ColorLAB>>(column)) {
+        return gfx::ColorType::LAB;
+      } else if (std::dynamic_pointer_cast<TDataColumn<gfx::ColorHCL>>(column)) {
+        return gfx::ColorType::HCL;
       } else if (std::dynamic_pointer_cast<TDataColumn<int>>(column) ||
                  std::dynamic_pointer_cast<TDataColumn<unsigned int>>(column)) {
         // The color is packed into an int here, so the type of the packed color will be
         // determined by the uniform, which holds the type of the color
-        auto& uniformColor = _uniformVal.getColorRef<ColorUnion>();
-        return uniformColor.getType();
+        auto& uniform_color = uniform_val_.getColorRef<ColorUnion>();
+        return uniform_color.getType();
       } else {
         THROW_RUNTIME_EX(std::string(*this) +
                          ": Trying to use a color embedded in the data with an "
@@ -1080,54 +1074,54 @@ void RenderProperty<ColorUnion, 1>::_validateScale() {
     //                        // Can also be "hsl", "lab", or "hcl"
     // },
     //
-    // So the actual space will be determined in the _uniformVal that will be set to the
+    // So the actual space will be determined in the uniform_val_ that will be set to the
     // appropriate space already.
   }
 
-  auto& uniformColor = _uniformVal.getColorRef<ColorUnion>();
-  return uniformColor.getType();
+  auto& uniform_color = uniform_val_.getColorRef<ColorUnion>();
+  return uniform_color.getType();
 }
 
 bool ColorRenderProperty::isColorPacked() const {
-  if (_scaleConfigPtr || _scalePtr) {
+  if (scale_config_ || scale_) {
     // TODO(croot): support packed colors in scales?
     return false;
   }
-  CHECK(_inType);
-  return ColorUnion::isPackedTypeGLSL(_inType);
+  CHECK(in_type_);
+  return ColorUnion::isPackedTypeGLSL(in_type_);
 }
 
 bool ColorRenderProperty::hasAccumulator() const {
-  if (_scaleConfigPtr) {
-    return _scaleConfigPtr->hasAccumulator();
+  if (scale_config_) {
+    return scale_config_->hasAccumulator();
   }
-  if (_scalePtr) {
-    return _scalePtr->hasAccumulator();
+  if (scale_) {
+    return scale_->hasAccumulator();
   }
   return false;
 }
 
-void EnumRenderProperty::_validateValue(const bool hasScale,
-                                        const rapidjson::Pointer& value_path) {
+void EnumRenderProperty::validateValue(const bool has_scale,
+                                       const rapidjson::Pointer& value_path) {
   int val = 0;
-  if (_uniformVal.getType() == QueryDataType::STRING) {
-    RUNTIME_EX_ASSERT(_stringConvertFunc != nullptr,
-                      JSONRefErrorLogger(_ctx.getRenderSession(),
+  if (uniform_val_.getType() == QueryDataType::STRING) {
+    RUNTIME_EX_ASSERT(string_convert_func_ != nullptr,
+                      JSONRefErrorLogger(ctx_.getRenderSession(),
                                          value_path,
                                          "Enum property does not support strings."));
 
-    auto strval = _uniformVal.getStringVal();
-    val = _stringConvertFunc(strval);
+    auto strval = uniform_val_.getStringVal();
+    val = string_convert_func_(strval);
 
     RUNTIME_EX_ASSERT(val >= 0,
-                      JSONRefErrorLogger(_ctx.getRenderSession(),
+                      JSONRefErrorLogger(ctx_.getRenderSession(),
                                          value_path,
                                          "Enum value " + strval + " is not supported."));
   } else {
-    val = _uniformVal.getVal<int>();
+    val = uniform_val_.getVal<int>();
   }
 
-  _uniformVal.set(QueryDataType::INT, val);
+  uniform_val_.set(QueryDataType::INT, val);
 }
 
 }  // namespace QueryRenderer

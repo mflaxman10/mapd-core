@@ -9,87 +9,87 @@ class SymbolMark : public BaseMark {
   SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~SymbolMark() override;
 
-  bool draw(const GfxDriver::DeviceContext& deviceContext,
-            const PerGpuData& markGpuData,
-            GfxDriver::Framebuffer& framebuffer) final;
+  bool draw(const gfx::DeviceContext& device_ctx,
+            const PerGpuData& mark_gpu_data,
+            gfx::Framebuffer& framebuffer) final;
   std::vector<CoordAttrInfo2d> getCoordProps() const final;
 
   operator std::string() const final;
 
-  enum class CoordinateType { PRIMARY = 0, SECONDARY, CENTER };
-  enum class DimensionType { VALUE = 0, COORDS };
+  enum class CoordinateType { kPrimary = 0, kSecondary, kCenter };
+  enum class DimensionType { kValue = 0, kCoords };
   struct CoordDimensionTypes {
-    CoordinateType xType;
-    CoordinateType yType;
-    DimensionType widthType;
-    DimensionType heightType;
+    CoordinateType x_type;
+    CoordinateType y_type;
+    DimensionType width_type;
+    DimensionType height_type;
 
     bool operator==(const CoordDimensionTypes& a) const {
-      return xType == a.xType && yType == a.yType && widthType == a.widthType &&
-             heightType == a.heightType;
+      return x_type == a.x_type && y_type == a.y_type && width_type == a.width_type &&
+             height_type == a.height_type;
     }
 
     bool operator!=(const CoordDimensionTypes& a) const { return !operator==(a); }
   };
 
  private:
-  EnumRenderProperty _shape;
-  RenderProperty<float> _x2;
-  RenderProperty<float> _xc;
-  RenderProperty<float> _y2;
-  RenderProperty<float> _yc;
-  RenderProperty<float> _width;
-  RenderProperty<float> _height;
-  RenderProperty<float> _angle;
-  EnumRenderProperty _angleUnit;
-  ColorRenderProperty _fillColor;
-  RenderProperty<float> _fillOpacity;
-  ColorRenderProperty _strokeColor;
-  RenderProperty<float> _strokeWidth;
-  RenderProperty<float> _strokeOpacity;
-  EnumRenderProperty _lineJoin;
-  RenderProperty<float> _miterLimit;
+  EnumRenderProperty shape_;
+  RenderProperty<float> x2_;
+  RenderProperty<float> xc_;
+  RenderProperty<float> y2_;
+  RenderProperty<float> yc_;
+  RenderProperty<float> width_;
+  RenderProperty<float> height_;
+  RenderProperty<float> angle_;
+  EnumRenderProperty angle_unit_;
+  ColorRenderProperty fill_color_;
+  RenderProperty<float> fill_opacity_;
+  ColorRenderProperty stroke_color_;
+  RenderProperty<float> stroke_width_;
+  RenderProperty<float> stroke_opacity_;
+  EnumRenderProperty line_join_;
+  RenderProperty<float> miter_limit_;
 
-  CoordDimensionTypes _posDimTypes;
+  CoordDimensionTypes pos_dim_types_;
 
-  BaseRenderPropertySet _usedFillProps;
-  BaseRenderPropertySet _usedStrokeProps;
-  BaseRenderPropertyConstSet _usedFillPropsConst;
-  BaseRenderPropertyConstSet _usedStrokePropsConst;
+  BaseRenderPropertySet used_fill_props_;
+  BaseRenderPropertySet used_stroke_props_;
+  BaseRenderPropertyConstSet used_fill_props_const_;
+  BaseRenderPropertyConstSet used_stroke_props_const_;
 
-  static std::vector<GfxDriver::IndirectDrawIndexData> geomFillData;
-  static std::vector<GfxDriver::IndirectDrawVertexData> geomStrokeData;
+  static std::vector<gfx::IndirectDrawIndexData> geom_fill_data;
+  static std::vector<gfx::IndirectDrawVertexData> geom_stroke_data;
 
   enum DrawStage { kFill0, kFill1, kStroke0, kStroke1 };
-  gfx::PipelineDescriptorUqPtr _pipelineDescriptor;
+  gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
-  BaseRenderPropertyConstSet _getUsedProps() const final;
-  void _initPropertiesFromJSONObj(const JSONLocation& obj_loc,
-                                  const bool dataChanged,
-                                  const bool init) final;
+  BaseRenderPropertyConstSet getUsedProps() const final;
+  void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
+                                 const bool data_changed,
+                                 const bool init) final;
 
-  bool _doFill();
-  bool _doStroke();
-  void _buildShaders(ShaderBuilderVector& builders,
-                     const BaseRenderPropertyConstSet& props);
+  bool doFill();
+  bool doStroke();
+  void buildShaders(ShaderBuilderVector& builders,
+                    const BaseRenderPropertyConstSet& props);
 
   // Only the vertex shader uses subroutines
-  void _buildSubroutineBindings(ShaderBuilder& builder,
-                                const BaseRenderPropertyConstSet& props);
+  void buildSubroutineBindings(ShaderBuilder& builder,
+                               const BaseRenderPropertyConstSet& props);
 
-  void _updateShader() final;
-  void _setUniformAttributes(PerGpuData& markGpuData) final;
-  void _setUniformAttributes(const BaseRenderPropertyConstSet& props,
-                             GfxDriver::Material& activeMaterial);
+  void updateShader() final;
+  void setUniformAttributes(PerGpuData& mark_gpu_data) final;
+  void setUniformAttributes(const BaseRenderPropertyConstSet& props,
+                            gfx::Material& active_material);
 
-  void _buildPipelineDescriptors() final;
-  void _buildPipelines(PerGpuData& gpuData) final;
-  void _buildFillPrimitiveAssemblies(PerGpuData& gpuData) final;
-  void _buildStrokePrimitiveAssemblies(PerGpuData& gpuData) final;
+  void buildPipelineDescriptors() final;
+  void buildPipelines(PerGpuData& gpu_data) final;
+  void buildFillPrimitiveAssemblies(PerGpuData& gpu_data) final;
+  void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) final;
 
-  void _updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                         const std::set<GpuId>& usedGpus,
-                                         const std::set<GpuId>& unusedGpus) final;
+  void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
+                                        const std::set<GpuId>& used_gpus,
+                                        const std::set<GpuId>& unused_gpus) final;
 };
 
 }  // namespace QueryRenderer

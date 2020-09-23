@@ -1,10 +1,9 @@
-#ifndef QUERYRENDERER_MARKS_UTILS_H_
-#define QUERYRENDERER_MARKS_UTILS_H_
+#pragma once
 
-#include "../Types.h"
-#include "../Utils/RapidJSONUtils.h"
-#include "Enums.h"
-#include "Types.h"
+#include "QueryRenderer/Marks/Enums.h"
+#include "QueryRenderer/Marks/Types.h"
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -27,5 +26,3 @@ GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc);
 BaseMarkUqPtr createMark(const JSONLocation& json_loc, QueryRendererContext& ctx);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_MARKS_UTILS_H_

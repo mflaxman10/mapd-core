@@ -37,6 +37,7 @@ class QueryRenderManager {
   static constexpr int64_t kNonDistributedNodeIndex = -1;
 
   QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
+                     const bool renderer_use_vulkan_driver,
                      const size_t render_mem_bytes = 500000,
                      const size_t render_cache_limit = 500,
                      const bool compositor_use_last_gpu = false,

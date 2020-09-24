@@ -92,6 +92,7 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
                           const bool compositor_use_last_gpu,
                           const bool enable_auto_clear_render_mem,
                           const int render_oom_retry_threshold,
+                          const bool renderer_use_vulkan_driver,
                           const SystemParameters system_parameters)
     : db_handler_(db_handler)
     , enable_auto_clear_render_mem_(enable_auto_clear_render_mem)
@@ -104,6 +105,7 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
   if (!db_handler_->cpu_mode_only_) {
     render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
         db_handler_->data_mgr_.get(),
+        renderer_use_vulkan_driver,
         render_mem_bytes,
         max_concurrent_render_sessions,
         compositor_use_last_gpu,

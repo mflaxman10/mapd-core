@@ -191,6 +191,7 @@ DBHandler::DBHandler(const std::vector<LeafHostInfo>& db_leaves,
                      const bool read_only,
                      const bool allow_loop_joins,
                      const bool enable_rendering,
+                     const bool renderer_use_vulkan_driver,
                      const bool enable_auto_clear_render_mem,
                      const int render_oom_retry_threshold,
                      const size_t render_mem_bytes,
@@ -365,6 +366,7 @@ DBHandler::DBHandler(const std::vector<LeafHostInfo>& db_leaves,
                                               render_compositor_use_last_gpu,
                                               enable_auto_clear_render_mem,
                                               render_oom_retry_threshold,
+                                              renderer_use_vulkan_driver,
                                               system_parameters_));
     } catch (const std::exception& e) {
       LOG(ERROR) << "Backend rendering disabled: " << e.what();

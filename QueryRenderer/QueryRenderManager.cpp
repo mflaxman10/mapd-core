@@ -48,6 +48,7 @@ void QueryRenderManager::atExitHandler() {
 }
 
 QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
+                                       const bool renderer_use_vulkan_driver,
                                        const size_t render_mem_bytes,
                                        const size_t render_cache_limit,
                                        const bool compositor_use_last_gpu,
@@ -64,8 +65,10 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
     shader_library->add(item.internal_name, item.class_name, item.language, item.source);
   });
 #endif
-  gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kOpenGL,
-                                                   std::move(shader_library));
+  gfx::DriverType driver_type =
+      renderer_use_vulkan_driver ? gfx::DriverType::kVulkan : gfx::DriverType::kOpenGL;
+  gfx_context_ =
+      std::make_unique<gfx::GfxContext>(driver_type, std::move(shader_library));
 
   auto* cuda_mgr = data_mgr ? data_mgr->getCudaMgr() : nullptr;
   // Filter our CudaMgrNoCuda stub

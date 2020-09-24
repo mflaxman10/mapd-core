@@ -218,9 +218,10 @@ outTfillColor getfillColor(in inTfillColor fillColor) {
 /**
  * Non-interpolated shader outputs.
  */
-flat out uint64_t fPrimitiveId;  // the id of the primitive
-flat out vec4 fColor;         // the output color of the primitive
-flat out float fPointSize;    // the point size of the vertex
+layout(location = 0) flat out uint64_t fPrimitiveId;  // the id of the primitive
+// location 1 reserved for accumIdx injection
+layout(location = 2) flat out vec4 fColor;         // the output color of the primitive
+layout(location = 3) flat out float fPointSize;    // the point size of the vertex
 
 void main() {
 #if useKey == 1

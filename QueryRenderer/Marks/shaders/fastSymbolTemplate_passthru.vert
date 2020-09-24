@@ -495,16 +495,16 @@ inTyc projectyc(in inTyc y) {
   return y;
 }
 
-flat out uint64_t gId;
+layout(location = 0) flat out uint64_t gId;
 
-flat out vec4 gFillColor;
-flat out vec4 gStrokeColor;
-flat out float gStrokeWidth;
+layout(location = 1) flat out vec4 gFillColor;
+layout(location = 2) flat out vec4 gStrokeColor;
+layout(location = 3) flat out float gStrokeWidth;
 
-flat out uint gShapeType;
-flat out vec2 gPointSize;
+layout(location = 4) flat out uint gShapeType;
+layout(location = 5) flat out vec2 gPointSize;
 #if useUangle == 0
-flat out float gAngle;
+layout(location = 6) flat out float gAngle;
 #endif
 
 void processEmptyVertex() {

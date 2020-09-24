@@ -458,15 +458,18 @@ inTyc projectyc(in inTyc y) {
   return y;
 }
 
-flat out uint64_t fId;
-flat out vec4 fFillColor;
-flat out vec4 fStrokeColor;
-flat out float fStrokeWidth;
-flat out vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
-flat out int fSegmentCount;
-flat out int fSymbolFlags;
-flat out float fPointSize;
-flat out float fApproxMaxCoverage;
+layout(location = 0) flat out uint64_t fId;
+// location 1 reserved for accumIdx injection
+// location 2 reserved for UV when using angle and geometry shader
+layout(location = 3) flat out int fSegmentCount;
+layout(location = 4) flat out int fSymbolFlags;
+layout(location = 5) flat out float fPointSize;
+
+layout(location = 6) flat out vec4 fFillColor;
+layout(location = 7) flat out vec4 fStrokeColor;
+layout(location = 8) flat out float fStrokeWidth;
+layout(location = 9) flat out float fApproxMaxCoverage;
+layout(location = 10) flat out vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 
 void processEmptyVertex() {
   gl_Position = vec4(-10, -10, -10, 0);

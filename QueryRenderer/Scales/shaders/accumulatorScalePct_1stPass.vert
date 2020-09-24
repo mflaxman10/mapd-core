@@ -11,9 +11,9 @@ layout(std140) uniform ACCUMULATOR_SCALE_PCT_1ST_PASS_UBO_TYPE_<name> {
 };
 
 #if supportsGeoAccum == 1
-out int gAccumIdx;
+layout(location = 1) out int gAccumIdx;
 #else
-flat out int accumIdx;
+layout(location = 1) flat out int accumIdx;
 #endif
 
 rangeType_<name> evalPctScale_<name>(in domainType_<name> inval) {

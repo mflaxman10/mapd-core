@@ -13,10 +13,11 @@ layout(std140) uniform POINT_FRAG_UBO_TYPE {
   int uNodeIdx;
 };
 
-flat in uint64_t fPrimitiveId;
-flat in vec4 fColor;
-// Note that Intel's GLSL compiler seems to prefer not having the flat qualifier on non-vector types
-in float fPointSize;
+layout(location = 0) flat in uint64_t fPrimitiveId;
+// location 1 reserved for accumIdx injection
+layout(location = 2) flat in vec4 fColor;
+layout(location = 3) flat in float fPointSize;
+
 const vec2 halfvec = vec2(0.5);
 
 vec4 getFragColor(in vec4 originalColor) {

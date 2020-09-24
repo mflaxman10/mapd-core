@@ -58,6 +58,7 @@ class ShaderBlockLayout : public BaseBufferLayout {
 
   // TODO(croot): what about other shader block options (i.e. bindings/locations, matrix
   // storage order, etc.)
+  // Storage buffers are marked as readonly
   std::string buildShaderBlockCode(
       const std::string& block_name,
       const std::string& instance_name,

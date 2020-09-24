@@ -2,7 +2,7 @@
 
 #define numAccumTextures_<name> <numAccumTextures>
 layout(r32ui) uniform coherent uimage2D inTxPixelCounter[numAccumTextures_<name>];
-flat in int accumIdx;
+layout(location = 1) flat in int accumIdx;
 
 // stub
 void accumulate() {}

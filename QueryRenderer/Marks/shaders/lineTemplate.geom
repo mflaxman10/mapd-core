@@ -27,40 +27,40 @@ layout(std140) uniform LINE_GEOM_UBO_TYPE {
 #define doStrokeAccum <doStrokeAccum>
 
 // start input data
-in uint64_t gId[];
-in vec4 gColor[];
-in float gOpacity[];
-in float gStrokeWidth[];
-in float gStrokeOpacity[];
-in int gLineJoin[];
-in float gMiterLimit[];
+layout(location = 0) in uint64_t gId[];
 #if doStrokeAccum == 1
-in int gAccumIdx[];
+layout(location = 1) in int gAccumIdx[];
 #endif
+layout(location = 2) in float gOpacity[];
+layout(location = 3) in vec4 gColor[];
+layout(location = 4) in float gStrokeWidth[];
+layout(location = 5) in float gStrokeOpacity[];
+layout(location = 6) in int gLineJoin[];
+layout(location = 7) in float gMiterLimit[];
 // end input data
 
 // start output data
-flat out int fLineJoin;
-out vec2 fNormDistCoords;
-flat out int fIsCorner;
-flat out uint64_t fPrimitiveId;  // the id of the primitive
+layout(location = 0) flat out uint64_t fPrimitiveId;  // the id of the primitive
+#if doStrokeAccum == 1
+layout(location = 1) flat out int accumIdx;
+#endif
+layout(location = 2) flat out int fLineJoin;
+layout(location = 3) out vec2 fNormDistCoords;
+layout(location = 4) flat out int fIsCorner;
 #if usePerVertColor == 1
-out vec4 fColor;
+layout(location = 5) out vec4 fColor;
 #else
-flat out vec4 fColor;
+layout(location = 5) flat out vec4 fColor;
 #endif
 #if usePerVertOpacity == 1
-out float fOpacity;
+layout(location = 6) out float fOpacity;
 #else
-flat out float fOpacity;
+layout(location = 6) flat out float fOpacity;
 #endif
 #if usePerVertStrokeOpacity == 1
-out float fStrokeOpacity;
+layout(location = 7) out float fStrokeOpacity;
 #else
-flat out float fStrokeOpacity;
-#endif
-#if doStrokeAccum == 1
-flat out int accumIdx;
+layout(location = 7) flat out float fStrokeOpacity;
 #endif
 // end output data
 

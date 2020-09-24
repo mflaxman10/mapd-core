@@ -16,34 +16,35 @@ layout(std140) uniform LINE_FRAG_UBO_TYPE {
 };
 
 #define numid <numid>
-flat in uint64_t fPrimitiveId;
+layout(location = 0) flat in uint64_t fPrimitiveId;
+// location 1 reserved for accumIdx injection
+
+// start input data
+layout(location = 2) flat in int fLineJoin;
+layout(location = 3) in vec2 fNormDistCoords;
+layout(location = 4) flat in int fIsCorner;
+// end input data
 
 #define usePerVertColor <usePerVertColor>
 #if usePerVertColor == 1
-in vec4 fColor;
+layout(location = 5) in vec4 fColor;
 #else
-flat in vec4 fColor;
+layout(location = 5) flat in vec4 fColor;
 #endif
 
 #define usePerVertOpacity <usePerVertOpacity>
 #if usePerVertOpacity == 1
-in float fOpacity;
+layout(location = 6) in float fOpacity;
 #else
-flat in float fOpacity;
+layout(location = 6) flat in float fOpacity;
 #endif
 
 #define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 #if usePerVertStrokeOpacity == 1
-in float fStrokeOpacity;
+layout(location = 7) in float fStrokeOpacity;
 #else
-flat in float fStrokeOpacity;
+layout(location = 7) flat in float fStrokeOpacity;
 #endif
-
-// start input data
-flat in int fLineJoin;
-in vec2 fNormDistCoords;
-flat in int fIsCorner;
-// end input data
 
 vec4 getFragColor(in vec4 originalColor) {
   return originalColor;

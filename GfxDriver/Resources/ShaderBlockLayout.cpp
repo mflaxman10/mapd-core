@@ -400,7 +400,7 @@ std::string ShaderBlockLayout::buildShaderBlockCode(
     }
     rtn += "};\n";
 
-    rtn += "layout(std430) buffer " + block_name + " {\n";
+    rtn += "layout(std430) readonly buffer " + block_name + " {\n";
     rtn += "  " + block_name + "Type " + instance_name + "[];\n";
     rtn += "};";
   } else {

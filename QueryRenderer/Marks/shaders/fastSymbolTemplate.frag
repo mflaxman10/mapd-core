@@ -18,21 +18,22 @@ layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE {
   int uDataId;
   int uNodeIdx;
 };
-flat in uint64_t fId;
 
+layout(location = 0) flat in uint64_t fId;
+// location 1 reserved for accumIdx injection
 // symbol inputs
 #if USING_GEOM_SHADER
-in vec2 fUV;
+layout(location = 2) in vec2 fUV;
 #endif
-flat in vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
-flat in int fSegmentCount;
-flat in int fSymbolFlags;
-flat in float fPointSize;
+layout(location = 3) flat in int fSegmentCount;
+layout(location = 4) flat in int fSymbolFlags;
+layout(location = 5) flat in float fPointSize;
 
-flat in vec4 fFillColor;
-flat in vec4 fStrokeColor;
-flat in float fStrokeWidth;
-flat in float fApproxMaxCoverage;
+layout(location = 6) flat in vec4 fFillColor;
+layout(location = 7) flat in vec4 fStrokeColor;
+layout(location = 8) flat in float fStrokeWidth;
+layout(location = 9) flat in float fApproxMaxCoverage;
+layout(location = 10) flat in vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 
 // Stub for color mapping function (dynamically bound)
 vec4 mapDistanceToColor(in float, in bool) {return vec4(0);}

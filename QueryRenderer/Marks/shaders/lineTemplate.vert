@@ -233,13 +233,14 @@ vec2 NDCtoScreen(in float x, in float y) {
 
 // TODO(scb): can I merge opacity and stroke opacity?
 
-out uint64_t gId;
-out float gOpacity;
-out vec4 gColor;
-out float gStrokeWidth;
-out float gStrokeOpacity;
-out int gLineJoin;
-out float gMiterLimit;
+layout(location = 0) out uint64_t gId;
+// location 1 reserved for accumIdx injection
+layout(location = 2) out float gOpacity;
+layout(location = 3) out vec4 gColor;
+layout(location = 4) out float gStrokeWidth;
+layout(location = 5) out float gStrokeOpacity;
+layout(location = 6) out int gLineJoin;
+layout(location = 7) out float gMiterLimit;
 
 void main() {
 #if useSSBO == 1

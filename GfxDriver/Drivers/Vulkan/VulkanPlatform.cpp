@@ -392,6 +392,7 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     enable_features.shaderFloat64 = VK_TRUE;
     enable_features.shaderInt64 = VK_TRUE;
     enable_features.independentBlend = VK_TRUE;
+    enable_features.sampleRateShading = VK_TRUE;
 
     // Optional features
     if (physical_device.getFeatures().pipelineStatisticsQuery) {

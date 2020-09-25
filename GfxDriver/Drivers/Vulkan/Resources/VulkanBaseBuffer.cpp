@@ -128,6 +128,8 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
 
+  const auto access_type = getAccessType();
+
   // create info
   VkBufferCreateInfo buffer_info = {};
   buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
@@ -135,6 +137,16 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
   // TODO(scb): usage flags should be taken directly from BufferAccessType
   buffer_info.usage = buffer_type_to_usage_bits(getType());
   buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+  VkExternalMemoryBufferCreateInfo external_memory_buffer_ci = {};
+  bool enable_export = buffer_access_type_to_enable_export(access_type);
+  if (enable_export) {
+    // chain struct for external memory config
+    external_memory_buffer_ci.sType =
+        VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO;
+    external_memory_buffer_ci.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    buffer_info.pNext = &external_memory_buffer_ci;
+  }
 
   // create it
   VkResult result = vkCreateBuffer(vk_device.getHandle(),
@@ -150,11 +162,10 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
                                 &vk_memory_requirements_);
 
   // allocate memory
-  const auto access_type = getAccessType();
   result = vk_device.getMemoryManager().alloc(
       vk_memory_requirements_,
       buffer_access_type_to_memory_properties_bits(access_type),
-      buffer_access_type_to_enable_export(access_type),
+      enable_export,
       &vk_device_memory_);
   CHECK_VKRESULT(result, "allocating buffer memory");
 

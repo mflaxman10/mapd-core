@@ -379,6 +379,8 @@ void LineMark::buildPipelines(PerGpuData& per_gpu_data) {
         indirect_vbo,
         nullptr));
   }
+  per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+      CommonRenderPassType::kAllAttachments));
 }
 
 void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
@@ -550,9 +552,11 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
     return true;
   }
   CHECK(!mark_gpu_data.stroke_primitive_assemblies.empty());
-  auto& primitive_assembly = mark_gpu_data.stroke_primitive_assemblies[0];
 
   auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
+  auto& primitive_assembly = mark_gpu_data.stroke_primitive_assemblies[0];
+  mark_gpu_data.stroke_materials[0]->updateDescriptorSets();
+
   auto& cmd_list = root_gpu_data.getCommandList();
   auto const gpu_id = device_ctx.getGpuId();
 

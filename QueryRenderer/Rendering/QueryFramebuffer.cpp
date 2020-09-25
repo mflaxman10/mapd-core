@@ -317,14 +317,16 @@ QueryFramebuffer::getEnabledDisabledAttachments() const {
 }
 
 void QueryFramebuffer::bind() {
-  CHECK(initialized_);
-  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
-  gl_context->bindFramebuffer(fbo_.get());
+  if (device_ctx_.getDriverType() == gfx::DriverType::kOpenGL) {
+    CHECK(initialized_);
+    auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
+    gl_context->bindFramebuffer(fbo_.get());
 
-  auto attachments = getEnabledDisabledAttachments();
-  fbo_->getAttachmentManager().enableAttachments(attachments.first);
-  fbo_->getAttachmentManager().disableAttachments(attachments.second);
-  fbo_->activateEnabledAttachmentsForDrawing();
+    auto attachments = getEnabledDisabledAttachments();
+    fbo_->getAttachmentManager().enableAttachments(attachments.first);
+    fbo_->getAttachmentManager().disableAttachments(attachments.second);
+    fbo_->activateEnabledAttachmentsForDrawing();
+  }
 }
 
 std::vector<std::byte> QueryFramebuffer::readColorBuffer(uint32_t start_x,

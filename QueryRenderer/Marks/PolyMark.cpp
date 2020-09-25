@@ -446,6 +446,7 @@ void PolyMark::buildPipelineDescriptors() {
   // cover
   //
 
+  pipeline_descriptors_[kCover]->setSubpassIndex(1);
   pipeline_descriptors_[kCover]->setEnableMultisample(!hasAccumulator());
   pipeline_descriptors_[kCover]->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
   pipeline_descriptors_[kCover]->setEnableStencilTest(true);
@@ -492,6 +493,9 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         per_gpu_data.fill_materials[kStencil].get(),
         per_gpu_data.fill_primitive_assemblies[kStencil].get(),
         indvbo_polys);
+    per_gpu_data.pipelines[kStencil]->create(
+        per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+            CommonRenderPassType::kDepthStencilThenAll));
 
     //
     // cover
@@ -503,6 +507,9 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         per_gpu_data.fill_materials[kCover].get(),
         per_gpu_data.fill_primitive_assemblies[kCover].get(),
         indvbo_bounds);
+    per_gpu_data.pipelines[kCover]->create(
+        per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+            CommonRenderPassType::kDepthStencilThenAll));
   }
 
   if (per_gpu_data.stroke_primitive_assemblies.size() &&
@@ -523,6 +530,9 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         per_gpu_data.stroke_materials[0].get(),
         per_gpu_data.stroke_primitive_assemblies[0].get(),
         indvbo_lines);
+    per_gpu_data.pipelines[kOutline]->create(
+        per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+            CommonRenderPassType::kAllAttachments));
   }
 }
 
@@ -757,6 +767,13 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
   CHECK(data_);
   auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
   CHECK(poly_table);
+
+  for (auto& fm : mark_gpu_data.fill_materials) {
+    fm->updateDescriptorSets();
+  }
+  for (auto& sm : mark_gpu_data.stroke_materials) {
+    sm->updateDescriptorSets();
+  }
 
   // TODO(scb): clear attachment in beginRenderPass
   device_ctx.clearDepthAttachmentToZero();

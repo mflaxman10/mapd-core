@@ -165,10 +165,11 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
 void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpus) const {
   RENDER_LOG_SCOPE_P(used_gpus);
   try {
+    // Must be called first to ensure RenderPasses are built before Pipelines
+    global_context_.prepareRenderTargets(ctx, used_gpus);
+
     // update everything marked dirty before rendering
     ctx.updateSceneGraph();
-
-    global_context_.prepareRenderTargets(ctx, used_gpus);
 
     int num_gpus_to_render = used_gpus.size();
     auto is_multisampled = global_context_.getNumSamples() > 1;
@@ -517,14 +518,15 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
 RawRenderData Renderer::renderRawData(QueryRendererContext& ctx) const {
   RENDER_LOG_SCOPE();
   try {
-    // update everything marked dirty before rendering
-    ctx.updateSceneGraph();
-
     auto width = ctx.getWidth();
     auto height = ctx.getHeight();
     auto used_gpus = ctx.getUsedGpus();
 
+    // Must be called first to ensure RenderPasses are built before Pipelines
     global_context_.prepareRenderTargets(ctx, used_gpus);
+
+    // update everything marked dirty before rendering
+    ctx.updateSceneGraph();
 
     // if this method is called from the aggregator, that means a distributed composite
     // will eventually be executed (see logic in the render callback lambda at the head of

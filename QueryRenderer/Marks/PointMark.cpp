@@ -258,6 +258,9 @@ void PointMark::buildPipelines(PerGpuData& per_gpu_data) {
       per_gpu_data.fill_materials[0].get(),
       per_gpu_data.fill_primitive_assemblies[0].get()));
   CHECK(per_gpu_data.pipelines[0]);
+
+  per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+      CommonRenderPassType::kAllAttachments));
 }
 
 void PointMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
@@ -353,6 +356,8 @@ bool PointMark::draw(const gfx::DeviceContext& device_ctx,
 
   auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
+  mark_gpu_data.fill_materials[0]->updateDescriptorSets();
+
   // TODO: color only if accumulation?
   root_gpu_data.getCommandList()
       .beginRenderPass(

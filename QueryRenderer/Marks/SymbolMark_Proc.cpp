@@ -749,6 +749,8 @@ void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {
       pipeline_descriptor_.get(),
       per_gpu_data.fill_materials[0].get(),
       per_gpu_data.fill_primitive_assemblies[0].get()));
+  per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+      CommonRenderPassType::kAllAttachments));
 }
 
 void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
@@ -866,6 +868,7 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
 
   auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
+  mark_gpu_data.fill_materials[0]->updateDescriptorSets();
 
   root_gpu_data.getCommandList()
       .beginRenderPass(

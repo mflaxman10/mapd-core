@@ -27,9 +27,42 @@ std::string nvidia_driver_version_to_string(uint32_t version) {
 }
 
 std::string vk_driver_id_to_string(VkDriverIdKHR id) {
-  static_assert(VK_DRIVER_ID_END_RANGE_KHR == VK_DRIVER_ID_BROADCOM_PROPRIETARY_KHR,
-                "VkDriverIdKHR enum has changed");
-  using e = VkDriverIdKHR;  // VkDriverId in Vulkan 1.2 SDK
+#if VK_HEADER_VERSION >= 148
+  using e = VkDriverId;
+  switch (id) {
+    case e::VK_DRIVER_ID_AMD_PROPRIETARY:
+      return "AMD Proprietary";
+    case e::VK_DRIVER_ID_AMD_OPEN_SOURCE:
+      return "AMD Open Source";
+    case e::VK_DRIVER_ID_MESA_RADV:
+      return "Mesa RadV";
+    case e::VK_DRIVER_ID_NVIDIA_PROPRIETARY:
+      return "Nvidia Proprietary";
+    case e::VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS:
+      return "Intel Proprietary Windows";
+    case e::VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA:
+      return "Intel Open Source Mesa";
+    case e::VK_DRIVER_ID_IMAGINATION_PROPRIETARY:
+      return "Imagination Proprietary";
+    case e::VK_DRIVER_ID_QUALCOMM_PROPRIETARY:
+      return "Qualcomm Proprietary";
+    case e::VK_DRIVER_ID_ARM_PROPRIETARY:
+      return "Arm Proprietary";
+    case e::VK_DRIVER_ID_GOOGLE_SWIFTSHADER:
+      return "Google Swiftshader";
+    case e::VK_DRIVER_ID_GGP_PROPRIETARY:
+      return "GGP Proprietary";
+    case e::VK_DRIVER_ID_BROADCOM_PROPRIETARY:
+      return "Broadcomm Proprietary";
+    case e::VK_DRIVER_ID_MESA_LLVMPIPE:
+      return "Mesa LLVM Pipe";
+    case e::VK_DRIVER_ID_MOLTENVK:
+      return "MoltenVk";
+    default:
+      return {"Unknown"};
+  }
+#else
+  using e = VkDriverIdKHR;
   switch (id) {
     case e::VK_DRIVER_ID_AMD_PROPRIETARY_KHR:
       return "AMD Proprietary";
@@ -40,7 +73,7 @@ std::string vk_driver_id_to_string(VkDriverIdKHR id) {
     case e::VK_DRIVER_ID_NVIDIA_PROPRIETARY_KHR:
       return "Nvidia Proprietary";
     case e::VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS_KHR:
-      return "Intel Proprietary Window";
+      return "Intel Proprietary Windows";
     case e::VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA_KHR:
       return "Intel Open Source Mesa";
     case e::VK_DRIVER_ID_IMAGINATION_PROPRIETARY_KHR:
@@ -56,8 +89,9 @@ std::string vk_driver_id_to_string(VkDriverIdKHR id) {
     case e::VK_DRIVER_ID_BROADCOM_PROPRIETARY_KHR:
       return "Broadcomm Proprietary";
     default:
-      return {};
+      return {"Unknown"};
   }
+#endif
   UNREACHABLE();
   return {};
 }

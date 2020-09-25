@@ -228,7 +228,7 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
           vk_material->getShaderModule(ShaderStage::kGeometry)) {
     VkPipelineShaderStageCreateInfo shader_stage_ci = {};
     shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    shader_stage_ci.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
+    shader_stage_ci.stage = VK_SHADER_STAGE_GEOMETRY_BIT;
     shader_stage_ci.module = vk_shader_module_geom;
     shader_stage_ci.pName = vk_material->getEntryPoint(ShaderStage::kGeometry);
     shader_stage_cis.push_back(shader_stage_ci);

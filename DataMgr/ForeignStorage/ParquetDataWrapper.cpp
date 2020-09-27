@@ -13,20 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-#include "ee/ParquetS3FileSystem.h"
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-#include "LazyParquetChunkLoader.h"
 #include "ParquetDataWrapper.h"
-#include "ParquetShared.h"
 
 #include <regex>
 
 #include <arrow/filesystem/localfs.h>
 #include <boost/filesystem.hpp>
 
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#include "ee/ParquetS3FileSystem.h"
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#include "ForeignDataWrapperShared.h"
+#include "FsiJsonUtils.h"
 #include "ImportExport/Importer.h"
+#include "LazyParquetChunkLoader.h"
+#include "ParquetShared.h"
 #include "Utils/DdlUtils.h"
 
 namespace foreign_storage {
@@ -49,7 +50,9 @@ ParquetDataWrapper::ParquetDataWrapper(const int db_id, const ForeignTable* fore
     , foreign_table_(foreign_table)
     , last_fragment_index_(0)
     , last_fragment_row_count_(0)
+    , total_row_count_(0)
     , last_row_group_(0)
+    , is_restored_(false)
     , schema_(std::make_unique<ForeignTableSchema>(db_id, foreign_table)) {
   auto& server_options = foreign_table->foreign_server->options;
   if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
@@ -100,7 +103,7 @@ void ParquetDataWrapper::validateFilePath() const {
   auto& server_options = foreign_table_->foreign_server->options;
   if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
       ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
-    ddl_utils::validate_allowed_file_path(getFilePath(),
+    ddl_utils::validate_allowed_file_path(getConfiguredFilePath(),
                                           ddl_utils::DataTransferType::IMPORT);
   }
 }
@@ -112,6 +115,7 @@ void ParquetDataWrapper::resetParquetMetadata() {
   last_row_group_ = 0;
   last_fragment_index_ = 0;
   last_fragment_row_count_ = 0;
+  total_row_count_ = 0;
 }
 
 std::list<const ColumnDescriptor*> ParquetDataWrapper::getColumnsToInitialize(
@@ -229,19 +233,60 @@ void ParquetDataWrapper::addNewFile(const std::string& file_path) {
 
 void ParquetDataWrapper::fetchChunkMetadata() {
   auto catalog = Catalog_Namespace::Catalog::checkedGet(db_id_);
-  resetParquetMetadata();
-  ParquetLoaderMetadata parquet_loader_metadata;
-  LazyParquetImporter importer(getMetadataLoader(*catalog, parquet_loader_metadata),
-                               getFilePath(),
-                               file_system_,
-                               validateAndGetCopyParams(),
-                               parquet_loader_metadata,
-                               *schema_);
-  importer.metadataScan();
-  finalizeFragmentMap();
+  std::set<std::string> new_file_paths;
+  auto processed_file_paths = getProcessedFilePaths();
+  if (foreign_table_->isAppendMode() && !processed_file_paths.empty()) {
+    auto all_file_paths = getAllFilePaths();
+    for (const auto& file_path : processed_file_paths) {
+      if (all_file_paths.find(file_path) == all_file_paths.end()) {
+        throw_removed_file_error(file_path);
+      }
+    }
+
+    for (const auto& file_path : all_file_paths) {
+      if (processed_file_paths.find(file_path) == processed_file_paths.end()) {
+        new_file_paths.emplace(file_path);
+      }
+    }
+
+    // Single file append
+    if (new_file_paths.empty() && all_file_paths.size() == 1) {
+      CHECK_EQ(processed_file_paths.size(), static_cast<size_t>(1));
+      const auto& file_path = *all_file_paths.begin();
+      CHECK_EQ(*processed_file_paths.begin(), file_path);
+
+      std::unique_ptr<parquet::arrow::FileReader> reader;
+      open_parquet_table(file_path, reader, file_system_);
+      size_t row_count = reader->parquet_reader()->metadata()->num_rows();
+
+      if (row_count < total_row_count_) {
+        throw_removed_row_error(file_path);
+      } else if (row_count > total_row_count_) {
+        new_file_paths = all_file_paths;
+        chunk_metadata_map_.clear();
+        resetParquetMetadata();
+      }
+    }
+  } else {
+    new_file_paths = getAllFilePaths();
+    chunk_metadata_map_.clear();
+    resetParquetMetadata();
+  }
+
+  if (!new_file_paths.empty()) {
+    ParquetLoaderMetadata parquet_loader_metadata;
+    LazyParquetImporter importer(getMetadataLoader(*catalog, parquet_loader_metadata),
+                                 new_file_paths,
+                                 file_system_,
+                                 validateAndGetCopyParams(),
+                                 parquet_loader_metadata,
+                                 *schema_);
+    importer.metadataScan();
+    finalizeFragmentMap();
+  }
 }
 
-std::string ParquetDataWrapper::getFilePath() const {
+std::string ParquetDataWrapper::getConfiguredFilePath() const {
   auto& server_options = foreign_table_->foreign_server->options;
   std::string base_path;
   if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
@@ -272,6 +317,42 @@ std::string ParquetDataWrapper::getFilePath() const {
   const std::string separator{boost::filesystem::path::preferred_separator};
   return std::regex_replace(
       base_path + separator + file_path, std::regex{separator + "{2,}"}, separator);
+}
+
+std::set<std::string> ParquetDataWrapper::getProcessedFilePaths() {
+  std::set<std::string> file_paths;
+  for (const auto& entry : fragment_to_row_group_interval_map_) {
+    for (const auto& row_group_interval : entry.second) {
+      file_paths.emplace(row_group_interval.file_path);
+    }
+  }
+  return file_paths;
+}
+
+std::set<std::string> ParquetDataWrapper::getAllFilePaths() {
+  auto timer = DEBUG_TIMER(__func__);
+  std::set<std::string> file_paths;
+  arrow::fs::FileSelector file_selector{};
+  std::string base_path = getConfiguredFilePath();
+  file_selector.base_dir = base_path;
+  file_selector.recursive = true;
+
+  auto file_info_result = file_system_->GetFileInfo(file_selector);
+  if (!file_info_result.ok()) {
+    // This is expected when `base_path` points to a single file.
+    file_paths.emplace(base_path);
+  } else {
+    auto& file_info_vector = file_info_result.ValueOrDie();
+    for (const auto& file_info : file_info_vector) {
+      if (file_info.type() == arrow::fs::FileType::File) {
+        file_paths.emplace(file_info.path());
+      }
+    }
+    if (file_paths.empty()) {
+      throw std::runtime_error{"No file found at given path \"" + base_path + "\"."};
+    }
+  }
+  return file_paths;
 }
 
 import_export::CopyParams ParquetDataWrapper::validateAndGetCopyParams() const {
@@ -504,6 +585,7 @@ import_export::Loader* ParquetDataWrapper::getMetadataLoader(
         }
 
         last_fragment_row_count_ += import_row_count;
+        total_row_count_ += import_row_count;
         return true;
       };
 
@@ -517,7 +599,6 @@ bool ParquetDataWrapper::moveToNextFragment(size_t new_rows_count) const {
 
 void ParquetDataWrapper::populateChunkMetadata(
     ChunkMetadataVector& chunk_metadata_vector) {
-  chunk_metadata_map_.clear();
   fetchChunkMetadata();
   for (const auto& [chunk_key, chunk_metadata] : chunk_metadata_map_) {
     chunk_metadata_vector.emplace_back(chunk_key, chunk_metadata);
@@ -625,7 +706,7 @@ void ParquetDataWrapper::loadBuffersUsingLazyParquetImporter(
   ParquetLoaderMetadata parquet_loader_metadata;
   LazyParquetImporter importer(
       getChunkLoader(*catalog, column_interval, db_id_, fragment_id, required_buffers),
-      getFilePath(),
+      {},
       file_system_,
       validateAndGetCopyParams(),
       parquet_loader_metadata,
@@ -684,6 +765,67 @@ void ParquetDataWrapper::populateChunkBuffers(
       loadBuffersUsingLazyParquetImporter(column_id, fragment_id, required_buffers);
     }
   }
+}
+
+void set_value(rapidjson::Value& json_val,
+               const RowGroupInterval& value,
+               rapidjson::Document::AllocatorType& allocator) {
+  json_val.SetObject();
+  json_utils::add_value_to_object(json_val, value.file_path, "file_path", allocator);
+  json_utils::add_value_to_object(json_val, value.start_index, "start_index", allocator);
+  json_utils::add_value_to_object(json_val, value.end_index, "end_index", allocator);
+}
+
+void get_value(const rapidjson::Value& json_val, RowGroupInterval& value) {
+  CHECK(json_val.IsObject());
+  json_utils::get_value_from_object(json_val, value.file_path, "file_path");
+  json_utils::get_value_from_object(json_val, value.start_index, "start_index");
+  json_utils::get_value_from_object(json_val, value.end_index, "end_index");
+}
+
+void ParquetDataWrapper::serializeDataWrapperInternals(
+    const std::string& file_path) const {
+  rapidjson::Document d;
+  d.SetObject();
+
+  json_utils::add_value_to_object(d,
+                                  fragment_to_row_group_interval_map_,
+                                  "fragment_to_row_group_interval_map",
+                                  d.GetAllocator());
+  json_utils::add_value_to_object(d, last_row_group_, "last_row_group", d.GetAllocator());
+  json_utils::add_value_to_object(
+      d, last_fragment_index_, "last_fragment_index", d.GetAllocator());
+  json_utils::add_value_to_object(
+      d, last_fragment_row_count_, "last_fragment_row_count", d.GetAllocator());
+  json_utils::add_value_to_object(
+      d, total_row_count_, "total_row_count", d.GetAllocator());
+
+  json_utils::write_to_file(d, file_path);
+}
+
+void ParquetDataWrapper::restoreDataWrapperInternals(
+    const std::string& file_path,
+    const ChunkMetadataVector& chunk_metadata_vector) {
+  auto d = json_utils::read_from_file(file_path);
+  CHECK(d.IsObject());
+
+  json_utils::get_value_from_object(
+      d, fragment_to_row_group_interval_map_, "fragment_to_row_group_interval_map");
+  json_utils::get_value_from_object(d, last_row_group_, "last_row_group");
+  json_utils::get_value_from_object(d, last_fragment_index_, "last_fragment_index");
+  json_utils::get_value_from_object(
+      d, last_fragment_row_count_, "last_fragment_row_count");
+  json_utils::get_value_from_object(d, total_row_count_, "total_row_count");
+
+  CHECK(chunk_metadata_map_.empty());
+  for (const auto& [chunk_key, chunk_metadata] : chunk_metadata_vector) {
+    chunk_metadata_map_[chunk_key] = chunk_metadata;
+  }
+  is_restored_ = true;
+}
+
+bool ParquetDataWrapper::isRestored() const {
+  return is_restored_;
 }
 
 }  // namespace foreign_storage

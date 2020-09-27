@@ -134,9 +134,6 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   // Take table locks before taking the executor lock
   TableStepLocks table_locks(ra_executor_->getRootRelAlgNode(), cat);
 
-  // TODO(adb): enable parallel executors in distributed mode
-  mapd_unique_lock<mapd_shared_mutex> executor_lock(
-      ra_executor_->getExecutor()->execute_mutex_);
   {
     mapd_unique_lock<mapd_shared_mutex> session_write_lock(
         ra_executor_->getExecutor()->executor_session_mutex_);
@@ -301,17 +298,20 @@ PendingExecutionClosure::TableStepLocks::TableStepLocks(
     // Iterate through the combined, sorted table names. Since the read/write lock sets
     // are not disjoint, erase a table from both sets after visiting it, so tables cannot
     // be counted twice.
+
     if (write_lock_tables.count(table)) {
+      // because we only have one executor in distributed mode, use the schema locks to
+      // prevent deadlock between read + write locks when running write queries
+      // (update/delete)
       table_locks_.emplace_back(
           std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>>(
               lockmgr::TableSchemaLockContainer<
                   lockmgr::WriteLock>::acquireTableDescriptor(cat, table)));
       table_locks_.emplace_back(
-          std::make_unique<lockmgr::TableDataLockContainer<lockmgr::WriteLock>>(
-              lockmgr::TableDataLockContainer<lockmgr::WriteLock>::acquire(
+          std::make_unique<lockmgr::TableInsertLockContainer<lockmgr::WriteLock>>(
+              lockmgr::TableInsertLockContainer<lockmgr::WriteLock>::acquire(
                   cat.getDatabaseId(), (*table_locks_.back())())));
     } else if (read_lock_tables.count(table)) {
-      CHECK(read_lock_tables.count(table));
       table_locks_.emplace_back(
           std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>>(
               lockmgr::TableSchemaLockContainer<

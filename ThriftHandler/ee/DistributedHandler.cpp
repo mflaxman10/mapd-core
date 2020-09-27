@@ -577,6 +577,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(stmt);
       CHECK(itas);
 
+      mapd_unique_lock<mapd_shared_mutex> leaf_flow_lock(leafFlowMutex_);
+
       try {
         // using thrift distributed leafs connector
         ThriftDistributedItasLeafConnector connector(mapd_handler_,

@@ -321,10 +321,17 @@ class S3SelectQueryTest : public RecoverCacheQueryTest,
     sql("DROP SERVER IF EXISTS s3_invalid_server;");
   }
 
-  void createForeignTable(const std::string& server_name, const std::string& file_name) {
+  void createForeignTable(const std::string& server_name,
+                          const std::string& file_name,
+                          const std::map<std::string, std::string> options = {}) {
     std::string query =
         "CREATE FOREIGN TABLE test_foreign_table (t TEXT, i INTEGER, f DOUBLE) "s +
-        "SERVER " + server_name + " WITH (file_path = 'FsiDataFiles/" + file_name + "');";
+        "SERVER " + server_name + " WITH (file_path = 'FsiDataFiles/" + file_name + "'";
+    for (auto& [key, value] : options) {
+      query += ", " + key + " = '" + value + "'";
+    }
+    query += ");";
+
     sql(query);
   }
 
@@ -393,6 +400,20 @@ TEST_P(S3SelectQueryTest, Directory) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", getExample2DirectoryName());
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3SelectQueryTest, DirectoryAppendNothing) {
+  // TODO: Undo skipping when Arrow alloc/dealloc issue is resolved
+  std::string data_wrapper_type = GetParam();
+  if (data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server",
+                     getExample2DirectoryName(),
+                     {{"REFRESH_UPDATE_TYPE", "APPEND"}});
+  queryAndAssertExample2Result();
+  sql("REFRESH FOREIGN TABLES test_foreign_table;");
   queryAndAssertExample2Result();
 }
 

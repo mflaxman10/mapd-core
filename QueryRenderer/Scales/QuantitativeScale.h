@@ -240,7 +240,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
   }
 
   bool havePropertiesChanged() const final {
-    return this->has_null_changed_ || are_props_dirty_;
+    return this->has_null_enabled_changed_ || are_props_dirty_;
   }
 
   ValidateFuncT<DomainType> getDomainValidateFunction() override {
@@ -333,7 +333,7 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
     // null values will be accumulated separately, where appropriate
     // FIXME(scb): allow override here? (base, coerced, override consistency)
     return this->parent_base_scale_.getRangeData(true)->size() +
-           (this->has_null_val_ ? 1 : 0);
+           (this->null_val_.has_value() ? 1 : 0);
   }
 
   void toJSONInternal(rapidjson::Value& obj,
@@ -568,8 +568,8 @@ class QuantitativeScale : public Scale<DomainType, RangeType> {
                       "Colors are currently the only supported accumulation types.");
 
     auto data = this->getRangeVectorData();
-    if (this->has_null_val_) {
-      data.push_back(this->null_val_);
+    if (this->null_val_.has_value()) {
+      data.push_back(*this->null_val_);
     }
 
     CHECK(static_cast<uint32_t>(data.size()) == getNumValuesForAccumulation());

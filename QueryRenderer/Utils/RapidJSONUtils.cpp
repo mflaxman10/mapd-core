@@ -215,244 +215,272 @@ AnyDataType RapidJSONUtils::getAnyDataFromJSONObj(const JSONLocation& obj_loc,
   return rtn;
 }
 
-QueryDataType RapidJSONUtils::getHigherPriorityDataType(
-    const AnyDataType& base_data_type,
-    const AnyDataType& check_data_type) {
+bool RapidJSONUtils::getHigherOrderDataType(QueryDataType& higher_order_output,
+                                            const AnyDataType& base_data_type,
+                                            const AnyDataType& check_data_type) {
+  bool succeeded = false;
+  auto set_higher_order_type = [&succeeded,
+                                &higher_order_output](auto higher_order_type) {
+    higher_order_output = higher_order_type;
+    succeeded = true;
+  };
+
   auto base_type = base_data_type.getType();
   auto check_type = check_data_type.getType();
 
   if (base_type == check_type) {
-    return base_type;
+    set_higher_order_type(base_type);
   }
 
   switch (base_type) {
-    case QueryDataType::FLOAT:
+    case QueryDataType::FLOAT: {
       if (check_type == QueryDataType::INT) {
         if (isLosslessIntegralConversion<int, float>(check_data_type)) {
-          return QueryDataType::FLOAT;
+          set_higher_order_type(QueryDataType::FLOAT);
         } else {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
       } else if (check_type == QueryDataType::UINT) {
         if (isLosslessIntegralConversion<unsigned int, float>(check_data_type)) {
-          return QueryDataType::FLOAT;
+          set_higher_order_type(QueryDataType::FLOAT);
         } else {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
       } else if (check_type == QueryDataType::INT64) {
         if (isLosslessIntegralConversion<int64_t, float>(check_data_type)) {
-          return QueryDataType::FLOAT;
+          set_higher_order_type(QueryDataType::FLOAT);
         }
       } else if (check_type == QueryDataType::UINT64) {
         if (isLosslessIntegralConversion<uint64_t, float>(check_data_type)) {
-          return QueryDataType::FLOAT;
+          set_higher_order_type(QueryDataType::FLOAT);
         }
       } else if (check_type == QueryDataType::DOUBLE) {
-        return QueryDataType::DOUBLE;
+        set_higher_order_type(QueryDataType::DOUBLE);
       }
-    // NOTE: intentionally not breaking the FLOAT case to let
-    // INT64/UINT64 convertible to double pass thru
-    case QueryDataType::DOUBLE:
+      if (succeeded) {
+        return succeeded;
+      }
+      // NOTE: intentionally not breaking the FLOAT case to let
+      // INT64/UINT64 convertible to double pass thru
+    }
+    case QueryDataType::DOUBLE: {
       if (check_type == QueryDataType::UINT || check_type == QueryDataType::INT ||
           check_type == QueryDataType::FLOAT) {
-        return QueryDataType::DOUBLE;
+        set_higher_order_type(QueryDataType::DOUBLE);
       } else if (check_type == QueryDataType::INT64) {
         if (isLosslessIntegralConversion<int64_t, double>(check_data_type)) {
-          return QueryDataType::INT64;
+          set_higher_order_type(QueryDataType::INT64);
         } else {
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
       } else if (check_type == QueryDataType::UINT64) {
         if (isLosslessIntegralConversion<uint64_t, double>(check_data_type)) {
-          return QueryDataType::UINT64;
+          set_higher_order_type(QueryDataType::UINT64);
         } else {
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
       }
-      break;
-    case QueryDataType::INT:
+    } break;
+    case QueryDataType::INT: {
       if (check_type == QueryDataType::UINT) {
         if (isLosslessIntegralConversion<int, unsigned int>(base_data_type)) {
-          return QueryDataType::UINT;
+          set_higher_order_type(QueryDataType::UINT);
         } else {
           // the int < 0, so int64 will hold both
-          return QueryDataType::INT64;
+          set_higher_order_type(QueryDataType::INT64);
         }
       } else if (check_type == QueryDataType::FLOAT) {
         if (isLosslessIntegralConversion<int, float>(base_data_type)) {
-          return QueryDataType::FLOAT;
+          set_higher_order_type(QueryDataType::FLOAT);
         } else {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
       } else if (check_type == QueryDataType::UINT64) {
         if (isLosslessIntegralConversion<int, uint64_t>(base_data_type)) {
-          return QueryDataType::UINT64;
+          set_higher_order_type(QueryDataType::UINT64);
         } else if (isLosslessIntegralConversion<uint64_t, double>(base_data_type)) {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
       } else if (check_type == QueryDataType::INT64 ||
                  check_type == QueryDataType::DOUBLE) {
-        return check_type;
+        set_higher_order_type(check_type);
       }
-      break;
-    case QueryDataType::UINT:
+    } break;
+    case QueryDataType::UINT: {
       if (check_type == QueryDataType::INT) {
         if (isLosslessIntegralConversion<int, unsigned int>(check_data_type)) {
-          return QueryDataType::UINT;
+          set_higher_order_type(QueryDataType::UINT);
         } else {
           // the int < 0, so int64 will hold both
-          return QueryDataType::INT64;
+          set_higher_order_type(QueryDataType::INT64);
         }
       } else if (check_type == QueryDataType::FLOAT) {
         if (isLosslessIntegralConversion<unsigned int, float>(base_data_type)) {
-          return QueryDataType::FLOAT;
+          set_higher_order_type(QueryDataType::FLOAT);
         } else {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
       } else if (check_type == QueryDataType::INT64 ||
                  check_type == QueryDataType::UINT64 ||
                  check_type == QueryDataType::DOUBLE) {
-        return check_type;
+        set_higher_order_type(check_type);
       }
-      break;
-    case QueryDataType::INT64:
+    } break;
+    case QueryDataType::INT64: {
       if (check_type == QueryDataType::INT || check_type == QueryDataType::UINT) {
-        return QueryDataType::INT64;
+        set_higher_order_type(QueryDataType::INT64);
       } else if (check_type == QueryDataType::FLOAT ||
                  check_type == QueryDataType::DOUBLE) {
         if (isLosslessIntegralConversion<int64_t, double>(base_data_type)) {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
-        return QueryDataType::INT64;
+        set_higher_order_type(QueryDataType::INT64);
       } else if (check_type == QueryDataType::UINT64) {
         if (isLosslessIntegralConversion<int64_t, uint64_t>(base_data_type)) {
-          return QueryDataType::UINT64;
+          set_higher_order_type(QueryDataType::UINT64);
         } else if (isLosslessIntegralConversion<int64_t, double>(base_data_type) &&
                    isLosslessIntegralConversion<uint64_t, double>(check_data_type)) {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
-        // let pass thru to throw an error
       }
-      break;
-    case QueryDataType::UINT64:
+    } break;
+    case QueryDataType::UINT64: {
       if (check_type == QueryDataType::INT) {
         if (isLosslessIntegralConversion<int, uint64_t>(check_data_type)) {
-          return QueryDataType::UINT64;
+          set_higher_order_type(QueryDataType::UINT64);
         } else if (isLosslessIntegralConversion<uint64_t, double>(base_data_type)) {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
         // let pass thru to throw an error
       } else if (check_type == QueryDataType::UINT) {
-        return QueryDataType::UINT64;
+        set_higher_order_type(QueryDataType::UINT64);
       } else if (check_type == QueryDataType::FLOAT ||
                  check_type == QueryDataType::DOUBLE) {
         if (isLosslessIntegralConversion<uint64_t, double>(base_data_type)) {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
         if (check_data_type.getVal<double>() >= 0) {
-          return QueryDataType::UINT64;
+          set_higher_order_type(QueryDataType::UINT64);
         }
         // let pass thru to throw an error
       } else if (check_type == QueryDataType::INT64) {
         if (isLosslessIntegralConversion<int64_t, uint64_t>(check_data_type)) {
-          return QueryDataType::UINT64;
+          set_higher_order_type(QueryDataType::UINT64);
         } else if (isLosslessIntegralConversion<uint64_t, double>(base_data_type) &&
                    isLosslessIntegralConversion<int64_t, double>(check_data_type)) {
           // double will hold both
-          return QueryDataType::DOUBLE;
+          set_higher_order_type(QueryDataType::DOUBLE);
         }
       }
-      break;
+    } break;
 
-    default:
+    case QueryDataType::COLOR:
+    case QueryDataType::STRING:
+    case QueryDataType::BOOL:
+    case QueryDataType::LINE_JOIN_ENUM:
+    case QueryDataType::SYMBOL_SHAPE_ENUM:
+    case QueryDataType::ANGLE_UNIT_ENUM:
+    case QueryDataType::POLYGON_DOUBLE:
+    case QueryDataType::LINE_DOUBLE:
       break;
   }
 
-  THROW_RUNTIME_EX(std::string(base_data_type) + " is incompatible with " +
-                   std::string(check_data_type));
-  return base_type;
+  return succeeded;
 }
 
-QueryDataType RapidJSONUtils::getHigherPriorityDataType(
-    const QueryDataType base_data_type,
-    const QueryDataType check_data_type) {
+bool RapidJSONUtils::getHigherOrderDataType(QueryDataType& higher_order_output,
+                                            const QueryDataType base_data_type,
+                                            const QueryDataType check_data_type) {
+  bool succeeded = false;
+  auto set_higher_order_type = [&succeeded,
+                                &higher_order_output](auto higher_order_type) {
+    higher_order_output = higher_order_type;
+    succeeded = true;
+  };
+
   if (base_data_type == check_data_type) {
-    return base_data_type;
-  }
-
-  switch (base_data_type) {
-    case QueryDataType::FLOAT:
+    set_higher_order_type(base_data_type);
+  } else {
+    switch (base_data_type)
+    case QueryDataType::FLOAT: {
       if (check_data_type == QueryDataType::INT ||
           check_data_type == QueryDataType::UINT) {
-        return QueryDataType::FLOAT;
+        set_higher_order_type(QueryDataType::FLOAT);
       } else {
-        return QueryDataType::DOUBLE;
-      }
-    case QueryDataType::DOUBLE:
-      return QueryDataType::DOUBLE;
-    case QueryDataType::INT:
-      if (check_data_type == QueryDataType::UINT) {
-        // if int < 0, so int64 will hold both
-        return QueryDataType::INT64;
-      } else if (check_data_type == QueryDataType::UINT64) {
-        return QueryDataType::DOUBLE;
-      } else if (check_data_type == QueryDataType::FLOAT ||
-                 check_data_type == QueryDataType::INT64 ||
-                 check_data_type == QueryDataType::DOUBLE) {
-        return check_data_type;
+        set_higher_order_type(QueryDataType::DOUBLE);
       }
       break;
-    case QueryDataType::UINT:
-      if (check_data_type == QueryDataType::INT) {
-        // if the int < 0, so int64 will hold both
-        return QueryDataType::INT64;
-      } else if (check_data_type == QueryDataType::FLOAT ||
-                 check_data_type == QueryDataType::INT64 ||
-                 check_data_type == QueryDataType::UINT64 ||
-                 check_data_type == QueryDataType::DOUBLE) {
-        return check_data_type;
-      }
-      break;
-    case QueryDataType::INT64:
-      if (check_data_type == QueryDataType::INT ||
-          check_data_type == QueryDataType::UINT) {
-        return QueryDataType::INT64;
-      } else if (check_data_type == QueryDataType::FLOAT ||
-                 check_data_type == QueryDataType::DOUBLE) {
-        return QueryDataType::DOUBLE;
-      } else if (check_data_type == QueryDataType::UINT64) {
-        return QueryDataType::DOUBLE;
-      }
-      break;
-    case QueryDataType::UINT64:
-      if (check_data_type == QueryDataType::INT) {
-        return QueryDataType::DOUBLE;
-      } else if (check_data_type == QueryDataType::UINT) {
-        return QueryDataType::UINT64;
-      } else if (check_data_type == QueryDataType::FLOAT ||
-                 check_data_type == QueryDataType::DOUBLE) {
-        return QueryDataType::DOUBLE;
-      } else if (check_data_type == QueryDataType::INT64) {
-        return QueryDataType::DOUBLE;
-      }
-      break;
-
-    default:
-      break;
+      case QueryDataType::DOUBLE:
+        set_higher_order_type(QueryDataType::DOUBLE);
+        break;
+      case QueryDataType::INT:
+        if (check_data_type == QueryDataType::UINT) {
+          // if int < 0, so int64 will hold both
+          set_higher_order_type(QueryDataType::INT64);
+        } else if (check_data_type == QueryDataType::UINT64) {
+          set_higher_order_type(QueryDataType::DOUBLE);
+        } else if (check_data_type == QueryDataType::FLOAT ||
+                   check_data_type == QueryDataType::INT64 ||
+                   check_data_type == QueryDataType::DOUBLE) {
+          set_higher_order_type(check_data_type);
+        }
+        break;
+      case QueryDataType::UINT:
+        if (check_data_type == QueryDataType::INT) {
+          // if the int < 0, so int64 will hold both
+          set_higher_order_type(QueryDataType::INT64);
+        } else if (check_data_type == QueryDataType::FLOAT ||
+                   check_data_type == QueryDataType::INT64 ||
+                   check_data_type == QueryDataType::UINT64 ||
+                   check_data_type == QueryDataType::DOUBLE) {
+          set_higher_order_type(check_data_type);
+        }
+        break;
+      case QueryDataType::INT64:
+        if (check_data_type == QueryDataType::INT ||
+            check_data_type == QueryDataType::UINT) {
+          set_higher_order_type(QueryDataType::INT64);
+        } else if (check_data_type == QueryDataType::FLOAT ||
+                   check_data_type == QueryDataType::DOUBLE) {
+          set_higher_order_type(QueryDataType::DOUBLE);
+        } else if (check_data_type == QueryDataType::UINT64) {
+          set_higher_order_type(QueryDataType::DOUBLE);
+        }
+        break;
+      case QueryDataType::UINT64:
+        if (check_data_type == QueryDataType::INT) {
+          set_higher_order_type(QueryDataType::DOUBLE);
+        } else if (check_data_type == QueryDataType::UINT) {
+          set_higher_order_type(QueryDataType::UINT64);
+        } else if (check_data_type == QueryDataType::FLOAT ||
+                   check_data_type == QueryDataType::DOUBLE) {
+          set_higher_order_type(QueryDataType::DOUBLE);
+        } else if (check_data_type == QueryDataType::INT64) {
+          set_higher_order_type(QueryDataType::DOUBLE);
+        }
+        break;
+      case QueryDataType::COLOR:
+      case QueryDataType::STRING:
+      case QueryDataType::BOOL:
+      case QueryDataType::LINE_JOIN_ENUM:
+      case QueryDataType::SYMBOL_SHAPE_ENUM:
+      case QueryDataType::ANGLE_UNIT_ENUM:
+      case QueryDataType::POLYGON_DOUBLE:
+      case QueryDataType::LINE_DOUBLE:
+        break;
+    }
   }
 
-  THROW_RUNTIME_EX(to_string(base_data_type) + " is incompatible with " +
-                   to_string(check_data_type));
-  return base_data_type;
+  return succeeded;
 }
 
 rapidjson::Value RapidJSONUtils::valToJSON(

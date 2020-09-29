@@ -53,18 +53,18 @@ class Scale : public ScaleImplBase {
         const QueryDataType domain_data_type,
         const QueryDataType range_data_type)
       : parent_base_scale_{parent_base_scale}
-      , has_null_val_{false}
-      , has_null_changed_{false}
-      , null_val_()
+      , has_null_enabled_changed_{false}
+      , has_null_val_changed_{false}
+      , null_val_{}
       , ctx_{ctx} {}
 
   ~Scale() override {}
 
  protected:
   BaseScale& parent_base_scale_;
-  bool has_null_val_;
-  bool has_null_changed_;
-  RangeType null_val_;
+  bool has_null_enabled_changed_;
+  bool has_null_val_changed_;
+  std::optional<RangeType> null_val_;
   const QueryRendererContext& ctx_;
 
   AccumulatorType getValidAccumTypeMask() const override { return AccumulatorType::kAll; }
@@ -91,7 +91,8 @@ class Scale : public ScaleImplBase {
   // QuantitativeScale's clamp. Changing these values invalidates the shader, causing
   // a rebuild. The current ad-hoc flag system works for now, but as we get more scales
   // and they become more complex, we're going to want a more robust system.
-  bool havePropertiesChanged() const override { return has_null_changed_; }
+  bool havePropertiesChanged() const override { return has_null_enabled_changed_; }
+  bool haveUniformPropertiesChanged() const override { return has_null_val_changed_; }
 
   ScaleDRChangedFlags updateDRDataFromJSONObj(const JSONLocation& json_loc) final {
     ScaleDRChangedFlags flags(ScaleDRChangedFlags::kNone);
@@ -107,7 +108,9 @@ class Scale : public ScaleImplBase {
   void initNullValueFromJSONObj(const JSONLocation& json_loc) override {
     // TODO(scb): use boost::/std:: Optional for null value and remove bool flag
     const auto null_val_loc = json_loc.getMember(JSONSchema_v1::Scales::kNullValueProp);
-    bool orig_has_null = has_null_val_;
+    bool orig_has_null = null_val_.has_value();
+
+    has_null_val_changed_ = false;
     if (null_val_loc.isValid()) {
       const auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(null_val_loc);
       RUNTIME_EX_ASSERT(
@@ -120,16 +123,18 @@ class Scale : public ScaleImplBase {
                   std::string(JSONSchema_v1::Scales::kNullValueProp) + "\" of type " +
                   to_string(item_type) + "."));
 
-      null_val_ = getTypedRangeData()->getDataValueFromJSONObj(null_val_loc);
-      has_null_val_ = true;
+      auto const new_val = getTypedRangeData()->getDataValueFromJSONObj(null_val_loc);
+      if (orig_has_null) {
+        has_null_val_changed_ = (new_val != *null_val_);
+      }
+      null_val_ = new_val;
     } else {
-      null_val_ = RangeType();
-      has_null_val_ = false;
+      null_val_.reset();
     }
-    has_null_changed_ = (orig_has_null != has_null_val_);
+    has_null_enabled_changed_ = (orig_has_null != null_val_.has_value());
   }
 
-  bool hasNullValue() const override { return has_null_val_; }
+  bool hasNullValue() const override { return null_val_.has_value(); }
 
   // Derived classes must call Scale::bindUniforms() if they override this method
   void bindUniforms(gfx::Material& material,
@@ -194,9 +199,9 @@ class Scale : public ScaleImplBase {
             getTypedRangeData()->getVectorDataRef());
       }
 
-      if (has_null_val_) {
+      if (null_val_.has_value()) {
         material.setUniformAttribute(
-            "nullRangeVal_" + parent_base_scale_.getName() + extra_suffix, null_val_);
+            "nullRangeVal_" + parent_base_scale_.getName() + extra_suffix, *null_val_);
       }
     }
   }
@@ -208,9 +213,9 @@ class Scale : public ScaleImplBase {
     BaseScale::RangeTypeUniforms rtn(parent_base_scale_.getRangeDataType(),
                                      std::unordered_map<std::string, boost::any>());
 
-    if (has_null_val_) {
+    if (null_val_.has_value()) {
       rtn.second.emplace("nullRangeVal_" + parent_base_scale_.getName() + extra_suffix,
-                         null_val_);
+                         *null_val_);
     }
 
     return rtn;
@@ -219,10 +224,10 @@ class Scale : public ScaleImplBase {
   // FIXME(scb): External entry point needs to move to BaseScale?
   void toJSONInternal(rapidjson::Value& obj,
                       rapidjson::Document::AllocatorType& allocator) const override {
-    if (has_null_val_) {  // TODO(scb): can this all just go in BaseScale?
+    if (null_val_.has_value()) {  // TODO(scb): can this all just go in BaseScale?
       // TODO(croot): expose "nullValue" as a constant somewhere;
       obj.AddMember(
-          "nullValue", RapidJSONUtils::valToJSON(null_val_, allocator), allocator);
+          "nullValue", RapidJSONUtils::valToJSON(*null_val_, allocator), allocator);
     }
   }
 
@@ -254,7 +259,7 @@ class Scale : public ScaleImplBase {
       CHECK_EQ(uniform_data.second.size(), 0u);
       uniform_data.first =
           TypeToQueryDataTypeSelector<OutputBufferType>::getQueryDataType();
-      if (has_null_val_) {
+      if (null_val_.has_value()) {
         uniform_data.second.emplace(parent_base_scale_.getNullGLSLAttrName(extra_suffix),
                                     getNullValue<OutputBufferType>());
       }
@@ -284,7 +289,7 @@ class Scale : public ScaleImplBase {
                           const SQLTypeInfo* sql_type_info) {
     material.setUniformAttribute(
         parent_base_scale_.getDomainGLSLUniformName() + extra_suffix, domain);
-    if (has_null_val_) {
+    if (null_val_.has_value()) {
       using OutputBufferType = typename TypeToQueryDataTypeSelector<T>::BufferType;
       material.setUniformAttribute(
           parent_base_scale_.getNullGLSLAttrName(extra_suffix),
@@ -298,7 +303,7 @@ class Scale : public ScaleImplBase {
                           const std::string& extra_suffix,
                           const std::vector<T>& domain,
                           const SQLTypeInfo* sql_type_info) {
-    RUNTIME_EX_ASSERT(has_null_val_, "NULL values not yet supported for colors.");
+    RUNTIME_EX_ASSERT(null_val_.has_value(), "NULL values not yet supported for colors.");
     material.setUniformAttribute(
         parent_base_scale_.getDomainGLSLUniformName() + extra_suffix, domain);
   }

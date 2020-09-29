@@ -86,17 +86,14 @@ QueryDataType getDataTypeFromDataRefJSONObj(const JSONLocation& json_loc,
   for (size_t i = 1; i < column_names.size(); ++i) {
     auto item_type = table->getAttributeType(column_names[i]);
 
-    try {
-      auto higher_type = RapidJSONUtils::getHigherPriorityDataType(rtn_type, item_type);
-      if (higher_type != rtn_type) {
-        rtn_type = higher_type;
-      }
-    } catch (const std::runtime_error& e) {
-      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-          data_loc,
-          "Scale domain item at index " + std::to_string(i) +
-              " has an incompatible type. " + to_string(rtn_type) +
-              " is not compatible with " + to_string(item_type)));
+    auto higher_type = QueryDataType::UINT;
+    RUNTIME_EX_ASSERT(
+        RapidJSONUtils::getHigherOrderDataType(higher_type, rtn_type, item_type),
+        "Scale domain item at index " + std::to_string(i) +
+            " has an incompatible type. " + to_string(rtn_type) +
+            " is not compatible with " + to_string(item_type));
+    if (higher_type != rtn_type) {
+      rtn_type = higher_type;
     }
   }
 
@@ -208,26 +205,28 @@ QueryDataType getScaleDomainDataTypeFromJSONObj(const JSONLocation& json_loc,
       const auto domain_item_loc = domain_loc[i];
       item_any_type = RapidJSONUtils::getAnyDataFromJSONObj(domain_item_loc, true);
 
-      try {
-        domain_type =
-            RapidJSONUtils::getHigherPriorityDataType(domain_any_type, item_any_type);
-        if (domain_type != domain_any_type.getType()) {
-          domain_any_type = item_any_type;
-        }
-      } catch (const std::runtime_error& e) {
-        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-            domain_item_loc,
-            "Scale domain item at index " + std::to_string(i) +
-                " has an incompatible type. " + to_string(domain_any_type.getType()) +
-                " is not compatible with " + to_string(item_any_type.getType())));
+      RUNTIME_EX_ASSERT(
+          RapidJSONUtils::getHigherOrderDataType(
+              domain_type, domain_any_type, item_any_type),
+          RapidJSONUtils::createJsonParseError(
+              domain_item_loc,
+              "Scale domain item at index " + std::to_string(i) +
+                  " has an incompatible type. " + to_string(domain_any_type.getType()) +
+                  " is not compatible with " + to_string(item_any_type.getType())));
+      if (domain_type != domain_any_type.getType()) {
+        domain_any_type = item_any_type;
       }
     }
   }
 
   auto accum_type = getScaleAccumulatorTypeFromJSONObj(json_loc);
   if (accum_type == AccumulatorType::kDensity) {
-    domain_type =
-        RapidJSONUtils::getHigherPriorityDataType(domain_type, QueryDataType::FLOAT);
+    RUNTIME_EX_ASSERT(RapidJSONUtils::getHigherOrderDataType(
+                          domain_type, domain_type, QueryDataType::FLOAT),
+                      RapidJSONUtils::createJsonParseError(
+                          domain_loc,
+                          "Density accumulation scale domain of type " +
+                              to_string(domain_type) + " is not FLOAT compatible."));
   }
 
   return domain_type;
@@ -277,18 +276,16 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
       range_item_loc = range_loc[i];
       item_any_type = RapidJSONUtils::getAnyDataFromJSONObj(range_item_loc);
 
-      try {
-        range_type =
-            RapidJSONUtils::getHigherPriorityDataType(range_any_type, item_any_type);
-        if (range_type != range_any_type.getType()) {
-          range_any_type = item_any_type;
-        }
-      } catch (const std::runtime_error& e) {
-        THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-            range_item_loc,
-            "Scale range item at index " + std::to_string(i) +
-                " has an incompatible type. " + to_string(range_any_type.getType()) +
-                " is not compatible with " + to_string(item_any_type.getType())));
+      RUNTIME_EX_ASSERT(
+          RapidJSONUtils::getHigherOrderDataType(
+              range_type, range_any_type, item_any_type),
+          RapidJSONUtils::createJsonParseError(
+              range_item_loc,
+              "Scale range item at index " + std::to_string(i) +
+                  " has an incompatible type. " + to_string(range_any_type.getType()) +
+                  " is not compatible with " + to_string(item_any_type.getType())));
+      if (range_type != range_any_type.getType()) {
+        range_any_type = item_any_type;
       }
     }
   }
@@ -302,14 +299,13 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
       if (default_loc.isValid()) {
         auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
         RUNTIME_EX_ASSERT(
-            areTypesCompatible(range_type, item_type),
+            RapidJSONUtils::getHigherOrderDataType(range_type, range_type, item_type),
             RapidJSONUtils::createJsonParseError(
                 default_loc,
                 "The scale of type " + to_string(scale_type) + " has a range of type " +
                     to_string(range_type) + " which is not compatible with a \"" +
                     std::string(JSONSchema_v1::Scales::kDefaultProp) +
                     "\" property of type " + to_string(item_type) + "."));
-        range_type = RapidJSONUtils::getHigherPriorityDataType(range_type, item_type);
       }
     }  // let pass thru to default case to check for nullValue
     default: {
@@ -318,14 +314,13 @@ QueryDataType getScaleRangeDataTypeFromJSONObj(const JSONLocation& json_loc,
       if (null_value_loc.isValid()) {
         auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(null_value_loc);
         RUNTIME_EX_ASSERT(
-            areTypesCompatible(range_type, item_type),
+            RapidJSONUtils::getHigherOrderDataType(range_type, range_type, item_type),
             RapidJSONUtils::createJsonParseError(
                 null_value_loc,
                 "The scale of type " + to_string(scale_type) + " has a range of type " +
                     to_string(range_type) + " which is not compatible with a \"" +
                     std::string(JSONSchema_v1::Scales::kNullValueProp) +
                     "\" property of type " + to_string(item_type) + "."));
-        range_type = RapidJSONUtils::getHigherPriorityDataType(range_type, item_type);
       }
       break;
     }

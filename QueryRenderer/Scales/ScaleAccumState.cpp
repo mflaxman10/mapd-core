@@ -266,8 +266,19 @@ bool ScaleAccumState::updateFromJSONObj(const JSONLocation& json_loc) {
         pct_accum_changed_ = true;
         (*pct_margin_val_) = new_pct_margin;
       }
-      auto main_type =
-          RapidJSONUtils::getHigherPriorityDataType(*pct_cat_val_, *pct_margin_val_);
+
+      auto main_type = QueryDataType::UINT;
+      RUNTIME_EX_ASSERT(
+          RapidJSONUtils::getHigherOrderDataType(
+              main_type, *pct_cat_val_, *pct_margin_val_),
+          RapidJSONUtils::createJsonParseError(
+              pctmargin_loc,
+              "The percentage accumulation scale has a \"" +
+                  std::string(JSONSchema_v1::Scales::kPctCatProp) +
+                  "\" property of type " + to_string(pct_cat_val_->getType()) +
+                  " which is not compatible with a \"" +
+                  std::string(JSONSchema_v1::Scales::kPctCatMarginProp) +
+                  "\" property of type " + to_string(pct_margin_val_->getType()) + "."));
       if (main_type != pct_cat_type) {
         pct_accum_changed_ = true;
         pct_cat_val_->convertToType(main_type);

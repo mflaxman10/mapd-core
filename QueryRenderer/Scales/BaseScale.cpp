@@ -78,7 +78,8 @@ bool BaseScale::updateFromJSONObj(const JSONLocation& json_loc) {
     // TODO(scb): Ideally this call can be moved out of BaseScale and handled by QRC
     const bool accum_updated = updateAccumulatorFromJSONObj(json_loc);
 
-    changed = changed || accum_updated || props_changed;
+    changed = changed || accum_updated || props_changed ||
+              impl_->haveUniformPropertiesChanged();
     QueryDataType dtype = getDomainDataType();
     RUNTIME_EX_ASSERT(
         getAccumulatorType() != AccumulatorType::kDensity ||

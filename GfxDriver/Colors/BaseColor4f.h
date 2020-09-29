@@ -40,6 +40,9 @@ class BaseColor4f : BaseOpacityValidator {
   static TypeGLSL<float, 4> getTypeGLSL() { return TypeGLSL<float, 4>(); }
   static TypeGLSLShPtr getTypeGLSLPtr() { return std::make_shared<TypeGLSL<float, 4>>(); }
 
+  bool operator==(const BaseColor4f& rhs) const { return _colorArray == rhs._colorArray; }
+  bool operator!=(const BaseColor4f& rhs) const { return !operator==(rhs); }
+
  protected:
   BaseColor4f() : _colorArray({{0, 0, 0, 1}}) {}
   explicit BaseColor4f(const float c0,

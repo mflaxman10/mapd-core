@@ -45,7 +45,7 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
 
   uint32_t getNumValuesForAccumulation() const override {
     return this->parent_base_scale_.getRangeData()->size() +
-           (this->has_null_val_ ? 1 : 0);
+           (this->null_val_.has_value() ? 1 : 0);
   }
 
   // FIXME(scb): Boilerplate + coupling. Should be containable to BaseScale + AccumRender.
@@ -57,8 +57,8 @@ class QuantizeScale : public Scale<DomainType, RangeType> {
     // use override if present otherwise base
     auto data = this->getRangeVectorData();
 
-    if (this->has_null_val_) {
-      data.push_back(this->null_val_);
+    if (this->null_val_.has_value()) {
+      data.push_back(*this->null_val_);
     }
 
     CHECK(static_cast<uint32_t>(data.size()) == getNumValuesForAccumulation());

@@ -40,6 +40,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
   }
 
  private:
+  bool has_default_val_changed_;
   RangeType default_range_val_;
   rapidjson::Pointer range_default_prop_json_path_;
 
@@ -47,8 +48,14 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     return "uDefault_" + this->parent_base_scale_.getName();
   }
 
+  bool haveUniformPropertiesChanged() const final {
+    return has_default_val_changed_ ||
+           Scale<DomainType, RangeType>::haveUniformPropertiesChanged();
+  }
+
   void updateFromJSONObj(const JSONLocation& json_loc) final {
     const auto default_loc = json_loc.getMember(JSONSchema_v1::Scales::kDefaultProp);
+    RangeType new_default{};
     if (default_loc.isValid()) {
       const auto item_type = RapidJSONUtils::getDataTypeFromJSONObj(default_loc);
       RUNTIME_EX_ASSERT(
@@ -62,12 +69,13 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
                   to_string(this->parent_base_scale_.getRangeDataType()) +
                   "). These types must be equal"));
 
-      default_range_val_ =
-          this->getTypedRangeData()->getDataValueFromJSONObj(default_loc);
+      new_default = this->getTypedRangeData()->getDataValueFromJSONObj(default_loc);
     } else {
       // set an undefined default
-      default_range_val_ = RangeType();
+      new_default = RangeType();
     }
+    has_default_val_changed_ = (default_range_val_ != new_default);
+    default_range_val_ = std::move(new_default);
     updateRangeDefaultPropJSONPath(json_loc.getPathRef());
   }
 
@@ -75,7 +83,7 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
     // null values will be accumulated separately, where appropriate
     // TODO(scb): use rangedata override??
     return this->parent_base_scale_.getRangeData(true)->size() + 1 +
-           (this->has_null_val_ ? 1 : 0);
+           (this->null_val_.has_value() ? 1 : 0);
   }
 
   //
@@ -115,8 +123,8 @@ class OrdinalScale : public Scale<DomainType, RangeType> {
 
     // nulls will be last here. The ordinal scale shader accounts for this by doing a
     // and the default val by doing a numDomains_<name> + 1
-    if (this->has_null_val_) {
-      data.push_back(this->null_val_);
+    if (this->null_val_.has_value()) {
+      data.push_back(*this->null_val_);
     }
 
     CHECK(static_cast<uint32_t>(data.size()) == this->getNumValuesForAccumulation());

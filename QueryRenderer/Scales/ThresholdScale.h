@@ -34,7 +34,7 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
 
   uint32_t getNumValuesForAccumulation() const override {
     return this->parent_base_scale_.getRangeData()->size() +
-           (this->has_null_val_ ? 1 : 0);
+           (this->null_val_.has_value() ? 1 : 0);
   }
 
   void modifyBindOptions(BaseScale::BindOptions& opt) final {
@@ -55,8 +55,8 @@ class ThresholdScale : public Scale<DomainType, RangeType> {
                       "Colors are currently the only supported accumulation types.");
 
     auto data = this->getRangeVectorData();
-    if (this->has_null_val_) {
-      data.push_back(this->null_val_);
+    if (this->null_val_.has_value()) {
+      data.push_back(*this->null_val_);
     }
     CHECK(static_cast<uint32_t>(data.size()) == getNumValuesForAccumulation());
     material.setUniformAttribute(attr_name, data);

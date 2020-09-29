@@ -187,10 +187,12 @@ struct RapidJSONUtils {
                                               bool support_string = false);
   static AnyDataType getAnyDataFromJSONObj(const JSONLocation& obj_loc,
                                            bool support_string = false);
-  static QueryDataType getHigherPriorityDataType(const AnyDataType& base_data_type,
-                                                 const AnyDataType& check_data_type);
-  static QueryDataType getHigherPriorityDataType(const QueryDataType base_data_type,
-                                                 const QueryDataType check_data_type);
+  static bool getHigherOrderDataType(QueryDataType& higher_order_output,
+                                     const AnyDataType& base_data_type,
+                                     const AnyDataType& check_data_type);
+  static bool getHigherOrderDataType(QueryDataType& higher_order_output,
+                                     const QueryDataType base_data_type,
+                                     const QueryDataType check_data_type);
 
   template <typename T>
   static T getNumValFromJSONObj(const JSONLocation& obj_loc) {

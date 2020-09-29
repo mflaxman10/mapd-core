@@ -249,6 +249,7 @@ class ScaleImplBase {
   virtual void initNullValueFromJSONObj(const JSONLocation& json_loc) = 0;
   virtual bool hasNullValue() const = 0;
   virtual bool havePropertiesChanged() const = 0;
+  virtual bool haveUniformPropertiesChanged() const = 0;
 
   // Range binding
   virtual gfx::ColorType getRangeColorType() const = 0;

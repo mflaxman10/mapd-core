@@ -283,7 +283,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           query_session = session_ptr->get_session_id();
           mapd_unique_lock<mapd_shared_mutex> session_write_lock(
               executor->getSessionLock());
-          executor->addToQuerySessionList(query_session, session_write_lock);
+          executor->addToQuerySessionList(query_session, query_str, session_write_lock);
           session_write_lock.unlock();
           // hybrid spinlock.  if it fails to acquire a lock, then
           // it sleeps {g_runtime_query_interrupt_frequency} millisecond.
@@ -318,7 +318,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         // make sure to set the running session ID
         mapd_unique_lock<mapd_shared_mutex> session_write_lock(
             executor->getSessionLock());
-        executor->invalidateQuerySession(session_write_lock);
+        executor->invalidateRunningQuerySession(session_write_lock);
         executor->setCurrentQuerySession(query_session, session_write_lock);
         session_write_lock.unlock();
       }
@@ -333,7 +333,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           mapd_unique_lock<mapd_shared_mutex> session_write_lock(
               executor->getSessionLock());
           executor->removeFromQuerySessionList(curSession, session_write_lock);
-          executor->invalidateQuerySession(session_write_lock);
+          executor->invalidateRunningQuerySession(session_write_lock);
           execute_spin_lock_.clear(std::memory_order_release);
           session_write_lock.unlock();
           executor->resetInterrupt();

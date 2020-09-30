@@ -166,7 +166,7 @@ if (SUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS)
   list(APPEND MAPD_DEFINITIONS "-DSUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS")
 endif()
 
-set(llvm_clangpp_cmd clang++)
+find_program(llvm_clangpp_cmd NAME clang++ HINTS ${LLVM_TOOLS_BINARY_DIR})
 
 add_custom_command(
     DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/serialized_result_set.thrift ${CMAKE_SOURCE_DIR}/omnisci.thrift

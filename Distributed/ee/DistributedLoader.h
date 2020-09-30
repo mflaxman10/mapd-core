@@ -39,8 +39,9 @@ class DistributedLoader : public import_export::Loader {
       const size_t row_count) override;
 
   void checkpoint() override;
-  void setTableEpoch(const int32_t start_epoch) override;
-  int32_t getTableEpoch() override;
+  void setTableEpochs(
+      const std::vector<Catalog_Namespace::TableEpochInfo>& table_epochs) override;
+  std::vector<Catalog_Namespace::TableEpochInfo> getTableEpochs() const override;
 
  private:
   bool loadDistImpl(const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>&

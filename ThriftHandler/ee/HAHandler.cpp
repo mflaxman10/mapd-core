@@ -707,6 +707,22 @@ int32_t HAHandler::get_table_epoch_by_name(const TSessionId& session,
   return db_handler_->get_table_epoch_by_name(session, table_name);
 }
 
+void HAHandler::get_table_epochs(std::vector<TTableEpochInfo>& _return,
+                                 const TSessionId& session,
+                                 const int32_t db_id,
+                                 const int32_t table_id) {
+  db_handler_->get_table_epochs(_return, session, db_id, table_id);
+}
+
+void HAHandler::set_table_epochs(const TSessionId& session,
+                                 const int32_t db_id,
+                                 const std::vector<TTableEpochInfo>& table_epochs) {
+  TOmniSciException ex;
+  ex.error_msg = "HA mode: set table epochs not possible here, contact support.";
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
+}
+
 void HAHandler::set_license_key(TLicenseInfo& _return,
                                 const TSessionId& session,
                                 const std::string& key,

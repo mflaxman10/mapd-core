@@ -28,20 +28,19 @@ void DistributedLoader::checkpoint() {
 }
 
 // only called from bulk loader to rollback entire load
-void DistributedLoader::setTableEpoch(const int32_t start_epoch) {
-  LOG(INFO) << "Executing settableEpoch for distributed loader";
-
-  aggregator_->set_table_epochLeaf(parent_session_info_,
-                                   parent_session_info_.getCatalog().getCurrentDB().dbId,
-                                   getTableDesc()->tableId,
-                                   start_epoch);
+void DistributedLoader::setTableEpochs(
+    const std::vector<Catalog_Namespace::TableEpochInfo>& table_epochs) {
+  LOG(INFO) << "Executing setTableEpochs for distributed loader";
+  aggregator_->set_leaf_table_epochs(
+      parent_session_info_,
+      parent_session_info_.getCatalog().getCurrentDB().dbId,
+      table_epochs);
 }
 
 // only called from bulk loader to rollback entire load
-int32_t DistributedLoader::getTableEpoch() {
-  LOG(INFO) << "Executing gettableEpoch for distributed loader";
-
-  return aggregator_->get_table_epochLeaf(
+std::vector<Catalog_Namespace::TableEpochInfo> DistributedLoader::getTableEpochs() const {
+  LOG(INFO) << "Executing getTableEpochs for distributed loader";
+  return aggregator_->get_leaf_table_epochs(
       parent_session_info_,
       parent_session_info_.getCatalog().getCurrentDB().dbId,
       getTableDesc()->tableId);

@@ -91,6 +91,9 @@ else
   echo
   echo "You can start FilePathWhitelistTest in aggregator mode in the following way:"
   echo "./FilePathWhitelistTest --gtest_output=xml:../ --cluster ../unittest_cluster_data/cluster.js"
+  echo
+  echo "You can start ShardedTableEpochConsistencyTest in aggregator mode in the following way:"
+  echo "./ShardedTableEpochConsistencyTest --gtest_output=xml:../ --cluster ../unittest_cluster_data/cluster.js"
 fi
 echo
 echo

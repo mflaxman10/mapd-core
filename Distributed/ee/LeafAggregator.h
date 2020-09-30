@@ -104,6 +104,16 @@ class LeafAggregator {
                            const int32_t table_id,
                            const int32_t new_epoch);
 
+  std::vector<Catalog_Namespace::TableEpochInfo> get_leaf_table_epochs(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const int32_t db_id,
+      const int32_t table_id);
+
+  void set_leaf_table_epochs(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const int32_t db_id,
+      const std::vector<Catalog_Namespace::TableEpochInfo>& table_epochs);
+
   void connect(const Catalog_Namespace::SessionInfo& parent_session_info,
                const std::string& user,
                const std::string& passwd,

@@ -1186,6 +1186,77 @@ void LeafAggregator::set_table_epochLeaf(
   }
 }
 
+std::vector<Catalog_Namespace::TableEpochInfo> LeafAggregator::get_leaf_table_epochs(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const int32_t db_id,
+    const int32_t table_id) {
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  std::vector<std::future<std::pair<size_t, std::vector<TTableEpochInfo>>>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(std::async(
+        std::launch::async, [db_id, table_id, &leaf_session_ids, leaf_idx, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          return std::pair{
+              leaf_idx,
+              leaf->get_table_epochs(leaf_session_ids[leaf_idx], db_id, table_id)};
+        }));
+  }
+
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.wait();
+  }
+
+  std::vector<Catalog_Namespace::TableEpochInfo> table_epochs;
+  for (auto& leaf_future : leaf_futures) {
+    auto [leaf_idx, leaf_epoch_info_vector] = leaf_future.get();
+    for (const auto& leaf_epoch_info : leaf_epoch_info_vector) {
+      table_epochs.emplace_back(
+          leaf_epoch_info.table_id, leaf_epoch_info.table_epoch, leaf_idx);
+    }
+  }
+  return table_epochs;
+}
+
+void LeafAggregator::set_leaf_table_epochs(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const int32_t db_id,
+    const std::vector<Catalog_Namespace::TableEpochInfo>& table_epochs) {
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+
+  std::map<size_t, std::vector<TTableEpochInfo>> table_epochs_by_leaf_index;
+  for (const auto& table_epoch : table_epochs) {
+    TTableEpochInfo table_epoch_info;
+    table_epoch_info.table_id = table_epoch.table_id;
+    table_epoch_info.table_epoch = table_epoch.table_epoch;
+    table_epoch_info.leaf_index = table_epoch.leaf_index;
+    CHECK_GE(table_epoch.leaf_index, 0);
+    table_epochs_by_leaf_index[table_epoch.leaf_index].emplace_back(table_epoch_info);
+  }
+  std::vector<std::future<void>> leaf_futures;
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(std::async(
+        std::launch::async,
+        [db_id, &table_epochs_by_leaf_index, &leaf_session_ids, leaf_idx, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          CHECK(table_epochs_by_leaf_index.find(leaf_idx) !=
+                table_epochs_by_leaf_index.end());
+          leaf->set_table_epochs(
+              leaf_session_ids[leaf_idx], db_id, table_epochs_by_leaf_index[leaf_idx]);
+        }));
+  }
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.wait();
+  }
+
+  // Do a `get()` on each future in order to ensure that any exception that
+  // may have occurred is propagated
+  for (auto& leaf_future : leaf_futures) {
+    leaf_future.get();
+  }
+}
+
 std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_ra,

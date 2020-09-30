@@ -149,6 +149,23 @@ void PersistentLeafClient::set_table_epoch(const TSessionId session,
   client->set_table_epoch(session, db_id, table_id, new_epoch);
 }
 
+std::vector<TTableEpochInfo> PersistentLeafClient::get_table_epochs(
+    const TSessionId session,
+    const int32_t db_id,
+    const int32_t table_id) {
+  auto client = getClient();
+  std::vector<TTableEpochInfo> result;
+  client->get_table_epochs(result, session, db_id, table_id);
+  return result;
+}
+
+void PersistentLeafClient::set_table_epochs(const TSessionId session,
+                                            const int32_t db_id,
+                                            std::vector<TTableEpochInfo> table_epochs) {
+  auto client = getClient();
+  client->set_table_epochs(session, db_id, table_epochs);
+}
+
 void PersistentLeafClient::start_render_query(TPendingRenderQuery& _return,
                                               const TSessionId& session,
                                               const int64_t widget_id,

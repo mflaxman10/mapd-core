@@ -134,29 +134,16 @@ class Texture2dMock : public Texture2d {
   ResourceHandle getResourceHandle() const override { return 0u; }
 
   void resize(const uint32_t width, const uint32_t height) override {}
-  void clear(const PixelFormat pixel_format, const void* pixel_data = nullptr) override {}
-  void clearRegion(const uint32_t start_x,
-                   const uint32_t start_y,
-                   const uint32_t width,
-                   const uint32_t height,
-                   const PixelFormat pixel_format,
-                   const void* pixel_data = nullptr) override {}
+  void clearPixels() override {}
   void setPixels(const uint32_t width,
                  const uint32_t height,
                  const PixelFormat pixel_format,
-                 const void* pixel_data,
-                 const uint32_t start_x = 0,
-                 const uint32_t start_y = 0) override {}
-  void getPixels(const PixelFormat pixel_format,
-                 void* pixel_data,
-                 const uint64_t buffer_size) override {}
+                 const void* pixel_data) override {}
   void getPixels(const uint32_t width,
                  const uint32_t height,
                  const PixelFormat pixel_format,
                  void* pixel_data,
-                 const uint64_t buffer_size,
-                 const uint32_t start_x = 0,
-                 const uint32_t start_y = 0) override {}
+                 const uint64_t buffer_size) override {}
 
  protected:
   void initResource(const void* pixel_data) override {}

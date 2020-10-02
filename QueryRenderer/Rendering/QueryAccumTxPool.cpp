@@ -161,7 +161,7 @@ std::vector<Texture2d*> QueryAccumTxPool::acquireAccumTextures(uint32_t width,
     CHECK_EQ(texture->getHeight(), tx_height_);
 
     // TODO(croot): clear the texture before returning
-    texture->clearRegion(0, 0, width, height, PixelFormat::kR32UI);
+    texture->clearPixels();
 
     textures[i] = texture;
   }

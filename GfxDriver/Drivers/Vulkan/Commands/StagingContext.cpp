@@ -30,15 +30,17 @@ StagingContext::~StagingContext() {
   }
 }
 
-static void insertImageMemoryBarrier(VkCommandBuffer cmd_buffer,
-                                     VkImage image,
-                                     VkAccessFlags src_access_mask,
-                                     VkAccessFlags dst_access_mask,
-                                     VkImageLayout old_image_layout,
-                                     VkImageLayout new_image_layout,
-                                     VkPipelineStageFlags src_stage_mask,
-                                     VkPipelineStageFlags dst_stage_mask,
-                                     VkImageSubresourceRange subresource_range) {
+namespace {
+
+void insert_image_memory_barrier(VkCommandBuffer cmd_buffer,
+                                 VkImage image,
+                                 VkAccessFlags src_access_mask,
+                                 VkAccessFlags dst_access_mask,
+                                 VkImageLayout old_image_layout,
+                                 VkImageLayout new_image_layout,
+                                 VkPipelineStageFlags src_stage_mask,
+                                 VkPipelineStageFlags dst_stage_mask,
+                                 VkImageSubresourceRange subresource_range) {
   VkImageMemoryBarrier barrier = {};
   barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
   barrier.srcAccessMask = src_access_mask;
@@ -52,18 +54,133 @@ static void insertImageMemoryBarrier(VkCommandBuffer cmd_buffer,
       cmd_buffer, src_stage_mask, dst_stage_mask, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 }
 
-void StagingContext::getPixelsFromTexture2d(const VulkanTexture2d& texture,
-                                            std::byte* pixels,
-                                            bool invert_y) {
-  CHECK(pixels);
+std::tuple<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
+    const ImageLayout texture_image_layout) {
+  VkAccessFlags access_mask{0};
+  VkImageLayout image_layout{VK_IMAGE_LAYOUT_UNDEFINED};
+  switch (texture_image_layout) {
+    case ImageLayout::kUndefined:
+      access_mask = 0;
+      image_layout = VK_IMAGE_LAYOUT_UNDEFINED;
+      break;
+    case ImageLayout::kAttachment:
+      access_mask =
+          VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+      image_layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+      break;
+    case ImageLayout::kShaderReadOnly:
+      access_mask = VK_ACCESS_SHADER_READ_BIT;
+      image_layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+      break;
+    case ImageLayout::kTransferSrc:
+      access_mask = VK_ACCESS_TRANSFER_READ_BIT;
+      image_layout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+      break;
+    case ImageLayout::kTransferDst:
+      access_mask = VK_ACCESS_TRANSFER_WRITE_BIT;
+      image_layout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+      break;
+  }
+  return {access_mask, image_layout};
+}
+
+}  // namespace
+
+void StagingContext::getPixels(const VulkanTexture2d& texture,
+                               const uint32_t width,
+                               const uint32_t height,
+                               const PixelFormat pixel_format,
+                               const std::optional<ImageLayout> in_layout,
+                               const std::optional<ImageLayout> out_layout,
+                               std::byte* pixel_data,
+                               const uint64_t pixel_data_size,
+                               bool invert_y) {
+  CHECK(pixel_data);
   CHECK_EQ(texture.getNumSamples(), 1u)
       << "Texture readback unsupported for multi-sampled images";
-  auto width = texture.getWidth();
-  auto height = texture.getHeight();
-  auto pixel_format = texture.getPixelFormat();
-  CHECK(is_color_pixel_format(pixel_format))
-      << "getPixelsFromTexture2d does not support non-color formats";
+  auto texture_width = texture.getWidth();
+  auto texture_height = texture.getHeight();
+  auto texture_pixel_format = texture.getPixelFormat();
+  CHECK(is_color_pixel_format(texture_pixel_format))
+      << "getPixels does not support non-color formats";
 
+  // pixel format must match
+  CHECK_EQ(pixel_format, texture_pixel_format);
+
+  // dimensions requested can be smaller than the texture
+  // we only fetch the requested dimensions to the staging image
+  CHECK_LE(width, texture_width);
+  CHECK_LE(height, texture_height);
+
+  // validate size
+  CHECK_EQ(pixel_data_size, width * height * pixelFormatDataSize(pixel_format));
+
+  getPixels(texture.getImage(),
+            width,
+            height,
+            1,
+            pixel_format,
+            in_layout,
+            out_layout,
+            pixel_data,
+            pixel_data_size,
+            invert_y);
+}
+
+void StagingContext::getPixels(const VulkanTexture2dArray& texture_array,
+                               const uint32_t width,
+                               const uint32_t height,
+                               const uint32_t depth,
+                               const PixelFormat pixel_format,
+                               const std::optional<ImageLayout> in_layout,
+                               const std::optional<ImageLayout> out_layout,
+                               std::byte* pixel_data,
+                               const uint64_t pixel_data_size,
+                               bool invert_y) {
+  CHECK(pixel_data);
+  CHECK_EQ(texture_array.getNumSamples(), 1u)
+      << "Texture readback unsupported for multi-sampled images";
+  auto texture_width = texture_array.getWidth();
+  auto texture_height = texture_array.getHeight();
+  auto texture_depth = texture_array.getDepth();
+  auto texture_pixel_format = texture_array.getPixelFormat();
+  CHECK(is_color_pixel_format(texture_pixel_format))
+      << "getPixels does not support non-color formats";
+
+  // pixel format must match
+  CHECK_EQ(pixel_format, texture_pixel_format);
+
+  // dimensions requested can be smaller than the texture
+  // we only fetch the requested dimensions to the staging image
+  CHECK_LE(width, texture_width);
+  CHECK_LE(height, texture_height);
+  CHECK_LE(depth, texture_depth);
+
+  // validate size
+  CHECK_EQ(pixel_data_size, width * height * depth * pixelFormatDataSize(pixel_format));
+
+  getPixels(texture_array.getImage(),
+            width,
+            height,
+            depth,
+            pixel_format,
+            in_layout,
+            out_layout,
+            pixel_data,
+            pixel_data_size,
+            invert_y);
+}
+
+void StagingContext::getPixels(VkImage src_image,
+                               const uint32_t width,
+                               const uint32_t height,
+                               const uint32_t layer_count,
+                               const PixelFormat pixel_format,
+                               const std::optional<ImageLayout> in_layout,
+                               const std::optional<ImageLayout> out_layout,
+                               std::byte* pixel_data,
+                               const uint64_t pixel_data_size,
+                               const bool invert_y) {
   // create info
   VkImageCreateInfo image_info = {};
   image_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
@@ -71,7 +188,7 @@ void StagingContext::getPixelsFromTexture2d(const VulkanTexture2d& texture,
   image_info.extent.width = width;
   image_info.extent.height = height;
   image_info.extent.depth = 1;
-  image_info.arrayLayers = 1;
+  image_info.arrayLayers = layer_count;
   image_info.format = pixel_format_to_vk_format(pixel_format);
   image_info.samples = VK_SAMPLE_COUNT_1_BIT;
   image_info.flags = 0;
@@ -116,47 +233,53 @@ void StagingContext::getPixelsFromTexture2d(const VulkanTexture2d& texture,
                  "binding image memory");
 
   auto* cmd_buffer = beginCommandRecording();
-  auto vk_commands = cmd_buffer->getHandle();
 
-  // Transition source image to transfer src layout. This assumes source image is
-  // in COLOR_ATTACHMENT_OPTIMAL layout
-  // TODO(scb): Use EndRenderPass finalLayout implicit layout transition to ensure
-  // this happens automatically, then make this barrier optional
-  insertImageMemoryBarrier(
-      vk_commands,
-      texture.getImage(),
-      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
-      VK_ACCESS_TRANSFER_READ_BIT,
-      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-      VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-      VK_PIPELINE_STAGE_TRANSFER_BIT,
-      VkImageSubresourceRange{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1});
+  VkImageSubresourceRange subresource_range{
+      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+
+  // Steve's original comment here:
+  //   Transition source image to transfer src layout. This assumes source image is
+  //   in COLOR_ATTACHMENT_OPTIMAL layout
+  //   TODO(scb): Use EndRenderPass finalLayout implicit layout transition to ensure
+  //   this happens automatically, then make this barrier optional
+
+  if (in_layout && in_layout != ImageLayout::kTransferSrc) {
+    // transition source image from the specified "in" layout to transfer-source
+    auto const [in_vk_mask, in_vk_layout] = access_mask_and_image_layout(*in_layout);
+    insert_image_memory_barrier(cmd_buffer->getHandle(),
+                                src_image,
+                                in_vk_mask,
+                                VK_ACCESS_TRANSFER_READ_BIT,
+                                in_vk_layout,
+                                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                subresource_range);
+  }
 
   // Transition destination image to transfer destination layout
-  insertImageMemoryBarrier(
-      vk_commands,
-      dest_image,
-      0,
-      VK_ACCESS_TRANSFER_WRITE_BIT,
-      VK_IMAGE_LAYOUT_UNDEFINED,
-      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-      VK_PIPELINE_STAGE_TRANSFER_BIT,
-      VK_PIPELINE_STAGE_TRANSFER_BIT,
-      VkImageSubresourceRange{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1});
+  insert_image_memory_barrier(cmd_buffer->getHandle(),
+                              dest_image,
+                              0,
+                              VK_ACCESS_TRANSFER_WRITE_BIT,
+                              VK_IMAGE_LAYOUT_UNDEFINED,
+                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                              VK_PIPELINE_STAGE_TRANSFER_BIT,
+                              VK_PIPELINE_STAGE_TRANSFER_BIT,
+                              subresource_range);
 
   // Copy source image to host mappable destination
   VkImageCopy copy_region{};
   copy_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-  copy_region.srcSubresource.layerCount = 1;
+  copy_region.srcSubresource.layerCount = layer_count;
   copy_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-  copy_region.dstSubresource.layerCount = 1;
+  copy_region.dstSubresource.layerCount = layer_count;
   copy_region.extent.width = width;
   copy_region.extent.height = height;
   copy_region.extent.depth = 1;
 
-  vkCmdCopyImage(vk_commands,
-                 texture.getImage(),
+  vkCmdCopyImage(cmd_buffer->getHandle(),
+                 src_image,
                  VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                  dest_image,
                  VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
@@ -164,16 +287,29 @@ void StagingContext::getPixelsFromTexture2d(const VulkanTexture2d& texture,
                  &copy_region);
 
   // Transition destination image to general layout, required for mapping
-  insertImageMemoryBarrier(
-      vk_commands,
-      dest_image,
-      VK_ACCESS_TRANSFER_WRITE_BIT,
-      VK_ACCESS_MEMORY_READ_BIT,
-      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-      VK_IMAGE_LAYOUT_GENERAL,
-      VK_PIPELINE_STAGE_TRANSFER_BIT,
-      VK_PIPELINE_STAGE_TRANSFER_BIT,
-      VkImageSubresourceRange{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1});
+  insert_image_memory_barrier(cmd_buffer->getHandle(),
+                              dest_image,
+                              VK_ACCESS_TRANSFER_WRITE_BIT,
+                              VK_ACCESS_MEMORY_READ_BIT,
+                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                              VK_IMAGE_LAYOUT_GENERAL,
+                              VK_PIPELINE_STAGE_TRANSFER_BIT,
+                              VK_PIPELINE_STAGE_TRANSFER_BIT,
+                              subresource_range);
+
+  if (out_layout && out_layout != ImageLayout::kTransferSrc) {
+    // transition source image to the requested "out" layout
+    auto const [out_vk_mask, out_vk_layout] = access_mask_and_image_layout(*out_layout);
+    insert_image_memory_barrier(cmd_buffer->getHandle(),
+                                src_image,
+                                VK_ACCESS_TRANSFER_READ_BIT,
+                                out_vk_mask,
+                                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                out_vk_layout,
+                                VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                subresource_range);
+  }
 
   // Make it so!
   submitCommandSequence(cmd_buffer, 1000);
@@ -193,28 +329,36 @@ void StagingContext::getPixelsFromTexture2d(const VulkanTexture2d& texture,
         "mapping StagingContext image");
     RUNTIME_EX_ASSERT(src_data != nullptr, "Error mapping image memory after readback");
 
+    // skip any initial offset
+    src_data += sub_resource_layout.offset;
+
     ScopeGuard unmap_guard = [&] { vkUnmapMemory(vk_device, vk_device_memory); };
 
     uint32_t data_size = pixelFormatDataSize(pixel_format);
     uint32_t dest_row_size = width * data_size;
-    // skip any initial offset
-    src_data += sub_resource_layout.offset;
-
-    // loop over each row copying the data
     auto src_row_pitch = sub_resource_layout.rowPitch;
-    std::byte* dest_data;
     int32_t dest_row_pitch;
     if (invert_y) {
-      dest_data = pixels + (dest_row_size * (height - 1));
       dest_row_pitch = -dest_row_size;
     } else {
-      dest_data = pixels;
       dest_row_pitch = dest_row_size;
     }
 
-    for (uint32_t y = 0; y < height;
-         y++, dest_data += dest_row_pitch, src_data += src_row_pitch) {
-      std::memcpy(dest_data, src_data, dest_row_size);
+    for (uint32_t layer = 0; layer < layer_count; layer++) {
+      std::byte* layer_src_data = src_data + (layer * sub_resource_layout.depthPitch);
+      std::byte* layer_pixel_data = pixel_data + (layer * width * height * data_size);
+
+      std::byte* dest_data;
+      if (invert_y) {
+        dest_data = layer_pixel_data + (dest_row_size * (height - 1));
+      } else {
+        dest_data = layer_pixel_data;
+      }
+
+      for (uint32_t y = 0; y < height;
+           y++, dest_data += dest_row_pitch, layer_src_data += src_row_pitch) {
+        std::memcpy(dest_data, layer_src_data, dest_row_size);
+      }
     }
     // ScopeGuard will Unmap the memory, which serves as a memory barrier
   }
@@ -256,14 +400,13 @@ void StagingContext::releaseStagingBuffer(Buffer* dest_buffer) {
   }
 }
 
-void StagingContext::releaseStagingBuffer(Texture2d* dest_texture) {
+void StagingContext::releaseStagingBuffer(Texture2d* dest_texture,
+                                          const std::optional<ImageLayout> out_layout) {
   ScopeGuard destroy_staging_buffer = [&] {
     device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
   };
 
   if (dest_texture != nullptr) {
-    auto* vk_dest_texture = static_cast<VulkanTexture2d*>(dest_texture);
-
     // Ensure image and buffer sizes match
     auto src_size = staging_buffer_->getNumBytes();
     size_t dest_size = dest_texture->getWidth() * dest_texture->getHeight() *
@@ -274,58 +417,100 @@ void StagingContext::releaseStagingBuffer(Texture2d* dest_texture) {
                           " bytes to device buffer, target buffer is only " +
                           std::to_string(dest_size) + " bytes");
 
-    VkImage dest_vk_image = vk_dest_texture->getImage();
-    auto* cmd_buffer = beginCommandRecording();
-
-    VkImageSubresourceRange subresource_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-
-    // transition to TRANSFER_DST_OPTIMAL
-    insertImageMemoryBarrier(cmd_buffer->getHandle(),
-                             dest_vk_image,
-                             0,
-                             VK_ACCESS_TRANSFER_WRITE_BIT,
-                             VK_IMAGE_LAYOUT_UNDEFINED,
-                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                             VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             subresource_range);
-
-    VkBufferImageCopy copy_region = {};
-
-    copy_region.bufferOffset = 0;
-    copy_region.bufferRowLength = 0;
-    copy_region.bufferImageHeight = 0;
-
-    copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-    copy_region.imageSubresource.mipLevel = 0;
-    copy_region.imageSubresource.baseArrayLayer = 0;
-    copy_region.imageSubresource.layerCount = 1;
-
-    copy_region.imageOffset = {0, 0, 0};
-    copy_region.imageExtent = {dest_texture->getWidth(), dest_texture->getHeight(), 1};
-
-    auto src_vk_buffer = reinterpret_cast<VkBuffer>(staging_buffer_->getResourceHandle());
-    vkCmdCopyBufferToImage(cmd_buffer->getHandle(),
-                           src_vk_buffer,
-                           dest_vk_image,
-                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                           1,
-                           &copy_region);
-
-    // Transition to SHADER_READ_ONLY layout as our only use for uploading images is
-    // to use them in shaders
-    insertImageMemoryBarrier(cmd_buffer->getHandle(),
-                             dest_vk_image,
-                             VK_ACCESS_TRANSFER_WRITE_BIT,
-                             VK_ACCESS_SHADER_READ_BIT,
-                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                             VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                             VK_PIPELINE_STAGE_TRANSFER_BIT,
-                             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                             subresource_range);
-
-    submitCommandSequence(cmd_buffer, 1000);
+    auto* vk_dest_texture = static_cast<VulkanTexture2d*>(dest_texture);
+    releaseStagingBuffer(vk_dest_texture->getImage(),
+                         dest_texture->getWidth(),
+                         dest_texture->getHeight(),
+                         1,
+                         out_layout);
   }
+}
+
+void StagingContext::releaseStagingBuffer(Texture2dArray* dest_texture_array,
+                                          const std::optional<ImageLayout> out_layout) {
+  ScopeGuard destroy_staging_buffer = [&] {
+    device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
+  };
+
+  if (dest_texture_array != nullptr) {
+    // Ensure image and buffer sizes match
+    auto src_size = staging_buffer_->getNumBytes();
+    size_t dest_size = dest_texture_array->getWidth() * dest_texture_array->getHeight() *
+                       dest_texture_array->getDepth() *
+                       pixelFormatDataSize(dest_texture_array->getPixelFormat());
+    // Ensure target buffer is large enough
+    RUNTIME_EX_ASSERT(dest_size >= src_size,
+                      "Unable to copy staging buffer of " + std::to_string(src_size) +
+                          " bytes to device buffer, target buffer is only " +
+                          std::to_string(dest_size) + " bytes");
+
+    auto* vk_dest_texture_array = static_cast<VulkanTexture2dArray*>(dest_texture_array);
+    releaseStagingBuffer(vk_dest_texture_array->getImage(),
+                         dest_texture_array->getWidth(),
+                         dest_texture_array->getHeight(),
+                         dest_texture_array->getDepth(),
+                         out_layout);
+  }
+}
+
+void StagingContext::releaseStagingBuffer(VkImage image,
+                                          const uint32_t width,
+                                          const uint32_t height,
+                                          const uint32_t layer_count,
+                                          const std::optional<ImageLayout> out_layout) {
+  auto* cmd_buffer = beginCommandRecording();
+
+  VkImageSubresourceRange subresource_range{
+      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+
+  // transition image from undefined to transfer-destination
+  insert_image_memory_barrier(cmd_buffer->getHandle(),
+                              image,
+                              0,
+                              VK_ACCESS_TRANSFER_WRITE_BIT,
+                              VK_IMAGE_LAYOUT_UNDEFINED,
+                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                              VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                              VK_PIPELINE_STAGE_TRANSFER_BIT,
+                              subresource_range);
+
+  VkBufferImageCopy copy_region = {};
+
+  copy_region.bufferOffset = 0;
+  copy_region.bufferRowLength = 0;
+  copy_region.bufferImageHeight = 0;
+
+  copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  copy_region.imageSubresource.mipLevel = 0;
+  copy_region.imageSubresource.baseArrayLayer = 0;
+  copy_region.imageSubresource.layerCount = layer_count;
+
+  copy_region.imageOffset = {0, 0, 0};
+  copy_region.imageExtent = {width, height, 1};
+
+  auto src_vk_buffer = reinterpret_cast<VkBuffer>(staging_buffer_->getResourceHandle());
+  vkCmdCopyBufferToImage(cmd_buffer->getHandle(),
+                         src_vk_buffer,
+                         image,
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                         1,
+                         &copy_region);
+
+  if (out_layout && out_layout != ImageLayout::kTransferDst) {
+    // transition image to requested "out" layout
+    auto const [out_vk_mask, out_vk_layout] = access_mask_and_image_layout(*out_layout);
+    insert_image_memory_barrier(cmd_buffer->getHandle(),
+                                image,
+                                VK_ACCESS_TRANSFER_WRITE_BIT,
+                                out_vk_mask,
+                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                                out_vk_layout,
+                                VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                subresource_range);
+  }
+
+  submitCommandSequence(cmd_buffer, 1000);
 }
 
 VulkanCommandBuffer* StagingContext::beginCommandRecording() {
@@ -353,9 +538,12 @@ void StagingContext::copyBuffer(VkBuffer src_buffer,
   copy_region.srcOffset = 0;  // optional
   copy_region.dstOffset = 0;  // optional
   copy_region.size = size;
+
   vkCmdCopyBuffer(cmd_buffer->getHandle(), src_buffer, dest_buffer, 1, &copy_region);
+
   // TODO(scb): memory barrier or semaphore instead of Fence?
   // TODO(scb): configurable timeout?
+
   submitCommandSequence(cmd_buffer, 1000);
 }
 

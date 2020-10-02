@@ -27,34 +27,20 @@ class VulkanTexture2d : public Texture2d {
   VkImageView getImageView() const { return vk_image_view_; }
   VkSampler getSampler() const { return vk_sampler_; }
 
-  void clear(const PixelFormat pixelFormat, const void* pixel_data = nullptr) final;
-  void clearRegion(const uint32_t start_x,
-                   const uint32_t start_y,
-                   const uint32_t width,
-                   const uint32_t height,
-                   const PixelFormat pixel_format,
-                   const void* pixel_data = nullptr) final;
+  void clearPixels() final;
 
   void resize(const uint32_t width, const uint32_t height) final;
 
   void setPixels(const uint32_t width,
                  const uint32_t height,
                  const PixelFormat pixel_format,
-                 const void* pixel_data,
-                 const uint32_t start_x = 0,
-                 const uint32_t start_y = 0) final;
-
-  void getPixels(const PixelFormat pixel_format,
-                 void* pixel_data,
-                 const uint64_t buffer_size) override;
+                 const void* pixel_data) final;
 
   void getPixels(const uint32_t width,
                  const uint32_t height,
                  const PixelFormat pixel_format,
                  void* pixel_data,
-                 const uint64_t buffer_size,
-                 const uint32_t start_x = 0,
-                 const uint32_t start_y = 0) final;
+                 const uint64_t buffer_size) override;
 
  private:
   void initResource(const void* pixel_data) final;
@@ -68,6 +54,11 @@ class VulkanTexture2d : public Texture2d {
 
   VkDeviceMemory vk_device_memory_;
   VkMemoryRequirements vk_memory_requirements_;
+
+  void setPixelsInternal(const uint32_t width,
+                         const uint32_t height,
+                         const void* pixel_data,
+                         const bool from_init_resource);
 };
 
 }  // namespace gfx

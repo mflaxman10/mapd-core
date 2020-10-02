@@ -6,6 +6,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
@@ -18,23 +19,37 @@ class StagingContext : boost::noncopyable {
   StagingContext() = delete;
   ~StagingContext();
 
-  // src_texture's VkImage must be in COLOR_ATTACHMENT_OPTIMAL layout
-  void getPixelsFromTexture2d(const VulkanTexture2d& src_texture,
-                              std::byte* pixels,
-                              bool invert_y);
+  void getPixels(const VulkanTexture2d& texture,
+                 const uint32_t width,
+                 const uint32_t height,
+                 const PixelFormat pixel_format,
+                 const std::optional<ImageLayout> in_layout,
+                 const std::optional<ImageLayout> out_layout,
+                 std::byte* pixel_data,
+                 const uint64_t pixel_data_size,
+                 const bool invert_y);
+  void getPixels(const VulkanTexture2dArray& texture,
+                 const uint32_t width,
+                 const uint32_t height,
+                 const uint32_t depth,
+                 const PixelFormat pixel_format,
+                 const std::optional<ImageLayout> in_layout,
+                 const std::optional<ImageLayout> out_layout,
+                 std::byte* pixel_data,
+                 const uint64_t pixel_data_size,
+                 const bool invert_y);
 
   // Get a host visible staging buffer that can be mapped
   Buffer* acquireStagingBuffer(uint64_t size);
 
-  // Release the staging buffer, automatically copying the data to dest_buffer
-  // dest_buffer must be device local
-  // pass nullptr for dest_buffer to skip copy
+  // Release the staging buffer, automatically copying the data to
+  // the destination buffer/image, which must be device local
+  // pass nullptr to skip copy
   void releaseStagingBuffer(Buffer* dest_buffer);
-
-  // Release the staging buffer, automatically copying the data to dest_texture
-  // dest_texture must be device local
-  // pass nullptr for dest_texture to skip copy
-  void releaseStagingBuffer(Texture2d* dest_texture);
+  void releaseStagingBuffer(Texture2d* dest_texture,
+                            const std::optional<ImageLayout> out_layout);
+  void releaseStagingBuffer(Texture2dArray* dest_texture_array,
+                            const std::optional<ImageLayout> out_layout);
 
  private:
   VulkanDeviceContext& device_context_;
@@ -46,6 +61,23 @@ class StagingContext : boost::noncopyable {
 
   // Caller must perform range checking to ensure source and dest can accomodate size
   void copyBuffer(VkBuffer source, VkBuffer dest, VkDeviceSize size);
+
+  void getPixels(VkImage src_image,
+                 const uint32_t width,
+                 const uint32_t height,
+                 const uint32_t layer_count,
+                 const PixelFormat pixel_format,
+                 const std::optional<ImageLayout> in_layout,
+                 const std::optional<ImageLayout> out_layout,
+                 std::byte* pixel_data,
+                 const uint64_t pixel_data_size,
+                 const bool invert_y);
+
+  void releaseStagingBuffer(VkImage image,
+                            const uint32_t width,
+                            const uint32_t height,
+                            const uint32_t layer_count,
+                            const std::optional<ImageLayout> out_layout);
 };
 
 }  // namespace gfx

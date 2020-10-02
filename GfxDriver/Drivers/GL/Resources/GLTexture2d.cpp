@@ -164,43 +164,10 @@ void GLTexture2d::makeEmpty() {
   texture_id_ = 0;
 }
 
-void GLTexture2d::clear(const PixelFormat pixel_format, const void* pixel_data) {
-  CHECK(pixel_format_ == pixel_format);
+void GLTexture2d::clearPixels() {
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
-  CHECK_GL_ERROR(glClearTexImage(texture_id_,
-                                 0,
-                                 gl_pixel_format.pixel_format,
-                                 gl_pixel_format.pixel_type,
-                                 pixel_data));
-}
-
-void GLTexture2d::clearRegion(const uint32_t start_x,
-                              const uint32_t start_y,
-                              const uint32_t width,
-                              const uint32_t height,
-                              const PixelFormat pixel_format,
-                              const void* pixel_data) {
-  CHECK(pixel_format_ == pixel_format);
-  RUNTIME_EX_ASSERT(
-      start_x + width <= width_ && start_y + height <= height_,
-      "The clear area: [" + std::to_string(start_x) + "," + std::to_string(start_y) +
-          "] x [" + std::to_string(start_x + width) + "," +
-          std::to_string(start_y + height) +
-          "] extends beyond the bounds of the GLTexture2D: " + std::to_string(width_) +
-          "x" + std::to_string(height_) + ".");
-
-  const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
-  CHECK_GL_ERROR(glClearTexSubImage(texture_id_,
-                                    0,
-                                    start_x,
-                                    start_y,
-                                    0,
-                                    width,
-                                    height,
-                                    1,
-                                    gl_pixel_format.pixel_format,
-                                    gl_pixel_format.pixel_type,
-                                    pixel_data));
+  CHECK_GL_ERROR(glClearTexImage(
+      texture_id_, 0, gl_pixel_format.pixel_format, gl_pixel_format.pixel_type, nullptr));
 }
 
 void GLTexture2d::resize(uint32_t width, uint32_t height) {
@@ -231,9 +198,7 @@ void GLTexture2d::resize(uint32_t width, uint32_t height) {
 void GLTexture2d::setPixels(const uint32_t width,
                             const uint32_t height,
                             const PixelFormat pixel_format,
-                            const void* pixel_data,
-                            const uint32_t start_x,
-                            const uint32_t start_y) {
+                            const void* pixel_data) {
   CHECK(pixel_format_ == pixel_format_);
 
   RUNTIME_EX_ASSERT(num_samples_ == 1,
@@ -242,12 +207,10 @@ void GLTexture2d::setPixels(const uint32_t width,
   auto my_width = getWidth();
   auto my_height = getHeight();
   RUNTIME_EX_ASSERT(
-      start_x < my_width && start_x + width <= my_width && start_y < my_height &&
-          start_y + height <= my_height,
+      width <= my_width && height <= my_height,
       "The area of pixels to set: " + std::to_string(width) + "x" +
-          std::to_string(height) + " starting at [" + std::to_string(start_x) + ", " +
-          std::to_string(start_y) +
-          "] extends beyond the bounds of the textures in the GLTexture2d: " +
+          std::to_string(height) +
+          " extends beyond the bounds of the textures in the GLTexture2d: " +
           std::to_string(my_width) + "x" + std::to_string(my_height) + ".");
 
   // TODO(croot): do something to verify that the pixel format uploaded matches that of
@@ -265,8 +228,8 @@ void GLTexture2d::setPixels(const uint32_t width,
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
   CHECK_GL_ERROR(glTexSubImage2D(target_,
                                  0,
-                                 start_x,
-                                 start_y,
+                                 0,
+                                 0,
                                  width,
                                  height,
                                  gl_pixel_format.pixel_format,
@@ -279,66 +242,34 @@ void GLTexture2d::setPixels(const uint32_t width,
   }
 }
 
-void GLTexture2d::getPixels(const PixelFormat pixel_format,
+void GLTexture2d::getPixels(const uint32_t width,
+                            const uint32_t height,
+                            const PixelFormat pixel_format,
                             void* pixel_data,
                             const uint64_t buffer_size) {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
   CHECK(pixel_format == pixel_format_);
 
-  // check buffer size
-  auto expected_buffer_size =
-      getWidth() * getHeight() * pixelFormatDataSize(pixel_format);
-  CHECK(buffer_size == expected_buffer_size);
-
-  // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
-  RUNTIME_EX_ASSERT(num_samples_ == 1,
-                    "Cannot get pixels from a multi-sampled 2d texture");
-
-  CHECK(target_ == GL_TEXTURE_2D);
-
-  GLint curr_tex;
-  CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D, &curr_tex));
-  CHECK_GL_ERROR(glBindTexture(target_, texture_id_));
-
-  const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
-  CHECK_GL_ERROR(glGetTexImage(
-      target_, 0, gl_pixel_format.pixel_format, gl_pixel_format.pixel_type, pixel_data));
-
-  if (curr_tex != static_cast<GLint>(texture_id_)) {
-    // now reset the context bound state back
-    CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
-  }
-}
-
-void GLTexture2d::getPixels(const uint32_t width,
-                            const uint32_t height,
-                            const PixelFormat pixel_format,
-                            void* pixel_data,
-                            const uint64_t buffer_size,
-                            const uint32_t start_x,
-                            const uint32_t start_y) {
-  // TODO(croot): check that the pixel format/type of the pbo is compatible with
-  // the internal format of the GLTexture2dArray
-  CHECK(pixel_format == pixel_format_);
+  // check dimensions
+  CHECK_LE(width, getWidth());
+  CHECK_LE(height, getHeight());
 
   // check buffer size
   auto expected_buffer_size = width * height * pixelFormatDataSize(pixel_format);
-  CHECK(buffer_size == expected_buffer_size);
+  CHECK_EQ(buffer_size, expected_buffer_size);
 
   // TODO(croot): Should we take into account GL_PACK_ALIGNMENT parameters?
   RUNTIME_EX_ASSERT(num_samples_ == 1,
                     "Cannot get pixels from a multi-sampled 2d texture");
 
   CHECK(target_ == GL_TEXTURE_2D);
-
-  // we use the bindless glGetTextureSubImage, so no need to change the binding
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
   CHECK_GL_ERROR(glGetTextureSubImage(texture_id_,
                                       0,
-                                      start_x,
-                                      start_y,
+                                      0,
+                                      0,
                                       0,
                                       width,
                                       height,

@@ -64,7 +64,13 @@ enum class ImageUsageBits {
 /**
  * Image layouts required for Vulkan renderpass image transitions
  * */
-enum class ImageLayout { kUndefined, kAttachment, kShaderReadOnly, kTransferSrc };
+enum class ImageLayout {
+  kUndefined,
+  kAttachment,
+  kShaderReadOnly,
+  kTransferSrc,
+  kTransferDst
+};
 
 /**
  * Buffer access controls

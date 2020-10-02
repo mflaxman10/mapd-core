@@ -86,10 +86,18 @@ void VulkanFramebuffer::readPixels(const Attachment attachment,
                                    const uint32_t height,
                                    const PixelFormat pixel_format,
                                    void* data) {
+  uint64_t pixel_data_size = width * height * pixelFormatDataSize(pixel_format);
   auto& staging = vk_device_.getStagingContext();
   auto* texture = attachment_mgr_.getAttachmentTexture(attachment);
-  staging.getPixelsFromTexture2d(
-      *static_cast<VulkanTexture2d*>(texture), static_cast<std::byte*>(data), false);
+  staging.getPixels(*static_cast<VulkanTexture2d*>(texture),
+                    width,
+                    height,
+                    pixel_format,
+                    ImageLayout::kAttachment,
+                    ImageLayout::kAttachment,
+                    static_cast<std::byte*>(data),
+                    pixel_data_size,
+                    false);
 }
 
 void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,

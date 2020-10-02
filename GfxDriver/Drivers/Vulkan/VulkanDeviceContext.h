@@ -58,8 +58,8 @@ class VulkanDeviceContext : public DeviceContext {
 
   // Support classes
   VulkanMemoryMgr& getMemoryManager() const { return *memory_mgr_; }
-  StagingContext& getStagingContext() { return *staging_context_; }
-  FenceManager& getFenceManager() { return *fence_mgr_; }
+  StagingContext& getStagingContext() const { return *staging_context_; }
+  FenceManager& getFenceManager() const { return *fence_mgr_; }
 
   //
   // Command queues

@@ -174,11 +174,11 @@ void GLCommandExecutor::drawIndexed(Pipeline& pipeline,
 }
 
 void GLCommandExecutor::clearPixels(Texture2d& texture) {
-  texture.clear(texture.getPixelFormat());
+  texture.clearPixels();
 }
 
 void GLCommandExecutor::clearPixels(Texture2dArray& texture_array) {
-  texture_array.clear(texture_array.getPixelFormat());
+  texture_array.clearPixels();
 }
 
 void GLCommandExecutor::setIntUniformAttribute(Material& material,

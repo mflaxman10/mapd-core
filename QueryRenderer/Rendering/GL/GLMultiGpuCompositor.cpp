@@ -668,7 +668,7 @@ void GLMultiGpuCompositor::render(const QueryRendererContext& ctx,
     RENDER_LOG() << "clearing accum texture array for "
                  << ctx.getNumRequiredAccumulatorTextures() << " textures";
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, false);
-    accumulation_texture_array_->clear(PixelFormat::kR32UI, nullptr);
+    accumulation_texture_array_->clearPixels();
   }
 
   global_context_.getRenderer().renderPasses(

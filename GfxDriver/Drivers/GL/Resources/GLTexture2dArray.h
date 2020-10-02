@@ -45,35 +45,18 @@ class GLTexture2dArray : public Texture2dArray {
   void resize(const uint32_t width, const uint32_t height) final;
   void resize(const uint32_t width, const uint32_t height, const uint32_t depth) final;
 
-  void clear(const PixelFormat pixelFormat, const void* pixelData = nullptr) final;
-
-  // set arrayIdx to -1 to clear the subregion in all array textures
-  void clearRegion(const int32_t index,
-                   const uint32_t start_x,
-                   const uint32_t start_y,
-                   const uint32_t width,
-                   const uint32_t height,
-                   const PixelFormat pixel_format,
-                   const void* pixel_data = nullptr) final;
+  void clearPixels() final;
 
   void setPixels(const uint32_t width,
                  const uint32_t height,
                  const uint32_t depth,
                  const PixelFormat pixel_format,
-                 const void* pixel_data,
-                 const uint32_t start_x = 0,
-                 const uint32_t start_y = 0,
-                 const uint32_t start_z = 0) final;
+                 const void* pixel_data) final;
 
-  void setPixelsAtIndex(const int32_t index,
-                        const uint32_t width,
-                        const uint32_t height,
-                        const PixelFormat pixel_format,
-                        const void* pixel_data,
-                        const uint32_t start_x = 0,
-                        const uint32_t start_y = 0) override;
-
-  void getPixels(const PixelFormat pixel_format,
+  void getPixels(const uint32_t width,
+                 const uint32_t height,
+                 const uint32_t depth,
+                 const PixelFormat pixel_format,
                  void* pixel_data,
                  const uint64_t buffer_size) override;
 

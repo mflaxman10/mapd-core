@@ -95,6 +95,8 @@ std::string to_string(const ImageLayout value) {
       return "ShaderReadOnly";
     case ImageLayout::kTransferSrc:
       return "TransferSrc";
+    case ImageLayout::kTransferDst:
+      return "TransferDst";
   }
   UNREACHABLE();
   return "";

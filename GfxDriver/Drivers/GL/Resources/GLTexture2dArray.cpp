@@ -192,87 +192,39 @@ void GLTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t depth) {
   rebuild(width, height, depth);
 }
 
-void GLTexture2dArray::clear(const PixelFormat pixel_format, const void* pixel_data) {
-  const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
+void GLTexture2dArray::clearPixels() {
+  auto const& gl_pixel_format = pixelFormatToGLEnum(pixel_format_);
   CHECK_GL_ERROR(glClearTexImage(texture_array_id_,
                                  0,
                                  gl_pixel_format.pixel_format,
                                  gl_pixel_format.pixel_type,
-                                 pixel_data));
-}
-
-void GLTexture2dArray::clearRegion(const int32_t array_idx,
-                                   const uint32_t start_x,
-                                   const uint32_t start_y,
-                                   const uint32_t width,
-                                   const uint32_t height,
-                                   const PixelFormat pixel_format,
-                                   const void* pixel_data) {
-  RUNTIME_EX_ASSERT(start_x + width <= width_ && start_y + height <= height_,
-                    "The clear area: [" + std::to_string(start_x) + "," +
-                        std::to_string(start_y) + "] x [" +
-                        std::to_string(start_x + width) + "," +
-                        std::to_string(start_y + height) +
-                        "] extends beyond the bounds of the GLTexture2DArray: " +
-                        std::to_string(width_) + "x" + std::to_string(height_) + ".");
-  const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
-  if (array_idx == -1) {
-    glClearTexSubImage(texture_array_id_,
-                       0,
-                       start_x,
-                       start_y,
-                       0,
-                       width,
-                       height,
-                       depth_,
-                       gl_pixel_format.pixel_format,
-                       gl_pixel_format.pixel_type,
-                       pixel_data);
-  } else {
-    glClearTexSubImage(texture_array_id_,
-                       0,
-                       start_x,
-                       start_y,
-                       array_idx,
-                       width,
-                       height,
-                       1,
-                       gl_pixel_format.pixel_format,
-                       gl_pixel_format.pixel_type,
-                       pixel_data);
-  }
+                                 nullptr));
 }
 
 void GLTexture2dArray::setPixels(const uint32_t width,
                                  const uint32_t height,
                                  const uint32_t depth,
                                  const PixelFormat pixel_format,
-                                 const void* pixel_data,
-                                 const uint32_t x_offset,
-                                 const uint32_t y_offset,
-                                 const uint32_t z_offset) {
+                                 const void* pixel_data) {
   // TODO(croot): check that the pixel format/type of the data is compatible with
   // the internal format of the GLTexture2dArray
 
   RUNTIME_EX_ASSERT(num_samples_ == 1,
                     "Cannot copy pixels from to a multi-sampled 2d texture array");
 
-  RUNTIME_EX_ASSERT(x_offset + width <= width_,
-                    "Invalid dimensions - the xoffset + width (" +
-                        std::to_string(x_offset) + " + " + std::to_string(width) +
-                        ") > width of the 2d texture array (" + std::to_string(width_) +
+  RUNTIME_EX_ASSERT(width <= width_,
+                    "Invalid dimensions - width " + std::to_string(width) +
+                        " > width of the 2d texture array (" + std::to_string(width_) +
                         ")");
 
-  RUNTIME_EX_ASSERT(y_offset + height <= height_,
-                    "Invalid dimensions - the yoffset + height (" +
-                        std::to_string(y_offset) + " + " + std::to_string(height) +
-                        ") > height of the 2d texture array (" + std::to_string(height_) +
+  RUNTIME_EX_ASSERT(height <= height_,
+                    "Invalid dimensions - height " + std::to_string(height) +
+                        " > height of the 2d texture array (" + std::to_string(height_) +
                         ")");
 
-  RUNTIME_EX_ASSERT(z_offset + depth <= depth_,
-                    "Invalid dimensions - the zoffset + depth (" +
-                        std::to_string(z_offset) + " + " + std::to_string(depth) +
-                        ") > depth of the 2d texture array (" + std::to_string(depth_) +
+  RUNTIME_EX_ASSERT(depth <= depth_,
+                    "Invalid dimensions - depth " + std::to_string(depth) +
+                        " > depth of the 2d texture array (" + std::to_string(depth_) +
                         ")");
 
   // TODO(croot): do something to verify that the pixel format uploaded matches that of
@@ -289,9 +241,9 @@ void GLTexture2dArray::setPixels(const uint32_t width,
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
   CHECK_GL_ERROR(glTexSubImage3D(target_,
                                  0,
-                                 x_offset,
-                                 y_offset,
-                                 z_offset,
+                                 0,
+                                 0,
+                                 0,
                                  width,
                                  height,
                                  depth,
@@ -305,85 +257,17 @@ void GLTexture2dArray::setPixels(const uint32_t width,
   }
 }
 
-void GLTexture2dArray::setPixelsAtIndex(const int32_t index,
-                                        const uint32_t width,
-                                        const uint32_t height,
-                                        const PixelFormat pixel_format,
-                                        const void* pixel_data,
-                                        const uint32_t start_x,
-                                        const uint32_t start_y) {
-  // TODO(croot): check that the pixel format/type of the pbo is compatible with
-  // the internal format of the GLTexture2dArray
-
-  RUNTIME_EX_ASSERT(index < static_cast<int32_t>(depth_),
-                    "Invalid index " + std::to_string(index) +
-                        ". The texture array only has " + std::to_string(depth_) +
-                        " textures.");
-  RUNTIME_EX_ASSERT(num_samples_ == 1,
-                    "Cannot copy pixels from to a multi-sampled 2d texture array");
-
-  auto my_width = getWidth();
-  auto my_height = getHeight();
-  RUNTIME_EX_ASSERT(
-      start_x < my_width && start_x + width <= my_width && start_y < my_height &&
-          start_y + height <= my_height,
-      "The area of pixels to set: " + std::to_string(width) + "x" +
-          std::to_string(height) + " starting at [" + std::to_string(start_x) + ", " +
-          std::to_string(start_y) +
-          "] extends beyond the bounds of the textures in the GLTexture2dArray: " +
-          std::to_string(my_width) + "x" + std::to_string(my_height) + ".");
-
-  // TODO(croot): do something to verify that the pixel format uploaded matches that of
-  // the internal texture?
-
-  // TODO(croot): support mipmaps
-  // TODO(croot): support byte offset into pbo data?
-
-  CHECK(target_ == GL_TEXTURE_2D_ARRAY);
-  GLint curr_tex;
-  CHECK_GL_ERROR(glGetIntegerv(GL_TEXTURE_BINDING_2D_ARRAY, &curr_tex));
-  CHECK_GL_ERROR(glBindTexture(target_, texture_array_id_));
-
-  const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
-  if (index < 0) {
-    for (uint32_t i = 0; i < depth_; ++i) {
-      CHECK_GL_ERROR(glTexSubImage3D(target_,
-                                     0,
-                                     start_x,
-                                     start_y,
-                                     i,
-                                     width,
-                                     height,
-                                     1,
-                                     gl_pixel_format.pixel_format,
-                                     gl_pixel_format.pixel_type,
-                                     pixel_data));
-    }
-  } else {
-    CHECK_GL_ERROR(glTexSubImage3D(target_,
-                                   0,
-                                   start_x,
-                                   start_y,
-                                   index,
-                                   width,
-                                   height,
-                                   1,
-                                   gl_pixel_format.pixel_format,
-                                   gl_pixel_format.pixel_type,
-                                   pixel_data));
-  }
-
-  if (curr_tex != static_cast<GLint>(texture_array_id_)) {
-    // now reset the context bound state back
-    CHECK_GL_ERROR(glBindTexture(target_, curr_tex));
-  }
-}
-
-void GLTexture2dArray::getPixels(const PixelFormat pixel_format,
+void GLTexture2dArray::getPixels(const uint32_t width,
+                                 const uint32_t height,
+                                 const uint32_t depth,
+                                 const PixelFormat pixel_format,
                                  void* pixel_data,
                                  const uint64_t buffer_size) {
-  // TODO(croot): check that the pixel format/type compatible with
-  // the internal format of the GLTexture2dArray
+  // unlike the non-array class, this method does NOT support fetching a sub-image
+  CHECK_EQ(width, width_);
+  CHECK_EQ(height, height_);
+  CHECK_EQ(depth, depth_);
+  CHECK_EQ(pixel_format, pixel_format_);
 
   // TODO(croot): should we templatize this function so that the pixelFormat/type are
   // implied? Doing so could also indicate size. Otherwise it's up to the user

@@ -4,6 +4,8 @@
 #include <set>
 
 #ifdef HAVE_VULKAN
+#include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
@@ -573,10 +575,11 @@ TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
 }
 #endif
 
+#ifdef HAVE_VULKAN
+
 /*
  * Vulkan Shader
  */
-#ifdef HAVE_VULKAN
 using VulkanShaderTest =
     DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
 TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
@@ -601,6 +604,196 @@ TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
     EXPECT_EQ(shader_module_vert, nullptr);
     EXPECT_EQ(shader_module_frag, nullptr);
     EXPECT_EQ(vk_resource_mgr.getStats(), initial_resource_stats);
+  }
+}
+
+/*
+ * Vulkan Texture Pixel Manipulation
+ */
+
+namespace {
+
+std::vector<uint8_t> make_ramp_pixels(const uint32_t width, const uint32_t height) {
+  std::vector<uint8_t> pixels(width * height * 4);
+  auto* pixel_data = pixels.data();
+  for (uint32_t y = 0; y < height; y++) {
+    for (uint32_t x = 0; x < width; x++) {
+      *pixel_data++ = static_cast<uint8_t>(255.0f * float(x) / float(width));
+      *pixel_data++ = static_cast<uint8_t>(255.0f * float(y) / float(height));
+      *pixel_data++ = (uint8_t)128;
+      *pixel_data++ = (uint8_t)255;
+    }
+  }
+  return pixels;
+}
+
+#if TEST_TEXTURE_CLEAR
+std::vector<uint8_t> make_black_pixels(const uint32_t width, const uint32_t height) {
+  std::vector<uint8_t> pixels(width * height * 4);
+  std::memset(pixels.data(), 0, pixels.size());
+  return pixels;
+}
+#endif
+
+}  // namespace
+
+using VulkanTextureTest =
+    DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
+
+//
+// Test texture transfer using StagingContext directly
+// Note explicit expected "in" and required "out" layouts passed to each SC operation
+//
+
+TEST_F(VulkanTextureTest, StagingContextTest) {
+  static constexpr uint32_t kFullWidth = 1024;
+  static constexpr uint32_t kFullHeight = 1024;
+  static constexpr uint32_t kRegionWidth = 1023;
+  static constexpr uint32_t kRegionHeight = 1023;
+  for (auto& device : this->device_contexts_) {
+    EXPECT_TRUE(device->getLimits().areValid());
+    auto& vk_resource_mgr =
+        static_cast<VulkanResourceManager&>(device->getResourceManager());
+    auto const& vk_device = static_cast<const VulkanDeviceContext&>(*device);
+    auto& staging = vk_device.getStagingContext();
+
+    // create some content
+    auto ramp_pixels = make_ramp_pixels(kFullWidth, kFullHeight);
+    auto region_ramp_pixels = make_ramp_pixels(kRegionWidth, kRegionHeight);
+#if TEST_TEXTURE_CLEAR
+    auto black_pixels = make_black_pixels(kFullWidth, kFullHeight);
+#endif
+
+    // image sizes
+    const uint64_t full_image_size_bytes = kFullWidth * kFullHeight * 4;
+    const uint64_t region_image_size_bytes = kRegionWidth * kRegionHeight * 4;
+
+    // prepare to get pixels
+    std::vector<uint8_t> full_get_pixels(full_image_size_bytes);
+    std::vector<uint8_t> region_get_pixels(region_image_size_bytes);
+
+    // create an empty texture (usage: sampled + transfer source + transfer dest)
+    resource_ptr<Texture2d> texture;
+    EXPECT_NO_THROW(texture = vk_resource_mgr.createTexture2d(
+                        "simple texture",
+                        kFullWidth,
+                        kFullHeight,
+                        PixelFormat::kRGBA8,
+                        1,
+                        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferSrcBit |
+                            ImageUsageBits::kTransferDestBit,
+                        TextureSamplerState(),
+                        nullptr));
+    auto& vk_texture = static_cast<gfx::VulkanTexture2d&>(*texture);
+
+    // lambda for set pixels
+    auto set_pixels = [&](const std::vector<uint8_t>& pixels,
+                          const uint32_t set_width,
+                          const uint32_t set_height,
+                          const uint32_t full_width,
+                          const ImageLayout out_layout) {
+      auto* staging_buffer = static_cast<VulkanBaseBuffer*>(
+          staging.acquireStagingBuffer(full_image_size_bytes));
+      CHECK(staging_buffer);
+      void* buffer_data{nullptr};
+      VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
+      CHECK(buffer_data);
+      ScopeGuard release_staging = [&] {
+        vk_device.getStagingContext().releaseStagingBuffer(texture.get(), out_layout);
+      };
+      auto const src_line_bytes = set_width * 4;
+      auto const dst_line_bytes = full_width * 4;
+      auto const* src_line = pixels.data();
+      auto* dst_line = static_cast<unsigned char*>(buffer_data);
+      for (uint32_t y = 0; y < set_height; y++) {
+        std::memcpy(dst_line, src_line, src_line_bytes);
+        src_line += src_line_bytes;
+        dst_line += dst_line_bytes;
+      }
+    };
+
+    // set pixels (undefined to shader-read)
+    EXPECT_NO_THROW(set_pixels(
+        ramp_pixels, kFullWidth, kFullHeight, kFullWidth, ImageLayout::kShaderReadOnly));
+
+    // get pixels
+    EXPECT_NO_THROW(
+        staging.getPixels(vk_texture,
+                          kFullWidth,
+                          kFullHeight,
+                          PixelFormat::kRGBA8,
+                          ImageLayout::kShaderReadOnly,
+                          ImageLayout::kShaderReadOnly,
+                          reinterpret_cast<std::byte*>(full_get_pixels.data()),
+                          full_image_size_bytes,
+                          false));
+
+    // compare with ramp
+    EXPECT_EQ(ramp_pixels, full_get_pixels);
+
+#if TEST_TEXTURE_CLEAR
+    // clear texture
+    // @TODO(se/scb) call CommandList implementation when there is one
+
+    // get pixels again
+    EXPECT_NO_THROW(
+        staging.getPixels(vk_texture,
+                          kFullWidth,
+                          kFullHeight,
+                          PixelFormat::kRGBA8,
+                          ImageLayout::kShaderReadOnly,
+                          ImageLayout::kShaderReadOnly,
+                          reinterpret_cast<std::byte*>(full_get_pixels.data()),
+                          full_image_size_bytes,
+                          false));
+
+    // compare with black
+    EXPECT_EQ(black_pixels, full_get_pixels);
+#endif
+
+    // set pixels with ramp again
+    EXPECT_NO_THROW(set_pixels(
+        ramp_pixels, kFullWidth, kFullHeight, kFullWidth, ImageLayout::kShaderReadOnly));
+
+    // get pixels again
+    EXPECT_NO_THROW(
+        staging.getPixels(vk_texture,
+                          kFullWidth,
+                          kFullHeight,
+                          PixelFormat::kRGBA8,
+                          ImageLayout::kShaderReadOnly,
+                          ImageLayout::kShaderReadOnly,
+                          reinterpret_cast<std::byte*>(full_get_pixels.data()),
+                          full_image_size_bytes,
+                          false));
+
+    // compare with ramp
+    EXPECT_EQ(ramp_pixels, full_get_pixels);
+
+    // set sub-region
+    EXPECT_NO_THROW(set_pixels(region_ramp_pixels,
+                               kRegionWidth,
+                               kRegionHeight,
+                               kFullWidth,
+                               ImageLayout::kShaderReadOnly));
+
+    // get sub-region
+    EXPECT_NO_THROW(
+        staging.getPixels(vk_texture,
+                          kRegionWidth,
+                          kRegionHeight,
+                          PixelFormat::kRGBA8,
+                          ImageLayout::kShaderReadOnly,
+                          ImageLayout::kShaderReadOnly,
+                          reinterpret_cast<std::byte*>(region_get_pixels.data()),
+                          region_image_size_bytes,
+                          false));
+
+    // compare
+    EXPECT_EQ(region_ramp_pixels, region_get_pixels);
+
+    // done
+    EXPECT_NO_THROW(vk_resource_mgr.destroyTexture2d(std::move(texture)));
   }
 }
 

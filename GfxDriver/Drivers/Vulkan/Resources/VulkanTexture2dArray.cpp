@@ -1,10 +1,13 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 
+#include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/Texture2d.h"
+#include "Shared/scope.h"
 
 namespace gfx {
 
@@ -229,84 +232,95 @@ void VulkanTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t dept
   rebuild(width, height, depth);
 }
 
-void VulkanTexture2dArray::clear(const PixelFormat pixel_format, const void* pixel_data) {
-  // do
-}
-
-void VulkanTexture2dArray::clearRegion(const int32_t array_idx,
-                                       const uint32_t start_x,
-                                       const uint32_t start_y,
-                                       const uint32_t width,
-                                       const uint32_t height,
-                                       const PixelFormat pixel_format,
-                                       const void* pixel_data) {
-  RUNTIME_EX_ASSERT(start_x + width <= width_ && start_y + height <= height_,
-                    "The clear area: [" + std::to_string(start_x) + "," +
-                        std::to_string(start_y) + "] x [" +
-                        std::to_string(start_x + width) + "," +
-                        std::to_string(start_y + height) +
-                        "] extends beyond the bounds of the GLTexture2DArray: " +
-                        std::to_string(width_) + "x" + std::to_string(height_) + ".");
-  // do
+void VulkanTexture2dArray::clearPixels() {
+  // @TODO(se/scb) implement with CommandList
 }
 
 void VulkanTexture2dArray::setPixels(const uint32_t width,
                                      const uint32_t height,
                                      const uint32_t depth,
                                      const PixelFormat pixel_format,
-                                     const void* pixel_data,
-                                     const uint32_t x_offset,
-                                     const uint32_t y_offset,
-                                     const uint32_t z_offset) {
-  RUNTIME_EX_ASSERT(num_samples_ == 1,
-                    "Cannot copy pixels from to a multi-sampled 2d texture array");
+                                     const void* pixel_data) {
+  CHECK_EQ(pixel_format, pixel_format_);
+  CHECK_EQ(num_samples_, 1U);
 
-  RUNTIME_EX_ASSERT(x_offset + width <= width_,
-                    "Invalid dimensions - the xoffset + width (" +
-                        std::to_string(x_offset) + " + " + std::to_string(width) +
-                        ") > width of the 2d texture array (" + std::to_string(width_) +
-                        ")");
+  // does not need to support sub-region
+  CHECK_EQ(width, width_);
+  CHECK_EQ(height, height_);
+  CHECK_EQ(depth, depth_);
 
-  RUNTIME_EX_ASSERT(y_offset + height <= height_,
-                    "Invalid dimensions - the yoffset + height (" +
-                        std::to_string(y_offset) + " + " + std::to_string(height) +
-                        ") > height of the 2d texture array (" + std::to_string(height_) +
-                        ")");
+  auto const pixel_size = pixelFormatDataSize(pixel_format_);
+  const uint64_t num_bytes = width_ * height_ * depth_ * pixel_size;
 
-  RUNTIME_EX_ASSERT(z_offset + depth <= depth_,
-                    "Invalid dimensions - the zoffset + depth (" +
-                        std::to_string(z_offset) + " + " + std::to_string(depth) +
-                        ") > depth of the 2d texture array (" + std::to_string(depth_) +
-                        ")");
-  // do
+  auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  auto& staging = vk_device.getStagingContext();
+
+  auto* staging_buffer =
+      static_cast<VulkanBaseBuffer*>(staging.acquireStagingBuffer(num_bytes));
+  CHECK(staging_buffer);
+
+  void* buffer_data{nullptr};
+  VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
+  CHECK(buffer_data);
+
+  // @TODO(se/scb) layout assumption/deduction/tracking
+  ImageLayout out_layout{ImageLayout::kShaderReadOnly};
+
+  ScopeGuard release_staging = [&] {
+    vk_device.getStagingContext().releaseStagingBuffer(this, out_layout);
+  };
+
+  auto const src_line_bytes = width * pixel_size;
+  auto const dst_line_bytes = width_ * pixel_size;
+  auto const src_image_bytes = src_line_bytes * height;
+  auto const dst_image_bytes = dst_line_bytes * height_;
+  for (uint32_t layer = 0; layer < depth; layer++) {
+    auto const* src_line =
+        reinterpret_cast<const unsigned char*>(pixel_data) + (layer * src_image_bytes);
+    auto* dst_line =
+        reinterpret_cast<unsigned char*>(buffer_data) + (layer * dst_image_bytes);
+    for (uint32_t y = 0; y < height; y++) {
+      std::memcpy(dst_line, src_line, src_line_bytes);
+      src_line += src_line_bytes;
+      dst_line += dst_line_bytes;
+    }
+  }
 }
 
-void VulkanTexture2dArray::setPixelsAtIndex(const int32_t index,
-                                            const uint32_t width,
-                                            const uint32_t height,
-                                            const PixelFormat pixel_format,
-                                            const void* pixel_data,
-                                            const uint32_t start_x,
-                                            const uint32_t start_y) {
-  RUNTIME_EX_ASSERT(index < static_cast<int32_t>(depth_),
-                    "Invalid index " + std::to_string(index) +
-                        ". The texture array only has " + std::to_string(depth_) +
-                        " textures.");
-  RUNTIME_EX_ASSERT(num_samples_ == 1,
-                    "Cannot copy pixels from to a multi-sampled 2d texture array");
-  // do
-}
-
-void VulkanTexture2dArray::getPixels(const PixelFormat pixel_format,
+void VulkanTexture2dArray::getPixels(const uint32_t width,
+                                     const uint32_t height,
+                                     const uint32_t depth,
+                                     const PixelFormat pixel_format,
                                      void* pixel_data,
                                      const uint64_t buffer_size) {
-  auto expected_buffer_size =
-      width_ * height_ * depth_ * pixelFormatDataSize(pixel_format);
-  CHECK(buffer_size == expected_buffer_size);
+  CHECK_EQ(pixel_format, pixel_format_);
+  CHECK_EQ(num_samples_, 1U);
 
-  RUNTIME_EX_ASSERT(num_samples_ == 1,
-                    "Cannot get pixels from a multi-sampled 2d texture");
-  // do
+  // does not need to support sub-region
+  CHECK_EQ(width, width_);
+  CHECK_EQ(height, height_);
+  CHECK_EQ(depth, depth_);
+
+  uint64_t expected_buffer_size =
+      width * height * depth * pixelFormatDataSize(pixel_format);
+  CHECK_EQ(buffer_size, expected_buffer_size);
+
+  // @TODO(se/scb) layout assumption/deduction/tracking
+  ImageLayout in_layout{ImageLayout::kAttachment};
+  ImageLayout out_layout{ImageLayout::kAttachment};
+
+  auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  auto& staging = vk_device.getStagingContext();
+  staging.getPixels(*this,
+                    width_,
+                    height_,
+                    depth_,
+                    pixel_format_,
+                    in_layout,
+                    out_layout,
+                    static_cast<std::byte*>(pixel_data),
+                    buffer_size,
+                    false);
 }
 
 }  // namespace gfx

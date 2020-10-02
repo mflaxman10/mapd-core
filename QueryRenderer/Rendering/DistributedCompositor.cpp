@@ -401,12 +401,8 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
           if (!is_accum_pass) {
             auto pixels = itr->second.getUncompressedPixels(width, height);
             CHECK(pixels.size());
-            for (uint32_t sample_index = 0; sample_index < num_samples_; sample_index++) {
-              auto* sample_pixels = reinterpret_cast<unsigned char*>(pixels.data()) +
-                                    (width * height * 4 * sample_index);
-              rgba_texture_array_->setPixelsAtIndex(
-                  sample_index, width, height, PixelFormat::kRGBA8, sample_pixels);
-            }
+            rgba_texture_array_->setPixels(
+                width, height, num_samples_, PixelFormat::kRGBA8, pixels.data());
           }
 
           if (do_hit_test) {

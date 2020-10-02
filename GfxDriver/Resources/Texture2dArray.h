@@ -31,31 +31,16 @@ class Texture2dArray : public Resource {
   virtual void resize(const uint32_t width,
                       const uint32_t height,
                       const uint32_t depth) = 0;
-  virtual void clear(const PixelFormat pixel_format,
-                     const void* pixel_data = nullptr) = 0;
-  virtual void clearRegion(const int32_t index,
-                           const uint32_t start_x,
-                           const uint32_t start_y,
-                           const uint32_t width,
-                           const uint32_t height,
-                           const PixelFormat pixel_format,
-                           const void* pixel_data = nullptr) = 0;
+  virtual void clearPixels() = 0;
   virtual void setPixels(const uint32_t width,
                          const uint32_t height,
                          const uint32_t depth,
                          const PixelFormat pixel_format,
-                         const void* pixel_data,
-                         const uint32_t start_x = 0,
-                         const uint32_t start_y = 0,
-                         const uint32_t start_z = 0) = 0;
-  virtual void setPixelsAtIndex(const int32_t index,
-                                const uint32_t width,
-                                const uint32_t height,
-                                const PixelFormat pixel_format,
-                                const void* pixel_data,
-                                const uint32_t start_x = 0,
-                                const uint32_t start_y = 0) = 0;
-  virtual void getPixels(const PixelFormat pixel_format,
+                         const void* pixel_data) = 0;
+  virtual void getPixels(const uint32_t width,
+                         const uint32_t height,
+                         const uint32_t depth,
+                         const PixelFormat pixel_format,
                          void* pixel_data,
                          const uint64_t buffer_size) = 0;
 

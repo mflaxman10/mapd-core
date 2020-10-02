@@ -25,30 +25,16 @@ class Texture2d : public Resource {
   const TextureSamplerState& getSamplerState() const;
 
   virtual void resize(const uint32_t width, const uint32_t height) = 0;
-  virtual void clear(const PixelFormat pixel_format,
-                     const void* pixel_data = nullptr) = 0;
-  virtual void clearRegion(const uint32_t start_x,
-                           const uint32_t start_y,
-                           const uint32_t width,
-                           const uint32_t height,
-                           const PixelFormat pixel_format,
-                           const void* pixel_data = nullptr) = 0;
+  virtual void clearPixels() = 0;
   virtual void setPixels(const uint32_t width,
                          const uint32_t height,
                          const PixelFormat pixel_format,
-                         const void* pixel_data,
-                         const uint32_t start_x = 0,
-                         const uint32_t start_y = 0) = 0;
-  virtual void getPixels(const PixelFormat pixel_format,
-                         void* pixel_data,
-                         const uint64_t buffer_size) = 0;
+                         const void* pixel_data) = 0;
   virtual void getPixels(const uint32_t width,
                          const uint32_t height,
                          const PixelFormat pixel_format,
                          void* pixel_data,
-                         const uint64_t buffer_size,
-                         const uint32_t start_x = 0,
-                         const uint32_t start_y = 0) = 0;
+                         const uint64_t buffer_size) = 0;
 
  protected:
   uint32_t width_;

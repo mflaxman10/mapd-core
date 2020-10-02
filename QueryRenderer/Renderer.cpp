@@ -352,8 +352,11 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
         for (size_t i = 0; i < textures.size(); ++i, raw_data_ptr += tx_area) {
           CHECK_EQ(textures[i]->getWidth(), tx_width);
           CHECK_LE(textures[i]->getHeight(), tx_height);
-          textures[i]->getPixels(
-              PixelFormat::kR32UI, raw_data_ptr, sizeof(uint32_t) * tx_width * tx_height);
+          textures[i]->getPixels(tx_width,
+                                 tx_height,
+                                 PixelFormat::kR32UI,
+                                 raw_data_ptr,
+                                 sizeof(uint32_t) * tx_width * tx_height);
         }
 
         if (do_hit_test) {
@@ -450,7 +453,12 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
         CHECK_LE(height, tx_height);
         std::vector<uint32_t> tex_array_data(tx_width * tx_height * tx_depth);
         auto buffer_size = tx_width * tx_height * tx_depth * sizeof(uint32_t);
-        tex_array->getPixels(PixelFormat::kR32UI, tex_array_data.data(), buffer_size);
+        tex_array->getPixels(tx_width,
+                             tx_height,
+                             tx_depth,
+                             PixelFormat::kR32UI,
+                             tex_array_data.data(),
+                             buffer_size);
 
         if (do_hit_test) {
           if (comp_fbo.getNumSamples() > 1) {

@@ -79,8 +79,6 @@ find_package_handle_standard_args(Glslang REQUIRED_VARS
   Glslang_LIBRARY Glslang_INCLUDE_DIR
   OGLCompiler_LIBRARY
   OSDependent_LIBRARY
-)
-find_package_handle_standard_args(SPIRV-Tools REQUIRED_VARS
   SPIRV_LIBRARY
   SPIRV-Tools_LIBRARY
   SPIRV-Tools-opt_LIBRARY
@@ -102,9 +100,7 @@ if(Glslang_FOUND AND NOT TARGET glslang::glslang)
   set_target_properties(glslang::OSDependent PROPERTIES
     IMPORTED_LOCATION "${OSDependent_LIBRARY}"
   )
-endif()
 
-if(SPIRV-Tools_FOUND AND NOT TARGET glslang::SPIRV-Tools)
   add_library(glslang::SPIRV UNKNOWN IMPORTED)
   set_target_properties(glslang::SPIRV PROPERTIES
     IMPORTED_LOCATION "${SPIRV_LIBRARY}"

@@ -17,58 +17,58 @@ set(LibPaths
     /usr/local/lib)
 
 find_library(SpirvCross_Core_LIBRARY
-             NAMES 
+             NAMES
               spirv-cross-core
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SpirvCross_C_LIBRARY
-             NAMES 
+             NAMES
               spirv-cross-c
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SpirvCross_Cpp_LIBRARY
-             NAMES 
+             NAMES
               spirv-cross-cpp
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SpirvCross_Reflect_LIBRARY
-             NAMES 
+             NAMES
               spirv-cross-reflect
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SpirvCross_Util_LIBRARY
-             NAMES 
+             NAMES
               spirv-cross-util
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SpirvCross_Glsl_LIBRARY
-             NAMES 
+             NAMES
               spirv-cross-glsl
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SpirvCross_Hlsl_LIBRARY
-             NAMES 
+             NAMES
               spirv-cross-hlsl
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
 find_library(SpirvCross_Msl_LIBRARY
-             NAMES 
+             NAMES
               spirv-cross-msl
-             HINTS 
+             HINTS
               ENV LD_LIBRARY_PATH
              PATHS ${LibPaths})
 
@@ -91,7 +91,7 @@ get_filename_component(SpirvCross_Hlsl_LIBRARY_DIR ${SpirvCross_Hlsl_LIBRARY} DI
 get_filename_component(SpirvCross_Msl_LIBRARY_DIR ${SpirvCross_Msl_LIBRARY} DIRECTORY)
 
 include(FindPackageHandleStandardArgs)
-find_package_handle_standard_args(SPIRV-Cross REQUIRED_VARS SpirvCross_Core_LIBRARY SpirvCross_INCLUDE_DIR
+find_package_handle_standard_args(SpirvCross REQUIRED_VARS SpirvCross_Core_LIBRARY SpirvCross_INCLUDE_DIR
   SpirvCross_C_LIBRARY
   SpirvCross_Cpp_LIBRARY
   SpirvCross_Reflect_LIBRARY
@@ -101,7 +101,7 @@ find_package_handle_standard_args(SPIRV-Cross REQUIRED_VARS SpirvCross_Core_LIBR
   SpirvCross_Msl_LIBRARY
 )
 
-if(SPIRV-Cross_FOUND AND NOT TARGET spirv_cross::core)
+if(SpirvCross_FOUND AND NOT TARGET spirv_cross::core)
   add_library(spirv_cross::core UNKNOWN IMPORTED)
   set_target_properties(spirv_cross::core PROPERTIES
     IMPORTED_LOCATION "${SpirvCross_Core_LIBRARY}"
@@ -143,8 +143,8 @@ set(SpirvCross_LIBRARIES
   spirv_cross::core
   # spirv_cross::c
   spirv_cross::cpp
-  spirv_cross::reflect 
-  spirv_cross::util 
+  spirv_cross::reflect
+  spirv_cross::util
   spirv_cross::glsl
   # spirv_cross::hlsl
   # spirv_cross::msl

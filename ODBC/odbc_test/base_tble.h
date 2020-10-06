@@ -58,6 +58,112 @@ class Table_tt1 : public Base_tble {
   int m_int = (std::numeric_limits<SQLINTEGER>::max)();
 };
 
+class Table_types : public Base_tble {
+ public:
+  static const std::wstring param_insert_stm;
+  static const std::wstring sql_select;
+
+  explicit Table_types(L_connection& conn);  // : dr_conn(conn) {}
+  void create_table();
+  void load_data();
+  void load_data(int num_rows);
+  bool test_max_values();
+  bool test_reference_values();
+  void zero_bind_data();
+  void max_bind_data();
+  void min_bind_data();
+  void bind_param(Local_Handle& hstmt, Param_type param_type);
+  void bind_col(Local_Handle& hstmt);
+  void add_quote_to_text();
+  void bind_param_array(Local_Handle& hstmt, Param_type param_type);
+
+  const SQL_TIMESTAMP_STRUCT ref_timestamp9_ = {1957, 10, 18, 13, 01, 01, 1};
+  const SQL_TIMESTAMP_STRUCT ref_timestamp3_ = {1999, 12, 31, 23, 59, 59, 1000000};
+
+ private:
+  bool quote_set_ = false;  // indicates a quote set in text data.
+  L_connection& dr_conn;
+
+  static constexpr int block_size_ = 3;
+  // BIGINT
+  const SQLBIGINT ref_bigint_signed_ = -10;
+  SQLBIGINT bigint_signed_ = ref_bigint_signed_;
+  std::array<SQLBIGINT, block_size_> block_bigint_signed_ = {
+      {ref_bigint_signed_, ref_bigint_signed_, ref_bigint_signed_}};
+  const SQLUBIGINT ref_bigint_unsigned_ = 10;
+  SQLUBIGINT bigint_unsigned_ = ref_bigint_unsigned_;
+  std::array<SQLUBIGINT, block_size_> block_bigint_unsigned_ = {
+      {ref_bigint_unsigned_, ref_bigint_unsigned_, ref_bigint_unsigned_}};
+
+  // boolean
+  // const bool ref_boolean_ = true;
+  // const bool boolean_ = ref_boolean_;
+  // std::array<bool, block_size_> block_boolean_ = {{ref_boolean_, ref_boolean_,
+  // ref_boolean_}};
+
+  // date
+  const SQL_DATE_STRUCT ref_date_ = {1400, 1, 1};
+  SQL_DATE_STRUCT date_ = ref_date_;
+  std::array<SQL_DATE_STRUCT, block_size_> block_date_ = {
+      {ref_date_, ref_date_, ref_date_}};
+  // timestamp
+
+  SQL_TIMESTAMP_STRUCT timestamp3_ = ref_timestamp3_;
+  std::array<SQL_TIMESTAMP_STRUCT, block_size_> block_timestamp3_ = {
+      {ref_timestamp3_, ref_timestamp3_, ref_timestamp3_}};
+
+  SQL_TIMESTAMP_STRUCT timestamp9_ = ref_timestamp9_;
+  std::array<SQL_TIMESTAMP_STRUCT, block_size_> block_timestamp9_ = {
+      {ref_timestamp9_, ref_timestamp9_, ref_timestamp9_}};
+
+  // time
+  const SQL_TIME_STRUCT ref_time_ = {12, 30, 41};
+  SQL_TIME_STRUCT time_ = ref_time_;
+  std::array<SQL_TIME_STRUCT, block_size_> block_time_ = {
+      {ref_time_, ref_time_, ref_time_}};
+
+  // decimal
+  const std::array<SQLDECIMAL, 6> ref_decimal_{{'9', '9', '.', '0', '1', '\0'}};
+  std::array<SQLDECIMAL, 6> decimal_ = ref_decimal_;
+  std::array<std::array<SQLDECIMAL, 6>, 3> block_decimal_{
+      {ref_decimal_, ref_decimal_, ref_decimal_}};
+
+  // TEXT Encoding None
+  std::array<char, 11> text_encoding_none_{"XXXXXXXXXX"};
+  std::array<std::array<char, 11>, 3> block_label = {
+      {text_encoding_none_, text_encoding_none_, text_encoding_none_}};
+
+  // smallint
+  const SQLSMALLINT ref_smallint_ = 10;
+  SQLSMALLINT smallint_ = ref_smallint_;
+  std::array<SQLSMALLINT, 3> block_smallint_ = {
+      {ref_smallint_, ref_smallint_, ref_smallint_}};
+
+  // integer
+  const SQLINTEGER ref_integer_ = (std::numeric_limits<SQLINTEGER>::max)();
+  SQLINTEGER integer_ = ref_integer_;
+  std::array<int, 3> block_int_ = {{(std::numeric_limits<SQLINTEGER>::max)(),
+                                    0,
+                                    (std::numeric_limits<SQLINTEGER>::min)() + 1}};
+
+  // float
+  const SQLREAL ref_real_ = (std::numeric_limits<SQLREAL>::max)();
+  SQLREAL real_ = ref_real_;
+  std::array<SQLREAL, 3> block_real_ = {
+      {(std::numeric_limits<SQLREAL>::max)(), 0, (std::numeric_limits<SQLREAL>::max)()}};
+
+  // double
+  const SQLDOUBLE ref_double_ = (std::numeric_limits<SQLDOUBLE>::max)();
+  SQLDOUBLE double_ = ref_double_;
+
+  std::array<double, 3> block_double_ = {{(std::numeric_limits<SQLDOUBLE>::max)(),
+                                          0,
+                                          (std::numeric_limits<SQLDOUBLE>::max)()}};
+
+  std::array<SQLLEN, 3> return_int_indicators = {{0, 0, 0}};
+  std::array<SQLLEN, 3> return_label_indicators = {{SQL_NTS, SQL_NTS, SQL_NTS}};
+};
+
 class Table_tt2 : public Base_tble {
  public:
   static const std::wstring
@@ -180,4 +286,35 @@ class Table_sqlprepare : public Base_tble {
   // private:
   L_connection& dr_conn;
   const std::string m_label = "sqlprepare_table";
+};
+
+class Table_numeric : public Base_tble {
+ public:
+  static const std::wstring param_insert_stm;
+  static const std::wstring sql_select;
+
+  explicit Table_numeric(L_connection& conn);  // : dr_conn(conn) {}
+  void create_table();
+  void load_data();
+  void load_data(int num_rows);
+  bool test_max_values();
+  bool test_reference_values();
+  void zero_bind_data();
+  void max_bind_data();
+  void min_bind_data();
+  bool test_min_values();
+  void bind_param(Local_Handle& hstmt, Param_type param_type);
+  void bind_col(Local_Handle& hstmt);
+
+ private:
+  L_connection& dr_conn;
+
+  // Note Windows may define a max macro. Extra () prevent macro expansion.
+  SQLSMALLINT m_small_int = (std::numeric_limits<SQLSMALLINT>::max)();
+  SQLINTEGER m_int = (std::numeric_limits<SQLINTEGER>::max)();
+  SQLBIGINT m_big_int = (std::numeric_limits<SQLBIGINT>::max)();
+  SQLREAL m_real = (std::numeric_limits<SQLREAL>::max)();
+  SQLDOUBLE m_double = (std::numeric_limits<SQLDOUBLE>::max)();
+  std::array<SQLDECIMAL, 11> decimal_;
+  SQLSCHAR tiny_ = 127;
 };

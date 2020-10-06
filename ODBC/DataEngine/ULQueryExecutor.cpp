@@ -25,6 +25,7 @@
 #include "ULConnection.h"
 #include "ULQueryExecutor.h"
 #include "ULResultSet.h"
+#include "utilities/odbc_to_datum.h"
 #include "utilities/sql_pattern_changes.h"
 #include "utilities/utilities.h"
 
@@ -48,6 +49,7 @@ using namespace Simba::UltraLight;
 using namespace Simba::DSI;
 using namespace std;
 using namespace boost;
+void query_optimizations(std::string& query);
 
 void ULQueryExecutor::remove_schema_placeholder(std::string& tgt,
                                                 const std::string& src) {
@@ -100,6 +102,45 @@ simba_uint16 ULQueryExecutor::test_parameterized_number() const {
     }
   }
   return param_count;
+}
+
+void ULQueryExecutor::substitute_parameterized_values(
+    const std::vector<ULQueryExecutor::MAPD_PARAM>& param_vec,
+    std::string& query) {
+  static const std::regex qEx1("(\\( *\\?)");
+  static const std::regex qEx2("(\\? *,)");
+  static const std::regex qEx3("(\\? *\\))");
+  std::smatch m;
+  if (m_paramCount != param_vec.size()) {
+    ULTHROW(DIAG_WRONG_NUM_PARAMS, L"MDParseParams");
+  }
+  for (int index = 0; index < m_paramCount; index++) {
+    if (std::regex_search(query, m, qEx1)) {
+      query =
+          std::regex_replace(query,
+                             qEx1,
+                             "(" + param_vec[index].stringValue + param_vec[index].value +
+                                 param_vec[index].stringValue,
+                             std::regex_constants::format_first_only);
+      continue;
+    } else if (std::regex_search(query, m, qEx2)) {
+      query = std::regex_replace(query,
+                                 qEx2,
+                                 param_vec[index].stringValue + param_vec[index].value +
+                                     param_vec[index].stringValue + ",",
+                                 std::regex_constants::format_first_only);
+      continue;
+    } else if (std::regex_search(query, m, qEx3)) {
+      query = std::regex_replace(query,
+                                 qEx3,
+                                 param_vec[index].stringValue + param_vec[index].value +
+                                     param_vec[index].stringValue + ")",
+                                 std::regex_constants::format_first_only);
+      continue;
+    } else {
+      ULTHROW(DIAG_WRONG_NUM_PARAMS, L"MDParseParams");
+    }
+  }
 }
 
 // Public
@@ -225,13 +266,25 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
       paramSource = in_parameterManager->RegisterParameter(++i);
       paramSource->SetParameterType(DSI_PARAM_INPUT);
       paramSource->SetSQLType(sD.dataType);
+      paramSource->SetPrecision(boost::numeric_cast<simba_int16>(col.col_type.precision));
+      paramSource->SetLength(col.col_type.size);
       // Deal with specific case
       switch (col.col_type.type) {
+        // all OmniSci numeric types are signed.
+        // Simba wants TINYINT to be unsigned and will have
+        //  set it hat way.
+        case TDatumType::TINYINT:
+          paramSource->SetUnsigned(false);
+          break;
         case TDatumType::STR: {
           paramSource->SetLength(col.col_type.precision);
           break;
         }
         case TDatumType::DECIMAL: {
+          /* Simba needs DECIMAL to be DOUBLE (which is what will be returned
+             getTypeDefinition) but to unpack to send to the back end
+             the correct type is needed.*/
+          paramSource->SetSQLType(SQL_DECIMAL);
           paramSource->SetLength((simba_int16)col.col_type.precision);
           paramSource->SetScale((simba_int16)col.col_type.scale);
           break;
@@ -445,19 +498,12 @@ bool process_for_power_bi_date_case(std::string& query) {
   return found;
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////
-
-void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
-                              IParameterSetIter* in_inputParamSetIter,
-                              IParameterSetIter* in_outputParamSetIter,
-                              IParameterSetStatusSet* in_paramSetStatusSet) {
-  boost::ignore_unused(in_warningListener);
-  boost::ignore_unused(in_outputParamSetIter);
+void date_function_replace(std::string& query) {
   typedef struct {
     string odbcEx;
     string sql;
   } TC;
-  TC tc[] = {
+  static TC tc[] = {
       ", *SQL_BIT",     " AS INTEGER",        ", *SQL_SMALLINT",  " AS SMALLINT",
       ", *SQL_INTEGER", " AS INTEGER",        ", *SQL_BIGINT",    " AS BIGINT",
       ", *SQL_NUMERIC", " AS DECIMAL",        ", *SQL_DECIMAL",   " AS DECIMAL",
@@ -466,128 +512,70 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
       ", *SQL_VARCHAR", " AS VARCHAR(32767)", ", *SQL_TIMESTAMP", " AS TIMESTAMP",
       ", *SQL_DATE",    " AS DATE",           ", *SQL_TIME",      " AS TIME"};
   size_t tc_size = sizeof(tc) / sizeof(tc[0]);
-  TC ec[] = {"fn +YEAR *\\(",        "extract (year from ",
-             "fn +MONTH *\\(",       "extract (month from ",
-             "fn +DAY *\\(",         "extract (day from ",
-             "fn +DAYOFMONTH *\\(",  "extract (day from ",
-             "fn +HOUR *\\(",        "extract (hour from ",
-             "fn +MINUTE *\\(",      "extract (minute from ",
-             "fn +SECOND *\\(",      "extract (second from ",
-             "fn +QUARTER *\\(",     "extract (quarter from ",
-             "fn +DOW *\\(*",        "extract (dow from ",
-             "fn +DAYOFWEEK *\\(*",  "extract (dow from ",
-             "fn +ISODOW *\\(*",     "extract (isdow from ",
-             "fn +DOY *\\(*",        "extract (doy from ",
-             "fn +DAYOFYEAR *\\(*",  "extract (doy from ",
-             "fn +QUARTERDAY *\\(*", "extract (quarterday from ",
-             "fn +EPOCH *\\(*",      "extract (epoch from ",
-             "fn +WEEK *\\(*",       "extract (week from "};
-  size_t ec_size = sizeof(ec) / sizeof(ec[0]);
-  std::regex dayNameEx("(\\{ *fn +DAYNAME *\\((.+?) *\\))");
+  static TC date_fn_tble[] = {"fn +YEAR *\\(",        "extract (year from ",
+                              "fn +MONTH *\\(",       "extract (month from ",
+                              "fn +DAY *\\(",         "extract (day from ",
+                              "fn +DAYOFMONTH *\\(",  "extract (day from ",
+                              "fn +HOUR *\\(",        "extract (hour from ",
+                              "fn +MINUTE *\\(",      "extract (minute from ",
+                              "fn +SECOND *\\(",      "extract (second from ",
+                              "fn +QUARTER *\\(",     "extract (quarter from ",
+                              "fn +DOW *\\(*",        "extract (dow from ",
+                              "fn +DAYOFWEEK *\\(*",  "extract (dow from ",
+                              "fn +ISODOW *\\(*",     "extract (isdow from ",
+                              "fn +DOY *\\(*",        "extract (doy from ",
+                              "fn +DAYOFYEAR *\\(*",  "extract (doy from ",
+                              "fn +QUARTERDAY *\\(*", "extract (quarterday from ",
+                              "fn +EPOCH *\\(*",      "extract (epoch from ",
+                              "fn +WEEK *\\(*",       "extract (week from "};
+  size_t ec_size = sizeof(date_fn_tble) / sizeof(date_fn_tble[0]);
 
-  std::regex qEx("([^'.*]\\?[^.*'])");
-  std::regex qEx1("(\\( *\\?)");
-  std::regex qEx2("(\\? *,)");
-  std::regex qEx3("(\\? *\\))");
+  static const std::regex convertEx(
+      "(\\{ *fn +CONVERT *\\( *(.+?) *\\, *\\w{1,} *\\) *\\})");
+  static const std::regex convertPrefixEx("(\\{ *fn +CONVERT *\\( *)");
+  if (regex_search(query, convertEx)) {
+    query = regex_replace(query, convertPrefixEx, "cast ( ");
+    for (size_t index = 0; index < tc_size; index++)
+      query = regex_replace(query, regex(tc[index].odbcEx), tc[index].sql);
+  }
 
-  std::smatch m;
-
-  std::regex dateTruncYearEx(
-      "( *\\( *\\{fn CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{fn CONVERT *\\( "
-      "*\\{fn TRUNCATE *\\( *\\(-1 *\\* "
-      "* *\\( *\\{fn DAYOFYEAR *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 *\\) *\\}, SQL_BIGINT "
-      "*\\) *\\} *\\* * *\\{INTERVAL "
-      "'1' DAY *\\} *\\))");
-  std::regex dateTruncQuarterEx(
-      "( *\\( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn "
-      "+CONVERT *\\( *\\{ *fn +TRUNCATE "
-      "*\\( *\\(-1 *\\* * *\\( *\\{ *fn +DAYOFYEAR *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 "
-      "*\\) *\\}, SQL_BIGINT *\\) *\\} "
-      "*\\* * *\\{INTERVAL '1' DAY *\\} *\\) *\\+ * *\\{ *fn +CONVERT *\\( *\\{ *fn "
-      "+TRUNCATE *\\( *\\(3 *\\* * *\\( "
-      "*\\{ *fn +CONVERT *\\( *\\{ *fn +TRUNCATE *\\( *\\{ *fn +QUARTER *\\((.+?) *\\) "
-      "*\\},0 *\\) *\\}, SQL_BIGINT "
-      "*\\) *\\} - 1 *\\) *\\),0 *\\) *\\}, SQL_BIGINT *\\) *\\} *\\* * *\\{INTERVAL '1' "
-      "MONTH *\\} *\\))");
-  std::regex dateTruncMonthEx(
-      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +CONVERT "
-      "*\\( *\\{ *fn +TRUNCATE *\\( "
-      "*\\(-1 *\\* * *\\( *\\{ *fn +DAYOFMONTH *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 *\\) "
-      "*\\}, SQL_BIGINT\\)\\} \\* "
-      "\\{INTERVAL +'1'+DAY\\}\\))");
-  std::regex dateTruncWeekEx(
-      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\(-1 *\\* * *\\( "
-      "*\\{ *fn +DAYOFWEEK *\\((.+?) "
-      "*\\) *\\} - 1 *\\) *\\) *\\* * *\\{INTERVAL '1' DAY *\\} *\\))");
-  std::regex dateTruncDayEx(
-      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +HOUR "
-      "*\\((.+?) *\\) *\\} *\\* * "
-      "*\\{INTERVAL '1' HOUR *\\} *\\))");
-  std::regex dateTruncHourEx(
-      "( *\\( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +HOUR "
-      "*\\((.+?) *\\) *\\} *\\* * "
-      "*\\{INTERVAL '1' HOUR *\\} *\\) *\\+ * *\\{ *fn +MINUTE *\\((.+?) *\\) *\\} *\\* "
-      "* *\\{INTERVAL '1' MINUTE *\\} "
-      "*\\))");
-  std::regex dateTruncMinuteEx(
-      "( *\\( *\\( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn "
-      "+HOUR *\\((.+?) *\\) *\\} *\\* "
-      "* *\\{INTERVAL '1' HOUR *\\} *\\) *\\+ * *\\{ *fn +MINUTE *\\((.+?) *\\) *\\} "
-      "*\\* * *\\{INTERVAL '1' MINUTE "
-      "*\\} *\\) *\\+ * *\\{ *fn +SECOND *\\((.+?) *\\) *\\} *\\* * *\\{INTERVAL '1' "
-      "SECOND *\\} *\\))");
-  std::regex dateTruncYear1Ex(
-      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +CONVERT "
-      "*\\( *\\{ *fn +TRUNCATE *\\( "
-      "*\\(-1 *\\* * *\\( *\\{ *fn +DAYOFYEAR *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 *\\) "
-      "*\\}, SQL_BIGINT *\\) *\\} *\\* "
-      "* *\\{INTERVAL '1' DAY *\\} *\\))");
-  std::regex dateTruncQuarter1Ex(
-      "( *\\( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn "
-      "+CONVERT *\\( *\\{ *fn +TRUNCATE "
-      "*\\( *\\(-1 *\\* * *\\( *\\{ *fn +DAYOFYEAR *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 "
-      "*\\) *\\}, SQL_BIGINT *\\) *\\} "
-      "*\\* * *\\{INTERVAL '1' DAY *\\} *\\) *\\+ * *\\{ *fn +CONVERT *\\( *\\{ *fn "
-      "+TRUNCATE *\\( *\\(3 *\\* * *\\( "
-      "*\\{ *fn +CONVERT *\\( *\\{ *fn +TRUNCATE *\\( *\\{ *fn +QUARTER *\\((.+?) *\\) "
-      "*\\},0 *\\) *\\}, SQL_BIGINT "
-      "*\\) *\\} - 1 *\\) *\\),0 *\\) *\\}, SQL_BIGINT *\\) *\\} *\\* * *\\{INTERVAL '1' "
-      "MONTH *\\} *\\))");
-  std::regex dateTruncMonth1Ex(
-      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +CONVERT "
-      "*\\( *\\{ *fn +TRUNCATE *\\( "
-      "*\\(-1 *\\* * *\\( *\\{ *fn +DAYOFMONTH *\\((.+?) *\\) *\\} \\- 1 *\\) *\\),0 "
-      "*\\) *\\}, SQL_BIGINT *\\) *\\} "
-      "*\\* * *\\{INTERVAL '1' DAY *\\} *\\))");
-  std::regex dateTruncDay1Ex(
-      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\(-1 *\\* * *\\( "
-      "*\\{ *fn +DAYOFWEEK *\\((.+?) "
-      "*\\) *\\} \\- 1 *\\) *\\) *\\* * *\\{INTERVAL '1' DAY *\\} *\\))");
-
-  std::cmatch matches;
-  std::string col;
-
-  std::regex dateEx("(\\{ *d *'\\d{4}-\\d{2}-\\d{2}' *\\})");
-  std::regex timeEx("(\\{ *t *'\\d{2}:\\d{2}:\\d{2}' *\\})");
-  std::regex convertEx("(\\{ *fn +CONVERT *\\( *(.+?) *\\, *\\w{1,} *\\) *\\})");
-  std::regex extractEx(
+  static const std::regex extractEx(
       "(\\{ *fn "
       "+(YEAR|MONTH|DAY|DAYOFMONTH|HOUR|MINUTE|SECOND|QUARTER|DOW|DAYOFWEEK|ISDOW|DOY|"
       "DAYOFYEAR|QUARTERDAY|EPOCH|WEEK) "
       "*\\()");
-  std::regex datePrefixEx("(\\{ *d *')");
-  std::regex timePrefixEx("(\\{ *t *')");
+  if (regex_search(query, extractEx)) {
+    for (size_t index = 0; index < ec_size; index++) {
+      query = regex_replace(
+          query, regex(date_fn_tble[index].odbcEx), date_fn_tble[index].sql);
+    }
+  }
+  return;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////
+
+void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
+                              IParameterSetIter* in_inputParamSetIter,
+                              IParameterSetIter* in_outputParamSetIter,
+                              IParameterSetStatusSet* in_paramSetStatusSet) {
+  boost::ignore_unused(in_warningListener);
+  boost::ignore_unused(in_outputParamSetIter);
+
+  std::regex dayNameEx("(\\{ *fn +DAYNAME *\\((.+?) *\\))");
+
+  std::string col;
+
   std::regex timestampPrefixEx("(\\{ *ts *')");
   std::regex nowEx("(\\{ *fn +(CURDATE|CURRENT_DATE|CURTIME))");
   std::regex currentTimestampEx("(\\{ *fn +CURRENT_TIMESTAMP\\(\\d{1,}\\))");
   std::regex currentTimeEx("(\\{ *fn +CURRENT_TIME\\(\\d{1,}\\))");
 
-  std::regex convertPrefixEx("(\\{ *fn +CONVERT *\\( *)");
   std::regex doubleQuoteEx("(\")");
   std::regex endLineEx("($)");
   std::regex endSemiColonEx("(;$)");
   std::regex limitEx("( +LIMIT +\\d{1,}$)", std::regex::icase);
-  std::regex countEx("(SUM *\\(\\{ *fn +CONVERT\\( *1 *, *SQL_BIGINT *\\)\\ *\\}\\))");
+
   std::regex globalEx("(CREATE +LOCAL +TEMPORARY +TABLE)", std::regex::icase);
   std::regex commitEx("(ON COMMIT PRESERVE ROWS)", std::regex::icase);
   std::regex whiteEx("(\\s)+");
@@ -612,25 +600,17 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   ** the conversion automatically.  This behavior seems to be completely undocumented.
   */
   m_results->Reset();
-  vector<MAPD_PARAM> paramVec;
+  std::vector<MAPD_PARAM> paramVec;
   MAPD_PARAM mapd_param;
   ostringstream convert;
-  simba_uint32 inputLength;
-  const void* inputData;
-  int i;
 
-  // The iterator to the current column in the data.
-  IParameterSet* inputParamSet = in_inputParamSetIter->GetParameterSet();
   IParamSourceVector inputParamSources;
-  IParameterSource* ips;
-  int pIndex = 0;
+
   std::shared_ptr<std::string> str_val;
   simba_unsigned_native pIterSize = in_inputParamSetIter->GetParameterSetCount();
   std::shared_ptr<TColumnData> tcoldata;
   std::shared_ptr<TColumn> pTcol;
   std::vector<TColumn> tcolVec;
-  std::tm tm_struct;
-  time_t t;
 
   /*
   **  Nothing in the query?  Treat as no-op.
@@ -644,19 +624,6 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
             "Execute One query:",
             m_query.c_str());
 
-  /*
-  char queryString[1000], q1[1000], *q = &q1[0];
-  strcpy(queryString, m_query.c_str());
-  sprintf(q1, "String passed from app: %s", queryString);
-
-  for (i = 0; i < strlen(queryString); i++)
-  {
-          sprintf(q, "%02x ", queryString[i]);
-          q += 3;
-  }
-
-  DEBUG_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute (string dump)", q1);
-  */
   std::string query;
   if (conn_->remove_placeholder_schema_) {
     remove_schema_placeholder(query, m_query);
@@ -665,8 +632,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   }
   boost::trim(query);
 
-  // tcolVec.reserve(m_paramCount);
-  for (i = 0; i < m_paramCount; i++) {
+  for (int index = 0; index < m_paramCount; index++) {
     pTcol = std::shared_ptr<TColumn>(new TColumn());
     tcolVec.push_back(*pTcol);
   }
@@ -677,302 +643,14 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   */
   if (m_isParameterized) {
     if (pIterSize > 1) {
-      while (in_inputParamSetIter->Next()) {
-        inputParamSet->GetParamSources(inputParamSources);
-        for (i = 0; i < m_paramCount; i++) {
-          ips = inputParamSources[i];
-          if (ips->IsNull()) {
-            tcolVec[i].nulls.push_back(true);
-            inputLength = 0;
-            inputData = "";
-          } else {
-            tcolVec[i].nulls.push_back(false);
-            inputData = ips->GetInputData(inputLength);
-          }
-          switch (ips->GetSqlType()) {
-            case SQL_CHAR:
-            case SQL_VARCHAR: {
-              const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
-              tcolVec[i].data.str_col.push_back(std::string(cStr, cStr + inputLength));
-              break;
-            }
-            case SQL_BIT: {
-              const simba_uint8* simbaInt =
-                  reinterpret_cast<const simba_uint8*>(inputData);
-              tcolVec[i].data.int_col.push_back(*simbaInt);
-              break;
-            }
-            case SQL_SMALLINT: {
-              if (ips->IsUnsigned()) {
-                const simba_uint16* simbaInt =
-                    reinterpret_cast<const simba_uint16*>(inputData);
-                tcolVec[i].data.int_col.push_back(*simbaInt);
-              } else {
-                const simba_int16* simbaInt =
-                    reinterpret_cast<const simba_int16*>(inputData);
-                tcolVec[i].data.int_col.push_back(*simbaInt);
-              }
-              break;
-            }
-            case SQL_INTEGER: {
-              if (ips->IsUnsigned()) {
-                const simba_uint32* simbaInt =
-                    reinterpret_cast<const simba_uint32*>(inputData);
-                tcolVec[i].data.int_col.push_back(*simbaInt);
-              } else {
-                const simba_int32* simbaInt =
-                    reinterpret_cast<const simba_int32*>(inputData);
-                tcolVec[i].data.int_col.push_back(*simbaInt);
-              }
-              break;
-            }
-            case SQL_BIGINT: {
-              if (ips->IsUnsigned()) {
-                const simba_uint64* simbaInt =
-                    reinterpret_cast<const simba_uint64*>(inputData);
-                tcolVec[i].data.int_col.push_back(*simbaInt);
-              } else {
-                const simba_int64* simbaInt =
-                    reinterpret_cast<const simba_int64*>(inputData);
-                tcolVec[i].data.int_col.push_back(*simbaInt);
-              }
-              break;
-            }
-            case SQL_FLOAT:
-            case SQL_DOUBLE:
-            case SQL_REAL: {
-              const simba_double64* sDouble =
-                  reinterpret_cast<const simba_double64*>(inputData);
-              tcolVec[i].data.real_col.push_back(*sDouble);
-              break;
-            }
-            case SQL_NUMERIC:
-            case SQL_DECIMAL: {
-              const TDWExactNumericType* tdwNumeric =
-                  reinterpret_cast<const TDWExactNumericType*>(inputData);
-              tcolVec[i].data.real_col.push_back(tdwNumeric->GetDouble());
-              break;
-            }
-            case SQL_TIMESTAMP:
-            case SQL_TYPE_TIMESTAMP: {
-              const TDWTimestamp* ts = reinterpret_cast<const TDWTimestamp*>(inputData);
-              tm_struct.tm_year = ts->Year;
-              tm_struct.tm_mon = ts->Month;
-              tm_struct.tm_mday = ts->Day;
-              tm_struct.tm_hour = ts->Hour;
-              tm_struct.tm_min = ts->Minute;
-              tm_struct.tm_sec = ts->Second;
-              t = mktime(&tm_struct);
-              tcolVec[i].data.int_col.push_back(static_cast<int64_t>(t));
-              break;
-            }
-            case SQL_DATE:
-            case SQL_TYPE_DATE: {
-              const TDWDate* dt = reinterpret_cast<const TDWDate*>(inputData);
-              tm_struct.tm_year = dt->Year;
-              tm_struct.tm_mon = dt->Month;
-              tm_struct.tm_mday = dt->Day;
-              tm_struct.tm_hour = 0;
-              tm_struct.tm_min = 0;
-              tm_struct.tm_sec = 0;
-              t = mktime(&tm_struct);
-              tcolVec[i].data.int_col.push_back(static_cast<int64_t>(t));
-              break;
-            }
-            case SQL_TIME:
-            case SQL_TYPE_TIME: {
-              const TDWTime* tm = reinterpret_cast<const TDWTime*>(inputData);
-              tm_struct.tm_year = 0;
-              tm_struct.tm_mon = 0;
-              tm_struct.tm_mday = 0;
-              tm_struct.tm_hour = tm->Hour;
-              tm_struct.tm_min = tm->Minute;
-              tm_struct.tm_sec = tm->Second;
-              t = mktime(&tm_struct);
-              tcolVec[i].data.int_col.push_back(static_cast<int64_t>(t));
-              break;
-            }
-            default:
-              // should not happen
-              break;
-          }
-        }
-        in_paramSetStatusSet->SetStatus(in_inputParamSetIter->GetParameterSetIndex(),
-                                        DSI_PARAMSET_SUCCESS);
-      }
+      unpack_bulk_parameters(
+          in_inputParamSetIter, m_paramCount, in_paramSetStatusSet, tcolVec);
       conn_->m_client->load_table_binary_columnar(insert_table_name_, tcolVec);
       tcolVec.clear();
       return;
     } else {
-      /*
-      ** Simba conveniently provides at least one parameter set to iterate through, even
-      ** if there are no parameters in the query.
-      */
-      in_inputParamSetIter->Next();
-      {
-        inputParamSet->GetParamSources(inputParamSources);
-        for (i = 0; i < m_paramCount; i++) {
-          convert.clear();
-          convert.str("");
-          ips = inputParamSources[i];
-          if (ips->IsPushedValue()) {
-            std::shared_ptr<std::string> p = m_pushedParams.front().value;
-            std::string* str = reinterpret_cast<std::string*>(p.get());
-            mapd_param.value = *str;
-            mapd_param.stringValue = m_pushedParams.front().stringValue;
-            paramVec.push_back(mapd_param);
-            m_pushedParams.pop();
-            continue;
-          } else
-            inputData = ips->GetInputData(inputLength);
-          if (ips->IsNull()) {
-            mapd_param.value = "NULL";
-            mapd_param.stringValue = "";
-            paramVec.push_back(mapd_param);
-            continue;
-          }
-          switch (ips->GetSqlType()) {
-            case SQL_CHAR:
-            case SQL_VARCHAR: {
-              const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
-              if (conn_->quote_escape_on_insert_text_ == true) {
-                // note - quote_escape clears the contents of mapd_param.value
-                // before copying/assigning to it.
-                quote_escape(std::string(cStr, cStr + inputLength), mapd_param.value);
-              } else {
-                mapd_param.value = std::string(cStr, cStr + inputLength);
-              }
-              mapd_param.stringValue = "'";
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_BIT: {
-              if (ips->IsUnsigned()) {
-                const simba_uint8* simbaInt =
-                    reinterpret_cast<const simba_uint8*>(inputData);
-                convert << *simbaInt;
-                mapd_param.value = convert.str();
-
-              } else {
-                const simba_int8* simbaInt =
-                    reinterpret_cast<const simba_int8*>(inputData);
-                convert << *simbaInt;
-                mapd_param.value = convert.str();
-              }
-              mapd_param.stringValue = "";
-              mapd_param.value = convert.str();
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_SMALLINT: {
-              if (ips->IsUnsigned()) {
-                const simba_uint16* simbaInt =
-                    reinterpret_cast<const simba_uint16*>(inputData);
-                convert << *simbaInt;
-              } else {
-                const simba_int16* simbaInt =
-                    reinterpret_cast<const simba_int16*>(inputData);
-                convert << *simbaInt;
-              }
-              mapd_param.stringValue = "";
-              mapd_param.value = convert.str();
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_INTEGER: {
-              if (ips->IsUnsigned()) {
-                const simba_uint32* simbaInt =
-                    reinterpret_cast<const simba_uint32*>(inputData);
-                convert << *simbaInt;
-              } else {
-                const simba_int32* simbaInt =
-                    reinterpret_cast<const simba_int32*>(inputData);
-                convert << *simbaInt;
-              }
-              mapd_param.stringValue = "";
-              mapd_param.value = convert.str();
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_BIGINT: {
-              if (ips->IsUnsigned()) {
-                const simba_uint64* simbaInt =
-                    reinterpret_cast<const simba_uint64*>(inputData);
-                convert << *simbaInt;
-              } else {
-                const simba_int64* simbaInt =
-                    reinterpret_cast<const simba_int64*>(inputData);
-                convert << *simbaInt;
-              }
-              mapd_param.stringValue = "";
-              mapd_param.value = convert.str();
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_REAL: {
-              const simba_double32* sFloat =
-                  reinterpret_cast<const simba_double32*>(inputData);
-              convert << *sFloat;
-              mapd_param.stringValue = "";
-              mapd_param.value = to_string(*sFloat);
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_DOUBLE:
-            case SQL_FLOAT: {
-              const simba_double64* sDouble =
-                  reinterpret_cast<const simba_double64*>(inputData);
-              mapd_param.stringValue = "";
-              mapd_param.value = boost::lexical_cast<std::string>(*sDouble);
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_NUMERIC:
-            case SQL_DECIMAL: {
-              const TDWExactNumericType* tdwNumeric =
-                  reinterpret_cast<const TDWExactNumericType*>(inputData);
-              mapd_param.value = tdwNumeric->ToString();
-              mapd_param.stringValue = "'";
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_TIMESTAMP:
-            case SQL_TYPE_TIMESTAMP: {
-              const TDWTimestamp* ts = reinterpret_cast<const TDWTimestamp*>(inputData);
-              mapd_param.stringValue = "'";
-              mapd_param.value = ts->ToString();
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_DATE:
-            case SQL_TYPE_DATE: {
-              const TDWDate* dt = reinterpret_cast<const TDWDate*>(inputData);
-              mapd_param.value = dt->ToString();
-              mapd_param.stringValue = "'";
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            case SQL_TIME:
-            case SQL_TYPE_TIME: {
-              const TDWTime* tm = reinterpret_cast<const TDWTime*>(inputData);
-              mapd_param.value = tm->ToString();
-              mapd_param.stringValue = "'";
-              paramVec.push_back(mapd_param);
-              break;
-            }
-            default:
-              // should not happen
-              break;
-          }
-        }
-      }
-      // Indicate that this parameter set was successful. Depending on the driver and
-      // datasource, if there are multiple parameter sets and there is an error in one
-      // set, the driver may continue to process other sets or stop, and each set should
-      // be marked as successful or not. Throwing an exception automatically marks
-      // subsequent sets as not successful.
-      in_paramSetStatusSet->SetStatus(in_inputParamSetIter->GetParameterSetIndex(),
-                                      DSI_PARAMSET_SUCCESS);
+      unpack_positional_parameters(
+          in_inputParamSetIter, m_paramCount, in_paramSetStatusSet, paramVec);
     }
   }
 
@@ -996,141 +674,12 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   DEBUG_LOG(
       m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute query: ", query.c_str());
 
-  for (int k = 0; k < m_paramCount; k++) {
-    if (std::regex_search(query, m, qEx1)) {
-      query =
-          std::regex_replace(query,
-                             qEx1,
-                             "(" + paramVec[pIndex].stringValue + paramVec[pIndex].value +
-                                 paramVec[pIndex].stringValue,
-                             std::regex_constants::format_first_only);
-      pIndex++;
-      continue;
-    }
-    if (std::regex_search(query, m, qEx2)) {
-      query = std::regex_replace(query,
-                                 qEx2,
-                                 paramVec[pIndex].stringValue + paramVec[pIndex].value +
-                                     paramVec[pIndex].stringValue + ",",
-                                 std::regex_constants::format_first_only);
-      pIndex++;
-      continue;
-    }
-    if (std::regex_search(query, m, qEx3)) {
-      query = std::regex_replace(query,
-                                 qEx3,
-                                 paramVec[pIndex].stringValue + paramVec[pIndex].value +
-                                     paramVec[pIndex].stringValue + ")",
-                                 std::regex_constants::format_first_only);
-      pIndex++;
-      continue;
-    }
-  }
+  substitute_parameterized_values(paramVec, query);
 
-  /*
-  ** BEGIN QUERY OPTIMIZATION SECTION
-  **
-  ** This section of code seeks to improve performance by discovering compute-intensive
-  ** code and replacing with a simpler version.
-  */
-  std::string trunc;
-
-  if (std::regex_search(query.c_str(), matches, dateTruncQuarterEx)) {
-    trunc = " DATE_TRUNC(QUARTER, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncQuarterEx, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncQuarter1Ex)) {
-    trunc = " DATE_TRUNC(QUARTER, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncQuarter1Ex, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncMinuteEx)) {
-    trunc = " DATE_TRUNC(MINUTE, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncMinuteEx, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncYearEx)) {
-    trunc = " DATE_TRUNC(YEAR, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncYearEx, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncMonthEx)) {
-    trunc = " DATE_TRUNC(MONTH, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncMonthEx, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncWeekEx)) {
-    trunc = " DATE_TRUNC(WEEK, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncWeekEx, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncDayEx)) {
-    trunc = " DATE_TRUNC(DAY, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncDayEx, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncHourEx)) {
-    trunc = " DATE_TRUNC(HOUR, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncHourEx, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncYear1Ex)) {
-    trunc = " DATE_TRUNC(YEAR, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncYear1Ex, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncMonth1Ex)) {
-    trunc = " DATE_TRUNC(MONTH, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncMonth1Ex, trunc);
-  }
-
-  if (std::regex_search(query.c_str(), matches, dateTruncDay1Ex)) {
-    trunc = " DATE_TRUNC(DAY, ";
-    trunc += std::string(matches[2].first, matches[2].second);
-    trunc += ")";
-    query = std::regex_replace(query, dateTruncDay1Ex, trunc);
-  }
-
-  /*
-  ** END query OPTIMIZATION SECTION
-  */
-  if (regex_search(query, dateEx))
-    query = regex_replace(query, datePrefixEx, "'");
-  if (regex_search(query, timeEx))
-    query = regex_replace(query, timePrefixEx, "'");
-
+  std::regex countEx("(SUM *\\(\\{ *fn +CONVERT\\( *1 *, *SQL_BIGINT *\\)\\ *\\}\\))");
   query = std::regex_replace(query, countEx, "count(*)");
-
-  if (regex_search(query, convertEx)) {
-    query = regex_replace(query, convertPrefixEx, "cast ( ");
-    for (size_t index = 0; index < tc_size; index++)
-      query = regex_replace(query, regex(tc[index].odbcEx), tc[index].sql);
-  }
-  if (regex_search(query, extractEx)) {
-    for (size_t index = 0; index < ec_size; index++)
-      query = regex_replace(query, regex(ec[index].odbcEx), ec[index].sql);
-  }
+  query_optimizations(query);
+  date_function_replace(query);
 
   //  If the extract query is extract (dow), add 1 to the result to
   //  conform with ODBC standards.
@@ -1154,6 +703,8 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   query = std::regex_replace(query, currentTimestampEx, "now\\(\\)");
   query = std::regex_replace(query, currentTimeEx, "now \\(\\)");
 
+  std::cmatch matches;
+  std::string trunc;
   while (std::regex_search(query.c_str(), matches, dayNameEx)) {
     trunc = "case extract (dow from ";
     trunc += std::string(matches[2].first, matches[2].second);
@@ -1195,6 +746,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
                                false,
                                nonce,
                                conn_->m_maxRows);
+
   if (is_select(command_type_)) {
     if (!m_isPrepared) {
       m_results->EraseResult(0);
@@ -1264,4 +816,422 @@ void ULQueryExecutor::set_select_meta_data(TRowSet& row_set) {
     m_log->LogWarning("OmniSci::ODBCDriver", "set_select_meta_data", "", param.c_str());
   }
   row_set.__set_row_desc(trow_descriptor);
+}
+
+void ULQueryExecutor::unpack_bulk_parameters(
+    Simba::DSI::IParameterSetIter* in_inputParamSetIter,
+    int param_count,
+    Simba::DSI::IParameterSetStatusSet* in_paramSetStatusSet,
+    std::vector<TColumn>& tcolVec) {
+  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "unpack_bulk_parameters");
+
+  while (in_inputParamSetIter->Next()) {
+    IParameterSet* inputParamSet = in_inputParamSetIter->GetParameterSet();
+    IParamSourceVector inputParamSources;
+    inputParamSet->GetParamSources(inputParamSources);
+    for (int i = 0; i < param_count; i++) {
+      simba_uint32 inputLength = 0;
+      const void* inputData = "";
+      IParameterSource* ips = inputParamSources[i];
+
+      if (!ips->IsNull()) {
+        tcolVec[i].nulls.push_back(false);
+        inputData = ips->GetInputData(inputLength);
+      }
+      switch (ips->GetSqlType()) {
+        case SQL_TYPE_TIME:
+        case SQL_TIME:
+        case SQL_BIT:
+        case SQL_TINYINT:
+        case SQL_CHAR:
+        case SQL_VARCHAR:
+        case SQL_SMALLINT:
+        case SQL_INTEGER:
+        case SQL_BIGINT:
+        case SQL_FLOAT:
+        case SQL_DOUBLE:
+        case SQL_REAL:
+        case SQL_TIMESTAMP:
+        case SQL_TYPE_TIMESTAMP:
+        case SQL_DATE:
+        case SQL_TYPE_DATE: {
+          simba_wstring sb = ips->GetName();
+          Omnisci_ODBC::odbc_to_datum_converter(tcolVec[i], ips);
+          break;
+        }
+        case SQL_NUMERIC:
+        case SQL_DECIMAL: {
+          const TDWExactNumericType* tdwNumeric =
+              reinterpret_cast<const TDWExactNumericType*>(inputData);
+          auto scale = ips->GetScale();
+          TDWExactNumericType tdw = *tdwNumeric;
+          tdw.MultiplyByTenToThePowerOf(scale);
+          tcolVec[i].data.int_col.push_back(tdw.GetUInt64());
+          break;
+        }
+        default: {
+          ULTHROW(DIAG_INVALID_SQL_DATA_TYPE, L"MDParseParams");
+        }
+      }
+    }
+  }
+  in_paramSetStatusSet->SetStatus(in_inputParamSetIter->GetParameterSetIndex(),
+                                  DSI_PARAMSET_SUCCESS);
+}
+
+void ULQueryExecutor::unpack_positional_parameters(
+    Simba::DSI::IParameterSetIter* in_inputParamSetIter,
+    int param_count,
+    Simba::DSI::IParameterSetStatusSet* in_paramSetStatusSet,
+    std::vector<MAPD_PARAM>& paramVec) {
+  ENTRANCE_LOG(
+      m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "unpack_positional_parameters");
+  if (!in_inputParamSetIter->Next()) {
+    ULTHROW(DIAG_WRONG_NUM_PARAMS, L"MDParseParams");
+  }
+  ostringstream convert;
+  IParameterSet* inputParamSet = in_inputParamSetIter->GetParameterSet();
+  {
+    IParamSourceVector inputParamSources;
+    inputParamSet->GetParamSources(inputParamSources);
+
+    simba_uint32 inputLength;
+    const void* inputData;
+    for (int i = 0; i < param_count; i++) {
+      MAPD_PARAM mapd_param;
+      convert.clear();
+      convert.str("");
+      auto ips = inputParamSources[i];
+      if (ips->IsPushedValue()) {
+        std::shared_ptr<std::string> p = m_pushedParams.front().value;
+        std::string* str = reinterpret_cast<std::string*>(p.get());
+        mapd_param.value = *str;
+        mapd_param.stringValue = m_pushedParams.front().stringValue;
+        paramVec.push_back(mapd_param);
+        m_pushedParams.pop();
+        continue;
+      } else
+        inputData = ips->GetInputData(inputLength);
+      if (ips->IsNull()) {
+        mapd_param.value = "NULL";
+        mapd_param.stringValue = "";
+        paramVec.push_back(mapd_param);
+        continue;
+      }
+      switch (ips->GetSqlType()) {
+        case SQL_CHAR:
+        case SQL_VARCHAR: {
+          const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
+          if (conn_->quote_escape_on_insert_text_ == true) {
+            // note - quote_escape clears the contents of mapd_param.value
+            // before copying/assigning to it.
+            quote_escape(std::string(cStr, cStr + inputLength), mapd_param.value);
+          } else {
+            mapd_param.value = std::string(cStr, cStr + inputLength);
+          }
+          mapd_param.stringValue = "'";
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_BIT: {
+          if (ips->IsUnsigned()) {
+            const simba_uint8* simbaInt = reinterpret_cast<const simba_uint8*>(inputData);
+            convert << *simbaInt;
+            mapd_param.value = convert.str();
+
+          } else {
+            const simba_int8* simbaInt = reinterpret_cast<const simba_int8*>(inputData);
+            convert << *simbaInt;
+            mapd_param.value = convert.str();
+          }
+          mapd_param.stringValue = "";
+          mapd_param.value = convert.str();
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_SMALLINT: {
+          if (ips->IsUnsigned()) {
+            const simba_uint16* simbaInt =
+                reinterpret_cast<const simba_uint16*>(inputData);
+            convert << *simbaInt;
+          } else {
+            const simba_int16* simbaInt = reinterpret_cast<const simba_int16*>(inputData);
+            convert << *simbaInt;
+          }
+          mapd_param.stringValue = "";
+          mapd_param.value = convert.str();
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_INTEGER: {
+          if (ips->IsUnsigned()) {
+            const simba_uint32* simbaInt =
+                reinterpret_cast<const simba_uint32*>(inputData);
+            convert << *simbaInt;
+          } else {
+            const simba_int32* simbaInt = reinterpret_cast<const simba_int32*>(inputData);
+            convert << *simbaInt;
+          }
+          mapd_param.stringValue = "";
+          mapd_param.value = convert.str();
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_BIGINT: {
+          if (ips->IsUnsigned()) {
+            const simba_uint64* simbaInt =
+                reinterpret_cast<const simba_uint64*>(inputData);
+            convert << *simbaInt;
+          } else {
+            const simba_int64* simbaInt = reinterpret_cast<const simba_int64*>(inputData);
+            convert << *simbaInt;
+          }
+          mapd_param.stringValue = "";
+          mapd_param.value = convert.str();
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_REAL: {
+          const simba_double32* sFloat =
+              reinterpret_cast<const simba_double32*>(inputData);
+          convert << *sFloat;
+          mapd_param.stringValue = "";
+          mapd_param.value = to_string(*sFloat);
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_DOUBLE:
+        case SQL_FLOAT: {
+          const simba_double64* sDouble =
+              reinterpret_cast<const simba_double64*>(inputData);
+          mapd_param.stringValue = "";
+          mapd_param.value = boost::lexical_cast<std::string>(*sDouble);
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_NUMERIC:
+        case SQL_DECIMAL: {
+          const TDWExactNumericType* tdwNumeric =
+              reinterpret_cast<const TDWExactNumericType*>(inputData);
+          mapd_param.value = tdwNumeric->ToString();
+          mapd_param.stringValue = "";
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_TIMESTAMP:
+        case SQL_TYPE_TIMESTAMP: {
+          const TDWTimestamp* ts = reinterpret_cast<const TDWTimestamp*>(inputData);
+          mapd_param.stringValue = "'";
+          mapd_param.value = ts->ToString();
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_DATE:
+        case SQL_TYPE_DATE: {
+          const TDWDate* dt = reinterpret_cast<const TDWDate*>(inputData);
+          mapd_param.value = dt->ToString();
+          mapd_param.stringValue = "'";
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        case SQL_TIME:
+        case SQL_TYPE_TIME: {
+          const TDWTime* tm = reinterpret_cast<const TDWTime*>(inputData);
+          mapd_param.value = tm->ToString();
+          mapd_param.stringValue = "'";
+          paramVec.push_back(mapd_param);
+          break;
+        }
+        default:
+          ULTHROW(DIAG_INVALID_SQL_DATA_TYPE, L"MDParseParams");
+      }
+    }
+  }
+
+  in_paramSetStatusSet->SetStatus(in_inputParamSetIter->GetParameterSetIndex(),
+                                  DSI_PARAMSET_SUCCESS);
+}
+
+void query_optimizations(std::string& query) {
+  /*
+  ** BEGIN QUERY OPTIMIZATION SECTION
+  **
+  ** This section of code seeks to improve performance by discovering compute-intensive
+  ** code and replacing with a simpler version.
+  */
+
+  static const std::regex dateTruncQuarterEx(
+      "( *\\( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn "
+      "+CONVERT *\\( *\\{ *fn +TRUNCATE "
+      "*\\( *\\(-1 *\\* * *\\( *\\{ *fn +DAYOFYEAR *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 "
+      "*\\) *\\}, SQL_BIGINT *\\) *\\} "
+      "*\\* * *\\{INTERVAL '1' DAY *\\} *\\) *\\+ * *\\{ *fn +CONVERT *\\( *\\{ *fn "
+      "+TRUNCATE *\\( *\\(3 *\\* * *\\( "
+      "*\\{ *fn +CONVERT *\\( *\\{ *fn +TRUNCATE *\\( *\\{ *fn +QUARTER *\\((.+?) *\\) "
+      "*\\},0 *\\) *\\}, SQL_BIGINT "
+      "*\\) *\\} - 1 *\\) *\\),0 *\\) *\\}, SQL_BIGINT *\\) *\\} *\\* * *\\{INTERVAL "
+      "'1' "
+      "MONTH *\\} *\\))");
+  std::cmatch matches;
+  std::string trunc;
+
+  if (std::regex_search(query.c_str(), matches, dateTruncQuarterEx)) {
+    trunc = " DATE_TRUNC(QUARTER, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncQuarterEx, trunc);
+  }
+
+  std::regex dateTruncQuarter1Ex(
+      "( *\\( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn "
+      "+CONVERT *\\( *\\{ *fn +TRUNCATE "
+      "*\\( *\\(-1 *\\* * *\\( *\\{ *fn +DAYOFYEAR *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 "
+      "*\\) *\\}, SQL_BIGINT *\\) *\\} "
+      "*\\* * *\\{INTERVAL '1' DAY *\\} *\\) *\\+ * *\\{ *fn +CONVERT *\\( *\\{ *fn "
+      "+TRUNCATE *\\( *\\(3 *\\* * *\\( "
+      "*\\{ *fn +CONVERT *\\( *\\{ *fn +TRUNCATE *\\( *\\{ *fn +QUARTER *\\((.+?) *\\) "
+      "*\\},0 *\\) *\\}, SQL_BIGINT "
+      "*\\) *\\} - 1 *\\) *\\),0 *\\) *\\}, SQL_BIGINT *\\) *\\} *\\* * *\\{INTERVAL '1' "
+      "MONTH *\\} *\\))");
+
+  if (std::regex_search(query.c_str(), matches, dateTruncQuarter1Ex)) {
+    trunc = " DATE_TRUNC(QUARTER, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncQuarter1Ex, trunc);
+  }
+
+  std::regex dateTruncMinuteEx(
+      "( *\\( *\\( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn "
+      "+HOUR *\\((.+?) *\\) *\\} *\\* "
+      "* *\\{INTERVAL '1' HOUR *\\} *\\) *\\+ * *\\{ *fn +MINUTE *\\((.+?) *\\) *\\} "
+      "*\\* * *\\{INTERVAL '1' MINUTE "
+      "*\\} *\\) *\\+ * *\\{ *fn +SECOND *\\((.+?) *\\) *\\} *\\* * *\\{INTERVAL '1' "
+      "SECOND *\\} *\\))");
+
+  if (std::regex_search(query.c_str(), matches, dateTruncMinuteEx)) {
+    trunc = " DATE_TRUNC(MINUTE, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncMinuteEx, trunc);
+  }
+
+  static const std::regex dateTruncYearEx(
+      "( *\\( *\\{fn CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{fn CONVERT *\\( "
+      "*\\{fn TRUNCATE *\\( *\\(-1 *\\* "
+      "* *\\( *\\{fn DAYOFYEAR *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 *\\) *\\}, "
+      "SQL_BIGINT "
+      "*\\) *\\} *\\* * *\\{INTERVAL "
+      "'1' DAY *\\} *\\))");
+
+  if (std::regex_search(query.c_str(), matches, dateTruncYearEx)) {
+    trunc = " DATE_TRUNC(YEAR, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncYearEx, trunc);
+  }
+
+  static const std::regex dateTruncMonthEx(
+      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +CONVERT "
+      "*\\( *\\{ *fn +TRUNCATE *\\( "
+      "*\\(-1 *\\* * *\\( *\\{ *fn +DAYOFMONTH *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 "
+      "*\\) "
+      "*\\}, SQL_BIGINT\\)\\} \\* "
+      "\\{INTERVAL +'1'+DAY\\}\\))");
+  if (std::regex_search(query.c_str(), matches, dateTruncMonthEx)) {
+    trunc = " DATE_TRUNC(MONTH, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncMonthEx, trunc);
+  }
+
+  std::regex dateTruncWeekEx(
+      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\(-1 *\\* * "
+      "*\\( "
+      "*\\{ *fn +DAYOFWEEK *\\((.+?) "
+      "*\\) *\\} - 1 *\\) *\\) *\\* * *\\{INTERVAL '1' DAY *\\} *\\))");
+
+  if (std::regex_search(query.c_str(), matches, dateTruncWeekEx)) {
+    trunc = " DATE_TRUNC(WEEK, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncWeekEx, trunc);
+  }
+
+  std::regex dateTruncDayEx(
+      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +HOUR "
+      "*\\((.+?) *\\) *\\} *\\* * "
+      "*\\{INTERVAL '1' HOUR *\\} *\\))");
+
+  if (std::regex_search(query.c_str(), matches, dateTruncDayEx)) {
+    trunc = " DATE_TRUNC(DAY, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncDayEx, trunc);
+  }
+
+  std::regex dateTruncHourEx(
+      "( *\\( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn "
+      "+HOUR "
+      "*\\((.+?) *\\) *\\} *\\* * "
+      "*\\{INTERVAL '1' HOUR *\\} *\\) *\\+ * *\\{ *fn +MINUTE *\\((.+?) *\\) *\\} "
+      "*\\* "
+      "* *\\{INTERVAL '1' MINUTE *\\} "
+      "*\\))");
+
+  if (std::regex_search(query.c_str(), matches, dateTruncHourEx)) {
+    trunc = " DATE_TRUNC(HOUR, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncHourEx, trunc);
+  }
+
+  std::regex dateTruncYear1Ex(
+      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +CONVERT "
+      "*\\( *\\{ *fn +TRUNCATE *\\( "
+      "*\\(-1 *\\* * *\\( *\\{ *fn +DAYOFYEAR *\\((.+?) *\\) *\\} - 1 *\\) *\\),0 *\\) "
+      "*\\}, SQL_BIGINT *\\) *\\} *\\* "
+      "* *\\{INTERVAL '1' DAY *\\} *\\))");
+
+  if (std::regex_search(query.c_str(), matches, dateTruncYear1Ex)) {
+    trunc = " DATE_TRUNC(YEAR, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncYear1Ex, trunc);
+  }
+
+  static const std::regex dateTruncMonth1Ex(
+      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\{ *fn +CONVERT "
+      "*\\( *\\{ *fn +TRUNCATE *\\( "
+      "*\\(-1 *\\* * *\\( *\\{ *fn +DAYOFMONTH *\\((.+?) *\\) *\\} \\- 1 *\\) *\\),0 "
+      "*\\) *\\}, SQL_BIGINT *\\) *\\} "
+      "*\\* * *\\{INTERVAL '1' DAY *\\} *\\))");
+
+  if (std::regex_search(query.c_str(), matches, dateTruncMonth1Ex)) {
+    trunc = " DATE_TRUNC(MONTH, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncMonth1Ex, trunc);
+  }
+
+  static const std::regex dateTruncDay1Ex(
+      "( *\\( *\\{ *fn +CONVERT *\\((.+?), SQL_DATE *\\) *\\} *\\+ * *\\(-1 *\\* * *\\( "
+      "*\\{ *fn +DAYOFWEEK *\\((.+?) "
+      "*\\) *\\} \\- 1 *\\) *\\) *\\* * *\\{INTERVAL '1' DAY *\\} *\\))");
+  if (std::regex_search(query.c_str(), matches, dateTruncDay1Ex)) {
+    trunc = " DATE_TRUNC(DAY, ";
+    trunc += std::string(matches[2].first, matches[2].second);
+    trunc += ")";
+    query = std::regex_replace(query, dateTruncDay1Ex, trunc);
+  }
+
+  static const std::regex dateEx("(\\{ *d *'\\d{4}-\\d{2}-\\d{2}' *\\})");
+  static const std::regex timeEx("(\\{ *t *'\\d{2}:\\d{2}:\\d{2}' *\\})");
+  static const std::regex datePrefixEx("(\\{ *d *')");
+  static const std::regex timePrefixEx("(\\{ *t *')");
+
+  if (regex_search(query, dateEx))
+    query = regex_replace(query, datePrefixEx, "'");
+  if (regex_search(query, timeEx))
+    query = regex_replace(query, timePrefixEx, "'");
 }

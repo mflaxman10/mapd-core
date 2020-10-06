@@ -522,11 +522,11 @@ TEST(ODBCTests, Test05_SQLTable) {
   rc = SQLTables(hstmt,
                  (SQLWCHAR*)SQL_ALL_CATALOGS,
                  SQL_NTS,
-                 (SQLWCHAR*)"",
+                 (SQLWCHAR*)L"",
                  SQL_NTS,
-                 (SQLWCHAR*)"",
+                 (SQLWCHAR*)L"",
                  SQL_NTS,
-                 (SQLWCHAR*)"",
+                 (SQLWCHAR*)L"",
                  SQL_NTS);
   unsigned int index = 0;
   while (true) {
@@ -1257,6 +1257,74 @@ TEST(ODBCTests, Test15ts) {
     std::wstring xxx(sql_command.begin(), sql_command.end());
     RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(xxx.c_str()), SQL_NTS);
     ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  }
+}
+TEST(ODBCTests, Test16_SQL_array_insert) {
+  std::wstring connection_str = Driver_connection::default_connection_str;
+  Driver_connection conn(connection_str);
+  Table_types bt_tble(conn);
+  bt_tble.create_table();
+  bt_tble.load_data();
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(conn.get_connection());
+
+    bt_tble.bind_param_array(hstmt, Param_type::input_output);
+
+    RETCODE rc = SQLPrepare(
+        hstmt, const_cast<SQLWCHAR*>(Table_types::param_insert_stm.c_str()), SQL_NTS);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+    rc = SQLExecute(hstmt);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  }
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(conn.get_connection());
+    std::wstring counter = L"select count(1) from table_types;";
+    SQLINTEGER l_int = (std::numeric_limits<SQLINTEGER>::max)();
+    RETCODE rc = SQLBindCol(hstmt, 1, SQL_C_LONG, &l_int, sizeof(l_int), 0);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+    rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(counter.c_str()), SQL_NTS);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+    rc = SQLFetch(hstmt);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+    ASSERT_EQ(l_int, 4);
+  }
+  {
+    Local_Handle hstmt(SQL_HANDLE_STMT);
+    hstmt.allocate(conn.get_connection());
+    int i = 1;
+    SQL_TIMESTAMP_STRUCT tm3;
+    SQLLEN x3 = 0;
+    RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_TYPE_TIMESTAMP, &tm3, sizeof(tm3), &x3);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+    SQL_TIMESTAMP_STRUCT tm9;
+    SQLLEN x9 = 0;
+    rc = SQLBindCol(hstmt, i++, SQL_C_TYPE_TIMESTAMP, &tm9, sizeof(tm9), &x9);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+    std::wstring counter = L"select p_timestamp3, p_timestamp9 from table_types;";
+
+    rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(counter.c_str()), SQL_NTS);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+    while (true) {
+      rc = SQLFetch(hstmt);
+      if (rc == SQL_NO_DATA_FOUND)
+        break;
+      if (rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO) {
+        ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+      }
+      ASSERT_EQ(tm9.fraction, bt_tble.ref_timestamp9_.fraction);
+      ASSERT_EQ(tm9.year, bt_tble.ref_timestamp9_.year);
+      ASSERT_EQ(tm9.day, bt_tble.ref_timestamp9_.day);
+      ASSERT_EQ(tm9.hour, bt_tble.ref_timestamp9_.hour);
+      ASSERT_EQ(tm3.fraction, bt_tble.ref_timestamp3_.fraction);
+      ASSERT_EQ(tm3.year, bt_tble.ref_timestamp3_.year);
+      ASSERT_EQ(tm3.day, bt_tble.ref_timestamp3_.day);
+      ASSERT_EQ(tm3.hour, bt_tble.ref_timestamp3_.hour);
+    }
   }
 }
 

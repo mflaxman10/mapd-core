@@ -397,6 +397,19 @@ class ULQueryExecutor : public Simba::DSI::IQueryExecutor {
   void reorder_field_vector(TRowDescriptor& row_descriptor);
   simba_uint16 test_parameterized_number() const;
   void remove_schema_placeholder(std::string& src, const std::string& placholder_name);
+  void substitute_parameterized_values(const std::vector<MAPD_PARAM>& paramVec,
+                                       std::string& query);
+
+  void unpack_positional_parameters(
+      Simba::DSI::IParameterSetIter* in_inputParamSetIter,
+      int param_count,
+      Simba::DSI::IParameterSetStatusSet* in_paramSetStatusSet,
+      std::vector<MAPD_PARAM>& paramVec);
+
+  void unpack_bulk_parameters(Simba::DSI::IParameterSetIter* in_inputParamSetIter,
+                              int param_count,
+                              Simba::DSI::IParameterSetStatusSet* in_paramSetStatusSet,
+                              std::vector<TColumn>& tcolVec);
 };
 }  // namespace UltraLight
 }  // namespace Simba

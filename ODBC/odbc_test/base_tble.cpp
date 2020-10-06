@@ -9,6 +9,30 @@
 using boost::math::float_next;
 using boost::math::float_prior;
 
+std::wstring temporal_converter(const SQL_DATE_STRUCT& sds) {
+  return std::to_wstring(sds.year) + L"-" + std::to_wstring(sds.month) + L"-" +
+         std::to_wstring(sds.day);
+}
+std::wstring temporal_converter(const SQL_TIME_STRUCT& sts) {
+  return std::to_wstring(sts.hour) + L":" + std::to_wstring(sts.minute) + L":" +
+         std::to_wstring(sts.second);
+}
+
+std::wstring temporal_converter(SQL_TIMESTAMP_STRUCT stss) {
+  // Simple function to convert an SQL time stamp with  a fractional component
+  // as a number of nano seconds (depending on the precision
+  // into a string with the sub seconds as a decimal.
+
+  std::wstringstream wss;
+  double ff = (double)stss.fraction / pow(10, 9);
+  wss << std::setprecision(9) << std::fixed << ff;
+  std::wstring fraction = wss.str().substr(2);
+  return std::to_wstring(stss.year) + L"-" + std::to_wstring(stss.month) + L"-" +
+         std::to_wstring(stss.day) + L" " + std::to_wstring(stss.hour) + L":" +
+         std::to_wstring(stss.minute) + L":" + std::to_wstring(stss.second) + L"." +
+         fraction;
+}
+
 Base_tble::~Base_tble() {}
 
 Table_tt1::Table_tt1(L_connection& conn)
@@ -710,4 +734,422 @@ bool Table_sqlprepare::test_reference_values(
       throw std::range_error("invalid index supplied");
   }
   return false;
+}
+
+Table_types::Table_types(L_connection& conn)
+    : Base_tble(std::string("table_types")), dr_conn(conn) {}
+
+const std::wstring Table_types::param_insert_stm =
+    L"insert into table_types(p_bigint, p_ubigint, p_date, p_timestamp3, p_timestamp9, "
+    L"p_time, "
+    L"p_decimal, p_string, m_smallint, m_int, m_real, m_double) values (?, ?, ?, ?, ?, ?,"
+    L"?, ?, ?, ?, ?, ?)";
+
+const std::wstring Table_types::sql_select = L"select * from table_types";
+
+void Table_types::create_table() {
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+
+  std::wstring sql_statment = L"drop table if exists table_types";
+  RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  sql_statment =
+      L"create table table_types (p_bigint BIGINT, p_ubigint BIGINT, p_date DATE, "
+      L"p_timestamp3 TIMESTAMP(3), p_timestamp9 TIMESTAMP(9), p_time TIME, p_decimal "
+      L"DECIMAL(4,2), p_string TEXT, "
+      L"m_smallint SMALLINT, m_int INTEGER, m_real REAL, m_double DOUBLE)";
+
+  rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+}
+
+void Table_types::load_data() {
+  load_data(1);
+}
+
+bool Table_types::test_reference_values() {
+  std::array<char, 11> reference_value;
+  reference_value.fill('X');
+  if (quote_set_) {
+    reference_value[5] = '\'';
+  }
+  reference_value[10] = '\0';
+  bool rc = true;
+  if (integer_ != ref_integer_ || text_encoding_none_ != reference_value) {
+    std::cerr << "Error in int or string compare"
+              << "\n\t" << integer_ << ":" << ref_integer_ << "\n\t"
+              << std::string(text_encoding_none_.begin(), text_encoding_none_.end() - 1)
+              << ":" << std::string(reference_value.begin(), reference_value.end() - 1)
+              << std::endl;
+    rc = false;
+  }
+
+  if (date_.day != ref_date_.day || date_.month != ref_date_.month ||
+      date_.year != ref_date_.year) {
+    std::cerr << L"Error in date compar\n"
+              << "\n\t" << date_.day << ":" << ref_date_.day << "\n\t" << date_.month
+              << ":" << ref_date_.month << "\n\t" << date_.year << ":" << ref_date_.year
+              << std::endl;
+    rc = false;
+  }
+  return rc;
+}
+
+void Table_types::zero_bind_data() {
+  bigint_signed_ = 0;
+  bigint_unsigned_ = 0;
+  date_ = {1400, 1, 1};
+  timestamp3_ = {1400, 1, 1, 0, 00, 00, 0};
+  timestamp9_ = {1400, 1, 1, 0, 00, 00, 0};
+  time_ = {0, 0, 0};
+  decimal_ = {'0', '0', '0', '0', '0'};
+  text_encoding_none_.fill(' ');
+  smallint_ = 0;
+  integer_ = 0;
+  real_ = 0;
+  double_ = 0;
+}
+
+void Table_types::max_bind_data() {
+  text_encoding_none_.fill('X');
+  size_t x1 = text_encoding_none_.size();
+  text_encoding_none_[x1 - 1] = '\0';
+  integer_ = ref_integer_;
+}
+void Table_types::add_quote_to_text() {
+  text_encoding_none_[5] = '\'';
+  quote_set_ = true;
+}
+void Table_types::min_bind_data() {}
+
+void Table_types::bind_param(Local_Handle& hstmt, Param_type param_type) {
+  SQLSMALLINT p_type = std::underlying_type<Param_type>::type(param_type);
+  SQLSMALLINT i = 1;
+
+  RETCODE rc = SQLBindParameter(hstmt,
+                                i++,
+                                p_type,
+                                SQL_C_SBIGINT,
+                                SQL_BIGINT,
+                                0,
+                                0,
+                                &bigint_signed_,
+                                sizeof(SQLBIGINT),
+                                0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_UBIGINT,
+                        SQL_BIGINT,
+                        0,
+                        0,
+                        &bigint_unsigned_,
+                        sizeof(SQLBIGINT),
+                        0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_TYPE_DATE,
+                        SQL_TYPE_DATE,
+                        9,
+                        0,
+                        &date_,
+                        sizeof(date_),
+                        nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  SQLSMALLINT precis = 3;
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_TYPE_TIMESTAMP,
+                        SQL_TYPE_TIMESTAMP,
+                        23,
+                        precis,
+                        &timestamp3_,
+                        sizeof(timestamp3_),
+                        nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  precis = 9;
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_TYPE_TIMESTAMP,
+                        SQL_TYPE_TIMESTAMP,
+                        23,
+                        precis,
+                        &timestamp9_,
+                        sizeof(timestamp9_),
+                        nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_TYPE_TIME,
+                        SQL_TYPE_TIME,
+                        9,
+                        0,
+                        &time_,
+                        sizeof(time_),
+                        nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc =
+      SQLBindParameter(hstmt, i++, p_type, SQL_C_CHAR, SQL_DOUBLE, 0, 0, &decimal_, 6, 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_CHAR,
+                        SQL_VARCHAR,
+                        0,
+                        0,
+                        &text_encoding_none_[0],
+                        text_encoding_none_.size(),
+                        0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_SSHORT,
+                        SQL_SMALLINT,
+                        0,
+                        0,
+                        &smallint_,
+                        sizeof(SQLSMALLINT),
+                        0);
+
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  rc = SQLBindParameter(
+      hstmt, i++, p_type, SQL_C_LONG, SQL_INTEGER, 0, 0, &integer_, sizeof(integer_), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(
+      hstmt, i++, p_type, SQL_C_FLOAT, SQL_REAL, 0, 0, &real_, sizeof(real_), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(
+      hstmt, i++, p_type, SQL_C_DOUBLE, SQL_DOUBLE, 0, 0, &double_, sizeof(double_), 0);
+
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+}
+
+void Table_types::bind_param_array(Local_Handle& hstmt, Param_type param_type) {
+  SQLSMALLINT p_type = std::underlying_type<Param_type>::type(param_type);
+  SQLSMALLINT i = 1;
+
+  RETCODE rc =
+      SQLSetStmtAttr(hstmt, SQL_ATTR_PARAM_BIND_TYPE, SQL_PARAM_BIND_BY_COLUMN, 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  SQLULEN array_size = block_label.size();
+
+  rc = SQLSetStmtAttr(hstmt, SQL_ATTR_PARAMSET_SIZE, (SQLPOINTER)array_size, 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_SBIGINT,
+                        SQL_BIGINT,
+                        0,
+                        0,
+                        &block_bigint_signed_,
+                        sizeof(SQLBIGINT),
+                        0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_UBIGINT,
+                        SQL_BIGINT,
+                        0,
+                        0,
+                        &block_bigint_unsigned_[0],
+                        sizeof(SQLBIGINT),
+                        0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_TYPE_DATE,
+                        SQL_TYPE_DATE,
+                        9,
+                        0,
+                        &block_date_,
+                        sizeof(block_date_[0]),
+                        nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  SQLSMALLINT precis = 3;
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_TYPE_TIMESTAMP,
+                        SQL_TYPE_TIMESTAMP,
+                        23,
+                        precis,
+                        &block_timestamp3_,
+                        sizeof(block_timestamp3_[0]),
+                        nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  precis = 9;
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_TYPE_TIMESTAMP,
+                        SQL_TYPE_TIMESTAMP,
+                        23,
+                        precis,
+                        &block_timestamp9_,
+                        sizeof(block_timestamp9_[0]),
+                        nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_TYPE_TIME,
+                        SQL_TYPE_TIME,
+                        9,
+                        0,
+                        &block_time_,
+                        sizeof(block_time_[0]),
+                        nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(
+      hstmt, i++, p_type, SQL_C_CHAR, SQL_DOUBLE, 0, 0, &block_decimal_[0], 6, 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_CHAR,
+                        SQL_VARCHAR,
+                        0,
+                        0,
+                        &block_label[0],
+                        block_label[0].size(),
+                        &return_label_indicators[0]);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_SSHORT,
+                        SQL_SMALLINT,
+                        0,
+                        0,
+                        &block_smallint_[0],
+                        sizeof(SQLSMALLINT),
+                        0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_LONG,
+                        SQL_INTEGER,
+                        0,
+                        0,
+                        &block_int_[0],
+                        sizeof(integer_),
+                        &return_int_indicators[0]);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_FLOAT,
+                        SQL_REAL,
+                        0,
+                        0,
+                        &block_real_[0],
+                        sizeof(real_),
+                        &return_int_indicators[0]);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindParameter(hstmt,
+                        i++,
+                        p_type,
+                        SQL_C_DOUBLE,
+                        SQL_DOUBLE,
+                        0,
+                        0,
+                        &block_double_[0],
+                        sizeof(double_),
+                        &return_int_indicators[0]);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+}
+
+void Table_types::bind_col(Local_Handle& hstmt) {
+  SQLSMALLINT i = 1;
+  RETCODE rc =
+      SQLBindCol(hstmt, i++, SQL_C_SBIGINT, &bigint_signed_, sizeof(SQLBIGINT), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_UBIGINT, &bigint_unsigned_, sizeof(SQLBIGINT), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_TYPE_DATE, &date_, sizeof(date_), nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(
+      hstmt, i++, SQL_C_TYPE_TIMESTAMP, &timestamp3_, sizeof(timestamp3_), nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_TYPE_TIME, &time_, sizeof(time_), nullptr);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_CHAR, &decimal_, 10, 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(
+      hstmt, i++, SQL_C_CHAR, &text_encoding_none_[0], text_encoding_none_.size(), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_SSHORT, &smallint_, sizeof(SQLSMALLINT), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_LONG, &integer_, sizeof(int), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_FLOAT, &real_, sizeof(SQLREAL), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLBindCol(hstmt, i++, SQL_C_DOUBLE, &double_, sizeof(SQLDOUBLE), 0);
+  TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+}
+
+void Table_types::load_data(int num_rows) {
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+  std::wstring dec(&decimal_[0], &decimal_[5]);
+  for (int lint = 0; lint < num_rows; ++lint) {
+    std::wstringstream ss;
+    ss << L"insert into table_types values (" << std::to_wstring(bigint_signed_) << L","
+       << std::to_wstring(bigint_unsigned_) << L",'" << temporal_converter(date_)
+       << L"','" << temporal_converter(timestamp3_) << L"','"
+       << temporal_converter(timestamp9_) << L"','" << temporal_converter(time_) << L"','"
+       << dec << L"','"
+       << std::wstring(text_encoding_none_.begin(), text_encoding_none_.end() - 1)
+       << L"'," << smallint_ << L"," << integer_ << L"," << real_ << L"," << double_
+       << L")";
+    RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ss.str().c_str()), SQL_NTS);
+    TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
+  }
+}
+bool Table_types::test_max_values() {
+  return true;
 }

@@ -4,6 +4,7 @@
 
 #include "Calcite/Calcite.h"
 #include "Catalog/Catalog.h"
+#include "Catalog/DdlCommandExecutor.h"
 #include "LeafAggregator.h"
 #include "Parser/ParserWrapper.h"
 #include "Parser/parser.h"
@@ -112,20 +113,6 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
 
     if (pw.isCalcitePathPermissable(false) ||
         (!pw.is_ddl && !pw.is_update_dml && !pw.isOtherExplain())) {
-      ExecutionOptions eo = {g_enable_columnar_output,
-                             true,
-                             false,
-                             allow_loop_joins,
-                             false,
-                             false,
-                             false,
-                             false,
-                             10000,
-                             false,
-                             false,
-                             g_gpu_mem_limit_percent,
-                             false,
-                             1000};
       const auto& cat = session_info_->getCatalog();
       auto calcite_mgr = cat.getCalciteMgr();
       const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
@@ -135,10 +122,40 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                                  false,
                                                  false,
                                                  true);
-      auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
-      const auto result = leaf_aggregator_->execute(
-          executor.get(), *session_info_, query_ra.plan_result, eo, pw.isUpdateDelete());
-      return result.rs;
+      if (pw.isCalciteDdl()) {
+        Parser::execute_calcite_ddl(query_ra.plan_result, session_info_);
+        leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
+      } else {
+        ExecutionOptions eo = {g_enable_columnar_output,
+                               true,
+                               false,
+                               allow_loop_joins,
+                               false,
+                               false,
+                               false,
+                               false,
+                               10000,
+                               false,
+                               false,
+                               g_gpu_mem_limit_percent,
+                               false,
+                               1000};
+
+        const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
+                                                   pg_shim(query_str),
+                                                   {},
+                                                   true,
+                                                   false,
+                                                   false,
+                                                   true);
+        auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
+        const auto result = leaf_aggregator_->execute(executor.get(),
+                                                      *session_info_,
+                                                      query_ra.plan_result,
+                                                      eo,
+                                                      pw.isUpdateDelete());
+        return result.rs;
+      }
     } else if (pw.is_update_dml) {
       SQLParser parser;
       std::list<std::unique_ptr<Parser::Stmt>> parse_trees;

@@ -268,6 +268,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       mapd_handler_->convert_explain(_return, *result.getDataPtr(), true);
       return;
     } else if (pw.isCalciteDdl()) {
+      if (pw.isDistributedDdl()) {
+        leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
+      }
       const auto query_ra =
           mapd_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)

@@ -728,13 +728,10 @@ void SymbolMark_Proc::buildPipelineDescriptors() {
   // feels very ad hoc. We should define a more explicit
   // API for this going forward.
 
-  if (!doStandardBlend()) {
-    pipeline_descriptor_->setBlendEquation(gfx::BlendEquation::kMax);
-  }
+  pipeline_descriptor_->setBlendEquation(doStandardBlend() ? gfx::BlendEquation::kAdd
+                                                           : gfx::BlendEquation::kMax);
 
-  if (!doAngle()) {
-    pipeline_descriptor_->setEnableProgramPointSize(true);
-  }
+  pipeline_descriptor_->setEnableProgramPointSize(!doAngle());
 }
 
 void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {

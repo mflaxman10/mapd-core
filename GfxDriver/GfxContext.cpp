@@ -1,6 +1,7 @@
 #include "GfxDriver/GfxContext.h"
 
 #include "GfxDriver/DriverInstance.h"
+#include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Logger/Logger.h"
@@ -63,9 +64,17 @@ GfxContext::GfxContext(DriverType primary_driver, LibraryUqPtr shader_library)
   CHECK(shader_mgr_);
 
   drivers_[primary_driver_index]->initShaderManager(*shader_mgr_);
+
+#if ENABLE_RENDERDOC
+  renderdoc::load();
+#endif
 }
 
 GfxContext::~GfxContext() {
+#if ENABLE_RENDERDOC
+  renderdoc::unload();
+#endif
+
   // Vulkan must always be destroyed first, otherwise egl segfaults due
   // to the call to eglReleaseThread
   // See [BE-4735]

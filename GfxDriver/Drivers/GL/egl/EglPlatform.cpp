@@ -8,6 +8,7 @@
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/egl/EglContext.h"
 #include "GfxDriver/Drivers/GL/egl/EglError.h"
+#include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/RenderError.h"
 #include "Shared/scope.h"
 
@@ -425,6 +426,11 @@ DeviceContextUqPtr EglPlatform::createDeviceContext(const BaseDriver& driver,
 
   RUNTIME_EX_ASSERT(egl_context,
                     "Failed to create EglContext for device " + to_string(*device_itr));
+
+#if ENABLE_RENDERDOC
+  renderdoc::set_gl_device(device_itr->context);
+#endif
+
   return egl_context;
 }
 

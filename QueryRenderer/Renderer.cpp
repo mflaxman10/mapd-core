@@ -1,5 +1,6 @@
 #include "QueryRenderer/Renderer.h"
 
+#include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/Resources/Texture2dArray.h"
@@ -14,6 +15,7 @@
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/VegaParser.h"
+#include "Shared/scope.h"
 
 #define USE_SSE_UNPREMULT 0
 #if USE_SSE_UNPREMULT
@@ -677,6 +679,10 @@ void unpremultiply_pixels(uint32_t width, uint32_t height, unsigned char* p) {
 }  // namespace
 
 PngData Renderer::renderToPng(QueryRendererContext& ctx, int compression_level) const {
+#if ENABLE_RENDERDOC
+  renderdoc::begin_frame_capture();
+  ScopeGuard end_capture = []() { renderdoc::end_frame_capture(); };
+#endif
   auto used_gpus = ctx.getUsedGpus();
   RENDER_LOG_SCOPE_P(used_gpus);
   render(ctx, used_gpus);

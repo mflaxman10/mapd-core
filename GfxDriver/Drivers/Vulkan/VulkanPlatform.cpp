@@ -8,6 +8,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+#include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/RenderError.h"
 #include "MapDRelease.h"
 
@@ -38,32 +39,7 @@
 // X, we need to allow-list drivers so the Vulkan loader ignores the mesa drivers.
 #define USE_VULKAN_ICD_ALLOWLIST 1
 
-#define LOAD_RENDERDOC_API 0
-#if LOAD_RENDERDOC_API
-#include "/home/steve/work/renderdoc_1.9/include/renderdoc.h"
-static std::string renderdoc_path("/home/steve/work/renderdoc_1.9/lib/librenderdoc.so");
-static void* rdoc_lib_handle = nullptr;
-static RENDERDOC_API_1_4_1* rdoc_api = nullptr;
-static RENDERDOC_DevicePointer rdoc_device_ptr = nullptr;
-#endif
-
 namespace gfx {
-
-void begin_renderdoc_vulkan_capture() {
-#if LOAD_RENDERDOC_API
-  CHECK(rdoc_api);
-  CHECK(rdoc_device_ptr);
-  rdoc_api->StartFrameCapture(rdoc_device_ptr, NULL);
-#endif
-}
-
-void end_renderdoc_vulkan_capture() {
-#if LOAD_RENDERDOC_API
-  CHECK(rdoc_api);
-  CHECK(rdoc_device_ptr);
-  rdoc_api->EndFrameCapture(rdoc_device_ptr, NULL);
-#endif
-}
 
 static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_REPORT_EXTENSION_NAME};
 #if USE_VALIDATION_LAYERS
@@ -118,15 +94,6 @@ VulkanPlatform::~VulkanPlatform() {
 }
 
 void VulkanPlatform::initLoader() {
-#if LOAD_RENDERDOC_API
-  rdoc_lib_handle = dlopen(renderdoc_path.c_str(), RTLD_NOW | RTLD_LOCAL);
-  CHECK(rdoc_lib_handle);
-  pRENDERDOC_GetAPI RENDERDOC_GetAPI =
-      (pRENDERDOC_GetAPI)dlsym(rdoc_lib_handle, "RENDERDOC_GetAPI");
-  int ret = RENDERDOC_GetAPI(eRENDERDOC_API_Version_1_4_1, (void**)&rdoc_api);
-  CHECK_EQ(ret, 1);
-#endif
-
   loader_.handle = dlopen("libvulkan.so.1", RTLD_LAZY | RTLD_LOCAL);
   if (loader_.handle == nullptr) {
     LOG(ERROR) << "Failed to load libvulkan.so.1";
@@ -169,12 +136,6 @@ void VulkanPlatform::initLoader() {
 }
 
 void VulkanPlatform::shutdownLoader() {
-#if LOAD_RENDERDOC_API
-  if (rdoc_lib_handle) {
-    dlclose(rdoc_lib_handle);
-    rdoc_lib_handle = nullptr;
-  }
-#endif
   if (loader_.handle != nullptr) {
     dlclose(loader_.handle);
     loader_.handle = nullptr;
@@ -407,8 +368,9 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
                                    VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME};
 
     device->createDevice(required_extensions, enable_features);
-#if LOAD_RENDERDOC_API
-    rdoc_device_ptr = RENDERDOC_DEVICEPOINTER_FROM_VKINSTANCE(vk_instance_);
+
+#if ENABLE_RENDERDOC
+    renderdoc::set_vulkan_device(vk_instance_);
 #endif
 
     return device;

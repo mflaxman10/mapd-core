@@ -1,6 +1,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLDriver.h"
 
 #include <array>
+#include <iostream>
 #include <sstream>
 
 #include <glbinding/Binding.h>
@@ -11,6 +12,7 @@
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
+#include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/TypeGLSL.h"
 #include "Shared/scope.h"
 
@@ -41,7 +43,19 @@ static const std::vector<ExtensionCapability> g_extension_capabilities{
 
 namespace {
 std::vector<std::string> getRequiredExtensions() {
+#if ENABLE_RENDERDOC
+  // RenderDoc does not support the 64-bit vertex attributes extension yet
+  // This will break hit-test renders
+  // Warn copiously
+  LOG(WARNING) << "RenderDoc enabled. 64-bit Vertex Attribute GL Extension "
+                  "disabled. Hit-Test Renders will fail.";
+  std::cerr << "RenderDoc enabled. 64-bit Vertex Attribute GL Extension disabled. "
+               "Hit-Test Renders will fail."
+            << std::endl;
+  return {};
+#else
   return {"GL_NV_vertex_attrib_integer_64bit"};
+#endif
 }
 }  // namespace
 

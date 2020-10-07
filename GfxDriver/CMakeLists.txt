@@ -65,6 +65,9 @@ list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/ShaderCache.cpp
   ShaderCompiler/Types.cpp)
 
+list(APPEND GFXDRIVER_SOURCES
+  RenderDoc/RenderDoc.cpp)
+
 set(GFXDRIVER_DEFS "" PARENT_SCOPE)
 set(GFXDRIVER_INCLUDE_DIRS "")
 set(GFXDRIVER_LIBS "")

@@ -555,7 +555,7 @@ std::vector<float> QueryFramebuffer::readDepthBuffer(uint32_t start_x,
                      start_y,
                      width_to_use,
                      height_to_use,
-                     PixelFormat::kDepth32F,
+                     PixelFormat::kDepth,
                      raw_pixels);
   }
 
@@ -776,7 +776,7 @@ gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
           resource_tracking_string,
           width,
           height,
-          PixelFormat::kDepth32F,
+          PixelFormat::kDepth,
           num_samples,
           ImageUsageBits::kDepthStencilAttachmentBit | extra_usage_bits);
     case FboAttachment::Depth_And_Stencil:
@@ -784,7 +784,7 @@ gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
           resource_tracking_string,
           width,
           height,
-          PixelFormat::kDepth32FStencil8,
+          PixelFormat::kDepthStencil,
           num_samples,
           ImageUsageBits::kDepthStencilAttachmentBit | extra_usage_bits);
     default:

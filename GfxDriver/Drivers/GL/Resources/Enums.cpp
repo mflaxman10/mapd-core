@@ -60,10 +60,10 @@ static constexpr std::array<GLPixelFormat, static_cast<size_t>(PixelFormat::kCOU
      {gl::GL_RGBA8,              gl::GL_RGBA,            gl::GL_UNSIGNED_BYTE},                     // 2 kRGBA8
      {gl::GL_R32UI,              gl::GL_RED_INTEGER,     gl::GL_UNSIGNED_INT},                      // 3 kR32UI
      {gl::GL_R32I,               gl::GL_RED_INTEGER,     gl::GL_INT},                               // 4 kR32I
-     {gl::GL_DEPTH_COMPONENT24,  gl::GL_DEPTH_COMPONENT, gl::GL_UNSIGNED_INT},                      // 5 kDepth24
-     {gl::GL_DEPTH_COMPONENT32F, gl::GL_DEPTH_COMPONENT, gl::GL_FLOAT},                             // 6 kDepth32F
-     {gl::GL_DEPTH24_STENCIL8,   gl::GL_DEPTH_STENCIL,   gl::GL_UNSIGNED_INT_24_8},                 // 7 kDepth24Stencil8
-     {gl::GL_DEPTH32F_STENCIL8,  gl::GL_DEPTH_STENCIL,   gl::GL_FLOAT_32_UNSIGNED_INT_24_8_REV}}};  // 8 kDepth32FStencil8
+     {gl::GL_DEPTH_COMPONENT24,  gl::GL_DEPTH_COMPONENT, gl::GL_UNSIGNED_INT},                      // 5 kDepth
+     {gl::GL_DEPTH_COMPONENT32F, gl::GL_DEPTH_COMPONENT, gl::GL_FLOAT},                             // 6 kDepthHighP
+     {gl::GL_DEPTH24_STENCIL8,   gl::GL_DEPTH_STENCIL,   gl::GL_UNSIGNED_INT_24_8},                 // 7 kDepthStencil
+     {gl::GL_DEPTH32F_STENCIL8,  gl::GL_DEPTH_STENCIL,   gl::GL_FLOAT_32_UNSIGNED_INT_24_8_REV}}};  // 8 kDepthStencilHighP
 // clang-format on
 
 static constexpr std::array<gl::GLenum, 2> glSamplerFilterModes{

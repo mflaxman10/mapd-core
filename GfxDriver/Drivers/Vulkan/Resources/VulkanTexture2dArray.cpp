@@ -60,7 +60,7 @@ void VulkanTexture2dArray::initResource() {
   image_info.extent.height = height_;
   image_info.extent.depth = 1;
   image_info.arrayLayers = depth_;
-  image_info.format = pixel_format_to_vk_format(pixel_format_);
+  image_info.format = vk_device.pixelFormatToVkFormat(pixel_format_);
   image_info.samples = (VkSampleCountFlagBits)(1 << num_samples_);
   image_info.flags = 0;
 
@@ -99,7 +99,7 @@ void VulkanTexture2dArray::initResource() {
   view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
   view_info.image = vk_image_;
   view_info.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-  view_info.format = pixel_format_to_vk_format(pixel_format_);
+  view_info.format = vk_device.pixelFormatToVkFormat(pixel_format_);
   view_info.subresourceRange.aspectMask =
       pixel_format_to_vk_image_aspect_flags(pixel_format_);
   view_info.subresourceRange.baseMipLevel = 0;

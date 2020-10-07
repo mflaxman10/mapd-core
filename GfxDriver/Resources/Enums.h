@@ -40,10 +40,10 @@ enum class PixelFormat : uint8_t {
   kRGBA8,
   kR32UI,
   kR32I,
-  kDepth24,
-  kDepth32F,
-  kDepth24Stencil8,
-  kDepth32FStencil8,
+  kDepth,
+  kDepthHighP,
+  kDepthStencil,
+  kDepthStencilHighP,
   kCOUNT
 };
 

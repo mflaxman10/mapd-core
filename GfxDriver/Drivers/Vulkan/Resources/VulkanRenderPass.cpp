@@ -32,6 +32,9 @@ VulkanRenderPass::VulkanRenderPass(
     ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors)
     : RenderPass(device_ctx), vk_render_pass_{VK_NULL_HANDLE}, num_subpasses_{0} {
+  const VulkanDeviceContext& vk_device =
+      static_cast<const VulkanDeviceContext&>(device_ctx);
+
   // attachment descs for renderpass createinfo
   std::vector<VkAttachmentDescription> vk_attachment_descs;
   // attachment refs for subpasses
@@ -60,7 +63,7 @@ VulkanRenderPass::VulkanRenderPass(
     auto attachment_index = layout.getIndex(item.bind_point);
     VkAttachmentDescription vk_desc = {};
     vk_desc.flags = 0;  // optional - alias bit
-    vk_desc.format = pixel_format_to_vk_format(item.format);
+    vk_desc.format = vk_device.pixelFormatToVkFormat(item.format);
     vk_desc.samples = num_samples_to_vk_sample_flag_bits(item.num_samples);
     vk_desc.loadOp = load_op;
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
@@ -217,8 +220,6 @@ VulkanRenderPass::VulkanRenderPass(
   render_pass_ci.dependencyCount = static_cast<uint32_t>(dependencies.size());
   render_pass_ci.pDependencies = dependencies.data();
 
-  const VulkanDeviceContext& vk_device =
-      static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto result = vkCreateRenderPass(
       vk_device.getHandle(), &render_pass_ci, nullptr, &vk_render_pass_);
   CHECK_VKRESULT(result, "Failed to create VkRenderPass");

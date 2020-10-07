@@ -4,33 +4,6 @@
 
 namespace gfx {
 
-VkFormat pixel_format_to_vk_format(PixelFormat pixel_format) {
-  switch (pixel_format) {
-    case PixelFormat::kR8:
-      return VK_FORMAT_R8_UNORM;
-    case PixelFormat::kRG8:
-      return VK_FORMAT_R8G8_UNORM;
-    case PixelFormat::kRGBA8:
-      return VK_FORMAT_R8G8B8A8_UNORM;
-    case PixelFormat::kR32UI:
-      return VK_FORMAT_R32_UINT;
-    case PixelFormat::kR32I:
-      return VK_FORMAT_R32_SINT;
-    case PixelFormat::kDepth24:
-      return VK_FORMAT_X8_D24_UNORM_PACK32;
-    case PixelFormat::kDepth32F:
-      return VK_FORMAT_D32_SFLOAT;
-    case PixelFormat::kDepth24Stencil8:
-      return VK_FORMAT_D24_UNORM_S8_UINT;
-    case PixelFormat::kDepth32FStencil8:
-      return VK_FORMAT_D32_SFLOAT_S8_UINT;
-    case PixelFormat::kCOUNT:
-      CHECK(false);
-  }
-  UNREACHABLE();
-  return VK_FORMAT_UNDEFINED;
-}
-
 VkClearValue pixel_format_to_vk_clear_value(PixelFormat pixel_format) {
   VkClearValue rtn;
   switch (pixel_format) {
@@ -41,10 +14,10 @@ VkClearValue pixel_format_to_vk_clear_value(PixelFormat pixel_format) {
     case PixelFormat::kR32I:
       rtn.color = {{0, 0, 0, 0}};
       return rtn;
-    case PixelFormat::kDepth24:
-    case PixelFormat::kDepth32F:
-    case PixelFormat::kDepth24Stencil8:
-    case PixelFormat::kDepth32FStencil8:
+    case PixelFormat::kDepth:
+    case PixelFormat::kDepthHighP:
+    case PixelFormat::kDepthStencil:
+    case PixelFormat::kDepthStencilHighP:
       rtn.depthStencil = {1.0f, 0};
       return rtn;
     case PixelFormat::kCOUNT:
@@ -62,11 +35,11 @@ VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_forma
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
       return VK_IMAGE_ASPECT_COLOR_BIT;
-    case PixelFormat::kDepth24:
-    case PixelFormat::kDepth32F:
+    case PixelFormat::kDepth:
+    case PixelFormat::kDepthHighP:
       return VK_IMAGE_ASPECT_DEPTH_BIT;
-    case PixelFormat::kDepth24Stencil8:
-    case PixelFormat::kDepth32FStencil8:
+    case PixelFormat::kDepthStencil:
+    case PixelFormat::kDepthStencilHighP:
       return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
     case PixelFormat::kCOUNT:
       CHECK(false);

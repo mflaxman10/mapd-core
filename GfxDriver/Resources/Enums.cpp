@@ -55,14 +55,14 @@ std::string to_string(const PixelFormat value) {
       return "R32UI";
     case PixelFormat::kR32I:
       return "R32I";
-    case PixelFormat::kDepth24:
-      return "Depth24";
-    case PixelFormat::kDepth32F:
-      return "Depth32F";
-    case PixelFormat::kDepth24Stencil8:
-      return "Depth24Stencil8";
-    case PixelFormat::kDepth32FStencil8:
-      return "Depth32FStencil8";
+    case PixelFormat::kDepth:
+      return "Depth";
+    case PixelFormat::kDepthHighP:
+      return "Depth (High)";
+    case PixelFormat::kDepthStencil:
+      return "Depth/Stencil";
+    case PixelFormat::kDepthStencilHighP:
+      return "Depth/Stencil (High)";
     case PixelFormat::kCOUNT:
       CHECK(false);
   }
@@ -360,10 +360,10 @@ uint32_t pixelFormatDataSize(const PixelFormat value) {
       return 4;
     case PixelFormat::kR32I:
       return 4;
-    case PixelFormat::kDepth24:
-    case PixelFormat::kDepth32F:
-    case PixelFormat::kDepth24Stencil8:
-    case PixelFormat::kDepth32FStencil8:
+    case PixelFormat::kDepth:
+    case PixelFormat::kDepthHighP:
+    case PixelFormat::kDepthStencil:
+    case PixelFormat::kDepthStencilHighP:
       CHECK(false);  // we should never ask for the size for these
     case PixelFormat::kCOUNT:
       CHECK(false);
@@ -379,10 +379,10 @@ bool is_color_pixel_format(const PixelFormat value) {
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
       return true;
-    case PixelFormat::kDepth24:
-    case PixelFormat::kDepth32F:
-    case PixelFormat::kDepth24Stencil8:
-    case PixelFormat::kDepth32FStencil8:
+    case PixelFormat::kDepth:
+    case PixelFormat::kDepthHighP:
+    case PixelFormat::kDepthStencil:
+    case PixelFormat::kDepthStencilHighP:
       return false;
     case PixelFormat::kCOUNT:
       CHECK(false);
@@ -398,10 +398,10 @@ bool is_blendable_pixel_format(PixelFormat pixel_format) {
       return true;
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
-    case PixelFormat::kDepth24:
-    case PixelFormat::kDepth32F:
-    case PixelFormat::kDepth24Stencil8:
-    case PixelFormat::kDepth32FStencil8:
+    case PixelFormat::kDepth:
+    case PixelFormat::kDepthHighP:
+    case PixelFormat::kDepthStencil:
+    case PixelFormat::kDepthStencilHighP:
       return false;
     case PixelFormat::kCOUNT:
       CHECK(false);

@@ -386,10 +386,10 @@ ImageUsageBits pixel_format_to_image_usage_bits(PixelFormat format) {
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
       return ImageUsageBits::kColorAttachmentBit;
-    case PixelFormat::kDepth24:
-    case PixelFormat::kDepth32F:
-    case PixelFormat::kDepth24Stencil8:
-    case PixelFormat::kDepth32FStencil8:
+    case PixelFormat::kDepth:
+    case PixelFormat::kDepthHighP:
+    case PixelFormat::kDepthStencil:
+    case PixelFormat::kDepthStencilHighP:
       return ImageUsageBits::kDepthStencilAttachmentBit;
     case PixelFormat::kCOUNT:
       CHECK(false);
@@ -407,10 +407,10 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
                      PixelFormat::kRGBA8,
                      PixelFormat::kR32UI,
                      PixelFormat::kR32I,
-                     PixelFormat::kDepth24,
-                     PixelFormat::kDepth32F,
-                     PixelFormat::kDepth24Stencil8,
-                     PixelFormat::kDepth32FStencil8}};
+                     PixelFormat::kDepth,
+                     PixelFormat::kDepthHighP,
+                     PixelFormat::kDepthStencil,
+                     PixelFormat::kDepthStencilHighP}};
   constexpr uint32_t width = 512;
   constexpr uint32_t height = 386;  // test non-power of 2
   for (auto& device : this->device_contexts_) {
@@ -418,12 +418,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
     for (auto const& pixel_format : pixel_formats) {
-      // some APIs don't support some formats
-      if (!device->isPixelFormatSupported(pixel_format)) {
-        LOG(WARNING) << "Skipping unsupported PixelFormat::k" << to_string(pixel_format);
-        continue;
-      }
-
       auto usage_bits = pixel_format_to_image_usage_bits(pixel_format);
 
       // Texture2d
@@ -836,7 +830,7 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
         resource_mgr.createTexture2d("Test",
                                      tex_size,
                                      tex_size,
-                                     PixelFormat::kDepth32F,
+                                     PixelFormat::kDepth,
                                      samples,
                                      ImageUsageBits::kDepthStencilAttachmentBit);
 

@@ -58,7 +58,7 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
   image_info.extent.height = height_;
   image_info.extent.depth = 1;
   image_info.arrayLayers = 1;
-  image_info.format = pixel_format_to_vk_format(pixel_format_);
+  image_info.format = vk_device.pixelFormatToVkFormat(pixel_format_);
   image_info.samples = num_samples_to_vk_sample_flag_bits(num_samples_);
   image_info.flags = 0;
 
@@ -97,7 +97,7 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
   view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
   view_info.image = vk_image_;
   view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
-  view_info.format = pixel_format_to_vk_format(pixel_format_);
+  view_info.format = vk_device.pixelFormatToVkFormat(pixel_format_);
   view_info.subresourceRange.aspectMask =
       pixel_format_to_vk_image_aspect_flags(pixel_format_);
   view_info.subresourceRange.baseMipLevel = 0;

@@ -29,7 +29,6 @@ class VulkanDeviceContext : public DeviceContext {
   const omnisci::UUID& getGpuUUID() const final { return physical_device_.getUUID(); }
   DeviceVendor getVendor() const final { return physical_device_.getVendor(); }
   const DeviceLimits& getLimits() const final { return limits_; }
-  const bool isPixelFormatSupported(PixelFormat pixel_format) const final;
 
   void clearAttachmentsToZero() const final {}
   void clearDepthAttachmentToZero() const final {}
@@ -72,14 +71,7 @@ class VulkanDeviceContext : public DeviceContext {
 
   // Utility functions
 
-  // Given a list of canditate image formats, tiling modes, and features
-  // return the format supported on this device. Candidates should be ordered by
-  // preference.
-  // e.g. {VK_FORMAT_D32_SFLOAT_S8_UINT, VK_FORMAT_D24_UNORM_S8_UINT}
-  VkFormat findSupportedFormat(const std::vector<VkFormat>& candidates,
-                               VkImageTiling tiling,
-                               VkFormatFeatureFlags features);
-  bool isSupportedFormat(VkFormat format);
+  VkFormat pixelFormatToVkFormat(PixelFormat pixel_format) const;
 
  protected:
   // DeviceContext methods to support GL context switching
@@ -102,6 +94,9 @@ class VulkanDeviceContext : public DeviceContext {
   std::unique_ptr<VulkanQueue> graphics_queue_;
   std::unique_ptr<VulkanQueue> compute_queue_;
   std::unique_ptr<VulkanQueue> transfer_queue_;
+
+  std::array<VkFormat, static_cast<uint32_t>(PixelFormat::kCOUNT)>
+      pixel_format_to_vk_format_cache_;
 };
 
 }  // namespace gfx

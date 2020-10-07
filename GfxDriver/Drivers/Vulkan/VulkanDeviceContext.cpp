@@ -18,6 +18,40 @@ VulkanDeviceContext::~VulkanDeviceContext() {
   destroyDevice();
 }
 
+namespace {
+
+std::vector<VkFormat> pixel_format_to_preferred_vk_formats(PixelFormat pixel_format) {
+  // in descending order of preference, if multiple
+  switch (pixel_format) {
+    case PixelFormat::kR8:
+      return {VK_FORMAT_R8_UNORM};
+    case PixelFormat::kRG8:
+      return {VK_FORMAT_R8G8_UNORM};
+    case PixelFormat::kRGBA8:
+      return {VK_FORMAT_R8G8B8A8_UNORM};
+    case PixelFormat::kR32UI:
+      return {VK_FORMAT_R32_UINT};
+    case PixelFormat::kR32I:
+      return {VK_FORMAT_R32_SINT};
+    case PixelFormat::kDepth:
+      return {VK_FORMAT_D24_UNORM_S8_UINT,
+              VK_FORMAT_X8_D24_UNORM_PACK32,
+              VK_FORMAT_D32_SFLOAT};
+    case PixelFormat::kDepthHighP:
+      return {VK_FORMAT_D32_SFLOAT};
+    case PixelFormat::kDepthStencil:
+      return {VK_FORMAT_D24_UNORM_S8_UINT, VK_FORMAT_D32_SFLOAT_S8_UINT};
+    case PixelFormat::kDepthStencilHighP:
+      return {VK_FORMAT_D32_SFLOAT_S8_UINT};
+    case PixelFormat::kCOUNT:
+      CHECK(false);
+  }
+  UNREACHABLE();
+  return {};
+}
+
+}  // namespace
+
 void VulkanDeviceContext::createDevice(
     const CStrVector& required_extensions,
     const VkPhysicalDeviceFeatures& required_features) {
@@ -86,6 +120,29 @@ void VulkanDeviceContext::createDevice(
   limits_.uniform_buffer_alignment = vk_limits.minUniformBufferOffsetAlignment;
   limits_.max_shader_storage_buffer_size = vk_limits.maxStorageBufferRange;
   limits_.shader_storage_buffer_alignment = vk_limits.minStorageBufferOffsetAlignment;
+
+  // populate pixel format to vk format cache
+  // we only create textures with TILING_OPTIMAL so only need to check those features
+  for (uint32_t i = 0; i < static_cast<uint32_t>(PixelFormat::kCOUNT); i++) {
+    auto const pixel_format = static_cast<PixelFormat>(i);
+    auto const preferred_formats = pixel_format_to_preferred_vk_formats(pixel_format);
+    bool found_suitable_format = false;
+    for (auto const& format : preferred_formats) {
+      auto const props = physical_device_.getFormatProperties(format);
+      auto const min_required_feature =
+          is_color_pixel_format(pixel_format)
+              ? VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT
+              : VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT;
+      if (props.optimalTilingFeatures & min_required_feature) {
+        pixel_format_to_vk_format_cache_[i] = format;
+        found_suitable_format = true;
+        break;
+      }
+    }
+    CHECK(found_suitable_format)
+        << "Failed to find suitable VkFormat for PixelFormat '" << to_string(pixel_format)
+        << "' on device " << getGpuUUID();
+  }
 }
 
 void VulkanDeviceContext::destroyDevice() {
@@ -113,29 +170,8 @@ const VkPhysicalDevice VulkanDeviceContext::getPhysicalDeviceHandle() const {
   return physical_device_.getHandle();
 }
 
-VkFormat VulkanDeviceContext::findSupportedFormat(const std::vector<VkFormat>& candidates,
-                                                  VkImageTiling tiling,
-                                                  VkFormatFeatureFlags features) {
-  // TODO: check props.bufferFeatures
-  for (VkFormat format : candidates) {
-    VkFormatProperties props = physical_device_.getFormatProperties(format);
-
-    if (tiling == VK_IMAGE_TILING_LINEAR &&
-        (props.linearTilingFeatures & features) == features) {
-      return format;
-    } else if (tiling == VK_IMAGE_TILING_OPTIMAL &&
-               (props.optimalTilingFeatures & features) == features) {
-      return format;
-    }
-  }
-
-  THROW_RUNTIME_EX("Failed to find suitable image format.");
-}
-
-const bool VulkanDeviceContext::isPixelFormatSupported(PixelFormat pixel_format) const {
-  VkFormat vk_format = pixel_format_to_vk_format(pixel_format);
-  VkFormatProperties props = physical_device_.getFormatProperties(vk_format);
-  return props.linearTilingFeatures != 0;
+VkFormat VulkanDeviceContext::pixelFormatToVkFormat(PixelFormat pixel_format) const {
+  return pixel_format_to_vk_format_cache_[static_cast<uint32_t>(pixel_format)];
 }
 
 void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr) {

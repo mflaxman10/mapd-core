@@ -66,9 +66,6 @@ class DeviceContext : boost::noncopyable {
   // Device Limits
   virtual const DeviceLimits& getLimits() const = 0;
 
-  // Formats
-  virtual const bool isPixelFormatSupported(PixelFormat pixel_format) const = 0;
-
   // Clear attachments
   virtual void clearAttachmentsToZero() const = 0;
   virtual void clearDepthAttachmentToZero() const = 0;

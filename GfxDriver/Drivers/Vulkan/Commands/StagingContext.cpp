@@ -189,7 +189,7 @@ void StagingContext::getPixels(VkImage src_image,
   image_info.extent.height = height;
   image_info.extent.depth = 1;
   image_info.arrayLayers = layer_count;
-  image_info.format = pixel_format_to_vk_format(pixel_format);
+  image_info.format = device_context_.pixelFormatToVkFormat(pixel_format);
   image_info.samples = VK_SAMPLE_COUNT_1_BIT;
   image_info.flags = 0;
   image_info.mipLevels = 1;

@@ -138,20 +138,18 @@ InteropMappedBufferDescriptor CudaVulkanInteropMapper::mapImpl() {
 void CudaVulkanInteropMapper::unmapImpl() noexcept {
   CHECK(cuda_resource_ctx_ != nullptr);
 
-  // validate active context.
-  // NOTE: it appears that an active context is no necessary for the below
-  // cuDestroyExternalMemory or cuMemFree (in the mapped_device_ptr_ deleter), but it's
-  // good practice to have the same context active for both map/unmap.
-  CudaContextUtils::validateActiveCudaContext(getDeviceContext(), cuda_resource_ctx_);
+  CudaContextGuard cuda_context_guard(cuda_resource_ctx_, getDeviceContext());
+  if (cuda_context_guard.isCudaValid()) {
+    // unmap buffer object
+    // NOTE: An "unmap" cuda method does not exist that pairs with
+    // `cuExternalMemoryGetMappedBuffer`. It appears that just destroying the external
+    // memory and releasing the device ptr are sufficient.
+    CHECK(mapped_device_ptr_);
+    CHECK(cuda_external_memory_);
 
-  // unmap buffer object
-  // NOTE: An "unmap" cuda method does not exist that pairs with
-  // `cuExternalMemoryGetMappedBuffer`. It appears that just destroying the external
-  // memory and releasing the device ptr are sufficient.
-  CHECK(mapped_device_ptr_);
-  CHECK(cuda_external_memory_);
-
-  CHECK_RENDER_CUDA_ERRORS(cuDestroyExternalMemory(cuda_external_memory_), getDeviceId());
+    CHECK_RENDER_CUDA_ERRORS(cuDestroyExternalMemory(cuda_external_memory_),
+                             getDeviceId());
+  }
   cuda_external_memory_ = nullptr;
   cuda_resource_ctx_ = nullptr;
   mapped_device_ptr_ = nullptr;

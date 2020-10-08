@@ -32,23 +32,9 @@ CudaGLInteropMapper::CudaGLInteropMapper(BufferWrapper& source_buffer)
 
 CudaGLInteropMapper::~CudaGLInteropMapper() {
   if (cuda_gfx_resource_) {
-    auto device_id = getDeviceId();
-    CUcontext current_cuda_context;
-    CUresult result = cuCtxGetCurrent(&current_cuda_context);
-
-    if (result != CUDA_ERROR_DEINITIALIZED && result != CUDA_ERROR_NOT_INITIALIZED) {
-      // verify that cuda's not being shut down.
-      // This destructor may have been triggered
-      // by a program exit, therefore cuda could
-      // be in shutdown mode before we get here.
-
-      CHECK_RENDER_CUDA_ERRORS(result, device_id);
-      CHECK(cuda_resource_ctx_);
-      CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_resource_ctx_), device_id);
-      ScopeGuard reset_cuda_context = [&current_cuda_context, device_id] {
-        CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(current_cuda_context), device_id);
-      };
-
+    CHECK(cuda_resource_ctx_);
+    CudaContextGuard cuda_context_guard(cuda_resource_ctx_, getDeviceContext());
+    if (cuda_context_guard.isCudaValid()) {
       // make sure the resource is unmapped and unregistered
       if (isMapped()) {
         unmapImpl();
@@ -68,7 +54,7 @@ void CudaGLInteropMapper::initCudaGraphicsResource() {
     auto resource_handle = static_cast<GLuint>(source_buffer_.getResourceHandle());
     CHECK_NE(resource_handle, GLuint(0));
 
-    CUgraphicsResource internal_cuda_gfx_resource;
+    CUgraphicsResource internal_cuda_gfx_resource{nullptr};
     CUresult result = cuGraphicsGLRegisterBuffer(
         &internal_cuda_gfx_resource, resource_handle, CU_GRAPHICS_REGISTER_FLAGS_NONE);
 
@@ -175,14 +161,17 @@ InteropMappedBufferDescriptor CudaGLInteropMapper::mapImpl() {
 void CudaGLInteropMapper::unmapImpl() noexcept {
   // unmap buffer object
   CHECK(isMapped());
-  CHECK(cuda_gfx_resource_);
-  CudaContextUtils::validateActiveCudaContext(getDeviceContext(), cuda_resource_ctx_);
+  CHECK(cuda_gfx_resource_ != nullptr);
+  CHECK(cuda_resource_ctx_ != nullptr);
 
-  CHECK_RENDER_CUDA_ERRORS(
-      cuGraphicsUnmapResources(1, (CUgraphicsResource*)&cuda_gfx_resource_, 0),
-      getDeviceId());
-  CHECK_RENDER_CUDA_ERRORS(cuGraphicsUnregisterResource(cuda_gfx_resource_),
-                           getDeviceId());
+  CudaContextGuard cuda_context_guard(cuda_resource_ctx_, getDeviceContext());
+  if (cuda_context_guard.isCudaValid()) {
+    CHECK_RENDER_CUDA_ERRORS(
+        cuGraphicsUnmapResources(1, (CUgraphicsResource*)&cuda_gfx_resource_, 0),
+        getDeviceId());
+    CHECK_RENDER_CUDA_ERRORS(cuGraphicsUnregisterResource(cuda_gfx_resource_),
+                             getDeviceId());
+  }
 
   cuda_gfx_resource_ = nullptr;
   cuda_resource_ctx_ = nullptr;

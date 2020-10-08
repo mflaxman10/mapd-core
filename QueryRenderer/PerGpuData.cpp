@@ -228,7 +228,9 @@ void RootPerGpuData::clearResources() {
   }
 
   for (auto& render_pass : common_render_passes_) {
-    resource_mgr.destroyRenderPass(std::move(render_pass));
+    if (render_pass) {
+      resource_mgr.destroyRenderPass(std::move(render_pass));
+    }
   }
 }
 

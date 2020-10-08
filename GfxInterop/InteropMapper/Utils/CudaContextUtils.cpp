@@ -7,6 +7,29 @@
 
 namespace gfx {
 
+CudaContextGuard::CudaContextGuard(CUcontext cuda_context_to_make_active,
+                                   const DeviceContext& paired_device_context)
+    : paired_device_context_(paired_device_context), is_cuda_valid_(false) {
+  auto result = cuCtxPushCurrent(cuda_context_to_make_active);
+  if (result != CUDA_ERROR_DEINITIALIZED && result != CUDA_ERROR_NOT_INITIALIZED) {
+    // verify that cuda's not being shut down. It's possible this context guard is created
+    // during program shutdown of somekind, and therefore cuda could already be in
+    // shutdown mode, tho this fail-safe check may not be necessary anymore with better
+    // shutdown order control introduced in late 2019/early 2020.
+    CHECK_RENDER_CUDA_ERRORS(result, paired_device_context_.getGpuId());
+    is_cuda_valid_ = true;
+  }
+}
+
+CudaContextGuard::~CudaContextGuard() {
+  if (is_cuda_valid_) {
+    auto result = cuCtxPopCurrent(nullptr);
+    if (result != CUDA_ERROR_DEINITIALIZED && result != CUDA_ERROR_NOT_INITIALIZED) {
+      CHECK_RENDER_CUDA_ERRORS(result, paired_device_context_.getGpuId());
+    }
+  }
+}
+
 CUcontext CudaContextUtils::validateActiveCudaContext(
     const DeviceContext& expected_device_ctx) {
   CUcontext cuda_context;

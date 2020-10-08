@@ -26,8 +26,7 @@ std::string nvidia_driver_version_to_string(uint32_t version) {
   return stream.str();
 }
 
-std::string vk_driver_id_to_string(VkDriverIdKHR id) {
-#if VK_HEADER_VERSION >= 148
+std::string vk_driver_id_to_string(VkDriverId id) {
   using e = VkDriverId;
   switch (id) {
     case e::VK_DRIVER_ID_AMD_PROPRIETARY:
@@ -59,39 +58,8 @@ std::string vk_driver_id_to_string(VkDriverIdKHR id) {
     case e::VK_DRIVER_ID_MOLTENVK:
       return "MoltenVk";
     default:
-      return {"Unknown"};
+      return "Unknown";
   }
-#else
-  using e = VkDriverIdKHR;
-  switch (id) {
-    case e::VK_DRIVER_ID_AMD_PROPRIETARY_KHR:
-      return "AMD Proprietary";
-    case e::VK_DRIVER_ID_AMD_OPEN_SOURCE_KHR:
-      return "AMD Open Source";
-    case e::VK_DRIVER_ID_MESA_RADV_KHR:
-      return "Mesa RadV";
-    case e::VK_DRIVER_ID_NVIDIA_PROPRIETARY_KHR:
-      return "Nvidia Proprietary";
-    case e::VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS_KHR:
-      return "Intel Proprietary Windows";
-    case e::VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA_KHR:
-      return "Intel Open Source Mesa";
-    case e::VK_DRIVER_ID_IMAGINATION_PROPRIETARY_KHR:
-      return "Imagination Proprietary";
-    case e::VK_DRIVER_ID_QUALCOMM_PROPRIETARY_KHR:
-      return "Qualcomm Proprietary";
-    case e::VK_DRIVER_ID_ARM_PROPRIETARY_KHR:
-      return "Arm Proprietary";
-    case e::VK_DRIVER_ID_GOOGLE_SWIFTSHADER_KHR:
-      return "Google Swiftshader";
-    case e::VK_DRIVER_ID_GGP_PROPRIETARY_KHR:
-      return "GGP Proprietary";
-    case e::VK_DRIVER_ID_BROADCOM_PROPRIETARY_KHR:
-      return "Broadcomm Proprietary";
-    default:
-      return {"Unknown"};
-  }
-#endif
   UNREACHABLE();
   return {};
 }

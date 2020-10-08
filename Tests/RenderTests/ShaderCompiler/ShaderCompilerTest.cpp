@@ -180,15 +180,9 @@ using CompileToOpenGLSpirv =
 
 TEST_P(CompileToOpenGLSpirv, FromFile) {
   auto const& info = GetParam();
-  loadBuilderFileCompileAndCheck(
-      tests_path + info.sub_path + "/Inputs/",
-// @TODO(se) REMOVE AFTER VERSION TRANSITION
-#if SPV_VERSION < 0x10500
-      tests_path + info.sub_path + "/Results/REMOVE_AFTER_VERSION_TRANSITION/OpenGL/",
-#else
-      tests_path + info.sub_path + "/Results/OpenGL/",
-#endif
-      info.filename);
+  loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
+                                 tests_path + info.sub_path + "/Results/OpenGL/",
+                                 info.filename);
 }
 
 using CompileToVulkanSpirv =
@@ -196,15 +190,9 @@ using CompileToVulkanSpirv =
 
 TEST_P(CompileToVulkanSpirv, FromFile) {
   auto const& info = GetParam();
-  loadBuilderFileCompileAndCheck(
-      tests_path + info.sub_path + "/Inputs/",
-// @TODO(se) REMOVE AFTER VERSION TRANSITION
-#if SPV_VERSION < 0x10500
-      tests_path + info.sub_path + "/Results/REMOVE_AFTER_VERSION_TRANSITION/Vulkan/",
-#else
-      tests_path + info.sub_path + "/Results/Vulkan/",
-#endif
-      info.filename);
+  loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
+                                 tests_path + info.sub_path + "/Results/Vulkan/",
+                                 info.filename);
 }
 
 /**

@@ -11,7 +11,7 @@ namespace gfx {
  **/
 
 std::string vulkan_version_to_string(uint32_t version);
-std::string vk_driver_id_to_string(VkDriverIdKHR id);
+std::string vk_driver_id_to_string(VkDriverId id);
 
 using NvidiaDriverVersion = std::tuple<uint16_t, uint8_t, uint8_t>;
 NvidiaDriverVersion unpack_nvidia_driver_version(uint32_t packed_version);

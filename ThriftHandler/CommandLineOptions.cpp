@@ -934,6 +934,7 @@ std::vector<LeafHostInfo> only_string_leaves(
 
 }  // namespace
 
+#ifdef HAVE_DISTRIBUTED_5_0
 // TODO Refactor MapDProgramOtions and dependents to the extend possible
 // Added to workaround the mess in the CommandLineOptions
 // so that the old code still works and keeps working
@@ -988,6 +989,7 @@ void CommandLineOptions::overrideFrom(const Distributed::ClusterOptions& options
   g_cluster = true;  // Old code has if statements for it
   string_leaves = only_string_leaves(hosts);
 }
+#endif
 
 namespace {
 

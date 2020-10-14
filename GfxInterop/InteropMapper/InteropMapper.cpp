@@ -4,15 +4,27 @@
 
 namespace gfx {
 
-InteropMapper::InteropMapper(BufferWrapper& source_buffer)
-    : source_buffer_(source_buffer), is_mapped_(false) {}
+InteropMapper::InteropMapper(resource_ptr<BufferWrapper>&& source_buffer)
+    : source_buffer_(std::move(source_buffer)), is_mapped_(false) {}
 
 DeviceId InteropMapper::getDeviceId() const {
-  return source_buffer_.getDeviceContext().getGpuId();
+  return getSourceBuffer().getDeviceContext().getGpuId();
 }
 
 const DeviceContext& InteropMapper::getDeviceContext() const {
-  return source_buffer_.getDeviceContext();
+  return getSourceBuffer().getDeviceContext();
+}
+
+BufferWrapper& InteropMapper::getSourceBuffer() {
+  // doing this const-cast trick in case the const version of getSourceBuffer is
+  // overridden.
+  return const_cast<BufferWrapper&>(
+      static_cast<const InteropMapper&>(*this).getSourceBuffer());
+}
+
+const BufferWrapper& InteropMapper::getSourceBuffer() const {
+  CHECK(source_buffer_);
+  return *source_buffer_;
 }
 
 InteropMappedBufferDescriptor InteropMapper::map() {

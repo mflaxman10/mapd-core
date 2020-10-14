@@ -1,6 +1,3 @@
-#ifdef HAVE_CUDA
-#ifdef HAVE_VULKAN
-
 #include "GfxInterop/InteropMapper/Drivers/Vulkan/CudaVulkanInteropMapper.h"
 
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
@@ -67,8 +64,9 @@ CudaVulkanInteropMapper::makeCudaDeviceUniquePtr() {
   return CudaDeviceUniquePtr(new CUdeviceptr(0));
 }
 
-CudaVulkanInteropMapper::CudaVulkanInteropMapper(BufferWrapper& source_buffer)
-    : InteropMapper(source_buffer)
+CudaVulkanInteropMapper::CudaVulkanInteropMapper(
+    resource_ptr<BufferWrapper>&& source_buffer)
+    : InteropMapper(std::move(source_buffer))
     , cuda_resource_ctx_{nullptr}
     , cuda_external_memory_{nullptr}
     , cuda_external_mem_handle_desc_{}
@@ -84,8 +82,9 @@ void CudaVulkanInteropMapper::importVulkanExternalMemory() {
     auto active_cuda_context = CudaContextUtils::validateActiveCudaContext(device_ctx);
     CHECK(active_cuda_context != nullptr);
 
+    auto& source_buffer = getSourceBuffer();
     auto& vulkan_base_buffer =
-        static_cast<VulkanBaseBuffer&>(getUnderlyingBuffer(source_buffer_));
+        static_cast<VulkanBaseBuffer&>(getUnderlyingBuffer(source_buffer));
 
     // TODO(croot): the VkExportMemoryAllocateInfo struct built by VulkanMemoryMgr.cpp
     // only initializes the handleTypes property to
@@ -156,6 +155,3 @@ void CudaVulkanInteropMapper::unmapImpl() noexcept {
 }
 
 }  // namespace gfx
-
-#endif  // HAVE_VULKAN
-#endif  // HAVE_CUDA

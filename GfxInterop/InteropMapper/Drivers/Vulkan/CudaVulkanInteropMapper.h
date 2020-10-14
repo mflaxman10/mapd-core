@@ -1,8 +1,5 @@
 #pragma once
 
-#ifdef HAVE_CUDA
-#ifdef HAVE_VULKAN
-
 #include <cuda.h>
 
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBufferInternalsAccessor.h"
@@ -13,7 +10,7 @@ namespace gfx {
 class CudaVulkanInteropMapper : public InteropMapper,
                                 public VulkanBaseBufferInternalsAccessor {
  public:
-  explicit CudaVulkanInteropMapper(BufferWrapper& source_buffer);
+  explicit CudaVulkanInteropMapper(resource_ptr<BufferWrapper>&& source_buffer);
   CudaVulkanInteropMapper() = delete;
   ~CudaVulkanInteropMapper() override;
 
@@ -42,6 +39,3 @@ class CudaVulkanInteropMapper : public InteropMapper,
 };
 
 }  // namespace gfx
-
-#endif  // HAVE_VULKAN
-#endif  // HAVE_CUDA

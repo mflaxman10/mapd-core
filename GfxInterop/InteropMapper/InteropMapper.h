@@ -11,8 +11,11 @@ using BufferAccessFlags = std::pair<BufferAccessType, BufferAccessFreq>;
 
 class InteropMapper : boost::noncopyable, public BufferWrapperInternalsAccessor {
  public:
-  InteropMapper(BufferWrapper& source_buffer);
+  InteropMapper(resource_ptr<BufferWrapper>&& source_buffer);
   virtual ~InteropMapper() = default;
+
+  BufferWrapper& getSourceBuffer();
+  virtual const BufferWrapper& getSourceBuffer() const;
 
   bool isMapped() const { return is_mapped_; }
 
@@ -20,7 +23,7 @@ class InteropMapper : boost::noncopyable, public BufferWrapperInternalsAccessor 
   void unmap() noexcept;
 
  protected:
-  BufferWrapper& source_buffer_;
+  resource_ptr<BufferWrapper> source_buffer_;
   bool is_mapped_;
 
   DeviceId getDeviceId() const;
@@ -29,6 +32,8 @@ class InteropMapper : boost::noncopyable, public BufferWrapperInternalsAccessor 
  private:
   virtual InteropMappedBufferDescriptor mapImpl() = 0;
   virtual void unmapImpl() noexcept = 0;
+
+  friend struct InteropBufferFactory;
 };
 
 }  // namespace gfx

@@ -13,8 +13,8 @@ namespace gfx {
  */
 class UnsupportedMapperImpl : public InteropMapper {
  public:
-  explicit UnsupportedMapperImpl(BufferWrapper& source_buffer)
-      : InteropMapper(source_buffer) {}
+  explicit UnsupportedMapperImpl(resource_ptr<BufferWrapper>&& source_buffer)
+      : InteropMapper(std::move(source_buffer)) {}
   UnsupportedMapperImpl() = delete;
   ~UnsupportedMapperImpl() override = default;
 
@@ -25,14 +25,14 @@ class UnsupportedMapperImpl : public InteropMapper {
 
  private:
   InteropMappedBufferDescriptor mapImpl() override {
-    auto const& device_ctx = source_buffer_.getDeviceContext();
+    auto const& device_ctx = getSourceBuffer().getDeviceContext();
     CHECK(false) << "vendor:driver (" << static_cast<int>(device_ctx.getVendor()) << ":"
                  << static_cast<int>(device_ctx.getDriverType()) << " not supported";
     return {nullptr, 0};
   }
 
   void unmapImpl() noexcept override {
-    auto const& device_ctx = source_buffer_.getDeviceContext();
+    auto const& device_ctx = getSourceBuffer().getDeviceContext();
     CHECK(false) << "vendor:driver (" << static_cast<int>(device_ctx.getVendor()) << ":"
                  << static_cast<int>(device_ctx.getDriverType()) << " not supported";
   }

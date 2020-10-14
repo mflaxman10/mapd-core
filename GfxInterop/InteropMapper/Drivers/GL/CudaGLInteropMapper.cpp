@@ -1,5 +1,3 @@
-#ifdef HAVE_CUDA
-#ifdef OMNISCI_GL
 #include "GfxInterop/InteropMapper/Drivers/GL/CudaGLInteropMapper.h"
 
 // don't reorder
@@ -25,8 +23,8 @@ constexpr uint64_t max_4byte_int() {
 
 }  // namespace
 
-CudaGLInteropMapper::CudaGLInteropMapper(BufferWrapper& source_buffer)
-    : InteropMapper{source_buffer}
+CudaGLInteropMapper::CudaGLInteropMapper(resource_ptr<BufferWrapper>&& source_buffer)
+    : InteropMapper(std::move(source_buffer))
     , cuda_resource_ctx_{nullptr}
     , cuda_gfx_resource_{nullptr} {}
 
@@ -51,7 +49,9 @@ void CudaGLInteropMapper::initCudaGraphicsResource() {
     auto active_cuda_context =
         CudaContextUtils::validateActiveCudaContext(getDeviceContext());
     CHECK(active_cuda_context != nullptr);
-    auto resource_handle = static_cast<GLuint>(source_buffer_.getResourceHandle());
+
+    auto& source_buffer = getSourceBuffer();
+    auto resource_handle = static_cast<GLuint>(source_buffer.getResourceHandle());
     CHECK_NE(resource_handle, GLuint(0));
 
     CUgraphicsResource internal_cuda_gfx_resource{nullptr};
@@ -63,14 +63,14 @@ void CudaGLInteropMapper::initCudaGraphicsResource() {
           "Cuda error code=" + std::to_string(result) +
           ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED, possibly not enough gpu "
           "memory available for the requested buffer size of " +
-          std::to_string(source_buffer_.getNumBytes()) + " bytes on gpu " +
+          std::to_string(source_buffer.getNumBytes()) + " bytes on gpu " +
           std::to_string(device_id) + ".");
     }
 
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(result,
                                       device_id,
                                       "registering cuda/gl interop buffer of type " +
-                                          to_string(source_buffer_.getType()));
+                                          to_string(source_buffer.getType()));
 
     cuda_gfx_resource_ = internal_cuda_gfx_resource;
     cuda_resource_ctx_ = active_cuda_context;
@@ -85,7 +85,9 @@ InteropMappedBufferDescriptor CudaGLInteropMapper::mapImpl() {
 
   CUdeviceptr device_ptr;
   uint64_t mapped_byte_size{0};
-  auto num_buffer_bytes = source_buffer_.getNumBytes();
+
+  auto& source_buffer = getSourceBuffer();
+  auto num_buffer_bytes = source_buffer.getNumBytes();
 
   // now map the buffer for cuda
   initCudaGraphicsResource();
@@ -97,12 +99,12 @@ InteropMappedBufferDescriptor CudaGLInteropMapper::mapImpl() {
         "Cuda error code=" + std::to_string(result) +
         ", CUDA_ERROR_UNKNOWN/CUDA_ERROR_NOT_SUPPORTED mapping buffer to cuda, "
         "possibly not enough gpu memory available for the requested buffer size of " +
-        std::to_string(source_buffer_.getNumBytes()) + " bytes.");
+        std::to_string(source_buffer.getNumBytes()) + " bytes.");
   }
   CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
       result,
       device_id,
-      "mapping gl buffer for cuda " + to_string(source_buffer_.getResourceType()));
+      "mapping gl buffer for cuda " + to_string(source_buffer.getResourceType()));
 
   try {
     // NOTE: so it seems that although the second argument to
@@ -125,7 +127,7 @@ InteropMappedBufferDescriptor CudaGLInteropMapper::mapImpl() {
                                            cuda_gfx_resource_),
         device_id,
         "getting cuda-mapped pointer for gl buffer " +
-            to_string(source_buffer_.getResourceType()));
+            to_string(source_buffer.getResourceType()));
 
     if (num_buffer_bytes == (mapped_byte_size & max_4byte_int())) {
       mapped_byte_size = num_buffer_bytes;
@@ -144,7 +146,7 @@ InteropMappedBufferDescriptor CudaGLInteropMapper::mapImpl() {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
         cuGraphicsUnmapResources(1, (CUgraphicsResource*)&cuda_gfx_resource_, 0),
         device_id,
-        "unmapping cuda/gl buffer of type " + to_string(source_buffer_.getType()) +
+        "unmapping cuda/gl buffer of type " + to_string(source_buffer.getType()) +
             " in error handler");
     std::rethrow_exception(std::current_exception());
   }
@@ -178,6 +180,3 @@ void CudaGLInteropMapper::unmapImpl() noexcept {
 }
 
 }  // namespace gfx
-
-#endif  // OMNISCI_GL
-#endif  // HAVE_CUDA

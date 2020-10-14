@@ -59,18 +59,6 @@ void GLHostVisibleBufferWrapper::map(void** data) {
                                 build_access_mask_for_mapping(gl_buffer.usage_)));
   CHECK(*data);
   is_mapped_ = true;
-
-  gl::GLint min_map_buffer_alignment{0};
-  try {
-    CHECK_GL_ERROR(
-        gl::glGetIntegerv(gl::GL_MIN_MAP_BUFFER_ALIGNMENT, &min_map_buffer_alignment));
-  } catch (...) {
-    unmap();
-    std::rethrow_exception(std::current_exception());
-  }
-
-  CHECK_EQ(gl_buffer.getNumBytes() % min_map_buffer_alignment, uint64_t(0))
-      << gl_buffer.getNumBytes() << " " << min_map_buffer_alignment;
 }
 
 void GLHostVisibleBufferWrapper::unmap() {

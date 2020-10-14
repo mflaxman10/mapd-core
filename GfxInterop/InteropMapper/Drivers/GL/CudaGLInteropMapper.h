@@ -1,7 +1,5 @@
 #pragma once
 
-#ifdef HAVE_CUDA
-#ifdef OMNISCI_GL
 #include <unordered_map>
 #include <unordered_set>
 
@@ -13,7 +11,7 @@ namespace gfx {
 
 class CudaGLInteropMapper : public InteropMapper {
  public:
-  explicit CudaGLInteropMapper(BufferWrapper& source_buffer);
+  explicit CudaGLInteropMapper(resource_ptr<BufferWrapper>&& source_buffer);
   CudaGLInteropMapper() = delete;
   ~CudaGLInteropMapper() override;
 
@@ -32,6 +30,3 @@ class CudaGLInteropMapper : public InteropMapper {
 };
 
 }  // namespace gfx
-
-#endif  // OMNISCI_GL
-#endif  // HAVE_CUDA

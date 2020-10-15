@@ -40,10 +40,10 @@ echo Done Installer
 copy ..\..\xxx32\OmniSciODBC32.dll
 copy ..\..\xxx64\OmniSciODBC64.dll
 copy ..\..\xxx64\examples\connection_test.exe
-copy ..\..\OmniSciPBIC\OmniSciPBIC.mez
 if EXIST OmniSciPBIC rd/s/q OmniSciPBIC
 mkdir OmniSciPBIC
-copy ..\..\OmniSciPBIC\OmniSciPBIC.mez OmniSciPBIC\.
+copy ..\..\OmniSciPBIC\OmniSciPBIC.pqx OmniSciPBIC\.
+copy ..\..\OmniSciPBIC\PBIC_README.md OmniSciPBIC\.
 copy ..\..\OmniSciPBIC\LICENSE OmniSciPBIC\.
 copy ..\..\OmniSciAlteryx\OmniSciODBC64.lua
 

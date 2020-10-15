@@ -211,7 +211,9 @@ static std::vector<FromFileTestInfo> builder_to_spirv_renderer_cases({
 
 static std::vector<FromFileTestInfo> builder_to_spirv_legacy_cases({
     {"Manual", "fastSymbolTemplate.frag"},
+    {"Manual", "fastSymbolTemplate.geom"},
     {"Manual", "fastSymbolTemplate.vert"},
+    {"Manual", "fastSymbolTemplate_passthru.vert"},
     {"Manual", "lineTemplate.frag"},
     {"Manual", "lineTemplate.geom"},
     {"Manual", "lineTemplate.vert"},

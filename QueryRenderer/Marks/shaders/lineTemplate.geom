@@ -69,8 +69,25 @@ vec2 ScreentoNDC(in vec2 v) {
 viewport_geom.y)) - 1);
 }
 
-void emitVertex(in vec2 pos, in vec2 zw) {
+void emitVertex(in vec2 pos,
+                in vec2 zw,
+                in uint64_t primitive_id,
+                in vec2 norm_dist_coords,
+                in int is_corner,
+                in vec4 color,
+                in float opacity,
+                in float stroke_opacity) {
   gl_Position = vec4(ScreentoNDC(pos), zw);
+  fPrimitiveId = primitive_id;
+#if doStrokeAccum == 1
+  accumIdx = gAccumIdx[1];
+#endif
+  fLineJoin = gLineJoin[1];
+  fNormDistCoords = norm_dist_coords;
+  fIsCorner = is_corner;
+  fColor = color;
+  fOpacity = opacity;
+  fStrokeOpacity = stroke_opacity;
   EmitVertex();
 }
 
@@ -119,65 +136,65 @@ void emitBevelVertexData(
   vec2 cornerPt2a = pos2 + halfNextLineNorm;
   vec2 cornerPt2b = pos2 - halfNextLineNorm;
 
-  fNormDistCoords = vec2(0, 0);
+  vec2 norm_dist_coords = vec2(0.0, 0.0);
+  
+  uint64_t primitive_id = id1;
+  vec4 color = color1;
+  float opacity = opacity1;
+  float stroke_opacity = strokeOpacity1;
+  int is_corner = 1;
+  norm_dist_coords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
+  emitVertex(miterPt1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
-  fPrimitiveId = id1;
-  fColor = color1;
-  fOpacity = opacity1;
-  fStrokeOpacity = strokeOpacity1;
-  fIsCorner = 1;
-  fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
-  emitVertex(miterPt1, zw1);
-
-  fNormDistCoords[0] = 1.0;
-  emitVertex(cornerPt1a, zw1);
+  norm_dist_coords[0] = 1.0;
+  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   // will be 0 the rest of the way out
-  fNormDistCoords[0] = 0.0;
-  emitVertex(pos1, zw1);
+  norm_dist_coords[0] = 0.0;
+  emitVertex(pos1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   EndPrimitive();
 
   // will not be a vertex of a corner triangle until we write out
   // the last tri
-  fIsCorner = 0;
-  emitVertex(cornerPt1a, zw1);
-  emitVertex(cornerPt1b, zw1);
-  emitVertex(cornerPt2a, zw1);
-  emitVertex(cornerPt2b, zw1);
+  is_corner = 0;
+  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt1b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt2a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt2b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
   EndPrimitive();
 
 #if usePerVertId == 1
-  fPrimitiveId = id2;
+  primitive_id = id2;
 #endif
 
 #if usePerVertColor == 1
-  fColor = color2;
+  color = color2;
 #endif
 
 #if usePerVertOpacity == 1
-  fOpacity = opacity2;
+  opacity = opacity2;
 #endif
 
 #if usePerVertStrokeOpacity == 1
-  fStrokeOpacity = strokeOpacity2;
+  stroke_opacity = strokeOpacity2;
 #endif
 
-  fIsCorner = 1;
-  emitVertex(pos2, zw2);
+  is_corner = 1;
+  emitVertex(pos2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   if (swap) {
-    fNormDistCoords[0] = 1.0;
-    emitVertex(cornerPt2b, zw2);
+    norm_dist_coords[0] = 1.0;
+    emitVertex(cornerPt2b, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
-    fNormDistCoords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
-    emitVertex(miterPt2, zw2);
+    norm_dist_coords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
+    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
   } else {
-    fNormDistCoords[0] = 1.0;
-    emitVertex(cornerPt2a, zw2);
+    norm_dist_coords[0] = 1.0;
+    emitVertex(cornerPt2a, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
-    fNormDistCoords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
-    emitVertex(miterPt2, zw2);
+    norm_dist_coords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
+    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
   }
 
   EndPrimitive();
@@ -230,66 +247,66 @@ void emitRoundVertexData(
   vec2 cornerPt2a = pos2 + halfNextLineNorm;
   vec2 cornerPt2b = pos2 - halfNextLineNorm;
 
-  fNormDistCoords = vec2(0, 0);
+  vec2 norm_dist_coords = vec2(0.0, 0.0);
 
-  fPrimitiveId = id1;
-  fColor = color1;
-  fOpacity = opacity1;
-  fStrokeOpacity = strokeOpacity1;
-  fIsCorner = 1;
-  fNormDistCoords = halfMiter1 / halfThickness1;
-  emitVertex(miterPt1, zw1);
+  uint64_t primitive_id = id1;
+  vec4 color = color1;
+  float opacity = opacity1;
+  float stroke_opacity = strokeOpacity1;
+  int is_corner = 1;
+  norm_dist_coords = halfMiter1 / halfThickness1;
+  emitVertex(miterPt1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
-  fNormDistCoords = lineNorm;
-  emitVertex(cornerPt1a, zw1);
+  norm_dist_coords = lineNorm;
+  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   // will be 0 the rest of the way out
-  fNormDistCoords = vec2(0, 0);
-  emitVertex(pos1, zw1);
+  norm_dist_coords = vec2(0, 0);
+  emitVertex(pos1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   EndPrimitive();
 
   // will not be a vertex of a corner triangle until we write out
   // the last tri
-  fIsCorner = 0;
-  emitVertex(cornerPt1a, zw1);
-  emitVertex(cornerPt1b, zw1);
-  emitVertex(cornerPt2a, zw1);
-  emitVertex(cornerPt2b, zw1);
+  is_corner = 0;
+  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt1b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt2a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt2b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   EndPrimitive();
 
 #if usePerVertId == 1
-  fPrimitiveId = id2;
+  primitive_id = id2;
 #endif
 
 #if usePerVertColor == 1
-  fColor = color2;
+  color = color2;
 #endif
 
 #if usePerVertOpacity == 1
-  fOpacity = opacity2;
+  opacity = opacity2;
 #endif
 
 #if usePerVertStrokeOpacity == 1
-  fStrokeOpacity = strokeOpacity2;
+  stroke_opacity = strokeOpacity2;
 #endif
 
-  fIsCorner = 1;
-  emitVertex(pos2, zw2);
+  is_corner = 1;
+  emitVertex(pos2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   if (swap) {
-    fNormDistCoords = -1 * lineNorm;
-    emitVertex(cornerPt2b, zw2);
+    norm_dist_coords = -1 * lineNorm;
+    emitVertex(cornerPt2b, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
-    fNormDistCoords = halfMiter2 / halfThickness2;
-    emitVertex(miterPt2, zw2);
+    norm_dist_coords = halfMiter2 / halfThickness2;
+    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
   } else {
-    fNormDistCoords = lineNorm;
-    emitVertex(cornerPt2a, zw2);
+    norm_dist_coords = lineNorm;
+    emitVertex(cornerPt2a, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
-    fNormDistCoords = halfMiter2 / halfThickness2;
-    emitVertex(miterPt2, zw2);
+    norm_dist_coords = halfMiter2 / halfThickness2;
+    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
   }
 
   EndPrimitive();
@@ -342,90 +359,80 @@ void emitMiterVertexData(
   vec2 cornerPt2a = pos2 + halfNextLineNorm;
   vec2 cornerPt2b = pos2 - halfNextLineNorm;
 
-  fNormDistCoords = vec2(0, 0);
+  vec2 norm_dist_coords = vec2(0.0, 0.0);
 
-  fPrimitiveId = id1;
-  fColor = color1;
-  fOpacity = opacity1;
-  fStrokeOpacity = strokeOpacity1;
-  fIsCorner = 1;
+  uint64_t primitive_id = id1;
+  vec4 color = color1;
+  float opacity = opacity1;
+  float stroke_opacity = strokeOpacity1;
+  int is_corner = 1;
   if (miterLimit > 0 && halfMiterLength1 / halfThickness1 > miterLimit) {
-    fNormDistCoords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
+    norm_dist_coords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
   } else {
-    fNormDistCoords[0] = 1.0;
+    norm_dist_coords[0] = 1.0;
   }
 
-  emitVertex(miterPt1, zw1);
+  emitVertex(miterPt1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
-  fNormDistCoords[0] = 1.0;
-  emitVertex(cornerPt1a, zw1);
+  norm_dist_coords[0] = 1.0;
+  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   // will be 0 the rest of the way out
-  fNormDistCoords[0] = 0.0;
-  emitVertex(pos1, zw1);
+  norm_dist_coords[0] = 0.0;
+  emitVertex(pos1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   EndPrimitive();
 
   // will not be a vertex of a corner triangle until we write out
   // the last tri
-  fIsCorner = 0;
-  emitVertex(cornerPt1a, zw1);
-  emitVertex(cornerPt1b, zw1);
-  emitVertex(cornerPt2a, zw1);
-  emitVertex(cornerPt2b, zw1);
+  is_corner = 0;
+  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt1b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt2a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
+  emitVertex(cornerPt2b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   EndPrimitive();
 
 
 #if usePerVertId == 1
-  fPrimitiveId = id2;
+  primitive_id = id2;
 #endif
 
 #if usePerVertColor == 1
-  fColor = color2;
+  color = color2;
 #endif
 
 #if usePerVertOpacity == 1
-  fOpacity == opacity2;
+  opacity == opacity2;
 #endif
 
 #if usePerVertStrokeOpacity == 1
-  fStrokeOpacity == strokeOpacity2;
+  stroke_opacity == strokeOpacity2;
 #endif
 
-  fIsCorner = 1;
-  emitVertex(pos2, zw2);
+  is_corner = 1;
+  emitVertex(pos2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
   if (swap) {
-    fNormDistCoords[0] = 1.0;
-    emitVertex(cornerPt2b, zw2);
+    norm_dist_coords[0] = 1.0;
+    emitVertex(cornerPt2b, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
     if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {
-      fNormDistCoords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
+      norm_dist_coords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
     }
-    emitVertex(miterPt2, zw2);
+    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
   } else {
-    fNormDistCoords[0] = 1.0;
-    emitVertex(cornerPt2a, zw2);
+    norm_dist_coords[0] = 1.0;
+    emitVertex(cornerPt2a, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
 
     if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {
-      fNormDistCoords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
+      norm_dist_coords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
     }
-    emitVertex(miterPt2, zw2);
+    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
   }
 
   EndPrimitive();
 }
-
-void emitShapeInfo() {
-  fLineJoin = gLineJoin[1];
-}
-
-#if doStrokeAccum == 1
-void emitAccumInfo() {
-  accumIdx = gAccumIdx[1];
-}
-#endif
 
 void renderStroke(
   in vec2 pos0, in vec2 pos1, in vec2 pos2, in vec2 pos3,
@@ -514,11 +521,7 @@ void renderStroke(
 
     bool swap = (dot(prevLineNorm, nextLineNorm) < 0);
 
-    emitShapeInfo();
-#if doStrokeAccum == 1
-    emitAccumInfo();
-#endif
-    if (fLineJoin == 0) {
+    if (gLineJoin[1] == 0) {
       emitBevelVertexData(
         pos1, zw1,
         prevMiter, prevMiterHalf, prevMiterHalfLength,
@@ -543,7 +546,7 @@ void renderStroke(
         strokeOpacity2,
 #endif
         prevLineNorm, swap);
-    } else if (fLineJoin == 1) {
+    } else if (gLineJoin[1] == 1) {
       emitRoundVertexData(
         pos1, zw1,
         prevMiter, prevMiterHalf, prevMiterHalfLength,

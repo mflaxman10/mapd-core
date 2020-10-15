@@ -45,7 +45,6 @@ layout(location = 2) out vec2 fUV;
 layout(location = 3) flat out int fSegmentCount;
 layout(location = 4) flat out int fSymbolFlags;
 layout(location = 5) flat out float fPointSize;
-
 layout(location = 6) flat out vec4 fFillColor;
 layout(location = 7) flat out vec4 fStrokeColor;
 layout(location = 8) flat out float fStrokeWidth;
@@ -53,43 +52,25 @@ layout(location = 9) flat out float fApproxMaxCoverage;
 layout(location = 10) flat out vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 
 void processVertex() {
-  vec2 pointSize = gPointSize[0];
+  vec2 point_size = gPointSize[0];
 
   // Grow the point slightly in order to guarantee there are no subpixel gaps between the
   // points when rendering binned heatmaps
-  pointSize += 0.1;
+  point_size += 0.1;
 
-  float maxSize = max(pointSize.x, pointSize.y);
-  float useStrokeWidth = ceil(gStrokeWidth[0]);
+  float max_size = max(point_size.x, point_size.y);
+  float out_stroke_width = ceil(gStrokeWidth[0]);
 
   // determine the approximate maximum pixel coverage for the symbol. This is needed
   // for sizes < 1.0
   // TODO: incorporate stroke width?
-  fApproxMaxCoverage = min(1.0, pointSize.x) * min(1.0, pointSize.y);
+  float out_approx_max_coverage = min(1.0, point_size.x) * min(1.0, point_size.y);
 
   // always round up otherwise we'll lose strokes that are < 0.5 pixels
   // on shapes that abut the edge of the quad
-  fPointSize = maxSize + useStrokeWidth;
+  float out_point_size = max_size + out_stroke_width;
 
-  float d = 1.0 / fPointSize;
-  vec2 scale = pointSize * d;
-
-  getShapeData(gShapeType[0],
-               scale,
-               fPointSize,
-               pointSize,
-               fSymbolVerts,
-               fSegmentCount,
-               fSymbolFlags);
-
-  fStrokeWidth = useStrokeWidth;
-  fFillColor = gFillColor[0];
-  fStrokeColor = gStrokeColor[0];
-  fId = gId[0];
-
-#if doAccumIndex == 1
-  accumIdx = gAccumIdx[0];
-#endif
+  vec2 scale = point_size / out_point_size;
 
 #if useUangle == 0
   float sin_angle = sin(-gAngle[0]);
@@ -99,41 +80,77 @@ void processVertex() {
   mat2 rot_tm = mat2(uCosAngle, -uSinAngle, uSinAngle, uCosAngle);
 #endif
 
-  vec2 size = vec2(fPointSize * uInvWidth, fPointSize * uInvHeight);
+  vec2 size = vec2(out_point_size * uInvWidth, out_point_size * uInvHeight);
 
   vec2 raw_pos = gl_in[0].gl_Position.xy;
   vec2 pos = vec2((uVPmatrix[0][0] * raw_pos.x) + uVPmatrix[2][0],
                   (uVPmatrix[1][1] * raw_pos.y) + uVPmatrix[2][1]);
 
-  // Emit billboard vertices
   float pivot_y = gShapeType[0] == WEDGE ? uPivoty + 0.3333 : uPivoty;
-  vec2 pivot = vec2((uPivotx * 2.0) * (fPointSize - fStrokeWidth) * uInvWidth,
-                    (pivot_y * 2.0) * (fPointSize - fStrokeWidth) * uInvHeight);
+  vec2 pivot = vec2((uPivotx * 2.0) * (out_point_size - out_stroke_width) * uInvWidth,
+                    (pivot_y * 2.0) * (out_point_size - out_stroke_width) * uInvHeight);
 
+  vec2 out_symbol_verts[MAX_SYMBOL_VERTS];
+  int out_segment_count;
+  int out_symbol_flags;
+  getShapeData(gShapeType[0],
+               scale,
+               out_point_size,
+               point_size,
+               out_symbol_verts,
+               out_segment_count,
+               out_symbol_flags);
+
+#if doAccumIndex == 1
+#define EMIT_ACCUM_INDEX accumIdx = gAccumIdx[0]
+#else
+#define EMIT_ACCUM_INDEX
+#endif
+#define EMIT_UNIFORM_OUTPUTS                    \
+  fId = gId[0];                                 \
+  EMIT_ACCUM_INDEX;                             \
+  fSegmentCount = out_segment_count;            \
+  fSymbolFlags = out_symbol_flags;              \
+  fPointSize = out_point_size;                  \
+  fFillColor = gFillColor[0];                   \
+  fStrokeColor = gStrokeColor[0];               \
+  fStrokeWidth = out_stroke_width;              \
+  fApproxMaxCoverage = out_approx_max_coverage; \
+  fSymbolVerts[0] = out_symbol_verts[0];        \
+  fSymbolVerts[1] = out_symbol_verts[1];        \
+  fSymbolVerts[2] = out_symbol_verts[2];        \
+  fSymbolVerts[3] = out_symbol_verts[3];        \
+  fSymbolVerts[4] = out_symbol_verts[4];
+
+  // VERTEX 0
   fUV = vec2(0.0, 0.0);
   gl_Position = vec4((vec2(-size.x, -size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
+  EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
+  // VERTEX 1
   fUV = vec2(1.0, 0.0);
   gl_Position = vec4((vec2(size.x, -size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
+  EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
+  // VERTEX 2
   fUV = vec2(0.0, 1.0);
   gl_Position = vec4((vec2(-size.x, size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
+  EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
+  // VERTEX 3
   fUV = vec2(1.0, 1.0);
   gl_Position = vec4((vec2(size.x, size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
+  EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
-
-  EndPrimitive();
 }
 
 void main() {
-  // Check for garbage vertex sentinal
-  if (gShapeType[0] >= NUM_SYMBOL_TYPES) {
-    EndPrimitive();
-    return;
+  // check for garbage vertex sentinel
+  if (gShapeType[0] < NUM_SYMBOL_TYPES) {
+    processVertex();
   }
-  processVertex();
+  EndPrimitive();
 }

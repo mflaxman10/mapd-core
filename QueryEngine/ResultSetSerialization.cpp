@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "../MapDServer.h"
 #include "Execute.h"
 #include "GroupByAndAggregate.h"
 #include "ResultSet.h"

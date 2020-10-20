@@ -10,10 +10,10 @@
 
 #include "Catalog/Catalog.h"
 #include "Logger/Logger.h"
-#include "MapDServer.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
+#include "QueryEngine/ThriftSerializers.h"
 #include "QueryRenderer/Interface/RenderSession.h"
 #include "Shared/Compressor.h"
 #include "Shared/scope.h"
@@ -29,56 +29,6 @@
 #endif  // HAVE_RENDERING
 
 using apache::thrift::TException;
-
-AggregatedColRange column_ranges_from_thrift(
-    const std::vector<TColumnRange>& thrift_column_ranges) {
-  AggregatedColRange column_ranges;
-  for (const auto& thrift_column_range : thrift_column_ranges) {
-    PhysicalInput phys_input{thrift_column_range.col_id, thrift_column_range.table_id};
-    switch (thrift_column_range.type) {
-      case TExpressionRangeType::INTEGER:
-        column_ranges.setColRange(
-            phys_input,
-            ExpressionRange::makeIntRange(thrift_column_range.int_min,
-                                          thrift_column_range.int_max,
-                                          thrift_column_range.bucket,
-                                          thrift_column_range.has_nulls));
-        break;
-      case TExpressionRangeType::FLOAT:
-        column_ranges.setColRange(
-            phys_input,
-            ExpressionRange::makeFloatRange(thrift_column_range.fp_min,
-                                            thrift_column_range.fp_max,
-                                            thrift_column_range.has_nulls));
-        break;
-      case TExpressionRangeType::DOUBLE:
-        column_ranges.setColRange(
-            phys_input,
-            ExpressionRange::makeDoubleRange(thrift_column_range.fp_min,
-                                             thrift_column_range.fp_max,
-                                             thrift_column_range.has_nulls));
-        break;
-      case TExpressionRangeType::INVALID:
-        column_ranges.setColRange(phys_input, ExpressionRange::makeInvalidRange());
-        break;
-      default:
-        CHECK(false);
-    }
-  }
-  return column_ranges;
-}
-
-StringDictionaryGenerations string_dictionary_generations_from_thrift(
-    const std::vector<TDictionaryGeneration>& thrift_string_dictionary_generations) {
-  StringDictionaryGenerations string_dictionary_generations;
-  for (const auto& thrift_string_dictionary_generation :
-       thrift_string_dictionary_generations) {
-    string_dictionary_generations.setGeneration(
-        thrift_string_dictionary_generation.dict_id,
-        thrift_string_dictionary_generation.entry_count);
-  }
-  return string_dictionary_generations;
-}
 
 LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
   for (const auto& leaf : leaves) {
@@ -573,8 +523,9 @@ AggregatedResult LeafAggregator::execute(
   mapd_unique_lock<mapd_shared_mutex> lock(executor->execute_mutex_);
   RelAlgExecutor ra_executor(executor, cat, query_ra);
   ra_executor.prepareLeafExecution(
-      column_ranges_from_thrift(column_ranges),
-      string_dictionary_generations_from_thrift(string_dictionary_generations),
+      ThriftSerializers::column_ranges_from_thrift(column_ranges),
+      ThriftSerializers::string_dictionary_generations_from_thrift(
+          string_dictionary_generations),
       {});
   ScopeGuard row_set_holder = [&ra_executor] { ra_executor.cleanupPostExecution(); };
 
@@ -623,7 +574,7 @@ AggregatedResult LeafAggregator::execute(
     }
 
     const auto target_meta_infos =
-        target_meta_infos_from_thrift(step_result_meta.row_desc);
+        ThriftSerializers::target_meta_infos_from_thrift(step_result_meta.row_desc);
     AggregatedResult leaves_result{reduced_rs, target_meta_infos};
     CompilationOptions co = CompilationOptions::defaults(ExecutorDeviceType::CPU);
 
@@ -663,14 +614,10 @@ AggregatedResult LeafAggregator::execute(
               << " query step(s) on the aggregator for query step " << crt_query_step_idx
               << " of " << ed_seq.totalDescriptorsCount() - 1;
 
+      auto crt_execution_interval = std::make_pair<size_t, size_t>(
+          crt_query_step_idx, crt_query_step_idx + additional_steps_to_execute + 1);
       const auto aggregated_result = ra_executor.executeRelAlgSubSeq(
-          ed_seq,
-          std::make_pair(crt_query_step_idx,
-                         crt_query_step_idx + additional_steps_to_execute + 1),
-          co,
-          eo,
-          render_info,
-          0);
+          ed_seq, crt_execution_interval, co, eo, render_info, 0);
 
       crt_query_step_idx += additional_steps_to_execute;
 

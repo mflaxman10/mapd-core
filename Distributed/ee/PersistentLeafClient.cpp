@@ -8,7 +8,6 @@
 #include "Catalog/Catalog.h"
 #include "LeafAggregator.h"
 #include "Logger/Logger.h"
-#include "MapDServer.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
 #include "Shared/ThriftClient.h"

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-#include "MapDServer.h"
 #include <blosc.h>
 #include "ThriftHandler/DBHandler.h"
 #ifdef MAPD_EDITION_EE

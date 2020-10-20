@@ -3,12 +3,14 @@
  */
 
 #include "DistributedHandler.h"
-#include "MapDServer.h"
-#include "QueryEngine/PendingExecutionClosure.h"
+
+#include <boost/core/null_deleter.hpp>
+
 #include "gen-cpp/CalciteServer.h"
 #include "gen-cpp/serialized_result_set_types.h"
 
-#include <boost/core/null_deleter.hpp>
+#include "QueryEngine/PendingExecutionClosure.h"
+#include "QueryEngine/ThriftSerializers.h"
 
 #if defined(HAVE_DISTRIBUTED_5_0)
 #include "Distributed/ee/Cluster.h"
@@ -771,8 +773,9 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
   const auto first_step_result = PendingExecutionClosure::executeNextStep(
       pending_query.id,
       pending_query.parent_session_id,
-      column_ranges_from_thrift(pending_query.column_ranges),
-      string_dictionary_generations_from_thrift(pending_query.dictionary_generations),
+      ThriftSerializers::column_ranges_from_thrift(pending_query.column_ranges),
+      ThriftSerializers::string_dictionary_generations_from_thrift(
+          pending_query.dictionary_generations),
       table_generations_from_thrift(pending_query.table_generations));
   const auto& result_set = first_step_result.result.getRows();
   const auto time_to_serialize =
@@ -810,7 +813,7 @@ void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialize
 
   std::shared_ptr<ResultSet> result_set(unserialized_result_set.release());
 
-  const auto target_meta = target_meta_infos_from_thrift(row_desc);
+  const auto target_meta = ThriftSerializers::target_meta_infos_from_thrift(row_desc);
   const auto subquery_result =
       std::make_shared<const ExecutionResult>(result_set, target_meta);
   PendingExecutionClosure::setCurrentSubqueryResult(query_id, subquery_result);

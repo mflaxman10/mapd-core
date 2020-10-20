@@ -203,8 +203,10 @@ void PendingExecutionClosure::setCurrentSubqueryResult(
     auto crt_desc = ed_seq_.getDescriptor(crt_query_step_idx_);
     CHECK(crt_desc);
     auto ra_node = crt_desc->getBody();
+    CHECK(ra_node);
 
     CHECK(result);
+    ra_node->setOutputMetainfo(result->getTargetsMeta());
     // TODO(adb): can likely remove the owned vector since EdSequence sticks around
     step_results_owned_.push_back(result);
     const int temp_table_id = -(static_cast<int>(ra_node->getId()));

@@ -4,6 +4,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerLeaf.h"
+#include "QueryEngine/ThriftSerializers.h"
 #include "QueryRenderer/PendingRenderClosure.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/ThriftUtils.h"
@@ -578,7 +579,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
             CHECK(expr) << "Invalid target entry " << target_entry.get_resname()
                         << " at idx " << i;
             const auto& type_info = expr->get_type_info();
-            ret.row_set.row_desc[idx] = db_handler_->convert_target_metainfo(
+            ret.row_set.row_desc[idx] = ThriftSerializers::target_meta_info_to_thrift(
                 TargetMetaInfo(target_entry.get_resname(), type_info), idx);
 
             if (column_format) {

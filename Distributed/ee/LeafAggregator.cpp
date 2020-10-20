@@ -629,8 +629,11 @@ AggregatedResult LeafAggregator::execute(
         return {aggregated_result_rows, aggregated_result.getTargetsMeta()};
       } else {
         VLOG(1) << "Broadcasting result for step " << crt_query_step_idx;
+        auto row_targets_meta = aggregated_result.getTargetsMeta();
         broadcastResultSet(
-            aggregated_result_rows.get(), step_result_meta.row_desc, pending_queries);
+            aggregated_result_rows.get(),
+            ThriftSerializers::target_meta_infos_to_thift(row_targets_meta),
+            pending_queries);
       }
     }
   }

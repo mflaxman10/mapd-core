@@ -793,8 +793,8 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
                            ? TMergeType::REDUCE
                            : TMergeType::UNION;
   _return.sharded = true;  // TODO(alex)
-  _return.row_desc =
-      mapd_handler_->convert_target_metainfo(first_step_result.result.getTargetsMeta());
+  _return.row_desc = ThriftSerializers::target_meta_infos_to_thift(
+      first_step_result.result.getTargetsMeta());
   _return.node_id = first_step_result.node_id;
 #else
   throw_distributed_disabled();

@@ -47,6 +47,7 @@ class LeafAggregator {
                            const Catalog_Namespace::SessionInfo& parent_session_info,
                            const std::string& query_ra,
                            const ExecutionOptions& eo,
+                           const bool is_update_delete,
                            RenderInfo* render_info = nullptr,
                            std::vector<std::vector<size_t>> outer_fragment_indices = {});
 

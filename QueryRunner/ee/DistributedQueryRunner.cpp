@@ -137,7 +137,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                                  true);
       auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
       const auto result = leaf_aggregator_->execute(
-          executor.get(), *session_info_, query_ra.plan_result, eo);
+          executor.get(), *session_info_, query_ra.plan_result, eo, pw.isUpdateDelete());
       return result.rs;
     } else if (pw.is_update_dml) {
       SQLParser parser;

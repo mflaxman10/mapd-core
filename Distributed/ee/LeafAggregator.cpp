@@ -498,6 +498,7 @@ AggregatedResult LeafAggregator::execute(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_ra,
     const ExecutionOptions& eo,
+    const bool is_update_delete,
     RenderInfo* render_info,
     std::vector<std::vector<size_t>> outer_fragment_indices) {
   CHECK(executor);
@@ -545,7 +546,7 @@ AggregatedResult LeafAggregator::execute(
     throw std::runtime_error("EXPLAIN is not supported with sub-queries");
   }
 
-  QueryStepExecutor step_executor(leaves_);
+  QueryStepExecutor step_executor(is_update_delete ? leaves_no_timeout_ : leaves_);
   while (!step_executor.execution_finished) {
     ++crt_subquery_idx;
     // new execution step

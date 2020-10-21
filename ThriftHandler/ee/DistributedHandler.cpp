@@ -230,8 +230,13 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                g_runtime_query_interrupt_frequency};
         const auto clock_begin = timer_start();
         auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
-        const auto result = leaf_aggregator.execute(
-            executor.get(), *session_ptr, query_ra, eo, nullptr, outer_fragment_indices);
+        const auto result = leaf_aggregator.execute(executor.get(),
+                                                    *session_ptr,
+                                                    query_ra,
+                                                    eo,
+                                                    pw.isUpdateDelete(),
+                                                    nullptr,
+                                                    outer_fragment_indices);
         _return.total_time_ms = timer_stop(clock_begin);
         _return.execution_time_ms = _return.total_time_ms - result.rs->getQueueTime();
         return result;

@@ -3,9 +3,25 @@ setlocal EnableExtensions DisableDelayedExpansion
 if ["%1"] == [""] goto err
 if NOT EXIST %1 goto err
 echo %1
+
+set VS_RELEASE=2017
+if ["%2"] == ["2019"] goto X2019
+goto NEXT_ARG
+:X2019
+set VS_RELEASE=2019
+
+:NEXT_ARG
+set VST=p
+if ["%3"] == ["c"] goto XCOMMUNITY
+goto DONE_ARGS
+:XCOMMUNITY
+set VST=c
+
+:DONE_ARGS
+echo ############### Building  with Visual Studio %VS_RELEASE% %VST% ################
 rem goto COPY_PART
 cd %1
-call env.bat 32
+call env.bat 32 %VS_RELEASE% %VST%
 cd %1
 if EXIST xxx32 rd/s/q xxx32
 mkdir xxx32
@@ -15,9 +31,9 @@ nmake
 echo Done 32
 cd ..
 :BIT64
-call env.bat 64
+call env.bat 64 %VS_RELEASE% %VST%
 cd %1
-if EXIST xxx32 rd/s/q xxx64
+if EXIST xxx64 rd/s/q xxx64
 mkdir xxx64
 cd xxx64
 cmake -G "NMake Makefiles" ..
@@ -27,7 +43,7 @@ call odbcversion.bat
 cd ..
 
 :COPY_PART
-call env.bat 64
+call env.bat 64 %VS_RELEASE% %VST%
 cd %1
 cd installer 
 if EXIST xxxInstaller rd/s/q xxxInstaller

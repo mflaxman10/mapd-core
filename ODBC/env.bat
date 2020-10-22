@@ -1,9 +1,38 @@
 echo off
 set BITNESS=64
 if [%1] == [32] goto X32
-goto body
+if [%1] == [64] goto X64
+goto BADEND
 :X32
 set BITNESS=32
+goto second_arg
+
+:X64
+set BITNESS=64
+goto second_arg
+
+:second_arg
+if [%2] == [2017] goto X2017
+if [%2] == [2019] goto X2019
+goto BADEND
+:X2017
+set VS_VERSION=2017
+goto third_arg
+:X2019
+set VS_VERSION=2019
+goto third_arg
+
+:third_arg
+if [%3] == [c] goto XCOMMUNITY
+if [%3] == [p] goto XPROFESSIONAL
+goto BADEND
+:XCOMMUNITY
+set VS_TYPE=Community
+goto body
+:XPROFESSIONAL
+set VS_TYPE=Professional
+goto body
+
 :body
 echo Building for %BITNESS%
 set PATH=%PATH%;c:\opt\thrift\0.11.0\x64\bin;c:\opt\cmake\11\bin;
@@ -27,4 +56,11 @@ set SIMBAENGINE_DIR=C:\opt\Simba\SimbaEngineSDK\10.1\DataAccessComponents
 set SIMBAENGINE_THIRDPARTY_DIR=C:\opt\Simba\SimbaEngineSDK\10.1\DataAccessComponents\ThirdParty
 set PATH=%PATH%;C:\opt\Strawberry%BITNESS%\perl\bin
 
-call "C:\Program Files (x86)\Microsoft Visual Studio\2017\Professional\VC\Auxiliary\Build\vcvars%BITNESS%.bat"
+call "C:\Program Files (x86)\Microsoft Visual Studio\%VS_VERSION%\%VS_TYPE%\VC\Auxiliary\Build\vcvars%BITNESS%.bat"
+goto endend
+
+:badend
+echo Invalid params supplied can not build environment bitness - [%1] vs version - [%2] vs release [%3]
+
+:endend
+echo "Done"

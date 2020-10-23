@@ -133,7 +133,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
           session_info,
           1,
           data_loc,
-          &render_info_,
+          render_info_,
           referenced_tables.phys_tables[0].table_name);
       break;
     }
@@ -145,11 +145,11 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
                                                   session_info,
                                                   1,
                                                   data_loc,
-                                                  &render_info_);
+                                                  render_info_);
       break;
     case RenderQuerySpecialtyType::NONE:
       RenderResultProcessor::renderPointsNonInSitu(
-          *executor_, query_str, exe_result, session_info, 1, data_loc, &render_info_);
+          *executor_, query_str, exe_result, session_info, 1, data_loc, render_info_);
       break;
     default: {
       CHECK(false);

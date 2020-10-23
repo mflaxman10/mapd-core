@@ -91,9 +91,14 @@ void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& js
   const auto hittest_loc = json_loc.getMember(
       JSONSchema_v1::Data::kEnableHitTestingProp, JSONValueType::kBool, false);
   if (hittest_loc.isValid()) {
-    query_opts_.inject_rowid = hittest_loc.getBool();
+    auto const bool_val = hittest_loc.getBool();
+    if (!query_opts_.has_value()) {
+      query_opts_ = {bool_val};
+    } else {
+      query_opts_->inject_rowid = bool_val;
+    }
   } else {
-    query_opts_.inject_rowid = false;
+    query_opts_ = std::nullopt;
   }
 
   // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present

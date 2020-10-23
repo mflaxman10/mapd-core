@@ -25,13 +25,13 @@ class RenderQueryRunnerInterface : public boost::noncopyable {
   virtual RenderQueryParseData executeQueryParse(RenderQueryExecuteTimer&,
                                                  const std::string&,
                                                  const JSONLocation*,
-                                                 const RenderQueryOptions&,
+                                                 const std::optional<RenderQueryOptions>&,
                                                  const RenderQuerySpecialtyType) = 0;
 
   virtual RenderQueryExecuteData executeQuery(RenderQueryExecuteTimer&,
                                               const std::string&,
                                               const JSONLocation*,
-                                              const RenderQueryOptions&,
+                                              const std::optional<RenderQueryOptions>&,
                                               const RenderQuerySpecialtyType,
                                               bool) = 0;
 

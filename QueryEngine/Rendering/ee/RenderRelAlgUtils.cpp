@@ -289,12 +289,13 @@ void inject_rowid_into_RA(std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
 void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
                       const RenderInfo& render_info) {
 #ifdef HAVE_RENDERING
-  const auto& render_opts = render_info.getRenderQueryOpts();
-  if (!render_info.isPotentialInSituRender() || !render_opts.shouldAlterRA()) {
+  auto const* render_opts = render_info.getRenderQueryOptions();
+  if (!render_info.isPotentialInSituRender() || !render_opts ||
+      !render_opts->shouldAlterRA()) {
     return;
   }
 
-  if (render_opts.inject_rowid) {
+  if (render_opts->inject_rowid) {
     inject_rowid_into_RA(nodes);
   }
 #else

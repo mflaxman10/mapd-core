@@ -42,13 +42,13 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       RenderQueryExecuteTimer& render_timer,
       const std::string& query_str,
       const JSONLocation*,
-      const RenderQueryOptions& query_opts,
+      const std::optional<RenderQueryOptions>& query_opts,
       const RenderQuerySpecialtyType render_query_type) final;
 
   RenderQueryExecuteData executeQuery(RenderQueryExecuteTimer& render_timer,
                                       const std::string& query_str,
                                       const JSONLocation* data_loc,
-                                      const RenderQueryOptions& query_opts,
+                                      const std::optional<RenderQueryOptions>& query_opts,
                                       const RenderQuerySpecialtyType render_query_type,
                                       bool force_non_in_situ_render = false) final;
 

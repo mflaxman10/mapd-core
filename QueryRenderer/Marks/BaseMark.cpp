@@ -844,7 +844,7 @@ void BaseMark::update() {
     }
   }
 
-  initIds(props_dirty_);
+  initIds(props_dirty_ || force_fill || force_stroke);
   updateProps(getUsedProps());
   updateShader();
   updatePrimitiveAssemblies(data, force_fill, force_stroke);

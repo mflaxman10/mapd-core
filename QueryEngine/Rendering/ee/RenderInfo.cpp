@@ -22,7 +22,7 @@
 
 RenderInfo::RenderInfo(
     const std::shared_ptr<const QueryRenderer::RenderSession> in_render_session,
-    RenderQueryOptions in_render_query_opts,
+    std::optional<RenderQueryOptions> in_render_query_opts,
     const bool force_non_in_situ_data)
     : render_session(in_render_session)
     , disallow_in_situ_only_if_final_ED_is_aggregate(false)
@@ -109,11 +109,15 @@ void RenderInfo::setQuerySsboLayout(
   query_ssbo_layout = ssbo_layout;
 }
 
-const RenderQueryOptions* RenderInfo::getRenderQueryOptsPtr() const {
-  return &render_query_opts_;
+const RenderQueryOptions* RenderInfo::getRenderQueryOptions() const {
+  if (render_query_opts_.has_value()) {
+    return &(render_query_opts_.value());
+  }
+  return nullptr;
 }
 
-const RenderQueryOptions& RenderInfo::getRenderQueryOpts() const {
+const std::optional<RenderQueryOptions>& RenderInfo::getOptionalRenderQueryOptions()
+    const {
   return render_query_opts_;
 }
 
@@ -129,7 +133,7 @@ bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
   return false;
 }
 
-void RenderInfo::reset(RenderQueryOptions in_query_opts,
+void RenderInfo::reset(std::optional<RenderQueryOptions> in_query_opts,
                        const bool in_force_non_in_situ_data,
                        const bool in_disallow_in_situ_only_if_final_ED_is_aggregate) {
   render_query_opts_ = std::move(in_query_opts);

@@ -110,7 +110,7 @@ class BaseQueryDataTableSQL {
   QueryResultCacheItemShPtr query_cache_;
   std::shared_ptr<SQLSelectedTableContainer> all_table_info_;
   std::string sql_query_str_;
-  RenderQueryOptions query_opts_;
+  std::optional<RenderQueryOptions> query_opts_;
 };
 
 class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,

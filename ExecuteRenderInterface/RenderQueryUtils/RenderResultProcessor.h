@@ -19,9 +19,9 @@ struct RenderResultProcessor {
                                     const Catalog_Namespace::SessionInfo& session,
                                     const int render_widget_id,
                                     const JSONLocation* data_loc,
-                                    RenderInfo* render_query_data);
+                                    RenderInfo& render_info);
 
-  static void renderPointsInSitu(const Executor& executor, RenderInfo* render_query_data);
+  static void renderPointsInSitu(const Executor& executor, RenderInfo& render_info);
 
   static void renderPolygonsNonInSitu(const Executor& executor,
                                       QueryRenderManager& render_manager,
@@ -30,7 +30,7 @@ struct RenderResultProcessor {
                                       const Catalog_Namespace::SessionInfo& session,
                                       const int render_widget_id,
                                       const JSONLocation* data_loc,
-                                      RenderInfo* render_query_data,
+                                      RenderInfo& render_info,
                                       const std::string& poly_table_name);
 
   static void renderLinesNonInSitu(const Executor& executor,
@@ -40,7 +40,7 @@ struct RenderResultProcessor {
                                    const Catalog_Namespace::SessionInfo& session,
                                    const int render_widget_id,
                                    const JSONLocation* data_loc,
-                                   RenderInfo* render_query_data);
+                                   RenderInfo& render_info);
 
 #if HAVE_CUDA
   enum class InSituGeoRenderType { kPOLYGONS, kLINES };
@@ -53,7 +53,7 @@ struct RenderResultProcessor {
                               const Catalog_Namespace::SessionInfo& session,
                               const int render_widget_id,
                               const JSONLocation* data_loc,
-                              RenderInfo* render_query_data,
+                              RenderInfo& render_info,
                               const std::string& line_table_name);
 #endif
 

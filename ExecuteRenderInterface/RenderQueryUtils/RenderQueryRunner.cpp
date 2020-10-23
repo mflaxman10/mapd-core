@@ -55,7 +55,7 @@ RenderQueryRunner::RenderQueryRunner(
                                       db_handler.jit_debug_ ? "/tmp" : "",
                                       db_handler.jit_debug_ ? "mapdquery" : "",
                                       db_handler.system_parameters_))
-    , render_info_(std::move(render_session), {true})
+    , render_info_(std::move(render_session), std::nullopt)
     , render_query_exec_opts_({db_handler.allow_multifrag_,
                                db_handler.allow_loop_joins_,
                                g_enable_watchdog,
@@ -74,7 +74,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_str,
     const JSONLocation*,
-    const RenderQueryOptions& query_opts,
+    const std::optional<RenderQueryOptions>& query_opts,
     const RenderQuerySpecialtyType render_query_type) {
   CHECK(render_query_type == RenderQuerySpecialtyType::POLYS)
       << "pre-parse of the render-queries are currently only supported for POLYS";
@@ -120,7 +120,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_str,
     const JSONLocation* data_loc,
-    const RenderQueryOptions& query_opts,
+    const std::optional<RenderQueryOptions>& query_opts,
     const RenderQuerySpecialtyType render_query_type,
     bool force_non_in_situ_render) {
   // reset any layouts from prior executions
@@ -422,7 +422,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             session_info,
             1,
             data_loc,
-            &render_info_,
+            render_info_,
             referenced_tables.phys_tables[0].table_name);
 #else
         throw std::runtime_error("In-Situ Poly Rendering not supported!");
@@ -440,7 +440,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             session_info,
             1,
             data_loc,
-            &render_info_,
+            render_info_,
             referenced_tables.phys_tables[0].table_name);
 #else
         throw std::runtime_error("In-Situ Line Rendering not supported!");
@@ -448,7 +448,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        RenderResultProcessor::renderPointsInSitu(*executor_, &render_info_);
+        RenderResultProcessor::renderPointsInSitu(*executor_, render_info_);
         break;
       }
       default: {
@@ -468,7 +468,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             session_info,
             1,
             data_loc,
-            &render_info_,
+            render_info_,
             referenced_tables.phys_tables[0].table_name);
         break;
       }
@@ -480,12 +480,12 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
                                                     session_info,
                                                     1,
                                                     data_loc,
-                                                    &render_info_);
+                                                    render_info_);
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
         RenderResultProcessor::renderPointsNonInSitu(
-            *executor_, query_str, exe_result, session_info, 1, data_loc, &render_info_);
+            *executor_, query_str, exe_result, session_info, 1, data_loc, render_info_);
         break;
       }
       default: {

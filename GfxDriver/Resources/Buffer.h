@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GfxDriver/Resources/BufferCreateInfo.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Types.h"
@@ -8,22 +9,21 @@ namespace gfx {
 
 class Buffer : public Resource {
  public:
-  explicit Buffer(const DeviceContext& device_ctx,
-                  BufferType buffer_type,
-                  BufferAccessType access_type,
-                  BufferAccessFreq access_freq);
+  using BufferState = BufferCreateInfo;
+
+  explicit Buffer(const DeviceContext& device_ctx, const BufferCreateInfo& create_info);
   Buffer() = delete;
   ~Buffer() override;
 
   ResourceHandle getResourceHandle() const final { return resource_handle_; }
-  BufferType getType() const { return buffer_type_; }
-  BufferAccessType getAccessType() const { return access_type_; }
-  BufferAccessFreq getAccessFreq() const { return access_freq_; }
+  BufferType getType() const { return state_.buffer_type; }
+  BufferAccessType getAccessType() const { return state_.access_type; }
+  BufferAccessFreq getAccessFreq() const { return state_.access_freq; }
   inline bool isMappable() const {
-    return access_type_ == BufferAccessType::kHostVisible;
+    return state_.access_type == BufferAccessType::kHostVisible;
   }
 
-  virtual uint64_t getNumBytes() const = 0;
+  uint64_t getNumBytes() const { return state_.size; }
 
   virtual void create(const void* data, uint64_t num_bytes) = 0;
   virtual void rebuild(const void* data, uint64_t num_bytes) = 0;
@@ -35,10 +35,11 @@ class Buffer : public Resource {
   virtual void markDirty() {}
 
  protected:
-  BufferType buffer_type_;
   ResourceHandle resource_handle_;
-  BufferAccessType access_type_;
-  BufferAccessFreq access_freq_;
+  BufferState state_;
+
+  void setSize(const uint64_t new_size) { state_.size = new_size; }
+  void setUsage(const BufferUsageBits usage) { state_.usage = usage; }
 };
 
 };  // namespace gfx

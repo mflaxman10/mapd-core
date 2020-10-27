@@ -108,8 +108,7 @@ enum class BufferType : uint8_t {
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
   kShaderStorageBuffer,
-  kTransferSource,
-  kTransferDestination,
+  kUnspecified,
   kCOUNT
 };
 
@@ -118,6 +117,12 @@ constexpr bool is_layout_compatible_buffer(const BufferType buffer_type) {
          buffer_type == BufferType::kUniformBuffer ||
          buffer_type == BufferType::kShaderStorageBuffer;
 }
+
+enum class BufferUsageBits {
+  kNone = 0,
+  kTransferSrcBit = 1 << 0,
+  kTransferDestBit = 1 << 1
+};
 
 enum class BufferAttrType : uint8_t {
   kUint,
@@ -166,8 +171,11 @@ enum class ShaderBlockLayoutType : uint8_t { kStd140, kStd430 };
 // https://www.opengl.org/wiki/Interface_Block_(GLSL)#Syntax
 enum class ShaderBlockStorageQualifierType : uint8_t { kUniform, kBuffer };
 
-// index buffer data type
-enum class IndexBufferDataType { kUnsignedShort, kUnsignedInt };
+// index buffer data type. Note: the enum value is the byte size of the underlying type.
+enum class IndexBufferDataType {
+  kUnsigned16 = sizeof(uint16_t),
+  kUnsigned32 = sizeof(uint32_t)
+};
 
 /**
  * conversions to string
@@ -221,3 +229,4 @@ std::ostream& operator<<(std::ostream& os, const BufferType value);
 }  // namespace gfx
 
 ENABLE_BITMASK_OPS(::gfx::ImageUsageBits);
+ENABLE_BITMASK_OPS(::gfx::BufferUsageBits);

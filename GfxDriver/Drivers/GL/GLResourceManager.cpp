@@ -169,22 +169,8 @@ void GLResourceManager::destroyVertexArray(resource_ptr<GLVertexArray> vao) {
 
 resource_ptr<Buffer> GLResourceManager::createBaseBuffer(
     std::string_view resource_tracking_string,
-    BufferType buffer_type,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto r(
-      std::make_unique<GLBaseBuffer>(device_ctx_, buffer_type, access_type, access_freq));
-  return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
-}
-
-resource_ptr<Buffer> GLResourceManager::createBaseBuffer(
-    std::string_view resource_tracking_string,
-    BufferType buffer_type,
-    uint64_t num_bytes,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto r(std::make_unique<GLBaseBuffer>(
-      device_ctx_, buffer_type, num_bytes, access_type, access_freq));
+    const BufferCreateInfo& create_info) {
+  auto r = std::make_unique<GLBaseBuffer>(device_ctx_, create_info);
   return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
 }
 

@@ -6,7 +6,9 @@
 
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/Framebuffer.h"
+#include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
+#include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/TextureSamplerState.h"
@@ -86,65 +88,35 @@ class ResourceManager {
   //
   // buffers
   //
-  virtual resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
-                                                BufferType buffer_type,
-                                                BufferAccessType access_type,
-                                                BufferAccessFreq access_freq) = 0;
 
   virtual resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
-                                                BufferType buffer_type,
-                                                uint64_t num_bytes,
-                                                BufferAccessType access_type,
-                                                BufferAccessFreq access_freq) = 0;
+                                                const BufferCreateInfo& create_info) = 0;
 
-  resource_ptr<BufferWrapper> createBuffer(BufferType buffer_type,
-                                           std::string_view resource_tracking_string,
-                                           BufferAccessType access_type,
-                                           BufferAccessFreq access_freq);
-
-  resource_ptr<BufferWrapper> createBuffer(BufferType buffer_type,
-                                           std::string_view resource_tracking_string,
-                                           uint64_t num_bytes,
-                                           BufferAccessType access_type,
-                                           BufferAccessFreq access_freq);
+  resource_ptr<BufferWrapper> createBuffer(std::string_view resource_tracking_string,
+                                           const BufferCreateInfo& create_info);
 
   resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
-                                                IndexBufferDataType data_type,
-                                                BufferAccessType access_type,
-                                                BufferAccessFreq access_freq);
+                                                const IndexBufferCreateInfo& create_info);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
-                                                uint64_t num_bytes,
-                                                IndexBufferDataType data_type,
-                                                BufferAccessType access_type,
-                                                BufferAccessFreq access_freq);
+  resource_ptr<BufferWrapper> createIndexBuffer(
+      std::string_view resource_tracking_string,
+      const IndexBufferDataCreateInfo<uint16_t>& create_info);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
-                                                const std::vector<uint16_t>& items,
-                                                BufferAccessType access_type,
-                                                BufferAccessFreq access_freq);
-
-  resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
-                                                const std::vector<uint32_t>& items,
-                                                BufferAccessType access_type,
-                                                BufferAccessFreq access_freq);
+  resource_ptr<BufferWrapper> createIndexBuffer(
+      std::string_view resource_tracking_string,
+      const IndexBufferDataCreateInfo<uint32_t>& create_info);
 
   resource_ptr<BufferWrapper> createIndirectDrawVertexBuffer(
       std::string_view resource_tracking_string,
-      const std::vector<IndirectDrawVertexData>& items,
-      BufferAccessType access_type,
-      BufferAccessFreq access_freq);
+      const IndirectDrawVertexBufferCreateInfo& create_info);
 
   resource_ptr<BufferWrapper> createIndirectDrawIndexBuffer(
       std::string_view resource_tracking_string,
-      const std::vector<IndirectDrawIndexData>& items,
-      BufferAccessType access_type,
-      BufferAccessFreq access_freq);
+      const IndirectDrawIndexBufferCreateInfo& create_info);
 
   resource_ptr<HostVisibleBufferWrapper> createHostVisibleBuffer(
-      BufferType buffer_type,
       std::string_view resource_tracking_string,
-      uint64_t num_bytes);
+      const HostVisibleBufferCreateInfo& create_info);
 
   resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBuffer(
       resource_ptr<BufferWrapper>&& source_buffer);

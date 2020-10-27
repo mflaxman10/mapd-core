@@ -11,30 +11,46 @@ namespace gfx {
 
 namespace {
 
-VkFlags buffer_type_to_usage_bits(BufferType buffer_type) {
-  switch (buffer_type) {
+void apply_usage_bits_to_flags(VkFlags& flags, const BufferUsageBits usage) {
+  if ((usage & BufferUsageBits::kTransferDestBit) != BufferUsageBits::kNone) {
+    flags |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+  }
+
+  if ((usage & BufferUsageBits::kTransferSrcBit) != BufferUsageBits::kNone) {
+    flags |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+  }
+}
+
+VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
+  VkFlags flags{0};
+  switch (state.buffer_type) {
     case BufferType::kVertexBuffer:
-      return VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+      flags |= VK_BUFFER_USAGE_VERTEX_BUFFER_BIT;
+      break;
     case BufferType::kUniformBuffer:
-      return VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+      flags |= VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT;
+      break;
     case BufferType::kIndexBuffer:
-      return VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+      flags |= VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
+      break;
     case BufferType::kIndirectDrawVertexBuffer:
     case BufferType::kIndirectDrawIndexBuffer:
-      return VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+      flags |= VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
+      break;
     case BufferType::kShaderStorageBuffer:
-      return VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+      flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+      break;
     case BufferType::kPixelBuffer:
       CHECK(false) << "PixelBuffers not supported on Vulkan!";
-    case BufferType::kTransferSource:
-      return VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
-    case BufferType::kTransferDestination:
-      return VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    case BufferType::kUnspecified:
+      // noop
+      break;
     case BufferType::kCOUNT:
       break;
   }
-  CHECK(false) << "Unsupported BufferType!";
-  return 0;
+
+  apply_usage_bits_to_flags(flags, state.usage);
+  return flags;
 }
 
 bool buffer_access_type_to_enable_export(BufferAccessType access_type) {
@@ -64,21 +80,13 @@ VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_typ
 }
 
 VulkanBaseBuffer::VulkanBaseBuffer(const DeviceContext& device_ctx,
-                                   BufferType type,
-                                   BufferAccessType access_type,
-                                   BufferAccessFreq access_freq)
-    : Buffer(device_ctx, type, access_type, access_freq)
-    , num_bytes_{0}
+                                   const BufferCreateInfo& create_info)
+    : Buffer(device_ctx, create_info)
     , vk_device_memory_{VK_NULL_HANDLE}
-    , vk_memory_requirements_({}) {}
-
-VulkanBaseBuffer::VulkanBaseBuffer(const DeviceContext& device_ctx,
-                                   BufferType type,
-                                   uint64_t num_bytes,
-                                   BufferAccessType access_type,
-                                   BufferAccessFreq access_freq)
-    : VulkanBaseBuffer(device_ctx, type, access_type, access_freq) {
-  create(nullptr, num_bytes);
+    , vk_memory_requirements_({}) {
+  if (create_info.size > 0) {
+    create(nullptr, create_info.size);
+  }
 }
 
 VulkanBaseBuffer::~VulkanBaseBuffer() {
@@ -108,7 +116,7 @@ void VulkanBaseBuffer::cleanupResourceBase() {
 
 void VulkanBaseBuffer::makeEmpty() {
   resource_handle_ = 0;
-  num_bytes_ = 0;
+  setSize(0ull);
 }
 
 void VulkanBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
@@ -117,7 +125,7 @@ void VulkanBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
 }
 
 void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
-  if (num_bytes_ != 0) {
+  if (getNumBytes() != 0) {
     THROW_RUNTIME_EX(
         "Attempting to create an already allocated VulkanBaseBuffer, use rebuild() "
         "instead.");
@@ -134,12 +142,11 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
   VkBufferCreateInfo buffer_info = {};
   buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
   buffer_info.size = num_bytes;
-  // TODO(scb): usage flags should be taken directly from BufferAccessType
-  buffer_info.usage = buffer_type_to_usage_bits(getType());
+  buffer_info.usage = get_usage_bits_from_buffer_state(state_);
   buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
   VkExternalMemoryBufferCreateInfo external_memory_buffer_ci = {};
-  bool enable_export = buffer_access_type_to_enable_export(access_type);
+  bool enable_export = buffer_access_type_to_enable_export(state_.access_type);
   if (enable_export) {
     // chain struct for external memory config
     external_memory_buffer_ci.sType =
@@ -175,7 +182,7 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
                      vk_device_memory_,
                      0);
 
-  num_bytes_ = num_bytes;
+  setSize(num_bytes);
 
   setUsable();
 
@@ -187,11 +194,11 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
 void VulkanBaseBuffer::updateSubData(const void* data,
                                      uint64_t num_bytes,
                                      uint64_t byte_offset) {
-  RUNTIME_EX_ASSERT(byte_offset + num_bytes <= num_bytes_,
+  RUNTIME_EX_ASSERT(byte_offset + num_bytes <= getNumBytes(),
                     "Cannot update VulkanBaseBuffer with " + std::to_string(num_bytes) +
                         " bytes starting at byteOffset: " + std::to_string(byte_offset) +
                         " as it would overrun the buffer of " +
-                        std::to_string(num_bytes_) + " bytes.");
+                        std::to_string(getNumBytes()) + " bytes.");
 
   VulkanDeviceContext& vk_device =
       static_cast<VulkanDeviceContext&>(*const_cast<DeviceContext*>(&getDeviceContext()));
@@ -202,6 +209,9 @@ void VulkanBaseBuffer::updateSubData(const void* data,
   if (isMappable()) {
     VulkanHostVisibleBufferWrapper::mapImpl(*this, &buffer_data);
   } else {
+    CHECK((state_.usage & BufferUsageBits::kTransferDestBit) != BufferUsageBits::kNone)
+        << std::hex << "0x" << static_cast<int>(state_.usage);
+
     staging_buffer = static_cast<VulkanBaseBuffer*>(
         vk_device.getStagingContext().acquireStagingBuffer(num_bytes));
     CHECK(staging_buffer);

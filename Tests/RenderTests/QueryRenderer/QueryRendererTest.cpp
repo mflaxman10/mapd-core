@@ -120,10 +120,13 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   ASSERT_NE(material, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(BufferType::kVertexBuffer,
-                                                         "Test",
-                                                         BufferAccessType::kDeviceLocal,
-                                                         BufferAccessFreq::kDynamic);
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("Test",
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();

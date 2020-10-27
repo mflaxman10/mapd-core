@@ -10,17 +10,8 @@ namespace GL {
 class GLBaseBuffer : public Buffer {
  public:
   explicit GLBaseBuffer(const DeviceContext& device_ctx,
-                        BufferType buffer_type,
-                        BufferAccessType access_type = BufferAccessType::kHostVisible,
-                        BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
-  explicit GLBaseBuffer(const DeviceContext& device_ctx,
-                        BufferType buffer_type,
-                        uint64_t num_bytes,
-                        BufferAccessType access_type = BufferAccessType::kHostVisible,
-                        BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+                        const BufferCreateInfo& create_info);
   ~GLBaseBuffer() override;
-
-  virtual uint64_t getNumBytes() const override { return num_bytes_; }
 
   virtual void create(const void* data, uint64_t num_bytes) override;
   virtual void rebuild(const void* data, uint64_t num_bytes) override;
@@ -37,7 +28,6 @@ class GLBaseBuffer : public Buffer {
   void makeEmpty() override;
 
   gl::GLbitfield usage_;
-  uint64_t num_bytes_;
 
   friend class GLHostVisibleBufferWrapper;
 };

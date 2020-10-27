@@ -200,9 +200,9 @@ namespace {
 
 gl::GLenum index_data_type_to_enum(const IndexBufferDataType index_data_type) {
   switch (index_data_type) {
-    case IndexBufferDataType::kUnsignedInt:
+    case IndexBufferDataType::kUnsigned32:
       return gl::GL_UNSIGNED_INT;
-    case IndexBufferDataType::kUnsignedShort:
+    case IndexBufferDataType::kUnsigned16:
       return gl::GL_UNSIGNED_SHORT;
   }
   return gl::GL_NONE;

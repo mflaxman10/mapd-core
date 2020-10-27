@@ -217,10 +217,15 @@ TEST_F(RenderTest, DrawOneTriangle) {
   ASSERT_NE(framebuffer, nullptr);
 
   // vertex buffer, layout, and attr map
-  auto vertex_buffer_wrapper = resource_mgr.createBuffer(BufferType::kVertexBuffer,
-                                                         "Test",
-                                                         BufferAccessType::kDeviceLocal,
-                                                         BufferAccessFreq::kDynamic);
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("Test",
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 // because we'll be using the createWithLayout() method,
+                                 // we need usage set to TransferDestBit.
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
   ASSERT_NE(vertex_buffer_wrapper, nullptr);
 
   auto buffer_layout = std::make_shared<InterleavedBufferLayout>();

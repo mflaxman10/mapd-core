@@ -22,9 +22,7 @@ ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
       return ResourceType::kIndirectDrawIndexBuffer;
     case BufferType::kShaderStorageBuffer:
       return ResourceType::kShaderStorageBuffer;
-    case BufferType::kTransferSource:
-      return ResourceType::kBaseBuffer;
-    case BufferType::kTransferDestination:
+    case BufferType::kUnspecified:
       return ResourceType::kBaseBuffer;
     case BufferType::kCOUNT:
       break;
@@ -35,15 +33,15 @@ ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
 
 }  // namespace
 
-Buffer::Buffer(const DeviceContext& device_ctx,
-               BufferType buffer_type,
-               BufferAccessType access_type,
-               BufferAccessFreq access_freq)
-    : Resource(device_ctx, resource_type_from_buffer_type(buffer_type))
-    , buffer_type_(buffer_type)
-    , resource_handle_(0)
-    , access_type_(access_type)
-    , access_freq_(access_freq) {}
+Buffer::Buffer(const DeviceContext& device_ctx, const BufferCreateInfo& create_info)
+    : Resource(device_ctx, resource_type_from_buffer_type(create_info.buffer_type))
+    , resource_handle_{0}
+    , state_{create_info} {
+  // need to set the size to 0 here as nothing is actually allocated yet. If the
+  // create_info has a size specified, derived classes should do the appropriate
+  // allocation in their own constructors and set the resulting size post the allocation.
+  state_.size = 0;
+}
 
 Buffer::~Buffer() {}
 

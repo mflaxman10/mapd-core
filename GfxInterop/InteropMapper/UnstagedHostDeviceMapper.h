@@ -11,8 +11,9 @@ class UnstagedHostDeviceMapper : public InteropMapper {
   UnstagedHostDeviceMapper() = delete;
   ~UnstagedHostDeviceMapper() override = default;
 
-  static constexpr BufferAccessFlags generateSourceBufferAccessFlags() {
-    return {BufferAccessType::kHostVisible, BufferAccessFreq::kDynamic};
+  static constexpr void modifySourceBufferCreateInfo(BufferCreateInfo& create_info) {
+    create_info.access_type = BufferAccessType::kHostVisible;
+    create_info.access_freq = BufferAccessFreq::kDynamic;
   }
 
   const BufferWrapper& getSourceBuffer() const override;

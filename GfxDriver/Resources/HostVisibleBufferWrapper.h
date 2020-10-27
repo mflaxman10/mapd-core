@@ -6,6 +6,15 @@
 
 namespace gfx {
 
+struct HostVisibleBufferCreateInfo : public BufferCreateInfo {
+  HostVisibleBufferCreateInfo(const BufferType buffer_type, const uint64_t size = 0)
+      : BufferCreateInfo{buffer_type,
+                         size,
+                         BufferUsageBits::kNone,
+                         BufferAccessType::kHostVisible,
+                         BufferAccessFreq::kDynamic} {}
+};
+
 class HostVisibleBufferWrapper : boost::noncopyable {
  public:
   explicit HostVisibleBufferWrapper(resource_ptr<BufferWrapper> source_buffer_wrapper);

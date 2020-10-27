@@ -143,7 +143,9 @@ struct InteropBufferFactoryTestExecutor {
   static constexpr std::array<BufferType, 6> generic_buffer_types = {
       BufferType::kVertexBuffer,
       BufferType::kIndirectDrawVertexBuffer,
-      BufferType::kIndirectDrawIndexBuffer};
+      BufferType::kIndirectDrawIndexBuffer,
+      BufferType::kUniformBuffer,
+      BufferType::kShaderStorageBuffer};
 
   using PostMappableBufferCreateCallback =
       std::function<void(const gfx::DeviceContext&, const gfx::InteropMappableBuffer&)>;
@@ -163,7 +165,7 @@ struct InteropBufferFactoryTestExecutor {
                                     " " + std::to_string(static_cast<int>(interop_type)));
         EXPECT_NO_THROW(
             mappable_buffer = InteropBufferFactory::createInteropMappableBuffer(
-                resource_mgr, buffer_type, tracking_string, buffer_size, interop_type));
+                resource_mgr, tracking_string, {interop_type, buffer_type, buffer_size}));
         EXPECT_EQ(mappable_buffer->getSourceBuffer().getNumBytes(), buffer_size);
         if (post_buffer_create_callback) {
           post_buffer_create_callback(*device, *mappable_buffer);
@@ -314,10 +316,8 @@ struct DrawOneInteropTriangleExecutor {
 
       auto interop_vbo = gfx::InteropBufferFactory::createInteropMappableBuffer(
           resource_mgr,
-          gfx::BufferType::kVertexBuffer,
           "interop vbo",
-          vbo_size,
-          interop_type);
+          {interop_type, gfx::BufferType::kVertexBuffer, vbo_size});
       ASSERT_NE(interop_vbo, nullptr);
       if (post_create_callback) {
         post_create_callback(*device, *interop_vbo);

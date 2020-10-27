@@ -76,12 +76,12 @@ void Material::createLocalUniformBuffers() {
       // create the buffer
       auto buffer_resource_tracking_string =
           resource_tracking_string_ + " UBO(" + std::to_string(binding) + ")";
-      local_uniform_buffers_[binding] =
-          rsrc_mgr.createBuffer(BufferType::kUniformBuffer,
-                                buffer_resource_tracking_string,
-                                required_buffer_size,
-                                BufferAccessType::kHostVisible,
-                                BufferAccessFreq::kDynamic);
+      local_uniform_buffers_[binding] = rsrc_mgr.createBuffer(
+          buffer_resource_tracking_string,
+          BufferCreateInfo{.buffer_type = BufferType::kUniformBuffer,
+                           .size = required_buffer_size,
+                           .access_type = BufferAccessType::kHostVisible,
+                           .access_freq = BufferAccessFreq::kDynamic});
     }
   }
 }

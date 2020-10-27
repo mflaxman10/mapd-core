@@ -233,11 +233,12 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
     resource_ptr<BufferWrapper> vertex_buffer;
     std::string tracking_string("TestCanCreateVertexBuffer");
     EXPECT_NO_THROW(vertex_buffer =
-                        resource_mgr.createBuffer(BufferType::kVertexBuffer,
-                                                  tracking_string,
-                                                  buffer_size,
-                                                  BufferAccessType::kDeviceLocal,
-                                                  BufferAccessFreq::kStatic));
+                        resource_mgr.createBuffer(tracking_string,
+                                                  {BufferType::kVertexBuffer,
+                                                   buffer_size,
+                                                   BufferUsageBits::kNone,
+                                                   BufferAccessType::kDeviceLocal,
+                                                   BufferAccessFreq::kStatic}));
     ASSERT_NE(nullptr, vertex_buffer);
     EXPECT_EQ(vertex_buffer->getTrackingData().origin, tracking_string);
     EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(vertex_buffer)));
@@ -266,11 +267,12 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
       std::string tracking_string("HostVisibleBufferConvertTest_" +
                                   to_string(buffer_type));
       EXPECT_NO_THROW(buffer_wrapper =
-                          resource_mgr.createBuffer(buffer_type,
-                                                    tracking_string,
-                                                    buffer_size,
-                                                    BufferAccessType::kHostVisible,
-                                                    BufferAccessFreq::kDynamic));
+                          resource_mgr.createBuffer(tracking_string,
+                                                    {buffer_type,
+                                                     buffer_size,
+                                                     BufferUsageBits::kNone,
+                                                     BufferAccessType::kHostVisible,
+                                                     BufferAccessFreq::kDynamic}));
       ASSERT_NE(nullptr, buffer_wrapper);
       EXPECT_EQ(buffer_wrapper->getNumBytes(), buffer_size);
       EXPECT_EQ(buffer_wrapper->getAccessType(), BufferAccessType::kHostVisible);
@@ -301,7 +303,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
 
       // Now tests the direct create/destroy API
       EXPECT_NO_THROW(host_visible_buffer_wrapper = resource_mgr.createHostVisibleBuffer(
-                          buffer_type, tracking_string, buffer_size));
+                          tracking_string, {buffer_type, buffer_size}));
       ASSERT_NE(nullptr, host_visible_buffer_wrapper);
       EXPECT_EQ(host_visible_buffer_wrapper->getSourceBufferWrapper().getNumBytes(),
                 buffer_size);
@@ -343,11 +345,12 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
                                   to_string(buffer_type));
       // Test unique resource_ptr
       EXPECT_NO_THROW(buffer_wrapper =
-                          resource_mgr.createBuffer(buffer_type,
-                                                    tracking_string,
-                                                    buffer_size,
-                                                    BufferAccessType::kDeviceLocal,
-                                                    BufferAccessFreq::kStatic));
+                          resource_mgr.createBuffer(tracking_string,
+                                                    {buffer_type,
+                                                     buffer_size,
+                                                     BufferUsageBits::kNone,
+                                                     BufferAccessType::kDeviceLocal,
+                                                     BufferAccessFreq::kStatic}));
       ASSERT_NE(nullptr, buffer_wrapper);
       EXPECT_EQ(buffer_wrapper->getTrackingData().origin, tracking_string);
       resource_mgr.destroyBuffer(std::move(buffer_wrapper));
@@ -355,11 +358,12 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
 
       // Test shared_resource_ptr
       EXPECT_NO_THROW(buffer_wrapper =
-                          resource_mgr.createBuffer(BufferType::kVertexBuffer,
-                                                    tracking_string,
-                                                    buffer_size,
-                                                    BufferAccessType::kDeviceLocal,
-                                                    BufferAccessFreq::kStatic));
+                          resource_mgr.createBuffer(tracking_string,
+                                                    {BufferType::kVertexBuffer,
+                                                     buffer_size,
+                                                     BufferUsageBits::kNone,
+                                                     BufferAccessType::kDeviceLocal,
+                                                     BufferAccessFreq::kStatic}));
       ASSERT_NE(nullptr, buffer_wrapper);
 
       auto shared_1 = make_shared_resource_ptr(std::move(buffer_wrapper));
@@ -524,11 +528,12 @@ TEST_P(GLBufferCreateWithSizeTest, WithSize) {
     auto& resource_mgr = device->getResourceManager();
     resource_ptr<BufferWrapper> vertex_buffer{};
     EXPECT_NO_THROW(vertex_buffer =
-                        resource_mgr.createBuffer(BufferType::kVertexBuffer,
-                                                  "CreateSizedBufferTests",
-                                                  buffer_size,
-                                                  BufferAccessType::kDeviceLocal,
-                                                  BufferAccessFreq::kStatic));
+                        resource_mgr.createBuffer("CreateSizedBufferTests",
+                                                  {BufferType::kVertexBuffer,
+                                                   buffer_size,
+                                                   BufferUsageBits::kNone,
+                                                   BufferAccessType::kDeviceLocal,
+                                                   BufferAccessFreq::kStatic}));
     ASSERT_NE(nullptr, vertex_buffer);
     auto const& tracking_data = vertex_buffer->getTrackingData();
     EXPECT_EQ(tracking_data.origin, std::string("CreateSizedBufferTests"));
@@ -923,11 +928,12 @@ TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
   EXPECT_DEATH(
       {
         auto buffer =
-            device->getResourceManager().createBuffer(BufferType::kVertexBuffer,
-                                                      "ResourcePtrLeakDeathTest",
-                                                      buffer_size,
-                                                      BufferAccessType::kDeviceLocal,
-                                                      BufferAccessFreq::kDynamic);
+            device->getResourceManager().createBuffer("ResourcePtrLeakDeathTest",
+                                                      {BufferType::kVertexBuffer,
+                                                       buffer_size,
+                                                       BufferUsageBits::kNone,
+                                                       BufferAccessType::kDeviceLocal,
+                                                       BufferAccessFreq::kDynamic});
         buffer = nullptr;
       },
       "Resource leak");
@@ -936,11 +942,12 @@ TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
   EXPECT_DEATH(
       {
         auto buffer =
-            device->getResourceManager().createBuffer(BufferType::kVertexBuffer,
-                                                      "ResourcePtrLeakDeathTest",
-                                                      buffer_size,
-                                                      BufferAccessType::kDeviceLocal,
-                                                      BufferAccessFreq::kDynamic);
+            device->getResourceManager().createBuffer("ResourcePtrLeakDeathTest",
+                                                      {BufferType::kVertexBuffer,
+                                                       buffer_size,
+                                                       BufferUsageBits::kNone,
+                                                       BufferAccessType::kDeviceLocal,
+                                                       BufferAccessFreq::kDynamic});
         auto shared_1 = make_shared_resource_ptr(std::move(buffer));
         auto shared_2 = shared_1;
         shared_1 = nullptr;

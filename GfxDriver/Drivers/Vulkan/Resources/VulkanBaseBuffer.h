@@ -11,17 +11,8 @@ VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_typ
 class VulkanBaseBuffer : public Buffer {
  public:
   explicit VulkanBaseBuffer(const DeviceContext& device_ctx,
-                            BufferType buffer_type,
-                            BufferAccessType access_type = BufferAccessType::kHostVisible,
-                            BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
-  explicit VulkanBaseBuffer(const DeviceContext& device_ctx,
-                            BufferType buffer_type,
-                            uint64_t num_bytes,
-                            BufferAccessType access_type = BufferAccessType::kHostVisible,
-                            BufferAccessFreq access_freq = BufferAccessFreq::kStatic);
+                            const BufferCreateInfo& create_info);
   ~VulkanBaseBuffer() override;
-
-  virtual uint64_t getNumBytes() const override { return num_bytes_; }
 
   virtual void create(const void* data, uint64_t num_bytes) override;
   virtual void rebuild(const void* data, uint64_t num_bytes) override;
@@ -36,7 +27,6 @@ class VulkanBaseBuffer : public Buffer {
   void makeEmpty() override;
 
  private:
-  uint64_t num_bytes_;
   VkDeviceMemory vk_device_memory_;
   VkMemoryRequirements vk_memory_requirements_;
 

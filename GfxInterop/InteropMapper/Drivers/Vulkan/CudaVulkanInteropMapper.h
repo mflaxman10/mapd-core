@@ -14,8 +14,9 @@ class CudaVulkanInteropMapper : public InteropMapper,
   CudaVulkanInteropMapper() = delete;
   ~CudaVulkanInteropMapper() override;
 
-  static constexpr BufferAccessFlags generateSourceBufferAccessFlags() {
-    return {BufferAccessType::kExternalApi, BufferAccessFreq::kDynamic};
+  static constexpr void modifySourceBufferCreateInfo(BufferCreateInfo& create_info) {
+    create_info.access_type = BufferAccessType::kExternalApi;
+    create_info.access_freq = BufferAccessFreq::kDynamic;
   }
 
  private:

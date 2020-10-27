@@ -314,9 +314,9 @@ std::string to_string(const ShaderBlockStorageQualifierType value) {
 
 std::string to_string(const IndexBufferDataType value) {
   switch (value) {
-    case IndexBufferDataType::kUnsignedShort:
+    case IndexBufferDataType::kUnsigned16:
       return "UNSIGNED_SHORT";
-    case IndexBufferDataType::kUnsignedInt:
+    case IndexBufferDataType::kUnsigned32:
       return "UNSIGNED_INT";
   }
   return "";
@@ -338,10 +338,8 @@ std::string to_string(const BufferType value) {
       return "INDIRECT_DRAW_INDEX";
     case BufferType::kShaderStorageBuffer:
       return "SHADER_STORAGE";
-    case BufferType::kTransferSource:
-      return "TRANSFER_SOURCE";
-    case BufferType::kTransferDestination:
-      return "TRANSFER_DESTINATION";
+    case BufferType::kUnspecified:
+      return "UNSPECIFIED";
     case BufferType::kCOUNT:
       CHECK(false);
   }
@@ -487,6 +485,11 @@ std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value) {
+  os << to_string(value);
+  return os;
+}
+
+std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value) {
   os << to_string(value);
   return os;
 }

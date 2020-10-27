@@ -12,12 +12,10 @@ QueryBuffer::QueryBuffer(gfx::ResourceManager& resource_mgr,
                          const gfx::BufferType buffer_type,
                          const uint64_t num_bytes)
     : resource_mgr_{resource_mgr}
-    , mappable_buffer_{gfx::InteropBufferFactory::createInteropMappableBuffer(
+    , mappable_buffer_(gfx::InteropBufferFactory::createInteropMappableBuffer(
           resource_mgr_,
-          buffer_type,
           "QueryBuffer (" + to_string(buffer_type) + ")",
-          num_bytes,
-          gfx::InteropType::kExternalProprietaryApi)}
+          {gfx::InteropType::kExternalProprietaryApi, buffer_type, num_bytes}))
     , mapped_used_byte_size_{0} {
   CHECK(mappable_buffer_);
 }

@@ -23,42 +23,18 @@ namespace gfx {
 
 namespace {
 
-inline resource_ptr<BufferWrapper> create_source_buffer(
-    ResourceManager& resource_mgr,
-    BufferType buffer_type,
-    std::string_view resource_tracking_string,
-    const uint64_t num_bytes,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq = BufferAccessFreq::kDynamic) {
-  // NOTE: there's a split here between different createBuffer calls as a create buffer
-  // with 0 bytes won't do any allocation, just do an initial setup of the resource, with
-  // the idea that a later call to create/rebuild will do the allocation lazily, tho it
-  // seems this could/should be done at a lower-level if the initial size is 0.
-  if (num_bytes > 0) {
-    return resource_mgr.createBuffer(
-        buffer_type, resource_tracking_string, num_bytes, access_type, access_freq);
-  } else {
-    return resource_mgr.createBuffer(
-        buffer_type, resource_tracking_string, access_type, access_freq);
-  }
-}
-
 template <typename InteropMapperImpl, typename... Args>
 inline std::unique_ptr<InteropMapper> build_mappable_buffer_internals(
     ResourceManager& resource_mgr,
-    BufferType buffer_type,
     std::string_view resource_tracking_string,
-    const uint64_t num_bytes,
+    // NOTE: passing create_info by value to make a copy as we'll make modifications to it
+    // here. For instance, the access_type/access_freq can vary depending on the interop
+    // type.
+    BufferCreateInfo create_info,
     Args&&... args) {
-  auto const [access_type, access_freq] =
-      InteropMapperImpl::generateSourceBufferAccessFlags();
+  InteropMapperImpl::modifySourceBufferCreateInfo(create_info);
   return std::make_unique<InteropMapperImpl>(
-      create_source_buffer(resource_mgr,
-                           buffer_type,
-                           resource_tracking_string,
-                           num_bytes,
-                           access_type,
-                           access_freq),
+      resource_mgr.createBuffer(resource_tracking_string, create_info),
       std::forward<Args>(args)...);
 }
 
@@ -66,14 +42,12 @@ inline std::unique_ptr<InteropMapper> build_mappable_buffer_internals(
 
 std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappableBuffer(
     ResourceManager& resource_mgr,
-    BufferType buffer_type,
     std::string_view resource_tracking_string,
-    const uint64_t num_bytes,
-    const InteropType interop_type) {
+    const InteropBufferCreateInfo& create_info) {
   auto mappable_buffer = std::make_unique<InteropMappableBuffer>();
   auto const& device_ctx = resource_mgr.getDeviceContext();
 
-  switch (interop_type) {
+  switch (create_info.interop_type) {
     case InteropType::kHostDevice: {
       if (device_ctx.getDriverType() == DriverType::kVulkan) {
         // TODO(croot): need more introspection here. Staged host/device interop should
@@ -81,7 +55,7 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
 #ifdef HAVE_VULKAN
         mappable_buffer->interop_mapper_ =
             build_mappable_buffer_internals<StagedHostDeviceMapper>(
-                resource_mgr, buffer_type, resource_tracking_string, num_bytes);
+                resource_mgr, resource_tracking_string, create_info);
 #else
         LOG(FATAL) << "Vulkan not supported";
 #endif  // HAVE_VULKAN
@@ -90,9 +64,9 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
         // one is forwarded to the UnstagedHostDeviceMapper constructor. Not sure there's
         // a great way to avert that other than making a build_mappable_buffer_internals
         // specialization for UnstagedHostDeviceMapper
-        mappable_buffer
-            ->interop_mapper_ = build_mappable_buffer_internals<UnstagedHostDeviceMapper>(
-            resource_mgr, buffer_type, resource_tracking_string, num_bytes, resource_mgr);
+        mappable_buffer->interop_mapper_ =
+            build_mappable_buffer_internals<UnstagedHostDeviceMapper>(
+                resource_mgr, resource_tracking_string, create_info, resource_mgr);
       }
     } break;
     case InteropType::kExternalProprietaryApi: {
@@ -104,7 +78,7 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
 #ifdef OMNISCI_GL
               mappable_buffer->interop_mapper_ =
                   build_mappable_buffer_internals<CudaGLInteropMapper>(
-                      resource_mgr, buffer_type, resource_tracking_string, num_bytes);
+                      resource_mgr, resource_tracking_string, create_info);
 #else
               LOG(FATAL) << "OpenGL not supported";
 #endif  // OMNISCI_GL
@@ -113,7 +87,7 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
 #ifdef HAVE_VULKAN
               mappable_buffer->interop_mapper_ =
                   build_mappable_buffer_internals<CudaVulkanInteropMapper>(
-                      resource_mgr, buffer_type, resource_tracking_string, num_bytes);
+                      resource_mgr, resource_tracking_string, create_info);
 #else
               LOG(FATAL) << "Vulkan not supported";
 #endif  // HAVE_VULKAN
@@ -123,7 +97,7 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
           // TODO(croot): should we just fallback to host-device interop?
           mappable_buffer->interop_mapper_ =
               build_mappable_buffer_internals<UnsupportedMapperImpl>(
-                  resource_mgr, buffer_type, resource_tracking_string, num_bytes);
+                  resource_mgr, resource_tracking_string, create_info);
 #endif  // HAVE_CUDA
         } break;
         case DeviceVendor::kIntel:
@@ -131,7 +105,7 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
         case DeviceVendor::kOther: {
           mappable_buffer->interop_mapper_ =
               build_mappable_buffer_internals<UnsupportedMapperImpl>(
-                  resource_mgr, buffer_type, resource_tracking_string, num_bytes);
+                  resource_mgr, resource_tracking_string, create_info);
         } break;
       }
     } break;

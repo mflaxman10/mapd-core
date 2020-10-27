@@ -27,11 +27,9 @@ gl::GLenum target_from_buffer_type(const BufferType type) {
       return gl::GL_DRAW_INDIRECT_BUFFER;
     case BufferType::kShaderStorageBuffer:
       return gl::GL_SHADER_STORAGE_BUFFER;
-    case BufferType::kTransferSource:
-    case BufferType::kTransferDestination:
-      CHECK(false) << "Transfer buffers are not supported by OpenGL";
-    default:
-      CHECK(false);
+    case BufferType::kUnspecified:
+    case BufferType::kCOUNT:
+      UNREACHABLE() << type;
   }
   return gl::GL_NONE;
 }
@@ -51,11 +49,9 @@ gl::GLenum binding_from_buffer_type(const BufferType type) {
       return gl::GL_DRAW_INDIRECT_BUFFER_BINDING;
     case BufferType::kShaderStorageBuffer:
       return gl::GL_SHADER_STORAGE_BUFFER_BINDING;
-    case BufferType::kTransferSource:
-    case BufferType::kTransferDestination:
-      CHECK(false) << "Transfer buffers are not supported by OpenGL";
-    default:
-      CHECK(false);
+    case BufferType::kUnspecified:
+    case BufferType::kCOUNT:
+      UNREACHABLE() << type;
   }
   return gl::GL_NONE;
 }
@@ -63,25 +59,13 @@ gl::GLenum binding_from_buffer_type(const BufferType type) {
 }  // namespace
 
 GLBaseBuffer::GLBaseBuffer(const DeviceContext& device_ctx,
-                           BufferType type,
-                           BufferAccessType access_type,
-                           BufferAccessFreq access_freq)
-    : Buffer(device_ctx, type, access_type, access_freq)
-    , usage_(buildBufferStorageMask(access_type, access_freq))
-    , num_bytes_(0) {
+                           const BufferCreateInfo& create_info)
+    : Buffer(device_ctx, create_info)
+    , usage_(buildBufferStorageMask(create_info.access_type, create_info.access_freq)) {
   initResource();
-}
-
-GLBaseBuffer::GLBaseBuffer(const DeviceContext& device_ctx,
-                           BufferType type,
-                           uint64_t num_bytes,
-                           BufferAccessType access_type,
-                           BufferAccessFreq access_freq)
-    : Buffer(device_ctx, type, access_type, access_freq)
-    , usage_(buildBufferStorageMask(access_type, access_freq))
-    , num_bytes_(0) {
-  initResource();
-  create(nullptr, num_bytes);
+  if (create_info.size > 0) {
+    create(nullptr, create_info.size);
+  }
 }
 
 GLBaseBuffer::~GLBaseBuffer() {
@@ -107,7 +91,7 @@ void GLBaseBuffer::cleanupResourceBase() {
 
 void GLBaseBuffer::makeEmpty() {
   resource_handle_ = 0;
-  num_bytes_ = 0;
+  setSize(0ull);
 }
 
 void GLBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
@@ -124,7 +108,7 @@ void GLBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
 }
 
 void GLBaseBuffer::create(const void* data, uint64_t num_bytes) {
-  if (num_bytes_ != 0) {
+  if (getNumBytes() != 0) {
     THROW_RUNTIME_EX(
         "Attempting to create an already allocated GLBuffer, use rebuild() instead.");
   }
@@ -144,7 +128,7 @@ void GLBaseBuffer::create(const void* data, uint64_t num_bytes) {
       resource_handle_, num_bytes, data, static_cast<gl::BufferStorageMask>(usage_)));
   CHECK_GL_MEMORY_ERROR();
 
-  num_bytes_ = num_bytes;
+  setSize(num_bytes);
 
   setUsable();
 }
@@ -152,11 +136,11 @@ void GLBaseBuffer::create(const void* data, uint64_t num_bytes) {
 void GLBaseBuffer::updateSubData(const void* data,
                                  uint64_t num_bytes,
                                  uint64_t byte_offset) {
-  RUNTIME_EX_ASSERT(byte_offset + num_bytes <= num_bytes_,
+  RUNTIME_EX_ASSERT(byte_offset + num_bytes <= getNumBytes(),
                     "Cannot update GL buffer with " + std::to_string(num_bytes) +
                         " bytes starting at byteOffset: " + std::to_string(byte_offset) +
                         " as it would overrun the buffer of " +
-                        std::to_string(num_bytes_) + " bytes.");
+                        std::to_string(getNumBytes()) + " bytes.");
   RUNTIME_EX_ASSERT(
       usage_ & static_cast<gl::GLbitfield>(gl::BufferStorageMask::GL_DYNAMIC_STORAGE_BIT),
       "Cannot update a non-dynamic GL buffer.");

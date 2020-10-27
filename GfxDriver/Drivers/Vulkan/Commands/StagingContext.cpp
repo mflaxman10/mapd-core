@@ -373,10 +373,11 @@ Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
   auto& resource_mgr = device_context_.getResourceManager();
   // we require a host visible coherent buffer for staging purposes
   staging_buffer_ = resource_mgr.createBaseBuffer("Source staging buffer",
-                                                  BufferType::kTransferSource,
-                                                  size,
-                                                  BufferAccessType::kHostVisible,
-                                                  BufferAccessFreq::kDynamic);
+                                                  {BufferType::kUnspecified,
+                                                   size,
+                                                   BufferUsageBits::kTransferSrcBit,
+                                                   BufferAccessType::kHostVisible,
+                                                   BufferAccessFreq::kDynamic});
   return staging_buffer_.get();
 }
 

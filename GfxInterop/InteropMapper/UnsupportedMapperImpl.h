@@ -18,9 +18,9 @@ class UnsupportedMapperImpl : public InteropMapper {
   UnsupportedMapperImpl() = delete;
   ~UnsupportedMapperImpl() override = default;
 
-  static constexpr std::pair<BufferAccessType, BufferAccessFreq>
-  generateSourceBufferAccessFlags() {
-    return std::make_pair(BufferAccessType::kDeviceLocal, BufferAccessFreq::kDynamic);
+  static constexpr void modifySourceBufferCreateInfo(BufferCreateInfo& create_info) {
+    create_info.access_type = BufferAccessType::kDeviceLocal;
+    create_info.access_freq = BufferAccessFreq::kDynamic;
   }
 
  private:

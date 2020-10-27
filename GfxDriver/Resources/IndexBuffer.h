@@ -6,23 +6,85 @@
 
 namespace gfx {
 
+namespace type_traits {
+
+template <typename T>
+struct get_associated_index_type {
+  static constexpr IndexBufferDataType value() {
+    static_assert(std::is_same_v<T, uint16_t> || std::is_same_v<T, uint32_t>);
+    if constexpr (std::is_same_v<T, uint16_t>) {
+      return IndexBufferDataType::kUnsigned16;
+    }
+    return IndexBufferDataType::kUnsigned32;
+  }
+};
+
+}  // namespace type_traits
+
+struct IndexBufferCreateInfo : public BufferCreateInfo {
+  IndexBufferCreateInfo(
+      const IndexBufferDataType index_type = IndexBufferDataType::kUnsigned32,
+      const uint64_t size = 0,
+      const BufferUsageBits usage = BufferUsageBits::kNone,
+      const BufferAccessType access_type = BufferAccessType::kDeviceLocal,
+      const BufferAccessFreq access_freq = BufferAccessFreq::kDynamic)
+      : BufferCreateInfo{BufferType::kIndexBuffer, size, usage, access_type, access_freq}
+      , index_type{index_type} {
+    CHECK_EQ(size % static_cast<size_t>(index_type), 0ul)
+        << size << " " << static_cast<int>(index_type);
+  }
+
+  IndexBufferDataType index_type;
+};
+
+template <typename T>
+struct IndexBufferDataCreateInfo : public IndexBufferCreateInfo {
+  IndexBufferDataCreateInfo(
+      const std::vector<T>& items,
+      const BufferAccessType access_type = BufferAccessType::kDeviceLocal,
+      const BufferAccessFreq access_freq = BufferAccessFreq::kDynamic)
+      : IndexBufferCreateInfo{type_traits::get_associated_index_type<T>::value(),
+                              // setting size to 0 because the size is implied by
+                              // 'items' and the buffer size won't be set until after the
+                              // transfer is complete
+                              0,
+                              // setting transfer dest because 'items' will be transferred
+                              BufferUsageBits::kTransferDestBit,
+                              access_type,
+                              access_freq}
+      , items{items} {}
+
+  const std::vector<T>& items;
+};
+
 class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
  public:
   explicit IndexBuffer(resource_ptr<Buffer> buffer,
-                       IndexBufferDataType data_type = IndexBufferDataType::kUnsignedInt);
-  explicit IndexBuffer(resource_ptr<Buffer> buffer, const std::vector<uint16_t>& items);
-  explicit IndexBuffer(resource_ptr<Buffer> buffer, const std::vector<uint32_t>& items);
+                       IndexBufferDataType data_type = IndexBufferDataType::kUnsigned32);
+
+  template <typename T>
+  explicit IndexBuffer(resource_ptr<Buffer> buffer, const std::vector<T>& items)
+      : IndexBuffer(std::move(buffer),
+                    type_traits::get_associated_index_type<T>::value()) {
+    create(items);
+  }
 
   ~IndexBuffer() override;
 
   uint32_t numItems() const { return num_items_; }
 
   IndexBufferDataType getIndexDataType() const { return data_type_; }
-  uint32_t getIndexDataTypeByteSize() const;
+  uint32_t getIndexDataTypeByteSize() const { return static_cast<uint32_t>(data_type_); }
 
   void create(const void* data, uint64_t num_bytes) final;
-  void create(const std::vector<uint16_t>& indices);
-  void create(const std::vector<uint32_t>& indices);
+
+  template <typename T>
+  void create(const std::vector<T>& indices) {
+    CHECK_EQ(data_type_, type_traits::get_associated_index_type<T>::value());
+    markPrimitiveAssembliesDirty();
+    BufferWrapper::create(&indices[0], indices.size() * sizeof(T));
+    num_items_ = indices.size();
+  }
 
   void makeEmpty() final;
 

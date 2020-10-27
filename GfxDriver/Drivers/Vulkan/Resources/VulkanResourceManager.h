@@ -63,14 +63,7 @@ class VulkanResourceManager : public ResourceManager {
   void destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) final;
 
   resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
-                                        BufferType buffer_type,
-                                        BufferAccessType access_type,
-                                        BufferAccessFreq access_freq) final;
-  resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
-                                        BufferType buffer_type,
-                                        uint64_t num_bytes,
-                                        BufferAccessType access_type,
-                                        BufferAccessFreq access_freq) final;
+                                        const BufferCreateInfo& create_info) final;
 
   resource_ptr<Pipeline> createPipeline(
       std::string_view resource_tracking_string,

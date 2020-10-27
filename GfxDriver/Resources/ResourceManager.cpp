@@ -21,16 +21,17 @@
 namespace gfx {
 
 resource_ptr<BufferWrapper> ResourceManager::createBuffer(
-    BufferType buffer_type,
     std::string_view resource_tracking_string,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto buffer =
-      createBaseBuffer(resource_tracking_string, buffer_type, access_type, access_freq);
+    const BufferCreateInfo& create_info) {
+  auto buffer = createBaseBuffer(resource_tracking_string, create_info);
+
   resource_ptr<BufferWrapper> buffer_wrapper;
-  switch (buffer_type) {
+  switch (create_info.buffer_type) {
     case BufferType::kVertexBuffer:
       buffer_wrapper = make_resource_ptr<BufferWrapper, VertexBuffer>(std::move(buffer));
+      break;
+    case BufferType::kUniformBuffer:
+      buffer_wrapper = make_resource_ptr<BufferWrapper, UniformBuffer>(std::move(buffer));
       break;
     case BufferType::kIndexBuffer:
       buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(std::move(buffer));
@@ -48,44 +49,8 @@ resource_ptr<BufferWrapper> ResourceManager::createBuffer(
           make_resource_ptr<BufferWrapper, IndirectDrawIndexBuffer>(std::move(buffer));
       break;
     default:
-      CHECK(false) << "Unsupported BufferType (" << to_string(buffer_type)
-                   << ") in unsized createBuffer";
-  }
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
-}
-
-resource_ptr<BufferWrapper> ResourceManager::createBuffer(
-    BufferType buffer_type,
-    std::string_view resource_tracking_string,
-    uint64_t num_bytes,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto buffer = createBaseBuffer(
-      resource_tracking_string, buffer_type, num_bytes, access_type, access_freq);
-  resource_ptr<BufferWrapper> buffer_wrapper;
-  switch (buffer_type) {
-    case BufferType::kVertexBuffer:
-      buffer_wrapper = make_resource_ptr<BufferWrapper, VertexBuffer>(std::move(buffer));
-      break;
-    case BufferType::kUniformBuffer:
-      buffer_wrapper = make_resource_ptr<BufferWrapper, UniformBuffer>(std::move(buffer));
-      break;
-    case BufferType::kShaderStorageBuffer:
-      buffer_wrapper =
-          make_resource_ptr<BufferWrapper, ShaderStorageBuffer>(std::move(buffer));
-      break;
-    case BufferType::kIndirectDrawVertexBuffer:
-      buffer_wrapper =
-          make_resource_ptr<BufferWrapper, IndirectDrawVertexBuffer>(std::move(buffer));
-      break;
-    case BufferType::kIndirectDrawIndexBuffer:
-      buffer_wrapper =
-          make_resource_ptr<BufferWrapper, IndirectDrawIndexBuffer>(std::move(buffer));
-      break;
-    default:
-      CHECK(false) << "Unsupported BufferType (" << to_string(buffer_type)
-                   << ") in sized createBuffer";
+      CHECK(false) << "Unsupported BufferType (" << create_info.buffer_type
+                   << ") in createBuffer";
   }
   CHECK(buffer_wrapper);
   return buffer_wrapper;
@@ -93,99 +58,54 @@ resource_ptr<BufferWrapper> ResourceManager::createBuffer(
 
 resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
-    IndexBufferDataType data_type,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto buffer = createBaseBuffer(
-      resource_tracking_string, BufferType::kIndexBuffer, access_type, access_freq);
-  auto buffer_wrapper =
-      make_resource_ptr<BufferWrapper, IndexBuffer>(std::move(buffer), data_type);
+    const IndexBufferCreateInfo& create_info) {
+  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(
+      createBaseBuffer(resource_tracking_string, create_info), create_info.index_type);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
-    uint64_t num_bytes,
-    IndexBufferDataType data_type,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto buffer = createBaseBuffer(resource_tracking_string,
-                                 BufferType::kIndexBuffer,
-                                 num_bytes,
-                                 access_type,
-                                 access_freq);
-  auto buffer_wrapper =
-      make_resource_ptr<BufferWrapper, IndexBuffer>(std::move(buffer), data_type);
+    const IndexBufferDataCreateInfo<uint16_t>& create_info) {
+  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(
+      createBaseBuffer(resource_tracking_string, create_info), create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
-    const std::vector<uint16_t>& items,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto buffer = createBaseBuffer(
-      resource_tracking_string, BufferType::kIndexBuffer, access_type, access_freq);
-  auto buffer_wrapper =
-      make_resource_ptr<BufferWrapper, IndexBuffer>(std::move(buffer), items);
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
-}
-
-resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
-    std::string_view resource_tracking_string,
-    const std::vector<uint32_t>& items,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto buffer = createBaseBuffer(
-      resource_tracking_string, BufferType::kIndexBuffer, access_type, access_freq);
-  auto buffer_wrapper =
-      make_resource_ptr<BufferWrapper, IndexBuffer>(std::move(buffer), items);
+    const IndexBufferDataCreateInfo<uint32_t>& create_info) {
+  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(
+      createBaseBuffer(resource_tracking_string, create_info), create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawVertexBuffer(
     std::string_view resource_tracking_string,
-    const std::vector<IndirectDrawVertexData>& items,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto buffer = createBaseBuffer(resource_tracking_string,
-                                 BufferType::kIndirectDrawVertexBuffer,
-                                 access_type,
-                                 access_freq);
+    const IndirectDrawVertexBufferCreateInfo& create_info) {
   auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndirectDrawVertexBuffer>(
-      std::move(buffer), items);
+      createBaseBuffer(resource_tracking_string, create_info), create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawIndexBuffer(
     std::string_view resource_tracking_string,
-    const std::vector<IndirectDrawIndexData>& items,
-    BufferAccessType access_type,
-    BufferAccessFreq access_freq) {
-  auto buffer = createBaseBuffer(resource_tracking_string,
-                                 BufferType::kIndirectDrawIndexBuffer,
-                                 access_type,
-                                 access_freq);
-  auto buffer_wrapper =
-      make_resource_ptr<BufferWrapper, IndirectDrawIndexBuffer>(std::move(buffer), items);
+    const IndirectDrawIndexBufferCreateInfo& create_info) {
+  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndirectDrawIndexBuffer>(
+      createBaseBuffer(resource_tracking_string, create_info), create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
 resource_ptr<HostVisibleBufferWrapper> ResourceManager::createHostVisibleBuffer(
-    BufferType buffer_type,
     std::string_view resource_tracking_string,
-    uint64_t num_bytes) {
-  return convertToHostVisibleBufferImpl(createBuffer(buffer_type,
-                                                     resource_tracking_string,
-                                                     num_bytes,
-                                                     BufferAccessType::kHostVisible,
-                                                     BufferAccessFreq::kDynamic));
+    const HostVisibleBufferCreateInfo& create_info) {
+  return convertToHostVisibleBufferImpl(
+      createBuffer(resource_tracking_string, create_info));
 }
 
 resource_ptr<HostVisibleBufferWrapper> ResourceManager::convertToHostVisibleBuffer(
@@ -205,12 +125,18 @@ resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
     uint32_t width,
     uint32_t height,
     PixelFormat pixel_format) {
-  auto buffer = createBaseBuffer(resource_tracking_string,
-                                 BufferType::kPixelBuffer,
-                                 BufferAccessType::kHostVisible,
-                                 BufferAccessFreq::kDynamic);
+  BufferCreateInfo create_info{
+      BufferType::kPixelBuffer,
+      0,
+      BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit,
+      BufferAccessType::kHostVisible,
+      BufferAccessFreq::kDynamic};
   auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
-      std::move(buffer), width, height, pixel_format, nullptr);
+      createBaseBuffer(resource_tracking_string, create_info),
+      width,
+      height,
+      pixel_format,
+      nullptr);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
@@ -221,12 +147,18 @@ resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
     uint32_t height,
     PixelFormat pixel_format,
     void* pixel_data) {
-  auto buffer = createBaseBuffer(resource_tracking_string,
-                                 BufferType::kPixelBuffer,
-                                 BufferAccessType::kHostVisible,
-                                 BufferAccessFreq::kDynamic);
+  BufferCreateInfo create_info{
+      BufferType::kPixelBuffer,
+      0,
+      BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit,
+      BufferAccessType::kHostVisible,
+      BufferAccessFreq::kDynamic};
   auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
-      std::move(buffer), width, height, pixel_format, pixel_data);
+      createBaseBuffer(resource_tracking_string, create_info),
+      width,
+      height,
+      pixel_format,
+      pixel_data);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }

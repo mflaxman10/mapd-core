@@ -773,10 +773,12 @@ TableGenerations table_generations_from_thrift(
 #endif  // MAPD_EDITION_EE
 
 void MapDLeafHandler::execute_query_step(TStepResult& _return,
-                                         const TPendingQuery& pending_query) {
+                                         const TPendingQuery& pending_query,
+                                         const TSubqueryId subquery_id) {
 #ifdef MAPD_EDITION_EE
-  const auto first_step_result = PendingExecutionClosure::executeNextStep(
+  const auto first_step_result = PendingExecutionClosure::executeQueryStep(
       pending_query.id,
+      subquery_id,
       pending_query.parent_session_id,
       ThriftSerializers::column_ranges_from_thrift(pending_query.column_ranges),
       ThriftSerializers::string_dictionary_generations_from_thrift(
@@ -798,7 +800,7 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
                            ? TMergeType::REDUCE
                            : TMergeType::UNION;
   _return.sharded = true;  // TODO(alex)
-  _return.row_desc = ThriftSerializers::target_meta_infos_to_thift(
+  _return.row_desc = ThriftSerializers::target_meta_infos_to_thrift(
       first_step_result.result.getTargetsMeta());
   _return.node_id = first_step_result.node_id;
 #else
@@ -808,7 +810,8 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
 
 void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                                 const TRowDescriptor& row_desc,
-                                                const TQueryId query_id) {
+                                                const TQueryId query_id,
+                                                const TSubqueryId subquery_id) {
 #ifdef MAPD_EDITION_EE
 
   std::unique_ptr<ResultSet> unserialized_result_set;
@@ -819,9 +822,9 @@ void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialize
   std::shared_ptr<ResultSet> result_set(unserialized_result_set.release());
 
   const auto target_meta = ThriftSerializers::target_meta_infos_from_thrift(row_desc);
-  const auto subquery_result =
+  const auto step_result =
       std::make_shared<const ExecutionResult>(result_set, target_meta);
-  PendingExecutionClosure::setCurrentSubqueryResult(query_id, subquery_result);
+  PendingExecutionClosure::setStepResultForQuery(query_id, subquery_id, step_result);
 #else
   throw_distributed_disabled();
 #endif  // MAPD_EDITION_EE

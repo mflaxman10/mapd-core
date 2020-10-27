@@ -17,9 +17,7 @@ PendingExecutionClosure::PendingExecutionClosure(
     , col_range_cache_(ra_executor_->computeColRangesCache())
     , string_dictionary_generations_(ra_executor_->computeStringDictionaryGenerations())
     , table_generations_(ra_executor_->computeTableGenerations())
-    , cat(cat)
-    , ed_seq_(RaExecutionSequence(&ra_executor_->getRootRelAlgNode(),
-                                  /*build_sequence=*/false)) {
+    , cat(cat) {
   leaf_execution_cleanup_.reset(new ScopeGuard([this] {
     ra_executor_->getExecutor()->row_set_mem_owner_ = nullptr;
     ra_executor_->getExecutor()->lit_str_dict_proxy_ = nullptr;
@@ -62,16 +60,20 @@ PendingExecutionClosure* PendingExecutionClosure::create(
   return (*it_ok.first).second.get();
 }
 
-FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
+QueryStepExecutionResult PendingExecutionClosure::executeQueryStep(
     const int64_t query_id,
+    const int64_t subquery_id,
     const std::string& parent_session_id,
     const AggregatedColRange& col_ranges,
     const StringDictionaryGenerations& string_dictionary_generations,
     const TableGenerations& table_generations) {
   auto closure = getClosureById(query_id);
   try {
-    const auto result = closure->executeNextStep(
-        parent_session_id, col_ranges, string_dictionary_generations, table_generations);
+    const auto result = closure->executeNextStep(parent_session_id,
+                                                 subquery_id,
+                                                 col_ranges,
+                                                 string_dictionary_generations,
+                                                 table_generations);
     if (result.is_outermost_query) {
       std::lock_guard<std::mutex> pending_queries_lock(pending_queries_mutex_);
       pending_queries_.erase(closure->id_);
@@ -94,11 +96,12 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
           false};
 }
 
-void PendingExecutionClosure::setCurrentSubqueryResult(
+void PendingExecutionClosure::setStepResultForQuery(
     const int64_t query_id,
+    const int64_t subquery_id,
     const std::shared_ptr<const ExecutionResult> result) {
   auto closure = getClosureById(query_id);
-  closure->setCurrentSubqueryResult(result);
+  closure->setStepResult(subquery_id, result);
 }
 
 Executor* PendingExecutionClosure::getExecutor(const int64_t query_id) {
@@ -123,8 +126,9 @@ const TableGenerations& PendingExecutionClosure::getTableGenerations() const {
   return table_generations_;
 }
 
-FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
+QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
     const std::string& parent_session_id,
+    const int64_t subquery_id,
     const AggregatedColRange& col_ranges,
     const StringDictionaryGenerations& string_dictionary_generations,
     const TableGenerations& table_generations) {
@@ -141,34 +145,44 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
                                                         session_write_lock);
   }
 
-  ++crt_subquery_idx_;
-  if (crt_subquery_idx_ == 0) {
+  if (crt_subquery_idx_ == -1 && crt_query_step_idx_ == -1) {
     ra_executor_->prepareLeafExecution(
         col_ranges, string_dictionary_generations, table_generations);
   }
   const auto subqueries = ra_executor_->getSubqueries();
   CHECK_LT(static_cast<int32_t>(subqueries.size()), std::numeric_limits<int32_t>::max());
-  if (crt_subquery_idx_ < static_cast<int32_t>(subqueries.size())) {
-    // TODO(adb): extend the multi-step framework to subqueries
-    const auto subquery_seq =
-        RaExecutionSequence(subqueries[crt_subquery_idx_]->getRelAlg());
-    CHECK(!subquery_seq.empty());
-    VLOG(1) << "Executing subquery " << crt_subquery_idx_ << " : "
-            << subquery_seq.getDescriptor(0)->getBody()->toString();
-    return ra_executor_->executeRelAlgQuerySingleStep(
-        subquery_seq, 0, rel_alg_eo_.co, rel_alg_eo_.eo, rel_alg_eo_.render_info);
+
+  // check to see if we need to setup a new execution sequence (for a new subquery or the
+  // main query)
+  if (crt_subquery_idx_ != subquery_id) {
+    // new query, reset the query infos
+    crt_subquery_idx_ = subquery_id;
+    if (crt_subquery_idx_ >= 0) {
+      // new subquery
+      const auto subquery_idx = static_cast<size_t>(crt_subquery_idx_);
+      CHECK_LT(subquery_idx, subqueries.size());
+      auto subquery = subqueries[subquery_idx];
+      ed_seq_ = std::make_unique<RaExecutionSequence>(subquery->getRelAlg(), false);
+    }
+    crt_query_step_idx_ = -1;
   }
+  if (crt_subquery_idx_ == -1 && crt_query_step_idx_ == -1) {
+    // start of the main query, reset the sequence
+    ed_seq_ = std::make_unique<RaExecutionSequence>(&ra_executor_->getRootRelAlgNode(),
+                                                    /*build_sequence=*/false);
+  }
+  CHECK(ed_seq_);
+
+  // execute the next query step for the current sequence
   ++crt_query_step_idx_;
-  CHECK_GE(crt_subquery_idx_, static_cast<int32_t>(subqueries.size()));
-
-  auto crt_desc = ed_seq_.next();
+  auto crt_desc = ed_seq_->next();
   CHECK(crt_desc);
-  CHECK_LT(crt_query_step_idx_, static_cast<int32_t>(ed_seq_.size()));
+  CHECK_LT(crt_query_step_idx_, static_cast<int32_t>(ed_seq_->size()));
 
-  VLOG(1) << "Executing query step " << crt_query_step_idx_ << " : "
-          << crt_desc->getBody()->toString();
+  VLOG(1) << "Executing query step " << crt_query_step_idx_ << " for sequence "
+          << crt_subquery_idx_ << " : " << crt_desc->getBody()->toString();
   auto result =
-      ra_executor_->executeRelAlgQuerySingleStep(ed_seq_,
+      ra_executor_->executeRelAlgQuerySingleStep(*ed_seq_,
                                                  static_cast<size_t>(crt_query_step_idx_),
                                                  rel_alg_eo_.co,
                                                  rel_alg_eo_.eo,
@@ -178,14 +192,18 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
     result.is_outermost_query = true;
     return result;
   }
-  if (ed_seq_.executionFinished()) {
+  if (ed_seq_->executionFinished()) {
+    if (crt_subquery_idx_ >= 0) {
+      return result;
+    }
+    // only set outermost query on non-subquery sequences
     VLOG(1) << "Finished executing query on leaf node.";
     result.is_outermost_query = true;
   } else {
-    const auto next_step_id = ed_seq_.nextStepId(/*after_broadcast=*/true);
+    const auto next_step_id = ed_seq_->nextStepId(/*after_broadcast=*/true);
     CHECK(next_step_id);
     for (auto i = crt_query_step_idx_; i < static_cast<int32_t>(*next_step_id) - 1; ++i) {
-      ed_seq_.next();
+      ed_seq_->next();
       ++crt_query_step_idx_;
     }
     VLOG(1) << "Next query step to execute: " << crt_query_step_idx_ + 1;
@@ -193,28 +211,35 @@ FirstStepExecutionResult PendingExecutionClosure::executeNextStep(
   return result;
 }
 
-void PendingExecutionClosure::setCurrentSubqueryResult(
+void PendingExecutionClosure::setStepResult(
+    const int64_t subquery_id,
     const std::shared_ptr<const ExecutionResult> result) {
-  CHECK_GE(crt_subquery_idx_, 0);
   const auto subqueries = ra_executor_->getSubqueries();
-  if (crt_subquery_idx_ < static_cast<int32_t>(subqueries.size())) {
-    subqueries[crt_subquery_idx_]->setExecutionResult(result);
-  } else {
-    auto crt_desc = ed_seq_.getDescriptor(crt_query_step_idx_);
+
+  CHECK(ed_seq_);
+  if (subquery_id < 0) {
+    auto crt_desc = ed_seq_->getDescriptor(crt_query_step_idx_);
     CHECK(crt_desc);
     auto ra_node = crt_desc->getBody();
     CHECK(ra_node);
+    ra_node->clearContextData();
+    ra_node->setOutputMetainfo(result->getTargetsMeta());
 
     CHECK(result);
-    ra_node->setOutputMetainfo(result->getTargetsMeta());
-    // TODO(adb): can likely remove the owned vector since EdSequence sticks around
-    step_results_owned_.push_back(result);
+    crt_desc->setResult(*result);
+
     const int temp_table_id = -(static_cast<int>(ra_node->getId()));
     VLOG(1) << "Received broadcast query result, adding for temp table " << temp_table_id;
     // Remove the existing query result and replace it with the broadcasted, aggregated
     // query result
     ra_executor_->eraseFromTemporaryTables(temp_table_id);
-    ra_executor_->addTemporaryTable(temp_table_id, step_results_owned_.back()->getRows());
+    ra_executor_->addTemporaryTable(temp_table_id, crt_desc->getResult().getRows());
+  } else {
+    // TODO: do we need multi step subquery handling here?
+    VLOG(1) << "Setting results for subquery " << subquery_id;
+    CHECK_GE(subquery_id, 0);
+    CHECK_LT(static_cast<size_t>(subquery_id), subqueries.size());
+    subqueries[subquery_id]->setExecutionResult(result);
   }
 }
 

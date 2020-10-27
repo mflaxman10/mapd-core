@@ -117,14 +117,14 @@ fi
 ./bin/omnisci_sd_server --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /' | tee unittest_cluster_data/sds.log) &
 MAPD_SDS1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-columnar-output=$COLUMNAR --enable-union=1 --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
+./bin/omnisci_server unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-columnar-output=$COLUMNAR --verbose --enable-union=1 --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
 MAPD_LEAD1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-columnar-output=$COLUMNAR --enable-union=1 --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
+./bin/omnisci_server unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-columnar-output=$COLUMNAR --verbose --enable-union=1 --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then
-  ./bin/omnisci_server Tests/tmp $AGG_GPU_ARG --enable-columnar-output=$COLUMNAR --port 6274 --http-port 6278 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
+  ./bin/omnisci_server Tests/tmp $AGG_GPU_ARG --enable-columnar-output=$COLUMNAR --verbose --port 6274 --http-port 6278 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
   MAPD_AGG_PID=$!
   ./bin/omnisci_web_server --port 6273 --backend-url "http://localhost:6278"
 else

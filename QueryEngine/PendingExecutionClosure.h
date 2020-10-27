@@ -29,16 +29,17 @@ class PendingExecutionClosure {
                                          const Catalog_Namespace::Catalog& cat,
                                          const RelAlgExecutionOptions& rel_alg_eo);
 
-  static FirstStepExecutionResult executeNextStep(
+  static QueryStepExecutionResult executeQueryStep(
       const int64_t query_id,
+      const int64_t subquery_id,
       const std::string& parent_session_id,
       const AggregatedColRange& col_ranges,
       const StringDictionaryGenerations& string_dictionary_generations,
       const TableGenerations& table_generations);
 
-  static void setCurrentSubqueryResult(
-      const int64_t query_id,
-      const std::shared_ptr<const ExecutionResult> result);
+  static void setStepResultForQuery(const int64_t query_id,
+                                    const int64_t subquery_id,
+                                    const std::shared_ptr<const ExecutionResult> result);
 
   static Executor* getExecutor(const int64_t query_id);
 
@@ -57,19 +58,21 @@ class PendingExecutionClosure {
                           const Catalog_Namespace::Catalog& cat,
                           const RelAlgExecutionOptions& rel_alg_eo);
 
-  FirstStepExecutionResult executeNextStep(
+  QueryStepExecutionResult executeNextStep(
       const std::string& parent_session_id,
+      const int64_t subquery_id,
       const AggregatedColRange& col_ranges,
       const StringDictionaryGenerations& string_dictionary_generations,
       const TableGenerations& table_generations);
 
-  void setCurrentSubqueryResult(const std::shared_ptr<const ExecutionResult> result);
+  void setStepResult(const int64_t subquery_id,
+                     const std::shared_ptr<const ExecutionResult> result);
 
   static PendingExecutionClosure* getClosureById(const int64_t query_id);
 
   const int64_t id_;
-  int32_t crt_subquery_idx_;
-  int32_t crt_query_step_idx_;
+  int64_t crt_subquery_idx_;
+  int64_t crt_query_step_idx_;
   std::unique_ptr<RelAlgExecutor> ra_executor_;
   RelAlgExecutionOptions rel_alg_eo_;
   AggregatedColRange col_range_cache_;
@@ -91,9 +94,7 @@ class PendingExecutionClosure {
 
   const Catalog_Namespace::Catalog& cat;
 
-  RaExecutionSequence ed_seq_;
-  std::vector<std::shared_ptr<const ExecutionResult>> step_results_owned_;
-
+  std::unique_ptr<RaExecutionSequence> ed_seq_;
   static std::unordered_map<int64_t, std::unique_ptr<PendingExecutionClosure>>
       pending_queries_;
   static int64_t pending_query_next_id_;

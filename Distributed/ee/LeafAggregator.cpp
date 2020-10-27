@@ -419,6 +419,7 @@ struct QueryStepExecutor {
   std::tuple<QueryStepMeta, std::shared_ptr<ResultSet>> execute(
       RelAlgExecutor& ra_executor,
       std::vector<TPendingQuery>& pending_queries,
+      const int64_t subquery_id,
       const bool replicated,
       const bool just_explain) {
     QueryStepMeta ret;
@@ -430,11 +431,18 @@ struct QueryStepExecutor {
     for (size_t leaf_idx = 0; leaf_idx < leaves.size(); ++leaf_idx) {
       leaf_futures.emplace_back(std::async(
           std::launch::async,
-          [this, &ret, &pending_queries, &ra_executor, &target_infos, leaf_idx] {
+          [this,
+           &ret,
+           &pending_queries,
+           &ra_executor,
+           &target_infos,
+           &subquery_id,
+           leaf_idx] {
             TStepResult step_result;
             const auto& leaf = leaves[leaf_idx];
             const auto time_to_execute = measure<>::execution([&]() {
-              leaf->execute_query_step(step_result, pending_queries[leaf_idx]);
+              leaf->execute_query_step(
+                  step_result, pending_queries[leaf_idx], subquery_id);
             });
             std::unique_ptr<ResultSet> unserialized_result_set;
             const auto time_to_unserialize = measure<>::execution([&]() {
@@ -533,8 +541,6 @@ AggregatedResult LeafAggregator::execute(
   executor->catalog_ = &cat;
   executor->table_generations_ = ra_executor.computeTableGenerations();
 
-  int32_t crt_subquery_idx = -1;
-  int32_t crt_query_step_idx = -1;
   const auto subqueries = ra_executor.getSubqueries();
   auto ed_seq =
       RaExecutionSequence(&ra_executor.getRootRelAlgNode(), /*build_sequence=*/false);
@@ -547,57 +553,53 @@ AggregatedResult LeafAggregator::execute(
   }
 
   QueryStepExecutor step_executor(is_update_delete ? leaves_no_timeout_ : leaves_);
-  while (!step_executor.execution_finished) {
-    ++crt_subquery_idx;
-    // new execution step
-    bool replicated = false;
-    const RelAlgNode* step_ra{nullptr};
-    if (crt_subquery_idx < static_cast<int32_t>(subqueries.size())) {
-      CHECK_GE(crt_subquery_idx, 0);
-      step_ra = subqueries[crt_subquery_idx]->getRelAlg();
-    } else {
-      ++crt_query_step_idx;
-      auto next_desc = ed_seq.next();
+
+  // TODO: why not run on GPU?
+  CompilationOptions co = CompilationOptions::defaults(ExecutorDeviceType::CPU);
+
+  auto query_sequence_executor = [this,
+                                  &step_executor,
+                                  &subqueries,
+                                  &pending_queries,
+                                  &queue_time_ms,
+                                  &co,
+                                  &eo,
+                                  &render_info](
+                                     const int64_t subquery_id,
+                                     RaExecutionSequence& sequence,
+                                     RelAlgExecutor& ra_executor) -> AggregatedResult {
+    int32_t crt_query_step_idx = -1;
+    while (!step_executor.execution_finished) {
+      auto next_desc = sequence.next();
       CHECK(next_desc);
-      CHECK_LT(crt_query_step_idx, static_cast<int32_t>(ed_seq.size()));
-      step_ra = next_desc->getBody();
-    }
-    CHECK(step_ra);
-    if (!dynamic_cast<const RelLogicalValues*>(step_ra)) {
-      replicated = input_is_replicated(step_ra);
-    }
+      CHECK_LT(++crt_query_step_idx, static_cast<int32_t>(sequence.size()));
+      auto step_ra = next_desc->getBody();
 
-    auto [step_result_meta, reduced_rs] =
-        step_executor.execute(ra_executor, pending_queries, replicated, eo.just_explain);
-    if (eo.just_explain) {
-      TargetMetaInfo explanation_meta_info("Explanation", SQLTypeInfo(kTEXT, true));
-      return {reduced_rs, {explanation_meta_info}};
-    }
+      // new execution step
+      CHECK(step_ra);
+      bool replicated = false;
+      if (!dynamic_cast<const RelLogicalValues*>(step_ra)) {
+        replicated = input_is_replicated(step_ra);
+      }
 
-    const auto target_meta_infos =
-        ThriftSerializers::target_meta_infos_from_thrift(step_result_meta.row_desc);
-    AggregatedResult leaves_result{reduced_rs, target_meta_infos};
-    CompilationOptions co = CompilationOptions::defaults(ExecutorDeviceType::CPU);
+      auto [step_result_meta, reduced_rs] = step_executor.execute(
+          ra_executor, pending_queries, subquery_id, replicated, eo.just_explain);
 
-    if (crt_subquery_idx < static_cast<int32_t>(subqueries.size())) {
-      CHECK_GE(crt_subquery_idx, 0);
-      CHECK(!step_executor.execution_finished);
-      RelAlgExecutor subquery_executor(executor, cat);
-      subquery_executor.addLeafResult(step_result_meta.node_id, leaves_result);
-      auto current_subquery = subqueries[crt_subquery_idx];
-      RaExecutionSequence subquery_seq(current_subquery->getRelAlg());
-      auto aggregated_result = std::make_shared<ExecutionResult>(
-          subquery_executor.executeRelAlgSeq(subquery_seq, co, eo, nullptr, 0));
-      current_subquery->setExecutionResult(aggregated_result);
-      auto aggregated_result_rows = aggregated_result->getRows();
-      CHECK_EQ(aggregated_result_rows->colCount(), size_t(1));
-      broadcastResultSet(
-          aggregated_result_rows.get(), step_result_meta.row_desc, pending_queries);
-    } else {
-      CHECK_GE(crt_query_step_idx, 0);
+      std::vector<TargetMetaInfo> target_meta_infos;
+      if (eo.just_explain) {
+        target_meta_infos.emplace_back("Explanation", SQLTypeInfo(kTEXT, true));
+      } else {
+        target_meta_infos =
+            ThriftSerializers::target_meta_infos_from_thrift(step_result_meta.row_desc);
+      }
+      AggregatedResult leaves_result{reduced_rs, target_meta_infos};
+
+      if (eo.just_explain) {
+        return leaves_result;
+      }
       ra_executor.addLeafResult(step_result_meta.node_id, leaves_result);
 
-      const auto next_leaf_step_id = ed_seq.nextStepId(/*after_broadcast=*/true);
+      const auto next_leaf_step_id = sequence.nextStepId(/*after_broadcast=*/true);
       size_t additional_steps_to_execute = 0;
       if (next_leaf_step_id) {
         CHECK_GT(static_cast<int32_t>(*next_leaf_step_id), crt_query_step_idx);
@@ -606,26 +608,26 @@ AggregatedResult LeafAggregator::execute(
       }
 
       for (size_t i = 0; i < additional_steps_to_execute; i++) {
-        ed_seq.next();
+        sequence.next();
       }
 
       CHECK_LE(crt_query_step_idx + static_cast<int32_t>(additional_steps_to_execute),
-               static_cast<int32_t>(ed_seq.size()));
+               static_cast<int32_t>(sequence.size()));
       VLOG(1) << "Executing " << additional_steps_to_execute + 1
               << " query step(s) on the aggregator for query step " << crt_query_step_idx
-              << " of " << ed_seq.totalDescriptorsCount() - 1;
+              << " of " << sequence.totalDescriptorsCount() - 1;
 
       auto crt_execution_interval = std::make_pair<size_t, size_t>(
           crt_query_step_idx, crt_query_step_idx + additional_steps_to_execute + 1);
       const auto aggregated_result = ra_executor.executeRelAlgSubSeq(
-          ed_seq, crt_execution_interval, co, eo, render_info, 0);
+          sequence, crt_execution_interval, co, eo, render_info, 0);
 
       crt_query_step_idx += additional_steps_to_execute;
 
       auto aggregated_result_rows = aggregated_result.getRows();
       CHECK(aggregated_result_rows);
-      if (step_executor.execution_finished) {
-        CHECK(ed_seq.executionFinished());
+
+      if (sequence.executionFinished() && subquery_id == -1) {
         aggregated_result_rows->setQueueTime(queue_time_ms);
         return {aggregated_result_rows, aggregated_result.getTargetsMeta()};
       } else {
@@ -633,13 +635,36 @@ AggregatedResult LeafAggregator::execute(
         auto row_targets_meta = aggregated_result.getTargetsMeta();
         broadcastResultSet(
             aggregated_result_rows.get(),
-            ThriftSerializers::target_meta_infos_to_thift(row_targets_meta),
+            subquery_id,
+            ThriftSerializers::target_meta_infos_to_thrift(row_targets_meta),
             pending_queries);
+        if (sequence.executionFinished()) {
+          CHECK_GE(subquery_id, 0);
+          auto current_subquery = subqueries[static_cast<size_t>(subquery_id)];
+          CHECK(current_subquery);
+          current_subquery->setExecutionResult(
+              std::make_shared<ExecutionResult>(aggregated_result));
+          return {aggregated_result_rows, aggregated_result.getTargetsMeta()};
+        }
       }
     }
+    UNREACHABLE();
+    return {nullptr, {}};
+  };
+
+  // execute subqueries
+  for (size_t i = 0; i < subqueries.size(); i++) {
+    auto current_subquery = subqueries[i];
+    RaExecutionSequence subquery_sequence(current_subquery->getRelAlg(),
+                                          /*build_sequence=*/false);
+    RelAlgExecutor subquery_executor(executor, cat);
+    query_sequence_executor(i, subquery_sequence, subquery_executor);
   }
-  UNREACHABLE();
-  return {nullptr, {}};
+
+  // execute main query
+  auto final_results = query_sequence_executor(-1, ed_seq, ra_executor);
+  CHECK(step_executor.execution_finished);
+  return final_results;
 }
 
 #ifdef HAVE_RENDERING
@@ -1575,6 +1600,7 @@ TClusterHardwareInfo LeafAggregator::getHardwareInfo(TSessionId session) {
 
 void LeafAggregator::broadcastResultSet(
     const ResultSet* result_set,
+    const int64_t subquery_id,
     const TRowDescriptor& row_desc,
     const std::vector<TPendingQuery>& pending_queries) const {
   CHECK_EQ(leaves_.size(), pending_queries.size());
@@ -1584,13 +1610,19 @@ void LeafAggregator::broadcastResultSet(
 
   std::vector<std::future<void>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(
-        std::launch::async,
-        [&pending_queries, &row_desc, &serialized_result_set, leaf_idx, this] {
-          const auto& leaf = leaves_[leaf_idx];
-          const auto query_id = pending_queries[leaf_idx].id;
-          leaf->broadcast_serialized_rows(serialized_result_set, row_desc, query_id);
-        }));
+    leaf_futures.emplace_back(
+        std::async(std::launch::async,
+                   [&pending_queries,
+                    &row_desc,
+                    &serialized_result_set,
+                    &subquery_id,
+                    leaf_idx,
+                    this] {
+                     const auto& leaf = leaves_[leaf_idx];
+                     const auto query_id = pending_queries[leaf_idx].id;
+                     leaf->broadcast_serialized_rows(
+                         serialized_result_set, row_desc, query_id, subquery_id);
+                   }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();

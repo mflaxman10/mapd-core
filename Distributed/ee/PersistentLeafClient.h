@@ -57,10 +57,13 @@ class PersistentLeafClient {
                    const std::string& query_ra,
                    const bool just_explain,
                    std::vector<size_t> outer_fragment_indices);
-  void execute_query_step(TStepResult& _return, const TPendingQuery& pending_query);
+  void execute_query_step(TStepResult& _return,
+                          const TPendingQuery& pending_query,
+                          const TSubqueryId subquery_id);
   void broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                  const TRowDescriptor& row_desc,
-                                 const TQueryId query_id);
+                                 const TQueryId query_id,
+                                 const TSubqueryId subquery_id);
   void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
   void checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id);
   int32_t get_table_epoch(const TSessionId session,

@@ -96,17 +96,19 @@ void PersistentLeafClient::start_query(TPendingQuery& _return,
 }
 
 void PersistentLeafClient::execute_query_step(TStepResult& _return,
-                                              const TPendingQuery& pending_query) {
+                                              const TPendingQuery& pending_query,
+                                              const TSubqueryId subquery_id) {
   auto client = getClient();
-  client->execute_query_step(_return, pending_query);
+  client->execute_query_step(_return, pending_query, subquery_id);
 }
 
 void PersistentLeafClient::broadcast_serialized_rows(
     const TSerializedRows& serialized_rows,
     const TRowDescriptor& row_desc,
-    const TQueryId query_id) {
+    const TQueryId query_id,
+    const TSubqueryId subquery_id) {
   auto client = getClient();
-  client->broadcast_serialized_rows(serialized_rows, row_desc, query_id);
+  client->broadcast_serialized_rows(serialized_rows, row_desc, query_id, subquery_id);
 }
 
 void PersistentLeafClient::insert_data(const TSessionId session,

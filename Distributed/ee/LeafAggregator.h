@@ -168,6 +168,7 @@ class LeafAggregator {
       std::vector<std::vector<size_t>> outer_fragment_indices = {});
 
   void broadcastResultSet(const ResultSet* result_set,
+                          const int64_t subquery_id,
                           const TRowDescriptor& row_desc,
                           const std::vector<TPendingQuery>& pending_queries) const;
 

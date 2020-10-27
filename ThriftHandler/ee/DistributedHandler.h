@@ -53,11 +53,14 @@ class MapDLeafHandler {
                    const bool just_explain,
                    const std::vector<int64_t>& outer_fragment_indices);
 
-  void execute_query_step(TStepResult& _return, const TPendingQuery& pending_query);
+  void execute_query_step(TStepResult& _return,
+                          const TPendingQuery& pending_query,
+                          const TSubqueryId subquery_id);
 
   void broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                  const TRowDescriptor& row_desc,
-                                 const TQueryId query_id);
+                                 const TQueryId query_id,
+                                 const TSubqueryId subquery_id);
 
   void flush_queue();
 

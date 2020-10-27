@@ -627,14 +627,17 @@ void HAHandler::start_query(TPendingQuery& _return,
 };
 
 void HAHandler::execute_query_step(TStepResult& _return,
-                                   const TPendingQuery& pending_query) {
-  db_handler_->execute_query_step(_return, pending_query);
+                                   const TPendingQuery& pending_query,
+                                   const TSubqueryId subquery_id) {
+  db_handler_->execute_query_step(_return, pending_query, subquery_id);
 };
 
 void HAHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                           const TRowDescriptor& row_desc,
-                                          const TQueryId query_id) {
-  db_handler_->broadcast_serialized_rows(serialized_rows, row_desc, query_id);
+                                          const TQueryId query_id,
+                                          const TSubqueryId subquery_id) {
+  db_handler_->broadcast_serialized_rows(
+      serialized_rows, row_desc, query_id, subquery_id);
 };
 
 void HAHandler::insert_data(const TSessionId& session, const TInsertData& insert_data) {

@@ -205,7 +205,7 @@ void StagingContext::getPixels(VkImage src_image,
       vkDestroyImage(vk_device, dest_image, nullptr);
     }
     if (vk_device_memory != VK_NULL_HANDLE) {
-      device_context_.getMemoryManager().free(vk_device_memory);
+      device_context_.getMemoryManager().rawFree(vk_device_memory);
     }
   });
 
@@ -221,7 +221,7 @@ void StagingContext::getPixels(VkImage src_image,
       device_context_.getHandle(), dest_image, &mem_requirements);
 
   // allocate memory
-  result = device_context_.getMemoryManager().alloc(
+  result = device_context_.getMemoryManager().rawAlloc(
       mem_requirements,
       VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
       false,  // no export

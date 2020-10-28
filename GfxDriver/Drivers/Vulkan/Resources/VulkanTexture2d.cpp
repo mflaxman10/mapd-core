@@ -80,10 +80,10 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
       vk_device.getHandle(), vk_image_, &vk_memory_requirements_);
 
   // allocate memory
-  result = vk_device.getMemoryManager().alloc(vk_memory_requirements_,
-                                              VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                                              false,  // no export
-                                              &vk_device_memory_);
+  result = vk_device.getMemoryManager().rawAlloc(vk_memory_requirements_,
+                                                 VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                                 false,  // no export
+                                                 &vk_device_memory_);
   CHECK_VKRESULT(result, "allocating image memory");
 
   // bind memory to image
@@ -182,7 +182,7 @@ void VulkanTexture2d::cleanupResourceBase() {
   }
 
   if (vk_device_memory_ != VK_NULL_HANDLE) {
-    vk_device.getMemoryManager().free(vk_device_memory_);
+    vk_device.getMemoryManager().rawFree(vk_device_memory_);
     vk_device_memory_ = VK_NULL_HANDLE;
   }
 

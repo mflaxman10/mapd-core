@@ -7,7 +7,6 @@
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
-#include "GfxDriver/DeviceMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 
 namespace gfx {
@@ -26,39 +25,61 @@ class VulkanDeviceContext;
  * https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/tree/v2.1.0
  *
  * */
-struct VkAllocation : public DeviceMemoryMgr::Allocation {
+struct VulkanAllocation {
  public:
-  explicit VkAllocation(VkDevice device, uint64_t size, VkDeviceMemory handle);
-  VkAllocation() = delete;
-  ~VkAllocation() final;
+  enum class AllocationType { kGeneric, kExportable };
 
-  uint64_t size() final;
-  int exportHandle() final;
+  explicit VulkanAllocation(VkDevice device, uint64_t size, VkDeviceMemory handle);
+  VulkanAllocation() = delete;
+  virtual ~VulkanAllocation() = default;
+
+  uint64_t size();
 
   VkDeviceMemory getHandle() const { return handle_; }
 
- private:
+  AllocationType getAllocationType() { return alloc_type_; }
+
+ protected:
+  explicit VulkanAllocation(AllocationType alloc_type,
+                            VkDevice device,
+                            uint64_t size,
+                            VkDeviceMemory handle);
+
+  AllocationType const alloc_type_;
+
   VkDevice device_;
   uint64_t size_;
   VkDeviceMemory handle_;
 };
 
-class VulkanMemoryMgr : public DeviceMemoryMgr {
+struct VulkanExportableAllocation : public VulkanAllocation {
+ public:
+  explicit VulkanExportableAllocation(VkDevice device,
+                                      uint64_t size,
+                                      VkDeviceMemory handle);
+  ~VulkanExportableAllocation() override = default;
+
+  int exportHandle();
+};
+
+class VulkanMemoryMgr {
  public:
   explicit VulkanMemoryMgr(const VulkanDeviceContext& device);
-  ~VulkanMemoryMgr() final;
+  ~VulkanMemoryMgr();
 
   // TODO(scb): This can likely be refactored to use either unique_ptr or a mechanism
   // similar to resource_ptr, but for now using shared_ptr is reasonable to simplify
   // Cuda interop R&D code integration
-  std::shared_ptr<DeviceMemoryMgr::Allocation> allocExportable(uint64_t size) final;
-  void freeAllocation(std::shared_ptr<DeviceMemoryMgr::Allocation> allocation) final;
+  std::shared_ptr<VulkanAllocation> alloc(const VkMemoryRequirements& requirements,
+                                          VkMemoryPropertyFlags properties,
+                                          bool enable_export);
+  void free(std::shared_ptr<VulkanAllocation> allocation);
 
-  VkResult alloc(const VkMemoryRequirements& requirements,
-                 VkMemoryPropertyFlags properties,
-                 bool enable_export,
-                 VkDeviceMemory* mem_handle);
-  void free(VkDeviceMemory handle);
+  VkResult rawAlloc(const VkMemoryRequirements& requirements,
+                    VkMemoryPropertyFlags properties,
+                    bool enable_export,
+                    VkDeviceMemory* mem_handle);
+  void rawFree(VkDeviceMemory handle);
 
  private:
   const VulkanDeviceContext& device_;

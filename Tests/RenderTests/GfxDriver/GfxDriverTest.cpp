@@ -167,21 +167,76 @@ TEST_F(VulkanDeviceContextTest, GetVulkanDeviceContextProperties) {
   }
 }
 
-TEST_F(VulkanDeviceContextTest, ExportVulkanMemoryTest) {
+using VulkanMemoryCreateWithUsageBitTest =
+    VulkanDeviceContextTestWithParam<VkBufferUsageFlagBits>;
+
+TEST_P(VulkanMemoryCreateWithUsageBitTest, WithUsageBit) {
   constexpr uint64_t mem_size = 1024 * 1024;
+  auto const& buffer_usage = GetParam();
+
   for (auto& dc : this->device_contexts_) {
     auto* vulkan_dc = dynamic_cast<VulkanDeviceContext*>(dc.get());
     ASSERT_NE(vulkan_dc, nullptr);
 
     auto& memory_mgr = vulkan_dc->getMemoryManager();
-    std::shared_ptr<gfx::DeviceMemoryMgr::Allocation> memory;
-    EXPECT_NO_THROW(memory = memory_mgr.allocExportable(mem_size));
-    ASSERT_NE(nullptr, memory);
-    EXPECT_EQ(mem_size, memory->size());
-    EXPECT_NO_THROW(memory_mgr.freeAllocation(std::move(memory)));
-    EXPECT_EQ(nullptr, memory);
+
+    // create info
+    VkBufferCreateInfo buffer_info = {};
+    buffer_info.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    buffer_info.size = mem_size;
+    buffer_info.usage = buffer_usage;
+    buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+
+    VkExternalMemoryBufferCreateInfo external_memory_buffer_ci = {};
+    external_memory_buffer_ci.sType =
+        VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO;
+    external_memory_buffer_ci.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    buffer_info.pNext = &external_memory_buffer_ci;
+
+    // create it
+    VkBuffer resource_handle = {};
+    VkResult result =
+        vkCreateBuffer(vulkan_dc->getHandle(), &buffer_info, nullptr, &resource_handle);
+    ASSERT_EQ(result, VK_SUCCESS);
+
+    // memory requirements
+    VkMemoryRequirements vk_memory_requirements = {};
+    vkGetBufferMemoryRequirements(
+        vulkan_dc->getHandle(), resource_handle, &vk_memory_requirements);
+
+    // allocate memory
+    std::shared_ptr<gfx::VulkanAllocation> vulkan_allocation;
+    EXPECT_NO_THROW(
+        vulkan_allocation = memory_mgr.alloc(
+            vk_memory_requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, true));
+
+    ASSERT_NE(nullptr, vulkan_allocation);
+    EXPECT_EQ(vulkan_allocation->getAllocationType(),
+              VulkanAllocation::AllocationType::kExportable);
+    EXPECT_EQ(mem_size, vulkan_allocation->size());
+
+    // Bind the buffer to the memory allocation to ensure the block is valid
+    result = vkBindBufferMemory(
+        vulkan_dc->getHandle(), resource_handle, vulkan_allocation->getHandle(), 0);
+    EXPECT_EQ(result, VK_SUCCESS);
+
+    vkDestroyBuffer(vulkan_dc->getHandle(), resource_handle, nullptr);
+
+    EXPECT_NO_THROW(memory_mgr.free(std::move(vulkan_allocation)));
+    EXPECT_EQ(nullptr, vulkan_allocation);
   }
 }
+
+// Instantiate the tests
+INSTANTIATE_TEST_SUITE_P(AllocateVulkanMemory,
+                         VulkanMemoryCreateWithUsageBitTest,
+                         ::testing::Values(VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
+                                           VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT,
+                                           VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
+                                           VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                                           VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
+                                           VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT,
+                                           VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT));
 #endif
 
 /*

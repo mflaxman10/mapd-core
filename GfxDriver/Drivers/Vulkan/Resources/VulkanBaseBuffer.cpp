@@ -81,11 +81,9 @@ VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_typ
 
 VulkanBaseBuffer::VulkanBaseBuffer(const DeviceContext& device_ctx,
                                    const BufferCreateInfo& create_info)
-    : Buffer(device_ctx, create_info)
-    , vk_device_memory_{VK_NULL_HANDLE}
-    , vk_memory_requirements_({}) {
+    : Buffer(device_ctx, create_info), vk_memory_requirements_({}) {
   if (create_info.size > 0) {
-    create(nullptr, create_info.size);
+    createInternal(nullptr, create_info.size);
   }
 }
 
@@ -105,9 +103,8 @@ void VulkanBaseBuffer::cleanupResourceBase() {
   }
 
   // free up the memory it was using
-  if (vk_device_memory_) {
-    vk_device.getMemoryManager().free(vk_device_memory_);
-    vk_device_memory_ = VK_NULL_HANDLE;
+  if (vulkan_allocation_) {
+    vk_device.getMemoryManager().free(std::move(vulkan_allocation_));
     vk_memory_requirements_ = {};
   }
 
@@ -119,16 +116,20 @@ void VulkanBaseBuffer::makeEmpty() {
   setSize(0ull);
 }
 
+void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
+  createInternal(data, num_bytes);
+}
+
 void VulkanBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
   cleanupResourceBase();
   create(data, num_bytes);
 }
 
-void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
+void VulkanBaseBuffer::createInternal(const void* data, uint64_t num_bytes) {
   if (getNumBytes() != 0) {
     THROW_RUNTIME_EX(
         "Attempting to create an already allocated VulkanBaseBuffer, use rebuild() "
-        "instead.");
+        "instead.")
   }
 
   CHECK(num_bytes > 0ULL);
@@ -160,7 +161,7 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
                                    &buffer_info,
                                    nullptr,
                                    reinterpret_cast<VkBuffer*>(&resource_handle_));
-  CHECK_VKRESULT(result, "creating buffer");
+  CHECK_VKRESULT(result, "creating buffer")
 
   // memory requirements
   vk_memory_requirements_ = {};
@@ -169,17 +170,15 @@ void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
                                 &vk_memory_requirements_);
 
   // allocate memory
-  result = vk_device.getMemoryManager().alloc(
+  vulkan_allocation_ = vk_device.getMemoryManager().alloc(
       vk_memory_requirements_,
       buffer_access_type_to_memory_properties_bits(access_type),
-      enable_export,
-      &vk_device_memory_);
-  CHECK_VKRESULT(result, "allocating buffer memory");
+      enable_export);
 
   // bind memory to buffer
   vkBindBufferMemory(vk_device.getHandle(),
                      reinterpret_cast<VkBuffer>(resource_handle_),
-                     vk_device_memory_,
+                     vulkan_allocation_->getHandle(),
                      0);
 
   setSize(num_bytes);
@@ -198,7 +197,7 @@ void VulkanBaseBuffer::updateSubData(const void* data,
                     "Cannot update VulkanBaseBuffer with " + std::to_string(num_bytes) +
                         " bytes starting at byteOffset: " + std::to_string(byte_offset) +
                         " as it would overrun the buffer of " +
-                        std::to_string(getNumBytes()) + " bytes.");
+                        std::to_string(getNumBytes()) + " bytes.")
 
   VulkanDeviceContext& vk_device =
       static_cast<VulkanDeviceContext&>(*const_cast<DeviceContext*>(&getDeviceContext()));

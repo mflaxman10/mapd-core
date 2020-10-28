@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Resources/Buffer.h"
 
 namespace gfx {
@@ -14,21 +15,23 @@ class VulkanBaseBuffer : public Buffer {
                             const BufferCreateInfo& create_info);
   ~VulkanBaseBuffer() override;
 
-  virtual void create(const void* data, uint64_t num_bytes) override;
-  virtual void rebuild(const void* data, uint64_t num_bytes) override;
+  void create(const void* data, uint64_t num_bytes) override;
+  void rebuild(const void* data, uint64_t num_bytes) override;
 
   // Dynamic buffers only
-  virtual void updateSubData(const void* data,
-                             uint64_t num_bytes,
-                             uint64_t byte_offset) override;
+  void updateSubData(const void* data, uint64_t num_bytes, uint64_t byte_offset) override;
 
  protected:
   void cleanupResourceBase() override;
   void makeEmpty() override;
 
  private:
-  VkDeviceMemory vk_device_memory_;
+  std::shared_ptr<VulkanAllocation> vulkan_allocation_;
   VkMemoryRequirements vk_memory_requirements_;
+
+  // Concrete implementation of the virtual `create()`, so we can safely call this from
+  // the constructor (which is not true of virtual functions).
+  void createInternal(const void* data, uint64_t num_bytes);
 
   friend class VulkanHostVisibleBufferWrapper;
   friend struct VulkanBaseBufferInternalsAccessor;

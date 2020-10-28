@@ -31,11 +31,17 @@
 #include <thrust/transform.h>
 #include <thrust/tuple.h>
 
+#include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/RenderError.h"
 #include "Logger/Logger.h"
 #include "QueryEngine/GpuRtConstants.h"
+#include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 
 namespace QueryRenderer {
+
+using Data_Namespace::ThrustAllocatorDeviceVector;
+using Data_Namespace::TypedThrustAllocator;
 
 //
 // THRUST FUNCTORS
@@ -567,6 +573,46 @@ void run_thrust_stage_checked(const std::string& stage_name,
 
 }  // end namespace
 
+struct PolygonDataConverter::InternalThrustState {
+  __host__ InternalThrustState(DataMgrThrustContext& thrust_context)
+      : d_sorted_row_index(make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_render_groups(make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_num_verts_per_row(make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_num_polys_per_row(make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_first_vert_per_row(make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_first_poly_per_row(make_device_vector_from_context<uint32_t>(thrust_context)) {}
+
+  void resizeAll(const size_t new_size) {
+    d_sorted_row_index.resize(new_size);
+    d_render_groups.resize(new_size);
+    d_num_verts_per_row.resize(new_size);
+    d_num_polys_per_row.resize(new_size);
+    d_first_vert_per_row.resize(new_size);
+    d_first_poly_per_row.resize(new_size);
+  }
+
+  void clearAll() {
+    d_sorted_row_index.clear();
+    d_render_groups.clear();
+    d_num_verts_per_row.clear();
+    d_num_polys_per_row.clear();
+    d_first_vert_per_row.clear();
+    d_first_poly_per_row.clear();
+  }
+
+  ThrustAllocatorDeviceVector<uint32_t> d_sorted_row_index;
+  ThrustAllocatorDeviceVector<uint32_t> d_render_groups;
+  ThrustAllocatorDeviceVector<uint32_t> d_num_verts_per_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_num_polys_per_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_first_vert_per_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_first_poly_per_row;
+};
+
+void PolygonDataConverter::InternalThrustStateDeleter::operator()(
+    InternalThrustState* ptr) {
+  delete ptr;
+}
+
 //
 // MAIN CLASS
 //
@@ -580,6 +626,11 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
                                          uint32_t& vert_count,
                                          uint32_t& poly_count,
                                          int8_t* rings_sizes_buffer_base_ptr) {
+  if (!state_) {
+    state_ = std::unique_ptr<InternalThrustState, InternalThrustStateDeleter>(
+        new InternalThrustState(thrust_context_), InternalThrustStateDeleter());
+  }
+
   auto clean_up_on_error = [&] {
     row_count = 0;
     vert_count = 0;
@@ -593,8 +644,8 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
   //
 
   auto resize_query_row_count = [&] {
-    d_sorted_row_index.resize(query_row_count);
-    d_render_groups.resize(query_row_count);
+    state_->d_sorted_row_index.resize(query_row_count);
+    state_->d_render_groups.resize(query_row_count);
   };
 
   run_thrust_stage_checked("resize query row count",
@@ -611,9 +662,9 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
     ::thrust::for_each(
         thrust_context_.device_policy,
         ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(row_index_it, d_render_groups.begin())),
-        ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(row_index_it + query_row_count, d_render_groups.end())),
+            ::thrust::make_tuple(row_index_it, state_->d_render_groups.begin())),
+        ::thrust::make_zip_iterator(::thrust::make_tuple(row_index_it + query_row_count,
+                                                         state_->d_render_groups.end())),
         GetRenderGroupFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
                               query_output_buffer_stride,
                               render_group_buffer_col_idx));
@@ -633,12 +684,12 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
 
   auto create_index_array_and_sort_by_render_group = [&] {
     ::thrust::sequence(thrust_context_.device_policy,
-                       d_sorted_row_index.begin(),
-                       d_sorted_row_index.end());
+                       state_->d_sorted_row_index.begin(),
+                       state_->d_sorted_row_index.end());
     ::thrust::sort_by_key(thrust_context_.device_policy,
-                          d_render_groups.begin(),
-                          d_render_groups.end(),
-                          d_sorted_row_index.begin());
+                          state_->d_render_groups.begin(),
+                          state_->d_render_groups.end(),
+                          state_->d_sorted_row_index.begin());
   };
 
   run_thrust_stage_checked("create index array and sort by render group",
@@ -658,10 +709,10 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
 
   auto get_row_count = [&] {
     auto firstInvalidRowIt = ::thrust::lower_bound(thrust_context_.device_policy,
-                                                   d_render_groups.begin(),
-                                                   d_render_groups.end(),
+                                                   state_->d_render_groups.begin(),
+                                                   state_->d_render_groups.end(),
                                                    UINT32_MAX);
-    row_count = firstInvalidRowIt - d_render_groups.begin();
+    row_count = firstInvalidRowIt - state_->d_render_groups.begin();
   };
 
   run_thrust_stage_checked(
@@ -683,14 +734,7 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
   // AND SIZE THE REST
   //
 
-  auto resize_other_arrays = [&] {
-    d_sorted_row_index.resize(row_count);
-    d_render_groups.resize(row_count);
-    d_num_verts_per_row.resize(row_count);
-    d_num_polys_per_row.resize(row_count);
-    d_first_vert_per_row.resize(row_count);
-    d_first_poly_per_row.resize(row_count);
-  };
+  auto resize_other_arrays = [&] { state_->resizeAll(row_count); };
 
   run_thrust_stage_checked(
       "resize other arrays", resize_other_arrays, clean_up_on_error, row_count);
@@ -702,12 +746,14 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
   // we use the sorted index
 
   auto get_num_verts_and_polys_per_row = [&] {
-    auto start_itr =
-        ::thrust::make_zip_iterator(::thrust::make_tuple(d_sorted_row_index.begin(),
-                                                         d_num_verts_per_row.begin(),
-                                                         d_num_polys_per_row.begin()));
-    auto end_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
-        d_sorted_row_index.end(), d_num_verts_per_row.end(), d_num_polys_per_row.end()));
+    auto start_itr = ::thrust::make_zip_iterator(
+        ::thrust::make_tuple(state_->d_sorted_row_index.begin(),
+                             state_->d_num_verts_per_row.begin(),
+                             state_->d_num_polys_per_row.begin()));
+    auto end_itr = ::thrust::make_zip_iterator(
+        ::thrust::make_tuple(state_->d_sorted_row_index.end(),
+                             state_->d_num_verts_per_row.end(),
+                             state_->d_num_polys_per_row.end()));
 
     if (rings_sizes_buffer_base_ptr) {
       ::thrust::for_each(
@@ -746,11 +792,12 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
 
   auto get_vert_count = [&] {
     ::thrust::exclusive_scan(thrust_context_.device_policy,
-                             d_num_verts_per_row.begin(),
-                             d_num_verts_per_row.end(),
-                             d_first_vert_per_row.begin());
+                             state_->d_num_verts_per_row.begin(),
+                             state_->d_num_verts_per_row.end(),
+                             state_->d_first_vert_per_row.begin());
 
-    vert_count = d_first_vert_per_row[row_count - 1] + d_num_verts_per_row[row_count - 1];
+    vert_count = state_->d_first_vert_per_row[row_count - 1] +
+                 state_->d_num_verts_per_row[row_count - 1];
   };
 
   run_thrust_stage_checked(
@@ -758,11 +805,12 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
 
   auto get_poly_count = [&] {
     ::thrust::exclusive_scan(thrust_context_.device_policy,
-                             d_num_polys_per_row.begin(),
-                             d_num_polys_per_row.end(),
-                             d_first_poly_per_row.begin());
+                             state_->d_num_polys_per_row.begin(),
+                             state_->d_num_polys_per_row.end(),
+                             state_->d_first_poly_per_row.begin());
 
-    poly_count = d_first_poly_per_row[row_count - 1] + d_num_polys_per_row[row_count - 1];
+    poly_count = state_->d_first_poly_per_row[row_count - 1] +
+                 state_->d_num_polys_per_row[row_count - 1];
   };
 
   run_thrust_stage_checked(
@@ -789,6 +837,7 @@ void PolygonDataConverter::ConvertStage2(
     int8_t* bounds_buffer_base_ptr,
     int8_t* coords_buffer_base_ptr,
     int8_t* rings_buffer_base_ptr) {
+  CHECK(state_ != nullptr);
   //
   // GET RAW BUFFER POINTERS FROM CUDA HANDLES
   //
@@ -831,10 +880,10 @@ void PolygonDataConverter::ConvertStage2(
   // we also pass each coordinate through a transform function
 
   auto copy_and_transform_vertex_data = [&] {
-    auto start_copy_itr = ::thrust::make_zip_iterator(
-        ::thrust::make_tuple(d_sorted_row_index.begin(), d_first_vert_per_row.begin()));
-    auto end_copy_itr = ::thrust::make_zip_iterator(
-        ::thrust::make_tuple(d_sorted_row_index.end(), d_first_vert_per_row.end()));
+    auto start_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
+        state_->d_sorted_row_index.begin(), state_->d_first_vert_per_row.begin()));
+    auto end_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
+        state_->d_sorted_row_index.end(), state_->d_first_vert_per_row.end()));
     if (coords_buffer_base_ptr) {
       ::thrust::for_each(thrust_context_.device_policy,
                          start_copy_itr,
@@ -896,7 +945,7 @@ void PolygonDataConverter::ConvertStage2(
   // so the last value in the vector will be the last group
   // and hence the number of groups is this plus one
 
-  uint32_t num_render_groups = d_render_groups[row_count - 1] + 1;
+  uint32_t num_render_groups = state_->d_render_groups[row_count - 1] + 1;
 
   //
   // ROWS AND POLYS PER RENDER GROUP
@@ -909,11 +958,11 @@ void PolygonDataConverter::ConvertStage2(
   // and index of the active render groups
 
   auto d_active_render_groups =
-      QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_);
+      make_device_vector_from_context<uint32_t>(thrust_context_);
   auto d_num_rows_per_active_render_group =
-      QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_);
+      make_device_vector_from_context<uint32_t>(thrust_context_);
   auto d_num_polys_per_active_render_group =
-      QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_);
+      make_device_vector_from_context<uint32_t>(thrust_context_);
 
   auto size_render_group_arrays = [&] {
     d_active_render_groups.resize(num_render_groups);
@@ -929,16 +978,16 @@ void PolygonDataConverter::ConvertStage2(
   auto compute_active_render_groups = [&] {
     auto out_its_rows =
         ::thrust::reduce_by_key(thrust_context_.device_policy,
-                                d_render_groups.begin(),
-                                d_render_groups.end(),
+                                state_->d_render_groups.begin(),
+                                state_->d_render_groups.end(),
                                 ::thrust::make_constant_iterator<uint32_t>(1),
                                 d_active_render_groups.begin(),
                                 d_num_rows_per_active_render_group.begin());
 
     ::thrust::reduce_by_key(thrust_context_.device_policy,
-                            d_render_groups.begin(),
-                            d_render_groups.end(),
-                            d_num_polys_per_row.begin(),
+                            state_->d_render_groups.begin(),
+                            state_->d_render_groups.end(),
+                            state_->d_num_polys_per_row.begin(),
                             d_active_render_groups.begin(),
                             d_num_polys_per_active_render_group.begin());
 
@@ -954,18 +1003,18 @@ void PolygonDataConverter::ConvertStage2(
 
   auto build_indirect_draw_data = [&] {
     ::thrust::counting_iterator<uint32_t> output_index_it1(0);
-    auto start_cnt_itr =
-        ::thrust::make_zip_iterator(::thrust::make_tuple(d_sorted_row_index.begin(),
-                                                         output_index_it1,
-                                                         d_first_poly_per_row.begin(),
-                                                         d_first_vert_per_row.begin(),
-                                                         d_num_verts_per_row.begin()));
-    auto end_cnt_itr =
-        ::thrust::make_zip_iterator(::thrust::make_tuple(d_sorted_row_index.end(),
-                                                         output_index_it1 + row_count,
-                                                         d_first_poly_per_row.end(),
-                                                         d_first_vert_per_row.end(),
-                                                         d_num_verts_per_row.end()));
+    auto start_cnt_itr = ::thrust::make_zip_iterator(
+        ::thrust::make_tuple(state_->d_sorted_row_index.begin(),
+                             output_index_it1,
+                             state_->d_first_poly_per_row.begin(),
+                             state_->d_first_vert_per_row.begin(),
+                             state_->d_num_verts_per_row.begin()));
+    auto end_cnt_itr = ::thrust::make_zip_iterator(
+        ::thrust::make_tuple(state_->d_sorted_row_index.end(),
+                             output_index_it1 + row_count,
+                             state_->d_first_poly_per_row.end(),
+                             state_->d_first_vert_per_row.end(),
+                             state_->d_num_verts_per_row.end()));
 
     if (rings_buffer_base_ptr) {
       ::thrust::for_each(thrust_context_.device_policy,
@@ -1002,11 +1051,11 @@ void PolygonDataConverter::ConvertStage2(
   //
 
   auto d_per_row_data_buffer_col_idxs =
-      QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_);
+      make_device_vector_from_context<uint32_t>(thrust_context_);
   auto d_per_row_data_buffer_col_offsets =
-      QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_);
+      make_device_vector_from_context<uint32_t>(thrust_context_);
   auto d_per_row_data_buffer_col_types =
-      QueryRenderer::make_device_vector_from_context<uint32_t>(thrust_context_);
+      make_device_vector_from_context<uint32_t>(thrust_context_);
 
   uint32_t per_row_data_buffer_num_cols = per_row_data_buffer_col_idxs.size();
 
@@ -1026,9 +1075,9 @@ void PolygonDataConverter::ConvertStage2(
     ::thrust::for_each(
         thrust_context_.device_policy,
         ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(output_index_it2, d_sorted_row_index.begin())),
-        ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(output_index_it2 + row_count, d_sorted_row_index.end())),
+            ::thrust::make_tuple(output_index_it2, state_->d_sorted_row_index.begin())),
+        ::thrust::make_zip_iterator(::thrust::make_tuple(
+            output_index_it2 + row_count, state_->d_sorted_row_index.end())),
         BuildPerRowDataFunctor(
             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
             query_output_buffer_stride,
@@ -1072,14 +1121,7 @@ void PolygonDataConverter::ConvertStage2(
   // FREE UP DEVICE MEMORY
   //
 
-  auto free_device_memory = [&] {
-    d_sorted_row_index.clear();
-    d_render_groups.clear();
-    d_num_verts_per_row.clear();
-    d_num_polys_per_row.clear();
-    d_first_vert_per_row.clear();
-    d_first_poly_per_row.clear();
-  };
+  auto free_device_memory = [&] { state_->clearAll(); };
 
   run_thrust_stage_checked("free device memory", free_device_memory, nullptr, row_count);
 }

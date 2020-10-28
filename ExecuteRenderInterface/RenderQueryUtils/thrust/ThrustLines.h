@@ -16,34 +16,32 @@
 
 #pragma once
 
-#include <thrust/device_vector.h>
-#include <thrust/host_vector.h>
+#include <memory>
 
-#include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
-#include "GfxDriver/Drivers/GL/Resources/Enums.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/TransformMode.h"
+#include "GfxDriver/Resources/Enums.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"
-#include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
+#include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
 #include "Shared/sqltypes.h"
 
 namespace QueryRenderer {
 
-using Data_Namespace::ThrustAllocatorDeviceVector;
-using Data_Namespace::TypedThrustAllocator;
-
 class LineDataConverter {
  public:
   LineDataConverter(DataMgrThrustContext&& thrust_context)
-      : thrust_context_(std::move(thrust_context))
-      , d_valid_row_indices(make_device_vector_from_context<uint32_t>(thrust_context_))
-      , d_num_verts_per_valid_row(
-            make_device_vector_from_context<uint32_t>(thrust_context_))
-      , d_num_lines_per_valid_row(
-            make_device_vector_from_context<uint32_t>(thrust_context_))
-      , d_first_vert_per_valid_row(
-            make_device_vector_from_context<uint32_t>(thrust_context_))
-      , d_first_line_per_valid_row(
-            make_device_vector_from_context<uint32_t>(thrust_context_)) {}
+      // NOTE: this constructor definition needs to be here in the header (or perhaps a
+      // .cpp file) because putting it in the .cu file was causing a ton of warnings about
+      // a __host__ function being called by a __host__ __device__ function which has been
+      // incredibly difficult to isolate. Ultimately it's due to the
+      // std::move(thrust_context), which calls the move constructor of a
+      // DataMgrThrustContext, and somewhere down that chain the warning pops its ugly
+      // head. The warning is just a compilation warning. The program
+      // would abort at runtime if the code path is hit. In any event, doing the std::move
+      // here fixes the issue. Unfortunately that caused problems with the forward
+      // declaration of InternalThrustState. So to bypass that, state_ is set to nullptr
+      // here and lazily initialized when convertStage1() is called
+      : thrust_context_(std::move(thrust_context)) {}
+  ~LineDataConverter() = default;
 
   //
   // Stage 1
@@ -85,13 +83,15 @@ class LineDataConverter {
       const LineInteropBufferHandles& cuda_handles);
 
  private:
-  // device persistent between the two stages
   DataMgrThrustContext thrust_context_;
-  ThrustAllocatorDeviceVector<uint32_t> d_valid_row_indices;
-  ThrustAllocatorDeviceVector<uint32_t> d_num_verts_per_valid_row;
-  ThrustAllocatorDeviceVector<uint32_t> d_num_lines_per_valid_row;
-  ThrustAllocatorDeviceVector<uint32_t> d_first_vert_per_valid_row;
-  ThrustAllocatorDeviceVector<uint32_t> d_first_line_per_valid_row;
+
+  // forward declaring a struct that will hold all the internal state for this class so as
+  // not to unnecessarily expose thrust include paths
+  struct InternalThrustState;
+  struct InternalThrustStateDeleter {
+    void operator()(InternalThrustState*);
+  };
+  std::unique_ptr<InternalThrustState, InternalThrustStateDeleter> state_;
 };
 
 }  // namespace QueryRenderer

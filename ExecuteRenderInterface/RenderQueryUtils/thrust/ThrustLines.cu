@@ -29,11 +29,17 @@
 #include <thrust/transform.h>
 #include <thrust/tuple.h>
 
+#include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/RenderError.h"
 #include "Logger/Logger.h"
 #include "QueryEngine/GpuRtConstants.h"
+#include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 
 namespace QueryRenderer {
+
+using Data_Namespace::ThrustAllocatorDeviceVector;
+using Data_Namespace::TypedThrustAllocator;
 
 //
 // THRUST FUNCTORS
@@ -399,6 +405,48 @@ void run_thrust_stage_checked(const std::string& stage_name,
 }  // namespace
 
 //
+// internal state class
+//
+struct LineDataConverter::InternalThrustState {
+  InternalThrustState(DataMgrThrustContext& thrust_context)
+      : d_valid_row_indices(make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_num_verts_per_valid_row(
+            make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_num_lines_per_valid_row(
+            make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_first_vert_per_valid_row(
+            make_device_vector_from_context<uint32_t>(thrust_context))
+      , d_first_line_per_valid_row(
+            make_device_vector_from_context<uint32_t>(thrust_context)) {}
+
+  void resizeAll(const size_t new_size) {
+    d_valid_row_indices.resize(new_size);
+    d_num_verts_per_valid_row.resize(new_size);
+    d_num_lines_per_valid_row.resize(new_size);
+    d_first_vert_per_valid_row.resize(new_size);
+    d_first_line_per_valid_row.resize(new_size);
+  }
+
+  void clearAll() {
+    d_valid_row_indices.clear();
+    d_num_verts_per_valid_row.clear();
+    d_num_lines_per_valid_row.clear();
+    d_first_vert_per_valid_row.clear();
+    d_first_line_per_valid_row.clear();
+  }
+
+  ThrustAllocatorDeviceVector<uint32_t> d_valid_row_indices;
+  ThrustAllocatorDeviceVector<uint32_t> d_num_verts_per_valid_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_num_lines_per_valid_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_first_vert_per_valid_row;
+  ThrustAllocatorDeviceVector<uint32_t> d_first_line_per_valid_row;
+};
+
+void LineDataConverter::InternalThrustStateDeleter::operator()(InternalThrustState* ptr) {
+  delete ptr;
+}
+
+//
 // MAIN CLASS
 //
 
@@ -410,6 +458,11 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
                                       uint32_t& row_count,
                                       uint32_t& vert_count,
                                       uint32_t& line_count) {
+  if (!state_) {
+    state_ = std::unique_ptr<InternalThrustState, InternalThrustStateDeleter>(
+        new InternalThrustState(thrust_context_), InternalThrustStateDeleter());
+  }
+
   // how many bits to shift to convert from num bytes to num verts
   // compressed is four bytes per value, eight bytes per vert, shift 3
   // uncompressed is eight bytes per value, sixteen bytes per vert, shift 4
@@ -427,7 +480,7 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
   // SIZE THIS
   //
 
-  auto resize_valid_rows = [&] { d_valid_row_indices.resize(query_row_count); };
+  auto resize_valid_rows = [&] { state_->d_valid_row_indices.resize(query_row_count); };
 
   run_thrust_stage_checked(
       "resize valid rows", resize_valid_rows, clean_up_on_error, query_row_count);
@@ -442,9 +495,9 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
     ::thrust::for_each(
         thrust_context_.device_policy,
         ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(row_index_it, d_valid_row_indices.begin())),
-        ::thrust::make_zip_iterator(::thrust::make_tuple(row_index_it + query_row_count,
-                                                         d_valid_row_indices.end())),
+            ::thrust::make_tuple(row_index_it, state_->d_valid_row_indices.begin())),
+        ::thrust::make_zip_iterator(::thrust::make_tuple(
+            row_index_it + query_row_count, state_->d_valid_row_indices.end())),
         GetValidRowIndexFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
                                 query_output_buffer_stride,
                                 coords_ptr_buffer_col_idx,
@@ -459,8 +512,8 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
   auto sort_row_indices = [&] {
     // sort (invalid sorted to the end)
     ::thrust::sort(thrust_context_.device_policy,
-                   d_valid_row_indices.begin(),
-                   d_valid_row_indices.end());
+                   state_->d_valid_row_indices.begin(),
+                   state_->d_valid_row_indices.end());
   };
 
   run_thrust_stage_checked(
@@ -469,10 +522,10 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
   auto find_row_count = [&] {
     // valid count is index of first invalid
     auto firstInvalidRowIt = ::thrust::lower_bound(thrust_context_.device_policy,
-                                                   d_valid_row_indices.begin(),
-                                                   d_valid_row_indices.end(),
+                                                   state_->d_valid_row_indices.begin(),
+                                                   state_->d_valid_row_indices.end(),
                                                    UINT32_MAX);
-    row_count = firstInvalidRowIt - d_valid_row_indices.begin();
+    row_count = firstInvalidRowIt - state_->d_valid_row_indices.begin();
   };
 
   run_thrust_stage_checked(
@@ -493,13 +546,7 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
   // RESIZE THE VALID INDICES ARRAY (discard all beyond row_count) AND SIZE THE REST
   //
 
-  auto resize_other_arrays = [&] {
-    d_valid_row_indices.resize(row_count);
-    d_num_verts_per_valid_row.resize(row_count);
-    d_num_lines_per_valid_row.resize(row_count);
-    d_first_vert_per_valid_row.resize(row_count);
-    d_first_line_per_valid_row.resize(row_count);
-  };
+  auto resize_other_arrays = [&] { state_->resizeAll(row_count); };
 
   run_thrust_stage_checked(
       "resize other arrays", resize_other_arrays, clean_up_on_error, row_count);
@@ -511,14 +558,14 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
   auto get_num_verts_and_lines_per_row = [&] {
     // run the functor
     ::thrust::for_each(thrust_context_.device_policy,
+                       ::thrust::make_zip_iterator(::thrust::make_tuple(
+                           state_->d_valid_row_indices.begin(),
+                           state_->d_num_verts_per_valid_row.begin(),
+                           state_->d_num_lines_per_valid_row.begin())),
                        ::thrust::make_zip_iterator(
-                           ::thrust::make_tuple(d_valid_row_indices.begin(),
-                                                d_num_verts_per_valid_row.begin(),
-                                                d_num_lines_per_valid_row.begin())),
-                       ::thrust::make_zip_iterator(
-                           ::thrust::make_tuple(d_valid_row_indices.end(),
-                                                d_num_verts_per_valid_row.end(),
-                                                d_num_lines_per_valid_row.end())),
+                           ::thrust::make_tuple(state_->d_valid_row_indices.end(),
+                                                state_->d_num_verts_per_valid_row.end(),
+                                                state_->d_num_lines_per_valid_row.end())),
                        GetNumVertsAndLinesFunctor(
                            ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
                            query_output_buffer_stride,
@@ -541,12 +588,12 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
 
   auto get_vert_count = [&] {
     ::thrust::exclusive_scan(thrust_context_.device_policy,
-                             d_num_verts_per_valid_row.begin(),
-                             d_num_verts_per_valid_row.end(),
-                             d_first_vert_per_valid_row.begin());
+                             state_->d_num_verts_per_valid_row.begin(),
+                             state_->d_num_verts_per_valid_row.end(),
+                             state_->d_first_vert_per_valid_row.begin());
 
-    vert_count = d_first_vert_per_valid_row[row_count - 1] +
-                 d_num_verts_per_valid_row[row_count - 1];
+    vert_count = state_->d_first_vert_per_valid_row[row_count - 1] +
+                 state_->d_num_verts_per_valid_row[row_count - 1];
   };
 
   run_thrust_stage_checked(
@@ -554,12 +601,12 @@ void LineDataConverter::ConvertStage1(uint32_t query_row_count,
 
   auto get_line_count = [&] {
     ::thrust::exclusive_scan(thrust_context_.device_policy,
-                             d_num_lines_per_valid_row.begin(),
-                             d_num_lines_per_valid_row.end(),
-                             d_first_line_per_valid_row.begin());
+                             state_->d_num_lines_per_valid_row.begin(),
+                             state_->d_num_lines_per_valid_row.end(),
+                             state_->d_first_line_per_valid_row.begin());
 
-    line_count = d_first_line_per_valid_row[row_count - 1] +
-                 d_num_lines_per_valid_row[row_count - 1];
+    line_count = state_->d_first_line_per_valid_row[row_count - 1] +
+                 state_->d_num_lines_per_valid_row[row_count - 1];
   };
 
   run_thrust_stage_checked(
@@ -577,6 +624,7 @@ void LineDataConverter::ConvertStage2(
     const std::vector<::gfx::BufferAttrType> per_row_data_buffer_col_types,
     uint32_t per_row_data_buffer_stride,
     const ::QueryRenderer::LineInteropBufferHandles& cuda_handles) {
+  CHECK(state_ != nullptr);
   //
   // GET RAW BUFFER POINTERS FROM CUDA HANDLES
   //
@@ -614,18 +662,18 @@ void LineDataConverter::ConvertStage2(
   // then run a functor to copy in the vertex and bounds data
   // we also pass each coordinate through a transform function
 
-  uint32_t row_count = d_valid_row_indices.size();
+  uint32_t row_count = state_->d_valid_row_indices.size();
 
   auto copy_and_transform_vertex_data = [&] {
     ::thrust::for_each(thrust_context_.device_policy,
+                       ::thrust::make_zip_iterator(::thrust::make_tuple(
+                           state_->d_valid_row_indices.begin(),
+                           state_->d_first_vert_per_valid_row.begin(),
+                           state_->d_num_verts_per_valid_row.begin())),
                        ::thrust::make_zip_iterator(
-                           ::thrust::make_tuple(d_valid_row_indices.begin(),
-                                                d_first_vert_per_valid_row.begin(),
-                                                d_num_verts_per_valid_row.begin())),
-                       ::thrust::make_zip_iterator(
-                           ::thrust::make_tuple(d_valid_row_indices.end(),
-                                                d_first_vert_per_valid_row.end(),
-                                                d_num_verts_per_valid_row.end())),
+                           ::thrust::make_tuple(state_->d_valid_row_indices.end(),
+                                                state_->d_first_vert_per_valid_row.end(),
+                                                state_->d_num_verts_per_valid_row.end())),
                        CopyAndTransformVertexDataFunctor(
                            ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
                            query_output_buffer_stride,
@@ -650,12 +698,12 @@ void LineDataConverter::ConvertStage2(
         thrust_context_.device_policy,
         ::thrust::make_zip_iterator(
             ::thrust::make_tuple(output_row_index_it1,
-                                 d_first_vert_per_valid_row.begin(),
-                                 d_num_verts_per_valid_row.begin())),
+                                 state_->d_first_vert_per_valid_row.begin(),
+                                 state_->d_num_verts_per_valid_row.begin())),
         ::thrust::make_zip_iterator(
             ::thrust::make_tuple(output_row_index_it1 + row_count,
-                                 d_first_vert_per_valid_row.end(),
-                                 d_num_verts_per_valid_row.end())),
+                                 state_->d_first_vert_per_valid_row.end(),
+                                 state_->d_num_verts_per_valid_row.end())),
         BuildDrawDataFunctor(::thrust::raw_pointer_cast(pd_line_draw_data)));
   };
 
@@ -690,10 +738,10 @@ void LineDataConverter::ConvertStage2(
     ::thrust::counting_iterator<uint32_t> output_row_index_it2(0);
     ::thrust::for_each(
         thrust_context_.device_policy,
-        ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(d_valid_row_indices.begin(), output_row_index_it2)),
         ::thrust::make_zip_iterator(::thrust::make_tuple(
-            d_valid_row_indices.end(), output_row_index_it2 + row_count)),
+            state_->d_valid_row_indices.begin(), output_row_index_it2)),
+        ::thrust::make_zip_iterator(::thrust::make_tuple(
+            state_->d_valid_row_indices.end(), output_row_index_it2 + row_count)),
         BuildPerRowDataFunctor(
             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
             query_output_buffer_stride,
@@ -711,13 +759,7 @@ void LineDataConverter::ConvertStage2(
   // FREE UP DEVICE MEMORY
   //
 
-  auto free_device_memory = [&] {
-    d_valid_row_indices.clear();
-    d_num_verts_per_valid_row.clear();
-    d_num_lines_per_valid_row.clear();
-    d_first_vert_per_valid_row.clear();
-    d_first_line_per_valid_row.clear();
-  };
+  auto free_device_memory = [&] { state_->clearAll(); };
 
   run_thrust_stage_checked("free device memory", free_device_memory, nullptr, row_count);
 }

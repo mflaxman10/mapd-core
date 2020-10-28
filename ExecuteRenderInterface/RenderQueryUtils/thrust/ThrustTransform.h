@@ -19,8 +19,6 @@
 
 namespace QueryRenderer {
 
-enum class TransformMode { kPassThrough, kLonLatToMercator };
-
 using TransformFunctionPtr = void (*)(double&, double&);
 
 __host__ __device__ void LonLatToMercator(double& x, double& y);

@@ -484,24 +484,18 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
       void checkpoint(const Catalog_Namespace::SessionInfo& parent_session_info,
                       int table_id) override {
-        auto& catalog = parent_session_info.getCatalog();
-        const auto db_id = catalog.getDatabaseId();
-        const auto td = catalog.getMetadataForTable(table_id, false);
-        const auto physical_tables = catalog.getPhysicalTablesDescriptors(td);
-        for (const auto physical_table : physical_tables) {
-          mapd_handler_->leaf_aggregator_.checkpointLeaf(
-              parent_session_info, db_id, physical_table->tableId);
-        }
+        mapd_handler_->leaf_aggregator_.checkpointLeafShardsWithAutoRollback(
+            parent_session_info, table_id);
       }
 
       void rollback(const Catalog_Namespace::SessionInfo& parent_session_info,
-                    int tableId) override {
+                    int table_id) override {
         auto& catalog = parent_session_info.getCatalog();
-        auto dbId = catalog.getCurrentDB().dbId;
-        auto epoch = mapd_handler_->leaf_aggregator_.get_table_epochLeaf(
-            parent_session_info, dbId, tableId);
-        mapd_handler_->leaf_aggregator_.set_table_epochLeaf(
-            parent_session_info, dbId, tableId, epoch);
+        auto db_id = catalog.getDatabaseId();
+        auto table_epochs = mapd_handler_->leaf_aggregator_.getLeafTableEpochs(
+            parent_session_info, db_id, table_id);
+        mapd_handler_->leaf_aggregator_.setLeafTableEpochs(
+            parent_session_info, db_id, table_epochs);
       }
 
      private:

@@ -399,6 +399,29 @@ std::shared_ptr<ResultSet> reduce_leaf_results(
   return reduced_rs;
 }
 
+struct EpochRollbackParams {
+  bool is_rollback_required{false};
+  std::vector<Catalog_Namespace::TableEpochInfo> table_epochs;
+};
+
+EpochRollbackParams get_epoch_rollback_params(
+    LeafAggregator* leaf_aggregator,
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    int32_t db_id,
+    const RelAlgNode* rel_alg_node) {
+  EpochRollbackParams params;
+  if (auto target = dynamic_cast<const ModifyManipulationTarget*>(rel_alg_node);
+      target && (target->isUpdateViaSelect() || target->isDeleteViaSelect())) {
+    auto table_id = target->getModifiedTableDescriptor()->tableId;
+    params.table_epochs =
+        leaf_aggregator->getLeafTableEpochs(parent_session_info, db_id, table_id);
+    params.is_rollback_required = true;
+  } else {
+    params.is_rollback_required = false;
+  }
+  return params;
+}
+
 }  // namespace
 
 struct QueryStepMeta {
@@ -564,7 +587,8 @@ AggregatedResult LeafAggregator::execute(
                                   &queue_time_ms,
                                   &co,
                                   &eo,
-                                  &render_info](
+                                  &render_info,
+                                  &parent_session_info](
                                      const int64_t subquery_id,
                                      RaExecutionSequence& sequence,
                                      RelAlgExecutor& ra_executor) -> AggregatedResult {
@@ -582,8 +606,21 @@ AggregatedResult LeafAggregator::execute(
         replicated = input_is_replicated(step_ra);
       }
 
-      auto [step_result_meta, reduced_rs] = step_executor.execute(
-          ra_executor, pending_queries, subquery_id, replicated, eo.just_explain);
+      QueryStepMeta step_result_meta;
+      std::shared_ptr<ResultSet> reduced_rs;
+      auto db_id = parent_session_info.getCatalog().getDatabaseId();
+      EpochRollbackParams epoch_rollback_params =
+          get_epoch_rollback_params(this, parent_session_info, db_id, step_ra);
+      try {
+        std::tie(step_result_meta, reduced_rs) = step_executor.execute(
+            ra_executor, pending_queries, subquery_id, replicated, eo.just_explain);
+      } catch (...) {
+        if (epoch_rollback_params.is_rollback_required) {
+          setLeafTableEpochs(
+              parent_session_info, db_id, epoch_rollback_params.table_epochs);
+        }
+        throw;
+      }
 
       std::vector<TargetMetaInfo> target_meta_infos;
       if (eo.just_explain) {
@@ -1084,25 +1121,40 @@ void LeafAggregator::insertDataToLeaf(
                                             thrift_insert_data);
 }
 
-void LeafAggregator::checkpointLeaf(
+void LeafAggregator::checkpointLeafShardsWithAutoRollback(
     const Catalog_Namespace::SessionInfo& parent_session_info,
-    const int32_t db_id,
-    const int32_t table_id) {
+    const int32_t logical_table_id) {
+  const auto& catalog = parent_session_info.getCatalog();
+  const auto db_id = catalog.getDatabaseId();
+  const auto table_epochs =
+      getLeafTableEpochs(parent_session_info, db_id, logical_table_id);
+  const auto physical_tables = catalog.getPhysicalTablesDescriptors(
+      catalog.getMetadataForTable(logical_table_id, false));
+
   auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<void>> leaf_futures;
-  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-    leaf_futures.emplace_back(std::async(
-        std::launch::async, [db_id, table_id, &leaf_session_ids, leaf_idx, this] {
-          const auto& leaf = leaves_[leaf_idx];
-          leaf->checkpoint(leaf_session_ids[leaf_idx], db_id, table_id);
-        }));
+  for (const auto physical_table : physical_tables) {
+    for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+      leaf_futures.emplace_back(std::async(
+          std::launch::async, [db_id, physical_table, &leaf_session_ids, leaf_idx, this] {
+            const auto& leaf = leaves_[leaf_idx];
+            leaf->checkpoint(leaf_session_ids[leaf_idx], db_id, physical_table->tableId);
+          }));
+    }
   }
+
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
   }
-  for (auto& leaf_future : leaf_futures) {
-    leaf_future.get();
+
+  try {
+    for (auto& leaf_future : leaf_futures) {
+      leaf_future.get();
+    }
+  } catch (...) {
+    setLeafTableEpochs(parent_session_info, db_id, table_epochs);
+    throw;
   }
 }
 
@@ -1165,7 +1217,7 @@ void LeafAggregator::set_table_epochLeaf(
   }
 }
 
-std::vector<Catalog_Namespace::TableEpochInfo> LeafAggregator::get_leaf_table_epochs(
+std::vector<Catalog_Namespace::TableEpochInfo> LeafAggregator::getLeafTableEpochs(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const int32_t db_id,
     const int32_t table_id) {
@@ -1197,7 +1249,7 @@ std::vector<Catalog_Namespace::TableEpochInfo> LeafAggregator::get_leaf_table_ep
   return table_epochs;
 }
 
-void LeafAggregator::set_leaf_table_epochs(
+void LeafAggregator::setLeafTableEpochs(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const int32_t db_id,
     const std::vector<Catalog_Namespace::TableEpochInfo>& table_epochs) {
@@ -1698,4 +1750,10 @@ std::vector<size_t> LeafAggregator::query_get_outer_fragment_counts(
     results.push_back(count);
   }
   return results;
+}
+
+// For testing purposes only
+void LeafAggregator::setLeafClient(size_t index,
+                                   std::unique_ptr<PersistentLeafClient> client) {
+  leaves_[index] = std::move(client);
 }

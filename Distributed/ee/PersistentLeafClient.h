@@ -40,6 +40,7 @@ class RenderInfo;
 class PersistentLeafClient {
  public:
   PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept;
+  virtual ~PersistentLeafClient() = default;
 
   const LeafHostInfo& get_leaf_host() const;
   void update_leaf_host(const LeafHostInfo& leaf_host);
@@ -66,7 +67,9 @@ class PersistentLeafClient {
                                  const TSubqueryId subquery_id,
                                  const bool is_final_subquery_result);
   void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
-  void checkpoint(const TSessionId session, const int32_t db_id, const int32_t table_id);
+  virtual void checkpoint(const TSessionId session,
+                          const int32_t db_id,
+                          const int32_t table_id);
   int32_t get_table_epoch(const TSessionId session,
                           const int32_t db_id,
                           const int32_t table_id);

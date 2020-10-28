@@ -92,9 +92,9 @@ class LeafAggregator {
                         const size_t leaf_idx,
                         const TInsertData& thrift_insert_data);
 
-  void checkpointLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
-                      const int32_t db_id,
-                      const int32_t table_id);
+  void checkpointLeafShardsWithAutoRollback(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const int32_t logical_table_id);
 
   int32_t get_table_epochLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                               const int32_t db_id,
@@ -105,12 +105,12 @@ class LeafAggregator {
                            const int32_t table_id,
                            const int32_t new_epoch);
 
-  std::vector<Catalog_Namespace::TableEpochInfo> get_leaf_table_epochs(
+  std::vector<Catalog_Namespace::TableEpochInfo> getLeafTableEpochs(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       const int32_t db_id,
       const int32_t table_id);
 
-  void set_leaf_table_epochs(
+  void setLeafTableEpochs(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       const int32_t db_id,
       const std::vector<Catalog_Namespace::TableEpochInfo>& table_epochs);
@@ -159,6 +159,9 @@ class LeafAggregator {
   std::vector<size_t> query_get_outer_fragment_counts(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       std::string& sql_query);
+
+  // For testing purposes only
+  void setLeafClient(size_t index, std::unique_ptr<PersistentLeafClient> client);
 
  private:
   std::vector<TPendingQuery> startQueryOnLeaves(

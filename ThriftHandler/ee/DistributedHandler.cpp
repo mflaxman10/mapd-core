@@ -476,11 +476,15 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       }
 
       void checkpoint(const Catalog_Namespace::SessionInfo& parent_session_info,
-                      int tableId) override {
+                      int table_id) override {
         auto& catalog = parent_session_info.getCatalog();
-        auto dbId = catalog.getCurrentDB().dbId;
-        mapd_handler_->leaf_aggregator_.checkpointLeaf(
-            parent_session_info, dbId, tableId);
+        const auto db_id = catalog.getDatabaseId();
+        const auto td = catalog.getMetadataForTable(table_id, false);
+        const auto physical_tables = catalog.getPhysicalTablesDescriptors(td);
+        for (const auto physical_table : physical_tables) {
+          mapd_handler_->leaf_aggregator_.checkpointLeaf(
+              parent_session_info, db_id, physical_table->tableId);
+        }
       }
 
       void rollback(const Catalog_Namespace::SessionInfo& parent_session_info,

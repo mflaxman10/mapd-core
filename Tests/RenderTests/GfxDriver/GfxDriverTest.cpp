@@ -17,6 +17,7 @@
 #include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Resources/SinkedPtr.h"
 #include "Logger/Logger.h"
 #include "Shared/scope.h"
 #include "Tests/TestHelpers.h"
@@ -951,6 +952,64 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
 /*
  * Death tests
  */
+
+// Helpers for sinked_ptr tests
+class SinkedPtrTestSink;
+template <typename T>
+using test_sinked_ptr = sinked_ptr<T, SinkedPtrTestSink>;
+
+template <typename T>
+using test_shared_sinked_ptr = shared_sinked_ptr<T>;
+
+class SinkedPtrTestSink {
+ public:
+  test_sinked_ptr<int> createObject() {
+    return make_sinked_ptr<int, SinkedPtrTestSink>(new int{0});
+  }
+  test_shared_sinked_ptr<int> createSharedObject() {
+    auto ptr = createObject();
+    return make_shared_sinked_ptr<int, SinkedPtrTestSink>(std::move(ptr));
+  }
+
+  void destroyObject(test_sinked_ptr<int> ptr) { unlockPtr(ptr); }
+  void releaseSharedObject(test_shared_sinked_ptr<int> ptr) { unlockSharedPtr(ptr); }
+
+ private:
+  template <typename T>
+  void unlockPtr(test_sinked_ptr<T>& p) {
+    auto& deleter = p.get_deleter();
+    ASSERT_EQ(typeid(deleter), typeid(SinkedDeleter<T, SinkedPtrTestSink>));
+    deleter.allow_delete_ = true;
+  }
+  template <typename T>
+  void unlockSharedPtr(test_shared_sinked_ptr<T>& p) {
+    auto* deleter = std::get_deleter<SinkedDeleter<T, SinkedPtrTestSink>>(p);
+    ASSERT_NE(nullptr, deleter);
+    ASSERT_EQ(typeid(*deleter), typeid(SinkedDeleter<T, SinkedPtrTestSink>));
+    deleter->allow_delete_ = true;
+  }
+};
+
+TEST(SinkedPtrTests, SinkedPtrDeathTest) {
+  SinkedPtrTestSink sink;
+  // first test unlock and delete
+  {
+    auto ptr = sink.createObject();
+    sink.destroyObject(std::move(ptr));
+  }
+  {
+    auto ptr = sink.createSharedObject();
+    sink.releaseSharedObject(std::move(ptr));
+  }
+
+  // Now test leak case and verify error message matches expectation
+  EXPECT_DEATH({ auto ptr = sink.createObject(); },
+               "int must be destroyed using GfxDriverTests::SinkedPtrTestSink sink");
+
+  EXPECT_DEATH({ auto ptr = sink.createSharedObject(); },
+               "int must be destroyed using GfxDriverTests::SinkedPtrTestSink sink");
+}
+
 #if ENABLE_OPENGL_TESTS
 TEST(GfxContextDeathTest, TestInvalidDriverTypeDeathTest) {
   EXPECT_DEATH(std::make_unique<GfxContext>(static_cast<DriverType>(255),
@@ -991,7 +1050,7 @@ TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
                                                        BufferAccessFreq::kDynamic});
         buffer = nullptr;
       },
-      "Resource leak");
+      "gfx::BufferWrapper must be destroyed using gfx::ResourceManager sink");
 
   // Leaking shared_resource_ptr
   EXPECT_DEATH(
@@ -1008,7 +1067,7 @@ TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
         shared_1 = nullptr;
         // use_count is still 1
       },
-      "Resource leak");
+      "gfx::BufferWrapper must be destroyed using gfx::ResourceManager sink");
 }
 #endif
 

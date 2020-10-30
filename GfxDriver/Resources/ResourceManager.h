@@ -216,19 +216,20 @@ class ResourceManager {
   std::vector<ResourceUqPtr> resources_;
   std::vector<ResourceId> free_rsrc_ids_;
 
+  // unlocks for resource_ptr
   template <typename RESOURCE_TYPE>
   RESOURCE_TYPE* unlockResourcePtr(resource_ptr<RESOURCE_TYPE>& p) {
     auto& deleter = p.get_deleter();
-    CHECK(typeid(deleter) == typeid(ResourceDeleter<RESOURCE_TYPE>));
+    CHECK(typeid(deleter) == typeid(SinkedDeleter<RESOURCE_TYPE, ResourceManager>));
     deleter.allow_delete_ = true;
     return p.get();
   }
 
   template <typename RESOURCE_TYPE>
   RESOURCE_TYPE* unlockSharedResourcePtr(shared_resource_ptr<RESOURCE_TYPE>& p) {
-    auto* deleter = std::get_deleter<ResourceDeleter<RESOURCE_TYPE>>(p);
+    auto* deleter = std::get_deleter<SinkedDeleter<RESOURCE_TYPE, ResourceManager>>(p);
     CHECK(deleter);
-    CHECK(typeid(*deleter) == typeid(ResourceDeleter<RESOURCE_TYPE>));
+    CHECK(typeid(*deleter) == typeid(SinkedDeleter<RESOURCE_TYPE, ResourceManager>));
     deleter->allow_delete_ = true;
     return p.get();
   }

@@ -2,8 +2,6 @@
 
 #include "GfxDriver/Pipeline/Material.h"
 
-using namespace gl;
-
 namespace gfx {
 
 const std::array<TypeGLSLUqPtr, static_cast<uint32_t>(BufferAttrType::kCOUNT)>

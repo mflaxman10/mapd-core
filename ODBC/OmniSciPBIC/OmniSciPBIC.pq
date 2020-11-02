@@ -1,41 +1,20 @@
-﻿// This file contains your Data Connector logic
-section OmniSciPBIC;
+﻿section OmniSciPBIC;
+
 EnableTraceOutput = true;
 Config_SqlConformance = ODBC[SQL_SC][SQL_SC_SQL92_FULL];
 Config_LimitClauseKind = LimitClauseKind.Limit;
 Config_UseParameterBindings = false;
 Config_UseCastInsteadOfConvert = true;
 Config_EnableDirectQuery = true;   
-Config_DriverName = "OmniSciDriver";
 Config_StringLiterateEscapeCharacters  = { "\" };
 
+Default_DSN = "omnisci";
 
 [DataSource.Kind="OmniSciPBIC", Publish="OmniSciPBIC.Publish"]
-shared OmniSciPBIC.Contents = (server as text, portno as text, db as text) => //, user as text, pwd as text, ) =>
+shared OmniSciPBIC.DataBase = (data_source_name as text) =>
     let
-         ConnectionString = [
-            Driver = Config_DriverName,
-            //UID = user,
-            //PWD = pwd,
-            HOST = server,
-            PORT = portno,
-            database = db,
-            ApplicationIntent = "readonly"
-        ],
-        Credential = Extension.CurrentCredential(),
-		CredentialConnectionString =
-            if Credential[AuthenticationKind]? = "UsernamePassword" then
-                // set connection string parameters used for basic authentication
-                [ UID = Credential[Username], PWD = Credential[Password] ]
-            else if (Credential[AuthenticationKind]? = "Windows") then
-                // set connection string parameters used for windows/kerberos authentication
-                [ Trusted_Connection="Yes" ]
-            else
-                error Error.Record("Error", "Unhandled authentication kind: " & Credential[AuthenticationKind]?),
-        
-        //
-        // Configuration options for the call to Odbc.DataSource
-        //
+        temp = if(data_source_name <> null) then data_source_name else Default_DSN,
+        _dsn = "DSN=" & temp,
         defaultConfig = Diagnostics.LogValue("BuildOdbcConfig", BuildOdbcConfig()),
 
         SqlCapabilities = Diagnostics.LogValue("SqlCapabilities_Options", defaultConfig[SqlCapabilities] & [
@@ -43,33 +22,20 @@ shared OmniSciPBIC.Contents = (server as text, portno as text, db as text) => //
             FractionalSecondsScale = 3
         ]),
 
-        // Please refer to the ODBC specification for SQLGetInfo properties and values.
-        // https://github.com/Microsoft/ODBC-Specification/blob/master/Windows/inc/sqlext.h
         SQLGetInfo = Diagnostics.LogValue("SQLGetInfo_Options", defaultConfig[SQLGetInfo] & [
             // place custom overrides here
             SQL_SQL92_PREDICATES = ODBC[SQL_SP][All],
             SQL_AGGREGATE_FUNCTIONS = ODBC[SQL_AF][All]
         ]),
 
-        // SQLGetTypeInfo can be specified in two ways:
-        // 1. A #table() value that returns the same type information as an ODBC
-        //    call to SQLGetTypeInfo.
-        // 2. A function that accepts a table argument, and returns a table. The 
-        //    argument will contain the original results of the ODBC call to SQLGetTypeInfo.
-        //    Your function implementation can modify/add to this table.
-        //
-        // For details of the format of the types table parameter and expected return value,
-        // please see: https://docs.microsoft.com/en-us/sql/odbc/reference/syntax/sqlgettypeinfo-function
-        //
-        // The sample implementation provided here will simply output the original table
-        // to the user trace log, without any modification. 
         SQLGetTypeInfo = (types) => 
             if (EnableTraceOutput <> true) then types else
             let
                 rows = Table.TransformRows(types, each Diagnostics.LogValue("SQLGetTypeInfo " & _[TYPE_NAME], _)),
                 toTable = Table.FromRecords(rows)
             in
-                Value.ReplaceType(toTable, Value.Type(types)),                
+                Value.ReplaceType(toTable, Value.Type(types)),
+
         SQLColumns = (catalogName, schemaName, tableName, columnName, source) =>
             if (EnableTraceOutput <> true) then source else
             // the if statement conditions will force the values to evaluated/written to diagnostics
@@ -84,8 +50,8 @@ shared OmniSciPBIC.Contents = (server as text, portno as text, db as text) => //
             else
                 source,
 
-
-        OdbcDatasource = Odbc.DataSource(ConnectionString, [
+        //OdbcDatasource = Odbc.DataSource(ConnectionString, [
+         OdbcDatasource = Odbc.DataSource(_dsn, [
             // A logical (true/false) that sets whether to view the tables grouped by their schema names
             HierarchicalNavigation = true, 
             // Prevents execution of native SQL statements. Extensions should set this to true.
@@ -98,8 +64,6 @@ shared OmniSciPBIC.Contents = (server as text, portno as text, db as text) => //
             ClientConnectionPooling = true,
 
             // These values should be set by previous steps
-            CredentialConnectionString = CredentialConnectionString,
-            //AstVisitor = AstVisitor,
             SqlCapabilities = SqlCapabilities,
             SQLColumns = SQLColumns,
             SQLGetInfo = SQLGetInfo,
@@ -110,15 +74,21 @@ shared OmniSciPBIC.Contents = (server as text, portno as text, db as text) => //
 
 // Data Source Kind description
 OmniSciPBIC = [
+    TestConnection = (dataSourcePath) =>
+       let
+           json = Json.Document(dataSourcePath),
+           dsn = json[data_source_name]
+       in
+           { "OmniSciPBIC.DataBase", dsn },
     Authentication = [
-        UsernamePassword = []
+        Implicit = []
     ],
     Label = Extension.LoadString("DataSourceLabel")
 ];
 
 // Data Source UI publishing description
 OmniSciPBIC.Publish = [
-    //Beta = true,
+    Beta = false,
     Category = "Other",
     ButtonText = { Extension.LoadString("ButtonTitle"), Extension.LoadString("ButtonHelp") },
     LearnMoreUrl = "https://www.omnisci.com/",

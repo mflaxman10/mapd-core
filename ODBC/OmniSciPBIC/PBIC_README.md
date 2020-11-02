@@ -15,7 +15,7 @@ For a standard Power BI install this directory will be `\Users\<user name>\Power
 
 ## Security
 
-`OmniSciPBIC.pqx` is a signed file.  For the signature to be trusted the 'thumbprint' of the signing certificate needs to be added a Multi-String registry entry with the value name' of "TrustedCertificateThumbprints” at the path location of `HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Power BI Desktop`. The 'thumbprint' of the signing key is `29A21397B8169B153577806E3C43A502D944BC99`. 
+`OmniSciPBIC.pqx` is a signed file.  For the signature to be trusted the 'thumbprint' of the signing certificate needs to be added a Multi-String registry entry with the value name' of "TrustedCertificateThumbprints” at the path location of `HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Power BI Desktop`. The 'thumbprint' of the signing key  can be found in the file `thumprint.dat`
 
 At the time of writing this process was documented at "https://docs.microsoft.com/en-us/power-bi/connect-data/desktop-trusted-third-party-connectors"
 

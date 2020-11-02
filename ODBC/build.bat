@@ -1,4 +1,4 @@
-@echo off
+@echo on
 setlocal EnableExtensions DisableDelayedExpansion
 if ["%1"] == [""] goto err
 if NOT EXIST %1 goto err
@@ -58,7 +58,12 @@ copy ..\..\xxx64\OmniSciODBC64.dll
 copy ..\..\xxx64\examples\connection_test.exe
 if EXIST OmniSciPBIC rd/s/q OmniSciPBIC
 mkdir OmniSciPBIC
-copy ..\..\OmniSciPBIC\OmniSciPBIC.pqx OmniSciPBIC\.
+copy ..\..\OmniSciPBIC\OmniSciPBIC.mez OmniSciPBIC\.
+set KEY_DIR=\users\%USERNAME%\PBIC_KEY
+if not EXIST %KEY_DIR% mkdir %KEY_DIR%
+copy ..\..\OmniSciPBIC\x509.conf %KEY_DIR%\.
+call ..\..\OmniSciPBIC\pqx_signer.bat %KEY_DIR% OmniSciPBIC\.
+call ..\..\OmniSciPBIC\pqx_thumbprint.bat OmniSciPBIC\. > OmniSciPBIC\thumbprint.dat
 copy ..\..\OmniSciPBIC\PBIC_README.md OmniSciPBIC\.
 copy ..\..\OmniSciPBIC\LICENSE OmniSciPBIC\.
 copy ..\..\OmniSciAlteryx\OmniSciODBC64.lua
@@ -88,7 +93,6 @@ del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC64.dll
 copy OmniSciODBC32.dll c:\PROGRA~1\OmniSci\ODBC\libs
 copy OmniSciODBC64.dll c:\PROGRA~1\OmniSci\ODBC\libs
 cd %1
-
 xxx64\odbc_test\odbc_test --host "forge.mapd.com" --port 9091  --gtest_filter="-*10*"
 xxx32\odbc_test\odbc_test --host "forge.mapd.com" --port 9091  --gtest_filter="-*10*"
 goto endend

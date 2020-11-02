@@ -13,27 +13,27 @@ layout(std140) uniform POLY_FRAG_UBO_TYPE {
   int uNodeIdx;
 };
 
-flat in uint64_t fPrimitiveId;
+layout(location = 0) flat in uint64_t fPrimitiveId;
 
 #define usePerVertColor <usePerVertColor>
 #if usePerVertColor == 1
-in vec4 fColor;
+layout(location = 1) in vec4 fColor;
 #else
-flat in vec4 fColor;
+layout(location = 1) flat in vec4 fColor;
 #endif
-    
+
 #define usePerVertOpacity <usePerVertOpacity>
 #if usePerVertOpacity == 1
-in float fOpacity;
+layout(location = 2) in float fOpacity;
 #else
-flat in float fOpacity;
+layout(location = 2) flat in float fOpacity;
 #endif
 
 #define usePerVertFillOpacity <usePerVertFillOpacity>
 #if usePerVertFillOpacity == 1
-in float fFillOpacity;
+layout(location = 3) in float fFillOpacity;
 #else
-flat in float fFillOpacity;
+layout(location = 3) flat in float fFillOpacity;
 #endif
 
 void main() {

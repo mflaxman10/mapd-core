@@ -559,25 +559,25 @@ inTyc projectyc(in inTyc y) {
  * Non-interpolated shader outputs.
  */
 #if isFillPass == 1 || isCircle == 1
-flat out uint64_t fId;  // the id of the primitive
-flat out vec4 fColor;   // the output color of the primitive
+layout(location = 0) flat out uint64_t fId;  // the id of the primitive
+layout(location = 1) flat out vec4 fColor;   // the output color of the primitive
 #if isCircle == 1
-flat out float fWidth;
-flat out float fHeight;
-out vec2 fouterUVCoord;
+layout(location = 2) flat out float fWidth;
+layout(location = 3) flat out float fHeight;
+layout(location = 4) out vec2 fouterUVCoord;
 #if isFillPass == 0
-out vec2 finnerUVCoord;
-flat out float fStrokeWidth;
+layout(location = 5) out vec2 finnerUVCoord;
+layout(location = 6) flat out float fStrokeWidth;
 #endif  // isFillPass == 0
 #endif  // isCircle == 1
 #else
-out uint64_t gId;
-out float gOpacity;
-out vec4 gColor;
-out float gStrokeWidth;
-out float gStrokeOpacity;
-out int gLineJoin;
-out float gMiterLimit;
+layout(location = 0) out uint64_t gId;
+layout(location = 2) out float gOpacity;
+layout(location = 3) out vec4 gColor;
+layout(location = 4) out float gStrokeWidth;
+layout(location = 5) out float gStrokeOpacity;
+layout(location = 6) out int gLineJoin;
+layout(location = 7) out float gMiterLimit;
 #endif  // isFillPass
 
 #define computeX <computeX>

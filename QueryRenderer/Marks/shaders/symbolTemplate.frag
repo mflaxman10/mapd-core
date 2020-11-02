@@ -17,15 +17,15 @@ layout(std140) uniform SYMBOL_FRAG_UBO_TYPE {
 };
 
 // start input data
-flat in uint64_t fId;
-flat in vec4 fColor;
+layout(location = 0) flat in uint64_t fId;
+layout(location = 1) flat in vec4 fColor;
 #if isCircle == 1
-flat in float fWidth;
-flat in float fHeight;
-in vec2 fouterUVCoord;
+layout(location = 2) flat in float fWidth;
+layout(location = 3) flat in float fHeight;
+layout(location = 4) in vec2 fouterUVCoord;
 #if isFillPass == 0
-in vec2 finnerUVCoord;
-flat in float fStrokeWidth;
+layout(location = 5) in vec2 finnerUVCoord;
+layout(location = 6) flat in float fStrokeWidth;
 #endif
 const vec2 halfvec = vec2(0.5);
 #endif

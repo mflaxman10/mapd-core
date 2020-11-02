@@ -166,25 +166,25 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 /**
  * Non-interpolated shader outputs.
  */
-flat out uint64_t fPrimitiveId;  // the id of the primitive
+layout(location = 0) flat out uint64_t fPrimitiveId;  // the id of the primitive
 
 // the output color of the primitive
 #if usePerVertColor == 1
-out vec4 fColor;
+layout(location = 1) out vec4 fColor;
 #else
-flat out vec4 fColor;
+layout(location = 1) flat out vec4 fColor;
 #endif
 
 #if usePerVertOpacity == 1
-out float fOpacity;
+layout(location = 2) out float fOpacity;
 #else
-flat out float fOpacity;
+layout(location = 2) flat out float fOpacity;
 #endif
 
 #if usePerVertFillOpacity == 1
-out float fFillOpacity;
+layout(location = 3) out float fFillOpacity;
 #else
-flat out float fFillOpacity;
+layout(location = 3) flat out float fFillOpacity;
 #endif
 
 void main() {

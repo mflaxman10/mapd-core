@@ -81,6 +81,7 @@ set(query_engine_source_files
     RelAlgTranslatorGeo.cpp
     RelAlgOptimizer.cpp
     ResultSet.cpp
+    ResultSetBuilder.cpp
     ResultSetIteration.cpp
     ResultSetReduction.cpp
     ResultSetReductionCodegen.cpp
@@ -88,6 +89,7 @@ set(query_engine_source_files
     ResultSetReductionInterpreterStubs.cpp
     ResultSetReductionJIT.cpp
     ResultSetSerialization.cpp
+    ResultSetStorage.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/LoopControlFlow/JoinLoop.cpp

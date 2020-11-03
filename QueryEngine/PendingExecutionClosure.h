@@ -39,6 +39,7 @@ class PendingExecutionClosure {
 
   static void setStepResultForQuery(const int64_t query_id,
                                     const int64_t subquery_id,
+                                    const bool is_final_subquery_result,
                                     const std::shared_ptr<const ExecutionResult> result);
 
   static Executor* getExecutor(const int64_t query_id);
@@ -66,6 +67,7 @@ class PendingExecutionClosure {
       const TableGenerations& table_generations);
 
   void setStepResult(const int64_t subquery_id,
+                     const bool is_final_subquery_result,
                      const std::shared_ptr<const ExecutionResult> result);
 
   static PendingExecutionClosure* getClosureById(const int64_t query_id);

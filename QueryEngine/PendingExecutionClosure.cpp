@@ -99,9 +99,10 @@ QueryStepExecutionResult PendingExecutionClosure::executeQueryStep(
 void PendingExecutionClosure::setStepResultForQuery(
     const int64_t query_id,
     const int64_t subquery_id,
+    const bool is_final_subquery_result,
     const std::shared_ptr<const ExecutionResult> result) {
   auto closure = getClosureById(query_id);
-  closure->setStepResult(subquery_id, result);
+  closure->setStepResult(subquery_id, is_final_subquery_result, result);
 }
 
 Executor* PendingExecutionClosure::getExecutor(const int64_t query_id) {
@@ -213,34 +214,36 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
 
 void PendingExecutionClosure::setStepResult(
     const int64_t subquery_id,
+    const bool is_final_subquery_result,
     const std::shared_ptr<const ExecutionResult> result) {
   const auto subqueries = ra_executor_->getSubqueries();
-
   CHECK(ed_seq_);
-  if (subquery_id < 0) {
-    auto crt_desc = ed_seq_->getDescriptor(crt_query_step_idx_);
-    CHECK(crt_desc);
-    auto ra_node = crt_desc->getBody();
-    CHECK(ra_node);
-    ra_node->clearContextData();
-    ra_node->setOutputMetainfo(result->getTargetsMeta());
 
-    CHECK(result);
-    crt_desc->setResult(*result);
-
-    const int temp_table_id = -(static_cast<int>(ra_node->getId()));
-    VLOG(1) << "Received broadcast query result, adding for temp table " << temp_table_id;
-    // Remove the existing query result and replace it with the broadcasted, aggregated
-    // query result
-    ra_executor_->eraseFromTemporaryTables(temp_table_id);
-    ra_executor_->addTemporaryTable(temp_table_id, crt_desc->getResult().getRows());
-  } else {
-    // TODO: do we need multi step subquery handling here?
+  if (is_final_subquery_result) {
+    CHECK_GE(subquery_id, 0);
     VLOG(1) << "Setting results for subquery " << subquery_id;
     CHECK_GE(subquery_id, 0);
     CHECK_LT(static_cast<size_t>(subquery_id), subqueries.size());
     subqueries[subquery_id]->setExecutionResult(result);
+    return;
   }
+
+  auto crt_desc = ed_seq_->getDescriptor(crt_query_step_idx_);
+  CHECK(crt_desc);
+  auto ra_node = crt_desc->getBody();
+  CHECK(ra_node);
+  ra_node->clearContextData();
+  ra_node->setOutputMetainfo(result->getTargetsMeta());
+
+  CHECK(result);
+  crt_desc->setResult(*result);
+
+  const int temp_table_id = -(static_cast<int>(ra_node->getId()));
+  VLOG(1) << "Received broadcast query result, adding for temp table " << temp_table_id;
+  // Remove the existing query result and replace it with the broadcasted, aggregated
+  // query result
+  ra_executor_->eraseFromTemporaryTables(temp_table_id);
+  ra_executor_->addTemporaryTable(temp_table_id, crt_desc->getResult().getRows());
 }
 
 PendingExecutionClosure* PendingExecutionClosure::getClosureById(const int64_t query_id) {

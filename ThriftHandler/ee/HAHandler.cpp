@@ -635,9 +635,10 @@ void HAHandler::execute_query_step(TStepResult& _return,
 void HAHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                           const TRowDescriptor& row_desc,
                                           const TQueryId query_id,
-                                          const TSubqueryId subquery_id) {
+                                          const TSubqueryId subquery_id,
+                                          const bool is_final_subquery_result) {
   db_handler_->broadcast_serialized_rows(
-      serialized_rows, row_desc, query_id, subquery_id);
+      serialized_rows, row_desc, query_id, subquery_id, is_final_subquery_result);
 };
 
 void HAHandler::insert_data(const TSessionId& session, const TInsertData& insert_data) {

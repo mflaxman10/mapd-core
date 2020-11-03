@@ -811,7 +811,8 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
 void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                                 const TRowDescriptor& row_desc,
                                                 const TQueryId query_id,
-                                                const TSubqueryId subquery_id) {
+                                                const TSubqueryId subquery_id,
+                                                const bool is_final_subquery_result) {
 #ifdef MAPD_EDITION_EE
 
   std::unique_ptr<ResultSet> unserialized_result_set;
@@ -824,7 +825,8 @@ void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialize
   const auto target_meta = ThriftSerializers::target_meta_infos_from_thrift(row_desc);
   const auto step_result =
       std::make_shared<const ExecutionResult>(result_set, target_meta);
-  PendingExecutionClosure::setStepResultForQuery(query_id, subquery_id, step_result);
+  PendingExecutionClosure::setStepResultForQuery(
+      query_id, subquery_id, is_final_subquery_result, step_result);
 #else
   throw_distributed_disabled();
 #endif  // MAPD_EDITION_EE

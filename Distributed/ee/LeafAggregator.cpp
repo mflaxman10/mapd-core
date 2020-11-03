@@ -633,12 +633,15 @@ AggregatedResult LeafAggregator::execute(
       } else {
         VLOG(1) << "Broadcasting result for step " << crt_query_step_idx;
         auto row_targets_meta = aggregated_result.getTargetsMeta();
+        const bool is_final_subquery_result =
+            subquery_id >= 0 && sequence.executionFinished();
         broadcastResultSet(
             aggregated_result_rows.get(),
             subquery_id,
+            is_final_subquery_result,
             ThriftSerializers::target_meta_infos_to_thrift(row_targets_meta),
             pending_queries);
-        if (sequence.executionFinished()) {
+        if (is_final_subquery_result) {
           CHECK_GE(subquery_id, 0);
           auto current_subquery = subqueries[static_cast<size_t>(subquery_id)];
           CHECK(current_subquery);
@@ -1601,6 +1604,7 @@ TClusterHardwareInfo LeafAggregator::getHardwareInfo(TSessionId session) {
 void LeafAggregator::broadcastResultSet(
     const ResultSet* result_set,
     const int64_t subquery_id,
+    const bool is_final_subquery_result,
     const TRowDescriptor& row_desc,
     const std::vector<TPendingQuery>& pending_queries) const {
   CHECK_EQ(leaves_.size(), pending_queries.size());
@@ -1616,12 +1620,16 @@ void LeafAggregator::broadcastResultSet(
                     &row_desc,
                     &serialized_result_set,
                     &subquery_id,
+                    &is_final_subquery_result,
                     leaf_idx,
                     this] {
                      const auto& leaf = leaves_[leaf_idx];
                      const auto query_id = pending_queries[leaf_idx].id;
-                     leaf->broadcast_serialized_rows(
-                         serialized_result_set, row_desc, query_id, subquery_id);
+                     leaf->broadcast_serialized_rows(serialized_result_set,
+                                                     row_desc,
+                                                     query_id,
+                                                     subquery_id,
+                                                     is_final_subquery_result);
                    }));
   }
   for (auto& leaf_future : leaf_futures) {

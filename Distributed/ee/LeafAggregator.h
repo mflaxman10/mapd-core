@@ -169,6 +169,7 @@ class LeafAggregator {
 
   void broadcastResultSet(const ResultSet* result_set,
                           const int64_t subquery_id,
+                          const bool is_final_subquery_result,
                           const TRowDescriptor& row_desc,
                           const std::vector<TPendingQuery>& pending_queries) const;
 

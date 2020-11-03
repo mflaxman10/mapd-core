@@ -106,9 +106,11 @@ void PersistentLeafClient::broadcast_serialized_rows(
     const TSerializedRows& serialized_rows,
     const TRowDescriptor& row_desc,
     const TQueryId query_id,
-    const TSubqueryId subquery_id) {
+    const TSubqueryId subquery_id,
+    const bool is_final_subquery_result) {
   auto client = getClient();
-  client->broadcast_serialized_rows(serialized_rows, row_desc, query_id, subquery_id);
+  client->broadcast_serialized_rows(
+      serialized_rows, row_desc, query_id, subquery_id, is_final_subquery_result);
 }
 
 void PersistentLeafClient::insert_data(const TSessionId session,

@@ -227,7 +227,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                false,
                                mapd_handler_->system_parameters_.gpu_input_mem_limit,
                                g_enable_runtime_query_interrupt,
-                               g_runtime_query_interrupt_frequency};
+                               g_pending_query_interrupt_freq};
         const auto clock_begin = timer_start();
         auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
         const auto result = leaf_aggregator.execute(executor.get(),
@@ -293,7 +293,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           executor->addToQuerySessionList(query_session, query_str, session_write_lock);
           session_write_lock.unlock();
           // hybrid spinlock.  if it fails to acquire a lock, then
-          // it sleeps {g_runtime_query_interrupt_frequency} millisecond.
+          // it sleeps {g_pending_query_interrupt_freq} millisecond.
           while (execute_spin_lock_.test_and_set(std::memory_order_acquire)) {
             // failed to get the spinlock: check whether query is interrupted
             mapd_shared_lock<mapd_shared_mutex> session_read_lock(
@@ -312,7 +312,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
             }
             // here it fails to acquire the lock
             std::this_thread::sleep_for(
-                std::chrono::milliseconds(g_runtime_query_interrupt_frequency));
+                std::chrono::milliseconds(g_pending_query_interrupt_freq));
           };
         }
         // currently, atomic_flag does not provide a way to get its current status,
@@ -743,7 +743,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                          false,
                          mapd_handler_->system_parameters_.gpu_input_mem_limit,
                          g_enable_runtime_query_interrupt,
-                         g_runtime_query_interrupt_frequency,
+                         g_pending_query_interrupt_freq,
                          ExecutorType::Native,
                          outer_frags};
   RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};

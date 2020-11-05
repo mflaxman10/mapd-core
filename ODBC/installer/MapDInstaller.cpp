@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <array>
 #include <iostream>
+#include <vector>
 #include "resource.h"
 
 #define DRIVER32_IMAGE "OmniSciODBC32.dll"
@@ -375,38 +376,43 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
   // have Visual Studio installed, install the libraries from the Microsoft
   // Redistribution
   // Kit.
+  std::string system_base_path(MAX_PATH, '\0');
+  if (!GetEnvironmentVariable(
+          "systemroot", &system_base_path[0], system_base_path.length())) {
+    system_base_path = "C:\\Windows";
+  } else {
+    system_base_path.resize(strlen(system_base_path.c_str()));
+  }
 
-  if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
-    strcpy_s(outPath, MAX_PATH, "C:\\Windows");
-
-  strcat_s(outPath, MAX_PATH, "\\system32\\vcruntime140.dll");
-
+  // Note windows OS keeps x64 libs in system32 and x86(32 bit) in syswow64
+  std::string vc_runtime1 = system_base_path + "\\system32\\vcruntime140_1.dll";
+  std::string vc_runtime = system_base_path + "\\system32\\vcruntime140.dll";
   ret = IDCANCEL;
-  if (!PathFileExists(outPath))
+  if (!PathFileExists(vc_runtime.c_str()) || !PathFileExists(vc_runtime1.c_str())) {
     ret = MessageBox(hwndDlg,
                      "Microsoft components required to run the ODBC driver are missing.  "
                      "Installing the "
-                     "Microsoft Visual C++ 2016 Redistributable (x64)",
+                     "Microsoft Visual C++ 2019 Redistributable (x64)",
                      "Runtime Library Installation Required",
                      MB_OKCANCEL);
+  }
 
   std::string dq = "\"";
   if (ret != IDCANCEL) {
     system((dq + std::string(sourcePath) + std::string("vcredist_x64.exe") + dq).c_str());
   }
 
-  if (!GetEnvironmentVariable("systemroot", outPath, MAX_PATH))
-    strcpy_s(outPath, MAX_PATH, "C:\\Windows");
+  // reset vc_runtime to 32 bit version
+  vc_runtime = system_base_path + "\\syswow64\\vcruntime140.dll";
 
-  strcat_s(outPath, MAX_PATH, "\\syswow64\\vcruntime140.dll");
-
-  if (!PathFileExists(outPath))
+  if (!PathFileExists(vc_runtime.c_str())) {
     ret = MessageBox(hwndDlg,
                      "Microsoft components required to run the ODBC driver are missing.  "
                      "Installing the "
-                     "Microsoft Visual C++ 2016 Redistributable (x86)",
+                     "Microsoft Visual C++ 2019 Redistributable (x86)",
                      "Runtime Library Installation Required",
                      MB_OKCANCEL);
+  }
 
   if (ret != IDCANCEL) {
     system((dq + std::string(sourcePath) + std::string("vcredist_x86.exe") + dq).c_str());

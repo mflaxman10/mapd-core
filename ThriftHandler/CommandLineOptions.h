@@ -33,6 +33,8 @@
 #include "QueryEngine/HyperLogLog.h"
 #include "Shared/SystemParameters.h"
 
+#include "LeafHostInfo.h"
+
 #if defined(HAVE_DISTRIBUTED_5_0)
 #include "Distributed/ee/Cluster.h"
 #endif

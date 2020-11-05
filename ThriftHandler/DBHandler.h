@@ -60,9 +60,7 @@
 #include "ThriftHandler/QueryState.h"
 #include "ThriftHandler/RenderHandler.h"
 
-#include <sys/time.h>
 #include <sys/types.h>
-#include <sys/wait.h>
 #include <thrift/server/TServer.h>
 #include <thrift/transport/TSocket.h>
 #include <thrift/transport/TTransport.h>

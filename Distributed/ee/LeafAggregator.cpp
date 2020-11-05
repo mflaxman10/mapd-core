@@ -1121,27 +1121,23 @@ void LeafAggregator::insertDataToLeaf(
                                             thrift_insert_data);
 }
 
-void LeafAggregator::checkpointLeafShardsWithAutoRollback(
+void LeafAggregator::checkpointLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const int32_t logical_table_id) {
   const auto& catalog = parent_session_info.getCatalog();
   const auto db_id = catalog.getDatabaseId();
   const auto table_epochs =
       getLeafTableEpochs(parent_session_info, db_id, logical_table_id);
-  const auto physical_tables = catalog.getPhysicalTablesDescriptors(
-      catalog.getMetadataForTable(logical_table_id, false));
 
   auto leaf_session_ids = getClientSessionIds(parent_session_info);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   std::vector<std::future<void>> leaf_futures;
-  for (const auto physical_table : physical_tables) {
-    for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      leaf_futures.emplace_back(std::async(
-          std::launch::async, [db_id, physical_table, &leaf_session_ids, leaf_idx, this] {
-            const auto& leaf = leaves_[leaf_idx];
-            leaf->checkpoint(leaf_session_ids[leaf_idx], db_id, physical_table->tableId);
-          }));
-    }
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    leaf_futures.emplace_back(std::async(
+        std::launch::async, [logical_table_id, &leaf_session_ids, leaf_idx, this] {
+          const auto& leaf = leaves_[leaf_idx];
+          leaf->checkpoint(leaf_session_ids[leaf_idx], logical_table_id);
+        }));
   }
 
   for (auto& leaf_future : leaf_futures) {

@@ -18,8 +18,7 @@ void DistributedLoader::checkpoint() {
 
   if (getTableDesc()->persistenceLevel ==
       Data_Namespace::MemoryLevel::DISK_LEVEL) {  // only checkpoint disk-resident tables
-    aggregator_->checkpointLeafShardsWithAutoRollback(parent_session_info_,
-                                                      getTableDesc()->tableId);
+    aggregator_->checkpointLeaves(parent_session_info_, getTableDesc()->tableId);
   }
 }
 

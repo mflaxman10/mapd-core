@@ -1011,9 +1011,7 @@ void HAHandler::load_table_binary_arrow(const TSessionId& session,
   throw ex;
 }
 
-void HAHandler::checkpoint(const TSessionId& session,
-                           const int32_t db_id,
-                           const int32_t table_id) {
+void HAHandler::checkpoint(const TSessionId& session, const int32_t table_id) {
   // TODO: implement this method
   TOmniSciException ex;
   ex.error_msg = "HA mode: checkpoint unsupported currently";

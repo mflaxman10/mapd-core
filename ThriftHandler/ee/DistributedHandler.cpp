@@ -484,8 +484,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
       void checkpoint(const Catalog_Namespace::SessionInfo& parent_session_info,
                       int table_id) override {
-        mapd_handler_->leaf_aggregator_.checkpointLeafShardsWithAutoRollback(
-            parent_session_info, table_id);
+        mapd_handler_->leaf_aggregator_.checkpointLeaves(parent_session_info, table_id);
       }
 
       void rollback(const Catalog_Namespace::SessionInfo& parent_session_info,

@@ -92,9 +92,8 @@ class LeafAggregator {
                         const size_t leaf_idx,
                         const TInsertData& thrift_insert_data);
 
-  void checkpointLeafShardsWithAutoRollback(
-      const Catalog_Namespace::SessionInfo& parent_session_info,
-      const int32_t logical_table_id);
+  void checkpointLeaves(const Catalog_Namespace::SessionInfo& parent_session_info,
+                        const int32_t logical_table_id);
 
   int32_t get_table_epochLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                               const int32_t db_id,

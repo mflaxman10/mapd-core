@@ -118,13 +118,11 @@ class MockPersistentLeafClient : public CheckpointFailureMock,
   MockPersistentLeafClient(const LeafHostInfo& leaf_host)
       : PersistentLeafClient(leaf_host, false) {}
 
-  void checkpoint(const TSessionId session,
-                  const int32_t db_id,
-                  const int32_t table_id) override {
+  void checkpoint(const TSessionId session, const int32_t table_id) override {
     if (throw_on_checkpoint_) {
       throw std::runtime_error{"Mock checkpoint exception"};
     } else {
-      PersistentLeafClient::checkpoint(session, db_id, table_id);
+      PersistentLeafClient::checkpoint(session, table_id);
     }
   }
 };

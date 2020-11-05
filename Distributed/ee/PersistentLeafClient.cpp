@@ -130,11 +130,9 @@ void PersistentLeafClient::insert_data(const TSessionId session,
   client->insert_data(session, thrift_insert_data);
 }
 
-void PersistentLeafClient::checkpoint(const TSessionId session,
-                                      const int32_t db_id,
-                                      const int32_t table_id) {
+void PersistentLeafClient::checkpoint(const TSessionId session, const int32_t table_id) {
   auto client = getClient();
-  client->checkpoint(session, db_id, table_id);
+  client->checkpoint(session, table_id);
 }
 
 int32_t PersistentLeafClient::get_table_epoch(const TSessionId session,

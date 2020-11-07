@@ -935,8 +935,7 @@ void AlterForeignTableCommand::execute(TQueryResult& _return) {
   if (!session_ptr_->checkDBAccessPrivileges(
           DBObjectType::TableDBObjectType, AccessPrivileges::ALTER_TABLE, table_name)) {
     throw std::runtime_error(
-        "Foreign table \"" + table_name +
-        "\" will not be altered. User has no ALTER TABLE privileges.");
+        "Current user does not have the privilege to alter foreign table: " + table_name);
   }
 
   auto table_data_write_lock =

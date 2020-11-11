@@ -63,10 +63,19 @@ class InteropTestBase
     Base::SetUp();
 
 #ifdef HAVE_CUDA
+    std::map<omnisci::UUID, DeviceContext*> uuid_to_device_ctx_map;
+    for (auto& device_ctx : this->device_contexts_) {
+      if (device_ctx->getVendor() == gfx::DeviceVendor::kNvidia) {
+        ASSERT_EQ(
+            uuid_to_device_ctx_map.try_emplace(device_ctx->getGpuUUID(), device_ctx.get())
+                .second,
+            true);
+      }
+    }
+
     ASSERT_EQ(cuInit(0), CUDA_SUCCESS);
     int device_count;
     ASSERT_EQ(cuDeviceGetCount(&device_count), CUDA_SUCCESS);
-    std::map<omnisci::UUID, CUdevice> cuda_devices;
     for (int i = 0; i < device_count; ++i) {
       CUdevice cuda_device;
       ASSERT_EQ(cuDeviceGet(&cuda_device, i), CUDA_SUCCESS) << i;
@@ -74,30 +83,34 @@ class InteropTestBase
       CUuuid cuda_uuid;
       ASSERT_EQ(cuDeviceGetUuid(&cuda_uuid, cuda_device), CUDA_SUCCESS) << i;
 
-      ASSERT_EQ(
-          cuda_devices.try_emplace(omnisci::UUID(cuda_uuid.bytes), cuda_device).second,
-          true)
-          << i;
-    }
-
-    for (auto& device_ctx : this->device_contexts_) {
-      auto itr = cuda_devices.find(device_ctx->getGpuUUID());
-      if (itr != cuda_devices.end()) {
+      auto itr = uuid_to_device_ctx_map.find(omnisci::UUID(cuda_uuid.bytes));
+      if (itr != uuid_to_device_ctx_map.end()) {
+        auto const* device_ctx = itr->second;
         ASSERT_EQ(device_ctx->getVendor(), gfx::DeviceVendor::kNvidia)
-            << device_ctx->getGpuUUID() << ", " << device_ctx->getGpuId();
+            << device_ctx->getGpuUUID() << ", " << device_ctx->getGpuId() << ", " << i;
 
         CUcontext cuda_ctx;
-        ASSERT_EQ(cuCtxCreate(&cuda_ctx, 0, itr->second), CUDA_SUCCESS);
+        ASSERT_EQ(cuCtxCreate(&cuda_ctx, 0, cuda_device), CUDA_SUCCESS);
         ASSERT_NE(nullptr, cuda_ctx);
 
         ASSERT_EQ(cuda_contexts_.try_emplace(itr->first, cuda_ctx).second, true)
-            << device_ctx->getGpuUUID() << ", " << device_ctx->getGpuId();
+            << device_ctx->getGpuUUID() << ", " << device_ctx->getGpuId() << ", " << i;
 
-      } else {
-        ASSERT_NE(device_ctx->getVendor(), gfx::DeviceVendor::kNvidia)
-            << device_ctx->getGpuUUID() << ", " << device_ctx->getGpuId();
+        uuid_to_device_ctx_map.erase(itr);
       }
     }
+
+    // clear out nvidia device contexts that may have been hidden, i.e. via
+    // CUDA_VISIBLE_DEVICES, but keep non-nvidia device contexts.
+    this->device_contexts_.erase(
+        std::remove_if(this->device_contexts_.begin(),
+                       this->device_contexts_.end(),
+                       [&uuid_to_device_ctx_map](auto const& device_context) {
+                         return uuid_to_device_ctx_map.find(
+                                    device_context->getGpuUUID()) !=
+                                uuid_to_device_ctx_map.end();
+                       }),
+        this->device_contexts_.end());
 #endif  // HAVE_CUDA
   }
 

@@ -3,6 +3,7 @@
 #include <thrust/device_ptr.h>
 
 #include "GfxDriver/Resources/LayoutBuffer.h"
+#include "QueryRenderer/Interop/InteropBufferHandle.h"
 
 namespace QueryRenderer {
 
@@ -135,8 +136,7 @@ class ThrustBufferColumn {
 
 template <typename T, int NUM_ELEMS = 1>
 std::shared_ptr<ThrustBufferColumn<T, NUM_ELEMS>> createThrustBufferColumn(
-    const ::thrust::device_ptr<int8_t>& thrust_data_ptr,
-    const uint64_t num_bytes,
+    const gfx::InteropMappedBufferDescriptor& interop_descriptor,
     const std::string& attr_name,
     const gfx::BufferLayoutShPtr& data_layout) {
   const auto& layout_attr_info = data_layout->getAttributeInfo(attr_name);
@@ -151,9 +151,9 @@ std::shared_ptr<ThrustBufferColumn<T, NUM_ELEMS>> createThrustBufferColumn(
           "Cannot build a thrust vbo column iterator from layout of type " +
           gfx::to_string(data_layout->getLayoutType()));
   }
-  const auto num_verts = num_bytes / data_layout->getNumBytesPerItem();
+  const auto num_verts = interop_descriptor.num_bytes / data_layout->getNumBytesPerItem();
   return std::make_shared<ThrustBufferColumn<T, NUM_ELEMS>>(
-      thrust_data_ptr, offset, stride, num_verts);
+      thrust::device_pointer_cast(interop_descriptor.handle), offset, stride, num_verts);
 }
 
 }  // namespace QueryRenderer

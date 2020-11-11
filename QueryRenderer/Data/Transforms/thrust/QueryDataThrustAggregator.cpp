@@ -1,10 +1,9 @@
 #include "QueryDataThrustAggregator.h"
-
-#include <CudaMgr/CudaMgr.h>
 #include "../../../Utils/RapidJSONUtils.h"
 #include "../../../Utils/TypeUtils.h"
 #include "../AggXformOp.h"
 #include "../Utils.h"
+#include "CudaMgr/CudaMgr.h"
 #include "DataMgr/DataMgr.h"
 
 namespace QueryRenderer {
@@ -90,24 +89,16 @@ AggDataList BaseThrustOpEvaluator::createSingularValueFromType(
   }
 }
 
-ThrustOpEvaluator::ThrustOpEvaluator(const XformOp* prnt_xform_op,
-                                     const int64_t invalid_key)
-    : BaseThrustOpEvaluator(prnt_xform_op), invalid_key_(invalid_key) {}
+ThrustOpEvaluator::ThrustOpEvaluator(const XformOp* prnt_xform_op)
+    : BaseThrustOpEvaluator(prnt_xform_op) {}
 
 void ThrustOpEvaluator::runOp(
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
+    const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
-    const ::GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) {
-#ifdef HAVE_CUDA
   CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \""
                << inputinfo.attr_name << " is not supported.";
-#else
-  THROW_RUNTIME_EX("Op " + to_string(getOpType()) +
-                   " is not implemented yet without CUDA.");
-#endif  // HAVE_CUDA
 }
 
 void ThrustCountOpEvaluator::merge(const OpEvaluator& op) {
@@ -121,9 +112,8 @@ void ThrustCountOpEvaluator::validateData(const AggDataList& data) {
   CHECK(!data[0]->isVector());
 }
 
-ThrustCountOpEvaluator::ThrustCountOpEvaluator(const XformOp* prnt_xform_op,
-                                               const int64_t invalid_key)
-    : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
+ThrustCountOpEvaluator::ThrustCountOpEvaluator(const XformOp* prnt_xform_op)
+    : ThrustOpEvaluator(prnt_xform_op) {}
 
 void ThrustCountOpEvaluator::initWithNullData(const QueryDataType dataType) {
   initWithEmptyData(dataType);
@@ -133,9 +123,8 @@ void ThrustCountOpEvaluator::initWithEmptyData(const QueryDataType dataType) {
   results_ = {std::make_shared<AnyDataType>(QueryDataType::UINT, uint32_t(0))};
 }
 
-ThrustSumOpEvaluator::ThrustSumOpEvaluator(const XformOp* prnt_xform_op,
-                                           const int64_t invalid_key)
-    : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
+ThrustSumOpEvaluator::ThrustSumOpEvaluator(const XformOp* prnt_xform_op)
+    : ThrustCountOpEvaluator(prnt_xform_op) {}
 
 void ThrustSumOpEvaluator::initWithNullData(const QueryDataType dataType) {
   results_ = createSingularNullFromType(dataType);
@@ -149,14 +138,9 @@ ThrustDepResultOpEvaluator::ThrustDepResultOpEvaluator(const XformOp* prnt_xform
     : BaseThrustOpEvaluator(prnt_xform_op) {}
 
 void ThrustDepResultOpEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
-#ifdef HAVE_CUDA
   CHECK(dep_op);
   CHECK(false) << "Thrust op evaluation for operator " << getOpType()
                << " with dependency " << dep_op->getOpType() << "is not supported.";
-#else
-  THROW_RUNTIME_EX("Op " + to_string(getOpType()) +
-                   " is not implemented yet without CUDA.");
-#endif  // HAVE_CUDA
 }
 
 /************************ MIN evaluator ************************/
@@ -189,9 +173,7 @@ void AggMinMaxOpEvaluator<AggMaxOp>::validateData(const AggDataList& data) {
 
 /************************ SUM evaluator ************************/
 AggSumEvaluator::AggSumEvaluator(const AggSumOp* prnt_xform_op)
-    : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
-AggSumEvaluator::AggSumEvaluator(const AggSumOp* prnt_xform_op, const int64_t invalid_key)
-    : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
+    : ThrustSumOpEvaluator(prnt_xform_op) {}
 
 OpType AggSumEvaluator::getOpType() const {
   return AggSumOp::operatorType();
@@ -199,15 +181,11 @@ OpType AggSumEvaluator::getOpType() const {
 
 /********************* SQDIFFSUM evaluator *********************/
 AggSqDiffSumEvaluator::AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op)
-    : ThrustSumOpEvaluator(prnt_xform_op, 0) {}
-AggSqDiffSumEvaluator::AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op,
-                                             const int64_t invalid_key)
-    : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {}
+    : ThrustSumOpEvaluator(prnt_xform_op) {}
 
 AggSqDiffSumEvaluator::AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op,
-                                             const int64_t invalid_key,
                                              const OpEvaluatorShPtr& avgOp)
-    : ThrustSumOpEvaluator(prnt_xform_op, invalid_key) {
+    : ThrustSumOpEvaluator(prnt_xform_op) {
   CHECK(avgOp);
   const auto& avgResults = avgOp->getResults();
   CHECK_EQ(avgResults.size(), 1u);
@@ -229,10 +207,7 @@ void AggSqDiffSumEvaluator::initWithEmptyData(const QueryDataType dataType) {
 
 /********************** DISTINCT evaluator *********************/
 AggDistinctEvaluator::AggDistinctEvaluator(const AggDistinctOp* prnt_xform_op)
-    : ThrustOpEvaluator(prnt_xform_op, 0) {}
-AggDistinctEvaluator::AggDistinctEvaluator(const AggDistinctOp* prnt_xform_op,
-                                           const int64_t invalid_key)
-    : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
+    : ThrustOpEvaluator(prnt_xform_op) {}
 
 OpType AggDistinctEvaluator::getOpType() const {
   return AggDistinctOp::operatorType();
@@ -468,22 +443,17 @@ std::vector<AnyDataType> AggDistinctHistogramProps::deserialize(std::istringstre
 
 AggDistinctHistogramEvaluator::AggDistinctHistogramEvaluator(
     const AggDistinctHistogramOp* prnt_xform_op)
-    : ThrustOpEvaluator(prnt_xform_op, 0), props_() {}
-AggDistinctHistogramEvaluator::AggDistinctHistogramEvaluator(
-    const AggDistinctHistogramOp* prnt_xform_op,
-    const int64_t invalid_key)
-    : ThrustOpEvaluator(prnt_xform_op, invalid_key), props_() {}
+    : ThrustOpEvaluator(prnt_xform_op), props_() {}
 
 AggDistinctHistogramEvaluator::AggDistinctHistogramEvaluator(
     const AggDistinctHistogramOp* prnt_xform_op,
-    const int64_t invalid_key,
     const AggDistinctHistogramProps& props)
-    : ThrustOpEvaluator(prnt_xform_op, invalid_key), props_(props) {}
+    : ThrustOpEvaluator(prnt_xform_op), props_(props) {}
 
 AggDistinctHistogramEvaluator::AggDistinctHistogramEvaluator(
     const AggDistinctHistogramOp* prnt_xform_op,
     const std::vector<AnyDataType>& deserializedProps)
-    : ThrustOpEvaluator(prnt_xform_op, 0), props_(deserializedProps) {}
+    : ThrustOpEvaluator(prnt_xform_op), props_(deserializedProps) {}
 
 OpType AggDistinctHistogramEvaluator::getOpType() const {
   return AggDistinctHistogramOp::operatorType();

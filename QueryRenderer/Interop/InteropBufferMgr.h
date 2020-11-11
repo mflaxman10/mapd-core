@@ -11,8 +11,8 @@
 
 #include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/Types.h"
-#include "QueryRenderer/Interop/InteropBufferDescriptor.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"
+#include "QueryRenderer/Interop/InteropBufferInfo.h"
 #include "QueryRenderer/Interop/LayoutAttrInfo.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/Types.h"
@@ -26,8 +26,8 @@ namespace QueryRenderer {
 class InteropBufferMgr : ::boost::noncopyable {
  public:
   struct InteropBufferAttrInfo : public LayoutAttrInfo {
-    using InteropBufferDescriptorMap = std::map<GpuId, InteropBufferDescriptor>;
-    InteropBufferDescriptorMap buffer_data_map;
+    using InteropBufferInfoMap = std::map<GpuId, InteropBufferInfo>;
+    InteropBufferInfoMap buffer_data_map;
 
     InteropBufferAttrInfo(const std::string& attr_name,
                           const SQLTypeInfo& type_info,
@@ -57,32 +57,23 @@ class InteropBufferMgr : ::boost::noncopyable {
   const GlobalRenderContext& global_context_;
 
   struct InteropBufferAttrSetModifier {
-    InteropBufferAttrSetModifier(const size_t gpu_idx,
-#ifdef HAVE_CUDA
-                                 const ::thrust::device_ptr<int8_t>& thrust_data_ptr,
-#endif
-                                 const uint64_t num_bytes,
-                                 const gfx::LayoutBuffer* layout_buffer,
-                                 const std::shared_ptr<int64_t>& invalid_key)
+    InteropBufferAttrSetModifier(
+        const size_t gpu_idx,
+        const gfx::InteropMappedBufferDescriptor& interop_descriptor,
+        const gfx::LayoutBuffer* layout_buffer,
+        const int64_t invalid_key)
         : gpu_idx_(gpu_idx)
-        , buffer_data_({
-#ifdef HAVE_CUDA
-              thrust_data_ptr,
-#endif
-              num_bytes,
-              layout_buffer,
-              invalid_key}) {
-    }
+        , buffer_info_({interop_descriptor, layout_buffer, invalid_key}) {}
 
     void operator()(InteropBufferAttrInfo& buffer_info) {
       CHECK(buffer_info.buffer_data_map.find(gpu_idx_) ==
             buffer_info.buffer_data_map.end());
-      buffer_info.buffer_data_map.insert({gpu_idx_, buffer_data_});
+      buffer_info.buffer_data_map.insert({gpu_idx_, buffer_info_});
     }
 
    private:
     const size_t gpu_idx_;
-    const InteropBufferDescriptor buffer_data_;
+    const InteropBufferInfo buffer_info_;
   };
 
   using LayoutInteropHandleMap =

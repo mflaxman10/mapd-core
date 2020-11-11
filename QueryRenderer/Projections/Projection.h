@@ -60,18 +60,13 @@ class Projection : public JSONRefObject {
   template <class PROJECTION_TRANSFORM_POLICY>
   static void applyProjectionTransform(
       DataMgrThrustContext& thrust_context,
-      int8_t* handle,
-      const uint64_t num_bytes,
+      const InteropBufferInfo& interop_buffer_info,
       const BufferLayoutShPtr& data_layout,
       const std::string& x_attr_name,
       const std::string& y_attr_name,
-      const int64_t* const invalid_key,
       PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
-    CHECK(handle);
-    TransformPolicy.x(
-        thrust_context, handle, num_bytes, data_layout, x_attr_name, invalid_key);
-    TransformPolicy.y(
-        thrust_context, handle, num_bytes, data_layout, y_attr_name, invalid_key);
+    TransformPolicy.x(thrust_context, interop_buffer_info, data_layout, x_attr_name);
+    TransformPolicy.y(thrust_context, interop_buffer_info, data_layout, y_attr_name);
   }
 
   static void updateShaderFunction(gfx::ShaderManager::Builder& builder,

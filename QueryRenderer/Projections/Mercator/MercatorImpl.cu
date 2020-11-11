@@ -41,33 +41,19 @@ struct y_functor : ThrustProjectionFunctor {
 };
 
 void MercatorTransformationPolicy::x(DataMgrThrustContext& thrust_context,
-                                     int8_t* handle,
-                                     uint64_t num_bytes,
+                                     const InteropBufferInfo& interop_buffer_info,
                                      const BufferLayoutShPtr& data_layout,
-                                     const std::string& x_attr_name,
-                                     const int64_t* const invalid_key) const {
-  ThrustProjectionTransform::transform(thrust_context,
-                                       handle,
-                                       num_bytes,
-                                       x_attr_name,
-                                       data_layout,
-                                       invalid_key,
-                                       x_functor());
+                                     const std::string& x_attr_name) const {
+  ThrustProjectionTransform::transform(
+      thrust_context, interop_buffer_info, x_attr_name, data_layout, x_functor());
 }
 
 void MercatorTransformationPolicy::y(DataMgrThrustContext& thrust_context,
-                                     int8_t* handle,
-                                     uint64_t num_bytes,
+                                     const InteropBufferInfo& interop_buffer_info,
                                      const BufferLayoutShPtr& data_layout,
-                                     const std::string& y_attr_name,
-                                     const int64_t* const invalid_key) const {
-  ThrustProjectionTransform::transform(thrust_context,
-                                       handle,
-                                       num_bytes,
-                                       y_attr_name,
-                                       data_layout,
-                                       invalid_key,
-                                       y_functor());
+                                     const std::string& y_attr_name) const {
+  ThrustProjectionTransform::transform(
+      thrust_context, interop_buffer_info, y_attr_name, data_layout, y_functor());
 }
 
 double MercatorTransformationPolicy::transformX(double x) {

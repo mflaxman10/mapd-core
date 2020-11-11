@@ -8,6 +8,7 @@
 #include <thrust/transform.h>
 
 #include "GfxDriver/Resources/Types.h"
+#include "QueryRenderer/Interop/InteropBufferInfo.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
 
@@ -34,24 +35,21 @@ class ThrustProjectionTransform {
 
   template <class T>
   static void transform(DataMgrThrustContext& context,
-                        int8_t* cuda_data,
-                        uint64_t num_bytes,
+                        const InteropBufferInfo& interop_buffer_info,
                         const std::string& attr_name,
                         const gfx::BufferLayoutShPtr& data_layout,
-                        const int64_t* const invalid_key,
                         T op) {
     std::shared_ptr<ThrustBufferColumn<double>> vertex_attr_col;
-    ::thrust::device_ptr<int8_t> cuda_thrust_ptr(cuda_data);
     vertex_attr_col = createThrustBufferColumn<double>(
-        cuda_thrust_ptr, num_bytes, attr_name, data_layout);
+        interop_buffer_info.mapped_buffer_descriptor, attr_name, data_layout);
 
     std::shared_ptr<ThrustBufferColumn<int64_t>> key_col;
     // TODO(croot): remove the hardcoded "key" and put it in a const somewhere, and remove
     // all references of hardcoded "key" attrname
-    if (invalid_key && data_layout->hasAttribute("key") &&
-        data_layout->getAttributeType("key") == gfx::BufferAttrType::kInt64) {
+    if (data_layout->hasAttribute("key") &&
+        data_layout->getAttributeType("key") == ::GfxDriver::BufferAttrType::kInt64) {
       key_col = createThrustBufferColumn<int64_t>(
-          cuda_thrust_ptr, num_bytes, "key", data_layout);
+          interop_buffer_info.mapped_buffer_descriptor, "key", data_layout);
     }
 
     if (key_col) {
@@ -64,7 +62,7 @@ class ThrustProjectionTransform {
                              zip_end,
                              vertex_attr_col->begin(),
                              T(),
-                             is_valid(*invalid_key));
+                             is_valid(interop_buffer_info.invalid_key));
     } else {
       ::thrust::transform(context.device_policy,
                           vertex_attr_col->begin(),

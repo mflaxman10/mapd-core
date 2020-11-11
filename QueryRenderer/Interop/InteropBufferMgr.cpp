@@ -39,11 +39,11 @@ InteropBufferMgr::~InteropBufferMgr() {
   gfx::DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
   auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
-  for (auto& [gpu_idx, layout_interop_buffer_map] : mapped_buffers_) {
+  for (auto& [gpu_idx, layout_descriptor_map] : mapped_buffers_) {
     bool device_active = false;
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_idx]), gpu_idx);
-    for (auto& [buffer_layout, interop_buffer] : layout_interop_buffer_map) {
-      if (buffer_layout && interop_buffer.handle) {
+    for (auto& [buffer_layout, interop_descriptor] : layout_descriptor_map) {
+      if (buffer_layout && interop_descriptor.handle) {
         if (!device_active) {
           auto buffer_wrapper = buffer_layout->getBufferWrapper();
           auto const& device_context = buffer_wrapper->getDeviceContext();
@@ -78,12 +78,12 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
             // Or if we can settle on a static value for the invalid key and ensure
             // that "key" is used as an internal keyword and can't be used elsewhere,
             // than this can also be removed.
-            std::shared_ptr<int64_t> invalid_key;
+            auto invalid_key{std::numeric_limits<int64_t>::max()};
             auto* query_layout_buffer = buffer_layout.get();
             if (query_layout_buffer) {
               auto query_data_layout = query_layout_buffer->getQueryDataLayout();
               if (query_data_layout) {
-                invalid_key = std::make_shared<int64_t>(query_data_layout->invalidKey);
+                invalid_key = query_data_layout->invalidKey;
               }
             }
 
@@ -112,8 +112,6 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
               layout_handle_map_itr = insert.first;
             }
 
-            auto thrust_data_ptr =
-                ::thrust::device_pointer_cast(layout_handle_map_itr->second.handle);
             auto layout_buffer = dynamic_cast<const gfx::LayoutBuffer*>(
                 layout_handle_map_itr->first->getBufferWrapper());
             CHECK(layout_buffer);
@@ -131,11 +129,8 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
 
             buffer_inputs.modify(
                 buffer_inputs_itr,
-                InteropBufferAttrSetModifier(gpu_idx,
-                                             thrust_data_ptr,
-                                             layout_handle_map_itr->second.num_bytes,
-                                             layout_buffer,
-                                             invalid_key));
+                InteropBufferAttrSetModifier(
+                    gpu_idx, layout_handle_map_itr->second, layout_buffer, invalid_key));
           }
 #else
             CHECK(false) << "Vega operator buffer evaluation requires CUDA";

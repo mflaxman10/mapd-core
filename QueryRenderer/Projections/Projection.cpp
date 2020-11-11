@@ -176,24 +176,22 @@ void MercatorProjection::applyProjectionTransformToData(
                                                   const auto& y_attr_name) {
       cuda_mgr_ptr->setContext(gpu_item.first);
       DataMgrThrustContext thrust_context(ThrustAllocator(&data_mgr, gpu_item.first));
+
+      // making a copy of the interop buffer info here in order to do in-place
+      // size/offsets.
+      auto interop_buffer_info = gpu_item.second;
       const auto offset =
           gpu_item.second.layout_buffer->getLayoutManager().getOffsetBytes(data_layout);
       const auto bytestouse =
           gpu_item.second.layout_buffer->getLayoutManager().getNumUsedBytes(data_layout);
-      Projection::applyProjectionTransform(
-          thrust_context,
-#ifdef HAVE_CUDA
-          reinterpret_cast<int8_t*>(
-              ::thrust::raw_pointer_cast(gpu_item.second.thrust_data_ptr + offset)),
-#else
-          nullptr,
-#endif  // HAVE_CUDA
-          bytestouse,
-          data_layout,
-          x_attr_name,
-          y_attr_name,
-          gpu_item.second.invalid_key.get(),
-          MercatorTransformationPolicy());
+      interop_buffer_info.mapped_buffer_descriptor.handle += offset;
+      interop_buffer_info.mapped_buffer_descriptor.num_bytes = bytestouse;
+      Projection::applyProjectionTransform(thrust_context,
+                                           interop_buffer_info,
+                                           data_layout,
+                                           x_attr_name,
+                                           y_attr_name,
+                                           MercatorTransformationPolicy());
     };
     for (auto& input_info : all_input_info) {
       if (input_info.buffer_data_map.size()) {

@@ -280,10 +280,7 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
                         agg_op,
                         std::placeholders::_1,
                         std::placeholders::_2,
-                        std::placeholders::_3,
                         *itr,
-                        std::placeholders::_4,
-                        std::placeholders::_5,
                         std::forward<Targs>(Fargs)...);
           auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
           auto dowork = [&data_mgr, &cudaCtxVector, &createfunc](const auto& gpuitem) {
@@ -291,10 +288,7 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
                                      gpuitem.first);
             return createfunc(std::make_unique<DataMgrThrustContext>(
                                   ThrustAllocator(&data_mgr, gpuitem.first)),
-                              gpuitem.second.thrust_data_ptr,
-                              gpuitem.second.num_bytes,
-                              gpuitem.second.layout_buffer,
-                              gpuitem.second.invalid_key);
+                              gpuitem.second);
           };
           if (itr->buffer_data_map.size() > 1) {
             std::vector<std::future<OpEvaluatorShPtr>> perGpuThreads;

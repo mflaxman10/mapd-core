@@ -6,16 +6,8 @@
 #include "../Types.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 
+#include "QueryRenderer/Interop/InteropBufferInfo.h"
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
-
-#ifdef HAVE_CUDA
-#include <thrust/device_ptr.h>
-#else
-namespace thrust {
-template <typename T>
-struct device_ptr {};
-}  // namespace thrust
-#endif  // HAVE_CUDA
 
 namespace QueryRenderer {
 class AggCountOp;
@@ -119,54 +111,37 @@ class ThrustOpEvaluator : public BaseThrustOpEvaluator {
   static OpEvaluatorShPtr createEvaluator(
       const XformOpClass* prnt_xform_op,
       std::unique_ptr<DataMgrThrustContext> execution_context,
-      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-      const size_t numbytes,
+      const InteropBufferInfo& interop_buffer_info,
       const LayoutAttrInfo& inputinfo,
-      const GfxDriver::LayoutBuffer* buf,
-      const std::shared_ptr<int64_t>& invalidkey,
       Targs&&... Fargs) {
-    std::shared_ptr<ThrustOpEvaluator> op(new typename XformOpClass::Evaluator(
-        prnt_xform_op, invalidkey ? *invalidkey : 0, Fargs...));
+    std::shared_ptr<ThrustOpEvaluator> op(
+        new typename XformOpClass::Evaluator(prnt_xform_op, Fargs...));
     op->setExecutionContext(std::move(execution_context));
-    runOp(op, thrustDataPtr, numbytes, inputinfo, buf, invalidkey);
+    runOp(op, interop_buffer_info, inputinfo);
     return op;
   }
 
  protected:
-  ThrustOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key);
-  const int64_t invalid_key_;
+  ThrustOpEvaluator(const XformOp* prnt_xform_op);
 
   static void runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
-                    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-                    const size_t numbytes,
-                    const LayoutAttrInfo& inputinfo,
-                    const GfxDriver::LayoutBuffer* buf,
-                    const std::shared_ptr<int64_t>& invalidkey);
+                    InteropBufferInfo interop_buffer_info,
+                    const LayoutAttrInfo& inputinfo);
 
   template <template <typename, int> class Functor, typename... Targs>
   void runMultiTypeOp(const QueryDataType columnDataType,
-                      const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-                      const size_t numbytes,
+                      const InteropBufferInfo& interop_buffer_info,
                       const LayoutAttrInfo& inputinfo,
-                      const GfxDriver::LayoutBuffer* buf,
                       const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol,
                       Targs&&... Fargs) {
-    BaseThrustOpEvaluator::runMultiTypeOp<Functor>(columnDataType,
-                                                   invalid_key_,
-                                                   thrustDataPtr,
-                                                   numbytes,
-                                                   inputinfo,
-                                                   buf,
-                                                   keyCol,
-                                                   Fargs...);
+    BaseThrustOpEvaluator::runMultiTypeOp<Functor>(
+        columnDataType, interop_buffer_info, inputinfo, keyCol, Fargs...);
   }
 
  private:
-  virtual void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-                     const size_t numbytes,
+  virtual void runOp(const InteropBufferInfo& interop_buffer_info,
                      const LayoutAttrInfo& inputinfo,
                      const QueryDataType columnDataType,
-                     const GfxDriver::LayoutBuffer* buf,
                      const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 };
 
@@ -221,7 +196,7 @@ class ThrustCountOpEvaluator : public ThrustOpEvaluator {
   static void validateData(const AggDataList& data);
 
  protected:
-  ThrustCountOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key);
+  ThrustCountOpEvaluator(const XformOp* prnt_xform_op);
 
   void initWithNullData(const QueryDataType dataType) override;
 
@@ -239,17 +214,15 @@ class AggCountOpEvaluator : public ThrustCountOpEvaluator {
 
  private:
   AggCountOpEvaluator(const AggOp* prnt_xform_op)
-      : ThrustCountOpEvaluator(prnt_xform_op, 0) {}
+      : ThrustCountOpEvaluator(prnt_xform_op) {}
 
   AggCountOpEvaluator(const AggOp* prnt_xform_op, const int64_t invalid_key)
       : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
 
 #ifdef HAVE_CUDA
-  void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-             const size_t numbytes,
+  void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
-             const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final {
     CHECK(false);  // A specialization override is required.
   }
@@ -263,29 +236,23 @@ class AggCountOpEvaluator : public ThrustCountOpEvaluator {
 #ifdef HAVE_CUDA
 template <>
 void AggCountOpEvaluator<AggCountOp>::runOp(
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
+    const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
-    const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 
 template <>
 void AggCountOpEvaluator<AggValidOp>::runOp(
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
+    const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
-    const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 
 template <>
 void AggCountOpEvaluator<AggMissingOp>::runOp(
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
+    const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
-    const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 #endif  // HAVE_CUDA
 
@@ -298,17 +265,12 @@ class AggMinMaxOpEvaluator : public ThrustOpEvaluator {
   static void validateData(const AggDataList& data) {}
 
  private:
-  AggMinMaxOpEvaluator(const AggOp* prnt_xform_op)
-      : ThrustOpEvaluator(prnt_xform_op, 0) {}
-  AggMinMaxOpEvaluator(const AggOp* prnt_xform_op, const int64_t invalid_key)
-      : ThrustOpEvaluator(prnt_xform_op, invalid_key) {}
+  AggMinMaxOpEvaluator(const AggOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op) {}
 
 #ifdef HAVE_CUDA
-  void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-             const size_t numbytes,
+  void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
-             const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final {
     CHECK(false);  // A specialization override is required
   }
@@ -342,20 +304,16 @@ void AggMinMaxOpEvaluator<AggMaxOp>::validateData(const AggDataList& data);
 #ifdef HAVE_CUDA
 template <>
 void AggMinMaxOpEvaluator<AggMinOp>::runOp(
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
+    const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
-    const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 
 template <>
 void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
-    const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-    const size_t numbytes,
+    const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
-    const GfxDriver::LayoutBuffer* buf,
     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
 #endif  // HAVE_CUDA
 
@@ -365,7 +323,7 @@ class ThrustSumOpEvaluator : public ThrustCountOpEvaluator {
   ~ThrustSumOpEvaluator() override = default;
 
  protected:
-  ThrustSumOpEvaluator(const XformOp* prnt_xform_op, const int64_t invalid_key);
+  ThrustSumOpEvaluator(const XformOp* prnt_xform_op);
 
   void initWithNullData(const QueryDataType dataType) override;
 
@@ -382,14 +340,11 @@ class AggSumEvaluator : public ThrustSumOpEvaluator {
 
  private:
   AggSumEvaluator(const AggSumOp* prnt_xform_op);
-  AggSumEvaluator(const AggSumOp* prnt_xform_op, const int64_t invalid_key);
 
 #ifdef HAVE_CUDA
-  void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-             const size_t numbytes,
+  void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
-             const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
 #endif  // HAVE_CUDA
 
@@ -403,17 +358,13 @@ class AggSqDiffSumEvaluator : public ThrustSumOpEvaluator {
 
  private:
   AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op);
-  AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op, const int64_t invalid_key);
   AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op,
-                        const int64_t invalid_key,
                         const OpEvaluatorShPtr& avgOp);
 
 #ifdef HAVE_CUDA
-  void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-             const size_t numbytes,
+  void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
-             const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
 #endif  // HAVE_CUDA
 
@@ -435,14 +386,11 @@ class AggDistinctEvaluator : public ThrustOpEvaluator {
 
  private:
   AggDistinctEvaluator(const AggDistinctOp* prnt_xform_op);
-  AggDistinctEvaluator(const AggDistinctOp* prnt_xform_op, const int64_t invalid_key);
 
 #ifdef HAVE_CUDA
-  void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-             const size_t numbytes,
+  void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
-             const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
 #endif  // HAVE_CUDA
 
@@ -484,19 +432,14 @@ class AggDistinctHistogramEvaluator : public ThrustOpEvaluator {
  private:
   AggDistinctHistogramEvaluator(const AggDistinctHistogramOp* prnt_xform_op);
   AggDistinctHistogramEvaluator(const AggDistinctHistogramOp* prnt_xform_op,
-                                const int64_t invalid_key);
-  AggDistinctHistogramEvaluator(const AggDistinctHistogramOp* prnt_xform_op,
-                                const int64_t invalid_key,
                                 const AggDistinctHistogramProps& props);
   AggDistinctHistogramEvaluator(const AggDistinctHistogramOp* prnt_xform_op,
                                 const std::vector<AnyDataType>& deserializedProps);
 
 #ifdef HAVE_CUDA
-  void runOp(const ::thrust::device_ptr<int8_t>& thrustDataPtr,
-             const size_t numbytes,
+  void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
-             const GfxDriver::LayoutBuffer* buf,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
 #endif  // HAVE_CUDA
 

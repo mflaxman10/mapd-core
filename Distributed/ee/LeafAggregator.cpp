@@ -399,25 +399,26 @@ std::shared_ptr<ResultSet> reduce_leaf_results(
   return reduced_rs;
 }
 
-struct EpochRollbackParams {
-  bool is_rollback_required{false};
+struct WriteQueryParams {
+  bool is_write_query_step{false};
+  const TableDescriptor* table_descriptor;
   std::vector<Catalog_Namespace::TableEpochInfo> table_epochs;
 };
 
-EpochRollbackParams get_epoch_rollback_params(
+WriteQueryParams get_write_query_params(
     LeafAggregator* leaf_aggregator,
     const Catalog_Namespace::SessionInfo& parent_session_info,
     int32_t db_id,
     const RelAlgNode* rel_alg_node) {
-  EpochRollbackParams params;
+  WriteQueryParams params;
   if (auto target = dynamic_cast<const ModifyManipulationTarget*>(rel_alg_node);
       target && (target->isUpdateViaSelect() || target->isDeleteViaSelect())) {
-    auto table_id = target->getModifiedTableDescriptor()->tableId;
-    params.table_epochs =
-        leaf_aggregator->getLeafTableEpochs(parent_session_info, db_id, table_id);
-    params.is_rollback_required = true;
+    params.table_descriptor = target->getModifiedTableDescriptor();
+    params.table_epochs = leaf_aggregator->getLeafTableEpochs(
+        parent_session_info, db_id, params.table_descriptor->tableId);
+    params.is_write_query_step = true;
   } else {
-    params.is_rollback_required = false;
+    params.is_write_query_step = false;
   }
   return params;
 }
@@ -609,17 +610,22 @@ AggregatedResult LeafAggregator::execute(
       QueryStepMeta step_result_meta;
       std::shared_ptr<ResultSet> reduced_rs;
       auto db_id = parent_session_info.getCatalog().getDatabaseId();
-      EpochRollbackParams epoch_rollback_params =
-          get_epoch_rollback_params(this, parent_session_info, db_id, step_ra);
+      WriteQueryParams write_query_params =
+          get_write_query_params(this, parent_session_info, db_id, step_ra);
       try {
         std::tie(step_result_meta, reduced_rs) = step_executor.execute(
             ra_executor, pending_queries, subquery_id, replicated, eo.just_explain);
       } catch (...) {
-        if (epoch_rollback_params.is_rollback_required) {
-          setLeafTableEpochs(
-              parent_session_info, db_id, epoch_rollback_params.table_epochs);
+        if (write_query_params.is_write_query_step) {
+          setLeafTableEpochs(parent_session_info, db_id, write_query_params.table_epochs);
         }
         throw;
+      }
+      if (write_query_params.is_write_query_step &&
+          write_query_params.table_descriptor->persistenceLevel ==
+              Data_Namespace::MemoryLevel::DISK_LEVEL) {
+        checkpointLeaves(parent_session_info,
+                         write_query_params.table_descriptor->tableId);
       }
 
       std::vector<TargetMetaInfo> target_meta_infos;

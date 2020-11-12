@@ -381,15 +381,26 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     const auto td = td_with_lock();
     CHECK(td);
 
-    if (td->partitions == "REPLICATED") {
-      // This is just a placeholder, we need real replication.
-      auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
-      _return = aggregate_execution_times(all_results);
-    } else {
-      auto leaf_idx = insert_stmt->determineLeafIndex(
-          session_ptr->getCatalog(), mapd_handler_->leaf_aggregator_.leafCount());
+    auto db_id = session_ptr->getCatalog().getDatabaseId();
+    auto table_epochs =
+        leaf_aggregator.getLeafTableEpochs(*session_ptr, db_id, td->tableId);
+    try {
+      if (td->partitions == "REPLICATED") {
+        // This is just a placeholder, we need real replication.
+        auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
+        _return = aggregate_execution_times(all_results);
+      } else {
+        auto leaf_idx = insert_stmt->determineLeafIndex(
+            session_ptr->getCatalog(), mapd_handler_->leaf_aggregator_.leafCount());
 
-      _return = leaf_aggregator.forwardQueryToLeaf(*session_ptr, query_str, leaf_idx);
+        _return = leaf_aggregator.forwardQueryToLeaf(*session_ptr, query_str, leaf_idx);
+      }
+    } catch (...) {
+      leaf_aggregator.setLeafTableEpochs(*session_ptr, db_id, table_epochs);
+      throw;
+    }
+    if (td->persistenceLevel == Data_Namespace::MemoryLevel::DISK_LEVEL) {
+      leaf_aggregator.checkpointLeaves(*session_ptr, td->tableId);
     }
   } else {
     struct ThriftDistributedItasLeafConnector : public DistributedConnector {

@@ -102,11 +102,11 @@ class PersistentLeafClient {
       const int32_t pixel_radius,
       const std::string& nonce);
 
-  void sql_execute(TQueryResult& _return,
-                   const TSessionId session,
-                   const std::string& query_str,
-                   const bool column_format,
-                   const std::string& nonce);
+  virtual void sql_execute(TQueryResult& _return,
+                           const TSessionId session,
+                           const std::string& query_str,
+                           const bool column_format,
+                           const std::string& nonce);
   void set_execution_mode(const TSessionId session, const TExecuteMode::type mode);
 
   std::vector<TServerStatus> get_leaf_status(const TSessionId session);

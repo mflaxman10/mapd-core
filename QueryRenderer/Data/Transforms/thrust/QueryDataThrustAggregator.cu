@@ -4,7 +4,10 @@
 #include <thrust/extrema.h>
 #include <thrust/gather.h>
 #include <thrust/inner_product.h>
+#include <thrust/iterator/constant_iterator.h>
 #include <thrust/reduce.h>
+#include <thrust/sequence.h>
+#include <thrust/system_error.h>
 #include <thrust/unique.h>
 
 #include "GfxDriver/RenderError.h"
@@ -13,6 +16,10 @@
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
 namespace QueryRenderer {
+
+#ifndef HAVE_CUDA
+using std::min;
+#endif
 
 void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
                               InteropBufferInfo interop_buffer_info,
@@ -294,7 +301,15 @@ struct MinimumEval {
                                            col->begin(),
                                            col->end(),
                                            nullCompare(nullval));
-      if (minelem == col->end()) {
+
+      // the < 0 check below is to handle the special case where all values are null. The
+      // thrust implementation of min_element here sets an initial value of
+      // std::numerical_limits<T>::max() with an iterator offset of -1. See
+      // <thrust/system/detail/generic/extrema.inl>::min_element
+      // If all the elements are null, the nullCompare() check will always return true,
+      // which means the dummy initial item created by thrust is considered the min, so
+      // the -1 is returned as the iterator offset from col->begin().
+      if (minelem == col->end() || minelem - col->begin() < 0) {
         val = nullval;
       } else {
         val = *minelem;
@@ -400,7 +415,14 @@ struct MaximumEval {
                                            col->begin(),
                                            col->end(),
                                            nullCompare(nullval));
-      if (maxelem == col->end()) {
+      // the < 0 check below is to handle the special case where all values are null. The
+      // thrust implementation of max_element here sets an initial value of
+      // std::numerical_limits<T>::min() with an iterator offset of -1. See
+      // <thrust/system/detail/generic/extrema.inl>::max_element
+      // If all the elements are null, the nullCompare() check will always return false,
+      // which means the dummy initial item created by thrust is considered the min, so
+      // the -1 is returned as the iterator offset from col->begin().
+      if (maxelem == col->end() || maxelem - col->begin() < 0) {
         val = nullval;
       } else {
         val = *maxelem;
@@ -723,6 +745,7 @@ struct DistinctEval {
   static AggDataList getReturnVal(const SQLTypeInfo& type_info,
                                   ::thrust::device_ptr<T> distinctvec,
                                   const size_t numresults) {
+#ifdef HAVE_CUDA
     std::vector<T> h_results(numresults);
 
     // NOTE: cuMemcpy is much faster than thrust copy routines such as
@@ -732,6 +755,10 @@ struct DistinctEval {
     cuMemcpyDtoH(&h_results[0],
                  (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec),
                  numresults * sizeof(T));
+#else
+    // TODO(croot): improve
+    std::vector<T> h_results(distinctvec, distinctvec + numresults);
+#endif
     return {std::make_shared<AnyDataType>(std::move(h_results))};
   }
 
@@ -789,8 +816,8 @@ template <>
 AggDataList DistinctEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
                                                 ::thrust::device_ptr<int64_t> distinctvec,
                                                 const size_t numresults) {
+#ifdef HAVE_CUDA
   std::vector<int64_t> h_results(numresults);
-
   // NOTE: cuMemcpy is much faster than thrust copy routines such as
   // std::vector<T>(resultvec.begin(), newends.first)) This is likely because the
   // std::vector copy does an iteration through the iterators. A direct memcpy is much,
@@ -798,6 +825,10 @@ AggDataList DistinctEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
   cuMemcpyDtoH(&h_results[0],
                (CUdeviceptr)::thrust::raw_pointer_cast(distinctvec),
                numresults * sizeof(int64_t));
+#else
+  std::vector<int64_t> h_results(distinctvec, distinctvec + numresults);
+#endif  // HAVE_CUDA
+
   if (type_info.is_decimal()) {
     DecimalConverter conv(type_info.get_scale());
     std::vector<double> conv_h_results(numresults);
@@ -832,7 +863,8 @@ struct DistinctHistogramEval {
                                   const T* resultvec,
                                   const uint32_t* resultcntvec,
                                   const size_t numresults) {
-    // TODO(croot): use data mgr to allocate these extra arrays
+// TODO(croot): use data mgr to allocate these extra arrays
+#ifdef HAVE_CUDA
     std::vector<T> h_results(numresults);
     std::vector<uint32_t> h_resultscnt(numresults);
 
@@ -843,6 +875,10 @@ struct DistinctHistogramEval {
     cuMemcpyDtoH(&h_results[0], (CUdeviceptr)resultvec, numresults * sizeof(T));
     cuMemcpyDtoH(
         &h_resultscnt[0], (CUdeviceptr)resultcntvec, numresults * sizeof(uint32_t));
+#else
+    std::vector<T> h_results(resultvec, resultvec + numresults);
+    std::vector<uint32_t> h_resultscnt(resultcntvec, resultcntvec + numresults);
+#endif  // HAVE_CUDA
 
     return {std::make_shared<AnyDataType>(std::move(h_results)),
             std::make_shared<AnyDataType>(std::move(h_resultscnt))};
@@ -947,7 +983,7 @@ struct DistinctHistogramEval {
                                            resultvec.begin(),
                                            resultcntvec.begin());
 
-    CHECK_EQ(newends.first - resultvec.begin(), numresults);
+    CHECK_EQ(static_cast<size_t>(newends.first - resultvec.begin()), numresults);
 
     T* vals_to_use;
     uint32_t* cnts_to_use;
@@ -1152,6 +1188,7 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
                                                          const int64_t* resultvec,
                                                          const uint32_t* resultcntvec,
                                                          const size_t numresults) {
+#ifdef HAVE_CUDA
   // TODO(croot): use data mgr to allocate these extra arrays
   std::vector<int64_t> h_results(numresults);
   std::vector<uint32_t> h_resultscnt(numresults);
@@ -1163,6 +1200,10 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
   cuMemcpyDtoH(&h_results[0], (CUdeviceptr)resultvec, numresults * sizeof(int64_t));
   cuMemcpyDtoH(
       &h_resultscnt[0], (CUdeviceptr)resultcntvec, numresults * sizeof(uint32_t));
+#else
+  std::vector<int64_t> h_results(resultvec, resultvec + numresults);
+  std::vector<uint32_t> h_resultscnt(resultcntvec, resultcntvec + numresults);
+#endif  // HAVE_CUDA
 
   if (type_info.is_decimal()) {
     DecimalConverter conv(type_info.get_scale());
@@ -1205,9 +1246,14 @@ void findQuantiles(DataMgrThrustContext& execution_context,
   const auto& cnts = distinct_cnts.getVectorRef<TT>();
   auto thrust_cnts =
       make_device_vector_from_context<TT>(execution_context, distinct_cnts.size());
+#ifdef HAVE_CUDA
   cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_cnts.data()),
                &cnts[0],
                cnts.size() * sizeof(TT));
+#else
+  ::thrust::copy(
+      execution_context.device_policy, cnts.begin(), cnts.end(), thrust_cnts.begin());
+#endif  // HAVE_CUDA
   ::thrust::inclusive_scan(execution_context.device_policy,
                            thrust_cnts.begin(),
                            thrust_cnts.end(),
@@ -1220,7 +1266,8 @@ void findQuantiles(DataMgrThrustContext& execution_context,
     const double quantile_diff =
         (population_size_d - 1) / std::max(static_cast<double>(props.num_quantiles), 1.0);
     double curr_quantile = quantile_diff;
-    for (size_t i = 0; i < props.num_quantiles - 1; ++i, curr_quantile += quantile_diff) {
+    for (decltype(props.num_quantiles) i = 0; i < props.num_quantiles - 1;
+         ++i, curr_quantile += quantile_diff) {
       const auto quantile_idx = static_cast<TT>(std::ceil(curr_quantile));
       const auto range = ::thrust::equal_range(execution_context.device_policy,
                                                thrust_cnts.begin(),
@@ -1262,9 +1309,14 @@ struct QuantileEval {
 
       auto thrust_vals =
           make_device_vector_from_context<T>(execution_context, vals.size());
+#ifdef HAVE_CUDA
       cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_vals.data()),
                    &vals[0],
                    vals.size() * sizeof(T));
+#else
+      ::thrust::copy(
+          execution_context.device_policy, vals.begin(), vals.end(), thrust_vals.begin());
+#endif  // HAVE_CUDA
       if (distinct_cnts.getType() == QueryDataType::UINT) {
         findQuantiles<T, uint32_t>(
             execution_context, quantiles, props, vals, distinct_cnts);
@@ -1274,9 +1326,9 @@ struct QuantileEval {
 
       if (props.include_extrema) {
         quantiles.push_back(distinct_vals.getValAtIndex<T>(distinct_vals.size() - 1));
-        CHECK_EQ(quantiles.size(), props.num_quantiles + 1);
+        CHECK_EQ(quantiles.size(), static_cast<size_t>(props.num_quantiles) + 1);
       } else {
-        CHECK_EQ(quantiles.size(), props.num_quantiles - 1);
+        CHECK_EQ(quantiles.size(), static_cast<size_t>(props.num_quantiles) - 1);
       }
     }
 
@@ -1308,16 +1360,27 @@ struct TopBottomKEval {
     }
 
     auto thrust_vals = make_device_vector_from_context<T>(execution_context, vals.size());
+#ifdef HAVE_CUDA
     cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_vals.data()),
                  &vals[0],
                  vals.size() * sizeof(T));
+#else
+    ::thrust::copy(
+        execution_context.device_policy, vals.begin(), vals.end(), thrust_vals.begin());
+#endif  // HAVE_CUDA
+
     if (distinct_cnts.getType() == QueryDataType::UINT) {
       const auto& cnts = distinct_cnts.getVectorRef<uint32_t>();
       auto thrust_cnts = make_device_vector_from_context<uint32_t>(execution_context,
                                                                    distinct_cnts.size());
+#ifdef HAVE_CUDA
       cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_cnts.data()),
                    &cnts[0],
                    cnts.size() * sizeof(uint32_t));
+#else
+      ::thrust::copy(
+          execution_context.device_policy, cnts.begin(), cnts.end(), thrust_cnts.begin());
+#endif  // HAVE_CUDA
       if (ascending) {
         ::thrust::sort_by_key(execution_context.device_policy,
                               thrust_cnts.begin(),
@@ -1335,9 +1398,14 @@ struct TopBottomKEval {
       const auto& cnts = distinct_cnts.getVectorRef<int>();
       auto thrust_cnts = make_device_vector_from_context<uint32_t>(execution_context,
                                                                    distinct_cnts.size());
+#ifdef HAVE_CUDA
       cuMemcpyHtoD((CUdeviceptr)::thrust::raw_pointer_cast(thrust_cnts.data()),
                    &cnts[0],
                    cnts.size() * sizeof(int));
+#else
+      ::thrust::copy(
+          execution_context.device_policy, cnts.begin(), cnts.end(), thrust_cnts.begin());
+#endif  // HAVE_CUDA
       if (ascending) {
         ::thrust::sort_by_key(execution_context.device_policy,
                               thrust_cnts.begin(),
@@ -1354,9 +1422,13 @@ struct TopBottomKEval {
     }
 
     std::vector<T> h_results(k);
+#ifdef HAVE_CUDA
     cuMemcpyDtoH(&h_results[0],
                  (CUdeviceptr)::thrust::raw_pointer_cast(thrust_vals.data()),
                  k * sizeof(T));
+#else
+    ::thrust::copy(thrust_vals.begin(), thrust_vals.begin() + k, h_results.begin());
+#endif  // HAVE_CUDA
     return {std::make_shared<AnyDataType>(std::move(h_results))};
   }
 };

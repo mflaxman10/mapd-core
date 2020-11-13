@@ -48,7 +48,8 @@ set(QUERY_RENDERER_SOURCES
   Data/Transforms/Types.cpp
   Data/Transforms/thrust/QueryDataThrustAggregator.cpp)
 
-set(QUERY_CUDA_LIBS "")
+set(RENDER_COMPUTE_LIBS "")
+
 if(ENABLE_CUDA)
   find_package(CUDA REQUIRED)
   set(NVCC_BUILD_TYPE_ARGS)
@@ -116,7 +117,24 @@ if(ENABLE_CUDA)
       ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o
     )
 
-  list(APPEND QUERY_CUDA_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o)
+  list(APPEND RENDER_COMPUTE_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o)
+else()
+  find_package(TBB REQUIRED)
+  find_package(Thrust REQUIRED)
+
+  list(APPEND QUERY_RENDERER_SOURCES
+    Data/Transforms/thrust/QueryDataThrustAggregator.cu
+    Projections/Mercator/MercatorImpl.cu)
+
+  # need to tell the compiler to recognize the .cu files as cpp files.
+  set_source_files_properties(
+    Data/Transforms/thrust/QueryDataThrustAggregator.cu
+    Projections/Mercator/MercatorImpl.cu
+    PROPERTIES LANGUAGE CXX COMPILE_FLAGS "-x c++"
+  )
+
+  list(APPEND QUERY_RENDERER_LIBS ${TBB_IMPORTED_TARGETS})
+  list(APPEND QUERY_RENDERER_INCLUDE_DIRS ${THRUST_INCLUDE_DIR})
 endif()
 
 list(APPEND QUERY_RENDERER_SOURCES
@@ -186,12 +204,40 @@ list (APPEND QUERY_RENDERER_SOURCES
 
 find_package(BLOSC)
 
-add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${QUERY_CUDA_LIBS})
+add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${RENDER_COMPUTE_LIBS})
 target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${GFXDRIVER_INCLUDE_DIRS})
 target_link_libraries(QueryRenderer ${QUERY_RENDERER_LIBS})
 target_compile_definitions(QueryRenderer PRIVATE ${GFXDRIVER_DEFS})
 if(ENABLE_CUDA)
   add_dependencies(QueryRenderer QueryDataThrustTargets)
+else()
+  # NOTE: because of a very ugly long header chain, many .cpp files in QueryRenderer unnecessarily include thrust headers,
+  # so we need to set the THRUST_DEVICE_SYSTEM pretty much for the entire library, even tho it should only really need to be set
+  # for the .cu files. Without setting the THRUST_DEVICE_SYSTEM for the library here, the thrust headers are compiled using the
+  # default CUDA backend, which conflicts and throws an error. An example compilation error looks like the following:
+  # 
+  # In file included from /usr/local/mapd-deps/lib/../include/thrust/type_traits/is_trivially_relocatable.h:192:0,
+  #  from /usr/local/mapd-deps/lib/../include/thrust/system/detail/sequential/copy.inl:24,
+  #  from /usr/local/mapd-deps/lib/../include/thrust/system/detail/sequential/copy.h:62,
+  #  from /usr/local/mapd-deps/lib/../include/thrust/system/cpp/detail/copy.h:22,
+  #  from /usr/local/mapd-deps/lib/../include/thrust/system/cpp/execution_policy.h:36,
+  #  from /usr/local/mapd-deps/lib/../include/thrust/execution_policy.h:30,
+  #  from /home/chris/src/MapD/mapd-core-internal/DataMgr/Allocators/thrust/DataMgrAllocationPolicy.h:19,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Utils/thrust/ThrustExecutionContext.h:5,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/thrust/QueryDataThrustAggregator.h:10,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/AggXformOp.h:5,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/AggXform.h:10,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/QuerySourceDataTable.h:5,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/ScaleDomainRangeData.h:10,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/ScaleRef.h:7,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/RenderProperty.h:9,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/BaseMark.h:7,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/QueryRendererContext.cpp:19:
+  #    /usr/local/mapd-deps/lib/../include/thrust/system/cuda/detail/guarded_cuda_runtime_api.h:38:10: fatal error: cuda_runtime_api.h: No such file or directory
+  # .  #include <cuda_runtime_api.h>
+  #
+  # TODO(croot); fix this awful header chain
+  target_compile_definitions(QueryRenderer PRIVATE THRUST_DEVICE_SYSTEM=THRUST_DEVICE_SYSTEM_TBB)
 endif()
 
 if(HOTLOAD_SHADER_TEMPLATE_FILES)

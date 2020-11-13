@@ -6,6 +6,8 @@
 
 #ifdef HAVE_CUDA
 #include "DataMgr/Allocators/thrust/DataMgrAllocationPolicy.h"
+#else
+#include <thrust/execution_policy.h>
 #endif
 
 namespace QueryRenderer {
@@ -33,9 +35,11 @@ struct ThrustExecutionContext : private boost::noncopyable {
   const DeviceExecutionPolicy device_policy;
 };
 #else
-template <typename Allocator = ThrustAllocator>
+template <typename Allocator = ThrustAllocator,
+          typename DeviceExecutionPolicy = decltype(::thrust::device)>
 struct ThrustExecutionContext {
   Allocator allocator;
+  const DeviceExecutionPolicy device_policy;
 };
 #endif
 

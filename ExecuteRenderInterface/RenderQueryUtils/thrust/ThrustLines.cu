@@ -26,6 +26,7 @@
 #include <thrust/scan.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
+#include <thrust/system/system_error.h>
 #include <thrust/transform.h>
 #include <thrust/tuple.h>
 
@@ -154,10 +155,7 @@ struct CopyAndTransformVertexDataFunctor {
   uint32_t _query_output_buffer_stride;
   uint32_t _coords_ptr_idx;
   EncodingType _coords_encoding;
-  uint32_t _coords_bytes_to_verts_shift;
-
   double* _pd_vertex_data;
-
   TransformFunctionPtr _transform_function_ptr;
 
   CopyAndTransformVertexDataFunctor(int8_t* query_output_buffer_base_ptr,
@@ -169,9 +167,9 @@ struct CopyAndTransformVertexDataFunctor {
       : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
       , _query_output_buffer_stride(query_output_buffer_stride)
       , _coords_ptr_idx(coords_ptr_idx)
+      , _coords_encoding(coords_encoding)
       , _pd_vertex_data(pd_vertex_data)
-      , _transform_function_ptr(transform_function_ptr)
-      , _coords_encoding(coords_encoding) {}
+      , _transform_function_ptr(transform_function_ptr) {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -647,7 +645,11 @@ void LineDataConverter::ConvertStage2(
       // leave function pointer null
       break;
     case TransformMode::kLonLatToMercator:
+#ifdef HAVE_CUDA
       cudaMemcpyFromSymbol(&h_transform_function_ptr, LonLatToMercator, sizeof(void*));
+#else
+      h_transform_function_ptr = LonLatToMercator;
+#endif
       break;
     default:
       throw std::runtime_error("In-Situ Line Data Conversion has invalid Transform Mode");

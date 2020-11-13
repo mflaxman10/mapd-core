@@ -7,10 +7,6 @@
 #include "QueryRenderer/Projections/Mercator/MercatorPolicy.h"
 #include "QueryRenderer/Projections/Utils.h"
 
-#ifdef HAVE_CUDA
-#include <thrust/device_ptr.h>
-#endif  // HAVE_CUDA
-
 namespace QueryRenderer {
 
 void Projection::updateShaderFunction(

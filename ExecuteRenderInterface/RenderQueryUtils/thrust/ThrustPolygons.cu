@@ -23,11 +23,13 @@
 #include <thrust/execution_policy.h>
 #include <thrust/fill.h>
 #include <thrust/functional.h>
+#include <thrust/iterator/constant_iterator.h>
 #include <thrust/iterator/zip_iterator.h>
 #include <thrust/replace.h>
 #include <thrust/scan.h>
 #include <thrust/sequence.h>
 #include <thrust/sort.h>
+#include <thrust/system/system_error.h>
 #include <thrust/transform.h>
 #include <thrust/tuple.h>
 
@@ -202,9 +204,7 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
   uint32_t _ring_sizes_num_idx;
   PolyBufferAccessor<double, BoundsIsInSitu> _bounds_accessor;
   EncodingType _coords_encoding;
-
   double* _pd_vertex_data;
-
   TransformFunctionPtr _transform_function_ptr;
 
   CopyAndTransformVertexAndBoundsDataFunctor(
@@ -222,9 +222,9 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
       , _rings_accessor(std::move(rings_accessor))
       , _ring_sizes_num_idx(_rings_accessor._buffer_ptr_idx + 1)
       , _bounds_accessor(std::move(bounds_accessor))
+      , _coords_encoding(coords_encoding)
       , _pd_vertex_data(pd_vertex_data)
-      , _transform_function_ptr(transform_function_ptr)
-      , _coords_encoding(coords_encoding) {}
+      , _transform_function_ptr(transform_function_ptr) {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -299,7 +299,7 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
       for (uint32_t i = 0; i < num_ring_sizes; i++) {
         // ring vertices
         coords_ring_idx = coords_ring_start;
-        for (uint32_t j = 0; j < p_ring_sizes[i]; j++) {
+        for (int32_t j = 0; j < p_ring_sizes[i]; j++) {
           copy_vert_functor();
         }
 
@@ -864,7 +864,11 @@ void PolygonDataConverter::ConvertStage2(
       // leave function pointer null
       break;
     case TransformMode::kLonLatToMercator:
+#ifdef HAVE_CUDA
       cudaMemcpyFromSymbol(&h_transform_function_ptr, LonLatToMercator, sizeof(void*));
+#else
+      h_transform_function_ptr = LonLatToMercator;
+#endif
       break;
     default:
       throw std::runtime_error("In-Situ Poly Data Conversion has invalid Transform Mode");

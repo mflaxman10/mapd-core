@@ -14,9 +14,18 @@
  * limitations under the License.
  */
 
+#ifndef HAVE_CUDA
+#include <cmath>
+#endif  // HAVE_CUDA
+
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 
 namespace QueryRenderer {
+
+#ifndef HAVE_CUDA
+using std::log;
+using std::tan;
+#endif  // HAVE_CUDA
 
 //
 // TRANSFORMS

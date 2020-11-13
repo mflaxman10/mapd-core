@@ -895,13 +895,6 @@ OpEvaluatorShPtr AggQuantileEvaluator::create(
   return evalop;
 }
 
-#ifndef HAVE_CUDA
-void AggQuantileEvaluator::runOpFromHistogramResults(
-    const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results) {
-  THROW_RUNTIME_EX("Quantile op parallel execution is not implemented yet without CUDA.");
-}
-#endif  // HAVE_CUDA
-
 AggQuantileProps::AggQuantileProps(const uint16_t in_num_quantiles,
                                    const bool in_include_extrema,
                                    const bool in_approximate,

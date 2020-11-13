@@ -17,6 +17,8 @@
 #ifndef _QUERYENGINE_RENDERING_EE_THRUSTTRANSFORM_H_
 #define _QUERYENGINE_RENDERING_EE_THRUSTTRANSFORM_H_
 
+#include <thrust/detail/config/config.h>
+
 namespace QueryRenderer {
 
 using TransformFunctionPtr = void (*)(double&, double&);

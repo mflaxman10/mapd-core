@@ -219,21 +219,18 @@ class AggCountOpEvaluator : public ThrustCountOpEvaluator {
   AggCountOpEvaluator(const AggOp* prnt_xform_op, const int64_t invalid_key)
       : ThrustCountOpEvaluator(prnt_xform_op, invalid_key) {}
 
-#ifdef HAVE_CUDA
   void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final {
     CHECK(false);  // A specialization override is required.
   }
-#endif  // HAVE_CUDA
 
   friend class OpEvaluator;
   friend class ThrustOpEvaluator;
 };
 
 // Count operator specializations
-#ifdef HAVE_CUDA
 template <>
 void AggCountOpEvaluator<AggCountOp>::runOp(
     const InteropBufferInfo& interop_buffer_info,
@@ -254,7 +251,6 @@ void AggCountOpEvaluator<AggMissingOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
-#endif  // HAVE_CUDA
 
 // Min/Max operators
 template <typename AggOp>
@@ -267,14 +263,12 @@ class AggMinMaxOpEvaluator : public ThrustOpEvaluator {
  private:
   AggMinMaxOpEvaluator(const AggOp* prnt_xform_op) : ThrustOpEvaluator(prnt_xform_op) {}
 
-#ifdef HAVE_CUDA
   void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final {
     CHECK(false);  // A specialization override is required
   }
-#endif  // HAVE_CUDA
 
   void initWithNullData(const QueryDataType dataType) override {
     results_ = createSingularNullFromType(dataType);
@@ -301,7 +295,6 @@ void AggMinMaxOpEvaluator<AggMaxOp>::merge(const OpEvaluator& op);
 template <>
 void AggMinMaxOpEvaluator<AggMaxOp>::validateData(const AggDataList& data);
 
-#ifdef HAVE_CUDA
 template <>
 void AggMinMaxOpEvaluator<AggMinOp>::runOp(
     const InteropBufferInfo& interop_buffer_info,
@@ -315,7 +308,6 @@ void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
     const LayoutAttrInfo& inputinfo,
     const QueryDataType columnDataType,
     const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol);
-#endif  // HAVE_CUDA
 
 // Sum operators
 class ThrustSumOpEvaluator : public ThrustCountOpEvaluator {
@@ -341,12 +333,10 @@ class AggSumEvaluator : public ThrustSumOpEvaluator {
  private:
   AggSumEvaluator(const AggSumOp* prnt_xform_op);
 
-#ifdef HAVE_CUDA
   void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
-#endif  // HAVE_CUDA
 
   friend class OpEvaluator;
   friend class ThrustOpEvaluator;
@@ -361,12 +351,10 @@ class AggSqDiffSumEvaluator : public ThrustSumOpEvaluator {
   AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op,
                         const OpEvaluatorShPtr& avgOp);
 
-#ifdef HAVE_CUDA
   void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
-#endif  // HAVE_CUDA
 
   void initWithNullData(const QueryDataType dataType) final;
   void initWithEmptyData(const QueryDataType dataType) final;
@@ -387,12 +375,10 @@ class AggDistinctEvaluator : public ThrustOpEvaluator {
  private:
   AggDistinctEvaluator(const AggDistinctOp* prnt_xform_op);
 
-#ifdef HAVE_CUDA
   void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
-#endif  // HAVE_CUDA
 
   void initWithEmptyData(const QueryDataType dataType) final;
   void initWithNullData(const QueryDataType dataType) final;
@@ -436,12 +422,10 @@ class AggDistinctHistogramEvaluator : public ThrustOpEvaluator {
   AggDistinctHistogramEvaluator(const AggDistinctHistogramOp* prnt_xform_op,
                                 const std::vector<AnyDataType>& deserializedProps);
 
-#ifdef HAVE_CUDA
   void runOp(const InteropBufferInfo& interop_buffer_info,
              const LayoutAttrInfo& inputinfo,
              const QueryDataType columnDataType,
              const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) final;
-#endif  // HAVE_CUDA
 
   void initWithEmptyData(const QueryDataType dataType) final;
   void initWithNullData(const QueryDataType dataType) final;
@@ -513,9 +497,7 @@ class AggTopBottomKEvaluator : public ThrustDepResultOpEvaluator {
                          const bool ascending,
                          const uint16_t k);
 
-#ifdef HAVE_CUDA
   void runOpFromDepResults(const OpEvaluatorShPtr& distinct_histogram_op) final;
-#endif  // HAVE_CUDA
 
   void initWithEmptyData(const QueryDataType dataType) final;
   void initWithNullData(const QueryDataType dataType) final;

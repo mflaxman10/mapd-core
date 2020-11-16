@@ -145,9 +145,7 @@ class ResourceManager {
       std::string_view resource_tracking_string,
       const PipelineDescriptor* pipeline_descriptor,
       const Material* material,
-      const PrimitiveAssembly* primitive_assembly = nullptr,
-      const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer = nullptr,
-      const IndirectDrawIndexBuffer* indirect_draw_index_buffer = nullptr) = 0;
+      const PrimitiveAssembly* primitive_assembly = nullptr) = 0;
 
   virtual void destroyPipeline(resource_ptr<Pipeline> pipeline);
 

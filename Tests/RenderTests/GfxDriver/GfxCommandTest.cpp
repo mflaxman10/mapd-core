@@ -106,7 +106,7 @@ class MaterialMock : public Material {
 class PipelineMock : public Pipeline {
  public:
   explicit PipelineMock(const DeviceContext& device_ctx)
-      : Pipeline(device_ctx, nullptr, nullptr, nullptr, nullptr, nullptr) {}
+      : Pipeline(device_ctx, nullptr, nullptr, nullptr) {}
   ~PipelineMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }

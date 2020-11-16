@@ -58,15 +58,8 @@ std::array<gl::GLfloat, 4> getGLfloat4(const gl::GLenum pname) {
 GLPipeline::GLPipeline(const DeviceContext& device_ctx,
                        const PipelineDescriptor* pipeline_descriptor,
                        const Material* material,
-                       const PrimitiveAssembly* primitive_assembly,
-                       const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
-                       const IndirectDrawIndexBuffer* indirect_draw_index_buffer)
-    : Pipeline(device_ctx,
-               pipeline_descriptor,
-               material,
-               primitive_assembly,
-               indirect_draw_vertex_buffer,
-               indirect_draw_index_buffer) {
+                       const PrimitiveAssembly* primitive_assembly)
+    : Pipeline(device_ctx, pipeline_descriptor, material, primitive_assembly) {
   setUsable();
 }
 
@@ -150,22 +143,6 @@ void GLPipeline::bind() const {
     static_cast<const GLPrimitiveAssembly*>(primitive_assembly_)->bindGLVertexArray();
   } else {
     gl_context.bindVertexArray(nullptr);
-  }
-
-  //
-  // indirect buffers (mutually exclusive)
-  //
-
-  CHECK(!(indirect_draw_vertex_buffer_ && indirect_draw_index_buffer_))
-      << "Invalid Indirect Buffer Config";
-
-  if (indirect_draw_vertex_buffer_) {
-    gl_context.bindIndirectDrawVertexBuffer(indirect_draw_vertex_buffer_);
-  } else if (indirect_draw_index_buffer_) {
-    gl_context.bindIndirectDrawIndexBuffer(indirect_draw_index_buffer_);
-  } else {
-    gl_context.bindIndirectDrawVertexBuffer(nullptr);
-    gl_context.bindIndirectDrawIndexBuffer(nullptr);
   }
 }
 

@@ -469,19 +469,9 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
   per_gpu_data.destroyPipelines();
   per_gpu_data.pipelines.resize(3);
 
-  CHECK(data_);
-  auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
-  CHECK(poly_table);
-
   if (per_gpu_data.fill_primitive_assemblies.size() &&
       per_gpu_data.fill_primitive_assemblies[0]) {
     CHECK(per_gpu_data.fill_materials.size() && per_gpu_data.fill_materials[0]);
-
-    auto indvbo_polys =
-        poly_table->getIndirectDrawVertexBuffer_polys(per_gpu_data.getGpuId());
-    auto indvbo_bounds =
-        poly_table->getIndirectDrawVertexBuffer_bounds(per_gpu_data.getGpuId());
-    CHECK(indvbo_polys && indvbo_bounds);
 
     //
     // stencil
@@ -491,8 +481,7 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         "PolyMark Stencil",
         pipeline_descriptors_[kStencil].get(),
         per_gpu_data.fill_materials[kStencil].get(),
-        per_gpu_data.fill_primitive_assemblies[kStencil].get(),
-        indvbo_polys);
+        per_gpu_data.fill_primitive_assemblies[kStencil].get());
     per_gpu_data.pipelines[kStencil]->create(
         per_gpu_data.getRootPerGpuData().getCommonRenderPass(
             CommonRenderPassType::kDepthStencilThenAll));
@@ -505,8 +494,7 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         "PolyMark Cover",
         pipeline_descriptors_[kCover].get(),
         per_gpu_data.fill_materials[kCover].get(),
-        per_gpu_data.fill_primitive_assemblies[kCover].get(),
-        indvbo_bounds);
+        per_gpu_data.fill_primitive_assemblies[kCover].get());
     per_gpu_data.pipelines[kCover]->create(
         per_gpu_data.getRootPerGpuData().getCommonRenderPass(
             CommonRenderPassType::kDepthStencilThenAll));
@@ -516,10 +504,6 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
       per_gpu_data.stroke_primitive_assemblies[0]) {
     CHECK(per_gpu_data.stroke_materials.size() && per_gpu_data.stroke_materials[0]);
 
-    auto indvbo_lines =
-        poly_table->getIndirectDrawVertexBuffer_lines(per_gpu_data.getGpuId());
-    CHECK(indvbo_lines);
-
     //
     // outline
     //
@@ -528,8 +512,7 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         "PolyMark Outline",
         pipeline_descriptors_[kOutline].get(),
         per_gpu_data.stroke_materials[0].get(),
-        per_gpu_data.stroke_primitive_assemblies[0].get(),
-        indvbo_lines);
+        per_gpu_data.stroke_primitive_assemblies[0].get());
     per_gpu_data.pipelines[kOutline]->create(
         per_gpu_data.getRootPerGpuData().getCommonRenderPass(
             CommonRenderPassType::kAllAttachments));

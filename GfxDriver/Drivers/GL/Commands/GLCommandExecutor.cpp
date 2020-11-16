@@ -148,6 +148,7 @@ void GLCommandExecutor::drawIndirect(Pipeline& pipeline,
                                      uint32_t draw_count,
                                      uint32_t first_index) {
   auto primitive_mode = bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.bindIndirectDrawVertexBuffer(&buffer);
   gl_context_.drawIndirectVertexBuffers(primitive_mode, first_index, draw_count);
 }
 
@@ -158,6 +159,7 @@ void GLCommandExecutor::drawIndirectIndexed(Pipeline& pipeline,
                                             uint32_t draw_count,
                                             uint32_t first_index) {
   auto primitive_mode = bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.bindIndirectDrawIndexBuffer(&buffer);
   gl_context_.drawIndirectIndexBuffers(primitive_mode, first_index, draw_count);
 }
 

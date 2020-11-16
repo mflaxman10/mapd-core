@@ -15,15 +15,11 @@ class Pipeline : public Resource {
   explicit Pipeline(const DeviceContext& device_ctx,
                     const PipelineDescriptor* pipeline_descriptor,
                     const Material* material,
-                    const PrimitiveAssembly* primitive_assembly,
-                    const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
-                    const IndirectDrawIndexBuffer* indirect_draw_index_buffer)
+                    const PrimitiveAssembly* primitive_assembly)
       : Resource(device_ctx, ResourceType::kPipeline)
       , pipeline_descriptor_{pipeline_descriptor}
       , material_{material}
-      , primitive_assembly_{primitive_assembly}
-      , indirect_draw_vertex_buffer_{indirect_draw_vertex_buffer}
-      , indirect_draw_index_buffer_{indirect_draw_index_buffer} {};
+      , primitive_assembly_{primitive_assembly} {};
   Pipeline() = delete;
   ~Pipeline() override {}
 
@@ -55,22 +51,10 @@ class Pipeline : public Resource {
     primitive_assembly_ = primitive_assembly;
   }
 
-  void updateIndirectDrawVertexBuffer(const IndirectDrawVertexBuffer* buffer) {
-    indirect_draw_vertex_buffer_ = buffer;
-    indirect_draw_index_buffer_ = nullptr;
-  }
-
-  void updateIndirectDrawIndexBuffer(const IndirectDrawIndexBuffer* buffer) {
-    indirect_draw_index_buffer_ = buffer;
-    indirect_draw_vertex_buffer_ = nullptr;
-  }
-
  protected:
   const PipelineDescriptor* pipeline_descriptor_;
   const Material* material_;
   const PrimitiveAssembly* primitive_assembly_;
-  const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer_;
-  const IndirectDrawIndexBuffer* indirect_draw_index_buffer_;
 };
 
 }  // namespace gfx

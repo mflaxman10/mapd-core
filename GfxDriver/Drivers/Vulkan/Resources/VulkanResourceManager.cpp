@@ -139,15 +139,9 @@ resource_ptr<Pipeline> VulkanResourceManager::createPipeline(
     std::string_view resource_tracking_string,
     const PipelineDescriptor* pipeline_descriptor,
     const Material* material,
-    const PrimitiveAssembly* primitive_assembly,
-    const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
-    const IndirectDrawIndexBuffer* indirect_draw_index_buffer) {
-  auto r(std::make_unique<VulkanPipeline>(device_ctx_,
-                                          pipeline_descriptor,
-                                          material,
-                                          primitive_assembly,
-                                          indirect_draw_vertex_buffer,
-                                          indirect_draw_index_buffer));
+    const PrimitiveAssembly* primitive_assembly) {
+  auto r(std::make_unique<VulkanPipeline>(
+      device_ctx_, pipeline_descriptor, material, primitive_assembly));
   return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
 }
 

@@ -11,19 +11,11 @@
 
 namespace gfx {
 
-VulkanPipeline::VulkanPipeline(
-    const DeviceContext& device_ctx,
-    const PipelineDescriptor* pipeline_descriptor,
-    const Material* material,
-    const PrimitiveAssembly* primitive_assembly,
-    const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
-    const IndirectDrawIndexBuffer* indirect_draw_index_buffer)
-    : Pipeline(device_ctx,
-               pipeline_descriptor,
-               material,
-               primitive_assembly,
-               indirect_draw_vertex_buffer,
-               indirect_draw_index_buffer)
+VulkanPipeline::VulkanPipeline(const DeviceContext& device_ctx,
+                               const PipelineDescriptor* pipeline_descriptor,
+                               const Material* material,
+                               const PrimitiveAssembly* primitive_assembly)
+    : Pipeline(device_ctx, pipeline_descriptor, material, primitive_assembly)
     , pipeline_{VK_NULL_HANDLE}
     , pipeline_layout_{VK_NULL_HANDLE} {}
 

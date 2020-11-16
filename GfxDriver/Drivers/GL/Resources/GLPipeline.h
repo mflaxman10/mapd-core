@@ -14,9 +14,7 @@ class GLPipeline : public Pipeline {
   explicit GLPipeline(const DeviceContext& device_ctx,
                       const PipelineDescriptor* pipeline_descriptor,
                       const Material* material,
-                      const PrimitiveAssembly* primitive_assembly,
-                      const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
-                      const IndirectDrawIndexBuffer* indirect_draw_index_buffer);
+                      const PrimitiveAssembly* primitive_assembly);
   ~GLPipeline() override;
 
   ResourceHandle getResourceHandle() const final { return 0u; }

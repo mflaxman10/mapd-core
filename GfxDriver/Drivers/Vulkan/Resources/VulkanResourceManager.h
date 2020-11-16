@@ -69,9 +69,7 @@ class VulkanResourceManager : public ResourceManager {
       std::string_view resource_tracking_string,
       const PipelineDescriptor* pipeline_descriptor,
       const Material* material,
-      const PrimitiveAssembly* primitive_assembly,
-      const IndirectDrawVertexBuffer* indirect_draw_vertex_buffer,
-      const IndirectDrawIndexBuffer* indirect_draw_index_buffer) final;
+      const PrimitiveAssembly* primitive_assembly) final;
 
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,

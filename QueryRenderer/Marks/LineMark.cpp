@@ -354,31 +354,11 @@ void LineMark::buildPipelines(PerGpuData& per_gpu_data) {
 
   per_gpu_data.destroyPipelines();
 
-  CHECK(data_);
-  auto line_table = std::dynamic_pointer_cast<BaseQueryLineDataTable>(data_);
-  CHECK(line_table);
-
-  auto gpu_id = per_gpu_data.getGpuId();
-  auto indirect_ibo = line_table->getIndirectDrawIndexBuffer(gpu_id);
-  if (indirect_ibo) {
-    per_gpu_data.pipelines.push_back(per_gpu_data.getResourceManager().createPipeline(
-        "LineMark Stroke",
-        pipeline_descriptor_.get(),
-        per_gpu_data.stroke_materials[0].get(),
-        per_gpu_data.stroke_primitive_assemblies[0].get(),
-        nullptr,
-        indirect_ibo));
-  } else {
-    auto indirect_vbo = line_table->getIndirectDrawVertexBuffer(gpu_id);
-    CHECK(indirect_vbo);
-    per_gpu_data.pipelines.push_back(per_gpu_data.getResourceManager().createPipeline(
-        "LineMark Stroke",
-        pipeline_descriptor_.get(),
-        per_gpu_data.stroke_materials[0].get(),
-        per_gpu_data.stroke_primitive_assemblies[0].get(),
-        indirect_vbo,
-        nullptr));
-  }
+  per_gpu_data.pipelines.push_back(per_gpu_data.getResourceManager().createPipeline(
+      "LineMark Stroke",
+      pipeline_descriptor_.get(),
+      per_gpu_data.stroke_materials[0].get(),
+      per_gpu_data.stroke_primitive_assemblies[0].get()));
   per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
       CommonRenderPassType::kAllAttachments));
 }

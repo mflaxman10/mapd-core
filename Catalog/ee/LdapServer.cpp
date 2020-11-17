@@ -91,13 +91,11 @@ bool LdapServer::authenticate_user(const std::string& userName,
   LDAP* ldp;
   int rc, version;
   berval creds;
-  int maxLength = userName.length() + authMetadata_->distinguishedName.length() + 10;
-  char bind_dn[maxLength];
 
   boost::regex usernameRE("\\$USERNAME");
-  std::string userDN =
+  std::string bind_dn =
       boost::regex_replace(authMetadata_->distinguishedName, usernameRE, userName);
-  snprintf(bind_dn, maxLength, userDN.c_str(), userName.c_str());
+
   LOG(INFO) << "User " << userName << " connecting as " << bind_dn;
 
   /* Open LDAP Connection */
@@ -115,7 +113,7 @@ bool LdapServer::authenticate_user(const std::string& userName,
   writable_passwd.push_back('\0');
   creds.bv_val = &writable_passwd[0];
   creds.bv_len = passwd.length();
-  rc = ldap_sasl_bind_s(ldp, bind_dn, nullptr, &creds, nullptr, nullptr, nullptr);
+  rc = ldap_sasl_bind_s(ldp, bind_dn.c_str(), nullptr, &creds, nullptr, nullptr, nullptr);
   if (rc != LDAP_SUCCESS) {
     ldap_unbind_ext_s(ldp, nullptr, nullptr);
     if (rc == LDAP_INVALID_CREDENTIALS) {

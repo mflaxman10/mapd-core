@@ -1,11 +1,12 @@
 #ifndef QUERYRENDERER_THRUST_QUERYDATATHRUSTAGGREGATOR_H_
 #define QUERYRENDERER_THRUST_QUERYDATATHRUSTAGGREGATOR_H_
 
-#include <GfxDriver/Resources/Types.h>
+#include <thrust/system/system_error.h>
+
 #include "../../../Utils/AnyDataType.h"
 #include "../Types.h"
-#include "GfxInterop/Utils/CudaErrorCheck.h"
 
+#include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Interop/InteropBufferInfo.h"
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
 
@@ -162,7 +163,6 @@ class ThrustDepResultOpEvaluator : public BaseThrustOpEvaluator {
       const OpEvaluatorShPtr& dep_op,
       std::unique_ptr<DataMgrThrustContext> execution_context,
       Targs&&... Fargs) {
-#ifdef HAVE_CUDA
     std::shared_ptr<ThrustDepResultOpEvaluator> op(
         new typename XformOpClass::Evaluator(prnt_xform_op, Fargs...));
     op->setExecutionContext(std::move(execution_context));
@@ -174,10 +174,6 @@ class ThrustDepResultOpEvaluator : public BaseThrustOpEvaluator {
       throw std::runtime_error(err.what());
     }
     return op;
-#else
-    THROW_RUNTIME_EX(
-        "Thrust-dependendent transform operators are not supported without CUDA.");
-#endif  // HAVE_CUDA
   }
 
  protected:

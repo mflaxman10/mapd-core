@@ -2,19 +2,17 @@
 #include "BaseXform.h"
 #include "Utils.h"
 
-#include <Shared/thread_count.h>
 #include <boost/algorithm/string.hpp>
 
-#include <CudaMgr/CudaMgr.h>
-
+#include "CudaMgr/CudaMgr.h"
+#include "DataMgr/Allocators/ThrustAllocator.h"
+#include "DataMgr/DataMgr.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/TypeUtils.h"
-
+#include "Shared/thread_count.h"
 #ifdef HAVE_CUDA
-#include "DataMgr/Allocators/ThrustAllocator.h"
-#include "DataMgr/DataMgr.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #endif  // HAVE_CUDA
 
@@ -163,7 +161,6 @@ inline void log_agg_info_and_throw(const XformOp& op,
 #define LOG_AGG_INFO_AND_THROW(op) \
   log_agg_info_and_throw(op, __FILE__, __LINE__, std::current_exception());
 
-#ifdef HAVE_CUDA
 template <typename AggOpClass, typename... Targs>
 const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     AggOpClass* agg_op,
@@ -201,11 +198,14 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
       CHECK(dep_op);
       const auto& results = dep_op->getResults();
       if (results.size()) {
+#ifdef HAVE_CUDA
         auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
         // TODO(croot): have a better metric for which gpu to use here
         // Use the one with less gpu memory?
         // Defaulting to the first for now.
         CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
+#endif  // HAVE_CUDA
+
         op_eval = ThrustDepResultOpEvaluator::createEvaluator(
             agg_op,
             dep_op,
@@ -282,10 +282,12 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
                         std::placeholders::_2,
                         *itr,
                         std::forward<Targs>(Fargs)...);
-          auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
-          auto dowork = [&data_mgr, &cudaCtxVector, &createfunc](const auto& gpuitem) {
+          auto dowork = [&data_mgr, &createfunc](const auto& gpuitem) {
+#ifdef HAVE_CUDA
+            auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
             CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[gpuitem.first]),
                                      gpuitem.first);
+#endif  // HAVE_CUDA
             return createfunc(std::make_unique<DataMgrThrustContext>(
                                   ThrustAllocator(&data_mgr, gpuitem.first)),
                               gpuitem.second);
@@ -345,7 +347,6 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
   }
   return {eval_finished, op_eval};
 }
-#endif  // HAVE_CUDA
 
 }  // namespace
 
@@ -407,7 +408,6 @@ const XformOp::EvalResult AggCountOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
@@ -416,10 +416,6 @@ const XformOp::EvalResult AggCountOp::_evaluate(
                                 evaluatorName,
                                 mappedBuffers,
                                 false);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /*********************** VALID evaluation ***********************/
@@ -435,7 +431,6 @@ const XformOp::EvalResult AggValidOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
@@ -444,10 +439,6 @@ const XformOp::EvalResult AggValidOp::_evaluate(
                                 evaluatorName,
                                 mappedBuffers,
                                 false);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /*********************** MISSING evaluation ***********************/
@@ -463,7 +454,6 @@ const XformOp::EvalResult AggMissingOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
@@ -472,10 +462,6 @@ const XformOp::EvalResult AggMissingOp::_evaluate(
                                 evaluatorName,
                                 mappedBuffers,
                                 false);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /*********************** MIN evaluation ***********************/
@@ -483,7 +469,6 @@ const XformOp::EvalResult AggMinOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
@@ -492,10 +477,6 @@ const XformOp::EvalResult AggMinOp::_evaluate(
                                 evaluatorName,
                                 mappedBuffers,
                                 true);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /*********************** MAX evaluation ***********************/
@@ -503,7 +484,6 @@ const XformOp::EvalResult AggMaxOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
@@ -512,10 +492,6 @@ const XformOp::EvalResult AggMaxOp::_evaluate(
                                 evaluatorName,
                                 mappedBuffers,
                                 true);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /*********************** SUM evaluation ***********************/
@@ -523,7 +499,6 @@ const XformOp::EvalResult AggSumOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
@@ -532,10 +507,6 @@ const XformOp::EvalResult AggSumOp::_evaluate(
                                 evaluatorName,
                                 mappedBuffers,
                                 false);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /*********************** AVG evaluation ***********************/
@@ -628,7 +599,6 @@ const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   auto avgitr =
       dependencyResults.find(depoutputs.at(XformOp::serializeOpType(OpType::AVG)));
   CHECK(avgitr != dependencyResults.end());
@@ -642,10 +612,6 @@ const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
                                 mappedBuffers,
                                 false,
                                 avgitr->second);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /****************** VARIANCE/VARIANCEP evaluation ******************/
@@ -839,7 +805,6 @@ const XformOp::EvalResult AggDistinctOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
@@ -848,10 +813,6 @@ const XformOp::EvalResult AggDistinctOp::_evaluate(
                                 evaluatorName,
                                 mappedBuffers,
                                 false);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /********************* COUNTDISTINCT evaluation *********************/
@@ -912,7 +873,6 @@ const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   return evaluateThrustOperator(this,
                                 _prntXform.lock(),
                                 _inputs,
@@ -922,10 +882,6 @@ const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
                                 mappedBuffers,
                                 false,
                                 props_);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 void AggDistinctHistogramOp::serializePropsFromJSONObj(std::stringstream& ss,
@@ -976,7 +932,6 @@ const XformOp::EvalResult AggTopBottomKOp::_evaluate(
     const std::string& evaluatorName,
     InteropBufferMgr* mappedBuffers,
     const EvaluatedDepOpMap& dependencyResults) {
-#ifdef HAVE_CUDA
   auto distinct_hist_itr = dependencyResults.find(
       depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM)));
   CHECK(distinct_hist_itr != dependencyResults.end());
@@ -995,10 +950,6 @@ const XformOp::EvalResult AggTopBottomKOp::_evaluate(
                                               distinct_hist_itr->second,
                                               asc_,
                                               k_);
-#else
-  CHECK(false) << "Not implemented yet";
-#endif  // HAVE_CUDA
-  return {true, nullptr};
 }
 
 /*********************** Operator Dependency Info ***********************/

@@ -129,19 +129,14 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   const bool disallow_in_situ_only_if_final_ED_is_aggregate =
       render_query_type == RenderQuerySpecialtyType::POLYS;
 
-#ifndef HAVE_CUDA
-  // in-situ possible only for points
-  if (render_query_type != RenderQuerySpecialtyType::NONE) {
-    force_non_in_situ_render = true;
-  }
-
-  // no CUDA at all
-  render_info_.disableCudaBuffers();
-#endif
-
   render_info_.reset(query_opts,
                      force_non_in_situ_render,
                      disallow_in_situ_only_if_final_ED_is_aggregate);
+
+#ifndef HAVE_CUDA
+  // no CUDA at all
+  render_info_.disableCudaBuffers();
+#endif
 
   // TODO(croot): if we parse and execute, we're duplicating the
   // parse_to_ra(...) right now. This could be averted by moving query_ra
@@ -412,7 +407,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     render_info_.setInSituDataIfUnset(true);
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
-#ifdef HAVE_CUDA
         RenderResultProcessor::renderGeoInSitu(
             *executor_,
             render_manager_,
@@ -424,13 +418,9 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             data_loc,
             render_info_,
             referenced_tables.phys_tables[0].table_name);
-#else
-        throw std::runtime_error("In-Situ Poly Rendering not supported!");
-#endif
         break;
       }
       case RenderQuerySpecialtyType::LINES: {
-#ifdef HAVE_CUDA
         RenderResultProcessor::renderGeoInSitu(
             *executor_,
             render_manager_,
@@ -442,9 +432,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             data_loc,
             render_info_,
             referenced_tables.phys_tables[0].table_name);
-#else
-        throw std::runtime_error("In-Situ Line Rendering not supported!");
-#endif
         break;
       }
       case RenderQuerySpecialtyType::NONE: {

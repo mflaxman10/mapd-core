@@ -66,8 +66,6 @@ class PolyMgr : boost::noncopyable {
   GlobalRenderContext& global_context_;
   RenderCmdQueue& command_queue_;
   CudaMgr_Namespace::CudaMgr* cuda_mgr_;
-
-  void setCudaContext(const size_t gpu_index) const;
 };
 
 }  // namespace QueryRenderer

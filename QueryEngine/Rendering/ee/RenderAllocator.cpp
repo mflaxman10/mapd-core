@@ -118,41 +118,36 @@ RenderAllocatorMap::RenderAllocatorMap(
   CHECK(render_manager_);
 
 #ifdef HAVE_RENDERING
-#ifdef HAVE_CUDA
-  int numDevices = static_cast<int>(render_manager_->getNumGpus());
-  for (int i = 0; i < numDevices; ++i) {
-    auto cudaHandle = render_manager_->getCudaHandle(i);
-    render_allocator_map_.emplace_back(cudaHandle.handle,
-                                       cudaHandle.num_bytes,
+  auto num_devices = static_cast<int>(render_manager_->getNumGpus());
+  for (int i = 0; i < num_devices; ++i) {
+    auto qob_descriptor = render_manager_->getQueryOutputBufferDescriptor(i);
+    render_allocator_map_.emplace_back(qob_descriptor.handle,
+                                       qob_descriptor.num_bytes,
                                        i,
                                        block_size_x,
                                        grid_size_x,
+    // TODO(croot): the HAVE_CUDA directive should instead be determined from the interop
+    // handle returned above
+#ifdef HAVE_CUDA
                                        RAExecutionPolicy::Device);
+#else
+                                       RAExecutionPolicy::Host);
+#endif
   }
-#else   // !HAVE_CUDA
-  size_t render_mem_sz = render_manager_->getRenderMemorySizeInBytes();
-  if (render_mem_sz) {
-    host_render_buffer_.reset(static_cast<int8_t*>(checked_malloc(render_mem_sz)));
-  }
-  render_allocator_map_.emplace_back(
-      host_render_buffer_.get(), render_mem_sz, 0, 0, 0, RAExecutionPolicy::Host);
-#endif  // HAVE_CUDA
 #endif  // HAVE_RENDERING
 }
 
 RenderAllocatorMap::~RenderAllocatorMap() {
 #ifdef HAVE_RENDERING
-#ifdef HAVE_CUDA
   // the render_manager could've been destroyed via a clear_gpu of some kind, so verify
   // we're not in that state before proceeding to unmap the cuda handles.
   const auto num_gpus = render_manager_->getNumGpus();
   if (num_gpus > 0 && render_allocator_map_.size() > 0) {
     CHECK_EQ(num_gpus, render_allocator_map_.size());
     for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
-      render_manager_->setCudaHandleUsedBytes(i, 0, nullptr);
+      render_manager_->releaseQueryOutputBufferDescriptor(i, 0, nullptr);
     }
   }
-#endif  // HAVE_CUDA
 #endif  // HAVE_RENDERING
 }
 
@@ -180,8 +175,9 @@ void RenderAllocatorMap::bufferData(int8_t* data,
                data,
                num_data_bytes);
 #else   // !HAVE_CUDA
-  render_manager_->bufferVboData(
-      data, num_data_bytes, render_allocator->getCurrentChunkOffset(), device_id);
+  std::memcpy(render_allocator->getBasePtr() + render_allocator->getCurrentChunkOffset(),
+              data,
+              num_data_bytes);
 #endif  // HAVE_CUDA
 #endif  // HAVE_RENDERING
 }
@@ -203,14 +199,13 @@ void RenderAllocatorMap::setDataLayout(
 void RenderAllocatorMap::prepForRendering(
     const std::shared_ptr<::QueryRenderer::QueryDataLayout>& query_data_layout) {
 #ifdef HAVE_RENDERING
-#ifdef HAVE_CUDA
   // NOTE: the query_data_layout argument is deprecated
   // TODO(croot): remove the query_data_layout when deprecation is complete
   for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
-    render_manager_->setCudaHandleUsedBytes(
+    render_manager_->releaseQueryOutputBufferDescriptor(
         i, render_allocator_map_[i].getAllocatedSize(), query_data_layout);
   }
-#endif  // HAVE_CUDA
+
   // NOTE: We need to do this clear so the data layout is maintained in the query output
   // buffers. If this clear isn't performed, the RenderAllocatorMap destructor would
   // eventually be called which sets the used bytes of the query output buffers to 0 which

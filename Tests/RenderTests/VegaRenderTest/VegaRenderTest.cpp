@@ -186,7 +186,7 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
   size_t getUsedBytes() const final { return numPts * sizeof(SimplePointRow); }
 
   void preExecuteGpu(const int gpuIdx, const size_t usedBytes) final {
-    cudaHandle = renderMgr_.getCudaHandle(gpuIdx);
+    cudaHandle = renderMgr_.getQueryOutputBufferDescriptor(gpuIdx);
     if (usedBytes > cudaHandle.num_bytes) {
       throw std::runtime_error(
           "Attempting to generate " + std::to_string(usedBytes) +
@@ -220,7 +220,7 @@ struct SimplePointRowRuntimeDetails : public CudaRuntimeDetails {
   void cleanupExecuteGpu(const int gpuIdx,
                          const bool gpuUsed,
                          const size_t usedBytes) final {
-    renderMgr_.setCudaHandleUsedBytes(
+    renderMgr_.releaseQueryOutputBufferDescriptor(
         gpuIdx, (gpuUsed ? usedBytes : 0), queryDataLayoutPtr);
   }
 

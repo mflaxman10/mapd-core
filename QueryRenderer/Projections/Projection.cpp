@@ -86,7 +86,6 @@ void MercatorProjection::applyProjectionTransformToData(
     Data_Namespace::DataMgr& data_mgr,
     const GlobalRenderContext& global_ctx,
     const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const {
-#ifdef HAVE_CUDA
   if (!data->hasData() || !coord_prop_info.size()) {
     // early out
     // TODO(croot): what about if a user puts in a uniform for x/y?
@@ -170,7 +169,11 @@ void MercatorProjection::applyProjectionTransformToData(
                                                   const auto& data_layout,
                                                   const auto& x_attr_name,
                                                   const auto& y_attr_name) {
+#ifdef HAVE_CUDA
+      CHECK(cuda_mgr_ptr);
       cuda_mgr_ptr->setContext(gpu_item.first);
+#endif  // HAVE_CUDA
+
       DataMgrThrustContext thrust_context(ThrustAllocator(&data_mgr, gpu_item.first));
 
       // making a copy of the interop buffer info here in order to do in-place
@@ -213,9 +216,6 @@ void MercatorProjection::applyProjectionTransformToData(
       }
     }
   }
-#else
-  CHECK(false);
-#endif  // HAVE_CUDA
 }
 
 ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
@@ -225,7 +225,6 @@ ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
 }
 
 void MercatorProjection::setUniformAttributes(gfx::Material& active_material) {
-#ifdef HAVE_CUDA
   auto x_min_bounds = MercatorTransformationPolicy::transformX(x_bounds_[0]);
   auto x_max_bounds = MercatorTransformationPolicy::transformX(x_bounds_[1]);
   double x_scale = 1.0 / (x_max_bounds - x_min_bounds);
@@ -236,12 +235,6 @@ void MercatorProjection::setUniformAttributes(gfx::Material& active_material) {
 
   gfx::Math::Matrix2d<double> view_proj_matrix(
       {x_scale, 0, 0, y_scale, -1.0 * x_min_bounds, -1.0 * y_min_bounds});
-#else
-  // TODO(adb): If we don't have CUDA available, the projection will throw an error during
-  // the transform step. Therefore, we can just set an empty matrix uniform when building
-  // up the shaders.
-  gfx::Math::Matrix2d<double> view_proj_matrix({0, 0, 0, 0, 0, 0});
-#endif  // HAVE_CUDA
   active_material.setUniformAttribute("uProjectionViewProjMatrix",
                                       view_proj_matrix.getDataArrayRef());
 }

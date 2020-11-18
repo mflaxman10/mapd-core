@@ -2,8 +2,9 @@
 
 #include <numeric>
 
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustLines.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustPolygons.h"
 #include "Geospatial/Transforms.h"
-#include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/Execute.h"
 #include "QueryRenderer/Cache/LineMgr.h"
@@ -14,9 +15,9 @@
 #include "Shared/scope.h"
 #include "Shared/thread_count.h"
 #include "Utils/ChunkAccessorTable.h"
+
 #ifdef HAVE_CUDA
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustLines.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustPolygons.h"
+#include "GfxInterop/Utils/CudaErrorCheck.h"
 #endif  // HAVE_CUDA
 
 namespace QueryRenderer {
@@ -1137,7 +1138,6 @@ void QueryOutputBufferDataVisitor::operator()<float>(const float& scalar) {
   curr_data_ptr += sizeof(double);
 }
 
-#ifdef HAVE_CUDA
 /**
  * @brief Maintains the per-gpu state of polygonal data used to build render buffers.
  * Maintains the per-gpu state of the data used to build polygon render buffers.
@@ -1762,7 +1762,6 @@ class PolyResultBufferInfo {
   std::vector<uint8_t> all_data;  // byte vector containing all data, includes ssbo
                                   // data, coords bytes, bounds bytes, and rings bytes
 };                                // namespace
-#endif                            // HAVE_CUDA
 
 /**
  * @brief Runs a multi-threaded operation over a container. All the elements of the
@@ -1843,7 +1842,6 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
                                    RenderInfo& render_info,
                                    const std::vector<TargetMetaInfo>& result_targets,
                                    const int polygeo_idx) {
-#ifdef HAVE_CUDA
   CHECK_GE(polygeo_idx, 0);
   CHECK_LE(static_cast<size_t>(polygeo_idx), result_targets.size());
 
@@ -2006,12 +2004,21 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
     rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValuePtr);
   }
 
+#ifdef HAVE_CUDA
+  auto cuda_mgr = render_manager.getCudaMgr();
+  CHECK(cuda_mgr);
   // get the CUDA contexts and num gpus. This will be used later in building the buffers
-  auto& cuda_device_contexts = render_manager.getCudaMgr()->getDeviceContexts();
+  auto& cuda_device_contexts = cuda_mgr->getDeviceContexts();
 
   // get num gpus to use. If geo data is already on a device, then forcing number of gpus
   // to 1 as the result set only supports single-device pairing.
   const auto num_gpus = is_geo_data_on_device ? 1 : cuda_device_contexts.size();
+#else
+  // no cuda means all queries run on cpu currently, so is_geo_on_device should always be
+  // false
+  CHECK(!is_geo_data_on_device);
+  const auto num_gpus = render_manager.getNumGpus();
+#endif  // HAVE_CUDA
 
   // a gpu idx -> poly data map
   std::unordered_map<int, PolyResultBufferInfo> gpu_idx_to_poly_data_map;
@@ -2153,9 +2160,11 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   multithread_container(gpu_idx_to_poly_data_map.begin(),
                         gpu_idx_to_poly_data_map.end(),
                         [&](decltype(gpu_idx_to_poly_data_map)::value_type* item) {
+#ifdef HAVE_CUDA
                           CHECK_RENDER_CUDA_ERRORS(
                               cuCtxSetCurrent(cuda_device_contexts[item->second.gpu_idx]),
                               item->second.gpu_idx);
+#endif  // HAVE_CUDA
                           item->second.runThrustStage1(
                               DataMgrThrustContext(ThrustAllocator(
                                   render_manager.getDataMgr(), item->second.gpu_idx)),
@@ -2180,9 +2189,11 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   multithread_container(gpu_idx_to_poly_data_map.begin(),
                         gpu_idx_to_poly_data_map.end(),
                         [&](decltype(gpu_idx_to_poly_data_map)::value_type* item) {
+#ifdef HAVE_CUDA
                           CHECK_RENDER_CUDA_ERRORS(
                               cuCtxSetCurrent(cuda_device_contexts[item->second.gpu_idx]),
                               item->second.gpu_idx);
+#endif  // HAVE_CUDA
                           item->second.runThrustStage2(
                               per_row_data_buffer_col_idxs,
                               per_row_data_ssbo_offsets,
@@ -2194,9 +2205,6 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   render_info.setInSituDataIfUnset(false);
   render_info.setQueryVboLayout(vertLayout);
   render_info.setQuerySsboLayout(data_query_result.render_data_layout);
-#else
-  throw std::runtime_error("CUDA is currently required for non-insitu polygon rendering");
-#endif  // HAVE_CUDA
 }
 }  // namespace
 
@@ -2248,7 +2256,6 @@ void RenderResultProcessor::renderPolygonsNonInSitu(
   LOG(INFO) << "renderPolygons: end";
 }
 
-#ifdef HAVE_CUDA
 void RenderResultProcessor::renderGeoInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
@@ -2500,11 +2507,15 @@ void RenderResultProcessor::renderGeoInSitu(
   // vertex data layout
   auto vertLayout = buildLinePolyVboLayout();
 
-  // get the CUDA contexts
   auto data_mgr = render_manager.getDataMgr();
   CHECK(data_mgr);
+#ifdef HAVE_CUDA
+  // get the CUDA contexts
   auto& cudaDeviceContexts = data_mgr->getCudaMgr()->getDeviceContexts();
   int numGpus = (int)cudaDeviceContexts.size();
+#else
+  int numGpus = render_manager.getNumGpus();
+#endif  // HAVE_CUDA
 
   //
   // per GPU from here on?
@@ -2571,8 +2582,10 @@ void RenderResultProcessor::renderGeoInSitu(
       continue;
     }
 
+#ifdef HAVE_CUDA
     // set the context for this GPU
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaDeviceContexts[gpuId]), gpuId);
+#endif  // HAVE_CUDA
     DataMgrThrustContext thrust_context(ThrustAllocator(data_mgr, gpuId));
 
     // now completely diverge based on render type
@@ -2801,7 +2814,6 @@ void RenderResultProcessor::renderGeoInSitu(
   LOG(INFO) << "renderGeo: end";
 #endif
 }
-#endif  // HAVE_CUDA
 
 void RenderResultProcessor::renderPointsNonInSitu(
     const Executor& executor,

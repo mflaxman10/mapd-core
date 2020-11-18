@@ -42,7 +42,6 @@ struct RenderResultProcessor {
                                    const JSONLocation* data_loc,
                                    RenderInfo& render_info);
 
-#if HAVE_CUDA
   enum class InSituGeoRenderType { kPOLYGONS, kLINES };
 
   static void renderGeoInSitu(const Executor& executor,
@@ -55,7 +54,6 @@ struct RenderResultProcessor {
                               const JSONLocation* data_loc,
                               RenderInfo& render_info,
                               const std::string& line_table_name);
-#endif
 
   static std::vector<int32_t> getStringIds(const Executor& executor,
                                            const std::string& col_name,

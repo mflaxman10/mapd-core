@@ -202,8 +202,8 @@ void QueryRenderManager::validateRenderTargetSize() {
   }
 }
 
-gfx::InteropMappedBufferDescriptor QueryRenderManager::getCudaHandle(size_t gpu_index) {
-#ifdef HAVE_CUDA
+gfx::InteropMappedBufferDescriptor QueryRenderManager::getQueryOutputBufferDescriptor(
+    size_t gpu_index) {
   auto& gpu_data = global_context_->getGpuDataFromIndex(gpu_index);
 
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
@@ -221,16 +221,12 @@ gfx::InteropMappedBufferDescriptor QueryRenderManager::getCudaHandle(size_t gpu_
   }
 
   return rtn;
-#else
-  CHECK(false) << "Cuda is not activated. Cannot get cuda handle.";
-  return gfx::InteropMappedBufferDescriptor();
-#endif  // HAVE_CUDA
 }
 
-void QueryRenderManager::setCudaHandleUsedBytes(size_t gpu_index,
-                                                size_t num_used_bytes,
-                                                const QueryDataLayoutShPtr& vert_layout) {
-#ifdef HAVE_CUDA
+void QueryRenderManager::releaseQueryOutputBufferDescriptor(
+    size_t gpu_index,
+    size_t num_used_bytes,
+    const QueryDataLayoutShPtr& vert_layout) {
   auto& gpu_data = global_context_->getGpuDataFromIndex(gpu_index);
   // TODO(croot): Is the lock necessary here? Or should we lock on a per-gpu basis?
   std::lock_guard<std::mutex> render_lock(buffer_mutex_);
@@ -249,9 +245,6 @@ void QueryRenderManager::setCudaHandleUsedBytes(size_t gpu_index,
       }
     });
   }
-#else
-  CHECK(false) << "Cuda is not activated. Cannot set cuda handle bytes.";
-#endif  // HAVE_CUDA
 }
 
 void QueryRenderManager::bufferVboData(int8_t* data,
@@ -288,17 +281,7 @@ void QueryRenderManager::setRenderBufferDataLayout(
   // TODO(scb): ContextGuard?
   auto query_result_buffer = gpu_data.getQueryResultBuffer();
   if (query_result_buffer) {
-#ifdef HAVE_CUDA
     query_result_buffer->setQueryDataLayout(vert_layout, num_used_bytes, offset_bytes);
-#else   // !HAVE_CUDA
-    command_queue_->submit([&] {
-      GfxDriver::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(),
-                                                       false);
-      query_result_buffer->updateMappedBytesUsedPostQuery(num_used_bytes);
-
-      query_result_buffer->setQueryDataLayout(vert_layout, num_used_bytes, offset_bytes);
-    });
-#endif  // HAVE_CUDA
   }
 }
 

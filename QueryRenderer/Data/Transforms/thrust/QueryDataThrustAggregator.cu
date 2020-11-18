@@ -1,5 +1,8 @@
 #include "QueryDataThrustAggregator.h"
 
+#ifdef HAVE_CUDA
+#include <cuda.h>
+#endif  // HAVE_CUDA
 #include <thrust/binary_search.h>
 #include <thrust/extrema.h>
 #include <thrust/gather.h>

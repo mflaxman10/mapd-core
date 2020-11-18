@@ -32,10 +32,14 @@ void LayoutBuffer::updateSubDataWithLayout(const void* data,
                                            const uint64_t num_bytes,
                                            const uint64_t offset_bytes,
                                            const BufferLayoutShPtr& layout) {
-  CHECK(layout.get());
-  getLayoutManager().validateBufferLayout(num_bytes, offset_bytes, layout);
+  auto& layout_mgr = getLayoutManager();
+  layout_mgr.validateBufferLayout(num_bytes, offset_bytes, layout);
   BufferWrapper::updateSubData(data, num_bytes, offset_bytes);
-  getLayoutManager().updateBufferLayouts(layout, num_bytes, offset_bytes);
+  if (layout) {
+    layout_mgr.updateBufferLayouts(layout, num_bytes, offset_bytes);
+  } else {
+    CHECK_EQ(layout_mgr.getNumBufferLayouts(), size_t(0));
+  }
 }
 
 }  // namespace gfx

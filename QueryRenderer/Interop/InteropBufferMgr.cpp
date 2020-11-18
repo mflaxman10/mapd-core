@@ -22,11 +22,8 @@ QueryDataType LayoutAttrInfo::getTypeFromLayoutAttr(const LayoutAttrInfo& attr_i
 InteropBufferMgr::InteropBufferMgr(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                    const GlobalRenderContext& global_context)
     : cuda_mgr_(cuda_mgr), global_context_(global_context) {
-#ifndef HAVE_CUDA
-  RUNTIME_EX_ASSERT(false, "Vega Transforms currently not supported without CUDA.");
-#endif  // !HAVE_CUDA
-  CHECK(cuda_mgr_);
 #ifdef HAVE_CUDA
+  CHECK(cuda_mgr_);
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&curr_cuda_ctx_), 0);
 #endif  // HAVE_CUDA
 }
@@ -36,12 +33,15 @@ InteropBufferMgr::~InteropBufferMgr() {
   ScopeGuard atexit = [this] {
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(curr_cuda_ctx_), 0);
   };
-  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-
   auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+#endif  // HAVE_CUDA
+
+  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& [gpu_idx, layout_descriptor_map] : mapped_buffers_) {
     bool device_active = false;
+#ifdef HAVE_CUDA
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_idx]), gpu_idx);
+#endif
     for (auto& [buffer_layout, interop_descriptor] : layout_descriptor_map) {
       if (buffer_layout && interop_descriptor.handle) {
         if (!device_active) {
@@ -54,7 +54,6 @@ InteropBufferMgr::~InteropBufferMgr() {
       }
     }
   }
-#endif  // HAVE_CUDA
 }
 
 InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttrs(
@@ -87,12 +86,15 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
               }
             }
 
-#ifdef HAVE_CUDA
-            auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
             const auto start_gpu_id = global_context_.getStartGpuId();
             auto gpu_idx = gpu_id - start_gpu_id;
+
+#ifdef HAVE_CUDA
+            auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
             auto cuda_ctx = cuda_ctx_vector[gpu_idx];
             CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx), gpu_id);
+#endif  // HAVE_CUDA
+
             auto& layout_to_interop_handle_map =
                 mapped_buffers_.try_emplace(gpu_idx, LayoutInteropHandleMap())
                     .first->second;
@@ -132,10 +134,6 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
                 InteropBufferAttrSetModifier(
                     gpu_idx, layout_handle_map_itr->second, layout_buffer, invalid_key));
           }
-#else
-            CHECK(false) << "Vega operator buffer evaluation requires CUDA";
-          }
-#endif  // HAVE_CUDA
         }
       });
   return buffer_inputs;

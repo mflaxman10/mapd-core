@@ -11,9 +11,6 @@
 #include "../../Utils/RapidJSONUtils.h"
 #include "Enums.h"
 #include "Types.h"
-#ifdef HAVE_CUDA
-#include <thrust/device_ptr.h>
-#endif  // HAVE_CUDA
 
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 

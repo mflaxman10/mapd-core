@@ -67,12 +67,12 @@ class QueryRenderManager {
   GpuId getStartGpuId() const;
 
   //
-  // Cuda interop
+  // QueryEngine interop
   //
-  gfx::InteropMappedBufferDescriptor getCudaHandle(size_t gpu_index);
-  void setCudaHandleUsedBytes(size_t gpu_index,
-                              size_t num_used_bytes,
-                              const QueryDataLayoutShPtr& vert_layout);
+  gfx::InteropMappedBufferDescriptor getQueryOutputBufferDescriptor(size_t gpu_index);
+  void releaseQueryOutputBufferDescriptor(size_t gpu_index,
+                                          size_t num_used_bytes,
+                                          const QueryDataLayoutShPtr& vert_layout);
 
   //
   // Cuda-disabled Rendering

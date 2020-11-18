@@ -4,16 +4,11 @@
 #include "FormulaXformOp.h"
 #include "Utils.h"
 
+#include <boost/algorithm/string/join.hpp>
+
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
-
-#ifdef HAVE_CUDA
-#include "GfxInterop/Utils/CudaErrorCheck.h"
-#endif  // HAVE_CUDA
-
-#include <QueryEngine/Execute.h>
-#include <boost/algorithm/string/join.hpp>
 
 namespace QueryRenderer {
 

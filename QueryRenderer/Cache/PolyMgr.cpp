@@ -104,6 +104,14 @@ void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffe
   }
 }
 
+inline void internal_set_cuda_context(CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                                      const size_t gpu_index) {
+#ifdef HAVE_CUDA
+  CHECK(cuda_mgr);
+  cuda_mgr->setContext(gpu_index);
+#endif  // HAVE_CUDA
+}
+
 }  // namespace
 
 PolyMgr::PolyMgr(GlobalRenderContext& global_context,
@@ -112,13 +120,6 @@ PolyMgr::PolyMgr(GlobalRenderContext& global_context,
     : global_context_(global_context)
     , command_queue_(command_queue)
     , cuda_mgr_(cuda_mgr) {}
-
-void PolyMgr::setCudaContext(const size_t gpu_index) const {
-#ifdef HAVE_CUDA
-  CHECK(cuda_mgr_);
-  cuda_mgr_->setContext(gpu_index);
-#endif  // HAVE_CUDA
-}
 
 //
 // in-situ polys
@@ -133,7 +134,7 @@ PolyBufferPtrs PolyMgr::createPolyTableInSituBuffers(
   command_queue_.submit([&] {
     std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
     auto& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
-    cuda_mgr_->setContext(gpu_index);
+    internal_set_cuda_context(cuda_mgr_, gpu_index);
     gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     rtn = create_the_poly_table_buffers(poly_table_name, init_table_data, gpu_data);
   });
@@ -144,11 +145,10 @@ PolyInteropBufferHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
     const PolyBufferPtrs& buffers,
     const size_t gpu_index) {
   PolyInteropBufferHandles rtn;
-#ifdef HAVE_CUDA
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
-    cuda_mgr_->setContext(gpu_index);
+    internal_set_cuda_context(cuda_mgr_, gpu_index);
     gfx::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     if (buffers.verts) {
@@ -168,7 +168,6 @@ PolyInteropBufferHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
           buffers.bounds_draw_struct->getHandleForInteropUse();
     }
   });
-#endif
   return rtn;
 }
 
@@ -191,7 +190,7 @@ void PolyMgr::releasePolyTableInSituBuffersForRendering(
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
-    cuda_mgr_->setContext(gpu_index);
+    internal_set_cuda_context(cuda_mgr_, gpu_index);
     gfx::DeviceContext::ContextGuard ctx_guard(
         &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     set_the_poly_table_buffer_ready_for_render(buffers, vert_layout, ssbo_layout);

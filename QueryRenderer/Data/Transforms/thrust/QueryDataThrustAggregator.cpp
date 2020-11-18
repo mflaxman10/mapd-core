@@ -6,6 +6,10 @@
 #include "CudaMgr/CudaMgr.h"
 #include "DataMgr/DataMgr.h"
 
+#ifdef HAVE_CUDA
+#include "GfxInterop/Utils/CudaErrorCheck.h"
+#endif  // HAVE_CUDA
+
 namespace QueryRenderer {
 
 namespace {
@@ -862,7 +866,6 @@ OpEvaluatorShPtr AggQuantileEvaluator::create(
         distinctresult[1]->getType() == QueryDataType::INT)
       << distinctresult[1]->getType();
 
-#ifdef HAVE_CUDA
   const size_t min_size_for_thrust =
       50000;  // 50K seems like a good middleground # to determine when to
               // use thrust. On my machine, thrust started winning with about 200K
@@ -876,11 +879,13 @@ OpEvaluatorShPtr AggQuantileEvaluator::create(
     // the merged histogram results up front, so no merging is necessary. That means,
     // when we get to this point, all the data required should be available.
 
+#ifdef HAVE_CUDA
     auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
     // TODO(croot): have a better metric for which gpu to use here
     // Use the one with less gpu memory?
     // Defaulting to the first for now.
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
+#endif  // HAVE_CUDA
     evalop->setExecutionContext(
         std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0)));
     evalop->runOpFromHistogramResults(distinctresult);
@@ -888,10 +893,6 @@ OpEvaluatorShPtr AggQuantileEvaluator::create(
     evalop->results_ =
         buildQuantileResultFromDistinctHistogramResults(distinctresult, props);
   }
-#else
-  evalop->results_ =
-      buildQuantileResultFromDistinctHistogramResults(distinctresult, props);
-#endif
   return evalop;
 }
 

@@ -38,7 +38,7 @@ class VulkanCommandBuffer : boost::noncopyable {
   State getState() const { return state_; }
 
   VkCommandBuffer getHandle() const { return vk_command_buffer_; }
-  const VulkanCommandPool* getOwningPool() const { return owning_pool_; }
+  VulkanCommandPool* getOwningPool() const { return owning_pool_; }
 
  private:
   VulkanDeviceContext& device_ctx_;

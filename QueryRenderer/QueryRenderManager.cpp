@@ -139,11 +139,7 @@ void QueryRenderManager::addRenderSessionInternal(
   // Lazy init of GlobalRenderContext
   global_context_->init(gfx_context_->getPrimaryDriver());
   auto ctx = std::make_unique<QueryRendererContext>(
-      render_session.get(),
-      *global_context_,
-      gfx_context_->getPrimaryDriver().getType() == gfx::DriverType::kOpenGL ? do_hit_test
-                                                                             : false,
-      do_depth_test);
+      render_session.get(), *global_context_, do_hit_test, do_depth_test);
   render_session_mgr_->addRenderSession(render_session, std::move(ctx));
 }
 

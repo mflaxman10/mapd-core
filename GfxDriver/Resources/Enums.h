@@ -76,7 +76,12 @@ enum class ImageLayout {
  * Buffer access controls
  **/
 
-enum class BufferAccessType : uint8_t { kHostVisible, kDeviceLocal, kExternalApi };
+enum class BufferAccessType : uint8_t {
+  kHostVisible,
+  kHostVisibleCached,
+  kDeviceLocal,
+  kExternalApi
+};
 
 enum class BufferAccessFreq : uint8_t { kStatic, kDynamic };
 

@@ -106,6 +106,8 @@ std::string to_string(const BufferAccessType value) {
   switch (value) {
     case BufferAccessType::kHostVisible:
       return "Host Visible";
+    case BufferAccessType::kHostVisibleCached:
+      return "Host Visible (Cached)";
     case BufferAccessType::kDeviceLocal:
       return "Device Local";
     case BufferAccessType::kExternalApi:

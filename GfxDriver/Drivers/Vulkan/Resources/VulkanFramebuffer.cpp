@@ -1,6 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -89,6 +90,12 @@ void VulkanFramebuffer::readPixels(const Attachment attachment,
   uint64_t pixel_data_size = width * height * pixelFormatDataSize(pixel_format);
   auto& staging = vk_device_.getStagingContext();
   auto* texture = attachment_mgr_.getAttachmentTexture(attachment);
+
+  CHECK_EQ(start_x, 0U);
+  CHECK_EQ(start_y, 0U);
+  CHECK_EQ(width, texture->getWidth());
+  CHECK_EQ(height, texture->getHeight());
+
   staging.getPixels(*static_cast<VulkanTexture2d*>(texture),
                     width,
                     height,
@@ -112,7 +119,60 @@ void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
                                           const uint32_t dst_width,
                                           const uint32_t dst_height,
                                           const SamplerFilterMode filter) {
-  // TODO: Use VkCmdBlitImage
+  CHECK(AttachmentManager::isColorAttachment(src_attachment));
+  CHECK(AttachmentManager::isColorAttachment(dst_attachment));
+
+  auto* src_texture = attachment_mgr_.getAttachmentTexture(src_attachment);
+  auto* dst_texture = dst_fbo.getAttachmentManager().getAttachmentTexture(dst_attachment);
+  CHECK(src_texture) << "Invalid src texture";
+  CHECK(src_texture) << "Invalid dst texture";
+
+  auto src_pixel_format = src_texture->getPixelFormat();
+  auto dst_pixel_format = dst_texture->getPixelFormat();
+  CHECK_EQ(src_pixel_format, dst_pixel_format) << "Mismatched pixel formats";
+
+  CHECK_EQ(src_x, 0U);
+  CHECK_EQ(src_y, 0U);
+  CHECK_EQ(dst_x, 0U);
+  CHECK_EQ(dst_y, 0U);
+  CHECK_EQ(src_width, dst_width);
+  CHECK_EQ(src_height, dst_height);
+
+  CHECK_EQ(dst_texture->getNumSamples(), 1U);
+
+  CHECK_EQ(filter, SamplerFilterMode::kNearest);
+
+  auto& staging = vk_device_.getStagingContext();
+  staging.copyOrResolvePixels(*static_cast<VulkanTexture2d*>(src_texture),
+                              *static_cast<VulkanTexture2d*>(dst_texture),
+                              src_width,
+                              src_height,
+                              src_pixel_format);
+}
+
+void VulkanFramebuffer::copyToPixelBuffer(PixelBuffer2d& dst_pbo,
+                                          const Attachment attachment,
+                                          const uint32_t start_x,
+                                          const uint32_t start_y,
+                                          const uint32_t width,
+                                          const uint32_t height,
+                                          const uint64_t offset_bytes,
+                                          const PixelFormat pixel_format) {
+  const uint64_t buffer_num_bytes = dst_pbo.getNumBytes();
+  const uint64_t image_num_bytes = width * height * pixelFormatDataSize(pixel_format);
+
+  CHECK_EQ(start_x, 0U);
+  CHECK_EQ(start_y, 0U);
+  CHECK_EQ(offset_bytes, 0ULL);
+  CHECK_EQ(buffer_num_bytes, image_num_bytes);
+
+  CHECK(AttachmentManager::isColorAttachment(attachment));
+  auto* texture = attachment_mgr_.getAttachmentTexture(attachment);
+
+  // start the asynchronous image-to-buffer copy
+  auto& staging = vk_device_.getStagingContext();
+  staging.copyTextureToPixelBufferStart(
+      *static_cast<VulkanTexture2d*>(texture), dst_pbo, width, height);
 }
 
 }  // namespace gfx

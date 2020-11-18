@@ -11,6 +11,7 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
 #include "GfxDriver/Resources/Buffer.h"
+#include "Shared/scope.h"
 
 using namespace gl;
 
@@ -331,17 +332,15 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
                     "Error trying to blit framebuffers: " + getGLErrorStr(err));
 }
 
-void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
-                                                 const uint32_t start_x,
-                                                 const uint32_t start_y,
-                                                 const uint32_t width,
-                                                 const uint32_t height,
-                                                 const uint64_t offset_bytes,
-                                                 const PixelFormat pixel_format) {
-  // TODO(croot): should we worry about which context here? Or is always defaulting to
-  // the parent context ok? If it isn't, we either need to pass the context as a default
-  // argument, or supply an api to the context directly, which will then call this
-  // function which would be private.
+void GLFramebuffer::copyToPixelBuffer(PixelBuffer2d& dst_pbo,
+                                      const Attachment attachment,
+                                      const uint32_t start_x,
+                                      const uint32_t start_y,
+                                      const uint32_t width,
+                                      const uint32_t height,
+                                      const uint64_t offset_bytes,
+                                      const PixelFormat pixel_format) {
+  auto& gl_context = getOpenGLContextNonConst(this);
 
   RUNTIME_EX_ASSERT(attachment_mgr_.hasAttachment(attachment),
                     "Error trying to read pixels from fbo attachment " +
@@ -350,21 +349,30 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
 
   validateUsability(__FILE__, __LINE__);
 
-  auto pbo = getOpenGLContext(this).getBoundWritePixelBuffer();
+  bool fbo_bind{false};
+  GLint curr_read_buffer{0}, curr_read_fbo{0};
 
-  RUNTIME_EX_ASSERT(pbo != nullptr,
-                    "No bound write pixel buffer. Cannot copy pixels to pixel buffer.");
-
-  GLint curr_read_buffer, curr_read_fbo;
+  ScopeGuard const unbind = [&] {
+    gl_context.bindWritePixelBuffer(nullptr);
+    if (curr_read_buffer != static_cast<GLint>(attachment)) {
+      CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
+    }
+    if (fbo_bind) {
+      CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
+    }
+  };
 
   CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
-  bool fbo_bind = (curr_read_fbo != static_cast<GLint>(fbo_));
+  fbo_bind = (curr_read_fbo != static_cast<GLint>(fbo_));
   if (fbo_bind) {
     CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo_));
   }
 
   CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
   CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(attachment)));
+
+  auto& gl_pbo = static_cast<GL::GLPixelBuffer2d&>(dst_pbo);
+  gl_context.bindWritePixelBuffer(&gl_pbo);
 
   const auto& gl_pixel_format = pixelFormatToGLEnum(pixel_format);
   CHECK_GL_ERROR(glReadPixels(start_x,
@@ -374,14 +382,6 @@ void GLFramebuffer::copyPixelsToBoundPixelBuffer(const Attachment attachment,
                               gl_pixel_format.pixel_format,
                               gl_pixel_format.pixel_type,
                               BUFFER_OFFSET(offset_bytes)));
-
-  if (curr_read_buffer != static_cast<GLint>(attachment)) {
-    CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
-  }
-
-  if (fbo_bind) {
-    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
-  }
 }
 
 void GLFramebuffer::resize(uint32_t width, uint32_t height) {

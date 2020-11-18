@@ -679,21 +679,15 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
   // If so, see glClearBufferData()/glClearBufferSubData()
   CHECK(my_width > 0 && my_height > 0);
 
-  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
-  gl_context->bindWritePixelBuffer(pbo->getPixelBuffer2d());
-
-  ScopeGuard const unbind = [&] { gl_context->bindWritePixelBuffer(nullptr); };
-
-  auto gl_fbo = static_cast<gfx::GL::GLFramebuffer*>(fbo_.get());
-  gl_fbo->copyPixelsToBoundPixelBuffer(
-      (least_significant_bits ? Framebuffer::Attachment::kColor1
-                              : Framebuffer::Attachment::kColor2),
-      0,
-      0,
-      pbo_width,
-      pbo_height,
-      0,
-      PixelFormat::kR32UI);
+  fbo_->copyToPixelBuffer(pbo->getPixelBuffer2d(),
+                          (least_significant_bits ? Framebuffer::Attachment::kColor1
+                                                  : Framebuffer::Attachment::kColor2),
+                          0,
+                          0,
+                          pbo_width,
+                          pbo_height,
+                          0,
+                          PixelFormat::kR32UI);
 }
 
 void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
@@ -722,17 +716,14 @@ void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo
   // If so, see glClearBufferData()/glClearBufferSubData()
   CHECK(my_width > 0 && my_height > 0);
 
-  auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
-  gl_context->bindWritePixelBuffer(pbo->getPixelBuffer2d());
-  auto gl_fbo = static_cast<gfx::GL::GLFramebuffer*>(fbo_.get());
-  gl_fbo->copyPixelsToBoundPixelBuffer(Framebuffer::Attachment::kColor3,
-                                       0,
-                                       0,
-                                       pbo_width,
-                                       pbo_height,
-                                       0,
-                                       PixelFormat::kR32I);
-  gl_context->bindWritePixelBuffer(nullptr);
+  fbo_->copyToPixelBuffer(pbo->getPixelBuffer2d(),
+                          Framebuffer::Attachment::kColor3,
+                          0,
+                          0,
+                          pbo_width,
+                          pbo_height,
+                          0,
+                          PixelFormat::kR32I);
 }
 
 gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(

@@ -148,5 +148,9 @@ void GLBaseBuffer::updateSubData(const void* data,
       gl::glNamedBufferSubData(resource_handle_, byte_offset, num_bytes, data));
 }
 
+void GLBaseBuffer::getData(void* data, const uint64_t num_bytes) {
+  CHECK(false) << "Should not be called for GL buffers!";
+}
+
 }  // namespace GL
 }  // namespace gfx

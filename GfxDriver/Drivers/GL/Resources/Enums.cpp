@@ -47,6 +47,8 @@ GLbitfield buildBufferStorageMask(BufferAccessType accessType,
           break;
       }
     } break;
+    case BufferAccessType::kHostVisibleCached:
+      CHECK(false) << "Host Visible Cached buffers not supported on GL";
   }
 
   return flags;

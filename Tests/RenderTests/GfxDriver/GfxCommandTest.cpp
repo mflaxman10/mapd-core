@@ -60,6 +60,15 @@ class FramebufferMock : public Framebuffer {
                          const uint32_t dst_height,
                          const SamplerFilterMode filter) override {}
 
+  void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
+                         const Attachment attachment,
+                         const uint32_t start_x,
+                         const uint32_t start_y,
+                         const uint32_t width,
+                         const uint32_t height,
+                         const uint64_t offset_bytes,
+                         const PixelFormat pixel_format) override {}
+
   void resize(const uint32_t width, const uint32_t height) override {}
 
   void activateEnabledAttachmentsForDrawing() override {}

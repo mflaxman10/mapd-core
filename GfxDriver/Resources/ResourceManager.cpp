@@ -13,8 +13,6 @@
 #include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 
-#include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
-
 #define DEBUG_LOG_RESOURCE_ADD_REMOVE 0
 #define STORE_STACK_TRACE 0
 
@@ -118,49 +116,6 @@ resource_ptr<HostVisibleBufferWrapper> ResourceManager::convertToHostVisibleBuff
   // catch.
   CHECK_EQ(source_buffer->getAccessType(), BufferAccessType::kHostVisible);
   return convertToHostVisibleBufferImpl(std::move(source_buffer));
-}
-
-resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
-    std::string_view resource_tracking_string,
-    uint32_t width,
-    uint32_t height,
-    PixelFormat pixel_format) {
-  BufferCreateInfo create_info{
-      BufferType::kPixelBuffer,
-      0,
-      BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit,
-      BufferAccessType::kHostVisible,
-      BufferAccessFreq::kDynamic};
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
-      createBaseBuffer(resource_tracking_string, create_info),
-      width,
-      height,
-      pixel_format,
-      nullptr);
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
-}
-
-resource_ptr<BufferWrapper> ResourceManager::createPixelBuffer(
-    std::string_view resource_tracking_string,
-    uint32_t width,
-    uint32_t height,
-    PixelFormat pixel_format,
-    void* pixel_data) {
-  BufferCreateInfo create_info{
-      BufferType::kPixelBuffer,
-      0,
-      BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit,
-      BufferAccessType::kHostVisible,
-      BufferAccessFreq::kDynamic};
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
-      createBaseBuffer(resource_tracking_string, create_info),
-      width,
-      height,
-      pixel_format,
-      pixel_data);
-  CHECK(buffer_wrapper);
-  return buffer_wrapper;
 }
 
 void ResourceManager::destroyTexture2d(resource_ptr<Texture2d> tex) {
@@ -343,7 +298,7 @@ void ResourceManager::removeResource(Resource* resource, ResourceType resourceTy
   CHECK(resources_[rsrc_id].get() == resource)
       << "Resource ID (" << rsrc_id << ") is not the right resource";
   // null the UqPtr which will call the resource object destructor
-  // which will release any GL resources
+  // which will release any graphics API resources
   resources_[rsrc_id] = nullptr;
   // the UqPtr stays in the list as null, which marks it as reusable
   // add the relinquished Resource ID to the free list

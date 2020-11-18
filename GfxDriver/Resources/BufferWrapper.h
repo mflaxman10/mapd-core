@@ -28,6 +28,8 @@ class BufferWrapper {
   void validateUsability(const char* filename, int lineno);
   bool isUsable() const;
 
+  void getData(void* data, const uint64_t num_bytes) const;
+
   virtual void create(const void* data, uint64_t num_bytes);
   virtual void makeEmpty();
   virtual void cleanupResource();

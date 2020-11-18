@@ -27,13 +27,13 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 
 #if usePerVertId == 1
 #if numid >= 1
-in uint64_t id;
+in int64_t id;
 #endif
 #if numid >= 2
-in uint64_t id1;
+in int64_t id1;
 #endif
 #if numid >= 3
-in uint64_t id2;
+in int64_t id2;
 #endif
 #endif
 
@@ -274,15 +274,15 @@ void main() {
 #endif
 #else
 #if numid >= 1
-  gId = id + 1;
+  gId = uint64_t(id + 1);
 #endif
 #if numid >= 2
   int total_bitshift = id_offsets[0];
-  gId = ((id1 + 1) << total_bitshift) | gId;
+  gId = (uint64_t(id1 + 1) << total_bitshift) | gId;
 #endif
 #if numid >= 3
   total_bitshift += id_offsets[1];
-  gId = ((id2 + 1) << total_bitshift) | gId;
+  gId = (uint64_t(id2 + 1) << total_bitshift) | gId;
 #endif
 #endif
 

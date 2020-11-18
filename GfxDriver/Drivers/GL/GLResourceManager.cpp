@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
+#include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "GfxDriver/Drivers/GL/Resources/GLRenderPass.h"
 
 #define DEBUG_BOUND_DESTRUCTIONS 0
@@ -143,6 +144,41 @@ resource_ptr<GLVertexArray> GLResourceManager::createInstancingVertexArray(
                                          instanced_ibo));
   return make_resource_ptr<GLVertexArray>(
       addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<BufferWrapper> GLResourceManager::createPixelBuffer(
+    std::string_view resource_tracking_string,
+    uint32_t width,
+    uint32_t height,
+    PixelFormat pixel_format) {
+  auto buffer = createBaseBuffer(resource_tracking_string,
+                                 {BufferType::kPixelBuffer,
+                                  0,
+                                  BufferUsageBits::kTransferDestBit,
+                                  BufferAccessType::kHostVisible,
+                                  BufferAccessFreq::kDynamic});
+  auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
+      std::move(buffer), width, height, pixel_format, nullptr);
+  CHECK(buffer_wrapper);
+  return buffer_wrapper;
+}
+
+resource_ptr<BufferWrapper> GLResourceManager::createPixelBuffer(
+    std::string_view resource_tracking_string,
+    uint32_t width,
+    uint32_t height,
+    PixelFormat pixel_format,
+    void* pixel_data) {
+  auto buffer = createBaseBuffer(resource_tracking_string,
+                                 {BufferType::kPixelBuffer,
+                                  0,
+                                  BufferUsageBits::kTransferDestBit,
+                                  BufferAccessType::kHostVisible,
+                                  BufferAccessFreq::kDynamic});
+  auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
+      std::move(buffer), width, height, pixel_format, pixel_data);
+  CHECK(buffer_wrapper);
+  return buffer_wrapper;
 }
 
 void GLResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) {

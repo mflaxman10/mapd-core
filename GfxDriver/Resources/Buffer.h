@@ -20,7 +20,8 @@ class Buffer : public Resource {
   BufferAccessType getAccessType() const { return state_.access_type; }
   BufferAccessFreq getAccessFreq() const { return state_.access_freq; }
   inline bool isMappable() const {
-    return state_.access_type == BufferAccessType::kHostVisible;
+    return state_.access_type == BufferAccessType::kHostVisible ||
+           state_.access_type == BufferAccessType::kHostVisibleCached;
   }
 
   uint64_t getNumBytes() const { return state_.size; }
@@ -31,6 +32,8 @@ class Buffer : public Resource {
   virtual void updateSubData(const void* data,
                              uint64_t num_bytes,
                              uint64_t byte_offset) = 0;
+
+  virtual void getData(void* data, const uint64_t num_bytes) = 0;
 
   virtual void markDirty() {}
 

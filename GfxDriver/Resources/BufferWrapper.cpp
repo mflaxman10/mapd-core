@@ -93,4 +93,9 @@ void BufferWrapper::updateSubData(const void* data,
   buffer_->updateSubData(data, num_bytes, byte_offset);
 }
 
+void BufferWrapper::getData(void* data, const uint64_t num_bytes) const {
+  CHECK(buffer_);
+  buffer_->getData(data, num_bytes);
+}
+
 }  // namespace gfx

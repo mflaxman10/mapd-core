@@ -21,6 +21,8 @@ class VulkanBaseBuffer : public Buffer {
   // Dynamic buffers only
   void updateSubData(const void* data, uint64_t num_bytes, uint64_t byte_offset) override;
 
+  void getData(void* data, const uint64_t num_bytes) final;
+
  protected:
   void cleanupResourceBase() override;
   void makeEmpty() override;

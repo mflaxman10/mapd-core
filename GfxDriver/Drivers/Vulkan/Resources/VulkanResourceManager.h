@@ -65,6 +65,17 @@ class VulkanResourceManager : public ResourceManager {
   resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
                                         const BufferCreateInfo& create_info) final;
 
+  resource_ptr<BufferWrapper> createPixelBuffer(std::string_view resource_tracking_string,
+                                                uint32_t width,
+                                                uint32_t height,
+                                                PixelFormat pixel_format) final;
+
+  resource_ptr<BufferWrapper> createPixelBuffer(std::string_view resource_tracking_string,
+                                                uint32_t width,
+                                                uint32_t height,
+                                                PixelFormat pixel_format,
+                                                void* pixel_data) final;
+
   resource_ptr<Pipeline> createPipeline(
       std::string_view resource_tracking_string,
       const PipelineDescriptor* pipeline_descriptor,

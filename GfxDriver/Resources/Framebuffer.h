@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "GfxDriver/Resources/Enums.h"
+#include "GfxDriver/Resources/PixelBuffer2d.h"
 #include "GfxDriver/Resources/Resource.h"
 #include "GfxDriver/Types.h"
 
@@ -76,6 +77,15 @@ class Framebuffer : public Resource {
                                  const uint32_t dst_width,
                                  const uint32_t dst_height,
                                  const SamplerFilterMode filter) = 0;
+
+  virtual void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
+                                 const Attachment attachment,
+                                 const uint32_t start_x,
+                                 const uint32_t start_y,
+                                 const uint32_t width,
+                                 const uint32_t height,
+                                 const uint64_t offset_bytes,
+                                 const PixelFormat pixel_format) = 0;
 
   virtual void resize(const uint32_t width, const uint32_t height) = 0;
 

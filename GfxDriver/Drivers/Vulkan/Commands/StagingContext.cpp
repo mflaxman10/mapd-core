@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
@@ -10,21 +11,40 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "Shared/scope.h"
 
+// use graphics queue for everything until we have inter-queue synchronization
+// @TODO (scb/se) implement inter-queue synchronization
+#define USE_TRANSFER_QUEUE_IF_AVAILABLE 0
+
 namespace gfx {
 
 StagingContext::StagingContext(VulkanDeviceContext& device_context)
     : device_context_{device_context} {
-  command_pool_ = std::make_unique<VulkanCommandPool>(device_context_);
-  // TODO: Make transfer queue presence robust in DeviceContext and use it
-  // NOTE: using transfer queue will already work on discreet GPUs (which have a transfer
-  // queue), but igpu only has the graphics queue
-  command_pool_->createPool(
+  graphics_command_pool_ = std::make_unique<VulkanCommandPool>(device_context_);
+  graphics_command_pool_->createPool(
       (uint32_t)device_context_.getPhysicalDevice().getQueueFamilyIndices().graphics);
+  graphics_queue_ = &device_context.getGraphicsQueue();
+
+  transfer_command_pool_ = std::make_unique<VulkanCommandPool>(device_context_);
+#if USE_TRANSFER_QUEUE_IF_AVAILABLE
+  transfer_queue_ = device_context.getTransferQueue();
+#else
+  transfer_queue_ = nullptr;
+#endif
+  if (transfer_queue_) {
+    transfer_command_pool_->createPool(
+        (uint32_t)device_context_.getPhysicalDevice().getQueueFamilyIndices().transfer);
+  } else {
+    transfer_command_pool_->createPool(
+        (uint32_t)device_context_.getPhysicalDevice().getQueueFamilyIndices().graphics);
+    transfer_queue_ = graphics_queue_;
+  }
 }
 
 StagingContext::~StagingContext() {
-  command_pool_->destroyPool();
-  command_pool_ = nullptr;
+  graphics_command_pool_->destroyPool();
+  graphics_command_pool_ = nullptr;
+  transfer_command_pool_->destroyPool();
+  transfer_command_pool_ = nullptr;
   if (staging_buffer_) {
     device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
   }
@@ -32,27 +52,7 @@ StagingContext::~StagingContext() {
 
 namespace {
 
-void insert_image_memory_barrier(VkCommandBuffer cmd_buffer,
-                                 VkImage image,
-                                 VkAccessFlags src_access_mask,
-                                 VkAccessFlags dst_access_mask,
-                                 VkImageLayout old_image_layout,
-                                 VkImageLayout new_image_layout,
-                                 VkPipelineStageFlags src_stage_mask,
-                                 VkPipelineStageFlags dst_stage_mask,
-                                 VkImageSubresourceRange subresource_range) {
-  VkImageMemoryBarrier barrier = {};
-  barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-  barrier.srcAccessMask = src_access_mask;
-  barrier.dstAccessMask = dst_access_mask;
-  barrier.oldLayout = old_image_layout;
-  barrier.newLayout = new_image_layout;
-  barrier.image = image;
-  barrier.subresourceRange = subresource_range;
-
-  vkCmdPipelineBarrier(
-      cmd_buffer, src_stage_mask, dst_stage_mask, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-}
+constexpr static uint64_t kCommandSequenceTimeout = 1000;
 
 std::tuple<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
     const ImageLayout texture_image_layout) {
@@ -232,7 +232,7 @@ void StagingContext::getPixels(VkImage src_image,
   CHECK_VKRESULT(vkBindImageMemory(vk_device, dest_image, vk_device_memory, 0),
                  "binding image memory");
 
-  auto* cmd_buffer = beginCommandRecording();
+  auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 
   VkImageSubresourceRange subresource_range{
       VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
@@ -246,27 +246,29 @@ void StagingContext::getPixels(VkImage src_image,
   if (in_layout && in_layout != ImageLayout::kTransferSrc) {
     // transition source image from the specified "in" layout to transfer-source
     auto const [in_vk_mask, in_vk_layout] = access_mask_and_image_layout(*in_layout);
-    insert_image_memory_barrier(cmd_buffer->getHandle(),
-                                src_image,
-                                in_vk_mask,
-                                VK_ACCESS_TRANSFER_READ_BIT,
-                                in_vk_layout,
-                                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                                VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                subresource_range);
+    insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                             SubmitQueue::kTransfer,
+                             src_image,
+                             in_vk_mask,
+                             VK_ACCESS_TRANSFER_READ_BIT,
+                             in_vk_layout,
+                             VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             subresource_range);
   }
 
   // Transition destination image to transfer destination layout
-  insert_image_memory_barrier(cmd_buffer->getHandle(),
-                              dest_image,
-                              0,
-                              VK_ACCESS_TRANSFER_WRITE_BIT,
-                              VK_IMAGE_LAYOUT_UNDEFINED,
-                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                              VK_PIPELINE_STAGE_TRANSFER_BIT,
-                              VK_PIPELINE_STAGE_TRANSFER_BIT,
-                              subresource_range);
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kTransfer,
+                           dest_image,
+                           0,
+                           VK_ACCESS_TRANSFER_WRITE_BIT,
+                           VK_IMAGE_LAYOUT_UNDEFINED,
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           subresource_range);
 
   // Copy source image to host mappable destination
   VkImageCopy copy_region{};
@@ -287,32 +289,34 @@ void StagingContext::getPixels(VkImage src_image,
                  &copy_region);
 
   // Transition destination image to general layout, required for mapping
-  insert_image_memory_barrier(cmd_buffer->getHandle(),
-                              dest_image,
-                              VK_ACCESS_TRANSFER_WRITE_BIT,
-                              VK_ACCESS_MEMORY_READ_BIT,
-                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                              VK_IMAGE_LAYOUT_GENERAL,
-                              VK_PIPELINE_STAGE_TRANSFER_BIT,
-                              VK_PIPELINE_STAGE_TRANSFER_BIT,
-                              subresource_range);
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kTransfer,
+                           dest_image,
+                           VK_ACCESS_TRANSFER_WRITE_BIT,
+                           VK_ACCESS_MEMORY_READ_BIT,
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           VK_IMAGE_LAYOUT_GENERAL,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           subresource_range);
 
   if (out_layout && out_layout != ImageLayout::kTransferSrc) {
     // transition source image to the requested "out" layout
     auto const [out_vk_mask, out_vk_layout] = access_mask_and_image_layout(*out_layout);
-    insert_image_memory_barrier(cmd_buffer->getHandle(),
-                                src_image,
-                                VK_ACCESS_TRANSFER_READ_BIT,
-                                out_vk_mask,
-                                VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                                out_vk_layout,
-                                VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                subresource_range);
+    insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                             SubmitQueue::kTransfer,
+                             src_image,
+                             VK_ACCESS_TRANSFER_READ_BIT,
+                             out_vk_mask,
+                             VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                             out_vk_layout,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                             subresource_range);
   }
 
   // Make it so!
-  submitCommandSequence(cmd_buffer, 1000);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
 
   // Get layout of the image (including row pitch)
   VkImageSubresource sub_resource{};
@@ -365,6 +369,186 @@ void StagingContext::getPixels(VkImage src_image,
   // ScopeGuard will free memory and destroy the image
 }
 
+void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,
+                                         const VulkanTexture2d& dst_texture,
+                                         const uint32_t width,
+                                         const uint32_t height,
+                                         const PixelFormat pixel_format) {
+  auto src_image = src_texture.getImage();
+  auto dst_image = dst_texture.getImage();
+
+  static constexpr uint32_t layer_count = 1;
+
+  VkImageSubresourceRange subresource_range{
+      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+
+  auto* cmd_buffer = beginCommandRecording(SubmitQueue::kGraphics);
+
+  // assume that the source texture is "shader-read-only" and should be put back as such
+  // and the destination texture is "undefined" and should be left in "transfer-source"
+  // @TODO(se) OPTIMIZE THIS!
+
+  // transition source image from "shader-read-only" to "transfer-source"
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kGraphics,
+                           src_image,
+                           VK_ACCESS_SHADER_READ_BIT,
+                           VK_ACCESS_TRANSFER_READ_BIT,
+                           VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           subresource_range);
+
+  // Transition destination image from "undefined" to "transfer-destination"
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kGraphics,
+                           dst_image,
+                           0,
+                           VK_ACCESS_TRANSFER_WRITE_BIT,
+                           VK_IMAGE_LAYOUT_UNDEFINED,
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           subresource_range);
+
+  if (src_texture.getNumSamples() != 1) {
+    VkImageResolve resolve_region{};
+    resolve_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    resolve_region.srcSubresource.layerCount = layer_count;
+    resolve_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    resolve_region.dstSubresource.layerCount = layer_count;
+    resolve_region.extent.width = width;
+    resolve_region.extent.height = height;
+    resolve_region.extent.depth = 1;
+
+    vkCmdResolveImage(cmd_buffer->getHandle(),
+                      src_image,
+                      VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                      dst_image,
+                      VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                      1,
+                      &resolve_region);
+  } else {
+    VkImageCopy copy_region{};
+    copy_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    copy_region.srcSubresource.layerCount = layer_count;
+    copy_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    copy_region.dstSubresource.layerCount = layer_count;
+    copy_region.extent.width = width;
+    copy_region.extent.height = height;
+    copy_region.extent.depth = 1;
+
+    vkCmdCopyImage(cmd_buffer->getHandle(),
+                   src_image,
+                   VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                   dst_image,
+                   VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                   1,
+                   &copy_region);
+  }
+
+  // Transition destination image from "transfer-destination" to "attachment" (?)
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kGraphics,
+                           dst_image,
+                           VK_ACCESS_TRANSFER_WRITE_BIT,
+                           VK_ACCESS_COLOR_ATTACHMENT_READ_BIT,
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                           subresource_range);
+
+  // transition source image from "transfer-source" to "shader-read-only"
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kGraphics,
+                           src_image,
+                           VK_ACCESS_TRANSFER_READ_BIT,
+                           VK_ACCESS_SHADER_READ_BIT,
+                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                           subresource_range);
+
+  // Make it so!
+  submitCommandSequence(cmd_buffer, SubmitQueue::kGraphics, kCommandSequenceTimeout);
+}
+
+void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture2d& texture,
+                                                   PixelBuffer2d& pbo,
+                                                   const uint32_t width,
+                                                   const uint32_t height) {
+  auto image = texture.getImage();
+  auto buffer = reinterpret_cast<VkBuffer>(pbo.getResourceHandle());
+
+  static constexpr uint32_t layer_count = 1;
+
+  VkImageSubresourceRange subresource_range{
+      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+
+  auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
+
+  // assume that the source texture is "attachment" and should be put back as such
+  // @TODO(se) OPTIMIZE THIS!
+
+  // transition source image from "attachment" to "transfer-source"
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kTransfer,
+                           image,
+                           VK_ACCESS_COLOR_ATTACHMENT_READ_BIT,
+                           VK_ACCESS_TRANSFER_READ_BIT,
+                           VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           subresource_range);
+
+  VkBufferImageCopy copy_region{};
+  copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  copy_region.imageSubresource.layerCount = layer_count;
+  copy_region.imageExtent.width = width;
+  copy_region.imageExtent.height = height;
+  copy_region.imageExtent.depth = 1;
+
+  vkCmdCopyImageToBuffer(cmd_buffer->getHandle(),
+                         image,
+                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                         buffer,
+                         1,
+                         &copy_region);
+
+  // transition source image from "transfer-source" to "attachment"
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kTransfer,
+                           image,
+                           VK_ACCESS_TRANSFER_READ_BIT,
+                           VK_ACCESS_COLOR_ATTACHMENT_READ_BIT,
+                           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                           subresource_range);
+
+  // submit but do not wait
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer);
+
+  // store the command buffer handle in the PBO
+  auto& vk_pbo = static_cast<VulkanPixelBuffer2d&>(pbo);
+  vk_pbo.setCommandBuffer(cmd_buffer);
+}
+
+void StagingContext::copyTextureToPixelBufferFinish(PixelBuffer2d& pbo) {
+  // get the command buffer handle from the PBO
+  auto& vk_pbo = static_cast<VulkanPixelBuffer2d&>(pbo);
+  auto* cmd_buffer = vk_pbo.releaseCommandBuffer();
+  if (cmd_buffer) {
+    // ensure the command sequence has completed
+    waitForCommandSequence(cmd_buffer, kCommandSequenceTimeout);
+  }
+}
+
 Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
   // TODO(scb): Persistent staging buffers
   // For now we just create and destroy the staging buffer and device memory
@@ -376,7 +560,7 @@ Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
                                                   {BufferType::kUnspecified,
                                                    size,
                                                    BufferUsageBits::kTransferSrcBit,
-                                                   BufferAccessType::kHostVisible,
+                                                   BufferAccessType::kHostVisibleCached,
                                                    BufferAccessFreq::kDynamic});
   return staging_buffer_.get();
 }
@@ -459,21 +643,22 @@ void StagingContext::releaseStagingBuffer(VkImage image,
                                           const uint32_t height,
                                           const uint32_t layer_count,
                                           const std::optional<ImageLayout> out_layout) {
-  auto* cmd_buffer = beginCommandRecording();
+  auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 
   VkImageSubresourceRange subresource_range{
       VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
 
   // transition image from undefined to transfer-destination
-  insert_image_memory_barrier(cmd_buffer->getHandle(),
-                              image,
-                              0,
-                              VK_ACCESS_TRANSFER_WRITE_BIT,
-                              VK_IMAGE_LAYOUT_UNDEFINED,
-                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                              VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                              VK_PIPELINE_STAGE_TRANSFER_BIT,
-                              subresource_range);
+  insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                           SubmitQueue::kTransfer,
+                           image,
+                           0,
+                           VK_ACCESS_TRANSFER_WRITE_BIT,
+                           VK_IMAGE_LAYOUT_UNDEFINED,
+                           VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                           VK_PIPELINE_STAGE_TRANSFER_BIT,
+                           subresource_range);
 
   VkBufferImageCopy copy_region = {};
 
@@ -500,32 +685,58 @@ void StagingContext::releaseStagingBuffer(VkImage image,
   if (out_layout && out_layout != ImageLayout::kTransferDst) {
     // transition image to requested "out" layout
     auto const [out_vk_mask, out_vk_layout] = access_mask_and_image_layout(*out_layout);
-    insert_image_memory_barrier(cmd_buffer->getHandle(),
-                                image,
-                                VK_ACCESS_TRANSFER_WRITE_BIT,
-                                out_vk_mask,
-                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                                out_vk_layout,
-                                VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                subresource_range);
+    insertImageMemoryBarrier(cmd_buffer->getHandle(),
+                             SubmitQueue::kTransfer,
+                             image,
+                             VK_ACCESS_TRANSFER_WRITE_BIT,
+                             out_vk_mask,
+                             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                             out_vk_layout,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                             subresource_range);
   }
 
-  submitCommandSequence(cmd_buffer, 1000);
+  // submit and wait
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
 }
 
-VulkanCommandBuffer* StagingContext::beginCommandRecording() {
-  auto* cmd_buffer = command_pool_->acquireCommandBuffer();
+VulkanCommandBuffer* StagingContext::beginCommandRecording(
+    const SubmitQueue submit_queue) {
+  gfx::VulkanCommandBuffer* cmd_buffer = nullptr;
+  switch (submit_queue) {
+    case SubmitQueue::kGraphics:
+      cmd_buffer = graphics_command_pool_->acquireCommandBuffer();
+      break;
+    case SubmitQueue::kTransfer:
+      cmd_buffer = transfer_command_pool_->acquireCommandBuffer();
+      break;
+  }
   cmd_buffer->beginRecording();
   return cmd_buffer;
 }
 
 void StagingContext::submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
-                                           uint64_t timeout_in_ms) {
-  cmd_buffer->endRecordingAndSubmit(device_context_.getGraphicsQueue());
+                                           const SubmitQueue submit_queue,
+                                           const uint64_t timeout_in_ms) {
+  switch (submit_queue) {
+    case SubmitQueue::kGraphics:
+      cmd_buffer->endRecordingAndSubmit(*graphics_queue_);
+      break;
+    case SubmitQueue::kTransfer:
+      cmd_buffer->endRecordingAndSubmit(*transfer_queue_);
+      break;
+  }
+  if (timeout_in_ms) {
+    waitForCommandSequence(cmd_buffer, timeout_in_ms);
+  }
+}
+
+void StagingContext::waitForCommandSequence(VulkanCommandBuffer* cmd_buffer,
+                                            const uint64_t timeout_in_ms) {
   if (!cmd_buffer->waitForCompletion(timeout_in_ms)) {
     // TODO(scb): is this sufficient? Need a test that hangs (loop in shader?)
-    command_pool_->releaseCommandBuffer(cmd_buffer);
+    cmd_buffer->getOwningPool()->releaseCommandBuffer(cmd_buffer);
     THROW_RUNTIME_EX("Staging context command buffer timeout");
   }
 }
@@ -533,7 +744,7 @@ void StagingContext::submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
 void StagingContext::copyBuffer(VkBuffer src_buffer,
                                 VkBuffer dest_buffer,
                                 VkDeviceSize size) {
-  auto* cmd_buffer = beginCommandRecording();
+  auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 
   VkBufferCopy copy_region = {};
   copy_region.srcOffset = 0;  // optional
@@ -545,7 +756,40 @@ void StagingContext::copyBuffer(VkBuffer src_buffer,
   // TODO(scb): memory barrier or semaphore instead of Fence?
   // TODO(scb): configurable timeout?
 
-  submitCommandSequence(cmd_buffer, 1000);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
+}
+
+void StagingContext::insertImageMemoryBarrier(VkCommandBuffer cmd_buffer,
+                                              SubmitQueue submit_queue,
+                                              VkImage image,
+                                              VkAccessFlags src_access_mask,
+                                              VkAccessFlags dst_access_mask,
+                                              VkImageLayout old_image_layout,
+                                              VkImageLayout new_image_layout,
+                                              VkPipelineStageFlags src_stage_mask,
+                                              VkPipelineStageFlags dst_stage_mask,
+                                              VkImageSubresourceRange subresource_range) {
+  VkImageMemoryBarrier barrier = {};
+  barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  barrier.srcAccessMask = src_access_mask;
+  barrier.dstAccessMask = dst_access_mask;
+  barrier.oldLayout = old_image_layout;
+  barrier.newLayout = new_image_layout;
+  barrier.image = image;
+  barrier.subresourceRange = subresource_range;
+  switch (submit_queue) {
+    case SubmitQueue::kGraphics:
+      barrier.srcQueueFamilyIndex = graphics_queue_->getFamilyIndices();
+      barrier.dstQueueFamilyIndex = graphics_queue_->getFamilyIndices();
+      break;
+    case SubmitQueue::kTransfer:
+      barrier.srcQueueFamilyIndex = transfer_queue_->getFamilyIndices();
+      barrier.dstQueueFamilyIndex = transfer_queue_->getFamilyIndices();
+      break;
+  }
+
+  vkCmdPipelineBarrier(
+      cmd_buffer, src_stage_mask, dst_stage_mask, 0, 0, nullptr, 0, nullptr, 1, &barrier);
 }
 
 }  // namespace gfx

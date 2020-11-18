@@ -121,16 +121,18 @@ class ResourceManager {
   resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBuffer(
       resource_ptr<BufferWrapper>&& source_buffer);
 
-  resource_ptr<BufferWrapper> createPixelBuffer(std::string_view resource_tracking_string,
-                                                uint32_t width,
-                                                uint32_t height,
-                                                PixelFormat pixel_format);
+  virtual resource_ptr<BufferWrapper> createPixelBuffer(
+      std::string_view resource_tracking_string,
+      uint32_t width,
+      uint32_t height,
+      PixelFormat pixel_format) = 0;
 
-  resource_ptr<BufferWrapper> createPixelBuffer(std::string_view resource_tracking_string,
-                                                uint32_t width,
-                                                uint32_t height,
-                                                PixelFormat pixel_format,
-                                                void* pixel_data);
+  virtual resource_ptr<BufferWrapper> createPixelBuffer(
+      std::string_view resource_tracking_string,
+      uint32_t width,
+      uint32_t height,
+      PixelFormat pixel_format,
+      void* pixel_data) = 0;
 
   virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer);
   void destroyBuffer(resource_ptr<BufferWrapper> buffer_wrapper);

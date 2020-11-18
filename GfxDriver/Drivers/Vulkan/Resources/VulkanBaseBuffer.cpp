@@ -41,7 +41,9 @@ VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
       flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
       break;
     case BufferType::kPixelBuffer:
-      CHECK(false) << "PixelBuffers not supported on Vulkan!";
+      CHECK((state.usage & BufferUsageBits::kTransferDestBit) != BufferUsageBits::kNone)
+          << "Vulkan PixelBuffers must also have TransferDest usage";
+      break;
     case BufferType::kUnspecified:
       // noop
       break;
@@ -56,6 +58,7 @@ VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
 bool buffer_access_type_to_enable_export(BufferAccessType access_type) {
   switch (access_type) {
     case BufferAccessType::kHostVisible:
+    case BufferAccessType::kHostVisibleCached:
     case BufferAccessType::kDeviceLocal:
       return false;
     case BufferAccessType::kExternalApi:
@@ -74,6 +77,9 @@ VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_typ
       return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
     case BufferAccessType::kHostVisible:
       return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    case BufferAccessType::kHostVisibleCached:
+      return VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT |
+             VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
   }
   UNREACHABLE();
   return VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
@@ -230,6 +236,21 @@ void VulkanBaseBuffer::updateSubData(const void* data,
   // copy data
   void* buffer_sub_data = (void*)((unsigned char*)buffer_data + byte_offset);
   memcpy(buffer_sub_data, data, num_bytes);
+}
+
+void VulkanBaseBuffer::getData(void* data, const uint64_t num_bytes) {
+  CHECK_EQ(num_bytes, state_.size) << "Buffer size mismatch";
+  CHECK(isMappable()) << "Buffer is not mappable!";
+
+  // unmap on exit
+  ScopeGuard cleanup_mapping = [&] { VulkanHostVisibleBufferWrapper::unmapImpl(*this); };
+
+  // map buffer
+  void* buffer_data = nullptr;
+  VulkanHostVisibleBufferWrapper::mapImpl(*this, &buffer_data);
+
+  // copy data
+  memcpy(data, buffer_data, num_bytes);
 }
 
 }  // namespace gfx

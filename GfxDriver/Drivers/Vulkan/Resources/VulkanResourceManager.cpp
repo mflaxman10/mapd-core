@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
@@ -84,6 +85,41 @@ resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
     const BufferCreateInfo& create_info) {
   auto r = std::make_unique<VulkanBaseBuffer>(device_ctx_, create_info);
   return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<BufferWrapper> VulkanResourceManager::createPixelBuffer(
+    std::string_view resource_tracking_string,
+    uint32_t width,
+    uint32_t height,
+    PixelFormat pixel_format) {
+  auto buffer = createBaseBuffer(resource_tracking_string,
+                                 {BufferType::kPixelBuffer,
+                                  0,
+                                  BufferUsageBits::kTransferDestBit,
+                                  BufferAccessType::kHostVisibleCached,
+                                  BufferAccessFreq::kDynamic});
+  auto buffer_wrapper = make_resource_ptr<BufferWrapper, VulkanPixelBuffer2d>(
+      std::move(buffer), width, height, pixel_format, nullptr);
+  CHECK(buffer_wrapper);
+  return buffer_wrapper;
+}
+
+resource_ptr<BufferWrapper> VulkanResourceManager::createPixelBuffer(
+    std::string_view resource_tracking_string,
+    uint32_t width,
+    uint32_t height,
+    PixelFormat pixel_format,
+    void* pixel_data) {
+  auto buffer = createBaseBuffer(resource_tracking_string,
+                                 {BufferType::kPixelBuffer,
+                                  0,
+                                  BufferUsageBits::kTransferDestBit,
+                                  BufferAccessType::kHostVisibleCached,
+                                  BufferAccessFreq::kDynamic});
+  auto buffer_wrapper = make_resource_ptr<BufferWrapper, VulkanPixelBuffer2d>(
+      std::move(buffer), width, height, pixel_format, pixel_data);
+  CHECK(buffer_wrapper);
+  return buffer_wrapper;
 }
 
 resource_ptr<HostVisibleBufferWrapper>

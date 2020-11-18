@@ -3,6 +3,7 @@
 #include "GfxDriver/Resources/Framebuffer.h"
 
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Resources/PixelBuffer2d.h"
 
 namespace gfx {
 class VulkanFramebuffer : public Framebuffer {
@@ -45,16 +46,14 @@ class VulkanFramebuffer : public Framebuffer {
                          const uint32_t dst_height,
                          const SamplerFilterMode filter) final;
 
-  // TODO: Currently GL only
-  // Can be implemented using a wrapper around StagingContext which is capable
-  // of deferred transfers
-  // void copyPixelsToBoundPixelBuffer(const Attachment attachment,
-  //                                   const uint32_t start_x,
-  //                                   const uint32_t start_y,
-  //                                   const uint32_t width,
-  //                                   const uint32_t height,
-  //                                   const uint64_t offset_bytes,
-  //                                   const PixelFormat pixel_format);
+  void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
+                         const Attachment attachment,
+                         const uint32_t start_x,
+                         const uint32_t start_y,
+                         const uint32_t width,
+                         const uint32_t height,
+                         const uint64_t offset_bytes,
+                         const PixelFormat pixel_format) final;
 
  private:
   VulkanDeviceContext& vk_device_;

@@ -286,15 +286,16 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
     case DeviceVendor::kNvidia: {
       auto [major, minor, patch] = unpack_nvidia_driver_version(driver_version);
       // Just check major number for now
-      if (major < 418) {
+      if (major < 450) {
         LOG(WARNING) << "Incompatible Nvidia driver version. Found " << major << '.'
-                     << +minor << '.' << +patch << " but require at least 418.0.0";
+                     << +minor << '.' << +patch << " but require at least 450.0.0";
         return false;
       }
       break;
     }
     case DeviceVendor::kIntel:
       // TODO: check driver version
+      return false;
       break;
     case DeviceVendor::kAMD:
       LOG(WARNING) << "AMD GPUs have not been tested";

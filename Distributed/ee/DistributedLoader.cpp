@@ -118,6 +118,7 @@ bool DistributedLoader::loadToShard(
                                     : insert_data_.tableId;
   thrift_insert_data.column_ids = insert_data_.columnIds;
   thrift_insert_data.num_rows = row_count;
+  thrift_insert_data.is_default = insert_data_.is_default;
   for (const auto& import_buff : import_buffers) {
     TDataBlockPtr p;
     if (import_buff->getTypeInfo().is_number() || import_buff->getTypeInfo().is_time() ||

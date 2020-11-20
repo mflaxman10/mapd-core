@@ -209,6 +209,7 @@ void convert_to_distributed_insert_data(
   dst_data.table_id = src_data.tableId;
   dst_data.num_rows = src_data.numRows;
   dst_data.column_ids = src_data.columnIds;
+  dst_data.is_default = src_data.is_default;
 
   int num_cols = dst_data.column_ids.size();
 
@@ -252,8 +253,9 @@ void convert_to_distributed_insert_data(
         size = cd->columnType.get_size();
       }
 
+      int64_t data_rows = dst_data.is_default[idx] ? 1 : dst_data.num_rows;
       dst_block.__set_fixed_len_data(std::string(
-          reinterpret_cast<const char*>(src_block.numbersPtr), dst_data.num_rows * size));
+          reinterpret_cast<const char*>(src_block.numbersPtr), data_rows * size));
     }
   }
 }

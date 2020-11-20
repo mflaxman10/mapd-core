@@ -425,6 +425,13 @@ class S3SelectQueryTest : public RecoverCacheQueryTest,
                           public ::testing::WithParamInterface<std::string> {
  protected:
   void SetUp() override {
+    // TODO: Undo skipping when conflict between S3Archive and Arrow S3 file system is
+    // resolved
+    std::string data_wrapper_type = GetParam();
+    if (data_wrapper_type == "parquet") {
+      GTEST_SKIP();
+    }
+
     RecoverCacheQueryTest::SetUp();
     dropServers();
     sql("DROP FOREIGN TABLE IF EXISTS test_foreign_table;");
@@ -439,6 +446,13 @@ class S3SelectQueryTest : public RecoverCacheQueryTest,
   }
 
   void TearDown() override {
+    // TODO: Undo skipping when conflict between S3Archive and Arrow S3 file system is
+    // resolved
+    std::string data_wrapper_type = GetParam();
+    if (data_wrapper_type == "parquet") {
+      GTEST_SKIP();
+    }
+
     sql("DROP FOREIGN TABLE IF EXISTS test_foreign_table;");
     sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER s3_private_server;");
     dropServers();
@@ -638,7 +652,8 @@ TEST_P(S3SelectQueryTest, WrapperOnDisk) {
 
 INSTANTIATE_TEST_SUITE_P(S3SelectQueryTest,
                          S3SelectQueryTest,
-                         ::testing::Values("csv", "parquet"));
+                         ::testing::Values("csv", "parquet"),
+                         [](const auto& param_info) { return param_info.param; });
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 class DataWrapperSelectQueryTest : public SelectQueryTest,

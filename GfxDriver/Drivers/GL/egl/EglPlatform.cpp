@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/GL/egl/EglPlatform.h"
 
+#include <algorithm>
 #include <functional>
 
 #include <glbinding/Binding.h>
@@ -245,6 +246,7 @@ void EglPlatform::destroyEglContext(EglDeviceInfo& info) const {
   }
 }
 
+#define USE_CUDA_ID 1
 void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
   std::vector<EGLDeviceEXT> egl_devices;
   EGLint num_devices;
@@ -254,7 +256,7 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
   extension_funcs_.eglQueryDevicesEXT(num_devices, egl_devices.data(), &num_devices);
 
   bool have_api_versions = false;
-#ifndef HAVE_CUDA
+#if !USE_CUDA_ID
   EGLAttrib gpu_id = 0;  // used in no cuda builds
 #endif
   for (auto egl_device : egl_devices) {
@@ -335,7 +337,7 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
       // capture vendor
       info.device_vendor = get_device_vendor_from_gl_vendor_string();
 
-#ifdef HAVE_CUDA
+#if USE_CUDA_ID
       // Check if the device is cuda enabled. In cases where the the
       // CUDA_VISIBLE_DEVICES environment variable has excluded a GPU:
       // - the EGL_BAD_ATTRIBUTE error state will be set
@@ -358,13 +360,21 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
           checkEGLError("eglQueryDeviceAttribEXT", __FILE__, __LINE__);
         }
       }
-#else   // NO_CUDA
+#else   // USE_CUDA_ID
       device_infos_.push_back(
           {.device = info.device, .uuid = info.uuid, .cuda_handle = gpu_id++});
       device_infos_.back().limits = info.limits;
-#endif  // HAVE_CUDA
+#endif  // USE_CUDA_ID
     }
   }
+#if USE_CUDA_ID
+  // sort by cuda id
+  std::sort(device_infos_.begin(),
+            device_infos_.end(),
+            [](const EglDeviceInfo& a, const EglDeviceInfo& b) {
+              return a.cuda_handle < b.cuda_handle;
+            });
+#endif
 
   LOG(INFO) << "Found " << device_infos_.size() << " valid Egl devices";
   for (auto const& device : device_infos_) {

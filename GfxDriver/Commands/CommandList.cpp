@@ -8,6 +8,7 @@
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Resources/RenderPass.h"
 #include "Logger/Logger.h"
 
 namespace gfx {
@@ -94,6 +95,7 @@ CommandList& CommandList::beginRenderPass(RenderPass& render_pass,
   CHECK_EQ(is_inside_renderpass_, false)
       << "beginRenderPass must not be called while inside a render pass";
   addCommand<CmdBeginRenderPass>(render_pass, framebuffer, clear_to_zero);
+  render_pass.updateImageLayouts(framebuffer);
   is_inside_renderpass_ = true;
   return *this;
 }

@@ -69,7 +69,9 @@ enum class ImageLayout {
   kAttachment,
   kShaderReadOnly,
   kTransferSrc,
-  kTransferDst
+  kTransferDst,
+  kMapRead,
+  kMapWrite
 };
 
 /**

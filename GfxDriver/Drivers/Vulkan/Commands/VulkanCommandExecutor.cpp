@@ -49,13 +49,13 @@ void VulkanCommandExecutor::setRenderArea(uint32_t x,
 
 void VulkanCommandExecutor::beginCommandSequence() {
   CHECK(active_buffer_ == nullptr);
-  active_buffer_ = command_pool_->acquireCommandBuffer();
+  active_buffer_ = command_pool_->acquireCommandBuffer(queue_);
   active_buffer_->beginRecording();
 }
 
 void VulkanCommandExecutor::submitCommandSequence(bool wait_until_complete) {
   CHECK(active_buffer_);
-  active_buffer_->endRecordingAndSubmit(queue_);
+  active_buffer_->endRecordingAndSubmit();
   if (wait_until_complete) {
     // arbitrary timeout of 10 sec for a single command buffer
     if (!active_buffer_->waitForCompletion(10000)) {

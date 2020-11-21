@@ -23,8 +23,6 @@ class StagingContext : boost::noncopyable {
                  const uint32_t width,
                  const uint32_t height,
                  const PixelFormat pixel_format,
-                 const std::optional<ImageLayout> in_layout,
-                 const std::optional<ImageLayout> out_layout,
                  std::byte* pixel_data,
                  const uint64_t pixel_data_size,
                  const bool invert_y);
@@ -33,8 +31,6 @@ class StagingContext : boost::noncopyable {
                  const uint32_t height,
                  const uint32_t depth,
                  const PixelFormat pixel_format,
-                 const std::optional<ImageLayout> in_layout,
-                 const std::optional<ImageLayout> out_layout,
                  std::byte* pixel_data,
                  const uint64_t pixel_data_size,
                  const bool invert_y);
@@ -59,10 +55,8 @@ class StagingContext : boost::noncopyable {
   // the destination buffer/image, which must be device local
   // pass nullptr to skip copy
   void releaseStagingBuffer(Buffer* dest_buffer);
-  void releaseStagingBuffer(Texture2d* dest_texture,
-                            const std::optional<ImageLayout> out_layout);
-  void releaseStagingBuffer(Texture2dArray* dest_texture_array,
-                            const std::optional<ImageLayout> out_layout);
+  void releaseStagingBuffer(Texture2d* dest_texture);
+  void releaseStagingBuffer(Texture2dArray* dest_texture_array);
 
  private:
   VulkanDeviceContext& device_context_;
@@ -89,8 +83,6 @@ class StagingContext : boost::noncopyable {
                  const uint32_t height,
                  const uint32_t layer_count,
                  const PixelFormat pixel_format,
-                 const std::optional<ImageLayout> in_layout,
-                 const std::optional<ImageLayout> out_layout,
                  std::byte* pixel_data,
                  const uint64_t pixel_data_size,
                  const bool invert_y);
@@ -98,19 +90,7 @@ class StagingContext : boost::noncopyable {
   void releaseStagingBuffer(VkImage image,
                             const uint32_t width,
                             const uint32_t height,
-                            const uint32_t layer_count,
-                            const std::optional<ImageLayout> out_layout);
-
-  void insertImageMemoryBarrier(VkCommandBuffer cmd_buffer,
-                                SubmitQueue submit_queue,
-                                VkImage image,
-                                VkAccessFlags src_access_mask,
-                                VkAccessFlags dst_access_mask,
-                                VkImageLayout old_image_layout,
-                                VkImageLayout new_image_layout,
-                                VkPipelineStageFlags src_stage_mask,
-                                VkPipelineStageFlags dst_stage_mask,
-                                VkImageSubresourceRange subresource_range);
+                            const uint32_t layer_count);
 };
 
 }  // namespace gfx

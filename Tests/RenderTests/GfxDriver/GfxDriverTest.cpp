@@ -745,8 +745,7 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
     auto set_pixels = [&](const std::vector<uint8_t>& pixels,
                           const uint32_t set_width,
                           const uint32_t set_height,
-                          const uint32_t full_width,
-                          const ImageLayout out_layout) {
+                          const uint32_t full_width) {
       auto* staging_buffer = static_cast<VulkanBaseBuffer*>(
           staging.acquireStagingBuffer(full_image_size_bytes));
       CHECK(staging_buffer);
@@ -754,7 +753,7 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
       VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
       CHECK(buffer_data);
       ScopeGuard release_staging = [&] {
-        vk_device.getStagingContext().releaseStagingBuffer(texture.get(), out_layout);
+        vk_device.getStagingContext().releaseStagingBuffer(texture.get());
       };
       auto const src_line_bytes = set_width * 4;
       auto const dst_line_bytes = full_width * 4;
@@ -768,8 +767,7 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
     };
 
     // set pixels (undefined to shader-read)
-    EXPECT_NO_THROW(set_pixels(
-        ramp_pixels, kFullWidth, kFullHeight, kFullWidth, ImageLayout::kShaderReadOnly));
+    EXPECT_NO_THROW(set_pixels(ramp_pixels, kFullWidth, kFullHeight, kFullWidth));
 
     // get pixels
     EXPECT_NO_THROW(
@@ -777,8 +775,6 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
                           kFullWidth,
                           kFullHeight,
                           PixelFormat::kRGBA8,
-                          ImageLayout::kShaderReadOnly,
-                          ImageLayout::kShaderReadOnly,
                           reinterpret_cast<std::byte*>(full_get_pixels.data()),
                           full_image_size_bytes,
                           false));
@@ -796,8 +792,6 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
                           kFullWidth,
                           kFullHeight,
                           PixelFormat::kRGBA8,
-                          ImageLayout::kShaderReadOnly,
-                          ImageLayout::kShaderReadOnly,
                           reinterpret_cast<std::byte*>(full_get_pixels.data()),
                           full_image_size_bytes,
                           false));
@@ -807,8 +801,7 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
 #endif
 
     // set pixels with ramp again
-    EXPECT_NO_THROW(set_pixels(
-        ramp_pixels, kFullWidth, kFullHeight, kFullWidth, ImageLayout::kShaderReadOnly));
+    EXPECT_NO_THROW(set_pixels(ramp_pixels, kFullWidth, kFullHeight, kFullWidth));
 
     // get pixels again
     EXPECT_NO_THROW(
@@ -816,8 +809,6 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
                           kFullWidth,
                           kFullHeight,
                           PixelFormat::kRGBA8,
-                          ImageLayout::kShaderReadOnly,
-                          ImageLayout::kShaderReadOnly,
                           reinterpret_cast<std::byte*>(full_get_pixels.data()),
                           full_image_size_bytes,
                           false));
@@ -826,11 +817,8 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
     EXPECT_EQ(ramp_pixels, full_get_pixels);
 
     // set sub-region
-    EXPECT_NO_THROW(set_pixels(region_ramp_pixels,
-                               kRegionWidth,
-                               kRegionHeight,
-                               kFullWidth,
-                               ImageLayout::kShaderReadOnly));
+    EXPECT_NO_THROW(
+        set_pixels(region_ramp_pixels, kRegionWidth, kRegionHeight, kFullWidth));
 
     // get sub-region
     EXPECT_NO_THROW(
@@ -838,8 +826,6 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
                           kRegionWidth,
                           kRegionHeight,
                           PixelFormat::kRGBA8,
-                          ImageLayout::kShaderReadOnly,
-                          ImageLayout::kShaderReadOnly,
                           reinterpret_cast<std::byte*>(region_get_pixels.data()),
                           region_image_size_bytes,
                           false));

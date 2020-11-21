@@ -4,6 +4,8 @@
 #include <set>
 
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
@@ -31,7 +33,10 @@ VulkanRenderPass::VulkanRenderPass(
     ImageLayout initial_layout,
     ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors)
-    : RenderPass(device_ctx), vk_render_pass_{VK_NULL_HANDLE}, num_subpasses_{0} {
+    : RenderPass(device_ctx)
+    , vk_render_pass_{VK_NULL_HANDLE}
+    , final_layout_{final_layout}
+    , num_subpasses_{0} {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(device_ctx);
 
@@ -227,6 +232,22 @@ VulkanRenderPass::VulkanRenderPass(
 
 VulkanRenderPass::~VulkanRenderPass() {
   cleanupResourceBase();
+}
+
+void VulkanRenderPass::updateImageLayouts(Framebuffer& framebuffer) const {
+  auto& image_layout_mgr =
+      static_cast<VulkanResourceManager*>(&getDeviceContext().getResourceManager())
+          ->getImageLayoutManager();
+  auto& attachment_mgr = framebuffer.getAttachmentManager();
+  auto const& layout = attachment_mgr.getLayout();
+  for (auto const& item : layout.attachments) {
+    auto vk_image = static_cast<VulkanTexture2d*>(
+                        attachment_mgr.getAttachmentTexture(item.bind_point))
+                        ->getImage();
+    if (AttachmentManager::isColorAttachment(item.bind_point)) {
+      image_layout_mgr.addOrSetLayout(vk_image, final_layout_);
+    }
+  }
 }
 
 uint32_t VulkanRenderPass::getSubpassColorAttachmentCount(uint32_t subpass_index) const {

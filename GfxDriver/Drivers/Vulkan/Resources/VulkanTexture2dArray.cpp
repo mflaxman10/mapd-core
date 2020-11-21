@@ -3,6 +3,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -91,6 +92,11 @@ void VulkanTexture2dArray::initResource() {
   // bind memory to image
   vkBindImageMemory(vk_device.getHandle(), vk_image_, vk_device_memory_, 0);
 
+  // add to ImageLayoutManager
+  static_cast<VulkanResourceManager*>(&vk_device.getResourceManager())
+      ->getImageLayoutManager()
+      .addOrSetLayout(vk_image_, ImageLayout::kUndefined);
+
   //
   // create image view
   //
@@ -175,6 +181,9 @@ void VulkanTexture2dArray::cleanupResourceBase() {
   }
 
   if (vk_image_ != VK_NULL_HANDLE) {
+    static_cast<VulkanResourceManager*>(&vk_device.getResourceManager())
+        ->getImageLayoutManager()
+        .remove(vk_image_);
     vkDestroyImage(vk_device.getHandle(), vk_image_, nullptr);
     vk_image_ = VK_NULL_HANDLE;
   }
@@ -263,11 +272,8 @@ void VulkanTexture2dArray::setPixels(const uint32_t width,
   VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
   CHECK(buffer_data);
 
-  // @TODO(se/scb) layout assumption/deduction/tracking
-  ImageLayout out_layout{ImageLayout::kShaderReadOnly};
-
   ScopeGuard release_staging = [&] {
-    vk_device.getStagingContext().releaseStagingBuffer(this, out_layout);
+    vk_device.getStagingContext().releaseStagingBuffer(this);
   };
 
   auto const src_line_bytes = width * pixel_size;
@@ -305,10 +311,6 @@ void VulkanTexture2dArray::getPixels(const uint32_t width,
       width * height * depth * pixelFormatDataSize(pixel_format);
   CHECK_EQ(buffer_size, expected_buffer_size);
 
-  // @TODO(se/scb) layout assumption/deduction/tracking
-  ImageLayout in_layout{ImageLayout::kAttachment};
-  ImageLayout out_layout{ImageLayout::kAttachment};
-
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& staging = vk_device.getStagingContext();
   staging.getPixels(*this,
@@ -316,8 +318,6 @@ void VulkanTexture2dArray::getPixels(const uint32_t width,
                     height_,
                     depth_,
                     pixel_format_,
-                    in_layout,
-                    out_layout,
                     static_cast<std::byte*>(pixel_data),
                     buffer_size,
                     false);

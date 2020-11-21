@@ -101,6 +101,7 @@ if(ENABLE_VULKAN)
     Drivers/Vulkan/VulkanDeviceContext.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/Resources/ImageLayoutManager.cpp
     Drivers/Vulkan/Resources/Utils.cpp
     Drivers/Vulkan/Resources/VulkanBaseBuffer.cpp
     Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.cpp

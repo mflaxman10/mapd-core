@@ -97,6 +97,10 @@ std::string to_string(const ImageLayout value) {
       return "TransferSrc";
     case ImageLayout::kTransferDst:
       return "TransferDst";
+    case ImageLayout::kMapRead:
+      return "MapRead";
+    case ImageLayout::kMapWrite:
+      return "MapWrite";
   }
   UNREACHABLE();
   return "";

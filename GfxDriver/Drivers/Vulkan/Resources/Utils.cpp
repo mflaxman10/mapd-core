@@ -175,6 +175,9 @@ VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,
       return VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
     case ImageLayout::kTransferDst:
       return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    case ImageLayout::kMapRead:
+    case ImageLayout::kMapWrite:
+      return VK_IMAGE_LAYOUT_GENERAL;
   }
   UNREACHABLE();
   return VK_IMAGE_LAYOUT_UNDEFINED;

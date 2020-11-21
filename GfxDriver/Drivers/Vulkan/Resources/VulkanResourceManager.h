@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Resources/ResourceManager.h"
 
+#include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 
@@ -15,6 +16,8 @@ class VulkanResourceManager : public ResourceManager {
                                  const ShaderManager& shader_mgr);
   VulkanResourceManager() = delete;
   ~VulkanResourceManager() final = default;
+
+  ImageLayoutManager& getImageLayoutManager() { return image_layout_mgr_; }
 
   resource_ptr<VulkanShaderModule> createShaderModule(
       std::string_view resource_tracking_string,
@@ -103,6 +106,7 @@ class VulkanResourceManager : public ResourceManager {
 
  private:
   const VulkanDeviceContext& vulkan_device_ctx_;
+  ImageLayoutManager image_layout_mgr_;
 
   resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBufferImpl(
       resource_ptr<BufferWrapper> source_buffer) final;

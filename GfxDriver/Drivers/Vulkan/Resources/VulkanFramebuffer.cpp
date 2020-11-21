@@ -93,15 +93,13 @@ void VulkanFramebuffer::readPixels(const Attachment attachment,
 
   CHECK_EQ(start_x, 0U);
   CHECK_EQ(start_y, 0U);
-  CHECK_EQ(width, texture->getWidth());
-  CHECK_EQ(height, texture->getHeight());
+  CHECK_LE(width, texture->getWidth());
+  CHECK_LE(height, texture->getHeight());
 
   staging.getPixels(*static_cast<VulkanTexture2d*>(texture),
                     width,
                     height,
                     pixel_format,
-                    ImageLayout::kAttachment,
-                    ImageLayout::kAttachment,
                     static_cast<std::byte*>(data),
                     pixel_data_size,
                     false);

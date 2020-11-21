@@ -16,6 +16,8 @@ class VulkanRenderPass : public RenderPass {
                             const std::vector<SubpassDescriptor>& subpass_descriptors);
   ~VulkanRenderPass() override;
 
+  void updateImageLayouts(Framebuffer& framebuffer) const final;
+
   const std::vector<VkClearValue>& getClearValues() const { return vk_clear_values_; }
 
   uint32_t getNumSubpasses() const override { return num_subpasses_; }
@@ -29,6 +31,7 @@ class VulkanRenderPass : public RenderPass {
 
  private:
   VkRenderPass vk_render_pass_;
+  ImageLayout final_layout_;
   uint32_t num_subpasses_;
   std::vector<uint32_t> subpass_color_attachment_counts_;
   std::vector<std::vector<bool>> subpass_color_attachments_blendable_;

@@ -21,6 +21,8 @@ class RenderPass : public Resource {
   virtual ~RenderPass() = default;
 
   virtual uint32_t getNumSubpasses() const = 0;
+
+  virtual void updateImageLayouts(Framebuffer& framebuffer) const {}
 };
 
 }  // namespace gfx

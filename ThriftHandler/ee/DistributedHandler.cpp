@@ -9,6 +9,7 @@
 #include "gen-cpp/CalciteServer.h"
 #include "gen-cpp/serialized_result_set_types.h"
 
+#include "Catalog/DdlCommandExecutor.h"
 #include "QueryEngine/PendingExecutionClosure.h"
 #include "QueryEngine/ThriftSerializers.h"
 
@@ -21,26 +22,111 @@ static std::atomic_flag execute_spin_lock_ = ATOMIC_FLAG_INIT;
 namespace {
 
 #ifdef MAPD_EDITION_EE
-TQueryResult aggregate_execution_times(const std::vector<TQueryResult>& all_results) {
+TQueryResult aggregate_execution_times(
+    const std::map<size_t, TQueryResult>& all_results) {
+  TQueryResult aggregated_result;
+  aggregated_result.execution_time_ms = 0;
+  aggregated_result.total_time_ms = 0;
+
   for (const auto& result : all_results) {
-    CHECK(result.row_set.rows.empty() && result.row_set.columns.empty());
+    CHECK(result.second.row_set.rows.empty() && result.second.row_set.columns.empty());
+    aggregated_result.execution_time_ms =
+        std::max(aggregated_result.execution_time_ms, result.second.execution_time_ms);
+    aggregated_result.total_time_ms =
+        std::max(aggregated_result.total_time_ms, result.second.total_time_ms);
   }
-  const auto max_execution_time_it =
-      std::max_element(all_results.begin(),
-                       all_results.end(),
-                       [](const TQueryResult& lhs, const TQueryResult& rhs) {
-                         return lhs.execution_time_ms < rhs.execution_time_ms;
-                       });
-  const auto max_total_time_it =
-      std::max_element(all_results.begin(),
-                       all_results.end(),
-                       [](const TQueryResult& lhs, const TQueryResult& rhs) {
-                         return lhs.total_time_ms < rhs.total_time_ms;
-                       });
-  TQueryResult agggregated_result;
-  agggregated_result.execution_time_ms = max_execution_time_it->execution_time_ms;
-  agggregated_result.total_time_ms = max_total_time_it->total_time_ms;
-  return agggregated_result;
+  return aggregated_result;
+}
+
+TQueryResult aggregate_result_union(const std::map<size_t, TQueryResult>& all_results) {
+  CHECK(!all_results.empty());
+  const auto& first_leaf_row_desc = all_results.begin()->second.row_set.row_desc;
+  const auto column_count = first_leaf_row_desc.size();
+  CHECK_GT(column_count, static_cast<size_t>(0));
+
+  TQueryResult aggregated_result;
+  aggregated_result.execution_time_ms = 0;
+  aggregated_result.total_time_ms = 0;
+
+  auto& aggregated_row_desc = aggregated_result.row_set.row_desc;
+  TColumnType column_type;
+  column_type.col_name = "leaf_index";
+  column_type.col_type.type = TDatumType::type::BIGINT;
+  aggregated_row_desc.emplace_back(column_type);
+  aggregated_row_desc.insert(
+      aggregated_row_desc.end(), first_leaf_row_desc.begin(), first_leaf_row_desc.end());
+
+  // All code paths that call this function are expected to use columnar result layout.
+  // Support for row result layout can be added if needed.
+  aggregated_result.row_set.is_columnar = true;
+  aggregated_result.row_set.columns.resize(column_count + 1);  // +1 for leaf index column
+
+  for (const auto& result : all_results) {
+    const auto& [leaf_index, query_result] = result;
+    CHECK(query_result.row_set.is_columnar);
+    CHECK_EQ(column_count, query_result.row_set.row_desc.size());
+    CHECK(first_leaf_row_desc == query_result.row_set.row_desc);
+    CHECK_EQ(column_count, query_result.row_set.columns.size());
+
+    auto entries_count = query_result.row_set.columns[0].nulls.size();
+    auto& leaf_index_col = aggregated_result.row_set.columns[0];
+    leaf_index_col.data.int_col.insert(
+        leaf_index_col.data.int_col.end(), entries_count, leaf_index);
+    leaf_index_col.nulls.insert(leaf_index_col.nulls.end(), entries_count, false);
+    for (size_t i = 0; i < query_result.row_set.columns.size(); i++) {
+      auto& aggregated_column = aggregated_result.row_set.columns[i + 1];
+      auto& leaf_column = query_result.row_set.columns[i];
+      CHECK_EQ(entries_count, leaf_column.nulls.size());
+
+      // Column data vector should be set for only one data type
+      size_t populated_column_size{0};
+      if (!leaf_column.data.int_col.empty()) {
+        CHECK_EQ(populated_column_size, static_cast<size_t>(0));
+        aggregated_column.data.int_col.insert(aggregated_column.data.int_col.end(),
+                                              leaf_column.data.int_col.begin(),
+                                              leaf_column.data.int_col.end());
+        populated_column_size = leaf_column.data.int_col.size();
+      }
+
+      if (!leaf_column.data.real_col.empty()) {
+        CHECK_EQ(populated_column_size, static_cast<size_t>(0));
+        aggregated_column.data.real_col.insert(aggregated_column.data.real_col.end(),
+                                               leaf_column.data.real_col.begin(),
+                                               leaf_column.data.real_col.end());
+        populated_column_size = leaf_column.data.real_col.size();
+      }
+
+      if (!leaf_column.data.str_col.empty()) {
+        CHECK_EQ(populated_column_size, static_cast<size_t>(0));
+        aggregated_column.data.str_col.insert(aggregated_column.data.str_col.end(),
+                                              leaf_column.data.str_col.begin(),
+                                              leaf_column.data.str_col.end());
+        populated_column_size = leaf_column.data.str_col.size();
+      }
+
+      if (!leaf_column.data.arr_col.empty()) {
+        CHECK_EQ(populated_column_size, static_cast<size_t>(0));
+        aggregated_column.data.arr_col.insert(aggregated_column.data.arr_col.end(),
+                                              leaf_column.data.arr_col.begin(),
+                                              leaf_column.data.arr_col.end());
+        populated_column_size = leaf_column.data.arr_col.size();
+      }
+
+      if (!leaf_column.nulls.empty()) {
+        CHECK_EQ(populated_column_size, leaf_column.nulls.size());
+        aggregated_column.nulls.insert(aggregated_column.nulls.end(),
+                                       leaf_column.nulls.begin(),
+                                       leaf_column.nulls.end());
+      } else {
+        CHECK_EQ(populated_column_size, static_cast<size_t>(0));
+      }
+    }
+    aggregated_result.execution_time_ms =
+        std::max(aggregated_result.execution_time_ms, query_result.execution_time_ms);
+    aggregated_result.total_time_ms =
+        std::max(aggregated_result.total_time_ms, query_result.total_time_ms);
+  }
+  return aggregated_result;
 }
 
 std::vector<TColumnRange> column_ranges_to_thrift(
@@ -270,14 +356,25 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     } else if (pw.isCalciteDdl()) {
       // need to guarantee order here so commands dont get interspersed at leaves
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
-      if (pw.isDistributedDdl()) {
-        leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
-      }
       const auto query_ra =
           mapd_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
-      mapd_handler_->executeDdl(_return, query_ra, session_ptr);
+      auto execution_details =
+          DdlCommandExecutor(query_ra, session_ptr).getDistributedExecutionDetails();
+      std::map<size_t, TQueryResult> results;
+      if (execution_details.execution_location == ExecutionLocation::ALL_NODES ||
+          execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
+        results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
+      }
+      if (execution_details.execution_location == ExecutionLocation::ALL_NODES ||
+          execution_details.execution_location == ExecutionLocation::AGGREGATOR_ONLY) {
+        mapd_handler_->executeDdl(_return, query_ra, session_ptr);
+        results.insert({-1, _return});
+      }
+      if (execution_details.aggregation_type == AggregationType::UNION) {
+        _return = aggregate_result_union(results);
+      }
       return;
     }
 
@@ -605,7 +702,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           })};
       if (LeafAggregator::queryShouldRunOnLeaves(query_str)) {
         auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
-        all_results.push_back(aggregator_future.get());
+        all_results.insert({-1, aggregator_future.get()});
         _return = aggregate_execution_times(all_results);
       } else {
         _return = aggregator_future.get();

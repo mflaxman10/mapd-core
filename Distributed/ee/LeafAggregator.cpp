@@ -1079,27 +1079,27 @@ void LeafAggregator::leafCatalogConsistencyCheck(
   }
 }
 
-std::vector<TQueryResult> LeafAggregator::forwardQueryToLeaves(
+std::map<size_t, TQueryResult> LeafAggregator::forwardQueryToLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_str) {
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
   auto leaf_session_ids = getClientSessionIds(parent_session_info);
-  std::vector<std::future<TQueryResult>> leaf_futures;
+  std::vector<std::future<std::pair<size_t, TQueryResult>>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(
         std::async(std::launch::async, [&leaf_session_ids, &query_str, leaf_idx, this] {
           TQueryResult query_result;
           leaves_[leaf_idx]->sql_execute(
               query_result, leaf_session_ids[leaf_idx], query_str, true, "");
-          return query_result;
+          return std::make_pair(leaf_idx, query_result);
         }));
   }
   for (auto& leaf_future : leaf_futures) {
     leaf_future.wait();
   }
-  std::vector<TQueryResult> results;
+  std::map<size_t, TQueryResult> results;
   for (auto& leaf_future : leaf_futures) {
-    results.push_back(leaf_future.get());
+    results.insert(leaf_future.get());
   }
   return results;
 }

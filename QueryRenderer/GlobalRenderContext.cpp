@@ -65,9 +65,9 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
     return;
   }
 
+#ifdef HAVE_CUDA
   auto const& device_group =
       cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfxDriver.getDeviceGroup();
-
   for (auto const& device_info : device_group) {
     DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
@@ -75,7 +75,6 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
         gfxDriver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
   }
 
-#ifdef HAVE_CUDA
   if (cuda_mgr_ &&
       gfx_context_.getPrimaryDriver().getType() == gfx::DriverType::kOpenGL) {
     unsigned int cuda_device_count;
@@ -103,7 +102,34 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
           << device_context.getGpuUUID();
     }
   }
-#endif
+#else
+  // for non-cuda builds, only single gpu rendering is currently supported due to the
+  // compositor requiring cuda. So, we'll just use the first available gpu.
+  // TODO(croot): extend this to use the start_gpu/num_gpus configuration parameters.
+
+  // NOTE: device_group in this context is a vector copy because we're going to modify it.
+  auto const& global_device_group =
+      cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfxDriver.getDeviceGroup();
+  CHECK_GT(global_device_group.size(), size_t(0));
+  omnisci::DeviceGroup device_group = {global_device_group[0]};
+
+  auto const& primary_device_info = device_group[0];
+  LOG(INFO) << "CUDA-disabled servers are forced to use a single gpu for rendering. "
+               "Using uuid: "
+            << primary_device_info.uuid;
+
+  // scoping so the context guard is cleared after the device context is created
+  {
+    DeviceContext::ContextGuard ctx_guard(nullptr, true);
+    const auto inserted =
+        gpu_data_map_
+            .insert(std::make_unique<RootPerGpuData>(gfxDriver.createDeviceContext(
+                primary_device_info.uuid, primary_device_info.gpu_id)))
+            .second;
+
+    CHECK(inserted) << primary_device_info.uuid;
+  }
+#endif  // HAVE_CUDA
 
   ScopeGuard completeness_check = [this] {
     if (!areCachesAndResourcesComplete()) {

@@ -615,16 +615,23 @@ int main(int argc, char* argv[]) {
   // setup a custom log dir?
   // FLAGS_log_dir = "./LOGS";
 
+  const bool use_vulkan_driver = false;
 #ifdef HAVE_CUDA
   auto tmp_name = boost::filesystem::temp_directory_path();
   tmp_name /= boost::filesystem::unique_path("VegaRenderTest-%%%%");
   std::cerr << "CROOT - tmp data path to appease datamgr: " << tmp_name << std::endl;
-  Data_Namespace::DataMgr dataMgr(tmp_name.string(), SystemParameters(), true, -1);
+  Data_Namespace::DataMgr dataMgr(
+      tmp_name.string(),
+      SystemParameters(),
+      std::make_unique<CudaMgr_Namespace::CudaMgr>(
+          use_vulkan_driver ? 1 : -1, 0),  // cannot use multi-gpus with vulkan (yet)
+      true,
+      -1);
   std::unique_ptr<QueryRenderManager> renderManager(
-      new QueryRenderManager(&dataMgr, 500000, 1500, 4));
+      new QueryRenderManager(&dataMgr, use_vulkan_driver, 500000, 1500, 4));
 #else
   std::unique_ptr<QueryRenderManager> renderManager(
-      new QueryRenderManager(nullptr, 500000, 1500, 4));
+      new QueryRenderManager(nullptr, use_vulkan_driver, 500000, 1500, 4));
 #endif
 
   std::string configJSON;

@@ -100,35 +100,13 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
     , render_oom_retry_threshold_(render_oom_retry_threshold)
     , system_parameters_(system_parameters) {
   CHECK(db_handler_);
-  // TODO(croot): remove the cpu_mode_only_ rendering restriction
-  // when cpu-mode with hardware accelerated rendering
-  // or cpu-mode with software rendering is supported.
-  if (!db_handler_->cpu_mode_only_) {
-    render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
-        db_handler_->data_mgr_.get(),
-        renderer_use_vulkan_driver,
-        render_mem_bytes,
-        max_concurrent_render_sessions,
-        compositor_use_last_gpu,
-        4);
-  } else {
-#ifdef HAVE_CUDA
-    // TODO(adb): Right now the system will not revert to CUDA-disabled rendering on a
-    // CUDA enabled build. The reason for this is all of the methods that bypass CUDA
-    // integration are tagged with the `HAVE_CUDA` flag -- if the `HAVE_CUDA` flag is
-    // enabled and rendering is activated, we expect to have access to CUDA buffers, etc.
-    // See issue #1131
-    throw std::runtime_error(
-        "Backend rendering in CPU-only mode is currently unsupported.");
-#else
-    render_manager_.reset(
-        new ::QueryRenderer::QueryRenderManager(nullptr,
-                                                render_mem_bytes,
-                                                max_concurrent_render_sessions,
-                                                compositor_use_last_gpu,
-                                                4));
-#endif  // HAVE_CUDA
-  }
+  render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
+      db_handler_->data_mgr_.get(),
+      renderer_use_vulkan_driver,
+      render_mem_bytes,
+      max_concurrent_render_sessions,
+      compositor_use_last_gpu,
+      4);
 }
 
 RenderHandler::Impl::~Impl() {}

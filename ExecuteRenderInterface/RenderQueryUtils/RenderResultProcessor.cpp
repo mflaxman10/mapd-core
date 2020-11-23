@@ -39,21 +39,39 @@ constexpr char kRowIdColumnName[] = "rowid";
  * maintains the logic for when a rowid column can be automatically added.
  */
 struct RowIdStatus {
-  explicit RowIdStatus(const int in_rowid_idx, const RenderQueryOptions* render_opts)
-      : rowid_idx(in_rowid_idx)
-      , add_rowid(rowid_idx < 0 && (!render_opts || render_opts->inject_rowid)) {}
+  explicit RowIdStatus(const int in_rowid_idx, const RenderInfo& render_info)
+      : rowid_idx{in_rowid_idx}, add_rowid{false} {
+    const bool is_rowid_in_query_results = rowid_idx >= 0;
+    if (!is_rowid_in_query_results) {
+      // NOTE: an insitu query could be forced non-insitu, but we still want to treat it
+      // as insitu for hit-testing purposes. In such a case, rowid is not auto-injected
+      // here. This is checked with coundRunInsitu() below
+      const bool is_insitu_query = render_info.couldRunInSitu();
+      if (!is_insitu_query) {
+        auto const* render_query_options = render_info.getRenderQueryOptions();
+
+        // legacy rowid injection means rowid is automatically added if an
+        // `enableHitTesting` property is not defined in a vega data block
+        const bool is_legacy_rowid_injection = render_query_options == nullptr;
+        if (is_legacy_rowid_injection ||
+            render_info.getRenderQueryOptions()->inject_rowid) {
+          add_rowid = true;
+        }
+      }
+    }
+  }
 
   // the column index in the result set of a valid rowid column. Value is -1 if such a
   // column doesn't exist.
-  const int rowid_idx;
+  int rowid_idx;
 
   // if true, a rowid column is capable of being automatically added. If true, rowid_idx
   // above should be -1, and should only be true for non-insitu results.
-  const bool add_rowid;
+  bool add_rowid;
 };
 
 RowIdStatus get_rowid_status(const std::vector<TargetMetaInfo>& targets,
-                             const RenderQueryOptions* render_opts) {
+                             const RenderInfo& render_info) {
   int rowid_idx = -1;
   for (size_t i = 0; i < targets.size(); ++i) {
     if (targets[i].get_resname() == kRowIdColumnName) {
@@ -63,7 +81,7 @@ RowIdStatus get_rowid_status(const std::vector<TargetMetaInfo>& targets,
       break;
     }
   }
-  return RowIdStatus(rowid_idx, render_opts);
+  return RowIdStatus(rowid_idx, render_info);
 }
 
 struct RenderDataQueryResult {
@@ -606,8 +624,7 @@ void RenderResultProcessor::renderLinesNonInSitu(
   const auto row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
 
   const auto& resultTargets = results.getTargetsMeta();
-  const auto rowid_status =
-      get_rowid_status(resultTargets, render_info.getRenderQueryOptions());
+  const auto rowid_status = get_rowid_status(resultTargets, render_info);
 
   CHECK(data_loc && data_loc->isValid());
   const auto name_loc = data_loc->getMember(JSONSchema_v1::Data::kNameProp);
@@ -1857,8 +1874,7 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   // boost::variant
   rows->setGeoReturnType(ResultSet::GeoReturnType::GeoTargetValueGpuPtr);
 
-  const auto rowid_status =
-      get_rowid_status(result_targets, render_info.getRenderQueryOptions());
+  const auto rowid_status = get_rowid_status(result_targets, render_info);
 
   // Capture target column indices for any physical poly columns we need for rendering.
   // These will also be used to tell getRenderDataTemplate() to ignore them when
@@ -2457,15 +2473,15 @@ void RenderResultProcessor::renderGeoInSitu(
       break;
   }
 
-  auto data_query_result = getRenderDataTemplate(
-      resultTargets,
-      render_info.targets,
-      target_column_indices,
-      target_column_indices_to_ignore,
-      0,  // not allocating buffer so this can be zero
-      RowIdStatus(resultTargets.size(), render_info.getRenderQueryOptions()),
-      false,   // in-situ render, so does not use a result set
-      false);  // do NOT allocate local per-row buffer
+  auto data_query_result =
+      getRenderDataTemplate(resultTargets,
+                            render_info.targets,
+                            target_column_indices,
+                            target_column_indices_to_ignore,
+                            0,  // not allocating buffer so this can be zero
+                            RowIdStatus(resultTargets.size(), render_info),
+                            false,   // in-situ render, so does not use a result set
+                            false);  // do NOT allocate local per-row buffer
 
   // get the SSBO layout for the per-row buffer
   CHECK(data_query_result.render_data_layout);
@@ -2838,8 +2854,7 @@ void RenderResultProcessor::renderPointsNonInSitu(
   const auto row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
 
   const auto& resultTargets = results.getTargetsMeta();
-  const auto rowid_status =
-      get_rowid_status(resultTargets, render_info.getRenderQueryOptions());
+  const auto rowid_status = get_rowid_status(resultTargets, render_info);
 
   std::vector<unsigned int> target_column_indices(resultTargets.size());
   std::iota(target_column_indices.begin(), target_column_indices.end(), 0);

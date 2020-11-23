@@ -240,8 +240,11 @@ DBHandler::DBHandler(const std::vector<LeafHostInfo>& db_leaves,
   bool is_rendering_enabled = enable_rendering;
 
   try {
-    if (cpu_only || license_claims_.getClaims().num_gpus == 0) {
+    auto const num_licensed_gpus = license_claims_.getClaims().num_gpus;
+    if (num_licensed_gpus == 0) {
       is_rendering_enabled = false;
+    }
+    if (cpu_only || num_licensed_gpus == 0) {
       executor_device_type_ = ExecutorDeviceType::CPU;
       cpu_mode_only_ = true;
     } else {
@@ -252,12 +255,11 @@ DBHandler::DBHandler(const std::vector<LeafHostInfo>& db_leaves,
       executor_device_type_ = ExecutorDeviceType::CPU;
       LOG(ERROR) << "This build isn't CUDA enabled, will run on CPU";
       cpu_mode_only_ = true;
-      is_rendering_enabled = false;
 #endif
     }
 
 #ifdef HAVE_CUDA
-    if (!cpu_only && license_claims_.getClaims().num_gpus == 0) {
+    if (!cpu_only && num_licensed_gpus == 0) {
       LOG(WARNING) << "CPU-only license provided to GPU-enabled build. Forcing CPU-only.";
     }
 #endif  // HAVE_CUDA
@@ -273,12 +275,25 @@ DBHandler::DBHandler(const std::vector<LeafHostInfo>& db_leaves,
     total_reserved += render_mem_bytes;
   }
 
+  std::unique_ptr<CudaMgr_Namespace::CudaMgr> cuda_mgr;
+#ifdef HAVE_CUDA
+  if (!cpu_mode_only_ || is_rendering_enabled) {
+    try {
+      cuda_mgr = std::make_unique<CudaMgr_Namespace::CudaMgr>(num_gpus, start_gpu);
+    } catch (const std::exception& e) {
+      LOG(ERROR) << "Unable to instantiate CudaMgr, falling back to CPU-only mode. "
+                 << e.what();
+      cpu_mode_only_ = true;
+      is_rendering_enabled = false;
+    }
+  }
+#endif  // HAVE_CUDA
+
   try {
     data_mgr_.reset(new Data_Namespace::DataMgr(data_path.string(),
                                                 system_parameters,
+                                                std::move(cuda_mgr),
                                                 !cpu_mode_only_,
-                                                num_gpus,
-                                                start_gpu,
                                                 total_reserved,
                                                 num_reader_threads,
                                                 disk_cache_config));

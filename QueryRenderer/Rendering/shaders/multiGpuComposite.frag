@@ -18,6 +18,8 @@ uniform usampler2DArray id1BArraySampler;
 uniform isampler2DArray id2ArraySampler;
 #endif
 
+#define COMP_FUNC_COLOR 0
+
 layout(std140) uniform MULTI_CPU_COMPOSITE_FRAG_UBO_TYPE {
   int rgbaArraySize;
   int idArraySize;

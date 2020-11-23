@@ -290,8 +290,7 @@ void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
                       const RenderInfo& render_info) {
 #ifdef HAVE_RENDERING
   auto const* render_opts = render_info.getRenderQueryOptions();
-  if (!render_info.isPotentialInSituRender() || !render_opts ||
-      !render_opts->shouldAlterRA()) {
+  if (!render_opts || !render_opts->shouldAlterRA()) {
     return;
   }
 

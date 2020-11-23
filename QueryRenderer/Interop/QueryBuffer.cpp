@@ -8,6 +8,16 @@
 
 namespace QueryRenderer {
 
+namespace {
+constexpr gfx::InteropType get_interop_type() {
+#ifdef HAVE_CUDA
+  return gfx::InteropType::kExternalProprietaryApi;
+#else
+  return gfx::InteropType::kHostDevice;
+#endif  // HAVE_CUDA
+}
+}  // namespace
+
 QueryBuffer::QueryBuffer(gfx::ResourceManager& resource_mgr,
                          const gfx::BufferType buffer_type,
                          const uint64_t num_bytes)
@@ -15,7 +25,7 @@ QueryBuffer::QueryBuffer(gfx::ResourceManager& resource_mgr,
     , mappable_buffer_(gfx::InteropBufferFactory::createInteropMappableBuffer(
           resource_mgr_,
           "QueryBuffer (" + to_string(buffer_type) + ")",
-          {gfx::InteropType::kExternalProprietaryApi, buffer_type, num_bytes}))
+          {get_interop_type(), buffer_type, num_bytes}))
     , mapped_used_byte_size_{0} {
   CHECK(mappable_buffer_);
 }

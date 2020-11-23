@@ -7,6 +7,7 @@
 #include <boost/filesystem.hpp>
 #include <boost/regex.hpp>
 
+#include "DataMgr/DataMgr.h"
 #include "GfxDriver/Colors/ColorRGBA.h"
 #include "GfxDriver/Math/AABox.h"
 #include "GfxDriver/RenderLogger.h"
@@ -106,6 +107,7 @@ std::string transform_to_poly_render_query(const std::string& query_str,
 }
 
 std::pair<OptionalStr, bool> inject_poly_columns_for_render(
+    Data_Namespace::DataMgr& data_mgr,
     const std::string& sql_str,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries) {
   // iterating over all the projected columns from the query looking for any poly
@@ -139,7 +141,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
   // forced to run non-in-situ until we have some better mechanics in place to determine
   // whether or not this query will be hit-tested against.
   //
-  bool force_non_insitu = false;
+  bool force_non_insitu = !data_mgr.gpusPresent();
 
   // map used to store unvisited columns. Order shouldn't matter
   std::unordered_set<Analyzer::TargetEntry*> unvisited_polys;
@@ -247,7 +249,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
           cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
           cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
           do_sample = true;
-        } else if (with_match.matched) {
+        } else if (with_match.matched || force_non_insitu) {
           cols_to_check.insert({col_name + "_xmin", "ST_XMin"});
           cols_to_check.insert({col_name + "_xmax", "ST_XMax"});
           cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
@@ -887,8 +889,8 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
           json_loc.getMember(JSONSchema_v1::Data::kEnableInSituPolysProp);
       if (!enable_insitu_loc.isValid() && !sql_query_str_override_) {
         std::tie(sql_query_str_override_, force_non_insitu) =
-            inject_poly_columns_for_render(sql_query_str_,
-                                           render_parse_info.target_entries);
+            inject_poly_columns_for_render(
+                *ctx_.getDataMgr(), sql_query_str_, render_parse_info.target_entries);
       }
     }
     runQueryAndInitResources(ctx_.getGlobalContext(), true, &json_loc, force_non_insitu);

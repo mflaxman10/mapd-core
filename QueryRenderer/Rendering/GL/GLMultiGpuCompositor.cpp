@@ -43,6 +43,7 @@ GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_con
     , are_resources_complete_{false}
     , render_target_width_{0}
     , render_target_height_{0} {
+  CHECK(cuda_mgr) << "cuda is currently required for egl compositing";
   LOG(INFO) << "Multi-GPU compositor using GPU " << comp_device_ctx_.getGpuId();
   RENDER_LOG() << "Using gpu " << comp_device_ctx_.getGpuId()
                << " for multi-gpu compositing";

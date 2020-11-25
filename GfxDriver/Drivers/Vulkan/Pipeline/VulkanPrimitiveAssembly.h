@@ -24,11 +24,12 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
                                    const uint32_t num_instances_per_attr,
                                    const IndexBuffer* instanced_ibo);
   VulkanPrimitiveAssembly() = delete;
-  ~VulkanPrimitiveAssembly();
+  ~VulkanPrimitiveAssembly() = default;
 
-  uint32_t numVertices() const final;
-  uint32_t numIndices() const final;
-  uint32_t numInstances() const final;
+  uint32_t numVertices() const final { return num_vertices_; }
+  uint32_t numIndices() const final { return num_indices_; }
+  uint32_t numInstances() const final { return num_instances_; }
+
   bool isDirty() const final;
   void markDirty() final;
 
@@ -42,18 +43,23 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
 
  protected:
   void init(const Material& material,
-            const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+            const VboAndLayoutPair& vertices_vbo_and_layout,
+            const VboAttrToShaderAttrList& vertices_attr_pairs,
+            const VboAndLayoutPair& instances_vbo_and_layout,
+            const VboAttrToShaderAttrList& instances_attr_pairs,
             const IndexBuffer* ibo);
-  void shutdown();
 
  private:
   VkPipelineVertexInputStateCreateInfo vertex_input_state_ci_;
   VkPipelineInputAssemblyStateCreateInfo input_assembly_state_ci_;
   std::vector<VkVertexInputAttributeDescription> attribute_descriptions_;
-  VkVertexInputBindingDescription binding_description_;
+  std::vector<VkVertexInputBindingDescription> binding_descriptions_;
 
-  uint32_t one_vertex_count_to_rule_them_all_;
-  uint32_t one_index_count_to_rule_them_all_;
+  uint32_t num_vertices_;
+  uint32_t num_indices_;
+  uint32_t num_instances_;
+
+  bool is_dirty_;
 };
 
 }  // namespace gfx

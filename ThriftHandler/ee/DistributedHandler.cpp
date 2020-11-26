@@ -268,6 +268,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       mapd_handler_->convert_explain(_return, *result.getDataPtr(), true);
       return;
     } else if (pw.isCalciteDdl()) {
+      // need to guarantee order here so commands dont get interspersed at leaves
+      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
       if (pw.isDistributedDdl()) {
         leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
       }

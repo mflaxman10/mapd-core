@@ -383,7 +383,7 @@ void DropForeignServerCommand::execute(TQueryResult& _return) {
       return;
     } else {
       throw std::runtime_error{"Foreign server with name \"" + server_name +
-                               "\" does not exist."};
+                               "\" can not be dropped. Server does not exist."};
     }
   }
   // check access privileges
@@ -602,8 +602,10 @@ void CreateForeignTableCommand::setTableDetails(const std::string& table_name,
   const std::string server_name = ddl_payload_["serverName"].GetString();
   foreign_table.foreign_server = session_ptr_->getCatalog().getForeignServer(server_name);
   if (!foreign_table.foreign_server) {
-    throw std::runtime_error{"Foreign server with name \"" + server_name +
-                             "\" does not exist."};
+    throw std::runtime_error{
+        "Foreign Table with name \"" + table_name +
+        "\" can not be created. Associated foreign server with name \"" + server_name +
+        "\" does not exist."};
   }
 
   if (ddl_payload_.HasMember("options") && !ddl_payload_["options"].IsNull()) {
@@ -949,8 +951,23 @@ AlterForeignTableCommand::AlterForeignTableCommand(
     : DdlCommand(ddl_payload, session_ptr) {
   CHECK(ddl_payload.HasMember("tableName"));
   CHECK(ddl_payload["tableName"].IsString());
-  CHECK(ddl_payload.HasMember("options"));
-  CHECK(ddl_payload["options"].IsObject());
+  CHECK(ddl_payload.HasMember("alterType"));
+  CHECK(ddl_payload["alterType"].IsString());
+  if (ddl_payload["alterType"] == "RENAME_TABLE") {
+    CHECK(ddl_payload.HasMember("newTableName"));
+    CHECK(ddl_payload["newTableName"].IsString());
+  } else if (ddl_payload["alterType"] == "RENAME_COLUMN") {
+    CHECK(ddl_payload.HasMember("oldColumnName"));
+    CHECK(ddl_payload["oldColumnName"].IsString());
+    CHECK(ddl_payload.HasMember("newColumnName"));
+    CHECK(ddl_payload["newColumnName"].IsString());
+  } else if (ddl_payload["alterType"] == "ALTER_OPTIONS") {
+    CHECK(ddl_payload.HasMember("options"));
+    CHECK(ddl_payload["options"].IsObject());
+  } else {
+    UNREACHABLE() << "Not a valid alter foreign table command: "
+                  << ddl_payload["alterType"].GetString();
+  }
 }
 
 void AlterForeignTableCommand::execute(TQueryResult& _return) {
@@ -976,14 +993,64 @@ void AlterForeignTableCommand::execute(TQueryResult& _return) {
 
   auto table_data_write_lock =
       lockmgr::TableDataLockMgr::getWriteLockForTable(catalog, table_name);
+  auto foreign_table = dynamic_cast<const foreign_storage::ForeignTable*>(td);
+  CHECK(foreign_table);
 
+  std::string alter_type = ddl_payload_["alterType"].GetString();
+  if (alter_type == "RENAME_TABLE") {
+    renameTable(foreign_table);
+  } else if (alter_type == "RENAME_COLUMN") {
+    renameColumn(foreign_table);
+  } else if (alter_type == "ALTER_OPTIONS") {
+    alterOptions(foreign_table);
+  }
+}
+
+void AlterForeignTableCommand::renameTable(
+    const foreign_storage::ForeignTable* foreign_table) {
+  auto& cat = session_ptr_->getCatalog();
+  const std::string& table_name = ddl_payload_["tableName"].GetString();
+  const std::string& new_table_name = ddl_payload_["newTableName"].GetString();
+  if (cat.getForeignTable(new_table_name)) {
+    throw std::runtime_error("Foreign table with name \"" + table_name +
+                             "\" can not be renamed to \"" + new_table_name + "\". " +
+                             "A different table with name \"" + new_table_name +
+                             "\" already exists.");
+  }
+  cat.renameTable(foreign_table, new_table_name);
+}
+
+void AlterForeignTableCommand::renameColumn(
+    const foreign_storage::ForeignTable* foreign_table) {
+  auto& cat = session_ptr_->getCatalog();
+  const std::string& table_name = ddl_payload_["tableName"].GetString();
+  const std::string& old_column_name = ddl_payload_["oldColumnName"].GetString();
+  const std::string& new_column_name = ddl_payload_["newColumnName"].GetString();
+  auto column = cat.getMetadataForColumn(foreign_table->tableId, old_column_name);
+  if (!column) {
+    throw std::runtime_error("Column with name \"" + old_column_name +
+                             "\" can not be renamed to \"" + new_column_name + "\". " +
+                             "Column with name \"" + old_column_name +
+                             "\" does not exist.");
+  }
+  if (cat.getMetadataForColumn(foreign_table->tableId, new_column_name)) {
+    throw std::runtime_error("Column with name \"" + old_column_name +
+                             "\" can not be renamed to \"" + new_column_name + "\". " +
+                             "A column with name \"" + new_column_name +
+                             "\" already exists.");
+  }
+  cat.renameColumn(foreign_table, column, new_column_name);
+}
+
+void AlterForeignTableCommand::alterOptions(
+    const foreign_storage::ForeignTable* foreign_table) {
+  const std::string& table_name = ddl_payload_["tableName"].GetString();
+  auto& cat = session_ptr_->getCatalog();
   auto new_options_map =
       foreign_storage::ForeignTable::create_options_map(ddl_payload_["options"]);
-  auto table = dynamic_cast<const foreign_storage::ForeignTable*>(td);
-  CHECK(table);
-  table->validateSupportedOptions(new_options_map);
+  foreign_table->validateSupportedOptions(new_options_map);
   foreign_storage::ForeignTable::validate_alter_options(new_options_map);
-  catalog.setForeignTableOptions(table_name, new_options_map, false);
+  cat.setForeignTableOptions(table_name, new_options_map, false);
 }
 
 #endif  // MAPD_EDITION_EE

@@ -7,9 +7,6 @@ namespace gfx {
 
 VulkanDriver::VulkanDriver() : platform_(std::make_unique<VulkanPlatform>(*this)) {
   CHECK(platform_);
-
-  shader_preamble_str_ =
-      "#version 450\n#extension GL_ARB_separate_shader_objects : enable\n";
 }
 
 VulkanDriver::~VulkanDriver() {
@@ -46,10 +43,6 @@ bool VulkanDriver::queryCapability(const DriverCapability capability) const {
 DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(const omnisci::UUID& uuid,
                                                              const DeviceId gpu_id) {
   return platform_->createDeviceContext(uuid, gpu_id);
-}
-
-std::string_view VulkanDriver::getShaderExtensionStr() const {
-  return shader_preamble_str_;
 }
 
 }  // namespace gfx

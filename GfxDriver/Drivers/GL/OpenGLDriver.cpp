@@ -162,25 +162,6 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
            "extension, using fallback option. Please contact support@omnisci.com for "
            "further troubleshooting.";
   }
-
-  // Build the extension string to prepend to the GLSL shaders
-  if (supportsGLExtension("GL_NV_gpu_shader5")) {
-    shader_extension_str_ =
-        "#extension GL_NV_gpu_shader5 : enable\n#define EXT_GL_NV_gpu_shader5 1\n";
-  } else if (supportsGLExtension("GL_ARB_gpu_shader5") &&
-             supportsGLExtension("GL_ARB_gpu_shader_int64")) {
-    shader_extension_str_ =
-        "#extension GL_ARB_gpu_shader5 : enable\n#extension GL_ARB_gpu_shader_int64 : "
-        "enable\n#define EXT_GL_ARB_gpu_shader5 1\n";
-  } else if (supportsGLExtension("GL_AMD_gpu_shader_int64")) {
-    shader_extension_str_ =
-        "#extension GL_AMD_gpu_shader_int64 : enable\n#define "
-        "EXT_GL_AMD_gpu_shader_int64 1\n";
-  }
-}
-
-std::string_view OpenGLDriver::getShaderExtensionStr() const {
-  return shader_extension_str_;
 }
 
 }  // namespace GL

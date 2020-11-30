@@ -47,9 +47,6 @@ class DriverInstance : boost::noncopyable {
   std::string_view getName() const;
   DriverType getType() const;
 
-  //! Initialize driver specific builtins in the ShaderManager
-  void initShaderManager(ShaderManager& shader_mgr) const;
-
   //! Configure device for rendering.
   DeviceContextUqPtr createDeviceContext(
       const omnisci::UUID& uuid,     //!< Hardware UUID for API pairing
@@ -88,8 +85,6 @@ class BaseDriver : boost::noncopyable {
 
   virtual DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
                                                          const DeviceId gpu_id) = 0;
-
-  virtual std::string_view getShaderExtensionStr() const = 0;
 
   friend class DriverInstance;
 };

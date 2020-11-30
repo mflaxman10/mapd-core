@@ -35,8 +35,6 @@ class OpenGLDriver : public BaseDriver {
   DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
                                                  const DeviceId gpu_id) final;
 
-  std::string_view getShaderExtensionStr() const override;
-
   // OpenGLDriver
   void initializePlatform();
   void initExtensionsAndCapabilities();
@@ -46,7 +44,6 @@ class OpenGLDriver : public BaseDriver {
   std::set<std::string> supported_gl_extensions_;
   std::set<std::string> supported_spirv_extensions_;
   std::set<DriverCapability> driver_capabilities_;
-  std::string shader_extension_str_;
 
   std::unique_ptr<EglPlatform> platform_;
 };

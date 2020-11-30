@@ -24,11 +24,6 @@ namespace ShaderCompilerTests {
 // custom command-line options
 bool g_regenerate_spv = false;
 
-constexpr std::string_view g_extensionString = R"(
-#extension GL_NV_gpu_shader5 : enable
-#define EXT_GL_NV_gpu_shader5 1
-)";
-
 /**
  * Test utilities
  * */
@@ -112,11 +107,8 @@ class ShaderCompilerTest : public GTestBase {
           library->add(item.internal_name, item.class_name, item.language, item.source))
           << "Library::add() threw an exception";
     });
-    shaderMgr = std::make_unique<ShaderManager>(std::move(library));
+    shaderMgr = std::make_unique<ShaderManager>(std::move(library), USE_VULKAN_RULES);
     ASSERT_NE(nullptr, shaderMgr) << "Failed to create ShaderMgr";
-
-    ASSERT_NO_THROW(shaderMgr->init(g_extensionString, USE_VULKAN_RULES))
-        << "ShaderManager::init() threw an exception";
   }
 
   void TearDown() override {

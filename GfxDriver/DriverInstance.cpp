@@ -76,11 +76,6 @@ std::vector<omnisci::UUID> DriverInstance::getUUIDs() const {
   return driver_->getUUIDs();
 }
 
-void DriverInstance::initShaderManager(ShaderManager& shader_mgr) const {
-  bool use_vulkan_rules = getType() == DriverType::kVulkan;
-  shader_mgr.init(driver_->getShaderExtensionStr(), use_vulkan_rules);
-}
-
 DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid,
                                                        const DeviceId gpu_id) const {
   auto device_context = driver_->createDeviceContextInternal(uuid, gpu_id);

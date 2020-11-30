@@ -22,12 +22,9 @@ class ShaderManager : boost::noncopyable {
   using ProcessResult = std::pair<std::string, std::string>;
 
  public:
-  explicit ShaderManager(LibraryUqPtr library);
+  explicit ShaderManager(LibraryUqPtr library, bool use_vulkan_rules);
   ShaderManager() = delete;
   ~ShaderManager();
-
-  //! Initialize the ShaderManager. Generally only called by the GfxDriver instance
-  void init(std::string_view extension_str, bool use_vulkan_rules);
 
   //! Retrieve a raw template string from the shader library
   const std::string& getTemplate(const std::string& internal_path) const;
@@ -245,7 +242,6 @@ class ShaderManager : boost::noncopyable {
 
  private:
   LibraryUqPtr library_;
-  std::string extension_str_;
 
   bool can_save_artifacts_;
   ShaderArtifactTypeBits always_save_artifacts_;

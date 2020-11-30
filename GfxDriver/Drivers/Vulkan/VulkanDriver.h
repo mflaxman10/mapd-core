@@ -27,9 +27,6 @@ class VulkanDriver : public BaseDriver {
   DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
                                                  const DeviceId gpu_id) final;
 
-  std::string_view getShaderExtensionStr() const final;
-
-  std::string shader_preamble_str_;
   std::unique_ptr<VulkanPlatform> platform_;
 };
 

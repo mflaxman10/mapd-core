@@ -508,7 +508,6 @@ std::string ScaleAccumState::get1stPassFragSource(ShaderManager::Builder& builde
   std::string frag_source = render_context_.getShaderManager().getTemplate(
       "Scales/accumulatorScale_1stPass.frag");
 
-  builder.makeTag("name");
   boost::replace_all(frag_source, builder.makeTag("name"), parent_scale_.getName());
   boost::replace_all(
       frag_source, builder.makeTag("numAccumTextures"), std::to_string(getNumTextures()));

@@ -593,11 +593,11 @@ spirv_t optimize_spirv(const spirv_t& spirv_in) {
 //
 // ShaderManager
 //
-ShaderManager::ShaderManager(LibraryUqPtr library)
-    : library_(std::move(library))
-    , can_save_artifacts_(false)
-    , always_save_artifacts_(ShaderArtifactTypeBits::kNone)
-    , use_vulkan_rules_(false) {
+ShaderManager::ShaderManager(LibraryUqPtr library, bool use_vulkan_rules)
+    : library_{std::move(library)}
+    , can_save_artifacts_{false}
+    , always_save_artifacts_{ShaderArtifactTypeBits::kNone}
+    , use_vulkan_rules_{use_vulkan_rules} {
   CHECK(library_);
   glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
   library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
@@ -623,11 +623,6 @@ ShaderManager::ShaderManager(LibraryUqPtr library)
 ShaderManager::~ShaderManager() {
   glslang_wrapper_ = nullptr;
   library_ = nullptr;
-}
-
-void ShaderManager::init(std::string_view extension_str, bool use_vulkan_rules) {
-  extension_str_ = extension_str;
-  use_vulkan_rules_ = use_vulkan_rules;
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internal_path) const {

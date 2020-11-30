@@ -282,4 +282,113 @@ TEST_F(RenderTest, DrawOneTriangle) {
   // end_renderdoc_vulkan_capture();
 }
 
+//
+// Push constant test
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, PushConstantTest) {
+#else
+TEST_F(RenderTest, PushConstantTest) {
+#endif
+  // begin_renderdoc_vulkan_capture();
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Generate spirv
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/pushConstantTest.vert"}, {"RenderTests/pushConstantTest.frag"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("Test", caches);
+  ASSERT_NE(material, nullptr);
+
+  // attachment manager and textures
+  auto [attachment_mgr, textures] =
+      build_attachments(resource_mgr,
+                        render_width,
+                        render_height,
+                        {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+
+  // renderpass and framebuffer
+  auto render_pass = resource_mgr.createRenderPass("Test",
+                                                   attachment_mgr,
+                                                   true,
+                                                   ImageLayout::kUndefined,
+                                                   ImageLayout::kAttachment,
+                                                   {});
+  ASSERT_NE(render_pass, nullptr);
+  auto framebuffer = resource_mgr.createFramebuffer(
+      "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
+  ASSERT_NE(framebuffer, nullptr);
+
+  // vertex buffer, layout, and attr map
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("Test",
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 // because we'll be using the createWithLayout() method,
+                                 // we need usage set to TransferDestBit.
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
+  auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  ASSERT_NE(buffer_layout, nullptr);
+  buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
+
+  constexpr float triangle_size = 0.1f;
+  std::array<float, 6> vertex_data{
+      -triangle_size, triangle_size, 0.0f, -triangle_size, triangle_size, triangle_size};
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->createWithLayout(
+      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+
+  VboLayoutAttrToShaderAttrMap attr_map;
+  auto pair = std::make_pair(vertex_buffer, buffer_layout);
+  auto attr_list = VboAttrToShaderAttrList{{"in_position", "in_position"}};
+  attr_map.insert({pair, attr_list});
+
+  // pipeline
+  auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
+      "Test", PrimitiveTopology::kTriangleList, *material, attr_map);
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.insertPushConstantRange(ShaderStage::kVertex, 0, sizeof(uint32_t));
+  auto pipeline = resource_mgr.createPipeline(
+      "Test", &pipeline_desc, material.get(), primitive_assembly.get());
+
+  pipeline->create(*render_pass);
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  cmd_list.beginRenderPass(*render_pass, *framebuffer, true);
+  for (uint32_t i = 0; i < 5; ++i) {
+    cmd_list.setPushConstantUInt32(*pipeline, "index", ShaderStage::kVertex, i);
+    cmd_list.drawVertices(*pipeline, *vertex_buffer, 3);
+  }
+  cmd_list.endRenderPass().flush();
+
+  // Image operation (golden-image compare)
+  this->doImageOperation(
+      *framebuffer, Framebuffer::Attachment::kColor0, "push_constant_test");
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture2d(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+  // end_renderdoc_vulkan_capture();
+}
+
 }  // namespace GfxDriverTests

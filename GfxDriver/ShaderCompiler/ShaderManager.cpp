@@ -501,11 +501,20 @@ str_itr_range get_function_bounds(std::string& code_str, const std::string& func
 
 // TODO: GLSL version constant. See also spirv-opt and spirv-cross usages
 // TODO: string_view all the things
-constexpr char spirv_shader_header[] = R"(
+constexpr char spirv_shader_header_opengl[] = R"(
 #version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_ARB_gpu_shader_int64 : require
+#define IS_OPENGL_DRIVER 1
+)";
+
+constexpr char spirv_shader_header_vulkan[] = R"(
+#version 450 core
+#extension GL_EXT_shader_explicit_arithmetic_types : enable
+#extension GL_GOOGLE_include_directive : enable
+#extension GL_ARB_gpu_shader_int64 : require
+#define IS_OPENGL_DRIVER 0
 )";
 
 constexpr char type_defines_string[] = R"(
@@ -754,14 +763,15 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
 
   // Generate spirv
   std::string pretty_name = library_item_to_filename(builder.library_item_);
-  auto compile_result =
-      glslang_wrapper_->glslToSpirv(pretty_name,
-                                    glsl,
-                                    spirv_shader_header + local_preamble,
-                                    builder.entry_point_,
-                                    builder.shader_stage_,
-                                    func_rebind_map,
-                                    use_vulkan_rules);
+  auto compile_result = glslang_wrapper_->glslToSpirv(
+      pretty_name,
+      glsl,
+      (use_vulkan_rules ? spirv_shader_header_vulkan : spirv_shader_header_opengl) +
+          local_preamble,
+      builder.entry_point_,
+      builder.shader_stage_,
+      func_rebind_map,
+      use_vulkan_rules);
 
   // default reflection
   ShaderReflection reflection;

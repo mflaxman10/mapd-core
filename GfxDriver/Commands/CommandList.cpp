@@ -185,6 +185,14 @@ CommandList& CommandList::clearPixels(Texture2dArray& texture_array) {
   return *this;
 }
 
+CommandList& CommandList::setPushConstantUInt32(Pipeline& pipeline,
+                                                std::string_view name,
+                                                ShaderStage shader_stage,
+                                                uint32_t value) {
+  addCommand<CmdSetPushConstantUInt32>(pipeline, name, shader_stage, value);
+  return *this;
+}
+
 CommandList& CommandList::setIntUniformAttribute(Material& material,
                                                  std::string_view name,
                                                  int value) {

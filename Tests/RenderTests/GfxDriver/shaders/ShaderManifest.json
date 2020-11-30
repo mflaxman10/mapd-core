@@ -27,6 +27,20 @@
       "internal_path": "RenderTests/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "pushConstantTest.vert",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "pushConstantTest.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
     }
   ]
 }

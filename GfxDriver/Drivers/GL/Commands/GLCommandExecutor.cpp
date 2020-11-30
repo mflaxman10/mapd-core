@@ -183,6 +183,13 @@ void GLCommandExecutor::clearPixels(Texture2dArray& texture_array) {
   texture_array.clearPixels();
 }
 
+void GLCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
+                                              std::string_view name,
+                                              ShaderStage shader_stage,
+                                              uint32_t value) {
+  const_cast<Material*>(pipeline.getMaterial())->setUniformAttribute(name, value);
+}
+
 void GLCommandExecutor::setIntUniformAttribute(Material& material,
                                                std::string_view name,
                                                int value) {

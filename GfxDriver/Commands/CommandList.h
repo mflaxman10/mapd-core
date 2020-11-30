@@ -4,6 +4,7 @@
 
 #include "GfxDriver/Commands/MemoryArena.h"
 #include "GfxDriver/Resources/Types.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
 #include "Logger/Logger.h"
 
@@ -118,6 +119,14 @@ class CommandList : boost::noncopyable {
   //
   CommandList& clearPixels(Texture2d& texture);
   CommandList& clearPixels(Texture2dArray& texture_array);
+
+  //
+  // Push constants
+  //
+  CommandList& setPushConstantUInt32(Pipeline& pipeline,
+                                     std::string_view name,
+                                     ShaderStage shader_stage,
+                                     uint32_t value);
 
   //
   // TEMP commands

@@ -311,6 +311,13 @@ class ExecutorMock : public CommandExecutor {
   void clearPixels(Texture2d& texture) override { maybe_throw(); }
   void clearPixels(Texture2dArray& texture_array) override { maybe_throw(); }
 
+  void setPushConstantUInt32(Pipeline& pipeline,
+                             std::string_view name,
+                             ShaderStage shader_stage,
+                             uint32_t value) override {
+    maybe_throw();
+  }
+
   void setIntUniformAttribute(Material& material,
                               std::string_view name,
                               int value) override {

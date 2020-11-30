@@ -140,6 +140,19 @@ struct CmdClearPixelsTexture2dArray final : public Command<CmdClearPixelsTexture
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdSetPushConstantUInt32 final : public Command<CmdSetPushConstantUInt32> {
+  Pipeline& pipeline;
+  std::string_view name;
+  ShaderStage shader_stage;
+  uint32_t value;
+  CmdSetPushConstantUInt32(Pipeline& pipeline,
+                           std::string_view name,
+                           ShaderStage shader_stage,
+                           uint32_t value)
+      : pipeline{pipeline}, name{name}, shader_stage{shader_stage}, value{value} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdSetIntUniformAttribute final : public Command<CmdSetIntUniformAttribute> {
   Material& material;
   std::string_view name;

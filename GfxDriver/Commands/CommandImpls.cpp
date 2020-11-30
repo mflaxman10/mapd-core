@@ -55,6 +55,10 @@ void CmdClearPixelsTexture2dArray::executeImpl(CommandExecutor& executor) {
   executor.clearPixels(texture_array);
 }
 
+void CmdSetPushConstantUInt32::executeImpl(CommandExecutor& executor) {
+  executor.setPushConstantUInt32(pipeline, name, shader_stage, value);
+}
+
 void CmdSetIntUniformAttribute::executeImpl(CommandExecutor& executor) {
   executor.setIntUniformAttribute(material, name, value);
 }

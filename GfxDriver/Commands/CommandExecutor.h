@@ -3,6 +3,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Resources/Types.h"
+#include "GfxDriver/ShaderCompiler/Types.h"
 
 namespace gfx {
 
@@ -72,6 +73,11 @@ class CommandExecutor : boost::noncopyable {
 
   virtual void clearPixels(Texture2d& texture) = 0;
   virtual void clearPixels(Texture2dArray& texture_array) = 0;
+
+  virtual void setPushConstantUInt32(Pipeline& pipeline,
+                                     std::string_view name,
+                                     ShaderStage shader_stage,
+                                     uint32_t value) = 0;
 
   virtual void setIntUniformAttribute(Material& material,
                                       std::string_view name,

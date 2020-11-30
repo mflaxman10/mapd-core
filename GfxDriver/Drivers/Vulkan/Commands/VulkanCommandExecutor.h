@@ -75,6 +75,11 @@ class VulkanCommandExecutor : public CommandExecutor {
   void clearPixels(Texture2d& texture) final;
   void clearPixels(Texture2dArray& texture_array) final;
 
+  void setPushConstantUInt32(Pipeline& pipeline,
+                             std::string_view name,
+                             ShaderStage shader_stage,
+                             uint32_t value) final;
+
   void setIntUniformAttribute(Material& material, std::string_view name, int value) final;
 
  private:

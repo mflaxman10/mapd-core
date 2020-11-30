@@ -359,6 +359,20 @@ void VulkanCommandExecutor::clearPixels(Texture2dArray& texture_array) {
                        &subresource_range);
 }
 
+void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
+                                                  std::string_view name,
+                                                  ShaderStage shader_stage,
+                                                  uint32_t value) {
+  CHECK(active_buffer_);
+  auto const* vulkan_pipeline = static_cast<const VulkanPipeline*>(&pipeline);
+  vkCmdPushConstants(active_buffer_->getHandle(),
+                     vulkan_pipeline->getLayout(),
+                     shader_stage_to_vk_shader_stage_flag(shader_stage),
+                     0,
+                     sizeof(uint32_t),
+                     &value);
+}
+
 void VulkanCommandExecutor::setIntUniformAttribute(Material& material,
                                                    std::string_view name,
                                                    int value) {

@@ -819,17 +819,6 @@ void SymbolMark::updateShader() {
     }
   }
 
-  // NOTES: There are 4 possible combinations of stroke shaders:
-  //  1 - no stroke, therefore no stroke shaders at all
-  //  2 - circle only. strokeMaterials will be size 1 and it will be a circle shader
-  //      with `shapeu` vertex attribute.
-  //  3 - only shapes other than circle. strokeMaterials will be size 1 and it will be
-  //      the geometry shader based stroke shader and will not have a `shapeu` attribute
-  //  4 - both circle and non-circle shapes supported (shape is scale driven). In this
-  //      case strokeMaterials will be size 2, the first shader will be the circle
-  //      shader and have a `shapeu` vertex attribute, the second shader will be the
-  //      shader that generates geometry for all the other symbol shapes
-
   ctx_.clearMarkShaders(*this);
   if (is_static_shape) {
     if (do_fill) {
@@ -934,8 +923,8 @@ void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
     per_gpu_data.pipelines[kStroke0] = per_gpu_data.getResourceManager().createPipeline(
         "LegacySymbol Stroke 0",
         pipeline_descriptor_.get(),
-        per_gpu_data.fill_materials[0].get(),
-        per_gpu_data.fill_primitive_assemblies[0].get());
+        per_gpu_data.stroke_materials[0].get(),
+        per_gpu_data.stroke_primitive_assemblies[0].get());
 
     if (!isEnumExplicitlyDefined(shape_, per_gpu_data.getGpuId())) {
       CHECK(per_gpu_data.stroke_materials.size() == 2 &&
@@ -967,6 +956,11 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(vbo);
   CHECK(vbo->getLayoutManager().getNumBufferLayouts() == 1);
 
+  // this is the same for all shader variants
+  instanced_attr_map = {
+      {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+       {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+
   int attr_count = 0;
   int vbo_size = 0;
   int prop_size = 0;
@@ -996,16 +990,7 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
   gpu_data.fill_primitive_assemblies.resize(gpu_data.fill_materials.size());
 
   if (gpu_data.fill_materials.size() == 1) {
-    // using the vertex attribute to identify the circle shader
-    if (gpu_data.fill_materials[0]->hasVertexAttribute("shapeu")) {
-      instanced_attr_map = {
-          {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-           {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
-    } else {
-      instanced_attr_map = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-                             {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-    }
-
+    // single fill PA (any shape)
     gpu_data.fill_primitive_assemblies[0] =
         gpu_data.getResourceManager().createPrimitiveAssembly(
             "SymbolMark (Fill 0)",
@@ -1017,10 +1002,7 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
             static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
   } else if (gpu_data.fill_materials.size() > 1) {
     CHECK(gpu_data.fill_materials.size() == 2);
-    // The circle will be the first shader
-    instanced_attr_map = {
-        {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-         {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+    // first fill PA (circle)
     gpu_data.fill_primitive_assemblies[0] =
         gpu_data.getResourceManager().createPrimitiveAssembly(
             "SymbolMark (Fill 0)",
@@ -1030,20 +1012,16 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
             attr_map,
             1,
             static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
-
-    instanced_attr_map = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
-    for (size_t i = 1; i < gpu_data.fill_materials.size(); ++i) {
-      gpu_data.fill_primitive_assemblies[i] =
-          gpu_data.getResourceManager().createPrimitiveAssembly(
-              "SymbolMark (Fill " + std::to_string(i) + ")",
-              gfx::PrimitiveTopology::kTriangleList,
-              *gpu_data.fill_materials[i],
-              instanced_attr_map,
-              attr_map,
-              1,
-              static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
-    }
+    // second fill PA (non-circle)
+    gpu_data.fill_primitive_assemblies[1] =
+        gpu_data.getResourceManager().createPrimitiveAssembly(
+            "SymbolMark (Fill 1)",
+            gfx::PrimitiveTopology::kTriangleList,
+            *gpu_data.fill_materials[1],
+            instanced_attr_map,
+            attr_map,
+            1,
+            static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
   }
 
   CHECK(!gpu_data.fill_primitive_assemblies.empty());
@@ -1051,14 +1029,14 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
 
 // NOTES: There are 4 possible combinations of stroke shaders:
 //  1 - no stroke, therefore no stroke shaders at all
-//  2 - circle only. strokeMaterials will be size 1 and it will be a circle shader
-//      with `shapeu` vertex attribute.
-//  3 - only shapes other than circle. strokeMaterials will be size 1 and it will be
-//      the geometry shader based stroke shader and will not have a `shapeu` attribute
+//  2 - circle only. strokeMaterials will be size 1 and it will be a fragment-shader-
+//      based circle shader (index instancing)
+//  3 - only shapes other than circle. strokeMaterials will be size 1 and it
+//      will be a geometry-shader-based stroke shader (vertex instancing, no IBO)
 //  4 - both circle and non-circle shapes supported (shape is scale driven). In this
 //      case strokeMaterials will be size 2, the first shader will be the circle
-//      shader and have a `shapeu` vertex attribute, the second shader will be the
-//      shader that generates geometry for all the other symbol shapes
+//      shader, and the second shader will be the shader that generates geometry for
+//      all the other symbol shapes
 
 void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(!gpu_data.stroke_materials.empty());
@@ -1076,6 +1054,8 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   auto vbo = static_cast<gfx::VertexBuffer*>(gpu_data.instanced_geom_vbo.get());
   CHECK(vbo);
   CHECK(vbo->getLayoutManager().getNumBufferLayouts() == 1);
+
+  // this is the same for all shader variants
   instanced_attr_map = {
       {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
        {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
@@ -1111,14 +1091,13 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK_LE(gpu_data.stroke_materials.size(), 2u);
 
   if (gpu_data.stroke_materials.size() == 1) {
-    // is this a circle (this is fragile)
-    if (gpu_data.stroke_materials[0]->hasVertexAttribute("shapeu")) {
-      instanced_attr_map = {
-          {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-           {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+    // this must be true, as this PA can only be circle or non-circle not both
+    CHECK(isEnumExplicitlyDefined(shape_, gpu_id));
+    if (shape_.getUniformValue() == static_cast<int>(SymbolShapeType::kCircle)) {
+      // single stroke PA (circle only)
       gpu_data.stroke_primitive_assemblies[0] =
           gpu_data.getResourceManager().createPrimitiveAssembly(
-              "SymbolMark (Stroke 0)",
+              "SymbolMark (Stroke 0, Circle)",
               gfx::PrimitiveTopology::kTriangleList,
               *gpu_data.stroke_materials[0],
               instanced_attr_map,
@@ -1126,11 +1105,10 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
               1,
               ibo);
     } else {
-      instanced_attr_map = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-                             {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+      // single stroke PA (non-circle only)
       gpu_data.stroke_primitive_assemblies[0] =
           gpu_data.getResourceManager().createPrimitiveAssembly(
-              "SymbolMark (Stroke 0)",
+              "SymbolMark (Stroke 0, Non-Circle)",
               gfx::PrimitiveTopology::kLineStripAdjacency,
               *gpu_data.stroke_materials[0],
               instanced_attr_map,
@@ -1138,25 +1116,20 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
               1);
     }
   } else if (gpu_data.stroke_materials.size() == 2) {
-    // The circle will be the first shader
-    instanced_attr_map = {
-        {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-         {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+    // first stroke PA (circle)
     gpu_data.stroke_primitive_assemblies[0] =
         gpu_data.getResourceManager().createPrimitiveAssembly(
-            "SymbolMark (Stroke 0)",
+            "SymbolMark (Stroke 0, Circle)",
             gfx::PrimitiveTopology::kTriangleList,
             *gpu_data.stroke_materials[0],
             instanced_attr_map,
             attr_map,
             1,
             ibo);
-
-    instanced_attr_map = {{{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-                           {{"x", "shapeposx"}, {"y", "shapeposy"}}}};
+    // second stroke PA (non-circle)
     gpu_data.stroke_primitive_assemblies[1] =
         gpu_data.getResourceManager().createPrimitiveAssembly(
-            "SymbolMark (Stroke 1)",
+            "SymbolMark (Stroke 1, Non-Circle)",
             gfx::PrimitiveTopology::kLineStripAdjacency,
             *gpu_data.stroke_materials[1],
             instanced_attr_map,
@@ -1346,6 +1319,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.beginRenderPass(render_pass, framebuffer, false);
 
     if (isEnumExplicitlyDefined(shape_, device_ctx.getGpuId())) {
+      // draw any explicit shape
       auto idx = shape_.getUniformValue();
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kFill0],
                            *instanced_vbo,
@@ -1354,6 +1328,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                            geom_fill_data[idx].firstIndex,
                            num_instances);
     } else {
+      // draw any circles
       auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kFill0],
                            *instanced_vbo,
@@ -1362,9 +1337,9 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                            geom_fill_data[circle_idx].firstIndex,
                            num_instances);
 
+      // draw any other shapes
       auto& mat1 = *mark_gpu_data.fill_materials[1];
       auto num_instances = mark_gpu_data.fill_primitive_assemblies[1]->numInstances();
-
       auto& pipeline = *mark_gpu_data.pipelines[kFill1];
       for (int i = 0; i < static_cast<int>(SymbolShapeType::kCOUNT); ++i) {
         if (i == circle_idx) {
@@ -1392,8 +1367,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
 
     if (isEnumExplicitlyDefined(shape_, device_ctx.getGpuId())) {
       auto idx = shape_.getUniformValue();
-
       if (idx == static_cast<int>(SymbolShapeType::kCircle)) {
+        // draw circles
         cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
                              *instanced_vbo,
                              *instanced_ibo,
@@ -1401,12 +1376,15 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                              geom_fill_data[idx].firstIndex,
                              num_instances);
       } else {
-        cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
-                             *instanced_vbo,
-                             *instanced_ibo,
-                             geom_stroke_data[idx].count,
-                             geom_stroke_data[idx].firstIndex,
-                             num_instances);
+        // draw non-circles
+        // TODO(scb) use push constant [BE-5366]
+        cmd_list.setIntUniformAttribute(
+            *mark_gpu_data.stroke_materials[0], kCurrShapeTypeName, idx);
+        cmd_list.drawVertices(*mark_gpu_data.pipelines[kStroke0],
+                              *instanced_vbo,
+                              geom_stroke_data[idx].count,
+                              geom_stroke_data[idx].firstIndex,
+                              num_instances);
       }
     } else {
       // TODO(croot): if a scale is being used, just traverse the shapes that are actually
@@ -1418,10 +1396,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       // count). The latter sort and possibly shape counts could be done in sql if we had
       // a structured API
 
-      // do circle first, it's rendered differently than the rest, so it uses a different
-      // shader. Circle shader will be the first one in the extra list
+      // draw any circles
       auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
-
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
                            *instanced_vbo,
                            *instanced_ibo,
@@ -1429,8 +1405,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                            geom_fill_data[circle_idx].firstIndex,
                            num_instances);
 
-      auto& mat1 = *mark_gpu_data.stroke_materials[1];
-
+      // draw any non-circles
       auto const num_instances =
           mark_gpu_data.stroke_primitive_assemblies[1]->numInstances();
       for (int i = 0; i < static_cast<int>(SymbolShapeType::kCOUNT); ++i) {
@@ -1438,14 +1413,13 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
           continue;
         }
         // TODO(scb) use push constant [BE-5366]
-        cmd_list.setIntUniformAttribute(mat1, kCurrShapeTypeName, i);
-
-        cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke1],
-                             *instanced_vbo,
-                             *instanced_ibo,
-                             geom_stroke_data[i].count,
-                             geom_stroke_data[i].firstIndex,
-                             num_instances);
+        cmd_list.setIntUniformAttribute(
+            *mark_gpu_data.stroke_materials[1], kCurrShapeTypeName, i);
+        cmd_list.drawVertices(*mark_gpu_data.pipelines[kStroke1],
+                              *instanced_vbo,
+                              geom_stroke_data[i].count,
+                              geom_stroke_data[i].firstIndex,
+                              num_instances);
       }
     }
 

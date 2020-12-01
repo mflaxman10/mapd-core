@@ -48,7 +48,9 @@ class CommandExecutor : boost::noncopyable {
   virtual void drawVertices(Pipeline& pipeline,
                             const VertexBuffer& buffer,
                             uint32_t count,
-                            uint32_t first_vertex) = 0;
+                            uint32_t first_vertex,
+                            uint32_t instance_count,
+                            uint32_t start_instance) = 0;
 
   virtual void drawIndirect(Pipeline& pipeline,
                             const VertexBuffer& vertex_buffer,

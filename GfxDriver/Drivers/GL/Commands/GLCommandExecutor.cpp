@@ -137,9 +137,17 @@ void GLCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
 void GLCommandExecutor::drawVertices(Pipeline& pipeline,
                                      const VertexBuffer& buffer,
                                      uint32_t vertex_count,
-                                     uint32_t first_vertex) {
+                                     uint32_t first_vertex,
+                                     uint32_t instance_count,
+                                     uint32_t start_instance) {
   auto primitive_mode = bindPipelineAndGetPrimitiveMode(pipeline);
-  gl_context_.drawVertexBuffers(primitive_mode, first_vertex, vertex_count);
+  CHECK_GE(instance_count, 1U);
+  if (instance_count > 1) {
+    gl_context_.drawInstancedVertexBuffers(
+        primitive_mode, first_vertex, vertex_count, start_instance, instance_count);
+  } else {
+    gl_context_.drawVertexBuffers(primitive_mode, first_vertex, vertex_count);
+  }
 }
 
 void GLCommandExecutor::drawIndirect(Pipeline& pipeline,

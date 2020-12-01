@@ -41,7 +41,9 @@ class GLCommandExecutor : public CommandExecutor {
   void drawVertices(Pipeline& pipeline,
                     const VertexBuffer& buffer,
                     uint32_t vertex_count,
-                    uint32_t first_vertex) final;
+                    uint32_t first_vertex,
+                    uint32_t instance_count,
+                    uint32_t start_instance) final;
 
   void drawIndirect(Pipeline& pipeline,
                     const VertexBuffer& vertex_buffer,

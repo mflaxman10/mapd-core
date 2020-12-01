@@ -91,7 +91,9 @@ class CommandList : boost::noncopyable {
   CommandList& drawVertices(Pipeline& pipeline,
                             const VertexBuffer& buffer,
                             uint32_t vertex_count,
-                            uint32_t first_vertex = 0u);
+                            uint32_t first_vertex = 0u,
+                            uint32_t instance_count = 1u,
+                            uint32_t start_instance = 0u);
 
   CommandList& drawIndirect(Pipeline& pipeline,
                             const VertexBuffer& vertex_buffer,

@@ -50,14 +50,20 @@ struct CmdDrawVertices final : public Command<CmdDrawVertices> {
   const VertexBuffer& buffer;
   uint32_t vertex_count;
   uint32_t first_vertex;
+  uint32_t instance_count;
+  uint32_t start_instance;
   CmdDrawVertices(Pipeline& pipeline,
                   const VertexBuffer& buffer,
                   uint32_t vertex_count,
-                  uint32_t first_vertex)
+                  uint32_t first_vertex,
+                  uint32_t instance_count,
+                  uint32_t start_instance)
       : pipeline{pipeline}
       , buffer{buffer}
       , vertex_count{vertex_count}
-      , first_vertex{first_vertex} {}
+      , first_vertex{first_vertex}
+      , instance_count{instance_count}
+      , start_instance{start_instance} {}
   void executeImpl(CommandExecutor& executor);
 };
 

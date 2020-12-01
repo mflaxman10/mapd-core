@@ -123,10 +123,13 @@ CommandList& CommandList::drawFullscreen(Pipeline& pipeline) {
 CommandList& CommandList::drawVertices(Pipeline& pipeline,
                                        const VertexBuffer& buffer,
                                        uint32_t vertex_count,
-                                       uint32_t first_vertex) {
+                                       uint32_t first_vertex,
+                                       uint32_t instance_count,
+                                       uint32_t start_instance) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawVertices command must be recording inside a render pass";
-  addCommand<CmdDrawVertices>(pipeline, buffer, vertex_count, first_vertex);
+  addCommand<CmdDrawVertices>(
+      pipeline, buffer, vertex_count, first_vertex, instance_count, start_instance);
   return *this;
 }
 

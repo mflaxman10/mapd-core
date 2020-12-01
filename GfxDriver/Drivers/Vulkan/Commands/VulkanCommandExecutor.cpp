@@ -222,7 +222,9 @@ void VulkanCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
 void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
                                          const VertexBuffer& vertex_buffer,
                                          uint32_t vertex_count,
-                                         uint32_t first_vertex) {
+                                         uint32_t first_vertex,
+                                         uint32_t instance_count,
+                                         uint32_t start_instance) {
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
@@ -234,7 +236,7 @@ void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
   bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
 
   // draw
-  vkCmdDraw(vk_cmd_buffer, vertex_count, 1, first_vertex, 0);
+  vkCmdDraw(vk_cmd_buffer, vertex_count, instance_count, first_vertex, start_instance);
 }
 
 void VulkanCommandExecutor::drawIndirect(Pipeline& pipeline,

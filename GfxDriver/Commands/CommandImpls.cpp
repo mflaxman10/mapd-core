@@ -24,7 +24,8 @@ void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
 }
 
 void CmdDrawVertices::executeImpl(CommandExecutor& executor) {
-  executor.drawVertices(pipeline, buffer, vertex_count, first_vertex);
+  executor.drawVertices(
+      pipeline, buffer, vertex_count, first_vertex, instance_count, start_instance);
 }
 
 void CmdDrawIndirect::executeImpl(CommandExecutor& executor) {

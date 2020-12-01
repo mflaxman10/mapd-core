@@ -55,6 +55,23 @@ void add_row(TQueryResult& _return, const std::vector<std::string>& row) {
     _return.row_set.columns[i].nulls.emplace_back(false);
   }
 }
+
+template <class LockType>
+std::tuple<const TableDescriptor*,
+           std::unique_ptr<lockmgr::TableSchemaLockContainer<LockType>>>
+get_table_descriptor_with_lock(const Catalog_Namespace::Catalog& cat,
+                               const std::string& table_name,
+                               const bool populate_fragmenter) {
+  const TableDescriptor* td{nullptr};
+  std::unique_ptr<lockmgr::TableSchemaLockContainer<LockType>> td_with_lock =
+      std::make_unique<lockmgr::TableSchemaLockContainer<LockType>>(
+          lockmgr::TableSchemaLockContainer<LockType>::acquireTableDescriptor(
+              cat, table_name, populate_fragmenter));
+  CHECK(td_with_lock);
+  td = (*td_with_lock)();
+  CHECK(td);
+  return std::make_tuple(td, std::move(td_with_lock));
+}
 }  // namespace
 
 DdlCommandExecutor::DdlCommandExecutor(
@@ -122,6 +139,8 @@ void DdlCommandExecutor::execute(TQueryResult& _return) {
     RefreshForeignTablesCommand{payload, session_ptr_}.execute(_return);
   } else if (ddl_command == "SHOW_QUERIES") {
     LOG(ERROR) << "SHOW QUERIES DDL is not ready yet!\n";
+  } else if (ddl_command == "SHOW_DISK_CACHE_USAGE") {
+    ShowDiskCacheUsageCommand{payload, session_ptr_}.execute(_return);
   } else if (ddl_command == "KILL_QUERY") {
     CHECK(payload.HasMember("querySession"));
     const std::string& querySessionPayload = payload["querySession"].GetString();
@@ -674,6 +693,8 @@ void DropForeignTableCommand::execute(TQueryResult& _return) {
     CHECK(td_with_lock);
     td = (*td_with_lock)();
   } catch (const std::runtime_error& e) {
+    // TODO(Misiu): This should not just swallow any exception, it should only catch
+    // exceptions that stem from the table not existing.
     if (ddl_payload_["ifExists"].GetBool()) {
       return;
     } else {
@@ -973,15 +994,8 @@ AlterForeignTableCommand::AlterForeignTableCommand(
 void AlterForeignTableCommand::execute(TQueryResult& _return) {
   auto& catalog = session_ptr_->getCatalog();
   const std::string& table_name = ddl_payload_["tableName"].GetString();
-  const TableDescriptor* td{nullptr};
-  std::unique_ptr<lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>> td_with_lock;
-
-  td_with_lock = std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>>(
-      lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
-          catalog, table_name, false));
-  CHECK(td_with_lock);
-  td = (*td_with_lock)();
-  CHECK(td);
+  auto [td, td_with_lock] =
+      get_table_descriptor_with_lock<lockmgr::WriteLock>(catalog, table_name, false);
 
   ddl_utils::validate_table_type(td, ddl_utils::TableType::FOREIGN_TABLE, "ALTER");
 
@@ -1051,6 +1065,76 @@ void AlterForeignTableCommand::alterOptions(
   foreign_table->validateSupportedOptions(new_options_map);
   foreign_storage::ForeignTable::validate_alter_options(new_options_map);
   cat.setForeignTableOptions(table_name, new_options_map, false);
+}
+
+ShowDiskCacheUsageCommand::ShowDiskCacheUsageCommand(
+    const rapidjson::Value& ddl_payload,
+    std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
+    : DdlCommand(ddl_payload, session_ptr) {
+  if (ddl_payload.HasMember("tableNames")) {
+    CHECK(ddl_payload["tableNames"].IsArray());
+    for (auto const& tablename_def : ddl_payload["tableNames"].GetArray()) {
+      CHECK(tablename_def.IsString());
+    }
+  }
+}
+
+std::vector<std::string> ShowDiskCacheUsageCommand::getFilteredTableNames() {
+  auto table_names = session_ptr_->get_catalog_ptr()->getTableNamesForUser(
+      session_ptr_->get_currentUser(), GET_PHYSICAL_TABLES);
+
+  if (ddl_payload_.HasMember("tableNames")) {
+    std::vector<std::string> filtered_names;
+    for (const auto& tablename_def : ddl_payload_["tableNames"].GetArray()) {
+      std::string filter_name = tablename_def.GetString();
+      if (std::find(table_names.begin(), table_names.end(), filter_name) !=
+          table_names.end()) {
+        filtered_names.emplace_back(filter_name);
+      } else {
+        throw std::runtime_error("Can not show disk cache usage for table: " +
+                                 filter_name + ". Table does not exist.");
+      }
+    }
+    return filtered_names;
+  } else {
+    return table_names;
+  }
+}
+
+void ShowDiskCacheUsageCommand::execute(TQueryResult& _return) {
+  auto cat_ptr = session_ptr_->get_catalog_ptr();
+  auto table_names = getFilteredTableNames();
+
+  set_headers(
+      _return,
+      std::vector<std::string>{"table name", "current cache size", "max cache size"});
+  _return.row_set.row_desc[1].col_type.type = TDatumType::type::BIGINT;
+  _return.row_set.row_desc[2].col_type.type = TDatumType::type::BIGINT;
+
+  const auto disk_cache = cat_ptr->getDataMgr().getPersistentStorageMgr()->getDiskCache();
+  if (!disk_cache) {
+    throw std::runtime_error{"Disk cache not enabled.  Cannot show disk cache usage."};
+  }
+  const auto max_cache_size = disk_cache->getLimit();
+  for (auto& table_name : table_names) {
+    auto [td, td_with_lock] =
+        get_table_descriptor_with_lock<lockmgr::ReadLock>(*cat_ptr, table_name, false);
+
+    const auto mgr = dynamic_cast<File_Namespace::FileMgr*>(
+        disk_cache->getGlobalFileMgr()->findFileMgr(cat_ptr->getDatabaseId(),
+                                                    td->tableId));
+    // NOTE: This size does not include datawrapper metadata that is on disk.
+    // If a mgr does not exist it means a cache is not enabled/created for the given
+    // table.
+    auto table_cache_size = mgr ? mgr->getTotalFileSize() : 0;
+
+    _return.row_set.columns[0].data.str_col.emplace_back(table_name);
+    _return.row_set.columns[1].data.int_col.emplace_back(table_cache_size);
+    _return.row_set.columns[2].data.int_col.emplace_back(max_cache_size);
+
+    for (size_t i = 0; i < _return.row_set.columns.size(); i++)
+      _return.row_set.columns[i].nulls.emplace_back(false);
+  }
 }
 
 #endif  // MAPD_EDITION_EE

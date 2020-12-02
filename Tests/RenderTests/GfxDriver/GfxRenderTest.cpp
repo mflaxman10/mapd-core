@@ -243,15 +243,13 @@ TEST_F(RenderTest, DrawOneTriangle) {
   vertex_buffer->createWithLayout(
       vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
 
-  VboLayoutAttrToShaderAttrMap attr_map;
-  auto pair = std::make_pair(vertex_buffer, buffer_layout);
-  auto attr_list =
-      VboAttrToShaderAttrList{{"in_position", "in_position"}, {"in_color", "in_color"}};
-  attr_map.insert({pair, attr_list});
+  PrimitiveAssemblyAttrInfo attr_info{
+      {vertex_buffer, buffer_layout},
+      {{"in_position", "in_position"}, {"in_color", "in_color"}}};
 
   // pipeline
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
-      "Test", PrimitiveTopology::kTriangleList, *material, attr_map);
+      "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
   auto pipeline = resource_mgr.createPipeline(
       "Test", &pipeline_desc, material.get(), primitive_assembly.get());
@@ -331,8 +329,8 @@ TEST_F(RenderTest, PushConstantTest) {
       resource_mgr.createBuffer("Test",
                                 {BufferType::kVertexBuffer,
                                  0,
-                                 // because we'll be using the createWithLayout() method,
-                                 // we need usage set to TransferDestBit.
+                                 // because we'll be using the createWithLayout()
+                                 // method, we need usage set to TransferDestBit.
                                  BufferUsageBits::kTransferDestBit,
                                  BufferAccessType::kDeviceLocal,
                                  BufferAccessFreq::kDynamic});
@@ -350,14 +348,12 @@ TEST_F(RenderTest, PushConstantTest) {
   vertex_buffer->createWithLayout(
       vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
 
-  VboLayoutAttrToShaderAttrMap attr_map;
-  auto pair = std::make_pair(vertex_buffer, buffer_layout);
-  auto attr_list = VboAttrToShaderAttrList{{"in_position", "in_position"}};
-  attr_map.insert({pair, attr_list});
+  PrimitiveAssemblyAttrInfo attr_info{{vertex_buffer, buffer_layout},
+                                      {{"in_position", "in_position"}}};
 
   // pipeline
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
-      "Test", PrimitiveTopology::kTriangleList, *material, attr_map);
+      "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
   pipeline_desc.insertPushConstantRange(ShaderStage::kVertex, 0, sizeof(uint32_t));
   auto pipeline = resource_mgr.createPipeline(

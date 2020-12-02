@@ -352,15 +352,13 @@ struct DrawOneInteropTriangleExecutor {
       vertex_buffer->getLayoutManager().replaceBufferLayoutAtOffset(
           buffer_layout, vbo_size, 0);
 
-      VboLayoutAttrToShaderAttrMap attr_map;
-      auto pair = std::make_pair(vertex_buffer, buffer_layout);
-      auto attr_list = VboAttrToShaderAttrList{{"in_position", "in_position"},
-                                               {"in_color", "in_color"}};
-      attr_map.insert({pair, attr_list});
+      PrimitiveAssemblyAttrInfo attr_info{
+          {vertex_buffer, buffer_layout},
+          {{"in_position", "in_position"}, {"in_color", "in_color"}}};
 
       // pipeline
       auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
-          "Test", PrimitiveTopology::kTriangleList, *material, attr_map);
+          "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
       PipelineDescriptor pipeline_desc;
       auto pipeline = resource_mgr.createPipeline(
           "Test", &pipeline_desc, material.get(), primitive_assembly.get());

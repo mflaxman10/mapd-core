@@ -18,7 +18,6 @@
 namespace QueryRenderer {
 
 using ::gfx::ShaderStage;
-using ::gfx::VboLayoutAttrToShaderAttrMap;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
@@ -266,16 +265,14 @@ void PointMark::buildPipelines(PerGpuData& per_gpu_data) {
 void PointMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(!gpu_data.fill_materials.empty());
 
+  gfx::PrimitiveAssemblyAttrInfo attr_info;
   int attr_count = 0;
   int vbo_size = 0;
   int prop_size = 0;
-
-  VboLayoutAttrToShaderAttrMap attr_map;
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
       continue;
     }
-
     attr_count++;
     auto gpu_id = gpu_data.getGpuId();
     prop_size = prop->size(gpu_id);
@@ -289,16 +286,16 @@ void PointMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
                             std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
                             "!=" + std::to_string(prop_size));
     }
-
-    prop->addToVboAttrMap(gpu_id, attr_map);
+    prop->addToPrimitiveAssemblyAttrInfo(gpu_id, attr_info);
   }
+
   gpu_data.fill_primitive_assemblies.clear();
   gpu_data.fill_primitive_assemblies.push_back(
       gpu_data.getResourceManager().createPrimitiveAssembly(
           "PointMark",
           gfx::PrimitiveTopology::kPointList,
           *gpu_data.fill_materials[0],
-          attr_map));
+          attr_info));
 }
 
 void PointMark::setUniformAttributes(PerGpuData& gpu_data) {

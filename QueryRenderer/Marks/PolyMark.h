@@ -68,7 +68,7 @@ class PolyMark : public BaseMark {
   static void buildAttrMap(const GpuId& gpu_id,
                            const BaseRenderPropertyConstSet& vbo_props,
                            gfx::Material& active_material,
-                           gfx::VboLayoutAttrToShaderAttrMap& attr_map);
+                           gfx::PrimitiveAssemblyAttrInfo& attr_info);
 };
 
 }  // namespace QueryRenderer

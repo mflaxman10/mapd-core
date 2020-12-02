@@ -136,27 +136,19 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     std::string_view resource_tracking_string,
     const PrimitiveTopology topology,
     const Material& material,
-    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+    const PrimitiveAssemblyAttrInfo& attr_info,
     const IndexBuffer* ibo)
-    : PrimitiveAssembly(topology, vbo_layout_attr_to_shader_attr_map, ibo)
+    : PrimitiveAssembly(topology, attr_info, ibo)
     , num_vertices_{0}
     , num_indices_{0}
     , num_instances_{1}
     , is_dirty_{false} {
-  // there should be exactly one element in the map
-  CHECK_EQ(vbo_layout_attr_to_shader_attr_map.size(), 1U);
-
-  // unpack that element
-  auto const& [vbo_and_layout, attr_pairs] = *vbo_layout_attr_to_shader_attr_map.begin();
-
   // init with just vertices data
-  init(material, vbo_and_layout, attr_pairs, {nullptr, nullptr}, {}, ibo);
+  init(material, attr_info, PrimitiveAssemblyAttrInfo(), ibo);
 
   // make this PA dependent on the given VBO and IBO
-  addDependency(vbo_and_layout.first);
-  if (ibo) {
-    addDependency(ibo);
-  }
+  addDependency(attr_info.vbo_and_layout.first);
+  addDependency(ibo);
 }
 
 VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
@@ -164,8 +156,8 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     std::string_view resource_tracking_string,
     const PrimitiveTopology topology,
     const Material& material,
-    const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
-    const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+    const PrimitiveAssemblyAttrInfo& instanced_attr_info,
+    const PrimitiveAssemblyAttrInfo& instances_attr_info,
     const uint32_t num_instances_per_attr,
     const IndexBuffer* instanced_ibo)
     : PrimitiveAssembly(topology)
@@ -173,39 +165,18 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     , num_indices_{0}
     , num_instances_{1}
     , is_dirty_{false} {
-  // there should be exactly one element in each map
-  // and num_instances should be 1
-  CHECK_EQ(instanced_attr_map.size(), 1U);
-  CHECK_EQ(instances_attr_map.size(), 1U);
-  CHECK_EQ(num_instances_per_attr, 1U);
-
-  // unpack the one element in each map
-  auto const& [vertices_vbo_and_layout, vertices_attr_pairs] =
-      *instanced_attr_map.begin();
-  auto const& [instances_vbo_and_layout, instances_attr_pairs] =
-      *instances_attr_map.begin();
-
   // init with both vertices and instances data
-  init(material,
-       vertices_vbo_and_layout,
-       vertices_attr_pairs,
-       instances_vbo_and_layout,
-       instances_attr_pairs,
-       instanced_ibo);
+  init(material, instanced_attr_info, instances_attr_info, instanced_ibo);
 
   // make this PA dependent on the given VBOs and IBO
-  addDependency(vertices_vbo_and_layout.first);
-  addDependency(instances_vbo_and_layout.first);
-  if (instanced_ibo) {
-    addDependency(instanced_ibo);
-  }
+  addDependency(instanced_attr_info.vbo_and_layout.first);
+  addDependency(instances_attr_info.vbo_and_layout.first);
+  addDependency(instanced_ibo);
 }
 
 void VulkanPrimitiveAssembly::init(const Material& material,
-                                   const VboAndLayoutPair& vertices_vbo_and_layout,
-                                   const VboAttrToShaderAttrList& vertices_attr_pairs,
-                                   const VboAndLayoutPair& instances_vbo_and_layout,
-                                   const VboAttrToShaderAttrList& instances_attr_pairs,
+                                   const PrimitiveAssemblyAttrInfo& instanced_attr_info,
+                                   const PrimitiveAssemblyAttrInfo& instances_attr_info,
                                    const IndexBuffer* ibo) {
   // reset
   attribute_descriptions_.clear();
@@ -214,21 +185,20 @@ void VulkanPrimitiveAssembly::init(const Material& material,
   // capture the index count
   num_indices_ = ibo ? ibo->numItems() : 0U;
 
-  auto process_vbo = [this, &material](const VboAndLayoutPair& vbo_and_layout,
-                                       const VboAttrToShaderAttrList& attr_pairs,
+  auto process_vbo = [this, &material](const PrimitiveAssemblyAttrInfo& attr_info,
                                        uint32_t& num_items,
                                        const uint32_t binding,
                                        const VkVertexInputRate vertex_input_rate) {
     // unpack and validate the VBO
-    CHECK(vbo_and_layout.first);
-    CHECK(vbo_and_layout.first->getType() == BufferType::kVertexBuffer);
-    auto const* vbo = static_cast<const VertexBuffer*>(vbo_and_layout.first);
+    CHECK(attr_info.vbo_and_layout.first);
+    auto const* vbo = static_cast<const VertexBuffer*>(attr_info.vbo_and_layout.first);
+    CHECK(vbo->getType() == BufferType::kVertexBuffer);
 
     // unpack the layout
     // if one is not passed in, just use the first one the LM knows about
     // this will be the case in embedded-data mode
     // @TODO support sequential layout
-    auto layout = vbo_and_layout.second;
+    auto layout = attr_info.vbo_and_layout.second;
     if (layout == nullptr) {
       layout = vbo->getLayoutManager().getBufferLayoutAtIndex(0);
     }
@@ -268,7 +238,7 @@ void VulkanPrimitiveAssembly::init(const Material& material,
     };
 
     // tell the layout to process the attributes using the above lambda
-    for (auto& attr_pair : attr_pairs) {
+    for (auto const& attr_pair : attr_info.attr_pairs) {
       layout_data.layout->bindToMaterial(
           bind_attribute,
           material,
@@ -287,20 +257,15 @@ void VulkanPrimitiveAssembly::init(const Material& material,
     binding_descriptions_.push_back(binding_description);
   };
 
-  // process vertices
-  process_vbo(vertices_vbo_and_layout,
-              vertices_attr_pairs,
-              num_vertices_,
-              0,
-              VK_VERTEX_INPUT_RATE_VERTEX);
+  // process vertices?
+  if (instanced_attr_info.vbo_and_layout.first) {
+    process_vbo(instanced_attr_info, num_vertices_, 0, VK_VERTEX_INPUT_RATE_VERTEX);
+  }
 
-  // process instances, if required
-  if (instances_vbo_and_layout.first) {
-    process_vbo(instances_vbo_and_layout,
-                instances_attr_pairs,
-                num_instances_,
-                1,
-                VK_VERTEX_INPUT_RATE_INSTANCE);
+  // process instances?
+  if (instances_attr_info.vbo_and_layout.first) {
+    CHECK(instanced_attr_info.vbo_and_layout.first);
+    process_vbo(instances_attr_info, num_instances_, 1, VK_VERTEX_INPUT_RATE_INSTANCE);
   }
 
   // vertex input state

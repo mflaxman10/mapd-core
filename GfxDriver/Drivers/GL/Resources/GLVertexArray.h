@@ -20,15 +20,14 @@ namespace GL {
 class GLVertexArray : public Resource {
  public:
   explicit GLVertexArray(const DeviceContext& device_ctx);
-  explicit GLVertexArray(
-      const DeviceContext& device_ctx,
-      const Material& material,
-      const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      const IndexBuffer* ibo = nullptr);
   explicit GLVertexArray(const DeviceContext& device_ctx,
                          const Material& material,
-                         const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
-                         const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+                         const PrimitiveAssemblyAttrInfo& attr_info,
+                         const IndexBuffer* ibo = nullptr);
+  explicit GLVertexArray(const DeviceContext& device_ctx,
+                         const Material& material,
+                         const PrimitiveAssemblyAttrInfo& instanced_attr_info,
+                         const PrimitiveAssemblyAttrInfo& instances_attr_info,
                          const uint32_t num_instances_per_attr = 1,
                          const IndexBuffer* instanced_ibo = nullptr);
   ~GLVertexArray() override;
@@ -97,8 +96,7 @@ class GLVertexArray : public Resource {
   void clearCaches();
 
   void setVboLayoutAttrs(const Material& material,
-                         const VboAndLayoutPair& vbo_layout,
-                         const VboAttrToShaderAttrList& attr_pairs,
+                         const PrimitiveAssemblyAttrInfo& attr_info,
                          const uint32_t num_instances_per_attr = 0);
 
   std::tuple<gl::GLint, gl::GLint, gl::GLint> preInitialize();

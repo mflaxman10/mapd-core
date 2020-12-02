@@ -121,10 +121,9 @@ resource_ptr<Framebuffer> GLResourceManager::createFramebuffer(
 resource_ptr<GLVertexArray> GLResourceManager::createVertexArray(
     std::string_view resource_tracking_string,
     const Material& material,
-    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+    const PrimitiveAssemblyAttrInfo& attr_info,
     const IndexBuffer* ibo) {
-  auto r(std::make_unique<GLVertexArray>(
-      device_ctx_, material, vbo_layout_attr_to_shader_attr_map, ibo));
+  auto r(std::make_unique<GLVertexArray>(device_ctx_, material, attr_info, ibo));
   return make_resource_ptr<GLVertexArray>(
       addResource(std::move(r), resource_tracking_string));
 }
@@ -132,14 +131,14 @@ resource_ptr<GLVertexArray> GLResourceManager::createVertexArray(
 resource_ptr<GLVertexArray> GLResourceManager::createInstancingVertexArray(
     std::string_view resource_tracking_string,
     const Material& material,
-    const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
-    const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+    const PrimitiveAssemblyAttrInfo& instanced_attr_info,
+    const PrimitiveAssemblyAttrInfo& instances_attr_info,
     const uint32_t num_instances_per_attr,
     const IndexBuffer* instanced_ibo) {
   auto r(std::make_unique<GLVertexArray>(device_ctx_,
                                          material,
-                                         instanced_attr_map,
-                                         instances_attr_map,
+                                         instanced_attr_info,
+                                         instances_attr_info,
                                          num_instances_per_attr,
                                          instanced_ibo));
   return make_resource_ptr<GLVertexArray>(
@@ -230,30 +229,26 @@ PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     std::string_view resource_tracking_string,
     const PrimitiveTopology topology,
     const Material& material,
-    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
+    const PrimitiveAssemblyAttrInfo& attr_info,
     const IndexBuffer* ibo) const {
-  return std::make_unique<GLPrimitiveAssembly>(device_ctx_,
-                                               resource_tracking_string,
-                                               topology,
-                                               material,
-                                               vbo_layout_attr_to_shader_attr_map,
-                                               ibo);
+  return std::make_unique<GLPrimitiveAssembly>(
+      device_ctx_, resource_tracking_string, topology, material, attr_info, ibo);
 }
 
 PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     std::string_view resource_tracking_string,
     const PrimitiveTopology topology,
     const Material& material,
-    const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
-    const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+    const PrimitiveAssemblyAttrInfo& instanced_attr_info,
+    const PrimitiveAssemblyAttrInfo& instances_attr_info,
     const uint32_t num_instances_per_attr,
     const IndexBuffer* instanced_ibo) const {
   return std::make_unique<GLPrimitiveAssembly>(device_ctx_,
                                                resource_tracking_string,
                                                topology,
                                                material,
-                                               instanced_attr_map,
-                                               instances_attr_map,
+                                               instanced_attr_info,
+                                               instances_attr_info,
                                                num_instances_per_attr,
                                                instanced_ibo);
 }

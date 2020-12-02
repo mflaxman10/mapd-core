@@ -22,34 +22,27 @@ GLVertexArray::GLVertexArray(const DeviceContext& device_ctx)
   initResource();
 }
 
-GLVertexArray::GLVertexArray(
-    const DeviceContext& device_ctx,
-    const Material& material,
-    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    const IndexBuffer* ibo)
+GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
+                             const Material& material,
+                             const PrimitiveAssemblyAttrInfo& attr_info,
+                             const IndexBuffer* ibo)
     : GLVertexArray(device_ctx) {
   auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
-  for (auto& item : vbo_layout_attr_to_shader_attr_map) {
-    setVboLayoutAttrs(material, item.first, item.second);
-  }
+  setVboLayoutAttrs(material, attr_info);
   postInitialize(ibo, curr_vao, curr_vbo, curr_ibo);
   clearDirtyFlag();
 }
 
 GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
                              const Material& material,
-                             const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
-                             const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+                             const PrimitiveAssemblyAttrInfo& instanced_attr_info,
+                             const PrimitiveAssemblyAttrInfo& instances_attr_info,
                              const uint32_t num_instances_per_attr,
                              const IndexBuffer* instanced_ibo)
     : GLVertexArray(device_ctx) {
   auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
-  for (auto& item : instanced_attr_map) {
-    setVboLayoutAttrs(material, item.first, item.second);
-  }
-  for (auto& item : instances_attr_map) {
-    setVboLayoutAttrs(material, item.first, item.second, num_instances_per_attr);
-  }
+  setVboLayoutAttrs(material, instanced_attr_info);
+  setVboLayoutAttrs(material, instances_attr_info, num_instances_per_attr);
   postInitialize(instanced_ibo, curr_vao, curr_vbo, curr_ibo);
   clearDirtyFlag();
 }
@@ -214,25 +207,25 @@ uint32_t GLVertexArray::numIndices() const {
 }
 
 void GLVertexArray::setVboLayoutAttrs(const Material& material,
-                                      const VboAndLayoutPair& vbo_layout,
-                                      const VboAttrToShaderAttrList& attr_pairs,
+                                      const PrimitiveAssemblyAttrInfo& attr_info,
                                       const uint32_t num_instances_per_attr) {
-  // must have a VBO
-  CHECK(vbo_layout.first);
-  CHECK(vbo_layout.first->getType() == BufferType::kVertexBuffer);
-  auto const* vbo = static_cast<const VertexBuffer*>(vbo_layout.first);
+  // empty?
+  if (!attr_info.vbo_and_layout.first || attr_info.attr_pairs.empty()) {
+    return;
+  }
+
+  // validate VBO
+  auto const* vbo = static_cast<const VertexBuffer*>(attr_info.vbo_and_layout.first);
+  CHECK(vbo->getType() == BufferType::kVertexBuffer);
 
   // get the layout
   // if one is not passed in, just use the first one the LM knows about
   // this will be the case in embedded-data mode
-  auto layout = vbo_layout.second;
+  auto layout = attr_info.vbo_and_layout.second;
   if (layout == nullptr) {
     layout = vbo->getLayoutManager().getBufferLayoutAtIndex(0);
   }
   CHECK(layout);
-
-  // must have some attributes
-  CHECK(attr_pairs.size());
 
   // get the layout details
   auto layout_data = vbo->getLayoutManager().getBufferLayoutDataToUse(
@@ -306,7 +299,7 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
   };
 
   // tell the layout to process the attributes using the above lambda
-  for (auto& attr_pair : attr_pairs) {
+  for (auto const& attr_pair : attr_info.attr_pairs) {
     layout_data.layout->bindToMaterial(bind_attribute,
                                        material,
                                        layout_data.used_bytes,
@@ -320,7 +313,7 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
   addVertexBuffer(vbo, layout, num_instances_per_attr > 0);
 
   // register that this VBO is bound
-  bound_vbo_.first = vbo_layout.first;
+  bound_vbo_.first = vbo;
   bound_vbo_.second = layout;
 }
 

@@ -38,32 +38,26 @@ GLenum primitive_topology_to_gl_enum(PrimitiveTopology topology) {
   return GL_NONE;
 }
 
-GLPrimitiveAssembly::GLPrimitiveAssembly(
-    const DeviceContext& device_ctx,
-    std::string_view resource_tracking_string,
-    const PrimitiveTopology topology,
-    const Material& material,
-    const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-    const IndexBuffer* ibo)
-    : PrimitiveAssembly(topology, vbo_layout_attr_to_shader_attr_map, ibo)
-    , device_ctx_(device_ctx) {
+GLPrimitiveAssembly::GLPrimitiveAssembly(const DeviceContext& device_ctx,
+                                         std::string_view resource_tracking_string,
+                                         const PrimitiveTopology topology,
+                                         const Material& material,
+                                         const PrimitiveAssemblyAttrInfo& attr_info,
+                                         const IndexBuffer* ibo)
+    : PrimitiveAssembly(topology, attr_info, ibo), device_ctx_(device_ctx) {
   auto& gl_rsrc_mgr = static_cast<GLResourceManager&>(
       OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager());
-  vertex_array_ = gl_rsrc_mgr.createVertexArray(
-      resource_tracking_string, material, vbo_layout_attr_to_shader_attr_map, ibo);
+  vertex_array_ =
+      gl_rsrc_mgr.createVertexArray(resource_tracking_string, material, attr_info, ibo);
 #if DEBUG_LOG_VAO_LIFETIME
   LOG(INFO) << "DEBUG: GPU " << device_ctx_.getGpuId() << ": created VAO "
             << vertex_array_->getResourceHandle() << " for '" << resource_tracking_string
             << "' at " << std::hex << (void*)vertex_array_;
 #endif
   CHECK(vertex_array_);
-  // make this PA dependent on the given VBOs and IBO
-  for (auto& item : vbo_layout_attr_to_shader_attr_map) {
-    addDependency(item.first.first);
-  }
-  if (ibo) {
-    addDependency(ibo);
-  }
+  // make this PA dependent on the given VBO and IBO
+  addDependency(attr_info.vbo_and_layout.first);
+  addDependency(ibo);
 }
 
 GLPrimitiveAssembly::GLPrimitiveAssembly(
@@ -71,8 +65,8 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
     std::string_view resource_tracking_string,
     const PrimitiveTopology topology,
     const Material& material,
-    const VboLayoutAttrToShaderAttrMap& instanced_attr_map,
-    const VboLayoutAttrToShaderAttrMap& instances_attr_map,
+    const PrimitiveAssemblyAttrInfo& instanced_attr_info,
+    const PrimitiveAssemblyAttrInfo& instances_attr_info,
     const uint32_t num_instances_per_attr,
     const IndexBuffer* instanced_ibo)
     : PrimitiveAssembly(topology), device_ctx_(device_ctx) {
@@ -80,21 +74,15 @@ GLPrimitiveAssembly::GLPrimitiveAssembly(
       OpenGLContext::getGLFromDevice(device_ctx_)->getResourceManager());
   vertex_array_ = glResourceMgr.createInstancingVertexArray(resource_tracking_string,
                                                             material,
-                                                            instanced_attr_map,
-                                                            instances_attr_map,
+                                                            instanced_attr_info,
+                                                            instances_attr_info,
                                                             num_instances_per_attr,
                                                             instanced_ibo);
   CHECK(vertex_array_);
   // make this PA dependent on the given VBOs and IBO
-  for (auto& item : instanced_attr_map) {
-    addDependency(item.first.first);
-  }
-  for (auto& item : instances_attr_map) {
-    addDependency(item.first.first);
-  }
-  if (instanced_ibo) {
-    addDependency(instanced_ibo);
-  }
+  addDependency(instanced_attr_info.vbo_and_layout.first);
+  addDependency(instances_attr_info.vbo_and_layout.first);
+  addDependency(instanced_ibo);
 }
 
 GLPrimitiveAssembly::~GLPrimitiveAssembly() {

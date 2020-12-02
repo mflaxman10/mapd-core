@@ -55,7 +55,7 @@ class LineMark : public BaseMark {
                                          const BaseRenderPropertyConstSet& vbo_props,
                                          const QueryDataTableShPtr& data,
                                          gfx::Material& active_material,
-                                         gfx::VboLayoutAttrToShaderAttrMap& attr_map,
+                                         gfx::PrimitiveAssemblyAttrInfo& attr_info,
                                          const gfx::IndexBuffer*& ibo);
 };
 

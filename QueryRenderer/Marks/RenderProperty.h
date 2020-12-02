@@ -111,8 +111,8 @@ class BaseRenderProperty {
     return (scale_config_ ? scale_config_->hasAccumulator() : false);
   }
 
-  void addToVboAttrMap(const GpuId& gpu_id,
-                       gfx::VboLayoutAttrToShaderAttrMap& attr_map) const;
+  void addToPrimitiveAssemblyAttrInfo(const GpuId& gpu_id,
+                                      gfx::PrimitiveAssemblyAttrInfo& attr_info) const;
 
   virtual void setUniformAttribute(gfx::Material& active_material,
                                    const std::string& uniform_attr_name) const = 0;

@@ -16,7 +16,6 @@ namespace QueryRenderer {
 using ::gfx::ShaderStage;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 using ::gfx::ShaderBlockLayout;
-using ::gfx::VboLayoutAttrToShaderAttrMap;
 
 namespace {
 inline std::string getLineBlockName() {
@@ -367,7 +366,7 @@ void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
                                           const BaseRenderPropertyConstSet& vbo_props,
                                           const QueryDataTableShPtr& data,
                                           gfx::Material& active_material,
-                                          gfx::VboLayoutAttrToShaderAttrMap& attr_map,
+                                          gfx::PrimitiveAssemblyAttrInfo& attr_info,
                                           const gfx::IndexBuffer*& ibo) {
   int attr_count = 0;
   int vbo_size = 0;
@@ -376,7 +375,6 @@ void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
     if (!active_material.hasVertexAttribute(prop->getName())) {
       continue;
     }
-
     attr_count++;
     prop_size = prop->size(gpu_id);
     if (attr_count == 1) {
@@ -388,8 +386,7 @@ void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
                             std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
                             "!=" + std::to_string(prop_size));
     }
-
-    prop->addToVboAttrMap(gpu_id, attr_map);
+    prop->addToPrimitiveAssemblyAttrInfo(gpu_id, attr_info);
   }
 
   CHECK(data);
@@ -401,13 +398,13 @@ void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
 
 void LineMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(!gpu_data.stroke_materials.empty());
-  VboLayoutAttrToShaderAttrMap attr_map;
+  gfx::PrimitiveAssemblyAttrInfo attr_info;
   const gfx::IndexBuffer* ibo = nullptr;
   buildPrimitiveAssemblyData(gpu_data.getGpuId(),
                              prop_buf_loc_state_.vbo_props,
                              data_,
                              *gpu_data.stroke_materials[0],
-                             attr_map,
+                             attr_info,
                              ibo);
   gpu_data.stroke_primitive_assemblies.clear();
   gpu_data.stroke_primitive_assemblies.push_back(
@@ -415,7 +412,7 @@ void LineMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
           "LineMark",
           gfx::PrimitiveTopology::kLineStripAdjacency,
           *gpu_data.stroke_materials[0],
-          attr_map,
+          attr_info,
           ibo));
 }
 

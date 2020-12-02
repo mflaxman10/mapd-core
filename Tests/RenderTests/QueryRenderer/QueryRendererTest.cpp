@@ -144,15 +144,13 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   vertex_buffer->createWithLayout(
       vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
 
-  VboLayoutAttrToShaderAttrMap attr_map;
-  auto pair = std::make_pair(vertex_buffer, buffer_layout);
-  auto attr_list =
-      VboAttrToShaderAttrList{{"in_position", "in_position"}, {"in_color", "in_color"}};
-  attr_map.insert({pair, attr_list});
+  PrimitiveAssemblyAttrInfo attr_info{
+      {vertex_buffer, buffer_layout},
+      {{"in_position", "in_position"}, {"in_color", "in_color"}}};
 
   // pipeline
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
-      "Test", PrimitiveTopology::kTriangleList, *material, attr_map);
+      "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableMultisample(true);
   auto pipeline = resource_mgr.createPipeline(

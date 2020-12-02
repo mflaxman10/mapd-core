@@ -344,27 +344,31 @@ const gfx::TypeGLSLShPtr& BaseRenderProperty::getOutTypeGLSL() const {
   return out_type_;
 }
 
-void BaseRenderProperty::addToVboAttrMap(
+void BaseRenderProperty::addToPrimitiveAssemblyAttrInfo(
     const GpuId& gpu_id,
-    gfx::VboLayoutAttrToShaderAttrMap& attr_map) const {
+    gfx::PrimitiveAssemblyAttrInfo& attr_info) const {
   auto itr = per_gpu_data_.find(gpu_id);
 
   CHECK(itr != per_gpu_data_.end()) << std::string(*this);
-  RUNTIME_EX_ASSERT(
-      !itr->second.vbo.expired(),
-      std::string(*this) +
-          " addToVboAttrMap(): A vertex buffer is not defined. Cannot add vbo attrs to "
-          "vbo->shader attr map.");
+  RUNTIME_EX_ASSERT(!itr->second.vbo.expired(),
+                    std::string(*this) +
+                        " addToPrimitiveAssemblyAttrInfo(): A vertex buffer is not "
+                        "defined. Cannot add vbo attrs to "
+                        "vbo->shader attr map.");
 
   auto const* gl_vbo = itr->second.vbo.lock()->getVertexBufferPtr();
   auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
-  auto pair = std::make_pair(gl_vbo, (data ? data->getVboGLBufferLayout() : nullptr));
-  auto attr_map_itr = attr_map.find(pair);
-  if (attr_map_itr == attr_map.end()) {
-    attr_map.insert({pair, {{vbo_attr_name_, name_}}});
+
+  auto layout = data ? data->getVboGLBufferLayout() : nullptr;
+  if (attr_info.vbo_and_layout.first) {
+    // VBO and layout must be the same for all attrs in this info
+    CHECK_EQ(attr_info.vbo_and_layout.first, gl_vbo);
+    CHECK_EQ(attr_info.vbo_and_layout.second.get(), layout.get());
   } else {
-    attr_map_itr->second.emplace_back(vbo_attr_name_, name_);
+    attr_info.vbo_and_layout.first = gl_vbo;
+    attr_info.vbo_and_layout.second = layout;
   }
+  attr_info.attr_pairs.emplace_back(vbo_attr_name_, name_);
 }
 
 void BaseRenderProperty::setDecimalScaleUniformAttribute(

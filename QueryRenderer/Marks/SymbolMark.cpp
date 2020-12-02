@@ -18,7 +18,6 @@ using ::gfx::InterleavedBufferLayout;
 using ::gfx::InterleavedBufferLayoutShPtr;
 using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
-using ::gfx::VboLayoutAttrToShaderAttrMap;
 using ::gfx::VertexBuffer;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
@@ -942,7 +941,6 @@ void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
 
 void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(!gpu_data.fill_materials.empty());
-  VboLayoutAttrToShaderAttrMap attr_map, instanced_attr_map;
   auto& rsrc_mgr = gpu_data.getResourceManager();
   auto gpu_id = gpu_data.getGpuId();
 
@@ -957,19 +955,18 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(vbo->getLayoutManager().getNumBufferLayouts() == 1);
 
   // this is the same for all shader variants
-  instanced_attr_map = {
-      {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-       {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+  gfx::PrimitiveAssemblyAttrInfo instanced_attr_info{
+      {vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+      {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}};
 
+  gfx::PrimitiveAssemblyAttrInfo instances_attr_info;
   int attr_count = 0;
   int vbo_size = 0;
   int prop_size = 0;
-
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
       continue;
     }
-
     attr_count++;
     prop_size = prop->size(gpu_id);
     if (attr_count == 1) {
@@ -982,8 +979,7 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
                             std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
                             "!=" + std::to_string(prop_size));
     }
-
-    prop->addToVboAttrMap(gpu_id, attr_map);
+    prop->addToPrimitiveAssemblyAttrInfo(gpu_id, instances_attr_info);
   }
 
   gpu_data.fill_primitive_assemblies.clear();
@@ -996,8 +992,8 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
             "SymbolMark (Fill 0)",
             gfx::PrimitiveTopology::kTriangleList,
             *gpu_data.fill_materials[0],
-            instanced_attr_map,
-            attr_map,
+            instanced_attr_info,
+            instances_attr_info,
             1,
             static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
   } else if (gpu_data.fill_materials.size() > 1) {
@@ -1008,8 +1004,8 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
             "SymbolMark (Fill 0)",
             gfx::PrimitiveTopology::kTriangleList,
             *gpu_data.fill_materials[0],
-            instanced_attr_map,
-            attr_map,
+            instanced_attr_info,
+            instances_attr_info,
             1,
             static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
     // second fill PA (non-circle)
@@ -1018,8 +1014,8 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
             "SymbolMark (Fill 1)",
             gfx::PrimitiveTopology::kTriangleList,
             *gpu_data.fill_materials[1],
-            instanced_attr_map,
-            attr_map,
+            instanced_attr_info,
+            instances_attr_info,
             1,
             static_cast<gfx::IndexBuffer*>(gpu_data.instanced_geom_ibo.get()));
   }
@@ -1040,7 +1036,6 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
 
 void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(!gpu_data.stroke_materials.empty());
-  VboLayoutAttrToShaderAttrMap attr_map, instanced_attr_map;
   auto& rsrc_mgr = gpu_data.getResourceManager();
   auto gpu_id = gpu_data.getGpuId();
 
@@ -1056,19 +1051,18 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   CHECK(vbo->getLayoutManager().getNumBufferLayouts() == 1);
 
   // this is the same for all shader variants
-  instanced_attr_map = {
-      {{vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
-       {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}}};
+  gfx::PrimitiveAssemblyAttrInfo instanced_attr_info{
+      {vbo, vbo->getLayoutManager().getBufferLayoutAtIndex(0)},
+      {{"x", "shapeposx"}, {"y", "shapeposy"}, {"u", "shapeu"}, {"v", "shapev"}}};
 
+  gfx::PrimitiveAssemblyAttrInfo instances_attr_info;
   int attr_count = 0;
   int vbo_size = 0;
   int prop_size = 0;
-
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     if (!gpu_data.stroke_materials[0]->hasVertexAttribute(prop->getName())) {
       continue;
     }
-
     attr_count++;
     prop_size = prop->size(gpu_id);
     if (attr_count == 1) {
@@ -1081,8 +1075,7 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
                             std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
                             "!=" + std::to_string(prop_size));
     }
-
-    prop->addToVboAttrMap(gpu_id, attr_map);
+    prop->addToPrimitiveAssemblyAttrInfo(gpu_id, instances_attr_info);
   }
 
   gpu_data.stroke_primitive_assemblies.clear();
@@ -1100,8 +1093,8 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
               "SymbolMark (Stroke 0, Circle)",
               gfx::PrimitiveTopology::kTriangleList,
               *gpu_data.stroke_materials[0],
-              instanced_attr_map,
-              attr_map,
+              instanced_attr_info,
+              instances_attr_info,
               1,
               ibo);
     } else {
@@ -1111,8 +1104,8 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
               "SymbolMark (Stroke 0, Non-Circle)",
               gfx::PrimitiveTopology::kLineStripAdjacency,
               *gpu_data.stroke_materials[0],
-              instanced_attr_map,
-              attr_map,
+              instanced_attr_info,
+              instances_attr_info,
               1);
     }
   } else if (gpu_data.stroke_materials.size() == 2) {
@@ -1122,8 +1115,8 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
             "SymbolMark (Stroke 0, Circle)",
             gfx::PrimitiveTopology::kTriangleList,
             *gpu_data.stroke_materials[0],
-            instanced_attr_map,
-            attr_map,
+            instanced_attr_info,
+            instances_attr_info,
             1,
             ibo);
     // second stroke PA (non-circle)
@@ -1132,8 +1125,8 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
             "SymbolMark (Stroke 1, Non-Circle)",
             gfx::PrimitiveTopology::kLineStripAdjacency,
             *gpu_data.stroke_materials[1],
-            instanced_attr_map,
-            attr_map,
+            instanced_attr_info,
+            instances_attr_info,
             1);
   }
   CHECK(!gpu_data.stroke_primitive_assemblies.empty());

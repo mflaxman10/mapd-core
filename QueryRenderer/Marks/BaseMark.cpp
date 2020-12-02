@@ -14,8 +14,6 @@
 
 namespace QueryRenderer {
 
-using ::gfx::VboLayoutAttrToShaderAttrMap;
-
 OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
     const RenderProperty<float>& coord_prop) {
   auto const& coord_attr = coord_prop.getDataColumnNameRef();

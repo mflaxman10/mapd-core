@@ -22,7 +22,6 @@ namespace QueryRenderer {
 
 using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
-using ::gfx::VboLayoutAttrToShaderAttrMap;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 namespace {
@@ -751,18 +750,17 @@ void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {
 }
 
 void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
-  int attr_count = 0;
-  int vbo_size = 0;
-  int prop_size = 0;
   auto gpu_id = gpu_data.getGpuId();
   CHECK(!gpu_data.fill_materials.empty());
 
-  VboLayoutAttrToShaderAttrMap attr_map;
+  gfx::PrimitiveAssemblyAttrInfo attr_info;
+  int attr_count = 0;
+  int vbo_size = 0;
+  int prop_size = 0;
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     if (!gpu_data.fill_materials[0]->hasVertexAttribute(prop->getName())) {
       continue;
     }
-
     attr_count++;
     prop_size = prop->size(gpu_id);
     if (attr_count == 1) {
@@ -775,8 +773,7 @@ void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
                             std::to_string(gpu_id) + ". " + std::to_string(vbo_size) +
                             "!=" + std::to_string(prop_size));
     }
-
-    prop->addToVboAttrMap(gpu_id, attr_map);
+    prop->addToPrimitiveAssemblyAttrInfo(gpu_id, attr_info);
   }
 
   gpu_data.fill_primitive_assemblies.clear();
@@ -785,7 +782,7 @@ void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
           "SymbolMark_Proc",
           gfx::PrimitiveTopology::kPointList,
           *gpu_data.fill_materials[0],
-          attr_map));
+          attr_info));
 }
 
 void SymbolMark_Proc::setUniformAttributes(PerGpuData& mark_gpu_data) {

@@ -11,9 +11,13 @@
 namespace gfx {
 
 using VboAttrToShaderAttrPair = std::pair<std::string, std::string>;
-using VboAttrToShaderAttrList = std::vector<VboAttrToShaderAttrPair>;
+using VboAttrToShaderAttrPairs = std::vector<VboAttrToShaderAttrPair>;
 using VboAndLayoutPair = std::pair<const VertexBuffer*, BufferLayoutShPtr>;
-using VboLayoutAttrToShaderAttrMap = std::map<VboAndLayoutPair, VboAttrToShaderAttrList>;
+
+struct PrimitiveAssemblyAttrInfo {
+  VboAndLayoutPair vbo_and_layout = {nullptr, nullptr};
+  VboAttrToShaderAttrPairs attr_pairs;
+};
 
 class PrimitiveAssemblyDependency;
 
@@ -33,10 +37,9 @@ enum class PrimitiveTopology : uint8_t {
 class PrimitiveAssembly {
  public:
   explicit PrimitiveAssembly(const PrimitiveTopology topology);
-  explicit PrimitiveAssembly(
-      const PrimitiveTopology topology,
-      const VboLayoutAttrToShaderAttrMap& vbo_layout_attr_to_shader_attr_map,
-      const IndexBuffer* index_buffer);
+  explicit PrimitiveAssembly(const PrimitiveTopology topology,
+                             const PrimitiveAssemblyAttrInfo& attr_info,
+                             const IndexBuffer* index_buffer);
   PrimitiveAssembly() = delete;
   virtual ~PrimitiveAssembly();
 

@@ -30,6 +30,7 @@ constexpr void* Null = nullptr;
 constexpr int64_t Null_i = NULL_INT;
 
 extern size_t g_leaf_count;
+extern bool g_cluster;
 
 /**
  * Helper class for asserting equality between a result set represented as a boost variant
@@ -226,9 +227,17 @@ class DBHandlerTestFixture : public testing::Test {
             string_leaves_.emplace_back(node);
           }
         }
-        g_leaf_count = db_leaves_.size();
       }
-      system_parameters_.aggregator = !db_leaves_.empty();
+
+      if (db_leaves_.empty()) {
+        system_parameters_.aggregator = false;
+        g_leaf_count = 0;
+        g_cluster = false;
+      } else {
+        system_parameters_.aggregator = true;
+        g_leaf_count = db_leaves_.size();
+        g_cluster = true;
+      }
 
       DiskCacheConfig disk_cache_config{std::string(BASE_PATH) + "/omnisci_disk_cache",
                                         cache_level};

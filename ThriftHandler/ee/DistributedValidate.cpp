@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include "ThriftHandler/DistributedValidate.h"
 #include "ThriftHandler/DBHandler.h"
+#include "ThriftHandler/SystemValidator.h"
 
+namespace system_validator {
 std::string DistributedValidate::validate(
     query_state::QueryStateProxy query_state_proxy) const {
   std::ostringstream validate_result;
@@ -156,9 +157,30 @@ std::string DistributedValidate::validate(
     }
   }
 
+  const auto epoch_validation_result = validateEpochs(v_table_meta);
+  if (!epoch_validation_result.empty()) {
+    validate_result << epoch_validation_result;
+  }
+
   if (validate_result.str().length() > 0) {
     return validate_result.str();
   } else {
     return "Cluster OK";
   }
-};
+}
+
+std::string DistributedValidate::validateEpochs(
+    const std::vector<TTableMeta>& table_meta_vector) const {
+  std::ostringstream validation_result;
+  for (const auto& table_meta : table_meta_vector) {
+    auto table = cat_.getMetadataForTable(table_meta.table_id, false);
+    if (should_validate_epoch(table)) {
+      const auto table_epochs = leaf_aggregator_.getLeafTableEpochs(
+          session_info_, session_info_.getCatalog().getDatabaseId(), table_meta.table_id);
+      validation_result << validate_table_epochs(
+          table_epochs, table_meta.table_name, true);
+    }
+  }
+  return validation_result.str();
+}
+}  // namespace system_validator

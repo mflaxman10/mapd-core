@@ -163,9 +163,10 @@ class ULConnection : public Simba::DSI::DSIConnection {
 
   // Maximum fetched rows.
   simba_int32 m_maxRows;
-  bool remove_placeholder_schema_;
-  bool quote_escape_on_insert_text_;
-
+  bool remove_placeholder_schema_{false};
+  bool quote_escape_on_insert_text_{false};
+  bool lf_escape_on_insert_text_{false};
+  bool allow_sqlprepare_{false};
   // Private
   // =====================================================================================
  private:
@@ -193,12 +194,15 @@ class ULConnection : public Simba::DSI::DSIConnection {
   void set_properties(const simba_string& version);
   bool getAllowAnonynousInd();
   void set_text_escape_option(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
-  void set_schema_placeholder(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
+  void set_lf_escape_option(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
+  void set_remove_empty_schema(
+      const DSI::DSIConnSettingRequestMap& in_connectionSettings);
+  void set_sqlprepare(const DSI::DSIConnSettingRequestMap& in_connectionSettings);
   // The driver log. (NOT OWN)
   ILogger* m_log;
 
   // True if this Connection is connected; false otherwise.
-  bool m_isConnected;
+  bool is_connected_{false};
 };
 }  // namespace UltraLight
 }  // namespace Simba

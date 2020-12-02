@@ -210,12 +210,20 @@ const simba_wstring& ULDSNConfiguration::GetCACertPath() const {
 const simba_wstring& ULDSNConfiguration::GetProtocol() const {
   GET_VALUE(UL_PROTOCOL_KEY);
 }
-const simba_wstring& ULDSNConfiguration::GetAllowTextEscape() const {
-  GET_VALUE(UL_ALLOW_TEXT_ESCAPE);
+const simba_wstring& ULDSNConfiguration::GetAllowQuoteTextEscape() const {
+  GET_VALUE(UL_ALLOW_QUOTE_TEXT_ESCAPE);
 }
 
 const simba_wstring& ULDSNConfiguration::GetUseSchemaPlaceHolder() const {
   GET_VALUE(UL_REMOVE_SCHEMA_PLACEHOLDER);
+}
+
+const simba_wstring& ULDSNConfiguration::GetAllowLFTextEscape() const {
+  GET_VALUE(UL_ALLOW_LF_TEXT_ESCAPE);
+}
+
+const simba_wstring& ULDSNConfiguration::GetAllowSqlPrepare() const {
+  GET_VALUE(UL_ALLOW_SQLPREPARE);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -512,14 +520,20 @@ void ULDSNConfiguration::SetCACertPath(const simba_wstring& ca_cert_path) {
 void ULDSNConfiguration::SetProtocol(const simba_wstring& protocol) {
   m_configuration[UL_PROTOCOL_KEY] = protocol;
 }
-void ULDSNConfiguration::SetAllowTextEscape(const simba_wstring& allow_text_escape) {
-  m_configuration[UL_ALLOW_TEXT_ESCAPE] = allow_text_escape;
+void ULDSNConfiguration::SetAllowQuoteTextEscape(
+    const simba_wstring& allow_quote_text_escape) {
+  m_configuration[UL_ALLOW_QUOTE_TEXT_ESCAPE] = allow_quote_text_escape;
 }
 void ULDSNConfiguration::SetAllowSchemaPlaceHolder(
     const simba_wstring& remove_schema_placeholder) {
   m_configuration[UL_REMOVE_SCHEMA_PLACEHOLDER] = remove_schema_placeholder;
 }
-
+void ULDSNConfiguration::SetAllowLFTextEscape(const simba_wstring& allow_lf_text_escape) {
+  m_configuration[UL_ALLOW_LF_TEXT_ESCAPE] = allow_lf_text_escape;
+}
+void ULDSNConfiguration::SetAllowSQLPrepare(const simba_wstring& allow_sqlprepare) {
+  m_configuration[UL_ALLOW_SQLPREPARE] = allow_sqlprepare;
+}
 // Private
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////

@@ -122,8 +122,17 @@ class ULDSNConfiguration {
   const simba_wstring GetAllowAnonymousServer() const;
   const simba_wstring& GetCACertPath() const;
   const simba_wstring& GetProtocol() const;
-  const simba_wstring& GetAllowTextEscape() const;
+  const simba_wstring& GetAllowQuoteTextEscape() const;
   const simba_wstring& GetUseSchemaPlaceHolder() const;
+  const simba_wstring& GetAllowLFTextEscape() const;
+  const simba_wstring& GetAllowSqlPrepare() const;
+  const void ULDSNConfiguration::GetAllowLFTextEscape(
+      const simba_wstring& allow_lf_text_escape) {
+    m_configuration[UL_ALLOW_LF_TEXT_ESCAPE] = allow_lf_text_escape;
+  }
+  void ULDSNConfiguration::GetAllowSQLPrepare(const simba_wstring& allow_sqlprepare) {
+    m_configuration[UL_ALLOW_SQLPREPARE] = allow_sqlprepare;
+  }
   /// @brief Loads the DSN entry specified by the arguments from the registry
   ///
   /// @param in_attributeString       List of attributes in the form of keyword-value
@@ -219,9 +228,10 @@ class ULDSNConfiguration {
   void SetAllowAnonymousServer(const simba_wstring& allowAnonymous);
   void SetCACertPath(const simba_wstring& ca_cert_path);
   void SetProtocol(const simba_wstring& protocol);
-  void SetAllowTextEscape(const simba_wstring& allow_text_escape);
+  void SetAllowQuoteTextEscape(const simba_wstring& allow_text_escape);
   void SetAllowSchemaPlaceHolder(const simba_wstring& allow_schema_placeholder);
-
+  void SetAllowLFTextEscape(const simba_wstring& allow_schema_placeholder);
+  void SetAllowSQLPrepare(const simba_wstring& allow_schema_placeholder);
   // Private
   // =====================================================================================
  private:

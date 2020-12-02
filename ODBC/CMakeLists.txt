@@ -192,6 +192,9 @@ if(MSVC)
       Setup/ULBaseDialog.cpp
       Setup/ULDSNConfiguration.cpp
       Setup/ULLoggingDialog.cpp
+      Setup/ULLoggingDialog.h
+      Setup/AdvancedSettingsDialog.cpp
+      Setup/AdvancedSettingsDialog.h
       Setup/ULMainDialog.cpp
       Setup/ULResourceHelper.cpp
       Setup/ULSetupException.cpp

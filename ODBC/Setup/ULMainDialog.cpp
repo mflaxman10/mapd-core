@@ -22,6 +22,7 @@
 #ifdef VER_LEGALTRADEMARKS_STR
 #undef VER_LEGALTRADEMARKS_STR
 #endif
+#include "AdvancedSettingsDialog.h"
 #include "ProductVersion.h"
 #include "ULConnection.h"
 #include "ULDialogConsts.h"
@@ -151,7 +152,10 @@ INT_PTR ULMainDialog::ActionProc(HWND hwndDlg,
             DoCancelAction(hwndDlg);
             break;
           }
-
+          case IDC_BUTTON_ADVANCED_CONFIG: {
+            DoAdvanceConfigDialogAction(hwndDlg);
+            break;
+          }
           case IDC_BUTTON_LOGGING: {
             DoLoggingDialogAction(hwndDlg);
             break;
@@ -264,6 +268,16 @@ void ULMainDialog::DoLoggingDialogAction(HWND in_dialogHandle) {
   loggingDialog.Show(in_dialogHandle, *config);
 }
 
+void ULMainDialog::DoAdvanceConfigDialogAction(HWND in_dialogHandle) {
+  ULDSNConfiguration* config = GET_CONFIG(in_dialogHandle, ULDSNConfiguration);
+  assert(config);
+
+  // config->GetLog()->LogFunctionEntrance(
+  //"OmniSci::ODBCDriver", "ULMainDialog", "DoLoggingDialogAction");
+
+  AdvancedConfigDialog advancedConfigDialog;
+  advancedConfigDialog.Show(in_dialogHandle, *config);
+}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULMainDialog::DoOkAction(HWND in_dialogHandle) {
   ULDSNConfiguration* config = GET_CONFIG(in_dialogHandle, ULDSNConfiguration);
@@ -359,15 +373,6 @@ void ULMainDialog::Initialize(HWND in_dialogHandle, LPARAM in_lParam) {
   } else {
     CheckDlgButton(in_dialogHandle, IDC_CHECK_ANONYMOUS_SERVER, BST_UNCHECKED);
   }
-
-  CheckDlgButton(
-      in_dialogHandle,
-      IDC_CHECK_ESCAPE_CHAR,
-      (settings->GetAllowTextEscape() == L"true") ? BST_CHECKED : BST_UNCHECKED);
-  CheckDlgButton(
-      in_dialogHandle,
-      IDC_CHECK_USE_SCHEMA_PLACEHOLDER,
-      (settings->GetUseSchemaPlaceHolder() == L"true") ? BST_CHECKED : BST_UNCHECKED);
 
   HWND hndl = GetDlgItem(in_dialogHandle, IDC_CHECK_ANONYMOUS_SERVER);
   EnableWindow(hndl, FALSE);
@@ -527,13 +532,6 @@ void ULMainDialog::SaveSettings(HWND in_dialogHandle, bool in_savePassword) {
     } else {
       config->SetAllowAnonymousServer("false");
     }
-    config->SetAllowTextEscape(
-        (IsDlgButtonChecked(in_dialogHandle, IDC_CHECK_ESCAPE_CHAR)) ? L"true"
-                                                                     : L"false");
-    config->SetAllowSchemaPlaceHolder(
-        (IsDlgButtonChecked(in_dialogHandle, IDC_CHECK_USE_SCHEMA_PLACEHOLDER))
-            ? L"true"
-            : L"false");
 
     if (BST_CHECKED == IsDlgButtonChecked(in_dialogHandle, IDC_RADIO_BINARY)) {
       config->SetProtocol(L"BINARY");

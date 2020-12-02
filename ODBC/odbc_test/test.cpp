@@ -2,6 +2,7 @@
 #include "pch.h"
 #if _WIN32
 #include <Windows.h>
+#include <odbcinst.h>
 #endif
 #include <sql.h>
 #include <sqlext.h>
@@ -364,7 +365,8 @@ TEST(ODBCTests, Test02_SQLDriverConnect) {
 
 TEST(ODBCTests, Test03a_SQL_string_insert_select) {
   std::wstring connection_str = Driver_connection::default_connection_str +
-                                L";TEXT_ESCAPE=true;REMOVE_SCHEMA_PLACEHOLDER=true";
+                                L";MAX_ROWS=10;LF_TEXT_ESCAPE=true;QUOTE_TEXT_ESCAPE="
+                                L"true;REMOVE_SCHEMA_PLACEHOLDER=true";
   Driver_connection conn(connection_str);
   Table_tt1 bt_tble(conn);
   bt_tble.create_table();
@@ -392,7 +394,7 @@ TEST(ODBCTests, Test03a_SQL_string_insert_select) {
 
     std::string dbname = vm["dbname"].as<std::string>();
     std::wstring dbw(dbname.begin(), dbname.end());
-    std::wstring sql_statement = L"select * from " + dbw + L"..tt_1";
+    std::wstring sql_statement = L"select * from " + dbw + L"..tt_1 limit 0 , 1000 ;\r";
     RETCODE rc =
         SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
     ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
@@ -1122,8 +1124,8 @@ TEST(ODBCTests, Test13_parallel) {
 }
 
 TEST(ODBCTests, Test14_SQL_prepare_on_select) {
-  Driver_connection dr_conn(Driver_connection::default_connection_str);
-
+  Driver_connection dr_conn(Driver_connection::default_connection_str +
+                            L";ALLOW_SQLPREPARE=true");
   Table_sqlprepare bt_tble(dr_conn);
   // The test creates three different tables; the first with
   // a single m_text16 TEXT encoding dict(16)) column the next
@@ -1327,7 +1329,51 @@ TEST(ODBCTests, Test16_SQL_array_insert) {
     }
   }
 }
+TEST(ODBCTests, Test17_cte) {
+  Driver_connection dr_conn(Driver_connection::default_connection_str +
+                            L";ALLOW_SQLPREPARE=true");
+  Table_tt4 bt_tble(dr_conn);
+  bt_tble.create_table();
+  bt_tble.load_data();
 
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+
+  std::wstring sql_cte_select =
+      L"WITH \"cte_name\" AS (SELECT * FROM \"tt4\") SELECT * FROM \"cte_name\" "
+      L"LIMIT 1";
+  RETCODE rc = SQLPrepare(hstmt,
+                          const_cast<SQLWCHAR*>(sql_cte_select.c_str()),
+                          (SQLINTEGER)sql_cte_select.length());
+  ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  SQLSMALLINT numColumn = 0;
+  rc = SQLNumResultCols(hstmt, &numColumn);
+  ASSERT_EQ(numColumn, 4);
+  SQLSMALLINT buffUsed = 0;
+  std::vector<std::wstring> labels;
+  for (SQLUSMALLINT i = 1; i < numColumn + 1; i++) {
+    std::wstring buff(1024, '\0');
+    rc = SQLColAttribute(
+        hstmt, i, SQL_DESC_LABEL, &buff[0], (SQLSMALLINT)1024, &buffUsed, NULL);
+    ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+    buff.resize(wcslen(buff.c_str()));
+    labels.emplace_back(buff);
+  }
+
+  ASSERT_EQ(L"POINT", labels[0]);
+  ASSERT_EQ(L"LINESTRING", labels[1]);
+  ASSERT_EQ(L"POLYGON", labels[2]);
+  ASSERT_EQ(L"MULTIPOLYGON", labels[3]);
+}
+
+#if _WIN32
+TEST(DISABLED_ODBCTests, run_config_dialog) {
+  // Simply runs the configuaration dialog box - makes debugging and testing easier.
+  // Should never run in batch.  Enable to test to run during development
+  SQLConfigDataSource(
+      GetDesktopWindow(), ODBC_CONFIG_DSN, L"OmniSciDriver", L"DSN=omnisci\0\0");
+}
+#endif
 /* main module and arguments processing */
 int main(int argc, char* argv[]) {
   ::testing::InitGoogleTest(&argc, argv);
@@ -1345,9 +1391,8 @@ int main(int argc, char* argv[]) {
     //"For DSN configuration see odbcad32.exe or .odbc.ini)\n";
 
     desc.add_options()("help", "help message");
-    desc.add_options()("host",
-                       po::value<std::string>()->default_value("forge.mapd.com"),
-                       "database host");
+    desc.add_options()(
+        "host", po::value<std::string>()->default_value("10.0.0.12"), "database host");
     desc.add_options()("port", po::value<int>()->default_value(9091), "database port");
     desc.add_options()(
         "dbname", po::value<std::string>()->default_value("mapd"), "database name");

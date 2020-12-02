@@ -89,7 +89,7 @@ class ULMainDialog : public ULBaseDialog {
   ///
   /// @param in_dialogHandle      The handle to the dialog that created in_dialog.
   static void DoLoggingDialogAction(HWND in_dialogHandle);
-
+  static void DoAdvanceConfigDialogAction(HWND in_dialogHandle);
   /// @brief Action taken when users click on the ok button.
   ///
   /// @param in_dialogHandle      The handle to the dialog that created in_dialog.

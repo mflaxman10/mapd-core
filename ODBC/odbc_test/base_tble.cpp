@@ -38,8 +38,8 @@ Base_tble::~Base_tble() {}
 Table_tt1::Table_tt1(L_connection& conn)
     : Base_tble(std::string("tt_1")), dr_conn(conn) {}
 const std::wstring Table_tt1::param_insert_stm =
-    L"insert into tt_1(p_string, m_int) values (?, ?)";
-const std::wstring Table_tt1::sql_select = L"select * from tt_1";
+    L"insert into tt_1(P_string, m_int) values (?, ?)";
+const std::wstring Table_tt1::sql_select = L"select * from tt_1 limit 0,100\r";
 void Table_tt1::create_table() {
   Local_Handle hstmt(SQL_HANDLE_STMT);
   hstmt.allocate(dr_conn.get_connection());
@@ -48,7 +48,7 @@ void Table_tt1::create_table() {
   RETCODE rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
 
-  sql_statment = L"create table tt_1 (p_string TEXT encoding dict(16), m_int INTEGER)";
+  sql_statment = L"create table tt_1 (P_string TEXT encoding dict(16), m_int INTEGER)";
 
   rc = SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statment.c_str()), SQL_NTS);
   TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO);
@@ -62,6 +62,7 @@ bool Table_tt1::test_reference_values() {
   std::array<char, 1024> reference_value1;
   reference_value1.fill('X');
   reference_value1[5] = '\'';
+  reference_value1[10] = '\n';
   reference_value1[1023] = '\0';
   std::array<char, 1024> reference_value2;
   reference_value2.fill(' ');
@@ -92,6 +93,7 @@ void Table_tt1::max_bind_data() {
 }
 void Table_tt1::add_quote_to_text() {
   m_output_buffer[5] = '\'';
+  m_output_buffer[10] = '\n';
 }
 void Table_tt1::min_bind_data() {
   std::copy(m_label.begin(), m_label.end(), m_output_buffer.data());

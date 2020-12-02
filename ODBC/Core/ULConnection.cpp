@@ -63,22 +63,8 @@ int string_to_numeric(const std::string& port) {
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULConnection::ULConnection(IEnvironment* in_environment)
-    : DSIConnection(in_environment)
-    , m_log(in_environment->GetLog())
-    , m_isConnected(false)
-    , remove_placeholder_schema_(false)
-    , quote_escape_on_insert_text_(false) {
+    : DSIConnection(in_environment), m_log(in_environment->GetLog()) {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "ULConnection");
-
-  // Default connection properties are set by the DSIConnection parent class,
-  // however they
-  // can be overridden as in SetConnectionPropertyValues. See
-  // DSIConnProperties.h for more
-  // information on default properties. Additionally, custom connection
-  // properties can be
-  // added, see GetCustomProperty(), GetCustomPropertyType(),
-  // IsCustomProperty(), and
-  // SetCustomProperty() on DSIConnection.
   SetConnectionPropertyValues();
 }
 
@@ -221,7 +207,10 @@ bool ULConnection::getAllowAnonynousInd() {
 void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings) {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "Connect");
   set_text_escape_option(in_connectionSettings);
-  set_schema_placeholder(in_connectionSettings);
+  set_remove_empty_schema(in_connectionSettings);
+  set_lf_escape_option(in_connectionSettings);
+  set_sqlprepare(in_connectionSettings);
+
   // The SimbaEngine SDK will call UpdateConnectionSettings() prior to calling
   // this
   // function. This will ensure that all valid keys required to create a
@@ -286,7 +275,7 @@ void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings
   simba_string version;
   m_client->get_version(version);
   set_properties(version);
-  m_isConnected = true;
+  is_connected_ = true;
 }
 
 void ULConnection::set_properties(const simba_string& version) {
@@ -514,7 +503,7 @@ void ULConnection::Disconnect() {
   ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "Disconnect");
 
   m_client->disconnect();
-  m_isConnected = false;
+  is_connected_ = false;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -612,19 +601,36 @@ void ULConnection::SetConnectionPropertyValues() {}
 void ULConnection::set_text_escape_option(
     const DSIConnSettingRequestMap& in_connectionSettings) {
   std::string text_escape =
-      GetOptionalSettingOrDefault(UL_ALLOW_TEXT_ESCAPE, in_connectionSettings, L"false")
+      GetOptionalSettingOrDefault(
+          UL_ALLOW_QUOTE_TEXT_ESCAPE, in_connectionSettings, L"false")
           .GetStringValue();
   quote_escape_on_insert_text_ = (text_escape == "false") ? false : true;
 }
 
-void ULConnection::set_schema_placeholder(
+void ULConnection::set_lf_escape_option(
     const DSIConnSettingRequestMap& in_connectionSettings) {
-  std::string text_escape =
+  std::string lf_escape = GetOptionalSettingOrDefault(
+                              UL_ALLOW_LF_TEXT_ESCAPE, in_connectionSettings, L"false")
+                              .GetStringValue();
+  lf_escape_on_insert_text_ = (lf_escape == "false") ? false : true;
+}
+
+void ULConnection::set_remove_empty_schema(
+    const DSIConnSettingRequestMap& in_connectionSettings) {
+  std::string remove_empty_schema =
       GetOptionalSettingOrDefault(
           UL_REMOVE_SCHEMA_PLACEHOLDER, in_connectionSettings, L"false")
           .GetStringValue();
-  remove_placeholder_schema_ = (text_escape == "false") ? false : true;
+  remove_placeholder_schema_ = (remove_empty_schema == "false") ? false : true;
 }
+
+void ULConnection::set_sqlprepare(const DSIConnSettingRequestMap& in_connectionSettings) {
+  std::string allow_sql_prepare =
+      GetOptionalSettingOrDefault(UL_ALLOW_SQLPREPARE, in_connectionSettings, L"false")
+          .GetStringValue();
+  allow_sqlprepare_ = (allow_sql_prepare == "false") ? false : true;
+}
+
 bool validate_jwt(const std::vector<std::string>& claims,
                   std::string nonce,
                   ILogger* m_log) {

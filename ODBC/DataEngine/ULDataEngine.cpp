@@ -229,6 +229,7 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_query) {
   //         See ULQueryExecutor.
 
   // Determine if doing a SELECT or DML/DDL via very, very simple parsing.
+
   std::string query = in_query.GetAsPlatformString();
   OmniSci_utils::standardize_query(query);
 
@@ -241,7 +242,7 @@ IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_query) {
         queryTok[0].begin(), queryTok[0].end(), queryTok[0].begin(), [](char c) {
           return static_cast<char>(::tolower(c));
         });
-    if (queryTok[0] == "select") {
+    if (queryTok[0] == "select" || queryTok[0] == "with") {
       command_type = ULQueryExecutor::CMD_TYPE::select_type;
     } else if (queryTok[0] == "insert") {
       command_type = ULQueryExecutor::CMD_TYPE::insert_type;

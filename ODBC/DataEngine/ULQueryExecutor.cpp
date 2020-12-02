@@ -51,26 +51,29 @@ using namespace std;
 using namespace boost;
 void query_optimizations(std::string& query);
 
-void ULQueryExecutor::remove_schema_placeholder(std::string& tgt,
-                                                const std::string& src) {
-  size_t src_length = src.length();
-  tgt.assign(src_length, ' ');
-  bool have_dot = false;
-  bool in_quote = false;
-  unsigned int tgt_index = 0;
-  for (unsigned int src_index = 0; src_index < src_length; ++src_index) {
-    if (have_dot && src[src_index] != '.')
-      have_dot = false;
-
-    if (src[src_index] == '\'')
-      in_quote = !in_quote;
-    if (in_quote || !in_quote && !have_dot) {
-      tgt[tgt_index++] = src[src_index];
-    }
-    if (!in_quote && src[src_index] == '.')
-      have_dot = true;
+void replace_substr(std::string& source, std::string search, std::string replace) {
+  size_t pos = 0;
+  while ((pos = source.find(search, pos)) != std::string::npos) {
+    source.replace(pos, search.length(), replace);
+    pos += replace.length();
   }
-  tgt.erase(tgt_index);
+}
+
+std::string ULQueryExecutor::remove_schema_placeholder(const std::string& in_query) {
+  // replace ".." when not between double quotes '"'
+  // in_query will be relatively short and splitting, editing and reforming
+  // is a reasonable approach.
+  std::vector<std::string> tmp;
+  // Split on double quotes '"'.  Odd elements in the split vector will have
+  // been within quotes and should be ignored.
+  split(tmp, in_query, boost::is_any_of("\""));
+  for (size_t index = 0; index < tmp.size(); ++index) {
+    if (index & 0x1) {  // test for odd index.
+      continue;
+    }
+    replace_substr(tmp[index], "..", ".");
+  }
+  return boost::algorithm::join(tmp, "\"");
 }
 
 simba_uint16 ULQueryExecutor::test_parameterized_number() const {
@@ -142,7 +145,6 @@ void ULQueryExecutor::substitute_parameterized_values(
     }
   }
 }
-
 // Public
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -179,7 +181,7 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
   if (is_insert(command_type_)) {
     m_results->AddResult(new DSISimpleRowCountResult((simba_unsigned_native)1));
   } else {
-    if (is_select(command_type_)) {
+    if (is_select(command_type_) && conn_->allow_sqlprepare_) {
       set_select_meta_data(row_set);
     }
     m_results->AddResult(new ULResultSet(m_log, row_set));
@@ -198,6 +200,7 @@ void ULQueryExecutor::reorder_field_vector(TRowDescriptor& row_descriptor) {
   }
   row_descriptor.clear();
   for (auto index : insert_fields_) {
+    boost::algorithm::to_lower(index);
     auto descriptor_ref = sort_map.find(index);
     if (descriptor_ref == sort_map.end()) {
       std::vector<simba_wstring> err_details{
@@ -458,30 +461,6 @@ bool ULQueryExecutor::IsBulkExecuteSupported(
   return false;
 }
 
-void quote_escape(const std::string& source, std::string& target) {
-  // clear target first or we might append to previous field
-  target.clear();
-  // adds an 'escape' single quote for odd numbers of quotes in source.
-  unsigned int quote_counter = 0;
-  // reserver a bit of extra space - unlikely to have many quotes
-  // in string.
-  target.reserve(source.length() + 2);
-  for (auto c : source) {
-    if (c == '\'') {
-      quote_counter++;
-    } else {
-      if (quote_counter != 0) {
-        // if quote_counter is odd increment by one to add a quote
-        quote_counter += (quote_counter & 0x1);
-        while (quote_counter) {
-          target += '\'';
-          quote_counter--;
-        }
-      }
-      target += c;
-    }
-  }
-}
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 
 bool process_for_power_bi_date_case(std::string& query) {
@@ -574,7 +553,6 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   std::regex doubleQuoteEx("(\")");
   std::regex endLineEx("($)");
   std::regex endSemiColonEx("(;$)");
-  std::regex limitEx("( +LIMIT +\\d{1,}$)", std::regex::icase);
 
   std::regex globalEx("(CREATE +LOCAL +TEMPORARY +TABLE)", std::regex::icase);
   std::regex commitEx("(ON COMMIT PRESERVE ROWS)", std::regex::icase);
@@ -626,7 +604,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   std::string query;
   if (conn_->remove_placeholder_schema_) {
-    remove_schema_placeholder(query, m_query);
+    query = remove_schema_placeholder(m_query);
   } else {
     query = m_query;
   }
@@ -720,6 +698,9 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   // SELECT queries.
   if (is_select(command_type_) && conn_->m_maxRows > 0) {
     try {
+      // Note prior processing will have reduced all white space to a single ' '.
+      // and removed white space around quotes and brackets.
+      static const std::regex limitEx("( +LIMIT +\\d+,?\\d* ?;?$)", std::regex::icase);
       if (!std::regex_search(query, limitEx)) {
         query = regex_replace(query, endSemiColonEx, "");
         query.append(" LIMIT " + std::to_string(conn_->m_maxRows));
@@ -799,20 +780,18 @@ simba_uint16 ULQueryExecutor::GetNumParams() {
 
 void ULQueryExecutor::set_select_meta_data(TRowSet& row_set) {
   TRowDescriptor trow_descriptor;
-  std::string schema_modified_query;
+  std::string query = m_query;
   try {
     if (conn_->remove_placeholder_schema_) {
-      remove_schema_placeholder(schema_modified_query, m_query);
-      conn_->m_client->sql_validate(trow_descriptor, schema_modified_query);
-    } else {
-      conn_->m_client->sql_validate(trow_descriptor, m_query);
+      query = remove_schema_placeholder(query);
+      conn_->m_client->sql_validate(trow_descriptor, query);
     }
+    conn_->m_client->sql_validate(trow_descriptor, query);
   } catch (Simba::Support::ErrorException&) {
     // This is called for the SQLPrepare and the qeury
     // hasn't gone through all of the ODBC side check and may fail
     // when it shouldn't
-    std::string param =
-        "Warning couldn't get meta data for query [" + schema_modified_query + "]";
+    std::string param = "Warning couldn't get meta data for query [" + query + "]";
     m_log->LogWarning("OmniSci::ODBCDriver", "set_select_meta_data", "", param.c_str());
   }
   row_set.__set_row_desc(trow_descriptor);
@@ -921,15 +900,16 @@ void ULQueryExecutor::unpack_positional_parameters(
       switch (ips->GetSqlType()) {
         case SQL_CHAR:
         case SQL_VARCHAR: {
-          const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
-          if (conn_->quote_escape_on_insert_text_ == true) {
-            // note - quote_escape clears the contents of mapd_param.value
-            // before copying/assigning to it.
-            quote_escape(std::string(cStr, cStr + inputLength), mapd_param.value);
-          } else {
-            mapd_param.value = std::string(cStr, cStr + inputLength);
-          }
           mapd_param.stringValue = "'";
+          const simba_char* cStr = reinterpret_cast<const simba_char*>(inputData);
+          mapd_param.value.assign(cStr, cStr + inputLength);
+          if (conn_->lf_escape_on_insert_text_ == true) {
+            replace_substr(mapd_param.value, "\n", "\\n");
+          }
+          if (conn_->quote_escape_on_insert_text_ == true) {
+            replace_substr(mapd_param.value, "'", "''");
+          }
+
           paramVec.push_back(mapd_param);
           break;
         }

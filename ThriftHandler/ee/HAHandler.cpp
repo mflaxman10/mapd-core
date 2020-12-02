@@ -323,7 +323,8 @@ void HAHandler::get_hardware_info(TClusterHardwareInfo& _return,
 
 void HAHandler::load_table_binary(const TSessionId& session,
                                   const std::string& table_name,
-                                  const std::vector<TRow>& rows) {
+                                  const std::vector<TRow>& rows,
+                                  const std::vector<std::string>& column_names) {
   std::string uuid_str = getUUID();
   rapidjson::Document d = getDocument(MSG_LOAD_TABLE_BINARY, uuid_str, session);
 
@@ -337,7 +338,7 @@ void HAHandler::load_table_binary(const TSessionId& session,
 
   std::string t = serializeJson(d);
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    db_handler_->load_table_binary(session, table_name, rows);
+    db_handler_->load_table_binary(session, table_name, rows, column_names);
   } else {
     TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
@@ -348,7 +349,8 @@ void HAHandler::load_table_binary(const TSessionId& session,
 
 void HAHandler::load_table(const TSessionId& session,
                            const std::string& table_name,
-                           const std::vector<TStringRow>& rows) {
+                           const std::vector<TStringRow>& rows,
+                           const std::vector<std::string>& column_names) {
   std::string uuid_str = getUUID();
   rapidjson::Document d = getDocument(MSG_LOAD_TABLE, uuid_str, session);
 
@@ -362,7 +364,7 @@ void HAHandler::load_table(const TSessionId& session,
 
   std::string t = serializeJson(d);
   if (kafka_->send_message_confirm_local_receipt(uuid_str, t)) {
-    db_handler_->load_table(session, table_name, rows);
+    db_handler_->load_table(session, table_name, rows, column_names);
   } else {
     TOmniSciException ex;
     ex.error_msg = "HA mode: message failed to be processed by the replica";
@@ -993,7 +995,8 @@ void HAHandler::get_dashboard_grantees(std::vector<TDashboardGrantees>& _return,
 
 void HAHandler::load_table_binary_columnar(const TSessionId& session,
                                            const std::string& table_name,
-                                           const std::vector<TColumn>& cols) {
+                                           const std::vector<TColumn>& cols,
+                                           const std::vector<std::string>& column_names) {
   // TODO: implement this method
   TOmniSciException ex;
   ex.error_msg = "HA mode: Unsupported currently";
@@ -1003,7 +1006,8 @@ void HAHandler::load_table_binary_columnar(const TSessionId& session,
 
 void HAHandler::load_table_binary_arrow(const TSessionId& session,
                                         const std::string& table_name,
-                                        const std::string& arrow_stream) {
+                                        const std::string& arrow_stream,
+                                        const bool use_column_names) {
   // TODO: implement this method
   TOmniSciException ex;
   ex.error_msg = "HA mode: Unsupported currently";

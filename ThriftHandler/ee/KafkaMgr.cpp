@@ -520,7 +520,7 @@ void KafkaMgr::load_table(const rapidjson::Document& document) {
       rows.push_back(t);
     }
 
-    mapd_handler_->load_table(session, document[K_TABLE_NAME].GetString(), rows);
+    mapd_handler_->load_table(session, document[K_TABLE_NAME].GetString(), rows, {});
 
     mapd_handler_->disconnect(session);
   } catch (TOmniSciException& e) {
@@ -604,7 +604,8 @@ void KafkaMgr::load_table_binary(const rapidjson::Document& document) {
       rows.push_back(t);
     }
 
-    mapd_handler_->load_table_binary(session, document[K_TABLE_NAME].GetString(), rows);
+    mapd_handler_->load_table_binary(
+        session, document[K_TABLE_NAME].GetString(), rows, {});
 
     mapd_handler_->disconnect(session);
   } catch (TOmniSciException& e) {

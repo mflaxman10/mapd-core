@@ -157,7 +157,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
       "Test", &pipeline_desc, material.get(), primitive_assembly.get());
 
   // get renderpass from common render passes
-  auto& render_pass = gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments);
+  auto& render_pass =
+      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear);
 
   // create pipeline instance
   pipeline->create(render_pass);
@@ -167,7 +168,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   // render via command list
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
-  cmd_list.beginRenderPass(render_pass, *ms_framebuffer, true)
+  cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, 3)
       .endRenderPass()
       .flush();

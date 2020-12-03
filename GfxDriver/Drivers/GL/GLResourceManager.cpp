@@ -99,8 +99,8 @@ resource_ptr<RenderPass> GLResourceManager::createRenderPass(
     ImageLayout initial_layout,
     ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors) {
-  auto r(
-      std::make_unique<GLRenderPass>(device_ctx_, attachment_mgr, subpass_descriptors));
+  auto r(std::make_unique<GLRenderPass>(
+      device_ctx_, attachment_mgr, do_clear_attachments, subpass_descriptors));
   return make_resource_ptr<RenderPass>(
       addResource(std::move(r), resource_tracking_string));
 }

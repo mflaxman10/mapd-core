@@ -580,14 +580,12 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
 
       // Edge detection and blending weight
       cmd_list
-          .beginRenderPass(
-              *gpu_data.edge_detect_render_pass_, *gpu_data.edge_detect_fbo_, true)
+          .beginRenderPass(*gpu_data.edge_detect_render_pass_, *gpu_data.edge_detect_fbo_)
           .drawFullscreen(*gpu_data.edge_detection_pipeline_)
           .endRenderPass();
       cmd_list
           .beginRenderPass(*gpu_data.blending_weight_render_pass_,
-                           *gpu_data.blending_weight_fbo_,
-                           true)
+                           *gpu_data.blending_weight_fbo_)
           .drawFullscreen(*gpu_data.blending_weight_pipeline_)
           .endRenderPass();
     }
@@ -604,13 +602,11 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
       // TODO LOAD_OP_CLEAR
       if (i == 0) {
         cmd_list.beginRenderPass(*gpu_data.neighborhood_blend_first_render_pass_,
-                                 *gpu_data.neighborhood_blend_fbo_,
-                                 true);
+                                 *gpu_data.neighborhood_blend_fbo_);
         cmd_list.drawFullscreen(*gpu_data.neighborhood_blend_first_pipeline_);
       } else {
         cmd_list.beginRenderPass(*gpu_data.neighborhood_blend_other_render_pass_,
-                                 *gpu_data.neighborhood_blend_fbo_,
-                                 false);
+                                 *gpu_data.neighborhood_blend_fbo_);
         cmd_list.drawFullscreen(*gpu_data.neighborhood_blend_other_pipeline_);
       }
       cmd_list.endRenderPass();

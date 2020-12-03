@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <vector>
 
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
@@ -16,6 +17,13 @@ class ImageLayoutManager : boost::noncopyable {
 
   void addOrSetLayout(const VkImage image, const ImageLayout layout);
   void transitionToLayout(const VkImage image,
+                          const ImageLayout layout,
+                          VulkanCommandBuffer& cmd_buffer,
+                          const VkPipelineStageFlags in_stage_mask,
+                          const VkPipelineStageFlags out_stage_mask,
+                          const VkImageSubresourceRange& subresource_range);
+
+  void transitionToLayout(const std::vector<VkImage>& images,
                           const ImageLayout layout,
                           VulkanCommandBuffer& cmd_buffer,
                           const VkPipelineStageFlags in_stage_mask,

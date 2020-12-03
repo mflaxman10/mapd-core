@@ -76,6 +76,7 @@ struct AccumExtentsPipelines {
 //  subpass 0 = DepthStencil only
 //  subpass 1 = All attachments (Vulkan TODO: special treatment of depth/stencil?)
 enum class CommonRenderPassType {
+  kAllAttachmentsClear,
   kAllAttachments,
   kColorOnly,
   kDepthStencilThenAll,

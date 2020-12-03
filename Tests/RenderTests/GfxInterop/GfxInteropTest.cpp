@@ -368,7 +368,7 @@ struct DrawOneInteropTriangleExecutor {
       // render via command list
       device->getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
       auto& cmd_list = device->getCommandList();
-      cmd_list.beginRenderPass(*render_pass, *framebuffer, true)
+      cmd_list.beginRenderPass(*render_pass, *framebuffer)
           .drawVertices(*pipeline, *vertex_buffer, 3)
           .endRenderPass()
           .flush();

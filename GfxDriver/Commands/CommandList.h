@@ -74,9 +74,7 @@ class CommandList : boost::noncopyable {
   //
 
   // RenderRegion MUST be set on the CommandExecutor
-  CommandList& beginRenderPass(RenderPass& render_pass,
-                               Framebuffer& framebuffer,
-                               bool clear_to_zero);
+  CommandList& beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer);
 
   CommandList& endRenderPass();
 
@@ -117,8 +115,14 @@ class CommandList : boost::noncopyable {
                            uint32_t start_instance = 0u);
 
   //
-  // Texture clearing
+  // Image layouts and texture clearing
   //
+  // Transition all color attachments for the Framebuffer
+  // depth / stencil are currently never read so are always left in
+  // Attachment optimal layout. Unpacking depth can be expensive so if
+  // depth readback becomes necessary it should be made optional
+  CommandList& transitionFramebufferLayout(Framebuffer& framebuffer, ImageLayout layout);
+
   CommandList& clearPixels(Texture2d& texture);
   CommandList& clearPixels(Texture2dArray& texture_array);
 

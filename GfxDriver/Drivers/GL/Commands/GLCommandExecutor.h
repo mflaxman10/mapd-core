@@ -28,9 +28,7 @@ class GLCommandExecutor : public CommandExecutor {
   void waitForCompletion() final {}
 
   // Commands
-  void beginRenderPass(RenderPass& render_pass,
-                       Framebuffer& framebuffer,
-                       bool clear_to_zero) final;
+  void beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer) final;
   void endRenderPass() final;
   void nextSubpass() final;
 
@@ -65,6 +63,8 @@ class GLCommandExecutor : public CommandExecutor {
                    uint32_t first_index,
                    uint32_t instance_count,
                    uint32_t first_instance) final;
+
+  void transitionFramebufferLayout(Framebuffer& framebuffer, ImageLayout layout) final {}
 
   void clearPixels(Texture2d& texture) final;
   void clearPixels(Texture2dArray& texture_array) final;

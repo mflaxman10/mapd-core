@@ -134,7 +134,7 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",
                                                    attachment_mgr,
-                                                   false,
+                                                   true,
                                                    ImageLayout::kUndefined,
                                                    ImageLayout::kAttachment,
                                                    {});
@@ -151,7 +151,7 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
   // render via command list
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
-  cmd_list.beginRenderPass(*render_pass, *framebuffer, true)
+  cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawFullscreen(*pipeline)
       .endRenderPass()
       .flush();
@@ -259,7 +259,7 @@ TEST_F(RenderTest, DrawOneTriangle) {
   // render via command list
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
-  cmd_list.beginRenderPass(*render_pass, *framebuffer, true)
+  cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, 3)
       .endRenderPass()
       .flush();
@@ -364,7 +364,7 @@ TEST_F(RenderTest, PushConstantTest) {
   // render via command list
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
-  cmd_list.beginRenderPass(*render_pass, *framebuffer, true);
+  cmd_list.beginRenderPass(*render_pass, *framebuffer);
   for (uint32_t i = 0; i < 5; ++i) {
     cmd_list.setPushConstantUInt32(*pipeline, "index", ShaderStage::kVertex, i);
     cmd_list.drawVertices(*pipeline, *vertex_buffer, 3);

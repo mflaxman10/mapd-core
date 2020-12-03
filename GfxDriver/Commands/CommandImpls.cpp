@@ -4,7 +4,7 @@
 namespace gfx {
 
 void CmdBeginRenderPass::executeImpl(CommandExecutor& executor) {
-  executor.beginRenderPass(render_pass, framebuffer, clear_to_zero);
+  executor.beginRenderPass(render_pass, framebuffer);
 }
 
 void CmdEndRenderPass::executeImpl(CommandExecutor& executor) {
@@ -46,6 +46,10 @@ void CmdDrawIndexed::executeImpl(CommandExecutor& executor) {
                        start_index,
                        instance_count,
                        start_instance);
+}
+
+void CmdTransitionFramebufferLayout::executeImpl(CommandExecutor& executor) {
+  executor.transitionFramebufferLayout(framebuffer, layout);
 }
 
 void CmdClearPixelsTexture2d::executeImpl(CommandExecutor& executor) {

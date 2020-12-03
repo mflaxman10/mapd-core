@@ -38,14 +38,6 @@ class VulkanCommandBuffer : boost::noncopyable {
                        VkSubpassContents subpass_contents);
   void endRenderPass();
 
-  // Memory barriers
-  void insertImageLayoutTransition(VkImage image,
-                                   ImageLayout in_layout,
-                                   ImageLayout out_layout,
-                                   VkPipelineStageFlags in_stage_mask,
-                                   VkPipelineStageFlags out_stage_mask,
-                                   VkImageSubresourceRange subresource_range);
-
   // Internal state
   State getState() const { return state_; }
   VkCommandBuffer getHandle() const { return vk_command_buffer_; }

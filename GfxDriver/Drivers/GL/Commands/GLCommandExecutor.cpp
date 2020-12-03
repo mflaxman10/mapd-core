@@ -63,8 +63,7 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
 // Commands
 //
 void GLCommandExecutor::beginRenderPass(RenderPass& render_pass,
-                                        Framebuffer& framebuffer,
-                                        bool clear_to_zero) {
+                                        Framebuffer& framebuffer) {
   render_pass_ = static_cast<GLRenderPass*>(&render_pass);
   framebuffer_ = &framebuffer;
   subpass_index_ = 0;
@@ -77,7 +76,7 @@ void GLCommandExecutor::beginRenderPass(RenderPass& render_pass,
   framebuffer_->getAttachmentManager().setEnabledAttachments(
       render_pass_->getSubpassAttachments(0));
 
-  if (clear_to_zero) {
+  if (render_pass_->doClearAttachments()) {
     gl_context_.clearAttachmentsToZero();
   }
 }

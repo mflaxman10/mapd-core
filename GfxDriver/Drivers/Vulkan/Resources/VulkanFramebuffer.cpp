@@ -1,7 +1,9 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -30,10 +32,15 @@ void VulkanFramebuffer::initResource() {
   std::vector<VkImageView> image_views;
   auto const& all_attachments = attachment_mgr_.getAllAttachments();
   image_views.reserve(all_attachments.size());
+  color_images_.clear();
   for (auto const& attachment : all_attachments) {
     auto* vk_texture = static_cast<const VulkanTexture2d*>(
         attachment_mgr_.getAttachmentTexture(attachment));
     image_views.push_back(vk_texture->getImageView());
+    // Stash VkImage handles for batch transitions
+    if (AttachmentManager::isColorAttachment(attachment)) {
+      color_images_.push_back(vk_texture->getImage());
+    }
   }
 
   VkFramebufferCreateInfo framebuffer_ci = {};
@@ -52,6 +59,7 @@ void VulkanFramebuffer::initResource() {
 }
 
 void VulkanFramebuffer::destroyResource() {
+  color_images_.clear();
   if (vk_framebuffer_ != VK_NULL_HANDLE) {
     vkDestroyFramebuffer(vk_device_.getHandle(), vk_framebuffer_, nullptr);
     vk_framebuffer_ = VK_NULL_HANDLE;
@@ -78,6 +86,22 @@ void VulkanFramebuffer::cleanupResourceBase() {
 void VulkanFramebuffer::makeEmpty() {
   vk_framebuffer_ = VK_NULL_HANDLE;
   attachment_mgr_.clear();
+}
+
+void VulkanFramebuffer::transitionToImageLayout(VulkanCommandBuffer& cmd_buffer,
+                                                const ImageLayout layout) {
+  static constexpr uint32_t layer_count = 1;
+  static constexpr VkImageSubresourceRange subresource_range{
+      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+
+  static_cast<VulkanResourceManager*>(&vk_device_.getResourceManager())
+      ->getImageLayoutManager()
+      .transitionToLayout(color_images_,
+                          layout,
+                          cmd_buffer,
+                          VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                          subresource_range);
 }
 
 void VulkanFramebuffer::readPixels(const Attachment attachment,

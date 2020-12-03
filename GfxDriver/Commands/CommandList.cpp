@@ -90,11 +90,10 @@ CommandList& CommandList::setViewport(uint32_t x,
 }
 
 CommandList& CommandList::beginRenderPass(RenderPass& render_pass,
-                                          Framebuffer& framebuffer,
-                                          bool clear_to_zero) {
+                                          Framebuffer& framebuffer) {
   CHECK_EQ(is_inside_renderpass_, false)
       << "beginRenderPass must not be called while inside a render pass";
-  addCommand<CmdBeginRenderPass>(render_pass, framebuffer, clear_to_zero);
+  addCommand<CmdBeginRenderPass>(render_pass, framebuffer);
   render_pass.updateImageLayouts(framebuffer);
   is_inside_renderpass_ = true;
   return *this;
@@ -175,6 +174,12 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
                              start_index,
                              instance_count,
                              start_instance);
+  return *this;
+}
+
+CommandList& CommandList::transitionFramebufferLayout(Framebuffer& framebuffer,
+                                                      ImageLayout layout) {
+  addCommand<CmdTransitionFramebufferLayout>(framebuffer, layout);
   return *this;
 }
 

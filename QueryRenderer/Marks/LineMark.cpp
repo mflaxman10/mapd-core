@@ -539,8 +539,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
 
   cmd_list.beginRenderPass(
       root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
-      framebuffer,
-      false);
+      framebuffer);
 
   auto const* indibo = line_table->getIndirectDrawIndexBuffer(gpu_id);
   auto const* vbo = primitive_assembly->getVertexBuffer();

@@ -283,7 +283,7 @@ void DistributedCompositor::combineAccumulationLayers(
   device_context.getCommandExecutor().setRenderArea(0, 0, width, height);
 
   for (auto const& accum_layer_ptr : all_accum_layers) {
-    cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer(), false);
+    cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer());
     // TODO: make numAccumTextures a push constant [BE-5366]
     cmd_list.setIntUniformAttribute(*accumulator_material_,
                                     "numAccumTextures",
@@ -432,7 +432,7 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
           //
           if (do_hit_test || !is_accum_pass) {
             // The `clear_to_zero` arg is `false` because we zero attachments above
-            cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer(), false);
+            cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer());
             cmd_list.drawFullscreen(*compositor_pipeline_);
             cmd_list.endRenderPass().flush();
           }

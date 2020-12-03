@@ -202,7 +202,7 @@ class CommandListBuilder {
   static constexpr std::string_view attr_name = "TestAttr";
   static constexpr int32_t cmd_count = 6;
   void populateCommandList(CommandList& cmd_list) {
-    cmd_list.beginRenderPass(*render_pass_, *framebuffer_, false);
+    cmd_list.beginRenderPass(*render_pass_, *framebuffer_);
     cmd_list.setViewport(0, 0, 0, 0);
     cmd_list.drawFullscreen(*pipeline_);
     // This is not valid, but the vertex_buffer is not accessed by the mock executor
@@ -260,9 +260,7 @@ class ExecutorMock : public CommandExecutor {
   void submitCommandSequence(bool wait_until_complete) override {}
   void waitForCompletion() override {}
 
-  void beginRenderPass(RenderPass& render_pass,
-                       Framebuffer& framebuffer,
-                       bool clear_to_zero) override {
+  void beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer) override {
     maybe_throw();
   }
   void endRenderPass() override { maybe_throw(); }
@@ -307,6 +305,11 @@ class ExecutorMock : public CommandExecutor {
                    uint32_t start_index,
                    uint32_t instance_count,
                    uint32_t start_instance) override {
+    maybe_throw();
+  }
+
+  void transitionFramebufferLayout(Framebuffer& framebuffer,
+                                   ImageLayout layout) override {
     maybe_throw();
   }
 

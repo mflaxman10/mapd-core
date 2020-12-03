@@ -9,13 +9,8 @@ namespace gfx {
 struct CmdBeginRenderPass final : public Command<CmdBeginRenderPass> {
   RenderPass& render_pass;
   Framebuffer& framebuffer;
-  bool clear_to_zero;
-  CmdBeginRenderPass(RenderPass& render_pass,
-                     Framebuffer& framebuffer,
-                     bool clear_to_zero)
-      : render_pass{render_pass}
-      , framebuffer{framebuffer}
-      , clear_to_zero{clear_to_zero} {}
+  CmdBeginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer)
+      : render_pass{render_pass}, framebuffer{framebuffer} {}
   void executeImpl(CommandExecutor& executor);
 };
 
@@ -130,6 +125,15 @@ struct CmdDrawIndexed final : public Command<CmdDrawIndexed> {
       , start_index{start_index}
       , instance_count{instance_count}
       , start_instance{start_instance} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdTransitionFramebufferLayout final
+    : public Command<CmdTransitionFramebufferLayout> {
+  Framebuffer& framebuffer;
+  ImageLayout layout;
+  CmdTransitionFramebufferLayout(Framebuffer& framebuffer, ImageLayout layout)
+      : framebuffer{framebuffer}, layout{layout} {}
   void executeImpl(CommandExecutor& executor);
 };
 

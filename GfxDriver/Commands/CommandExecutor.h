@@ -35,9 +35,7 @@ class CommandExecutor : boost::noncopyable {
   virtual void waitForCompletion() = 0;
 
   // Commands
-  virtual void beginRenderPass(RenderPass& render_pass,
-                               Framebuffer& framebuffer,
-                               bool clear_to_zero) = 0;
+  virtual void beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer) = 0;
   virtual void endRenderPass() = 0;
   virtual void nextSubpass() = 0;
 
@@ -72,6 +70,9 @@ class CommandExecutor : boost::noncopyable {
                            uint32_t start_index,
                            uint32_t instance_count,
                            uint32_t start_instance) = 0;
+
+  virtual void transitionFramebufferLayout(Framebuffer& framebuffer,
+                                           ImageLayout layout) = 0;
 
   virtual void clearPixels(Texture2d& texture) = 0;
   virtual void clearPixels(Texture2dArray& texture_array) = 0;

@@ -806,7 +806,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
               "uSSBOIndexBase", static_cast<int32_t>(bounds_start));
         }
 
-        cmd_list.beginRenderPass(render_pass, framebuffer, false)
+        cmd_list.beginRenderPass(render_pass, framebuffer)
             .drawIndirect(*mark_gpu_data.pipelines[kStencil],
                           *vbo,
                           *indvbo_polys,
@@ -829,7 +829,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
       // No render groups defined
       // Render all the polys and bounds in one pass this may result in overlap artifacts
       //
-      cmd_list.beginRenderPass(render_pass, framebuffer, false)
+      cmd_list.beginRenderPass(render_pass, framebuffer)
           .drawIndirect(*mark_gpu_data.pipelines[kStencil],
                         *vbo,
                         *indvbo_polys,
@@ -864,8 +864,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list
         .beginRenderPass(
             root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
-            framebuffer,
-            false)
+            framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[kOutline], *vbo, *indvbo_lines, num_items)
         .endRenderPass()
         .flush();

@@ -5,8 +5,9 @@ namespace GL {
 
 GLRenderPass::GLRenderPass(const DeviceContext& device_ctx,
                            AttachmentManager& attachment_mgr,
+                           bool do_clear_attachments,
                            const std::vector<SubpassDescriptor>& subpass_descriptors)
-    : RenderPass(device_ctx) {
+    : RenderPass{device_ctx}, do_clear_attachments_{do_clear_attachments} {
   if (subpass_descriptors.empty()) {
     subpass_attachments_.emplace_back(attachment_mgr.getAllAttachments());
   } else {

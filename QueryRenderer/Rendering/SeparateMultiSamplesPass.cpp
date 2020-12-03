@@ -258,7 +258,8 @@ void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
     CHECK(false) << "Unexpected input_fbo";
   }
 
-  cmd_list.beginRenderPass(*gpu_data.render_pass_, *gpu_data.fbo_, true)
+  cmd_list.transitionFramebufferLayout(*input_fbo, gfx::ImageLayout::kShaderReadOnly)
+      .beginRenderPass(*gpu_data.render_pass_, *gpu_data.fbo_)
       .drawFullscreen(*pipeline_to_use)
       .endRenderPass()
       .flush();

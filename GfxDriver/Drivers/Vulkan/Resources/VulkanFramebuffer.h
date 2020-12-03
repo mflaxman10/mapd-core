@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Resources/Framebuffer.h"
 
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Resources/PixelBuffer2d.h"
 
@@ -24,6 +25,8 @@ class VulkanFramebuffer : public Framebuffer {
   void resize(const uint32_t width, const uint32_t height) final;
 
   void activateEnabledAttachmentsForDrawing() final {}
+
+  void transitionToImageLayout(VulkanCommandBuffer& cmd_buffer, const ImageLayout layout);
 
   void readPixels(const Attachment attachment,
                   const uint32_t start_x,
@@ -60,6 +63,7 @@ class VulkanFramebuffer : public Framebuffer {
   const RenderPass& render_pass_;
 
   VkFramebuffer vk_framebuffer_;
+  std::vector<VkImage> color_images_;
 
   void initResource() final;
   void destroyResource();

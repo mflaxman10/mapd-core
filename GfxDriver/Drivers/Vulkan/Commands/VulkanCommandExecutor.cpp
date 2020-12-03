@@ -3,6 +3,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
@@ -85,8 +86,7 @@ void VulkanCommandExecutor::resetState(bool abort_on_exception) {
 }
 
 void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,
-                                            Framebuffer& framebuffer,
-                                            bool clear_to_zero) {
+                                            Framebuffer& framebuffer) {
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kRecording);
   VkRenderPassBeginInfo render_pass_info = {};
@@ -310,6 +310,13 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
   // draw
   vkCmdDrawIndexed(
       vk_cmd_buffer, index_count, instance_count, first_index, 0, first_instance);
+}
+
+void VulkanCommandExecutor::transitionFramebufferLayout(Framebuffer& framebuffer,
+                                                        ImageLayout layout) {
+  CHECK(active_buffer_);
+  static_cast<VulkanFramebuffer*>(&framebuffer)
+      ->transitionToImageLayout(*active_buffer_, layout);
 }
 
 void VulkanCommandExecutor::clearPixels(Texture2d& texture) {

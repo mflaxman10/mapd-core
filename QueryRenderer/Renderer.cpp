@@ -115,12 +115,23 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
 
       framebuffer->bind();
 
+      auto& cmd_list = device_context.getCommandList();
+
       if (i == 0 || used_gpus.size() > 1 || ctx.isLeafRender()) {
         // clear framebuffer on first pass thru or on every pass if there are more than 1
         // gpus or doing a leaf render (the compositor/aggregator will handle the
         // composite after every pass, and therefore the render framebuffer should be
         // cleared every pass)
-        device_context.clearAttachmentsToZero();
+        // Use an "empty" renderpass for this, which automatically handles
+        // transitioning the images to attachment layout from any other layout
+        // The API is temporary and will be further cleaned up once the depth / stencil
+        // clearing API is resolved
+        // device_context.clearAttachmentsToZero();
+        cmd_list
+            .beginRenderPass(
+                gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear),
+                *framebuffer->getFramebuffer())
+            .endRenderPass();
       }
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
@@ -136,6 +147,10 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
                                 active_accum_render_state,
                                 accumulator_index);
         }
+      }
+      // Ensure all commands have been flushed
+      if (cmd_list.hasCommands()) {
+        cmd_list.flush();
       }
     }
 

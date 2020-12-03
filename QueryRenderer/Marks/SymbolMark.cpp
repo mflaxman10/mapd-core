@@ -1309,7 +1309,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
     auto& pa0 = mark_gpu_data.fill_primitive_assemblies[0];
     auto num_instances = pa0->numInstances();
 
-    cmd_list.beginRenderPass(render_pass, framebuffer, false);
+    cmd_list.beginRenderPass(render_pass, framebuffer);
 
     if (isEnumExplicitlyDefined(shape_, device_ctx.getGpuId())) {
       // draw any explicit shape
@@ -1356,7 +1356,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
     auto const num_instances =
         mark_gpu_data.stroke_primitive_assemblies[0]->numInstances();
 
-    cmd_list.beginRenderPass(render_pass, framebuffer, false);
+    cmd_list.beginRenderPass(render_pass, framebuffer);
 
     if (isEnumExplicitlyDefined(shape_, device_ctx.getGpuId())) {
       auto idx = shape_.getUniformValue();

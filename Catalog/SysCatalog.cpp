@@ -966,13 +966,13 @@ void SysCatalog::dropUser(const string& name) {
                             std::to_string(user.userId));
     sqliteConnector_->query("DELETE FROM mapd_privileges WHERE userid = " +
                             std::to_string(user.userId));
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     if (g_enable_fsi) {
       for (const auto& catalog : getCatalogsForAllDbs()) {
         catalog->dropAllUserMappingsForUser(user.userId);
       }
     }
-#endif  // MAPD_EDITION_EE
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   } catch (const std::exception& e) {
     sqliteConnector_->query("ROLLBACK TRANSACTION");
     throw;
@@ -1226,9 +1226,9 @@ void SysCatalog::createDatabase(const string& name, int owner) {
     if (g_enable_fsi) {
       dbConn->query(Catalog::getForeignServerSchema());
       dbConn->query(Catalog::getForeignTableSchema());
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
       dbConn->query(Catalog::getUserMappingSchema());
-#endif  // MAPD_EDITION_EE
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     }
   } catch (const std::exception&) {
     dbConn->query("ROLLBACK TRANSACTION");

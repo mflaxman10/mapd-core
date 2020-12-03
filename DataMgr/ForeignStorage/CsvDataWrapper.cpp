@@ -29,9 +29,9 @@
 #include "ImportExport/DelimitedParserUtils.h"
 #include "ImportExport/Importer.h"
 #include "Utils/DdlUtils.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "DataMgr/ForeignStorage/ee/CsvReaderS3.h"
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "FsiJsonUtils.h"
 
 namespace foreign_storage {
@@ -790,7 +790,7 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
     if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
         ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
       csv_reader_->checkForMoreRows(append_start_offset_);
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     } else if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
                ForeignServer::S3_STORAGE_TYPE) {
       // Need to pass in foreign server and user mapping
@@ -798,7 +798,7 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
                                                   foreign_table_->foreign_server->id);
       csv_reader_->checkForMoreRows(
           append_start_offset_, foreign_table_->foreign_server, user_mapping);
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     } else {
       UNREACHABLE();
     }
@@ -807,7 +807,7 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
     if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
         ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
       csv_reader_ = std::make_unique<LocalMultiFileReader>(file_path, copy_params);
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     } else if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
                ForeignServer::S3_STORAGE_TYPE) {
       // Public user mappings are always associated with OMNISCI_ROOT_USER_ID
@@ -817,7 +817,7 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
                                                   foreign_table_->foreign_server->id);
       csv_reader_ = std::make_unique<MultiS3Reader>(
           file_path, copy_params, foreign_table_->foreign_server, user_mapping);
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     } else {
       UNREACHABLE();
     }
@@ -972,7 +972,7 @@ void CsvDataWrapper::restoreDataWrapperInternals(
     csv_reader_ = std::make_unique<LocalMultiFileReader>(
         csv_file_path, copy_params, d["reader_metadata"]);
   } else {
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     auto catalog = Catalog_Namespace::Catalog::checkedGet(db_id_);
     auto user_mapping = catalog->getUserMappingUnlocked(
         OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
@@ -983,7 +983,7 @@ void CsvDataWrapper::restoreDataWrapperInternals(
                                                   d["reader_metadata"]);
 #else
     UNREACHABLE();
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   }
 
   json_utils::get_value_from_object(d, num_rows_, "num_rows");

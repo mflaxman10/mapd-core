@@ -43,7 +43,7 @@ struct ForeignServer : public OptionsContainer {
   static constexpr std::string_view STORAGE_TYPE_KEY = "STORAGE_TYPE";
   static constexpr std::string_view BASE_PATH_KEY = "BASE_PATH";
   static constexpr std::string_view LOCAL_FILE_STORAGE_TYPE = "LOCAL_FILE";
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   static constexpr std::string_view S3_BUCKET_KEY = "S3_BUCKET";
   static constexpr std::string_view AWS_REGION_KEY = "AWS_REGION";
   static constexpr std::string_view S3_STORAGE_TYPE = "AWS_S3";
@@ -59,7 +59,7 @@ struct ForeignServer : public OptionsContainer {
       LOCAL_FILE_STORAGE_TYPE};
   static constexpr std::array<std::string_view, 2> all_option_keys{STORAGE_TYPE_KEY,
                                                                    BASE_PATH_KEY};
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
   int32_t id;
   std::string name;
@@ -128,7 +128,7 @@ struct ForeignServer : public OptionsContainer {
       if (options.find(BASE_PATH_KEY) == options.end()) {
         throw std::runtime_error{"Foreign server options must contain \"BASE_PATH\"."};
       }
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     } else if (options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
       if (options.find(S3_BUCKET_KEY) == options.end()) {
         throw std::runtime_error{"Foreign server options must contain \"S3_BUCKET\"."};
@@ -136,7 +136,7 @@ struct ForeignServer : public OptionsContainer {
       if (options.find(AWS_REGION_KEY) == options.end()) {
         throw std::runtime_error{"Foreign server options must contain \"AWS_REGION\"."};
       }
-#endif  // MAPD_EDITION_EE + HAVE_AWS_S3
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     } else {
       UNREACHABLE();
     }

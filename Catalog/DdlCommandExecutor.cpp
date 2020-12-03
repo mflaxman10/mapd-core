@@ -19,9 +19,9 @@
 #include <boost/algorithm/string/predicate.hpp>
 
 #include "Catalog/Catalog.h"
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "Shared/ee/Encryption.h"
-#endif  // MAPD_EDITION_EE
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "Catalog/SysCatalog.h"
 #include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
 #include "LockMgr/LockMgr.h"
@@ -119,12 +119,12 @@ void DdlCommandExecutor::execute(TQueryResult& _return) {
     CreateForeignTableCommand{payload, session_ptr_}.execute(_return);
   } else if (ddl_command == "DROP_FOREIGN_TABLE") {
     DropForeignTableCommand{payload, session_ptr_}.execute(_return);
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   } else if (ddl_command == "CREATE_USER_MAPPING") {
     CreateUserMappingCommand{payload, session_ptr_}.execute(_return);
   } else if (ddl_command == "DROP_USER_MAPPING") {
     DropUserMappingCommand{payload, session_ptr_}.execute(_return);
-#endif  // MAPD_EDITION_EE
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   } else if (ddl_command == "SHOW_TABLES") {
     ShowTablesCommand{payload, session_ptr_}.execute(_return);
   } else if (ddl_command == "SHOW_DATABASES") {
@@ -871,7 +871,7 @@ void RefreshForeignTablesCommand::execute(TQueryResult& _return) {
   }
 }
 
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 CreateUserMappingCommand::CreateUserMappingCommand(
     const rapidjson::Value& ddl_payload,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
@@ -965,6 +965,7 @@ std::pair<int32_t, std::string> UserMappingDdlCommand::getUserIdAndUserMappingTy
   }
   return {user_id, user_mapping_type};
 }
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
 AlterForeignTableCommand::AlterForeignTableCommand(
     const rapidjson::Value& ddl_payload,
@@ -1136,5 +1137,3 @@ void ShowDiskCacheUsageCommand::execute(TQueryResult& _return) {
       _return.row_set.columns[i].nulls.emplace_back(false);
   }
 }
-
-#endif  // MAPD_EDITION_EE

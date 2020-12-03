@@ -191,7 +191,7 @@ class RefreshForeignTablesCommand : public DdlCommand {
   void execute(TQueryResult& _return) override;
 };
 
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 class UserMappingDdlCommand : public DdlCommand {
  public:
   UserMappingDdlCommand(const rapidjson::Value& ddl_payload,
@@ -220,7 +220,7 @@ class DropUserMappingCommand : public UserMappingDdlCommand {
 
   void execute(TQueryResult& _return) override;
 };
-#endif  // MAPD_EDITION_EE
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
 class DdlCommandExecutor {
  public:

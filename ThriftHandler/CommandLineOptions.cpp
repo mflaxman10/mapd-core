@@ -24,9 +24,9 @@
 #include "Licensing/AWSMarketplace.h"
 #include "MapDRelease.h"
 #include "QueryEngine/GroupByAndAggregate.h"
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "Shared/ee/Encryption.h"
-#endif  // MAPD_EDITION_EE
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "Shared/Compressor.h"
 #include "StringDictionary/StringDictionary.h"
 #include "Utils/DdlUtils.h"
@@ -341,28 +341,37 @@ void CommandLineOptions::fillOptions() {
                               ->default_value(g_enable_experimental_string_functions)
                               ->implicit_value(true),
                           "Enable experimental string functions.");
-#ifdef ENABLE_FSI
   help_desc.add_options()(
       "enable-fsi",
       po::value<bool>(&g_enable_fsi)->default_value(g_enable_fsi)->implicit_value(true),
       "Enable foreign storage interface.");
-  help_desc.add_options()("encryption-key-store",
-                          po::value<std::string>(&encryption_key_store_path),
-                          "Path to directory where encryption related keys will reside.");
-  help_desc.add_options()("disk-cache-level",
-                          po::value<std::string>(&(disk_cache_level))
-                              ->default_value("fsi")
-                              ->implicit_value("fsi"),
-                          "Specify level of disk cache.  Valid options are 'fsi', "
-                          "'non_fsi, 'none', and 'all'.");
   help_desc.add_options()("disk-cache-path",
                           po::value<std::string>(&disk_cache_config.path),
                           "Specify the path for the disk cache.");
   help_desc.add_options()(
       "disk-cache-size-limit",
-      po::value<std::size_t>(&(disk_cache_config.size_limit)),
+      po::value<uint64_t>(&(disk_cache_config.size_limit)),
       "Specify the maximum size of the the disk cache per table in bytes.");
-#endif  // ENABLE_FSI
+
+#ifdef ENABLE_GENERAL_DISK_CACHE
+  help_desc.add_options()(
+      "disk-cache-level",
+      po::value<std::string>(&(disk_cache_level))->default_value("foreign_tables"),
+      "Specify level of disk cache. Valid options are 'foreign_tables', "
+      "'local_tables', 'none', and 'all'.");
+#else
+  help_desc.add_options()(
+      "disk-cache-level",
+      po::value<std::string>(&(disk_cache_level))->default_value("foreign_tables"),
+      "Specify level of disk cache. Valid options are 'foreign_tables' "
+      "and 'none'.");
+#endif  // ENABLE_GENERAL_DISK_CACHE
+
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+  help_desc.add_options()("encryption-key-store",
+                          po::value<std::string>(&encryption_key_store_path),
+                          "Path to directory where encryption related keys will reside.");
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   help_desc.add_options()(
       "enable-interoperability",
       po::value<bool>(&g_enable_interop)
@@ -1002,6 +1011,10 @@ void CommandLineOptions::overrideFrom(const Distributed::ClusterOptions& options
   }
   g_cluster = true;  // Old code has if statements for it
   string_leaves = only_string_leaves(hosts);
+  if (g_enable_fsi) {
+    throw std::runtime_error{
+        "Foreign Storage Interface is not currently supported for distributed setups."};
+  }
 }
 #endif
 
@@ -1158,7 +1171,7 @@ void CommandLineOptions::validate() {
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_data");
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_log");
 
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   if (g_enable_fsi) {
     const std::string default_key_store_path = base_path + "/omnisci_key_store";
     if (encryption_key_store_path.empty()) {
@@ -1182,9 +1195,9 @@ void CommandLineOptions::validate() {
     PkiEncryptor::generateEncryptionCertificateIfNotExists();
     ddl_utils::FilePathBlacklist::addToBlacklist(encryption_key_store_path);
   }
-#endif  // MAPD_EDITION_EE
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
-  if (disk_cache_level == "fsi") {
+  if (disk_cache_level == "foreign_tables") {
     if (g_enable_fsi) {
       disk_cache_config.enabled_level = DiskCacheLevel::fsi;
       LOG(INFO) << "Disk cache enabled for foreign tables only";
@@ -1192,19 +1205,29 @@ void CommandLineOptions::validate() {
       LOG(INFO) << "Cannot enable disk cache for fsi when fsi is disabled.  Defaulted to "
                    "disk cache disabled";
     }
+#ifdef ENABLE_GENERAL_DISK_CACHE
   } else if (disk_cache_level == "all") {
     disk_cache_config.enabled_level = DiskCacheLevel::all;
     LOG(INFO) << "Disk cache enabled for all tables";
-  } else if (disk_cache_level == "non_fsi") {
+  } else if (disk_cache_level == "local_tables") {
     disk_cache_config.enabled_level = DiskCacheLevel::non_fsi;
     LOG(INFO) << "Disk cache enabled for non-FSI tables";
+#endif  // ENABLE_GENERAL_DISK_CACHE
   } else if (disk_cache_level == "none") {
     disk_cache_config.enabled_level = DiskCacheLevel::none;
     LOG(INFO) << "Disk cache disabled";
   } else {
-    disk_cache_config.enabled_level = DiskCacheLevel::none;
-    LOG(INFO) << "Non-recognized value for disk-cache-level {" << disk_cache_level
-              << "}.  Defaulted to disk cache disabled";
+#ifdef ENABLE_GENERAL_DISK_CACHE
+    throw std::runtime_error{
+        "Unexpected \"disk-cache-level\" value: " + disk_cache_level +
+        ". Valid options are 'foreign_tables', "
+        "'local_tables', 'none', and 'all'."};
+#else
+    throw std::runtime_error{
+        "Unexpected \"disk-cache-level\" value: " + disk_cache_level +
+        ". Valid options are 'foreign_tables' and "
+        "'none'."};
+#endif  // ENABLE_GENERAL_DISK_CACHE
   }
 
   if (disk_cache_config.path.empty()) {
@@ -1343,6 +1366,11 @@ boost::optional<int> CommandLineOptions::parse_command_line(
       }
       string_leaves = only_string_leaves(all_nodes);
       g_cluster = true;
+      if (g_enable_fsi) {
+        throw std::runtime_error{
+            "Foreign Storage Interface is not currently supported for distributed "
+            "setups."};
+      }
     }
 
     g_enable_watchdog = enable_watchdog;

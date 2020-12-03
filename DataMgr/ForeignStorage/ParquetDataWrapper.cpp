@@ -20,9 +20,9 @@
 #include <arrow/filesystem/localfs.h>
 #include <boost/filesystem.hpp>
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "ee/ParquetS3FileSystem.h"
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "ForeignDataWrapperShared.h"
 #include "FsiJsonUtils.h"
 #include "ImportExport/Importer.h"
@@ -91,7 +91,7 @@ ParquetDataWrapper::ParquetDataWrapper(const int db_id, const ForeignTable* fore
   if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
       ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
     file_system_ = std::make_shared<arrow::fs::LocalFileSystem>();
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   } else if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
              ForeignServer::S3_STORAGE_TYPE) {
     const auto catalog = Catalog_Namespace::Catalog::checkedGet(db_id_);
@@ -103,7 +103,7 @@ ParquetDataWrapper::ParquetDataWrapper(const int db_id, const ForeignTable* fore
         catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table->foreign_server->id);
     file_system_ =
         ParquetS3FileSystem::create(foreign_table->foreign_server, user_mapping);
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   } else {
     UNREACHABLE();
   }
@@ -321,7 +321,7 @@ std::string ParquetDataWrapper::getConfiguredFilePath() const {
       throw std::runtime_error{"No base path found in foreign server options."};
     }
     base_path = base_path_entry->second;
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   } else if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
              ForeignServer::S3_STORAGE_TYPE) {
     auto s3_bucket_entry = server_options.find(ForeignServer::S3_BUCKET_KEY);
@@ -329,7 +329,7 @@ std::string ParquetDataWrapper::getConfiguredFilePath() const {
       throw std::runtime_error{"No S3 bucket found in foreign server options."};
     }
     base_path = s3_bucket_entry->second;
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   } else {
     UNREACHABLE();
   }

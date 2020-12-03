@@ -102,10 +102,10 @@ class FsiSchemaTest : public testing::Test {
                  tables.end());
     ASSERT_FALSE(std::find(tables.begin(), tables.end(), "omnisci_foreign_tables") ==
                  tables.end());
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     ASSERT_FALSE(std::find(tables.begin(), tables.end(), "omnisci_user_mappings") ==
                  tables.end());
-#endif  // MAPD_EDITION_EE
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   }
 
   void assertFsiTablesDoNotExist() {
@@ -114,10 +114,10 @@ class FsiSchemaTest : public testing::Test {
                 tables.end());
     ASSERT_TRUE(std::find(tables.begin(), tables.end(), "omnisci_foreign_tables") ==
                 tables.end());
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     ASSERT_TRUE(std::find(tables.begin(), tables.end(), "omnisci_user_mappings") ==
                 tables.end());
-#endif  // MAPD_EDITION_EE
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   }
 
  private:
@@ -126,9 +126,9 @@ class FsiSchemaTest : public testing::Test {
   void dropFsiTables() {
     sqlite_connector_.query("DROP TABLE IF EXISTS omnisci_foreign_servers;");
     sqlite_connector_.query("DROP TABLE IF EXISTS omnisci_foreign_tables;");
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
     sqlite_connector_.query("DROP TABLE IF EXISTS omnisci_user_mappings;");
-#endif  // MAPD_EDITION_EE
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   }
 };
 
@@ -147,7 +147,7 @@ TEST_F(FsiSchemaTest, FsiTablesAreCreatedWhenFsiIsEnabled) {
   assertFsiTablesExist();
 }
 
-TEST_F(FsiSchemaTest, FsiTablesAreDroppedWhenFsiIsDisabled) {
+TEST_F(FsiSchemaTest, FsiTablesAreNotDroppedWhenFsiIsDisabled) {
   assertFsiTablesDoNotExist();
 
   g_enable_fsi = true;
@@ -156,7 +156,7 @@ TEST_F(FsiSchemaTest, FsiTablesAreDroppedWhenFsiIsDisabled) {
 
   g_enable_fsi = false;
   initCatalog();
-  assertFsiTablesDoNotExist();
+  assertFsiTablesExist();
 }
 
 class ForeignTablesTest : public DBHandlerTestFixture {
@@ -191,7 +191,7 @@ class ForeignTablesTest : public DBHandlerTestFixture {
   }
 };
 
-TEST_F(ForeignTablesTest, ForeignTablesAreDroppedWhenFsiIsDisabled) {
+TEST_F(ForeignTablesTest, ForeignTablesAreNotDroppedWhenFsiIsDisabled) {
   const auto file_path =
       boost::filesystem::canonical("../../Tests/FsiDataFiles/example_1.csv").string();
   sql("CREATE FOREIGN TABLE test_foreign_table (c1 int) SERVER omnisci_local_csv "
@@ -208,7 +208,7 @@ TEST_F(ForeignTablesTest, ForeignTablesAreDroppedWhenFsiIsDisabled) {
   resetCatalog();
   loginAdmin();
 
-  ASSERT_EQ(nullptr, getCatalog().getMetadataForTable("test_foreign_table", false));
+  ASSERT_NE(nullptr, getCatalog().getMetadataForTable("test_foreign_table", false));
   ASSERT_NE(nullptr, getCatalog().getMetadataForTable("test_table", false));
   ASSERT_NE(nullptr, getCatalog().getMetadataForTable("test_view", false));
 }

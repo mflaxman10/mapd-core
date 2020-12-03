@@ -126,7 +126,7 @@ TEST_F(CreateForeignServerTest, InvalidOption) {
   std::string query{
       "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv WITH "
       "(invalid_key = 'value', storage_type = 'LOCAL_FILE', base_path = '/test_path/');"};
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   std::string error_message{
       "Exception: Invalid option \"INVALID_KEY\". "
       "Option must be one of the following: STORAGE_TYPE, BASE_PATH, S3_BUCKET, "
@@ -135,7 +135,7 @@ TEST_F(CreateForeignServerTest, InvalidOption) {
   std::string error_message{
       "Exception: Invalid option \"INVALID_KEY\". "
       "Option must be one of the following: STORAGE_TYPE, BASE_PATH."};
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   queryAndAssertException(query, error_message);
 }
 
@@ -143,7 +143,7 @@ TEST_F(CreateForeignServerTest, InvalidStorageType) {
   std::string query{
       "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv WITH "
       "(storage_type = 'INVALID_TYPE', base_path = '/test_path/');"};
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   std::string error_message{
       "Exception: Invalid storage type value. Value must be one of the following: "
       "LOCAL_FILE, AWS_S3."};
@@ -151,7 +151,7 @@ TEST_F(CreateForeignServerTest, InvalidStorageType) {
   std::string error_message{
       "Exception: Invalid storage type value. Value must be one of the following: "
       "LOCAL_FILE."};
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   queryAndAssertException(query, error_message);
 }
 
@@ -1135,7 +1135,7 @@ TEST_F(AlterForeignServerTest, RenameServerToOmniSciPrefix) {
 TEST_F(AlterForeignServerTest, InvalidOption) {
   createTestServer();
   std::string query{"ALTER SERVER test_server WITH (invalid_key = 'value');"};
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   std::string error_message{
       "Exception: Invalid option \"INVALID_KEY\". "
       "Option must be one of the following: STORAGE_TYPE, BASE_PATH, S3_BUCKET, "
@@ -1144,7 +1144,7 @@ TEST_F(AlterForeignServerTest, InvalidOption) {
   std::string error_message{
       "Exception: Invalid option \"INVALID_KEY\". "
       "Option must be one of the following: STORAGE_TYPE, BASE_PATH."};
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   queryAndAssertException(query, error_message);
   assertExpectedForeignServer(
       createExpectedForeignServer("test_server", "omnisci_csv", DEFAULT_OPTIONS));
@@ -1155,7 +1155,7 @@ TEST_F(AlterForeignServerTest, InvalidStorageType) {
   std::string query{
       "ALTER SERVER test_server WITH "
       "(storage_type = 'INVALID_TYPE', base_path = '/test_path/');"};
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   std::string error_message{
       "Exception: Invalid storage type value. Value must be one of the following: "
       "LOCAL_FILE, AWS_S3."};
@@ -1163,7 +1163,7 @@ TEST_F(AlterForeignServerTest, InvalidStorageType) {
   std::string error_message{
       "Exception: Invalid storage type value. Value must be one of the following: "
       "LOCAL_FILE."};
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
   queryAndAssertException(query, error_message);
   assertExpectedForeignServer(

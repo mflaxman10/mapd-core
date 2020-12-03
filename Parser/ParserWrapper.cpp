@@ -126,13 +126,13 @@ ParserWrapper::ParserWrapper(std::string query_string) {
     if (is_ddl) {
       query_type_ = QueryType::SchemaWrite;
       if (g_enable_fsi) {
-#ifdef MAPD_EDITION_EE
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
         std::string fsi_regex_pattern{
             R"((CREATE|DROP|ALTER)\s+(SERVER|FOREIGN\s+TABLE|USER\s+MAPPING).*)"};
 #else
         std::string fsi_regex_pattern{
             R"((CREATE|DROP|ALTER)\s+(SERVER|FOREIGN\s+TABLE).*)"};
-#endif  // MAPD_EDITION_EE
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
         boost::regex fsi_regex{fsi_regex_pattern,
                                boost::regex::extended | boost::regex::icase};

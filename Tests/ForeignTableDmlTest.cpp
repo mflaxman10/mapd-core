@@ -28,9 +28,9 @@
 #include "DataMgr/ForeignStorage/ForeignStorageCache.h"
 #include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
 #include "ImportExport/DelimitedParserUtils.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "Shared/ee/Encryption.h"
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 #include "Geospatial/Types.h"
 #include "TestHelpers.h"
 
@@ -422,7 +422,7 @@ class RecoverCacheQueryTest : public ForeignTableTest {
   static void TearDownTestSuite() {}
 };
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 class S3SelectQueryTest : public RecoverCacheQueryTest,
                           public ::testing::WithParamInterface<std::string> {
  protected:
@@ -656,7 +656,7 @@ INSTANTIATE_TEST_SUITE_P(S3SelectQueryTest,
                          S3SelectQueryTest,
                          ::testing::Values("csv", "parquet"),
                          [](const auto& param_info) { return param_info.param; });
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
 class DataWrapperSelectQueryTest : public SelectQueryTest,
                                    public ::testing::WithParamInterface<std::string> {};
@@ -5450,9 +5450,9 @@ int main(int argc, char** argv) {
   g_enable_fsi = true;
   TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
   // get dirname of test binary
   test_binary_file_path = bf::canonical(argv[0]).parent_path().string();

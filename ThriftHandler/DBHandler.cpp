@@ -5823,7 +5823,7 @@ void DBHandler::update_leaf(const LeafHostInfo& host_info) {
       }
       case NodeRole::String: {
         sys_cat.updateLeaf(host_info);
-        Catalog::updateLeaves(host_info);
+        sys_cat.updateLeaves(host_info);
         break;
       }
       case NodeRole::Aggregator:

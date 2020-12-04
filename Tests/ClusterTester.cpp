@@ -54,7 +54,7 @@ void Cluster::onMemberUpdated(const LeafHostInfo& host_info) {
       }
       case NodeRole::String: {
         sys_cat.updateLeaf(host_info);
-        Catalog_Namespace::Catalog::updateLeaves(host_info);
+        sys_cat.updateLeaves(host_info);
         break;
       }
       case NodeRole::Aggregator: {

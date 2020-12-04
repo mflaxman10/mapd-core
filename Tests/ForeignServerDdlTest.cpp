@@ -1002,7 +1002,7 @@ TEST_F(AlterForeignServerTest, SetDataWrapper) {
 
 TEST_F(AlterForeignServerTest, ModifyOption) {
   createTestServer();
-  sql("ALTER SERVER test_server WITH ( base_path = '/new_path/' );");
+  sql("ALTER SERVER test_server SET ( base_path = '/new_path/' );");
   assertExpectedForeignServer(
       createExpectedForeignServer("test_server",
                                   "omnisci_csv",
@@ -1134,7 +1134,7 @@ TEST_F(AlterForeignServerTest, RenameServerToOmniSciPrefix) {
 
 TEST_F(AlterForeignServerTest, InvalidOption) {
   createTestServer();
-  std::string query{"ALTER SERVER test_server WITH (invalid_key = 'value');"};
+  std::string query{"ALTER SERVER test_server SET (invalid_key = 'value');"};
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   std::string error_message{
       "Exception: Invalid option \"INVALID_KEY\". "
@@ -1153,7 +1153,7 @@ TEST_F(AlterForeignServerTest, InvalidOption) {
 TEST_F(AlterForeignServerTest, InvalidStorageType) {
   createTestServer();
   std::string query{
-      "ALTER SERVER test_server WITH "
+      "ALTER SERVER test_server SET "
       "(storage_type = 'INVALID_TYPE', base_path = '/test_path/');"};
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   std::string error_message{

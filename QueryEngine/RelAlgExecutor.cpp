@@ -82,7 +82,7 @@ void prepare_foreign_table_for_execution(
   // Iterate through ra_node inputs for types that need to be loaded pre-execution
   // If they do not have valid metadata, load them into CPU memory to generate
   // the metadata and leave them ready to be used by the query
-  auto catalog = Catalog_Namespace::SysCatalog::instance().checkedGetCatalog(database_id);
+  auto catalog = Catalog_Namespace::Catalog::checkedGet((database_id));
   for (const auto& physical_input : get_physical_inputs(&ra_node)) {
     int table_id = physical_input.table_id;
     auto table = catalog->getMetadataForTable(table_id, false);

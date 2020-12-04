@@ -94,8 +94,7 @@ ParquetDataWrapper::ParquetDataWrapper(const int db_id, const ForeignTable* fore
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
              ForeignServer::S3_STORAGE_TYPE) {
-    const auto catalog =
-        Catalog_Namespace::SysCatalog::instance().checkedGetCatalog(db_id_);
+    const auto catalog = Catalog_Namespace::Catalog::checkedGet(db_id_);
 
     // Public user mappings are always associated with OMNISCI_ROOT_USER_ID
     // TODO: Enable use of user specific user mappings when user id/query state
@@ -154,8 +153,7 @@ void ParquetDataWrapper::resetParquetMetadata() {
 
 std::list<const ColumnDescriptor*> ParquetDataWrapper::getColumnsToInitialize(
     const Interval<ColumnType>& column_interval) {
-  const auto catalog =
-      Catalog_Namespace::SysCatalog::instance().checkedGetCatalog(db_id_);
+  const auto catalog = Catalog_Namespace::Catalog::checkedGet(db_id_);
   const auto& columns = schema_->getLogicalAndPhysicalColumns();
   auto column_start = column_interval.start;
   auto column_end = column_interval.end;
@@ -267,7 +265,7 @@ void ParquetDataWrapper::addNewFile(const std::string& file_path) {
 }
 
 void ParquetDataWrapper::fetchChunkMetadata() {
-  auto catalog = Catalog_Namespace::SysCatalog::instance().checkedGetCatalog(db_id_);
+  auto catalog = Catalog_Namespace::Catalog::checkedGet(db_id_);
   std::set<std::string> new_file_paths;
   auto processed_file_paths = getProcessedFilePaths();
   if (foreign_table_->isAppendMode() && !processed_file_paths.empty()) {
@@ -471,7 +469,7 @@ void ParquetDataWrapper::loadBuffersUsingLazyParquetChunkLoader(
     const int logical_column_id,
     const int fragment_id,
     std::map<ChunkKey, AbstractBuffer*>& required_buffers) {
-  auto catalog = Catalog_Namespace::SysCatalog::instance().checkedGetCatalog(db_id_);
+  auto catalog = Catalog_Namespace::Catalog::checkedGet(db_id_);
   const ColumnDescriptor* logical_column =
       schema_->getColumnDescriptor(logical_column_id);
   auto parquet_column_index = schema_->getParquetColumnIndex(logical_column_id);

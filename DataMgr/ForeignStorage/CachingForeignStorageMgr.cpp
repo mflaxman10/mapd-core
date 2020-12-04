@@ -94,8 +94,7 @@ void CachingForeignStorageMgr::refreshTableInCache(const ChunkKey& table_key) {
   std::vector<ChunkKey> old_chunk_keys =
       disk_cache_->getCachedChunksForKeyPrefix(table_key);
 
-  bool append_mode = Catalog_Namespace::SysCatalog::instance()
-                         .checkedGetCatalog(table_key[CHUNK_KEY_DB_IDX])
+  bool append_mode = Catalog_Namespace::Catalog::checkedGet(table_key[CHUNK_KEY_DB_IDX])
                          ->getForeignTableUnlocked(table_key[CHUNK_KEY_TABLE_IDX])
                          ->isAppendMode();
 

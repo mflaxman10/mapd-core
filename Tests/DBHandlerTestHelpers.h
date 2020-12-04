@@ -299,8 +299,7 @@ class DBHandlerTestFixture : public testing::Test {
 
   static void resetCatalog() {
     auto& catalog = getCatalog();
-    Catalog_Namespace::SysCatalog::instance().removeCatalog(
-        catalog.getCurrentDB().dbName);
+    catalog.remove(catalog.getCurrentDB().dbName);
   }
 
   static void loginAdmin() {

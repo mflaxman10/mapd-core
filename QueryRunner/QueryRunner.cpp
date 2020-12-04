@@ -217,8 +217,9 @@ QueryRunner::QueryRunner(const char* db_path,
   }
   CHECK(sys_cat.getMetadataForDB(db_name, db));
   CHECK(user.isSuper || (user.userId == db.dbOwner));
-  auto cat = sys_cat.getCatalog(
+  auto cat = std::make_shared<Catalog_Namespace::Catalog>(
       base_path.string(), db, data_mgr, string_servers, g_calcite, create_db);
+  Catalog_Namespace::Catalog::set(cat->getCurrentDB().dbName, cat);
   session_info_ = std::make_unique<Catalog_Namespace::SessionInfo>(
       cat, user, ExecutorDeviceType::GPU, "");
 }

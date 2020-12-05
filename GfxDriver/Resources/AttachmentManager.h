@@ -28,6 +28,7 @@ class AttachmentManager {
   void setEnabledAttachments(const Framebuffer::AttachmentVector& attachments);
 
   Framebuffer::AttachmentVector getAllAttachments() const;
+  Framebuffer::AttachmentSet getAllAttachmentsSet() const;
   Framebuffer::AttachmentVector getEnabledAttachments() const;
   Framebuffer::AttachmentVector getEnabledColorAttachments() const;
 

@@ -83,6 +83,14 @@ Framebuffer::AttachmentVector AttachmentManager::getAllAttachments() const {
   return rtn;
 }
 
+Framebuffer::AttachmentSet AttachmentManager::getAllAttachmentsSet() const {
+  Framebuffer::AttachmentSet rtn;
+  for (auto const& elem : attachment_map_) {
+    rtn.insert(elem.first);
+  }
+  return rtn;
+}
+
 Framebuffer::AttachmentVector AttachmentManager::getEnabledAttachments() const {
   Framebuffer::AttachmentVector rtn;
   for (auto const& elem : attachment_map_) {

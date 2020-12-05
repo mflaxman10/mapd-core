@@ -12,8 +12,8 @@
 namespace gfx {
 
 struct SubpassDescriptor {
-  Framebuffer::AttachmentVector attachments;
-  Framebuffer::AttachmentVector input_attachments;
+  Framebuffer::AttachmentSet attachments;
+  Framebuffer::AttachmentSet input_attachments;
 };
 
 class RenderPass : public Resource {

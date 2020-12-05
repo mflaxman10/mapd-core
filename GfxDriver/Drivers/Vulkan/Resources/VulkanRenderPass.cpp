@@ -11,18 +11,66 @@
 
 namespace gfx {
 
-// TODO:
-// - VkAttachmentDescription LOAD_OP_CLEAR to auto-clear attachments
-// - API for SubpassDependencies
-
 namespace {
 
 struct SubpassData {
   std::vector<VkAttachmentReference> color_attachments;
-  VkAttachmentReference depth_stencil_attachment;
+  VkAttachmentReference* depth_stencil_attachment = nullptr;
   std::vector<VkAttachmentReference> input_attachments;
   std::vector<uint32_t> preserve_attachments;
 };
+
+// Get memory access and pipeline stage dependencies for a subpass
+// This is conservative in that it generates dependencies for any attachments
+// used by the Subpass, even if there is no actual dependency. In most cases
+// Pipeline stages returned are only those involved in fragment shader (or
+// depth culling prior to fragment shading)
+std::pair<VkAccessFlags, VkPipelineStageFlags> get_dependency_flags(
+    const VkSubpassDescription& subpass_desc,
+    const bool is_src) {
+  VkAccessFlags access_flags = {};
+  VkPipelineStageFlags stage_flags = {};
+
+  // Access flags
+  if (is_src) {
+    if (subpass_desc.colorAttachmentCount || subpass_desc.inputAttachmentCount) {
+      access_flags |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    }
+    if (subpass_desc.pDepthStencilAttachment) {
+      access_flags |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    }
+  } else {
+    if (subpass_desc.colorAttachmentCount) {
+      // TBD (scb): this generates a validation error, but seems like it
+      // should be needed?
+      // access_flags |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+      access_flags |= VK_ACCESS_SHADER_READ_BIT;
+    }
+    if (subpass_desc.inputAttachmentCount) {
+      access_flags |= VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
+    }
+    if (subpass_desc.pDepthStencilAttachment) {
+      access_flags |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+    }
+  }
+
+  // Pipeline stages
+  if (subpass_desc.colorAttachmentCount) {
+    if (is_src) {
+      stage_flags |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    } else {
+      stage_flags |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    }
+  }
+  if (subpass_desc.pDepthStencilAttachment) {
+    stage_flags |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                   VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+  }
+  if (subpass_desc.inputAttachmentCount) {
+    stage_flags |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+  }
+  return std::make_pair(access_flags, stage_flags);
+}
 
 }  // namespace
 
@@ -72,6 +120,7 @@ VulkanRenderPass::VulkanRenderPass(
     vk_desc.flags = 0;  // optional - alias bit
     vk_desc.format = vk_device.pixelFormatToVkFormat(item.format);
     vk_desc.samples = num_samples_to_vk_sample_flag_bits(item.num_samples);
+
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
       vk_desc.initialLayout = image_layout_to_vk_image_layout(initial_layout, true);
       vk_desc.finalLayout = image_layout_to_vk_image_layout(final_layout, true);
@@ -143,35 +192,39 @@ VulkanRenderPass::VulkanRenderPass(
     for (uint32_t i = 0; i < num_subpasses; ++i) {
       auto const& subpass = subpass_descriptors[i];
       auto& data = subpass_data[i];
-      // Loop over subpass attachments building references and updating
-      // unused attachments set needed to populate pPreserveAttachments
-      auto unused_attachments = attachment_id_set;
-      uint32_t color_attachment_count = 0;
-      std::vector<bool> color_attachments_blendable;
-      for (auto const& attachment : subpass.attachments) {
-        auto attachment_index = layout.getIndex(attachment);
-        if (AttachmentManager::isColorAttachment(attachment)) {
-          VkAttachmentReference ref = {};
-          ref.attachment = attachment_index;
-          ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-          data.color_attachments.push_back(ref);
-          color_attachment_count++;
-          bool is_blendable = false;
-          for (auto const& item : layout.attachments) {
-            if (attachment_index == layout.getIndex(item.bind_point)) {
-              is_blendable = is_blendable_pixel_format(item.format);
-              break;
-            }
-          }
-          color_attachments_blendable.resize(attachment_index + 1);
-          color_attachments_blendable[attachment_index] = is_blendable;
-        } else {
-          data.depth_stencil_attachment = vk_depth_stencil_ref;
+
+      // Copy color refs for modifying (need to mark unused attachments)
+      // We always reference all attachments in the subpass. This allows marking
+      // arbitrary attachments as unused and also maintains the shader output
+      // locations across all subpasses which is less insane
+      data.color_attachments = vk_color_refs;
+
+      // Loop over the AttachmentReferences and check if the bind point is used in the
+      // subpass
+      std::set<uint32_t> unused_attachments;
+      for (auto& ref : data.color_attachments) {
+        auto bind_point = layout.attachments[ref.attachment].bind_point;
+        if (subpass.attachments.count(bind_point) == 0) {
+          unused_attachments.insert(ref.attachment);
+          ref.attachment = VK_ATTACHMENT_UNUSED;
         }
-        unused_attachments.erase(attachment_index);
       }
-      subpass_color_attachment_counts_.push_back(color_attachment_count);
-      subpass_color_attachments_blendable_.push_back(color_attachments_blendable);
+
+      // Check depth / stencil
+      if (have_depth_stencil) {
+        auto bind_point = layout.attachments[vk_depth_stencil_ref.attachment].bind_point;
+        if (subpass.attachments.count(bind_point)) {
+          data.depth_stencil_attachment = &vk_depth_stencil_ref;
+        } else {
+          data.depth_stencil_attachment = nullptr;
+          unused_attachments.insert(vk_depth_stencil_ref.attachment);
+        }
+      }
+
+      // TODO: This can be simplfied now since all subpasses reference all attachments
+      // just marking unused ones explicitly
+      subpass_color_attachment_counts_.push_back(data.color_attachments.size());
+      subpass_color_attachments_blendable_.push_back(all_color_attachments_blendable);
 
       // Input attachments
       for (auto const& input_attachment : subpass_descriptors[i].input_attachments) {
@@ -189,6 +242,7 @@ VulkanRenderPass::VulkanRenderPass(
         desc.colorAttachmentCount = data.color_attachments.size();
         desc.pColorAttachments = data.color_attachments.data();
       }
+      desc.pDepthStencilAttachment = data.depth_stencil_attachment;
       if (!unused_attachments.empty()) {
         data.preserve_attachments =
             std::vector<uint32_t>(unused_attachments.begin(), unused_attachments.end());
@@ -206,34 +260,45 @@ VulkanRenderPass::VulkanRenderPass(
   //
   // Subpass Dependencies
   //
-  // Currently just handles dependencies for a single implicit subpass
-  //
-  std::array<VkSubpassDependency, 2> dependencies;
-  VkAccessFlags access_flags =
-      VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-  VkPipelineStageFlags stage_flags = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-  if (have_depth_stencil) {
-    access_flags |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
-                    VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-    stage_flags |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                   VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
-  }
-  // TODO: VK_ACCESS_INPUT_ATTACHMENT_READ_BIT
-  dependencies[0].srcSubpass = VK_SUBPASS_EXTERNAL;
-  dependencies[0].dstSubpass = 0;
-  dependencies[0].srcStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
-  dependencies[0].dstStageMask = stage_flags;
-  dependencies[0].srcAccessMask = 0;
-  dependencies[0].dstAccessMask = access_flags;
-  dependencies[0].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+  std::vector<VkSubpassDependency> dependencies;
 
-  dependencies[1].srcSubpass = 0;
-  dependencies[1].dstSubpass = VK_SUBPASS_EXTERNAL;
-  dependencies[1].srcStageMask = stage_flags;
-  dependencies[1].dstStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
-  dependencies[1].srcAccessMask = access_flags;
-  dependencies[1].dstAccessMask = 0;
-  dependencies[1].dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+  for (uint32_t i = 0; i < num_subpasses; ++i) {
+    auto const* curr_desc = &vk_subpass_descs[i];
+    auto const* next_desc =
+        (i >= (num_subpasses - 1)) ? nullptr : &vk_subpass_descs[i + 1];
+
+    // push external
+    if (i == 0) {
+      VkSubpassDependency dep = {};
+      dep.dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+      dep.srcSubpass = VK_SUBPASS_EXTERNAL;
+      dep.srcStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+      dep.srcAccessMask = 0;
+      dep.dstSubpass = 0;
+      std::tie(dep.dstAccessMask, dep.dstStageMask) =
+          get_dependency_flags(*curr_desc, false);
+      dependencies.push_back(dep);
+    }
+
+    // Add dependency from this subpass to the next subpass
+    {
+      VkSubpassDependency dep = {};
+      dep.dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
+      dep.srcSubpass = i;
+      std::tie(dep.srcAccessMask, dep.srcStageMask) =
+          get_dependency_flags(*curr_desc, true);
+      if (next_desc) {
+        dep.dstSubpass = i + 1;
+        std::tie(dep.dstAccessMask, dep.dstStageMask) =
+            get_dependency_flags(*next_desc, false);
+      } else {  // last subpass
+        dep.dstSubpass = VK_SUBPASS_EXTERNAL;
+        dep.dstStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+        dep.dstAccessMask = 0;
+      }
+      dependencies.push_back(dep);
+    }
+  }
 
   // Create VkRenderPass
   VkRenderPassCreateInfo render_pass_ci = {};

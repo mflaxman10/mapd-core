@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 #include <vector>
 
 #include "GfxDriver/Resources/Enums.h"
@@ -26,6 +27,7 @@ class Framebuffer : public Resource {
   };
 
   using AttachmentVector = std::vector<Attachment>;
+  using AttachmentSet = std::set<Attachment>;
 
   struct Layout {
     struct AttachmentDesc {

@@ -75,6 +75,7 @@ void GLCommandExecutor::beginRenderPass(RenderPass& render_pass,
   restore_attachments_ = attachment_manager.getEnabledAttachments();
   framebuffer_->getAttachmentManager().setEnabledAttachments(
       render_pass_->getSubpassAttachments(0));
+  framebuffer_->activateEnabledAttachmentsForDrawing();
 
   gl_context_.clearAttachmentsToZero(render_pass_->getClearBits());
 }
@@ -100,8 +101,9 @@ void GLCommandExecutor::nextSubpass() {
   CHECK(framebuffer_);
   gl_context_.flush();
   if (++subpass_index_ < render_pass_->getNumSubpasses()) {
-    auto const& attachments = render_pass_->getSubpassAttachments(subpass_index_);
-    framebuffer_->getAttachmentManager().setEnabledAttachments(attachments);
+    framebuffer_->getAttachmentManager().setEnabledAttachments(
+        render_pass_->getSubpassAttachments(subpass_index_));
+    framebuffer_->activateEnabledAttachmentsForDrawing();
   }
 }
 

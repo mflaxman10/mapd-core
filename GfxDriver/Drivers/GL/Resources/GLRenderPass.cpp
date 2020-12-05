@@ -11,9 +11,11 @@ GLRenderPass::GLRenderPass(const DeviceContext& device_ctx,
   if (subpass_descriptors.empty()) {
     subpass_attachments_.emplace_back(attachment_mgr.getAllAttachments());
   } else {
+    // copy the set into an AttachmentVector which we need to enable/disable them
     subpass_attachments_.reserve(subpass_descriptors.size());
     for (auto const& subpass : subpass_descriptors) {
-      subpass_attachments_.emplace_back(subpass.attachments);
+      subpass_attachments_.emplace_back(subpass.attachments.begin(),
+                                        subpass.attachments.end());
     }
   }
 }

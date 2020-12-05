@@ -57,6 +57,13 @@
       "class": "fragment"
     },
     {
+      "filename": "subpassTest.vert",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
       "filename": "computeTest.comp",
       "file_path": ".",
       "internal_path": "RenderTests/",

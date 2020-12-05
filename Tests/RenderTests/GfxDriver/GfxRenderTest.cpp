@@ -533,6 +533,7 @@ TEST_F(RenderTest, DepthTest) {
   material->setUniformAttribute("scale", 0.1f);
   draw_spheres(ClearControlFlags::kDepthAttachment);
 
+  // Image operation (golden-image compare)
   this->doImageOperation(*framebuffer, Framebuffer::Attachment::kColor0, "depth_test");
 
   // destroy resources
@@ -547,6 +548,284 @@ TEST_F(RenderTest, DepthTest) {
   resource_mgr.destroyRenderPass(std::move(render_pass));
   resource_mgr.destroyRenderPass(std::move(render_pass_initial));
   resource_mgr.destroyRenderPass(std::move(render_pass_clear_depth));
+  // end_renderdoc_vulkan_capture();
+}
+
+//
+// Subpass test
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, SubpassTest) {
+#else
+TEST_F(RenderTest, SubpassTest) {
+#endif
+  // begin_renderdoc_vulkan_capture();
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // When changing kNumSpheres, change the #define in subpassTest.vert too!
+  static constexpr int kNumSpheres = 7;
+
+  // Generate spirv
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/subpassTest.vert"}, {"RenderTests/depthTest.frag"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("SubpassTest", caches);
+  ASSERT_NE(material, nullptr);
+
+  // attachment manager and textures
+  auto [attachment_mgr, textures] = build_attachments(
+      resource_mgr,
+      render_width,
+      render_height,
+      {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0},
+       {PixelFormat::kDepthStencil, Framebuffer::Attachment::kDepthStencil}});
+
+  //
+  // Renderpasses
+  //
+  auto render_pass_initial =
+      resource_mgr.createRenderPass("SubpassTest initial RenderPass",
+                                    attachment_mgr,
+                                    gfx::RenderPass::ClearBits::kAll,
+                                    ImageLayout::kUndefined,
+                                    ImageLayout::kAttachment);
+
+  auto render_pass_1pass = resource_mgr.createRenderPass(
+      "SubpassTest 1-pass RenderPass", attachment_mgr, gfx::RenderPass::ClearBits::kNone);
+  ASSERT_NE(render_pass_1pass, nullptr);
+
+  auto render_pass_2passes = resource_mgr.createRenderPass(
+      "SubpassTest 2-pass RenderPass",
+      attachment_mgr,
+      gfx::RenderPass::ClearBits::kNone,
+      ImageLayout::kAttachment,
+      ImageLayout::kAttachment,
+      {{{Framebuffer::Attachment::kDepthStencil}, {}},
+       {{Framebuffer::Attachment::kColor0, Framebuffer::Attachment::kDepthStencil}, {}}});
+  ASSERT_NE(render_pass_2passes, nullptr);
+
+  //
+  // Framebuffers
+  // Framebuffer / RenderPass compatibility has a subpass count dependency
+  //
+
+  auto framebuffer_1pass =
+      resource_mgr.createFramebuffer("SubpassTest 1-pass Framebuffer",
+                                     *render_pass_1pass,
+                                     attachment_mgr,
+                                     render_width,
+                                     render_height,
+                                     1u);
+  ASSERT_NE(framebuffer_1pass, nullptr);
+
+  auto framebuffer_2passes =
+      resource_mgr.createFramebuffer("SubpassTest 2-pass Framebuffer",
+                                     *render_pass_2passes,
+                                     attachment_mgr,
+                                     render_width,
+                                     render_height,
+                                     1u);
+  ASSERT_NE(framebuffer_2passes, nullptr);
+
+  //
+  // Sphere mesh
+  //
+  auto mesh = build_uv_sphere(40, 20);
+  auto [buffer_layout, vertex_buffer_wrapper, index_buffer_wrapper] =
+      mesh.buildResources(resource_mgr);
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
+
+  PrimitiveAssemblyAttrInfo attr_info = {{vertex_buffer, buffer_layout},
+                                         {{"in_position", "in_position"}}};
+
+  //
+  // Pipelines
+  // Pipelines are bound to RenderPasses and Subpasses, so we need a Pipeline
+  // per subpass
+  //
+  auto primitive_assembly =
+      resource_mgr.createPrimitiveAssembly("SubpassTest Mesh",
+                                           PrimitiveTopology::kTriangleList,
+                                           *material,
+                                           attr_info,
+                                           index_buffer);
+
+  //
+  // 2 pass pipeline (1st pass, stencil write)
+  //
+  PipelineDescriptor pipeline_desc_multi_1;
+  pipeline_desc_multi_1.insertPushConstantRange(
+      ShaderStage::kVertex, 0, sizeof(uint32_t));
+  pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
+  pipeline_desc_multi_1.setEnableDepthTest(false);
+  pipeline_desc_multi_1.setEnableStencilTest(true);
+  pipeline_desc_multi_1.setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
+  pipeline_desc_multi_1.setStencilOp(
+      gfx::StencilOp::kInvert, gfx::StencilOp::kInvert, gfx::StencilOp::kInvert);
+  pipeline_desc_multi_1.setColorMask(false);
+  pipeline_desc_multi_1.setDepthMask(false);
+
+  auto pipeline_multi_pass_1 =
+      resource_mgr.createPipeline("SubpassTest subpass 1 Pipeline",
+                                  &pipeline_desc_multi_1,
+                                  material.get(),
+                                  primitive_assembly.get());
+  pipeline_multi_pass_1->create(*render_pass_2passes);
+
+  //
+  // 2 pass pipeline (2nd pass, color + depth + stencil test)
+  //
+  PipelineDescriptor pipeline_desc_multi_2;
+  pipeline_desc_multi_2.setSubpassIndex(1);
+  pipeline_desc_multi_2.insertPushConstantRange(
+      ShaderStage::kVertex, 0, sizeof(uint32_t));
+  pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
+  pipeline_desc_multi_2.setEnableDepthTest(true);
+  pipeline_desc_multi_2.setEnableStencilTest(true);
+  pipeline_desc_multi_2.setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
+  pipeline_desc_multi_2.setStencilOp(
+      gfx::StencilOp::kKeep, gfx::StencilOp::kKeep, gfx::StencilOp::kKeep);
+  pipeline_desc_multi_2.setColorMask(true);
+  pipeline_desc_multi_2.setDepthMask(true);
+
+  auto pipeline_multi_pass_2 =
+      resource_mgr.createPipeline("SubpassTest subpass 2 Pipeline",
+                                  &pipeline_desc_multi_2,
+                                  material.get(),
+                                  primitive_assembly.get());
+  pipeline_multi_pass_2->create(*render_pass_2passes);
+
+  //
+  // 1 pass pipeline (color + depth + stencil test)
+  //
+  PipelineDescriptor pipeline_desc_single;
+  pipeline_desc_single.insertPushConstantRange(ShaderStage::kVertex, 0, sizeof(uint32_t));
+  pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
+  pipeline_desc_single.setEnableDepthTest(true);
+  pipeline_desc_single.setEnableStencilTest(true);
+  pipeline_desc_single.setStencilFunc(gfx::StencilFunc::kNotEqual, 1, 1);
+  pipeline_desc_single.setStencilOp(
+      gfx::StencilOp::kKeep, gfx::StencilOp::kKeep, gfx::StencilOp::kKeep);
+  pipeline_desc_single.setColorMask(true);
+  pipeline_desc_single.setDepthMask(true);
+
+  auto pipeline_single_pass =
+      resource_mgr.createPipeline("SubpassTest single pass Pipeline",
+                                  &pipeline_desc_single,
+                                  material.get(),
+                                  primitive_assembly.get());
+  pipeline_single_pass->create(*render_pass_1pass);
+
+  //
+  // Set static uniforms and update descriptors
+  //
+  mat4x4 view_tm;
+  view_tm.perspective(render_width, render_height, 50.0f, 0.01f, 6.0f);
+  material->setUniformAttribute("viewTM", view_tm);
+
+  material->updateDescriptorSets();
+
+  // CommandList
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+
+  // Test transition image layouts to kAttachment without using a RenderPass
+  // BUG: This doesn't work since it only does color attachments
+  // [selfmade box] <-- insert scb
+  // cmd_list.transitionFramebufferLayout(*framebuffer_1pass, ImageLayout::kAttachment);
+
+  cmd_list.beginRenderPass(*render_pass_initial, *framebuffer_1pass).endRenderPass();
+
+  //
+  // Fill the sphere_positions uniform array
+  //
+  std::array<float, kNumSpheres * 4> sphere_positions;
+  {
+    float x = -0.8f;
+    float y = 0.0f;
+    float z = -2.0f;
+    int array_idx = 0;
+    for (int i = 0; i < kNumSpheres; ++i, x += 0.4f, z -= 0.25f) {
+      sphere_positions[array_idx++] = x;
+      sphere_positions[array_idx++] = y;
+      sphere_positions[array_idx++] = z;
+      sphere_positions[array_idx++] = 1.0f;
+    }
+  }
+  material->setUniformAttribute("objPositions", sphere_positions);
+
+  //
+  // Draw the spheres array with the given Pipeline
+  //
+  auto draw_spheres = [&](Pipeline& draw_pipeline) {
+    for (int i = 0; i < kNumSpheres; ++i) {
+      cmd_list.setPushConstantUInt32(
+          draw_pipeline, "object_index", ShaderStage::kVertex, i);
+      cmd_list.drawIndexed(
+          draw_pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0);
+    }
+  };
+
+  //
+  // Draw the spheres using the 1 pass or 2 pass renderpass / pipeline combo
+  //
+  enum class RenderPassFlags { kOnePass, kTwoPass };
+  auto draw_render_pass = [&](RenderPassFlags pass_flag) {
+    if (pass_flag == RenderPassFlags::kTwoPass) {
+      cmd_list.beginRenderPass(*render_pass_2passes, *framebuffer_2passes);
+      draw_spheres(*pipeline_multi_pass_1);
+      cmd_list.nextSubpass();
+      draw_spheres(*pipeline_multi_pass_2);
+    } else {  // RenderPassFlags::kOnePass
+      cmd_list.beginRenderPass(*render_pass_1pass, *framebuffer_1pass);
+      draw_spheres(*pipeline_single_pass);
+    }
+    cmd_list.endRenderPass().flush();
+  };
+
+  //
+  // Do the actual drawing
+  //
+
+  // Draw small spheres in 2 subpasses. First is just a stencil pass
+  // second subpass redraws with color and depth enabled
+  material->setUniformAttribute("scale", 0.1f);
+  draw_render_pass(RenderPassFlags::kTwoPass);
+
+  // Draw large spheres inverting the stencil test so they don't overdraw
+  // the small spheres
+  material->setUniformAttribute("scale", 0.35f);
+  draw_render_pass(RenderPassFlags::kOnePass);
+
+  this->doImageOperation(
+      *framebuffer_1pass, Framebuffer::Attachment::kColor0, "subpass_test");
+
+  //
+  // destroy resources
+  //
+  resource_mgr.destroyPipeline(std::move(pipeline_single_pass));
+  resource_mgr.destroyPipeline(std::move(pipeline_multi_pass_1));
+  resource_mgr.destroyPipeline(std::move(pipeline_multi_pass_2));
+  material = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(index_buffer_wrapper));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer_1pass));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer_2passes));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture2d(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass_initial));
+  resource_mgr.destroyRenderPass(std::move(render_pass_2passes));
+  resource_mgr.destroyRenderPass(std::move(render_pass_1pass));
   // end_renderdoc_vulkan_capture();
 }
 

@@ -56,7 +56,7 @@ void VulkanPipeline::makeEmpty() {}
 void VulkanPipeline::create(const RenderPass& render_pass) {
   // conversions from gfx enums to VK enums
   static constexpr std::array<VkCompareOp, 2> depth_func_to_vk = {
-      VK_COMPARE_OP_LESS, VK_COMPARE_OP_GREATER_OR_EQUAL};
+      VK_COMPARE_OP_LESS_OR_EQUAL, VK_COMPARE_OP_GREATER_OR_EQUAL};
   static constexpr std::array<VkBlendFactor, 5> blend_func_to_vk = {
       VK_BLEND_FACTOR_ONE,
       VK_BLEND_FACTOR_ZERO,

@@ -687,7 +687,7 @@ void processVertex() {
     gl_Position = vec4(
         shape_pt.x * mvp[0][0] + mvp[2][0],
         shape_pt.y * mvp[1][1] + mvp[2][1],
-        max(-1.0, min(2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0, 1.0)),
+        clamp(float(gl_InstanceID + 1) / float(totalNumInstances), 0.0, 1.0),
         1.0);
 
 #if isCircle == 1
@@ -711,7 +711,7 @@ void processVertex() {
     gl_Position = vec4(
         NDCtoScreen(shape_pt.x * mvp[0][0] + mvp[2][0],
                     shape_pt.y * mvp[1][1] + mvp[2][1]),
-        max(-1.0, min(1.0, 2.0 * float(gl_InstanceID) / float(totalNumInstances) - 1.0)),
+        clamp(float(gl_InstanceID + 1) / float(totalNumInstances), 0.0, 1.0),
         1.0);
 
     gOpacity = float(getopacity(opacity));

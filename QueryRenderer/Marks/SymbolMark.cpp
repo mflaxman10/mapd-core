@@ -877,7 +877,6 @@ void SymbolMark::buildPipelineDescriptors() {
 
   pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
   pipeline_descriptor_->setEnableDepthTest(true);
-  pipeline_descriptor_->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
 }
 
 void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {

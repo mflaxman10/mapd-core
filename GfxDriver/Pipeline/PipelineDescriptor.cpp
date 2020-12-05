@@ -16,7 +16,7 @@ PipelineDescriptor::PipelineDescriptor()
     , enable_depth_test_{false}
     , enable_stencil_test_{false}
     , enable_program_point_size_{false}
-    , depth_func_{DepthFunc::kLess}
+    , depth_func_{DepthFunc::kGreaterOrEqual}  // not GL default
     , color_mask_{true}
     , depth_mask_{true}
     , stencil_mask_{0xFFFFFFFFU}

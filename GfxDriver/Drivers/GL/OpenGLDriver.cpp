@@ -113,7 +113,11 @@ bool OpenGLDriver::supportsSpirvExtension(const std::string& extension) const {
 
 DeviceContextUqPtr OpenGLDriver::createDeviceContextInternal(const omnisci::UUID& uuid,
                                                              const DeviceId gpu_id) {
-  return platform_->createDeviceContext(*this, uuid, gpu_id);
+  auto device_ctx = platform_->createDeviceContext(*this, uuid, gpu_id);
+  DeviceContext::ContextGuard ctx_guard(device_ctx.get(), true);
+  // Set clipping to be consistent with Vulkan / Direct X
+  CHECK_GL_ERROR(glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE));
+  return device_ctx;
 }
 
 void OpenGLDriver::initExtensionsAndCapabilities() {

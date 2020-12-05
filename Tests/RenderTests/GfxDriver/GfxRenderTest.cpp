@@ -14,6 +14,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/ImageUtils.h"
+#include "Tests/RenderTests/Utils/MeshUtils.h"
 
 /**
  * GfxRenderTests
@@ -383,6 +384,127 @@ TEST_F(RenderTest, PushConstantTest) {
   for (auto& texture : textures) {
     resource_mgr.destroyTexture2d(std::move(texture));
   }
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+  // end_renderdoc_vulkan_capture();
+}
+
+//
+// Depth test
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, DepthTest) {
+#else
+TEST_F(RenderTest, DepthTest) {
+#endif
+  // begin_renderdoc_vulkan_capture();
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Generate spirv
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/depthTest.vert"}, {"RenderTests/depthTest.frag"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("Test", caches);
+  ASSERT_NE(material, nullptr);
+
+  // attachment manager and textures
+  auto [attachment_mgr, textures] =
+      build_attachments(resource_mgr,
+                        render_width,
+                        render_height,
+                        {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0},
+                         {PixelFormat::kDepth, Framebuffer::Attachment::kDepth}});
+
+  // renderpass and framebuffer
+  auto render_pass_clear = resource_mgr.createRenderPass("Test",
+                                                         attachment_mgr,
+                                                         true,
+                                                         ImageLayout::kUndefined,
+                                                         ImageLayout::kAttachment,
+                                                         {});
+  auto render_pass = resource_mgr.createRenderPass("Test",
+                                                   attachment_mgr,
+                                                   false,
+                                                   ImageLayout::kAttachment,
+                                                   ImageLayout::kAttachment,
+                                                   {});
+
+  ASSERT_NE(render_pass, nullptr);
+  auto framebuffer = resource_mgr.createFramebuffer(
+      "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
+  ASSERT_NE(framebuffer, nullptr);
+
+  auto mesh = build_uv_sphere(40, 20);
+  auto [buffer_layout, vertex_buffer_wrapper, index_buffer_wrapper] =
+      mesh.buildResources(resource_mgr);
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
+
+  PrimitiveAssemblyAttrInfo attr_info = {{vertex_buffer, buffer_layout},
+                                         {{"in_position", "in_position"}}};
+
+  // pipeline
+  auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
+      "Test", PrimitiveTopology::kTriangleList, *material, attr_info, index_buffer);
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.setEnableDepthTest(true);
+  auto pipeline = resource_mgr.createPipeline(
+      "Test", &pipeline_desc, material.get(), primitive_assembly.get());
+
+  pipeline->create(*render_pass);
+
+  // static uniforms
+  mat4x4 view_tm;
+  view_tm.perspective(render_width, render_height, 50.0f, 0.01f, 6.0f);
+  material->setUniformAttribute("scale", 0.35f);
+  material->setUniformAttribute("viewTM", view_tm);
+
+  material->updateDescriptorSets();
+
+  // draw lambdas to repeat draw
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  auto draw_sphere = [&](float x, float y, float z) {
+    material->setUniformAttribute("translate", std::array<float, 3>{x, y, z});
+    cmd_list.beginRenderPass(*render_pass, *framebuffer)
+        .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0)
+        .endRenderPass()
+        .flush();
+  };
+  auto draw_spheres = [&]() {
+    float x = -0.8f;
+    float z = -2.0f;
+    for (int i = 0; i < 7; ++i, x += 0.4f, z -= 0.25f) {
+      draw_sphere(x, 0.0f, z);
+    }
+  };
+
+  // initial framebuffer clear
+  cmd_list.beginRenderPass(*render_pass_clear, *framebuffer).endRenderPass().flush();
+
+  // draw first set
+  draw_spheres();
+
+  // Image operation (golden-image compare)
+  this->doImageOperation(*framebuffer, Framebuffer::Attachment::kColor0, "depth_test");
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(index_buffer_wrapper));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture2d(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass_clear));
   resource_mgr.destroyRenderPass(std::move(render_pass));
   // end_renderdoc_vulkan_capture();
 }

@@ -41,6 +41,20 @@
       "internal_path": "RenderTests/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "depthTest.vert",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "depthTest.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
     }
   ]
 }

@@ -13,7 +13,7 @@ namespace gfx {
 
 // add new values as required
 // keep in sync with string_view conversions below
-enum class DepthFunc : uint8_t { kLess, kGreaterOrEqual };
+enum class DepthFunc : uint8_t { kLessOrEqual, kGreaterOrEqual };
 enum class BlendEquation : uint8_t { kAdd, kMax };
 enum class StencilOp : uint8_t { kKeep, kInvert, kZero };
 enum class StencilFunc : uint8_t { kAlways, kEqual };
@@ -28,7 +28,7 @@ enum class PointSpriteCoordOrigin : uint8_t { kLowerLeft };
 
 // string_view conversions for enum class above
 static constexpr std::array<std::string_view, 2> depth_func_to_string = {
-    "LESS",
+    "LESS_OR_EQUAL",
     "GREATER_OR_EQUAL"};
 static constexpr std::array<std::string_view, 5> blend_func_to_string =
     {"ONE", "ZERO", "ONE_MINUS_SRC_ALPHA", "CONSTANT_ALPHA", "ONE_MINUS_CONSTANT_ALPHA"};

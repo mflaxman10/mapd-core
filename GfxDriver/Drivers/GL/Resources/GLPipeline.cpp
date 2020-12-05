@@ -78,7 +78,7 @@ void GLPipeline::bind() const {
   OpenGLContext& gl_context = getOpenGLContextNonConst(this);
 
   // conversions from gfx enums to GL enums
-  static constexpr std::array<gl::GLenum, 2> depth_func_to_gl = {gl::GL_LESS,
+  static constexpr std::array<gl::GLenum, 2> depth_func_to_gl = {gl::GL_LEQUAL,
                                                                  gl::GL_GEQUAL};
   static constexpr std::array<gl::GLenum, 5> blend_func_to_gl = {
       gl::GL_ONE,
@@ -149,7 +149,8 @@ void GLPipeline::bind() const {
 void GLPipeline::compare() const {
   // conversions from GL enums to gfx enums
   static const std::unordered_map<gl::GLenum, DepthFunc> gl_to_depth_func{
-      {gl::GL_LESS, DepthFunc::kLess}, {gl::GL_GEQUAL, DepthFunc::kGreaterOrEqual}};
+      {gl::GL_LEQUAL, DepthFunc::kLessOrEqual},
+      {gl::GL_GEQUAL, DepthFunc::kGreaterOrEqual}};
   static const std::unordered_map<gl::GLenum, BlendFunc> gl_to_blend_func{
       {gl::GL_ONE, BlendFunc::kOne},
       {gl::GL_ZERO, BlendFunc::kZero},

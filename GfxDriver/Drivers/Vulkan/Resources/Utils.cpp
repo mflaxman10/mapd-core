@@ -18,7 +18,7 @@ VkClearValue pixel_format_to_vk_clear_value(PixelFormat pixel_format) {
     case PixelFormat::kDepthHighP:
     case PixelFormat::kDepthStencil:
     case PixelFormat::kDepthStencilHighP:
-      rtn.depthStencil = {1.0f, 0};
+      rtn.depthStencil = {0.0f, 0};
       return rtn;
     case PixelFormat::kCOUNT:
       CHECK(false);

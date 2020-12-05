@@ -9,7 +9,8 @@ add_executable(GfxDriverTest
   GfxDriver/GfxCommandTest.cpp
   GfxDriver/GfxRenderTest.cpp
   Utils/AttachmentUtils.cpp
-  Utils/ImageUtils.cpp)
+  Utils/ImageUtils.cpp
+  Utils/MeshUtils.cpp)
 
 add_executable(GfxInteropTest
   GfxInterop/GfxInteropTest.cpp

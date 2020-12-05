@@ -193,7 +193,7 @@ void main() {
   gl_Position =
       vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
            float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
-           max(-1.0, min(2.0 * float(iSSBOIndex) / float(totalNumPolys) - 1.0, 1.0)),
+           clamp(float(iSSBOIndex + 1) / float(totalNumPolys), 0.0, 1.0),
            1.0);
 #else
   gl_Position =

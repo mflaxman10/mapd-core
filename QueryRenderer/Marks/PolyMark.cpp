@@ -433,7 +433,6 @@ void PolyMark::buildPipelineDescriptors() {
   //
 
   pipeline_descriptors_[kStencil]->setEnableMultisample(!hasAccumulator());
-  pipeline_descriptors_[kStencil]->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
   pipeline_descriptors_[kStencil]->setEnableStencilTest(true);
   pipeline_descriptors_[kStencil]->setEnableDepthTest(false);
   pipeline_descriptors_[kStencil]->setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
@@ -447,7 +446,6 @@ void PolyMark::buildPipelineDescriptors() {
 
   pipeline_descriptors_[kCover]->setSubpassIndex(1);
   pipeline_descriptors_[kCover]->setEnableMultisample(!hasAccumulator());
-  pipeline_descriptors_[kCover]->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
   pipeline_descriptors_[kCover]->setEnableStencilTest(true);
   pipeline_descriptors_[kCover]->setEnableDepthTest(true);
   pipeline_descriptors_[kCover]->setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
@@ -461,7 +459,6 @@ void PolyMark::buildPipelineDescriptors() {
 
   pipeline_descriptors_[kOutline]->setEnableMultisample(!hasAccumulator());
   pipeline_descriptors_[kOutline]->setEnableDepthTest(true);
-  pipeline_descriptors_[kOutline]->setDepthFunc(gfx::DepthFunc::kGreaterOrEqual);
 }
 
 void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
@@ -777,7 +774,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     auto const num_polys = indvbo_bounds->numItems();
     // TODO(scb) use push constant [BE-5366]
     mark_gpu_data.fill_materials[kCover]->setUniformAttribute(
-        "totalNumPolys", static_cast<uint32_t>(num_polys));
+        "totalNumPolys", std::max(1u, static_cast<uint32_t>(num_polys)));
 
     auto& render_pass =
         root_gpu_data.getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll);
@@ -859,7 +856,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     // TODO(scb) use push constant [BE-5366]
     auto const num_items = indvbo_lines->numItems();
     mark_gpu_data.stroke_materials[0]->setUniformAttribute<int>(
-        "totalNumItems", static_cast<int>(num_items));
+        "totalNumItems", std::max(1, static_cast<int>(num_items)));
 
     cmd_list
         .beginRenderPass(

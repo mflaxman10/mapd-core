@@ -5,10 +5,14 @@
 #include "CudaMgr/CudaMgr.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "Tests/RenderTests/GfxDriver/GfxDriverTestFixtures.h"
+#include "Tests/RenderTests/Utils/ImageUtils.h"
 
 using namespace QueryRenderer;
 
 namespace QueryRendererTests {
+
+// Flag to force writing of all golden image files
+static constexpr bool regenerate_golden_images = false;
 
 template <typename GTEST_BASE,
           typename DRIVER_TYPE,
@@ -30,7 +34,13 @@ class QueryRendererTestBase : public GTEST_BASE {
         *gfx_context_, nullptr, cuda_mgr_.get(), 100000000, false, 4);
     ASSERT_NE(nullptr, global_ctx_) << "Failed to create GlobalRenderContext";
 
-    global_ctx_->init(gfx_context_->getPrimaryDriver());
+    auto const& driver = gfx_context_->getPrimaryDriver();
+    ASSERT_NO_THROW(global_ctx_->init(driver));
+
+    golden_image_ = std::make_unique<GoldenImage>(
+        std::string(RENDER_TESTS_PATH) + "QueryRenderer/golden_images/",
+        driver.getType(),
+        regenerate_golden_images);
   }
 
   void TearDown() override {
@@ -43,6 +53,7 @@ class QueryRendererTestBase : public GTEST_BASE {
   std::unique_ptr<CudaMgr_Namespace::CudaMgr> cuda_mgr_;
   std::unique_ptr<GfxContext> gfx_context_;
   std::unique_ptr<GlobalRenderContext> global_ctx_;
+  std::unique_ptr<GoldenImage> golden_image_;
 };
 
 }  // namespace QueryRendererTests

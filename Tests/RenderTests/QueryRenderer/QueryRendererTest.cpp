@@ -23,29 +23,11 @@ namespace QueryRendererTests {
 using ::GfxDriverTests::DriverTypes;
 
 namespace {
-enum class ImageOperation { kDoNothing, kWrite, kCompare };
-static constexpr ImageOperation g_image_operation = ImageOperation::kCompare;
-
 // Render dimensions for all tests
 static constexpr uint32_t render_width = 320;
 static constexpr uint32_t render_height = 240;
 
-// File paths
-static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
-                                        "QueryRenderer/golden_images/");
 static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
-
-static void do_image_operation(Framebuffer& framebuffer,
-                               const Framebuffer::Attachment attachment,
-                               const std::string& filename_base) {
-  if constexpr (g_image_operation == ImageOperation::kWrite) {
-    write_png_image(
-        framebuffer, attachment, g_golden_images_path + filename_base + ".png");
-  } else if (g_image_operation == ImageOperation::kCompare) {
-    compare_to_png_image(
-        framebuffer, attachment, g_golden_images_path + filename_base + ".png");
-  }
-}
 }  // namespace
 
 #define USE_TYPED_TEST 1
@@ -178,7 +160,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
       render_width, render_height, 0, cmd_list, ms_framebuffer, aa_framebuffer);
 
   // Image operation (golden-image compare)
-  do_image_operation(
+  this->golden_image_->compare(
       *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_one_triangle_test");
 
   // destroy resources

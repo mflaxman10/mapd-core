@@ -17,30 +17,18 @@
 
 namespace GfxInteropTests {
 
-enum class ImageOperation { kDoNothing, kWrite, kCompare };
-static constexpr ImageOperation g_image_operation = ImageOperation::kCompare;
-
 // Render dimensions for all tests (golden images 320x240)
 static constexpr uint32_t render_width = 320;
 static constexpr uint32_t render_height = 240;
+
+// Flag to force writing of all golden image files
+static constexpr bool regenerate_golden_images = false;
 
 // File paths
 namespace {
 static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
                                         "GfxInterop/golden_images/");
 static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxInterop/shaders/");
-
-void do_image_operation(Framebuffer& framebuffer,
-                        const Framebuffer::Attachment attachment,
-                        const std::string& filename_base) {
-  if constexpr (g_image_operation == ImageOperation::kWrite) {
-    write_png_image(
-        framebuffer, attachment, g_golden_images_path + filename_base + ".png");
-  } else if (g_image_operation == ImageOperation::kCompare) {
-    compare_to_png_image(
-        framebuffer, attachment, g_golden_images_path + filename_base + ".png");
-  }
-}
 }  // namespace
 
 //
@@ -61,6 +49,8 @@ class InteropTestBase
  protected:
   void SetUp() override {
     Base::SetUp();
+    golden_image_ = std::make_unique<GoldenImage>(
+        g_golden_images_path, this->driver_->getType(), regenerate_golden_images);
 
 #ifdef HAVE_CUDA
     std::map<omnisci::UUID, DeviceContext*> uuid_to_device_ctx_map;
@@ -137,6 +127,7 @@ class InteropTestBase
 #ifdef HAVE_CUDA
   std::map<omnisci::UUID, CUcontext> cuda_contexts_;
 #endif  // HAVE_CUDA
+  std::unique_ptr<GoldenImage> golden_image_;
 };
 
 #define USE_TYPED_TEST 1
@@ -273,6 +264,7 @@ struct DrawOneInteropTriangleExecutor {
 
   static void executeTest(gfx::GfxContext& gfx_context,
                           DeviceContextVector& device_contexts,
+                          GoldenImage& golden_image,
                           const gfx::InteropType interop_type,
                           PostMappableBufferCreateCallback post_create_callback,
                           PostMapCallback post_map_callback) {
@@ -373,9 +365,9 @@ struct DrawOneInteropTriangleExecutor {
           .flush();
 
       // Image operation (golden-image compare)
-      do_image_operation(*framebuffer,
-                         Framebuffer::Attachment::kColor0,
-                         "draw_one_interop_triangle_test");
+      golden_image.compare(*framebuffer,
+                           Framebuffer::Attachment::kColor0,
+                           "draw_one_interop_triangle_test");
 
       // destroy resources
       resource_mgr.destroyPipeline(std::move(pipeline));
@@ -400,6 +392,7 @@ TEST_F(InteropTest, DrawOneHostDeviceInteropTriangle) {
   DrawOneInteropTriangleExecutor::executeTest(
       *this->gfx_context_,
       this->device_contexts_,
+      *this->golden_image_,
       gfx::InteropType::kHostDevice,
       nullptr,
       [](auto const& device,
@@ -420,6 +413,7 @@ TEST_F(InteropTest, DrawOneExternalApiInteropTriangle) {
   DrawOneInteropTriangleExecutor::executeTest(
       *this->gfx_context_,
       this->device_contexts_,
+      *this->golden_image_,
       gfx::InteropType::kExternalProprietaryApi,
       [this](auto const& device, auto const& mappable_buffer) {
         this->setExternalApiContext(device);

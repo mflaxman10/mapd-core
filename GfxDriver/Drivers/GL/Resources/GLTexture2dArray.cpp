@@ -147,19 +147,6 @@ void GLTexture2dArray::cleanupResourceBase() {
   makeEmpty();
 }
 
-void GLTexture2dArray::validateTexture(Texture2d* texture) {
-  // TODO(croot): verify that the texture is either created from the same
-  // renderer or a sharable renderer
-  RUNTIME_EX_ASSERT(
-      texture->getWidth() == width_ && texture->getHeight() == height_ &&
-          texture->getPixelFormat() == pixel_format_ &&
-          texture->getSamplerState() == sampler_state_ &&
-          texture->getNumSamples() == num_samples_,
-      "Cannot add texture to GLTexture2dArray. It does not meet the validation "
-      "requirements. It must have the same width, height, internal format, number of "
-      "samples, sampling properties, and be from the same renderer.");
-}
-
 void GLTexture2dArray::makeEmpty() {
   width_ = 0;
   height_ = 0;

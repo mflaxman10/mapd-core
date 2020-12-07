@@ -58,7 +58,6 @@ class VulkanTexture2dArray : public Texture2dArray {
  private:
   void initResource() override;
   void cleanupResourceBase() final;
-  void validateTexture(Texture2d* texture);
   void makeEmpty() final;
   void rebuild(uint32_t width, uint32_t height, uint32_t depth);
 

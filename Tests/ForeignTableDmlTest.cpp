@@ -565,6 +565,22 @@ TEST_P(S3SelectQueryTest, Directory) {
   queryAndAssertExample2Result();
 }
 
+// TODO(Misiu): Enable this test (possibly with alterations) once we establish if
+// file_path is a mandatory field for S3 tables.
+TEST_P(S3SelectQueryTest, DISABLED_DirectoryNoFilePath) {
+  // TODO: Undo skipping when Arrow alloc/dealloc issue is resolved
+  std::string data_wrapper_type = GetParam();
+  if (data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  sql("DROP SERVER IF EXISTS s3_public_server;");
+  createServer("s3_public_server",
+               "omnisci-fsi-test-public/FsiDataFiles/" + getExample2DirectoryName());
+  sql("CREATE FOREIGN TABLE test_foreign_table (t TEXT, i INTEGER, f DOUBLE) "
+      "SERVER s3_public_server;");
+  queryAndAssertExample2Result();
+}
+
 TEST_P(S3SelectQueryTest, DirectoryAppendNothing) {
   // TODO: Undo skipping when Arrow alloc/dealloc issue is resolved
   std::string data_wrapper_type = GetParam();

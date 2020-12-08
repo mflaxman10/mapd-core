@@ -124,22 +124,16 @@ struct ForeignServer : public OptionsContainer {
       throw std::runtime_error{error_message};
     }
 
-    if (options.find(STORAGE_TYPE_KEY)->second == LOCAL_FILE_STORAGE_TYPE) {
-      if (options.find(BASE_PATH_KEY) == options.end()) {
-        throw std::runtime_error{"Foreign server options must contain \"BASE_PATH\"."};
-      }
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
-    } else if (options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
+    if (options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
       if (options.find(S3_BUCKET_KEY) == options.end()) {
         throw std::runtime_error{"Foreign server options must contain \"S3_BUCKET\"."};
       }
       if (options.find(AWS_REGION_KEY) == options.end()) {
         throw std::runtime_error{"Foreign server options must contain \"AWS_REGION\"."};
       }
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
-    } else {
-      UNREACHABLE();
     }
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   }
 
   void validateRecognizedOption() {

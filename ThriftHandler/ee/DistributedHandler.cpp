@@ -354,8 +354,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       mapd_handler_->convert_explain(_return, *result.getDataPtr(), true);
       return;
     } else if (pw.isCalciteDdl()) {
-      // need to guarantee order here so commands dont get interspersed at leaves
-      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
       const auto query_ra =
           mapd_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
@@ -363,12 +361,20 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       auto execution_details =
           DdlCommandExecutor(query_ra, session_ptr).getDistributedExecutionDetails();
       std::map<size_t, TQueryResult> results;
-      if (execution_details.execution_location == ExecutionLocation::ALL_NODES ||
-          execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
+
+      if (execution_details.execution_location == ExecutionLocation::ALL_NODES) {
+        // need to guarantee order here so commands dont get interspersed at leaves
+        mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+        results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
+        mapd_handler_->executeDdl(_return, query_ra, session_ptr);
+        results.insert({-1, _return});
+      }
+      if (execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
+        // need to guarantee order here so commands dont get interspersed at leaves
+        mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
         results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
       }
-      if (execution_details.execution_location == ExecutionLocation::ALL_NODES ||
-          execution_details.execution_location == ExecutionLocation::AGGREGATOR_ONLY) {
+      if (execution_details.execution_location == ExecutionLocation::AGGREGATOR_ONLY) {
         mapd_handler_->executeDdl(_return, query_ra, session_ptr);
         results.insert({-1, _return});
       }

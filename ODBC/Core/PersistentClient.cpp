@@ -182,7 +182,7 @@ void PersistentClient::disconnect() {
 void PersistentClient::load_table_binary_columnar(const std::string& _return,
                                                   const std::vector<TColumn>& cols) {
   doMethodCall(this, [this, &_return, cols]() {
-    m_mapd_client->load_table_binary_columnar(m_sessionId, _return, cols);
+    m_mapd_client->load_table_binary_columnar(m_sessionId, _return, cols, {});
   });
 }
 

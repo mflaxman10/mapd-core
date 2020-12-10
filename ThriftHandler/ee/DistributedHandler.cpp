@@ -476,7 +476,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           execute_spin_lock_.clear(std::memory_order_release);
           session_write_lock.unlock();
           executor->resetInterrupt();
-          VLOG(1) << "RESET runtime query interrupt status of Executor " << executor;
           leafFlowLock.unlock();
         }
       };

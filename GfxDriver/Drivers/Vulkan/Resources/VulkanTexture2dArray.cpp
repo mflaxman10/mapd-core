@@ -62,7 +62,7 @@ void VulkanTexture2dArray::initResource() {
   image_info.extent.depth = 1;
   image_info.arrayLayers = depth_;
   image_info.format = vk_device.pixelFormatToVkFormat(pixel_format_);
-  image_info.samples = (VkSampleCountFlagBits)(1 << num_samples_);
+  image_info.samples = num_samples_to_vk_sample_flag_bits(num_samples_);
   image_info.flags = 0;
 
   // more create info (TBD)

@@ -138,68 +138,29 @@ void StagingContext::getPixels(VkImage src_image,
                                std::byte* pixel_data,
                                const uint64_t pixel_data_size,
                                const bool invert_y) {
-  // create info
-  VkImageCreateInfo image_info = {};
-  image_info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
-  image_info.imageType = VK_IMAGE_TYPE_2D;
-  image_info.extent.width = width;
-  image_info.extent.height = height;
-  image_info.extent.depth = 1;
-  image_info.arrayLayers = layer_count;
-  image_info.format = device_context_.pixelFormatToVkFormat(pixel_format);
-  image_info.samples = VK_SAMPLE_COUNT_1_BIT;
-  image_info.flags = 0;
-  image_info.mipLevels = 1;
-  image_info.tiling = VK_IMAGE_TILING_LINEAR;
-  image_info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-  image_info.usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-
-  auto vk_device = device_context_.getHandle();
+  auto& resource_mgr = device_context_.getResourceManager();
   auto& image_layout_mgr =
-      static_cast<VulkanResourceManager*>(&device_context_.getResourceManager())
-          ->getImageLayoutManager();
+      static_cast<VulkanResourceManager*>(&resource_mgr)->getImageLayoutManager();
 
-  VkImage dest_image = VK_NULL_HANDLE;
-  VkDeviceMemory vk_device_memory = VK_NULL_HANDLE;
-  ScopeGuard destroy_image([&] {
-    if (dest_image != VK_NULL_HANDLE) {
-      image_layout_mgr.remove(dest_image);
-      vkDestroyImage(vk_device, dest_image, nullptr);
-    }
-    if (vk_device_memory != VK_NULL_HANDLE) {
-      device_context_.getMemoryManager().rawFree(vk_device_memory);
-    }
-  });
+  // create temp buffer
+  auto temp_buffer = resource_mgr.createBaseBuffer("Staging Context getPixels Temp",
+                                                   {BufferType::kPixelBuffer,
+                                                    pixel_data_size,
+                                                    BufferUsageBits::kTransferDestBit,
+                                                    BufferAccessType::kHostVisibleCached,
+                                                    BufferAccessFreq::kDynamic});
 
-  // Create the image
-  // TODO(scb): Lazily allocated and sized persistent image
-  auto result = vkCreateImage(vk_device, &image_info, nullptr, &dest_image);
-  CHECK_VKRESULT(result, "Creating dest image");
+  // destroy buffer on exit
+  ScopeGuard destroy_temp_buffer = [&]() {
+    resource_mgr.destroyBaseBuffer(std::move(temp_buffer));
+  };
 
-  // Create memory to back up the image
-  // memory requirements
-  VkMemoryRequirements mem_requirements = {};
-  vkGetImageMemoryRequirements(
-      device_context_.getHandle(), dest_image, &mem_requirements);
-
-  // allocate memory
-  result = device_context_.getMemoryManager().rawAlloc(
-      mem_requirements,
-      VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
-      false,  // no export
-      &vk_device_memory);
-  CHECK_VKRESULT(result, "allocating image memory");
-
-  // bind memory to image
-  CHECK_VKRESULT(vkBindImageMemory(vk_device, dest_image, vk_device_memory, 0),
-                 "binding image memory");
-  image_layout_mgr.addOrSetLayout(dest_image, ImageLayout::kUndefined);
-
+  // start recording
   auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 
+  // transition source image to Transfer Source
   VkImageSubresourceRange subresource_range{
       VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
-
   image_layout_mgr.transitionToLayout(src_image,
                                       ImageLayout::kTransferSrc,
                                       *cmd_buffer,
@@ -207,92 +168,47 @@ void StagingContext::getPixels(VkImage src_image,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
                                       subresource_range);
 
-  // Transition destination image to transfer destination layout
-  image_layout_mgr.transitionToLayout(dest_image,
-                                      ImageLayout::kTransferDst,
-                                      *cmd_buffer,
-                                      VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                      VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                      subresource_range);
+  // the region to copy
+  VkBufferImageCopy copy_region{};
+  copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  copy_region.imageSubresource.layerCount = layer_count;
+  copy_region.imageExtent.width = width;
+  copy_region.imageExtent.height = height;
+  copy_region.imageExtent.depth = 1;
 
-  // Copy source image to host mappable destination
-  VkImageCopy copy_region{};
-  copy_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-  copy_region.srcSubresource.layerCount = layer_count;
-  copy_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-  copy_region.dstSubresource.layerCount = layer_count;
-  copy_region.extent.width = width;
-  copy_region.extent.height = height;
-  copy_region.extent.depth = 1;
+  // copy to buffer
+  auto vk_temp_buffer = reinterpret_cast<VkBuffer>(temp_buffer->getResourceHandle());
+  vkCmdCopyImageToBuffer(cmd_buffer->getHandle(),
+                         src_image,
+                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                         vk_temp_buffer,
+                         1,
+                         &copy_region);
 
-  vkCmdCopyImage(cmd_buffer->getHandle(),
-                 src_image,
-                 VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                 dest_image,
-                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                 1,
-                 &copy_region);
-
-  // Transition destination image to general layout, required for mapping
-  image_layout_mgr.transitionToLayout(dest_image,
-                                      ImageLayout::kMapRead,
-                                      *cmd_buffer,
-                                      VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                      VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                      subresource_range);
-
-  // Make it so!
+  // end recording, submit and wait
   submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
 
-  // Get layout of the image (including row pitch)
-  VkImageSubresource sub_resource{};
-  sub_resource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-  VkSubresourceLayout sub_resource_layout;
+  if (invert_y) {
+    // extract to a temp CPU buffer
+    std::vector<std::byte> temp_pixel_data(pixel_data_size);
+    temp_buffer->getData(temp_pixel_data.data(), pixel_data_size);
 
-  vkGetImageSubresourceLayout(vk_device, dest_image, &sub_resource, &sub_resource_layout);
-
-  // Map image memory so we can start copying from it
-  {
-    std::byte* src_data = nullptr;
-    CHECK_VKRESULT(
-        vkMapMemory(vk_device, vk_device_memory, 0, VK_WHOLE_SIZE, 0, (void**)&src_data),
-        "mapping StagingContext image");
-    RUNTIME_EX_ASSERT(src_data != nullptr, "Error mapping image memory after readback");
-
-    // skip any initial offset
-    src_data += sub_resource_layout.offset;
-
-    ScopeGuard unmap_guard = [&] { vkUnmapMemory(vk_device, vk_device_memory); };
-
-    uint32_t data_size = pixelFormatDataSize(pixel_format);
-    uint32_t dest_row_size = width * data_size;
-    auto src_row_pitch = sub_resource_layout.rowPitch;
-    int32_t dest_row_pitch;
-    if (invert_y) {
-      dest_row_pitch = -dest_row_size;
-    } else {
-      dest_row_pitch = dest_row_size;
-    }
-
-    for (uint32_t layer = 0; layer < layer_count; layer++) {
-      std::byte* layer_src_data = src_data + (layer * sub_resource_layout.depthPitch);
-      std::byte* layer_pixel_data = pixel_data + (layer * width * height * data_size);
-
-      std::byte* dest_data;
-      if (invert_y) {
-        dest_data = layer_pixel_data + (dest_row_size * (height - 1));
-      } else {
-        dest_data = layer_pixel_data;
-      }
-
-      for (uint32_t y = 0; y < height;
-           y++, dest_data += dest_row_pitch, layer_src_data += src_row_pitch) {
-        std::memcpy(dest_data, layer_src_data, dest_row_size);
+    // copy to the output, inverting y
+    const uint32_t row_data_size = width * pixelFormatDataSize(pixel_format);
+    const uint32_t layer_data_size = row_data_size * height;
+    for (uint32_t l = 0; l < layer_count; l++) {
+      std::byte* src_layer = temp_pixel_data.data() + (layer_data_size * l);
+      std::byte* dst_layer = pixel_data + (layer_data_size * l);
+      for (uint32_t y = 0, inv_y = height - 1; y < height; y++, inv_y--) {
+        std::byte* src_row = src_layer + (row_data_size * y);
+        std::byte* dst_row = dst_layer + (row_data_size * inv_y);
+        std::memcpy(dst_row, src_row, row_data_size);
       }
     }
-    // ScopeGuard will Unmap the memory, which serves as a memory barrier
+  } else {
+    // extract the image data directly from the temp buffer
+    temp_buffer->getData(pixel_data, pixel_data_size);
   }
-  // ScopeGuard will free memory and destroy the image
 }
 
 void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,

@@ -59,8 +59,8 @@ std::vector<std::string> getRequiredExtensions() {
 }
 }  // namespace
 
-OpenGLDriver::OpenGLDriver() {
-  platform_ = std::make_unique<EglPlatform>();
+OpenGLDriver::OpenGLDriver(bool allow_egl_release_thread) {
+  platform_ = std::make_unique<EglPlatform>(allow_egl_release_thread);
   CHECK(platform_);
   initializePlatform();
 }

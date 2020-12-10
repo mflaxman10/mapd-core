@@ -37,12 +37,13 @@ using EglOnFirstDeviceCB = std::function<bool()>;
 
 class EglPlatform : boost::noncopyable {
  public:
-  EglPlatform();
+  EglPlatform(bool allow_egl_release_thread);
   ~EglPlatform();
 
  private:
   std::vector<EglDeviceInfo> device_infos_;
   bool is_uuid_supported_;
+  bool allow_egl_release_thread_;
 
   struct {
     PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT = nullptr;

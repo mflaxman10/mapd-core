@@ -18,7 +18,9 @@ namespace gfx {
 // must be created on the main thread
 const std::thread::id DriverInstance::main_thread_id_ = std::this_thread::get_id();
 
-DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
+DriverInstance::DriverInstance(DriverType type,
+                               const GfxContext& gfx_context,
+                               bool allow_egl_release_thread)
     : driver_{nullptr}, gfx_context_{gfx_context} {
   if (std::this_thread::get_id() != main_thread_id_) {
     THROW_RUNTIME_EX("A GLDevice instance can only be created on the main thread");
@@ -27,7 +29,7 @@ DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
   switch (type) {
     case DriverType::kOpenGL:
 #ifdef OMNISCI_GL
-      driver_ = std::make_unique<GL::OpenGLDriver>();
+      driver_ = std::make_unique<GL::OpenGLDriver>(allow_egl_release_thread);
 #else
       THROW_RUNTIME_EX("OpenGL is not supported in this build");
 #endif

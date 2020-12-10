@@ -637,7 +637,7 @@ TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
  */
 using VulkanShaderTest =
     DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
-TEST_F(VulkanShaderTest, DISABLED_CanCreateShaderWithBuildersVulkan) {
+TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SeparateMultiSample.frag"}});
   for (auto& device : this->device_contexts_) {

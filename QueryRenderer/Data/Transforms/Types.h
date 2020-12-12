@@ -75,7 +75,10 @@ class OpEvaluator {
                                               const LayoutAttrInfo& input) {
     std::shared_ptr<typename XformOpClass::Evaluator> rtn(
         new typename XformOpClass::Evaluator(prnt_xform_op));
-    const auto dataType = LayoutAttrInfo::getTypeFromLayoutAttr(input);
+    auto dataType = LayoutAttrInfo::getTypeFromLayoutAttr(input);
+    if (dataType == QueryDataType::INT64 && input.type_info.is_decimal()) {
+      dataType = QueryDataType::DOUBLE;
+    }
     rtn->initWithNullData(dataType);
     return rtn;
   }

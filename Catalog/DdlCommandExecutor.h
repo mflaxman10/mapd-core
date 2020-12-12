@@ -18,14 +18,16 @@
 
 #include <string>
 
-// Note: avoid adding #include(s) that require thrift
+#include "rapidjson/document.h"
+
+#include "Catalog/SessionInfo.h"
+#include "gen-cpp/omnisci_types.h"
 
 #include "Catalog/ColumnDescriptor.h"
 #include "Catalog/SessionInfo.h"
 #include "Catalog/TableDescriptor.h"
-#include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "Utils/DdlUtils.h"
-#include "rapidjson/document.h"
+#include "gen-cpp/omnisci_types.h"
 
 class DdlCommand {
  public:
@@ -38,7 +40,7 @@ class DdlCommand {
    *
    * @param _return result of DDL command execution (if applicable)
    */
-  virtual ExecutionResult execute() = 0;
+  virtual void execute(TQueryResult& _return) = 0;
 
  protected:
   const rapidjson::Value& ddl_payload_;
@@ -52,7 +54,7 @@ class CreateForeignServerCommand : public DdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 
 class AlterForeignServerCommand : public DdlCommand {
@@ -61,7 +63,7 @@ class AlterForeignServerCommand : public DdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 
  private:
   void changeForeignServerOwner();
@@ -77,7 +79,7 @@ class DropForeignServerCommand : public DdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 
 class JsonColumnSqlType : public ddl_utils::SqlType {
@@ -114,7 +116,7 @@ class CreateForeignTableCommand : public DdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 
  private:
   void setTableDetails(const std::string& table_name,
@@ -128,7 +130,7 @@ class DropForeignTableCommand : public DdlCommand {
   DropForeignTableCommand(
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 
 class AlterForeignTableCommand : public DdlCommand {
@@ -136,7 +138,7 @@ class AlterForeignTableCommand : public DdlCommand {
   AlterForeignTableCommand(
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 
  private:
   void alterOptions(const foreign_storage::ForeignTable* foreign_table);
@@ -149,8 +151,7 @@ class ShowForeignServersCommand : public DdlCommand {
   ShowForeignServersCommand(
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
-
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 
 class ShowTablesCommand : public DdlCommand {
@@ -158,7 +159,7 @@ class ShowTablesCommand : public DdlCommand {
   ShowTablesCommand(const rapidjson::Value& ddl_payload,
                     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 
 class ShowTableDetailsCommand : public DdlCommand {
@@ -167,7 +168,7 @@ class ShowTableDetailsCommand : public DdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 
  private:
   std::vector<std::string> getFilteredTableNames();
@@ -178,7 +179,7 @@ class ShowDatabasesCommand : public DdlCommand {
   ShowDatabasesCommand(const rapidjson::Value& ddl_payload,
                        std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 
 class ShowDiskCacheUsageCommand : public DdlCommand {
@@ -187,7 +188,7 @@ class ShowDiskCacheUsageCommand : public DdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 
  private:
   std::vector<std::string> getFilteredTableNames();
@@ -199,7 +200,7 @@ class RefreshForeignTablesCommand : public DdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
@@ -220,7 +221,7 @@ class CreateUserMappingCommand : public UserMappingDdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 
 class DropUserMappingCommand : public UserMappingDdlCommand {
@@ -229,7 +230,7 @@ class DropUserMappingCommand : public UserMappingDdlCommand {
       const rapidjson::Value& ddl_payload,
       std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
 
-  ExecutionResult execute() override;
+  void execute(TQueryResult& _return) override;
 };
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
@@ -250,9 +251,9 @@ class DdlCommandExecutor {
    * Parses given JSON string and routes resulting payload to appropriate DDL command
    * class for execution.
    *
-   * @param return ExecutionResult of DDL command execution (if applicable)
+   * @param _return result of DDL command execution (if applicable)
    */
-  ExecutionResult execute();
+  void execute(TQueryResult& _return);
 
   /**
    * Returns true if this command is SHOW USER SESSIONS
@@ -281,13 +282,7 @@ class DdlCommandExecutor {
    */
   DistributedExecutionDetails getDistributedExecutionDetails();
 
-  /**
-   * Returns command string, can be useful for logging, conversion
-   */
-  const std::string commandStr();
-
  private:
   rapidjson::Document ddl_query_;
-  std::string ddl_command_;  // extracted from ddl_query
   std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr_;
 };

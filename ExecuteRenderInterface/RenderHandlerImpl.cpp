@@ -390,7 +390,9 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                                                            ExecutorDeviceType::CPU,
                                                            QueryMemoryDescriptor(),
                                                            nullptr,
-                                                           nullptr),
+                                                           nullptr,
+                                                           0,
+                                                           0),
                                {}};
 
         // Now grab all the relevant query and rowid info from the initial hit-test

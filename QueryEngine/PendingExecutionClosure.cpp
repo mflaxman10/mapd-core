@@ -20,7 +20,6 @@ PendingExecutionClosure::PendingExecutionClosure(
     , cat(cat) {
   leaf_execution_cleanup_.reset(new ScopeGuard([this] {
     ra_executor_->getExecutor()->row_set_mem_owner_ = nullptr;
-    ra_executor_->getExecutor()->lit_str_dict_proxy_ = nullptr;
     ra_executor_->getExecutor()->clearMetaInfoCache();
   }));
 }
@@ -89,7 +88,9 @@ QueryStepExecutionResult PendingExecutionClosure::executeQueryStep(
                                        ExecutorDeviceType::CPU,
                                        QueryMemoryDescriptor(),
                                        nullptr,
-                                       nullptr),
+                                       nullptr,
+                                       0,
+                                       0),
            {}},
           MergeType::Union,
           0,

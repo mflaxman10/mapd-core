@@ -509,8 +509,13 @@ struct QueryStepExecutor {
     }
 
     QueryMemoryDescriptor empty_query_mem_desc{};
-    auto empty_result_set = std::make_shared<ResultSet>(
-        target_infos, ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, nullptr);
+    auto empty_result_set = std::make_shared<ResultSet>(target_infos,
+                                                        ExecutorDeviceType::CPU,
+                                                        empty_query_mem_desc,
+                                                        nullptr,
+                                                        nullptr,
+                                                        0,
+                                                        0);
     auto reduced_rs =
         reduce_leaf_results(target_infos, leaf_results, ret.merge_type, empty_result_set);
 

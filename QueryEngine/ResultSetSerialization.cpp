@@ -667,8 +667,13 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const TSerializedRows& seriali
   CHECK(executor);
   auto row_set_mem_owner = executor->getRowSetMemoryOwner();
   CHECK(row_set_mem_owner);
-  auto result_set = std::make_unique<ResultSet>(
-      target_infos, ExecutorDeviceType::CPU, query_mem_desc, row_set_mem_owner, executor);
+  auto result_set = std::make_unique<ResultSet>(target_infos,
+                                                ExecutorDeviceType::CPU,
+                                                query_mem_desc,
+                                                row_set_mem_owner,
+                                                executor->getCatalog(),
+                                                executor->blockSize(),
+                                                executor->gridSize());
   if (query_mem_desc.getEntryCount()) {
     auto storage = result_set->allocateStorage(serialized_rows.target_init_vals);
     auto storage_buff = storage->getUnderlyingBuffer();

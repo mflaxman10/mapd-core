@@ -141,6 +141,13 @@ class CommandList : boost::noncopyable {
   CommandList& setIntUniformAttribute(Material& material,
                                       std::string_view name,
                                       int value);
+  //
+  // Compute
+  //
+  CommandList& dispatchCompute(Pipeline& pipeline,
+                               uint32_t group_count_x,
+                               uint32_t group_count_y,
+                               uint32_t group_count_z);
 
  private:
   CommandExecutor& executor_;

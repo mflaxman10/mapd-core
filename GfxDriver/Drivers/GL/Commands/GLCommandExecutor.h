@@ -76,6 +76,11 @@ class GLCommandExecutor : public CommandExecutor {
 
   void setIntUniformAttribute(Material& material, std::string_view name, int value) final;
 
+  void dispatchCompute(Pipeline& pipeline,
+                       uint32_t group_count_x,
+                       uint32_t group_count_y,
+                       uint32_t group_count_z) final;
+
  private:
   OpenGLContext& gl_context_;
 

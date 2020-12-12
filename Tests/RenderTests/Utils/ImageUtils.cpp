@@ -39,13 +39,14 @@ void write_png_image(Framebuffer& framebuffer,
                      const std::string& filename) {
   auto [width, height, pixel_format, pixels] =
       get_pixels_from_framebuffer(framebuffer, attachment);
-  auto result = stbi_write_png(filename.c_str(),
-                               width,
-                               height,
-                               pixelFormatDataSize(pixel_format),
-                               (void*)pixels.data(),
-                               width * 4);
-
+  write_png_image(pixels, width, height, filename);
+}
+void write_png_image(const std::vector<uint8_t>& pixels,
+                     const uint32_t width,
+                     const uint32_t height,
+                     const std::string& filename) {
+  auto result =
+      stbi_write_png(filename.c_str(), width, height, 4, pixels.data(), width * 4);
   CHECK_NE(result, 0);
 }
 
@@ -80,4 +81,16 @@ void compare_to_png_image(Framebuffer& framebuffer,
   EXPECT_EQ(pixelFormatDataSize(render_format),
             static_cast<uint32_t>(golden_image_channels));
   EXPECT_TRUE(rendered_pixels == golden_image_pixels);
+}
+void compare_to_png_image(const std::vector<uint8_t>& pixels,
+                          const uint32_t width,
+                          const uint32_t height,
+                          const std::string& png_filename) {
+  auto [golden_image_width,
+        golden_image_height,
+        golden_image_channels,
+        golden_image_pixels] = read_png_image(png_filename);
+  EXPECT_EQ(width, static_cast<uint32_t>(golden_image_width));
+  EXPECT_EQ(height, static_cast<uint32_t>(golden_image_height));
+  EXPECT_TRUE(pixels == golden_image_pixels);
 }

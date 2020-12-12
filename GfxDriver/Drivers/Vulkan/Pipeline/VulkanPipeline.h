@@ -19,14 +19,12 @@ class VulkanPipeline : public Pipeline {
     return reinterpret_cast<ResourceHandle>(pipeline_);
   }
 
+  Type getType() const final { return Type::kGraphics; }
   DynamicStateBits getDynamicStateBits() const final;
 
   VkPipelineLayout getLayout() const;
 
   void create(const RenderPass& render_pass_handle) final;
-
-  void bind() const final;
-  void compare() const final;
 
  private:
   VkPipeline pipeline_;

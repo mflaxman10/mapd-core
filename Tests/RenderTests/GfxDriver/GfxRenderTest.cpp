@@ -8,6 +8,7 @@
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
@@ -81,6 +82,18 @@ class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_
           framebuffer, attachment, g_golden_images_path + filename_base + ".png");
     }
   }
+  static void doImageOperation(const std::vector<uint8_t>& pixels,
+                               const uint32_t width,
+                               const uint32_t height,
+                               const std::string& filename_base) {
+    if constexpr (g_image_operation == ImageOperation::kWrite) {
+      write_png_image(
+          pixels, width, height, g_golden_images_path + filename_base + ".png");
+    } else if (g_image_operation == ImageOperation::kCompare) {
+      compare_to_png_image(
+          pixels, width, height, g_golden_images_path + filename_base + ".png");
+    }
+  }
 };
 
 #define USE_TYPED_TEST 1
@@ -90,6 +103,9 @@ template <typename DRIVER_TYPE>
 using TypedRenderTest =
     RenderTestBase<::testing::Test, DRIVER_TYPE, GfxRenderTestShaderLibrary>;
 TYPED_TEST_SUITE(TypedRenderTest, DriverTypes);
+#ifdef HAVE_VULKAN
+using VulkanRenderTest = RenderTestBase<::testing::Test, VulkanDriver>;
+#endif
 #else
 using RenderTest = RenderTestBase<::testing::Test, VulkanDriver>;
 #endif
@@ -508,5 +524,73 @@ TEST_F(RenderTest, DepthTest) {
   resource_mgr.destroyRenderPass(std::move(render_pass));
   // end_renderdoc_vulkan_capture();
 }
+
+//
+// Compute Test (Vulkan only)
+//
+#ifdef HAVE_VULKAN
+TEST_F(VulkanRenderTest, ComputeTest) {
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // shader
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/computeTest.comp"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("Test", caches);
+  ASSERT_NE(material, nullptr);
+
+  // pipeline
+  auto pipeline = resource_mgr.createComputePipeline("Test", material.get());
+  pipeline->create();
+
+  constexpr uint32_t kWidth = 3200;
+  constexpr uint32_t kHeight = 2400;
+  constexpr uint32_t kWorkgroupSize = 32;
+  constexpr uint32_t kNumPixels = kWidth * kHeight;
+  constexpr uint64_t kBufferSize = kNumPixels * 4 * sizeof(float);
+
+  // create a directly-host-visible SSBO
+  auto ssbo = resource_mgr.createHostVisibleBuffer(
+      "Test", {BufferType::kShaderStorageBuffer, kBufferSize});
+  ASSERT_NE(ssbo, nullptr);
+  auto const& ssbo_buffer =
+      static_cast<const ShaderStorageBuffer&>(ssbo->getSourceBufferWrapper());
+
+  // bind it to the material
+  material->bindShaderStorageBufferToBlock("buf", &ssbo_buffer);
+
+  // prepare material for work
+  material->updateDescriptorSets();
+
+  // run
+  device.getCommandList()
+      .dispatchCompute(*pipeline, kWidth / kWorkgroupSize, kHeight / kWorkgroupSize, 1u)
+      .flush();
+
+  // read back (converting from raw float[4] to RGBA8)
+  float* float_image{nullptr};
+  ssbo->map((void**)&float_image);
+  EXPECT_NE(nullptr, float_image);
+  std::vector<uint8_t> byte_image(kNumPixels * 4);
+  for (uint32_t i = 0; i < kNumPixels * 4; i++) {
+    byte_image[i] = *float_image++ * 255;
+  }
+  ssbo->unmap();
+
+  // Image operation (golden-image compare)
+  this->doImageOperation(byte_image, kWidth, kHeight, "compute_test");
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  resource_mgr.destroyHostVisibleBuffer(std::move(ssbo));
+  material = nullptr;
+}
+#endif  // HAVE_VULKAN
 
 }  // namespace GfxDriverTests

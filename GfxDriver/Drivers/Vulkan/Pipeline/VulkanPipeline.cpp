@@ -23,9 +23,6 @@ VulkanPipeline::~VulkanPipeline() {
   cleanupResource();
 }
 
-void VulkanPipeline::bind() const {}
-void VulkanPipeline::compare() const {}
-
 Pipeline::DynamicStateBits VulkanPipeline::getDynamicStateBits() const {
   // All pipelines currently require dynamic viewports
   return kViewport;

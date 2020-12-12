@@ -23,6 +23,10 @@ GetPixelsResult get_pixels_from_framebuffer(
 void write_png_image(gfx::Framebuffer& framebuffer,
                      const gfx::Framebuffer::Attachment attachment,
                      const std::string& filename);
+void write_png_image(const std::vector<uint8_t>& pixels,
+                     const uint32_t width,
+                     const uint32_t height,
+                     const std::string& filename);
 
 //
 // read_png_image
@@ -40,4 +44,8 @@ ReadImageResult read_png_image(const std::string& filename);
 //
 void compare_to_png_image(gfx::Framebuffer& framebuffer,
                           const gfx::Framebuffer::Attachment attachment,
+                          const std::string& png_filename);
+void compare_to_png_image(const std::vector<uint8_t>& pixels,
+                          const uint32_t width,
+                          const uint32_t height,
                           const std::string& png_filename);

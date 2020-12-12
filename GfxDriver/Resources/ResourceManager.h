@@ -149,6 +149,10 @@ class ResourceManager {
       const Material* material,
       const PrimitiveAssembly* primitive_assembly = nullptr) = 0;
 
+  virtual resource_ptr<Pipeline> createComputePipeline(
+      std::string_view resource_tracking_string,
+      const Material* material) = 0;
+
   virtual void destroyPipeline(resource_ptr<Pipeline> pipeline);
 
   //

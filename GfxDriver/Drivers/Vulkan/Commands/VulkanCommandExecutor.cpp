@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
 
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
@@ -24,7 +25,8 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     , command_pool_{std::make_unique<VulkanCommandPool>(device_context)}
     , active_buffer_{nullptr}
     , render_area_{}
-    , bound_pipeline_{VK_NULL_HANDLE}
+    , bound_graphics_pipeline_{VK_NULL_HANDLE}
+    , bound_compute_pipeline_{VK_NULL_HANDLE}
     , bound_vertex_buffer_{VK_NULL_HANDLE}
     , bound_index_buffer_{VK_NULL_HANDLE} {
   command_pool_->createPool(queue.getFamilyIndices());
@@ -155,18 +157,27 @@ void VulkanCommandExecutor::setViewport(uint32_t x,
 
 // command buffer must be recording, and must be inside render pass
 void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
+                                         const Pipeline::Type type,
                                          const Pipeline& pipeline) {
+  CHECK_EQ(pipeline.getType(), type) << "Invalid Pipeline Type!";
   auto const* vulkan_pipeline = static_cast<const VulkanPipeline*>(&pipeline);
+
+  VkPipeline& current_pipeline_for_type = (type == Pipeline::Type::kCompute)
+                                              ? bound_compute_pipeline_
+                                              : bound_graphics_pipeline_;
+  auto const bind_point = (type == Pipeline::Type::kCompute)
+                              ? VK_PIPELINE_BIND_POINT_COMPUTE
+                              : VK_PIPELINE_BIND_POINT_GRAPHICS;
 
   // get pipeline handle and check if already bound
   auto* vk_pipeline = reinterpret_cast<VkPipeline>(pipeline.getResourceHandle());
-  if (vk_pipeline != bound_pipeline_) {
+  if (vk_pipeline != current_pipeline_for_type) {
     // bind descriptor sets
     auto const* material = static_cast<const VulkanMaterial*>(pipeline.getMaterial());
     auto descriptor_set = material->getDescriptorSet();
     if (descriptor_set) {
       vkCmdBindDescriptorSets(vk_cmd_buffer,
-                              VK_PIPELINE_BIND_POINT_GRAPHICS,
+                              bind_point,
                               vulkan_pipeline->getLayout(),
                               0,
                               1,
@@ -177,9 +188,9 @@ void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
 
     // bind pipeline
     vkCmdBindPipeline(vk_cmd_buffer,
-                      VK_PIPELINE_BIND_POINT_GRAPHICS,
+                      bind_point,
                       reinterpret_cast<VkPipeline>(pipeline.getResourceHandle()));
-    bound_pipeline_ = vk_pipeline;
+    current_pipeline_for_type = vk_pipeline;
   }
 }
 
@@ -213,7 +224,7 @@ void VulkanCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
-  bindPipeline(vk_cmd_buffer, pipeline);
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // draw
   vkCmdDraw(vk_cmd_buffer, 3, 1, 0, 0);
@@ -230,7 +241,7 @@ void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
   // bind pipeline and descriptor sets
-  bindPipeline(vk_cmd_buffer, pipeline);
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // bind vertex buffer
   bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
@@ -249,7 +260,7 @@ void VulkanCommandExecutor::drawIndirect(Pipeline& pipeline,
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
   // bind pipeline and descriptor sets
-  bindPipeline(vk_cmd_buffer, pipeline);
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // bind vertex buffer
   bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
@@ -273,7 +284,7 @@ void VulkanCommandExecutor::drawIndirectIndexed(
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
   // bind pipeline and descriptor sets
-  bindPipeline(vk_cmd_buffer, pipeline);
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // bind vertex and index buffers
   bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
@@ -301,7 +312,7 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
   // bind pipeline and descriptor sets
-  bindPipeline(vk_cmd_buffer, pipeline);
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // bind vertex and index buffers
   bindVertexBuffer(vk_cmd_buffer, vertex_buffer);
@@ -386,6 +397,19 @@ void VulkanCommandExecutor::setIntUniformAttribute(Material& material,
                                                    std::string_view name,
                                                    int value) {
   LOG(FATAL) << "Replace with push constant [BE-5366]";
+}
+
+void VulkanCommandExecutor::dispatchCompute(Pipeline& pipeline,
+                                            uint32_t group_count_x,
+                                            uint32_t group_count_y,
+                                            uint32_t group_count_z) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kRecording);
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kCompute, pipeline);
+
+  vkCmdDispatch(vk_cmd_buffer, group_count_x, group_count_y, group_count_z);
 }
 
 }  // namespace gfx

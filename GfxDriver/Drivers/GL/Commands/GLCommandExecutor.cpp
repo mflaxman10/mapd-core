@@ -203,5 +203,12 @@ void GLCommandExecutor::setIntUniformAttribute(Material& material,
   material.setUniformAttribute(name, value);
 }
 
+void GLCommandExecutor::dispatchCompute(Pipeline& pipeline,
+                                        uint32_t group_count_x,
+                                        uint32_t group_count_y,
+                                        uint32_t group_count_z) {
+  LOG(FATAL) << "Compute not supported for GL";
+}
+
 }  // namespace GL
 }  // namespace gfx

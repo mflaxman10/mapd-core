@@ -55,6 +55,13 @@
       "internal_path": "RenderTests/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "computeTest.comp",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "compute"
     }
   ]
 }

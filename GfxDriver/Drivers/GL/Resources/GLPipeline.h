@@ -19,11 +19,11 @@ class GLPipeline : public Pipeline {
 
   ResourceHandle getResourceHandle() const final { return 0u; }
 
+  Type getType() const final { return Type::kGraphics; }
   DynamicStateBits getDynamicStateBits() const final { return DynamicStateBits::kAll; }
 
-  void bind() const final;
-  void compare() const final;
-
+  void bind() const;
+  void compare() const;
   static void unbind(OpenGLContext& gl_context);
 
  private:

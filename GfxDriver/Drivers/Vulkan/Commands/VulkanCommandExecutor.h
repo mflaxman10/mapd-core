@@ -10,6 +10,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+#include "GfxDriver/Resources/Pipeline.h"
 
 namespace gfx {
 
@@ -84,6 +85,11 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   void setIntUniformAttribute(Material& material, std::string_view name, int value) final;
 
+  void dispatchCompute(Pipeline& pipeline,
+                       uint32_t group_count_x,
+                       uint32_t group_count_y,
+                       uint32_t group_count_z) final;
+
  private:
   VulkanDeviceContext& device_context_;
   VulkanQueue& queue_;
@@ -95,17 +101,21 @@ class VulkanCommandExecutor : public CommandExecutor {
   VkRect2D render_area_;
 
   // Pipeline and buffer bindings for active_buffer_
-  VkPipeline bound_pipeline_;
+  VkPipeline bound_graphics_pipeline_;
+  VkPipeline bound_compute_pipeline_;
   VkBuffer bound_vertex_buffer_;
   VkBuffer bound_index_buffer_;
 
-  void bindPipeline(const VkCommandBuffer vk_cmd_buffer, const Pipeline& pipeline);
+  void bindPipeline(const VkCommandBuffer vk_cmd_buffer,
+                    const Pipeline::Type type,
+                    const Pipeline& pipeline);
   void bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer,
                         const VertexBuffer& vertex_buffer);
   void bindIndexBuffer(const VkCommandBuffer vk_cmd_buffer,
                        const IndexBuffer& index_buffer);
   inline void clearBindings() {
-    bound_pipeline_ = VK_NULL_HANDLE;
+    bound_graphics_pipeline_ = VK_NULL_HANDLE;
+    bound_compute_pipeline_ = VK_NULL_HANDLE;
     bound_vertex_buffer_ = VK_NULL_HANDLE;
     bound_index_buffer_ = VK_NULL_HANDLE;
     active_buffer_ = nullptr;

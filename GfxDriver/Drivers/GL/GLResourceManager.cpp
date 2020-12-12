@@ -225,6 +225,13 @@ resource_ptr<Pipeline> GLResourceManager::createPipeline(
   return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
 }
 
+resource_ptr<Pipeline> GLResourceManager::createComputePipeline(
+    std::string_view resource_tracking_string,
+    const Material* material) {
+  LOG(FATAL) << "Compute not implemented on GL";
+  return nullptr;
+}
+
 PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(
     std::string_view resource_tracking_string,
     const PrimitiveTopology topology,

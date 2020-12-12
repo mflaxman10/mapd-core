@@ -114,6 +114,7 @@ if(ENABLE_VULKAN)
     Drivers/Vulkan/Resources/VulkanFramebuffer.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/Pipeline/VulkanComputePipeline.cpp
     Drivers/Vulkan/Pipeline/VulkanMaterial.cpp
     Drivers/Vulkan/Pipeline/VulkanPipeline.cpp
     Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)

@@ -85,6 +85,11 @@ class CommandExecutor : boost::noncopyable {
   virtual void setIntUniformAttribute(Material& material,
                                       std::string_view name,
                                       int value) = 0;
+
+  virtual void dispatchCompute(Pipeline& pipeline,
+                               uint32_t group_count_x,
+                               uint32_t group_count_y,
+                               uint32_t group_count_z) = 0;
 };
 
 using CommandExecutorUqPtr = std::unique_ptr<CommandExecutor>;

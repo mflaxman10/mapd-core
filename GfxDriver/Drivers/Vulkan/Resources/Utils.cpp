@@ -140,6 +140,8 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
       return VK_SHADER_STAGE_FRAGMENT_BIT;
     case ShaderStage::kGeometry:
       return VK_SHADER_STAGE_GEOMETRY_BIT;
+    case ShaderStage::kCompute:
+      return VK_SHADER_STAGE_COMPUTE_BIT;
     default:
       CHECK(false) << "Unsupported Shader Stage!";
   }

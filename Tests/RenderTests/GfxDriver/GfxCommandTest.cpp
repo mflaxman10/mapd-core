@@ -120,11 +120,10 @@ class PipelineMock : public Pipeline {
 
   ResourceHandle getResourceHandle() const override { return 0u; }
 
+  Type getType() const override { return Type::kGraphics; }
   DynamicStateBits getDynamicStateBits() const override {
     return DynamicStateBits::kNone;
   };
-  void bind() const override {}
-  void compare() const override {}
 
  private:
   void cleanupResourceBase() override {}
@@ -326,6 +325,13 @@ class ExecutorMock : public CommandExecutor {
   void setIntUniformAttribute(Material& material,
                               std::string_view name,
                               int value) override {
+    maybe_throw();
+  }
+
+  void dispatchCompute(Pipeline& pipeline,
+                       uint32_t group_count_x,
+                       uint32_t group_count_y,
+                       uint32_t group_count_z) override {
     maybe_throw();
   }
 

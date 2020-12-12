@@ -208,6 +208,14 @@ CommandList& CommandList::setIntUniformAttribute(Material& material,
   return *this;
 }
 
+CommandList& CommandList::dispatchCompute(Pipeline& pipeline,
+                                          uint32_t group_count_x,
+                                          uint32_t group_count_y,
+                                          uint32_t group_count_z) {
+  addCommand<CmdDispatchCompute>(pipeline, group_count_x, group_count_y, group_count_z);
+  return *this;
+}
+
 //
 // CommandListIterator class
 //

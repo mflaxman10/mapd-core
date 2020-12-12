@@ -85,6 +85,9 @@ class VulkanResourceManager : public ResourceManager {
       const Material* material,
       const PrimitiveAssembly* primitive_assembly) final;
 
+  resource_ptr<Pipeline> createComputePipeline(std::string_view resource_tracking_string,
+                                               const Material* material) final;
+
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
       const PrimitiveTopology topology,

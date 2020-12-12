@@ -10,6 +10,7 @@ namespace gfx {
 
 class Pipeline : public Resource {
  public:
+  enum Type { kGraphics, kCompute };
   enum DynamicStateBits { kNone = 0x00, kViewport = 0x01, kAll = 0xFFFF };
 
   explicit Pipeline(const DeviceContext& device_ctx,
@@ -23,15 +24,14 @@ class Pipeline : public Resource {
   Pipeline() = delete;
   ~Pipeline() override {}
 
+  virtual Type getType() const = 0;
   virtual DynamicStateBits getDynamicStateBits() const = 0;
 
   const Material* getMaterial() const { return material_; }
 
-  virtual void bind() const = 0;
-  virtual void compare() const = 0;
-
   // Create API resource object (VkPipeline)
-  virtual void create(const RenderPass& render_pass) {}
+  virtual void create(const RenderPass& render_pass) {}  // for graphics
+  virtual void create() {}                               // for compute
 
   PrimitiveTopology getTopology() const {
     if (primitive_assembly_) {

@@ -1,6 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
@@ -178,6 +179,13 @@ resource_ptr<Pipeline> VulkanResourceManager::createPipeline(
     const PrimitiveAssembly* primitive_assembly) {
   auto r(std::make_unique<VulkanPipeline>(
       device_ctx_, pipeline_descriptor, material, primitive_assembly));
+  return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
+}
+
+resource_ptr<Pipeline> VulkanResourceManager::createComputePipeline(
+    std::string_view resource_tracking_string,
+    const Material* material) {
+  auto r(std::make_unique<VulkanComputePipeline>(device_ctx_, material));
   return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
 }
 

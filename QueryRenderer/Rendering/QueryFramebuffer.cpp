@@ -158,10 +158,9 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
 
   render_pass_ = resource_mgr.createRenderPass("QueryFramebuffer",
                                                attachment_mgr_,
-                                               true,
+                                               gfx::RenderPass::ClearBits::kAll,
                                                gfx::ImageLayout::kUndefined,
-                                               gfx::ImageLayout::kAttachment,
-                                               {});
+                                               gfx::ImageLayout::kAttachment);
   CHECK(render_pass_);
 
   fbo_ = resource_mgr.createFramebuffer(

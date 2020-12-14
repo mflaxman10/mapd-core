@@ -49,13 +49,13 @@ void VulkanResourceManager::destroyShaderModule(
 resource_ptr<RenderPass> VulkanResourceManager::createRenderPass(
     std::string_view resource_tracking_string,
     AttachmentManager& attachment_mgr,
-    bool do_clear_attachments,
+    RenderPass::ClearBits clear_bits,
     ImageLayout initial_layout,
     ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors) {
   auto r(std::make_unique<VulkanRenderPass>(device_ctx_,
                                             attachment_mgr,
-                                            do_clear_attachments,
+                                            clear_bits,
                                             initial_layout,
                                             final_layout,
                                             subpass_descriptors));

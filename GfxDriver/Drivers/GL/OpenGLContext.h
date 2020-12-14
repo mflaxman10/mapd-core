@@ -13,6 +13,7 @@
 #include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/Objects/Viewport.h"
 #include "GfxDriver/Pipeline/Types.h"
+#include "GfxDriver/Resources/RenderPass.h"
 
 namespace gfx {
 
@@ -30,6 +31,9 @@ class OpenGLContext : public DeviceContext {
   // where we need to do this conversion, instead of having the casting scattered around
   static OpenGLContext* getGLFromDevice(const DeviceContext& device_context);
 
+  // Initialize constant OpenGLContext state (clip control, clear values, etc.)
+  void init();
+
   // DeviceContext
   //
   ResourceManager& getResourceManager() const override;
@@ -38,6 +42,9 @@ class OpenGLContext : public DeviceContext {
   void clearAttachmentsToZero() const final;
   void clearDepthAttachmentToZero() const final;
   void clearStencilAttachmentToZero() const final;
+
+  // Replacement method for above (not virtual)
+  void clearAttachmentsToZero(RenderPass::ClearBits clear_bits) const;
 
   // pipelines
   void bindPipeline(const Pipeline& pipeline);

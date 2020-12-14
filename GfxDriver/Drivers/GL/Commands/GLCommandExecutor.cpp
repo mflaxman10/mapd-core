@@ -76,9 +76,7 @@ void GLCommandExecutor::beginRenderPass(RenderPass& render_pass,
   framebuffer_->getAttachmentManager().setEnabledAttachments(
       render_pass_->getSubpassAttachments(0));
 
-  if (render_pass_->doClearAttachments()) {
-    gl_context_.clearAttachmentsToZero();
-  }
+  gl_context_.clearAttachmentsToZero(render_pass_->getClearBits());
 }
 
 void GLCommandExecutor::endRenderPass() {

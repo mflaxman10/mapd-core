@@ -29,7 +29,7 @@ struct SubpassData {
 VulkanRenderPass::VulkanRenderPass(
     const DeviceContext& device_ctx,
     AttachmentManager& attachment_mgr,
-    bool do_clear_attachments,
+    ClearBits clear_bits,
     ImageLayout initial_layout,
     ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors)
@@ -55,14 +55,16 @@ VulkanRenderPass::VulkanRenderPass(
   auto const& layout = attachment_mgr.getLayout();
   vk_attachment_descs.reserve(layout.attachments.size());
   std::set<uint32_t> attachment_id_set;
-  VkAttachmentLoadOp load_op;
-  if (do_clear_attachments) {
-    load_op = VK_ATTACHMENT_LOAD_OP_CLEAR;
-  } else {
-    load_op = (initial_layout == ImageLayout::kUndefined)
-                  ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
-                  : VK_ATTACHMENT_LOAD_OP_LOAD;
-  }
+
+  // Select the loadOp to use if an attachment type is not marked for clearing
+  // WARNING!
+  // If initial layout is Undefined, and clearing is not set, the attachment
+  // may contain garbage data, so this combination should only be used in
+  // cases where the entire attachment will be overwritten (eg fullscreen passes)
+  VkAttachmentLoadOp load_op = initial_layout == ImageLayout::kUndefined
+                                   ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
+                                   : VK_ATTACHMENT_LOAD_OP_LOAD;
+
   std::vector<bool> all_color_attachments_blendable;
   for (auto const& item : layout.attachments) {
     auto attachment_index = layout.getIndex(item.bind_point);
@@ -70,11 +72,15 @@ VulkanRenderPass::VulkanRenderPass(
     vk_desc.flags = 0;  // optional - alias bit
     vk_desc.format = vk_device.pixelFormatToVkFormat(item.format);
     vk_desc.samples = num_samples_to_vk_sample_flag_bits(item.num_samples);
-    vk_desc.loadOp = load_op;
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
       vk_desc.initialLayout = image_layout_to_vk_image_layout(initial_layout, true);
       vk_desc.finalLayout = image_layout_to_vk_image_layout(final_layout, true);
+
+      vk_desc.loadOp = any_bits_set(clear_bits & ClearBits::kColor)
+                           ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                           : load_op;
       vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+
       VkAttachmentReference ref = {};
       ref.attachment = attachment_index;
       ref.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -83,8 +89,19 @@ VulkanRenderPass::VulkanRenderPass(
     } else {
       CHECK_EQ(have_depth_stencil, false)
           << "Only one depth / stencil attachment supported";
-      vk_desc.stencilLoadOp = load_op;
+      vk_desc.loadOp = any_bits_set(clear_bits & ClearBits::kDepth)
+                           ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                           : load_op;
+      vk_desc.stencilLoadOp = any_bits_set(clear_bits & ClearBits::kStencil)
+                                  ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                                  : load_op;
+
+      // Set store ops. This determines if the values are retained after the
+      // RenderPass completes
+      // TODO: toss stencil? Make configurable?
+      vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
       vk_desc.stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
+
       // TODO: stencil vs depth+stencil
       vk_desc.initialLayout = image_layout_to_vk_image_layout(initial_layout, false);
       vk_desc.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;

@@ -581,7 +581,7 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
     ASSERT_NO_THROW(render_pass =
                         resource_mgr.createRenderPass("FramebufferAttachmentClear test",
                                                       attachment_mgr,
-                                                      false,
+                                                      RenderPass::ClearBits::kNone,
                                                       ImageLayout::kShaderReadOnly,
                                                       ImageLayout::kTransferSrc,
                                                       {}));
@@ -656,12 +656,12 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
     attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
     resource_ptr<RenderPass> render_pass;
-    ASSERT_NO_THROW(render_pass = resource_mgr.createRenderPass("Test RenderPass",
-                                                                attachment_mgr,
-                                                                false,
-                                                                ImageLayout::kUndefined,
-                                                                ImageLayout::kAttachment,
-                                                                {}));
+    ASSERT_NO_THROW(render_pass =
+                        resource_mgr.createRenderPass("Test RenderPass",
+                                                      attachment_mgr,
+                                                      gfx::RenderPass::ClearBits::kAll,
+                                                      ImageLayout::kUndefined,
+                                                      ImageLayout::kAttachment));
 
     resource_ptr<Framebuffer> framebuffer;
     EXPECT_NO_THROW(
@@ -821,7 +821,7 @@ void set_pixels(StagingContext& staging_context,
 }  // namespace
 
 using VulkanTextureTest =
-    DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
+    DeviceContextTest<::testing::Test, VulkanDriver, EmptyShaderLibrary>;
 
 //
 // Test texture transfer using StagingContext directly
@@ -1127,10 +1127,9 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
     // Default RenderPass - 1 automatic subpass using all attachments
     auto render_pass = resource_mgr.createRenderPass("Test",
                                                      attachment_mgr,
-                                                     true,
+                                                     gfx::RenderPass::ClearBits::kAll,
                                                      ImageLayout::kUndefined,
-                                                     ImageLayout::kAttachment,
-                                                     {});
+                                                     ImageLayout::kAttachment);
     ASSERT_NE(render_pass, nullptr);
     resource_mgr.destroyRenderPass(std::move(render_pass));
     ASSERT_EQ(render_pass, nullptr);
@@ -1146,7 +1145,7 @@ TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
                                       Framebuffer::Attachment::kDepth};
     render_pass = resource_mgr.createRenderPass("Test",
                                                 attachment_mgr,
-                                                false,
+                                                gfx::RenderPass::ClearBits::kNone,
                                                 ImageLayout::kAttachment,
                                                 ImageLayout::kAttachment,
                                                 subpasses);

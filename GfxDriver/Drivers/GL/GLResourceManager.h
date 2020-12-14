@@ -55,10 +55,10 @@ class GLResourceManager : public ResourceManager {
   resource_ptr<RenderPass> createRenderPass(
       std::string_view resource_tracking_string,
       AttachmentManager& attachment_mgr,
-      bool do_clear_attachments,
+      RenderPass::ClearBits clear_bits,
       ImageLayout initial_layout,
       ImageLayout final_layout,
-      const std::vector<SubpassDescriptor>& subpass_descriptors) override;
+      const std::vector<SubpassDescriptor>& subpass_descriptors) final;
 
   resource_ptr<Framebuffer> createFramebuffer(std::string_view resource_tracking_string,
                                               const RenderPass& render_pass,

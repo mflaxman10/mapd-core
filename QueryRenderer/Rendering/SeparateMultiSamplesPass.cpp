@@ -67,10 +67,9 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
       }
       render_pass_ = resource_mgr.createRenderPass(resource_tracking_name,
                                                    attachment_mgr_,
-                                                   true,
+                                                   gfx::RenderPass::ClearBits::kAll,
                                                    gfx::ImageLayout::kUndefined,
-                                                   gfx::ImageLayout::kShaderReadOnly,
-                                                   {});
+                                                   gfx::ImageLayout::kShaderReadOnly);
       fbo_ = resource_mgr.createFramebuffer(
           resource_tracking_name, *render_pass_, attachment_mgr_, width, height, 1);
 

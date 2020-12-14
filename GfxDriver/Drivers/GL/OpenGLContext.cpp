@@ -39,6 +39,18 @@ OpenGLContext::~OpenGLContext() {
   destructBase();
 }
 
+void OpenGLContext::init() {
+  DeviceContext::ContextGuard ctx_guard(this, true);
+
+  // Set clipping to be consistent with Vulkan / Direct X
+  CHECK_GL_ERROR(glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE));
+
+  // Initialize clear values
+  CHECK_GL_ERROR(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
+  CHECK_GL_ERROR(glClearDepthf(0.0f));
+  CHECK_GL_ERROR(glClearStencil(0));
+}
+
 ResourceManager& OpenGLContext::getResourceManager() const {
   RUNTIME_EX_ASSERT(
       gl_resource_mgr_ != nullptr,
@@ -47,20 +59,31 @@ ResourceManager& OpenGLContext::getResourceManager() const {
 }
 
 void OpenGLContext::clearDepthAttachmentToZero() const {
-  CHECK_GL_ERROR(glClearDepthf(0.0f));
   CHECK_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
 }
 
 void OpenGLContext::clearStencilAttachmentToZero() const {
-  static const int32_t zero = 0;
+  static constexpr int32_t zero = 0;
   CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &zero));
 }
 
 void OpenGLContext::clearAttachmentsToZero() const {
-  CHECK_GL_ERROR(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
-  CHECK_GL_ERROR(glClearDepthf(0.0f));
   CHECK_GL_ERROR(
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));
+}
+
+void OpenGLContext::clearAttachmentsToZero(RenderPass::ClearBits clear_bits) const {
+  ClearBufferMask mask = static_cast<ClearBufferMask>(0u);
+  if (any_bits_set(clear_bits & RenderPass::ClearBits::kColor)) {
+    mask |= GL_COLOR_BUFFER_BIT;
+  }
+  if (any_bits_set(clear_bits & RenderPass::ClearBits::kDepth)) {
+    mask |= GL_DEPTH_BUFFER_BIT;
+  }
+  if (any_bits_set(clear_bits & RenderPass::ClearBits::kStencil)) {
+    mask |= GL_STENCIL_BUFFER_BIT;
+  }
+  CHECK_GL_ERROR(glClear(mask));
 }
 
 void OpenGLContext::bindPipeline(const Pipeline& pipeline) {

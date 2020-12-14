@@ -12,10 +12,11 @@ class VulkanRenderPass : public RenderPass {
  public:
   explicit VulkanRenderPass(const DeviceContext& device_ctx,
                             AttachmentManager& attachment_mgr,
-                            bool do_clear_attachments,
+                            ClearBits clear_bits,
                             ImageLayout initial_layout,
                             ImageLayout final_layout,
                             const std::vector<SubpassDescriptor>& subpass_descriptors);
+
   ~VulkanRenderPass() override;
 
   void updateImageLayouts(Framebuffer& framebuffer) const final;

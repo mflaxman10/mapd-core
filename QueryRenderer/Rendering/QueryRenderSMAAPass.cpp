@@ -70,10 +70,9 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
     edge_detect_render_pass_ =
         resource_mgr.createRenderPass("SMAA Edge Detection",
                                       edge_detect_attachment_mgr_,
-                                      true,
+                                      gfx::RenderPass::ClearBits::kAll,
                                       gfx::ImageLayout::kUndefined,
-                                      gfx::ImageLayout::kShaderReadOnly,
-                                      {});
+                                      gfx::ImageLayout::kShaderReadOnly);
 
     edge_detect_fbo_ = resource_mgr.createFramebuffer("SMAA Edge and Weight",
                                                       *edge_detect_render_pass_,
@@ -108,10 +107,9 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
     blending_weight_render_pass_ =
         resource_mgr.createRenderPass("SMAA Blending Weight",
                                       blending_weight_attachment_mgr_,
-                                      true,
+                                      gfx::RenderPass::ClearBits::kAll,
                                       gfx::ImageLayout::kUndefined,
-                                      gfx::ImageLayout::kShaderReadOnly,
-                                      {});
+                                      gfx::ImageLayout::kShaderReadOnly);
 
     blending_weight_fbo_ = resource_mgr.createFramebuffer("SMAA Blending Weight",
                                                           *blending_weight_render_pass_,
@@ -136,7 +134,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
     neighborhood_blend_first_render_pass_ =
         resource_mgr.createRenderPass("SMAA Blend First",
                                       neighborhood_blend_attachment_mgr_,
-                                      true,
+                                      gfx::RenderPass::ClearBits::kAll,
                                       gfx::ImageLayout::kUndefined,
                                       gfx::ImageLayout::kAttachment,
                                       {{{gfx::Framebuffer::Attachment::kColor0}}});
@@ -147,7 +145,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
     neighborhood_blend_other_render_pass_ =
         resource_mgr.createRenderPass("SMAA Blend Other",
                                       neighborhood_blend_attachment_mgr_,
-                                      false,
+                                      gfx::RenderPass::ClearBits::kNone,
                                       gfx::ImageLayout::kAttachment,
                                       gfx::ImageLayout::kAttachment,
                                       {{{gfx::Framebuffer::Attachment::kColor0}}});

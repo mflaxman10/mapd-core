@@ -151,10 +151,9 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",
                                                    attachment_mgr,
-                                                   true,
+                                                   gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
-                                                   ImageLayout::kAttachment,
-                                                   {});
+                                                   ImageLayout::kAttachment);
   ASSERT_NE(render_pass, nullptr);
   auto framebuffer = resource_mgr.createFramebuffer(
       "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
@@ -224,10 +223,9 @@ TEST_F(RenderTest, DrawOneTriangle) {
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",
                                                    attachment_mgr,
-                                                   true,
+                                                   gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
-                                                   ImageLayout::kAttachment,
-                                                   {});
+                                                   ImageLayout::kAttachment);
   ASSERT_NE(render_pass, nullptr);
   auto framebuffer = resource_mgr.createFramebuffer(
       "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
@@ -332,10 +330,9 @@ TEST_F(RenderTest, PushConstantTest) {
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",
                                                    attachment_mgr,
-                                                   true,
+                                                   gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
-                                                   ImageLayout::kAttachment,
-                                                   {});
+                                                   ImageLayout::kAttachment);
   ASSERT_NE(render_pass, nullptr);
   auto framebuffer = resource_mgr.createFramebuffer(
       "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
@@ -438,18 +435,16 @@ TEST_F(RenderTest, DepthTest) {
                          {PixelFormat::kDepth, Framebuffer::Attachment::kDepth}});
 
   // renderpass and framebuffer
-  auto render_pass_clear = resource_mgr.createRenderPass("Test",
-                                                         attachment_mgr,
-                                                         true,
-                                                         ImageLayout::kUndefined,
-                                                         ImageLayout::kAttachment,
-                                                         {});
-  auto render_pass = resource_mgr.createRenderPass("Test",
-                                                   attachment_mgr,
-                                                   false,
-                                                   ImageLayout::kAttachment,
-                                                   ImageLayout::kAttachment,
-                                                   {});
+  auto render_pass_initial =
+      resource_mgr.createRenderPass("Test",
+                                    attachment_mgr,
+                                    gfx::RenderPass::ClearBits::kAll,
+                                    ImageLayout::kUndefined,
+                                    ImageLayout::kAttachment);
+  auto render_pass_clear_depth = resource_mgr.createRenderPass(
+      "Test", attachment_mgr, gfx::RenderPass::ClearBits::kDepth);
+
+  auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr);
 
   ASSERT_NE(render_pass, nullptr);
   auto framebuffer = resource_mgr.createFramebuffer(
@@ -484,31 +479,60 @@ TEST_F(RenderTest, DepthTest) {
 
   material->updateDescriptorSets();
 
+  enum class ClearControlFlags { kNone, kInitial, kDepthAttachment };
+
   // draw lambdas to repeat draw
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
-  auto draw_sphere = [&](float x, float y, float z) {
+
+  // Draw a single sphere
+  auto draw_sphere = [&](float x, float y, float z, ClearControlFlags clear_flag) {
     material->setUniformAttribute("translate", std::array<float, 3>{x, y, z});
-    cmd_list.beginRenderPass(*render_pass, *framebuffer)
+
+    RenderPass* pass_to_use;
+    switch (clear_flag) {
+      case ClearControlFlags::kNone:
+        // Don't clear anything. used for all but the first sphere in a group
+        pass_to_use = render_pass.get();
+        break;
+      case ClearControlFlags::kInitial:
+        // First renderpass of the image. Handles layout transition and clears
+        // everything
+        pass_to_use = render_pass_initial.get();
+        break;
+      case ClearControlFlags::kDepthAttachment:
+        // Only clear the depth attachment
+        pass_to_use = render_pass_clear_depth.get();
+        break;
+    }
+
+    cmd_list.beginRenderPass(*pass_to_use, *framebuffer);
+
+    cmd_list
         .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0)
         .endRenderPass()
         .flush();
   };
-  auto draw_spheres = [&]() {
+
+  // Draw set of spheres, translated along x and z (front to back). This will only
+  // render properly with depth clipping
+  auto draw_spheres = [&](ClearControlFlags my_clear_flag) {
     float x = -0.8f;
     float z = -2.0f;
     for (int i = 0; i < 7; ++i, x += 0.4f, z -= 0.25f) {
-      draw_sphere(x, 0.0f, z);
+      // only perform clearing operation on the first sphere drawn
+      draw_sphere(x, 0.0f, z, (i == 0) ? my_clear_flag : ClearControlFlags::kNone);
     }
   };
 
-  // initial framebuffer clear
-  cmd_list.beginRenderPass(*render_pass_clear, *framebuffer).endRenderPass().flush();
+  // draw first set, transitions attachments and clears
+  draw_spheres(ClearControlFlags::kInitial);
 
-  // draw first set
-  draw_spheres();
+  // draw smaller spheres at same locations, clearing depth using RenderPass::ClearBits
+  // in beginRenderPass. Spheres will be culled if depth is not cleared
+  material->setUniformAttribute("scale", 0.1f);
+  draw_spheres(ClearControlFlags::kDepthAttachment);
 
-  // Image operation (golden-image compare)
   this->doImageOperation(*framebuffer, Framebuffer::Attachment::kColor0, "depth_test");
 
   // destroy resources
@@ -520,8 +544,9 @@ TEST_F(RenderTest, DepthTest) {
   for (auto& texture : textures) {
     resource_mgr.destroyTexture2d(std::move(texture));
   }
-  resource_mgr.destroyRenderPass(std::move(render_pass_clear));
   resource_mgr.destroyRenderPass(std::move(render_pass));
+  resource_mgr.destroyRenderPass(std::move(render_pass_initial));
+  resource_mgr.destroyRenderPass(std::move(render_pass_clear_depth));
   // end_renderdoc_vulkan_capture();
 }
 

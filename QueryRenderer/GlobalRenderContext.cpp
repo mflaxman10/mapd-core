@@ -7,6 +7,7 @@
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -388,22 +389,15 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
       CommonRenderPassType::kAllAttachmentsClear)] =
       rsrc_mgr.createRenderPass("Common all attachments (cleared)",
                                 attachment_mgr,
-                                true,
-                                gfx::ImageLayout::kUndefined,
-                                gfx::ImageLayout::kAttachment,
-                                {});
+                                gfx::RenderPass::ClearBits::kAll,
+                                gfx::ImageLayout::kUndefined);
   gpu_data
       .common_render_passes_[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
-      rsrc_mgr.createRenderPass("Common all attachments",
-                                attachment_mgr,
-                                false,
-                                gfx::ImageLayout::kAttachment,
-                                gfx::ImageLayout::kAttachment,
-                                {});
+      rsrc_mgr.createRenderPass("Common all attachments", attachment_mgr);
   gpu_data.common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnly)] =
       rsrc_mgr.createRenderPass("Common color only",
                                 attachment_mgr,
-                                false,
+                                gfx::RenderPass::ClearBits::kNone,
                                 gfx::ImageLayout::kAttachment,
                                 gfx::ImageLayout::kAttachment,
                                 {{{gfx::Framebuffer::Attachment::kColor0}}});
@@ -415,9 +409,9 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
       CommonRenderPassType::kDepthStencilThenAll)] =
       rsrc_mgr.createRenderPass("Common depthstencil then all",
                                 attachment_mgr,
-                                false,
-                                gfx::ImageLayout::kUndefined,
-                                gfx::ImageLayout::kShaderReadOnly,
+                                gfx::RenderPass::ClearBits::kNone,
+                                gfx::ImageLayout::kAttachment,
+                                gfx::ImageLayout::kAttachment,
                                 subpasses);
 }
 

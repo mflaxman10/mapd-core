@@ -125,6 +125,11 @@ class VulkanCommandExecutor : public CommandExecutor {
     current_render_pass_ = nullptr;
     active_buffer_ = nullptr;
   }
+
+  void clearImage(const VkCommandBuffer vk_cmd_buffer,
+                  const VkImage vk_image,
+                  const VkImageAspectFlags vk_image_aspect,
+                  const uint32_t layer_count);
 };
 
 }  // namespace gfx

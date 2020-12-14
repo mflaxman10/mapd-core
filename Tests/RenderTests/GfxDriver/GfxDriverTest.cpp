@@ -632,6 +632,123 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
   }
 }
 
+TYPED_TEST(TypedDeviceContextTest, Texture2dSetGetAndClear) {
+  static constexpr uint32_t kFullWidth = 512;
+  static constexpr uint32_t kFullHeight = 512;
+  static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
+  static ImageUsageBits kUsageBits = ImageUsageBits::kSampledBit |
+                                     ImageUsageBits::kTransferSrcBit |
+                                     ImageUsageBits::kTransferDestBit;
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+
+    resource_ptr<Texture2d> texture;
+    ASSERT_NO_THROW(texture = resource_mgr.createTexture2d("Test Texture2dSetGetAndClear",
+                                                           kFullWidth,
+                                                           kFullHeight,
+                                                           kPixelFormat,
+                                                           1,
+                                                           kUsageBits,
+                                                           TextureSamplerState(),
+                                                           nullptr));
+
+    ScopeGuard assert_cleanup = [&]() {
+      if (texture) {
+        resource_mgr.destroyTexture2d(std::move(texture));
+      }
+    };
+
+    auto ramp_pixels = make_ramp_pixels(kFullWidth, kFullHeight, 1);
+    auto black_pixels = make_black_pixels(kFullWidth, kFullHeight, 1);
+
+    // Test setPixels and getPixels
+    ASSERT_NO_THROW(
+        texture->setPixels(kFullWidth, kFullHeight, kPixelFormat, ramp_pixels.data()));
+
+    std::vector<uint8_t> read_pixels(kFullWidth * kFullHeight *
+                                     pixelFormatDataSize(kPixelFormat));
+    ASSERT_NO_THROW(texture->getPixels(
+        kFullWidth, kFullHeight, kPixelFormat, read_pixels.data(), read_pixels.size()));
+
+    // Must pass or clear test is meaningless
+    ASSERT_TRUE(read_pixels == ramp_pixels);
+
+    // Test clearPixels and getPixels
+    ASSERT_NO_THROW(texture->clearPixels());
+    ASSERT_NO_THROW(texture->getPixels(
+        kFullWidth, kFullHeight, kPixelFormat, read_pixels.data(), read_pixels.size()));
+
+    EXPECT_TRUE(read_pixels == black_pixels);
+
+    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
+  }
+}
+
+TYPED_TEST(TypedDeviceContextTest, Texture2dArraySetGetAndClear) {
+  static constexpr uint32_t kFullWidth = 512;
+  static constexpr uint32_t kFullHeight = 512;
+  static constexpr uint32_t kLayerCount = 4;
+  static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
+  static ImageUsageBits kUsageBits = ImageUsageBits::kSampledBit |
+                                     ImageUsageBits::kTransferSrcBit |
+                                     ImageUsageBits::kTransferDestBit;
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+
+    resource_ptr<Texture2dArray> texture_array;
+    ASSERT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(
+                        "Test Texture2dArraySetGetAndClear",
+                        kFullWidth,
+                        kFullHeight,
+                        kLayerCount,
+                        kPixelFormat,
+                        1,
+                        kUsageBits,
+                        TextureSamplerState()));
+
+    ScopeGuard assert_cleanup = [&]() {
+      if (texture_array) {
+        resource_mgr.destroyTexture2dArray(std::move(texture_array));
+      }
+    };
+
+    // Just make the cpu buffers extra wide to accommodate the extra layers
+    auto ramp_pixels = make_ramp_pixels(kFullWidth, kFullHeight, kLayerCount);
+    auto black_pixels = make_black_pixels(kFullWidth, kFullHeight, kLayerCount);
+
+    // Test setPixels and getPixels
+    ASSERT_NO_THROW(texture_array->setPixels(
+        kFullWidth, kFullHeight, kLayerCount, kPixelFormat, ramp_pixels.data()));
+
+    std::vector<uint8_t> read_pixels(kFullWidth * kFullHeight * kLayerCount *
+                                     pixelFormatDataSize(kPixelFormat));
+    ASSERT_NO_THROW(texture_array->getPixels(kFullWidth,
+                                             kFullHeight,
+                                             kLayerCount,
+                                             kPixelFormat,
+                                             read_pixels.data(),
+                                             read_pixels.size()));
+
+    // Must pass or clear test is meaningless
+    ASSERT_TRUE(read_pixels == ramp_pixels);
+
+    // Test clearPixels and getPixels
+    ASSERT_NO_THROW(texture_array->clearPixels());
+    ASSERT_NO_THROW(texture_array->getPixels(kFullWidth,
+                                             kFullHeight,
+                                             kLayerCount,
+                                             kPixelFormat,
+                                             read_pixels.data(),
+                                             read_pixels.size()));
+
+    EXPECT_TRUE(read_pixels == black_pixels);
+
+    EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));
+  }
+}
+
 /*
  * Framebuffer
  */
@@ -820,14 +937,11 @@ void set_pixels(StagingContext& staging_context,
 
 }  // namespace
 
-using VulkanTextureTest =
-    DeviceContextTest<::testing::Test, VulkanDriver, EmptyShaderLibrary>;
-
 //
 // Test texture transfer using StagingContext directly
 //
 
-TEST_F(VulkanTextureTest, StagingContextTest) {
+TEST_F(VulkanDeviceContextTest, StagingContextTest) {
   static constexpr uint32_t kFullWidth = 1024;
   static constexpr uint32_t kFullHeight = 1024;
   static constexpr uint32_t kRegionWidth = 1023;
@@ -945,7 +1059,7 @@ TEST_F(VulkanTextureTest, StagingContextTest) {
   }
 }
 
-TEST_F(VulkanTextureTest, StagingContextArrayTest) {
+TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
   static constexpr uint32_t kFullWidth = 1024;
   static constexpr uint32_t kFullHeight = 1024;
   static constexpr uint32_t kRegionWidth = 1023;
@@ -1071,9 +1185,7 @@ TEST_F(VulkanTextureTest, StagingContextArrayTest) {
 /*
  * Vulkan RenderPass
  */
-using VulkanRenderPassTest =
-    DeviceContextTest<::testing::Test, VulkanDriver, EmptyShaderLibrary>;
-TEST_F(VulkanRenderPassTest, CanCreateVulkanRenderPassWithSubpasses) {
+TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
   static constexpr uint32_t tex_size = 32;
   static constexpr uint32_t samples = 4;
   for (auto& device : this->device_contexts_) {

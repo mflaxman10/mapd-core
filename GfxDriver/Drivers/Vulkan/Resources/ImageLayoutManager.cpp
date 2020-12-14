@@ -16,6 +16,12 @@ void ImageLayoutManager::addOrSetLayout(const VkImage image, const ImageLayout l
   layout_map_[image] = layout;
 }
 
+const ImageLayout ImageLayoutManager::getCurrentLayout(const VkImage image) const {
+  auto itr = layout_map_.find(image);
+  CHECK(itr != layout_map_.end()) << "Failed to find VkImage in ImageLayout map";
+  return itr->second;
+}
+
 namespace {
 static std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
     const ImageLayout texture_image_layout) {
@@ -64,8 +70,7 @@ void ImageLayoutManager::transitionToLayout(
     const VkPipelineStageFlags out_stage_mask,
     const VkImageSubresourceRange& subresource_range) {
   auto itr = layout_map_.find(image);
-  RUNTIME_EX_ASSERT(itr != layout_map_.end(),
-                    "Failed to find VkImage in ImageLayout map");
+  CHECK(itr != layout_map_.end()) << "Failed to find VkImage in ImageLayout map";
   if (itr->second != new_layout) {
     auto [in_access_mask, in_vk_layout] = access_mask_and_image_layout(itr->second);
     auto [out_access_mask, out_vk_layout] = access_mask_and_image_layout(new_layout);

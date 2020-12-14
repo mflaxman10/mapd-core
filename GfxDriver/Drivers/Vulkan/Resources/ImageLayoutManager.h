@@ -16,6 +16,8 @@ class ImageLayoutManager : boost::noncopyable {
   ~ImageLayoutManager();
 
   void addOrSetLayout(const VkImage image, const ImageLayout layout);
+  const ImageLayout getCurrentLayout(const VkImage image) const;
+
   void transitionToLayout(const VkImage image,
                           const ImageLayout layout,
                           VulkanCommandBuffer& cmd_buffer,

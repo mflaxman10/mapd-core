@@ -349,53 +349,78 @@ void VulkanCommandExecutor::clearFramebufferAttachment(
       framebuffer, attachment, *active_buffer_, render_area_, subpass_index_);
 }
 
-void VulkanCommandExecutor::clearPixels(Texture2d& texture) {
-  CHECK(active_buffer_);
-  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
-  auto vk_cmd_buffer = active_buffer_->getHandle();
+void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
+                                       const VkImage vk_image,
+                                       const VkImageAspectFlags vk_image_aspect,
+                                       const uint32_t layer_count) {
+  VkImageSubresourceRange subresource_range{vk_image_aspect, 0, 1, 0, layer_count};
 
-  auto const& vk_texture = static_cast<const VulkanTexture2d&>(texture);
+  auto& layout_mgr =
+      static_cast<VulkanResourceManager*>(&device_context_.getResourceManager())
+          ->getImageLayoutManager();
 
-  auto vk_image_aspect = pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat());
+  auto const current_layout = layout_mgr.getCurrentLayout(vk_image);
 
-  VkImageSubresourceRange subresource_range{vk_image_aspect, 0, 1, 0, 1};
+  // Clear commands are technically a transfer operation so we must be in transfer dest
+  // layout and barriers should bracket on PIPELINE_STAGE_TRANSFER_BIT
+  if (current_layout != ImageLayout::kTransferDst) {
+    layout_mgr.transitionToLayout(vk_image,
+                                  ImageLayout::kTransferDst,
+                                  *active_buffer_,
+                                  VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                  VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                  subresource_range);
+  }
 
   if (vk_image_aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
-    VkClearColorValue black{};
+    static constexpr VkClearColorValue black{};
     vkCmdClearColorImage(vk_cmd_buffer,
-                         vk_texture.getImage(),
-                         VK_IMAGE_LAYOUT_GENERAL,
+                         vk_image,
+                         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                          &black,
                          1,
                          &subresource_range);
   } else {
-    VkClearDepthStencilValue zero{};
+    CHECK(false) << "ImageLayoutManager does not track depth/stencil layouts!";
+    // TODO(scb) Fix ability to clear depth/stencil textures!
+    static constexpr VkClearDepthStencilValue zero{};
     vkCmdClearDepthStencilImage(vk_cmd_buffer,
-                                vk_texture.getImage(),
-                                VK_IMAGE_LAYOUT_GENERAL,
+                                vk_image,
+                                VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                 &zero,
                                 1,
                                 &subresource_range);
   }
+
+  // restore layout if necessary
+  if (current_layout != ImageLayout::kTransferDst) {
+    layout_mgr.transitionToLayout(vk_image,
+                                  current_layout,
+                                  *active_buffer_,
+                                  VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                  VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                  subresource_range);
+  }
+}
+
+void VulkanCommandExecutor::clearPixels(Texture2d& texture) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
+
+  clearImage(active_buffer_->getHandle(),
+             static_cast<const VulkanTexture2d&>(texture).getImage(),
+             pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat()),
+             1);
 }
 
 void VulkanCommandExecutor::clearPixels(Texture2dArray& texture_array) {
   CHECK(active_buffer_);
-  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
-  auto vk_cmd_buffer = active_buffer_->getHandle();
+  CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
 
-  auto const& vk_texture_array = static_cast<const VulkanTexture2dArray&>(texture_array);
-
-  VkImageSubresourceRange subresource_range{
-      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, vk_texture_array.getDepth()};
-
-  VkClearColorValue black{};
-  vkCmdClearColorImage(vk_cmd_buffer,
-                       vk_texture_array.getImage(),
-                       VK_IMAGE_LAYOUT_GENERAL,
-                       &black,
-                       1,
-                       &subresource_range);
+  clearImage(active_buffer_->getHandle(),
+             static_cast<const VulkanTexture2dArray&>(texture_array).getImage(),
+             pixel_format_to_vk_image_aspect_flags(texture_array.getPixelFormat()),
+             texture_array.getDepth());
 }
 
 void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,

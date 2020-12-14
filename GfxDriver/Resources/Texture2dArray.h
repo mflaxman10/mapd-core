@@ -31,7 +31,10 @@ class Texture2dArray : public Resource {
   virtual void resize(const uint32_t width,
                       const uint32_t height,
                       const uint32_t depth) = 0;
+
+  // clearPixels performs an immediate CommandList flush in Vulkan
   virtual void clearPixels() = 0;
+
   virtual void setPixels(const uint32_t width,
                          const uint32_t height,
                          const uint32_t depth,

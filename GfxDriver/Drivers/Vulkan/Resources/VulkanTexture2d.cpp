@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 
+#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
@@ -205,10 +206,6 @@ void VulkanTexture2d::makeEmpty() {
   height_ = 0;
 }
 
-void VulkanTexture2d::clearPixels() {
-  // @TODO(se/scb) implement with CommandList
-}
-
 void VulkanTexture2d::resize(uint32_t width, uint32_t height) {
   if (width != width_ || height != height_) {
     RUNTIME_EX_ASSERT(width > 0 && height > 0,
@@ -299,6 +296,11 @@ void VulkanTexture2d::setPixelsInternal(const uint32_t width,
     src_line += src_line_bytes;
     dst_line += dst_line_bytes;
   }
+}
+
+void VulkanTexture2d::clearPixels() {
+  auto& cmd_list = getDeviceContext().getCommandList();
+  cmd_list.clearPixels(*this).flush();
 }
 
 }  // namespace gfx

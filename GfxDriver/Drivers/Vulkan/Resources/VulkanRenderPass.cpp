@@ -267,6 +267,8 @@ void VulkanRenderPass::updateImageLayouts(Framebuffer& framebuffer) const {
                         ->getImage();
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
       image_layout_mgr.addOrSetLayout(vk_image, final_layout_);
+    } else {
+      image_layout_mgr.addOrSetLayout(vk_image, ImageLayout::kAttachment);
     }
   }
 }

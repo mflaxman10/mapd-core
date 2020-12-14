@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 
+#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
@@ -241,10 +242,6 @@ void VulkanTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t dept
   rebuild(width, height, depth);
 }
 
-void VulkanTexture2dArray::clearPixels() {
-  // @TODO(se/scb) implement with CommandList
-}
-
 void VulkanTexture2dArray::setPixels(const uint32_t width,
                                      const uint32_t height,
                                      const uint32_t depth,
@@ -321,6 +318,11 @@ void VulkanTexture2dArray::getPixels(const uint32_t width,
                     static_cast<std::byte*>(pixel_data),
                     buffer_size,
                     false);
+}
+
+void VulkanTexture2dArray::clearPixels() {
+  auto& cmd_list = getDeviceContext().getCommandList();
+  cmd_list.clearPixels(*this).flush();
 }
 
 }  // namespace gfx

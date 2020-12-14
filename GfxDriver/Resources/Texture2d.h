@@ -25,7 +25,10 @@ class Texture2d : public Resource {
   const TextureSamplerState& getSamplerState() const;
 
   virtual void resize(const uint32_t width, const uint32_t height) = 0;
+
+  // clearPixels performs an immediate CommandList flush in Vulkan
   virtual void clearPixels() = 0;
+
   virtual void setPixels(const uint32_t width,
                          const uint32_t height,
                          const PixelFormat pixel_format,

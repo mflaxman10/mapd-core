@@ -182,6 +182,13 @@ void GLCommandExecutor::drawIndexed(Pipeline& pipeline,
       primitive_mode, first_index, index_count, first_instance, instance_count);
 }
 
+void GLCommandExecutor::clearFramebufferAttachment(Framebuffer& framebuffer,
+                                                   Framebuffer::Attachment attachment) {
+  auto* texture = framebuffer.getAttachmentManager().getAttachmentTexture(attachment);
+  CHECK(texture);
+  texture->clearPixels();
+}
+
 void GLCommandExecutor::clearPixels(Texture2d& texture) {
   texture.clearPixels();
 }

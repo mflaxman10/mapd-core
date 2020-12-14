@@ -3,6 +3,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Commands/MemoryArena.h"
+#include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
@@ -122,6 +123,8 @@ class CommandList : boost::noncopyable {
   // Attachment optimal layout. Unpacking depth can be expensive so if
   // depth readback becomes necessary it should be made optional
   CommandList& transitionFramebufferLayout(Framebuffer& framebuffer, ImageLayout layout);
+  CommandList& clearFramebufferAttachment(Framebuffer& framebuffer,
+                                          Framebuffer::Attachment attachment);
 
   CommandList& clearPixels(Texture2d& texture);
   CommandList& clearPixels(Texture2dArray& texture_array);

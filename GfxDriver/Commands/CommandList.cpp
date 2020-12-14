@@ -183,12 +183,24 @@ CommandList& CommandList::transitionFramebufferLayout(Framebuffer& framebuffer,
   return *this;
 }
 
+CommandList& CommandList::clearFramebufferAttachment(Framebuffer& framebuffer,
+                                                     Framebuffer::Attachment attachment) {
+  CHECK_EQ(is_inside_renderpass_, true)
+      << "clearFramebufferAttachment command must be recording inside a render pass";
+  addCommand<CmdClearFramebufferAttachment>(framebuffer, attachment);
+  return *this;
+}
+
 CommandList& CommandList::clearPixels(Texture2d& texture) {
+  CHECK_EQ(is_inside_renderpass_, false)
+      << "clearPixels command must not be recording inside a render pass";
   addCommand<CmdClearPixelsTexture2d>(texture);
   return *this;
 }
 
 CommandList& CommandList::clearPixels(Texture2dArray& texture_array) {
+  CHECK_EQ(is_inside_renderpass_, false)
+      << "clearPixels command must not be recording inside a render pass";
   addCommand<CmdClearPixelsTexture2dArray>(texture_array);
   return *this;
 }

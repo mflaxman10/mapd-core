@@ -2,6 +2,7 @@
 
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 
@@ -73,6 +74,8 @@ class CommandExecutor : boost::noncopyable {
 
   virtual void transitionFramebufferLayout(Framebuffer& framebuffer,
                                            ImageLayout layout) = 0;
+  virtual void clearFramebufferAttachment(Framebuffer& framebuffer,
+                                          Framebuffer::Attachment attachment) = 0;
 
   virtual void clearPixels(Texture2d& texture) = 0;
   virtual void clearPixels(Texture2dArray& texture_array) = 0;

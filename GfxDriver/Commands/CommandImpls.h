@@ -137,6 +137,16 @@ struct CmdTransitionFramebufferLayout final
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdClearFramebufferAttachment final
+    : public Command<CmdClearFramebufferAttachment> {
+  Framebuffer& framebuffer;
+  Framebuffer::Attachment attachment;
+  CmdClearFramebufferAttachment(Framebuffer& framebuffer,
+                                Framebuffer::Attachment attachment)
+      : framebuffer{framebuffer}, attachment{attachment} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdClearPixelsTexture2d final : public Command<CmdClearPixelsTexture2d> {
   Texture2d& texture;
   CmdClearPixelsTexture2d(Texture2d& texture) : texture{texture} {}

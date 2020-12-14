@@ -278,6 +278,40 @@ void VulkanRenderPass::cleanupResourceBase() {
   makeEmpty();
 }
 
+void VulkanRenderPass::clearAttachment(Framebuffer& framebuffer,
+                                       Framebuffer::Attachment attachment,
+                                       VulkanCommandBuffer& cmd_buffer,
+                                       const VkRect2D& render_area,
+                                       uint32_t subpass_index) {
+  //
+  // TODO: subpass support
+  //
+  auto& attachment_mgr = framebuffer.getAttachmentManager();
+  auto* texture = attachment_mgr.getAttachmentTexture(attachment);
+  CHECK(texture);
+
+  constexpr VkClearColorValue black = {};
+  constexpr VkClearDepthStencilValue zero = {};
+  VkClearAttachment clear_attachment_info = {};
+  clear_attachment_info.clearValue.color = black;
+  clear_attachment_info.clearValue.depthStencil = zero;
+
+  if (AttachmentManager::isColorAttachment(attachment)) {
+    clear_attachment_info.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    clear_attachment_info.colorAttachment =
+        attachment_mgr.getLayout().getIndex(attachment);
+  } else {
+    clear_attachment_info.aspectMask =
+        VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
+  }
+
+  VkClearRect clear_rect = {};
+  clear_rect.layerCount = 1;
+  clear_rect.rect = render_area;
+  vkCmdClearAttachments(
+      cmd_buffer.getHandle(), 1, &clear_attachment_info, 1, &clear_rect);
+}
+
 void VulkanRenderPass::makeEmpty() {
   vk_render_pass_ = VK_NULL_HANDLE;
   num_subpasses_ = 0;

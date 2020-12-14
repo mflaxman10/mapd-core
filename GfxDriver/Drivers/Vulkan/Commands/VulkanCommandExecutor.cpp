@@ -3,9 +3,11 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
@@ -25,6 +27,8 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     , command_pool_{std::make_unique<VulkanCommandPool>(device_context)}
     , active_buffer_{nullptr}
     , render_area_{}
+    , current_render_pass_{nullptr}
+    , subpass_index_{0u}
     , bound_graphics_pipeline_{VK_NULL_HANDLE}
     , bound_compute_pipeline_{VK_NULL_HANDLE}
     , bound_vertex_buffer_{VK_NULL_HANDLE}
@@ -107,12 +111,16 @@ void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,
 
   active_buffer_->beginRenderPass(&render_pass_info, VK_SUBPASS_CONTENTS_INLINE);
   setViewport(0, 0, render_area_.extent.width, render_area_.extent.height);
+  current_render_pass_ = vulkan_render_pass;
+  subpass_index_ = 0;
 }
 
 void VulkanCommandExecutor::endRenderPass() {
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   active_buffer_->endRenderPass();
+  current_render_pass_ = nullptr;
+  subpass_index_ = 0;
 }
 
 void VulkanCommandExecutor::nextSubpass() {
@@ -123,6 +131,7 @@ void VulkanCommandExecutor::nextSubpass() {
   // transition in VulkanCommandBuffer to restrict it to only accepting
   // VkCmdExecuteCommands until a new subpass begins or we exit the renderpass
   vkCmdNextSubpass(active_buffer_->getHandle(), VK_SUBPASS_CONTENTS_INLINE);
+  subpass_index_++;
 }
 
 void VulkanCommandExecutor::setViewport(uint32_t x,
@@ -328,6 +337,16 @@ void VulkanCommandExecutor::transitionFramebufferLayout(Framebuffer& framebuffer
   CHECK(active_buffer_);
   static_cast<VulkanFramebuffer*>(&framebuffer)
       ->transitionToImageLayout(*active_buffer_, layout);
+}
+
+void VulkanCommandExecutor::clearFramebufferAttachment(
+    Framebuffer& framebuffer,
+    Framebuffer::Attachment attachment) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
+  CHECK(current_render_pass_);
+  current_render_pass_->clearAttachment(
+      framebuffer, attachment, *active_buffer_, render_area_, subpass_index_);
 }
 
 void VulkanCommandExecutor::clearPixels(Texture2d& texture) {

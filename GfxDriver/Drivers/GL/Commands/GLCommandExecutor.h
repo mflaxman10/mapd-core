@@ -65,6 +65,8 @@ class GLCommandExecutor : public CommandExecutor {
                    uint32_t first_instance) final;
 
   void transitionFramebufferLayout(Framebuffer& framebuffer, ImageLayout layout) final {}
+  void clearFramebufferAttachment(Framebuffer& framebuffer,
+                                  Framebuffer::Attachment attachment) final;
 
   void clearPixels(Texture2d& texture) final;
   void clearPixels(Texture2dArray& texture_array) final;

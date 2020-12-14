@@ -10,6 +10,8 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #endif
+#include "GfxDriver/Commands/CommandExecutor.h"
+#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/Material.h"
@@ -20,6 +22,7 @@
 #include "GfxDriver/Resources/SinkedPtr.h"
 #include "Logger/Logger.h"
 #include "Shared/scope.h"
+#include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/TestHelpers.h"
 
 using namespace gfx::GL;
@@ -522,6 +525,113 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
   }
 }
 
+namespace {
+
+std::vector<uint8_t> make_ramp_pixels(const uint32_t width,
+                                      const uint32_t height,
+                                      const uint32_t layer_count) {
+  std::vector<uint8_t> pixels(width * height * layer_count * 4);
+  auto* pixel_data = pixels.data();
+  for (uint32_t l = 0; l < layer_count; l++) {
+    for (uint32_t y = 0; y < height; y++) {
+      for (uint32_t x = 0; x < width; x++) {
+        *pixel_data++ = static_cast<uint8_t>(255.0f * float(x) / float(width));
+        *pixel_data++ = static_cast<uint8_t>(255.0f * float(y) / float(height));
+        *pixel_data++ = static_cast<uint8_t>(255.0f * float(l) / float(layer_count));
+        *pixel_data++ = (uint8_t)255;
+      }
+    }
+  }
+  return pixels;
+}
+
+std::vector<uint8_t> make_black_pixels(const uint32_t width,
+                                       const uint32_t height,
+                                       const uint32_t layer_count) {
+  std::vector<uint8_t> pixels(width * height * layer_count * 4);
+  std::memset(pixels.data(), 0, pixels.size());
+  return pixels;
+}
+
+}  // namespace
+
+TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
+  static constexpr uint32_t kWidth = 512;
+  static constexpr uint32_t kHeight = 512;
+  static constexpr PixelFormat kColorFormat = PixelFormat::kRGBA8;
+
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+
+    // Create AttachmentManager and Textures
+    // attachment manager and textures
+    auto [attachment_mgr, textures] =
+        build_attachments(resource_mgr,
+                          kWidth,
+                          kHeight,
+                          {{kColorFormat, Framebuffer::Attachment::kColor0},
+                           {kColorFormat, Framebuffer::Attachment::kColor1}});
+
+    resource_ptr<RenderPass> render_pass;
+    resource_ptr<Framebuffer> framebuffer;
+
+    // Create a RenderPass
+    // We'te going to prefill the attachments with a ramp, so don't clear them
+    ASSERT_NO_THROW(render_pass =
+                        resource_mgr.createRenderPass("FramebufferAttachmentClear test",
+                                                      attachment_mgr,
+                                                      false,
+                                                      ImageLayout::kShaderReadOnly,
+                                                      ImageLayout::kTransferSrc,
+                                                      {}));
+    ASSERT_NO_THROW(framebuffer =
+                        resource_mgr.createFramebuffer("FramebufferAttachmentClear test",
+                                                       *render_pass,
+                                                       attachment_mgr,
+                                                       kWidth,
+                                                       kHeight,
+                                                       1));
+
+    auto ramp_pixels = make_ramp_pixels(kWidth, kHeight, 1);
+    auto black_pixels = make_black_pixels(kWidth, kHeight, 1);
+    std::vector<uint8_t> read_pixels(kWidth * kHeight *
+                                     pixelFormatDataSize(kColorFormat));
+
+    // Fill attachment textures
+    for (auto& texture : textures) {
+      ASSERT_NO_THROW(
+          texture->setPixels(kWidth, kHeight, kColorFormat, ramp_pixels.data()));
+    }
+
+    // Clear attachment kColor0
+    // clearFramebufferAttachment must occur within a RenderPass
+    device->getCommandExecutor().setRenderArea(0, 0, kWidth, kHeight);
+    ASSERT_NO_THROW(
+        device->getCommandList()
+            .beginRenderPass(*render_pass, *framebuffer)
+            .clearFramebufferAttachment(*framebuffer, Framebuffer::Attachment::kColor1)
+            .endRenderPass()
+            .flush());
+
+    // read the pixels back and ensure color0 is still ramp and color1 is black
+    ASSERT_NO_THROW(textures[0]->getPixels(
+        kWidth, kHeight, kColorFormat, read_pixels.data(), read_pixels.size()));
+    EXPECT_TRUE(read_pixels == ramp_pixels);
+
+    ASSERT_NO_THROW(textures[1]->getPixels(
+        kWidth, kHeight, kColorFormat, read_pixels.data(), read_pixels.size()));
+    EXPECT_TRUE(read_pixels == black_pixels);
+
+    // destroy everything
+    EXPECT_NO_THROW(resource_mgr.destroyFramebuffer(std::move(framebuffer)));
+    EXPECT_NO_THROW(resource_mgr.destroyRenderPass(std::move(render_pass)));
+    for (auto& texture : textures) {
+      EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
+    }
+  }
+}
+
 /*
  * Framebuffer
  */
@@ -667,24 +777,6 @@ TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
  */
 
 namespace {
-
-std::vector<uint8_t> make_ramp_pixels(const uint32_t width,
-                                      const uint32_t height,
-                                      const uint32_t layer_count) {
-  std::vector<uint8_t> pixels(width * height * layer_count * 4);
-  auto* pixel_data = pixels.data();
-  for (uint32_t l = 0; l < layer_count; l++) {
-    for (uint32_t y = 0; y < height; y++) {
-      for (uint32_t x = 0; x < width; x++) {
-        *pixel_data++ = static_cast<uint8_t>(255.0f * float(x) / float(width));
-        *pixel_data++ = static_cast<uint8_t>(255.0f * float(y) / float(height));
-        *pixel_data++ = static_cast<uint8_t>(255.0f * float(l) / float(layer_count));
-        *pixel_data++ = (uint8_t)255;
-      }
-    }
-  }
-  return pixels;
-}
 
 void set_pixels(StagingContext& staging_context,
                 Texture2d* texture_or_null,

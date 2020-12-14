@@ -8,6 +8,7 @@
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/Pipeline.h"
@@ -74,6 +75,8 @@ class VulkanCommandExecutor : public CommandExecutor {
                    uint32_t start_instance) final;
 
   void transitionFramebufferLayout(Framebuffer& framebuffer, ImageLayout layout) final;
+  void clearFramebufferAttachment(Framebuffer& framebuffer,
+                                  Framebuffer::Attachment attachment) final;
 
   void clearPixels(Texture2d& texture) final;
   void clearPixels(Texture2dArray& texture_array) final;
@@ -97,8 +100,9 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   VulkanCommandBuffer* active_buffer_;
 
-  // Renderpass tracking
   VkRect2D render_area_;
+  VulkanRenderPass* current_render_pass_;
+  uint32_t subpass_index_;
 
   // Pipeline and buffer bindings for active_buffer_
   VkPipeline bound_graphics_pipeline_;
@@ -118,6 +122,7 @@ class VulkanCommandExecutor : public CommandExecutor {
     bound_compute_pipeline_ = VK_NULL_HANDLE;
     bound_vertex_buffer_ = VK_NULL_HANDLE;
     bound_index_buffer_ = VK_NULL_HANDLE;
+    current_render_pass_ = nullptr;
     active_buffer_ = nullptr;
   }
 };

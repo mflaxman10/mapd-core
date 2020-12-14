@@ -4,6 +4,8 @@
 
 #include <vulkan/vulkan.h>
 
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
+
 namespace gfx {
 
 class VulkanRenderPass : public RenderPass {
@@ -24,6 +26,12 @@ class VulkanRenderPass : public RenderPass {
   uint32_t getSubpassColorAttachmentCount(uint32_t subpass_index) const;
   bool subpassColorAttachmentIsBlendable(uint32_t subpass_index,
                                          uint32_t color_attachment_index) const;
+
+  void clearAttachment(Framebuffer& framebuffer,
+                       Framebuffer::Attachment attachment,
+                       VulkanCommandBuffer& cmd_buffer,
+                       const VkRect2D& render_area,
+                       uint32_t subpass_index = 0);
 
   ResourceHandle getResourceHandle() const override {
     return reinterpret_cast<ResourceHandle>(vk_render_pass_);

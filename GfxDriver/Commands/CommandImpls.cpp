@@ -52,6 +52,10 @@ void CmdTransitionFramebufferLayout::executeImpl(CommandExecutor& executor) {
   executor.transitionFramebufferLayout(framebuffer, layout);
 }
 
+void CmdClearFramebufferAttachment::executeImpl(CommandExecutor& executor) {
+  executor.clearFramebufferAttachment(framebuffer, attachment);
+}
+
 void CmdClearPixelsTexture2d::executeImpl(CommandExecutor& executor) {
   executor.clearPixels(texture);
 }

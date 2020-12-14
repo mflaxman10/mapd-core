@@ -312,6 +312,11 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
+  void clearFramebufferAttachment(Framebuffer& framebuffer,
+                                  Framebuffer::Attachment attachment) override {
+    maybe_throw();
+  }
+
   void clearPixels(Texture2d& texture) override { maybe_throw(); }
   void clearPixels(Texture2dArray& texture_array) override { maybe_throw(); }
 

@@ -11,7 +11,9 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
         gfx::AttachmentManager::isColorAttachment(attachment)
             ? gfx::ImageUsageBits::kColorAttachmentBit
             : gfx::ImageUsageBits::kDepthStencilAttachmentBit;
+    usage_bits |= gfx::ImageUsageBits::kSampledBit;
     usage_bits |= gfx::ImageUsageBits::kTransferSrcBit;
+    usage_bits |= gfx::ImageUsageBits::kTransferDestBit;
     textures.emplace_back(
         resource_mgr.createTexture2d("Test", width, height, pixel_format, 1, usage_bits));
     CHECK(textures.back());

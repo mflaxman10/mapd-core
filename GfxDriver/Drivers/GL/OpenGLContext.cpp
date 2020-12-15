@@ -73,17 +73,19 @@ void OpenGLContext::clearAttachmentsToZero() const {
 }
 
 void OpenGLContext::clearAttachmentsToZero(RenderPass::ClearBits clear_bits) const {
-  ClearBufferMask mask = static_cast<ClearBufferMask>(0u);
-  if (any_bits_set(clear_bits & RenderPass::ClearBits::kColor)) {
-    mask |= GL_COLOR_BUFFER_BIT;
+  if (any_bits_set(clear_bits)) {
+    ClearBufferMask mask = static_cast<ClearBufferMask>(0u);
+    if (any_bits_set(clear_bits & RenderPass::ClearBits::kColor)) {
+      mask |= GL_COLOR_BUFFER_BIT;
+    }
+    if (any_bits_set(clear_bits & RenderPass::ClearBits::kDepth)) {
+      mask |= GL_DEPTH_BUFFER_BIT;
+    }
+    if (any_bits_set(clear_bits & RenderPass::ClearBits::kStencil)) {
+      mask |= GL_STENCIL_BUFFER_BIT;
+    }
+    CHECK_GL_ERROR(glClear(mask));
   }
-  if (any_bits_set(clear_bits & RenderPass::ClearBits::kDepth)) {
-    mask |= GL_DEPTH_BUFFER_BIT;
-  }
-  if (any_bits_set(clear_bits & RenderPass::ClearBits::kStencil)) {
-    mask |= GL_STENCIL_BUFFER_BIT;
-  }
-  CHECK_GL_ERROR(glClear(mask));
 }
 
 void OpenGLContext::bindPipeline(const Pipeline& pipeline) {

@@ -265,6 +265,7 @@ TEST_F(OpenGLContextTest, OpenGLContextGLPipelinePersistenceTest) {
 
   // now set a bunch of stuff that's not the default
   pipeline_descriptor->setEnableBlend(true);
+  pipeline_descriptor->setFaceCullMode(FaceCullMode::kFront);
   // ...
 
   // bind and compare again

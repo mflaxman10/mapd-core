@@ -78,6 +78,11 @@ void GLPipeline::bind() const {
   OpenGLContext& gl_context = getOpenGLContextNonConst(this);
 
   // conversions from gfx enums to GL enums
+
+  // Lookup must be [FaceCullMode - 1] since None is handled via glDisable(GL_CULL_FACE)
+  static constexpr std::array<gl::GLenum, 3> face_cull_mode_to_gl = {
+      gl::GL_FRONT, gl::GL_BACK, gl::GL_FRONT_AND_BACK};
+
   static constexpr std::array<gl::GLenum, 2> depth_func_to_gl = {gl::GL_LEQUAL,
                                                                  gl::GL_GEQUAL};
   static constexpr std::array<gl::GLenum, 5> blend_func_to_gl = {
@@ -90,8 +95,8 @@ void GLPipeline::bind() const {
                                                                      gl::GL_MAX};
   static constexpr std::array<gl::GLenum, 3> stencil_op_to_gl = {
       gl::GL_KEEP, gl::GL_INVERT, gl::GL_ZERO};
-  static constexpr std::array<gl::GLenum, 2> stencil_func_to_gl = {gl::GL_ALWAYS,
-                                                                   gl::GL_EQUAL};
+  static constexpr std::array<gl::GLenum, 3> stencil_func_to_gl = {
+      gl::GL_ALWAYS, gl::GL_EQUAL, gl::GL_NOTEQUAL};
   static constexpr std::array<gl::GLenum, 1> point_sprite_coord_origin_to_gl = {
       gl::GL_LOWER_LEFT};
 
@@ -107,6 +112,14 @@ void GLPipeline::bind() const {
   setEnabled(gl::GL_DEPTH_TEST, pd.enable_depth_test_);
   setEnabled(gl::GL_STENCIL_TEST, pd.enable_stencil_test_);
   setEnabled(gl::GL_PROGRAM_POINT_SIZE, pd.enable_program_point_size_);
+  if (pd.face_cull_mode_ != FaceCullMode::kNone) {
+    CHECK_GL_ERROR(gl::glEnable(gl::GL_CULL_FACE));
+    int cull_mode_index = static_cast<int>(pd.face_cull_mode_) - 1;
+    CHECK_GE(cull_mode_index, 0);
+    CHECK_GL_ERROR(gl::glCullFace(face_cull_mode_to_gl[cull_mode_index]));
+  } else {
+    CHECK_GL_ERROR(gl::glDisable(gl::GL_CULL_FACE));
+  }
   CHECK_GL_ERROR(gl::glDepthFunc(depth_func_to_gl[static_cast<int>(pd.depth_func_)]));
   CHECK_GL_ERROR(
       gl::glColorMask(pd.color_mask_, pd.color_mask_, pd.color_mask_, pd.color_mask_));
@@ -148,6 +161,10 @@ void GLPipeline::bind() const {
 
 void GLPipeline::compare() const {
   // conversions from GL enums to gfx enums
+  static const std::unordered_map<gl::GLenum, FaceCullMode> gl_to_face_cull_mode{
+      {gl::GL_FRONT, FaceCullMode::kFront},
+      {gl::GL_BACK, FaceCullMode::kBack},
+      {gl::GL_FRONT_AND_BACK, FaceCullMode::kFrontAndBack}};
   static const std::unordered_map<gl::GLenum, DepthFunc> gl_to_depth_func{
       {gl::GL_LEQUAL, DepthFunc::kLessOrEqual},
       {gl::GL_GEQUAL, DepthFunc::kGreaterOrEqual}};
@@ -180,6 +197,9 @@ void GLPipeline::compare() const {
   const auto curr_enable_depth_test = getGLboolean(gl::GL_DEPTH_TEST);
   const auto curr_enable_stencil_test = getGLboolean(gl::GL_STENCIL_TEST);
   const auto curr_enable_program_point_size = getGLboolean(gl::GL_PROGRAM_POINT_SIZE);
+  const auto curr_is_face_cull_enabled = getGLboolean(gl::GL_CULL_FACE);
+  const auto curr_face_cull_mode =
+      LOOKUP(gl_to_face_cull_mode, getGLenum(gl::GL_CULL_FACE_MODE));
   const auto curr_depth_func = LOOKUP(gl_to_depth_func, getGLenum(gl::GL_DEPTH_FUNC));
   const auto curr_color_mask = getGLboolean4(gl::GL_COLOR_WRITEMASK);
   const auto curr_depth_mask = getGLboolean(gl::GL_DEPTH_WRITEMASK);
@@ -225,6 +245,13 @@ void GLPipeline::compare() const {
   COMPARE(curr_enable_program_point_size,
           pd.enable_program_point_size_,
           "enable_program_point_size");
+
+  COMPARE(curr_is_face_cull_enabled,
+          pd.face_cull_mode_ != FaceCullMode::kNone,
+          "face_cull enabled");
+  if (curr_is_face_cull_enabled) {
+    COMPARE(curr_face_cull_mode, pd.face_cull_mode_, "face_cull_mode");
+  }
   COMPARE(curr_depth_func, pd.depth_func_, "depth_func");
   COMPARE(curr_color_mask[0], pd.color_mask_, "color_mask");
   COMPARE(curr_depth_mask, pd.depth_mask_, "depth_mask");

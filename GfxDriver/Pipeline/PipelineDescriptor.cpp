@@ -16,6 +16,7 @@ PipelineDescriptor::PipelineDescriptor()
     , enable_depth_test_{false}
     , enable_stencil_test_{false}
     , enable_program_point_size_{false}
+    , face_cull_mode_{FaceCullMode::kNone}
     , depth_func_{DepthFunc::kGreaterOrEqual}  // not GL default
     , color_mask_{true}
     , depth_mask_{true}
@@ -33,6 +34,10 @@ PipelineDescriptor::PipelineDescriptor()
     , point_sprite_coord_origin_{PointSpriteCoordOrigin::kLowerLeft} {}
 
 }  // namespace gfx
+
+constexpr std::string_view to_string(const gfx::FaceCullMode value) {
+  return gfx::face_cull_mode_to_string[static_cast<int>(value)];
+}
 
 constexpr std::string_view to_string(const gfx::DepthFunc value) {
   return gfx::depth_func_to_string[static_cast<int>(value)];
@@ -56,6 +61,11 @@ constexpr std::string_view to_string(const gfx::StencilFunc value) {
 
 constexpr std::string_view to_string(const gfx::PointSpriteCoordOrigin value) {
   return gfx::point_sprite_coord_origin_to_string[static_cast<int>(value)];
+}
+
+std::ostream& operator<<(std::ostream& os, const gfx::FaceCullMode value) {
+  os << to_string(value);
+  return os;
 }
 
 std::ostream& operator<<(std::ostream& os, const gfx::DepthFunc value) {

@@ -52,6 +52,11 @@ void VulkanPipeline::makeEmpty() {}
 
 void VulkanPipeline::create(const RenderPass& render_pass) {
   // conversions from gfx enums to VK enums
+  static constexpr std::array<VkCullModeFlagBits, 4> face_cull_mode_to_vk = {
+      VK_CULL_MODE_NONE,
+      VK_CULL_MODE_FRONT_BIT,
+      VK_CULL_MODE_BACK_BIT,
+      VK_CULL_MODE_FRONT_AND_BACK};
   static constexpr std::array<VkCompareOp, 2> depth_func_to_vk = {
       VK_COMPARE_OP_LESS_OR_EQUAL, VK_COMPARE_OP_GREATER_OR_EQUAL};
   static constexpr std::array<VkBlendFactor, 5> blend_func_to_vk = {
@@ -64,8 +69,8 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
                                                                     VK_BLEND_OP_MAX};
   static constexpr std::array<VkStencilOp, 3> stencil_op_to_vk = {
       VK_STENCIL_OP_KEEP, VK_STENCIL_OP_INVERT, VK_STENCIL_OP_ZERO};
-  static constexpr std::array<VkCompareOp, 2> stencil_func_to_vk = {VK_COMPARE_OP_ALWAYS,
-                                                                    VK_COMPARE_OP_EQUAL};
+  static constexpr std::array<VkCompareOp, 3> stencil_func_to_vk = {
+      VK_COMPARE_OP_ALWAYS, VK_COMPARE_OP_EQUAL, VK_COMPARE_OP_NOT_EQUAL};
 
   CHECK(pipeline_descriptor_);
   auto const& pd = *pipeline_descriptor_;
@@ -264,7 +269,8 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   rasterization_state_ci.rasterizerDiscardEnable = VK_FALSE;
   rasterization_state_ci.polygonMode = VK_POLYGON_MODE_FILL;
   rasterization_state_ci.lineWidth = 1.0f;
-  rasterization_state_ci.cullMode = VK_CULL_MODE_BACK_BIT;
+  rasterization_state_ci.cullMode =
+      face_cull_mode_to_vk[static_cast<int>(pd.face_cull_mode_)];
   rasterization_state_ci.frontFace = VK_FRONT_FACE_CLOCKWISE;
   rasterization_state_ci.depthBiasEnable = VK_FALSE;
   rasterization_state_ci.depthBiasConstantFactor = 0.0f;  // optional

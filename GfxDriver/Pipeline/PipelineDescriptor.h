@@ -13,10 +13,11 @@ namespace gfx {
 
 // add new values as required
 // keep in sync with string_view conversions below
+enum class FaceCullMode : uint8_t { kNone, kFront, kBack, kFrontAndBack };
 enum class DepthFunc : uint8_t { kLessOrEqual, kGreaterOrEqual };
 enum class BlendEquation : uint8_t { kAdd, kMax };
 enum class StencilOp : uint8_t { kKeep, kInvert, kZero };
-enum class StencilFunc : uint8_t { kAlways, kEqual };
+enum class StencilFunc : uint8_t { kAlways, kEqual, kNotEqual };
 enum class BlendFunc : uint8_t {
   kOne,
   kZero,
@@ -27,6 +28,11 @@ enum class BlendFunc : uint8_t {
 enum class PointSpriteCoordOrigin : uint8_t { kLowerLeft };
 
 // string_view conversions for enum class above
+static constexpr std::array<std::string_view, 4> face_cull_mode_to_string = {
+    "NONE",
+    "FRONT",
+    "BACK",
+    "FRONT_AND_BACK"};
 static constexpr std::array<std::string_view, 2> depth_func_to_string = {
     "LESS_OR_EQUAL",
     "GREATER_OR_EQUAL"};
@@ -37,8 +43,9 @@ static constexpr std::array<std::string_view, 2> blend_equation_to_string = {"FU
 static constexpr std::array<std::string_view, 3> stencil_op_to_string = {"KEEP",
                                                                          "INVERT",
                                                                          "ZERO"};
-static constexpr std::array<std::string_view, 2> stencil_func_to_string = {"ALWAYS",
-                                                                           "EQUAL"};
+static constexpr std::array<std::string_view, 3> stencil_func_to_string = {"ALWAYS",
+                                                                           "EQUAL",
+                                                                           "NOT_EQUAL"};
 static constexpr std::array<std::string_view, 1> point_sprite_coord_origin_to_string = {
     "LOWER_LEFT"};
 
@@ -60,6 +67,7 @@ class PipelineDescriptor {
   void setEnableDepthTest(bool value) { enable_depth_test_ = value; }
   void setEnableStencilTest(bool value) { enable_stencil_test_ = value; }
   void setEnableProgramPointSize(bool value) { enable_program_point_size_ = value; }
+  void setFaceCullMode(FaceCullMode value) { face_cull_mode_ = value; }
   void setDepthFunc(DepthFunc value) { depth_func_ = value; }
   void setColorMask(bool value) { color_mask_ = value; }
   void setDepthMask(bool value) { depth_mask_ = value; }
@@ -95,6 +103,7 @@ class PipelineDescriptor {
   bool enable_depth_test_;
   bool enable_stencil_test_;
   bool enable_program_point_size_;
+  FaceCullMode face_cull_mode_;
   DepthFunc depth_func_;
   bool color_mask_;
   bool depth_mask_;
@@ -115,6 +124,7 @@ class PipelineDescriptor {
 
 }  // namespace gfx
 
+constexpr std::string_view to_string(const gfx::FaceCullMode value);
 constexpr std::string_view to_string(const gfx::DepthFunc value);
 constexpr std::string_view to_string(const gfx::BlendEquation value);
 constexpr std::string_view to_string(const gfx::StencilOp value);
@@ -122,6 +132,7 @@ constexpr std::string_view to_string(const gfx::StencilFunc value);
 constexpr std::string_view to_string(const gfx::BlendFunc value);
 constexpr std::string_view to_string(const gfx::PointSpriteCoordOrigin value);
 
+std::ostream& operator<<(std::ostream& os, const gfx::FaceCullMode value);
 std::ostream& operator<<(std::ostream& os, const gfx::DepthFunc value);
 std::ostream& operator<<(std::ostream& os, const gfx::BlendEquation value);
 std::ostream& operator<<(std::ostream& os, const gfx::StencilOp value);

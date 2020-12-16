@@ -21,11 +21,11 @@
  * Created on Feb 6, 2019, 10:30 AM
  */
 
-#ifndef PROJHITTESTCOLSQLBUILDER_H_
-#define PROJHITTESTCOLSQLBUILDER_H_
+#pragma once
 
 #include <QueryEngine/ScalarExprVisitor.h>
 
+namespace QueryRenderer {
 /**
  * This is a utility class following a Visitor pattern that attempts to recursively build
  * out the SQL expression associated with a particular TargetEntry expr. Currently it's
@@ -134,4 +134,4 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
   }
 };
 
-#endif /* PROJHITTESTCOLSQLBUILDER_H_ */
+}  // namespace QueryRenderer

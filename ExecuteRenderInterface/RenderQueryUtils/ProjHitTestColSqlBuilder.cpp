@@ -21,8 +21,10 @@
  * Created on Feb 6, 2019, 10:30 AM
  */
 
-#include "ProjHitTestColSqlBuilder.h"
-#include <Catalog/Catalog.h>
+#include "ExecuteRenderInterface/RenderQueryUtils/ProjHitTestColSqlBuilder.h"
+#include "Catalog/Catalog.h"
+
+namespace QueryRenderer {
 
 namespace {
 inline std::string print_sql_type_info(const SQLTypeInfo& type_info) {
@@ -31,6 +33,14 @@ inline std::string print_sql_type_info(const SQLTypeInfo& type_info) {
          type_info.get_compression_name() + "(" +
          std::to_string(type_info.get_comp_param()) + ") ";
 }
+
+template <typename... Args>
+inline bool function_name_match(const std::string& function_name,
+                                Args&&... string_view_arg) {
+  return ((function_name.compare(0, string_view_arg.size(), string_view_arg) == 0) ||
+          ...);
+};
+
 }  // namespace
 
 #define THROW_VISITOR_ERROR(expr, err_str)                                           \
@@ -231,13 +241,76 @@ std::string ProjHitTestColSqlBuilder::visitCaseExpr(
 
 std::string ProjHitTestColSqlBuilder::visitFunctionOper(
     const Analyzer::FunctionOper* expr) const {
-  std::string rtn = expr->getName() + "(";
-  const auto arity = expr->getArity();
+  using namespace std::literals;
+
+  auto function_name = expr->getName();
+  auto arity = expr->getArity();
+  if (function_name.compare(0, 3, "ST_") == 0) {
+    // geo ST_* functions may need special handling, see below.
+
+    if (function_name_match(function_name, "ST_X_Point"sv, "ST_Y_Point"sv)) {
+      // ST_X_Point/ST_Y_Point are specialized internal functions used after translating
+      // ST_X/ST_Y See: RelAlgTranslator::translateFunction() This is a hacky stop-gap to
+      // fix https://omnisci.atlassian.net/browse/BE-5687 This fixes ST_X/ST_Y
+      // specifically, but there is a fundamental problem using Analyzer::Expr nodes to
+      // rebuild sql expressions as there isn't a direct correlation due to the internal
+      // translation operators. Ultimately we need to find a better way to build hit-test
+      // queries. This most likely means replacing Analyzer::Expr nodes with an RA nodes
+      // representation since RA has a direct correlation to sql. RA also gives us the
+      // opportunity to skip building sql altogether and instead just build RA directly,
+      // bypassing calcite parsing entirely.
+
+      // brute force convert from ST_X_Point -> ST_X (similarly for Y)
+      function_name.erase(4, function_name.size());
+
+      // it is known that the first argument to ST_X_Point is the geo point column name.
+      // That's the only arg to forward to ST_X, so limit the arg forwarding to just the
+      // first 1 (similarly for Y)
+      CHECK_GE(arity, 1u);
+      arity = 1;
+    } else if (function_name_match(function_name,
+                                   "ST_XMin"sv,
+                                   "ST_YMin"sv,
+                                   "ST_XMax"sv,
+                                   "ST_YMax"sv,
+                                   "ST_NRings"sv,
+                                   "ST_NPoints"sv,
+                                   "ST_Length"sv,
+                                   "ST_Perimeter"sv,
+                                   "ST_Area"sv,
+                                   "ST_Distance"sv,
+                                   "ST_MaxDistance"sv,
+                                   "ST_Intersects"sv,
+                                   "ST_Disjoint"sv,
+                                   "ST_Contains"sv,
+                                   "ST_Overlaps"sv,
+                                   "ST_Within"sv,
+                                   "ST_DWithin"sv,
+                                   "ST_DFullyWithin"sv,
+                                   "ST_GeomFromText"sv,
+                                   "ST_GeogFromText"sv,
+                                   "ST_Point"sv,
+                                   "ST_Centroid"sv,
+                                   "ST_SetSRID"sv,
+                                   "ST_Intersection"sv,
+                                   "ST_Difference"sv,
+                                   "ST_Union"sv,
+                                   "ST_Buffer"sv,
+                                   "ST_IsEmpty"sv,
+                                   "ST_IsValid"sv)) {
+      // Throw an error for a handful of known translated geo functions. These can be
+      // found in RelAlgTranslator::translateFunction
+      THROW_VISITOR_ERROR(expr,
+                          "Geo function " + function_name + " in \"" + expr->toString() +
+                              "\" is not currently supported for hit-testing.");
+    }
+  }
+  std::string rtn = function_name + "(";
   if (arity) {
     size_t i = 0;
     try {
       rtn += visit(expr->getArg(i++));
-      for (; i < expr->getArity(); ++i) {
+      for (; i < arity; ++i) {
         rtn += ", " + visit(expr->getArg(i));
       }
     } catch (std::exception& err) {
@@ -369,3 +442,5 @@ std::string ProjHitTestColSqlBuilder::visitOffsetInFragment(
 std::string ProjHitTestColSqlBuilder::visitAggExpr(const Analyzer::AggExpr* expr) const {
   THROW_UNSUPPORTED_VISITOR_ERROR(expr);
 }
+
+}  // namespace QueryRenderer

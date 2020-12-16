@@ -627,7 +627,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
               // be to handle the embedded, hierarchical nature of all the sql
               // expression possibilities, but it may not be all that bad. My
               // regex-foo is just not very strong.
-              ProjHitTestColSqlBuilder sql_builder(cat, *expr, colName);
+              QueryRenderer::ProjHitTestColSqlBuilder sql_builder(cat, *expr, colName);
               unused_projected_cols[table_ptr_to_use].emplace_back(sql_builder.build());
             } else {
               if (projectAsMatch.empty()) {

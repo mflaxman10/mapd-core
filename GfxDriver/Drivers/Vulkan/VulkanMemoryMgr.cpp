@@ -83,10 +83,10 @@ VulkanMemoryMgr::~VulkanMemoryMgr() {
   freeAllAllocations();
 }
 
-VkResult VulkanMemoryMgr::rawAlloc(const VkMemoryRequirements& requirements,
-                                   VkMemoryPropertyFlags properties,
-                                   bool enable_export,
-                                   VkDeviceMemory* mem_handle) {
+VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& requirements,
+                                VkMemoryPropertyFlags properties,
+                                bool enable_export,
+                                VkDeviceMemory* mem_handle) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
 
 #if TEST_MEMORY_BUDGET_EXT
@@ -126,28 +126,32 @@ VkResult VulkanMemoryMgr::rawAlloc(const VkMemoryRequirements& requirements,
   return VK_SUCCESS;
 }
 
-std::shared_ptr<VulkanAllocation> VulkanMemoryMgr::alloc(
+VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
     const VkMemoryRequirements& requirements,
     VkMemoryPropertyFlags properties,
     bool enable_export) {
   VkDeviceMemory vk_mem;
 
-  rawAlloc(requirements, properties, enable_export, &vk_mem);
+  alloc(requirements, properties, enable_export, &vk_mem);
 
   if (enable_export) {
-    return std::make_shared<VulkanExportableAllocation>(
+    return make_sinked_ptr<VulkanAllocation, VulkanExportableAllocation, VulkanMemoryMgr>(
         device_.getHandle(), requirements.size, vk_mem);
   } else {
-    return std::make_shared<VulkanAllocation>(
+    return make_sinked_ptr<VulkanAllocation, VulkanAllocation, VulkanMemoryMgr>(
         device_.getHandle(), requirements.size, vk_mem);
   }
 }
 
-void VulkanMemoryMgr::free(std::shared_ptr<VulkanAllocation> allocation) {
-  this->rawFree(allocation->getHandle());
+void VulkanMemoryMgr::free(allocation_ptr allocation) {
+  auto& deleter = allocation.get_deleter();
+  CHECK(typeid(deleter) == typeid(SinkedDeleter<VulkanAllocation, VulkanMemoryMgr>));
+  deleter.allow_delete_ = true;
+
+  this->free(allocation->getHandle());
 }
 
-void VulkanMemoryMgr::rawFree(VkDeviceMemory handle) {
+void VulkanMemoryMgr::free(VkDeviceMemory handle) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
   if (handle != VK_NULL_HANDLE) {
     auto it = allocation_map_.find(handle);

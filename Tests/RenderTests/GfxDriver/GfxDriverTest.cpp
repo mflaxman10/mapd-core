@@ -209,7 +209,7 @@ TEST_P(VulkanMemoryCreateWithUsageBitTest, WithUsageBit) {
         vulkan_dc->getHandle(), resource_handle, &vk_memory_requirements);
 
     // allocate memory
-    std::shared_ptr<gfx::VulkanAllocation> vulkan_allocation;
+    VulkanMemoryMgr::allocation_ptr vulkan_allocation;
     EXPECT_NO_THROW(
         vulkan_allocation = memory_mgr.alloc(
             vk_memory_requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, true));

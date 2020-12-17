@@ -6,12 +6,13 @@ namespace gfx {
 
 struct VulkanBaseBufferInternalsAccessor {
  protected:
-  static VkDeviceMemory getVkDeviceMemory(VulkanBaseBuffer& buffer) {
-    return buffer.vulkan_allocation_->getHandle();
+  static VulkanMemoryMgr::allocation_ptr& getVulkanAllocation(VulkanBaseBuffer& buffer) {
+    return buffer.vulkan_allocation_;
   }
 
-  static const VkDeviceMemory getVkDeviceMemory(const VulkanBaseBuffer& buffer) {
-    return buffer.vulkan_allocation_->getHandle();
+  static const VulkanMemoryMgr::allocation_ptr& getVulkanAllocation(
+      const VulkanBaseBuffer& buffer) {
+    return buffer.vulkan_allocation_;
   }
 };
 

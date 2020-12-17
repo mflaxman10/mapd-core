@@ -8,47 +8,6 @@
 
 namespace gfx {
 
-namespace {
-
-PFN_vkGetMemoryFdKHR get_vkGetMemoryFdKHR_function_ptr(
-    const VulkanDeviceContext& device_ctx) {
-  // NOTE: this is not multi-thread safe yet
-  static std::map<VkDevice, PFN_vkGetMemoryFdKHR> fp_get_memory_fd_khr_map;
-  auto vk_device_handle = device_ctx.getHandle();
-  auto itr = fp_get_memory_fd_khr_map.find(vk_device_handle);
-  if (itr == fp_get_memory_fd_khr_map.end()) {
-    auto fp_get_memory_fd_khr =
-        (PFN_vkGetMemoryFdKHR)vkGetDeviceProcAddr(vk_device_handle, "vkGetMemoryFdKHR");
-    CHECK(fp_get_memory_fd_khr);
-    bool inserted{false};
-    std::tie(itr, inserted) =
-        fp_get_memory_fd_khr_map.insert({vk_device_handle, fp_get_memory_fd_khr});
-    CHECK(inserted);
-  }
-  return itr->second;
-}
-
-int get_memory_fd_handle(const VulkanDeviceContext& device_ctx, VkDeviceMemory memory) {
-  // NOTE: this is the same as:
-  // https://github.com/omnisci/omniscidb-internal/blob/v5.4.0/GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.cpp#L24
-  int fd = -1;
-
-  VkMemoryGetFdInfoKHR vk_memory_get_fd_info_khr = {};
-  vk_memory_get_fd_info_khr.sType = VK_STRUCTURE_TYPE_MEMORY_GET_FD_INFO_KHR;
-  vk_memory_get_fd_info_khr.pNext = NULL;
-  vk_memory_get_fd_info_khr.memory = memory;
-  vk_memory_get_fd_info_khr.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
-
-  auto fp_get_memory_fd_khr = get_vkGetMemoryFdKHR_function_ptr(device_ctx);
-  CHECK_VKRESULT(
-      fp_get_memory_fd_khr(device_ctx.getHandle(), &vk_memory_get_fd_info_khr, &fd),
-      "Failed to retrieve handle for memory");
-
-  return fd;
-}
-
-}  // namespace
-
 void CudaVulkanInteropMapper::MappedDevicePtrDeleter::operator()(
     CUdeviceptr* device_ptr) {
   if (device_ptr) {
@@ -96,9 +55,12 @@ void CudaVulkanInteropMapper::importVulkanExternalMemory() {
     // structs used and have accessors to them.
     cuda_external_mem_handle_desc_.type = CU_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD;
     cuda_external_mem_handle_desc_.size = vulkan_base_buffer.getNumBytes();
+
+    auto& vulkan_allocation = getVulkanAllocation(vulkan_base_buffer);
+    CHECK(vulkan_allocation->getAllocationType() ==
+          VulkanAllocation::AllocationType::kExportable);
     cuda_external_mem_handle_desc_.handle.fd =
-        get_memory_fd_handle(static_cast<const VulkanDeviceContext&>(device_ctx),
-                             getVkDeviceMemory(vulkan_base_buffer));
+        static_cast<VulkanExportableAllocation*>(vulkan_allocation.get())->exportHandle();
 
     cuda_external_mem_desc_.offset = 0;
     cuda_external_mem_desc_.flags = 0;

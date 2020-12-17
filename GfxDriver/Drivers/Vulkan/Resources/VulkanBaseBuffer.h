@@ -28,7 +28,7 @@ class VulkanBaseBuffer : public Buffer {
   void makeEmpty() override;
 
  private:
-  std::shared_ptr<VulkanAllocation> vulkan_allocation_;
+  VulkanMemoryMgr::allocation_ptr vulkan_allocation_;
   VkMemoryRequirements vk_memory_requirements_;
 
   // Concrete implementation of the virtual `create()`, so we can safely call this from

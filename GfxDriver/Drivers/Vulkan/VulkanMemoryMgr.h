@@ -8,6 +8,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Resources/SinkedPtr.h"
 
 namespace gfx {
 
@@ -64,22 +65,21 @@ struct VulkanExportableAllocation : public VulkanAllocation {
 
 class VulkanMemoryMgr {
  public:
+  using allocation_ptr = sinked_ptr<VulkanAllocation, VulkanMemoryMgr>;
+
   explicit VulkanMemoryMgr(const VulkanDeviceContext& device);
   ~VulkanMemoryMgr();
 
-  // TODO(scb): This can likely be refactored to use either unique_ptr or a mechanism
-  // similar to resource_ptr, but for now using shared_ptr is reasonable to simplify
-  // Cuda interop R&D code integration
-  std::shared_ptr<VulkanAllocation> alloc(const VkMemoryRequirements& requirements,
-                                          VkMemoryPropertyFlags properties,
-                                          bool enable_export);
-  void free(std::shared_ptr<VulkanAllocation> allocation);
+  allocation_ptr alloc(const VkMemoryRequirements& requirements,
+                       VkMemoryPropertyFlags properties,
+                       bool enable_export);
+  void free(allocation_ptr allocation);
 
-  VkResult rawAlloc(const VkMemoryRequirements& requirements,
-                    VkMemoryPropertyFlags properties,
-                    bool enable_export,
-                    VkDeviceMemory* mem_handle);
-  void rawFree(VkDeviceMemory handle);
+  VkResult alloc(const VkMemoryRequirements& requirements,
+                 VkMemoryPropertyFlags properties,
+                 bool enable_export,
+                 VkDeviceMemory* mem_handle);
+  void free(VkDeviceMemory handle);
 
  private:
   const VulkanDeviceContext& device_;

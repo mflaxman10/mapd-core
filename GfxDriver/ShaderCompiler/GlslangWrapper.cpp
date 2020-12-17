@@ -206,20 +206,11 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   auto glslang_shader_stage = shader_stage_to_glslang_enum(in_shader_stage);
   auto shader = std::make_unique<glslang::TShader>(glslang_shader_stage);
 
-  // for Vulkan, append to the preamble to redefine some built-ins
-  std::string all_preamble{preamble};
-  if (use_vulkan_rules) {
-    all_preamble += R"(
-        #define gl_VertexID gl_VertexIndex
-        #define gl_InstanceID gl_InstanceIndex
-        )";
-  }
-
   // We embed the #version tag in the preamble string, which conflicts with
   // glslang's handling of its integrated preamble feature, so we just use the preamble
   // as the first string in the string array.
-  std::array<const char*, 2> strings{all_preamble.c_str(), shader_source.c_str()};
-  std::array<int, 2> lengths{static_cast<int>(all_preamble.size()),
+  std::array<const char*, 2> strings{preamble.c_str(), shader_source.c_str()};
+  std::array<int, 2> lengths{static_cast<int>(preamble.size()),
                              static_cast<int>(shader_source.size())};
   spirv_t rtn_spirv;
   std::string error_string;
@@ -248,8 +239,8 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     error_string =
         "Error parsing shader \"" + pretty_name + "\":\n" + shader->getInfoLog() + "\n";
 #ifndef NDEBUG
-    error_string += "Preamble:\n" + all_preamble + "End Preamble\n" +
-                    "\nShader Source:\n" + shader_source + "\nEnd Shader Source\n";
+    error_string += "Preamble:\n" + preamble + "End Preamble\n" + "\nShader Source:\n" +
+                    shader_source + "\nEnd Shader Source\n";
 #endif
     return {rtn_spirv, error_string};
   }

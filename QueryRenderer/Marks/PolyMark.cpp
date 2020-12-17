@@ -452,6 +452,9 @@ void PolyMark::buildPipelineDescriptors() {
   pipeline_descriptors_[kCover]->setStencilOp(
       gfx::StencilOp::kZero, gfx::StencilOp::kZero, gfx::StencilOp::kZero);
   pipeline_descriptors_[kCover]->setColorMask(true);
+  pipeline_descriptors_[kCover]->clearPushConstantRanges();
+  pipeline_descriptors_[kCover]->insertPushConstantRange(
+      ShaderStage::kVertex, 0, sizeof(uint32_t));
 
   //
   // outline
@@ -798,9 +801,10 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
 
         // set SSBO index base
         if (prop_buf_loc_state_.ssbo_props.size()) {
-          // TODO(scb) use push constant [BE-5366]
-          mark_gpu_data.fill_materials[kCover]->setUniformAttribute(
-              "uSSBOIndexBase", static_cast<int32_t>(bounds_start));
+          cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kCover],
+                                         "uSSBOIndexBase",
+                                         ShaderStage::kVertex,
+                                         static_cast<int32_t>(bounds_start));
         }
 
         cmd_list.beginRenderPass(render_pass, framebuffer)

@@ -104,12 +104,18 @@ layout(std140) uniform POLY_VERT_UBO_TYPE {
 #endif
   uint64_t fillOpacity_ExpScale;
 
-#if useSSBO == 1
-  int uSSBOIndexBase;
-#endif
-
   Viewport viewport;
 };
+
+#if useSSBO == 1
+#if IS_OPENGL_DRIVER == 1
+layout(std140) uniform POLY_VERT_PUSH_CONSTANTS {
+#else // IS_OPENGL_DRIVER
+layout(push_constant) uniform POLY_VERT_PUSH_CONSTANTS {
+#endif // IS_OPENGL_DRIVER
+  int uSSBOIndexBase;
+} pushConstants;
+#endif // useSSBO
 
 inTx projectx(in inTx x) {
   return x;
@@ -189,7 +195,7 @@ layout(location = 3) flat out float fFillOpacity;
 
 void main() {
 #if useSSBO == 1
-  int iSSBOIndex = gl_DrawIDARB + uSSBOIndexBase;
+  int iSSBOIndex = gl_DrawIDARB + pushConstants.uSSBOIndexBase;
   gl_Position =
       vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
            float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],

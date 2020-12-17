@@ -91,6 +91,7 @@ class PipelineDescriptor {
   void setPointSpriteCoordOrigin(PointSpriteCoordOrigin value) {
     point_sprite_coord_origin_ = value;
   }
+  void clearPushConstantRanges() { push_constant_ranges_.clear(); }
   void insertPushConstantRange(ShaderStage shader_stage, uint32_t offset, uint32_t size) {
     // Ensure size < min guaranteed size (iGPU only supports 128 bytes)
     CHECK_LE(size, 128u);

@@ -1181,6 +1181,9 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
   if (created_new_gpu_rsrc) {
     for (auto& itr : per_gpu_data_) {
       auto& mark_gpu_data = itr.second;
+      // Ensure framebuffers are ready for any custom renderpasses
+      mark_gpu_data.getRootPerGpuData().prepareCommonFramebuffers(
+          getRequiredCommonRenderPassTypes());
       if (mark_gpu_data.fill_primitive_assemblies.empty()) {
         auto const& device_ctx = mark_gpu_data.getDeviceContext();
         gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
@@ -1216,6 +1219,10 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
       }
     }
   }
+}
+
+CommonRenderPassTypeBits BaseMark::getRequiredCommonRenderPassTypes() const {
+  return CommonRenderPassTypeBits::kAllAttachments;
 }
 
 void BaseMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {

@@ -218,6 +218,7 @@ class BaseMark {
                                  const std::vector<CoordAttrInfo2d>& coord_props);
 
   void initGpuResources(const QueryRendererContext& ctx, bool initializing = true);
+  virtual CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const;
 
   virtual BaseRenderPropertyConstSet getUsedProps() const = 0;
 

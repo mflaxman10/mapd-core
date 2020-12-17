@@ -17,6 +17,7 @@
 #include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
 #include "QueryRenderer/Rendering/Types.h"
 #include "QueryRenderer/Types.h"
+#include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {
 
@@ -83,6 +84,13 @@ enum class CommonRenderPassType {
   kCount
 };
 
+enum class CommonRenderPassTypeBits : uint32_t {
+  kAllAttachmentsClear = 0x0001,
+  kAllAttachments = 0x0002,
+  kColorOnly = 0x0004,
+  kDepthStencilThenAll = 0x0008,
+};
+
 class RootPerGpuData : private boost::noncopyable {
  public:
   RootPerGpuData(gfx::DeviceContextUqPtr&& deviceContext);
@@ -101,6 +109,8 @@ class RootPerGpuData : private boost::noncopyable {
   QueryFramebuffer* getAntiAliasingFramebuffer() { return aa_framebuffer_.get(); }
 
   gfx::RenderPass& getCommonRenderPass(CommonRenderPassType type) const;
+  void prepareCommonFramebuffers(CommonRenderPassTypeBits type_bits);
+  gfx::Framebuffer& getFramebufferForCommonRenderPass(CommonRenderPassType type) const;
 
   QueryIdMapPboPoolUInt* getRowIdMapPboPool() { return pbo_pool_uint_.get(); }
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
@@ -241,3 +251,5 @@ class BasePerGpuData {
 };
 
 }  // namespace QueryRenderer
+
+ENABLE_BITMASK_OPS(::QueryRenderer::CommonRenderPassTypeBits);

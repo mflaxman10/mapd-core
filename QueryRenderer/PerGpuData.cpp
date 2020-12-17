@@ -73,6 +73,30 @@ gfx::RenderPass& RootPerGpuData::getCommonRenderPass(CommonRenderPassType type) 
   return *render_pass;
 }
 
+gfx::Framebuffer& RootPerGpuData::getFramebufferForCommonRenderPass(
+    CommonRenderPassType type) const {
+  CHECK(type != CommonRenderPassType::kAllAttachments)
+      << "Use primary FBO for kAllAttachments";
+  CHECK(type != CommonRenderPassType::kAllAttachmentsClear)
+      << "Use primary FBO for kAllAttachmentsClear";
+  CHECK(type != CommonRenderPassType::kCount) << "Invalid type kCount";
+  auto* rtn =
+      ms_framebuffer_->getOrCreateFramebufferForRenderPass(getCommonRenderPass(type));
+  return *rtn;
+}
+
+void RootPerGpuData::prepareCommonFramebuffers(CommonRenderPassTypeBits type_bits) {
+  // Ensure common framebuffers are created for non-compatible render passes
+  if (any_bits_set(type_bits & CommonRenderPassTypeBits::kColorOnly)) {
+    ms_framebuffer_->getOrCreateFramebufferForRenderPass(
+        getCommonRenderPass(CommonRenderPassType::kColorOnly));
+  }
+  if (any_bits_set(type_bits & CommonRenderPassTypeBits::kDepthStencilThenAll)) {
+    ms_framebuffer_->getOrCreateFramebufferForRenderPass(
+        getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll));
+  }
+}
+
 QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(uint32_t width,
                                                                       uint32_t height) {
   CHECK(pbo_pool_uint_);

@@ -90,6 +90,9 @@ class QueryFramebuffer {
   gfx::Texture2d* getTexture2d(FboAttachment texture_type) const;
   gfx::AttachmentManager& getAttachmentManager() { return attachment_mgr_; }
 
+  gfx::Framebuffer* getOrCreateFramebufferForRenderPass(
+      const gfx::RenderPass& render_pass);
+
   // kColorAttachment, and kDepthStencilAttachment usage bits will be handled
   // automatically. Other bits like kTransferDest and kSampled should be passed in
   // extra_usage_bits if required
@@ -117,6 +120,10 @@ class QueryFramebuffer {
   gfx::resource_ptr<gfx::Framebuffer> fbo_;
   gfx::resource_ptr<gfx::RenderPass> render_pass_;
   gfx::AttachmentManager attachment_mgr_;
+
+  using FramebufferMap =
+      std::unordered_map<const gfx::RenderPass*, gfx::resource_ptr<gfx::Framebuffer>>;
+  FramebufferMap custom_framebuffer_map_;
 
   void init(uint32_t width, uint32_t height);
   void destroy();

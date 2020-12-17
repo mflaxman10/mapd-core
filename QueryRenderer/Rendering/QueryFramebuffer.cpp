@@ -170,6 +170,38 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
   initialized_ = true;
 }
 
+gfx::Framebuffer* QueryFramebuffer::getOrCreateFramebufferForRenderPass(
+    const gfx::RenderPass& render_pass) {
+  CHECK(initialized_);
+  gfx::Framebuffer* rtn{nullptr};
+  if (device_ctx_.getDriverType() == gfx::DriverType::kOpenGL) {
+    // OpenGL doesn't care about RenderPass compatibility, and binding gets
+    // confused, so just return the primary FBO for now
+    rtn = fbo_.get();
+  } else {  // is vulkan
+    auto itr = custom_framebuffer_map_.find(&render_pass);
+    if (itr == custom_framebuffer_map_.end()) {
+      auto& resource_mgr = device_ctx_.getResourceManager();
+      auto fb = resource_mgr.createFramebuffer("Custom QueryFramebuffer",
+                                               render_pass,
+                                               attachment_mgr_,
+                                               fbo_->getWidth(),
+                                               fbo_->getHeight(),
+                                               num_samples_);
+      auto [item, result] =
+          custom_framebuffer_map_.try_emplace(&render_pass, std::move(fb));
+      if (!result) {
+        resource_mgr.destroyFramebuffer(std::move(fb));
+        THROW_RUNTIME_EX("Failed to insert custom framebuffer in map");
+      }
+      itr = item;
+    }
+    rtn = itr->second.get();
+  }
+  CHECK(rtn);
+  return rtn;
+}
+
 void QueryFramebuffer::destroy() {
   ScopeGuard exit_destroy = [this]() {
     if (initialized_) {
@@ -185,9 +217,16 @@ void QueryFramebuffer::destroy() {
     resource_mgr.destroyRenderPass(std::move(render_pass_));
   }
 
-  // destroy FBO
+  // destroy primary FBO
   if (fbo_) {
     resource_mgr.destroyFramebuffer(std::move(fbo_));
+  }
+
+  // destroy custom RenderPass FBOs
+  for (auto& map_item : custom_framebuffer_map_) {
+    if (map_item.second) {
+      resource_mgr.destroyFramebuffer(std::move(map_item.second));
+    }
   }
 
   // destroy mandatory FBO textures
@@ -219,6 +258,13 @@ void QueryFramebuffer::resize(int32_t width, int32_t height) {
   } else {
     CHECK(fbo_);
     fbo_->resize(width, height);
+    // resize custom RenderPass FBOs
+    // This just updates the internal sizes since the textures
+    // will have already been sized
+    for (auto& map_item : custom_framebuffer_map_) {
+      CHECK(map_item.second);
+      map_item.second->resize(width, height);
+    }
   }
 }
 

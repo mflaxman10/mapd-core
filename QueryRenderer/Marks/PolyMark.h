@@ -65,6 +65,8 @@ class PolyMark : public BaseMark {
                                         const std::set<GpuId>& used_gpus,
                                         const std::set<GpuId>& unused_gpus) final;
 
+  CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const final;
+
   static void buildAttrMap(const GpuId& gpu_id,
                            const BaseRenderPropertyConstSet& vbo_props,
                            gfx::Material& active_material,

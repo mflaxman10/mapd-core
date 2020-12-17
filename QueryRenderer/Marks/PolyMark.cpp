@@ -16,6 +16,9 @@
 #include "QueryRenderer/Utils/ProfUtils.h"
 #include "Shared/scope.h"
 
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"
+#include "Shared/measure.h"
+
 namespace QueryRenderer {
 
 using ::gfx::ShaderBlockLayout;
@@ -739,6 +742,20 @@ void PolyMark::updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
   }
 }
 
+CommonRenderPassTypeBits PolyMark::getRequiredCommonRenderPassTypes() const {
+  return CommonRenderPassTypeBits::kAllAttachments |
+         CommonRenderPassTypeBits::kDepthStencilThenAll;
+}
+
+// Enable draw loop timing
+// - Enable timer code and printing of results to stdout
+// - Disable stencil pass
+// - Only flush CommandList once. This will be the normal mode once we ensure it's
+//   robust with lots of render groups
+// - in OpenGL, call glFinish before start and after draw, which should just time
+//   the draw work
+#define PROFILE_DRAW_LOOP 0
+
 bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                     const PerGpuData& mark_gpu_data,
                     gfx::Framebuffer& framebuffer) {
@@ -761,6 +778,14 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
   auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& cmd_list = root_gpu_data.getCommandList();
 
+#if PROFILE_DRAW_LOOP == 1
+  if (device_ctx.getDriverType() == gfx::DriverType::kOpenGL) {
+    gfx::GL::OpenGLContext::getGLFromDevice(device_ctx)->finish();
+  }
+
+  auto clock_begin = timer_start();
+#endif  // PROFILE_DRAW_LOOP
+
   if (!mark_gpu_data.fill_materials.empty()) {
     CHECK(!mark_gpu_data.fill_primitive_assemblies.empty());
     auto const gpu_id = device_ctx.getGpuId();
@@ -779,11 +804,10 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     mark_gpu_data.fill_materials[kCover]->setUniformAttribute(
         "totalNumPolys", std::max(1u, static_cast<uint32_t>(num_polys)));
 
-    auto& render_pass =
+    auto& ds_render_pass =
         root_gpu_data.getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll);
-
-    // TODO(scb): clear attachment in beginRenderPass
-    device_ctx.clearStencilAttachmentToZero();
+    auto& ds_framebuffer = root_gpu_data.getFramebufferForCommonRenderPass(
+        CommonRenderPassType::kDepthStencilThenAll);
 
     // do we have any render groups?
     if (rows_and_polys_per_render_group.size()) {
@@ -807,7 +831,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                                          static_cast<int32_t>(bounds_start));
         }
 
-        cmd_list.beginRenderPass(render_pass, framebuffer)
+        cmd_list.beginRenderPass(ds_render_pass, ds_framebuffer)
             .drawIndirect(*mark_gpu_data.pipelines[kStencil],
                           *vbo,
                           *indvbo_polys,
@@ -819,8 +843,10 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                           *indvbo_bounds,
                           num_bounds,
                           bounds_start)
-            .endRenderPass()
-            .flush();
+            .endRenderPass();
+#if PROFILE_DRAW_LOOP == 0
+        cmd_list.flush();
+#endif
 
         poly_fan_start += num_poly_fans;
         bounds_start += num_bounds;
@@ -830,7 +856,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
       // No render groups defined
       // Render all the polys and bounds in one pass this may result in overlap artifacts
       //
-      cmd_list.beginRenderPass(render_pass, framebuffer)
+      cmd_list.beginRenderPass(ds_render_pass, ds_framebuffer)
           .drawIndirect(*mark_gpu_data.pipelines[kStencil],
                         *vbo,
                         *indvbo_polys,
@@ -840,13 +866,19 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                         *vbo,
                         *indvbo_bounds,
                         indvbo_bounds->numItems())
-          .endRenderPass()
-          .flush();
+          .endRenderPass();
+#if PROFILE_DRAW_LOOP == 0
+      cmd_list.flush();
+#endif
     }
   }
 
-  // now draw outlines
+#if PROFILE_DRAW_LOOP == 1
+  cmd_list.flush();
+#endif
 
+  // now draw outlines
+#if PROFILE_DRAW_LOOP == 0
   if (!mark_gpu_data.stroke_materials.empty()) {
     // reset the ubo to null and re-grab if there are stroke-related props in it
     CHECK(!mark_gpu_data.stroke_primitive_assemblies.empty());
@@ -870,6 +902,17 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
         .endRenderPass()
         .flush();
   }
+#endif  // !PROFILE_DRAW_LOOP
+
+#if PROFILE_DRAW_LOOP == 1
+  if (device_ctx.getDriverType() == gfx::DriverType::kOpenGL) {
+    gfx::GL::OpenGLContext::getGLFromDevice(device_ctx)->finish();
+  }
+  auto const time_ms =
+      timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
+          clock_begin);
+  std::cout << "Poly time: " << time_ms << std::endl;
+#endif  // PROFILE_DRAW_LOOP
 
   return true;
 }

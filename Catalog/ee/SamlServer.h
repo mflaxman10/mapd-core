@@ -6,6 +6,7 @@
 #include <vector>
 #include <xercesc/util/Xerces_autoconf_config.hpp>
 #include "Catalog/AuthMetadata.h"
+#include "Shared/mapd_shared_mutex.h"
 
 namespace opensaml {
 
@@ -40,6 +41,7 @@ class SamlServer {
   std::unique_ptr<opensaml::saml2md::MetadataProvider> idp_metadata_;
   const opensaml::saml2md::EntityDescriptor* descriptor_ = nullptr;
   std::unique_ptr<opensaml::SecurityPolicy> policy_;
+  mutable mapd_shared_mutex policy_mutex_;
   std::vector<opensaml::SecurityPolicyRule*> rules_;
   const xmltooling::Credential* credential_ = nullptr;
   XMLCh* sp_url_ = nullptr;

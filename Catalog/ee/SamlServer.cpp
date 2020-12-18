@@ -227,9 +227,12 @@ bool SamlServer::authenticate_user(std::string& user_name,
       return false;
     }
 
-    policy_->reset();
-    policy_->setTime(time(nullptr));
-    policy_->evaluate(*assertion);
+    {
+      mapd_unique_lock<mapd_shared_mutex> policy_lock(policy_mutex_);
+      policy_->reset();
+      policy_->setTime(time(nullptr));
+      policy_->evaluate(*assertion);
+    }
 
     char* name = XMLString::transcode(assertion->getSubject()->getNameID()->getName());
     user_name = name;

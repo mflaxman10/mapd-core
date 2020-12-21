@@ -100,8 +100,8 @@ ParquetDataWrapper::ParquetDataWrapper(const int db_id, const ForeignTable* fore
     // Public user mappings are always associated with OMNISCI_ROOT_USER_ID
     // TODO: Enable use of user specific user mappings when user id/query state
     // is passed down to the data wrappers
-    auto user_mapping =
-        catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table->foreign_server->id);
+    auto user_mapping = catalog->getUserMappingUnlocked(
+        OMNISCI_ROOT_USER_ID, foreign_table->foreign_server->id);
     file_system_ =
         ParquetS3FileSystem::create(foreign_table->foreign_server, user_mapping);
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)

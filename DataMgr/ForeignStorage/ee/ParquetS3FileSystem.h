@@ -34,20 +34,6 @@ class ParquetS3FileSystem {
   static std::shared_ptr<arrow::fs::FileSystem> create(
       const ForeignServer* foreign_server,
       const UserMapping* user_mapping) {
-    static bool is_initialized = false;
-    if (!is_initialized) {
-      // Arrow requires its own S3 initialization (which does an AWS SDK initialization)
-      // before any S3 related call can be made. However, S3Archive also does an
-      // AWS SDK initialization. Both classes do not work if their own initialization
-      // is not done. When both initializations are done, AWS SDK does not correctly
-      // clean up before the second initialization. The following ensures that is done.
-      // TODO: Figure out a way to have a single AWS SDK initialization that works for
-      // both Arrow and S3Archive.
-      Aws::CleanupEnumOverflowContainer();
-      is_initialized = true;
-    }
-
-    arrow::fs::EnsureS3Initialized();
     auto s3_options = arrow::fs::S3Options::Anonymous();
     if (user_mapping) {
       const auto options = user_mapping->getUnencryptedOptions();

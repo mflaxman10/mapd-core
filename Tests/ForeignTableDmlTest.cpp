@@ -23,12 +23,12 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 
-#include "Archive/S3Archive.h"
 #include "DBHandlerTestHelpers.h"
 #include "DataMgr/ForeignStorage/ForeignStorageCache.h"
 #include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
 #include "ImportExport/DelimitedParserUtils.h"
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#include "DataMgr/OmniSciAwsSdk.h"
 #include "Shared/ee/Encryption.h"
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Geospatial/Types.h"
@@ -475,38 +475,22 @@ class S3SelectQueryTest : public RecoverCacheQueryTest,
                           public ::testing::WithParamInterface<std::string> {
  protected:
   static void SetUpTestSuite() {
+    omnisci_aws_sdk::init_sdk();
     PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
   }
 
-  void SetUp() override {
-    // TODO: Undo skipping when conflict between S3Archive and Arrow S3 file system is
-    // resolved
-    std::string data_wrapper_type = GetParam();
-    if (data_wrapper_type == "parquet") {
-      GTEST_SKIP();
-    }
+  static void TearDownTestSuite() { omnisci_aws_sdk::shutdown_sdk(); }
 
+  void SetUp() override {
     RecoverCacheQueryTest::SetUp();
-    dropServers();
     sql("DROP FOREIGN TABLE IF EXISTS test_foreign_table;");
+    dropServers();
     createServer("s3_public_server", "omnisci-fsi-test-public");
     createServer("s3_private_server", "omnisci-fsi-test");
     createServer("s3_invalid_server", "invalid-bucket");
-    // Currently a s3_archive is instantiated in MapDServer to initialize the S3 API
-    // This should be done in a cleaner way, but need to investigate how this impacts the
-    // Arrow API
-    static auto s3_survivor =
-        std::make_unique<S3Archive>("s3://omnisci/s3_survivor.txt", true);
   }
 
   void TearDown() override {
-    // TODO: Undo skipping when conflict between S3Archive and Arrow S3 file system is
-    // resolved
-    std::string data_wrapper_type = GetParam();
-    if (data_wrapper_type == "parquet") {
-      GTEST_SKIP();
-    }
-
     g_enable_s3_fsi = true;
     sql("DROP FOREIGN TABLE IF EXISTS test_foreign_table;");
     sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER s3_private_server;");

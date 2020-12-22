@@ -196,7 +196,7 @@ class DriverTest : public GTEST_BASE {
     for (auto& context : device_contexts) {
       EXPECT_FALSE(context->getResourceManager().hasResources())
           << "Failed to explicitly destroy all resources";
-      context = nullptr;
+      EXPECT_NO_THROW(context = nullptr);
     }
     device_contexts.clear();
     device_contexts.shrink_to_fit();
@@ -240,13 +240,8 @@ class DeviceContextTest : public DriverTest<GTEST_BASE, DRIVER_TYPE, SHADER_LIBR
   }
 
   void TearDown() override {
-    // Destroy device contexts first. Loop and destroy to allow breakpointing
-    // if desired instead of just calling clear() on the container
-    for (auto& context : this->device_contexts_) {
-      EXPECT_FALSE(context->getResourceManager().hasResources())
-          << "Failed to explicitly destroy all resources";
-      EXPECT_NO_THROW(context = nullptr);
-    }
+    // Destroy device contexts before tearing down the fixture
+    this->destroyDeviceContexts(this->device_contexts_);
 
     // Call base class to explicitly teardown the driver
     Base::TearDown();

@@ -22,6 +22,7 @@
 #include "GfxDriver/Resources/SinkedPtr.h"
 #include "Logger/Logger.h"
 #include "Shared/scope.h"
+#include "Tests/LogCaptureTestHelper.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/TestHelpers.h"
 
@@ -321,6 +322,16 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
 
     for (auto buffer_type : generic_buffer_types) {
       resource_ptr<BufferWrapper> buffer_wrapper;
+      resource_ptr<HostVisibleBufferWrapper> host_visible_buffer_wrapper;
+      ScopeGuard assert_cleanup = [&]() {
+        if (buffer_wrapper) {
+          resource_mgr.destroyBuffer(std::move(buffer_wrapper));
+        }
+        if (host_visible_buffer_wrapper) {
+          resource_mgr.destroyHostVisibleBuffer(std::move(host_visible_buffer_wrapper));
+        }
+      };
+
       // Test host-mapping
 
       // Tests the convert API
@@ -338,7 +349,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
       EXPECT_EQ(buffer_wrapper->getAccessType(), BufferAccessType::kHostVisible);
       EXPECT_EQ(buffer_wrapper->isMappable(), true);
 
-      resource_ptr<HostVisibleBufferWrapper> host_visible_buffer_wrapper;
       EXPECT_NO_THROW(
           host_visible_buffer_wrapper =
               resource_mgr.convertToHostVisibleBuffer(std::move(buffer_wrapper)));
@@ -355,10 +365,11 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
       buffer_wrapper = host_visible_buffer_wrapper->releaseSourceBuffer();
       EXPECT_NE(nullptr, buffer_wrapper);
 
-      resource_mgr.destroyBuffer(std::move(buffer_wrapper));
+      EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(buffer_wrapper)));
       ASSERT_EQ(nullptr, buffer_wrapper);
 
-      resource_mgr.destroyHostVisibleBuffer(std::move(host_visible_buffer_wrapper));
+      EXPECT_NO_THROW(
+          resource_mgr.destroyHostVisibleBuffer(std::move(host_visible_buffer_wrapper)));
       ASSERT_EQ(nullptr, host_visible_buffer_wrapper);
 
       // Now tests the direct create/destroy API
@@ -379,7 +390,8 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
       host_visible_buffer_wrapper->unmap();
       EXPECT_EQ(host_visible_buffer_wrapper->isMapped(), false);
 
-      resource_mgr.destroyHostVisibleBuffer(std::move(host_visible_buffer_wrapper));
+      EXPECT_NO_THROW(
+          resource_mgr.destroyHostVisibleBuffer(std::move(host_visible_buffer_wrapper)));
       ASSERT_EQ(nullptr, host_visible_buffer_wrapper);
     }
   }
@@ -413,7 +425,7 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
                                                      BufferAccessFreq::kStatic}));
       ASSERT_NE(nullptr, buffer_wrapper);
       EXPECT_EQ(buffer_wrapper->getTrackingData().origin, tracking_string);
-      resource_mgr.destroyBuffer(std::move(buffer_wrapper));
+      EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(buffer_wrapper)));
       EXPECT_EQ(nullptr, buffer_wrapper);
 
       // Test shared_resource_ptr
@@ -567,7 +579,7 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
 
     // Create AttachmentManager and Textures
     // attachment manager and textures
-    auto [attachment_mgr, textures] =
+    auto attachments =
         build_attachments(resource_mgr,
                           kWidth,
                           kHeight,
@@ -576,12 +588,25 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
 
     resource_ptr<RenderPass> render_pass;
     resource_ptr<Framebuffer> framebuffer;
+    ScopeGuard assert_cleanup = [&]() {
+      if (framebuffer) {
+        resource_mgr.destroyFramebuffer(std::move(framebuffer));
+      }
+      if (render_pass) {
+        resource_mgr.destroyRenderPass(std::move(render_pass));
+      }
+      for (auto& texture : attachments.textures) {
+        if (texture) {
+          resource_mgr.destroyTexture2d(std::move(texture));
+        }
+      }
+    };
 
     // Create a RenderPass
     // We'te going to prefill the attachments with a ramp, so don't clear them
     ASSERT_NO_THROW(render_pass =
                         resource_mgr.createRenderPass("FramebufferAttachmentClear test",
-                                                      attachment_mgr,
+                                                      attachments.attachment_mgr,
                                                       RenderPass::ClearBits::kNone,
                                                       ImageLayout::kShaderReadOnly,
                                                       ImageLayout::kTransferSrc,
@@ -589,7 +614,7 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
     ASSERT_NO_THROW(framebuffer =
                         resource_mgr.createFramebuffer("FramebufferAttachmentClear test",
                                                        *render_pass,
-                                                       attachment_mgr,
+                                                       attachments.attachment_mgr,
                                                        kWidth,
                                                        kHeight,
                                                        1));
@@ -600,7 +625,7 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
                                      pixelFormatDataSize(kColorFormat));
 
     // Fill attachment textures
-    for (auto& texture : textures) {
+    for (auto& texture : attachments.textures) {
       ASSERT_NO_THROW(
           texture->setPixels(kWidth, kHeight, kColorFormat, ramp_pixels.data()));
     }
@@ -616,18 +641,18 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
             .flush());
 
     // read the pixels back and ensure color0 is still ramp and color1 is black
-    ASSERT_NO_THROW(textures[0]->getPixels(
+    ASSERT_NO_THROW(attachments.textures[0]->getPixels(
         kWidth, kHeight, kColorFormat, read_pixels.data(), read_pixels.size()));
     EXPECT_TRUE(read_pixels == ramp_pixels);
 
-    ASSERT_NO_THROW(textures[1]->getPixels(
+    ASSERT_NO_THROW(attachments.textures[1]->getPixels(
         kWidth, kHeight, kColorFormat, read_pixels.data(), read_pixels.size()));
     EXPECT_TRUE(read_pixels == black_pixels);
 
     // destroy everything
     EXPECT_NO_THROW(resource_mgr.destroyFramebuffer(std::move(framebuffer)));
     EXPECT_NO_THROW(resource_mgr.destroyRenderPass(std::move(render_pass)));
-    for (auto& texture : textures) {
+    for (auto& texture : attachments.textures) {
       EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
     }
   }
@@ -761,7 +786,23 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
     AttachmentManager attachment_mgr;
+
     resource_ptr<Texture2d> texture;
+    resource_ptr<RenderPass> render_pass;
+    resource_ptr<Framebuffer> framebuffer;
+    ScopeGuard assert_cleanup = [&]() {
+      if (render_pass) {
+        resource_mgr.destroyRenderPass(std::move(render_pass));
+      }
+      if (framebuffer) {
+        resource_mgr.destroyFramebuffer(std::move(framebuffer));
+      }
+      if (texture) {
+        resource_mgr.destroyTexture2d(std::move(texture));
+      }
+    };
+
+    // Attachment texture
     ASSERT_NO_THROW(
         texture = resource_mgr.createTexture2d("Test Framebuffer Attachment",
                                                size_1,
@@ -773,7 +814,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
                                                    ImageUsageBits::kTransferDestBit));
     attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
-    resource_ptr<RenderPass> render_pass;
+    // RenderPass
     ASSERT_NO_THROW(render_pass =
                         resource_mgr.createRenderPass("Test RenderPass",
                                                       attachment_mgr,
@@ -781,8 +822,8 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
                                                       ImageLayout::kUndefined,
                                                       ImageLayout::kAttachment));
 
-    resource_ptr<Framebuffer> framebuffer;
-    EXPECT_NO_THROW(
+    // Framebuffer
+    ASSERT_NO_THROW(
         framebuffer = resource_mgr.createFramebuffer(
             "Test Framebuffer", *render_pass, attachment_mgr, size_1, size_1, 1));
     EXPECT_EQ(resource_mgr.getStats().num_framebuffers,
@@ -851,7 +892,7 @@ TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
     ASSERT_NE(shader_program, nullptr);
     EXPECT_EQ(gl_resource_mgr.getStats().num_shader_programs,
               initial_resource_stats.num_shader_programs + 1);
-    gl_resource_mgr.destroyShaderProgram(std::move(shader_program));
+    EXPECT_NO_THROW(gl_resource_mgr.destroyShaderProgram(std::move(shader_program)));
     EXPECT_EQ(shader_program, nullptr);
     EXPECT_EQ(gl_resource_mgr.getStats(), initial_resource_stats);
   }
@@ -866,14 +907,29 @@ TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
 using VulkanShaderTest =
     DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
 TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
-  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
-      {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SeparateMultiSample.frag"}});
+  ShaderCacheShPtrVector caches;
+  ASSERT_NO_THROW(
+      caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+          {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SeparateMultiSample.frag"}}));
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
   for (auto& device : this->device_contexts_) {
     EXPECT_TRUE(device->getLimits().areValid());
     auto& vk_resource_mgr =
         static_cast<VulkanResourceManager&>(device->getResourceManager());
     auto initial_resource_stats = vk_resource_mgr.getStats();
     resource_ptr<VulkanShaderModule> shader_module_vert, shader_module_frag;
+    ScopeGuard assert_cleanup = [&]() {
+      if (shader_module_vert) {
+        vk_resource_mgr.destroyShaderModule(std::move(shader_module_vert));
+      }
+      if (shader_module_frag) {
+        vk_resource_mgr.destroyShaderModule(std::move(shader_module_frag));
+      }
+    };
+
     EXPECT_NO_THROW(shader_module_vert = vk_resource_mgr.createShaderModule(
                         "Test Vert ShaderModule", caches[0]));
     EXPECT_NO_THROW(shader_module_frag = vk_resource_mgr.createShaderModule(
@@ -882,8 +938,9 @@ TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
     ASSERT_NE(shader_module_frag, nullptr);
     EXPECT_EQ(vk_resource_mgr.getStats().num_shader_modules,
               initial_resource_stats.num_shader_modules + 2);
-    vk_resource_mgr.destroyShaderModule(std::move(shader_module_vert));
-    vk_resource_mgr.destroyShaderModule(std::move(shader_module_frag));
+
+    EXPECT_NO_THROW(vk_resource_mgr.destroyShaderModule(std::move(shader_module_vert)));
+    EXPECT_NO_THROW(vk_resource_mgr.destroyShaderModule(std::move(shader_module_frag)));
     EXPECT_EQ(shader_module_vert, nullptr);
     EXPECT_EQ(shader_module_frag, nullptr);
     EXPECT_EQ(vk_resource_mgr.getStats(), initial_resource_stats);
@@ -968,7 +1025,7 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
 
     // create an empty texture (usage: sampled + transfer source + transfer dest)
     resource_ptr<Texture2d> texture;
-    EXPECT_NO_THROW(texture = vk_resource_mgr.createTexture2d(
+    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture2d(
                         "simple texture",
                         kFullWidth,
                         kFullHeight,
@@ -1191,38 +1248,66 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
   static constexpr uint32_t samples = 4;
   for (auto& device : this->device_contexts_) {
     auto& resource_mgr = device->getResourceManager();
+
+    resource_ptr<Texture2d> rgba_tex;
+    resource_ptr<Texture2d> id1a_tex;
+    resource_ptr<Texture2d> id1b_tex;
+    resource_ptr<Texture2d> id2_tex;
+    resource_ptr<Texture2d> depth_tex;
+    resource_ptr<RenderPass> render_pass;
+
+    ScopeGuard assert_cleanup = [&]() {
+      if (render_pass) {
+        resource_mgr.destroyRenderPass(std::move(render_pass));
+      }
+      if (rgba_tex) {
+        resource_mgr.destroyTexture2d(std::move(rgba_tex));
+      }
+      if (id1a_tex) {
+        resource_mgr.destroyTexture2d(std::move(id1a_tex));
+      }
+      if (id1b_tex) {
+        resource_mgr.destroyTexture2d(std::move(id1b_tex));
+      }
+      if (id2_tex) {
+        resource_mgr.destroyTexture2d(std::move(id2_tex));
+      }
+      if (depth_tex) {
+        resource_mgr.destroyTexture2d(std::move(depth_tex));
+      }
+    };
+
     // Create textures to use as attachments
-    auto rgba_tex = resource_mgr.createTexture2d("Test",
-                                                 tex_size,
-                                                 tex_size,
-                                                 PixelFormat::kRGBA8,
-                                                 samples,
-                                                 ImageUsageBits::kColorAttachmentBit);
-    auto id1a_tex = resource_mgr.createTexture2d("Test",
-                                                 tex_size,
-                                                 tex_size,
-                                                 PixelFormat::kR32UI,
-                                                 samples,
-                                                 ImageUsageBits::kColorAttachmentBit);
-    auto id1b_tex = resource_mgr.createTexture2d("Test",
-                                                 tex_size,
-                                                 tex_size,
-                                                 PixelFormat::kR32UI,
-                                                 samples,
-                                                 ImageUsageBits::kColorAttachmentBit);
-    auto id2_tex = resource_mgr.createTexture2d("Test",
-                                                tex_size,
-                                                tex_size,
-                                                PixelFormat::kR32I,
-                                                samples,
-                                                ImageUsageBits::kColorAttachmentBit);
-    auto depth_tex =
-        resource_mgr.createTexture2d("Test",
-                                     tex_size,
-                                     tex_size,
-                                     PixelFormat::kDepth,
-                                     samples,
-                                     ImageUsageBits::kDepthStencilAttachmentBit);
+    rgba_tex = resource_mgr.createTexture2d("Test",
+                                            tex_size,
+                                            tex_size,
+                                            PixelFormat::kRGBA8,
+                                            samples,
+                                            ImageUsageBits::kColorAttachmentBit);
+    id1a_tex = resource_mgr.createTexture2d("Test",
+                                            tex_size,
+                                            tex_size,
+                                            PixelFormat::kR32UI,
+                                            samples,
+                                            ImageUsageBits::kColorAttachmentBit);
+    id1b_tex = resource_mgr.createTexture2d("Test",
+                                            tex_size,
+                                            tex_size,
+                                            PixelFormat::kR32UI,
+                                            samples,
+                                            ImageUsageBits::kColorAttachmentBit);
+    id2_tex = resource_mgr.createTexture2d("Test",
+                                           tex_size,
+                                           tex_size,
+                                           PixelFormat::kR32I,
+                                           samples,
+                                           ImageUsageBits::kColorAttachmentBit);
+    depth_tex = resource_mgr.createTexture2d("Test",
+                                             tex_size,
+                                             tex_size,
+                                             PixelFormat::kDepth,
+                                             samples,
+                                             ImageUsageBits::kDepthStencilAttachmentBit);
 
     ASSERT_NE(rgba_tex, nullptr);
     ASSERT_NE(id1a_tex, nullptr);
@@ -1238,13 +1323,13 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
     attachment_mgr.setAttachment(Framebuffer::Attachment::kDepth, depth_tex.get());
 
     // Default RenderPass - 1 automatic subpass using all attachments
-    auto render_pass = resource_mgr.createRenderPass("Test",
-                                                     attachment_mgr,
-                                                     gfx::RenderPass::ClearBits::kAll,
-                                                     ImageLayout::kUndefined,
-                                                     ImageLayout::kAttachment);
+    render_pass = resource_mgr.createRenderPass("Test",
+                                                attachment_mgr,
+                                                gfx::RenderPass::ClearBits::kAll,
+                                                ImageLayout::kUndefined,
+                                                ImageLayout::kAttachment);
     ASSERT_NE(render_pass, nullptr);
-    resource_mgr.destroyRenderPass(std::move(render_pass));
+    EXPECT_NO_THROW(resource_mgr.destroyRenderPass(std::move(render_pass)));
     ASSERT_EQ(render_pass, nullptr);
 
     // 2 subpasses. Use first subpass attachments as inputs to second subpass
@@ -1263,15 +1348,15 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
                                                 ImageLayout::kAttachment,
                                                 subpasses);
     ASSERT_NE(render_pass, nullptr);
-    resource_mgr.destroyRenderPass(std::move(render_pass));
+    EXPECT_NO_THROW(resource_mgr.destroyRenderPass(std::move(render_pass)));
     ASSERT_EQ(render_pass, nullptr);
 
     // Destroy textures
-    resource_mgr.destroyTexture2d(std::move(rgba_tex));
-    resource_mgr.destroyTexture2d(std::move(id1a_tex));
-    resource_mgr.destroyTexture2d(std::move(id1b_tex));
-    resource_mgr.destroyTexture2d(std::move(id2_tex));
-    resource_mgr.destroyTexture2d(std::move(depth_tex));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(rgba_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(id1a_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(id1b_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(id2_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(depth_tex)));
   }
 }
 
@@ -1318,7 +1403,7 @@ class SinkedPtrTestSink {
   }
 };
 
-TEST(SinkedPtrTests, SinkedPtrDeathTest) {
+TEST(SinkedPtrTests, SinkedPtrTest) {
   SinkedPtrTestSink sink;
   // first test unlock and delete
   {
@@ -1330,12 +1415,59 @@ TEST(SinkedPtrTests, SinkedPtrDeathTest) {
     sink.releaseSharedObject(std::move(ptr));
   }
 
-  // Now test leak case and verify error message matches expectation
-  EXPECT_DEATH({ auto ptr = sink.createObject(); },
-               "int must be destroyed using GfxDriverTests::SinkedPtrTestSink sink");
+  LogCapture log_capture;
+  static constexpr std::string_view compare_str(
+      "int must be destroyed using GfxDriverTests::SinkedPtrTestSink sink");
 
-  EXPECT_DEATH({ auto ptr = sink.createSharedObject(); },
-               "int must be destroyed using GfxDriverTests::SinkedPtrTestSink sink");
+  // Test sinked_ptr leak trap and verify correct error message
+  { auto ptr = sink.createObject(); }
+  EXPECT_TRUE(log_capture.contains(compare_str));
+
+  // Test shared_sink_ptr leak trap and verify correct error message
+  { auto ptr = sink.createSharedObject(); }
+  EXPECT_TRUE(log_capture.contains(compare_str));
+}
+
+TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
+  constexpr uint64_t buffer_size = 1024;
+  auto* device = this->device_contexts_[0].get();
+  DeviceContext::ContextGuard ctx_guard(device);
+
+  LogCapture log_capture;
+  static constexpr std::string_view compare_str(
+      "gfx::BufferWrapper must be destroyed using gfx::ResourceManager sink");
+
+  {
+    // Trying to delete a resource_ptr directly, must use ResourceManager sink
+    auto buffer =
+        device->getResourceManager().createBuffer("ResourcePtrLeakDeathTest",
+                                                  {BufferType::kVertexBuffer,
+                                                   buffer_size,
+                                                   BufferUsageBits::kNone,
+                                                   BufferAccessType::kDeviceLocal,
+                                                   BufferAccessFreq::kDynamic});
+    buffer = nullptr;
+    EXPECT_TRUE(log_capture.contains(compare_str));
+  }
+
+  // Leaking shared_resource_ptr
+  {
+    auto buffer =
+        device->getResourceManager().createBuffer("ResourcePtrLeakDeathTest",
+                                                  {BufferType::kVertexBuffer,
+                                                   buffer_size,
+                                                   BufferUsageBits::kNone,
+                                                   BufferAccessType::kDeviceLocal,
+                                                   BufferAccessFreq::kDynamic});
+    auto shared_1 = make_shared_resource_ptr(std::move(buffer));
+    auto shared_2 = shared_1;
+    shared_1 = nullptr;
+    // use_count is still 1
+  }
+  EXPECT_TRUE(log_capture.contains(compare_str));
+
+  // explicitly cleanup leaked resource so the test fixture doesn't fail the test
+  device->getResourceManager().cleanupResources();
 }
 
 #if ENABLE_OPENGL_TESTS
@@ -1351,52 +1483,10 @@ TEST_F(OpenGLContextDeathTest, CheckActiveGLContextDeathTest) {
   // Just grab context(0) in case of multi-gpu
   auto* glcontext = dynamic_cast<OpenGLContext*>(this->device_contexts_[0].get());
   ASSERT_NE(glcontext, nullptr);
-  // Attempting to activate a Pipeline Descriptor (make GL calls) with no active context
-  auto pipeline_descriptor = std::make_unique<gfx::PipelineDescriptor>();
-  auto pipeline = glcontext->getResourceManager().createPipeline(
-      "GL Pipeline Persistence", pipeline_descriptor.get(), nullptr);
-  ScopeGuard destroy_pipeline = [&] {
-    glcontext->getResourceManager().destroyPipeline(std::move(pipeline));
-  };
-  EXPECT_DEATH(glcontext->bindPipeline(*pipeline), "");
+  EXPECT_DEATH(glcontext->flush(), "");
 }
 #endif
 
-TEST_F(OpenGLContextDeathTest, ResourcePtrLeakDeathTest) {
-  constexpr uint64_t buffer_size = 1024;
-  auto* device = this->device_contexts_[0].get();
-  DeviceContext::ContextGuard ctx_guard(device);
-  // Trying to delete a resource_ptr directly, must use ResourceManager sink
-  EXPECT_DEATH(
-      {
-        auto buffer =
-            device->getResourceManager().createBuffer("ResourcePtrLeakDeathTest",
-                                                      {BufferType::kVertexBuffer,
-                                                       buffer_size,
-                                                       BufferUsageBits::kNone,
-                                                       BufferAccessType::kDeviceLocal,
-                                                       BufferAccessFreq::kDynamic});
-        buffer = nullptr;
-      },
-      "gfx::BufferWrapper must be destroyed using gfx::ResourceManager sink");
-
-  // Leaking shared_resource_ptr
-  EXPECT_DEATH(
-      {
-        auto buffer =
-            device->getResourceManager().createBuffer("ResourcePtrLeakDeathTest",
-                                                      {BufferType::kVertexBuffer,
-                                                       buffer_size,
-                                                       BufferUsageBits::kNone,
-                                                       BufferAccessType::kDeviceLocal,
-                                                       BufferAccessFreq::kDynamic});
-        auto shared_1 = make_shared_resource_ptr(std::move(buffer));
-        auto shared_2 = shared_1;
-        shared_1 = nullptr;
-        // use_count is still 1
-      },
-      "gfx::BufferWrapper must be destroyed using gfx::ResourceManager sink");
-}
 #endif
 
 }  // namespace GfxDriverTests

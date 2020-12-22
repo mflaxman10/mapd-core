@@ -39,8 +39,9 @@ struct SinkedDeleter {
                   "SinkedDeleter must be default constructible");
 
 #ifndef __CUDACC__
-    CHECK(allow_delete_) << " sinked_ptr leak! " << type_name<T>()
-                         << " must be destroyed using " << type_name<SINK>() << " sink";
+    LOG_IF(ERROR, allow_delete_ == false)
+        << " sinked_ptr leak! " << type_name<T>() << " must be destroyed using "
+        << type_name<SINK>() << " sink";
 #else
     CHECK(allow_delete_);
 #endif

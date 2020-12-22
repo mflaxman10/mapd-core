@@ -227,6 +227,10 @@ const ResourceManager::Stats ResourceManager::getStats() const {
   return stats;
 }
 
+bool ResourceManager::hasResources() const {
+  return (resources_.size() - free_rsrc_ids_.size()) > 0U;
+}
+
 Resource* ResourceManager::addResource(ResourceUqPtr&& resource,
                                        std::string_view resource_tracking_string) {
 #if DEBUG_LOG_RESOURCE_ADD_REMOVE

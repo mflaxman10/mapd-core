@@ -27,6 +27,8 @@ class ResourceManager {
 
   ResourceManager() = delete;
 
+  void cleanupResources();
+
   const DeviceContext& getDeviceContext() const { return device_ctx_; }
   const ShaderManager& getShaderManager() const { return shader_mgr_; }
 
@@ -204,6 +206,7 @@ class ResourceManager {
     }
   };
 
+  virtual bool hasResources() const;
   virtual const Stats getStats() const;
 
  protected:
@@ -211,8 +214,6 @@ class ResourceManager {
                         std::string_view resource_tracking_string);
 
   void removeResource(Resource* resource, ResourceType resourceType);
-
-  void cleanupResources();
 
   const DeviceContext& device_ctx_;
   const ShaderManager& shader_mgr_;

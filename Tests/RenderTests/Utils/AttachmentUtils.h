@@ -3,8 +3,10 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 
 using RenderTargetDesc = std::pair<gfx::PixelFormat, gfx::Framebuffer::Attachment>;
-using RenderTargetReturn =
-    std::pair<gfx::AttachmentManager, std::vector<gfx::resource_ptr<gfx::Texture2d>>>;
+struct RenderTargetReturn {
+  gfx::AttachmentManager attachment_mgr;
+  std::vector<gfx::resource_ptr<gfx::Texture2d>> textures;
+};
 
 /**
  * Utility to build an attachment manager with associated textures.

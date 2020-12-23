@@ -515,6 +515,8 @@ TEST_F(RenderTest, DepthTest) {
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
       *framebuffer, Framebuffer::Attachment::kColor0, "depth_test"));
+  EXPECT_TRUE(this->golden_image_->compare(
+      *framebuffer, Framebuffer::Attachment::kDepth, "depth_test_depth"));
 
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));
@@ -570,13 +572,6 @@ TEST_F(RenderTest, SubpassTest) {
   //
   // Renderpasses
   //
-  auto render_pass_initial =
-      resource_mgr.createRenderPass("SubpassTest initial RenderPass",
-                                    attachment_mgr,
-                                    gfx::RenderPass::ClearBits::kAll,
-                                    ImageLayout::kUndefined,
-                                    ImageLayout::kAttachment);
-
   auto render_pass_1pass = resource_mgr.createRenderPass(
       "SubpassTest 1-pass RenderPass", attachment_mgr, gfx::RenderPass::ClearBits::kNone);
   ASSERT_NE(render_pass_1pass, nullptr);
@@ -595,7 +590,6 @@ TEST_F(RenderTest, SubpassTest) {
   // Framebuffers
   // Framebuffer / RenderPass compatibility has a subpass count dependency
   //
-
   auto framebuffer_1pass =
       resource_mgr.createFramebuffer("SubpassTest 1-pass Framebuffer",
                                      *render_pass_1pass,
@@ -718,12 +712,15 @@ TEST_F(RenderTest, SubpassTest) {
   device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
 
-  // Test transition image layouts to kAttachment without using a RenderPass
-  // BUG: This doesn't work since it only does color attachments
-  // [selfmade box] <-- insert scb
-  // cmd_list.transitionFramebufferLayout(*framebuffer_1pass, ImageLayout::kAttachment);
-
-  cmd_list.beginRenderPass(*render_pass_initial, *framebuffer_1pass).endRenderPass();
+  // Test transition image layouts to kAttachment without using a RenderPass. Doing
+  // this in the first RenderPass is most efficient, this just provides additional
+  // API test coverage
+  // BUG: The flush is required, otherwise validation fails complaining that all the
+  // images are still in undefined layout when the first renderpass begins
+  cmd_list.transitionFramebufferLayout(*framebuffer_1pass, ImageLayout::kAttachment)
+      .clearPixels(*textures[0])
+      .clearPixels(*textures[1])
+      .flush();
 
   //
   // Fill the sphere_positions uniform array
@@ -786,8 +783,11 @@ TEST_F(RenderTest, SubpassTest) {
   material->setUniformAttribute("scale", 0.35f);
   draw_render_pass(RenderPassFlags::kOnePass);
 
-  this->golden_image_->compare(
-      *framebuffer_1pass, Framebuffer::Attachment::kColor0, "subpass_test");
+  EXPECT_TRUE(this->golden_image_->compare(
+      *framebuffer_1pass, Framebuffer::Attachment::kColor0, "subpass_test"));
+
+  EXPECT_TRUE(this->golden_image_->compare(
+      *framebuffer_1pass, Framebuffer::Attachment::kDepthStencil, "subpass_test_depth"));
 
   //
   // destroy resources
@@ -803,7 +803,6 @@ TEST_F(RenderTest, SubpassTest) {
   for (auto& texture : textures) {
     resource_mgr.destroyTexture2d(std::move(texture));
   }
-  resource_mgr.destroyRenderPass(std::move(render_pass_initial));
   resource_mgr.destroyRenderPass(std::move(render_pass_2passes));
   resource_mgr.destroyRenderPass(std::move(render_pass_1pass));
   // end_renderdoc_vulkan_capture();

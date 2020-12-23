@@ -381,8 +381,6 @@ void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
                          1,
                          &subresource_range);
   } else {
-    CHECK(false) << "ImageLayoutManager does not track depth/stencil layouts!";
-    // TODO(scb) Fix ability to clear depth/stencil textures!
     static constexpr VkClearDepthStencilValue zero{};
     vkCmdClearDepthStencilImage(vk_cmd_buffer,
                                 vk_image,

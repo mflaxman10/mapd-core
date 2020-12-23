@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -10,13 +11,16 @@
 #include "GfxDriver/Resources/Enums.h"
 
 namespace gfx {
+
 class ImageLayoutManager : boost::noncopyable {
  public:
+  using ImageAndFormat = std::pair<VkImage, PixelFormat>;
+
   ImageLayoutManager() = default;
   ~ImageLayoutManager();
 
   void addOrSetLayout(const VkImage image, const ImageLayout layout);
-  const ImageLayout getCurrentLayout(const VkImage image) const;
+  const ImageLayout getCurrentLayout(const VkImage image);
 
   void transitionToLayout(const VkImage image,
                           const ImageLayout layout,
@@ -25,17 +29,20 @@ class ImageLayoutManager : boost::noncopyable {
                           const VkPipelineStageFlags out_stage_mask,
                           const VkImageSubresourceRange& subresource_range);
 
-  void transitionToLayout(const std::vector<VkImage>& images,
+  void transitionToLayout(const std::vector<VkImage>& color_images,
+                          const std::optional<ImageAndFormat> depth_image_and_format,
                           const ImageLayout layout,
                           VulkanCommandBuffer& cmd_buffer,
                           const VkPipelineStageFlags in_stage_mask,
-                          const VkPipelineStageFlags out_stage_mask,
-                          const VkImageSubresourceRange& subresource_range);
+                          const VkPipelineStageFlags out_stage_mask);
 
   void remove(const VkImage image);
 
  private:
-  std::unordered_map<VkImage, ImageLayout> layout_map_;
+  using map_type = std::unordered_map<VkImage, ImageLayout>;
+
+  map_type layout_map_;
+  map_type::iterator findMapEntry(const VkImage image);
 };
 
 }  // namespace gfx

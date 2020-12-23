@@ -18,6 +18,78 @@ using namespace gfx;
 namespace filesystem = boost::filesystem;
 
 //
+// remap_pixel_buffer_to_rgba
+//
+// TODO: need hardware format for depth
+void remap_byte_buffer_to_rgba(const PixelFormat pixel_format,
+                               std::vector<uint8_t>& pixels,
+                               DriverType driver_type) {
+  // For d24_s8, Vulkan packs depth into low bits, GL into high bits
+  auto unpack_d24_s8_vk = [](uint8_t* byte_ptr) -> float {
+    uint32_t ival = *reinterpret_cast<uint32_t*>(byte_ptr);
+    float depth = static_cast<float>(ival & 0x00FFFFFF);
+    depth /= 16777216.f;  // 2^24 to normalize
+    return depth;
+  };
+
+  auto unpack_d24_s8_gl = [](uint8_t* byte_ptr) -> float {
+    uint32_t ival = *reinterpret_cast<uint32_t*>(byte_ptr);
+    float depth = static_cast<float>(ival >> 8);
+    depth /= 16777216.f;  // 2^24 to normalize
+    return depth;
+  };
+
+  auto unpack_d32 = [](uint8_t* byte_ptr) -> float {
+    return *reinterpret_cast<float*>(byte_ptr);
+  };
+
+  std::function<float(uint8_t*)> remap_func;
+  const auto stride = 4;
+  switch (pixel_format) {
+    case PixelFormat::kDepth:
+    case PixelFormat::kDepthStencil:
+      remap_func =
+          driver_type == DriverType::kOpenGL ? unpack_d24_s8_gl : unpack_d24_s8_vk;
+      break;
+    case PixelFormat::kDepthHighP:
+    case PixelFormat::kDepthStencilHighP:
+      remap_func = unpack_d32;
+      break;
+    default:
+      CHECK(false) << "PixelFormat not supported by remap_byte_buffer_to_rgba";
+  }
+
+  // Get min / max values
+  uint8_t* pixel_data = pixels.data();
+  auto const pixel_data_size = pixels.size();
+  float min = 1.0f;
+  float max = 0.0f;
+  uint8_t* ptr = pixel_data;
+  uint8_t* read_end = pixel_data + pixel_data_size;
+  for (; ptr < read_end; ptr += stride) {
+    float val = fabs(remap_func(ptr));
+    min = val > 0.0f ? std::min(val, min) : min;
+    max = std::max(val, max);
+  }
+
+  // remap values 0..255
+  float scale = max > 0.0f ? 1.0f / (max - min) : 0.0f;
+  float offset = min;
+  for (ptr = pixel_data; ptr < read_end; ptr += stride) {
+    float val = remap_func(ptr);
+    val = (val > 0.0f) ? (val - offset) * scale : 0.0f;
+    uint8_t uval = static_cast<uint8_t>(val * 255.0f);
+    ptr[0] = uval;
+    ptr[1] = uval;
+    ptr[2] = uval;
+    ptr[3] = 255;
+  }
+#if 0
+  std::cout << "min: " << min << " max: " << max << std::endl;
+#endif
+}
+
+//
 // get_pixels_from_framebuffer
 //
 GetPixelsResult get_pixels_from_framebuffer(Framebuffer& framebuffer,
@@ -28,8 +100,15 @@ GetPixelsResult get_pixels_from_framebuffer(Framebuffer& framebuffer,
   CHECK(texture);
   auto pixel_format = texture->getPixelFormat();
   auto data_size = pixelFormatDataSize(pixel_format);
+
   std::vector<uint8_t> pixels(width * height * data_size, 0);
-  framebuffer.readPixels(attachment, 0, 0, width, height, pixel_format, pixels.data());
+  texture->getPixels(width, height, pixel_format, pixels.data(), pixels.size());
+
+  // remap format to 32-bit RGBA
+  if (!is_color_pixel_format(pixel_format)) {
+    remap_byte_buffer_to_rgba(
+        pixel_format, pixels, framebuffer.getDeviceContext().getDriverType());
+  }
   return {width, height, pixel_format, pixels};
 }
 

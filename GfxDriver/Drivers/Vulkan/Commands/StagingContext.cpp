@@ -66,8 +66,6 @@ void StagingContext::getPixels(const VulkanTexture2d& texture,
   auto texture_width = texture.getWidth();
   auto texture_height = texture.getHeight();
   auto texture_pixel_format = texture.getPixelFormat();
-  CHECK(is_color_pixel_format(texture_pixel_format))
-      << "getPixels does not support non-color formats";
 
   // pixel format must match
   CHECK_EQ(pixel_format, texture_pixel_format);
@@ -106,7 +104,7 @@ void StagingContext::getPixels(const VulkanTexture2dArray& texture_array,
   auto texture_depth = texture_array.getDepth();
   auto texture_pixel_format = texture_array.getPixelFormat();
   CHECK(is_color_pixel_format(texture_pixel_format))
-      << "getPixels does not support non-color formats";
+      << "getPixels does not support non-color formats from texture arrays";
 
   // pixel format must match
   CHECK_EQ(pixel_format, texture_pixel_format);
@@ -159,8 +157,8 @@ void StagingContext::getPixels(VkImage src_image,
   auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 
   // transition source image to Transfer Source
-  VkImageSubresourceRange subresource_range{
-      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+  auto image_aspect = pixel_format_to_vk_image_aspect_flags(pixel_format);
+  VkImageSubresourceRange subresource_range{image_aspect, 0, 1, 0, layer_count};
   image_layout_mgr.transitionToLayout(src_image,
                                       ImageLayout::kTransferSrc,
                                       *cmd_buffer,
@@ -170,7 +168,9 @@ void StagingContext::getPixels(VkImage src_image,
 
   // the region to copy
   VkBufferImageCopy copy_region{};
-  copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  // If the image is depth+stencil, we can only copy one aspect at a time. Currently only
+  // depth is supported so mask off the stencil bit
+  copy_region.imageSubresource.aspectMask = image_aspect & (~VK_IMAGE_ASPECT_STENCIL_BIT);
   copy_region.imageSubresource.layerCount = layer_count;
   copy_region.imageExtent.width = width;
   copy_region.imageExtent.height = height;
@@ -222,7 +222,7 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,
   static constexpr uint32_t layer_count = 1;
 
   VkImageSubresourceRange subresource_range{
-      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+      pixel_format_to_vk_image_aspect_flags(pixel_format), 0, 1, 0, layer_count};
 
   auto* cmd_buffer = beginCommandRecording(SubmitQueue::kGraphics);
 
@@ -296,7 +296,11 @@ void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture2d& textur
   static constexpr uint32_t layer_count = 1;
 
   VkImageSubresourceRange subresource_range{
-      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+      pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat()),
+      0,
+      1,
+      0,
+      layer_count};
 
   auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 

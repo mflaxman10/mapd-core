@@ -1,7 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 
-#include <optional>
-
+#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/RenderError.h"
 #include "Logger/Logger.h"
 
@@ -16,15 +15,21 @@ void ImageLayoutManager::addOrSetLayout(const VkImage image, const ImageLayout l
   layout_map_[image] = layout;
 }
 
-const ImageLayout ImageLayoutManager::getCurrentLayout(const VkImage image) const {
+ImageLayoutManager::map_type::iterator ImageLayoutManager::findMapEntry(
+    const VkImage image) {
   auto itr = layout_map_.find(image);
   CHECK(itr != layout_map_.end()) << "Failed to find VkImage in ImageLayout map";
-  return itr->second;
+  return itr;
+}
+
+const ImageLayout ImageLayoutManager::getCurrentLayout(const VkImage image) {
+  return findMapEntry(image)->second;
 }
 
 namespace {
 static std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
-    const ImageLayout texture_image_layout) {
+    const ImageLayout texture_image_layout,
+    const bool is_color_format) {
   VkAccessFlags access_mask{0};
   VkImageLayout image_layout{VK_IMAGE_LAYOUT_UNDEFINED};
   switch (texture_image_layout) {
@@ -33,9 +38,15 @@ static std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
       image_layout = VK_IMAGE_LAYOUT_UNDEFINED;
       break;
     case ImageLayout::kAttachment:
-      access_mask =
-          VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
-      image_layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+      if (is_color_format) {
+        access_mask =
+            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+        image_layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+      } else {
+        access_mask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                      VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        image_layout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+      }
       break;
     case ImageLayout::kShaderReadOnly:
       access_mask = VK_ACCESS_SHADER_READ_BIT;
@@ -69,11 +80,14 @@ void ImageLayoutManager::transitionToLayout(
     const VkPipelineStageFlags in_stage_mask,
     const VkPipelineStageFlags out_stage_mask,
     const VkImageSubresourceRange& subresource_range) {
-  auto itr = layout_map_.find(image);
-  CHECK(itr != layout_map_.end()) << "Failed to find VkImage in ImageLayout map";
+  auto itr = findMapEntry(image);
+  bool is_color_format = subresource_range.aspectMask & VK_IMAGE_ASPECT_COLOR_BIT;
+
   if (itr->second != new_layout) {
-    auto [in_access_mask, in_vk_layout] = access_mask_and_image_layout(itr->second);
-    auto [out_access_mask, out_vk_layout] = access_mask_and_image_layout(new_layout);
+    auto [in_access_mask, in_vk_layout] =
+        access_mask_and_image_layout(itr->second, is_color_format);
+    auto [out_access_mask, out_vk_layout] =
+        access_mask_and_image_layout(new_layout, is_color_format);
 
     VkImageMemoryBarrier barrier = {};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -100,46 +114,81 @@ void ImageLayoutManager::transitionToLayout(
 }
 
 void ImageLayoutManager::transitionToLayout(
-    const std::vector<VkImage>& images,
+    const std::vector<VkImage>& color_images,
+    const std::optional<ImageAndFormat> depth_image_and_format,
     const ImageLayout new_layout,
     VulkanCommandBuffer& cmd_buffer,
     const VkPipelineStageFlags in_stage_mask,
-    const VkPipelineStageFlags out_stage_mask,
-    const VkImageSubresourceRange& subresource_range) {
-  CHECK(!images.empty());
-
+    const VkPipelineStageFlags out_stage_mask) {
   // Get the current layout and ensure all images are in the same layout
-  std::optional<ImageLayout> prev_layout;
-  for (auto const& image : images) {
-    auto itr = layout_map_.find(image);
-    RUNTIME_EX_ASSERT(itr != layout_map_.end(),
-                      "Failed to find VkImage in ImageLayout map");
-    if (prev_layout) {
-      CHECK(prev_layout == itr->second)
-          << "ImageLayouts out of sync in batch transitionToLayout operation";
-    } else {
-      prev_layout = itr->second;
+  std::vector<map_type::iterator> color_iterators;
+
+  // Find map entries for all the color images
+  for (auto const& image : color_images) {
+    auto itr = findMapEntry(image);
+    if (itr->second != new_layout) {
+      color_iterators.push_back(itr);
     }
-    itr->second = new_layout;
   }
 
-  if (prev_layout != new_layout) {
-    auto [in_access_mask, in_vk_layout] = access_mask_and_image_layout(*prev_layout);
-    auto [out_access_mask, out_vk_layout] = access_mask_and_image_layout(new_layout);
+  // Create VkImageMemoryBarriers for all the color images we need to transition
+  VkImageSubresourceRange subresource_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+  std::vector<VkImageMemoryBarrier> barriers;
 
-    std::vector<VkImageMemoryBarrier> barriers;
-    for (auto const& image : images) {
+  if (!color_iterators.empty()) {
+    auto [out_access_mask, out_vk_layout] =
+        access_mask_and_image_layout(new_layout, true);
+
+    for (auto const& map_iterator : color_iterators) {
+      auto [in_access_mask, in_vk_layout] =
+          access_mask_and_image_layout(map_iterator->second, true);
+
       VkImageMemoryBarrier barrier = {};
       barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
       barrier.srcAccessMask = in_access_mask;
       barrier.dstAccessMask = out_access_mask;
       barrier.oldLayout = in_vk_layout;
       barrier.newLayout = out_vk_layout;
-      barrier.image = image;
+      barrier.image = map_iterator->first;
       barrier.subresourceRange = subresource_range;
       barriers.push_back(barrier);
     }
+  }
 
+  // Check if we have a depth image to transition to kAttachment
+  if (depth_image_and_format && (new_layout == ImageLayout::kAttachment)) {
+    auto const& [depth_vk_image, depth_format] = *depth_image_and_format;
+    auto itr = findMapEntry(depth_vk_image);
+    if (itr->second != ImageLayout::kAttachment) {
+      auto [in_access_mask, in_vk_layout] =
+          access_mask_and_image_layout(itr->second, false);
+      auto [out_access_mask, out_vk_layout] =
+          access_mask_and_image_layout(new_layout, false);
+
+      // aspect may be depth or depth + stencil
+      subresource_range.aspectMask = pixel_format_to_vk_image_aspect_flags(depth_format);
+
+      VkImageMemoryBarrier barrier = {};
+      barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+      barrier.srcAccessMask = in_access_mask;
+      barrier.dstAccessMask = out_access_mask;
+      barrier.oldLayout = in_vk_layout;
+      barrier.newLayout = out_vk_layout;
+      barrier.image = depth_vk_image;
+      barrier.subresourceRange = subresource_range;
+      barriers.push_back(barrier);
+
+      // It's now safe to update our layouts since no further trappable errors
+      // or exceptions can occur, so update the map
+      itr->second = new_layout;
+    }
+  }
+
+  for (auto const& map_iterator : color_iterators) {
+    map_iterator->second = new_layout;
+  }
+
+  if (!barriers.empty()) {
     vkCmdPipelineBarrier(cmd_buffer.getHandle(),
                          in_stage_mask,
                          out_stage_mask,

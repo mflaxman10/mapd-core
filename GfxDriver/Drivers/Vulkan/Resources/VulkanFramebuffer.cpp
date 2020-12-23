@@ -19,7 +19,8 @@ VulkanFramebuffer::VulkanFramebuffer(const VulkanDeviceContext& device_ctx,
     : Framebuffer{device_ctx, render_pass, attachment_mgr, width, height, num_samples}
     , vk_device_{*const_cast<VulkanDeviceContext*>(&device_ctx)}
     , render_pass_{render_pass}
-    , vk_framebuffer_{VK_NULL_HANDLE} {
+    , vk_framebuffer_{VK_NULL_HANDLE}
+    , depth_image_and_format_{std::nullopt} {
   initResource();
 }
 
@@ -32,14 +33,16 @@ void VulkanFramebuffer::initResource() {
   std::vector<VkImageView> image_views;
   auto const& all_attachments = attachment_mgr_.getAllAttachments();
   image_views.reserve(all_attachments.size());
-  color_images_.clear();
+  vk_color_images_.clear();
   for (auto const& attachment : all_attachments) {
     auto* vk_texture = static_cast<const VulkanTexture2d*>(
         attachment_mgr_.getAttachmentTexture(attachment));
     image_views.push_back(vk_texture->getImageView());
     // Stash VkImage handles for batch transitions
     if (AttachmentManager::isColorAttachment(attachment)) {
-      color_images_.push_back(vk_texture->getImage());
+      vk_color_images_.push_back(vk_texture->getImage());
+    } else {
+      depth_image_and_format_ = {vk_texture->getImage(), vk_texture->getPixelFormat()};
     }
   }
 
@@ -59,7 +62,8 @@ void VulkanFramebuffer::initResource() {
 }
 
 void VulkanFramebuffer::destroyResource() {
-  color_images_.clear();
+  vk_color_images_.clear();
+  depth_image_and_format_ = std::nullopt;
   if (vk_framebuffer_ != VK_NULL_HANDLE) {
     vkDestroyFramebuffer(vk_device_.getHandle(), vk_framebuffer_, nullptr);
     vk_framebuffer_ = VK_NULL_HANDLE;
@@ -90,18 +94,42 @@ void VulkanFramebuffer::makeEmpty() {
 
 void VulkanFramebuffer::transitionToImageLayout(VulkanCommandBuffer& cmd_buffer,
                                                 const ImageLayout layout) {
-  static constexpr uint32_t layer_count = 1;
-  static constexpr VkImageSubresourceRange subresource_range{
-      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, layer_count};
+  // Get src and dst pipeline stage flags
+  // There are only two cases we are currently concerned about for full Framebuffer
+  // transitions:
+  // 1/ moving from some previous step to Attachment layout for rendering
+  // 2/ moving from Attachment layout to ShaderReadOnly (for SeparateMultiSamplePass)
+  // Optimize stage flags for these two cases with a fallback to ALL_COMMANDS
+  // which is safe but a full stall
+  VkPipelineStageFlags src_stage_flags{};
+  VkPipelineStageFlags dst_stage_flags{};
+
+  switch (layout) {
+    case ImageLayout::kAttachment:
+      src_stage_flags = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+      dst_stage_flags = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+      if (depth_image_and_format_) {
+        dst_stage_flags |= (VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                            VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT);
+      }
+      break;
+    case ImageLayout::kShaderReadOnly:
+      src_stage_flags = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+      dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+      break;
+    default:
+      src_stage_flags = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+      dst_stage_flags = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+  }
 
   static_cast<VulkanResourceManager*>(&vk_device_.getResourceManager())
       ->getImageLayoutManager()
-      .transitionToLayout(color_images_,
+      .transitionToLayout(vk_color_images_,
+                          depth_image_and_format_,
                           layout,
                           cmd_buffer,
-                          VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                          VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
-                          subresource_range);
+                          src_stage_flags,
+                          dst_stage_flags);
 }
 
 void VulkanFramebuffer::readPixels(const Attachment attachment,

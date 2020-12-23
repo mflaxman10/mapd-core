@@ -3,6 +3,7 @@
 #include "GfxDriver/Resources/Framebuffer.h"
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Resources/PixelBuffer2d.h"
 
@@ -63,7 +64,8 @@ class VulkanFramebuffer : public Framebuffer {
   const RenderPass& render_pass_;
 
   VkFramebuffer vk_framebuffer_;
-  std::vector<VkImage> color_images_;
+  std::vector<VkImage> vk_color_images_;
+  std::optional<ImageLayoutManager::ImageAndFormat> depth_image_and_format_;
 
   void initResource() final;
   void destroyResource();

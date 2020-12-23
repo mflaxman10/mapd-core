@@ -36,6 +36,11 @@ VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_forma
     case PixelFormat::kR32I:
       return VK_IMAGE_ASPECT_COLOR_BIT;
     case PixelFormat::kDepth:
+      // TODO(scb): Base this on hardware format. This is a workaround to handle hardware
+      // formats that differ from internal PixelFormat. In this case we prefer D24_S8
+      // format for kDepth, which is a packed DS format. Validation will fail if we don't
+      // return both aspect bits
+      return VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT;
     case PixelFormat::kDepthHighP:
       return VK_IMAGE_ASPECT_DEPTH_BIT;
     case PixelFormat::kDepthStencil:

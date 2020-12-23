@@ -367,8 +367,13 @@ uint32_t pixelFormatDataSize(const PixelFormat value) {
     case PixelFormat::kDepth:
     case PixelFormat::kDepthHighP:
     case PixelFormat::kDepthStencil:
+      return 4;
     case PixelFormat::kDepthStencilHighP:
-      CHECK(false);  // we should never ask for the size for these
+      // This is used to readback images and convert them to RGBA.
+      // Vulkan only returns 4 bytes (either depth OR stencil, depending on
+      // the flag in VkSubresourceRange), but OpenGL returns 8 bytes, with
+      // depth interleaved into stencil. This is brittle
+      return 8;
     case PixelFormat::kCOUNT:
       CHECK(false);
   }

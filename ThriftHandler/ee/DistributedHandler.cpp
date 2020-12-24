@@ -667,9 +667,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     }
 
     if (pw.is_copy || pw.is_validate) {
+      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
       // dont stop on validate or else we will not see the issues
       if (pw.is_copy) {
-        mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
         leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
       }
       mapd_handler_->sql_execute_impl(_return,

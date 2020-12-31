@@ -1351,7 +1351,7 @@ ExecutionResult CreateUserMappingCommand::execute() {
 DropUserMappingCommand::DropUserMappingCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
-    : UserMappingDdlCommand(ddl_statement, session_ptr) {
+    : UserMappingDdlCommand(ddl_data, session_ptr) {
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("serverName"));
   CHECK(ddl_payload["serverName"].IsString());

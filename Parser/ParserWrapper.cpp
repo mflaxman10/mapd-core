@@ -58,6 +58,7 @@ const std::string ParserWrapper::optimize_str = {"optimize"};
 const std::string ParserWrapper::validate_str = {"validate"};
 
 extern bool g_enable_fsi;
+extern bool g_enable_s3_fsi;
 extern bool g_enable_calcite_ddl_parser;
 
 ParserWrapper::ParserWrapper(std::string query_string) {
@@ -126,13 +127,14 @@ ParserWrapper::ParserWrapper(std::string query_string) {
     if (is_ddl) {
       query_type_ = QueryType::SchemaWrite;
       if (g_enable_fsi) {
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
-        std::string fsi_regex_pattern{
-            R"((CREATE|DROP|ALTER)\s+(SERVER|FOREIGN\s+TABLE|USER\s+MAPPING).*)"};
-#else
         std::string fsi_regex_pattern{
             R"((CREATE|DROP|ALTER)\s+(SERVER|FOREIGN\s+TABLE).*)"};
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+        if (g_enable_s3_fsi) {
+          fsi_regex_pattern =
+              R"((CREATE|DROP|ALTER)\s+(SERVER|FOREIGN\s+TABLE|USER\s+MAPPING).*)";
+        }
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
         boost::regex fsi_regex{fsi_regex_pattern,
                                boost::regex::extended | boost::regex::icase};

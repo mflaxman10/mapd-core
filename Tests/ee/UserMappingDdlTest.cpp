@@ -31,6 +31,7 @@
 #endif
 
 extern bool g_enable_fsi;
+extern bool g_enable_s3_fsi;
 
 class UserMappingTest : public DBHandlerTestFixture {
  public:
@@ -361,6 +362,7 @@ int main(int argc, char** argv) {
   testing::InitGoogleTest(&argc, argv);
   PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
   g_enable_fsi = true;
+  g_enable_s3_fsi = true;
 
   int err{0};
   try {

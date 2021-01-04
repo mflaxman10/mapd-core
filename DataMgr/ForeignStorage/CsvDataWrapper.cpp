@@ -30,9 +30,9 @@
 #include "ImportExport/DelimitedParserUtils.h"
 #include "ImportExport/Importer.h"
 #include "Utils/DdlUtils.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "DataMgr/ForeignStorage/ee/CsvReaderS3.h"
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "FsiJsonUtils.h"
 #include "Shared/sqltypes.h"
 
@@ -423,7 +423,7 @@ void CsvDataWrapper::populateChunks(
       csv_readers.emplace_back(std::make_unique<LocalMultiFileReader>(
           csv_file_path, copy_params, reader_metadata));
     } else {
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
       auto catalog = Catalog_Namespace::SysCatalog::instance().checkedGetCatalog(db_id_);
       auto user_mapping = catalog->getUserMappingUnlocked(
           OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
@@ -435,7 +435,7 @@ void CsvDataWrapper::populateChunks(
                                           reader_metadata));
 #else
       UNREACHABLE();
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     }
 
     futures.emplace_back(std::async(std::launch::async,
@@ -982,7 +982,7 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
     if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
         ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
       csv_reader_->checkForMoreRows(append_start_offset_);
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
                ForeignServer::S3_STORAGE_TYPE) {
       // Need to pass in foreign server and user mapping
@@ -990,7 +990,7 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
                                                   foreign_table_->foreign_server->id);
       csv_reader_->checkForMoreRows(
           append_start_offset_, foreign_table_->foreign_server, user_mapping);
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else {
       UNREACHABLE();
     }
@@ -1000,7 +1000,7 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
     if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
         ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
       csv_reader_ = std::make_unique<LocalMultiFileReader>(file_path, copy_params);
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
                ForeignServer::S3_STORAGE_TYPE) {
       // Public user mappings are always associated with OMNISCI_ROOT_USER_ID
@@ -1014,7 +1014,7 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
                                           copy_params,
                                           foreign_table_->foreign_server,
                                           user_mapping);
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else {
       UNREACHABLE();
     }
@@ -1205,7 +1205,7 @@ void CsvDataWrapper::restoreDataWrapperInternals(
     csv_reader_ = std::make_unique<LocalMultiFileReader>(
         csv_file_path, copy_params, d["reader_metadata"]);
   } else {
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     auto catalog = Catalog_Namespace::SysCatalog::instance().checkedGetCatalog(db_id_);
     auto user_mapping = catalog->getUserMappingUnlocked(
         OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
@@ -1216,7 +1216,7 @@ void CsvDataWrapper::restoreDataWrapperInternals(
                                                   d["reader_metadata"]);
 #else
     UNREACHABLE();
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   }
 
   json_utils::get_value_from_object(d, num_rows_, "num_rows");

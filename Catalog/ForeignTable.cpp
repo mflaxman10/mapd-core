@@ -22,6 +22,7 @@
 #include "Shared/DateTimeParser.h"
 
 bool g_enable_seconds_refresh{false};
+bool g_enable_s3_fsi{false};
 
 namespace foreign_storage {
 ForeignTable::ForeignTable()
@@ -61,11 +62,11 @@ std::string ForeignTable::getFullFilePath() const {
   if (*storage_type == ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
     base_path = foreign_server->getOption(ForeignServer::BASE_PATH_KEY);
   }
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
-  else if (*storage_type == ForeignServer::S3_STORAGE_TYPE) {
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  else if (g_enable_s3_fsi && *storage_type == ForeignServer::S3_STORAGE_TYPE) {
     base_path = foreign_server->getOption(ForeignServer::S3_BUCKET_KEY);
   }
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
   // If both base_path and file_path are present, then concatenate.  Otherwise we are just
   // taking the one as the path.  One of the two must exist, or we have failed validation.
@@ -91,13 +92,13 @@ void ForeignTable::validateFilePathOptionKey() const {
         throwFilePathError(ForeignServer::BASE_PATH_KEY);
       }
     }
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     else if (*storage_type == ForeignServer::S3_STORAGE_TYPE) {
       if (!foreign_server->getOption(ForeignServer::S3_BUCKET_KEY)) {
         throwFilePathError(ForeignServer::S3_BUCKET_KEY);
       }
     }
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     else {
       UNREACHABLE() << "Unknown foreign storage type.";
     }

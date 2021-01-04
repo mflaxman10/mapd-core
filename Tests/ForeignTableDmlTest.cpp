@@ -28,9 +28,9 @@
 #include "DataMgr/ForeignStorage/ForeignStorageCache.h"
 #include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
 #include "ImportExport/DelimitedParserUtils.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Shared/ee/Encryption.h"
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Geospatial/Types.h"
 #include "TestHelpers.h"
 
@@ -39,6 +39,7 @@
 #endif
 
 extern bool g_enable_fsi;
+extern bool g_enable_s3_fsi;
 extern bool g_enable_seconds_refresh;
 
 std::string test_binary_file_path;
@@ -422,10 +423,14 @@ class RecoverCacheQueryTest : public ForeignTableTest {
   static void TearDownTestSuite() {}
 };
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 class S3SelectQueryTest : public RecoverCacheQueryTest,
                           public ::testing::WithParamInterface<std::string> {
  protected:
+  static void SetUpTestSuite() {
+    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+  }
+
   void SetUp() override {
     // TODO: Undo skipping when conflict between S3Archive and Arrow S3 file system is
     // resolved
@@ -455,6 +460,7 @@ class S3SelectQueryTest : public RecoverCacheQueryTest,
       GTEST_SKIP();
     }
 
+    g_enable_s3_fsi = true;
     sql("DROP FOREIGN TABLE IF EXISTS test_foreign_table;");
     sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER s3_private_server;");
     dropServers();
@@ -668,11 +674,25 @@ TEST_P(S3SelectQueryTest, WrapperOnDisk) {
   ASSERT_TRUE(isTableDatawrapperRestored(default_table_name));
 }
 
+TEST_P(S3SelectQueryTest, FsiS3Disabled) {
+  // TODO: Undo skipping when Arrow alloc/dealloc issue is resolved
+  std::string data_wrapper_type = GetParam();
+  if (data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server", getExample2FileName());
+
+  g_enable_s3_fsi = false;
+  queryAndAssertException("SELECT * FROM test_foreign_table;",
+                          "Exception: Query cannot be executed for S3 backed foreign "
+                          "table because FSI S3 support is currently disabled.");
+}
+
 INSTANTIATE_TEST_SUITE_P(S3SelectQueryTest,
                          S3SelectQueryTest,
                          ::testing::Values("csv", "parquet"),
                          [](const auto& param_info) { return param_info.param; });
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 class DataWrapperSelectQueryTest : public SelectQueryTest,
                                    public ::testing::WithParamInterface<std::string> {};
@@ -5575,11 +5595,9 @@ TEST_F(SelectQueryTest, ParquetNotNullWithNull) {
 
 int main(int argc, char** argv) {
   g_enable_fsi = true;
+  g_enable_s3_fsi = true;
   TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
-  PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
 
   // get dirname of test binary
   test_binary_file_path = bf::canonical(argv[0]).parent_path().string();

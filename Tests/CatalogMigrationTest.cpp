@@ -32,6 +32,7 @@
 #endif
 
 extern bool g_enable_fsi;
+extern bool g_enable_s3_fsi;
 
 class FsiSchemaTest : public testing::Test {
  protected:
@@ -41,6 +42,7 @@ class FsiSchemaTest : public testing::Test {
             boost::filesystem::absolute("mapd_catalogs", BASE_PATH).string()) {}
 
   static void SetUpTestSuite() {
+    g_enable_s3_fsi = true;
     Catalog_Namespace::SysCatalog::instance().init(
         BASE_PATH, nullptr, {}, nullptr, false, false, {});
   }
@@ -120,10 +122,10 @@ class FsiSchemaTest : public testing::Test {
                  tables.end());
     ASSERT_FALSE(std::find(tables.begin(), tables.end(), "omnisci_foreign_tables") ==
                  tables.end());
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     ASSERT_FALSE(std::find(tables.begin(), tables.end(), "omnisci_user_mappings") ==
                  tables.end());
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   }
 
   void assertFsiTablesDoNotExist() {
@@ -132,10 +134,10 @@ class FsiSchemaTest : public testing::Test {
                 tables.end());
     ASSERT_TRUE(std::find(tables.begin(), tables.end(), "omnisci_foreign_tables") ==
                 tables.end());
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     ASSERT_TRUE(std::find(tables.begin(), tables.end(), "omnisci_user_mappings") ==
                 tables.end());
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   }
 
  private:
@@ -144,9 +146,9 @@ class FsiSchemaTest : public testing::Test {
   void dropFsiTables() {
     sqlite_connector_.query("DROP TABLE IF EXISTS omnisci_foreign_servers;");
     sqlite_connector_.query("DROP TABLE IF EXISTS omnisci_foreign_tables;");
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     sqlite_connector_.query("DROP TABLE IF EXISTS omnisci_user_mappings;");
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   }
 };
 

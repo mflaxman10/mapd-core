@@ -20,9 +20,9 @@
 #include <arrow/filesystem/localfs.h>
 #include <boost/filesystem.hpp>
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "ee/ParquetS3FileSystem.h"
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "ForeignDataWrapperShared.h"
 #include "FsiJsonUtils.h"
 #include "ImportExport/Importer.h"
@@ -91,7 +91,7 @@ ParquetDataWrapper::ParquetDataWrapper(const int db_id, const ForeignTable* fore
   if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
       ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
     file_system_ = std::make_shared<arrow::fs::LocalFileSystem>();
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else if (server_options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
              ForeignServer::S3_STORAGE_TYPE) {
     const auto catalog =
@@ -104,7 +104,7 @@ ParquetDataWrapper::ParquetDataWrapper(const int db_id, const ForeignTable* fore
         catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table->foreign_server->id);
     file_system_ =
         ParquetS3FileSystem::create(foreign_table->foreign_server, user_mapping);
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else {
     UNREACHABLE();
   }

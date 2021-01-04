@@ -23,9 +23,9 @@
 // Note: avoid adding #include(s) that require thrift
 
 #include "Catalog/Catalog.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Shared/ee/Encryption.h"
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Catalog/SysCatalog.h"
 #include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
 #include "LockMgr/LockMgr.h"
@@ -36,6 +36,7 @@
 #include "QueryEngine/ResultSetBuilder.h"
 
 extern bool g_enable_fsi;
+extern bool g_enable_s3_fsi;
 
 bool DdlCommand::isDefaultServer(const std::string& server_name) {
   return boost::iequals(server_name.substr(0, 7), "omnisci");
@@ -371,12 +372,12 @@ ExecutionResult DdlCommandExecutor::execute() {
     result = CreateForeignTableCommand{*ddl_data_, session_ptr_}.execute();
   } else if (ddl_command_ == "DROP_FOREIGN_TABLE") {
     result = DropForeignTableCommand{*ddl_data_, session_ptr_}.execute();
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
-  } else if (ddl_command_ == "CREATE_USER_MAPPING") {
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  } else if (g_enable_s3_fsi && ddl_command_ == "CREATE_USER_MAPPING") {
     result = CreateUserMappingCommand{*ddl_data_, session_ptr_}.execute();
-  } else if (ddl_command_ == "DROP_USER_MAPPING") {
+  } else if (g_enable_s3_fsi && ddl_command_ == "DROP_USER_MAPPING") {
     result = DropUserMappingCommand{*ddl_data_, session_ptr_}.execute();
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else if (ddl_command_ == "SHOW_TABLES") {
     result = ShowTablesCommand{*ddl_data_, session_ptr_}.execute();
   } else if (ddl_command_ == "SHOW_TABLE_DETAILS") {
@@ -1320,7 +1321,7 @@ ExecutionResult RefreshForeignTablesCommand::execute() {
   return ExecutionResult();
 }
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 CreateUserMappingCommand::CreateUserMappingCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
@@ -1424,7 +1425,7 @@ std::pair<int32_t, std::string> UserMappingDdlCommand::getUserIdAndUserMappingTy
   }
   return {user_id, user_mapping_type};
 }
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 AlterForeignTableCommand::AlterForeignTableCommand(
     const DdlCommandData& ddl_data,

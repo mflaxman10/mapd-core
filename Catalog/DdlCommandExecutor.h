@@ -182,7 +182,7 @@ class RefreshForeignTablesCommand : public DdlCommand {
   ExecutionResult execute() override;
 };
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 class UserMappingDdlCommand : public DdlCommand {
  public:
   UserMappingDdlCommand(const DdlCommandData& ddl_data,
@@ -211,7 +211,7 @@ class DropUserMappingCommand : public UserMappingDdlCommand {
 
   ExecutionResult execute() override;
 };
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 enum class ExecutionLocation { ALL_NODES, AGGREGATOR_ONLY, LEAVES_ONLY };
 enum class AggregationType { NONE, UNION };

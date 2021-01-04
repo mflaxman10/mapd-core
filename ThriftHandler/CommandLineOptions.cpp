@@ -1179,9 +1179,11 @@ void CommandLineOptions::validate() {
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_catalogs");
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_data");
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_log");
+  g_enable_s3_fsi = false;
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
   if (g_enable_fsi) {
+    g_enable_s3_fsi = true;
     const std::string default_key_store_path = base_path + "/omnisci_key_store";
     if (encryption_key_store_path.empty()) {
       encryption_key_store_path = default_key_store_path;

@@ -24,9 +24,9 @@
 #include "Catalog/ColumnDescriptor.h"
 #include "Catalog/DashboardDescriptor.h"
 #include "Catalog/DictDescriptor.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Catalog/ee/UserMapping.h"
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Catalog/ForeignServer.h"
 #include "Catalog/LinkDescriptor.h"
 #include "Catalog/TableDescriptor.h"
@@ -51,9 +51,9 @@ using ForeignServerMap =
     std::map<std::string, std::shared_ptr<foreign_storage::ForeignServer>>;
 using ForeignServerMapById =
     std::map<int, std::shared_ptr<foreign_storage::ForeignServer>>;
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 using UserMappingKey = std::tuple<int32_t, int32_t>;
 using UserMappingMap =
     std::map<UserMappingKey, std::unique_ptr<foreign_storage::UserMapping>>;
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 }  // namespace Catalog_Namespace

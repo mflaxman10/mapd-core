@@ -10,6 +10,7 @@
 #include "gen-cpp/serialized_result_set_types.h"
 
 #include "Catalog/DdlCommandExecutor.h"
+#include "QueryEngine/ErrorHandling.h"
 #include "QueryEngine/PendingExecutionClosure.h"
 #include "QueryEngine/ThriftSerializers.h"
 
@@ -277,8 +278,13 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 #endif
 
   auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
+  auto query_submitted_time = std::chrono::system_clock::now();
+  std::string query_session = session_ptr->get_session_id();
+  bool allow_runtime_query_interrupt =
+      g_enable_runtime_query_interrupt && !query_session.empty();
+  bool acquire_spin_lock = false;
   auto execute_calcite_permissable_query =
-      [this, &query_state_proxy, &system_parameters](
+      [this, &query_state_proxy, &system_parameters, &allow_runtime_query_interrupt](
           TQueryResult& _return,
           std::shared_ptr<Catalog_Namespace::SessionInfo const> const& session_ptr,
           const std::string& query_str,
@@ -299,7 +305,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         std::tie(parse_result, locks) = mapd_handler_->parse_to_ra(
             query_state_proxy, query_str, {}, acquire_locks, system_parameters);
         const auto query_ra = parse_result.plan_result;
-
         ExecutionOptions eo = {false,
                                mapd_handler_->allow_multifrag_,
                                pw.isIRExplain(),
@@ -312,7 +317,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                false,
                                false,
                                mapd_handler_->system_parameters_.gpu_input_mem_limit,
-                               g_enable_runtime_query_interrupt,
+                               allow_runtime_query_interrupt,
                                g_pending_query_interrupt_freq};
         const auto clock_begin = timer_start();
         auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
@@ -385,100 +390,87 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     }
 
     std::unique_ptr<AggregatedResult> result{nullptr};
-    auto query_submitted_time = std::chrono::system_clock::now();
+    auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
+    ScopeGuard clearRuntimeInterruptStatus = [&executor,
+                                              &query_session,
+                                              &query_submitted_time,
+                                              &acquire_spin_lock,
+                                              &allow_runtime_query_interrupt] {
+      if (allow_runtime_query_interrupt) {
+        // reset the runtime query interrupt status
+        executor->clearQuerySessionStatus(query_session, query_submitted_time, false);
+        // in agg node, we explicitly control spinlock since we use UNITARY_EXECUTOR
+        // to manage query session and locking the executor with internal spinlock
+        // may incur UB, so we use 'execute_spin_lock_' instead
+        // (we force the param 'acquire_spin_lock' in the above
+        // `clearQuerySessionStatus` function be false to explicitly control the
+        // spinlock as we want)
+        if (acquire_spin_lock) {
+          execute_spin_lock_.clear(std::memory_order_release);
+        }
+      }
+    };
+
     {
       // TODO(adb): Use database locking to ensure atomicity across concurrent distributed
       // operations
-      std::string query_session = "";
-      auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
-      if (g_enable_runtime_query_interrupt) {
-        // a request of query execution without session id can happen, i.e., test query
-        // if so, we turn back to the original way such that
-        // we support runtime query interrupt without per-session management
-        if (session_ptr != nullptr) {
-          query_session = session_ptr->get_session_id();
-          mapd_unique_lock<mapd_shared_mutex> session_write_lock(
-              executor->getSessionLock());
-          executor->addToQuerySessionList(query_session,
-                                          query_str,
-                                          query_submitted_time,
-                                          Executor::UNITARY_EXECUTOR_ID,
-                                          "PENDING_EXECUTOR",
-                                          session_write_lock);
-          session_write_lock.unlock();
-          // hybrid spinlock.  if it fails to acquire a lock, then
-          // it sleeps {g_pending_query_interrupt_freq} millisecond.
-          while (execute_spin_lock_.test_and_set(std::memory_order_acquire)) {
-            // failed to get the spinlock: check whether query is interrupted
-            mapd_shared_lock<mapd_shared_mutex> session_read_lock(
-                executor->getSessionLock());
-            bool isQueryInterrupted = executor->checkIsQuerySessionInterrupted(
-                query_session, session_read_lock);
-            session_read_lock.unlock();
-            if (isQueryInterrupted) {
-              mapd_unique_lock<mapd_shared_mutex> session_write_lock(
-                  executor->getSessionLock());
-              executor->removeFromQuerySessionList(query_session, session_write_lock);
-              session_write_lock.unlock();
+      if (allow_runtime_query_interrupt) {
+        // we enroll this query session to agg node's session map and then
+        // pass the query execution to leaves
+        // and until the query actually holds the leafFlowMutex_, it waits to the end of
+        // the currently running query, so we set the session status as "PENDING_EXECUTOR"
+        executor->enrollQuerySession(query_session,
+                                     query_str,
+                                     query_submitted_time,
+                                     Executor::UNITARY_EXECUTOR_ID,
+                                     QuerySessionStatus::QueryStatus::PENDING_EXECUTOR);
+        // After the registration, the session needs to acquire a spinlock
+        // if it fails to acquire a lock, then it sleeps {g_pending_query_interrupt_freq}
+        // ms
+        while (execute_spin_lock_.test_and_set(std::memory_order_acquire)) {
+          try {
+            executor->checkPendingQueryStatus(query_session);
+          } catch (QueryExecutionError& e) {
+            if (e.getErrorCode() == Executor::ERR_INTERRUPTED) {
               throw std::runtime_error(
                   "Query execution has been interrupted (pending query)");
             }
-            // here it fails to acquire the lock
-            std::this_thread::sleep_for(
-                std::chrono::milliseconds(g_pending_query_interrupt_freq));
-          };
+            throw e;
+          } catch (...) {
+            throw std::runtime_error(
+                "Checking pending query status failed: unknown error");
+          }
+          // here it fails to acquire the lock
+          std::this_thread::sleep_for(
+              std::chrono::milliseconds(g_pending_query_interrupt_freq));
         }
       }
-      // currently, atomic_flag does not provide a way to get its current status,
-      // i.e., spinlock.is_locked(), so we additionally lock the leafFlowMutex_
-      // right after acquiring spinlock to let other part of the code can know
-      // whether there exists a running query on the executor
+      // if we reach here, we have a chance to query execution on leaves, so try to
+      // get "leafFlowMutex_" lock
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
-      if (g_enable_runtime_query_interrupt) {
-        // when pending queries initiated by the same session are waiting
-        // for the end of the running query, we do double check whether the current
-        // session is already interrupted and return if so
-        mapd_shared_lock<mapd_shared_mutex> session_read_lock(executor->getSessionLock());
-        bool isQueryInterrupted =
-            executor->checkIsQuerySessionInterrupted(query_session, session_read_lock);
-        session_read_lock.unlock();
-        if (isQueryInterrupted) {
-          mapd_unique_lock<mapd_shared_mutex> session_write_lock(
-              executor->getSessionLock());
-          executor->removeFromQuerySessionList(query_session, session_write_lock);
-          execute_spin_lock_.clear(std::memory_order_release);
-          session_write_lock.unlock();
-          leafFlowLock.unlock();
-          throw std::runtime_error(
-              "Query execution has been interrupted (pending query)");
+      acquire_spin_lock = true;
+      if (allow_runtime_query_interrupt) {
+        try {
+          executor->checkPendingQueryStatus(query_session);
+        } catch (QueryExecutionError& e) {
+          if (e.getErrorCode() == Executor::ERR_INTERRUPTED) {
+            throw std::runtime_error(
+                "Query execution has been interrupted (pending query)");
+          }
+          throw e;
+        } catch (...) {
+          throw std::runtime_error("Checking pending query status failed: unknown error");
         }
-        // make sure to set the running session ID
-        mapd_unique_lock<mapd_shared_mutex> session_write_lock(
-            executor->getSessionLock());
-        executor->invalidateRunningQuerySession(session_write_lock);
-        executor->setCurrentQuerySession(query_session, session_write_lock);
-        executor->updateQuerySessionStatus(
-            query_session, query_submitted_time, "RUNNING", session_write_lock);
-        session_write_lock.unlock();
+        // if we reach here, we now ready to run the query, so update the session status
+        executor->updateQuerySessionStatus(query_session,
+                                           query_submitted_time,
+                                           QuerySessionStatus::QueryStatus::RUNNING);
+        // in distributed execution mode, the query is actually executed in leaves
+        // so the agg node does not need to attach a query session to
+        // the specific executor (by calling 'updateQuerySessionExecutorAssignment')
+        // And also does not need to know the exact executor info for each leave
+        // that runs this query
       }
-
-      ScopeGuard clearRuntimeInterruptStatus = [&executor, &leafFlowLock] {
-        if (g_enable_runtime_query_interrupt) {
-          // reset the runtime query interrupt status
-          mapd_shared_lock<mapd_shared_mutex> session_read_lock(
-              executor->getSessionLock());
-          std::string curSession = executor->getCurrentQuerySession(session_read_lock);
-          session_read_lock.unlock();
-          mapd_unique_lock<mapd_shared_mutex> session_write_lock(
-              executor->getSessionLock());
-          executor->invalidateRunningQuerySession(session_write_lock);
-          executor->removeFromQuerySessionList(curSession, session_write_lock);
-          execute_spin_lock_.clear(std::memory_order_release);
-          session_write_lock.unlock();
-          executor->resetInterrupt();
-          leafFlowLock.unlock();
-        }
-      };
 
       result = std::make_unique<AggregatedResult>(execute_calcite_permissable_query(
           _return, session_ptr, query_str, true, pw, {}));

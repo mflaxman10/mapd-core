@@ -71,7 +71,8 @@ struct RenderQueryExecutionOptions {
         .dynamic_watchdog_time_limit = dynamic_watchdog_time_limit,
         .find_push_down_candidates = false,
         .just_calcite_explain = false,
-        .gpu_input_mem_limit_percent = gpu_input_mem_limit_percent};
+        .gpu_input_mem_limit_percent = gpu_input_mem_limit_percent,
+        .allow_runtime_query_interrupt = false};
 
     return std::make_pair(compilation_opts, exec_opts);
   }

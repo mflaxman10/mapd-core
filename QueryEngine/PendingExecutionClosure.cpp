@@ -140,30 +140,22 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
   // Take table locks before taking the executor lock
   TableStepLocks table_locks(ra_executor_->getRootRelAlgNode(), cat);
   auto executor = ra_executor_->getExecutor();
-  {
-    mapd_unique_lock<mapd_shared_mutex> session_write_lock(executor->getSessionLock());
-    auto submitted_time = std::chrono::system_clock::now();
+  auto submitted_time = std::chrono::system_clock::now();
+  if (g_enable_runtime_query_interrupt) {
     auto query_str = "STEP-" + std::to_string(crt_query_step_idx_);
-    executor->addToQuerySessionList(parent_session_id,
-                                    query_str,
-                                    submitted_time,
-                                    executor->executor_id_,
-                                    "RUNNING",
-                                    session_write_lock);
-    executor->setCurrentQuerySession(parent_session_id, session_write_lock);
-    session_write_lock.unlock();
+    executor->enrollQuerySession(parent_session_id,
+                                 query_str,
+                                 submitted_time,
+                                 executor->executor_id_,
+                                 QuerySessionStatus::QueryStatus::PENDING_EXECUTOR);
   }
 
   ScopeGuard clearRuntimeInterruptStatus = [&] {
     // reset the runtime query interrupt status
     if (g_enable_runtime_query_interrupt) {
-      mapd_unique_lock<mapd_shared_mutex> session_write_lock(
-          executor->executor_session_mutex_);
-      executor->invalidateRunningQuerySession(session_write_lock);
-      executor->removeFromQuerySessionList(parent_session_id, session_write_lock);
-      session_write_lock.unlock();
-      executor->resetInterrupt();
-      VLOG(1) << "RESET runtime query interrupt status of Executor " << this;
+      // in dist mode, agg node controls queued query request so each leaf does not need
+      // to consider spin_lock (in other words, the agg node manages the spin lock)
+      executor->clearQuerySessionStatus(parent_session_id, submitted_time, false);
     }
   };
 
@@ -203,6 +195,12 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
 
   VLOG(1) << "Executing query step " << crt_query_step_idx_ << " for sequence "
           << crt_subquery_idx_ << " : " << crt_desc->getBody()->toString();
+  if (g_enable_runtime_query_interrupt) {
+    // if session is valid, then we allow per-session runtime query interrupt
+    // update the query session's info
+    executor->updateQuerySessionStatus(
+        parent_session_id, submitted_time, QuerySessionStatus::QueryStatus::RUNNING);
+  }
   auto result =
       ra_executor_->executeRelAlgQuerySingleStep(*ed_seq_,
                                                  static_cast<size_t>(crt_query_step_idx_),

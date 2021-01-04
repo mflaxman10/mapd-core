@@ -54,11 +54,21 @@ if (MSVC)
     # MAPD_VERSION_EXTRA and BITNESS set in top level CMakeLists file
     set(ARCH Windows_vs2015/${RELEASE_TYPE}${local_bits}md)
 else()
+  set (ICU_IDX "53.1.x")
+  if(NOT EXISTS ${SIMBAENGINE_THIRDPARTY_DIR}/icu/${ICU_IDX})
+    set (ICU_IDX "58.2.x")
+    message(STATUS "Simba setting 58.2.x icu index")
+  endif()
   set(ARCH Linux_x86_gcc/release64)
+  if(NOT EXISTS ${SIMBAENGINE_DIR}/Lib/${ARCH})
+    set(GCC_VER "5")
+    message(STATUS "Simba setting gcc 5 build")
+    set(ARCH Linux_x86_gcc${GCC_VER}/release64)
+  endif()
 endif()
 
 set(Simba_LIBRARY_DIR ${SIMBAENGINE_DIR}/Lib/${ARCH})
-set(Simba_3RD_ICU_DIR ${SIMBAENGINE_THIRDPARTY_DIR}/icu/53.1.x/${ARCH}/lib)
+set(Simba_3RD_ICU_DIR ${SIMBAENGINE_THIRDPARTY_DIR}/icu/${ICU_IDX}/${ARCH}/lib)
 
 macro(find_simba_lib libname)
   find_library(${libname}_LIBRARY
@@ -100,7 +110,7 @@ endmacro()
 
 
 set(Simba_include_seeds sbext.h Client Exceptions AETree ServerAPI.h
-TypeDefines.h AEAdd.h DSIExtIndex.h ErrorException.h DSIMetadataSource.h)
+TypeDefines.h AEAdd.h DSIExtIndex.h ErrorException.h DSIMetadataSource.h BadDefaultParamException.h)
 # if not windows add sql.h to the discovery
 if(NOT MSVC)
 	set(Simba_include_seeds ${Simba_include_seeds} sql.h)

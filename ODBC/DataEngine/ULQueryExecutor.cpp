@@ -630,6 +630,13 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
       unpack_positional_parameters(
           in_inputParamSetIter, m_paramCount, in_paramSetStatusSet, paramVec);
     }
+  } else {
+    // Simnba always provides an (even for DDL commands) in_inputParam in set and this
+    // must be set to SUCCESS or the call will fail
+    while (in_inputParamSetIter->Next()) {
+      in_paramSetStatusSet->SetStatus(in_inputParamSetIter->GetParameterSetIndex(),
+                                      DSI_PARAMSET_SUCCESS);
+    }
   }
 
   // The SQL passed from ULDataEngine has been 'standardized'

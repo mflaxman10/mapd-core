@@ -260,6 +260,7 @@ class DropUserMappingTest : public UserMappingTest {
         "'test_value');");
     sql("CREATE USER MAPPING FOR test_user_1 SERVER test_server WITH (test_key = "
         "'test_value');");
+    sql("DROP SERVER IF EXISTS test_server_1");
   }
 
   void assertNullUserMapping(const int32_t user_id,

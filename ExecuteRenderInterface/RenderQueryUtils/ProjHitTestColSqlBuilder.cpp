@@ -187,7 +187,7 @@ std::string ProjHitTestColSqlBuilder::visitBinOper(const Analyzer::BinOper* expr
   }
   std::string rtn;
   try {
-    rtn = visit(expr->get_left_operand());
+    rtn = "(" + visit(expr->get_left_operand());
   } catch (std::exception& err) {
     THROW_VISITOR_ERROR(
         expr,
@@ -206,7 +206,7 @@ std::string ProjHitTestColSqlBuilder::visitBinOper(const Analyzer::BinOper* expr
       break;
   }
   try {
-    rtn += visit(expr->get_right_operand());
+    rtn += visit(expr->get_right_operand()) + ")";
   } catch (std::exception& err) {
     THROW_VISITOR_ERROR(
         expr,

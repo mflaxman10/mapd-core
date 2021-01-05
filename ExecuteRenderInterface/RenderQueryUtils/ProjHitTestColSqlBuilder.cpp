@@ -384,6 +384,26 @@ std::string ProjHitTestColSqlBuilder::visitCharLength(
   THROW_UNSUPPORTED_VISITOR_ERROR(expr);
 }
 
+std::string ProjHitTestColSqlBuilder::visitKeyForString(
+    const Analyzer::KeyForStringExpr* key_for_string) const {
+  return "key_for_string(" + visit(key_for_string->get_arg()) + ")";
+}
+
+std::string ProjHitTestColSqlBuilder::visitSampleRatio(
+    const Analyzer::SampleRatioExpr* sample_ratio) const {
+  return "sample_ratio(" + visit(sample_ratio->get_arg()) + ")";
+}
+
+std::string ProjHitTestColSqlBuilder::visitLower(
+    const Analyzer::LowerExpr* lower_expr) const {
+  return "lower(" + visit(lower_expr->get_arg()) + ")";
+}
+
+std::string ProjHitTestColSqlBuilder::visitCardinality(
+    const Analyzer::CardinalityExpr* cardinality) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(cardinality);
+}
+
 std::string ProjHitTestColSqlBuilder::visitLikeExpr(
     const Analyzer::LikeExpr* expr) const {
   std::string like_expr_str =
@@ -419,6 +439,21 @@ std::string ProjHitTestColSqlBuilder::visitFunctionOperWithCustomTypeHandling(
   return visitFunctionOper(expr);
 }
 
+std::string ProjHitTestColSqlBuilder::visitWindowFunction(
+    const Analyzer::WindowFunction* window_func) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(window_func);
+}
+
+std::string ProjHitTestColSqlBuilder::visitGeoUOper(
+    const Analyzer::GeoUOper* geo_expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(geo_expr);
+}
+
+std::string ProjHitTestColSqlBuilder::visitGeoBinOper(
+    const Analyzer::GeoBinOper* geo_expr) const {
+  THROW_UNSUPPORTED_VISITOR_ERROR(geo_expr);
+}
+
 std::string ProjHitTestColSqlBuilder::visitDatediffExpr(
     const Analyzer::DatediffExpr* expr) const {
   THROW_UNSUPPORTED_VISITOR_ERROR(expr);
@@ -441,6 +476,20 @@ std::string ProjHitTestColSqlBuilder::visitOffsetInFragment(
 
 std::string ProjHitTestColSqlBuilder::visitAggExpr(const Analyzer::AggExpr* expr) const {
   THROW_UNSUPPORTED_VISITOR_ERROR(expr);
+}
+
+std::string ProjHitTestColSqlBuilder::aggregateResult(
+    const std::string& aggregate,
+    const std::string& next_result) const {
+  throw std::runtime_error(
+      "Error attempting to rebuild SQL projection expression for column \"" + col_name_ +
+      "\". aggregateResult() should not be called. Root expr tree: " + root_.toString());
+}
+
+std::string ProjHitTestColSqlBuilder::defaultResult() const {
+  throw std::runtime_error(
+      "Error attempting to rebuild SQL projection expression for column \"" + col_name_ +
+      "\". defaultResult() should not be called. Root expr tree: " + root_.toString());
 }
 
 }  // namespace QueryRenderer

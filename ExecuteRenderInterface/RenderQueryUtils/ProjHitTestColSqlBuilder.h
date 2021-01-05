@@ -94,6 +94,15 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
 
   std::string visitCharLength(const Analyzer::CharLengthExpr* expr) const final;
 
+  std::string visitKeyForString(
+      const Analyzer::KeyForStringExpr* key_for_string) const final;
+
+  std::string visitSampleRatio(const Analyzer::SampleRatioExpr* sample_ratio) const final;
+
+  std::string visitLower(const Analyzer::LowerExpr* lower_expr) const final;
+
+  std::string visitCardinality(const Analyzer::CardinalityExpr* cardinality) const final;
+
   std::string visitLikeExpr(const Analyzer::LikeExpr* expr) const final;
 
   std::string visitRegexpExpr(const Analyzer::RegexpExpr* expr) const final;
@@ -111,6 +120,13 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
   std::string visitFunctionOperWithCustomTypeHandling(
       const Analyzer::FunctionOperWithCustomTypeHandling* expr) const final;
 
+  std::string visitWindowFunction(
+      const Analyzer::WindowFunction* window_func) const final;
+
+  std::string visitGeoUOper(const Analyzer::GeoUOper* geo_expr) const final;
+
+  std::string visitGeoBinOper(const Analyzer::GeoBinOper* geo_expr) const final;
+
   std::string visitDatediffExpr(const Analyzer::DatediffExpr* expr) const final;
 
   std::string visitDateaddExpr(const Analyzer::DateaddExpr* expr) const final;
@@ -123,15 +139,8 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
 
  protected:
   std::string aggregateResult(const std::string& aggregate,
-                              const std::string& next_result) const final {
-    CHECK(false) << aggregate << " " << next_result;
-    return "";
-  }
-
-  std::string defaultResult() const final {
-    CHECK(false);
-    return "";
-  }
+                              const std::string& next_result) const final;
+  std::string defaultResult() const final;
 };
 
 }  // namespace QueryRenderer

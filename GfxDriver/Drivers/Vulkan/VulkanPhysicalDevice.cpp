@@ -27,16 +27,11 @@ static std::array<std::string_view, 5> g_device_type_to_string = {"Other",
 }  // namespace
 
 VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
-    : vk_physical_device_(device)
-    , are_extensions_enumerated_(false)
-    , device_features_{}
-    , properties_{} {
+    : vk_physical_device_{device}, are_extensions_enumerated_{false}, properties_{} {
   vkGetPhysicalDeviceProperties(device, &properties_.base);
   queryExtensionSupport();
 
-  // Technically we only need to support the external memory extensions in the ICD,
-  // but for safety check for 1.1 support, which pulls this all into core Vulkan,
-  // including the basic properties2 method of querying advanced properties.
+  // Require Vulkan 1.1 API support as a minimum
   bool is_vk_1_1 = (VK_VERSION_MAJOR(properties_.base.apiVersion) > 1 ||
                     VK_VERSION_MINOR(properties_.base.apiVersion) > 0);
 
@@ -67,16 +62,6 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
   // deviceUUID, driverUUID, and deviceLUID (LUID is Windows only)
   chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES, &properties_.id_props);
 
-  // External memory support
-  // NOTE: Vulkan 1.1 core added vkGetPhysicalDeviceExternal*Properties functions to query
-  // these directly as well
-  chain.add(VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES, &properties_.external_buffer);
-  chain.add(VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES,
-            &properties_.external_image_format);
-  chain.add(VK_STRUCTURE_TYPE_EXTERNAL_FENCE_PROPERTIES, &properties_.external_fence);
-  chain.add(VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES,
-            &properties_.external_semaphore);
-
   // Max memory allocation size
   if (supportsExtension(VK_KHR_MAINTENANCE3_EXTENSION_NAME)) {
     chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES,
@@ -85,23 +70,41 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
 
   // Vulkan 1.1 extensions (1.2 core)
 
-  // Shader atomic int64
-  chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES_KHR,
-            &properties_.shader_atomic_int64);
-
   // Driver information
   if (supportsExtension(VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
     chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR,
               &properties_.driver_properties);
   }
 
-  // Get everything
+  // Get everything in the properties chain
   vkGetPhysicalDeviceProperties2(device, &props2);
+
+  // Now check feature flags
+  vkGetPhysicalDeviceFeatures(device, &properties_.device_features_);
+
   uuid_ = omnisci::UUID(properties_.id_props.deviceUUID);
   driver_uuid_ = omnisci::UUID(properties_.id_props.driverUUID);
 
-  vkGetPhysicalDeviceFeatures(device, &device_features_);
+  queryExternalMemorySupport();
   findQueueFamilies();
+}
+
+void VulkanPhysicalDevice::queryExternalMemorySupport() {
+  // Get support for exported vertex or storage buffer
+  VkPhysicalDeviceExternalBufferInfo buffer_info{};
+  buffer_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO;
+  buffer_info.flags = 0;
+  buffer_info.usage =
+      VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+  buffer_info.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+
+  properties_.external_vertex_or_storage_buffer_props.sType =
+      VK_STRUCTURE_TYPE_EXTERNAL_BUFFER_PROPERTIES;
+
+  vkGetPhysicalDeviceExternalBufferProperties(
+      vk_physical_device_,
+      &buffer_info,
+      &properties_.external_vertex_or_storage_buffer_props);
 }
 
 VkPhysicalDeviceMemoryBudgetPropertiesEXT VulkanPhysicalDevice::queryMemoryBudget() {

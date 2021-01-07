@@ -1,65 +1,64 @@
-#include "BaseXform.h"
-#include "../../QueryDataLayout.h"
+#include "QueryRenderer/Data/Transforms/BaseXform.h"
+
+#include "QueryRenderer/QueryDataLayout.h"
 
 namespace QueryRenderer {
 
-void BaseXform::initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {
+void BaseXform::initializeInternal(const XformShPtr& ptr, const JSONLocation& obj_loc) {
   CHECK(ptr.get() == this);
-  _initialize(ptr, obj_loc);
-  _initialized = true;
+  initialize(ptr, obj_loc);
+  initialized_ = true;
 }
 
-bool BaseXform::hasAttribute(const std::string& attrName) const {
-  CHECK(_dataLayoutPtr);
-  return _dataLayoutPtr->hasAttribute(attrName);
+bool BaseXform::hasAttribute(const std::string& attr_name) const {
+  CHECK(data_layout_);
+  return data_layout_->hasAttribute(attr_name);
 }
 
 std::set<std::string> BaseXform::getAllAttrNames() const {
-  CHECK(_dataLayoutPtr);
-  auto attrvec = _dataLayoutPtr->getAllAttrNames();
-  return std::set<std::string>(attrvec.begin(), attrvec.end());
+  CHECK(data_layout_);
+  auto attr_vec = data_layout_->getAllAttrNames();
+  return std::set<std::string>(attr_vec.begin(), attr_vec.end());
 }
 
-QueryLayoutBufferWkPtr BaseXform::getAttributeDataBuffer(const GpuId gpuId,
-                                                         const std::string& attrName) {
+QueryLayoutBufferWkPtr BaseXform::getAttributeDataBuffer(const GpuId gpu_id,
+                                                         const std::string& attr_name) {
   CHECK(false) << "To be implemented";
   return QueryLayoutBufferWkPtr();
 }
 
 std::map<GpuId, QueryLayoutBufferWkPtr> BaseXform::getAttributeDataBuffers(
-    const std::string& attrName) {
+    const std::string& attr_name) {
   CHECK(false) << "To be implemented";
   return {};
 }
 
-SQLTypeInfo BaseXform::getAttributeTypeInfo(const std::string& attrName) const {
-  CHECK(_dataLayoutPtr);
-  return _dataLayoutPtr->getAttrSQLTypeInfoRef(attrName);
+SQLTypeInfo BaseXform::getAttributeTypeInfo(const std::string& attr_name) const {
+  CHECK(data_layout_);
+  return data_layout_->getAttrSQLTypeInfoRef(attr_name);
 }
 
-QueryDataType BaseXform::getAttributeType(const std::string& attrName) const {
-  CHECK(_dataLayoutPtr);
-  return convertToQueryDataType(_dataLayoutPtr->getAttrSQLTypeInfoRef(attrName));
+QueryDataType BaseXform::getAttributeType(const std::string& attr_name) const {
+  CHECK(data_layout_);
+  return convertToQueryDataType(data_layout_->getAttrSQLTypeInfoRef(attr_name));
 }
 
-::GfxDriver::BufferAttrType BaseXform::getAttributeGLType(
-    const std::string& attrName) const {
-  CHECK(_dataLayoutPtr);
-  return _dataLayoutPtr->getBufferLayout()->getAttributeType(attrName);
+gfx::BufferAttrType BaseXform::getAttributeGLType(const std::string& attr_name) const {
+  CHECK(data_layout_);
+  return data_layout_->getBufferLayout()->getAttributeType(attr_name);
 }
 
-::GfxDriver::BufferLayoutShPtr BaseXform::getAttributeGLDataLayout(
-    const std::string& attrName) {
-  RUNTIME_EX_ASSERT(_dataLayoutPtr,
-                    "Cannot get the layout for attribute \"" + attrName +
+gfx::BufferLayoutShPtr BaseXform::getAttributeGLDataLayout(const std::string& attr_name) {
+  RUNTIME_EX_ASSERT(data_layout_,
+                    "Cannot get the layout for attribute \"" + attr_name +
                         "\". The xform data table has no data.");
 
   RUNTIME_EX_ASSERT(
-      _dataLayoutPtr->hasAttribute(attrName),
-      "The attribute \"" + attrName +
+      data_layout_->hasAttribute(attr_name),
+      "The attribute \"" + attr_name +
           "\" does not exist in the xform data table. Cannot get a layout.");
 
-  return _dataLayoutPtr->getBufferLayout();
+  return data_layout_->getBufferLayout();
 }
 
 std::set<GpuId> BaseXform::getUsedGpuIds() const {
@@ -67,58 +66,55 @@ std::set<GpuId> BaseXform::getUsedGpuIds() const {
   return {};
 }
 
-bool BaseXform::initGpuResources(const GlobalRenderContext& globalContext) {
+bool BaseXform::initGpuResources(const GlobalRenderContext& global_context) {
   CHECK(false) << "To be implemented";
   return false;
 }
 
-void BaseXform::_iterateThruXformHierarchy(
-    const QueryDataTableShPtr& dataPtr,
-    std::function<void(const BaseQueryDataTableJSON*)> reachedHeadNodeCB,
-    std::function<void(BaseXform*)> reachedXformNodeCB) {
-  CHECK(dataPtr);
-  auto currDataPtr = dataPtr.get();
+void BaseXform::iterateThruXformHierarchy(
+    const QueryDataTableShPtr& data,
+    std::function<void(const BaseQueryDataTableJSON*)> reached_head_node_cb,
+    std::function<void(BaseXform*)> reached_xform_node_cb) {
+  CHECK(data);
+  auto curr_data = data.get();
 
-  while (currDataPtr) {
-    auto dataJSONPtr = dynamic_cast<const BaseQueryDataTableJSON*>(currDataPtr);
-    if (dataJSONPtr) {
-      if (reachedHeadNodeCB) {
-        reachedHeadNodeCB(dataJSONPtr);
+  while (curr_data) {
+    auto data_json = dynamic_cast<const BaseQueryDataTableJSON*>(curr_data);
+    if (data_json) {
+      if (reached_head_node_cb) {
+        reached_head_node_cb(data_json);
       }
       break;
     }
-    auto xformJSONPtr = dynamic_cast<BaseXform*>(currDataPtr);
-    CHECK(xformJSONPtr);
-    if (reachedXformNodeCB) {
-      reachedXformNodeCB(xformJSONPtr);
+    auto xform_json = dynamic_cast<BaseXform*>(curr_data);
+    CHECK(xform_json);
+    if (reached_xform_node_cb) {
+      reached_xform_node_cb(xform_json);
     }
-    currDataPtr = xformJSONPtr->_dataPtr.get();
+    curr_data = xform_json->data_.get();
   }
 }
 
 std::string BaseXform::getSourceDataTableName() const {
   std::string rtn;
-  _iterateThruXformHierarchy(
-      _dataPtr,
-      [&rtn](const auto dataJsonPtr) { rtn = dataJsonPtr->getName(); },
-      nullptr);
+  iterateThruXformHierarchy(
+      data_, [&rtn](auto const data_json) { rtn = data_json->getName(); }, nullptr);
   CHECK(rtn.size() != 0);
   return rtn;
 }
 
-void BaseXform::_markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName) {
-  _iterateThruXformHierarchy(
-      _dataPtr, nullptr, [&evaluatorName](const auto xformJSONPtr) {
-        xformJSONPtr->_markAggOpsDirtyAfterRenderStepInternal(evaluatorName);
-      });
-  _markAggOpsDirtyAfterRenderStepInternal(evaluatorName);
+void BaseXform::markAggOpsDirtyAfterRenderStep(const std::string& evaluator_name) {
+  iterateThruXformHierarchy(data_, nullptr, [&evaluator_name](auto const xform_json) {
+    xform_json->markAggOpsDirtyAfterRenderStepInternal(evaluator_name);
+  });
+  markAggOpsDirtyAfterRenderStepInternal(evaluator_name);
 }
 
-void BaseXform::_clearNonPublicFacingOpDataAfterVegaUpdate() {
-  _iterateThruXformHierarchy(_dataPtr, nullptr, [](const auto xformJSONPtr) {
-    xformJSONPtr->_clearNonPublicFacingOpDataAfterVegaUpdateInternal();
+void BaseXform::clearNonPublicFacingOpDataAfterVegaUpdate() {
+  iterateThruXformHierarchy(data_, nullptr, [](auto const xform_json) {
+    xform_json->clearNonPublicFacingOpDataAfterVegaUpdateInternal();
   });
-  _clearNonPublicFacingOpDataAfterVegaUpdateInternal();
+  clearNonPublicFacingOpDataAfterVegaUpdateInternal();
 }
 
 }  // namespace QueryRenderer

@@ -1,17 +1,18 @@
-#ifndef QUERYRENDERER_AGGXFORMOP_H_
-#define QUERYRENDERER_AGGXFORMOP_H_
+#pragma once
 
-#include "XformOp.h"
-#include "thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/XformOp.h"
+#include "QueryRenderer/Data/Transforms/thrust/QueryDataThrustAggregator.h"
 
 namespace QueryRenderer {
 
 class AggOp : public XformOp {
  public:
+  using VisitedInputsSetShPtr = std::shared_ptr<std::unordered_set<std::string>>;
+
   ~AggOp() override = default;
 
   SQLTypeInfo getOutputType() const override;
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const override;
+  gfx::BufferAttrType getOutputBufferAttrType() const override;
 
   // extracts the input attr name for aggregator ops.
   // The should all only have 1 input.
@@ -19,34 +20,35 @@ class AggOp : public XformOp {
   struct AggInputNameExtractor {
     using result_type = std::string;
 
-    result_type operator()(const XformOpShPtr& xformop) {
-      CHECK(xformop);
-      const auto& inputs = xformop->getInputs();
+    result_type operator()(const XformOpShPtr& xform_op) {
+      CHECK(xform_op);
+      auto const& inputs = xform_op->getInputs();
       CHECK_EQ(inputs.size(), 1u);
       return inputs.begin()->attr_name;
     }
   };
 
   LayoutAttrInfo getInputInfo() const {
-    CHECK_EQ(_inputs.size(), 1u);
-    return *(_inputs.begin());
+    CHECK_EQ(inputs_.size(), 1u);
+    return *(inputs_.begin());
   }
 
   std::string getInputAttrName() const {
-    CHECK_EQ(_inputs.size(), 1u);
-    return _inputs.begin()->attr_name;
+    CHECK_EQ(inputs_.size(), 1u);
+    return inputs_.begin()->attr_name;
   }
 
  protected:
-  AggOp(const XformShPtr& prntXform,
-        const LayoutAttrInfo& inputInfo,
-        std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-        const bool isVectorOp)
-      : XformOp(prntXform, inputInfo, isVectorOp), _visitedInputs(visitedInputs) {}
+  AggOp(const XformShPtr& parent_xform,
+        const LayoutAttrInfo& input_info,
+        const VisitedInputsSetShPtr& visited_inputs,
+        const bool is_vector_op)
+      : XformOp(parent_xform, input_info, is_vector_op)
+      , visited_inputs_{visited_inputs} {}
 
-  void _validateInputBuffers();
+  void validateInputBuffers();
 
-  mutable std::shared_ptr<std::unordered_set<std::string>> _visitedInputs;
+  mutable VisitedInputsSetShPtr visited_inputs_;
 };
 
 class AggDepOp : public AggOp {
@@ -55,45 +57,45 @@ class AggDepOp : public AggOp {
   bool isDependentOp() const final { return true; }
 
  protected:
-  AggDepOp(const XformShPtr& prntXform,
-           const LayoutAttrInfo& inputInfo,
-           std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-           const bool isVectorOp)
-      : AggOp(prntXform, inputInfo, visitedInputs, isVectorOp) {}
+  AggDepOp(const XformShPtr& parent_xform,
+           const LayoutAttrInfo& input_info,
+           const VisitedInputsSetShPtr& visited_inputs,
+           const bool is_vector_op)
+      : AggOp(parent_xform, input_info, visited_inputs, is_vector_op) {}
 
-  mutable DepOpMap _dependentOps;
+  mutable DepOpMap dependent_ops_;
 };
 
 /*********************** COUNT operator ***********************/
 class AggCountOp : public AggOp {
  public:
   using Evaluator = AggCountOpEvaluator<AggCountOp>;
-  AggCountOp(const XformShPtr& prntXform,
-             const LayoutAttrInfo& inputInfo,
-             std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputInfo, visitedInputs, false) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggCountOp(const XformShPtr& parent_xform,
+             const LayoutAttrInfo& input_info,
+             const VisitedInputsSetShPtr& visited_inputs)
+      : AggOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
   }
 
   ~AggCountOp() override = default;
 
-  static OpType operatorType() { return OpType::COUNT; }
+  static OpType operatorType() { return OpType::kCount; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::BufferAttrType::kUint;
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::BufferAttrType::kUint;
   }
 
  private:
-  void _validateInputs() const final;
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 };
 
 template <>
-struct OpSelector<OpType::COUNT> {
+struct OpSelector<OpType::kCount> {
   using type = AggCountOp;
 };
 
@@ -101,30 +103,30 @@ struct OpSelector<OpType::COUNT> {
 class AggValidOp : public AggOp {
  public:
   using Evaluator = AggCountOpEvaluator<AggValidOp>;
-  AggValidOp(const XformShPtr& prntXform,
-             const LayoutAttrInfo& inputInfo,
-             std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputInfo, visitedInputs, false) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggValidOp(const XformShPtr& parent_xform,
+             const LayoutAttrInfo& input_info,
+             const VisitedInputsSetShPtr& visited_inputs)
+      : AggOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggValidOp() override = default;
-  static OpType operatorType() { return OpType::COUNT_VALID; }
+  static OpType operatorType() { return OpType::kCountValid; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::BufferAttrType::kUint;
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::BufferAttrType::kUint;
   }
 
  private:
-  void _validateInputs() const final;
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 };
 
 template <>
-struct OpSelector<OpType::COUNT_VALID> {
+struct OpSelector<OpType::kCountValid> {
   using type = AggValidOp;
 };
 
@@ -132,30 +134,30 @@ struct OpSelector<OpType::COUNT_VALID> {
 class AggMissingOp : public AggOp {
  public:
   using Evaluator = AggCountOpEvaluator<AggMissingOp>;
-  AggMissingOp(const XformShPtr& prntXform,
-               const LayoutAttrInfo& inputInfo,
-               std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputInfo, visitedInputs, false) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggMissingOp(const XformShPtr& parent_xform,
+               const LayoutAttrInfo& input_info,
+               const VisitedInputsSetShPtr& visited_inputs)
+      : AggOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggMissingOp() override = default;
-  static OpType operatorType() { return OpType::COUNT_MISSING; }
+  static OpType operatorType() { return OpType::kCountMissing; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::BufferAttrType::kUint;
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::BufferAttrType::kUint;
   }
 
  private:
-  void _validateInputs() const final;
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 };
 
 template <>
-struct OpSelector<OpType::COUNT_MISSING> {
+struct OpSelector<OpType::kCountMissing> {
   using type = AggMissingOp;
 };
 
@@ -163,25 +165,25 @@ struct OpSelector<OpType::COUNT_MISSING> {
 class AggMinOp : public AggOp {
  public:
   using Evaluator = AggMinMaxOpEvaluator<AggMinOp>;
-  AggMinOp(const XformShPtr& prntXform,
-           const LayoutAttrInfo& inputInfo,
-           std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputInfo, visitedInputs, false) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggMinOp(const XformShPtr& parent_xform,
+           const LayoutAttrInfo& input_info,
+           const VisitedInputsSetShPtr& visited_inputs)
+      : AggOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggMinOp() override = default;
-  static OpType operatorType() { return OpType::MIN; }
+  static OpType operatorType() { return OpType::kMin; }
   OpType getOpType() const final { return operatorType(); }
 
  private:
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 };
 
 template <>
-struct OpSelector<OpType::MIN> {
+struct OpSelector<OpType::kMin> {
   using type = AggMinOp;
 };
 
@@ -189,25 +191,25 @@ struct OpSelector<OpType::MIN> {
 class AggMaxOp : public AggOp {
  public:
   using Evaluator = AggMinMaxOpEvaluator<AggMaxOp>;
-  AggMaxOp(const XformShPtr& prntXform,
-           const LayoutAttrInfo& inputInfo,
-           std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputInfo, visitedInputs, false) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggMaxOp(const XformShPtr& parent_xform,
+           const LayoutAttrInfo& input_info,
+           const VisitedInputsSetShPtr& visited_inputs)
+      : AggOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggMaxOp() override = default;
-  static OpType operatorType() { return OpType::MAX; }
+  static OpType operatorType() { return OpType::kMax; }
   OpType getOpType() const final { return operatorType(); }
 
  private:
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 };
 
 template <>
-struct OpSelector<OpType::MAX> {
+struct OpSelector<OpType::kMax> {
   using type = AggMaxOp;
 };
 
@@ -215,75 +217,73 @@ struct OpSelector<OpType::MAX> {
 class AggSumOp : public AggOp {
  public:
   using Evaluator = AggSumEvaluator;
-  AggSumOp(const XformShPtr& prntXform,
-           const LayoutAttrInfo& inputInfo,
-           std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputInfo, visitedInputs, false) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggSumOp(const XformShPtr& parent_xform,
+           const LayoutAttrInfo& input_info,
+           const VisitedInputsSetShPtr& visited_inputs)
+      : AggOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggSumOp() override = default;
-  static OpType operatorType() { return OpType::SUM; }
+  static OpType operatorType() { return OpType::kSum; }
   OpType getOpType() const final { return operatorType(); }
 
  private:
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 };
 
 template <>
-struct OpSelector<OpType::SUM> {
+struct OpSelector<OpType::kSum> {
   using type = AggSumOp;
 };
 
 /************************ AVG operator ************************/
 class AggAvgOp : public AggDepOp {
  public:
-  AggAvgOp(const XformShPtr& prntXform,
-           const LayoutAttrInfo& inputInfo,
-           std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, false)
-      , depoutputs(buildDependencyOutputs(inputInfo)) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggAvgOp(const XformShPtr& parent_xform,
+           const LayoutAttrInfo& input_info,
+           const VisitedInputsSetShPtr& visited_inputs)
+      : AggDepOp(parent_xform, input_info, visited_inputs, false)
+      , dep_outputs(buildDependencyOutputs(input_info)) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggAvgOp() override = default;
-  static OpType operatorType() { return OpType::AVG; }
+  static OpType operatorType() { return OpType::kAvg; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
   class Evaluator : public OpEvaluator {
    public:
+    explicit Evaluator(const AggAvgOp* parent_xform_op) : OpEvaluator(parent_xform_op) {}
     OpType getOpType() const final { return operatorType(); }
-    static OpEvaluatorShPtr create(const AggAvgOp* prnt_xform_op,
-                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
-                                   const std::string& countattr,
-                                   const std::string& sumattr);
-
-   protected:
-    Evaluator(const AggAvgOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
+    static OpEvaluatorShPtr create(const AggAvgOp* parent_xform_op,
+                                   const XformOp::EvaluatedDepOpMap& dependency_results,
+                                   const std::string& count_attr,
+                                   const std::string& sum_attr);
   };
 
  private:
-  static DepOpDefsMap buildDependencyOutputs(const LayoutAttrInfo& inputInfo);
-  const DepOpDefsMap depoutputs;
+  static DepOpDefsMap buildDependencyOutputs(const LayoutAttrInfo& input_info);
+  const DepOpDefsMap dep_outputs;
 
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
-  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
+  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
+  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs; }
 };
 
 template <>
-struct OpSelector<OpType::AVG> {
+struct OpSelector<OpType::kAvg> {
   using type = AggAvgOp;
 };
 
@@ -291,59 +291,59 @@ struct OpSelector<OpType::AVG> {
 class AggSqDiffSumOp : public AggDepOp {
  public:
   using Evaluator = AggSqDiffSumEvaluator;
-  AggSqDiffSumOp(const XformShPtr& prntXform,
-                 const LayoutAttrInfo& inputInfo,
-                 std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, false) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggSqDiffSumOp(const XformShPtr& parent_xform,
+                 const LayoutAttrInfo& input_info,
+                 const VisitedInputsSetShPtr& visited_inputs)
+      : AggDepOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggSqDiffSumOp() override = default;
-  static OpType operatorType() { return OpType::SQDIFFSUM; }
+  static OpType operatorType() { return OpType::kSQDiffSum; }
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
  private:
-  static const DepOpDefsMap depoutputs;
+  static const DepOpDefsMap dep_outputs;
 
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
-  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
+  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
+  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs; }
 };
 
 template <>
-struct OpSelector<OpType::SQDIFFSUM> {
+struct OpSelector<OpType::kSQDiffSum> {
   using type = AggSqDiffSumOp;
 };
 
 /**************** VARIANCE/VARIANCEP operator *****************/
 class AggVarianceOp : public AggDepOp {
  public:
-  AggVarianceOp(const XformShPtr& prntXform,
-                const LayoutAttrInfo& inputInfo,
-                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+  AggVarianceOp(const XformShPtr& parent_xform,
+                const LayoutAttrInfo& input_info,
+                const VisitedInputsSetShPtr& visited_inputs,
                 const bool is_pop)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, false)
-      , depoutputs(buildDependencyOutputs(inputInfo))
-      , is_pop_(is_pop) {
-    _validateInputs();
-    _validateInputBuffers();
+      : AggDepOp(parent_xform, input_info, visited_inputs, false)
+      , dep_outputs{buildDependencyOutputs(input_info)}
+      , is_pop_{is_pop} {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggVarianceOp() override = default;
   static OpType operatorType(const bool is_pop) {
-    return (is_pop ? OpType::VARIANCEP : OpType::VARIANCE);
+    return (is_pop ? OpType::kVarianceP : OpType::kVariance);
   }
   OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -351,113 +351,109 @@ class AggVarianceOp : public AggDepOp {
 
   class Evaluator : public OpEvaluator {
    public:
+    explicit Evaluator(const AggVarianceOp* parent_xform_op)
+        : OpEvaluator(parent_xform_op), is_pop_{false} {}
+    explicit Evaluator(const AggVarianceOp* parent_xform_op, const bool is_pop)
+        : OpEvaluator(parent_xform_op), is_pop_{is_pop} {}
     OpType getOpType() const final { return operatorType(is_pop_); }
     static OpEvaluatorShPtr create(
-        const AggVarianceOp* prnt_xform_op,
-        const XformOp::EvaluatedDepOpMap& dependencyResults,
-        const std::string& countattr,
-        const std::string& sqdiffsumattr,
+        const AggVarianceOp* parent_xform_op,
+        const XformOp::EvaluatedDepOpMap& dependency_results,
+        const std::string& count_attr,
+        const std::string& sqdiff_sum_attr,
         // if true, calculate population variance, otherwise sample variance
         const bool is_pop);
-
-   protected:
-    Evaluator(const AggVarianceOp* prnt_xform_op)
-        : OpEvaluator(prnt_xform_op), is_pop_(false) {}
-    Evaluator(const AggVarianceOp* prnt_xform_op, const bool is_pop)
-        : OpEvaluator(prnt_xform_op), is_pop_(is_pop) {}
 
    private:
     const bool is_pop_;
   };
 
  protected:
-  static DepOpDefsMap buildDependencyOutputs(const LayoutAttrInfo& inputInfo);
-  const DepOpDefsMap depoutputs;
+  static DepOpDefsMap buildDependencyOutputs(const LayoutAttrInfo& input_info);
+  const DepOpDefsMap dep_outputs;
 
  private:
-  const XformOp::EvalResult _evaluate(
-      const std::string& evaluatorName,
-      InteropBufferMgr* mappedBuffers,
-      const EvaluatedDepOpMap& dependencyResults) override;
+  const XformOp::EvalResult evaluateOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const EvaluatedDepOpMap& dependency_results) override;
 
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
-  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
+  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
+  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs; }
 
   const bool is_pop_;
 };
 
 template <>
-struct OpSelector<OpType::VARIANCE> {
+struct OpSelector<OpType::kVariance> {
   using type = AggVarianceOp;
 };
 
 template <>
-struct OpSelector<OpType::VARIANCEP> {
+struct OpSelector<OpType::kVarianceP> {
   using type = AggVarianceOp;
 };
 
 /****************** STDDEV/STDDEVP operator *******************/
 class AggStdDevOp : public AggDepOp {
  public:
-  AggStdDevOp(const XformShPtr& prntXform,
-              const LayoutAttrInfo& inputInfo,
-              std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+  AggStdDevOp(const XformShPtr& parent_xform,
+              const LayoutAttrInfo& input_info,
+              const VisitedInputsSetShPtr& visited_inputs,
               const bool is_pop)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, false), is_pop_(is_pop) {
-    _validateInputs();
-    _validateInputBuffers();
+      : AggDepOp(parent_xform, input_info, visited_inputs, false), is_pop_{is_pop} {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggStdDevOp() override = default;
   static OpType operatorType(const bool is_pop) {
-    return (is_pop ? OpType::STDDEVP : OpType::STDDEV);
+    return (is_pop ? OpType::kStdDevP : OpType::kStdDev);
   }
   OpType getOpType() const override { return operatorType(is_pop_); }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const override;
   void setDependency(const XformOpShPtr& op) override;
 
   class Evaluator : public OpEvaluator {
    public:
+    explicit Evaluator(const AggStdDevOp* parent_xform_op)
+        : OpEvaluator(parent_xform_op), is_pop_{false} {}
+    explicit Evaluator(const AggStdDevOp* parent_xform_op, const bool is_pop)
+        : OpEvaluator(parent_xform_op), is_pop_{is_pop} {}
     OpType getOpType() const final { return operatorType(is_pop_); }
     static OpEvaluatorShPtr create(const AggStdDevOp* op,
-                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
-                                   const std::string& varianceattr,
+                                   const XformOp::EvaluatedDepOpMap& dependency_results,
+                                   const std::string& variance_attr,
                                    const bool is_pop);
-
-   protected:
-    Evaluator(const AggStdDevOp* prnt_xform_op)
-        : OpEvaluator(prnt_xform_op), is_pop_(false) {}
-    Evaluator(const AggStdDevOp* prnt_xform_op, const bool is_pop)
-        : OpEvaluator(prnt_xform_op), is_pop_(is_pop) {}
 
    private:
     const bool is_pop_;
   };
 
  private:
-  static const DepOpDefsMap depoutputs;
+  static const DepOpDefsMap dep_outputs;
 
-  const XformOp::EvalResult _evaluate(
-      const std::string& evaluatorName,
-      InteropBufferMgr* mappedBuffers,
-      const EvaluatedDepOpMap& dependencyResults) override;
+  const XformOp::EvalResult evaluateOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const EvaluatedDepOpMap& dependency_results) override;
 
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const override;
-  const DepOpDefsMap* _getDepOpDefsMap() const override { return &depoutputs; }
+  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const override;
+  const DepOpDefsMap* getDepOpDefsMap() const override { return &dep_outputs; }
 
   const bool is_pop_;
 };
 
 template <>
-struct OpSelector<OpType::STDDEV> {
+struct OpSelector<OpType::kStdDev> {
   using type = AggStdDevOp;
 };
 
 template <>
-struct OpSelector<OpType::STDDEVP> {
+struct OpSelector<OpType::kStdDevP> {
   using type = AggStdDevOp;
 };
 
@@ -465,75 +461,74 @@ struct OpSelector<OpType::STDDEVP> {
 class AggDistinctOp : public AggOp {
  public:
   using Evaluator = AggDistinctEvaluator;
-  AggDistinctOp(const XformShPtr& prntXform,
-                const LayoutAttrInfo& inputInfo,
-                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggOp(prntXform, inputInfo, visitedInputs, true) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggDistinctOp(const XformShPtr& parent_xform,
+                const LayoutAttrInfo& input_info,
+                const VisitedInputsSetShPtr& visited_inputs)
+      : AggOp(parent_xform, input_info, visited_inputs, true) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggDistinctOp() override = default;
-  static OpType operatorType() { return OpType::DISTINCT; }
+  static OpType operatorType() { return OpType::kDistinct; }
   OpType getOpType() const final { return operatorType(); }
 
  private:
-  void _validateInputs() const final;
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 };
 
 template <>
-struct OpSelector<OpType::DISTINCT> {
+struct OpSelector<OpType::kDistinct> {
   using type = AggDistinctOp;
 };
 
 /******************* COUNTDISTINCT operator *******************/
 class AggCountDistinctOp : public AggDepOp {
  public:
-  AggCountDistinctOp(const XformShPtr& prntXform,
-                     const LayoutAttrInfo& inputInfo,
-                     std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, false) {
-    _validateInputs();
-    _validateInputBuffers();
+  AggCountDistinctOp(const XformShPtr& parent_xform,
+                     const LayoutAttrInfo& input_info,
+                     const VisitedInputsSetShPtr& visited_inputs)
+      : AggDepOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggCountDistinctOp() override = default;
-  static OpType operatorType() { return OpType::COUNTDISTINCT; }
+  static OpType operatorType() { return OpType::kCountDistinct; }
 
   OpType getOpType() const final { return operatorType(); }
   SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::BufferAttrType::kUint;
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::BufferAttrType::kUint;
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
   class Evaluator : public OpEvaluator {
    public:
+    explicit Evaluator(const AggCountDistinctOp* parent_xform_op)
+        : OpEvaluator(parent_xform_op) {}
     OpType getOpType() const final { return operatorType(); }
-    static OpEvaluatorShPtr create(const AggCountDistinctOp* prnt_xform_op,
-                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
-                                   const std::string& distinctattr);
-
-   protected:
-    Evaluator(const AggCountDistinctOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
+    static OpEvaluatorShPtr create(const AggCountDistinctOp* parent_xform_op,
+                                   const XformOp::EvaluatedDepOpMap& dependency_results,
+                                   const std::string& distinct_attr);
   };
 
  private:
-  static const DepOpDefsMap depoutputs;
+  static const DepOpDefsMap dep_outputs;
 
-  void _validateInputs() const final;
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
-  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
+  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
+  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs; }
 };
 
 template <>
-struct OpSelector<OpType::COUNTDISTINCT> {
+struct OpSelector<OpType::kCountDistinct> {
   using type = AggCountDistinctOp;
 };
 
@@ -543,17 +538,18 @@ class AggDistinctHistogramOp : public AggOp {
   using Props = AggDistinctHistogramProps;
   using Evaluator = AggDistinctHistogramEvaluator;
 
-  AggDistinctHistogramOp(const XformShPtr& prntXform,
-                         const LayoutAttrInfo& inputInfo,
-                         std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+  AggDistinctHistogramOp(const XformShPtr& parent_xform,
+                         const LayoutAttrInfo& input_info,
+                         const VisitedInputsSetShPtr& visited_inputs,
                          const bool approximate = Props::defaultApproximate(),
                          const size_t num_bins = Props::defaultNumBins())
-      : AggOp(prntXform, inputInfo, visitedInputs, true), props_(approximate, num_bins) {
-    _validateInputs();
-    _validateInputBuffers();
+      : AggOp(parent_xform, input_info, visited_inputs, true)
+      , props_{approximate, num_bins} {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggDistinctHistogramOp() override = default;
-  static OpType operatorType() { return OpType::DISTINCT_HISTOGRAM; }
+  static OpType operatorType() { return OpType::kDistinctHistogram; }
   OpType getOpType() const final { return operatorType(); }
 
   static void serializeFromProps(std::stringstream& ss, const Props& props) {
@@ -562,12 +558,12 @@ class AggDistinctHistogramOp : public AggOp {
   }
 
  private:
-  void _validateInputs() const final;
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 
-  void _serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
+  void serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
   static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) {
     return Props::deserialize(ss);
   }
@@ -580,7 +576,7 @@ class AggDistinctHistogramOp : public AggOp {
 };
 
 template <>
-struct OpSelector<OpType::DISTINCT_HISTOGRAM> {
+struct OpSelector<OpType::kDistinctHistogram> {
   using type = AggDistinctHistogramOp;
 };
 
@@ -591,38 +587,38 @@ class AggQuantileOp : public AggDepOp {
   using Evaluator = AggQuantileEvaluator;
 
   AggQuantileOp(
-      const XformShPtr& prntXform,
-      const LayoutAttrInfo& inputInfo,
-      std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+      const XformShPtr& parent_xform,
+      const LayoutAttrInfo& input_info,
+      const VisitedInputsSetShPtr& visited_inputs,
       const uint16_t num_quantiles,
       const bool include_extrema = Props::defaultIncludeExtrema(),
       const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
       const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
 
   AggQuantileOp(
-      const XformShPtr& prntXform,
-      const LayoutAttrInfo& inputInfo,
-      std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+      const XformShPtr& parent_xform,
+      const LayoutAttrInfo& input_info,
+      const VisitedInputsSetShPtr& visited_inputs,
       const bool approximate = AggDistinctHistogramOp::Props::defaultApproximate(),
       const size_t num_bins = AggDistinctHistogramOp::Props::defaultNumBins());
 
-  AggQuantileOp(const XformShPtr& prntXform,
-                const LayoutAttrInfo& inputInfo,
-                std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
+  AggQuantileOp(const XformShPtr& parent_xform,
+                const LayoutAttrInfo& input_info,
+                const VisitedInputsSetShPtr& visited_inputs,
                 const JSONLocation& json_loc);
 
   ~AggQuantileOp() override = default;
 
   static OpType operatorType(const bool is_median) {
-    return (is_median ? OpType::MEDIAN : OpType::QUANTILE);
+    return (is_median ? OpType::kMedian : OpType::kQuantile);
   }
   OpType getOpType() const final { return operatorType(is_median_); }
 
   // NOTE: quantile is a floating-pt value to properly handle the case
   // where the quantile lands in-between two values.
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final {
-    return ::GfxDriver::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
@@ -630,14 +626,14 @@ class AggQuantileOp : public AggDepOp {
   const Props& getProps() const { return props_; }
 
  private:
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
-  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs_; }
+  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
+  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs_; }
 
-  void _serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
+  void serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
   static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) {
     return Props::deserialize(ss);
   }
@@ -646,19 +642,19 @@ class AggQuantileOp : public AggDepOp {
 
   const bool is_median_;
   const Props props_;
-  DepOpDefsMap depoutputs_;
+  DepOpDefsMap dep_outputs_;
 
   friend XformOp;  // friending XformOp to expose the
                    // deserializeProps/serializePropsFromJSONObj static functions
 };
 
 template <>
-struct OpSelector<OpType::MEDIAN> {
+struct OpSelector<OpType::kMedian> {
   using type = AggQuantileOp;
 };
 
 template <>
-struct OpSelector<OpType::QUANTILE> {
+struct OpSelector<OpType::kQuantile> {
   using type = AggQuantileOp;
 };
 
@@ -668,17 +664,17 @@ class AggTopBottomKOp : public AggDepOp {
   using Evaluator = AggTopBottomKEvaluator;
   AggTopBottomKOp(const bool ascending,
                   const uint16_t k,
-                  const XformShPtr& prntXform,
-                  const LayoutAttrInfo& inputInfo,
-                  std::shared_ptr<std::unordered_set<std::string>>& visitedInputs)
-      : AggDepOp(prntXform, inputInfo, visitedInputs, true), asc_(ascending), k_(k) {
-    _validateInputs();
-    _validateInputBuffers();
+                  const XformShPtr& parent_xform,
+                  const LayoutAttrInfo& input_info,
+                  const VisitedInputsSetShPtr& visited_inputs)
+      : AggDepOp(parent_xform, input_info, visited_inputs, true), asc_{ascending}, k_{k} {
+    validateInputs();
+    validateInputBuffers();
   }
   ~AggTopBottomKOp() override = default;
 
   static OpType operatorType(const bool asc) {
-    return (asc ? OpType::BOTTOMK : OpType::TOPK);
+    return (asc ? OpType::kBottomK : OpType::kTopK);
   }
   OpType getOpType() const final { return operatorType(asc_); }
 
@@ -686,29 +682,27 @@ class AggTopBottomKOp : public AggDepOp {
   void setDependency(const XformOpShPtr& op) final;
 
  private:
-  static const DepOpDefsMap depoutputs;
+  static const DepOpDefsMap dep_outputs;
   const bool asc_;
   const uint16_t k_;
 
-  void _validateInputs() const final;
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
 
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final;
-  const DepOpDefsMap* _getDepOpDefsMap() const final { return &depoutputs; }
+  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
+  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs; }
 };
 
 template <>
-struct OpSelector<OpType::TOPK> {
+struct OpSelector<OpType::kTopK> {
   using type = AggTopBottomKOp;
 };
 
 template <>
-struct OpSelector<OpType::BOTTOMK> {
+struct OpSelector<OpType::kBottomK> {
   using type = AggTopBottomKOp;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_AGGXFORMOP_H_

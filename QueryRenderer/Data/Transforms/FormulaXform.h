@@ -1,32 +1,30 @@
-#ifndef QUERYRENDERER_FORMULAXFORM_H_
-#define QUERYRENDERER_FORMULAXFORM_H_
+#pragma once
 
-#include "AggXform.h"
-#include "BaseXform.h"
+#include "QueryRenderer/Data/Transforms/AggXform.h"
+#include "QueryRenderer/Data/Transforms/BaseXform.h"
 
 namespace QueryRenderer {
 
 class FormulaXform : public BaseXform {
  public:
+  explicit FormulaXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data);
   ~FormulaXform() override {}
 
   bool hasData() const final { return true; }
-  int numRows(const GpuId gpuId) final { return 1; }
+  int numRows(const GpuId gpu_id) final { return 1; }
 
-  XformType getXformType() const final { return XformType::FORMULA; }
+  XformType getXformType() const final { return XformType::kFormula; }
   bool hasOutput(const std::string& output) const final;
   const XformOpShPtr getOutputOp(const std::string& output) const final;
   std::set<std::string> getAllOutputNames() const final;
 
  private:
-  FormulaXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& dataPtr);
+  void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
+  void initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
+  void markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluator_name) final {}
 
-  void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
-  void _initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
-  void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) final {}
-
-  XformOpShPtr _myop;
-  std::string _myoutput;
+  XformOpShPtr my_op_;
+  std::string my_output_;
 
   friend XformShPtr createTransform(const QueryRendererContext&,
                                     const QueryDataTableShPtr&,
@@ -34,5 +32,3 @@ class FormulaXform : public BaseXform {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_FORMULAXFORM_H_

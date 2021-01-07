@@ -1,38 +1,36 @@
-#include "XformOp.h"
-#include "AggXformOp.h"
-#include "BaseXform.h"
-#include "FormulaXformOp.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/Transforms/XformOp.h"
 
 #include <boost/algorithm/string/join.hpp>
 
+#include "QueryRenderer/Data/Transforms/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/BaseXform.h"
+#include "QueryRenderer/Data/Transforms/FormulaXformOp.h"
+#include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::BufferLayoutShPtr;
+using ::gfx::BufferAttrType;
+using ::gfx::BufferLayoutShPtr;
 
-void XformOp::validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
+void XformOp::validateNumericGLType(const QueryDataTableShPtr& in_data_ptr,
                                     const LayoutAttrInfoSet& inputs,
-                                    const XformOp* currop) {
-  for (const auto& inputinfo : inputs) {
-    const auto attrType = inDataPtr->getAttributeGLType(inputinfo.attr_name);
+                                    const XformOp* current_op) {
+  for (auto const& input_info : inputs) {
+    auto const attr_type = in_data_ptr->getAttributeGLType(input_info.attr_name);
     RUNTIME_EX_ASSERT(
-        attrType == BufferAttrType::kUint || attrType == BufferAttrType::kInt ||
-            attrType == BufferAttrType::kFloat || attrType == BufferAttrType::kDouble ||
-            attrType == BufferAttrType::kUint64 || attrType == BufferAttrType::kInt64,
-        "Input \"" + inputinfo.attr_name + "\" is of type " +
-            ::GfxDriver::to_string_gl_enum(attrType) +
+        attr_type == BufferAttrType::kUint || attr_type == BufferAttrType::kInt ||
+            attr_type == BufferAttrType::kFloat || attr_type == BufferAttrType::kDouble ||
+            attr_type == BufferAttrType::kUint64 || attr_type == BufferAttrType::kInt64,
+        "Input \"" + input_info.attr_name + "\" is of type " +
+            ::gfx::to_string_gl_enum(attr_type) +
             ". Only numeric types are currently supported as generic gl inputs for "
             "transform operator " +
-            to_string(currop->getOpType()) + ".");
+            to_string(current_op->getOpType()) + ".");
   }
 }
-
-namespace {}  // namespace
 
 std::pair<OpType, std::vector<AnyDataType>> XformOp::deserializeOperatorAndProps(
     const std::string& serialized_str) {
@@ -42,68 +40,68 @@ std::pair<OpType, std::vector<AnyDataType>> XformOp::deserializeOperatorAndProps
   auto op_type = static_cast<OpType>(i_op_type);
   std::vector<AnyDataType> props;
   switch (op_type) {
-    case OpType::COUNT:
-      props = OpSelector<OpType::COUNT>::type::deserializeProps(ss);
+    case OpType::kCount:
+      props = OpSelector<OpType::kCount>::type::deserializeProps(ss);
       break;
-    case OpType::COUNT_VALID:
-      props = OpSelector<OpType::COUNT_VALID>::type::deserializeProps(ss);
+    case OpType::kCountValid:
+      props = OpSelector<OpType::kCountValid>::type::deserializeProps(ss);
       break;
-    case OpType::COUNT_MISSING:
-      props = OpSelector<OpType::COUNT_MISSING>::type::deserializeProps(ss);
+    case OpType::kCountMissing:
+      props = OpSelector<OpType::kCountMissing>::type::deserializeProps(ss);
       break;
-    case OpType::SUM:
-      props = OpSelector<OpType::SUM>::type::deserializeProps(ss);
+    case OpType::kSum:
+      props = OpSelector<OpType::kSum>::type::deserializeProps(ss);
       break;
-    case OpType::SQDIFFSUM:
-      props = OpSelector<OpType::SQDIFFSUM>::type::deserializeProps(ss);
+    case OpType::kSQDiffSum:
+      props = OpSelector<OpType::kSQDiffSum>::type::deserializeProps(ss);
       break;
-    case OpType::MIN:
-      props = OpSelector<OpType::MIN>::type::deserializeProps(ss);
+    case OpType::kMin:
+      props = OpSelector<OpType::kMin>::type::deserializeProps(ss);
       break;
-    case OpType::MAX:
-      props = OpSelector<OpType::MAX>::type::deserializeProps(ss);
+    case OpType::kMax:
+      props = OpSelector<OpType::kMax>::type::deserializeProps(ss);
       break;
-    case OpType::DISTINCT:
-      props = OpSelector<OpType::DISTINCT>::type::deserializeProps(ss);
+    case OpType::kDistinct:
+      props = OpSelector<OpType::kDistinct>::type::deserializeProps(ss);
       break;
-    case OpType::DISTINCT_HISTOGRAM:
-      props = OpSelector<OpType::DISTINCT_HISTOGRAM>::type::deserializeProps(ss);
+    case OpType::kDistinctHistogram:
+      props = OpSelector<OpType::kDistinctHistogram>::type::deserializeProps(ss);
       break;
-    case OpType::AVG:
-      props = OpSelector<OpType::AVG>::type::deserializeProps(ss);
+    case OpType::kAvg:
+      props = OpSelector<OpType::kAvg>::type::deserializeProps(ss);
       break;
-    case OpType::VARIANCE:
-      props = OpSelector<OpType::VARIANCE>::type::deserializeProps(ss);
+    case OpType::kVariance:
+      props = OpSelector<OpType::kVariance>::type::deserializeProps(ss);
       break;
-    case OpType::VARIANCEP:
-      props = OpSelector<OpType::VARIANCEP>::type::deserializeProps(ss);
+    case OpType::kVarianceP:
+      props = OpSelector<OpType::kVarianceP>::type::deserializeProps(ss);
       break;
-    case OpType::STDDEV:
-      props = OpSelector<OpType::STDDEV>::type::deserializeProps(ss);
+    case OpType::kStdDev:
+      props = OpSelector<OpType::kStdDev>::type::deserializeProps(ss);
       break;
-    case OpType::STDDEVP:
-      props = OpSelector<OpType::STDDEVP>::type::deserializeProps(ss);
+    case OpType::kStdDevP:
+      props = OpSelector<OpType::kStdDevP>::type::deserializeProps(ss);
       break;
-    case OpType::COUNTDISTINCT:
-      props = OpSelector<OpType::COUNTDISTINCT>::type::deserializeProps(ss);
+    case OpType::kCountDistinct:
+      props = OpSelector<OpType::kCountDistinct>::type::deserializeProps(ss);
       break;
-    case OpType::MEDIAN:
-      props = OpSelector<OpType::MEDIAN>::type::deserializeProps(ss);
+    case OpType::kMedian:
+      props = OpSelector<OpType::kMedian>::type::deserializeProps(ss);
       break;
-    case OpType::QUANTILE:
-      props = OpSelector<OpType::QUANTILE>::type::deserializeProps(ss);
+    case OpType::kQuantile:
+      props = OpSelector<OpType::kQuantile>::type::deserializeProps(ss);
       break;
-    case OpType::TOPK:
-      props = OpSelector<OpType::TOPK>::type::deserializeProps(ss);
+    case OpType::kTopK:
+      props = OpSelector<OpType::kTopK>::type::deserializeProps(ss);
       break;
-    case OpType::BOTTOMK:
-      props = OpSelector<OpType::BOTTOMK>::type::deserializeProps(ss);
+    case OpType::kBottomK:
+      props = OpSelector<OpType::kBottomK>::type::deserializeProps(ss);
       break;
-    case OpType::FORMULA:
-      props = OpSelector<OpType::FORMULA>::type::deserializeProps(ss);
+    case OpType::kFormula:
+      props = OpSelector<OpType::kFormula>::type::deserializeProps(ss);
       break;
-    case OpType::NON_CLIENT_FACING_SEPARATOR:
-    case OpType::MAX_OP_TYPE:
+    case OpType::kNonClientFacingSeparator:
+    case OpType::kMaxOpType:
       CHECK(false);
   }
 
@@ -112,7 +110,7 @@ std::pair<OpType, std::vector<AnyDataType>> XformOp::deserializeOperatorAndProps
 
 std::string XformOp::serializeOperatorProps(const XformOp* op) {
   std::stringstream stream;
-  op->_serialize(stream);
+  op->serialize(stream);
   return stream.str();
 }
 
@@ -122,9 +120,9 @@ std::string XformOp::serializeOperatorProps(const XformOp& op) {
 
 std::pair<OpType, std::string> XformOp::getOpTypeAndSerializeOperatorFromJSONObj(
     const JSONLocation& json_loc) {
-  std::string whichOpStr;
+  std::string which_op_str;
   if (json_loc.isObject()) {
-    const auto optype_loc = json_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
+    auto const optype_loc = json_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
     if (!optype_loc.isValid() || !optype_loc.isString()) {
       throw std::runtime_error("Invalid transform operator: " +
                                RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
@@ -132,9 +130,9 @@ std::pair<OpType, std::string> XformOp::getOpTypeAndSerializeOperatorFromJSONObj
                                std::string(JSONSchema_v1::Xform::kTypeProp) +
                                "\" string property.");
     }
-    whichOpStr = optype_loc.getString();
+    which_op_str = optype_loc.getString();
   } else if (json_loc.isString()) {
-    whichOpStr = json_loc.getString();
+    which_op_str = json_loc.getString();
   } else {
     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
         json_loc,
@@ -142,276 +140,277 @@ std::pair<OpType, std::string> XformOp::getOpTypeAndSerializeOperatorFromJSONObj
         "object."));
   }
 
-  const auto whichOp = convertStringToOpTypeEnum(whichOpStr);
+  auto const which_op = convert_string_to_op_type_enum(which_op_str);
   RUNTIME_EX_ASSERT(
-      whichOp >= 0,
+      which_op >= 0,
       RapidJSONUtils::createJsonParseError(
           json_loc,
-          "Invalid transform operator type: \"" + whichOpStr + "\" from json" +
+          "Invalid transform operator type: \"" + which_op_str + "\" from json" +
               RapidJSONUtils::getObjAsString(json_loc.getValueRef()) + "."));
 
-  auto op_type = static_cast<OpType>(whichOp);
+  auto op_type = static_cast<OpType>(which_op);
   std::stringstream ss;
-  ss << serializeOpType(static_cast<OpType>(whichOp));
+  ss << serializeOpType(static_cast<OpType>(which_op));
   if (json_loc.isObject()) {
     switch (op_type) {
-      case OpType::COUNT:
-        OpSelector<OpType::COUNT>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kCount:
+        OpSelector<OpType::kCount>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::COUNT_VALID:
-        OpSelector<OpType::COUNT_VALID>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kCountValid:
+        OpSelector<OpType::kCountValid>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::COUNT_MISSING:
-        OpSelector<OpType::COUNT_MISSING>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kCountMissing:
+        OpSelector<OpType::kCountMissing>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::SUM:
-        OpSelector<OpType::SUM>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kSum:
+        OpSelector<OpType::kSum>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::SQDIFFSUM:
-        OpSelector<OpType::SQDIFFSUM>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kSQDiffSum:
+        OpSelector<OpType::kSQDiffSum>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::MIN:
-        OpSelector<OpType::MIN>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kMin:
+        OpSelector<OpType::kMin>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::MAX:
-        OpSelector<OpType::MAX>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kMax:
+        OpSelector<OpType::kMax>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::DISTINCT:
-        OpSelector<OpType::DISTINCT>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kDistinct:
+        OpSelector<OpType::kDistinct>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::DISTINCT_HISTOGRAM:
-        OpSelector<OpType::DISTINCT_HISTOGRAM>::type::serializePropsFromJSONObj(ss,
+      case OpType::kDistinctHistogram:
+        OpSelector<OpType::kDistinctHistogram>::type::serializePropsFromJSONObj(ss,
                                                                                 json_loc);
         break;
-      case OpType::AVG:
-        OpSelector<OpType::AVG>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kAvg:
+        OpSelector<OpType::kAvg>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::VARIANCE:
-        OpSelector<OpType::VARIANCE>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kVariance:
+        OpSelector<OpType::kVariance>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::VARIANCEP:
-        OpSelector<OpType::VARIANCEP>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kVarianceP:
+        OpSelector<OpType::kVarianceP>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::STDDEV:
-        OpSelector<OpType::STDDEV>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kStdDev:
+        OpSelector<OpType::kStdDev>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::STDDEVP:
-        OpSelector<OpType::STDDEVP>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kStdDevP:
+        OpSelector<OpType::kStdDevP>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::COUNTDISTINCT:
-        OpSelector<OpType::COUNTDISTINCT>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kCountDistinct:
+        OpSelector<OpType::kCountDistinct>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::MEDIAN:
-        OpSelector<OpType::MEDIAN>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kMedian:
+        OpSelector<OpType::kMedian>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::QUANTILE:
-        OpSelector<OpType::QUANTILE>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kQuantile:
+        OpSelector<OpType::kQuantile>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::TOPK:
-        OpSelector<OpType::TOPK>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kTopK:
+        OpSelector<OpType::kTopK>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::BOTTOMK:
-        OpSelector<OpType::BOTTOMK>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kBottomK:
+        OpSelector<OpType::kBottomK>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::FORMULA:
-        OpSelector<OpType::FORMULA>::type::serializePropsFromJSONObj(ss, json_loc);
+      case OpType::kFormula:
+        OpSelector<OpType::kFormula>::type::serializePropsFromJSONObj(ss, json_loc);
         break;
-      case OpType::NON_CLIENT_FACING_SEPARATOR:
-      case OpType::MAX_OP_TYPE:
+      case OpType::kNonClientFacingSeparator:
+      case OpType::kMaxOpType:
         CHECK(false);
     }
   }
   return std::make_pair(op_type, ss.str());
 }
 
-void XformOp::_serialize(std::stringstream& ss) const {
+void XformOp::serialize(std::stringstream& ss) const {
   ss << serializeOpType(getOpType());
-  _serializeProps(ss);
+  serializeProps(ss);
 }
 
-XformOp::XformOp(const XformShPtr& prntXform,
+XformOp::XformOp(const XformShPtr& parent_xform,
                  const LayoutAttrInfoSet& inputs,
-                 const bool isVectorOp)
-    : _prntXform(prntXform)
-    , _inputs(inputs)
-    , _cachedResult({false, nullptr})
-    , _dirty(true)
-    , _isVector(isVectorOp) {}
+                 const bool is_vector_op)
+    : parent_xform_{parent_xform}
+    , inputs_{inputs}
+    , cached_result_{false, nullptr}
+    , dirty_{true}
+    , is_vector_{is_vector_op} {}
 
-XformOp::XformOp(const XformShPtr& prntXform,
-                 const LayoutAttrInfo& inputInfo,
-                 const bool isVectorOp)
-    : _prntXform(prntXform)
-    , _cachedResult({false, nullptr})
-    , _dirty(true)
-    , _isVector(isVectorOp) {
-  _inputs.emplace(inputInfo);
+XformOp::XformOp(const XformShPtr& parent_xform,
+                 const LayoutAttrInfo& input_info,
+                 const bool is_vector_op)
+    : parent_xform_{parent_xform}
+    , cached_result_{false, nullptr}
+    , dirty_{true}
+    , is_vector_{is_vector_op} {
+  inputs_.emplace(input_info);
 }
 
-XformOp::XformOp(const XformShPtr& prntXform,
-                 const std::vector<LayoutAttrInfo>& allInputInfo,
-                 const bool isVectorOp)
-    : _prntXform(prntXform)
-    , _cachedResult({false, nullptr})
-    , _dirty(true)
-    , _isVector(isVectorOp) {
-  std::for_each(allInputInfo.begin(), allInputInfo.end(), [this](const auto& inputinfo) {
-    _inputs.emplace(inputinfo);
-  });
+XformOp::XformOp(const XformShPtr& parent_xform,
+                 const std::vector<LayoutAttrInfo>& all_input_info,
+                 const bool is_vector_op)
+    : parent_xform_{parent_xform}
+    , cached_result_{false, nullptr}
+    , dirty_{true}
+    , is_vector_{is_vector_op} {
+  std::for_each(all_input_info.begin(),
+                all_input_info.end(),
+                [this](auto const& input_info) { inputs_.emplace(input_info); });
 }
 
 std::unordered_set<std::string> XformOp::getInputAttrNames() const {
   std::unordered_set<std::string> rtn;
-  std::transform(_inputs.begin(),
-                 _inputs.end(),
+  std::transform(inputs_.begin(),
+                 inputs_.end(),
                  std::inserter(rtn, rtn.end()),
-                 [](const auto& input) { return input.attr_name; });
+                 [](auto const& input) { return input.attr_name; });
   return rtn;
 }
 
 XformOp::operator std::string() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  return "{source: \"" + prntXform->getSourceDataTableName() + "\", inputs: [" +
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  return "{source: \"" + parent_xform->getSourceDataTableName() + "\", inputs: [" +
          boost::algorithm::join(getInputAttrNames(), ", ") +
          "], operator: " + getOpTypeAsStr() + "}";
 }
 
-void XformOp::_validateInputs() const {
+void XformOp::validateInputs() const {
   // Defaults to checking basic numeric input types
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(inDataPtr);
-  if (dataPtr) {
-    for (const auto& inputinfo : _inputs) {
-      auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attr_name);
-      CHECK(querydatalayout);
-      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfoRef(inputinfo.attr_name);
-      RUNTIME_EX_ASSERT(typeinfo.is_number(),
-                        "Input \"" + inputinfo.attr_name + "\" is of type " +
-                            typeinfo.get_type_name() +
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(in_data);
+  if (data) {
+    for (auto const& input_info : inputs_) {
+      auto query_data_layout = getDataLayoutForAttribute(in_data, input_info.attr_name);
+      CHECK(query_data_layout);
+      auto const& type_info =
+          query_data_layout->getAttrSQLTypeInfoRef(input_info.attr_name);
+      RUNTIME_EX_ASSERT(type_info.is_number(),
+                        "Input \"" + input_info.attr_name + "\" is of type " +
+                            type_info.get_type_name() +
                             ". Only numeric types are currently supported as inputs for "
                             "aggregate transform operator " +
                             to_string(getOpType()) + ".");
     }
   } else {
-    validateNumericGLType(inDataPtr, _inputs, this);
+    validateNumericGLType(in_data, inputs_, this);
   }
 }
 
 template <>
 XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers) {
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers) {
   RUNTIME_EX_ASSERT(
-      _isVector,
+      is_vector_,
       std::string(*this) +
           ": Cannot evaluate to a vector. This op results in singular value.");
 
-  const auto typeinfo = getOutputType();
+  auto const type_info = getOutputType();
   RUNTIME_EX_ASSERT(
-      typeinfo.is_string() && typeinfo.get_compression() == kENCODING_DICT,
+      type_info.is_string() && type_info.get_compression() == kENCODING_DICT,
       std::string(*this) +
           ": Cannot evaluate operator to a vector of strings. The output is not a "
           "dict-encoded string. It is a " +
-          typeinfo.get_type_name() +
+          type_info.get_type_name() +
           ". Only dict-encoded strings are supported for evaluating to string.");
 
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  auto sqlDataTable = dynamic_cast<BaseQueryDataTableSQLJSON*>(inDataPtr.get());
-  CHECK(sqlDataTable) << std::string(*this) << ": invalid input table";
-  RUNTIME_EX_ASSERT(_inputs.size() == 1,
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  auto sql_data_table = dynamic_cast<BaseQueryDataTableSQLJSON*>(in_data.get());
+  CHECK(sql_data_table) << std::string(*this) << ": invalid input table";
+  RUNTIME_EX_ASSERT(inputs_.size() == 1,
                     std::string(*this) +
                         ": Cannot evaluate operator to a vector of strings. The output "
                         "has multiple inputs. Only "
                         "outputs with a single input can currently be evaluated to a "
                         "vector of strings.");
 
-  const auto itr = _inputs.begin();
-  auto layout = getDataLayoutForAttribute(inDataPtr, itr->attr_name);
+  auto const itr = inputs_.begin();
+  auto layout = getDataLayoutForAttribute(in_data, itr->attr_name);
   CHECK(layout) << std::string(*this) << ": Layout can't be found for: " << itr->attr_name
-                << " in table " << sqlDataTable->getName();
+                << " in table " << sql_data_table->getName();
 
-  auto evalResult = evaluate(evaluatorName, mappedBuffers);
-  if (!evalResult.eval_finished) {
+  auto eval_result = evaluate(evaluator_name, mapped_buffers);
+  if (!eval_result.eval_finished) {
     return {false, std::vector<std::string>()};
   }
-  auto dataResults = evalResult.getDataResults();
-  CHECK_EQ(dataResults.size(), 1u);
-  CHECK(dataResults[0]);
-  CHECK(dataResults[0]->isVector());
-  auto ids = dataResults[0]->getVectorVal<int>();
+  auto data_results = eval_result.getDataResults();
+  CHECK_EQ(data_results.size(), 1u);
+  CHECK(data_results[0]);
+  CHECK(data_results[0]->isVector());
+  auto ids = data_results[0]->getVectorVal<int>();
 
-  const auto render_query_runner = prntXform->_ctx.getRenderQueryRunner();
+  auto const* render_query_runner = parent_xform->ctx_.getRenderQueryRunner();
   CHECK(render_query_runner);
 
-  return {evalResult.eval_finished,
+  return {eval_result.eval_finished,
           render_query_runner->getStringsFromIds(
-              itr->attr_name, ids, layout.get(), sqlDataTable->getResultRows())};
+              itr->attr_name, ids, layout.get(), sql_data_table->getResultRows())};
 }
 
-const XformOp::EvalResult XformOp::evaluate(const std::string& evaluatorName,
-                                            InteropBufferMgr* mappedBuffers) {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
+const XformOp::EvalResult XformOp::evaluate(const std::string& evaluator_name,
+                                            InteropBufferMgr* mapped_buffers) {
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
 
-  std::unique_ptr<InteropBufferMgr> myMappedBuffers;
-  InteropBufferMgr* myMappedBuffersPtr = mappedBuffers;
-  if (!myMappedBuffersPtr) {
-    myMappedBuffers = std::make_unique<InteropBufferMgr>(
-        prntXform->_ctx.getCudaMgr(), prntXform->_ctx.getGlobalContext());
-    myMappedBuffersPtr = myMappedBuffers.get();
+  std::unique_ptr<InteropBufferMgr> my_mapped_buffers;
+  InteropBufferMgr* my_mapped_buffers_ptr = mapped_buffers;
+  if (!my_mapped_buffers_ptr) {
+    my_mapped_buffers = std::make_unique<InteropBufferMgr>(
+        parent_xform->ctx_.getCudaMgr(), parent_xform->ctx_.getGlobalContext());
+    my_mapped_buffers_ptr = my_mapped_buffers.get();
   }
 
-  return evaluateInternal(evaluatorName, myMappedBuffersPtr);
+  return evaluateInternal(evaluator_name, my_mapped_buffers_ptr);
 }
 
 Data_Namespace::DataMgr& XformOp::getDataMgr() {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto data_mgr = prntXform->_ctx.getDataMgr();
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto data_mgr = parent_xform->ctx_.getDataMgr();
   CHECK(data_mgr);
   return *data_mgr;
 }
 
 const CudaMgr_Namespace::CudaMgr* XformOp::getCudaMgr() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  return prntXform->_ctx.getCudaMgr();
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  return parent_xform->ctx_.getCudaMgr();
 }
 
 const QueryRendererContext& XformOp::getRenderContext() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  return prntXform->_ctx;
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  return parent_xform->ctx_;
 }
 
 QueryRendererContext& XformOp::getRenderContextNonConst() {
   return const_cast<QueryRendererContext&>(getRenderContext());
 }
 
-const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluatorName,
+const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluator_name,
                                                     InteropBufferMgr* mapped_buffers) {
-  if (_dirty) {
-    EvaluatedDepOpMap dependentVals;
-    auto depInfoPtr = _getDependencyOps();
+  if (dirty_) {
+    EvaluatedDepOpMap dependent_vals;
+    auto* dep_info = getDependencyOps();
 
-    _dirty = false;
+    dirty_ = false;
 
-    auto& eval_finished = _cachedResult.eval_finished;
+    auto& eval_finished = cached_result_.eval_finished;
     eval_finished = true;
-    if (depInfoPtr) {
-      for (auto& item : *depInfoPtr) {
-        auto evalInfo = item.second->evaluateInternal(evaluatorName, mapped_buffers);
-        eval_finished = eval_finished && evalInfo.eval_finished;
+    if (dep_info) {
+      for (auto& item : *dep_info) {
+        auto eval_info = item.second->evaluateInternal(evaluator_name, mapped_buffers);
+        eval_finished = eval_finished && eval_info.eval_finished;
 
         if (eval_finished) {
-          auto insert = dependentVals.insert({item.first, evalInfo.op_eval_ptr});
+          auto insert = dependent_vals.insert({item.first, eval_info.op_eval});
           CHECK(insert.second);
         }
       }
@@ -421,39 +420,40 @@ const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluator
       return {eval_finished, nullptr};
     }
 
-    _cachedResult = _evaluate(evaluatorName, mapped_buffers, dependentVals);
+    cached_result_ = evaluateOp(evaluator_name, mapped_buffers, dependent_vals);
   }
 
-  return _cachedResult;
+  return cached_result_;
 }
 
-XformOpShPtr XformOp::getDependency(const std::string& depInputAttr,
-                                    const std::string& depOpType) const {
-  const auto depoutputs = _getDepOpDefsMap();
+XformOpShPtr XformOp::getDependency(const std::string& dep_input_attr,
+                                    const std::string& dep_op_type) const {
+  auto const dep_outputs = getDepOpDefsMap();
   RUNTIME_EX_ASSERT(
-      depoutputs,
+      dep_outputs,
       "The operator: " + std::string(*this) + " does not support a dependencies");
 
-  RUNTIME_EX_ASSERT(_isValidDepInput(depInputAttr),
+  RUNTIME_EX_ASSERT(isValidDepInput(dep_input_attr),
                     "The operator: " + std::string(*this) +
                         " does not support a dependency with input name: \"" +
-                        depInputAttr + "\".");
+                        dep_input_attr + "\".");
 
-  auto attritr = depoutputs->find(depOpType);
-  RUNTIME_EX_ASSERT(attritr != depoutputs->end(),
+  auto attr_itr = dep_outputs->find(dep_op_type);
+  RUNTIME_EX_ASSERT(attr_itr != dep_outputs->end(),
                     "The operator: " + std::string(*this) +
-                        " does not support a dependency of type: \"" + depOpType + "\".");
+                        " does not support a dependency of type: \"" + dep_op_type +
+                        "\".");
 
-  auto opmap = _getDependencyOps(&depOpType);
-  CHECK(opmap) << "Ops with dependencies need this defined";
-  return opmap->at(attritr->second);
+  auto op_map = getDependencyOps(&dep_op_type);
+  CHECK(op_map) << "Ops with dependencies need this defined";
+  return op_map->at(attr_itr->second);
 }
 
 void XformOp::setDirty() {
-  _dirty = true;
+  dirty_ = true;
 
   bool cleanup = false;
-  for (auto& item : _dependents) {
+  for (auto& item : dependents_) {
     auto ptr = item.second.lock();
     if (ptr) {
       ptr->setDirty();
@@ -462,7 +462,7 @@ void XformOp::setDirty() {
     }
   }
   if (cleanup) {
-    _cleanupDependents();
+    cleanupDependents();
   }
 }
 
@@ -478,34 +478,34 @@ void XformOp::clearCacheWithoutPropagatingDirtyFlag() {
   // memory? There could be cases where haning onto it might be useful, but I've
   // yet to see a compelling case, tho going to a proper reactive dataflow representation
   // may change that.
-  if (!_cachedResult.eval_finished) {
+  if (!cached_result_.eval_finished) {
     return;
   }
 
-  for (auto& item : _dependents) {
+  for (auto& item : dependents_) {
     auto ptr = item.second.lock();
-    if (ptr && (ptr->_dirty || !ptr->_cachedResult.eval_finished)) {
+    if (ptr && (ptr->dirty_ || !ptr->cached_result_.eval_finished)) {
       return;
     }
   }
-  _cachedResult.reset();
-  _dirty = true;
+  cached_result_.reset();
+  dirty_ = true;
 }
 
 void XformOp::setDependent(const XformOpWkPtr& op) {
-  auto opptr = op.lock();
-  if (opptr) {
-    _dependents.insert({opptr.get(), opptr});
+  auto op_ptr = op.lock();
+  if (op_ptr) {
+    dependents_.insert({op_ptr.get(), op_ptr});
   }
 
-  _cleanupDependents();
+  cleanupDependents();
 }
 
-void XformOp::_cleanupDependents() {
-  auto itr = _dependents.begin();
-  while (itr != _dependents.end()) {
+void XformOp::cleanupDependents() {
+  auto itr = dependents_.begin();
+  while (itr != dependents_.end()) {
     if (itr->second.expired()) {
-      itr = _dependents.erase(itr);
+      itr = dependents_.erase(itr);
     } else {
       ++itr;
     }

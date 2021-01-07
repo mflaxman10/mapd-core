@@ -1,34 +1,34 @@
-#include "FormulaXform.h"
-#include "FormulaXformOp.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/Transforms/FormulaXform.h"
 
 #include <muparserx/mpParser.h>
 
+#include "QueryRenderer/Data/Transforms/FormulaXformOp.h"
+#include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::InterleavedBufferLayout;
-using ::GfxDriver::InterleavedBufferLayoutShPtr;
+using ::gfx::BufferAttrType;
+using ::gfx::InterleavedBufferLayout;
+using ::gfx::InterleavedBufferLayoutShPtr;
 
 FormulaXform::FormulaXform(const QueryRendererContext& ctx,
-                           const QueryDataTableShPtr& dataPtr)
-    : BaseXform(ctx, dataPtr) {}
+                           const QueryDataTableShPtr& data)
+    : BaseXform(ctx, data) {}
 
-void FormulaXform::_initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {
-  _initFromJSONObj(ptr, obj_loc);
+void FormulaXform::initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {
+  initFromJSONObj(ptr, obj_loc);
 }
 
 bool FormulaXform::hasOutput(const std::string& output) const {
-  if (output == _myoutput) {
+  if (output == my_output_) {
     return true;
   }
 
-  auto prnt = dynamic_cast<BaseXform*>(_dataPtr.get());
-  if (prnt) {
-    return prnt->hasOutput(output);
+  auto parent = dynamic_cast<BaseXform*>(data_.get());
+  if (parent) {
+    return parent->hasOutput(output);
   }
   // TODO(croot): add support for running expressions against BaseQueryDataTableJSON
   // objects
@@ -37,13 +37,13 @@ bool FormulaXform::hasOutput(const std::string& output) const {
 }
 
 const XformOpShPtr FormulaXform::getOutputOp(const std::string& output) const {
-  if (output == _myoutput) {
-    return _myop;
+  if (output == my_output_) {
+    return my_op_;
   }
 
-  auto prnt = dynamic_cast<BaseXform*>(_dataPtr.get());
-  if (prnt) {
-    return prnt->getOutputOp(output);
+  auto parent = dynamic_cast<BaseXform*>(data_.get());
+  if (parent) {
+    return parent->getOutputOp(output);
   }
   // TODO(croot): add support for running expressions against BaseQueryDataTableJSON
   // objects using thrust/cuda or executing a subquery
@@ -55,41 +55,41 @@ const XformOpShPtr FormulaXform::getOutputOp(const std::string& output) const {
 
 std::set<std::string> FormulaXform::getAllOutputNames() const {
   std::set<std::string> rtn;
-  auto prnt = dynamic_cast<BaseXform*>(_dataPtr.get());
-  if (prnt) {
-    rtn = prnt->getAllOutputNames();
+  auto parent = dynamic_cast<BaseXform*>(data_.get());
+  if (parent) {
+    rtn = parent->getAllOutputNames();
   }
   // TODO(croot): add support for running expressions against BaseQueryDataTableJSON
   // objects
 
-  rtn.insert(_myoutput);
+  rtn.insert(my_output_);
   return rtn;
 }
 
-void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc) {
-  CHECK(_dataPtr);
+void FormulaXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc) {
+  CHECK(data_);
 
   RUNTIME_EX_ASSERT(
-      _dataPtr->getType() == QueryDataTableType::TRANSFORMED,
+      data_->getType() == QueryDataTableType::TRANSFORMED,
       RapidJSONUtils::createJsonParseError(
           obj_loc,
           "Formula transform objects only currently support expressions run against "
           "other transform data table inputs. The input data table is of type " +
-              to_string(_dataPtr->getType()) + "."));
+              to_string(data_->getType()) + "."));
 
-  auto prnt = dynamic_cast<BaseXform*>(_dataPtr.get());
-  CHECK(prnt);
+  auto parent = dynamic_cast<BaseXform*>(data_.get());
+  CHECK(parent);
 
   RUNTIME_EX_ASSERT(
-      prnt->getXformType() == XformType::AGGREGATE ||
-          prnt->getXformType() == XformType::FORMULA,
+      parent->getXformType() == XformType::kAggregate ||
+          parent->getXformType() == XformType::kFormula,
       RapidJSONUtils::createJsonParseError(
           obj_loc,
           "Formula transform objects only currently support expressions run against "
           "aggregate/formula transform inputs. The input transform table is of type " +
-              to_string(prnt->getXformType()) + "."));
+              to_string(parent->getXformType()) + "."));
 
-  const auto expr_loc = obj_loc.getMember(JSONSchema_v1::Xform::kExprProp);
+  auto const expr_loc = obj_loc.getMember(JSONSchema_v1::Xform::kExprProp);
   RUNTIME_EX_ASSERT(expr_loc.isValid() && expr_loc.isString(),
                     RapidJSONUtils::createJsonParseError(
                         expr_loc.isValid() ? expr_loc : obj_loc,
@@ -97,7 +97,7 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
                             std::string(JSONSchema_v1::Xform::kExprProp) +
                             "\" property and it must be a string."));
 
-  const auto as_loc = obj_loc.getMember(JSONSchema_v1::Xform::kAsProp);
+  auto const as_loc = obj_loc.getMember(JSONSchema_v1::Xform::kAsProp);
   RUNTIME_EX_ASSERT(as_loc.isValid() && as_loc.isString(),
                     RapidJSONUtils::createJsonParseError(
                         as_loc.isValid() ? as_loc : obj_loc,
@@ -105,69 +105,70 @@ void FormulaXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& o
                             std::string(JSONSchema_v1::Xform::kAsProp) +
                             "\" property and it must be a string."));
 
-  const auto exprStr = std::string(expr_loc.getString());
-  const auto asStr = std::string(as_loc.getString());
+  auto const expr_str = std::string(expr_loc.getString());
+  auto const as_str = std::string(as_loc.getString());
   RUNTIME_EX_ASSERT(
-      !prnt->hasOutput(asStr),
+      !parent->hasOutput(as_str),
       RapidJSONUtils::createJsonParseError(
           as_loc,
-          "The formula transform object already has the output \"" + asStr +
+          "The formula transform object already has the output \"" + as_str +
               "\" specified by the \"" + std::string(JSONSchema_v1::Xform::kAsProp) +
               "\" property. A unique name must be used. The existing outputs are " +
-              to_string(prnt->getAllOutputNames())));
+              to_string(parent->getAllOutputNames())));
 
   ::mup::ParserX p(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
   ::mup::var_maptype vmap;
   try {
-    p.SetExpr(exprStr);
+    p.SetExpr(expr_str);
     vmap = p.GetExprVar();
   } catch (::mup::ParserError& err) {
     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
         expr_loc,
-        "Could not properly compile the expression \"" + exprStr +
+        "Could not properly compile the expression \"" + expr_str +
             "\". Error: " + err.GetMsg()));
   } catch (std::exception& err) {
     CHECK(false) << err.what();
   }
 
-  XformOp::DepOpMap depops;
-  std::for_each(vmap.begin(), vmap.end(), [&prnt, &expr_loc, &depops](const auto& item) {
-    RUNTIME_EX_ASSERT(
-        prnt->hasOutput(item.first),
-        RapidJSONUtils::createJsonParseError(
-            expr_loc,
-            "The expression variable \"" + item.first + "\" cannot be found. The \"" +
-                std::string(JSONSchema_v1::Xform::kExprProp) +
-                "\" property is invalid. The available variable names are " +
-                to_string(prnt->getAllOutputNames())));
+  XformOp::DepOpMap dep_ops;
+  std::for_each(
+      vmap.begin(), vmap.end(), [&parent, &expr_loc, &dep_ops](auto const& item) {
+        RUNTIME_EX_ASSERT(
+            parent->hasOutput(item.first),
+            RapidJSONUtils::createJsonParseError(
+                expr_loc,
+                "The expression variable \"" + item.first + "\" cannot be found. The \"" +
+                    std::string(JSONSchema_v1::Xform::kExprProp) +
+                    "\" property is invalid. The available variable names are " +
+                    to_string(parent->getAllOutputNames())));
 
-    auto outputOp = prnt->getOutputOp(item.first);
-    CHECK(outputOp) << "Issue with op: " << item.first;
+        auto output_op = parent->getOutputOp(item.first);
+        CHECK(output_op) << "Issue with op: " << item.first;
 
-    RUNTIME_EX_ASSERT(!outputOp->isVectorOp(),
-                      RapidJSONUtils::createJsonParseError(
-                          expr_loc,
-                          "The expression variable \"" + item.first +
-                              "\" results in an array. Arrays cannot be used in "
-                              "expressions. The \"" +
-                              std::string(JSONSchema_v1::Xform::kExprProp) +
-                              "\" property is invalid."));
+        RUNTIME_EX_ASSERT(!output_op->isVectorOp(),
+                          RapidJSONUtils::createJsonParseError(
+                              expr_loc,
+                              "The expression variable \"" + item.first +
+                                  "\" results in an array. Arrays cannot be used in "
+                                  "expressions. The \"" +
+                                  std::string(JSONSchema_v1::Xform::kExprProp) +
+                                  "\" property is invalid."));
 
-    depops.insert({item.first, prnt->getOutputOp(item.first)});
-  });
+        dep_ops.insert({item.first, parent->getOutputOp(item.first)});
+      });
 
-  _myoutput = asStr;
-  _myop = std::make_shared<FormulaXformOp>(ptr, exprStr, depops);
+  my_output_ = as_str;
+  my_op_ = std::make_shared<FormulaXformOp>(ptr, expr_str, dep_ops);
 
   // TODO(croot): have a setting to switch between interleaved/sequential buffer
   // layouts?
-  auto prntlayout = prnt->getOutputsDataLayout();
-  auto attrinfo = prntlayout->getAllAttrInfo();
-  attrinfo.emplace_back(asStr, _myop->getOutputType());
-  _dataLayoutPtr = std::make_shared<QueryDataLayout>(std::move(attrinfo));
+  auto parent_layout = parent->getOutputsDataLayout();
+  auto attr_info = parent_layout->getAllAttrInfo();
+  attr_info.emplace_back(as_str, my_op_->getOutputType());
+  data_layout_ = std::make_shared<QueryDataLayout>(std::move(attr_info));
 
-  for (auto& depitem : depops) {
-    depitem.second->setDependent(_myop);
+  for (auto& dep_item : dep_ops) {
+    dep_item.second->setDependent(my_op_);
   }
 }
 

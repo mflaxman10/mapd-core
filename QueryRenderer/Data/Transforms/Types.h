@@ -1,11 +1,11 @@
-#ifndef QUERYRENDERER_DATA_TRANSFORM_TYPES_H_
-#define QUERYRENDERER_DATA_TRANSFORM_TYPES_H_
+#pragma once
 
 #include <future>
 #include <memory>
-#include "../../Interface/AggDataTypes.h"
-#include "../../Interop/LayoutAttrInfo.h"
-#include "Enums.h"
+
+#include "QueryRenderer/Data/Transforms/Enums.h"
+#include "QueryRenderer/Interface/AggDataTypes.h"
+#include "QueryRenderer/Interop/LayoutAttrInfo.h"
 
 #ifndef __CUDACC__
 // if we're doing an nvcc build, avoid the thrift types
@@ -61,36 +61,34 @@ class OpEvaluator {
 #endif  // __CUDACC__
 
   template <class XformOpClass>
-  static OpEvaluatorShPtr createEmptyEvaluator(const XformOpClass* prnt_xform_op,
+  static OpEvaluatorShPtr createEmptyEvaluator(const XformOpClass* parent_xform_op,
                                                const LayoutAttrInfo& input) {
-    std::shared_ptr<typename XformOpClass::Evaluator> rtn(
-        new typename XformOpClass::Evaluator(prnt_xform_op));
-    const auto dataType = LayoutAttrInfo::getTypeFromLayoutAttr(input);
-    rtn->initWithEmptyData(dataType);
+    auto rtn = std::make_shared<typename XformOpClass::Evaluator>(parent_xform_op);
+    auto const data_type = LayoutAttrInfo::getTypeFromLayoutAttr(input);
+    rtn->initWithEmptyData(data_type);
     return rtn;
   }
 
   template <class XformOpClass>
-  static OpEvaluatorShPtr createNullEvaluator(const XformOpClass* prnt_xform_op,
+  static OpEvaluatorShPtr createNullEvaluator(const XformOpClass* parent_xform_op,
                                               const LayoutAttrInfo& input) {
-    std::shared_ptr<typename XformOpClass::Evaluator> rtn(
-        new typename XformOpClass::Evaluator(prnt_xform_op));
-    auto dataType = LayoutAttrInfo::getTypeFromLayoutAttr(input);
-    if (dataType == QueryDataType::INT64 && input.type_info.is_decimal()) {
-      dataType = QueryDataType::DOUBLE;
+    auto rtn = std::make_shared<typename XformOpClass::Evaluator>(parent_xform_op);
+    auto data_type = LayoutAttrInfo::getTypeFromLayoutAttr(input);
+    if (data_type == QueryDataType::INT64 && input.type_info.is_decimal()) {
+      data_type = QueryDataType::DOUBLE;
     }
-    rtn->initWithNullData(dataType);
+    rtn->initWithNullData(data_type);
     return rtn;
   }
 
   template <class XformOpClass, typename... Targs>
-  static OpEvaluatorShPtr createEvaluatorFromData(const XformOpClass* prnt_xform_op,
+  static OpEvaluatorShPtr createEvaluatorFromData(const XformOpClass* parent_xform_op,
                                                   const AggDataList& data,
                                                   Targs&&... Fargs) {
     CHECK(data.size());
     XformOpClass::Evaluator::validateData(data);
-    std::shared_ptr<typename XformOpClass::Evaluator> rtn(
-        new typename XformOpClass::Evaluator(prnt_xform_op, Fargs...));
+    auto rtn =
+        std::make_shared<typename XformOpClass::Evaluator>(parent_xform_op, Fargs...);
     rtn->results_ = data;
     return rtn;
   }
@@ -99,15 +97,13 @@ class OpEvaluator {
   virtual OpType getOpType() const = 0;
 
  protected:
-  OpEvaluator(const XformOp* prnt_xform_op);
+  OpEvaluator(const XformOp* parent_xform_op);
   AggDataList results_;
   const XformOp*
-      prnt_xform_op_;  // currently unused, but could be useful at some point, so it's
-                       // available. Do note that this can be a nullptr as an OpEvaluator
-                       // can be created when merging distributed results in the
-                       // aggregator, in which case a prnt_xform_op is not defined
+      parent_xform_op_;  // currently unused, but could be useful at some point, so it's
+                         // available. Do note that this can be a nullptr as an
+                         // OpEvaluator can be created when merging distributed results in
+                         // the aggregator, in which case a parent_xform_op is not defined
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_DATA_TRANSFORM_TYPES_H_

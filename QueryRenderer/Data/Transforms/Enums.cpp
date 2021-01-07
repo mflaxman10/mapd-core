@@ -1,174 +1,177 @@
-#include "Enums.h"
-#include <GfxDriver/RenderError.h>
-#include "../../Utils/StringUtils.h"
+#include "QueryRenderer/Data/Transforms/Enums.h"
+
+#include "GfxDriver/RenderError.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
 std::string to_string(const XformType value) {
   switch (value) {
-    case XformType::AGGREGATE:
+    case XformType::kAggregate:
       return "AGGREGATE";
-    case XformType::FORMULA:
+    case XformType::kFormula:
       return "FORMULA";
-    case XformType::MAX_XFORM_TYPE:
+    case XformType::kMaxXformType:
       CHECK(false);
   }
 
   return "";
 }
 
-int convertStringToXformTypeEnum(const std::string& val) {
-  std::string uppercase = makeUpperCase(val);
+int convert_string_to_xform_type_enum(const std::string& val) {
+  auto uppercase = makeUpperCase(val);
 
-  if (uppercase == to_string(XformType::AGGREGATE)) {
-    return static_cast<int>(XformType::AGGREGATE);
-  } else if (uppercase == to_string(XformType::FORMULA)) {
-    return static_cast<int>(XformType::FORMULA);
+  if (uppercase == to_string(XformType::kAggregate)) {
+    return static_cast<int>(XformType::kAggregate);
+  } else if (uppercase == to_string(XformType::kFormula)) {
+    return static_cast<int>(XformType::kFormula);
   }
 
   return -1;
 }
 
-std::string getXformTypesAsStr() {
+std::string get_xform_types_as_string() {
   return enum_to_string<XformType>(static_cast<XformType>(0),
-                                   XformType::MAX_XFORM_TYPE,
+                                   XformType::kMaxXformType,
                                    static_cast<std::string (*)(XformType)>(&to_string));
 }
 
 std::string to_string(const OpType value) {
   switch (value) {
-    case OpType::COUNT:
+    case OpType::kCount:
       return "COUNT";
-    case OpType::COUNT_VALID:
+    case OpType::kCountValid:
       return "VALID";
-    case OpType::COUNT_MISSING:
+    case OpType::kCountMissing:
       return "MISSING";
-    case OpType::MIN:
+    case OpType::kMin:
       return "MIN";
-    case OpType::MAX:
+    case OpType::kMax:
       return "MAX";
-    case OpType::SUM:
+    case OpType::kSum:
       return "SUM";
-    case OpType::AVG:
+    case OpType::kAvg:
       return "AVG";
-    case OpType::VARIANCE:
+    case OpType::kVariance:
       return "VARIANCE";
-    case OpType::VARIANCEP:
+    case OpType::kVarianceP:
       return "VARIANCEP";
-    case OpType::STDDEV:
+    case OpType::kStdDev:
       return "STDDEV";
-    case OpType::STDDEVP:
+    case OpType::kStdDevP:
       return "STDDEVP";
-    case OpType::FORMULA:
+    case OpType::kFormula:
       return "FORMULA";
-    case OpType::DISTINCT:
+    case OpType::kDistinct:
       return "DISTINCT";
-    case OpType::COUNTDISTINCT:
+    case OpType::kCountDistinct:
       return "COUNTDISTINCT";
-    case OpType::MEDIAN:
+    case OpType::kMedian:
       return "MEDIAN";
-    case OpType::QUANTILE:
+    case OpType::kQuantile:
       return "QUANTILE";
-    case OpType::SQDIFFSUM:
+    case OpType::kSQDiffSum:
       return "SQDIFFSUM";
-    case OpType::DISTINCT_HISTOGRAM:
+    case OpType::kDistinctHistogram:
       return "DISTINCT_HISTOGRAM";
-    case OpType::TOPK:
+    case OpType::kTopK:
       return "TOPK";
-    case OpType::BOTTOMK:
+    case OpType::kBottomK:
       return "BOTTOMK";
-    case OpType::NON_CLIENT_FACING_SEPARATOR:
-    case OpType::MAX_OP_TYPE:
+    case OpType::kNonClientFacingSeparator:
+    case OpType::kMaxOpType:
       CHECK(false);
   }
 
   return "";
 }
 
-int convertStringToOpTypeEnum(const std::string& val) {
-  std::string uppercase = makeUpperCase(val);
+int convert_string_to_op_type_enum(const std::string& val) {
+  auto uppercase = makeUpperCase(val);
 
-  if (uppercase == to_string(OpType::COUNT)) {
-    return static_cast<int>(OpType::COUNT);
-  } else if (uppercase == to_string(OpType::COUNT_VALID)) {
-    return static_cast<int>(OpType::COUNT_VALID);
-  } else if (uppercase == to_string(OpType::COUNT_MISSING)) {
-    return static_cast<int>(OpType::COUNT_MISSING);
-  } else if (uppercase == to_string(OpType::MIN)) {
-    return static_cast<int>(OpType::MIN);
-  } else if (uppercase == to_string(OpType::MAX)) {
-    return static_cast<int>(OpType::MAX);
-  } else if (uppercase == to_string(OpType::SUM)) {
-    return static_cast<int>(OpType::SUM);
-  } else if (uppercase == to_string(OpType::AVG)) {
-    return static_cast<int>(OpType::AVG);
+  if (uppercase == to_string(OpType::kCount)) {
+    return static_cast<int>(OpType::kCount);
+  } else if (uppercase == to_string(OpType::kCountValid)) {
+    return static_cast<int>(OpType::kCountValid);
+  } else if (uppercase == to_string(OpType::kCountMissing)) {
+    return static_cast<int>(OpType::kCountMissing);
+  } else if (uppercase == to_string(OpType::kMin)) {
+    return static_cast<int>(OpType::kMin);
+  } else if (uppercase == to_string(OpType::kMax)) {
+    return static_cast<int>(OpType::kMax);
+  } else if (uppercase == to_string(OpType::kSum)) {
+    return static_cast<int>(OpType::kSum);
+  } else if (uppercase == to_string(OpType::kAvg)) {
+    return static_cast<int>(OpType::kAvg);
   } else if (uppercase == "MEAN") {
-    return static_cast<int>(OpType::MEAN);
+    return static_cast<int>(OpType::kMean);
   } else if (uppercase == "AVERAGE") {
-    return static_cast<int>(OpType::AVERAGE);
-  } else if (uppercase == to_string(OpType::VARIANCE)) {
-    return static_cast<int>(OpType::VARIANCE);
-  } else if (uppercase == to_string(OpType::VARIANCEP)) {
-    return static_cast<int>(OpType::VARIANCEP);
-  } else if (uppercase == to_string(OpType::STDDEV)) {
-    return static_cast<int>(OpType::STDDEV);
-  } else if (uppercase == to_string(OpType::STDDEVP)) {
-    return static_cast<int>(OpType::STDDEVP);
-  } else if (uppercase == to_string(OpType::FORMULA)) {
-    return static_cast<int>(OpType::FORMULA);
-  } else if (uppercase == to_string(OpType::DISTINCT)) {
-    return static_cast<int>(OpType::DISTINCT);
-  } else if (uppercase == to_string(OpType::COUNTDISTINCT)) {
-    return static_cast<int>(OpType::COUNTDISTINCT);
-  } else if (uppercase == to_string(OpType::MEDIAN)) {
-    return static_cast<int>(OpType::MEDIAN);
-  } else if (uppercase == to_string(OpType::QUANTILE)) {
-    return static_cast<int>(OpType::QUANTILE);
+    return static_cast<int>(OpType::kAverage);
+  } else if (uppercase == to_string(OpType::kVariance)) {
+    return static_cast<int>(OpType::kVariance);
+  } else if (uppercase == to_string(OpType::kVarianceP)) {
+    return static_cast<int>(OpType::kVarianceP);
+  } else if (uppercase == to_string(OpType::kStdDev)) {
+    return static_cast<int>(OpType::kStdDev);
+  } else if (uppercase == to_string(OpType::kStdDevP)) {
+    return static_cast<int>(OpType::kStdDevP);
+  } else if (uppercase == to_string(OpType::kFormula)) {
+    return static_cast<int>(OpType::kFormula);
+  } else if (uppercase == to_string(OpType::kDistinct)) {
+    return static_cast<int>(OpType::kDistinct);
+  } else if (uppercase == to_string(OpType::kCountDistinct)) {
+    return static_cast<int>(OpType::kCountDistinct);
+  } else if (uppercase == to_string(OpType::kMedian)) {
+    return static_cast<int>(OpType::kMedian);
+  } else if (uppercase == to_string(OpType::kQuantile)) {
+    return static_cast<int>(OpType::kQuantile);
   }
 
   return -1;
 }
 
-bool isAggOpType(const OpType opType) {
-  switch (opType) {
-    case OpType::COUNT:
-    case OpType::COUNT_VALID:
-    case OpType::COUNT_MISSING:
-    case OpType::MIN:
-    case OpType::MAX:
-    case OpType::SUM:
-    case OpType::AVG:
-    case OpType::VARIANCE:
-    case OpType::VARIANCEP:
-    case OpType::STDDEV:
-    case OpType::STDDEVP:
-    case OpType::DISTINCT:
-    case OpType::COUNTDISTINCT:
-    case OpType::MEDIAN:
-    case OpType::QUANTILE:
-    case OpType::TOPK:
-    case OpType::BOTTOMK:
-    case OpType::SQDIFFSUM:
-    case OpType::DISTINCT_HISTOGRAM:
+bool is_agg_op_type(const OpType op_type) {
+  switch (op_type) {
+    case OpType::kCount:
+    case OpType::kCountValid:
+    case OpType::kCountMissing:
+    case OpType::kMin:
+    case OpType::kMax:
+    case OpType::kSum:
+    case OpType::kAvg:
+    case OpType::kVariance:
+    case OpType::kVarianceP:
+    case OpType::kStdDev:
+    case OpType::kStdDevP:
+    case OpType::kDistinct:
+    case OpType::kCountDistinct:
+    case OpType::kMedian:
+    case OpType::kQuantile:
+    case OpType::kTopK:
+    case OpType::kBottomK:
+    case OpType::kSQDiffSum:
+    case OpType::kDistinctHistogram:
       return true;
-    case OpType::NON_CLIENT_FACING_SEPARATOR:
-    case OpType::FORMULA:
-    case OpType::MAX_OP_TYPE:
+    case OpType::kNonClientFacingSeparator:
+    case OpType::kFormula:
+    case OpType::kMaxOpType:
       return false;
   }
   return false;
 }
 
-bool isClientFacingOpType(const OpType opType) {
-  return opType < OpType::NON_CLIENT_FACING_SEPARATOR;
+bool is_client_facing_op_type(const OpType op_type) {
+  return op_type < OpType::kNonClientFacingSeparator;
 }
 
-std::string getAggOpsAsStr() {
-  return enum_to_string<OpType>(
-      static_cast<OpType>(0),
-      OpType::MAX_OP_TYPE,
-      static_cast<std::string (*)(OpType)>(&to_string),
-      [](const OpType val) { return isClientFacingOpType(val) && isAggOpType(val); });
+std::string get_agg_ops_as_string() {
+  return enum_to_string<OpType>(static_cast<OpType>(0),
+                                OpType::kMaxOpType,
+                                static_cast<std::string (*)(OpType)>(&to_string),
+                                [](const OpType val) {
+                                  return is_client_facing_op_type(val) &&
+                                         is_agg_op_type(val);
+                                });
 }
 
 std::ostream& operator<<(std::ostream& os, const XformType value) {

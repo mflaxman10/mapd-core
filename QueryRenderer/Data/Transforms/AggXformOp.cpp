@@ -1,12 +1,12 @@
-#include "AggXformOp.h"
-#include "BaseXform.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/Transforms/AggXformOp.h"
 
 #include <boost/algorithm/string.hpp>
 
 #include "CudaMgr/CudaMgr.h"
 #include "DataMgr/Allocators/ThrustAllocator.h"
 #include "DataMgr/DataMgr.h"
+#include "QueryRenderer/Data/Transforms/BaseXform.h"
+#include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -16,82 +16,83 @@
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #endif  // HAVE_CUDA
 
-using ::GfxDriver::BufferAttrType;
-
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferLayoutShPtr;
-using ::GfxDriver::BufferLayoutType;
+using ::gfx::BufferAttrType;
+using ::gfx::BufferLayoutShPtr;
+using ::gfx::BufferLayoutType;
 
 namespace {
 
-void validateDataLayoutForThrust(const AggOp* currOp,
-                                 const std::string& attr,
-                                 const ::GfxDriver::BufferLayoutShPtr& dataLayout) {
-  CHECK(currOp && dataLayout && dataLayout->hasAttribute(attr));
+void validate_data_layout_for_thrust(const AggOp* curr_op,
+                                     const std::string& attr,
+                                     const gfx::BufferLayoutShPtr& data_layout) {
+  CHECK(curr_op && data_layout && data_layout->hasAttribute(attr));
 
-  switch (dataLayout->getLayoutType()) {
+  switch (data_layout->getLayoutType()) {
     case BufferLayoutType::kInterleaved: {
-      auto& attrinfo = dataLayout->getAttributeInfo(attr);
-      auto stride = static_cast<int>(dataLayout->getNumBytesPerItem());
-      auto bytesz = attrinfo.type_info->numBytes();
+      auto& attr_info = data_layout->getAttributeInfo(attr);
+      auto stride = static_cast<int>(data_layout->getNumBytesPerItem());
+      auto byte_sz = attr_info.type_info->numBytes();
 
-      if (attrinfo.offset % bytesz != 0) {
+      if (attr_info.offset % byte_sz != 0) {
         throw std::runtime_error(
             "An invalid alignment of the data buffer containing the attribute \"" + attr +
-            "\" exists. The attribute's GL type is: " + attrinfo.type_info->declString() +
-            " which has a byte size of " + std::to_string(bytesz) +
-            " which does not align with its offset " + std::to_string(attrinfo.offset) +
+            "\" exists. The attribute's GL type is: " +
+            attr_info.type_info->declString() + " which has a byte size of " +
+            std::to_string(byte_sz) + " which does not align with its offset " +
+            std::to_string(attr_info.offset) +
             " in the buffer. The offset must be divisible by the attribute's byte size.");
       }
 
-      if (stride % bytesz != 0) {
+      if (stride % byte_sz != 0) {
         throw std::runtime_error(
             "An invalid alignment of the data buffer containing the attribute \"" + attr +
-            "\" exists. The attribute's GL type is: " + attrinfo.type_info->declString() +
-            " which has a byte size of " + std::to_string(bytesz) +
+            "\" exists. The attribute's GL type is: " +
+            attr_info.type_info->declString() + " which has a byte size of " +
+            std::to_string(byte_sz) +
             " which does not align with the stride: " + std::to_string(stride) +
             ". The stride must be divisible by the attribute's byte size.");
       }
 
       // NOTE: attrs in interleaved layouts are always retrieved in offset ascending order
       // when retrieved by ascending index
-      int startoffset = 0;
-      for (int i = 0; i < dataLayout->numAttributes(); ++i) {
-        auto info = (*dataLayout)[i];
-        auto numbytes = info.type_info->numBytes();
-        auto bytediff = info.offset + info.type_info->numComponentBytes() - startoffset;
-        if (bytediff > bytesz) {
-          if (bytediff % bytesz != 0) {
+      int start_offset = 0;
+      for (int i = 0; i < data_layout->numAttributes(); ++i) {
+        auto info = (*data_layout)[i];
+        auto num_bytes = info.type_info->numBytes();
+        auto byte_diff = info.offset + info.type_info->numComponentBytes() - start_offset;
+        if (byte_diff > byte_sz) {
+          if (byte_diff % byte_sz != 0) {
             throw std::runtime_error(
                 "An invalid alignment of the data buffer containing the attribute \"" +
                 attr + "\" exists. The attribute's GL type is: " +
-                attrinfo.type_info->declString() + " which has a byte size of " +
-                std::to_string(bytesz) + " but it does not align with the attribute \"" +
+                attr_info.type_info->declString() + " which has a byte size of " +
+                std::to_string(byte_sz) + " but it does not align with the attribute \"" +
                 info.name + "\" which has an offset of " + std::to_string(info.offset) +
                 " and a component byte size of " +
                 std::to_string(info.type_info->numComponentBytes()) +
                 " in the buffer. The offset must be divisible by the attribute's byte "
                 "size.");
           }
-        } else if (bytediff < bytesz) {
-          CHECK_EQ((bytesz < numbytes ? numbytes % bytesz : bytesz % numbytes), 0u)
-              << "Invalid layout: " << attrinfo.name << ": "
-              << attrinfo.type_info->declString() << ", " << info.name << ": "
+        } else if (byte_diff < byte_sz) {
+          CHECK_EQ((byte_sz < num_bytes ? num_bytes % byte_sz : byte_sz % num_bytes), 0u)
+              << "Invalid layout: " << attr_info.name << ": "
+              << attr_info.type_info->declString() << ", " << info.name << ": "
               << info.type_info->declString();
         }
 
-        startoffset += ((info.offset + numbytes - startoffset) / bytesz) * bytesz;
+        start_offset += ((info.offset + num_bytes - start_offset) / byte_sz) * byte_sz;
       }
 
-      if (startoffset != stride) {
+      if (start_offset != stride) {
         std::vector<std::string> attrs;
-        for (int i = 0; i < dataLayout->numAttributes(); ++i) {
-          auto info = (*dataLayout)[i];
+        for (int i = 0; i < data_layout->numAttributes(); ++i) {
+          auto info = (*data_layout)[i];
           attrs.push_back(info.name);
         }
-        CHECK(false) << "Invalid layout: " << attrinfo.name << ": "
-                     << attrinfo.type_info->declString() << ", "
+        CHECK(false) << "Invalid layout: " << attr_info.name << ": "
+                     << attr_info.type_info->declString() << ", "
                      << ::boost::algorithm::join(attrs, ", ");
       }
       break;
@@ -99,32 +100,34 @@ void validateDataLayoutForThrust(const AggOp* currOp,
     case BufferLayoutType::kSequential:
     case BufferLayoutType::kCustom:
       throw std::runtime_error("Data layouts of type " +
-                               to_string(dataLayout->getLayoutType()) +
+                               to_string(data_layout->getLayoutType()) +
                                " are not currently supported for aggregation operators.");
       break;
   }
 }
 
-void validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& inDataPtr,
-                                      const LayoutAttrInfoSet& inputs,
-                                      const AggOp* currop) {
-  auto dataPtr = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(inDataPtr);
-  if (dataPtr) {
-    for (const auto& inputinfo : inputs) {
-      auto querydatalayout = getDataLayoutForAttribute(inDataPtr, inputinfo.attr_name);
-      CHECK(querydatalayout);
-      const auto& typeinfo = querydatalayout->getAttrSQLTypeInfoRef(inputinfo.attr_name);
+void validate_num_or_dict_encoded_str_input(const QueryDataTableShPtr& in_data,
+                                            const LayoutAttrInfoSet& inputs,
+                                            const AggOp* curr_op) {
+  auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(in_data);
+  if (data) {
+    for (auto const& input_info : inputs) {
+      auto query_data_layout = getDataLayoutForAttribute(in_data, input_info.attr_name);
+      CHECK(query_data_layout);
+      auto const& type_info =
+          query_data_layout->getAttrSQLTypeInfoRef(input_info.attr_name);
       RUNTIME_EX_ASSERT(
-          typeinfo.is_number() ||
-              (typeinfo.is_string() && typeinfo.get_compression() == kENCODING_DICT),
-          "Input \"" + inputinfo.attr_name + "\" is of type " + typeinfo.get_type_name() +
+          type_info.is_number() ||
+              (type_info.is_string() && type_info.get_compression() == kENCODING_DICT),
+          "Input \"" + input_info.attr_name + "\" is of type " +
+              type_info.get_type_name() +
               ". Only numeric types and dict-encoded strings are currently supported as "
               "inputs for "
               "aggregate transform operator " +
-              to_string(currop->getOpType()) + ".");
+              to_string(curr_op->getOpType()) + ".");
     }
   } else {
-    XformOp::validateNumericGLType(inDataPtr, inputs, currop);
+    XformOp::validateNumericGLType(in_data, inputs, curr_op);
   }
 }
 
@@ -152,8 +155,7 @@ inline void log_agg_info_and_throw(const XformOp& op,
   } catch (std::exception& err) {
     LOG(ERROR) << std::string(op)
                << ": Got an error during operator evaluation: " << err.what() << " "
-               << GfxDriver::RenderError::formatFileLineString(file,
-                                                               std::to_string(lineno));
+               << gfx::RenderError::formatFileLineString(file, std::to_string(lineno));
   }
   std::rethrow_exception(eptr);
 }
@@ -164,7 +166,7 @@ inline void log_agg_info_and_throw(const XformOp& op,
 template <typename AggOpClass, typename... Targs>
 const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     AggOpClass* agg_op,
-    const XformShPtr& prnt_xform,
+    const XformShPtr& parent_xform,
     const LayoutAttrInfoSet& inputs,
     Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
@@ -172,38 +174,38 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
     const bool must_have_data,
     const OpEvaluatorShPtr& dep_op,
     Targs&&... Fargs) {
-  CHECK(prnt_xform);
+  CHECK(parent_xform);
   CHECK_EQ(inputs.size(), 1u);
-  const auto inputitr = inputs.begin();
+  auto const input_itr = inputs.begin();
   OpEvaluatorShPtr op_eval;
   bool eval_finished = true;
 
   try {
     std::string serialized_op_str;
-    const auto is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
+    auto const is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
     if (is_distrib_render &&
         ctx.hasAggData(evaluator_name,
-                       prnt_xform->getSourceDataTableName(),
-                       inputitr->attr_name,
+                       parent_xform->getSourceDataTableName(),
+                       input_itr->attr_name,
                        (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
                        QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
-      const auto& data =
+      auto const& data =
           ctx.getAggData(evaluator_name,
-                         prnt_xform->getSourceDataTableName(),
-                         inputitr->attr_name,
+                         parent_xform->getSourceDataTableName(),
+                         input_itr->attr_name,
                          serialized_op_str,
                          QueryRendererContext::DistribDataAggMode::kPostAggregation);
       op_eval = ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
       CHECK(dep_op);
-      const auto& results = dep_op->getResults();
+      auto const& results = dep_op->getResults();
       if (results.size()) {
 #ifdef HAVE_CUDA
-        auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
+        auto& cuda_ctx_vector = data_mgr.getCudaMgr()->getDeviceContexts();
         // TODO(croot): have a better metric for which gpu to use here
         // Use the one with less gpu memory?
         // Defaulting to the first for now.
-        CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
+        CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[0]), 0);
 #endif  // HAVE_CUDA
 
         op_eval = ThrustDepResultOpEvaluator::createEvaluator(
@@ -214,8 +216,8 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
 
         if (is_distrib_render) {
           ctx.setAggData(evaluator_name,
-                         prnt_xform->getSourceDataTableName(),
-                         inputitr->attr_name,
+                         parent_xform->getSourceDataTableName(),
+                         input_itr->attr_name,
                          serialized_op_str,
                          op_eval->getResults(),
                          ctx.isAggregatorRender()
@@ -224,7 +226,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
           eval_finished = ctx.isAggregatorRender();
         }
       } else if (!must_have_data) {
-        op_eval = ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
+        op_eval = ThrustOpEvaluator::createEmptyEvaluator(agg_op, *input_itr);
       } else {
         throw OpEmptyDataError("There is no data for operator " +
                                to_string(agg_op->getOpType()) + ".");
@@ -238,7 +240,7 @@ const XformOp::EvalResult evaluateThrustOperatorFromDepResults(
 
 template <typename AggOpClass, typename... Targs>
 const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
-                                                 const XformShPtr& prnt_xform,
+                                                 const XformShPtr& parent_xform,
                                                  const LayoutAttrInfoSet& inputs,
                                                  Data_Namespace::DataMgr& data_mgr,
                                                  QueryRendererContext& ctx,
@@ -246,65 +248,65 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
                                                  InteropBufferMgr* mapped_buffers,
                                                  const bool must_have_data,
                                                  Targs&&... Fargs) {
-  CHECK(prnt_xform);
+  CHECK(parent_xform);
   CHECK_EQ(inputs.size(), 1u);
-  const auto inputitr = inputs.begin();
+  auto const input_itr = inputs.begin();
   OpEvaluatorShPtr op_eval;
   bool eval_finished = true;
-  const auto is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
+  auto const is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
 
   try {
     std::string serialized_op_str;
     if (is_distrib_render &&
         ctx.hasAggData(evaluator_name,
-                       prnt_xform->getSourceDataTableName(),
-                       inputitr->attr_name,
+                       parent_xform->getSourceDataTableName(),
+                       input_itr->attr_name,
                        (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
                        QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
-      const auto& data =
+      auto const& data =
           ctx.getAggData(evaluator_name,
-                         prnt_xform->getSourceDataTableName(),
-                         inputitr->attr_name,
+                         parent_xform->getSourceDataTableName(),
+                         input_itr->attr_name,
                          serialized_op_str,
                          QueryRendererContext::DistribDataAggMode::kPostAggregation);
       op_eval = ThrustOpEvaluator::createEvaluatorFromData(agg_op, data);
     } else {
-      auto bufferInfo = mapped_buffers->getThrustBuffersForAttrs(
-          prnt_xform->getInputDataTable(), inputs);
-      if (bufferInfo.size()) {
-        CHECK_EQ(bufferInfo.size(), 1u);
-        auto itr = bufferInfo.begin();
+      auto buffer_info = mapped_buffers->getThrustBuffersForAttrs(
+          parent_xform->getInputDataTable(), inputs);
+      if (buffer_info.size()) {
+        CHECK_EQ(buffer_info.size(), 1u);
+        auto itr = buffer_info.begin();
         if (itr->buffer_data_map.size()) {
-          auto createfunc =
+          auto create_func =
               std::bind(ThrustOpEvaluator::createEvaluator<AggOpClass, Targs...>,
                         agg_op,
                         std::placeholders::_1,
                         std::placeholders::_2,
                         *itr,
                         std::forward<Targs>(Fargs)...);
-          auto dowork = [&data_mgr, &createfunc](const auto& gpuitem) {
+          auto do_work = [&data_mgr, &create_func](auto const& gpu_item) {
 #ifdef HAVE_CUDA
-            auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
-            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[gpuitem.first]),
-                                     gpuitem.first);
+            auto& cuda_ctx_vector = data_mgr.getCudaMgr()->getDeviceContexts();
+            CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_item.first]),
+                                     gpu_item.first);
 #endif  // HAVE_CUDA
-            return createfunc(std::make_unique<DataMgrThrustContext>(
-                                  ThrustAllocator(&data_mgr, gpuitem.first)),
-                              gpuitem.second);
+            return create_func(std::make_unique<DataMgrThrustContext>(
+                                   ThrustAllocator(&data_mgr, gpu_item.first)),
+                               gpu_item.second);
           };
           if (itr->buffer_data_map.size() > 1) {
-            std::vector<std::future<OpEvaluatorShPtr>> perGpuThreads;
+            std::vector<std::future<OpEvaluatorShPtr>> per_gpu_threads;
             for (auto& item : itr->buffer_data_map) {
-              perGpuThreads.push_back(std::async(std::launch::async, dowork, item));
+              per_gpu_threads.push_back(std::async(std::launch::async, do_work, item));
             }
 
-            std::vector<OpEvaluatorShPtr> threadEvaluators;
-            for (auto& perGpuThread : perGpuThreads) {
-              threadEvaluators.push_back(perGpuThread.get());
+            std::vector<OpEvaluatorShPtr> thread_evaluators;
+            for (auto& per_gpu_thread : per_gpu_threads) {
+              thread_evaluators.push_back(per_gpu_thread.get());
             }
-            op_eval = AggOpClass::Evaluator::mergeEvaluators(threadEvaluators);
+            op_eval = AggOpClass::Evaluator::mergeEvaluators(thread_evaluators);
           } else {
-            op_eval = dowork(*(itr->buffer_data_map.begin()));
+            op_eval = do_work(*(itr->buffer_data_map.begin()));
           }
         } else if (!must_have_data) {
           op_eval = ThrustOpEvaluator::createEmptyEvaluator(agg_op, *itr);
@@ -315,7 +317,7 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
 
         if (is_distrib_render) {
           ctx.setAggData(evaluator_name,
-                         prnt_xform->getSourceDataTableName(),
+                         parent_xform->getSourceDataTableName(),
                          itr->attr_name,
                          serialized_op_str,
                          op_eval->getResults(),
@@ -329,13 +331,13 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
           eval_finished = false;
           ctx.setAggData(
               evaluator_name,
-              prnt_xform->getSourceDataTableName(),
-              inputitr->attr_name,
+              parent_xform->getSourceDataTableName(),
+              input_itr->attr_name,
               serialized_op_str,
-              ThrustOpEvaluator::createNullEvaluator(agg_op, *inputitr)->getResults(),
+              ThrustOpEvaluator::createNullEvaluator(agg_op, *input_itr)->getResults(),
               QueryRendererContext::DistribDataAggMode::kPreAggregation);
         } else if (!must_have_data) {
-          op_eval = ThrustOpEvaluator::createEmptyEvaluator(agg_op, *inputitr);
+          op_eval = ThrustOpEvaluator::createEmptyEvaluator(agg_op, *input_itr);
         } else {
           throw OpEmptyDataError("There is no data for operator " +
                                  to_string(agg_op->getOpType()) + ".");
@@ -351,218 +353,218 @@ const XformOp::EvalResult evaluateThrustOperator(AggOpClass* agg_op,
 }  // namespace
 
 SQLTypeInfo AggOp::getOutputType() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  CHECK_EQ(_inputs.size(), 1u);
-  const auto itr = _inputs.begin();
-  auto layout = getDataLayoutForAttribute(inDataPtr, itr->attr_name);
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  CHECK_EQ(inputs_.size(), 1u);
+  auto const itr = inputs_.begin();
+  auto layout = getDataLayoutForAttribute(in_data, itr->attr_name);
   if (layout) {
     return layout->getAttrSQLTypeInfoRef(itr->attr_name);
   }
   return QueryDataLayout::render_type_to_sql_type(
-      inDataPtr->getAttributeGLType(itr->attr_name));
+      in_data->getAttributeGLType(itr->attr_name));
 }
 
 BufferAttrType AggOp::getOutputBufferAttrType() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  CHECK_EQ(_inputs.size(), 1u);
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  CHECK_EQ(inputs_.size(), 1u);
 
-  const auto itr = _inputs.begin();
-  if (!inDataPtr->hasAttribute(itr->attr_name)) {
-    const auto& ctx = getRenderContext();
+  auto const itr = inputs_.begin();
+  if (!in_data->hasAttribute(itr->attr_name)) {
+    auto const& ctx = getRenderContext();
     CHECK(ctx.isAggregatorRender() || ctx.isLeafRender());
-    auto layout = getDataLayoutForAttribute(inDataPtr, itr->attr_name);
+    auto layout = getDataLayoutForAttribute(in_data, itr->attr_name);
     CHECK(layout) << "attr: \"" << itr->attr_name << "\", op: " << to_string(getOpType());
     return layout->getBufferLayout()->getAttributeType(itr->attr_name);
   }
-  return inDataPtr->getAttributeGLType(itr->attr_name);
+  return in_data->getAttributeGLType(itr->attr_name);
 }
 
-void AggOp::_validateInputBuffers() {
-  if (!_visitedInputs) {
-    _visitedInputs = std::make_shared<std::unordered_set<std::string>>();
+void AggOp::validateInputBuffers() {
+  if (!visited_inputs_) {
+    visited_inputs_ = std::make_shared<std::unordered_set<std::string>>();
   }
-  for (auto& input : _inputs) {
-    if (_visitedInputs->find(input.attr_name) == _visitedInputs->end()) {
-      validateDataLayoutForThrust(this, input.attr_name, input.buffer_layout);
-      _visitedInputs->insert(input.attr_name);
+  for (auto& input : inputs_) {
+    if (visited_inputs_->find(input.attr_name) == visited_inputs_->end()) {
+      validate_data_layout_for_thrust(this, input.attr_name, input.buffer_layout);
+      visited_inputs_->insert(input.attr_name);
     }
   }
 }
 
 /*********************** COUNT evaluation ***********************/
-void AggCountOp::_validateInputs() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  validateNumOrDictEncodedStrInput(inDataPtr, _inputs, this);
+void AggCountOp::validateInputs() const {
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  validate_num_or_dict_encoded_str_input(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult AggCountOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggCountOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 false);
 }
 
 /*********************** VALID evaluation ***********************/
-void AggValidOp::_validateInputs() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  validateNumOrDictEncodedStrInput(inDataPtr, _inputs, this);
+void AggValidOp::validateInputs() const {
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  validate_num_or_dict_encoded_str_input(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult AggValidOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggValidOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 false);
 }
 
 /*********************** MISSING evaluation ***********************/
-void AggMissingOp::_validateInputs() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  validateNumOrDictEncodedStrInput(inDataPtr, _inputs, this);
+void AggMissingOp::validateInputs() const {
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  validate_num_or_dict_encoded_str_input(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult AggMissingOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggMissingOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 false);
 }
 
 /*********************** MIN evaluation ***********************/
-const XformOp::EvalResult AggMinOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggMinOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 true);
 }
 
 /*********************** MAX evaluation ***********************/
-const XformOp::EvalResult AggMaxOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggMaxOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 true);
 }
 
 /*********************** SUM evaluation ***********************/
-const XformOp::EvalResult AggSumOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggSumOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 false);
 }
 
 /*********************** AVG evaluation ***********************/
 OpEvaluatorShPtr AggAvgOp::Evaluator::create(
-    const AggAvgOp* prnt_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependencyResults,
-    const std::string& countattr,
-    const std::string& sumattr) {
-  std::shared_ptr<Evaluator> op(new Evaluator(prnt_xform_op));
+    const AggAvgOp* parent_xform_op,
+    const XformOp::EvaluatedDepOpMap& dependency_results,
+    const std::string& count_attr,
+    const std::string& sum_attr) {
+  auto op = std::make_shared<Evaluator>(parent_xform_op);
 
-  auto cntitr = dependencyResults.find(countattr);
-  auto sumitr = dependencyResults.find(sumattr);
-  CHECK(cntitr != dependencyResults.end());
-  CHECK(sumitr != dependencyResults.end());
+  auto cnt_itr = dependency_results.find(count_attr);
+  auto sum_itr = dependency_results.find(sum_attr);
+  CHECK(cnt_itr != dependency_results.end());
+  CHECK(sum_itr != dependency_results.end());
 
   // NOTE: not checking that cntresult/sumresult are defined
   // because the getResult() call does that
-  const auto& cntresult = cntitr->second->getResults();
-  const auto& sumresult = sumitr->second->getResults();
-  CHECK_EQ(cntresult.size(), sumresult.size());
-  CHECK_EQ(cntresult.size(), 1u);
-  CHECK(cntresult[0]);
-  CHECK(sumresult[0]);
+  auto const& cnt_result = cnt_itr->second->getResults();
+  auto const& sum_result = sum_itr->second->getResults();
+  CHECK_EQ(cnt_result.size(), sum_result.size());
+  CHECK_EQ(cnt_result.size(), 1u);
+  CHECK(cnt_result[0]);
+  CHECK(sum_result[0]);
 
-  switch (sumresult[0]->getType()) {
+  switch (sum_result[0]->getType()) {
     case QueryDataType::INT:
     case QueryDataType::UINT:
     case QueryDataType::FLOAT: {
-      auto denom = cntresult[0]->getVal<float>();
+      auto denom = cnt_result[0]->getVal<float>();
       CHECK_NE(denom, getNullValue<float>());
       if (!denom) {
         op->results_ = {
             std::make_shared<AnyDataType>(QueryDataType::FLOAT, getNullValue<float>())};
       } else {
         op->results_ = {std::make_shared<AnyDataType>(
-            QueryDataType::FLOAT, sumresult[0]->getVal<float>() / denom)};
+            QueryDataType::FLOAT, sum_result[0]->getVal<float>() / denom)};
       }
       break;
     }
     case QueryDataType::INT64:
     case QueryDataType::UINT64:
     case QueryDataType::DOUBLE: {
-      auto denom = cntresult[0]->getVal<double>();
+      auto denom = cnt_result[0]->getVal<double>();
       CHECK_NE(denom, getNullValue<double>());
       if (!denom) {
         op->results_ = {
             std::make_shared<AnyDataType>(QueryDataType::DOUBLE, getNullValue<double>())};
       } else {
         op->results_ = {std::make_shared<AnyDataType>(
-            QueryDataType::DOUBLE, sumresult[0]->getVal<double>() / denom)};
+            QueryDataType::DOUBLE, sum_result[0]->getVal<double>() / denom)};
       }
       break;
     }
     default:
       throw std::runtime_error(
-          "Data of type " + to_string(sumresult[0]->getType()) +
+          "Data of type " + to_string(sum_result[0]->getType()) +
           ". Only single-value types are currently supported for calculating averages.");
   }
 
@@ -573,17 +575,17 @@ SQLTypeInfo AggAvgOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult AggAvgOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggAvgOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   try {
     return {
         true,
         Evaluator::create(this,
-                          dependencyResults,
-                          depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
-                          depoutputs.at(XformOp::serializeOpType(OpType::SUM)))};
+                          dependency_results,
+                          dep_outputs.at(XformOp::serializeOpType(OpType::kCountValid)),
+                          dep_outputs.at(XformOp::serializeOpType(OpType::kSum)))};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
@@ -595,55 +597,55 @@ SQLTypeInfo AggSqDiffSumOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult AggSqDiffSumOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
-  auto avgitr =
-      dependencyResults.find(depoutputs.at(XformOp::serializeOpType(OpType::AVG)));
-  CHECK(avgitr != dependencyResults.end());
-  CHECK(avgitr->second);
+const XformOp::EvalResult AggSqDiffSumOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
+  auto avg_itr =
+      dependency_results.find(dep_outputs.at(XformOp::serializeOpType(OpType::kAvg)));
+  CHECK(avg_itr != dependency_results.end());
+  CHECK(avg_itr->second);
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 false,
-                                avgitr->second);
+                                avg_itr->second);
 }
 
 /****************** VARIANCE/VARIANCEP evaluation ******************/
 OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
-    const AggVarianceOp* prnt_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependencyResults,
-    const std::string& countattr,
-    const std::string& sqdiffsumattr,
+    const AggVarianceOp* parent_xform_op,
+    const XformOp::EvaluatedDepOpMap& dependency_results,
+    const std::string& count_attr,
+    const std::string& sq_diff_sum_attr,
     // if true, calculate population variance, otherwise sample variance
     const bool is_pop) {
-  std::shared_ptr<Evaluator> op(new Evaluator(prnt_xform_op, is_pop));
+  auto op = std::make_shared<Evaluator>(parent_xform_op, is_pop);
 
-  auto cntitr = dependencyResults.find(countattr);
-  auto sumitr = dependencyResults.find(sqdiffsumattr);
-  CHECK(cntitr != dependencyResults.end());
-  CHECK(sumitr != dependencyResults.end());
+  auto cnt_itr = dependency_results.find(count_attr);
+  auto sum_itr = dependency_results.find(sq_diff_sum_attr);
+  CHECK(cnt_itr != dependency_results.end());
+  CHECK(sum_itr != dependency_results.end());
 
   // NOTE: not checking that cntresult/sumresult are defined
   // because the getResult() call does that
-  const auto& cntresult = cntitr->second->getResults();
-  const auto& sumresult = sumitr->second->getResults();
-  CHECK_EQ(cntresult.size(), sumresult.size());
-  CHECK_EQ(cntresult.size(), 1u);
-  CHECK(cntresult[0]);
-  CHECK(sumresult[0]);
+  auto const& cnt_result = cnt_itr->second->getResults();
+  auto const& sum_result = sum_itr->second->getResults();
+  CHECK_EQ(cnt_result.size(), sum_result.size());
+  CHECK_EQ(cnt_result.size(), 1u);
+  CHECK(cnt_result[0]);
+  CHECK(sum_result[0]);
 
-  switch (sumresult[0]->getType()) {
+  switch (sum_result[0]->getType()) {
     case QueryDataType::INT:
     case QueryDataType::UINT:
     case QueryDataType::FLOAT: {
-      auto denom = cntresult[0]->getVal<float>();
-      auto numerator = sumresult[0]->getVal<float>();
+      auto denom = cnt_result[0]->getVal<float>();
+      auto numerator = sum_result[0]->getVal<float>();
       CHECK_NE(denom, getNullValue<float>());
       if (!denom || isNullValue(numerator)) {
         op->results_ = {
@@ -663,8 +665,8 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
     case QueryDataType::INT64:
     case QueryDataType::UINT64:
     case QueryDataType::DOUBLE: {
-      auto denom = cntresult[0]->getVal<double>();
-      auto numerator = sumresult[0]->getVal<double>();
+      auto denom = cnt_result[0]->getVal<double>();
+      auto numerator = sum_result[0]->getVal<double>();
       CHECK_NE(denom, getNullValue<double>());
       if (!denom || isNullValue(numerator)) {
         op->results_ = {
@@ -683,7 +685,7 @@ OpEvaluatorShPtr AggVarianceOp::Evaluator::create(
     }
     default:
       throw std::runtime_error(
-          "Data of type " + to_string(sumresult[0]->getType()) +
+          "Data of type " + to_string(sum_result[0]->getType()) +
           ". Only floats & doubles are currently supported for calculating variance.");
   }
 
@@ -694,17 +696,17 @@ SQLTypeInfo AggVarianceOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult AggVarianceOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggVarianceOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   try {
     return {
         true,
         Evaluator::create(this,
-                          dependencyResults,
-                          depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID)),
-                          depoutputs.at(XformOp::serializeOpType(OpType::SQDIFFSUM)),
+                          dependency_results,
+                          dep_outputs.at(XformOp::serializeOpType(OpType::kCountValid)),
+                          dep_outputs.at(XformOp::serializeOpType(OpType::kSQDiffSum)),
                           is_pop_)};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
@@ -714,77 +716,77 @@ const XformOp::EvalResult AggVarianceOp::_evaluate(
 
 /*********************** STDDEV evaluation ***********************/
 OpEvaluatorShPtr AggStdDevOp::Evaluator::create(
-    const AggStdDevOp* prnt_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependencyResults,
-    const std::string& varianceattr,
+    const AggStdDevOp* parent_xform_op,
+    const XformOp::EvaluatedDepOpMap& dependency_results,
+    const std::string& variance_attr,
     const bool is_pop) {
-  std::shared_ptr<Evaluator> evalop(new Evaluator(prnt_xform_op, is_pop));
+  auto eval_op = std::make_shared<Evaluator>(parent_xform_op, is_pop);
 
-  auto varianceitr = dependencyResults.find(varianceattr);
-  CHECK(varianceitr != dependencyResults.end());
+  auto variance_itr = dependency_results.find(variance_attr);
+  CHECK(variance_itr != dependency_results.end());
 
   // NOTE: not checking that varresult are defined
   // because the getResult() call does that
-  CHECK(varianceitr->second->getOpType() == AggVarianceOp::operatorType(is_pop));
-  const auto& varresult = varianceitr->second->getResults();
-  CHECK_EQ(varresult.size(), 1u);
-  CHECK(varresult[0]);
+  CHECK(variance_itr->second->getOpType() == AggVarianceOp::operatorType(is_pop));
+  auto const& var_result = variance_itr->second->getResults();
+  CHECK_EQ(var_result.size(), 1u);
+  CHECK(var_result[0]);
 
-  switch (varresult[0]->getType()) {
+  switch (var_result[0]->getType()) {
     case QueryDataType::FLOAT: {
-      float var = varresult[0]->getVal<float>();
+      float var = var_result[0]->getVal<float>();
       if (isNullValue(var)) {
-        evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, var)};
+        eval_op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, var)};
         break;
       }
       float val = 0.0f;
       LOG_IF(WARNING, var < 0.0)
           << "Attempting to calculate a stddev with a variance < 0 for operator "
-          << std::string(*prnt_xform_op);
+          << std::string(*parent_xform_op);
       if (var > 0) {
         val = sqrt(var);
       }
-      evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
+      eval_op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
       break;
     }
     case QueryDataType::DOUBLE: {
-      double var = varresult[0]->getVal<double>();
+      double var = var_result[0]->getVal<double>();
       if (isNullValue(var)) {
-        evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, var)};
+        eval_op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, var)};
         break;
       }
       double val = 0.0f;
       LOG_IF(WARNING, var < 0.0)
           << "Attempting to calculate a stddev with a variance < 0 for operator "
-          << std::string(*prnt_xform_op);
+          << std::string(*parent_xform_op);
       if (var > 0) {
         val = sqrt(var);
       }
-      evalop->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
+      eval_op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
       break;
     }
     default:
-      throw std::runtime_error("Data of type " + to_string(varresult[0]->getType()) +
+      throw std::runtime_error("Data of type " + to_string(var_result[0]->getType()) +
                                ". Only floats & doubles are currently supported for "
                                "calculating standard deviation.");
   }
 
-  return evalop;
+  return eval_op;
 }
 
 SQLTypeInfo AggStdDevOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult AggStdDevOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggStdDevOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   try {
     return {true,
             Evaluator::create(this,
-                              dependencyResults,
-                              depoutputs.at(XformOp::serializeOpType(OpType::VARIANCE)),
+                              dependency_results,
+                              dep_outputs.at(XformOp::serializeOpType(OpType::kVariance)),
                               is_pop_)};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
@@ -793,67 +795,68 @@ const XformOp::EvalResult AggStdDevOp::_evaluate(
 }
 
 /*********************** DISTINCT evaluation **********************/
-void AggDistinctOp::_validateInputs() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  validateNumOrDictEncodedStrInput(inDataPtr, _inputs, this);
+void AggDistinctOp::validateInputs() const {
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  validate_num_or_dict_encoded_str_input(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult AggDistinctOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggDistinctOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 false);
 }
 
 /********************* COUNTDISTINCT evaluation *********************/
 OpEvaluatorShPtr AggCountDistinctOp::Evaluator::create(
-    const AggCountDistinctOp* prnt_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependencyResults,
-    const std::string& distinctattr) {
-  std::shared_ptr<Evaluator> evalop(new Evaluator(prnt_xform_op));
+    const AggCountDistinctOp* parent_xform_op,
+    const XformOp::EvaluatedDepOpMap& dependency_results,
+    const std::string& distinct_attr) {
+  auto eval_op = std::make_shared<Evaluator>(parent_xform_op);
 
-  auto distinctitr = dependencyResults.find(distinctattr);
-  CHECK(distinctitr != dependencyResults.end());
+  auto distinct_itr = dependency_results.find(distinct_attr);
+  CHECK(distinct_itr != dependency_results.end());
 
   // NOTE: not checking that varresult are defined
   // because the getResult() call does that
-  const auto& distinctresult = distinctitr->second->getResults();
-  CHECK_EQ(distinctresult.size(), 1u);
-  CHECK(distinctresult[0]);
-  CHECK(distinctresult[0]->isVector());
+  auto const& distinct_result = distinct_itr->second->getResults();
+  CHECK_EQ(distinct_result.size(), 1u);
+  CHECK(distinct_result[0]);
+  CHECK(distinct_result[0]->isVector());
 
-  evalop->results_ = {std::make_shared<AnyDataType>(
-      QueryDataType::UINT, static_cast<unsigned int>(distinctresult[0]->size()))};
-  return evalop;
+  eval_op->results_ = {std::make_shared<AnyDataType>(
+      QueryDataType::UINT, static_cast<unsigned int>(distinct_result[0]->size()))};
+  return eval_op;
 }
 
-void AggCountDistinctOp::_validateInputs() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  validateNumOrDictEncodedStrInput(inDataPtr, _inputs, this);
+void AggCountDistinctOp::validateInputs() const {
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  validate_num_or_dict_encoded_str_input(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult AggCountDistinctOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggCountDistinctOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   try {
-    return {true,
-            Evaluator::create(this,
-                              dependencyResults,
-                              depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT)))};
+    return {
+        true,
+        Evaluator::create(this,
+                          dependency_results,
+                          dep_outputs.at(XformOp::serializeOpType(OpType::kDistinct)))};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
@@ -861,25 +864,25 @@ const XformOp::EvalResult AggCountDistinctOp::_evaluate(
 }
 
 /******************* DISTINCT_HISTOGRAM evaluation ******************/
-void AggDistinctHistogramOp::_validateInputs() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  validateNumOrDictEncodedStrInput(inDataPtr, _inputs, this);
+void AggDistinctHistogramOp::validateInputs() const {
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  validate_num_or_dict_encoded_str_input(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult AggDistinctHistogramOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggDistinctHistogramOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   return evaluateThrustOperator(this,
-                                _prntXform.lock(),
-                                _inputs,
+                                parent_xform_.lock(),
+                                inputs_,
                                 getDataMgr(),
                                 getRenderContextNonConst(),
-                                evaluatorName,
-                                mappedBuffers,
+                                evaluator_name,
+                                mapped_buffers,
                                 false,
                                 props_);
 }
@@ -897,16 +900,16 @@ SQLTypeInfo AggQuantileOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult AggQuantileOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
+const XformOp::EvalResult AggQuantileOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
   try {
-    CHECK_EQ(depoutputs_.size(), 1u);
-    const auto itr = depoutputs_.begin();
+    CHECK_EQ(dep_outputs_.size(), 1u);
+    auto const itr = dep_outputs_.begin();
     return {
         true,
-        Evaluator::create(this, getDataMgr(), dependencyResults, itr->second, props_)};
+        Evaluator::create(this, getDataMgr(), dependency_results, itr->second, props_)};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
@@ -920,32 +923,32 @@ void AggQuantileOp::serializePropsFromJSONObj(std::stringstream& ss,
 }
 
 /******************** TOPK/BOTTOMK evaluation *********************/
-void AggTopBottomKOp::_validateInputs() const {
-  const auto prntXform = _prntXform.lock();
-  CHECK(prntXform);
-  auto inDataPtr = prntXform->getInputDataTable();
-  CHECK(inDataPtr);
-  validateNumOrDictEncodedStrInput(inDataPtr, _inputs, this);
+void AggTopBottomKOp::validateInputs() const {
+  auto const parent_xform = parent_xform_.lock();
+  CHECK(parent_xform);
+  auto in_data = parent_xform->getInputDataTable();
+  CHECK(in_data);
+  validate_num_or_dict_encoded_str_input(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult AggTopBottomKOp::_evaluate(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers,
-    const EvaluatedDepOpMap& dependencyResults) {
-  auto distinct_hist_itr = dependencyResults.find(
-      depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM)));
-  CHECK(distinct_hist_itr != dependencyResults.end());
+const XformOp::EvalResult AggTopBottomKOp::evaluateOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const EvaluatedDepOpMap& dependency_results) {
+  auto distinct_hist_itr = dependency_results.find(
+      dep_outputs.at(XformOp::serializeOpType(OpType::kDistinctHistogram)));
+  CHECK(distinct_hist_itr != dependency_results.end());
 
   CHECK(distinct_hist_itr->second);
-  const auto& distinct_results = distinct_hist_itr->second->getResults();
+  auto const& distinct_results = distinct_hist_itr->second->getResults();
   AggDistinctHistogramOp::Evaluator::validateData(distinct_results);
 
   return evaluateThrustOperatorFromDepResults(this,
-                                              _prntXform.lock(),
-                                              _inputs,
+                                              parent_xform_.lock(),
+                                              inputs_,
                                               getDataMgr(),
                                               getRenderContextNonConst(),
-                                              evaluatorName,
+                                              evaluator_name,
                                               false,
                                               distinct_hist_itr->second,
                                               asc_,
@@ -955,237 +958,244 @@ const XformOp::EvalResult AggTopBottomKOp::_evaluate(
 /*********************** Operator Dependency Info ***********************/
 namespace {
 
-void validateInputDependency(const XformOp* op, const XformOpShPtr& depop) {
-  CHECK(depop);
-  auto depinfo = op->getRequiredDependencyInfo();
-  const auto deptype = XformOp::serializeOperatorProps(*depop);
-  const auto inputs = depop->getInputAttrNames();
+void validateInputDependency(const XformOp* op, const XformOpShPtr& dep_op) {
+  CHECK(dep_op);
+  auto dep_info = op->getRequiredDependencyInfo();
+  auto const dep_type = XformOp::serializeOperatorProps(*dep_op);
+  auto const inputs = dep_op->getInputAttrNames();
   std::for_each(
-      inputs.begin(), inputs.end(), [&depinfo, &deptype](const auto& inputAttr) {
-        auto itr = depinfo.find(inputAttr);
-        CHECK(itr != depinfo.end());
-        auto depitr = itr->second.find(deptype);
-        CHECK(depitr != itr->second.end());
+      inputs.begin(), inputs.end(), [&dep_info, &dep_type](auto const& input_attr) {
+        auto itr = dep_info.find(input_attr);
+        CHECK(itr != dep_info.end());
+        auto dep_itr = itr->second.find(dep_type);
+        CHECK(dep_itr != itr->second.end());
       });
 }
 
 XformOp::DepOpInfoMap generateInputDependencyInfo(
     const XformOp* op,
-    const XformOp::DepOpDefsMap& depoutputs) {
+    const XformOp::DepOpDefsMap& dep_outputs) {
   XformOp::OpTypeContainer ops;
-  for (auto& depoutput : depoutputs) {
-    ops.insert(depoutput.first);
+  for (auto& dep_output : dep_outputs) {
+    ops.insert(dep_output.first);
   }
-  const auto inputs = op->getInputAttrNames();
+  auto const inputs = op->getInputAttrNames();
   XformOp::DepOpInfoMap rtn;
-  for (const auto& input : inputs) {
+  for (auto const& input : inputs) {
     rtn.insert({input, ops});
   }
   return rtn;
 }
 
-void setInputDependency(XformOp* thisop,
-                        const XformOp::DepOpDefsMap& depoutputs,
-                        XformOp::DepOpMap& dependentOpsMap,
-                        const XformOpShPtr& depop) {
-  validateInputDependency(thisop, depop);
-  auto itr = depoutputs.find(XformOp::serializeOpType(depop->getOpType()));
-  RUNTIME_EX_ASSERT(itr != depoutputs.end(),
-                    "The operator " + std::string(*thisop) +
+void setInputDependency(XformOp* this_op,
+                        const XformOp::DepOpDefsMap& dep_outputs,
+                        XformOp::DepOpMap& dependent_ops_map,
+                        const XformOpShPtr& dep_op) {
+  validateInputDependency(this_op, dep_op);
+  auto itr = dep_outputs.find(XformOp::serializeOpType(dep_op->getOpType()));
+  RUNTIME_EX_ASSERT(itr != dep_outputs.end(),
+                    "The operator " + std::string(*this_op) +
                         " does not accept a dependency operator of type " +
-                        to_string(depop->getOpType()));
-  CHECK(dependentOpsMap.insert({itr->second, depop}).second);
+                        to_string(dep_op->getOpType()));
+  CHECK(dependent_ops_map.insert({itr->second, dep_op}).second);
 }
 
 }  // namespace
 
 /*********************** AVERAGE dependency info ***********************/
-XformOp::DepOpDefsMap AggAvgOp::buildDependencyOutputs(const LayoutAttrInfo& inputInfo) {
-  DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
-                      {XformOp::serializeOpType(OpType::SUM), "sumval"}};
+XformOp::DepOpDefsMap AggAvgOp::buildDependencyOutputs(const LayoutAttrInfo& input_info) {
+  DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::kCountValid), "cntval"},
+                      {XformOp::serializeOpType(OpType::kSum), "sumval"}};
   return rtn;
 }
 
 XformOp::DepOpInfoMap AggAvgOp::getRequiredDependencyInfo() const {
-  return generateInputDependencyInfo(this, depoutputs);
+  return generateInputDependencyInfo(this, dep_outputs);
 }
 
 void AggAvgOp::setDependency(const XformOpShPtr& op) {
-  setInputDependency(this, depoutputs, _dependentOps, op);
+  setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* AggAvgOp::_getDependencyOps(const std::string* opType) const {
-  auto op = OpType::MAX_OP_TYPE;
+const XformOp::DepOpMap* AggAvgOp::getDependencyOps(const std::string* op_type) const {
+  auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
-  if (opType) {
-    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
+  if (op_type) {
+    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*op_type);
   }
   CHECK_EQ(args.size(), 0u);
-  if (!opType || op == OpType::COUNT_VALID) {
-    auto output = depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID));
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggValidOp(
-                                _prntXform.lock(), getInputInfo(), _visitedInputs)));
+  if (!op_type || op == OpType::kCountValid) {
+    auto const& output = dep_outputs.at(XformOp::serializeOpType(OpType::kCountValid));
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(dependent_ops_
+                .try_emplace(output,
+                             std::make_shared<AggValidOp>(
+                                 parent_xform_.lock(), getInputInfo(), visited_inputs_))
+                .second);
     }
   }
 
-  if (!opType || op == OpType::SUM) {
-    auto output = depoutputs.at(XformOp::serializeOpType(OpType::SUM));
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggSumOp(
-                                _prntXform.lock(), getInputInfo(), _visitedInputs)));
+  if (!op_type || op == OpType::kSum) {
+    auto const& output = dep_outputs.at(XformOp::serializeOpType(OpType::kSum));
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(dependent_ops_
+                .try_emplace(output,
+                             std::make_shared<AggSumOp>(
+                                 parent_xform_.lock(), getInputInfo(), visited_inputs_))
+                .second);
     }
   }
 
-  return &_dependentOps;
+  return &dependent_ops_;
 }
 
 /*********************** SQDIFFSUM dependency info ***********************/
-const XformOp::DepOpDefsMap AggSqDiffSumOp::depoutputs = {
-    {XformOp::serializeOpType(OpType::AVG), "avgval"}};
+const XformOp::DepOpDefsMap AggSqDiffSumOp::dep_outputs = {
+    {XformOp::serializeOpType(OpType::kAvg), "avgval"}};
 
 XformOp::DepOpInfoMap AggSqDiffSumOp::getRequiredDependencyInfo() const {
-  return generateInputDependencyInfo(this, depoutputs);
+  return generateInputDependencyInfo(this, dep_outputs);
 }
 
 void AggSqDiffSumOp::setDependency(const XformOpShPtr& op) {
-  setInputDependency(this, depoutputs, _dependentOps, op);
+  setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* AggSqDiffSumOp::_getDependencyOps(
-    const std::string* opType) const {
-  auto op = OpType::MAX_OP_TYPE;
+const XformOp::DepOpMap* AggSqDiffSumOp::getDependencyOps(
+    const std::string* op_type) const {
+  auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
-  if (opType) {
-    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
+  if (op_type) {
+    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*op_type);
   }
   CHECK_EQ(args.size(), 0u);
-  if (!opType || op == OpType::AVG) {
-    auto output = depoutputs.at(XformOp::serializeOpType(OpType::AVG));
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggAvgOp(
-                                _prntXform.lock(), getInputInfo(), _visitedInputs)));
+  if (!op_type || op == OpType::kAvg) {
+    auto const& output = dep_outputs.at(XformOp::serializeOpType(OpType::kAvg));
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(dependent_ops_
+                .try_emplace(output,
+                             std::make_shared<AggAvgOp>(
+                                 parent_xform_.lock(), getInputInfo(), visited_inputs_))
+                .second);
     }
   }
 
-  return &_dependentOps;
+  return &dependent_ops_;
 }
 
 /*********************** VARIANCE dependency info ***********************/
 XformOp::DepOpDefsMap AggVarianceOp::buildDependencyOutputs(
-    const LayoutAttrInfo& inputInfo) {
-  DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::COUNT_VALID), "cntval"},
-                      {XformOp::serializeOpType(OpType::SQDIFFSUM), "sqdiffsumval"}};
+    const LayoutAttrInfo& input_info) {
+  DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::kCountValid), "cntval"},
+                      {XformOp::serializeOpType(OpType::kSQDiffSum), "sqdiffsumval"}};
   return rtn;
 }
 
 XformOp::DepOpInfoMap AggVarianceOp::getRequiredDependencyInfo() const {
-  return generateInputDependencyInfo(this, depoutputs);
+  return generateInputDependencyInfo(this, dep_outputs);
 }
 
 void AggVarianceOp::setDependency(const XformOpShPtr& op) {
-  setInputDependency(this, depoutputs, _dependentOps, op);
+  setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* AggVarianceOp::_getDependencyOps(
-    const std::string* opType) const {
-  auto op = OpType::MAX_OP_TYPE;
+const XformOp::DepOpMap* AggVarianceOp::getDependencyOps(
+    const std::string* op_type) const {
+  auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
-  if (opType) {
-    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
+  if (op_type) {
+    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*op_type);
   }
   CHECK_EQ(args.size(), 0u);
-  if (!opType || op == OpType::COUNT_VALID) {
-    const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::COUNT_VALID));
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggValidOp(
-                                _prntXform.lock(), getInputInfo(), _visitedInputs)));
+  if (!op_type || op == OpType::kCountValid) {
+    auto const& output = dep_outputs.at(XformOp::serializeOpType(OpType::kCountValid));
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(dependent_ops_
+                .try_emplace(output,
+                             std::make_shared<AggValidOp>(
+                                 parent_xform_.lock(), getInputInfo(), visited_inputs_))
+                .second);
     }
   }
 
-  if (!opType || op == OpType::SQDIFFSUM) {
-    const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::SQDIFFSUM));
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggSqDiffSumOp(
-                                _prntXform.lock(), getInputInfo(), _visitedInputs)));
+  if (!op_type || op == OpType::kSQDiffSum) {
+    auto const& output = dep_outputs.at(XformOp::serializeOpType(OpType::kSQDiffSum));
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(dependent_ops_
+                .try_emplace(output,
+                             std::make_shared<AggSqDiffSumOp>(
+                                 parent_xform_.lock(), getInputInfo(), visited_inputs_))
+                .second);
     }
   }
 
-  return &_dependentOps;
+  return &dependent_ops_;
 }
 
 /*********************** STDDEV dependency info ***********************/
-const XformOp::DepOpDefsMap AggStdDevOp::depoutputs = {
-    {XformOp::serializeOpType(OpType::VARIANCE), "varval"}};
+const XformOp::DepOpDefsMap AggStdDevOp::dep_outputs = {
+    {XformOp::serializeOpType(OpType::kVariance), "varval"}};
 
 XformOp::DepOpInfoMap AggStdDevOp::getRequiredDependencyInfo() const {
-  return generateInputDependencyInfo(this, depoutputs);
+  return generateInputDependencyInfo(this, dep_outputs);
 }
 
 void AggStdDevOp::setDependency(const XformOpShPtr& op) {
-  setInputDependency(this, depoutputs, _dependentOps, op);
+  setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* AggStdDevOp::_getDependencyOps(const std::string* opType) const {
-  auto op = OpType::MAX_OP_TYPE;
+const XformOp::DepOpMap* AggStdDevOp::getDependencyOps(const std::string* op_type) const {
+  auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
-  if (opType) {
-    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
+  if (op_type) {
+    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*op_type);
   }
   CHECK_EQ(args.size(), 0u);
-  if (!opType || op == OpType::VARIANCE) {
-    const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::VARIANCE));
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(
-          std::piecewise_construct,
-          std::forward_as_tuple(output),
-          std::forward_as_tuple(new AggVarianceOp(
-              _prntXform.lock(), getInputInfo(), _visitedInputs, is_pop_)));
+  if (!op_type || op == OpType::kVariance) {
+    auto const& output = dep_outputs.at(XformOp::serializeOpType(OpType::kVariance));
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(dependent_ops_
+                .try_emplace(
+                    output,
+                    std::make_shared<AggVarianceOp>(
+                        parent_xform_.lock(), getInputInfo(), visited_inputs_, is_pop_))
+                .second);
     }
   }
-  return &_dependentOps;
+  return &dependent_ops_;
 }
 
 /******************** COUNTDISTINCT dependency info ********************/
-const XformOp::DepOpDefsMap AggCountDistinctOp::depoutputs = {
-    {XformOp::serializeOpType(OpType::DISTINCT), "distinctval"}};
+const XformOp::DepOpDefsMap AggCountDistinctOp::dep_outputs = {
+    {XformOp::serializeOpType(OpType::kDistinct), "distinctval"}};
 
 XformOp::DepOpInfoMap AggCountDistinctOp::getRequiredDependencyInfo() const {
-  return generateInputDependencyInfo(this, depoutputs);
+  return generateInputDependencyInfo(this, dep_outputs);
 }
 
 void AggCountDistinctOp::setDependency(const XformOpShPtr& op) {
-  setInputDependency(this, depoutputs, _dependentOps, op);
+  setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* AggCountDistinctOp::_getDependencyOps(
-    const std::string* opType) const {
-  auto op = OpType::MAX_OP_TYPE;
+const XformOp::DepOpMap* AggCountDistinctOp::getDependencyOps(
+    const std::string* op_type) const {
+  auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
-  if (opType) {
-    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
+  if (op_type) {
+    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*op_type);
   }
   CHECK_EQ(args.size(), 0u);
-  if (!opType || op == OpType::DISTINCT) {
-    const auto& output = depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT));
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(std::piecewise_construct,
-                            std::forward_as_tuple(output),
-                            std::forward_as_tuple(new AggDistinctOp(
-                                _prntXform.lock(), getInputInfo(), _visitedInputs)));
+  if (!op_type || op == OpType::kDistinct) {
+    auto const& output = dep_outputs.at(XformOp::serializeOpType(OpType::kDistinct));
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(dependent_ops_
+                .try_emplace(output,
+                             std::make_shared<AggDistinctOp>(
+                                 parent_xform_.lock(), getInputInfo(), visited_inputs_))
+                .second);
     }
   }
-  return &_dependentOps;
+  return &dependent_ops_;
 }
 
 /******************** MEDIAN/QUANTILE dependency info ******************/
@@ -1200,117 +1210,116 @@ std::string serializeDepsFromProps(const AggQuantileOp::Props& props) {
 }
 }  // namespace
 
-AggQuantileOp::AggQuantileOp(
-    const XformShPtr& prntXform,
-    const LayoutAttrInfo& inputinfo,
-    std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-    const uint16_t num_quantiles,
-    const bool include_extrema,
-    const bool approximate,
-    const size_t num_bins)
-    : AggDepOp(prntXform, inputinfo, visitedInputs, true)
-    , is_median_(false)
-    , props_(num_quantiles, include_extrema, approximate, num_bins)
-    , depoutputs_({{serializeDepsFromProps(props_), getDefaultDepName()}}) {
-  _validateInputs();
-  _validateInputBuffers();
+AggQuantileOp::AggQuantileOp(const XformShPtr& parent_xform,
+                             const LayoutAttrInfo& input_info,
+                             const VisitedInputsSetShPtr& visited_inputs,
+                             const uint16_t num_quantiles,
+                             const bool include_extrema,
+                             const bool approximate,
+                             const size_t num_bins)
+    : AggDepOp(parent_xform, input_info, visited_inputs, true)
+    , is_median_{false}
+    , props_{num_quantiles, include_extrema, approximate, num_bins}
+    , dep_outputs_{{{serializeDepsFromProps(props_), getDefaultDepName()}}} {
+  validateInputs();
+  validateInputBuffers();
 }
 
-AggQuantileOp::AggQuantileOp(
-    const XformShPtr& prntXform,
-    const LayoutAttrInfo& inputinfo,
-    std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-    const bool approximate,
-    const size_t num_bins)
-    : AggDepOp(prntXform, inputinfo, visitedInputs, true)
-    , is_median_(true)
-    , props_(2, false, approximate, num_bins)
-    , depoutputs_({{serializeDepsFromProps(props_), getDefaultDepName()}}) {
-  _validateInputs();
-  _validateInputBuffers();
+AggQuantileOp::AggQuantileOp(const XformShPtr& parent_xform,
+                             const LayoutAttrInfo& input_info,
+                             const VisitedInputsSetShPtr& visited_inputs,
+                             const bool approximate,
+                             const size_t num_bins)
+    : AggDepOp(parent_xform, input_info, visited_inputs, true)
+    , is_median_{true}
+    , props_{2, false, approximate, num_bins}
+    , dep_outputs_{{{serializeDepsFromProps(props_), getDefaultDepName()}}} {
+  validateInputs();
+  validateInputBuffers();
 }
 
-AggQuantileOp::AggQuantileOp(
-    const XformShPtr& prntXform,
-    const LayoutAttrInfo& inputinfo,
-    std::shared_ptr<std::unordered_set<std::string>>& visitedInputs,
-    const JSONLocation& json_loc)
-    : AggQuantileOp(prntXform,
-                    inputinfo,
-                    visitedInputs,
+AggQuantileOp::AggQuantileOp(const XformShPtr& parent_xform,
+                             const LayoutAttrInfo& input_info,
+                             const VisitedInputsSetShPtr& visited_inputs,
+                             const JSONLocation& json_loc)
+    : AggQuantileOp(parent_xform,
+                    input_info,
+                    visited_inputs,
                     Props::getNumQuantilesFromJSONObj(json_loc),
                     Props::getIncludeExtremaFromJSONObj(json_loc),
                     AggDistinctHistogramOp::Props::getApproximateFromJSONObj(json_loc),
                     AggDistinctHistogramOp::Props::getNumBinsFromJSONObj(json_loc)) {}
 
 XformOp::DepOpInfoMap AggQuantileOp::getRequiredDependencyInfo() const {
-  return generateInputDependencyInfo(this, depoutputs_);
+  return generateInputDependencyInfo(this, dep_outputs_);
 }
 
 void AggQuantileOp::setDependency(const XformOpShPtr& op) {
-  setInputDependency(this, depoutputs_, _dependentOps, op);
+  setInputDependency(this, dep_outputs_, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* AggQuantileOp::_getDependencyOps(
-    const std::string* opType) const {
-  auto op = OpType::MAX_OP_TYPE;
+const XformOp::DepOpMap* AggQuantileOp::getDependencyOps(
+    const std::string* op_type) const {
+  auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
-  if (opType) {
-    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
-    const auto depoutputs = depoutputs_;
-    CHECK(depoutputs.find(*opType) != depoutputs.end());
+  if (op_type) {
+    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*op_type);
+    auto const dep_outputs = dep_outputs_;
+    CHECK(dep_outputs.find(*op_type) != dep_outputs.end());
     CHECK_EQ(args.size(), 2u);
     CHECK_EQ(props_.approximate, args[0].getVal<bool>());
     CHECK_EQ(props_.num_bins, args[1].getVal<size_t>());
   }
-  if (!opType || op == OpType::DISTINCT_HISTOGRAM) {
-    const auto output = getDefaultDepName();
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(
-          std::piecewise_construct,
-          std::forward_as_tuple(output),
-          std::forward_as_tuple(new AggDistinctHistogramOp(_prntXform.lock(),
-                                                           getInputInfo(),
-                                                           _visitedInputs,
-                                                           props_.approximate,
-                                                           props_.num_bins)));
+  if (!op_type || op == OpType::kDistinctHistogram) {
+    auto const output = getDefaultDepName();
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(
+          dependent_ops_
+              .try_emplace(output,
+                           std::make_shared<AggDistinctHistogramOp>(parent_xform_.lock(),
+                                                                    getInputInfo(),
+                                                                    visited_inputs_,
+                                                                    props_.approximate,
+                                                                    props_.num_bins))
+              .second);
     }
   }
-  return &_dependentOps;
+  return &dependent_ops_;
 }
 
 /********************* TOPK/BOTTOMK dependency info ********************/
-const XformOp::DepOpDefsMap AggTopBottomKOp::depoutputs = {
-    {XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM), "distincthistogramval"}};
+const XformOp::DepOpDefsMap AggTopBottomKOp::dep_outputs = {
+    {XformOp::serializeOpType(OpType::kDistinctHistogram), "distincthistogramval"}};
 
 XformOp::DepOpInfoMap AggTopBottomKOp::getRequiredDependencyInfo() const {
-  return generateInputDependencyInfo(this, depoutputs);
+  return generateInputDependencyInfo(this, dep_outputs);
 }
 
 void AggTopBottomKOp::setDependency(const XformOpShPtr& op) {
-  setInputDependency(this, depoutputs, _dependentOps, op);
+  setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* AggTopBottomKOp::_getDependencyOps(
-    const std::string* opType) const {
-  auto op = OpType::MAX_OP_TYPE;
+const XformOp::DepOpMap* AggTopBottomKOp::getDependencyOps(
+    const std::string* op_type) const {
+  auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
-  if (opType) {
-    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*opType);
+  if (op_type) {
+    std::tie(op, args) = XformOp::deserializeOperatorAndProps(*op_type);
   }
   CHECK_EQ(args.size(), 0u);
-  if (!opType || op == OpType::DISTINCT_HISTOGRAM) {
-    const auto& output =
-        depoutputs.at(XformOp::serializeOpType(OpType::DISTINCT_HISTOGRAM));
-    if (_dependentOps.find(output) == _dependentOps.end()) {
-      _dependentOps.emplace(
-          std::piecewise_construct,
-          std::forward_as_tuple(output),
-          std::forward_as_tuple(new AggDistinctHistogramOp(
-              _prntXform.lock(), getInputInfo(), _visitedInputs, false)));
+  if (!op_type || op == OpType::kDistinctHistogram) {
+    auto const& output =
+        dep_outputs.at(XformOp::serializeOpType(OpType::kDistinctHistogram));
+    if (dependent_ops_.find(output) == dependent_ops_.end()) {
+      CHECK(dependent_ops_
+                .try_emplace(
+                    output,
+                    std::make_shared<AggDistinctHistogramOp>(
+                        parent_xform_.lock(), getInputInfo(), visited_inputs_, false))
+                .second);
     }
   }
-  return &_dependentOps;
+  return &dependent_ops_;
 }
 
 }  // namespace QueryRenderer

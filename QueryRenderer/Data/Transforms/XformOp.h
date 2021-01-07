@@ -1,18 +1,17 @@
-#ifndef QUERYRENDERER_XFORMOP_H_
-#define QUERYRENDERER_XFORMOP_H_
+#pragma once
 
-#include <GfxDriver/Resources/Types.h>
 #include <unordered_set>
 #include <vector>
-#include "../../Interop/InteropBufferMgr.h"
-#include "../../Interop/Types.h"
-#include "../../Types.h"
-#include "../../Utils/AnyDataType.h"
-#include "../../Utils/RapidJSONUtils.h"
-#include "Enums.h"
-#include "Types.h"
 
+#include "GfxDriver/Resources/Types.h"
+#include "QueryRenderer/Data/Transforms/Enums.h"
+#include "QueryRenderer/Data/Transforms/Types.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
+#include "QueryRenderer/Interop/InteropBufferMgr.h"
+#include "QueryRenderer/Interop/Types.h"
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -28,15 +27,15 @@ class XformOp {
 
   struct EvalResult {
     bool eval_finished;
-    OpEvaluatorShPtr op_eval_ptr;
+    OpEvaluatorShPtr op_eval;
 
     inline const AggDataList& getDataResults() const {
-      CHECK(op_eval_ptr);
-      return op_eval_ptr->getResults();
+      CHECK(op_eval);
+      return op_eval->getResults();
     }
 
     void reset() {
-      op_eval_ptr.reset();
+      op_eval.reset();
       eval_finished = false;
     }
   };
@@ -53,14 +52,14 @@ class XformOp {
     const std::vector<T> vector;
   };
 
-  const LayoutAttrInfoSet& getInputs() const { return _inputs; }
+  const LayoutAttrInfoSet& getInputs() const { return inputs_; }
   std::unordered_set<std::string> getInputAttrNames() const;
 
   virtual OpType getOpType() const = 0;
   virtual std::string getOpTypeAsStr() const { return to_string(getOpType()); }
-  bool isVectorOp() const { return _isVector; }
+  bool isVectorOp() const { return is_vector_; }
   virtual SQLTypeInfo getOutputType() const = 0;
-  virtual ::GfxDriver::BufferAttrType getOutputBufferAttrType() const = 0;
+  virtual gfx::BufferAttrType getOutputBufferAttrType() const = 0;
   virtual bool isDependentOp() const { return false; }
   virtual DepOpInfoMap getRequiredDependencyInfo() const { return {{}}; }
 
@@ -68,32 +67,31 @@ class XformOp {
     CHECK(false) << "Operator: " + std::string(*this) + " doesn't support dependencies";
   }
 
-  XformOpShPtr getDependency(const std::string& depInputAttr,
-                             const std::string& depOpType) const;
+  XformOpShPtr getDependency(const std::string& dep_input_attr,
+                             const std::string& dep_op_type) const;
 
   void setDependent(const XformOpWkPtr& op);
 
   virtual operator std::string() const;
 
-  template <typename T,
-            typename std::enable_if<std::is_arithmetic<T>::value>::type* = nullptr>
-  TypedEvalResult<T> evaluateValue(const std::string& evaluatorName,
-                                   InteropBufferMgr* mappedBuffers = nullptr) {
+  template <typename T, typename std::enable_if_t<std::is_arithmetic_v<T>>* = nullptr>
+  TypedEvalResult<T> evaluateValue(const std::string& evaluator_name,
+                                   InteropBufferMgr* mapped_buffers = nullptr) {
     RUNTIME_EX_ASSERT(
-        !_isVector,
+        !is_vector_,
         std::string(*this) +
             ": Cannot evaluate to a singular value. This op results in an vector.");
 
     try {
-      auto evalResult = evaluate(evaluatorName, mappedBuffers);
-      if (!evalResult.eval_finished) {
+      auto eval_result = evaluate(evaluator_name, mapped_buffers);
+      if (!eval_result.eval_finished) {
         return {false, T(0)};
       }
-      const auto& dataResults = evalResult.getDataResults();
-      CHECK_EQ(dataResults.size(), 1u);
-      CHECK(dataResults[0]);
-      CHECK(!dataResults[0]->isVector());
-      return {evalResult.eval_finished, dataResults[0]->getVal<T>()};
+      auto const& data_results = eval_result.getDataResults();
+      CHECK_EQ(data_results.size(), 1u);
+      CHECK(data_results[0]);
+      CHECK(!data_results[0]->isVector());
+      return {eval_result.eval_finished, data_results[0]->getVal<T>()};
     } catch (OpEmptyDataError& err) {
       LOG(WARNING) << std::string(*this) << " " << err.what()
                    << " Using a value of NULL.";
@@ -101,28 +99,27 @@ class XformOp {
     return {true, getNullValue<T>()};
   }
 
-  template <typename T,
-            typename std::enable_if<std::integral_constant<
-                bool,
-                std::is_arithmetic<T>::value ||
-                    std::is_same<std::string, typename std::remove_cv<T>::type>::value>::
-                                        value>::type* = nullptr>
-  TypedArrayResult<T> evaluateVector(const std::string& evaluatorName,
-                                     InteropBufferMgr* mappedBuffers = nullptr) {
+  template <
+      typename T,
+      typename std::enable_if_t<std::bool_constant<
+          std::is_arithmetic_v<T> ||
+          std::is_same_v<std::string, typename std::remove_cv_t<T>>>::value>* = nullptr>
+  TypedArrayResult<T> evaluateVector(const std::string& evaluator_name,
+                                     InteropBufferMgr* mapped_buffers = nullptr) {
     RUNTIME_EX_ASSERT(
-        _isVector,
+        is_vector_,
         std::string(*this) +
             ": Cannot evaluate to an vector. This op results in singular value.");
     try {
-      auto evalResult = evaluate(evaluatorName, mappedBuffers);
-      if (!evalResult.eval_finished) {
+      auto eval_result = evaluate(evaluator_name, mapped_buffers);
+      if (!eval_result.eval_finished) {
         return {false, std::vector<T>()};
       }
-      const auto& dataResults = evalResult.getDataResults();
-      CHECK_EQ(dataResults.size(), 1u);
-      CHECK(dataResults[0]);
-      CHECK(dataResults[0]->isVector());
-      return {evalResult.eval_finished, dataResults[0]->getVectorVal<T>()};
+      auto const& data_results = eval_result.getDataResults();
+      CHECK_EQ(data_results.size(), 1u);
+      CHECK(data_results[0]);
+      CHECK(data_results[0]->isVector());
+      return {eval_result.eval_finished, data_results[0]->getVectorVal<T>()};
     } catch (OpEmptyDataError& err) {
       LOG(WARNING) << std::string(*this) << " " << err.what()
                    << " Using an empty vector.";
@@ -130,15 +127,15 @@ class XformOp {
     return {true, std::vector<T>()};
   }
 
-  const EvalResult evaluate(const std::string& evaluatorName,
-                            InteropBufferMgr* mappedBuffers = nullptr);
+  const EvalResult evaluate(const std::string& evaluator_name,
+                            InteropBufferMgr* mapped_buffers = nullptr);
 
   void setDirty();
   void clearCacheWithoutPropagatingDirtyFlag();
 
-  static void validateNumericGLType(const QueryDataTableShPtr& inDataPtr,
+  static void validateNumericGLType(const QueryDataTableShPtr& in_data,
                                     const LayoutAttrInfoSet& inputs,
-                                    const XformOp* currop);
+                                    const XformOp* current_op);
 
   static inline std::string serializeOpType(const OpType op) {
     return std::to_string(static_cast<int>(op));
@@ -151,22 +148,22 @@ class XformOp {
       const std::string& serialized_str);
 
  protected:
-  XformOp(const XformShPtr& prntXform,
+  XformOp(const XformShPtr& parent_xform,
           const LayoutAttrInfoSet& inputs,
-          const bool isArrayOp);
+          const bool is_array_op);
 
-  XformOp(const XformShPtr& prntXform,
-          const LayoutAttrInfo& inputinfo,
-          const bool isArrayOp);
+  XformOp(const XformShPtr& parent_xform,
+          const LayoutAttrInfo& input_info,
+          const bool is_array_op);
 
-  XformOp(const XformShPtr& prntXform,
-          const std::vector<LayoutAttrInfo>& allInputInfo,
-          const bool isArrayOp);
+  XformOp(const XformShPtr& parent_xform,
+          const std::vector<LayoutAttrInfo>& all_input_info,
+          const bool is_array_op);
 
-  const XformWkPtr _prntXform;
-  LayoutAttrInfoSet _inputs;
-  EvalResult _cachedResult;
-  std::unordered_map<XformOp*, XformOpWkPtr> _dependents;
+  const XformWkPtr parent_xform_;
+  LayoutAttrInfoSet inputs_;
+  EvalResult cached_result_;
+  std::unordered_map<XformOp*, XformOpWkPtr> dependents_;
 
   Data_Namespace::DataMgr& getDataMgr();
   const CudaMgr_Namespace::CudaMgr* getCudaMgr() const;
@@ -174,35 +171,35 @@ class XformOp {
   const QueryRendererContext& getRenderContext() const;
   QueryRendererContext& getRenderContextNonConst();
 
-  const EvalResult evaluateInternal(const std::string& evavluatorName,
-                                    InteropBufferMgr* mappedBuffers);
-  virtual const EvalResult _evaluate(const std::string& evaluatorName,
-                                     InteropBufferMgr* mappedBuffers,
-                                     const EvaluatedDepOpMap& dependencyResults) = 0;
+  const EvalResult evaluateInternal(const std::string& evaluator_name,
+                                    InteropBufferMgr* mapped_buffers);
+  virtual const EvalResult evaluateOp(const std::string& evaluator_name,
+                                      InteropBufferMgr* mapped_buffers,
+                                      const EvaluatedDepOpMap& dependency_results) = 0;
 
-  DepOpMap* _getDependencyOps(const std::string* opType = nullptr) {
+  DepOpMap* getDependencyOps(const std::string* op_type = nullptr) {
     return const_cast<DepOpMap*>(
-        static_cast<const XformOp&>(*this)._getDependencyOps(opType));
+        static_cast<const XformOp&>(*this).getDependencyOps(op_type));
   }
-  virtual const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const {
+  virtual const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const {
     return nullptr;
   }
-  virtual const DepOpDefsMap* _getDepOpDefsMap() const { return nullptr; }
-  virtual bool _isValidDepInput(const std::string& depInputAttr) const {
-    return _inputs.find(depInputAttr) != _inputs.end();
+  virtual const DepOpDefsMap* getDepOpDefsMap() const { return nullptr; }
+  virtual bool isValidDepInput(const std::string& dep_input_attr) const {
+    return inputs_.find(dep_input_attr) != inputs_.end();
   }
 
-  virtual void _validateInputs() const;
+  virtual void validateInputs() const;
 
  private:
-  bool _dirty;
-  const bool _isVector;
+  bool dirty_;
+  const bool is_vector_;
 
   bool isDirty() const;
-  void _cleanupDependents();
+  void cleanupDependents();
 
-  void _serialize(std::stringstream& ss) const;
-  virtual void _serializeProps(std::stringstream& ss) const {}
+  void serialize(std::stringstream& ss) const;
+  virtual void serializeProps(std::stringstream& ss) const {}
   static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) { return {}; }
   static void serializePropsFromJSONObj(std::stringstream& ss,
                                         const JSONLocation& json_loc) {
@@ -213,8 +210,8 @@ class XformOp {
 /***** specializations *****/
 template <>
 XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
-    const std::string& evaluatorName,
-    InteropBufferMgr* mappedBuffers);
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers);
 /*** specializations done **/
 
 class XformDepOp : public XformOp {
@@ -223,24 +220,22 @@ class XformDepOp : public XformOp {
   bool isDependentOp() const final { return true; }
 
  protected:
-  XformDepOp(const XformShPtr& prntXform,
+  XformDepOp(const XformShPtr& parent_xform,
              const LayoutAttrInfoSet& inputs,
-             const bool isArrayOp)
-      : XformOp(prntXform, inputs, isArrayOp) {}
+             const bool is_array_op)
+      : XformOp(parent_xform, inputs, is_array_op) {}
 
-  XformDepOp(const XformShPtr& prntXform,
-             const LayoutAttrInfo& inputinfo,
-             const bool isArrayOp)
-      : XformOp(prntXform, inputinfo, isArrayOp) {}
+  XformDepOp(const XformShPtr& parent_xform,
+             const LayoutAttrInfo& input_info,
+             const bool is_array_op)
+      : XformOp(parent_xform, input_info, is_array_op) {}
 
-  XformDepOp(const XformShPtr& prntXform,
-             const std::vector<LayoutAttrInfo>& allInputInfo,
-             const bool isArrayOp)
-      : XformOp(prntXform, allInputInfo, isArrayOp) {}
+  XformDepOp(const XformShPtr& parent_xform,
+             const std::vector<LayoutAttrInfo>& all_input_info,
+             const bool is_array_op)
+      : XformOp(parent_xform, all_input_info, is_array_op) {}
 
-  mutable DepOpMap _dependentOps;
+  mutable DepOpMap dependent_ops_;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_XFORMOP_H_

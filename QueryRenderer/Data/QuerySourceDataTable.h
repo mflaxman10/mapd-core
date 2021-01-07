@@ -110,12 +110,12 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
 
   void markAggXformsDirtyAfterRenderStep() {
     CHECK(xform_);
-    xform_->_markAggOpsDirtyAfterRenderStep(name_);
+    xform_->markAggOpsDirtyAfterRenderStep(name_);
   }
 
   void postJSONUpdate() final {
     CHECK(xform_);
-    xform_->_clearNonPublicFacingOpDataAfterVegaUpdate();
+    xform_->clearNonPublicFacingOpDataAfterVegaUpdate();
   }
 
   friend class QueryRendererContext;

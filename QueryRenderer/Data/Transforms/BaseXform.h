@@ -1,9 +1,8 @@
-#ifndef QUERYRENDERER_BASEXFORM_H_
-#define QUERYRENDERER_BASEXFORM_H_
+#pragma once
 
-#include "../BaseQueryDataTable.h"
-#include "Enums.h"
-#include "Types.h"
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Data/Transforms/Enums.h"
+#include "QueryRenderer/Data/Transforms/Types.h"
 
 namespace QueryRenderer {
 
@@ -11,18 +10,17 @@ class BaseXform : public BaseQueryDataTable {
  public:
   ~BaseXform() override {}
 
-  bool hasAttribute(const std::string& attrName) const final;
+  bool hasAttribute(const std::string& attr_name) const final;
   std::set<std::string> getAllAttrNames() const final;
-  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpuId,
-                                                const std::string& attrName) final;
+  QueryLayoutBufferWkPtr getAttributeDataBuffer(const GpuId gpu_id,
+                                                const std::string& attr_name) final;
   std::map<GpuId, QueryLayoutBufferWkPtr> getAttributeDataBuffers(
-      const std::string& attrName) final;
+      const std::string& attr_name) final;
 
-  SQLTypeInfo getAttributeTypeInfo(const std::string& attrName) const final;
-  QueryDataType getAttributeType(const std::string& attrName) const final;
-  ::GfxDriver::BufferAttrType getAttributeGLType(const std::string& attrName) const final;
-  ::GfxDriver::BufferLayoutShPtr getAttributeGLDataLayout(
-      const std::string& attrName) final;
+  SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
+  QueryDataType getAttributeType(const std::string& attr_name) const final;
+  gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
+  gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
   std::set<GpuId> getUsedGpuIds() const final;
 
   virtual XformType getXformType() const = 0;
@@ -31,40 +29,40 @@ class BaseXform : public BaseQueryDataTable {
   virtual std::set<std::string> getAllOutputNames() const = 0;
 
   std::string getSourceDataTableName() const;
-  const QueryDataTableShPtr getInputDataTable() const { return _dataPtr; }
+  const QueryDataTableShPtr getInputDataTable() const { return data_; }
 
   const QueryDataLayoutShPtr getOutputsDataLayout() const {
-    CHECK(_dataLayoutPtr);
-    return _dataLayoutPtr;
+    CHECK(data_layout_);
+    return data_layout_;
   }
 
  protected:
-  BaseXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& dataPtr)
+  BaseXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data)
       : BaseQueryDataTable(QueryDataTableType::TRANSFORMED,
                            QueryDataTableBaseType::BASIC_VBO)
-      , _ctx(ctx)
-      , _dataPtr(dataPtr)
-      , _initialized(false) {}
-  const QueryRendererContext& _ctx;
-  QueryDataTableShPtr _dataPtr;
-  QueryDataLayoutShPtr _dataLayoutPtr;
-  bool _initialized;
+      , ctx_{ctx}
+      , data_{data}
+      , initialized_{false} {}
+  const QueryRendererContext& ctx_;
+  QueryDataTableShPtr data_;
+  QueryDataLayoutShPtr data_layout_;
+  bool initialized_;
 
  private:
-  void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc);
-  virtual void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) = 0;
+  void initializeInternal(const XformShPtr& ptr, const JSONLocation& obj_loc);
+  virtual void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) = 0;
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
-  void _markAggOpsDirtyAfterRenderStep(const std::string& evaluatorName);
-  virtual void _markAggOpsDirtyAfterRenderStepInternal(
-      const std::string& evaluatorName) = 0;
+  void markAggOpsDirtyAfterRenderStep(const std::string& evaluator_name);
+  virtual void markAggOpsDirtyAfterRenderStepInternal(
+      const std::string& evaluator_name) = 0;
 
-  void _clearNonPublicFacingOpDataAfterVegaUpdate();
-  virtual void _clearNonPublicFacingOpDataAfterVegaUpdateInternal() {}
+  void clearNonPublicFacingOpDataAfterVegaUpdate();
+  virtual void clearNonPublicFacingOpDataAfterVegaUpdateInternal() {}
 
-  static void _iterateThruXformHierarchy(
-      const QueryDataTableShPtr& dataPtr,
-      std::function<void(const BaseQueryDataTableJSON*)> reachedHeadNodeCB,
-      std::function<void(BaseXform*)> reachedXformNodeCB);
+  static void iterateThruXformHierarchy(
+      const QueryDataTableShPtr& data,
+      std::function<void(const BaseQueryDataTableJSON*)> reached_head_node_cb,
+      std::function<void(BaseXform*)> reached_xform_node_cb);
   friend class QuerySourceDataTable;
   friend class XformOp;
   friend XformShPtr createTransform(const QueryRendererContext&,
@@ -73,5 +71,3 @@ class BaseXform : public BaseQueryDataTable {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_BASEXFORM_H_

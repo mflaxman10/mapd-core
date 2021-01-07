@@ -1,10 +1,11 @@
-#include "QueryDataThrustAggregator.h"
-#include "../../../Utils/RapidJSONUtils.h"
-#include "../../../Utils/TypeUtils.h"
-#include "../AggXformOp.h"
-#include "../Utils.h"
+#include "QueryRenderer/Data/Transforms/thrust/QueryDataThrustAggregator.h"
+
 #include "CudaMgr/CudaMgr.h"
 #include "DataMgr/DataMgr.h"
+#include "QueryRenderer/Data/Transforms/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Utils.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
+#include "QueryRenderer/Utils/TypeUtils.h"
 
 #ifdef HAVE_CUDA
 #include "GfxInterop/Utils/CudaErrorCheck.h"
@@ -13,12 +14,12 @@
 namespace QueryRenderer {
 
 namespace {
-void checkSingleValueResults(const AggDataList& r) {
+void check_single_value_results(const AggDataList& r) {
   CHECK_EQ(r.size(), 1u);
   CHECK(r[0] != nullptr);
 }
 
-void checkSingleValueResultsForMerge(const AggDataList& r1, const AggDataList& r2) {
+void check_single_value_results_for_merge(const AggDataList& r1, const AggDataList& r2) {
   CHECK_EQ(r1.size(), 1u);
   CHECK_EQ(r2.size(), r1.size());
   CHECK(r1[0] != nullptr);
@@ -26,120 +27,120 @@ void checkSingleValueResultsForMerge(const AggDataList& r1, const AggDataList& r
 }
 
 template <QueryDataType DataType>
-AggDataList createNullDataFromType() {
+AggDataList create_null_data_from_type() {
   return {std::make_shared<AnyDataType>(
       DataType, getNullValue<typename QueryDataTypeSelector<DataType>::type>())};
 }
 
 template <QueryDataType DataType>
-static AggDataList createEmptyDataFromType() {
+static AggDataList create_empty_data_from_type() {
   return {std::make_shared<AnyDataType>(
       DataType, typename QueryDataTypeSelector<DataType>::type(0))};
 }
 }  // namespace
 
-BaseThrustOpEvaluator::BaseThrustOpEvaluator(const XformOp* prnt_xform_op)
-    : OpEvaluator(prnt_xform_op), execution_context_(nullptr) {}
+BaseThrustOpEvaluator::BaseThrustOpEvaluator(const XformOp* parent_xform_op)
+    : OpEvaluator(parent_xform_op), execution_context_{nullptr} {}
 
 AggDataList BaseThrustOpEvaluator::createSingularNullFromType(
-    const QueryDataType dataType) {
-  switch (dataType) {
+    const QueryDataType data_type) {
+  switch (data_type) {
     case QueryDataType::INT:
-      return createNullDataFromType<QueryDataType::INT>();
+      return create_null_data_from_type<QueryDataType::INT>();
       break;
     case QueryDataType::UINT:
-      return createNullDataFromType<QueryDataType::UINT>();
+      return create_null_data_from_type<QueryDataType::UINT>();
       break;
     case QueryDataType::FLOAT:
-      return createNullDataFromType<QueryDataType::FLOAT>();
+      return create_null_data_from_type<QueryDataType::FLOAT>();
       break;
     case QueryDataType::DOUBLE:
-      return createNullDataFromType<QueryDataType::DOUBLE>();
+      return create_null_data_from_type<QueryDataType::DOUBLE>();
       break;
     case QueryDataType::UINT64:
-      return createNullDataFromType<QueryDataType::UINT64>();
+      return create_null_data_from_type<QueryDataType::UINT64>();
       break;
     case QueryDataType::INT64:
-      return createNullDataFromType<QueryDataType::INT64>();
+      return create_null_data_from_type<QueryDataType::INT64>();
       break;
     default:
-      throw std::runtime_error("Cannot init null data with type " + to_string(dataType));
+      throw std::runtime_error("Cannot init null data with type " + to_string(data_type));
   }
 }
 
 AggDataList BaseThrustOpEvaluator::createSingularValueFromType(
-    const QueryDataType dataType) {
-  switch (dataType) {
+    const QueryDataType data_type) {
+  switch (data_type) {
     case QueryDataType::INT:
-      return createEmptyDataFromType<QueryDataType::INT>();
+      return create_empty_data_from_type<QueryDataType::INT>();
       break;
     case QueryDataType::UINT:
-      return createEmptyDataFromType<QueryDataType::UINT>();
+      return create_empty_data_from_type<QueryDataType::UINT>();
       break;
     case QueryDataType::FLOAT:
-      return createEmptyDataFromType<QueryDataType::FLOAT>();
+      return create_empty_data_from_type<QueryDataType::FLOAT>();
       break;
     case QueryDataType::DOUBLE:
-      return createEmptyDataFromType<QueryDataType::DOUBLE>();
+      return create_empty_data_from_type<QueryDataType::DOUBLE>();
       break;
     case QueryDataType::UINT64:
-      return createEmptyDataFromType<QueryDataType::UINT64>();
+      return create_empty_data_from_type<QueryDataType::UINT64>();
       break;
     case QueryDataType::INT64:
-      return createEmptyDataFromType<QueryDataType::INT64>();
+      return create_empty_data_from_type<QueryDataType::INT64>();
       break;
     default:
-      throw std::runtime_error("Cannot init null data with type " + to_string(dataType));
+      throw std::runtime_error("Cannot init null data with type " + to_string(data_type));
   }
 }
 
-ThrustOpEvaluator::ThrustOpEvaluator(const XformOp* prnt_xform_op)
-    : BaseThrustOpEvaluator(prnt_xform_op) {}
+ThrustOpEvaluator::ThrustOpEvaluator(const XformOp* parent_xform_op)
+    : BaseThrustOpEvaluator(parent_xform_op) {}
 
 void ThrustOpEvaluator::runOp(
     const InteropBufferInfo& interop_buffer_info,
-    const LayoutAttrInfo& inputinfo,
-    const QueryDataType columnDataType,
-    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& keyCol) {
+    const LayoutAttrInfo& input_info,
+    const QueryDataType column_data_type,
+    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) {
   CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \""
-               << inputinfo.attr_name << " is not supported.";
+               << input_info.attr_name << " is not supported.";
 }
 
 void ThrustCountOpEvaluator::merge(const OpEvaluator& op) {
-  const auto& op_results = op.getResults();
-  checkSingleValueResultsForMerge(results_, op_results);
+  auto const& op_results = op.getResults();
+  check_single_value_results_for_merge(results_, op_results);
   *(results_[0]) += *(op_results[0]);
 }
 
 void ThrustCountOpEvaluator::validateData(const AggDataList& data) {
-  checkSingleValueResults(data);
+  check_single_value_results(data);
   CHECK(!data[0]->isVector());
 }
 
-ThrustCountOpEvaluator::ThrustCountOpEvaluator(const XformOp* prnt_xform_op)
-    : ThrustOpEvaluator(prnt_xform_op) {}
+ThrustCountOpEvaluator::ThrustCountOpEvaluator(const XformOp* parent_xform_op)
+    : ThrustOpEvaluator(parent_xform_op) {}
 
-void ThrustCountOpEvaluator::initWithNullData(const QueryDataType dataType) {
-  initWithEmptyData(dataType);
+void ThrustCountOpEvaluator::initWithNullData(const QueryDataType data_type) {
+  initWithEmptyData(data_type);
 }
 
-void ThrustCountOpEvaluator::initWithEmptyData(const QueryDataType dataType) {
+void ThrustCountOpEvaluator::initWithEmptyData(const QueryDataType data_type) {
   results_ = {std::make_shared<AnyDataType>(QueryDataType::UINT, uint32_t(0))};
 }
 
-ThrustSumOpEvaluator::ThrustSumOpEvaluator(const XformOp* prnt_xform_op)
-    : ThrustCountOpEvaluator(prnt_xform_op) {}
+ThrustSumOpEvaluator::ThrustSumOpEvaluator(const XformOp* parent_xform_op)
+    : ThrustCountOpEvaluator(parent_xform_op) {}
 
-void ThrustSumOpEvaluator::initWithNullData(const QueryDataType dataType) {
-  results_ = createSingularNullFromType(dataType);
+void ThrustSumOpEvaluator::initWithNullData(const QueryDataType data_type) {
+  results_ = createSingularNullFromType(data_type);
 }
 
-void ThrustSumOpEvaluator::initWithEmptyData(const QueryDataType dataType) {
-  results_ = createSingularValueFromType(dataType);
+void ThrustSumOpEvaluator::initWithEmptyData(const QueryDataType data_type) {
+  results_ = createSingularValueFromType(data_type);
 }
 
-ThrustDepResultOpEvaluator::ThrustDepResultOpEvaluator(const XformOp* prnt_xform_op)
-    : BaseThrustOpEvaluator(prnt_xform_op) {}
+ThrustDepResultOpEvaluator::ThrustDepResultOpEvaluator(const XformOp* parent_xform_op)
+    : BaseThrustOpEvaluator(parent_xform_op) {}
 
 void ThrustDepResultOpEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
   CHECK(dep_op);
@@ -150,50 +151,50 @@ void ThrustDepResultOpEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep
 /************************ MIN evaluator ************************/
 template <>
 void AggMinMaxOpEvaluator<AggMinOp>::merge(const OpEvaluator& op) {
-  const auto& op_results = op.getResults();
-  checkSingleValueResultsForMerge(results_, op_results);
+  auto const& op_results = op.getResults();
+  check_single_value_results_for_merge(results_, op_results);
   *(results_[0]) = std::min(*(results_[0]), *(op_results[0]), AnyDataType::minCompare);
 }
 
 template <>
 void AggMinMaxOpEvaluator<AggMinOp>::validateData(const AggDataList& data) {
-  checkSingleValueResults(data);
+  check_single_value_results(data);
   CHECK(!data[0]->isVector());
 }
 
 /************************ MAX evaluator ************************/
 template <>
 void AggMinMaxOpEvaluator<AggMaxOp>::merge(const OpEvaluator& op) {
-  const auto& op_results = op.getResults();
-  checkSingleValueResultsForMerge(results_, op_results);
+  auto const& op_results = op.getResults();
+  check_single_value_results_for_merge(results_, op_results);
   *(results_[0]) = std::max(*(results_[0]), *(op_results[0]), AnyDataType::maxCompare);
 }
 
 template <>
 void AggMinMaxOpEvaluator<AggMaxOp>::validateData(const AggDataList& data) {
-  checkSingleValueResults(data);
+  check_single_value_results(data);
   CHECK(!data[0]->isVector());
 }
 
 /************************ SUM evaluator ************************/
-AggSumEvaluator::AggSumEvaluator(const AggSumOp* prnt_xform_op)
-    : ThrustSumOpEvaluator(prnt_xform_op) {}
+AggSumEvaluator::AggSumEvaluator(const AggSumOp* parent_xform_op)
+    : ThrustSumOpEvaluator(parent_xform_op) {}
 
 OpType AggSumEvaluator::getOpType() const {
   return AggSumOp::operatorType();
 }
 
 /********************* SQDIFFSUM evaluator *********************/
-AggSqDiffSumEvaluator::AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op)
-    : ThrustSumOpEvaluator(prnt_xform_op) {}
+AggSqDiffSumEvaluator::AggSqDiffSumEvaluator(const AggSqDiffSumOp* parent_xform_op)
+    : ThrustSumOpEvaluator(parent_xform_op) {}
 
-AggSqDiffSumEvaluator::AggSqDiffSumEvaluator(const AggSqDiffSumOp* prnt_xform_op,
-                                             const OpEvaluatorShPtr& avgOp)
-    : ThrustSumOpEvaluator(prnt_xform_op) {
-  CHECK(avgOp);
-  const auto& avgResults = avgOp->getResults();
-  CHECK_EQ(avgResults.size(), 1u);
-  avg_result_ = avgResults[0];
+AggSqDiffSumEvaluator::AggSqDiffSumEvaluator(const AggSqDiffSumOp* parent_xform_op,
+                                             const OpEvaluatorShPtr& avg_op)
+    : ThrustSumOpEvaluator(parent_xform_op) {
+  CHECK(avg_op);
+  auto const& avg_results = avg_op->getResults();
+  CHECK_EQ(avg_results.size(), 1u);
+  avg_result_ = avg_results[0];
   CHECK(avg_result_);
 }
 
@@ -201,17 +202,17 @@ OpType AggSqDiffSumEvaluator::getOpType() const {
   return AggSqDiffSumOp::operatorType();
 }
 
-void AggSqDiffSumEvaluator::initWithNullData(const QueryDataType dataType) {
-  results_ = createSingularNullFromType(getFloatEquivalentType(dataType));
+void AggSqDiffSumEvaluator::initWithNullData(const QueryDataType data_type) {
+  results_ = createSingularNullFromType(getFloatEquivalentType(data_type));
 }
 
-void AggSqDiffSumEvaluator::initWithEmptyData(const QueryDataType dataType) {
-  results_ = createSingularValueFromType(getFloatEquivalentType(dataType));
+void AggSqDiffSumEvaluator::initWithEmptyData(const QueryDataType data_type) {
+  results_ = createSingularValueFromType(getFloatEquivalentType(data_type));
 }
 
 /********************** DISTINCT evaluator *********************/
-AggDistinctEvaluator::AggDistinctEvaluator(const AggDistinctOp* prnt_xform_op)
-    : ThrustOpEvaluator(prnt_xform_op) {}
+AggDistinctEvaluator::AggDistinctEvaluator(const AggDistinctOp* parent_xform_op)
+    : ThrustOpEvaluator(parent_xform_op) {}
 
 OpType AggDistinctEvaluator::getOpType() const {
   return AggDistinctOp::operatorType();
@@ -221,59 +222,59 @@ namespace {
 template <typename T>
 struct DistinctResultsUnion {
   static std::vector<T> apply(std::vector<OpEvaluatorShPtr>& evaluator_data,
-                              AnyDataType& currval) {
-    std::vector<T> tmpvec1, tmpvec2;
-    std::vector<T>*resultptr = &tmpvec1, *prevresultptr = &tmpvec2;
+                              AnyDataType& curr_val) {
+    std::vector<T> tmp_vec1, tmp_vec2;
+    std::vector<T>*result_ptr = &tmp_vec1, *prev_result_ptr = &tmp_vec2;
 
-    CHECK(currval.isVector());
-    auto& currresultvec = currval.getVectorRef<T>();
+    CHECK(curr_val.isVector());
+    auto& curr_result_vec = curr_val.getVectorRef<T>();
 
-    auto currelemitr = evaluator_data.begin();
-    if (++currelemitr != evaluator_data.end()) {
-      auto opptr = currelemitr->get();
-      CHECK(opptr);
-      const auto& results = opptr->getResults();
+    auto curr_elem_itr = evaluator_data.begin();
+    if (++curr_elem_itr != evaluator_data.end()) {
+      auto op_ptr = curr_elem_itr->get();
+      CHECK(op_ptr);
+      auto const& results = op_ptr->getResults();
       CHECK_EQ(results.size(), 1u);
-      const auto val = results[0];
+      auto const val = results[0];
       CHECK(val);
       CHECK(val->isVector());
-      CHECK(currval.getType() == val->getType())
-          << "currval: " << currval.getType() << ", val: " << val->getType();
-      auto& distinctresultvec = val->getVectorRef<T>();
-      std::set_union(currresultvec.begin(),
-                     currresultvec.end(),
-                     distinctresultvec.begin(),
-                     distinctresultvec.end(),
-                     std::back_inserter(*resultptr));
+      CHECK(curr_val.getType() == val->getType())
+          << "currval: " << curr_val.getType() << ", val: " << val->getType();
+      auto& distinct_result_vec = val->getVectorRef<T>();
+      std::set_union(curr_result_vec.begin(),
+                     curr_result_vec.end(),
+                     distinct_result_vec.begin(),
+                     distinct_result_vec.end(),
+                     std::back_inserter(*result_ptr));
 
-      while (++currelemitr != evaluator_data.end()) {
+      while (++curr_elem_itr != evaluator_data.end()) {
         // swap, but handle the original results - doing this to avoid a copy
-        std::swap(resultptr, prevresultptr);
-        opptr = currelemitr->get();
-        CHECK(opptr);
-        const auto& results = opptr->getResults();
+        std::swap(result_ptr, prev_result_ptr);
+        op_ptr = curr_elem_itr->get();
+        CHECK(op_ptr);
+        auto const& results = op_ptr->getResults();
         CHECK_EQ(results.size(), 1u);
-        const auto val = results[0];
+        auto const val = results[0];
         CHECK(val);
         CHECK(val->isVector());
-        CHECK(currval.getType() == val->getType())
-            << "currval: " << currval.getType() << ", val: " << val->getType();
-        auto& distinctresultvec = val->getVectorRef<T>();
-        resultptr->clear();
-        std::set_union(prevresultptr->begin(),
-                       prevresultptr->end(),
-                       distinctresultvec.begin(),
-                       distinctresultvec.end(),
-                       std::back_inserter(*resultptr));
+        CHECK(curr_val.getType() == val->getType())
+            << "currval: " << curr_val.getType() << ", val: " << val->getType();
+        auto& distinct_result_vec = val->getVectorRef<T>();
+        result_ptr->clear();
+        std::set_union(prev_result_ptr->begin(),
+                       prev_result_ptr->end(),
+                       distinct_result_vec.begin(),
+                       distinct_result_vec.end(),
+                       std::back_inserter(*result_ptr));
       }
     }
 
-    return *resultptr;
+    return *result_ptr;
   }
 };
 
-AggDataList createEmptyVectorData(const QueryDataType dataType) {
-  switch (dataType) {
+AggDataList create_empty_vector_type(const QueryDataType data_type) {
+  switch (data_type) {
     case QueryDataType::INT:
       return {std::make_shared<AnyDataType>(
           std::vector<QueryDataTypeSelector<QueryDataType::INT>::type>())};
@@ -294,7 +295,7 @@ AggDataList createEmptyVectorData(const QueryDataType dataType) {
           std::vector<QueryDataTypeSelector<QueryDataType::INT64>::type>())};
     default:
       throw std::runtime_error("Cannot init empty vector data with type " +
-                               to_string(dataType));
+                               to_string(data_type));
   }
   return {};
 }
@@ -303,62 +304,62 @@ AggDataList createEmptyVectorData(const QueryDataType dataType) {
 
 OpEvaluatorShPtr AggDistinctEvaluator::mergeEvaluators(
     std::vector<OpEvaluatorShPtr>& evaluator_data) {
-  auto elemitr = evaluator_data.begin();
-  auto op_eval = *elemitr;
+  auto elem_itr = evaluator_data.begin();
+  auto op_eval = *elem_itr;
   CHECK(op_eval);
   // NOTE: a valid result in op will be checked in op.getResult()
-  auto opresults = op_eval->getResults();
-  CHECK_EQ(opresults.size(), 1u);
-  CHECK(opresults[0]);
-  switch (opresults[0]->getType()) {
+  auto op_results = op_eval->getResults();
+  CHECK_EQ(op_results.size(), 1u);
+  CHECK(op_results[0]);
+  switch (op_results[0]->getType()) {
     case QueryDataType::INT:
-      opresults[0]->set(
+      op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::INT>::type>::apply(
-              evaluator_data, *(opresults[0])));
+              evaluator_data, *(op_results[0])));
       break;
     case QueryDataType::UINT:
-      opresults[0]->set(
+      op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::UINT>::type>::apply(
-              evaluator_data, *(opresults[0])));
+              evaluator_data, *(op_results[0])));
       break;
     case QueryDataType::FLOAT:
-      opresults[0]->set(
+      op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::FLOAT>::type>::apply(
-              evaluator_data, *(opresults[0])));
+              evaluator_data, *(op_results[0])));
       break;
     case QueryDataType::DOUBLE:
-      opresults[0]->set(
+      op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>::apply(
-              evaluator_data, *(opresults[0])));
+              evaluator_data, *(op_results[0])));
       break;
     case QueryDataType::UINT64:
-      opresults[0]->set(
+      op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::UINT64>::type>::apply(
-              evaluator_data, *(opresults[0])));
+              evaluator_data, *(op_results[0])));
       break;
     case QueryDataType::INT64:
-      opresults[0]->set(
+      op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::INT64>::type>::apply(
-              evaluator_data, *(opresults[0])));
+              evaluator_data, *(op_results[0])));
       break;
     default:
-      CHECK(false) << opresults[0]->getType();
+      CHECK(false) << op_results[0]->getType();
       break;
   }
   return op_eval;
 }
 
 void AggDistinctEvaluator::validateData(const AggDataList& data) {
-  checkSingleValueResults(data);
+  check_single_value_results(data);
   CHECK(data[0]->isVector());
 }
 
-void AggDistinctEvaluator::initWithEmptyData(const QueryDataType dataType) {
-  results_ = createEmptyVectorData(dataType);
+void AggDistinctEvaluator::initWithEmptyData(const QueryDataType data_type) {
+  results_ = create_empty_vector_type(data_type);
 }
 
-void AggDistinctEvaluator::initWithNullData(const QueryDataType dataType) {
-  initWithEmptyData(dataType);
+void AggDistinctEvaluator::initWithNullData(const QueryDataType data_type) {
+  initWithEmptyData(data_type);
 }
 
 /*************** DISTINCT_HISTOGRAM evaluation *****************/
@@ -367,7 +368,7 @@ AggDistinctHistogramProps::getApproximateFromJSONObj(const JSONLocation& json_lo
   CHECK(json_loc.isObject());
 
   std::remove_const<decltype(num_bins)>::type json_approx = defaultApproximate();
-  const auto approx_loc = json_loc.getMember(JSONSchema_v1::Xform::kApproximateProp);
+  auto const approx_loc = json_loc.getMember(JSONSchema_v1::Xform::kApproximateProp);
   if (approx_loc.isValid()) {
     RUNTIME_EX_ASSERT(approx_loc.isBool(),
                       RapidJSONUtils::createJsonParseError(
@@ -387,18 +388,18 @@ AggDistinctHistogramProps::getNumBinsFromJSONObj(const JSONLocation& json_loc) {
   CHECK(json_loc.isObject());
 
   std::remove_const<decltype(num_bins)>::type json_num_bins = defaultNumBins();
-  const auto numbins_loc = json_loc.getMember(JSONSchema_v1::Xform::kNumBinsProp);
-  if (numbins_loc.isValid()) {
-    RUNTIME_EX_ASSERT(numbins_loc.isUint(),
+  auto const num_bins_loc = json_loc.getMember(JSONSchema_v1::Xform::kNumBinsProp);
+  if (num_bins_loc.isValid()) {
+    RUNTIME_EX_ASSERT(num_bins_loc.isUint(),
                       RapidJSONUtils::createJsonParseError(
-                          numbins_loc,
+                          num_bins_loc,
                           "The \"" + std::string(JSONSchema_v1::Xform::kNumBinsProp) +
                               "\" aggregator property must be an integer."));
 
-    json_num_bins = numbins_loc.getUint();
+    json_num_bins = num_bins_loc.getUint();
     RUNTIME_EX_ASSERT(json_num_bins >= 1 && json_num_bins <= 10000,
                       RapidJSONUtils::createJsonParseError(
-                          numbins_loc,
+                          num_bins_loc,
                           "The \"" + std::string(JSONSchema_v1::Xform::kNumBinsProp) +
                               "\" aggregator property must be between 1 and 10000."));
   }
@@ -409,27 +410,27 @@ AggDistinctHistogramProps::getNumBinsFromJSONObj(const JSONLocation& json_loc) {
 AggDistinctHistogramProps::AggDistinctHistogramProps(const bool in_approximate,
                                                      const size_t in_num_bins)
     : approximate(in_approximate), num_bins(in_num_bins) {
-  _validate();
+  validate();
 }
 
 AggDistinctHistogramProps::AggDistinctHistogramProps(const JSONLocation& json_loc)
     : AggDistinctHistogramProps(getApproximateFromJSONObj(json_loc),
                                 getNumBinsFromJSONObj(json_loc)) {}
 
-void AggDistinctHistogramProps::_validate() {
+void AggDistinctHistogramProps::validate() {
   if (num_bins == 0 || num_bins > 10000) {
     throw std::runtime_error("num bins must be in the range 1-10000");
   }
 }
 
 AggDistinctHistogramProps::AggDistinctHistogramProps(
-    const std::vector<AnyDataType>& deserializedProps)
+    const std::vector<AnyDataType>& deserialized_props)
     : AggDistinctHistogramProps() {
-  CHECK_EQ(deserializedProps.size(), 2u);
-  CHECK(deserializedProps[0].getType() == QueryDataType::BOOL);
-  CHECK(deserializedProps[1].getType() == QueryDataType::UINT);
-  const_cast<bool&>(approximate) = deserializedProps[0].getVal<bool>();
-  const_cast<size_t&>(num_bins) = deserializedProps[1].getVal<size_t>();
+  CHECK_EQ(deserialized_props.size(), 2u);
+  CHECK(deserialized_props[0].getType() == QueryDataType::BOOL);
+  CHECK(deserialized_props[1].getType() == QueryDataType::UINT);
+  const_cast<bool&>(approximate) = deserialized_props[0].getVal<bool>();
+  const_cast<size_t&>(num_bins) = deserialized_props[1].getVal<size_t>();
 }
 
 void AggDistinctHistogramProps::serialize(std::stringstream& ss) const {
@@ -446,18 +447,18 @@ std::vector<AnyDataType> AggDistinctHistogramProps::deserialize(std::istringstre
 }
 
 AggDistinctHistogramEvaluator::AggDistinctHistogramEvaluator(
-    const AggDistinctHistogramOp* prnt_xform_op)
-    : ThrustOpEvaluator(prnt_xform_op), props_() {}
+    const AggDistinctHistogramOp* parent_xform_op)
+    : ThrustOpEvaluator(parent_xform_op), props_{} {}
 
 AggDistinctHistogramEvaluator::AggDistinctHistogramEvaluator(
-    const AggDistinctHistogramOp* prnt_xform_op,
+    const AggDistinctHistogramOp* parent_xform_op,
     const AggDistinctHistogramProps& props)
-    : ThrustOpEvaluator(prnt_xform_op), props_(props) {}
+    : ThrustOpEvaluator(parent_xform_op), props_{props} {}
 
 AggDistinctHistogramEvaluator::AggDistinctHistogramEvaluator(
-    const AggDistinctHistogramOp* prnt_xform_op,
-    const std::vector<AnyDataType>& deserializedProps)
-    : ThrustOpEvaluator(prnt_xform_op), props_(deserializedProps) {}
+    const AggDistinctHistogramOp* parent_xform_op,
+    const std::vector<AnyDataType>& deserialized_props)
+    : ThrustOpEvaluator(parent_xform_op), props_{deserialized_props} {}
 
 OpType AggDistinctHistogramEvaluator::getOpType() const {
   return AggDistinctHistogramOp::operatorType();
@@ -473,7 +474,7 @@ struct DistinctHistogramResultsUnion {
       const std::vector<uint32_t>& cnts2,
       std::back_insert_iterator<std::vector<T>> values_first,
       std::back_insert_iterator<std::vector<uint32_t>> cnts_first) {
-    const auto cnt_max = static_cast<uint32_t>(std::numeric_limits<int32_t>::max());
+    auto const cnt_max = static_cast<uint32_t>(std::numeric_limits<int32_t>::max());
     CHECK_EQ(values1.size(), cnts1.size());
     CHECK_EQ(values2.size(), cnts2.size());
     auto first_vals1 = values1.begin();
@@ -528,44 +529,44 @@ struct DistinctHistogramResultsUnion {
 
   static std::pair<std::vector<T>, std::vector<uint32_t>> apply_union(
       std::vector<OpEvaluatorShPtr>& evaluator_data,
-      AnyDataType& currval,
-      AnyDataType& currcnt) {
-    std::vector<T> tmpvec1, tmpvec2;
-    std::vector<uint32_t> tmpcnt1, tmpcnt2;
-    std::vector<T>*result_ptr = &tmpvec1, *prev_result_ptr = &tmpvec2;
-    std::vector<uint32_t>*result_cnt_ptr = &tmpcnt1, *prev_result_cnt_ptr = &tmpcnt2;
+      AnyDataType& curr_val,
+      AnyDataType& curr_cnt) {
+    std::vector<T> tmp_vec1, tmp_vec2;
+    std::vector<uint32_t> tmp_cnt1, tmp_cnt2;
+    std::vector<T>*result_ptr = &tmp_vec1, *prev_result_ptr = &tmp_vec2;
+    std::vector<uint32_t>*result_cnt_ptr = &tmp_cnt1, *prev_result_cnt_ptr = &tmp_cnt2;
 
-    CHECK(currval.isVector());
-    CHECK(currcnt.isVector());
-    CHECK_EQ(currval.size(), currcnt.size());
-    auto& curr_result_vec = currval.getVectorRef<T>();
+    CHECK(curr_val.isVector());
+    CHECK(curr_cnt.isVector());
+    CHECK_EQ(curr_val.size(), curr_cnt.size());
+    auto& curr_result_vec = curr_val.getVectorRef<T>();
 
-    const bool is_cnt_unsigned = currcnt.getType() == QueryDataType::UINT;
+    const bool is_cnt_unsigned = curr_cnt.getType() == QueryDataType::UINT;
     auto curr_result_cnt_vec =
-        (is_cnt_unsigned ? &currcnt.getVectorRef<uint32_t>()
+        (is_cnt_unsigned ? &curr_cnt.getVectorRef<uint32_t>()
                          : reinterpret_cast<const std::vector<uint32_t>*>(
-                               &currcnt.getVectorRef<int32_t>()));
+                               &curr_cnt.getVectorRef<int32_t>()));
 
     // TODO(croot): find a faster merge routine, either multi-threaded
     // or using GPU (via thrust presumably)
 
-    auto currelemitr = evaluator_data.begin();
-    if (++currelemitr != evaluator_data.end()) {
-      auto opptr = *currelemitr;
-      CHECK(opptr);
-      const auto& results = opptr->getResults();
+    auto curr_elem_itr = evaluator_data.begin();
+    if (++curr_elem_itr != evaluator_data.end()) {
+      auto op_ptr = *curr_elem_itr;
+      CHECK(op_ptr);
+      auto const& results = op_ptr->getResults();
       CHECK_EQ(results.size(), 2u);
-      const auto val = results[0];
-      const auto cnt = results[1];
+      auto const val = results[0];
+      auto const cnt = results[1];
       CHECK(val);
       CHECK(val->isVector());
       CHECK(cnt);
       CHECK(cnt->isVector());
       CHECK_EQ(val->size(), cnt->size());
-      CHECK(currval.getType() == val->getType())
-          << "currval: " << currval.getType() << ", val: " << val->getType();
-      CHECK(currcnt.getType() == cnt->getType())
-          << "currcnt: " << currcnt.getType() << ", cnt: " << cnt->getType();
+      CHECK(curr_val.getType() == val->getType())
+          << "curr_val: " << curr_val.getType() << ", val: " << val->getType();
+      CHECK(curr_cnt.getType() == cnt->getType())
+          << "curr_cnt: " << curr_cnt.getType() << ", cnt: " << cnt->getType();
       auto& distinct_result_vec = val->getVectorRef<T>();
       auto distinct_result_cnt_vec =
           (is_cnt_unsigned ? &cnt->getVectorRef<uint32_t>()
@@ -578,25 +579,25 @@ struct DistinctHistogramResultsUnion {
                          std::back_inserter(*result_ptr),
                          std::back_inserter(*result_cnt_ptr));
 
-      while (++currelemitr != evaluator_data.end()) {
+      while (++curr_elem_itr != evaluator_data.end()) {
         // swap, but handle the original results - doing this to avoid a copy
         std::swap(result_ptr, prev_result_ptr);
         std::swap(result_cnt_ptr, prev_result_cnt_ptr);
-        opptr = *currelemitr;
-        CHECK(opptr);
-        const auto& results = opptr->getResults();
+        op_ptr = *curr_elem_itr;
+        CHECK(op_ptr);
+        auto const& results = op_ptr->getResults();
         CHECK_EQ(results.size(), 2u);
-        const auto val = results[0];
-        const auto cnt = results[1];
+        auto const val = results[0];
+        auto const cnt = results[1];
         CHECK(val);
         CHECK(val->isVector());
         CHECK(cnt);
         CHECK(cnt->isVector());
         CHECK_EQ(val->size(), cnt->size());
-        CHECK(currval.getType() == val->getType())
-            << "currval: " << currval.getType() << ", val: " << val->getType();
-        CHECK(currcnt.getType() == cnt->getType())
-            << "currcnt: " << currcnt.getType() << ", cnt: " << cnt->getType();
+        CHECK(curr_val.getType() == val->getType())
+            << "curr_val: " << curr_val.getType() << ", val: " << val->getType();
+        CHECK(curr_cnt.getType() == cnt->getType())
+            << "curr_cnt: " << curr_cnt.getType() << ", cnt: " << cnt->getType();
         auto& distinct_result_vec = val->getVectorRef<T>();
         auto distinct_result_cnt_vec =
             (is_cnt_unsigned ? &cnt->getVectorRef<uint32_t>()
@@ -620,73 +621,73 @@ struct DistinctHistogramResultsUnion {
 
 OpEvaluatorShPtr AggDistinctHistogramEvaluator::mergeEvaluators(
     std::vector<OpEvaluatorShPtr>& evaluator_data) {
-  auto elemitr = evaluator_data.begin();
-  auto op_eval = *elemitr;
+  auto elem_itr = evaluator_data.begin();
+  auto op_eval = *elem_itr;
   CHECK(op_eval);
   // NOTE: a valid result in op will be checked in op.getResult()
-  auto opresults = op_eval->getResults();
-  CHECK_EQ(opresults.size(), 2u);
-  CHECK(opresults[0]);
-  CHECK(opresults[1]);
-  CHECK(opresults[1]->getType() == QueryDataType::UINT ||
-        opresults[1]->getType() == QueryDataType::INT);
-  switch (opresults[0]->getType()) {
+  auto op_results = op_eval->getResults();
+  CHECK_EQ(op_results.size(), 2u);
+  CHECK(op_results[0]);
+  CHECK(op_results[1]);
+  CHECK(op_results[1]->getType() == QueryDataType::UINT ||
+        op_results[1]->getType() == QueryDataType::INT);
+  switch (op_results[0]->getType()) {
     case QueryDataType::INT: {
-      const auto result = DistinctHistogramResultsUnion<
+      auto const result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::INT>::type>::apply_union(evaluator_data,
-                                                                        *opresults[0],
-                                                                        *opresults[1]);
-      opresults[0]->set(std::move(result.first));
-      opresults[1]->set(std::move(result.second));
+                                                                        *op_results[0],
+                                                                        *op_results[1]);
+      op_results[0]->set(std::move(result.first));
+      op_results[1]->set(std::move(result.second));
       break;
     }
     case QueryDataType::UINT: {
-      const auto result = DistinctHistogramResultsUnion<
+      auto const result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::UINT>::type>::apply_union(evaluator_data,
-                                                                         *opresults[0],
-                                                                         *opresults[1]);
-      opresults[0]->set(std::move(result.first));
-      opresults[1]->set(std::move(result.second));
+                                                                         *op_results[0],
+                                                                         *op_results[1]);
+      op_results[0]->set(std::move(result.first));
+      op_results[1]->set(std::move(result.second));
       break;
     }
     case QueryDataType::FLOAT: {
-      const auto result = DistinctHistogramResultsUnion<
+      auto const result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::FLOAT>::type>::apply_union(evaluator_data,
-                                                                          *opresults[0],
-                                                                          *opresults[1]);
-      opresults[0]->set(std::move(result.first));
-      opresults[1]->set(std::move(result.second));
+                                                                          *op_results[0],
+                                                                          *op_results[1]);
+      op_results[0]->set(std::move(result.first));
+      op_results[1]->set(std::move(result.second));
       break;
     }
     case QueryDataType::DOUBLE: {
-      const auto result = DistinctHistogramResultsUnion<
-          QueryDataTypeSelector<QueryDataType::DOUBLE>::type>::apply_union(evaluator_data,
-                                                                           *opresults[0],
-                                                                           *opresults[1]);
-      opresults[0]->set(std::move(result.first));
-      opresults[1]->set(std::move(result.second));
+      auto const result = DistinctHistogramResultsUnion<QueryDataTypeSelector<
+          QueryDataType::DOUBLE>::type>::apply_union(evaluator_data,
+                                                     *op_results[0],
+                                                     *op_results[1]);
+      op_results[0]->set(std::move(result.first));
+      op_results[1]->set(std::move(result.second));
       break;
     }
     case QueryDataType::UINT64: {
-      const auto result = DistinctHistogramResultsUnion<
-          QueryDataTypeSelector<QueryDataType::UINT64>::type>::apply_union(evaluator_data,
-                                                                           *opresults[0],
-                                                                           *opresults[1]);
-      opresults[0]->set(std::move(result.first));
-      opresults[1]->set(std::move(result.second));
+      auto const result = DistinctHistogramResultsUnion<QueryDataTypeSelector<
+          QueryDataType::UINT64>::type>::apply_union(evaluator_data,
+                                                     *op_results[0],
+                                                     *op_results[1]);
+      op_results[0]->set(std::move(result.first));
+      op_results[1]->set(std::move(result.second));
       break;
     }
     case QueryDataType::INT64: {
-      const auto result = DistinctHistogramResultsUnion<
+      auto const result = DistinctHistogramResultsUnion<
           QueryDataTypeSelector<QueryDataType::INT64>::type>::apply_union(evaluator_data,
-                                                                          *opresults[0],
-                                                                          *opresults[1]);
-      opresults[0]->set(std::move(result.first));
-      opresults[1]->set(std::move(result.second));
+                                                                          *op_results[0],
+                                                                          *op_results[1]);
+      op_results[0]->set(std::move(result.first));
+      op_results[1]->set(std::move(result.second));
       break;
     }
     default:
-      CHECK(false) << opresults[0]->getType();
+      CHECK(false) << op_results[0]->getType();
       break;
   }
   return op_eval;
@@ -703,13 +704,13 @@ void AggDistinctHistogramEvaluator::validateData(const AggDataList& data) {
       << data[1]->getType();
 }
 
-void AggDistinctHistogramEvaluator::initWithEmptyData(const QueryDataType dataType) {
-  results_ = createEmptyVectorData(dataType);
+void AggDistinctHistogramEvaluator::initWithEmptyData(const QueryDataType data_type) {
+  results_ = create_empty_vector_type(data_type);
   results_.push_back(std::make_shared<AnyDataType>(std::vector<uint32_t>()));
 }
 
-void AggDistinctHistogramEvaluator::initWithNullData(const QueryDataType dataType) {
-  initWithEmptyData(dataType);
+void AggDistinctHistogramEvaluator::initWithNullData(const QueryDataType data_type) {
+  initWithEmptyData(data_type);
 }
 
 /******************** QUANTILE evaluation **********************/
@@ -732,7 +733,7 @@ std::vector<T> getQuantilesFromDistinctHistogram(
     quantiles.resize(quantiles.size() + props.num_quantiles - 1,
                      distinct_vals.getValAtIndex<T>(0));
   } else {
-    double curridx(0);
+    double curr_idx{0};
     auto population_size_d = static_cast<double>(population_size);
     double quantile_diff =
         (population_size_d - 1) / std::max(static_cast<double>(props.num_quantiles), 1.0);
@@ -740,10 +741,10 @@ std::vector<T> getQuantilesFromDistinctHistogram(
     double quantile_idx = std::floor(curr_quantile);
     bool finished = false;
     for (size_t i = 0; i < distinct_cnts.size() && !finished; ++i) {
-      curridx += static_cast<double>(distinct_cnts[i]);
-      while (quantile_idx < curridx) {
+      curr_idx += static_cast<double>(distinct_cnts[i]);
+      while (quantile_idx < curr_idx) {
         auto value0 = distinct_vals.getValAtIndex<T>(i);
-        if (quantile_idx + 1 == curridx) {
+        if (quantile_idx + 1 == curr_idx) {
           auto value1 = distinct_vals.getValAtIndex<T>(i + 1);
           quantiles.push_back(value0 +
                               (value1 - value0) * (curr_quantile - quantile_idx));
@@ -770,25 +771,25 @@ std::vector<T> getQuantilesFromDistinctHistogram(
 }
 
 std::vector<std::shared_ptr<AnyDataType>> buildQuantileResultFromDistinctHistogramResults(
-    const std::vector<std::shared_ptr<AnyDataType>>& distinctresult,
+    const std::vector<std::shared_ptr<AnyDataType>>& distinct_result,
     const AggQuantileProps& props) {
-  const std::vector<uint32_t>* cntvec;
-  if (distinctresult[1]->getType() == QueryDataType::UINT) {
-    cntvec = &distinctresult[1]->getVectorRef<uint32_t>();
+  const std::vector<uint32_t>* cnt_vec;
+  if (distinct_result[1]->getType() == QueryDataType::UINT) {
+    cnt_vec = &distinct_result[1]->getVectorRef<uint32_t>();
   } else {
     // TODO(croot): we should be assured that all values in the int case (which is
     // created due to sql_types not having an unsigned int version, so can't convert to
     // unsigned int during distributed) are > 0. But should we check? And should we
     // check that they're all < min<int>?
-    cntvec = reinterpret_cast<const std::vector<uint32_t>*>(
-        &distinctresult[1]->getVectorRef<int32_t>());
+    cnt_vec = reinterpret_cast<const std::vector<uint32_t>*>(
+        &distinct_result[1]->getVectorRef<int32_t>());
   }
-  uint64_t sum(0);
-  for (const auto& itemcnt : *cntvec) {
-    CHECK_GT(itemcnt, 0u) << itemcnt;
-    CHECK_LE(itemcnt, static_cast<uint32_t>(std::numeric_limits<int32_t>::max()))
-        << itemcnt;
-    sum += itemcnt;
+  uint64_t sum{0};
+  for (auto const& item_cnt : *cnt_vec) {
+    CHECK_GT(item_cnt, 0u) << item_cnt;
+    CHECK_LE(item_cnt, static_cast<uint32_t>(std::numeric_limits<int32_t>::max()))
+        << item_cnt;
+    sum += item_cnt;
   }
 
   if (!sum) {
@@ -796,22 +797,22 @@ std::vector<std::shared_ptr<AnyDataType>> buildQuantileResultFromDistinctHistogr
     // calculate the median/quantile on empty data
     return {std::make_shared<AnyDataType>(std::vector<int>())};
   } else {
-    switch (distinctresult[0]->getType()) {
+    switch (distinct_result[0]->getType()) {
       case QueryDataType::INT:
       case QueryDataType::UINT:
       case QueryDataType::FLOAT:
         return {std::make_shared<AnyDataType>(getQuantilesFromDistinctHistogram<float>(
-            *distinctresult[0], *cntvec, sum, props))};
+            *distinct_result[0], *cnt_vec, sum, props))};
         break;
       case QueryDataType::INT64:
       case QueryDataType::UINT64:
       case QueryDataType::DOUBLE:
         return {std::make_shared<AnyDataType>(getQuantilesFromDistinctHistogram<double>(
-            *distinctresult[0], *cntvec, sum, props))};
+            *distinct_result[0], *cnt_vec, sum, props))};
         break;
       default:
         throw std::runtime_error("Data of type " +
-                                 to_string(distinctresult[0]->getType()) +
+                                 to_string(distinct_result[0]->getType()) +
                                  ". Only single-value types are currently supported "
                                  "for calculating median.");
     }
@@ -821,50 +822,50 @@ std::vector<std::shared_ptr<AnyDataType>> buildQuantileResultFromDistinctHistogr
 }
 }  // namespace
 
-AggQuantileEvaluator::AggQuantileEvaluator(const AggQuantileOp* prnt_xform_op)
-    : ThrustDepResultOpEvaluator(prnt_xform_op), props_() {}
-AggQuantileEvaluator::AggQuantileEvaluator(const AggQuantileOp* prnt_xform_op,
+AggQuantileEvaluator::AggQuantileEvaluator(const AggQuantileOp* parent_xform_op)
+    : ThrustDepResultOpEvaluator(parent_xform_op), props_{} {}
+AggQuantileEvaluator::AggQuantileEvaluator(const AggQuantileOp* parent_xform_op,
                                            const AggQuantileProps& props)
-    : ThrustDepResultOpEvaluator(prnt_xform_op), props_(props) {}
+    : ThrustDepResultOpEvaluator(parent_xform_op), props_{props} {}
 
 OpType AggQuantileEvaluator::getOpType() const {
   return AggQuantileOp::operatorType(props_.num_quantiles == 2 &&
                                      !props_.include_extrema);
 }
 
-void AggQuantileEvaluator::initWithEmptyData(const QueryDataType dataType) {
+void AggQuantileEvaluator::initWithEmptyData(const QueryDataType data_type) {
   // this should not be called
   CHECK(false);
 }
 
-void AggQuantileEvaluator::initWithNullData(const QueryDataType dataType) {
-  initWithEmptyData(dataType);
+void AggQuantileEvaluator::initWithNullData(const QueryDataType data_type) {
+  initWithEmptyData(data_type);
 }
 
 OpEvaluatorShPtr AggQuantileEvaluator::create(
-    const AggQuantileOp* prnt_xform_op,
+    const AggQuantileOp* parent_xform_op,
     Data_Namespace::DataMgr& data_mgr,
-    const std::unordered_map<std::string, OpEvaluatorShPtr>& dependencyResults,
-    const std::string& distincthistogramattr,
+    const std::unordered_map<std::string, OpEvaluatorShPtr>& dependency_results,
+    const std::string& distinct_histogram_attr,
     const AggQuantileProps& props) {
-  std::shared_ptr<AggQuantileEvaluator> evalop(
-      new AggQuantileEvaluator(prnt_xform_op, props));
+  std::shared_ptr<AggQuantileEvaluator> eval_op(
+      new AggQuantileEvaluator(parent_xform_op, props));
 
-  auto distinctitr = dependencyResults.find(distincthistogramattr);
-  CHECK(distinctitr != dependencyResults.end());
+  auto distinct_itr = dependency_results.find(distinct_histogram_attr);
+  CHECK(distinct_itr != dependency_results.end());
 
   // NOTE: not checking that varresult are defined
   // because the getResult() call does that
-  const auto& distinctresult = distinctitr->second->getResults();
-  CHECK_EQ(distinctresult.size(), 2u);
-  CHECK(distinctresult[0]);
-  CHECK(distinctresult[1]);
-  CHECK(distinctresult[0]->isVector());
-  CHECK(distinctresult[1]->isVector());
-  CHECK_EQ(distinctresult[0]->size(), distinctresult[1]->size());
-  CHECK(distinctresult[1]->getType() == QueryDataType::UINT ||
-        distinctresult[1]->getType() == QueryDataType::INT)
-      << distinctresult[1]->getType();
+  auto const& distinct_result = distinct_itr->second->getResults();
+  CHECK_EQ(distinct_result.size(), 2u);
+  CHECK(distinct_result[0]);
+  CHECK(distinct_result[1]);
+  CHECK(distinct_result[0]->isVector());
+  CHECK(distinct_result[1]->isVector());
+  CHECK_EQ(distinct_result[0]->size(), distinct_result[1]->size());
+  CHECK(distinct_result[1]->getType() == QueryDataType::UINT ||
+        distinct_result[1]->getType() == QueryDataType::INT)
+      << distinct_result[1]->getType();
 
   const size_t min_size_for_thrust =
       50000;  // 50K seems like a good middleground # to determine when to
@@ -872,7 +873,7 @@ OpEvaluatorShPtr AggQuantileEvaluator::create(
               // values, but my machine has Intel Xeon E5-1650 w/ 3.5GHz and 6 cores.
               // 50K seemed like a good middle-ground value to handle slower processors.
               // TODO(croot): make this dynamic or system-dependent?
-  if (distinctresult[0]->size() > min_size_for_thrust) {
+  if (distinct_result[0]->size() > min_size_for_thrust) {
     // NOTE: we're not running this through the evaluateThrustOperatorFromDepResults()
     // call because that evaluator is intended to be run for operators that are
     // merge-able in distributed mode. Quantiles are not merge-able as they require all
@@ -880,20 +881,20 @@ OpEvaluatorShPtr AggQuantileEvaluator::create(
     // when we get to this point, all the data required should be available.
 
 #ifdef HAVE_CUDA
-    auto& cudaCtxVector = data_mgr.getCudaMgr()->getDeviceContexts();
+    auto& cuda_ctx_vector = data_mgr.getCudaMgr()->getDeviceContexts();
     // TODO(croot): have a better metric for which gpu to use here
     // Use the one with less gpu memory?
     // Defaulting to the first for now.
-    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaCtxVector[0]), 0);
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[0]), 0);
 #endif  // HAVE_CUDA
-    evalop->setExecutionContext(
+    eval_op->setExecutionContext(
         std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0)));
-    evalop->runOpFromHistogramResults(distinctresult);
+    eval_op->runOpFromHistogramResults(distinct_result);
   } else {
-    evalop->results_ =
-        buildQuantileResultFromDistinctHistogramResults(distinctresult, props);
+    eval_op->results_ =
+        buildQuantileResultFromDistinctHistogramResults(distinct_result, props);
   }
-  return evalop;
+  return eval_op;
 }
 
 AggQuantileProps::AggQuantileProps(const uint16_t in_num_quantiles,
@@ -901,19 +902,19 @@ AggQuantileProps::AggQuantileProps(const uint16_t in_num_quantiles,
                                    const bool in_approximate,
                                    const size_t in_num_bins)
     : AggDistinctHistogramOp::Props(in_approximate, in_num_bins)
-    , num_quantiles(in_num_quantiles)
-    , include_extrema(in_include_extrema) {
-  _validate();
+    , num_quantiles{in_num_quantiles}
+    , include_extrema{in_include_extrema} {
+  validate();
 }
 
 AggQuantileProps::AggQuantileProps(const JSONLocation& json_loc)
     : AggDistinctHistogramOp::Props(json_loc)
-    , num_quantiles(getNumQuantilesFromJSONObj(json_loc))
-    , include_extrema(getIncludeExtremaFromJSONObj(json_loc)) {
-  _validate();
+    , num_quantiles{getNumQuantilesFromJSONObj(json_loc)}
+    , include_extrema{getIncludeExtremaFromJSONObj(json_loc)} {
+  validate();
 }
 
-void AggQuantileProps::_validate() {
+void AggQuantileProps::validate() {
   if (num_quantiles == 0 || num_quantiles > 1000) {
     throw std::runtime_error("num quantiles must be in the range 1-1000");
   }
@@ -923,20 +924,20 @@ decltype(AggQuantileProps::num_quantiles) AggQuantileProps::getNumQuantilesFromJ
     const JSONLocation& json_loc) {
   CHECK(json_loc.isObject());
 
-  const auto optype_loc = json_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
-  CHECK(optype_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
-  CHECK(optype_loc.isString());
-  const auto whichOp =
-      static_cast<OpType>(convertStringToOpTypeEnum(optype_loc.getString()));
-  CHECK(whichOp == OpType::QUANTILE || whichOp == OpType::MEDIAN) << whichOp;
+  auto const op_type_loc = json_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
+  CHECK(op_type_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
+  CHECK(op_type_loc.isString());
+  auto const which_op =
+      static_cast<OpType>(convert_string_to_op_type_enum(op_type_loc.getString()));
+  CHECK(which_op == OpType::kQuantile || which_op == OpType::kMedian) << which_op;
 
-  unsigned int num_quantiles = 2;
-  const auto numquant_loc = json_loc.getMember(JSONSchema_v1::Xform::kNumQuantilesProp);
-  if (whichOp == OpType::MEDIAN) {
+  unsigned int num_quantiles{2};
+  auto const num_quant_loc = json_loc.getMember(JSONSchema_v1::Xform::kNumQuantilesProp);
+  if (which_op == OpType::kMedian) {
     RUNTIME_EX_ASSERT(
-        !numquant_loc.isValid(),
+        !num_quant_loc.isValid(),
         RapidJSONUtils::createJsonParseError(
-            numquant_loc,
+            num_quant_loc,
             "The median aggregator operator " +
                 RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
                 " must not contain a \"" +
@@ -946,10 +947,10 @@ decltype(AggQuantileProps::num_quantiles) AggQuantileProps::getNumQuantilesFromJ
                 std::string(JSONSchema_v1::Xform::kNumQuantilesProp) + "\"."));
   } else {
     RUNTIME_EX_ASSERT(
-        numquant_loc.isValid() && numquant_loc.isUint() &&
-            (num_quantiles = numquant_loc.getUint()) >= 1 && num_quantiles <= 1000,
+        num_quant_loc.isValid() && num_quant_loc.isUint() &&
+            (num_quantiles = num_quant_loc.getUint()) >= 1 && num_quantiles <= 1000,
         RapidJSONUtils::createJsonParseError(
-            numquant_loc,
+            num_quant_loc,
             "The quantile aggregator operator " +
                 RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
                 " must contain a \"" +
@@ -964,21 +965,21 @@ decltype(AggQuantileProps::include_extrema)
 AggQuantileProps::getIncludeExtremaFromJSONObj(const JSONLocation& json_loc) {
   CHECK(json_loc.isObject());
 
-  const auto optype_loc = json_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
+  auto const optype_loc = json_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
   CHECK(optype_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
   CHECK(optype_loc.isString()) << RapidJSONUtils::getPointerPath(optype_loc.getPathRef());
-  const auto whichOp =
-      static_cast<OpType>(convertStringToOpTypeEnum(optype_loc.getString()));
-  CHECK(whichOp == OpType::QUANTILE || whichOp == OpType::MEDIAN) << whichOp;
+  auto const which_op =
+      static_cast<OpType>(convert_string_to_op_type_enum(optype_loc.getString()));
+  CHECK(which_op == OpType::kQuantile || which_op == OpType::kMedian) << which_op;
 
   bool include_extrema = defaultIncludeExtrema();
-  const auto incextrema_loc =
+  auto const inc_extrema_loc =
       json_loc.getMember(JSONSchema_v1::Xform::kIncludeExtremaProp);
-  if (incextrema_loc.isValid()) {
+  if (inc_extrema_loc.isValid()) {
     RUNTIME_EX_ASSERT(
-        whichOp != OpType::MEDIAN,
+        which_op != OpType::kMedian,
         RapidJSONUtils::createJsonParseError(
-            incextrema_loc,
+            inc_extrema_loc,
             "The \"" + std::string(JSONSchema_v1::Xform::kIncludeExtremaProp) +
                 "\" property for the median aggregator operator is "
                 "reserverd for quantile operators. For median operators, the extrema "
@@ -986,14 +987,14 @@ AggQuantileProps::getIncludeExtremaFromJSONObj(const JSONLocation& json_loc) {
                 "not calculated."));
 
     RUNTIME_EX_ASSERT(
-        incextrema_loc.isBool(),
+        inc_extrema_loc.isBool(),
         RapidJSONUtils::createJsonParseError(
-            incextrema_loc,
+            inc_extrema_loc,
             "The \"" + std::string(JSONSchema_v1::Xform::kIncludeExtremaProp) +
                 "\" property for the quantile aggregator operator " +
                 RapidJSONUtils::getObjAsString(json_loc.getValueRef()) +
                 " must be a boolean."));
-    include_extrema = incextrema_loc.getBool();
+    include_extrema = inc_extrema_loc.getBool();
   }
   return include_extrema;
 }
@@ -1014,12 +1015,12 @@ std::vector<AnyDataType> AggQuantileProps::deserialize(std::istringstream& ss) {
 }
 
 /****************** TOPK/BOTTOMK evaluation ********************/
-AggTopBottomKEvaluator::AggTopBottomKEvaluator(const AggTopBottomKOp* prnt_xform_op)
-    : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(false), k_(0) {}
-AggTopBottomKEvaluator::AggTopBottomKEvaluator(const AggTopBottomKOp* prnt_xform_op,
+AggTopBottomKEvaluator::AggTopBottomKEvaluator(const AggTopBottomKOp* parent_xform_op)
+    : ThrustDepResultOpEvaluator(parent_xform_op), asc_{false}, k_{0} {}
+AggTopBottomKEvaluator::AggTopBottomKEvaluator(const AggTopBottomKOp* parent_xform_op,
                                                const bool ascending,
                                                const uint16_t k)
-    : ThrustDepResultOpEvaluator(prnt_xform_op), asc_(ascending), k_(k) {}
+    : ThrustDepResultOpEvaluator(parent_xform_op), asc_{ascending}, k_{k} {}
 
 OpType AggTopBottomKEvaluator::getOpType() const {
   return AggTopBottomKOp::operatorType(asc_);
@@ -1032,16 +1033,16 @@ OpEvaluatorShPtr AggTopBottomKEvaluator::mergeEvaluators(
 }
 
 void AggTopBottomKEvaluator::validateData(const AggDataList& data) {
-  checkSingleValueResults(data);
+  check_single_value_results(data);
   CHECK(data[0]->isVector());
 }
 
-void AggTopBottomKEvaluator::initWithEmptyData(const QueryDataType dataType) {
-  results_ = createEmptyVectorData(dataType);
+void AggTopBottomKEvaluator::initWithEmptyData(const QueryDataType data_type) {
+  results_ = create_empty_vector_type(data_type);
 }
 
-void AggTopBottomKEvaluator::initWithNullData(const QueryDataType dataType) {
-  initWithEmptyData(dataType);
+void AggTopBottomKEvaluator::initWithNullData(const QueryDataType data_type) {
+  initWithEmptyData(data_type);
 }
 
 }  // namespace QueryRenderer

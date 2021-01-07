@@ -1,14 +1,14 @@
-#ifndef QUERYRENDERER_AGGXFORM_H_
-#define QUERYRENDERER_AGGXFORM_H_
+#pragma once
 
-#include <GfxDriver/Resources/LayoutBuffer.h>
 #include <boost/multi_index/composite_key.hpp>
 #include <boost/multi_index/global_fun.hpp>
 #include <boost/multi_index/mem_fun.hpp>
 #include <boost/multi_index_container.hpp>
-#include "../../QueryRendererContext.h"
-#include "AggXformOp.h"
-#include "BaseXform.h"
+
+#include "GfxDriver/Resources/LayoutBuffer.h"
+#include "QueryRenderer/Data/Transforms/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/BaseXform.h"
+#include "QueryRenderer/QueryRendererContext.h"
 
 namespace QueryRenderer {
 
@@ -35,27 +35,26 @@ class AggXform : public BaseXform {
   using OperatorMap_by_Name = OperatorMap::index<OpByName>::type;
   using OperatorMap_by_NameAndType = OperatorMap::index<OpByNameAndType>::type;
 
+  explicit AggXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data);
   ~AggXform() override {}
 
   bool hasData() const final { return true; }
-  int numRows(const GpuId gpuId) final { return 1; }
+  int numRows(const GpuId gpu_id) final { return 1; }
 
-  XformType getXformType() const final { return XformType::AGGREGATE; }
+  XformType getXformType() const final { return XformType::kAggregate; }
   bool hasOutput(const std::string& output) const final;
   const XformOpShPtr getOutputOp(const std::string& output) const final;
   std::set<std::string> getAllOutputNames() const final;
 
  private:
-  AggXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& dataPtr);
+  void initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
+  void initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
+  void markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluator_name) final;
+  void clearNonPublicFacingOpDataAfterVegaUpdateInternal() final;
 
-  void _initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) final;
-  void _initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc);
-  void _markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) final;
-  void _clearNonPublicFacingOpDataAfterVegaUpdateInternal() final;
-
-  OperatorMap _ops;
-  OperatorMap _tmpops;
-  std::unordered_map<std::string, std::pair<int, std::shared_ptr<XformOp>>> _outputs;
+  OperatorMap ops_;
+  OperatorMap tmp_ops_;
+  std::unordered_map<std::string, std::pair<int, std::shared_ptr<XformOp>>> outputs_;
 
   friend XformShPtr createTransform(const QueryRendererContext&,
                                     const QueryDataTableShPtr&,
@@ -63,5 +62,3 @@ class AggXform : public BaseXform {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_AGGXFORM_H_

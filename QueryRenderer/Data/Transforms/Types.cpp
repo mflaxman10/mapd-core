@@ -1,10 +1,12 @@
-#include "Types.h"
-#include "../../ThriftUtils.h"
-#include "AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Types.h"
+
+#include "QueryRenderer/Data/Transforms/AggXformOp.h"
+#include "QueryRenderer/ThriftUtils.h"
 
 namespace QueryRenderer {
 
-OpEvaluator::OpEvaluator(const XformOp* prnt_xform_op) : prnt_xform_op_(prnt_xform_op) {}
+OpEvaluator::OpEvaluator(const XformOp* parent_xform_op)
+    : parent_xform_op_{parent_xform_op} {}
 
 const AggDataList& OpEvaluator::getResults() const {
   CHECK(results_.size());
@@ -18,30 +20,30 @@ void OpEvaluator::merge(const OpEvaluator& op) {
 OpEvaluatorShPtr OpEvaluator::mergeEvaluators(
     std::vector<OpEvaluatorShPtr>& evaluator_data) {
   CHECK(!evaluator_data.empty());
-  auto elemitr = evaluator_data.begin();
-  auto op_eval = *elemitr;
+  auto elem_itr = evaluator_data.begin();
+  auto op_eval = *elem_itr;
   CHECK(op_eval);
-  while (++elemitr != evaluator_data.end()) {
-    CHECK(*elemitr);
-    op_eval->merge(**elemitr);
+  while (++elem_itr != evaluator_data.end()) {
+    CHECK(*elem_itr);
+    op_eval->merge(**elem_itr);
   }
   return op_eval;
 }
 
 namespace {
 template <OpType MyOpType, typename... Targs>
-OpEvaluatorShPtr mergeOps(const std::string& evaluator_name,
-                          const std::string& data_table_name,
-                          const std::string& attr_name,
-                          const std::string& op_type,
-                          const std::vector<TRenderStepResult>& leaf_render_steps_data,
-                          Targs&&... Fargs) {
+OpEvaluatorShPtr merge_ops(const std::string& evaluator_name,
+                           const std::string& data_table_name,
+                           const std::string& attr_name,
+                           const std::string& op_type,
+                           const std::vector<TRenderStepResult>& leaf_render_steps_data,
+                           Targs&&... Fargs) {
   std::vector<OpEvaluatorShPtr> ops_to_merge;
   std::transform(
       leaf_render_steps_data.begin(),
       leaf_render_steps_data.end(),
       std::back_inserter(ops_to_merge),
-      [&](const auto& leaf_data) {
+      [&](auto const& leaf_data) {
         return OpEvaluator::createEvaluatorFromData<typename OpSelector<MyOpType>::type>(
             nullptr,
             convert_renderdatum_array_to_anydatatype_array(
@@ -63,71 +65,69 @@ std::vector<TRenderDatum> OpEvaluator::mergeDistributedRenderStepOp(
     const std::string& op_type,
     const std::vector<TRenderStepResult>& leaf_render_steps_data) {
   OpEvaluatorShPtr merged_op;
-  OpType type;
-  std::vector<AnyDataType> args;
-  std::tie(type, args) = XformOp::deserializeOperatorAndProps(op_type);
+  auto const [type, args] = XformOp::deserializeOperatorAndProps(op_type);
   switch (type) {
-    case OpType::COUNT:
+    case OpType::kCount:
       CHECK_EQ(args.size(), 0u);
-      merged_op = mergeOps<OpType::COUNT>(
+      merged_op = merge_ops<OpType::kCount>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
-    case OpType::COUNT_VALID:
+    case OpType::kCountValid:
       CHECK_EQ(args.size(), 0u);
-      merged_op = mergeOps<OpType::COUNT_VALID>(
+      merged_op = merge_ops<OpType::kCountValid>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
-    case OpType::COUNT_MISSING:
+    case OpType::kCountMissing:
       CHECK_EQ(args.size(), 0u);
-      merged_op = mergeOps<OpType::COUNT_MISSING>(
+      merged_op = merge_ops<OpType::kCountMissing>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
-    case OpType::SUM:
+    case OpType::kSum:
       CHECK_EQ(args.size(), 0u);
-      merged_op = mergeOps<OpType::SUM>(
+      merged_op = merge_ops<OpType::kSum>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
-    case OpType::SQDIFFSUM:
+    case OpType::kSQDiffSum:
       CHECK_EQ(args.size(), 0u);
-      merged_op = mergeOps<OpType::SQDIFFSUM>(
+      merged_op = merge_ops<OpType::kSQDiffSum>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
-    case OpType::MIN:
+    case OpType::kMin:
       CHECK_EQ(args.size(), 0u);
-      merged_op = mergeOps<OpType::MIN>(
+      merged_op = merge_ops<OpType::kMin>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
-    case OpType::MAX:
+    case OpType::kMax:
       CHECK_EQ(args.size(), 0u);
-      merged_op = mergeOps<OpType::MAX>(
+      merged_op = merge_ops<OpType::kMax>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
-    case OpType::DISTINCT:
+    case OpType::kDistinct:
       CHECK_EQ(args.size(), 0u);
-      merged_op = mergeOps<OpType::DISTINCT>(
+      merged_op = merge_ops<OpType::kDistinct>(
           evaluator_name, data_table_name, attr_name, op_type, leaf_render_steps_data);
       break;
-    case OpType::DISTINCT_HISTOGRAM:
-      merged_op = mergeOps<OpType::DISTINCT_HISTOGRAM>(evaluator_name,
-                                                       data_table_name,
-                                                       attr_name,
-                                                       op_type,
-                                                       leaf_render_steps_data,
-                                                       args);
+    case OpType::kDistinctHistogram:
+      merged_op = merge_ops<OpType::kDistinctHistogram>(evaluator_name,
+                                                        data_table_name,
+                                                        attr_name,
+                                                        op_type,
+                                                        leaf_render_steps_data,
+                                                        args);
       break;
-    case OpType::AVG:
-    case OpType::VARIANCE:
-    case OpType::VARIANCEP:
-    case OpType::STDDEV:
-    case OpType::STDDEVP:
-    case OpType::COUNTDISTINCT:
-    case OpType::MEDIAN:
-    case OpType::QUANTILE:
-    case OpType::TOPK:
-    case OpType::BOTTOMK:
-    case OpType::NON_CLIENT_FACING_SEPARATOR:
-    case OpType::FORMULA:
-    case OpType::MAX_OP_TYPE:
+    case OpType::kAvg:
+    case OpType::kVariance:
+    case OpType::kVarianceP:
+    case OpType::kStdDev:
+    case OpType::kStdDevP:
+    case OpType::kCountDistinct:
+    case OpType::kMedian:
+    case OpType::kQuantile:
+    case OpType::kTopK:
+    case OpType::kBottomK:
+    case OpType::kNonClientFacingSeparator:
+    case OpType::kFormula:
+    case OpType::kMaxOpType:
       CHECK(false);
   }
 

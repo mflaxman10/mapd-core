@@ -1,68 +1,69 @@
-#include "Utils.h"
-#include "../../QueryRendererContext.h"
-#include "AggXform.h"
-#include "Enums.h"
-#include "FormulaXform.h"
+#include "QueryRenderer/Data/Transforms/Utils.h"
+
+#include "QueryRenderer/Data/Transforms/AggXform.h"
+#include "QueryRenderer/Data/Transforms/Enums.h"
+#include "QueryRenderer/Data/Transforms/FormulaXform.h"
+#include "QueryRenderer/QueryRendererContext.h"
 
 namespace QueryRenderer {
 
 XformShPtr createTransform(const QueryRendererContext& ctx,
-                           const QueryDataTableShPtr& sourceDataPtr,
+                           const QueryDataTableShPtr& source_data_ptr,
                            const JSONLocation& obj_loc) {
-  CHECK(sourceDataPtr);
+  CHECK(source_data_ptr);
   RUNTIME_EX_ASSERT(obj_loc.isArray(),
                     RapidJSONUtils::createJsonParseError(
                         obj_loc, "Transforms must be defined by an array"));
 
-  auto currSrcData = sourceDataPtr;
-  XformShPtr currXform;
+  auto curr_src_data = source_data_ptr;
+  XformShPtr curr_xform;
   for (size_t i = 0; i < obj_loc.size(); ++i) {
-    const auto objitem_loc = obj_loc[i];
+    auto const obj_item_loc = obj_loc[i];
     RUNTIME_EX_ASSERT(
-        objitem_loc.isObject(),
+        obj_item_loc.isObject(),
         RapidJSONUtils::createJsonParseError(
-            objitem_loc,
+            obj_item_loc,
             "All elements in a transform array must be objects. The element at index " +
                 std::to_string(i) + " is not an object."));
 
-    const auto type_loc = objitem_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
+    auto const type_loc = obj_item_loc.getMember(JSONSchema_v1::Xform::kTypeProp);
     RUNTIME_EX_ASSERT(
         type_loc.isValid() && type_loc.isString(),
         RapidJSONUtils::createJsonParseError(
-            type_loc.isValid() ? type_loc : objitem_loc,
+            type_loc.isValid() ? type_loc : obj_item_loc,
             "Transform object at index " + std::to_string(i) + " has an invalid \"" +
                 std::string(JSONSchema_v1::Xform::kTypeProp) + "\" property. \"" +
                 std::string(JSONSchema_v1::Xform::kTypeProp) +
-                "\" is required and must be one of the strings " + getXformTypesAsStr() +
-                "."));
+                "\" is required and must be one of the strings " +
+                get_xform_types_as_string() + "."));
 
-    auto xformType = convertStringToXformTypeEnum(type_loc.getString());
+    auto xform_type = convert_string_to_xform_type_enum(type_loc.getString());
     RUNTIME_EX_ASSERT(
-        xformType >= 0,
+        xform_type >= 0,
         RapidJSONUtils::createJsonParseError(
             type_loc,
             "Transform object at index " + std::to_string(i) + " has an invalid \"" +
                 std::string(JSONSchema_v1::Xform::kTypeProp) + "\" property \"" +
                 std::string(type_loc.getString()) + "\". It must be one of the strings " +
-                getXformTypesAsStr()));
+                get_xform_types_as_string()));
 
-    switch (static_cast<XformType>(xformType)) {
-      case XformType::AGGREGATE:
-        currXform.reset(new AggXform(ctx, currSrcData));
+    switch (static_cast<XformType>(xform_type)) {
+      case XformType::kAggregate:
+        curr_xform = std::make_shared<AggXform>(ctx, curr_src_data);
         break;
-      case XformType::FORMULA:
-        currXform.reset(new FormulaXform(ctx, currSrcData));
+      case XformType::kFormula:
+        curr_xform = std::make_shared<FormulaXform>(ctx, curr_src_data);
         break;
-      case XformType::MAX_XFORM_TYPE:
+      case XformType::kMaxXformType:
         CHECK(false);
         break;
     }
 
-    currXform->initialize(currXform, objitem_loc);
-    currSrcData = std::dynamic_pointer_cast<BaseQueryDataTable>(currXform);
+    curr_xform->initialize(curr_xform, obj_item_loc);
+    curr_src_data = std::dynamic_pointer_cast<BaseQueryDataTable>(curr_xform);
   }
 
-  return currXform;
+  return curr_xform;
 }
 
 }  // namespace QueryRenderer

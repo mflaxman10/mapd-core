@@ -1,56 +1,51 @@
-#ifndef QUERYRENDERER_FORMULAXFORMOP_H_
-#define QUERYRENDERER_FORMULAXFORMOP_H_
+#pragma once
 
-#include "XformOp.h"
+#include "QueryRenderer/Data/Transforms/XformOp.h"
 
 namespace QueryRenderer {
 
 class FormulaXformOp : public XformDepOp {
  public:
-  FormulaXformOp(const XformShPtr& prntXform,
-                 const std::string& formulaStr,
+  FormulaXformOp(const XformShPtr& parent_xform,
+                 const std::string& formula_str,
                  const DepOpMap& dependencies);
   ~FormulaXformOp() override {}
-  OpType getOpType() const final { return OpType::FORMULA; }
+  OpType getOpType() const final { return OpType::kFormula; }
   SQLTypeInfo getOutputType() const final;
-  ::GfxDriver::BufferAttrType getOutputBufferAttrType() const final;
+  gfx::BufferAttrType getOutputBufferAttrType() const final;
   std::string getOpTypeAsStr() const final {
-    return to_string(getOpType()) + " - \"" + _formulaStr + "\"";
+    return to_string(getOpType()) + " - \"" + formula_str_ + "\"";
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
   class Evaluator : public OpEvaluator {
    public:
-    OpType getOpType() const final { return OpType::FORMULA; }
-    static OpEvaluatorShPtr create(const FormulaXformOp* prnt_xform_op,
-                                   const XformOp::EvaluatedDepOpMap& dependencyResults,
-                                   const std::string& formulaStr);
-
-   protected:
-    Evaluator(const FormulaXformOp* prnt_xform_op) : OpEvaluator(prnt_xform_op) {}
+    Evaluator(const FormulaXformOp* parent_xform_op) : OpEvaluator(parent_xform_op) {}
+    OpType getOpType() const final { return OpType::kFormula; }
+    static OpEvaluatorShPtr create(const FormulaXformOp* parent_xform_op,
+                                   const XformOp::EvaluatedDepOpMap& dependency_results,
+                                   const std::string& formula_str);
   };
 
  private:
-  const std::string _formulaStr;
-  DepOpMap _dependencies;
-  DepOpDefsMap _depDefs;
-  mutable ::GfxDriver::BufferAttrType _cachedOutputType;
+  const std::string formula_str_;
+  DepOpMap dependencies_;
+  DepOpDefsMap dep_defs_;
+  mutable gfx::BufferAttrType cached_output_type_;
 
-  const XformOp::EvalResult _evaluate(const std::string& evaluatorName,
-                                      InteropBufferMgr* mappedBuffers,
-                                      const EvaluatedDepOpMap& dependencyResults) final;
-  const DepOpMap* _getDependencyOps(const std::string* opType = nullptr) const final {
-    return &_dependencies;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
+  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final {
+    return &dependencies_;
   }
-  const DepOpDefsMap* _getDepOpDefsMap() const final { return &_depDefs; }
+  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_defs_; }
 };
 
 template <>
-struct OpSelector<OpType::FORMULA> {
+struct OpSelector<OpType::kFormula> {
   using type = FormulaXformOp;
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_FORMULAXFORMOP_H_

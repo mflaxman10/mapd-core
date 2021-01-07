@@ -1,12 +1,12 @@
-#ifndef QUERYRENDERER_DATA_TRANSFORMS_UTILS_H_
-#define QUERYRENDERER_DATA_TRANSFORMS_UTILS_H_
+#pragma once
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
-#include "../../Types.h"
-#include "../../Utils/RapidJSONUtils.h"
-#include "../Types.h"
-#include "Types.h"
+
+#include "QueryRenderer/Data/Transforms/Types.h"
+#include "QueryRenderer/Data/Types.h"
+#include "QueryRenderer/Types.h"
+#include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
 
@@ -25,9 +25,7 @@ constexpr char kExprProp[] = "expr";
 }  // namespace JSONSchema_v1
 
 XformShPtr createTransform(const QueryRendererContext& ctx,
-                           const QueryDataTableShPtr& sourceDataPtr,
+                           const QueryDataTableShPtr& source_data_ptr,
                            const JSONLocation& obj_loc);
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_DATA_TRANSFORMS_UTILS_H_

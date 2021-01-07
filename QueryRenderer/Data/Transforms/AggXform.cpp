@@ -1,8 +1,7 @@
-#include "AggXform.h"
-#include "Utils.h"
+#include "QueryRenderer/Data/Transforms/AggXform.h"
 
-#include <GfxDriver/Resources/BufferLayout.h>
-
+#include "GfxDriver/Resources/BufferLayout.h"
+#include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -11,34 +10,35 @@
 
 namespace QueryRenderer {
 
-using ::GfxDriver::BufferAttrType;
-using ::GfxDriver::InterleavedBufferLayout;
-using ::GfxDriver::InterleavedBufferLayoutShPtr;
+using ::gfx::BufferAttrType;
+using ::gfx::InterleavedBufferLayout;
+using ::gfx::InterleavedBufferLayoutShPtr;
 
 namespace {
 
-void buildAggDependencyGraph(AggXform::OperatorMap_by_NameAndType& opNameTypeMap,
-                             AggXform::OperatorMap_by_NameAndType& tmpOpNameTypeMap,
-                             const AggOpShPtr& op) {
+void build_agg_dependency_graph(
+    AggXform::OperatorMap_by_NameAndType& op_name_type_map,
+    AggXform::OperatorMap_by_NameAndType& tmp_op_name_type_map,
+    const AggOpShPtr& op) {
   if (op->isDependentOp()) {
-    auto allDepInfo = op->getRequiredDependencyInfo();
-    for (auto& depInfo : allDepInfo) {
-      for (auto& depop : depInfo.second) {
-        auto key = std::make_tuple(depInfo.first, depop);
-        auto itr = opNameTypeMap.find(key);
-        if (itr != opNameTypeMap.end()) {
+    auto all_dep_info = op->getRequiredDependencyInfo();
+    for (auto& dep_info : all_dep_info) {
+      for (auto& dep_op : dep_info.second) {
+        auto key = std::make_tuple(dep_info.first, dep_op);
+        auto itr = op_name_type_map.find(key);
+        if (itr != op_name_type_map.end()) {
           op->setDependency(*itr);
           (*itr)->setDependent(op);
-        } else if ((itr = tmpOpNameTypeMap.find(key)) != tmpOpNameTypeMap.end()) {
+        } else if ((itr = tmp_op_name_type_map.find(key)) != tmp_op_name_type_map.end()) {
           op->setDependency(*itr);
           (*itr)->setDependent(op);
         } else {
-          auto dep = op->getDependency(depInfo.first, depop);
+          auto dep = op->getDependency(dep_info.first, dep_op);
           dep->setDependent(op);
-          auto aggdep = std::dynamic_pointer_cast<AggOp>(dep);
-          CHECK(aggdep);
-          CHECK(tmpOpNameTypeMap.insert(aggdep).second);
-          buildAggDependencyGraph(opNameTypeMap, tmpOpNameTypeMap, aggdep);
+          auto agg_dep = std::dynamic_pointer_cast<AggOp>(dep);
+          CHECK(agg_dep);
+          CHECK(tmp_op_name_type_map.insert(agg_dep).second);
+          build_agg_dependency_graph(op_name_type_map, tmp_op_name_type_map, agg_dep);
         }
       }
     }
@@ -47,20 +47,20 @@ void buildAggDependencyGraph(AggXform::OperatorMap_by_NameAndType& opNameTypeMap
 
 }  // namespace
 
-AggXform::AggXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& dataPtr)
-    : BaseXform(ctx, dataPtr) {}
+AggXform::AggXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data)
+    : BaseXform(ctx, data) {}
 
-void AggXform::_initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {
-  _initFromJSONObj(ptr, obj_loc);
+void AggXform::initialize(const XformShPtr& ptr, const JSONLocation& obj_loc) {
+  initFromJSONObj(ptr, obj_loc);
 }
 
 bool AggXform::hasOutput(const std::string& output) const {
-  return _outputs.find(output) != _outputs.end();
+  return outputs_.find(output) != outputs_.end();
 }
 
 const XformOpShPtr AggXform::getOutputOp(const std::string& output) const {
-  auto itr = _outputs.find(output);
-  RUNTIME_EX_ASSERT(itr != _outputs.end(),
+  auto itr = outputs_.find(output);
+  RUNTIME_EX_ASSERT(itr != outputs_.end(),
                     "Transform of type " + to_string(getXformType()) +
                         " does not have output \"" + output + "\".");
   return itr->second.second;
@@ -68,28 +68,28 @@ const XformOpShPtr AggXform::getOutputOp(const std::string& output) const {
 
 std::set<std::string> AggXform::getAllOutputNames() const {
   std::set<std::string> rtn;
-  std::transform(_outputs.begin(),
-                 _outputs.end(),
+  std::transform(outputs_.begin(),
+                 outputs_.end(),
                  std::inserter(rtn, rtn.begin()),
-                 [](const auto& item) { return item.first; });
+                 [](auto const& item) { return item.first; });
   return rtn;
 }
 
-void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc) {
-  CHECK(_dataPtr);
+void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc) {
+  CHECK(data_);
   RUNTIME_EX_ASSERT(
-      isBaseDataTableType(_dataPtr->getType()),
+      isBaseDataTableType(data_->getType()),
       RapidJSONUtils::createJsonParseError(
           obj_loc,
           "Aggregator transform objects only support aggregation on input data of one of "
           "these types " +
               getBaseDataTableTypesAsStr() + ". The input data table is of type " +
-              to_string(_dataPtr->getType()) + "."));
+              to_string(data_->getType()) + "."));
 
-  auto jsonDataPtr = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(_dataPtr);
-  CHECK(jsonDataPtr);
+  auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
+  CHECK(json_data);
 
-  const auto field_loc = obj_loc.getMember(JSONSchema_v1::Xform::kFieldProp);
+  auto const field_loc = obj_loc.getMember(JSONSchema_v1::Xform::kFieldProp);
   RUNTIME_EX_ASSERT(field_loc.isValid() && field_loc.isArray(),
                     RapidJSONUtils::createJsonParseError(
                         field_loc.isValid() ? field_loc : obj_loc,
@@ -97,7 +97,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
                             std::string(JSONSchema_v1::Xform::kFieldProp) +
                             "\" property and it must be an array of strings."));
 
-  const auto ops_loc = obj_loc.getMember(JSONSchema_v1::Xform::kOpsProp);
+  auto const ops_loc = obj_loc.getMember(JSONSchema_v1::Xform::kOpsProp);
   RUNTIME_EX_ASSERT(
       ops_loc.isValid() && ops_loc.isArray() && ops_loc.size() == field_loc.size(),
       RapidJSONUtils::createJsonParseError(
@@ -108,7 +108,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
               "same number of elements as the \"" +
               std::string(JSONSchema_v1::Xform::kFieldProp) + "\" property."));
 
-  const auto as_loc = obj_loc.getMember(JSONSchema_v1::Xform::kAsProp);
+  auto const as_loc = obj_loc.getMember(JSONSchema_v1::Xform::kAsProp);
   RUNTIME_EX_ASSERT(
       as_loc.isValid() && as_loc.isArray() && as_loc.size() == field_loc.size(),
       RapidJSONUtils::createJsonParseError(
@@ -122,15 +122,15 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
   // TODO(croot): have a setting to switch between interleaved/sequential buffer
   // layouts?
   // clear out existing outputs
-  _ops.clear();
-  _tmpops.clear();
-  _outputs.clear();
+  ops_.clear();
+  tmp_ops_.clear();
+  outputs_.clear();
 
-  std::vector<QueryDataLayout::AliasInfo> attrInfo;
-  std::shared_ptr<std::unordered_set<std::string>> visitedInputs(
-      new std::unordered_set<std::string>());
+  std::vector<QueryDataLayout::AliasInfo> attr_info;
+  AggOp::VisitedInputsSetShPtr visited_inputs =
+      std::make_shared<std::unordered_set<std::string>>();
   for (size_t i = 0; i < field_loc.size(); ++i) {
-    const auto field_item_loc = field_loc[i];
+    auto const field_item_loc = field_loc[i];
     RUNTIME_EX_ASSERT(
         field_item_loc.isString(),
         RapidJSONUtils::createJsonParseError(
@@ -143,30 +143,30 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
                 std::string(JSONSchema_v1::Xform::kFieldProp) +
                 "\" property array must be strings referencing columns in the data "
                 "source. The available columns are " +
-                to_string(_dataPtr->getAllAttrNames())));
+                to_string(data_->getAllAttrNames())));
 
-    const auto colName = std::string(field_item_loc.getString());
-    const bool attrExistsInData = _dataPtr->hasAttribute(colName);
-    QueryDataLayoutShPtr distribAggLayout =
-        (!attrExistsInData && (_ctx.isAggregatorRender() || _ctx.isLeafRender())
-             ? getDataLayoutForAttribute(_dataPtr, colName)
+    auto const col_name = std::string(field_item_loc.getString());
+    const bool attr_exists_in_data = data_->hasAttribute(col_name);
+    QueryDataLayoutShPtr distrib_agg_layout =
+        (!attr_exists_in_data && (ctx_.isAggregatorRender() || ctx_.isLeafRender())
+             ? getDataLayoutForAttribute(data_, col_name)
              : nullptr);
     RUNTIME_EX_ASSERT(
-        attrExistsInData || distribAggLayout,
+        attr_exists_in_data || distrib_agg_layout,
         RapidJSONUtils::createJsonParseError(
             field_item_loc,
-            "The column \"" + colName + "\" specified at index " + std::to_string(i) +
+            "The column \"" + col_name + "\" specified at index " + std::to_string(i) +
                 " in the \"" + std::string(JSONSchema_v1::Xform::kFieldProp) +
                 "\" property array does not exist in the data source. The "
                 "available columns are " +
-                to_string(_dataPtr->getAllAttrNames())));
+                to_string(data_->getAllAttrNames())));
 
-    const auto ops_item_loc = ops_loc[i];
-    bool isObjDefinedOp = ops_item_loc.isObject();
-    OpType opType;
-    std::string serializedOp;
+    auto const ops_item_loc = ops_loc[i];
+    bool is_obj_defined_op = ops_item_loc.isObject();
+    OpType op_type;
+    std::string serialized_op;
     try {
-      std::tie(opType, serializedOp) =
+      std::tie(op_type, serialized_op) =
           XformOp::getOpTypeAndSerializeOperatorFromJSONObj(ops_item_loc);
     } catch (std::runtime_error& err) {
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
@@ -176,7 +176,7 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
     }
 
     RUNTIME_EX_ASSERT(
-        isAggOpType(opType),
+        is_agg_op_type(op_type),
         RapidJSONUtils::createJsonParseError(
             ops_item_loc,
             "The value of index " + std::to_string(i) + " in the \"" +
@@ -184,9 +184,9 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
                 RapidJSONUtils::getObjAsString(ops_item_loc.getValueRef()) +
                 " but it is not an aggregation operator. It must be one of the "
                 "strings: " +
-                getAggOpsAsStr() + "."));
+                get_agg_ops_as_string() + "."));
 
-    const auto as_item_loc = as_loc[i];
+    auto const as_item_loc = as_loc[i];
     RUNTIME_EX_ASSERT(
         as_item_loc.isString(),
         RapidJSONUtils::createJsonParseError(
@@ -198,154 +198,155 @@ void AggXform::_initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_l
                 std::string(JSONSchema_v1::Xform::kAsProp) +
                 "\" property array must be unique strings."));
 
-    auto outitr = _outputs.find(makeLowerCase(as_item_loc.getString()));
+    auto out_itr = outputs_.find(makeLowerCase(as_item_loc.getString()));
     RUNTIME_EX_ASSERT(
-        outitr == _outputs.end(),
+        out_itr == outputs_.end(),
         RapidJSONUtils::createJsonParseError(
             as_item_loc,
             "The value of index " + std::to_string(i) + " in the \"" +
                 std::string(JSONSchema_v1::Xform::kAsProp) + "\" array with the value\"" +
                 RapidJSONUtils::getObjAsString(as_item_loc.getValueRef()) +
                 "\" is a duplicate of the element at index " +
-                std::to_string(outitr->second.first) + ". All elements of the \"" +
+                std::to_string(out_itr->second.first) + ". All elements of the \"" +
                 std::string(JSONSchema_v1::Xform::kAsProp) +
                 "\" property array must be unique strings."));
 
-    auto attrDataLayout = _dataPtr->getAttributeGLDataLayout(colName);
-    CHECK(attrDataLayout);
+    auto attr_data_layout = data_->getAttributeGLDataLayout(col_name);
+    CHECK(attr_data_layout);
 
-    const auto typeInfo = _dataPtr->getAttributeTypeInfo(colName);
-    const LayoutAttrInfo inputinfo{colName, typeInfo, attrDataLayout};
+    auto const type_info = data_->getAttributeTypeInfo(col_name);
+    const LayoutAttrInfo input_info{col_name, type_info, attr_data_layout};
 
-    auto& operatorNameTypeMap = _ops.get<OpByNameAndType>();
-    auto opmapItr = operatorNameTypeMap.find(std::make_tuple(colName, serializedOp));
-    if (opmapItr == operatorNameTypeMap.end()) {
-      std::pair<OperatorMap_by_NameAndType::iterator, bool> opinsert;
+    auto& operator_name_type_map = ops_.get<OpByNameAndType>();
+    auto op_map_itr =
+        operator_name_type_map.find(std::make_tuple(col_name, serialized_op));
+    if (op_map_itr == operator_name_type_map.end()) {
+      std::pair<OperatorMap_by_NameAndType::iterator, bool> op_insert;
       try {
-        switch (opType) {
-          case OpType::COUNT:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggCountOp(ptr, inputinfo, visitedInputs));
+        switch (op_type) {
+          case OpType::kCount:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggCountOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::COUNT_VALID:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggValidOp(ptr, inputinfo, visitedInputs));
+          case OpType::kCountValid:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggValidOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::COUNT_MISSING:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggMissingOp(ptr, inputinfo, visitedInputs));
+          case OpType::kCountMissing:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggMissingOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::MIN:
-            opinsert =
-                operatorNameTypeMap.emplace(new AggMinOp(ptr, inputinfo, visitedInputs));
+          case OpType::kMin:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggMinOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::MAX:
-            opinsert =
-                operatorNameTypeMap.emplace(new AggMaxOp(ptr, inputinfo, visitedInputs));
+          case OpType::kMax:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggMaxOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::SUM:
-            opinsert =
-                operatorNameTypeMap.emplace(new AggSumOp(ptr, inputinfo, visitedInputs));
+          case OpType::kSum:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggSumOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::AVG:
-            opinsert =
-                operatorNameTypeMap.emplace(new AggAvgOp(ptr, inputinfo, visitedInputs));
+          case OpType::kAvg:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggAvgOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::VARIANCE:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggVarianceOp(ptr, inputinfo, visitedInputs, false));
+          case OpType::kVariance:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggVarianceOp>(ptr, input_info, visited_inputs, false));
             break;
-          case OpType::VARIANCEP:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggVarianceOp(ptr, inputinfo, visitedInputs, true));
+          case OpType::kVarianceP:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggVarianceOp>(ptr, input_info, visited_inputs, true));
             break;
-          case OpType::STDDEV:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggStdDevOp(ptr, inputinfo, visitedInputs, false));
+          case OpType::kStdDev:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggStdDevOp>(ptr, input_info, visited_inputs, false));
             break;
-          case OpType::STDDEVP:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggStdDevOp(ptr, inputinfo, visitedInputs, true));
+          case OpType::kStdDevP:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggStdDevOp>(ptr, input_info, visited_inputs, true));
             break;
-          case OpType::DISTINCT:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggDistinctOp(ptr, inputinfo, visitedInputs));
+          case OpType::kDistinct:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggDistinctOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::COUNTDISTINCT:
-            opinsert = operatorNameTypeMap.emplace(
-                new AggCountDistinctOp(ptr, inputinfo, visitedInputs));
+          case OpType::kCountDistinct:
+            op_insert = operator_name_type_map.emplace(
+                std::make_shared<AggCountDistinctOp>(ptr, input_info, visited_inputs));
             break;
-          case OpType::MEDIAN:
-            if (isObjDefinedOp) {
-              opinsert = operatorNameTypeMap.emplace(
-                  new AggQuantileOp(ptr, inputinfo, visitedInputs, ops_item_loc));
+          case OpType::kMedian:
+            if (is_obj_defined_op) {
+              op_insert = operator_name_type_map.emplace(std::make_shared<AggQuantileOp>(
+                  ptr, input_info, visited_inputs, ops_item_loc));
             } else {
-              opinsert = operatorNameTypeMap.emplace(
-                  new AggQuantileOp(ptr, inputinfo, visitedInputs, 2, false));
+              op_insert = operator_name_type_map.emplace(std::make_shared<AggQuantileOp>(
+                  ptr, input_info, visited_inputs, 2, false));
             }
             break;
-          case OpType::QUANTILE:
-            if (isObjDefinedOp) {
-              opinsert = operatorNameTypeMap.emplace(
-                  new AggQuantileOp(ptr, inputinfo, visitedInputs, ops_item_loc));
+          case OpType::kQuantile:
+            if (is_obj_defined_op) {
+              op_insert = operator_name_type_map.emplace(std::make_shared<AggQuantileOp>(
+                  ptr, input_info, visited_inputs, ops_item_loc));
             } else {
-              opinsert = operatorNameTypeMap.emplace(
-                  new AggQuantileOp(ptr, inputinfo, visitedInputs, 4, false));
+              op_insert = operator_name_type_map.emplace(std::make_shared<AggQuantileOp>(
+                  ptr, input_info, visited_inputs, 4, false));
             }
             break;
-          case OpType::NON_CLIENT_FACING_SEPARATOR:
-          case OpType::SQDIFFSUM:
-          case OpType::DISTINCT_HISTOGRAM:
-          case OpType::FORMULA:
-          case OpType::TOPK:
-          case OpType::BOTTOMK:
-          case OpType::MAX_OP_TYPE:
+          case OpType::kNonClientFacingSeparator:
+          case OpType::kSQDiffSum:
+          case OpType::kDistinctHistogram:
+          case OpType::kFormula:
+          case OpType::kTopK:
+          case OpType::kBottomK:
+          case OpType::kMaxOpType:
             CHECK(false);
         }
       } catch (std::runtime_error& err) {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
             obj_loc,
-            "The column \"" + colName + "\" specified at index " + std::to_string(i) +
+            "The column \"" + col_name + "\" specified at index " + std::to_string(i) +
                 " in the \"" + std::string(JSONSchema_v1::Xform::kFieldProp) +
                 "\" property array is not valid. " + err.what()));
       }
-      CHECK(opinsert.second);
-      opmapItr = opinsert.first;
+      CHECK(op_insert.second);
+      op_map_itr = op_insert.first;
     }
-    auto insert = _outputs.insert(std::make_pair(std::string(as_item_loc.getString()),
-                                                 std::make_pair(i, *opmapItr)));
+    auto insert = outputs_.insert({as_item_loc.getString(), {i, *op_map_itr}});
     CHECK(insert.second);
 
-    attrInfo.emplace_back(insert.first->first, (*opmapItr)->getOutputType());
+    attr_info.emplace_back(insert.first->first, (*op_map_itr)->getOutputType());
   }
 
   // update ops with dependencies that are being asked to be evaluated by the user
   // to avoid duplicating calculations
-  auto& opNameTypeMap = _ops.get<OpByNameAndType>();
-  auto& tmpOpNameTypeMap = _tmpops.get<OpByNameAndType>();
-  for (auto& item : opNameTypeMap) {
-    buildAggDependencyGraph(opNameTypeMap, tmpOpNameTypeMap, item);
+  auto& op_name_type_map = ops_.get<OpByNameAndType>();
+  auto& tmp_op_name_type_map = tmp_ops_.get<OpByNameAndType>();
+  for (auto& item : op_name_type_map) {
+    build_agg_dependency_graph(op_name_type_map, tmp_op_name_type_map, item);
   }
 
-  _dataLayoutPtr.reset(new QueryDataLayout(std::move(attrInfo)));
+  data_layout_ = std::make_shared<QueryDataLayout>(std::move(attr_info));
 }
 
-void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluatorName) {
-  const auto& aggMap =
-      _ctx.getAggDataMapRef(QueryRendererContext::DistribDataAggMode::kPostAggregation);
+void AggXform::markAggOpsDirtyAfterRenderStepInternal(const std::string& evaluator_name) {
+  auto const& agg_map =
+      ctx_.getAggDataMapRef(QueryRendererContext::DistribDataAggMode::kPostAggregation);
 
-  auto& opNameTypeMap = _ops.get<OpByNameAndType>();
-  auto& tmpOpNameTypeMap = _tmpops.get<OpByNameAndType>();
+  auto& op_name_type_map = ops_.get<OpByNameAndType>();
+  auto& tmp_op_name_type_map = tmp_ops_.get<OpByNameAndType>();
   try {
-    auto& tablemap = aggMap.at(evaluatorName);
-    auto& attrmap = tablemap.at(getSourceDataTableName());
-    for (auto& attr_item : attrmap) {
+    auto& table_map = agg_map.at(evaluator_name);
+    auto& attr_map = table_map.at(getSourceDataTableName());
+    for (auto& attr_item : attr_map) {
       for (auto& op_item : attr_item.second) {
         auto key = std::make_tuple(attr_item.first, op_item.first);
-        auto opitr = opNameTypeMap.find(key);
-        if (opitr != opNameTypeMap.end()) {
+        auto opitr = op_name_type_map.find(key);
+        if (opitr != op_name_type_map.end()) {
           (*opitr)->setDirty();
-        } else if ((opitr = tmpOpNameTypeMap.find(key)) != tmpOpNameTypeMap.end()) {
+        } else if ((opitr = tmp_op_name_type_map.find(key)) !=
+                   tmp_op_name_type_map.end()) {
           (*opitr)->setDirty();
         }
       }
@@ -355,14 +356,14 @@ void AggXform::_markAggOpsDirtyAfterRenderStepInternal(const std::string& evalua
   }
 }
 
-void AggXform::_clearNonPublicFacingOpDataAfterVegaUpdateInternal() {
+void AggXform::clearNonPublicFacingOpDataAfterVegaUpdateInternal() {
   // go thru all the temporary (on non-public facing) ops in the
   // operator dependency graph and clear out their cached data
   // This should be called after a successful JSON update to clear out
   // unused data as that cached data isn't necessary anymore.
   // But in doing so, don't propogate the dirty flag.
-  for (auto& tmpop : _tmpops) {
-    tmpop->clearCacheWithoutPropagatingDirtyFlag();
+  for (auto& tmp_op : tmp_ops_) {
+    tmp_op->clearCacheWithoutPropagatingDirtyFlag();
   }
 }
 

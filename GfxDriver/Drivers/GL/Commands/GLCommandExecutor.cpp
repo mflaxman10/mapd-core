@@ -134,7 +134,7 @@ void GLCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
 }
 
 void GLCommandExecutor::drawVertices(Pipeline& pipeline,
-                                     const VertexBuffer& buffer,
+                                     const VertexBuffer& vertex_buffer,
                                      uint32_t vertex_count,
                                      uint32_t first_vertex,
                                      uint32_t instance_count,
@@ -147,6 +147,23 @@ void GLCommandExecutor::drawVertices(Pipeline& pipeline,
   } else {
     gl_context_.drawVertexBuffers(primitive_mode, first_vertex, vertex_count);
   }
+}
+
+void GLCommandExecutor::drawVertices(Pipeline& pipeline,
+                                     const VertexBufferRefs& vertex_buffer_refs,
+                                     uint32_t vertex_count,
+                                     uint32_t first_vertex,
+                                     uint32_t instance_count,
+                                     uint32_t start_instance) {
+  // should only be called from SymbolMark with two VBOs
+  CHECK_EQ(vertex_buffer_refs.size(), 2U);
+  // just call the other method to avoid code duplication
+  drawVertices(pipeline,
+               vertex_buffer_refs[0],
+               vertex_count,
+               first_vertex,
+               instance_count,
+               start_instance);
 }
 
 void GLCommandExecutor::drawIndirect(Pipeline& pipeline,
@@ -172,6 +189,18 @@ void GLCommandExecutor::drawIndirectIndexed(Pipeline& pipeline,
 
 void GLCommandExecutor::drawIndexed(Pipeline& pipeline,
                                     const VertexBuffer& vertex_buffer,
+                                    const IndexBuffer& index_buffer,
+                                    uint32_t index_count,
+                                    uint32_t first_index,
+                                    uint32_t instance_count,
+                                    uint32_t first_instance) {
+  auto primitive_mode = bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.drawInstancedIndexBuffers(
+      primitive_mode, first_index, index_count, first_instance, instance_count);
+}
+
+void GLCommandExecutor::drawIndexed(Pipeline& pipeline,
+                                    const VertexBufferRefs& vertex_buffer_refs,
                                     const IndexBuffer& index_buffer,
                                     uint32_t index_count,
                                     uint32_t first_index,

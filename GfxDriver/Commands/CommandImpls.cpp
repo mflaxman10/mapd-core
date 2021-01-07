@@ -23,9 +23,22 @@ void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
   executor.drawFullScreenQuad(pipeline);
 }
 
-void CmdDrawVertices::executeImpl(CommandExecutor& executor) {
-  executor.drawVertices(
-      pipeline, buffer, vertex_count, first_vertex, instance_count, start_instance);
+void CmdDrawVerticesSingle::executeImpl(CommandExecutor& executor) {
+  executor.drawVertices(pipeline,
+                        vertex_buffer,
+                        vertex_count,
+                        first_vertex,
+                        instance_count,
+                        start_instance);
+}
+
+void CmdDrawVerticesMulti::executeImpl(CommandExecutor& executor) {
+  executor.drawVertices(pipeline,
+                        vertex_buffer_refs,
+                        vertex_count,
+                        first_vertex,
+                        instance_count,
+                        start_instance);
 }
 
 void CmdDrawIndirect::executeImpl(CommandExecutor& executor) {
@@ -38,9 +51,19 @@ void CmdDrawIndirectIndexed::executeImpl(CommandExecutor& executor) {
       pipeline, vertex_buffer, index_buffer, indirect_buffer, draw_count, first_index);
 }
 
-void CmdDrawIndexed::executeImpl(CommandExecutor& executor) {
+void CmdDrawIndexedSingle::executeImpl(CommandExecutor& executor) {
   executor.drawIndexed(pipeline,
                        vertex_buffer,
+                       index_buffer,
+                       index_count,
+                       start_index,
+                       instance_count,
+                       start_instance);
+}
+
+void CmdDrawIndexedMulti::executeImpl(CommandExecutor& executor) {
+  executor.drawIndexed(pipeline,
+                       vertex_buffer_refs,
                        index_buffer,
                        index_count,
                        start_index,

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <functional>
 #include <memory>
+#include <vector>
 
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Types.h"
@@ -63,6 +65,9 @@ using PrimitiveAssemblyUqPtr = std::unique_ptr<PrimitiveAssembly>;
 // Abstract material
 class Material;
 using MaterialUqPtr = std::unique_ptr<Material>;
+
+// Container for multiple const VertexBuffer references
+using VertexBufferRefs = std::vector<std::reference_wrapper<const VertexBuffer>>;
 
 /*
  * conversions to string

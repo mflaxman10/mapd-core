@@ -218,8 +218,15 @@ struct Viewport {
   int height;
 };
 
+#if IS_OPENGL_DRIVER
+layout(std140) uniform PUSH_CONSTANTS {
+#else
+layout(push_constant) uniform PUSH_CONSTANTS {
+#endif
+  uint32_t currShapeType;
+} pushConstants;
+
 layout(std140) uniform SYMBOL_VERT_UBO_TYPE {
-  uint currShapeType;
   uint totalNumInstances;
   mat3x2 uViewProjMatrix;
   float uPivotx;
@@ -609,7 +616,7 @@ void processEmptyVertex() {
 
 void processVertex() {
   uint shapeType = uint(getshape(shape));
-  if (shapeType != currShapeType) {
+  if (shapeType != pushConstants.currShapeType) {
     processEmptyVertex();
   } else {
 #if computeX == 0

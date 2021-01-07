@@ -154,6 +154,7 @@ class BaseMark {
     // Legacy Symbols (geometry) only
     gfx::resource_ptr<gfx::BufferWrapper> instanced_geom_vbo;
     gfx::resource_ptr<gfx::BufferWrapper> instanced_geom_ibo;
+    gfx::VertexBufferRefs vertex_buffer_refs_cache;
 
     explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
 

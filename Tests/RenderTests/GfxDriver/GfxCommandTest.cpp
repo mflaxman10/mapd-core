@@ -272,7 +272,16 @@ class ExecutorMock : public CommandExecutor {
   void drawFullScreenQuad(Pipeline& pipeline) override { maybe_throw(); }
 
   void drawVertices(Pipeline& pipeline,
-                    const VertexBuffer& buffer,
+                    const VertexBuffer& vertex_buffer,
+                    uint32_t vertex_count,
+                    uint32_t first_vertex,
+                    uint32_t instance_count,
+                    uint32_t start_instance) override {
+    maybe_throw();
+  }
+
+  void drawVertices(Pipeline& pipeline,
+                    const VertexBufferRefs& vertex_buffer_refs,
                     uint32_t vertex_count,
                     uint32_t first_vertex,
                     uint32_t instance_count,
@@ -307,6 +316,15 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
+  void drawIndexed(Pipeline& pipeline,
+                   const VertexBufferRefs& vertex_buffer_refs,
+                   const IndexBuffer& index_buffer,
+                   uint32_t index_count,
+                   uint32_t start_index,
+                   uint32_t instance_count,
+                   uint32_t start_instance) override {
+    maybe_throw();
+  }
   void transitionFramebufferLayout(Framebuffer& framebuffer,
                                    ImageLayout layout) override {
     maybe_throw();

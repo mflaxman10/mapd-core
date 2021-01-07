@@ -47,7 +47,14 @@ class VulkanCommandExecutor : public CommandExecutor {
   void drawFullScreenQuad(Pipeline& pipeline) final;
 
   void drawVertices(Pipeline& pipeline,
-                    const VertexBuffer& buffer,
+                    const VertexBuffer& vertex_buffer,
+                    uint32_t vertex_count,
+                    uint32_t first_vertex,
+                    uint32_t instance_count,
+                    uint32_t start_instance) final;
+
+  void drawVertices(Pipeline& pipeline,
+                    const VertexBufferRefs& vertex_buffer_refs,
                     uint32_t vertex_count,
                     uint32_t first_vertex,
                     uint32_t instance_count,
@@ -68,6 +75,14 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   void drawIndexed(Pipeline& pipeline,
                    const VertexBuffer& vertex_buffer,
+                   const IndexBuffer& index_buffer,
+                   uint32_t index_count,
+                   uint32_t start_index,
+                   uint32_t instance_count,
+                   uint32_t start_instance) final;
+
+  void drawIndexed(Pipeline& pipeline,
+                   const VertexBufferRefs& vertex_buffer_refs,
                    const IndexBuffer& index_buffer,
                    uint32_t index_count,
                    uint32_t start_index,
@@ -107,20 +122,21 @@ class VulkanCommandExecutor : public CommandExecutor {
   // Pipeline and buffer bindings for active_buffer_
   VkPipeline bound_graphics_pipeline_;
   VkPipeline bound_compute_pipeline_;
-  VkBuffer bound_vertex_buffer_;
+  std::array<VkBuffer, 2> bound_vertex_buffers_;
   VkBuffer bound_index_buffer_;
 
   void bindPipeline(const VkCommandBuffer vk_cmd_buffer,
                     const Pipeline::Type type,
                     const Pipeline& pipeline);
   void bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer,
-                        const VertexBuffer& vertex_buffer);
+                        const VertexBuffer& vertex_buffer,
+                        const uint32_t binding);
   void bindIndexBuffer(const VkCommandBuffer vk_cmd_buffer,
                        const IndexBuffer& index_buffer);
   inline void clearBindings() {
     bound_graphics_pipeline_ = VK_NULL_HANDLE;
     bound_compute_pipeline_ = VK_NULL_HANDLE;
-    bound_vertex_buffer_ = VK_NULL_HANDLE;
+    bound_vertex_buffers_ = {VK_NULL_HANDLE, VK_NULL_HANDLE};
     bound_index_buffer_ = VK_NULL_HANDLE;
     current_render_pass_ = nullptr;
     active_buffer_ = nullptr;

@@ -39,22 +39,43 @@ struct CmdDrawFullscreenQuad final : public Command<CmdDrawFullscreenQuad> {
   CmdDrawFullscreenQuad(Pipeline& pipeline) : pipeline{pipeline} {}
   void executeImpl(CommandExecutor& executor);
 };
-
-struct CmdDrawVertices final : public Command<CmdDrawVertices> {
+struct CmdDrawVerticesSingle final : public Command<CmdDrawVerticesSingle> {
   Pipeline& pipeline;
-  const VertexBuffer& buffer;
+  const VertexBuffer& vertex_buffer;
   uint32_t vertex_count;
   uint32_t first_vertex;
   uint32_t instance_count;
   uint32_t start_instance;
-  CmdDrawVertices(Pipeline& pipeline,
-                  const VertexBuffer& buffer,
-                  uint32_t vertex_count,
-                  uint32_t first_vertex,
-                  uint32_t instance_count,
-                  uint32_t start_instance)
+  CmdDrawVerticesSingle(Pipeline& pipeline,
+                        const VertexBuffer& vertex_buffer,
+                        uint32_t vertex_count,
+                        uint32_t first_vertex,
+                        uint32_t instance_count,
+                        uint32_t start_instance)
       : pipeline{pipeline}
-      , buffer{buffer}
+      , vertex_buffer{vertex_buffer}
+      , vertex_count{vertex_count}
+      , first_vertex{first_vertex}
+      , instance_count{instance_count}
+      , start_instance{start_instance} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdDrawVerticesMulti final : public Command<CmdDrawVerticesMulti> {
+  Pipeline& pipeline;
+  const VertexBufferRefs& vertex_buffer_refs;
+  uint32_t vertex_count;
+  uint32_t first_vertex;
+  uint32_t instance_count;
+  uint32_t start_instance;
+  CmdDrawVerticesMulti(Pipeline& pipeline,
+                       const VertexBufferRefs& vertex_buffer_refs,
+                       uint32_t vertex_count,
+                       uint32_t first_vertex,
+                       uint32_t instance_count,
+                       uint32_t start_instance)
+      : pipeline{pipeline}
+      , vertex_buffer_refs{vertex_buffer_refs}
       , vertex_count{vertex_count}
       , first_vertex{first_vertex}
       , instance_count{instance_count}
@@ -103,7 +124,7 @@ struct CmdDrawIndirectIndexed final : public Command<CmdDrawIndirectIndexed> {
   void executeImpl(CommandExecutor& executor);
 };
 
-struct CmdDrawIndexed final : public Command<CmdDrawIndexed> {
+struct CmdDrawIndexedSingle final : public Command<CmdDrawIndexedSingle> {
   Pipeline& pipeline;
   const VertexBuffer& vertex_buffer;
   const IndexBuffer& index_buffer;
@@ -111,15 +132,40 @@ struct CmdDrawIndexed final : public Command<CmdDrawIndexed> {
   uint32_t start_index;
   uint32_t instance_count;
   uint32_t start_instance;
-  CmdDrawIndexed(Pipeline& pipeline,
-                 const VertexBuffer& vertex_buffer,
-                 const IndexBuffer& index_buffer,
-                 uint32_t index_count,
-                 uint32_t start_index,
-                 uint32_t instance_count,
-                 uint32_t start_instance)
+  CmdDrawIndexedSingle(Pipeline& pipeline,
+                       const VertexBuffer& vertex_buffer,
+                       const IndexBuffer& index_buffer,
+                       uint32_t index_count,
+                       uint32_t start_index,
+                       uint32_t instance_count,
+                       uint32_t start_instance)
       : pipeline{pipeline}
       , vertex_buffer{vertex_buffer}
+      , index_buffer{index_buffer}
+      , index_count{index_count}
+      , start_index{start_index}
+      , instance_count{instance_count}
+      , start_instance{start_instance} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdDrawIndexedMulti final : public Command<CmdDrawIndexedMulti> {
+  Pipeline& pipeline;
+  const VertexBufferRefs& vertex_buffer_refs;
+  const IndexBuffer& index_buffer;
+  uint32_t index_count;
+  uint32_t start_index;
+  uint32_t instance_count;
+  uint32_t start_instance;
+  CmdDrawIndexedMulti(Pipeline& pipeline,
+                      const VertexBufferRefs& vertex_buffer_refs,
+                      const IndexBuffer& index_buffer,
+                      uint32_t index_count,
+                      uint32_t start_index,
+                      uint32_t instance_count,
+                      uint32_t start_instance)
+      : pipeline{pipeline}
+      , vertex_buffer_refs{vertex_buffer_refs}
       , index_buffer{index_buffer}
       , index_count{index_count}
       , start_index{start_index}

@@ -120,15 +120,36 @@ CommandList& CommandList::drawFullscreen(Pipeline& pipeline) {
 }
 
 CommandList& CommandList::drawVertices(Pipeline& pipeline,
-                                       const VertexBuffer& buffer,
+                                       const VertexBuffer& vertex_buffer,
                                        uint32_t vertex_count,
                                        uint32_t first_vertex,
                                        uint32_t instance_count,
                                        uint32_t start_instance) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawVertices command must be recording inside a render pass";
-  addCommand<CmdDrawVertices>(
-      pipeline, buffer, vertex_count, first_vertex, instance_count, start_instance);
+  addCommand<CmdDrawVerticesSingle>(pipeline,
+                                    vertex_buffer,
+                                    vertex_count,
+                                    first_vertex,
+                                    instance_count,
+                                    start_instance);
+  return *this;
+}
+
+CommandList& CommandList::drawVertices(Pipeline& pipeline,
+                                       const VertexBufferRefs& vertex_buffer_refs,
+                                       uint32_t vertex_count,
+                                       uint32_t first_vertex,
+                                       uint32_t instance_count,
+                                       uint32_t start_instance) {
+  CHECK_EQ(is_inside_renderpass_, true)
+      << "drawVertices command must be recording inside a render pass";
+  addCommand<CmdDrawVerticesMulti>(pipeline,
+                                   vertex_buffer_refs,
+                                   vertex_count,
+                                   first_vertex,
+                                   instance_count,
+                                   start_instance);
   return *this;
 }
 
@@ -167,13 +188,32 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
                                       uint32_t start_instance) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawIndexed command must be recording inside a render pass";
-  addCommand<CmdDrawIndexed>(pipeline,
-                             vertex_buffer,
-                             index_buffer,
-                             index_count,
-                             start_index,
-                             instance_count,
-                             start_instance);
+  addCommand<CmdDrawIndexedSingle>(pipeline,
+                                   vertex_buffer,
+                                   index_buffer,
+                                   index_count,
+                                   start_index,
+                                   instance_count,
+                                   start_instance);
+  return *this;
+}
+
+CommandList& CommandList::drawIndexed(Pipeline& pipeline,
+                                      const VertexBufferRefs& vertex_buffer_refs,
+                                      const IndexBuffer& index_buffer,
+                                      uint32_t index_count,
+                                      uint32_t start_index,
+                                      uint32_t instance_count,
+                                      uint32_t start_instance) {
+  CHECK_EQ(is_inside_renderpass_, true)
+      << "drawIndexed command must be recording inside a render pass";
+  addCommand<CmdDrawIndexedMulti>(pipeline,
+                                  vertex_buffer_refs,
+                                  index_buffer,
+                                  index_count,
+                                  start_index,
+                                  instance_count,
+                                  start_instance);
   return *this;
 }
 

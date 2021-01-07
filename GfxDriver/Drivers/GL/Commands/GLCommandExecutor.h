@@ -37,7 +37,14 @@ class GLCommandExecutor : public CommandExecutor {
   void drawFullScreenQuad(Pipeline& pipeline) final;
 
   void drawVertices(Pipeline& pipeline,
-                    const VertexBuffer& buffer,
+                    const VertexBuffer& vertex_buffer,
+                    uint32_t vertex_count,
+                    uint32_t first_vertex,
+                    uint32_t instance_count,
+                    uint32_t start_instance) final;
+
+  void drawVertices(Pipeline& pipeline,
+                    const VertexBufferRefs& vertex_buffer_refs,
                     uint32_t vertex_count,
                     uint32_t first_vertex,
                     uint32_t instance_count,
@@ -58,6 +65,14 @@ class GLCommandExecutor : public CommandExecutor {
 
   void drawIndexed(Pipeline& pipeline,
                    const VertexBuffer& vertex_buffer,
+                   const IndexBuffer& index_buffer,
+                   uint32_t index_count,
+                   uint32_t first_index,
+                   uint32_t instance_count,
+                   uint32_t first_instance) final;
+
+  void drawIndexed(Pipeline& pipeline,
+                   const VertexBufferRefs& vertex_buffer_refs,
                    const IndexBuffer& index_buffer,
                    uint32_t index_count,
                    uint32_t first_index,

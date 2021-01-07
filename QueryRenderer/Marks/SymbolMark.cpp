@@ -877,11 +877,19 @@ void SymbolMark::buildPipelineDescriptors() {
 
   pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
   pipeline_descriptor_->setEnableDepthTest(true);
+  pipeline_descriptor_->clearPushConstantRanges();
+  pipeline_descriptor_->insertPushConstantRange(
+      ShaderStage::kVertex, 0, sizeof(uint32_t));
 }
 
 void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
   per_gpu_data.destroyPipelines();
   per_gpu_data.pipelines.resize(4);
+
+  auto const is_static_shape = isEnumExplicitlyDefined(shape_, per_gpu_data.getGpuId());
+
+  auto const& render_pass = per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+      CommonRenderPassType::kAllAttachments);
 
   //
   // fill pipelines
@@ -896,8 +904,9 @@ void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
         pipeline_descriptor_.get(),
         per_gpu_data.fill_materials[0].get(),
         per_gpu_data.fill_primitive_assemblies[0].get());
+    per_gpu_data.pipelines[kFill0]->create(render_pass);
 
-    if (!isEnumExplicitlyDefined(shape_, per_gpu_data.getGpuId())) {
+    if (!is_static_shape) {
       CHECK(per_gpu_data.fill_materials.size() == 2 &&
             per_gpu_data.fill_primitive_assemblies.size() == 2);
 
@@ -907,6 +916,7 @@ void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
           pipeline_descriptor_.get(),
           per_gpu_data.fill_materials[1].get(),
           per_gpu_data.fill_primitive_assemblies[1].get());
+      per_gpu_data.pipelines[kFill1]->create(render_pass);
     }
   }
 
@@ -923,8 +933,9 @@ void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
         pipeline_descriptor_.get(),
         per_gpu_data.stroke_materials[0].get(),
         per_gpu_data.stroke_primitive_assemblies[0].get());
+    per_gpu_data.pipelines[kStroke0]->create(render_pass);
 
-    if (!isEnumExplicitlyDefined(shape_, per_gpu_data.getGpuId())) {
+    if (!is_static_shape) {
       CHECK(per_gpu_data.stroke_materials.size() == 2 &&
             per_gpu_data.stroke_primitive_assemblies.size() == 2);
 
@@ -934,6 +945,7 @@ void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
           pipeline_descriptor_.get(),
           per_gpu_data.stroke_materials[1].get(),
           per_gpu_data.stroke_primitive_assemblies[1].get());
+      per_gpu_data.pipelines[kStroke1]->create(render_pass);
     }
   }
 }
@@ -980,6 +992,11 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
     }
     prop->addToPrimitiveAssemblyAttrInfo(gpu_id, instances_attr_info);
   }
+
+  // cache the references to the two VBOs that will be used
+  // this ensures they persist longer than the command execution
+  CHECK(instances_attr_info.vbo_and_layout.first) << "No instances VBO";
+  gpu_data.vertex_buffer_refs_cache = {*vbo, *instances_attr_info.vbo_and_layout.first};
 
   gpu_data.fill_primitive_assemblies.clear();
   gpu_data.fill_primitive_assemblies.resize(gpu_data.fill_materials.size());
@@ -1076,6 +1093,11 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
     }
     prop->addToPrimitiveAssemblyAttrInfo(gpu_id, instances_attr_info);
   }
+
+  // cache the references to the two VBOs that will be used
+  // this ensures they persist longer than the command execution
+  CHECK(instances_attr_info.vbo_and_layout.first) << "No instances VBO";
+  gpu_data.vertex_buffer_refs_cache = {*vbo, *instances_attr_info.vbo_and_layout.first};
 
   gpu_data.stroke_primitive_assemblies.clear();
   gpu_data.stroke_primitive_assemblies.resize(gpu_data.stroke_materials.size());
@@ -1220,7 +1242,9 @@ void SymbolMark::updateRenderPropertyGpuResources(const QueryRendererContext& ct
 
 void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
   // now draw symbols, starting with fill
-  auto gpu_id = gpu_data.getGpuId();
+  auto const gpu_id = gpu_data.getGpuId();
+  auto const is_static_shape = isEnumExplicitlyDefined(shape_, gpu_id);
+
   if (gpu_data.pipelines[kFill0]) {
     auto& mat0 = gpu_data.fill_materials[0];
     auto& pa0 = gpu_data.fill_primitive_assemblies[0];
@@ -1229,14 +1253,8 @@ void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
 
     auto num_instances = pa0->numInstances();
     mat0->setUniformAttribute("totalNumInstances",
-                              std::max(static_cast<int>(num_instances) - 1, 1));
-    if (isEnumExplicitlyDefined(shape_, gpu_id)) {
-      auto idx = shape_.getUniformValue();
-      mat0->setUniformAttribute("currShapeType", idx);
-    } else {
-      auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
-      mat0->setUniformAttribute("currShapeType", circle_idx);
-
+                              std::max(static_cast<int>(num_instances), 1));
+    if (!is_static_shape) {
       auto& mat1 = gpu_data.fill_materials[1];
       auto& pa1 = gpu_data.fill_primitive_assemblies[1];
 
@@ -1247,7 +1265,7 @@ void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
       setUniformAttributes(used_fill_props_const_, *mat1);
       num_instances = pa1->numInstances();
       mat1->setUniformAttribute("totalNumInstances",
-                                std::max(static_cast<int>(num_instances) - 1, 1));
+                                std::max(static_cast<int>(num_instances), 1));
     }
   }
 
@@ -1257,26 +1275,18 @@ void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
     setUniformAttributes(used_stroke_props_const_, *mat0);
     auto const num_instances = pa0->numInstances();
     mat0->setUniformAttribute("totalNumInstances",
-                              std::max(static_cast<int>(num_instances) - 1, 1));
+                              std::max(static_cast<int>(num_instances), 1));
 
-    if (isEnumExplicitlyDefined(shape_, gpu_id)) {
-      auto idx = shape_.getUniformValue();
-      mat0->setUniformAttribute("currShapeType", idx);
-
-      if (idx != static_cast<int>(SymbolShapeType::kCircle)) {
-        mat0->setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
-      }
+    if (is_static_shape) {
+      mat0->setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
     } else {
-      auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
-      mat0->setUniformAttribute("currShapeType", circle_idx);
-
       auto& mat1 = gpu_data.stroke_materials[1];
       auto& pa1 = gpu_data.stroke_primitive_assemblies[1];
 
       setUniformAttributes(used_stroke_props_const_, *mat1);
       auto const num_instances = pa1->numInstances();
       mat1->setUniformAttribute("totalNumInstances",
-                                std::max(static_cast<int>(num_instances) - 1, 1));
+                                std::max(static_cast<int>(num_instances), 1));
 
       mat1->setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
     }
@@ -1286,7 +1296,10 @@ void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
 bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                       const PerGpuData& mark_gpu_data,
                       gfx::Framebuffer& framebuffer) {
-  RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
+  auto const gpu_id = device_ctx.getGpuId();
+  auto const is_static_shape = isEnumExplicitlyDefined(shape_, gpu_id);
+
+  RENDER_LOG_SCOPE_P(gpu_id);
 
   static constexpr std::string_view kCurrShapeTypeName{"currShapeType"};
 
@@ -1298,10 +1311,22 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
   auto& render_pass =
       root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments);
 
-  auto const* instanced_ibo =
-      static_cast<gfx::IndexBuffer*>(mark_gpu_data.instanced_geom_ibo.get());
-  auto const* instanced_vbo =
-      static_cast<gfx::VertexBuffer*>(mark_gpu_data.instanced_geom_vbo.get());
+  auto const& instanced_ibo =
+      static_cast<gfx::IndexBuffer&>(*mark_gpu_data.instanced_geom_ibo.get());
+
+  // update all the descriptor sets we're going to use
+  if (mark_gpu_data.pipelines[kFill0]) {
+    mark_gpu_data.fill_materials[0]->updateDescriptorSets();
+    if (!is_static_shape) {
+      mark_gpu_data.fill_materials[1]->updateDescriptorSets();
+    }
+  }
+  if (mark_gpu_data.pipelines[kStroke0]) {
+    mark_gpu_data.stroke_materials[0]->updateDescriptorSets();
+    if (!is_static_shape) {
+      mark_gpu_data.stroke_materials[1]->updateDescriptorSets();
+    }
+  }
 
   // now draw symbols, starting with fill
   if (mark_gpu_data.pipelines[kFill0]) {
@@ -1310,38 +1335,43 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
 
     cmd_list.beginRenderPass(render_pass, framebuffer);
 
-    if (isEnumExplicitlyDefined(shape_, device_ctx.getGpuId())) {
+    if (is_static_shape) {
       // draw any explicit shape
       auto idx = shape_.getUniformValue();
+      cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kFill0],
+                                     kCurrShapeTypeName,
+                                     ShaderStage::kVertex,
+                                     idx);
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kFill0],
-                           *instanced_vbo,
-                           *instanced_ibo,
+                           mark_gpu_data.vertex_buffer_refs_cache,
+                           instanced_ibo,
                            geom_fill_data[idx].count,
                            geom_fill_data[idx].firstIndex,
                            num_instances);
     } else {
       // draw any circles
       auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
+      cmd_list.setPushConstantUInt32(
+          *mark_gpu_data.pipelines[kFill0], kCurrShapeTypeName, ShaderStage::kVertex, 0);
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kFill0],
-                           *instanced_vbo,
-                           *instanced_ibo,
+                           mark_gpu_data.vertex_buffer_refs_cache,
+                           instanced_ibo,
                            geom_fill_data[circle_idx].count,
                            geom_fill_data[circle_idx].firstIndex,
                            num_instances);
 
       // draw any other shapes
-      auto& mat1 = *mark_gpu_data.fill_materials[1];
       auto num_instances = mark_gpu_data.fill_primitive_assemblies[1]->numInstances();
       auto& pipeline = *mark_gpu_data.pipelines[kFill1];
       for (int i = 0; i < static_cast<int>(SymbolShapeType::kCOUNT); ++i) {
         if (i == circle_idx) {
           continue;
         }
-        // TODO(scb) use push constant [BE-5366]
-        cmd_list.setIntUniformAttribute(mat1, kCurrShapeTypeName, i);
+        cmd_list.setPushConstantUInt32(
+            pipeline, kCurrShapeTypeName, ShaderStage::kVertex, i);
         cmd_list.drawIndexed(pipeline,
-                             *instanced_vbo,
-                             *instanced_ibo,
+                             mark_gpu_data.vertex_buffer_refs_cache,
+                             instanced_ibo,
                              geom_fill_data[i].count,
                              geom_fill_data[i].firstIndex,
                              num_instances);
@@ -1357,23 +1387,28 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
 
     cmd_list.beginRenderPass(render_pass, framebuffer);
 
-    if (isEnumExplicitlyDefined(shape_, device_ctx.getGpuId())) {
+    if (is_static_shape) {
       auto idx = shape_.getUniformValue();
       if (idx == static_cast<int>(SymbolShapeType::kCircle)) {
         // draw circles
+        cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke0],
+                                       kCurrShapeTypeName,
+                                       ShaderStage::kVertex,
+                                       0);
         cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
-                             *instanced_vbo,
-                             *instanced_ibo,
+                             mark_gpu_data.vertex_buffer_refs_cache,
+                             instanced_ibo,
                              geom_fill_data[idx].count,
                              geom_fill_data[idx].firstIndex,
                              num_instances);
       } else {
         // draw non-circles
-        // TODO(scb) use push constant [BE-5366]
-        cmd_list.setIntUniformAttribute(
-            *mark_gpu_data.stroke_materials[0], kCurrShapeTypeName, idx);
+        cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke0],
+                                       kCurrShapeTypeName,
+                                       ShaderStage::kVertex,
+                                       idx);
         cmd_list.drawVertices(*mark_gpu_data.pipelines[kStroke0],
-                              *instanced_vbo,
+                              mark_gpu_data.vertex_buffer_refs_cache,
                               geom_stroke_data[idx].count,
                               geom_stroke_data[idx].firstIndex,
                               num_instances);
@@ -1389,10 +1424,14 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       // a structured API
 
       // draw any circles
-      auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
+      auto const circle_idx = static_cast<uint32_t>(SymbolShapeType::kCircle);
+      cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke0],
+                                     kCurrShapeTypeName,
+                                     ShaderStage::kVertex,
+                                     0);
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
-                           *instanced_vbo,
-                           *instanced_ibo,
+                           mark_gpu_data.vertex_buffer_refs_cache,
+                           instanced_ibo,
                            geom_fill_data[circle_idx].count,
                            geom_fill_data[circle_idx].firstIndex,
                            num_instances);
@@ -1400,15 +1439,16 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       // draw any non-circles
       auto const num_instances =
           mark_gpu_data.stroke_primitive_assemblies[1]->numInstances();
-      for (int i = 0; i < static_cast<int>(SymbolShapeType::kCOUNT); ++i) {
+      for (uint32_t i = 0; i < static_cast<uint32_t>(SymbolShapeType::kCOUNT); ++i) {
         if (i == circle_idx) {
           continue;
         }
-        // TODO(scb) use push constant [BE-5366]
-        cmd_list.setIntUniformAttribute(
-            *mark_gpu_data.stroke_materials[1], kCurrShapeTypeName, i);
+        cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke1],
+                                       kCurrShapeTypeName,
+                                       ShaderStage::kVertex,
+                                       i);
         cmd_list.drawVertices(*mark_gpu_data.pipelines[kStroke1],
-                              *instanced_vbo,
+                              mark_gpu_data.vertex_buffer_refs_cache,
                               geom_stroke_data[i].count,
                               geom_stroke_data[i].firstIndex,
                               num_instances);

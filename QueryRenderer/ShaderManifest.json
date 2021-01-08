@@ -64,6 +64,27 @@
       "class": "fragment"
     },
     {
+      "filename": "lineTemplate_new.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "lineTemplate_new.geom",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "geometry"
+    },
+    {
+      "filename": "lineTemplate_new.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "pointTemplate.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",

@@ -11,6 +11,8 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
 
+#define USE_NEW_LINE_SHADERS 0
+
 namespace QueryRenderer {
 
 using ::gfx::ShaderStage;
@@ -306,10 +308,15 @@ void LineMark::updateShader() {
   bool do_stroke = doStroke();
   auto& shader_mgr = ctx_.getShaderManager();
   if (do_stroke) {
+#if USE_NEW_LINE_SHADERS
+    auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate_new.vert"},
+                                                    {"Marks/lineTemplate_new.frag"},
+                                                    {"Marks/lineTemplate_new.geom"}});
+#else
     auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
                                                     {"Marks/lineTemplate.frag"},
                                                     {"Marks/lineTemplate.geom"}});
-
+#endif
     buildShaders(builders, used_props_const_, getLineBlockName(), "lineData");
 
     // Line only has subroutines in the vertex and fragment shaders
@@ -343,6 +350,9 @@ void LineMark::buildPipelineDescriptors() {
   }
 
   pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptor_->clearPushConstantRanges();
+  pipeline_descriptor_->insertPushConstantRange(
+      ShaderStage::kVertex, 0, sizeof(uint32_t));
 }
 
 void LineMark::buildPipelines(PerGpuData& per_gpu_data) {
@@ -537,24 +547,41 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
   auto& cmd_list = root_gpu_data.getCommandList();
   auto const gpu_id = device_ctx.getGpuId();
 
-  cmd_list.beginRenderPass(
-      root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
-      framebuffer);
-
-  auto const* indibo = line_table->getIndirectDrawIndexBuffer(gpu_id);
   auto const* vbo = primitive_assembly->getVertexBuffer();
   CHECK(vbo);
-  if (indibo) {
-    auto* ibo = primitive_assembly->getIndexBuffer();
-    CHECK(ibo);
-    cmd_list.drawIndirectIndexed(
-        *mark_gpu_data.pipelines[0], *vbo, *ibo, *indibo, indibo->numItems());
-  } else {
-    auto indvbo = line_table->getIndirectDrawVertexBuffer(gpu_id);
-    cmd_list.drawIndirect(*mark_gpu_data.pipelines[0], *vbo, *indvbo, indvbo->numItems());
-  }
 
-  cmd_list.endRenderPass().flush();
+  auto const* indibo = line_table->getIndirectDrawIndexBuffer(gpu_id);
+  if (indibo) {
+    auto const* ibo = primitive_assembly->getIndexBuffer();
+    CHECK(ibo);
+    auto const num_items = indibo->numItems();
+    cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[0],
+                                   "totalNumItems",
+                                   ShaderStage::kVertex,
+                                   std::max(num_items, 1u));
+    cmd_list
+        .beginRenderPass(
+            root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
+            framebuffer)
+        .drawIndirectIndexed(*mark_gpu_data.pipelines[0], *vbo, *ibo, *indibo, num_items)
+        .endRenderPass()
+        .flush();
+  } else {
+    auto const* indvbo = line_table->getIndirectDrawVertexBuffer(gpu_id);
+    CHECK(indvbo);
+    auto const num_items = indvbo->numItems();
+    cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[0],
+                                   "totalNumItems",
+                                   ShaderStage::kVertex,
+                                   std::max(num_items, 1u));
+    cmd_list
+        .beginRenderPass(
+            root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
+            framebuffer)
+        .drawIndirect(*mark_gpu_data.pipelines[0], *vbo, *indvbo, num_items)
+        .endRenderPass()
+        .flush();
+  }
 
   return true;
 }

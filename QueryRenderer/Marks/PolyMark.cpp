@@ -467,6 +467,9 @@ void PolyMark::buildPipelineDescriptors() {
 
   pipeline_descriptors_[kOutline]->setEnableMultisample(!hasAccumulator());
   pipeline_descriptors_[kOutline]->setEnableDepthTest(true);
+  pipeline_descriptors_[kOutline]->clearPushConstantRanges();
+  pipeline_descriptors_[kOutline]->insertPushConstantRange(
+      ShaderStage::kVertex, 0, sizeof(uint32_t));
 }
 
 void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
@@ -898,10 +901,11 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     auto* indvbo_lines = poly_table->getIndirectDrawVertexBuffer_lines(gpu_id);
     CHECK(indvbo_lines);
 
-    // TODO(scb) use push constant [BE-5366]
     auto const num_items = indvbo_lines->numItems();
-    mark_gpu_data.stroke_materials[0]->setUniformAttribute<int>(
-        "totalNumItems", std::max(1, static_cast<int>(num_items)));
+    cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kOutline],
+                                   "totalNumItems",
+                                   ShaderStage::kVertex,
+                                   std::max(num_items, 1u));
 
     cmd_list
         .beginRenderPass(

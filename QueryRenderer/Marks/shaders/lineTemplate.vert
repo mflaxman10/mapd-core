@@ -99,9 +99,16 @@ struct Viewport
   int height;
 };
 
+#if IS_OPENGL_DRIVER == 1
+layout(std140) uniform LINE_VERT_PUSH_CONSTANTS {
+#else // IS_OPENGL_DRIVER
+layout(push_constant) uniform LINE_VERT_PUSH_CONSTANTS {
+#endif // IS_OPENGL_DRIVER
+  uint totalNumItems;
+} pushConstants;
+
 layout(std140) uniform LINE_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
-  uint totalNumItems;
 
 #if numid > 1
   int id_offsets[numid - 1];
@@ -249,7 +256,7 @@ void main() {
       vec4(NDCtoScreen(
                float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
                float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]),
-               clamp(float(iSSBOIndex + 1) / float(totalNumItems), 0.0, 1.0),
+               clamp(float(iSSBOIndex + 1) / float(pushConstants.totalNumItems), 0.0, 1.0),
                1.0);
 #else
   gl_Position =

@@ -32,7 +32,9 @@ Fence::Fence(VkDevice vk_device, VkFence vk_fence, uint32_t index)
     : vk_device_{vk_device}
     , vk_fence_{vk_fence}
     , status_{Status::kUnsignaled}
-    , index_{index} {}
+    , index_{index} {
+  CHECK(vk_fence_ != VK_NULL_HANDLE);
+}
 
 Fence::Status Fence::wait(uint64_t timeout_in_ms) {
   static constexpr uint64_t max_timeout = std::numeric_limits<uint64_t>::max() / 1000000;
@@ -43,6 +45,11 @@ Fence::Status Fence::wait(uint64_t timeout_in_ms) {
 }
 
 Fence::Status Fence::getStatus() {
+  return status_;
+}
+
+Fence::Status Fence::refreshStatus() {
+  status_ = vk_result_to_fence_status(vkGetFenceStatus(vk_device_, vk_fence_));
   return status_;
 }
 

@@ -58,6 +58,10 @@ MemoryArena::~MemoryArena() {
   available_blocks_.clear();
 }
 
+uint64_t MemoryArena::size() const {
+  return getNumBlocks() * block_size_;
+}
+
 void* MemoryArena::alloc(uint32_t size, uint32_t alignment) {
   // current_block_ must always be a valid pointer
   CHECK(current_block_);
@@ -97,7 +101,7 @@ void MemoryArena::clear() {
 }
 
 uint32_t MemoryArena::getNumBlocks() const {
-  return static_cast<uint32_t>(used_blocks_.size() + available_blocks_.size());
+  return static_cast<uint32_t>(1 + used_blocks_.size() + available_blocks_.size());
 }
 
 uint32_t MemoryArena::getMaxPositionInTailBlock() const {

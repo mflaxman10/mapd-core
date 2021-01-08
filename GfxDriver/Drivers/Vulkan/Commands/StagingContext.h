@@ -73,6 +73,7 @@ class StagingContext : boost::noncopyable {
                              SubmitQueue submit_queue,
                              const uint64_t timeout_in_ms = 0ULL);
   void waitForCommandSequence(VulkanCommandBuffer* cmd_buffer,
+                              SubmitQueue submit_queue,
                               const uint64_t timeout_in_ms);
 
   // Caller must perform range checking to ensure source and dest can accomodate size

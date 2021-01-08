@@ -2,10 +2,10 @@
 
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
-
 namespace gfx {
 
 /**
@@ -32,8 +32,16 @@ class CommandExecutor : boost::noncopyable {
 
   // Command sequence
   virtual void beginCommandSequence() = 0;
-  virtual void submitCommandSequence(bool wait_until_complete) = 0;
-  virtual void waitForCompletion() = 0;
+  virtual void submitCommandSequence(CommandList::SubmitType submit_type) = 0;
+
+  // Wait for all pending commands
+  // OpenGL ignores this unless is_profiling_run == true, which will
+  // cause a glFinish to be issued
+  // Vulkan always waits on all pending fences
+  virtual void waitForCompletion(bool is_profiling_run) = 0;
+
+  // Command pool
+  virtual void resetCommandPool() = 0;
 
   // Commands
   virtual void beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer) = 0;

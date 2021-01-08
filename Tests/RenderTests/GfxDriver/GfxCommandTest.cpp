@@ -256,8 +256,10 @@ class ExecutorMock : public CommandExecutor {
 
   // Command sequence
   void beginCommandSequence() override {}
-  void submitCommandSequence(bool wait_until_complete) override {}
-  void waitForCompletion() override {}
+  void submitCommandSequence(CommandList::SubmitType submit_type) override {}
+  void waitForCompletion(bool is_profiling_run) override {}
+
+  void resetCommandPool() override {}
 
   void beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer) override {
     maybe_throw();

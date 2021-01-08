@@ -176,6 +176,12 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
       active_accum_render_state->postRender(gpu_id);
     }
   }
+  for (auto gpu_id : used_gpus) {
+    global_context_.getGpuData(gpu_id)
+        .getDeviceContext()
+        .getCommandExecutor()
+        .resetCommandPool();
+  }
 }
 
 // private method called by renderToPng()

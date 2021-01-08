@@ -43,6 +43,10 @@ struct Command : public BaseCommand {
  * */
 class CommandList : boost::noncopyable {
  public:
+  enum class SubmitType { kImmediateReturn, kWaitComplete };
+  // target limit for max command list size. This is not a hard limit
+  static constexpr int32_t kMaxCommandsPerSubmit = 500;
+
   explicit CommandList(CommandExecutor& executor);
   CommandList() = delete;
   ~CommandList() = default;
@@ -51,9 +55,16 @@ class CommandList : boost::noncopyable {
   bool hasCommands() const { return command_count_ > 0; }
   BaseCommand* getRootCommand() const { return root_; }
 
+  // Stats
+  int32_t getMaxCount();
+  uint64_t getMemoryArenaSize() const;
+
   // Iterate command list, executing and destructing the commands.
   // The list is cleared upon completion.
-  void flush();
+  // SubmitType::kImmediateReturn will not wait for command completion
+  // SubmitType::kWaitComplete will wait on completion of submission and
+  // any other pending command buffers
+  void flush(SubmitType type = SubmitType::kWaitComplete);
 
   // Clear all commands in the list. Does NOT destruct the commands
   void clear();
@@ -171,6 +182,7 @@ class CommandList : boost::noncopyable {
   CommandExecutor& executor_;
   MemoryArena arena_;
   int32_t command_count_;
+  int32_t max_command_count_;
   BaseCommand* root_;        // list head pointer
   BaseCommand** next_link_;  // pointer to the tail command's next pointer
 
@@ -182,7 +194,7 @@ class CommandList : boost::noncopyable {
 
   // Traverse the command list and execute and destruct them
   // Does not call clear on the memory arena
-  void execute();
+  void execute(SubmitType submit_type);
 
   // Allocate a new command of type COMMAND_TYPE with constructor arguments ARGS
   // Command is allocated from the memory arena and constructed with placement new

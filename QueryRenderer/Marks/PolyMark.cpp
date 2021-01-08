@@ -16,7 +16,6 @@
 #include "QueryRenderer/Utils/ProfUtils.h"
 #include "Shared/scope.h"
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "Shared/measure.h"
 
 namespace QueryRenderer {
@@ -456,8 +455,11 @@ void PolyMark::buildPipelineDescriptors() {
       gfx::StencilOp::kZero, gfx::StencilOp::kZero, gfx::StencilOp::kZero);
   pipeline_descriptors_[kCover]->setColorMask(true);
   pipeline_descriptors_[kCover]->clearPushConstantRanges();
-  pipeline_descriptors_[kCover]->insertPushConstantRange(
-      ShaderStage::kVertex, 0, sizeof(uint32_t));
+  if (prop_buf_loc_state_.ssbo_props.size()) {
+    // Add push constant for ssbo index
+    pipeline_descriptors_[kCover]->insertPushConstantRange(
+        ShaderStage::kVertex, 0, sizeof(uint32_t));
+  }
 
   //
   // outline
@@ -749,11 +751,9 @@ CommonRenderPassTypeBits PolyMark::getRequiredCommonRenderPassTypes() const {
 
 // Enable draw loop timing
 // - Enable timer code and printing of results to stdout
-// - Disable stencil pass
-// - Only flush CommandList once. This will be the normal mode once we ensure it's
-//   robust with lots of render groups
-// - in OpenGL, call glFinish before start and after draw, which should just time
-//   the draw work
+// - Disable stroke pass
+// - Call waitForCompletion before and after the draw loop which will wait on all
+//   pending commands in Vulkan and OpenGL (via glFinish)
 #define PROFILE_DRAW_LOOP 0
 
 bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
@@ -779,11 +779,12 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
   auto& cmd_list = root_gpu_data.getCommandList();
 
 #if PROFILE_DRAW_LOOP == 1
-  if (device_ctx.getDriverType() == gfx::DriverType::kOpenGL) {
-    gfx::GL::OpenGLContext::getGLFromDevice(device_ctx)->finish();
-  }
+  device_ctx.getCommandExecutor().waitForCompletion(true);
 
   auto clock_begin = timer_start();
+  int total_bounds = 0;
+  int total_poly_fans = 0;
+  int total_ds_passes = 0;
 #endif  // PROFILE_DRAW_LOOP
 
   if (!mark_gpu_data.fill_materials.empty()) {
@@ -814,8 +815,11 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
       //
       // stencil-then-cover each render group in turn
       //
-
+#if PROFILE_DRAW_LOOP
+      total_ds_passes += rows_and_polys_per_render_group.size();
+#endif  // PROFILE_DRAW_LOOP
       int poly_fan_start = 0, bounds_start = 0;
+      const bool use_ssbo = prop_buf_loc_state_.ssbo_props.size() > 0u;
       for (auto const& rp : rows_and_polys_per_render_group) {
         // how many polys and bounds in this group
         int num_bounds = rp.second.first;
@@ -823,13 +827,10 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
         CHECK_GE(num_bounds, 1);
         CHECK_GE(num_poly_fans, 1);
 
-        // set SSBO index base
-        if (prop_buf_loc_state_.ssbo_props.size()) {
-          cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kCover],
-                                         "uSSBOIndexBase",
-                                         ShaderStage::kVertex,
-                                         static_cast<int32_t>(bounds_start));
-        }
+#if PROFILE_DRAW_LOOP
+        total_bounds += num_bounds;
+        total_poly_fans += num_poly_fans;
+#endif  // PROFILE_DRAW_LOOP
 
         cmd_list.beginRenderPass(ds_render_pass, ds_framebuffer)
             .drawIndirect(*mark_gpu_data.pipelines[kStencil],
@@ -837,16 +838,25 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                           *indvbo_polys,
                           num_poly_fans,
                           poly_fan_start)
-            .nextSubpass()
+            .nextSubpass();
+        if (use_ssbo) {
+          // set SSBO index base
+          cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kCover],
+                                         "uSSBOIndexBase",
+                                         ShaderStage::kVertex,
+                                         static_cast<int32_t>(bounds_start));
+        }
+        cmd_list
             .drawIndirect(*mark_gpu_data.pipelines[kCover],
                           *vbo,
                           *indvbo_bounds,
                           num_bounds,
                           bounds_start)
             .endRenderPass();
-#if PROFILE_DRAW_LOOP == 0
-        cmd_list.flush();
-#endif
+
+        if (cmd_list.getCount() > gfx::CommandList::kMaxCommandsPerSubmit) {
+          cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
+        }
 
         poly_fan_start += num_poly_fans;
         bounds_start += num_bounds;
@@ -867,15 +877,14 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                         *indvbo_bounds,
                         indvbo_bounds->numItems())
           .endRenderPass();
-#if PROFILE_DRAW_LOOP == 0
-      cmd_list.flush();
-#endif
     }
   }
 
-#if PROFILE_DRAW_LOOP == 1
+  // Ensure all commands have been submitted
   cmd_list.flush();
-#endif
+
+  // Vulkan always waits, but OpenGL only calls glFinish when profiling
+  device_ctx.getCommandExecutor().waitForCompletion(PROFILE_DRAW_LOOP);
 
   // now draw outlines
 #if PROFILE_DRAW_LOOP == 0
@@ -902,16 +911,16 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
         .endRenderPass()
         .flush();
   }
-#endif  // !PROFILE_DRAW_LOOP
+#endif  // PROFILE_DRAW_LOOP
 
 #if PROFILE_DRAW_LOOP == 1
-  if (device_ctx.getDriverType() == gfx::DriverType::kOpenGL) {
-    gfx::GL::OpenGLContext::getGLFromDevice(device_ctx)->finish();
-  }
-  auto const time_ms =
+  auto const wall_time =
       timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
           clock_begin);
-  std::cout << "Poly time: " << time_ms << std::endl;
+  std::cout << "  Wall time: " << wall_time << "  Total passes: " << total_ds_passes
+            << "  Bounds: " << total_bounds << "  Fans: " << total_poly_fans
+            << "  Max Commands: " << cmd_list.getMaxCount()
+            << "  Arena bytes: " << cmd_list.getMemoryArenaSize() << std::endl;
 #endif  // PROFILE_DRAW_LOOP
 
   return true;

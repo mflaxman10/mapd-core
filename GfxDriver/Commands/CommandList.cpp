@@ -19,6 +19,7 @@ namespace gfx {
 CommandList::CommandList(CommandExecutor& executor)
     : executor_{executor}
     , command_count_{0}
+    , max_command_count_{0}
     , root_{nullptr}
     , next_link_{nullptr}
     , is_inside_renderpass_{false} {}
@@ -37,6 +38,7 @@ BaseCommand* CommandList::alloc(uint32_t size, size_t alignment) {
 }
 
 void CommandList::clear() {
+  max_command_count_ = std::max(max_command_count_, command_count_);
   command_count_ = 0;
   root_ = nullptr;
   next_link_ = nullptr;
@@ -44,15 +46,25 @@ void CommandList::clear() {
   arena_.clear();
 }
 
-void CommandList::flush() {
+uint64_t CommandList::getMemoryArenaSize() const {
+  return arena_.size();
+}
+
+int32_t CommandList::getMaxCount() {
+  // ensure current count is included
+  max_command_count_ = std::max(max_command_count_, command_count_);
+  return max_command_count_;
+}
+
+void CommandList::flush(SubmitType submit_type) {
   RENDER_LOG_SCOPE();
   CHECK_NE(is_inside_renderpass_, true) << "beginRenderPass must be followed by "
                                            "endRenderPass before flushing command buffer";
-  execute();
+  execute(submit_type);
   clear();
 }
 
-void CommandList::execute() {
+void CommandList::execute(SubmitType submit_type) {
   CommandListIterator itr(*this);
   executor_.beginCommandSequence();
   DeviceContext::ContextGuard ctx_guard(&executor_.getDeviceContext(), true);
@@ -61,7 +73,7 @@ void CommandList::execute() {
       auto* command = itr.getNextCommand();
       command->execute(executor_);
     }
-    executor_.submitCommandSequence(true);
+    executor_.submitCommandSequence(submit_type);
   } catch (OutOfGpuMemoryError& e) {
     auto current_exception = std::current_exception();
     clear();

@@ -331,7 +331,7 @@ void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture2d& textur
                          &copy_region);
 
   // submit but do not wait
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
 
   // store the command buffer handle in the PBO
   auto& vk_pbo = static_cast<VulkanPixelBuffer2d&>(pbo);
@@ -344,7 +344,7 @@ void StagingContext::copyTextureToPixelBufferFinish(PixelBuffer2d& pbo) {
   auto* cmd_buffer = vk_pbo.releaseCommandBuffer();
   if (cmd_buffer) {
     // ensure the command sequence has completed
-    waitForCommandSequence(cmd_buffer, kCommandSequenceTimeout);
+    waitForCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
   }
 }
 
@@ -359,7 +359,7 @@ Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
                                                   {BufferType::kUnspecified,
                                                    size,
                                                    BufferUsageBits::kTransferSrcBit,
-                                                   BufferAccessType::kHostVisibleCached,
+                                                   BufferAccessType::kHostVisible,
                                                    BufferAccessFreq::kDynamic});
   return staging_buffer_.get();
 }
@@ -494,32 +494,36 @@ VulkanCommandBuffer* StagingContext::beginCommandRecording(
   gfx::VulkanCommandBuffer* cmd_buffer = nullptr;
   switch (submit_queue) {
     case SubmitQueue::kGraphics:
-      cmd_buffer = graphics_command_pool_->acquireCommandBuffer(*graphics_queue_);
+      cmd_buffer = graphics_command_pool_->acquireBuffer(*graphics_queue_);
       break;
     case SubmitQueue::kTransfer:
-      cmd_buffer = transfer_command_pool_->acquireCommandBuffer(*transfer_queue_);
+      cmd_buffer = transfer_command_pool_->acquireBuffer(*transfer_queue_);
       break;
   }
-  cmd_buffer->beginRecording();
   return cmd_buffer;
 }
 
 void StagingContext::submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
                                            const SubmitQueue submit_queue,
                                            const uint64_t timeout_in_ms) {
-  cmd_buffer->endRecordingAndSubmit();
+  VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
+                                       ? *graphics_command_pool_
+                                       : *transfer_command_pool_;
+  pool_to_use.submitBuffer(cmd_buffer);
   if (timeout_in_ms) {
-    waitForCommandSequence(cmd_buffer, timeout_in_ms);
+    bool result = pool_to_use.waitForPendingBuffers(timeout_in_ms);
+    RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
   }
 }
 
 void StagingContext::waitForCommandSequence(VulkanCommandBuffer* cmd_buffer,
+                                            SubmitQueue submit_queue,
                                             const uint64_t timeout_in_ms) {
-  if (!cmd_buffer->waitForCompletion(timeout_in_ms)) {
-    // TODO(scb): is this sufficient? Need a test that hangs (loop in shader?)
-    cmd_buffer->getOwningPool().releaseCommandBuffer(cmd_buffer);
-    THROW_RUNTIME_EX("Staging context command buffer timeout");
-  }
+  VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
+                                       ? *graphics_command_pool_
+                                       : *transfer_command_pool_;
+  bool result = pool_to_use.waitForPendingBuffers(timeout_in_ms);
+  RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
 }
 
 void StagingContext::copyBuffer(VkBuffer src_buffer,

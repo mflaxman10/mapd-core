@@ -22,6 +22,7 @@ class Fence {
 
   Status wait(uint64_t timeout_in_ms);
   Status getStatus();
+  Status refreshStatus();
   void reset();
 
  private:

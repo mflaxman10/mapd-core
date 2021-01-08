@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 
+#include <numeric>
+
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 namespace gfx {
@@ -9,18 +11,15 @@ namespace gfx {
 //
 VulkanCommandBuffer::VulkanCommandBuffer(VulkanDeviceContext& device_ctx,
                                          VulkanCommandPool& owning_pool,
-                                         VulkanQueue* submit_queue,
                                          VkCommandBuffer handle,
                                          uint32_t index)
     : device_ctx_{device_ctx}
     , owning_pool_{owning_pool}
-    , submit_queue_{submit_queue}
+    , submit_queue_{nullptr}
     , vk_command_buffer_{handle}
     , index_{index}
     , state_{State::kInitial}
-    , fence_{device_ctx.getFenceManager().acquireFence()} {
-  CHECK(submit_queue);
-}
+    , fence_{device_ctx.getFenceManager().acquireFence()} {}
 
 VulkanCommandBuffer::~VulkanCommandBuffer() {
   if (state_ == State::kPending) {
@@ -69,12 +68,20 @@ void VulkanCommandBuffer::endRecordingAndSubmit() {
   state_ = State::kPending;
 }
 
-bool VulkanCommandBuffer::waitForCompletion(uint64_t timeout_in_ms) {
-  if (fence_->wait(timeout_in_ms) == Fence::Status::kSignaled) {
-    owning_pool_.releaseCommandBuffer(this);
-    return true;
-  } else {
-    return false;
+VulkanCommandBuffer::State VulkanCommandBuffer::refreshFenceState() {
+  if (state_ == State::kPending) {
+    if (fence_->refreshStatus() == Fence::Status::kSignaled) {
+      state_ = State::kInvalid;
+    }
+  }
+  return state_;
+}
+
+void VulkanCommandBuffer::waitForCompletion(uint64_t timeout_in_ms) {
+  if ((state_ == State::kPending) &&
+      (fence_->wait(timeout_in_ms) == Fence::Status::kSignaled)) {
+    // Commands completed, buffer is invalid until reset
+    state_ = State::kInvalid;
   }
 }
 
@@ -110,63 +117,128 @@ void VulkanCommandBuffer::endRenderPass() {
 // Command Pool
 //
 VulkanCommandPool::VulkanCommandPool(VulkanDeviceContext& device_context)
-    : device_ctx_{device_context}, vk_command_pool_{VK_NULL_HANDLE} {}
+    : device_ctx_{device_context}
+    , vk_command_pool_{VK_NULL_HANDLE}
+    , queue_family_index_{0} {}
 
-void VulkanCommandPool::createPool(uint32_t queue_family) {
+void VulkanCommandPool::createPool(uint32_t queue_family_index) {
   // TODO: finish support for multiple command pools
   VkCommandPoolCreateInfo pool_info = {};
   pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-  pool_info.queueFamilyIndex = queue_family;
+  pool_info.queueFamilyIndex = queue_family_index;
   pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
 
   VkResult result = vkCreateCommandPool(
       device_ctx_.getHandle(), &pool_info, nullptr, &vk_command_pool_);
   CHECK_VKRESULT(result, "creating CommandPool");
+  queue_family_index_ = queue_family_index;
 }
 
-VulkanCommandBuffer* VulkanCommandPool::acquireCommandBuffer(VulkanQueue& submit_queue) {
-  if (free_cmd_buffers_.size()) {
-    auto* cmd_buffer = command_buffers_[free_cmd_buffers_.back()].get();
-    free_cmd_buffers_.pop_back();
-    cmd_buffer->setSubmitQueue(&submit_queue);
-    return cmd_buffer;
+VulkanCommandBuffer* VulkanCommandPool::acquireBuffer(VulkanQueue& submit_queue) {
+  CHECK_EQ(submit_queue.getFamilyIndex(), queue_family_index_);
+  VulkanCommandBuffer* cmd_buffer = nullptr;
+  if (free_buffer_ids_.size()) {
+    cmd_buffer = command_buffers_[free_buffer_ids_.back()].get();
+    free_buffer_ids_.pop_back();
   } else {
-    return addCommandBuffer(submit_queue);
+    cmd_buffer = addBuffer();
   }
+  CHECK(cmd_buffer);
+  cmd_buffer->setSubmitQueue(&submit_queue);
+  cmd_buffer->beginRecording();
+  return cmd_buffer;
 }
 
-void VulkanCommandPool::releaseCommandBuffer(VulkanCommandBuffer* cmd_buffer) {
+void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer) {
   CHECK(cmd_buffer);
   CHECK_EQ(&cmd_buffer->getOwningPool(), this);
-  auto result = cmd_buffer->reset();
-  if (result != VK_SUCCESS) {
-    // TODO(scb): Clean up after this failure case. Destroy buffer? Pool?
-    CHECK_VKRESULT(result, "resetting command buffer");
-  } else {
-    free_cmd_buffers_.push_back(cmd_buffer->index_);
+  cmd_buffer->endRecordingAndSubmit();
+  pending_buffer_ids_.push_back(cmd_buffer->index_);
+}
+
+bool VulkanCommandPool::waitForPendingBuffers(uint64_t timeout_in_ms) {
+  if (pending_buffer_ids_.empty()) {
+    return true;
   }
+
+  // Gather fences for pending buffers
+  std::vector<VkFence> pending_fences;
+  pending_fences.reserve(pending_buffer_ids_.size());
+  for (auto const buffer_id : pending_buffer_ids_) {
+    pending_fences.push_back(command_buffers_[buffer_id]->fence_->getHandle());
+  }
+  // wait on all pending fences
+  auto result = vkWaitForFences(device_ctx_.getHandle(),
+                                pending_fences.size(),
+                                pending_fences.data(),
+                                VK_TRUE,
+                                timeout_in_ms * 1000000);
+
+  if (result == VK_SUCCESS) {
+    // Reset all the command buffers and add to free list
+    for (auto const buffer_id : pending_buffer_ids_) {
+      command_buffers_[buffer_id]->reset();
+    }
+    free_buffer_ids_.insert(
+        free_buffer_ids_.end(), pending_buffer_ids_.begin(), pending_buffer_ids_.end());
+    pending_buffer_ids_.clear();
+  } else {
+    // Not all fences completed, refresh the state of any pending buffers that did
+    // complete and let the caller handle the timeout
+    // TODO(scb): We probably don't want to throw or check here, but this is likely an
+    // error condition and needs to be revisited after basic DEVICE_LOST handling and test
+    // lands
+    refreshFencesAndBufferIds();
+  }
+  return (result == VK_SUCCESS);
+}
+
+void VulkanCommandPool::refreshFencesAndBufferIds() {
+  std::vector<uint32_t> new_free_ids;
+  std::vector<uint32_t> still_pending_ids;
+  // Iterate all pending buffers, refreshing fence status
+  // Reset any buffers that have completed and build id lists for
+  // still pending and newly free ids
+  for (auto const buffer_id : pending_buffer_ids_) {
+    auto& cmd_buffer = command_buffers_[buffer_id];
+    if (cmd_buffer->refreshFenceState() == VulkanCommandBuffer::State::kInvalid) {
+      command_buffers_[buffer_id]->reset();
+      new_free_ids.push_back(buffer_id);
+    } else {
+      still_pending_ids.push_back(buffer_id);
+    }
+  }
+
+  // Update pending and free id caches
+  pending_buffer_ids_.swap(still_pending_ids);
+  free_buffer_ids_.insert(
+      free_buffer_ids_.begin(), new_free_ids.begin(), new_free_ids.end());
 }
 
 void VulkanCommandPool::resetPool() {
-  command_buffers_.resize(0);
+  pending_buffer_ids_.clear();
+  std::iota(free_buffer_ids_.begin(), free_buffer_ids_.end(), 0);
+  for (auto& cmd_buffer : command_buffers_) {
+    cmd_buffer->reset();
+  }
   auto result = vkResetCommandPool(device_ctx_.getHandle(),
                                    vk_command_pool_,
                                    VK_COMMAND_POOL_RESET_RELEASE_RESOURCES_BIT);
-  if (result != VK_SUCCESS) {
-    // TODO
-    CHECK_VKRESULT(result, "resetting command pool");
+  if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+    throw OutOfGpuMemoryError("Out of device memory resetting vkCommandPool");
   }
+  CHECK_VKRESULT(result, "resetting command pool");
 }
 
 void VulkanCommandPool::destroyPool() {
-  command_buffers_.resize(0);
+  command_buffers_.clear();
   if (vk_command_pool_ != VK_NULL_HANDLE) {
     vkDestroyCommandPool(device_ctx_.getHandle(), vk_command_pool_, nullptr);
     vk_command_pool_ = VK_NULL_HANDLE;
   }
 }
 
-VulkanCommandBuffer* VulkanCommandPool::addCommandBuffer(VulkanQueue& submit_queue) {
+VulkanCommandBuffer* VulkanCommandPool::addBuffer() {
   VkCommandBufferAllocateInfo alloc_info = {};
   alloc_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
   alloc_info.commandPool = vk_command_pool_;
@@ -178,8 +250,9 @@ VulkanCommandBuffer* VulkanCommandPool::addCommandBuffer(VulkanQueue& submit_que
       vkAllocateCommandBuffers(device_ctx_.getHandle(), &alloc_info, &buffer_handle),
       "allocating command buffers");
   uint32_t index = command_buffers_.size();
-  command_buffers_.emplace_back(std::make_unique<VulkanCommandBuffer>(
-      device_ctx_, *this, &submit_queue, buffer_handle, index));
+  command_buffers_.emplace_back(
+      std::make_unique<VulkanCommandBuffer>(device_ctx_, *this, buffer_handle, index));
+
   return command_buffers_.back().get();
 }
 

@@ -20,6 +20,9 @@
 
 namespace gfx {
 
+// arbitrary timeout of 10 sec for a single command buffer
+static constexpr uint64_t kCommandExecutorWaitTimeout = 10000;
+
 VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context,
                                              VulkanQueue& queue)
     : device_context_{device_context}
@@ -33,7 +36,7 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     , bound_compute_pipeline_{VK_NULL_HANDLE}
     , bound_vertex_buffers_{VK_NULL_HANDLE, VK_NULL_HANDLE}
     , bound_index_buffer_{VK_NULL_HANDLE} {
-  command_pool_->createPool(queue.getFamilyIndices());
+  command_pool_->createPool(queue.getFamilyIndex());
 }
 
 VulkanCommandExecutor::~VulkanCommandExecutor() {
@@ -56,39 +59,42 @@ void VulkanCommandExecutor::setRenderArea(uint32_t x,
 
 void VulkanCommandExecutor::beginCommandSequence() {
   CHECK(active_buffer_ == nullptr);
-  active_buffer_ = command_pool_->acquireCommandBuffer(queue_);
-  active_buffer_->beginRecording();
+  active_buffer_ = command_pool_->acquireBuffer(queue_);
 }
 
-void VulkanCommandExecutor::submitCommandSequence(bool wait_until_complete) {
+void VulkanCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {
   CHECK(active_buffer_);
-  active_buffer_->endRecordingAndSubmit();
-  if (wait_until_complete) {
-    // arbitrary timeout of 10 sec for a single command buffer
-    if (!active_buffer_->waitForCompletion(10000)) {
+  command_pool_->submitBuffer(active_buffer_);
+  if (submit_type == CommandList::SubmitType::kWaitComplete) {
+    if (!command_pool_->waitForPendingBuffers(kCommandExecutorWaitTimeout)) {
       resetState(false);
       THROW_RUNTIME_EX("Command buffer failed to complete");
     }
-  } else {
-    // wait_until_complete is always true for the initial commit
-    // TODO: pending command buffers
-    LOG(FATAL) << "wait_until_complete must always be true";
   }
   clearBindings();
 }
 
+void VulkanCommandExecutor::waitForCompletion(bool is_profiling_run) {
+  if (!command_pool_->waitForPendingBuffers(kCommandExecutorWaitTimeout)) {
+    resetState(false);
+    THROW_RUNTIME_EX("Pending command buffer(s) failed to complete");
+  }
+}
+
 void VulkanCommandExecutor::resetState(bool abort_on_exception) {
   try {
-    if (active_buffer_) {
-      command_pool_->releaseCommandBuffer(active_buffer_);
-      clearBindings();
-    }
+    command_pool_->resetPool();
+    clearBindings();
   } catch (...) {
     if (abort_on_exception) {
       LOG(FATAL)
           << "A fatal error occured attempting to reset VulkanCommandExecutor state";
     }
   }
+}
+
+void VulkanCommandExecutor::resetCommandPool() {
+  command_pool_->resetPool();
 }
 
 void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,

@@ -36,6 +36,9 @@ class MemoryArena {
   uint32_t getNumBlocks() const;
   uint32_t getMaxPositionInTailBlock() const;
 
+  // Get total allocated memory for all blocks
+  uint64_t size() const;
+
  private:
   uint32_t block_size_;
   uint32_t current_position_;  // Offset into current_block_

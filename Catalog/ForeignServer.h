@@ -45,10 +45,10 @@ struct ForeignServer : public OptionsContainer {
   static constexpr std::string_view STORAGE_TYPE_KEY = "STORAGE_TYPE";
   static constexpr std::string_view BASE_PATH_KEY = "BASE_PATH";
   static constexpr std::string_view LOCAL_FILE_STORAGE_TYPE = "LOCAL_FILE";
+  static constexpr std::string_view S3_STORAGE_TYPE = "AWS_S3";
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   static constexpr std::string_view S3_BUCKET_KEY = "S3_BUCKET";
   static constexpr std::string_view AWS_REGION_KEY = "AWS_REGION";
-  static constexpr std::string_view S3_STORAGE_TYPE = "AWS_S3";
   static constexpr std::array<std::string_view, 2> supported_storage_types{
       LOCAL_FILE_STORAGE_TYPE,
       S3_STORAGE_TYPE};

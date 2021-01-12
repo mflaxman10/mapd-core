@@ -71,6 +71,7 @@ class CreateForeignServerTest : public DBHandlerTestFixture {
                   ->second);
   }
 
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   void assertExpectedS3ForeignServer() {
     auto& catalog = getCatalog();
     auto foreign_server = catalog.getForeignServerFromStorage("test_server");
@@ -103,6 +104,7 @@ class CreateForeignServerTest : public DBHandlerTestFixture {
         foreign_server->options.find(foreign_storage::ForeignServer::AWS_REGION_KEY)
             ->second);
   }
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 };
 
 TEST_F(CreateForeignServerTest, AllValidParameters) {

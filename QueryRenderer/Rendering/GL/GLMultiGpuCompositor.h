@@ -97,7 +97,12 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
   uint32_t render_target_width_;
   uint32_t render_target_height_;
 
-  std::unique_ptr<QueryFramebuffer> framebuffer_;  // Composited framebuffer
+  // Composited framebuffer (manager)
+  std::unique_ptr<QueryFramebuffer> framebuffer_;
+
+  // Composite pass RenderPasses
+  gfx::resource_ptr<gfx::RenderPass> render_pass_;
+  gfx::resource_ptr<gfx::RenderPass> render_pass_clear_;
 
   // Transfer contexts
   std::unique_ptr<GLTextureTransferContext> rgba_transfer_ctx_;
@@ -142,6 +147,9 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
 
   void destroyBaseTextureArrays();
   void destroyAccumTextureArrays();
+
+  void initRenderPasses();
+  void destroyRenderPasses();
 
   void initMaterialResources();
   void initTransferContexts(const QueryRendererContext& render_context);

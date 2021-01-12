@@ -380,6 +380,7 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
                   framebuffer_,
                   width,
                   height,
+                  false,
                   accumulation_texture_array_.get());
 
               // restore state that the accum render changed

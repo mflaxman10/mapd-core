@@ -122,13 +122,24 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
                            QueryFramebuffer& framebuffer,
                            const uint32_t width,
                            const uint32_t height,
+                           const bool do_clear_framebuffer,
                            const Texture2dArray* comp_texture_array) {
-  auto gpu_id = device_context.getGpuId();
+  RENDER_LOG_SCOPE();
 
+  auto gpu_id = device_context.getGpuId();
   auto fbo = framebuffer.getFramebuffer();
   CHECK(fbo != nullptr);
-
   auto gl_context = OpenGLContext::getGLFromDevice(device_context);
+
+  // Functionality moved from MultiGpuCompositor
+  // This will be removable once CommandLists/RenderPasses are integrated
+  auto* restore_fbo = gl_context->getBoundFramebuffer();
+  ScopeGuard restore_framebuffer = [&]() { gl_context->bindFramebuffer(restore_fbo); };
+  gl_context->bindFramebuffer(fbo);
+  if (do_clear_framebuffer) {
+    device_context.clearAttachmentsToZero();
+  }
+  ///
 
   Texture2d* extent_texture = nullptr;
 

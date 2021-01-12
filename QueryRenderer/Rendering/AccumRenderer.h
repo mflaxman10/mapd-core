@@ -21,7 +21,8 @@ class AccumRenderer : boost::noncopyable {
               QueryFramebuffer& framebuffer,
               const uint32_t width,
               const uint32_t height,
-              const gfx::Texture2dArray* comp_texture_array = nullptr);
+              const bool do_clear_framebuffer,
+              const gfx::Texture2dArray* comp_texture_array);
 
  private:
   RenderAccumStatsUqPtr runExtentsPass(const gfx::DeviceContext& device_context,

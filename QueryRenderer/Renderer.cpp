@@ -208,25 +208,31 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
           ctx.hit_test_buffers_->createPbo(gpu_id);
         }
         CHECK(render_fbo);
-        Renderer::renderPasses(ctx,
-                               {gpu_id},
-                               nullptr,
-                               [&device_context, render_fbo, &ctx](
-                                   const std::set<GpuId>&,
-                                   const std::set<GpuId>&,
-                                   const QueryRendererContext&,
-                                   int,
-                                   ScaleAccumRenderState* scale_accum_render_state) {
-                                 if (scale_accum_render_state) {
-                                   ctx.getGlobalContext().getAccumRenderer().render(
-                                       *scale_accum_render_state,
-                                       device_context,
-                                       *render_fbo,
-                                       ctx.getWidth(),
-                                       ctx.getHeight());
-                                 }
-                               });
 
+        // Apply accumulation after each gpu renders a pass
+        auto post_per_gpu_callback =
+            [&device_context, render_fbo, &ctx](
+                const std::set<GpuId>&,
+                const std::set<GpuId>&,
+                const QueryRendererContext&,
+                int,
+                ScaleAccumRenderState* scale_accum_render_state) {
+              if (scale_accum_render_state) {
+                ctx.getGlobalContext().getAccumRenderer().render(
+                    *scale_accum_render_state,
+                    device_context,
+                    *render_fbo,
+                    ctx.getWidth(),
+                    ctx.getHeight(),
+                    false,
+                    nullptr);
+              }
+            };
+
+        // Render all the passes
+        renderPasses(ctx, {gpu_id}, nullptr, post_per_gpu_callback);
+
+        // Antialias an copy hit buffers if needed
         auto* aa_fbo = runAntialiasingPass(ctx, gpu_data, *render_fbo);
         if (ctx.doHitTest()) {
           ctx.hit_test_buffers_->updateFromFramebuffer(is_multisampled ? *aa_fbo

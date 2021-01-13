@@ -249,7 +249,7 @@ void GLTexture2dArray::getPixels(const uint32_t width,
                                  const uint32_t depth,
                                  const PixelFormat pixel_format,
                                  void* pixel_data,
-                                 const uint64_t buffer_size) {
+                                 const uint64_t buffer_size) const {
   // unlike the non-array class, this method does NOT support fetching a sub-image
   CHECK_EQ(width, width_);
   CHECK_EQ(height, height_);

@@ -151,7 +151,7 @@ class Texture2dMock : public Texture2d {
                  const uint32_t height,
                  const PixelFormat pixel_format,
                  void* pixel_data,
-                 const uint64_t buffer_size) override {}
+                 const uint64_t buffer_size) const override {}
 
  protected:
   void initResource(const void* pixel_data) override {}

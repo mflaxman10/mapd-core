@@ -58,7 +58,7 @@ class GLTexture2dArray : public Texture2dArray {
                  const uint32_t depth,
                  const PixelFormat pixel_format,
                  void* pixel_data,
-                 const uint64_t buffer_size) override;
+                 const uint64_t buffer_size) const override;
 
  private:
   void initResource() override;

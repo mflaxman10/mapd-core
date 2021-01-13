@@ -45,7 +45,7 @@ class Texture2dArray : public Resource {
                          const uint32_t depth,
                          const PixelFormat pixel_format,
                          void* pixel_data,
-                         const uint64_t buffer_size) = 0;
+                         const uint64_t buffer_size) const = 0;
 
  protected:
   uint32_t width_;

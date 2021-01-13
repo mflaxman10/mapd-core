@@ -242,7 +242,7 @@ void VulkanTexture2d::getPixels(const uint32_t width,
                                 const uint32_t height,
                                 const PixelFormat pixel_format,
                                 void* pixel_data,
-                                const uint64_t buffer_size) {
+                                const uint64_t buffer_size) const {
   CHECK_EQ(pixel_format, pixel_format_);
   CHECK_EQ(num_samples_, 1U);
 

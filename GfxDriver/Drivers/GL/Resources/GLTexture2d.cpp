@@ -246,7 +246,7 @@ void GLTexture2d::getPixels(const uint32_t width,
                             const uint32_t height,
                             const PixelFormat pixel_format,
                             void* pixel_data,
-                            const uint64_t buffer_size) {
+                            const uint64_t buffer_size) const {
   // TODO(croot): check that the pixel format/type of the pbo is compatible with
   // the internal format of the GLTexture2dArray
   CHECK(pixel_format == pixel_format_);

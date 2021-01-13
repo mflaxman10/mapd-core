@@ -24,10 +24,10 @@ class ShaderReflection {
     int offset;
     int block_or_array_size;
     ItemInfo(int set, int binding_or_location, int offset, int block_or_array_size)
-        : set(set)
-        , binding_or_location(binding_or_location)
-        , offset(offset)
-        , block_or_array_size(block_or_array_size) {}
+        : set{set}
+        , binding_or_location{binding_or_location}
+        , offset{offset}
+        , block_or_array_size{block_or_array_size} {}
     ItemInfo() : ItemInfo(-1, -1, -1, -1) {}
     bool operator==(const ItemInfo& rhs) {
       return set == rhs.set && binding_or_location == rhs.binding_or_location &&
@@ -90,6 +90,8 @@ class ShaderReflection {
   const NameVector getAllShaderStorageBufferNames() const;
   const NameVector getAllSamplerNames() const;
   const NameVector getAllStorageImageNames() const;
+  const NameVector getAllUniformBufferAttrNames() const;
+  const NameVector getAllShaderStorageBufferAttrNames() const;
 
  private:
   class NameToItemInfoMap {
@@ -101,7 +103,7 @@ class ShaderReflection {
       if (itr != map_.end()) {
         return itr->second;
       }
-      return default_item_info;
+      return kDefaultItemInfo;
     }
     void clear() { map_.clear(); }
     const MapType& the_map() const { return map_; }
@@ -117,8 +119,8 @@ class ShaderReflection {
     }
 
    private:
-    static const ItemInfo default_item_info;
     MapType map_;
+    static const ItemInfo kDefaultItemInfo;
   };
 
   NameToItemInfoMap samplers_;

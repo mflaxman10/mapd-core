@@ -369,6 +369,10 @@ void ShaderManager::Builder::addOperator(OpType type,
       type, std::move(str1), std::move(str2), std::move(sub_builder), is_required);
 }
 
+const std::string& ShaderManager::Builder::getTemplateName() const {
+  return std::get<Library::ItemPos::kName>(library_item_);
+}
+
 ShaderStage ShaderManager::Builder::getShaderStage() const {
   return shader_stage_;
 }
@@ -876,9 +880,28 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& bui
   // TODO(matt.t): pass in a real resource tracking string
   shader_redecorator.initialize(use_vulkan_rules_, "");
 
+  string_view_unordered_map<std::string> ubo_duplicates_map, ssbo_duplicates_map;
+
   for (auto& builder : builders) {
     caches.push_back(
         buildSpirv(*builder, &shader_redecorator, use_vulkan_rules_, save_artifacts));
+
+    // reject duplicate UBO or SSBO attr names across shader stages
+    auto const& template_name = builder->getTemplateName();
+    auto cache_ubo_attr_names =
+        caches.back()->getReflection().getAllUniformBufferAttrNames();
+    auto cache_ssbo_attr_names =
+        caches.back()->getReflection().getAllShaderStorageBufferAttrNames();
+    for (auto const& name : cache_ubo_attr_names) {
+      auto const [itr, emplaced] = ubo_duplicates_map.try_emplace(name, template_name);
+      CHECK(emplaced) << "Duplicate UBO attr name '" << name << "' in templates '"
+                      << template_name << "' and '" << itr->second << "'";
+    }
+    for (auto const& name : cache_ssbo_attr_names) {
+      auto const [itr, emplaced] = ssbo_duplicates_map.try_emplace(name, template_name);
+      CHECK(emplaced) << "Duplicate SSBO attr name '" << name << "' in templates '"
+                      << template_name << "' and '" << itr->second << "'";
+    }
   }
 
   return caches;

@@ -1,11 +1,12 @@
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
+
 #include "Logger/Logger.h"
 
 namespace gfx {
 
-const ShaderReflection::ItemInfo ShaderReflection::NameToItemInfoMap::default_item_info;
+const ShaderReflection::ItemInfo ShaderReflection::NameToItemInfoMap::kDefaultItemInfo;
 
-ShaderReflection::ShaderReflection() : use_vulkan_rules_(false) {}
+ShaderReflection::ShaderReflection() : use_vulkan_rules_{false} {}
 
 void ShaderReflection::initialize(bool use_vulkan_rules) {
   clear();
@@ -236,6 +237,24 @@ const ShaderReflection::NameVector ShaderReflection::getAllStorageImageNames() c
   NameVector names;
   for (auto const& storage_image : storage_images_.the_map()) {
     names.emplace_back(storage_image.first);
+  }
+  return names;
+}
+
+const ShaderReflection::NameVector ShaderReflection::getAllUniformBufferAttrNames()
+    const {
+  NameVector names;
+  for (auto const& uniform_buffer_attr : uniform_buffer_attrs_.the_map()) {
+    names.emplace_back(uniform_buffer_attr.first);
+  }
+  return names;
+}
+
+const ShaderReflection::NameVector ShaderReflection::getAllShaderStorageBufferAttrNames()
+    const {
+  NameVector names;
+  for (auto const& shader_storage_buffer_attr : shader_storage_buffer_attrs_.the_map()) {
+    names.emplace_back(shader_storage_buffer_attr.first);
   }
   return names;
 }

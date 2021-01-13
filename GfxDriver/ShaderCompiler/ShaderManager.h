@@ -81,6 +81,9 @@ class ShaderManager : boost::noncopyable {
 
     ~Builder();
 
+    // Get the template name this was created from
+    const std::string& getTemplateName() const;
+
     // Get the pipeline stage being built
     ShaderStage getShaderStage() const;
 

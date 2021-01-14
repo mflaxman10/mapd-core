@@ -47,6 +47,9 @@ struct ForeignTable : public TableDescriptor, public OptionsContainer {
   }
 
   // Option keys
+#ifdef EE_FSI_ODBC
+  static constexpr const char* ODBC_SELECT_KEY = "SQL_SELECT";
+#endif
   static constexpr const char* FILE_PATH_KEY = "FILE_PATH";
   static constexpr const char* FRAGMENT_SIZE_KEY = "FRAGMENT_SIZE";
   static constexpr const char* REFRESH_TIMING_TYPE_KEY = "REFRESH_TIMING_TYPE";
@@ -62,12 +65,15 @@ struct ForeignTable : public TableDescriptor, public OptionsContainer {
 
   const ForeignServer* foreign_server;
   int64_t last_refresh_time{NULL_REFRESH_TIME}, next_refresh_time{NULL_REFRESH_TIME};
+#ifdef EE_FSI_ODBC
+  inline static const std::set<const char*> supported_options {
+    ODBC_SELECT_KEY, FILE_PATH_KEY,
+#else
   inline static const std::set<const char*> supported_options{FILE_PATH_KEY,
-                                                              FRAGMENT_SIZE_KEY,
-                                                              REFRESH_TIMING_TYPE_KEY,
-                                                              REFRESH_START_DATE_TIME_KEY,
-                                                              REFRESH_INTERVAL_KEY,
-                                                              REFRESH_UPDATE_TYPE_KEY};
+#endif
+        FRAGMENT_SIZE_KEY, REFRESH_TIMING_TYPE_KEY, REFRESH_START_DATE_TIME_KEY,
+        REFRESH_INTERVAL_KEY, REFRESH_UPDATE_TYPE_KEY
+  };
 
   inline static const std::set<const char*> upper_case_options{
       REFRESH_TIMING_TYPE_KEY,

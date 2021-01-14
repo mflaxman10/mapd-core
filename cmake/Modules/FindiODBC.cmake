@@ -49,4 +49,5 @@ endmacro()
 find_lib(iodbc)
 find_lib(iodbcinst)
 
+include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(iODBC REQUIRED_VARS iODBC_LIBRARIES iODBC_INCLUDE_DIR)

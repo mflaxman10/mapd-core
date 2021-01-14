@@ -71,6 +71,15 @@ class CreateForeignServerTest : public DBHandlerTestFixture {
                   ->second);
   }
 
+  void assertExpectedForeignServer(char const* data_wrapper_type,
+                                   std::string server_name) {
+    auto& catalog = getCatalog();
+    auto foreign_server = catalog.getForeignServerFromStorage(server_name);
+    ASSERT_GT(foreign_server->id, 0);
+    ASSERT_EQ(server_name, foreign_server->name);
+    ASSERT_EQ(data_wrapper_type, foreign_server->data_wrapper_type);
+  }
+
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   void assertExpectedS3ForeignServer() {
     auto& catalog = getCatalog();
@@ -112,6 +121,14 @@ TEST_F(CreateForeignServerTest, AllValidParameters) {
       "WITH (storage_type = 'LOCAL_FILE', base_path = '/test_path/');");
   assertExpectedForeignServer();
 }
+
+#ifdef EE_FSI_ODBC
+TEST_F(CreateForeignServerTest, AllValidParametersFDb) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (storage_type = 'ODBC', odbc_dsn = 'dsn_name');");
+  assertExpectedForeignServer(foreign_storage::DataWrapperType::ODBC, "test_server");
+}
+#endif
 
 TEST_F(CreateForeignServerTest, AllValidParametersAndReadFromCache) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
@@ -163,16 +180,18 @@ TEST_F(CreateForeignServerTest, InvalidOption) {
   std::string query{
       "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv WITH "
       "(invalid_key = 'value', storage_type = 'LOCAL_FILE', base_path = '/test_path/');"};
+  std::string error_message {
+    "Exception: Invalid option \"INVALID_KEY\". "
+    "Option must be one of the following: "
+#ifdef EE_FSI_ODBC
+    "ODBC_DSN, "
+#endif
+    "STORAGE_TYPE, BASE_PATH, "
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  std::string error_message{
-      "Exception: Invalid option \"INVALID_KEY\". "
-      "Option must be one of the following: STORAGE_TYPE, BASE_PATH, S3_BUCKET, "
-      "AWS_REGION."};
-#else
-  std::string error_message{
-      "Exception: Invalid option \"INVALID_KEY\". "
-      "Option must be one of the following: STORAGE_TYPE, BASE_PATH."};
+    "S3_BUCKET, "
+    "AWS_REGION."
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  };
   queryAndAssertException(query, error_message);
 }
 
@@ -180,15 +199,16 @@ TEST_F(CreateForeignServerTest, InvalidStorageType) {
   std::string query{
       "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv WITH "
       "(storage_type = 'INVALID_TYPE', base_path = '/test_path/');"};
+  std::string error_message {
+    "Exception: Invalid storage type value. Value must be one of the following: "
+#ifdef EE_FSI_ODBC
+    "ODBC, "
+#endif
+    "LOCAL_FILE, "
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  std::string error_message{
-      "Exception: Invalid storage type value. Value must be one of the following: "
-      "LOCAL_FILE, AWS_S3."};
-#else
-  std::string error_message{
-      "Exception: Invalid storage type value. Value must be one of the following: "
-      "LOCAL_FILE."};
+    "AWS_S3."
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  };
   queryAndAssertException(query, error_message);
 }
 
@@ -206,7 +226,12 @@ TEST_F(CreateForeignServerTest, InvalidDataWrapper) {
       "(storage_type = 'LOCAL_FILE', base_path = '/test_path/');"};
   std::string error_message{
       "Exception: Invalid data wrapper type \"INVALID_WRAPPER\". "
-      "Data wrapper type must be one of the following: OMNISCI_CSV, OMNISCI_PARQUET."};
+#ifdef EE_FSI_ODBC
+      "Data wrapper type must be one of the following: OMNISCI_ODBC, OMNISCI_PARQUET, "
+      "OMNISCI_CSV."};
+#else
+      "Data wrapper type must be one of the following: OMNISCI_PARQUET, OMNISCI_CSV."};
+#endif
   queryAndAssertException(query, error_message);
 }
 
@@ -1190,16 +1215,18 @@ TEST_F(AlterForeignServerTest, RenameServerToOmniSciPrefix) {
 TEST_F(AlterForeignServerTest, InvalidOption) {
   createTestServer();
   std::string query{"ALTER SERVER test_server SET (invalid_key = 'value');"};
+  std::string error_message {
+    "Exception: Invalid option \"INVALID_KEY\". "
+    "Option must be one of the following: "
+#ifdef EE_FSI_ODBC
+    "ODBC_DSN, "
+#endif
+    "STORAGE_TYPE, BASE_PATH, "
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  std::string error_message{
-      "Exception: Invalid option \"INVALID_KEY\". "
-      "Option must be one of the following: STORAGE_TYPE, BASE_PATH, S3_BUCKET, "
-      "AWS_REGION."};
-#else
-  std::string error_message{
-      "Exception: Invalid option \"INVALID_KEY\". "
-      "Option must be one of the following: STORAGE_TYPE, BASE_PATH."};
+    "S3_BUCKET, "
+    "AWS_REGION."
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  };
   queryAndAssertException(query, error_message);
   assertExpectedForeignServer(
       createExpectedForeignServer("test_server", "omnisci_csv", DEFAULT_OPTIONS));
@@ -1210,16 +1237,18 @@ TEST_F(AlterForeignServerTest, InvalidStorageType) {
   std::string query{
       "ALTER SERVER test_server SET "
       "(storage_type = 'INVALID_TYPE', base_path = '/test_path/');"};
+  std::string error_message {
+    "Exception: Invalid storage type value. Value must be one of the following: "
+#ifdef EE_FSI_ODBC
+    "ODBC, "
+#endif
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  std::string error_message{
-      "Exception: Invalid storage type value. Value must be one of the following: "
-      "LOCAL_FILE, AWS_S3."};
-#else
-  std::string error_message{
-      "Exception: Invalid storage type value. Value must be one of the following: "
-      "LOCAL_FILE."};
+    "LOCAL_FILE, AWS_S3."
+  };
+#else   // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+    "LOCAL_FILE."
+  };
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-
   queryAndAssertException(query, error_message);
   assertExpectedForeignServer(
       createExpectedForeignServer("test_server", "omnisci_csv", DEFAULT_OPTIONS));
@@ -1230,7 +1259,12 @@ TEST_F(AlterForeignServerTest, InvalidDataWrapper) {
   std::string query{"ALTER SERVER test_server SET FOREIGN DATA WRAPPER invalid_wrapper;"};
   std::string error_message{
       "Exception: Invalid data wrapper type \"INVALID_WRAPPER\". "
-      "Data wrapper type must be one of the following: OMNISCI_CSV, OMNISCI_PARQUET."};
+#ifdef EE_FSI_ODBC
+      "Data wrapper type must be one of the following: OMNISCI_ODBC, OMNISCI_PARQUET, "
+      "OMNISCI_CSV."};
+#else
+      "Data wrapper type must be one of the following: OMNISCI_PARQUET, OMNISCI_CSV."};
+#endif
   queryAndAssertException(query, error_message);
   assertExpectedForeignServer(
       createExpectedForeignServer("test_server", "omnisci_csv", DEFAULT_OPTIONS));

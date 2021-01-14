@@ -575,6 +575,13 @@ if(ENABLE_GENERAL_DISK_CACHE)
   add_definitions("-DENABLE_GENERAL_DISK_CACHE")
 endif()
 
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
+  option(ENABLE_FSI_ODBC "Enable ODBC data wrapper" OFF)
+  if(ENABLE_FSI_ODBC)
+    add_definitions("-DEE_FSI_ODBC")
+  endif()
+endif()
+
 add_subdirectory(SqliteConnector)
 
 option(ENABLE_REST_AUTH "Enable custom REST authentication service" ON)

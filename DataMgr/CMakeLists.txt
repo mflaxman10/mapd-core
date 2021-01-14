@@ -42,7 +42,16 @@ if(ENABLE_AWS_S3)
 endif()
 endif()
 
+
+if(ENABLE_FSI_ODBC)
+  message(STATUS "Enabled FSI FDb")
+  include_directories(${CMAKE_SOURCE_DIR}/DataMgr/ForeignStorage)
+  list(APPEND datamgr_source_files 
+    ForeignStorage/ODBC/OdbcDataWrapper.cpp)
+endif()
+
 add_library(DataMgr ${datamgr_source_files})
+
 
 target_link_libraries(DataMgr CudaMgr Shared ${Boost_THREAD_LIBRARY} ${TBB_LIBS})
 

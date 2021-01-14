@@ -422,7 +422,54 @@ class RecoverCacheQueryTest : public ForeignTableTest {
   static void SetUpTestSuite() {}
   static void TearDownTestSuite() {}
 };
+#ifdef EE_FSI_ODBC
+class FDbTest : public ForeignTableTest,
+                public ::testing::WithParamInterface<
+                    std::tuple<std::string, std::string, std::string>> {
+ protected:
+  void SetUp() override {
+    auto [server_name, data_wrapper, fdb_connection_str] = GetParam();
+    dropServer(server_name);
+    createServer(server_name, data_wrapper, fdb_connection_str);
+  }
 
+  void TearDown() override {
+    sql("DROP FOREIGN TABLE IF EXISTS test_db_foreign_table;");
+    auto [server_name, data_wrapper_name, fdb_connection_str] = GetParam();
+    dropServer(server_name);
+  }
+
+ private:
+  void createServer(const std::string& server_name,
+                    const std::string data_wrapper,
+                    const std::string& dsn_name) {
+    sql("CREATE SERVER " + server_name + " FOREIGN DATA WRAPPER " + data_wrapper +
+        " WITH (storage_type = 'ODBC',  odbc_dsn = '" + dsn_name + "');");
+  }
+  void dropServer(const std::string& server_name) {
+    sql("DROP SERVER IF EXISTS " + server_name + ";");
+  }
+};
+
+TEST_P(FDbTest, CreateDropTable) {
+  std::string server_name, data_wrapper_name, fdb_connection_str;
+  std::tie(server_name, data_wrapper_name, fdb_connection_str) = GetParam();
+  auto sql_command = "select * from pg_tble"s;
+
+  auto table_name = "test_db_foreign_table"s;
+  std::string query = "CREATE FOREIGN TABLE " + table_name +
+                      "(t TEXT, i INTEGER, f DOUBLE) " + "SERVER " + server_name +
+                      " WITH (sql_select = '" + sql_command + "');";
+  sql(query);
+  query = "DROP FOREIGN TABLE " + table_name + ";";
+  sql(query);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    FDbSelectQueryList,
+    FDbTest,
+    ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "xxx")));
+#endif
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 class S3SelectQueryTest : public RecoverCacheQueryTest,
                           public ::testing::WithParamInterface<std::string> {

@@ -18,6 +18,9 @@
 #include <boost/algorithm/string/predicate.hpp>
 #include <regex>
 #include "DataMgr/ForeignStorage/CsvDataWrapper.h"
+#ifdef EE_FSI_ODBC
+#include "DataMgr/ForeignStorage/ODBC/OdbcDataWrapper.h"
+#endif
 #include "DataMgr/ForeignStorage/ParquetDataWrapper.h"
 #include "Shared/DateTimeParser.h"
 
@@ -38,6 +41,11 @@ std::vector<std::string_view> ForeignTable::getSupportedDataWrapperOptions() con
              foreign_storage::DataWrapperType::PARQUET) {
     return foreign_storage::ParquetDataWrapper::getSupportedOptions();
   }
+#ifdef EE_FSI_ODBC
+  else if (foreign_server->data_wrapper_type == foreign_storage::DataWrapperType::ODBC) {
+    return foreign_storage::OdbcDataWrapper::getSupportedOptions();
+  }
+#endif
   return {};
 }
 
@@ -85,7 +93,11 @@ void ForeignTable::validateFilePathOptionKey() const {
   auto storage_type = foreign_server->getOption(ForeignServer::STORAGE_TYPE_KEY);
   CHECK(storage_type) << "No storage type found in parent server. Server \""
                       << foreign_server->name << "\" is not valid.";
-
+#if defined(EE_FSI_ODBC)
+  if (*storage_type == ForeignServer::ODBC_STORAGE_TYPE) {
+    return;
+  }
+#endif
   if (!file_path) {
     if (*storage_type == ForeignServer::LOCAL_FILE_STORAGE_TYPE) {
       if (!foreign_server->getOption(ForeignServer::BASE_PATH_KEY)) {
@@ -190,7 +202,13 @@ void ForeignTable::validateDataWrapperOptions() const {
     foreign_storage::CsvDataWrapper::validateOptions(this);
   } else if (wrapper_type == foreign_storage::DataWrapperType::PARQUET) {
     foreign_storage::ParquetDataWrapper::validateOptions(this);
-  } else {
+  }
+#ifdef EE_FSI_ODBC
+  else if (wrapper_type == foreign_storage::DataWrapperType::ODBC) {
+    foreign_storage::OdbcDataWrapper::validateOptions(this);
+  }
+#endif
+  else {
     UNREACHABLE() << "Unknown data wrapper type";
   }
 }

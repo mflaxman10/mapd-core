@@ -20,6 +20,9 @@
 #include "CsvDataWrapper.h"
 #include "ForeignStorageException.h"
 #include "ForeignTableSchema.h"
+#ifdef EE_FSI_ODBC
+#include "ODBC/OdbcDataWrapper.h"
+#endif
 #include "ParquetDataWrapper.h"
 
 extern bool g_enable_s3_fsi;
@@ -213,6 +216,12 @@ bool ForeignStorageMgr::createDataWrapperIfNotExists(const ChunkKey& chunk_key) 
                foreign_storage::DataWrapperType::PARQUET) {
       data_wrapper_map_[table_key] =
           std::make_shared<ParquetDataWrapper>(db_id, foreign_table);
+#ifdef EE_FSI_ODBC
+    } else if (foreign_table->foreign_server->data_wrapper_type ==
+               foreign_storage::DataWrapperType::ODBC) {
+      data_wrapper_map_[table_key] =
+          std::make_shared<OdbcDataWrapper>(db_id, foreign_table);
+#endif
     } else {
       throw std::runtime_error("Unsupported data wrapper");
     }

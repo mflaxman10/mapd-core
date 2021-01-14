@@ -60,6 +60,10 @@ struct ForeignServer : public OptionsContainer {
 
   static constexpr std::string_view S3_STORAGE_TYPE = "AWS_S3";
 
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  static constexpr std::string_view S3_BUCKET_KEY = "S3_BUCKET";
+  static constexpr std::string_view AWS_REGION_KEY = "AWS_REGION";
+
 #if defined(EE_FSI_ODBC)
   static constexpr std::array<std::string_view, 3> supported_storage_types {
     ODBC_STORAGE_TYPE,
@@ -68,11 +72,6 @@ struct ForeignServer : public OptionsContainer {
 #endif  // EE_FSI_ODBC
         LOCAL_FILE_STORAGE_TYPE, S3_STORAGE_TYPE
   };
-
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  static constexpr std::string_view S3_BUCKET_KEY = "S3_BUCKET";
-  static constexpr std::string_view AWS_REGION_KEY = "AWS_REGION";
-
 #if defined(EE_FSI_ODBC)
   static constexpr std::array<std::string_view, 5> all_option_keys {
     ODBC_DSN_KEY,
@@ -82,23 +81,23 @@ struct ForeignServer : public OptionsContainer {
         STORAGE_TYPE_KEY, BASE_PATH_KEY, S3_BUCKET_KEY, AWS_REGION_KEY
   };
 #else
-
 #if defined(EE_FSI_ODBC)
   static constexpr std::array<std::string_view, 2> supported_storage_types {
     ODBC_STORAGE_TYPE,
 #else
   static constexpr std::array<std::string_view, 1> supported_storage_types{
-      LOCAL_FILE_STORAGE_TYPE};
 #endif  // EE_FSI_ODBC
+        LOCAL_FILE_STORAGE_TYPE
+  };
 
 #if defined(EE_FSI_ODBC)
-        static constexpr std::array<std::string_view, 3> all_option_keys {
-      ODBC_DSN_KEY,
+  static constexpr std::array<std::string_view, 3> all_option_keys {
+    ODBC_DSN_KEY,
 #else
   static constexpr std::array<std::string_view, 2> all_option_keys{
 #endif  // EE_FSI_ODBC
-          STORAGE_TYPE_KEY, BASE_PATH_KEY
-    };
+        STORAGE_TYPE_KEY, BASE_PATH_KEY
+  };
 #endif  // (MAPD_EDITION_EE) && HAVE_AWS_S3
 
   int32_t id;

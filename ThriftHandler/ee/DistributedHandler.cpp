@@ -851,7 +851,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   const auto& query_hints = ra_executor->getParsedQueryHints();
   CompilationOptions co =
       CompilationOptions::defaults(session_info.get_executor_device_type());
-  if (query_hints.cpu_mode) {
+  if (query_hints.cpu_mode || mapd_handler_->cpu_mode_only_) {
     co.device_type = ExecutorDeviceType::CPU;
   }
   co.with_dynamic_watchdog = g_enable_dynamic_watchdog;

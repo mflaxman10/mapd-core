@@ -103,6 +103,8 @@ bool DistributedLoader::loadDistImpl(
   return loadToShard(import_buffers, row_count, 0, session_info);
 }
 
+// TODO we should call the string dictionay encoding in an async manner same as we do for
+// local loads
 bool DistributedLoader::loadToShard(
     const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
     const size_t row_count,

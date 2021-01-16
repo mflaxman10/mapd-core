@@ -29,6 +29,10 @@ using namespace opensaml::saml2md;
 using namespace xercesc;
 using namespace xmltooling;
 
+namespace Catalog_Namespace {
+extern bool g_log_user_id;
+}
+
 static DOMDocument* get_idp_metadata_provider_xml(const std::string& metadata_path) {
   std::string xml_provider_str =
       R"(<FilesystemMetadataProvider path=")" + metadata_path + R"(" validate="0"/>)";
@@ -236,7 +240,9 @@ bool SamlServer::authenticate_user(std::string& user_name,
     return false;
   }
 
-  LOG(INFO) << " User " << user_name << " connecting with SAML authentication";
+  std::string const loggable =
+      Catalog_Namespace::g_log_user_id ? std::string("") : user_name + ' ';
+  LOG(INFO) << " User " << loggable << "connecting with SAML authentication";
   return true;
 }
 

@@ -3,6 +3,10 @@
 #include "cpr/cpr.h"
 #include "rapidjson/document.h"
 
+namespace Catalog_Namespace {
+extern bool g_log_user_id;
+}
+
 RestServer::RestServer() : authMetadata_(nullptr) {
   LOG(INFO) << "No REST SSO server defined, will not attempt to authenticate via REST";
   restInUse_ = false;
@@ -43,7 +47,9 @@ const std::map<cpr::ErrorCode, std::string> cprErrors{
 
 bool RestServer::authenticate_user(const std::string& userName,
                                    const std::string& passwd) {
-  LOG(INFO) << " User " << userName << " connecting with REST authentication";
+  std::string const loggable =
+      Catalog_Namespace::g_log_user_id ? std::string("") : userName + ' ';
+  LOG(INFO) << " User " << loggable << "connecting with REST authentication";
 
   auto response = cpr::Post(cpr::Url{authMetadata_->restUrl},
                             cpr::Timeout{5000},

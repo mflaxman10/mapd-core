@@ -12,6 +12,10 @@
 #include "Catalog/Catalog.h"
 #include "Logger/Logger.h"
 
+namespace Catalog_Namespace {
+extern bool g_log_user_id;
+}
+
 LdapServer::LdapServer() : authMetadata_(nullptr) {
   LOG(INFO) << "No LDAP server defined, will not attempt to authenticate via ldap";
   ldapInUse = false;
@@ -96,7 +100,11 @@ bool LdapServer::authenticate_user(const std::string& userName,
   std::string bind_dn =
       boost::regex_replace(authMetadata_->distinguishedName, usernameRE, userName);
 
-  LOG(INFO) << "User " << userName << " connecting as " << bind_dn;
+  if (Catalog_Namespace::g_log_user_id) {
+    LOG(INFO) << "User [username omitted by log-user-id] connecting";
+  } else {
+    LOG(INFO) << "User " << userName << " connecting as " << bind_dn;
+  }
 
   /* Open LDAP Connection */
   /* Get a handle to an LDAP connection. */
@@ -122,7 +130,9 @@ bool LdapServer::authenticate_user(const std::string& userName,
       throw std::runtime_error(ldap_err2string(rc));
     }
   }
-  LOG(INFO) << " User " << userName << " successfully logged in with LDAP authentication";
+  std::string const loggable =
+      Catalog_Namespace::g_log_user_id ? std::string("") : userName + ' ';
+  LOG(INFO) << " User " << loggable << "successfully logged in with LDAP authentication";
 
   if (isRoleSyncInUse()) {
     // code evolved from https://gist.github.com/syzdek/1470233

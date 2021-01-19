@@ -2683,12 +2683,6 @@ std::shared_ptr<Catalog> SysCatalog::getCatalog(const int32_t db_id) {
   return nullptr;
 }
 
-std::shared_ptr<Catalog> SysCatalog::checkedGetCatalog(const int32_t db_id) {
-  auto catalog = getCatalog(db_id);
-  CHECK(catalog);
-  return catalog;
-}
-
 void SysCatalog::updateLeaves(const LeafHostInfo& string_dict_host) {
   dbid_to_cat_map::const_accessor cata;
   for (dbid_to_cat_map::iterator cat_it = cat_map_.begin(); cat_it != cat_map_.end();

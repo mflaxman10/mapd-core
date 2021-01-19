@@ -558,7 +558,7 @@ AggregatedResult LeafAggregator::execute(
   }
 
   const auto& cat = parent_session_info.getCatalog();
-  mapd_unique_lock<mapd_shared_mutex> lock(executor->execute_mutex_);
+  mapd_unique_lock<mapd_shared_mutex> executor_lock(executor->execute_mutex_);
   RelAlgExecutor ra_executor(executor, cat, query_ra);
   ra_executor.prepareLeafExecution(
       ThriftSerializers::column_ranges_from_thrift(column_ranges),
@@ -594,11 +594,13 @@ AggregatedResult LeafAggregator::execute(
                                   &co,
                                   &eo,
                                   &render_info,
+                                  &executor_lock,
                                   &parent_session_info](
                                      const int64_t subquery_id,
                                      RaExecutionSequence& sequence,
                                      RelAlgExecutor& ra_executor) -> AggregatedResult {
     int32_t crt_query_step_idx = -1;
+    CHECK(executor_lock.owns_lock());
     while (!step_executor.execution_finished) {
       auto next_desc = sequence.next();
       CHECK(next_desc);
@@ -676,6 +678,8 @@ AggregatedResult LeafAggregator::execute(
       CHECK(aggregated_result_rows);
 
       if (sequence.executionFinished() && subquery_id == -1) {
+        executor_lock.unlock();
+        ra_executor.executePostExecutionCallback();
         aggregated_result_rows->setQueueTime(queue_time_ms);
         return {aggregated_result_rows, aggregated_result.getTargetsMeta()};
       } else {

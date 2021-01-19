@@ -577,7 +577,7 @@ void ScaleAccumState::buildSubroutineBindings(ShaderManager::Builder& builder) {
       true);
 }
 
-ScaleAccumState::ShaderBuilderPair ScaleAccumState::get2ndPassShaderBuilders(
+gfx::ShaderManager::BuilderUqPtrVector ScaleAccumState::get2ndPassShaderBuilders(
     uint32_t num_textures) {
   auto& shader_mgr = render_context_.getShaderManager();
   auto builders = shader_mgr.createBuilderVector(
@@ -599,15 +599,7 @@ ScaleAccumState::ShaderBuilderPair ScaleAccumState::get2ndPassShaderBuilders(
   // handle common subroutines
   buildSubroutineBindings(*builders[1]);
 
-  // create a multi-gpu builder
-  auto builders_multi = shader_mgr.cloneBuilderVector(builders);
-
-  // set single vs multi gpu specific subroutines
-  builders[1]->addSubroutineBinding("getAccumulatedCnt", "getTxAccumulatedCnt", true);
-  builders_multi[1]->addSubroutineBinding(
-      "getAccumulatedCnt", "getTxArrayAccumulatedCnt", true);
-
-  return std::make_pair(std::move(builders), std::move(builders_multi));
+  return builders;
 }
 
 void ScaleAccumState::bindScaleSubroutines(ShaderManager::Builder& builder) {

@@ -18,20 +18,12 @@ layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
 uniform usampler2D densityExtents;
 
 #define numAccumTextures_<name> <numAccumTextures>
-layout(r32ui) uniform readonly uimage2D inTxPixelCounter[numAccumTextures_<name>];
 layout(r32ui) uniform readonly uimage2DArray inTxArrayPixelCounter;
 
 //
-// Accumulated count handling. Selects between single or array textures
+// Accumulated count handling
 //
-// stub
-uint getAccumulatedCnt(uint) { return 0; }
-
-uint getTxAccumulatedCnt(uint idx) {
-  return imageLoad(inTxPixelCounter[idx], ivec2(gl_FragCoord.xy)).r;
-}
-
-uint getTxArrayAccumulatedCnt(uint idx) {
+uint getAccumulatedCnt(uint idx) {
   return imageLoad(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, idx)).r;
 }
 

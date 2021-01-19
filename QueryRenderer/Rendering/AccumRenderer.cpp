@@ -41,13 +41,12 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
     const gfx::DeviceContext& device_context,
     const AccumExtentsPipelines& pipelines,
     Texture2d* extent_texture,
-    const Texture2d* texture,
     const Texture2dArray* texture_array,
     bool do_calc_std_dev,
     const uint32_t width,
     const uint32_t height) {
   auto gl_context = OpenGLContext::getGLFromDevice(device_context);
-  CHECK(texture || texture_array) << "runExtentsPass requires a texture or texture array";
+  CHECK(texture_array);
   {
     // flushing to make sure all commands from the previous passes are complete
     // to ensure that the accumulation buffers are updated properly
@@ -65,18 +64,11 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
 
     extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
 
-    int index = texture ? AccumExtentsPipelines::kSingle : AccumExtentsPipelines::kArray;
-    pipelines.extents_materials[index]->clearResourceBindingCache();
-    if (texture) {
-      pipelines.extents_materials[index]->setSamplerAttribute("inTxPixelCounter",
-                                                              *texture);
-    } else {  // texture_array
-      pipelines.extents_materials[index]->setSamplerAttribute("inTxArrayPixelCounter",
-                                                              *texture_array);
-    }
-    pipelines.extents_materials[index]->setImageLoadStoreAttribute("inExtents",
-                                                                   *extent_texture);
-    gl_context->bindPipeline(*pipelines.extents_pipelines[index]);
+    pipelines.extents_material->clearResourceBindingCache();
+    pipelines.extents_material->setSamplerAttribute("inTxArrayPixelCounter",
+                                                    *texture_array);
+    pipelines.extents_material->setImageLoadStoreAttribute("inExtents", *extent_texture);
+    gl_context->bindPipeline(*pipelines.extents_pipeline);
 
     gl_context->drawFullscreenQuad();
   }
@@ -88,21 +80,11 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
 
     ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
-    int index = texture ? AccumExtentsPipelines::kSingle : AccumExtentsPipelines::kArray;
-    pipelines.std_dev_materials[index]->clearResourceBindingCache();
-    if (texture) {
-      pipelines.std_dev_materials[index]->setImageLoadStoreAttribute("inExtents",
-                                                                     *extent_texture);
-      pipelines.std_dev_materials[index]->setSamplerAttribute("inTxPixelCounter",
-                                                              *texture);
-      gl_context->bindPipeline(*pipelines.std_dev_pipelines[index]);
-    } else {  // texture_array
-      pipelines.std_dev_materials[index]->setImageLoadStoreAttribute("inExtents",
-                                                                     *extent_texture);
-      pipelines.std_dev_materials[index]->setSamplerAttribute("inTxArrayPixelCounter",
-                                                              *texture_array);
-      gl_context->bindPipeline(*pipelines.std_dev_pipelines[index]);
-    }
+    pipelines.std_dev_material->clearResourceBindingCache();
+    pipelines.std_dev_material->setImageLoadStoreAttribute("inExtents", *extent_texture);
+    pipelines.std_dev_material->setSamplerAttribute("inTxArrayPixelCounter",
+                                                    *texture_array);
+    gl_context->bindPipeline(*pipelines.std_dev_pipeline);
 
     gl_context->drawFullscreenQuad();
   }
@@ -158,7 +140,9 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
 
   fbo->activateEnabledAttachmentsForDrawing();
 
-  auto& accumulator_texture_array = scale_accum_render_state.getTextureArrayRef(gpu_id);
+  auto const* texture_array = comp_texture_array
+                                  ? comp_texture_array
+                                  : scale_accum_render_state.getTextureArray(gpu_id);
 
   if (scale_accum_render_state.getAccumulatorType() == AccumulatorType::kDensity &&
       (scale_accum_render_state.getDoFindMinDensity() ||
@@ -171,30 +155,17 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
 
     // Get the extents from the texture pools. This involves building a shader
     // and running a full-screen pass.
-    RenderAccumStatsUqPtr accum_stats;
     extent_texture = global_gpu_data.getAccumTxPool().acquireExtentsTexture();
     CHECK(extent_texture);
-    if (comp_texture_array) {  // compositor texture array
-      CHECK_GE(comp_texture_array->getDepth(), 1u) << "GpuId: " << gpu_id;
-      accum_stats = runExtentsPass(device_context,
-                                   global_gpu_data.getAccumExtentsPipelines(),
-                                   extent_texture,
-                                   nullptr,
-                                   comp_texture_array,
-                                   scale_accum_render_state.getDoFindStdDev(),
-                                   width,
-                                   height);
-    } else {
-      CHECK_EQ(accumulator_texture_array.size(), 1u) << "GpuId: " << gpu_id;
-      accum_stats = runExtentsPass(device_context,
-                                   global_gpu_data.getAccumExtentsPipelines(),
-                                   extent_texture,
-                                   accumulator_texture_array[0],
-                                   nullptr,
-                                   scale_accum_render_state.getDoFindStdDev(),
-                                   width,
-                                   height);
-    }
+
+    auto accum_stats = runExtentsPass(device_context,
+                                      global_gpu_data.getAccumExtentsPipelines(),
+                                      extent_texture,
+                                      texture_array,
+                                      scale_accum_render_state.getDoFindStdDev(),
+                                      width,
+                                      height);
+
     scale_accum_render_state.setAccumStats(std::move(accum_stats));
   }
 
@@ -212,21 +183,12 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
 
   ScopeGuard reset_pipeline = [&] { gl_context->unbindPipeline(); };
 
-  gfx::Material* accum_material_ptr = nullptr;
-  if (comp_texture_array) {
-    accum_material_ptr = scale_accum_render_state.get2ndPassMaterialArray(gpu_id);
-  } else {
-    accum_material_ptr = scale_accum_render_state.get2ndPassMaterialSingle(gpu_id);
-  }
+  gfx::Material* accum_material_ptr = scale_accum_render_state.get2ndPassMaterial(gpu_id);
+  CHECK(accum_material_ptr);
+
   accum_material_ptr->clearResourceBindingCache();
 
-  if (comp_texture_array) {
-    accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter",
-                                                   *comp_texture_array);
-  } else {
-    accum_material_ptr->setImageLoadStoreAttribute("inTxPixelCounter",
-                                                   accumulator_texture_array);
-  }
+  accum_material_ptr->setImageLoadStoreAttribute("inTxArrayPixelCounter", *texture_array);
 
   if (scale_accum_render_state.getDoFindMinDensity() ||
       scale_accum_render_state.getDoFindMaxDensity() ||
@@ -274,12 +236,7 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
   scale_accum_render_state.getParentScale().bindAccumulatorColors(*accum_material_ptr,
                                                                   "inColors");
 
-  if (comp_texture_array) {
-    gl_context->bindPipeline(*scale_accum_render_state.getPipelineArray(gpu_id));
-  } else {
-    gl_context->bindPipeline(*scale_accum_render_state.getPipelineSingle(gpu_id));
-  }
-
+  gl_context->bindPipeline(*scale_accum_render_state.getPipeline(gpu_id));
   gl_context->drawFullscreenQuad();
 }
 

@@ -144,9 +144,7 @@ class ScaleAccumState : boost::noncopyable {
   // Build the full-screen shader that will gather the results from the
   // first accumulation pass and generate a final color mapped image
   // num_textures is per-gpu, tex-arrays are for multi-gpu or distributed compositors
-  using ShaderBuilderPair = std::pair<gfx::ShaderManager::BuilderUqPtrVector,
-                                      gfx::ShaderManager::BuilderUqPtrVector>;
-  ShaderBuilderPair get2ndPassShaderBuilders(uint32_t num_textures);
+  gfx::ShaderManager::BuilderUqPtrVector get2ndPassShaderBuilders(uint32_t num_textures);
   void buildSubroutineBindings(gfx::ShaderManager::Builder& builder);
 
   std::string getPercentCategoryUniformName() const;

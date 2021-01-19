@@ -6,6 +6,7 @@
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture2dArray.h"
 #include "QueryRenderer/ResourceTracking.h"
 
 namespace QueryRenderer {
@@ -17,42 +18,57 @@ using ::gfx::SamplerWrapMode;
 using ::gfx::Texture2d;
 using ::gfx::TextureSamplerState;
 
-bool QueryAccumTxPool::containerCompare(const TextureContainer* a,
-                                        const TextureContainer* b) {
-  return a->accum_texture_index < b->accum_texture_index;
-}
-
-const int32_t QueryAccumTxPool::max_textures = 500;
+static constexpr uint32_t kMaxTextures = 500;
 
 QueryAccumTxPool::QueryAccumTxPool(uint32_t start_tx_width,
                                    uint32_t start_tx_height,
                                    const gfx::DeviceContext& device_context)
-    : tx_width_(start_tx_width)
-    , tx_height_(start_tx_height)
-    , device_context_(device_context)
+    : device_context_(device_context)
     , resource_mgr_(device_context.getResourceManager())
-    , free_accum_tx_queue_(&QueryAccumTxPool::containerCompare) {}
+    , tx_width_(start_tx_width)
+    , tx_height_(start_tx_height) {}
 
 QueryAccumTxPool::~QueryAccumTxPool() {
   gfx::DeviceContext::ContextGuard ctx_guard(&device_context_, false);
   for (auto& map_item : accum_tx_map_) {
-    resource_mgr_.destroyTexture2d(std::move(map_item.second->texture));
+    resource_mgr_.destroyTexture2dArray(std::move(map_item.second->resource));
   }
   for (auto& map_item : extent_tx_map_) {
-    resource_mgr_.destroyTexture2d(std::move(map_item.second->texture));
+    resource_mgr_.destroyTexture2d(std::move(map_item.second->resource));
   }
 }
 
-void QueryAccumTxPool::createAndRegisterAccumTexture(uint32_t width,
-                                                     uint32_t height,
-                                                     int32_t idx,
-                                                     int32_t num_textures) {
-  RUNTIME_EX_ASSERT(accum_tx_map_.size() < max_textures,
-                    "Max number of accumulation textures in pool reached!");
-  auto texture = resource_mgr_.createTexture2d(
+gfx::Texture2dArray* QueryAccumTxPool::acquireAccumTextureArray(uint32_t width,
+                                                                uint32_t height,
+                                                                uint32_t depth) {
+  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
+
+  CHECK_LE(width, tx_width_);
+  CHECK_LE(height, tx_height_);
+
+  gfx::Texture2dArray* raw_texture_array{};
+
+  // try to find a suitable one in the free list
+  // width/height can be bigger, but depth must match
+  for (auto itr = free_accum_tx_queue_.begin(); itr != free_accum_tx_queue_.end();
+       itr++) {
+    raw_texture_array = *itr;
+    CHECK(raw_texture_array);
+    if (raw_texture_array->getWidth() >= width &&
+        raw_texture_array->getHeight() >= height &&
+        raw_texture_array->getDepth() == depth) {
+      free_accum_tx_queue_.erase(itr);
+      raw_texture_array->clearPixels();
+      return raw_texture_array;
+    }
+  }
+
+  // if that failed, create a new one (as render size)
+  auto texture_array = resource_mgr_.createTexture2dArray(
       ResourceTrackingString("QueryAccumTxPool Texture"),
-      width,
-      height,
+      tx_width_,
+      tx_height_,
+      depth,
       PixelFormat::kR32UI,
       1,
       ImageUsageBits::kStorageBit | ImageUsageBits::kSampledBit,
@@ -60,131 +76,49 @@ void QueryAccumTxPool::createAndRegisterAccumTexture(uint32_t width,
                           SamplerFilterMode::kNearest,
                           SamplerWrapMode::kClampEdge,
                           SamplerWrapMode::kClampEdge));
-  auto* raw_texture_pointer = texture.get();
-  auto tx_container = std::make_unique<TextureContainer>(std::move(texture), idx);
-  CHECK(tx_container);
-  auto [map_itr, did_insert] =
-      accum_tx_map_.try_emplace(raw_texture_pointer, std::move(tx_container));
-  CHECK(did_insert);
-  free_accum_tx_queue_.insert(map_itr->second.get());
+  raw_texture_array = texture_array.get();
+  auto container = std::make_unique<TextureArrayContainer>(std::move(texture_array));
+  CHECK(container);
+  CHECK(accum_tx_map_.try_emplace(raw_texture_array, std::move(container)).second);
+  raw_texture_array->clearPixels();
+  return raw_texture_array;
 }
 
-void QueryAccumTxPool::initializeAccumTextures(const int32_t num_textures) {
-  // NOTE: call of this function must lock the pool_mutex_
-  auto free_itr = free_accum_tx_queue_.begin();
-  for (int32_t i = 0; i < num_textures; ++i) {
-    while (free_itr != free_accum_tx_queue_.end() &&
-           (*free_itr)->accum_texture_index < i) {
-      free_itr++;
-    }
+void QueryAccumTxPool::releaseAccumTextureArray(gfx::Texture2dArray* texture_array) {
+  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
 
-    if (free_itr == free_accum_tx_queue_.end()) {
-      for (int32_t j = i; j < num_textures; ++j) {
-        createAndRegisterAccumTexture(tx_width_, tx_height_, j, num_textures);
-      }
-      break;
-    } else if ((*free_itr)->accum_texture_index > i) {
-      createAndRegisterAccumTexture(tx_width_, tx_height_, i, num_textures);
-    } else {
-      free_itr++;
-    }
-  }
-}
+  auto map_itr = accum_tx_map_.find(texture_array);
+  CHECK(map_itr != accum_tx_map_.end());
 
-void QueryAccumTxPool::cleanupUnusedAccumTextures() {
-  // NOTE: caller of this function must lock pool_mutex_
+  // Touch the texture and push to the back of the free list
+  map_itr->second->touch();
+  free_accum_tx_queue_.push_back(texture_array);
 
-  // delete accumTxs that have been inactive for a while
-  static const std::chrono::milliseconds maxAccumTxIdleTime =
+  // delete extents textures that have been unused for a while
+  static const std::chrono::milliseconds max_idle_time =
       std::chrono::milliseconds(300000);  // 5 minutes
-  std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxAccumTxIdleTime;
+  std::chrono::milliseconds cutoff_time = getCurrentTimeMS() - max_idle_time;
 
-  auto free_itr = free_accum_tx_queue_.begin();
-  decltype(free_itr) nextitr;
-  while (free_itr != free_accum_tx_queue_.end()) {
-    if ((*free_itr)->last_used_time < cutoffTime) {
-      auto map_itr = accum_tx_map_.find((*free_itr)->texture.get());
-      CHECK(map_itr != accum_tx_map_.end());
-      auto* free_tex_container = *free_itr;
-      CHECK(free_tex_container);
-      resource_mgr_.destroyTexture2d(std::move(free_tex_container->texture));
-
-      CHECK(map_itr != accum_tx_map_.end());
-      accum_tx_map_.erase(map_itr);
-
-      nextitr = free_itr;
-      nextitr++;
-      free_accum_tx_queue_.erase(free_itr);
-      free_itr = nextitr;
-    } else {
-      free_itr++;
-    }
-  }
-}
-
-std::vector<Texture2d*> QueryAccumTxPool::acquireAccumTextures(uint32_t width,
-                                                               uint32_t height,
-                                                               int32_t num_textures) {
-  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
-  RENDER_LOG_SCOPE() << " for " << num_textures << " textures [" << width << "x" << height
-                     << "]";
-
-  CHECK_LE(width, tx_width_);
-  CHECK_LE(height, tx_height_);
-
-  std::vector<Texture2d*> textures(num_textures);
-
-  initializeAccumTextures(num_textures);
-
-  auto free_itr = free_accum_tx_queue_.begin();
-
-  for (int32_t i = 0; i < num_textures; ++i) {
-    while (free_itr != free_accum_tx_queue_.end() &&
-           (*free_itr)->accum_texture_index < i) {
-      free_itr++;
-    }
-    CHECK(free_itr != free_accum_tx_queue_.end() &&
-          (*free_itr)->accum_texture_index == i);
-
-    auto* texture = (*free_itr)->texture.get();
-
-    auto next_free_itr = free_itr;
-    next_free_itr++;
-    free_accum_tx_queue_.erase(free_itr);
-    free_itr = next_free_itr;
-
-    RENDER_LOG() << "using texture id " << texture->getResourceHandle();
-    // What if the consumer of the texture resizes it outside of here?
-    // Should we check that here? Currently that isn't done, but what if
-    // the consumer does that?
-    CHECK_EQ(texture->getWidth(), tx_width_);
-    CHECK_EQ(texture->getHeight(), tx_height_);
-
-    // TODO(croot): clear the texture before returning
-    texture->clearPixels();
-
-    textures[i] = texture;
-  }
-
-  return textures;
-}
-
-void QueryAccumTxPool::releaseAccumTextures(const std::vector<Texture2d*>& textures) {
-  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
-
-  cleanupUnusedAccumTextures();
-
-  for (auto& accum_texture : textures) {
-    auto map_itr = accum_tx_map_.find(accum_texture);
+  // Traverse the free list, popping textures off the front and destroying them
+  // until we find the first non-expired texture
+  while (free_accum_tx_queue_.begin() != free_accum_tx_queue_.end()) {
+    map_itr = accum_tx_map_.find(free_accum_tx_queue_.front());
     CHECK(map_itr != accum_tx_map_.end());
-    auto* tx_container = map_itr->second.get();
-    tx_container->touch();
-    free_accum_tx_queue_.insert(tx_container);
+
+    if (map_itr->second->last_used_time >= cutoff_time) {
+      break;
+    }
+
+    resource_mgr_.destroyTexture2dArray(std::move(map_itr->second->resource));
+
+    accum_tx_map_.erase(map_itr);
+    free_accum_tx_queue_.pop_front();
   }
 }
 
 Texture2d* QueryAccumTxPool::acquireExtentsTexture() {
-  // NOTE: the pool mutex must be locked before calling this function
+  std::lock_guard<std::mutex> pool_lock(pool_mutex_);
+
   gfx::Texture2d* raw_texture_pointer{};
 
   if (free_extents_tx_queue_.size() == 0) {
@@ -200,10 +134,9 @@ Texture2d* QueryAccumTxPool::acquireExtentsTexture() {
                             SamplerWrapMode::kClampEdge,
                             SamplerWrapMode::kClampEdge));
     raw_texture_pointer = texture.get();
-    auto tx_container = std::make_unique<TextureContainer>(std::move(texture), -1);
-    CHECK(tx_container);
-    CHECK(
-        extent_tx_map_.try_emplace(raw_texture_pointer, std::move(tx_container)).second);
+    auto container = std::make_unique<TextureContainer>(std::move(texture));
+    CHECK(container);
+    CHECK(extent_tx_map_.try_emplace(raw_texture_pointer, std::move(container)).second);
   } else {
     raw_texture_pointer = free_extents_tx_queue_.front();
     free_extents_tx_queue_.pop_front();
@@ -223,9 +156,9 @@ void QueryAccumTxPool::releaseExtentsTexture(Texture2d* texture) {
   free_extents_tx_queue_.push_back(texture);
 
   // delete extents textures that have been unused for a while
-  static const std::chrono::milliseconds maxIdleTime =
+  static const std::chrono::milliseconds max_idle_time =
       std::chrono::milliseconds(300000);  // 5 minutes
-  std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxIdleTime;
+  std::chrono::milliseconds cutoff_time = getCurrentTimeMS() - max_idle_time;
 
   // Traverse the free list, popping textures off the front and destroying them
   // until we find the first non-expired texture
@@ -233,11 +166,11 @@ void QueryAccumTxPool::releaseExtentsTexture(Texture2d* texture) {
     map_itr = extent_tx_map_.find(free_extents_tx_queue_.front());
     CHECK(map_itr != extent_tx_map_.end());
 
-    if (map_itr->second->last_used_time >= cutoffTime) {
+    if (map_itr->second->last_used_time >= cutoff_time) {
       break;
     }
 
-    resource_mgr_.destroyTexture2d(std::move(map_itr->second->texture));
+    resource_mgr_.destroyTexture2d(std::move(map_itr->second->resource));
 
     extent_tx_map_.erase(map_itr);
     free_extents_tx_queue_.pop_front();

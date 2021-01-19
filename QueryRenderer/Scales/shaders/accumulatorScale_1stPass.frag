@@ -1,7 +1,7 @@
 // BEGIN SCALE accumulatorScale_1stPass.frag
 
 #define numAccumTextures_<name> <numAccumTextures>
-layout(r32ui) uniform coherent uimage2D inTxPixelCounter[numAccumTextures_<name>];
+layout(r32ui) uniform coherent uimage2DArray inTxArrayPixelCounter;
 layout(location = 1) flat in int accumIdx;
 
 // stub
@@ -13,22 +13,22 @@ void minMaxBlendAccumulate() {
     uint shift = shiftIdx * 16;
 
     uint incr = 1 << shift;
-    imageAtomicAdd(inTxPixelCounter[currIdx], ivec2(gl_FragCoord.xy), incr);
+    imageAtomicAdd(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, currIdx), incr);
 }
 
 void pctAccumulate() {
     ivec2 loc = ivec2(gl_FragCoord.xy);
-    imageAtomicAdd(inTxPixelCounter[0], loc, 1);
+    imageAtomicAdd(inTxArrayPixelCounter, ivec3(loc, 0), 1);
 #if numAccumTextures_<name> > 1
     if (accumIdx == 0) {
-        imageAtomicAdd(inTxPixelCounter[1], loc, 1);
+        imageAtomicAdd(inTxArrayPixelCounter, ivec3(loc, 1), 1);
     }
 #endif
 }
 
 void densityAccumulate() {
     // NOTE: accumIdx should always be 0 in the density case
-    imageAtomicAdd(inTxPixelCounter[0], ivec2(gl_FragCoord.xy), 1);
+    imageAtomicAdd(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, 0), 1);
 }
 
 vec4 getFragColor(in vec4 originalColor) {

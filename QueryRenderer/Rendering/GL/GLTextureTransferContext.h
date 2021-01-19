@@ -52,12 +52,12 @@ class GLTextureTransferContext {
   // registerSourceDevice() which caches the cuda resources required for copying
   void copyTexturesFromDevice(GpuId source_gpu_id);
 
-  // Copy the vector of source textures from source GPU to the destination
+  // Copy the source texture array from source GPU to the destination
   // texture array. Source GPU must have been set using registerSourceDevice,
-  // but previously registred source textures are ignored. Instead cuda
+  // but previously registered source textures are ignored. Instead cuda
   // resources are created and destroyed within this call
-  void copyTexturesFromDevice(GpuId source_gpu_id,
-                              const std::vector<gfx::Texture2d*>& source_textures);
+  void copyTextureArrayFromDevice(GpuId source_gpu_id,
+                                  const gfx::Texture2dArray* source_texture_array);
 
  private:
   class CudaStateGuard;

@@ -28,7 +28,6 @@ class AccumRenderer : boost::noncopyable {
   RenderAccumStatsUqPtr runExtentsPass(const gfx::DeviceContext& device_context,
                                        const AccumExtentsPipelines& pipelines,
                                        gfx::Texture2d* extent_texture,
-                                       const gfx::Texture2d* texture,
                                        const gfx::Texture2dArray* texture_array,
                                        bool do_calc_std_dev,
                                        const uint32_t width,

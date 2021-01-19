@@ -30,15 +30,13 @@ class ScaleAccumRenderState : boost::noncopyable {
                     const AnyDataType* pct_margin_val);
 
   void initGpuResources(QueryRendererContext& render_context, bool is_initializing);
-  std::vector<gfx::Texture2d*>& getTextureArrayRef(const GpuId gpu_id);  // made non-const
+  const gfx::Texture2dArray* getTextureArray(const GpuId gpu_id);
 
   void preRender(const GpuId gpu_id, const uint32_t width, const uint32_t height);
   void postRender(const GpuId gpu_id);
 
-  gfx::Material* get2ndPassMaterialSingle(const GpuId gpu_id);
-  gfx::Material* get2ndPassMaterialArray(const GpuId gpu_id);
-  gfx::Pipeline* getPipelineSingle(const GpuId gpu_id);
-  gfx::Pipeline* getPipelineArray(const GpuId gpu_id);
+  gfx::Material* get2ndPassMaterial(const GpuId gpu_id);
+  gfx::Pipeline* getPipeline(const GpuId gpu_id);
 
   // facades to ScaleAccumState as needed by AccumRenderer
   // @TODO(se/scb) make mo better

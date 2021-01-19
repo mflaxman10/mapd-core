@@ -59,15 +59,14 @@ using TmpRowsAndPolysPerRenderGroupMap =
     std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>;
 
 struct AccumExtentsPipelines {
-  enum Index { kSingle, kArray, kCount };
-  gfx::MaterialUqPtr extents_materials[kCount];
-  gfx::MaterialUqPtr std_dev_materials[kCount];
+  gfx::MaterialUqPtr extents_material;
+  gfx::MaterialUqPtr std_dev_material;
 
   gfx::PipelineDescriptorUqPtr extents_pipeline_desc;
   gfx::PipelineDescriptorUqPtr std_dev_pipeline_desc;
 
-  gfx::resource_ptr<gfx::Pipeline> extents_pipelines[kCount];
-  gfx::resource_ptr<gfx::Pipeline> std_dev_pipelines[kCount];
+  gfx::resource_ptr<gfx::Pipeline> extents_pipeline;
+  gfx::resource_ptr<gfx::Pipeline> std_dev_pipeline;
 
   void destroyPipelines(gfx::ResourceManager& resource_mgr);
 };

@@ -260,20 +260,6 @@
       "class": "fragment"
     },
     {
-      "filename": "accumulatorTx_singleValFunc.glsl",
-      "file_path": "./Rendering/shaders",
-      "internal_path": "Rendering/",
-      "language": "glsl",
-      "class": "fragment"
-    },
-    {
-      "filename": "accumulatorTx_arrayValFunc.glsl",
-      "file_path": "./Rendering/shaders",
-      "internal_path": "Rendering/",
-      "language": "glsl",
-      "class": "fragment"
-    },
-    {
       "filename": "accumulatorTx_findExtents.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",

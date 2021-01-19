@@ -364,29 +364,26 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
       IdBufferTuple id_buffers;
 
       if (scale_accum_render_state) {
-        // Loop over the accumulator texture array and copy the raw pixel
-        // data into the linear cpu buffer (size = num_tex * width * height)
-        auto& textures =
-            scale_accum_render_state->getTextureArrayRef(device_context->getGpuId());
+        // copy the entire texture array into the linear cpu buffer
+        auto const* texture_array =
+            scale_accum_render_state->getTextureArray(device_context->getGpuId());
 
-        CHECK(textures.size());
-        auto tx_width = textures[0]->getWidth();
-        auto tx_height = textures[0]->getHeight();
+        auto tx_width = texture_array->getWidth();
+        auto tx_height = texture_array->getHeight();
+        auto tx_depth = texture_array->getDepth();
         CHECK_LE(width, tx_width);
         CHECK_LE(height, tx_height);
-        auto tx_area = tx_width * tx_height;
+        CHECK_GE(tx_depth, 1u);
+        auto num_pixels = tx_width * tx_height * tx_depth;
 
-        std::vector<uint32_t> accum_texture_data(tx_area * textures.size());
+        std::vector<uint32_t> accum_texture_data(num_pixels);
         uint32_t* raw_data_ptr = &accum_texture_data[0];
-        for (size_t i = 0; i < textures.size(); ++i, raw_data_ptr += tx_area) {
-          CHECK_EQ(textures[i]->getWidth(), tx_width);
-          CHECK_LE(textures[i]->getHeight(), tx_height);
-          textures[i]->getPixels(tx_width,
+        texture_array->getPixels(tx_width,
                                  tx_height,
+                                 tx_depth,
                                  PixelFormat::kR32UI,
                                  raw_data_ptr,
-                                 sizeof(uint32_t) * tx_width * tx_height);
-        }
+                                 sizeof(uint32_t) * num_pixels);
 
         if (do_hit_test) {
           if (render_fbo->getNumSamples() > 1) {
@@ -403,7 +400,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
                                                    height,
                                                    tx_width,
                                                    tx_height,
-                                                   textures.size(),
+                                                   tx_depth,
                                                    accum_texture_data,
                                                    id_buffers);
       } else {

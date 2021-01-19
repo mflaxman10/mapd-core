@@ -425,7 +425,7 @@ void GLMultiGpuCompositor::initMaterialResourceBindingCaches() {
   if (accumulation_texture_array_) {
     accumulator_material_->setSamplerAttribute("accumulatorSampler",
                                                *accumulation_copy_texture_array_);
-    accumulator_material_->setImageLoadStoreAttribute("inTxPixelCounter",
+    accumulator_material_->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                       *accumulation_texture_array_);
   }
 }
@@ -495,8 +495,8 @@ void GLMultiGpuCompositor::postPassPerGpuCB(
     // texture is where we are summing the accumulation values from all the gpus
 
     // copy the source textures into the copy texture array
-    auto& src_textures = scale_accum_render_state->getTextureArrayRef(src_gpu_id);
-    accum_transfer_ctx_->copyTexturesFromDevice(src_gpu_id, src_textures);
+    auto const* src_texture_array = scale_accum_render_state->getTextureArray(src_gpu_id);
+    accum_transfer_ctx_->copyTextureArrayFromDevice(src_gpu_id, src_texture_array);
 
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
 
@@ -504,8 +504,8 @@ void GLMultiGpuCompositor::postPassPerGpuCB(
     comp_device_ctx_.getCommandExecutor().setRenderArea(
         0, 0, viewport_width, viewport_height);
 
-    accumulator_material_->setUniformAttribute("numAccumTextures",
-                                               static_cast<int32_t>(src_textures.size()));
+    accumulator_material_->setUniformAttribute(
+        "numAccumTextures", static_cast<int32_t>(src_texture_array->getDepth()));
 
     cmd_list
         .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),

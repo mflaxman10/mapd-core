@@ -10,8 +10,6 @@
 namespace QueryRenderer {
 
 using ::gfx::DeviceContext;
-using ::gfx::Texture2d;
-using ::gfx::Texture2dArray;
 
 // TODO(scb): max_textures seems quite arbitrary, and needs to handled at a higher level
 // in conjunction with device introspection.
@@ -73,13 +71,12 @@ void ScaleAccumRenderState::bindPercentUniforms(gfx::Material& material,
 
 class ScaleAccumRenderState::PerGpuData : public BasePerGpuData {
  public:
-  std::vector<Texture2d*> accumulator_texture_array;
-  gfx::MaterialUqPtr accum_2nd_pass_material_single;
-  gfx::MaterialUqPtr accum_2nd_pass_material_array;
+  gfx::Texture2dArray* accumulator_texture_array;
+  gfx::MaterialUqPtr accum_2nd_pass_material;
+  gfx::resource_ptr<gfx::Pipeline> pipeline;
 
-  gfx::resource_ptr<gfx::Pipeline> pipelines[2];
-
-  explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
+  explicit PerGpuData(RootPerGpuData& root_data)
+      : BasePerGpuData(root_data), accumulator_texture_array{nullptr} {}
 };
 
 ScaleAccumRenderState::ScaleAccumRenderState(ScaleAccumState& scale_accum_state)
@@ -106,8 +103,10 @@ void ScaleAccumRenderState::bindUniforms(gfx::Material& material,
                                          const AnyDataType* pct_margin_val) {
   RENDER_LOG_SCOPE();
   auto& gpu_data = getGpuData(material.getDeviceContext().getGpuId());
-  material.setImageLoadStoreAttribute("inTxPixelCounter",
-                                      gpu_data.accumulator_texture_array);
+  // @TODO(se) not sure how else to get around this
+  const gfx::Texture2dArray*& ptr_ref =
+      const_cast<const gfx::Texture2dArray*&>(gpu_data.accumulator_texture_array);
+  material.setImageLoadStoreAttribute("inTxArrayPixelCounter", ptr_ref);
 
   // TODO(croot): Do we need to be concerned about the possibility of
   // the pct data being overridden?
@@ -133,34 +132,31 @@ void ScaleAccumRenderState::preRender(const GpuId gpu_id,
                                       const uint32_t width,
                                       const uint32_t height) {
   auto& gpu_data = getGpuData(gpu_id);
-  CHECK_EQ(gpu_data.accumulator_texture_array.size(), 0u) << "GpuId: " << gpu_id;
-  gpu_data.accumulator_texture_array = gpu_data.getAccumTxPool().acquireAccumTextures(
+  CHECK(gpu_data.accumulator_texture_array == nullptr);
+  gpu_data.accumulator_texture_array = gpu_data.getAccumTxPool().acquireAccumTextureArray(
       width, height, scale_accum_state_.getNumTextures());
 }
 
 void ScaleAccumRenderState::postRender(const GpuId gpu_id) {
   auto& gpu_data = getGpuData(gpu_id);
-  gpu_data.getAccumTxPool().releaseAccumTextures(gpu_data.accumulator_texture_array);
-  gpu_data.accumulator_texture_array.clear();
+  CHECK(gpu_data.accumulator_texture_array);
+  gpu_data.getAccumTxPool().releaseAccumTextureArray(gpu_data.accumulator_texture_array);
+  gpu_data.accumulator_texture_array = nullptr;
 }
 
 // made non-const
-std::vector<Texture2d*>& ScaleAccumRenderState::getTextureArrayRef(const GpuId gpu_id) {
-  return getGpuData(gpu_id).accumulator_texture_array;
+const gfx::Texture2dArray* ScaleAccumRenderState::getTextureArray(const GpuId gpu_id) {
+  auto* texture_array = getGpuData(gpu_id).accumulator_texture_array;
+  CHECK(texture_array);
+  return texture_array;
 }
 
 // added (some maybe temporary)
-gfx::Material* ScaleAccumRenderState::get2ndPassMaterialSingle(const GpuId gpu_id) {
-  return getGpuData(gpu_id).accum_2nd_pass_material_single.get();
+gfx::Material* ScaleAccumRenderState::get2ndPassMaterial(const GpuId gpu_id) {
+  return getGpuData(gpu_id).accum_2nd_pass_material.get();
 }
-gfx::Material* ScaleAccumRenderState::get2ndPassMaterialArray(const GpuId gpu_id) {
-  return getGpuData(gpu_id).accum_2nd_pass_material_array.get();
-}
-gfx::Pipeline* ScaleAccumRenderState::getPipelineSingle(const GpuId gpu_id) {
-  return getGpuData(gpu_id).pipelines[kSingle].get();
-}
-gfx::Pipeline* ScaleAccumRenderState::getPipelineArray(const GpuId gpu_id) {
-  return getGpuData(gpu_id).pipelines[kArray].get();
+gfx::Pipeline* ScaleAccumRenderState::getPipeline(const GpuId gpu_id) {
+  return getGpuData(gpu_id).pipeline.get();
 }
 
 void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_context,
@@ -188,12 +184,9 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
   }
 
   if (scale_accum_state_.is_shader_dirty_) {
-    auto [builders_single, builders_multi] =
-        scale_accum_state_.get2ndPassShaderBuilders(texture_array_size);
-    auto caches_single =
-        render_context.getShaderManager().createCacheVector(std::move(builders_single));
-    auto caches_multi =
-        render_context.getShaderManager().createCacheVector(std::move(builders_multi));
+    auto builders = scale_accum_state_.get2ndPassShaderBuilders(texture_array_size);
+    auto caches =
+        render_context.getShaderManager().createCacheVector(std::move(builders));
 
     destroyPipelines();
     pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
@@ -201,23 +194,12 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
     for (auto& gpu_data_itr : per_gpu_data_map_) {
       auto& gpu_data = gpu_data_itr.second;
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-      // accum (single)
-      gpu_data.accum_2nd_pass_material_single =
-          gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Single",
-                                                       caches_single);
-      gpu_data.pipelines[kSingle] = gpu_data.getResourceManager().createPipeline(
-          "ScaleAccum Accum Single",
+      gpu_data.accum_2nd_pass_material =
+          gpu_data.getResourceManager().createMaterial("Accum 2nd Pass", caches);
+      gpu_data.pipeline = gpu_data.getResourceManager().createPipeline(
+          "ScaleAccum Accum",
           pipeline_descriptor_.get(),
-          gpu_data.accum_2nd_pass_material_single.get());
-
-      // accum (array)
-      gpu_data.accum_2nd_pass_material_array =
-          gpu_data.getResourceManager().createMaterial("Accum 2nd Pass Multi",
-                                                       caches_multi);
-      gpu_data.pipelines[kArray] = gpu_data.getResourceManager().createPipeline(
-          "ScaleAccum Accum Array",
-          pipeline_descriptor_.get(),
-          gpu_data.accum_2nd_pass_material_array.get());
+          gpu_data.accum_2nd_pass_material.get());
     }
     scale_accum_state_.is_shader_dirty_ = false;
   }
@@ -229,12 +211,13 @@ void ScaleAccumRenderState::clearResources() {
     auto& gpu_data = gpu_data_itr.second;
 
     // release any accum textures still checked out
-    if (gpu_data.accumulator_texture_array.size() && gpu_data.hasAccumTxPool()) {
+    if (gpu_data.accumulator_texture_array && gpu_data.hasAccumTxPool()) {
       ctx_guard.activate(&gpu_data.getDeviceContext());
-      gpu_data.getAccumTxPool().releaseAccumTextures(gpu_data.accumulator_texture_array);
+      gpu_data.getAccumTxPool().releaseAccumTextureArray(
+          gpu_data.accumulator_texture_array);
+      gpu_data.accumulator_texture_array = nullptr;
     }
-    gpu_data.accum_2nd_pass_material_single = nullptr;
-    gpu_data.accum_2nd_pass_material_array = nullptr;
+    gpu_data.accum_2nd_pass_material = nullptr;
   }
 }
 
@@ -242,13 +225,8 @@ void ScaleAccumRenderState::destroyPipelines() {
   for (auto& gpu_data_itr : per_gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
     DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-    if (gpu_data.pipelines[kSingle]) {
-      gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kSingle]));
-    }
-    if (gpu_data.pipelines[kArray]) {
-      gpu_data.getResourceManager().destroyPipeline(
-          std::move(gpu_data.pipelines[kArray]));
+    if (gpu_data.pipeline) {
+      gpu_data.getResourceManager().destroyPipeline(std::move(gpu_data.pipeline));
     }
   }
   pipeline_descriptor_ = nullptr;

@@ -152,37 +152,14 @@ void GlobalRenderContext::initCachesAndResources(
 
   // TODO(scb): [BE-4936] Store as baked spir-v
   auto const& shader_mgr = gfx_context_.getShaderManager();
-  auto accum_extents_builders_single =
-      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                      {"Rendering/accumulatorTx_findExtents.frag"}});
-  accum_extents_builders_single[1]->prependTemplate(
-      "Rendering/accumulatorTx_singleValFunc.glsl");
-  auto accum_extents_caches_single =
-      shader_mgr.createCacheVector(std::move(accum_extents_builders_single));
 
-  auto accum_stddev_builders_single =
-      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                      {"Rendering/accumulatorTx_findStdDev.frag"}});
-  accum_stddev_builders_single[1]->prependTemplate(
-      "Rendering/accumulatorTx_singleValFunc.glsl");
-  auto accum_stddev_caches_single =
-      shader_mgr.createCacheVector(std::move(accum_stddev_builders_single));
+  auto accum_extents_caches = shader_mgr.createCacheVectorFromTemplate(
+      {{"Rendering/fullScreenTriangle.vert"},
+       {"Rendering/accumulatorTx_findExtents.frag"}});
 
-  auto accum_extents_builders_array =
-      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                      {"Rendering/accumulatorTx_findExtents.frag"}});
-  accum_extents_builders_array[1]->prependTemplate(
-      "Rendering/accumulatorTx_arrayValFunc.glsl");
-  auto accum_extents_caches_array =
-      shader_mgr.createCacheVector(std::move(accum_extents_builders_array));
-
-  auto accum_stddev_builders_array =
-      shader_mgr.createBuilderVector({{"Rendering/fullScreenTriangle.vert"},
-                                      {"Rendering/accumulatorTx_findStdDev.frag"}});
-  accum_stddev_builders_array[1]->prependTemplate(
-      "Rendering/accumulatorTx_arrayValFunc.glsl");
-  auto accum_stddev_caches_array =
-      shader_mgr.createCacheVector(std::move(accum_stddev_builders_array));
+  auto accum_stddev_caches = shader_mgr.createCacheVectorFromTemplate(
+      {{"Rendering/fullScreenTriangle.vert"},
+       {"Rendering/accumulatorTx_findStdDev.frag"}});
 
   //
   // Build global gpu resources
@@ -243,36 +220,24 @@ void GlobalRenderContext::initCachesAndResources(
       auto& pipelines = *gpu_data->accum_extents_pipelines_;
       using Pipeline = AccumExtentsPipelines;
       // create materials
-      pipelines.extents_materials[Pipeline::kSingle] =
-          rsrc_mgr.createMaterial("Accum Extents", accum_extents_caches_single);
-      pipelines.extents_materials[Pipeline::kArray] =
-          rsrc_mgr.createMaterial("Accum Extents Array", accum_extents_caches_array);
-      pipelines.std_dev_materials[Pipeline::kSingle] =
-          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_caches_single);
-      pipelines.std_dev_materials[Pipeline::kArray] =
-          rsrc_mgr.createMaterial("Accum StdDev Array", accum_stddev_caches_array);
+      pipelines.extents_material =
+          rsrc_mgr.createMaterial("Accum Extents", accum_extents_caches);
+      pipelines.std_dev_material =
+          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_caches);
 
       // create pipeline descs
       pipelines.extents_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
       pipelines.std_dev_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
 
       // create pipelines
-      pipelines.extents_pipelines[Pipeline::kSingle] =
-          rsrc_mgr.createPipeline("Accum Extents Single",
+      pipelines.extents_pipeline =
+          rsrc_mgr.createPipeline("Accum Extents",
                                   pipelines.extents_pipeline_desc.get(),
-                                  pipelines.extents_materials[Pipeline::kSingle].get());
-      pipelines.extents_pipelines[Pipeline::kArray] =
-          rsrc_mgr.createPipeline("Accum Extents Array",
-                                  pipelines.extents_pipeline_desc.get(),
-                                  pipelines.extents_materials[Pipeline::kArray].get());
-      pipelines.std_dev_pipelines[Pipeline::kSingle] =
-          rsrc_mgr.createPipeline("Accum StdDev Single",
+                                  pipelines.extents_material.get());
+      pipelines.std_dev_pipeline =
+          rsrc_mgr.createPipeline("Accum StdDev",
                                   pipelines.std_dev_pipeline_desc.get(),
-                                  pipelines.std_dev_materials[Pipeline::kSingle].get());
-      pipelines.std_dev_pipelines[Pipeline::kArray] =
-          rsrc_mgr.createPipeline("Accum StdDev Array",
-                                  pipelines.std_dev_pipeline_desc.get(),
-                                  pipelines.std_dev_materials[Pipeline::kArray].get());
+                                  pipelines.std_dev_material.get());
     }
   }
 

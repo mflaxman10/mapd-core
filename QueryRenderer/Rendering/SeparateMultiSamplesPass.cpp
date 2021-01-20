@@ -13,7 +13,8 @@
 #include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/GlobalRenderContext.h"
-#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/Rendering/MultiGpuCompositor.h"
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/scope.h"
 

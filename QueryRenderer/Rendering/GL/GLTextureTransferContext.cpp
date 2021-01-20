@@ -28,7 +28,7 @@ GLTextureTransferContext::GLTextureTransferContext(
 }
 
 GLTextureTransferContext::~GLTextureTransferContext() {
-  destroyCudaResources();
+  destroyResources();
 }
 
 void GLTextureTransferContext::setDestinationTextureArrays(
@@ -43,11 +43,11 @@ void GLTextureTransferContext::setDestinationTextureArrays(
   }
 }
 
-void GLTextureTransferContext::buildCudaResources(uint32_t width, uint32_t height) {
+void GLTextureTransferContext::buildResources(uint32_t width, uint32_t height) {
   width_ = width;
   height_ = height;
 
-  destroyCudaResources();
+  destroyResources();
 
   // Destination / target resources
   gfx::DeviceContext::ContextGuard ctx_guard(&dest_device_ctx_, true);
@@ -75,7 +75,7 @@ void GLTextureTransferContext::buildCudaResources(uint32_t width, uint32_t heigh
   }
 }
 
-void GLTextureTransferContext::destroyCudaResources() {
+void GLTextureTransferContext::destroyResources() {
   // Destination / target resources
   gfx::DeviceContext::ContextGuard ctx_guard(&dest_device_ctx_, true);
   CudaStateGuard cuda_state_guard(dest_device_ctx_, dest_cuda_ctx_);

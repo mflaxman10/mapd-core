@@ -8,29 +8,18 @@
 #include "GfxDriver/Resources/Texture2d.h"
 #include "GfxDriver/Resources/Texture2dArray.h"
 #include "QueryRenderer/PerGpuData.h"
+#include "QueryRenderer/Rendering/TextureTransferContext.h"
 #include "QueryRenderer/Scales/Types.h"
 
 namespace QueryRenderer {
+
 /**
  * GLTextureTransferContext
  *
- * Copies 1 or more OpenGL based Texture2d into one or more Texture2dArrays.
- *
- * vector index controlling which Texture2dArray to copy to is controlled by
- * the Texture2d vector index
- * Texture2dArray's array index is set by the client when registering
- * a device. This enables tolerance of sparse gpu_ids in the used_gpu set, in
- * cases where a query doesn't use a contiguous group of gpus. See BE-5089
- *
- * Implementation uses Cuda to perform the peer-to-peer copying since OpenGL
- * does not support peer-to-peer copying.
- *
- * Cuda resources required for the copy are always cached for the destination
- * texture arrays. Source textures can be cached as well. There is also a
- * function for copying uncached source textures
+ * Copies 1 or more OpenGL based Texture2d into one or more Texture2dArrays
  *
  * */
-class GLTextureTransferContext {
+class GLTextureTransferContext : public TextureTransferContext {
  public:
   explicit GLTextureTransferContext(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                     const gfx::DeviceContext& device_ctx);
@@ -38,26 +27,19 @@ class GLTextureTransferContext {
 
   ~GLTextureTransferContext();
 
-  void setDestinationTextureArrays(std::vector<gfx::Texture2dArray*>&& texture_arrays);
+  void setDestinationTextureArrays(
+      std::vector<gfx::Texture2dArray*>&& texture_arrays) final;
 
   void registerSourceDevice(RootPerGpuData& gpu_data,
                             std::vector<gfx::Texture2d*>&& textures,
-                            uint32_t dest_texture_array_index);
+                            uint32_t dest_texture_array_index) final;
 
-  void buildCudaResources(uint32_t width, uint32_t height);
-  void destroyCudaResources();
+  void buildResources(uint32_t width, uint32_t height) final;
+  void destroyResources();
 
-  // Copy all textures from a source GPU to the correct layer of the
-  // destination texture array. Source textures must have been set using
-  // registerSourceDevice() which caches the cuda resources required for copying
-  void copyTexturesFromDevice(GpuId source_gpu_id);
-
-  // Copy the source texture array from source GPU to the destination
-  // texture array. Source GPU must have been set using registerSourceDevice,
-  // but previously registered source textures are ignored. Instead cuda
-  // resources are created and destroyed within this call
+  void copyTexturesFromDevice(GpuId source_gpu_id) final;
   void copyTextureArrayFromDevice(GpuId source_gpu_id,
-                                  const gfx::Texture2dArray* source_texture_array);
+                                  const gfx::Texture2dArray* source_texture_array) final;
 
  private:
   class CudaStateGuard;

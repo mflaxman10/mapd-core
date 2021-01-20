@@ -154,17 +154,17 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/QueryFramebuffer.cpp
   Rendering/QueryIdMapPixelBuffer.cpp
   Rendering/HitTestBuffers.cpp
-  Rendering/QueryRenderCompositor.cpp
   Rendering/QueryRenderSMAAPass.cpp
   Rendering/SeparateMultiSamplesPass.cpp
+  Rendering/TextureTransferContext.cpp
+  Rendering/MultiGpuCompositor.cpp
   Rendering/DistributedCompositor.cpp
   Rendering/AccumRenderer.cpp)
 
 if (ENABLE_CUDA)
   list(APPEND QUERY_RENDERER_SOURCES
     Rendering/GL/GLTransferContextCudaUtils.cpp
-    Rendering/GL/GLTextureTransferContext.cpp
-    Rendering/GL/GLMultiGpuCompositor.cpp)
+    Rendering/GL/GLTextureTransferContext.cpp)
 endif()
 
 list(APPEND QUERY_RENDERER_SOURCES
@@ -215,7 +215,7 @@ else()
   # so we need to set the THRUST_DEVICE_SYSTEM pretty much for the entire library, even tho it should only really need to be set
   # for the .cu files. Without setting the THRUST_DEVICE_SYSTEM for the library here, the thrust headers are compiled using the
   # default CUDA backend, which conflicts and throws an error. An example compilation error looks like the following:
-  # 
+  #
   # In file included from /usr/local/mapd-deps/lib/../include/thrust/type_traits/is_trivially_relocatable.h:192:0,
   #  from /usr/local/mapd-deps/lib/../include/thrust/system/detail/sequential/copy.inl:24,
   #  from /usr/local/mapd-deps/lib/../include/thrust/system/detail/sequential/copy.h:62,

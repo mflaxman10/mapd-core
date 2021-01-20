@@ -6,7 +6,6 @@
 #include "Rendering/QueryAccumTxPool.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryIdMapPboPool.h"
-#include "Rendering/QueryRenderCompositor.h"
 #include "Rendering/QueryRenderSMAAPass.h"
 
 namespace QueryRenderer {

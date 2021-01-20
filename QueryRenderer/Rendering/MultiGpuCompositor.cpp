@@ -1,17 +1,17 @@
+#include "QueryRenderer/Rendering/MultiGpuCompositor.h"
 
-#include "QueryRenderer/Rendering/GL/GLMultiGpuCompositor.h"
-
-#include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
+#include "GfxDriver/Resources/Texture2dArray.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Logger/Logger.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
+#include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
@@ -28,9 +28,9 @@ using ::gfx::PixelFormat;
 
 namespace QueryRenderer {
 
-GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_context,
-                                           const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                                           const bool use_last_gpu)
+MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context,
+                                       const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                                       const bool use_last_gpu)
     : global_context_{global_context}
     , cuda_mgr_{cuda_mgr}
     , comp_device_ctx_{global_context
@@ -55,7 +55,7 @@ GLMultiGpuCompositor::GLMultiGpuCompositor(const GlobalRenderContext& global_con
   initPipelines();
 }
 
-GLMultiGpuCompositor::~GLMultiGpuCompositor() {
+MultiGpuCompositor::~MultiGpuCompositor() {
   // Transfer contexts must be destroyed before destroying the texture arrays
   // to ensure cuda graphics resources are disconnected first
   destroyPipelines();
@@ -63,16 +63,16 @@ GLMultiGpuCompositor::~GLMultiGpuCompositor() {
   purgeResourceCache();
 }
 
-const gfx::DeviceContext& GLMultiGpuCompositor::getDeviceContext() const {
+const gfx::DeviceContext& MultiGpuCompositor::getDeviceContext() const {
   return comp_device_ctx_;
 }
 
-QueryFramebuffer& GLMultiGpuCompositor::getFramebuffer() {
+QueryFramebuffer& MultiGpuCompositor::getFramebuffer() {
   CHECK(framebuffer_);
   return *framebuffer_;
 }
 
-void GLMultiGpuCompositor::destroyBaseTextureArrays() {
+void MultiGpuCompositor::destroyBaseTextureArrays() {
   gpu_id_to_texture_array_index_map_.clear();
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
@@ -94,7 +94,7 @@ void GLMultiGpuCompositor::destroyBaseTextureArrays() {
   }
 }
 
-void GLMultiGpuCompositor::destroyAccumTextureArrays() {
+void MultiGpuCompositor::destroyAccumTextureArrays() {
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
@@ -107,7 +107,7 @@ void GLMultiGpuCompositor::destroyAccumTextureArrays() {
   }
 }
 
-void GLMultiGpuCompositor::initRenderPasses() {
+void MultiGpuCompositor::initRenderPasses() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
   auto& attachment_mgr = framebuffer_->getAttachmentManager();
   render_pass_ = resource_mgr.createRenderPass("MultiGpuCompositor_All", attachment_mgr);
@@ -117,7 +117,7 @@ void GLMultiGpuCompositor::initRenderPasses() {
                                                      gfx::ImageLayout::kUndefined);
 }
 
-void GLMultiGpuCompositor::destroyRenderPasses() {
+void MultiGpuCompositor::destroyRenderPasses() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
   if (render_pass_) {
     resource_mgr.destroyRenderPass(std::move(render_pass_));
@@ -127,11 +127,10 @@ void GLMultiGpuCompositor::destroyRenderPasses() {
   }
 }
 
-void GLMultiGpuCompositor::prepareRenderTargets(
-    uint32_t width,
-    uint32_t height,
-    const QueryRendererContext& render_context,
-    const std::set<GpuId>& used_gpus) {
+void MultiGpuCompositor::prepareRenderTargets(uint32_t width,
+                                              uint32_t height,
+                                              const QueryRendererContext& render_context,
+                                              const std::set<GpuId>& used_gpus) {
   RENDER_LOG_SCOPE_P(used_gpus);
 
   // If caches are incomplete, call purge to ensure there is no
@@ -205,7 +204,7 @@ void GLMultiGpuCompositor::prepareRenderTargets(
   are_resources_complete_ = true;
 }
 
-void GLMultiGpuCompositor::purgeResourceCache() {
+void MultiGpuCompositor::purgeResourceCache() {
   registered_gpus_.clear();
   // destroy transfer contexts prior to destroying texture arrays
   // so cuda resources are disconnected
@@ -220,7 +219,7 @@ void GLMultiGpuCompositor::purgeResourceCache() {
 static constexpr std::array<FboAttachment, 3> id_attachment_types = {FboAttachment::ID1A,
                                                                      FboAttachment::ID1B,
                                                                      FboAttachment::ID2};
-void GLMultiGpuCompositor::initTransferContexts(
+void MultiGpuCompositor::initTransferContexts(
     const QueryRendererContext& render_context) {
   bool init_rgba_context = rgba_transfer_ctx_ == nullptr;
   bool init_id_context = render_context.doHitTest() && (id_transfer_ctx_ == nullptr);
@@ -229,8 +228,7 @@ void GLMultiGpuCompositor::initTransferContexts(
 
   // Set destination texture arrays
   if (init_rgba_context) {
-    rgba_transfer_ctx_ =
-        std::make_unique<GLTextureTransferContext>(cuda_mgr_, comp_device_ctx_);
+    rgba_transfer_ctx_ = TextureTransferContext::create(cuda_mgr_, comp_device_ctx_);
     std::vector<gfx::Texture2dArray*> dest_texture_arrays(num_samples_);
     for (size_t i = 0; i < dest_texture_arrays.size(); ++i) {
       dest_texture_arrays[i] = rgba_texture_arrays_[i].get();
@@ -239,15 +237,13 @@ void GLMultiGpuCompositor::initTransferContexts(
   }
 
   if (init_id_context) {
-    id_transfer_ctx_ =
-        std::make_unique<GLTextureTransferContext>(cuda_mgr_, comp_device_ctx_);
+    id_transfer_ctx_ = TextureTransferContext::create(cuda_mgr_, comp_device_ctx_);
     id_transfer_ctx_->setDestinationTextureArrays(
         {id1A_texture_array_.get(), id1B_texture_array_.get(), id2_texture_array_.get()});
   }
 
   if (init_accum_context) {
-    accum_transfer_ctx_ =
-        std::make_unique<GLTextureTransferContext>(cuda_mgr_, comp_device_ctx_);
+    accum_transfer_ctx_ = TextureTransferContext::create(cuda_mgr_, comp_device_ctx_);
     accum_transfer_ctx_->setDestinationTextureArrays(
         {accumulation_copy_texture_array_.get()});
   }
@@ -286,21 +282,21 @@ void GLMultiGpuCompositor::initTransferContexts(
   }
 
   if (init_rgba_context) {
-    rgba_transfer_ctx_->buildCudaResources(render_target_width_, render_target_height_);
+    rgba_transfer_ctx_->buildResources(render_target_width_, render_target_height_);
   }
   if (init_id_context) {
-    id_transfer_ctx_->buildCudaResources(render_target_width_, render_target_height_);
+    id_transfer_ctx_->buildResources(render_target_width_, render_target_height_);
   }
   if (init_accum_context) {
-    accum_transfer_ctx_->buildCudaResources(render_target_width_, render_target_height_);
+    accum_transfer_ctx_->buildResources(render_target_width_, render_target_height_);
   }
 }
 
-gfx::Texture2dArray* GLMultiGpuCompositor::getAccumulationTextureArrayPtr() {
+gfx::Texture2dArray* MultiGpuCompositor::getAccumulationTextureArrayPtr() {
   return accumulation_texture_array_.get();
 }
 
-void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
+void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
   rgba_texture_arrays_.resize(num_samples_);
@@ -308,7 +304,7 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
 
   for (uint32_t i = 0; i < num_samples_; ++i) {
     rgba_texture_arrays_[i] = resource_mgr.createTexture2dArray(
-        ResourceTrackingString("GLQueryRenderCompositor RGBA", i),
+        ResourceTrackingString("MultiGpuCompositor RGBA", i),
         render_target_width_,
         render_target_height_,
         num_gpus,
@@ -318,7 +314,7 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   }
   if (framebuffer_->doHitTest()) {
     id1A_texture_array_ = resource_mgr.createTexture2dArray(
-        ResourceTrackingString("GLQueryRenderCompositor ID1A"),
+        ResourceTrackingString("MultiGpuCompositor ID1A"),
         render_target_width_,
         render_target_height_,
         num_gpus,
@@ -326,7 +322,7 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         1,
         ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
     id1B_texture_array_ = resource_mgr.createTexture2dArray(
-        ResourceTrackingString("GLQueryRenderCompositor ID1B"),
+        ResourceTrackingString("MultiGpuCompositor ID1B"),
         render_target_width_,
         render_target_height_,
         num_gpus,
@@ -335,7 +331,7 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
 
     id2_texture_array_ = resource_mgr.createTexture2dArray(
-        ResourceTrackingString("GLQueryRenderCompositor ID2"),
+        ResourceTrackingString("MultiGpuCompositor ID2"),
         render_target_width_,
         render_target_height_,
         num_gpus,
@@ -345,13 +341,13 @@ void GLMultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   }
 }
 
-void GLMultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
+void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   if (num_accum_textures > 0) {
     accumulation_texture_array_ = resource_mgr.createTexture2dArray(
-        ResourceTrackingString("GLQueryRenderCompositor Accum"),
+        ResourceTrackingString("MultiGpuCompositor Accum"),
         render_target_width_,
         render_target_height_,
         num_accum_textures,
@@ -359,7 +355,7 @@ void GLMultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures)
         1,
         ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit);
     accumulation_copy_texture_array_ = resource_mgr.createTexture2dArray(
-        ResourceTrackingString("GLQueryRenderCompositor Accum Cp"),
+        ResourceTrackingString("MultiGpuCompositor Accum Cp"),
         render_target_width_,
         render_target_height_,
         num_accum_textures,
@@ -369,7 +365,7 @@ void GLMultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures)
   }
 }
 
-void GLMultiGpuCompositor::initMaterialResources() {
+void MultiGpuCompositor::initMaterialResources() {
   auto& shader_mgr = global_context_.getGfxContext().getShaderManager();
   bool do_multisample = (num_samples_ > 1);
 
@@ -400,7 +396,7 @@ void GLMultiGpuCompositor::initMaterialResources() {
       "Multi GPU Comp Accum", accum_caches);
 }
 
-void GLMultiGpuCompositor::initMaterialResourceBindingCaches() {
+void MultiGpuCompositor::initMaterialResourceBindingCaches() {
   // Compositor material
   CHECK(compositor_material_);
   CHECK_GT(rgba_texture_arrays_.size(), size_t(0));
@@ -430,7 +426,7 @@ void GLMultiGpuCompositor::initMaterialResourceBindingCaches() {
   }
 }
 
-void GLMultiGpuCompositor::initPipelines() {
+void MultiGpuCompositor::initPipelines() {
   //
   // pipeline descriptors
   //
@@ -462,20 +458,19 @@ void GLMultiGpuCompositor::initPipelines() {
       accumulator_material_.get());
 }
 
-void GLMultiGpuCompositor::destroyPipelines() {
+void MultiGpuCompositor::destroyPipelines() {
   comp_device_ctx_.getResourceManager().destroyPipeline(std::move(compositor_pipeline_));
   comp_device_ctx_.getResourceManager().destroyPipeline(std::move(accumulator_pipeline_));
   compositor_pipeline_descriptor_ = nullptr;
   accumulator_pipeline_descriptor_ = nullptr;
 }
 
-void GLMultiGpuCompositor::postPassPerGpuCB(
-    const gfx::DeviceContext& src_device_ctx,
-    QueryFramebuffer& framebuffer,
-    const QueryRendererContext& render_context,
-    const int gpu_index,
-    ScaleAccumRenderState* scale_accum_render_state,
-    const int accumulator_index) {
+void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
+                                          QueryFramebuffer& framebuffer,
+                                          const QueryRendererContext& render_context,
+                                          const int gpu_index,
+                                          ScaleAccumRenderState* scale_accum_render_state,
+                                          const int accumulator_index) {
   auto src_gpu_id = src_device_ctx.getGpuId();
   RENDER_LOG_SCOPE_P(src_gpu_id);
 
@@ -539,12 +534,11 @@ void GLMultiGpuCompositor::postPassPerGpuCB(
   }
 }
 
-void GLMultiGpuCompositor::compositePass(
-    const std::set<GpuId>& render_used_gpus,
-    const std::set<GpuId>& pass_used_gpus,
-    const QueryRendererContext& render_context,
-    const int pass_index,
-    ScaleAccumRenderState* scale_accum_render_state) {
+void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
+                                       const std::set<GpuId>& pass_used_gpus,
+                                       const QueryRendererContext& render_context,
+                                       const int pass_index,
+                                       ScaleAccumRenderState* scale_accum_render_state) {
   RENDER_LOG_SCOPE_P(pass_used_gpus) << " pass_index: " << pass_index;
   gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
@@ -642,9 +636,9 @@ void GLMultiGpuCompositor::compositePass(
   }
 }
 
-void GLMultiGpuCompositor::render(const QueryRendererContext& ctx,
-                                  const std::set<GpuId>& used_gpus,
-                                  PassCompleteCBFunc pass_complete_override_cb) {
+void MultiGpuCompositor::render(const QueryRendererContext& ctx,
+                                const std::set<GpuId>& used_gpus,
+                                PassCompleteCBFunc pass_complete_override_cb) {
   ScopeGuard compositeStateHolder = [this] { pass_complete_override_cb_ = nullptr; };
 
   RENDER_LOG_SCOPE_P(used_gpus);

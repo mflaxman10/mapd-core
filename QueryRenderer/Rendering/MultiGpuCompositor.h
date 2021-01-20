@@ -1,19 +1,19 @@
 #pragma once
 
-#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
-
 #include <set>
 #include <unordered_map>
 
+#include "CudaMgr/CudaMgr.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Types.h"
-#include "QueryRenderer/Rendering/GL/GLTextureTransferContext.h"
+#include "QueryRenderer/Rendering/TextureTransferContext.h"
 #include "QueryRenderer/Rendering/Types.h"
 
 namespace QueryRenderer {
 
 /**
  *
- * Multi-Gpu Compositor implementation for OpenGL
+ * Multi-Gpu Compositor
  *
  * The compositor is responsible for combining rendered results from multiple GPUs into a
  * single framebuffer, which is then treated as if rendering completed on a single gpu.
@@ -40,45 +40,45 @@ namespace QueryRenderer {
  *   current scale is targeting N accumulation textures, then we need to copy these N
  *   textures and sum them in the compositor.
  *
- * Data transfer is handled by 3 separate GLTextureTransferContext instances. Each
+ * Data transfer is handled by 3 separate TextureTransferContext instances. Each
  * instance is responsible for copying N Texture2d resources from source gpus into
  * Texture2dArray resources on the compositing gpu (even if the source and comp gpu are
  * the same). Since OpenGL does not provide peer-to-peer copying, Cuda is used to handle
  * copying resources between devices.
  */
-class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
+class MultiGpuCompositor {
  public:
-  explicit GLMultiGpuCompositor(const GlobalRenderContext& global_context,
-                                const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                                const bool use_last_gpu);
-  GLMultiGpuCompositor() = delete;
+  explicit MultiGpuCompositor(const GlobalRenderContext& global_context,
+                              const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+                              const bool use_last_gpu);
+  MultiGpuCompositor() = delete;
 
-  ~GLMultiGpuCompositor() final;
+  ~MultiGpuCompositor();
 
-  const gfx::DeviceContext& getDeviceContext() const final;
-  QueryFramebuffer& getFramebuffer() final;
+  const gfx::DeviceContext& getDeviceContext() const;
+  QueryFramebuffer& getFramebuffer();
 
   // Ensure the required texture arrays and transfer contexts are initialized and
   // properly sized for the set of used gpus for the current render context.
   void prepareRenderTargets(uint32_t render_target_width,
                             uint32_t render_target_height,
                             const QueryRendererContext& render_context,
-                            const std::set<GpuId>& used_gpus) final;
+                            const std::set<GpuId>& used_gpus);
 
   // Destroy any resources used by the compositor, including transfer context
   // resources. Ensures Cuda graphics resources are destroyed prior to resizing or
   // recreating render target textures
-  void purgeResourceCache() final;
+  void purgeResourceCache();
 
   // Primary render function called by QueryRenderer. Sets up the per gpu post
   // render callback and the per pass post render callback
   void render(const QueryRendererContext& ctx,
               const std::set<GpuId>& used_gpus,
-              PassCompleteCBFunc pass_complete_callback) final;
+              PassCompleteCBFunc pass_complete_callback);
 
   // Get a pointer to the composited accumulation textures. There is one texture
   // layer for each accumulation texture
-  gfx::Texture2dArray* getAccumulationTextureArrayPtr() final;
+  gfx::Texture2dArray* getAccumulationTextureArrayPtr();
 
  private:
   const GlobalRenderContext& global_context_;
@@ -105,9 +105,9 @@ class GLMultiGpuCompositor : public QueryRenderCompositorImpl {
   gfx::resource_ptr<gfx::RenderPass> render_pass_clear_;
 
   // Transfer contexts
-  std::unique_ptr<GLTextureTransferContext> rgba_transfer_ctx_;
-  std::unique_ptr<GLTextureTransferContext> id_transfer_ctx_;
-  std::unique_ptr<GLTextureTransferContext> accum_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> rgba_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> id_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> accum_transfer_ctx_;
 
   //
   // Compositing texture arrays

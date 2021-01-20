@@ -33,8 +33,7 @@ using QueryIdMapPboPoolIntUqPtr = std::unique_ptr<QueryIdMapPboPoolInt>;
 class QueryAccumTxPool;
 using QueryAccumTxPoolUqPtr = std::unique_ptr<QueryAccumTxPool>;
 
-class QueryRenderCompositor;
-using QueryRenderCompositorUqPtr = std::unique_ptr<QueryRenderCompositor>;
+class MultiGpuCompositor;
 
 class QueryRenderSMAAPass;
 using QueryRenderSMAAPassUqPtr = std::unique_ptr<QueryRenderSMAAPass>;

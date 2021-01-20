@@ -16,7 +16,6 @@
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
-#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
 #include "QueryRenderer/Rendering/RenderAccumStats.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"

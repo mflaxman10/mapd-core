@@ -25,8 +25,12 @@ void checkRenderCudaErrors(const CUresult result,
     throw gfx::OutOfGpuMemoryError("Cuda out of memory error on gpu: " +
                                    std::to_string(device_id));
   } else {
-    CHECK(result == CUDA_SUCCESS)
-        << "CUDA error code=" << result << ": " << file_name << ":" << line_no;
+    if (result != CUDA_SUCCESS) {
+      const char* errorString{nullptr};
+      cuGetErrorString(result, &errorString);
+      LOG(FATAL) << "CUDA error code=" << result << " (" << errorString
+                 << "): " << file_name << ":" << line_no;
+    }
   }
 }
 

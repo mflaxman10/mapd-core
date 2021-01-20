@@ -11,7 +11,7 @@
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/DistributedCompositor.h"
 #include "QueryRenderer/Rendering/HitTestBuffers.h"
-#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/Rendering/MultiGpuCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/VegaParser.h"
@@ -245,7 +245,7 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
           ctx.hit_test_buffers_->createPbo(compositor_gpu_id);
         }
         auto* compositor = global_context_.getMultiGpuCompositor();
-        compositor->render(ctx, used_gpus);
+        compositor->render(ctx, used_gpus, nullptr);
         auto& comp_fbo = compositor->getFramebuffer();
         auto* aa_fbo = runAntialiasingPass(ctx, comp_gpu_data, comp_fbo);
 
@@ -450,7 +450,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
 auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
                                     RawRenderData* raw_data_return,
                                     QueryFramebuffer* antialiasing_fbo,
-                                    QueryRenderCompositor* compositor) {
+                                    MultiGpuCompositor* compositor) {
   return [comp_gpu_data, raw_data_return, antialiasing_fbo, compositor](
              const std::set<GpuId>& render_used_gpus,
              const std::set<GpuId>& pass_used_gpus,

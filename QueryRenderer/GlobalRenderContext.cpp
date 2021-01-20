@@ -14,7 +14,7 @@
 #include "QueryRenderer/Renderer.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/DistributedCompositor.h"
-#include "QueryRenderer/Rendering/QueryRenderCompositor.h"
+#include "QueryRenderer/Rendering/MultiGpuCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "Shared/DeviceGroup.h"
@@ -256,7 +256,7 @@ void GlobalRenderContext::initCachesAndResources(
 
   // Initialize the multi-gpu compositor
   if (cuda_mgr_ && device_group.size() > 1u) {
-    multi_gpu_compositor_ = std::make_unique<QueryRenderCompositor>(
+    multi_gpu_compositor_ = std::make_unique<MultiGpuCompositor>(
         *this, cuda_mgr_, use_last_gpu_for_compositor_);
   }
 

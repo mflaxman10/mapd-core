@@ -8,8 +8,6 @@
 
 namespace QueryRenderer {
 
-class QueryRenderCompositor;
-
 enum class FboAttachment : uint8_t {
   Color,
   ID1A,

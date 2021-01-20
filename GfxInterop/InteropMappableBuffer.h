@@ -29,7 +29,7 @@ class InteropMappableBuffer : boost::noncopyable {
  private:
   std::unique_ptr<InteropMapper> interop_mapper_;
 
-  friend struct InteropBufferFactory;
+  friend class InteropBufferManager;
 };
 
 }  // namespace gfx

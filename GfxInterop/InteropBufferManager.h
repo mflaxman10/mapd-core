@@ -24,14 +24,17 @@ struct InteropBufferCreateInfo : public BufferCreateInfo {
   InteropType interop_type;
 };
 
-struct InteropBufferFactory {
-  static std::unique_ptr<InteropMappableBuffer> createInteropMappableBuffer(
-      ResourceManager& resource_mgr,
+class InteropBufferManager {
+ public:
+  static std::unique_ptr<InteropBufferManager> createInteropBufferManager(
+      DeviceContext& device_ctx);
+  ~InteropBufferManager() = default;
+
+  std::unique_ptr<InteropMappableBuffer> createInteropMappableBuffer(
       std::string_view resource_tracking_string,
       const InteropBufferCreateInfo& create_info);
 
-  static void destroyInteropMappableBuffer(
-      ResourceManager& resource_mgr,
+  void destroyInteropMappableBuffer(
       std::unique_ptr<InteropMappableBuffer> mappable_buffer);
 
   /**
@@ -41,7 +44,7 @@ struct InteropBufferFactory {
    * unique_ptr<InteropMappableBuffer> argument is a reference for stronger exception
    * safety.
    */
-  [[nodiscard]] static std::unique_ptr<InteropMappedBuffer> mapBuffer(
+  [[nodiscard]] std::unique_ptr<InteropMappedBuffer> mapBuffer(
       std::unique_ptr<InteropMappableBuffer>& mappable_buffer);
 
   /**
@@ -51,8 +54,24 @@ struct InteropBufferFactory {
    * The unique_ptr<InteropMappedBuffer> argument is a reference for stronger exception
    * safety.
    */
-  [[nodiscard]] static std::unique_ptr<InteropMappableBuffer> unmapBuffer(
+  [[nodiscard]] std::unique_ptr<InteropMappableBuffer> unmapBuffer(
       std::unique_ptr<InteropMappedBuffer>& mapped_buffer) noexcept;
+
+ protected:
+  InteropBufferManager(DeviceContext& device_ctx);
+
+ private:
+  DeviceContext& device_ctx_;
+};
+
+class VulkanInteropBufferManager : public InteropBufferManager {
+ public:
+  VulkanInteropBufferManager(DeviceContext& device_ctx);
+};
+
+class GLInteropBufferManager : public InteropBufferManager {
+ public:
+  GLInteropBufferManager(DeviceContext& device_ctx);
 };
 
 }  // namespace gfx

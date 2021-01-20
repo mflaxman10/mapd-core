@@ -21,7 +21,9 @@ void AccumExtentsPipelines::destroyPipelines(gfx::ResourceManager& resource_mgr)
 }
 
 RootPerGpuData::RootPerGpuData(gfx::DeviceContextUqPtr&& device_ctx)
-    : device_ctx_(std::move(device_ctx)) {}
+    : device_ctx_(std::move(device_ctx))
+    , interop_buffer_mgr_(
+          gfx::InteropBufferManager::createInteropBufferManager(*device_ctx_)) {}
 
 RootPerGpuData::~RootPerGpuData() {
   // need to make active to properly destroy gpu resources
@@ -254,6 +256,11 @@ void RootPerGpuData::clearResources() {
       resource_mgr.destroyRenderPass(std::move(render_pass));
     }
   }
+}
+
+gfx::InteropBufferManager& RootPerGpuData::getInteropBufferMgr() const {
+  CHECK(interop_buffer_mgr_);
+  return *interop_buffer_mgr_;
 }
 
 GpuId BasePerGpuData::getGpuId() const {

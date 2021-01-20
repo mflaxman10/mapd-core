@@ -33,7 +33,7 @@ class InteropMapper : boost::noncopyable, public BufferWrapperInternalsAccessor 
   virtual InteropMappedBufferDescriptor mapImpl() = 0;
   virtual void unmapImpl() noexcept = 0;
 
-  friend struct InteropBufferFactory;
+  friend class InteropBufferManager;
 };
 
 }  // namespace gfx

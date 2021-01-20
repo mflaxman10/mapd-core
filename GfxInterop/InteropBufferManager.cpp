@@ -1,4 +1,4 @@
-#include "GfxInterop/InteropBufferFactory.h"
+#include "GfxInterop/InteropBufferManager.h"
 
 #include "GfxDriver/DeviceContext.h"
 
@@ -40,16 +40,18 @@ inline std::unique_ptr<InteropMapper> build_mappable_buffer_internals(
 
 }  // namespace
 
-std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappableBuffer(
-    ResourceManager& resource_mgr,
+InteropBufferManager::InteropBufferManager(DeviceContext& device_ctx)
+    : device_ctx_(device_ctx) {}
+
+std::unique_ptr<InteropMappableBuffer> InteropBufferManager::createInteropMappableBuffer(
     std::string_view resource_tracking_string,
     const InteropBufferCreateInfo& create_info) {
+  auto& resource_mgr = device_ctx_.getResourceManager();
   auto mappable_buffer = std::make_unique<InteropMappableBuffer>();
-  auto const& device_ctx = resource_mgr.getDeviceContext();
 
   switch (create_info.interop_type) {
     case InteropType::kHostDevice: {
-      if (device_ctx.getDriverType() == DriverType::kVulkan) {
+      if (device_ctx_.getDriverType() == DriverType::kVulkan) {
         // TODO(croot): need more introspection here. Staged host/device interop should
         // only be done with discrete cards. igpu should use unstaged.
 #ifdef HAVE_VULKAN
@@ -70,10 +72,10 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
       }
     } break;
     case InteropType::kExternalProprietaryApi: {
-      switch (device_ctx.getVendor()) {
+      switch (device_ctx_.getVendor()) {
         case DeviceVendor::kNvidia: {
 #ifdef HAVE_CUDA
-          switch (device_ctx.getDriverType()) {
+          switch (device_ctx_.getDriverType()) {
             case DriverType::kOpenGL: {
 #ifdef OMNISCI_GL
               mappable_buffer->interop_mapper_ =
@@ -114,19 +116,20 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::createInteropMappab
   return mappable_buffer;
 }
 
-void InteropBufferFactory::destroyInteropMappableBuffer(
-    ResourceManager& resource_mgr,
+void InteropBufferManager::destroyInteropMappableBuffer(
     std::unique_ptr<InteropMappableBuffer> mappable_buffer) {
   CHECK(mappable_buffer);
+  auto& resource_mgr_ = device_ctx_.getResourceManager();
   CHECK(mappable_buffer->interop_mapper_);
   CHECK(mappable_buffer->interop_mapper_->source_buffer_);
   CHECK_EQ(&mappable_buffer->interop_mapper_->source_buffer_->getDeviceContext()
                 .getResourceManager(),
-           &resource_mgr);
-  resource_mgr.destroyBuffer(std::move(mappable_buffer->interop_mapper_->source_buffer_));
+           &resource_mgr_);
+  resource_mgr_.destroyBuffer(
+      std::move(mappable_buffer->interop_mapper_->source_buffer_));
 }
 
-std::unique_ptr<InteropMappedBuffer> InteropBufferFactory::mapBuffer(
+std::unique_ptr<InteropMappedBuffer> InteropBufferManager::mapBuffer(
     std::unique_ptr<InteropMappableBuffer>& mappable_buffer) {
   CHECK(mappable_buffer);
   CHECK(mappable_buffer->interop_mapper_);
@@ -142,7 +145,7 @@ std::unique_ptr<InteropMappedBuffer> InteropBufferFactory::mapBuffer(
   return mapped_buffer;
 }
 
-std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::unmapBuffer(
+std::unique_ptr<InteropMappableBuffer> InteropBufferManager::unmapBuffer(
     std::unique_ptr<InteropMappedBuffer>& mapped_buffer) noexcept {
   CHECK(mapped_buffer);
   CHECK(mapped_buffer->interop_mapper_);
@@ -158,5 +161,22 @@ std::unique_ptr<InteropMappableBuffer> InteropBufferFactory::unmapBuffer(
 
   return mappable_buffer;
 }
+std::unique_ptr<InteropBufferManager> InteropBufferManager::createInteropBufferManager(
+    DeviceContext& device_ctx) {
+  if (device_ctx.getDriverType() == DriverType::kVulkan) {
+#ifdef HAVE_VULKAN
+    return std::make_unique<VulkanInteropBufferManager>(device_ctx);
+#else
+    LOG(FATAL) << "Vulkan not supported";
+#endif  // HAVE_VULKAN
+  } else {
+    return std::make_unique<GLInteropBufferManager>(device_ctx);
+  }
+}
 
+VulkanInteropBufferManager::VulkanInteropBufferManager(DeviceContext& device_ctx)
+    : InteropBufferManager(device_ctx) {}
+
+GLInteropBufferManager::GLInteropBufferManager(DeviceContext& device_ctx)
+    : InteropBufferManager(device_ctx) {}
 }  // namespace gfx

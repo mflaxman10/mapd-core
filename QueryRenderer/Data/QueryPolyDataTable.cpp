@@ -1723,31 +1723,34 @@ void PolyDataTable::initBuffers(BaseQueryPolyDataTable::PerGpuData& gpu_data) co
   if (gpu_data.vbo == nullptr) {
     const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
     gfx::DeviceContext::ContextGuard ctx_guard(&qrm_gpu_data.getDeviceContext(), false);
-    auto& rsrc_mgr = qrm_gpu_data.getResourceManager();
+    auto& interop_buffer_mgr = qrm_gpu_data.getInteropBufferMgr();
 
     gpu_data.rows_and_polys_per_render_group =
         std::make_unique<RowsAndPolysPerRenderGroup>();
     auto vbo_data = createVBOData(gpu_data.rows_and_polys_per_render_group);
-    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(rsrc_mgr,
+    gpu_data.vbo = std::make_shared<QueryVertexBuffer>(interop_buffer_mgr,
                                                        std::get<1>(vbo_data).get(),
                                                        std::get<2>(vbo_data),
                                                        std::get<0>(vbo_data));
 
     auto ssbo_data = createSSBOData();
     gpu_data.ssbo =
-        std::make_shared<QueryShaderStorageBuffer>(rsrc_mgr,
+        std::make_shared<QueryShaderStorageBuffer>(interop_buffer_mgr,
                                                    std::get<1>(ssbo_data).get(),
                                                    std::get<2>(ssbo_data),
                                                    std::get<0>(ssbo_data));
 
     auto line_data = createLineDrawData();
-    gpu_data.ivbo_lines = std::make_shared<QueryIndirectVbo>(rsrc_mgr, line_data);
+    gpu_data.ivbo_lines =
+        std::make_shared<QueryIndirectVbo>(interop_buffer_mgr, line_data);
 
     auto poly_data = createPolyDrawData();
-    gpu_data.ivbo_polys = std::make_shared<QueryIndirectVbo>(rsrc_mgr, poly_data);
+    gpu_data.ivbo_polys =
+        std::make_shared<QueryIndirectVbo>(interop_buffer_mgr, poly_data);
 
     auto bounds_data = createBoundsDrawData();
-    gpu_data.ivbo_bounds = std::make_shared<QueryIndirectVbo>(rsrc_mgr, bounds_data);
+    gpu_data.ivbo_bounds =
+        std::make_shared<QueryIndirectVbo>(interop_buffer_mgr, bounds_data);
   }
 }
 

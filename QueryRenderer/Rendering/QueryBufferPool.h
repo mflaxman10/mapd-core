@@ -1,5 +1,4 @@
-#ifndef QUERYRENDERER_QUERYBUFFERPOOL_H_
-#define QUERYRENDERER_QUERYBUFFERPOOL_H_
+#pragma once
 
 #include "BaseQueryRsrcPool.h"
 
@@ -8,8 +7,8 @@ namespace QueryRenderer {
 template <typename T>
 class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
  public:
-  QueryBufferPool(::GfxDriver::ResourceManager& rsrcMgr)
-      : BaseQueryRsrcPool<T, 300000, size_t>(rsrcMgr), _totalUsedBytes(0) {}
+  QueryBufferPool(gfx::InteropBufferManager& interop_buffer_mgr)
+      : BaseQueryRsrcPool<T, 300000, size_t>(interop_buffer_mgr), _totalUsedBytes(0) {}
   ~QueryBufferPool() override {}
 
   size_t getTotalUsedBytes() const { return _totalUsedBytes; }
@@ -17,7 +16,7 @@ class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
  private:
   std::shared_ptr<T> _initializeRsrc(size_t numBytes) final {
     _totalUsedBytes += numBytes;
-    return std::make_shared<T>(this->_rsrcMgr, numBytes);
+    return std::make_shared<T>(this->interop_buffer_mgr_, numBytes);
   }
 
   void _updateRsrc(std::shared_ptr<T>& rsrcPtr, size_t numBytes) final {
@@ -40,5 +39,3 @@ class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
 };
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_QUERYBUFFERPOOL_H_

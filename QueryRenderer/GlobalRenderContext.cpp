@@ -176,6 +176,7 @@ void GlobalRenderContext::initCachesAndResources(
 
     auto const& device_context = gpu_data->getDeviceContext();
     auto& rsrc_mgr = gpu_data->getResourceManager();
+    auto& interop_buffer_mgr = gpu_data->getInteropBufferMgr();
     DeviceContext::ContextGuard ctx_guard(&device_context, true);
 
     gpu_data->ms_framebuffer_ = std::make_unique<QueryFramebuffer>(
@@ -196,23 +197,24 @@ void GlobalRenderContext::initCachesAndResources(
     // PerGpuData.vbo in that class is made into a pointer or reference.
     gpu_data->query_result_buffer_ =
         (render_mem_bytes_
-             ? std::make_shared<QueryVertexBuffer>(rsrc_mgr, render_mem_bytes_)
+             ? std::make_shared<QueryVertexBuffer>(interop_buffer_mgr, render_mem_bytes_)
              : nullptr);
 
     gpu_data->pbo_pool_uint_ =
-        std::make_unique<QueryIdMapPboPool<unsigned int>>(rsrc_mgr);
-    gpu_data->pbo_pool_int_ = std::make_unique<QueryIdMapPboPool<int>>(rsrc_mgr);
+        std::make_unique<QueryIdMapPboPool<unsigned int>>(interop_buffer_mgr, rsrc_mgr);
+    gpu_data->pbo_pool_int_ =
+        std::make_unique<QueryIdMapPboPool<int>>(interop_buffer_mgr, rsrc_mgr);
 
     gpu_data->vbo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryVertexBuffer>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryVertexBuffer>>(interop_buffer_mgr);
     gpu_data->ibo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryIndexBuffer>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryIndexBuffer>>(interop_buffer_mgr);
     gpu_data->ssbo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryShaderStorageBuffer>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryShaderStorageBuffer>>(interop_buffer_mgr);
     gpu_data->indibo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryIndirectIbo>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryIndirectIbo>>(interop_buffer_mgr);
     gpu_data->indvbo_buffer_pool_ =
-        std::make_unique<QueryBufferPool<QueryIndirectVbo>>(rsrc_mgr);
+        std::make_unique<QueryBufferPool<QueryIndirectVbo>>(interop_buffer_mgr);
 
     // accum extents
     gpu_data->accum_extents_pipelines_ = std::make_unique<AccumExtentsPipelines>();

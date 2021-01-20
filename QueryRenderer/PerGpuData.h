@@ -10,6 +10,7 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Types.h"
+#include "GfxInterop/InteropBufferManager.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/Rendering/QueryAccumTxPool.h"
@@ -98,6 +99,7 @@ class RootPerGpuData : private boost::noncopyable {
   GpuId getGpuId() const;
   const gfx::DeviceContext& getDeviceContext() const;
   gfx::ResourceManager& getResourceManager() const;
+  gfx::InteropBufferManager& getInteropBufferMgr() const;
   gfx::CommandList& getCommandList() const;
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
@@ -166,6 +168,8 @@ class RootPerGpuData : private boost::noncopyable {
 
  private:
   gfx::DeviceContextUqPtr device_ctx_;
+  std::unique_ptr<gfx::InteropBufferManager> interop_buffer_mgr_;
+
   QueryVertexBufferShPtr query_result_buffer_;
 
   // TODO(croot): make a pool of framebuffers?

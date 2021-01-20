@@ -1,5 +1,5 @@
 set(GFXINTEROP_SOURCES
-  InteropBufferFactory.cpp
+  InteropBufferManager.cpp
   InteropMapper/InteropMapper.cpp
   InteropMapper/UnstagedHostDeviceMapper.cpp)
 

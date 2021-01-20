@@ -9,7 +9,7 @@
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
-#include "GfxInterop/InteropBufferFactory.h"
+#include "GfxInterop/InteropBufferManager.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/ImageUtils.h"
@@ -159,7 +159,8 @@ struct InteropBufferFactoryTestExecutor {
                           PostMappableBufferCreateCallback post_buffer_create_callback) {
     for (auto& device : device_contexts) {
       DeviceContext::ContextGuard ctx_guard(device.get(), false);
-      auto& resource_mgr = device->getResourceManager();
+      auto interop_buffer_mgr(
+          gfx::InteropBufferManager::createInteropBufferManager(*device));
 
       for (auto buffer_type : generic_buffer_types) {
         std::unique_ptr<InteropMappableBuffer> mappable_buffer;
@@ -167,9 +168,8 @@ struct InteropBufferFactoryTestExecutor {
         // Tests the convert API
         std::string tracking_string("InteropBufferFactoryTest " + to_string(buffer_type) +
                                     " " + std::to_string(static_cast<int>(interop_type)));
-        EXPECT_NO_THROW(
-            mappable_buffer = InteropBufferFactory::createInteropMappableBuffer(
-                resource_mgr, tracking_string, {interop_type, buffer_type, buffer_size}));
+        EXPECT_NO_THROW(mappable_buffer = interop_buffer_mgr->createInteropMappableBuffer(
+                            tracking_string, {interop_type, buffer_type, buffer_size}));
         EXPECT_EQ(mappable_buffer->getSourceBuffer().getNumBytes(), buffer_size);
         if (post_buffer_create_callback) {
           post_buffer_create_callback(*device, *mappable_buffer);
@@ -179,21 +179,20 @@ struct InteropBufferFactoryTestExecutor {
         auto const* source_buffer_ptr = &(mappable_buffer->getSourceBuffer());
 
         std::unique_ptr<InteropMappedBuffer> mapped_buffer;
-        EXPECT_NO_THROW(mapped_buffer = InteropBufferFactory::mapBuffer(mappable_buffer));
+        EXPECT_NO_THROW(mapped_buffer = interop_buffer_mgr->mapBuffer(mappable_buffer));
         ASSERT_EQ(nullptr, mappable_buffer);
         ASSERT_NE(nullptr, mapped_buffer);
         EXPECT_NE(nullptr, mapped_buffer->descriptor.handle);
         EXPECT_EQ(mapped_buffer->descriptor.num_bytes, buffer_size);
         EXPECT_EQ(&(mapped_buffer->getSourceBuffer()), source_buffer_ptr);
 
-        EXPECT_NO_THROW(mappable_buffer =
-                            InteropBufferFactory::unmapBuffer(mapped_buffer));
+        EXPECT_NO_THROW(mappable_buffer = interop_buffer_mgr->unmapBuffer(mapped_buffer));
         EXPECT_EQ(nullptr, mapped_buffer);
         EXPECT_NE(nullptr, mappable_buffer);
         EXPECT_EQ(&(mappable_buffer->getSourceBuffer()), source_buffer_ptr);
 
-        EXPECT_NO_THROW(InteropBufferFactory::destroyInteropMappableBuffer(
-            resource_mgr, std::move(mappable_buffer)));
+        EXPECT_NO_THROW(
+            interop_buffer_mgr->destroyInteropMappableBuffer(std::move(mappable_buffer)));
       }
     }
   }
@@ -281,6 +280,8 @@ struct DrawOneInteropTriangleExecutor {
       DeviceContext::ContextGuard ctx_guard(device.get(), false);
 
       auto& resource_mgr = device->getResourceManager();
+      auto interop_buffer_mgr(
+          gfx::InteropBufferManager::createInteropBufferManager(*device));
 
       // material
       auto material = resource_mgr.createMaterial("Test", caches);
@@ -318,16 +319,14 @@ struct DrawOneInteropTriangleExecutor {
 
       auto const vbo_size = vertex_data.size() * sizeof(float);
 
-      auto interop_vbo = gfx::InteropBufferFactory::createInteropMappableBuffer(
-          resource_mgr,
-          "interop vbo",
-          {interop_type, gfx::BufferType::kVertexBuffer, vbo_size});
+      auto interop_vbo = interop_buffer_mgr->createInteropMappableBuffer(
+          "interop vbo", {interop_type, gfx::BufferType::kVertexBuffer, vbo_size});
       ASSERT_NE(interop_vbo, nullptr);
       if (post_create_callback) {
         post_create_callback(*device, *interop_vbo);
       }
 
-      auto mapped_vbo = gfx::InteropBufferFactory::mapBuffer(interop_vbo);
+      auto mapped_vbo = interop_buffer_mgr->mapBuffer(interop_vbo);
       EXPECT_EQ(interop_vbo, nullptr);
       EXPECT_EQ(mapped_vbo->descriptor.num_bytes, vbo_size);
 
@@ -335,7 +334,7 @@ struct DrawOneInteropTriangleExecutor {
         post_map_callback(*device, *mapped_vbo, vertex_data.data(), vbo_size);
       }
 
-      interop_vbo = gfx::InteropBufferFactory::unmapBuffer(mapped_vbo);
+      interop_vbo = interop_buffer_mgr->unmapBuffer(mapped_vbo);
       EXPECT_EQ(mapped_vbo, nullptr);
       EXPECT_NE(interop_vbo, nullptr);
 
@@ -372,8 +371,7 @@ struct DrawOneInteropTriangleExecutor {
       // destroy resources
       resource_mgr.destroyPipeline(std::move(pipeline));
       material = nullptr;
-      InteropBufferFactory::destroyInteropMappableBuffer(resource_mgr,
-                                                         std::move(interop_vbo));
+      interop_buffer_mgr->destroyInteropMappableBuffer(std::move(interop_vbo));
       resource_mgr.destroyFramebuffer(std::move(framebuffer));
       for (auto& texture : textures) {
         resource_mgr.destroyTexture2d(std::move(texture));

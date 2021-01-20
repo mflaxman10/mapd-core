@@ -1,5 +1,6 @@
 #pragma once
 
+#include <GfxInterop/InteropBufferManager.h>
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
@@ -56,7 +57,7 @@ struct LineTableDataInfo {
 
 class QueryBuffer {
  public:
-  explicit QueryBuffer(gfx::ResourceManager& resource_mgr,
+  explicit QueryBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
                        const gfx::BufferType buffer_type,
                        const uint64_t num_bytes);
   ~QueryBuffer();
@@ -77,7 +78,7 @@ class QueryBuffer {
   void updateMappedBytesUsedPostQuery(const uint64_t num_used_bytes);
 
  private:
-  gfx::ResourceManager& resource_mgr_;
+  gfx::InteropBufferManager& interop_buffer_mgr_;
   std::unique_ptr<gfx::InteropMappableBuffer> mappable_buffer_;
   std::unique_ptr<gfx::InteropMappedBuffer> mapped_buffer_;
 
@@ -133,18 +134,19 @@ class QueryLayoutBuffer {
   QueryDataLayoutShPtr query_data_layout_ptr_;
 
   template <gfx::BufferType BufferT>
-  explicit QueryLayoutBuffer(gfx::ResourceManager& resource_mgr,
+  explicit QueryLayoutBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
                              const uint64_t num_bytes,
                              BufferTypeValidator<BufferT> buffer_validator)
-      : src_interop_buffer_(resource_mgr, buffer_validator.buffer_type, num_bytes) {}
+      : src_interop_buffer_(interop_buffer_mgr, buffer_validator.buffer_type, num_bytes) {
+  }
 
   template <gfx::BufferType BufferT>
-  explicit QueryLayoutBuffer(gfx::ResourceManager& resource_mgr,
+  explicit QueryLayoutBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
                              void* data,
                              const uint64_t num_bytes,
                              const gfx::BufferLayoutShPtr& layout_ptr,
                              BufferTypeValidator<BufferT> buffer_validator)
-      : src_interop_buffer_(resource_mgr, buffer_validator.buffer_type, 0) {
+      : src_interop_buffer_(interop_buffer_mgr, buffer_validator.buffer_type, 0) {
     auto* layout_buffer =
         static_cast<gfx::LayoutBuffer*>(src_interop_buffer_.getBufferWrapper());
     layout_buffer->createWithLayout(data, num_bytes, layout_ptr);
@@ -153,10 +155,10 @@ class QueryLayoutBuffer {
 
 class QueryVertexBuffer : public QueryLayoutBuffer {
  public:
-  explicit QueryVertexBuffer(gfx::ResourceManager& resource_mgr,
+  explicit QueryVertexBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
                              const uint64_t num_bytes = 0);
 
-  explicit QueryVertexBuffer(gfx::ResourceManager& resource_mgr,
+  explicit QueryVertexBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
                              void* data,
                              const uint64_t num_bytes,
                              const gfx::BufferLayoutShPtr& layout_ptr);
@@ -174,8 +176,9 @@ class QueryVertexBuffer : public QueryLayoutBuffer {
 
 class QueryIndexBuffer : public QueryBuffer {
  public:
-  explicit QueryIndexBuffer(gfx::ResourceManager& resource_mgr, const uint64_t num_bytes);
-  explicit QueryIndexBuffer(gfx::ResourceManager& resource_mgr,
+  explicit QueryIndexBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
+                            const uint64_t num_bytes);
+  explicit QueryIndexBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
                             const std::vector<uint32_t>& items);
   ~QueryIndexBuffer() = default;
 
@@ -186,10 +189,10 @@ class QueryIndexBuffer : public QueryBuffer {
 
 class QueryShaderStorageBuffer : public QueryLayoutBuffer {
  public:
-  explicit QueryShaderStorageBuffer(gfx::ResourceManager& resource_mgr,
+  explicit QueryShaderStorageBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
                                     const uint64_t num_bytes = 0);
 
-  explicit QueryShaderStorageBuffer(gfx::ResourceManager& resource_mgr,
+  explicit QueryShaderStorageBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
                                     void* data,
                                     const uint64_t num_bytes,
                                     const gfx::BufferLayoutShPtr& layout_ptr);
@@ -201,8 +204,9 @@ class QueryShaderStorageBuffer : public QueryLayoutBuffer {
 
 class QueryIndirectVbo : public QueryBuffer {
  public:
-  explicit QueryIndirectVbo(gfx::ResourceManager& resource_mgr, const uint64_t num_bytes);
-  explicit QueryIndirectVbo(gfx::ResourceManager& resource_mgr,
+  explicit QueryIndirectVbo(gfx::InteropBufferManager& interop_buffer_mgr,
+                            const uint64_t num_bytes);
+  explicit QueryIndirectVbo(gfx::InteropBufferManager& interop_buffer_mgr,
                             const std::vector<gfx::IndirectDrawVertexData>& items);
   ~QueryIndirectVbo() = default;
 
@@ -213,8 +217,9 @@ class QueryIndirectVbo : public QueryBuffer {
 
 class QueryIndirectIbo : public QueryBuffer {
  public:
-  explicit QueryIndirectIbo(gfx::ResourceManager& resource_mgr, const uint64_t num_bytes);
-  explicit QueryIndirectIbo(gfx::ResourceManager& resource_mgr,
+  explicit QueryIndirectIbo(gfx::InteropBufferManager& interop_buffer_mgr,
+                            const uint64_t num_bytes);
+  explicit QueryIndirectIbo(gfx::InteropBufferManager& interop_buffer_mgr,
                             const std::vector<gfx::IndirectDrawIndexData>& items);
   ~QueryIndirectIbo() = default;
 

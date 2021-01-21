@@ -1,0 +1,59 @@
+#extension GL_NV_mesh_shader : enable
+
+#include "ExperimentalTests/testUtils.glsl"
+
+#define NUM_QUADS <numQuads>
+#define NUM_TASKS <numTasks>
+
+layout (local_size_x = NUM_TASKS) in;
+layout (triangles, max_vertices = NUM_QUADS * 4, max_primitives = NUM_QUADS * 2) out;
+
+layout (location = 0) out PerVertexData {
+  vec4 color;
+} v_out[];
+
+layout(std140) uniform MESH_SHADER_UBO_TYPE {
+  vec2 imageSize;
+};
+
+void main()
+{
+  uint workgroup_id = gl_WorkGroupID.x;
+
+  float x_scale = 2.0 / float(NUM_QUADS);
+  float y_scale = 1.0 / float(NUM_TASKS);
+  float y_offset = float(workgroup_id) * (y_scale * 2.0) - (1.0 - y_scale);
+
+  vec2 pos[4] = {vec2(-x_scale, -y_scale + y_offset),
+                 vec2( x_scale, -y_scale + y_offset),
+                 vec2( x_scale,  y_scale + y_offset),
+                 vec2(-x_scale,  y_scale + y_offset)};
+
+  int vertex_id = 0;
+  int index_id = 0;
+  float x_offset = -1.0;
+  for (int quad = 0; quad < NUM_QUADS; quad++, vertex_id += 4, index_id += 6, x_offset += x_scale) {
+    gl_MeshVerticesNV[vertex_id  ].gl_Position = vec4(pos[0].x + x_offset, pos[0].y, 0.0, 1.0);
+    gl_MeshVerticesNV[vertex_id+1].gl_Position = vec4(pos[1].x + x_offset, pos[1].y, 0.0, 1.0);
+    gl_MeshVerticesNV[vertex_id+2].gl_Position = vec4(pos[2].x + x_offset, pos[2].y, 0.0, 1.0);
+    gl_MeshVerticesNV[vertex_id+3].gl_Position = vec4(pos[3].x + x_offset, pos[3].y, 0.0, 1.0);
+
+    float hue = float(workgroup_id) / float(NUM_TASKS) * 360;
+    float light = float(quad) / float(NUM_QUADS) * 0.75 + 0.1;
+    vec4 c = transformHSLtoRGB(vec4(hue, 1.0, light, 1.0));
+    v_out[vertex_id  ].color = c;
+    v_out[vertex_id+1].color = c;
+    v_out[vertex_id+2].color = c;
+    v_out[vertex_id+3].color = c;
+
+    gl_PrimitiveIndicesNV[index_id  ] = vertex_id;
+    gl_PrimitiveIndicesNV[index_id+1] = vertex_id+1;
+    gl_PrimitiveIndicesNV[index_id+2] = vertex_id+2;
+
+    gl_PrimitiveIndicesNV[index_id+3] = vertex_id;
+    gl_PrimitiveIndicesNV[index_id+4] = vertex_id+2;
+    gl_PrimitiveIndicesNV[index_id+5] = vertex_id+3;
+  }
+
+  gl_PrimitiveCountNV = NUM_QUADS * 2;
+}

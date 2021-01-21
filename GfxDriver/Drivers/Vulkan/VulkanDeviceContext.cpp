@@ -11,7 +11,7 @@ namespace gfx {
 VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
                                          const DeviceId gpu_id,
                                          const VulkanPhysicalDevice& physical_device)
-    : DeviceContext(driver), gpu_id_(gpu_id), physical_device_(physical_device) {}
+    : DeviceContext{driver}, gpu_id_{gpu_id}, physical_device_{physical_device} {}
 
 VulkanDeviceContext::~VulkanDeviceContext() {
   destructBase();
@@ -89,13 +89,27 @@ void VulkanDeviceContext::createDevice(
   create_info.pQueueCreateInfos = queue_create_infos.data();
   create_info.pEnabledFeatures = &required_features;
 
-  // Device extensions
+  // Enable optional features
+  auto const& capability_bits = physical_device_.getCapabilityBits();
+  if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
+    VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
+    mesh_shader_features_nv.sType =
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV;
+    mesh_shader_features_nv.meshShader = VK_TRUE;
+    mesh_shader_features_nv.taskShader = VK_TRUE;
+    create_info.pNext = &mesh_shader_features_nv;
+  }
+
+  // Enable device extensions
   create_info.enabledExtensionCount = static_cast<uint32_t>(required_extensions.size());
   create_info.ppEnabledExtensionNames = required_extensions.data();
 
   CHECK_VKRESULT(
       vkCreateDevice(physical_device_.getHandle(), &create_info, nullptr, &vk_device_),
       "Error creating VkDevice.");
+
+  // Load device dispatch function table
+  device_funcs_ = std::make_unique<VulkanDeviceFunctions>(vk_device_, capability_bits);
 
   // create and init queue wrappers
   graphics_queue_ = std::make_unique<VulkanQueue>();
@@ -115,11 +129,28 @@ void VulkanDeviceContext::createDevice(
   staging_context_ = std::make_unique<StagingContext>(*this);
 
   // populate DeviceLimits
+  // clang-format off
   auto const& vk_limits = physical_device_.getLimits();
   limits_.max_uniform_buffer_size = vk_limits.maxUniformBufferRange;
   limits_.uniform_buffer_alignment = vk_limits.minUniformBufferOffsetAlignment;
   limits_.max_shader_storage_buffer_size = vk_limits.maxStorageBufferRange;
   limits_.shader_storage_buffer_alignment = vk_limits.minStorageBufferOffsetAlignment;
+
+  if (any_bits_set(physical_device_.getCapabilityBits() &
+                   DeviceCapabilityBits::kMeshShaders)) {
+    auto const& mesh_props = physical_device_.getMeshShaderProps();
+    limits_.max_draw_mesh_tasks_count = mesh_props.maxDrawMeshTasksCount;
+    limits_.mesh_max_output_vertices = mesh_props.maxMeshOutputVertices;
+    limits_.mesh_max_output_primitives = mesh_props.maxMeshOutputPrimitives;
+    limits_.mesh_max_workgroup_size = mesh_props.maxMeshWorkGroupSize[0];
+    limits_.mesh_max_total_memory_size = mesh_props.maxMeshTotalMemorySize;
+    limits_.mesh_output_per_vertex_granularity = mesh_props.meshOutputPerVertexGranularity;
+    limits_.mesh_output_per_primitive_granularity = mesh_props.meshOutputPerPrimitiveGranularity;
+    limits_.task_max_workgroup_size = mesh_props.maxTaskWorkGroupSize[0];
+    limits_.task_max_output_size = mesh_props.maxTaskOutputCount;
+    limits_.task_max_total_memory_size = mesh_props.maxTaskTotalMemorySize;
+  }
+  // clang-format on
 
   // populate pixel format to vk format cache
   // we only create textures with TILING_OPTIMAL so only need to check those features
@@ -192,6 +223,22 @@ void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr)
 void VulkanDeviceContext::createCommandList() {
   command_executor_ = std::make_unique<VulkanCommandExecutor>(*this, *graphics_queue_);
   command_list_ = std::make_unique<CommandList>(*command_executor_);
+}
+
+VulkanDeviceFunctions::VulkanDeviceFunctions(
+    const VkDevice vk_device,
+    const DeviceCapabilityBits& capability_bits) {
+  // clang-format off
+  // Required functions
+  vkGetMemoryFdKHR = (PFN_vkGetMemoryFdKHR)vkGetDeviceProcAddr(vk_device, "vkGetMemoryFdKHR");
+
+  // Optional functions
+  if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
+    vkCmdDrawMeshTasksNV = (PFN_vkCmdDrawMeshTasksNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksNV");
+    vkCmdDrawMeshTasksIndirectNV = (PFN_vkCmdDrawMeshTasksIndirectNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectNV");
+    vkCmdDrawMeshTasksIndirectCountNV = (PFN_vkCmdDrawMeshTasksIndirectCountNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectNV");
+  }
+  // clang-format on
 }
 
 }  // namespace gfx

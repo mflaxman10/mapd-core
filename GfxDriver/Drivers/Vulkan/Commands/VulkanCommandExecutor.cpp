@@ -27,6 +27,7 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
                                              VulkanQueue& queue)
     : device_context_{device_context}
     , queue_{queue}
+    , device_funcs_{device_context.getFunctions()}
     , command_pool_{std::make_unique<VulkanCommandPool>(device_context)}
     , active_buffer_{nullptr}
     , render_area_{}
@@ -387,6 +388,19 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
   // draw
   vkCmdDrawIndexed(
       vk_cmd_buffer, index_count, instance_count, first_index, 0, first_instance);
+}
+
+void VulkanCommandExecutor::drawMeshTasksNV(Pipeline& pipeline,
+                                            uint32_t task_count,
+                                            uint32_t first_task) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // bind pipeline and descriptor sets
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
+
+  device_funcs_.vkCmdDrawMeshTasksNV(vk_cmd_buffer, task_count, first_task);
 }
 
 void VulkanCommandExecutor::transitionFramebufferLayout(Framebuffer& framebuffer,

@@ -38,36 +38,36 @@ GLShaderProgram::CompileResult GLShaderProgram::linkProgram() {
 }
 
 GLShaderProgram::GLShaderProgram(const DeviceContext& device_ctx)
-    : Resource(device_ctx, ResourceType::kShaderProgram)
-    , vert_shader_id_(0)
-    , geom_shader_id_(0)
-    , frag_shader_id_(0)
-    , program_id_(0) {}
+    : Resource(device_ctx, ResourceType::kShaderProgram), program_id_{0} {
+  shader_ids_.fill(0u);
+}
 
 GLShaderProgram::~GLShaderProgram() {
   cleanupResource();
 }
 
+namespace {
+static std::map<ShaderStage, gl::GLenum> shader_stage_to_gl_enum = {
+    {ShaderStage::kVertex, GL_VERTEX_SHADER},
+    {ShaderStage::kFragment, GL_FRAGMENT_SHADER},
+    {ShaderStage::kGeometry, GL_GEOMETRY_SHADER},
+    {ShaderStage::kTessControl, GL_TESS_CONTROL_SHADER},
+    {ShaderStage::kTessEval, GL_TESS_EVALUATION_SHADER},
+    {ShaderStage::kCompute, GL_COMPUTE_SHADER}
+#if ENABLE_GL_MESH_SHADER_SUPPORT
+    ,
+    {ShaderStage::kMeshNV, GL_MESH_SHADER_NV},
+    {ShaderStage::kTaskNV, GL_TASK_SHADER_NV}
+#endif  // ENABLE_GL_MESH_SHADER_SUPPORT
+};
+}  // namespace
+
 GLShaderProgram::CompileResult GLShaderProgram::compileShader(ShaderCache& cache) {
   GLuint id{0U};
-  switch (cache.getShaderStage()) {
-    case ShaderStage::kVertex:
-      CHECK_GL_ERROR(vert_shader_id_ = glCreateShader(GL_VERTEX_SHADER));
-      id = vert_shader_id_;
-      break;
-    case ShaderStage::kFragment:
-      CHECK_GL_ERROR(frag_shader_id_ = glCreateShader(GL_FRAGMENT_SHADER));
-      id = frag_shader_id_;
-      break;
-    case ShaderStage::kGeometry:
-      CHECK_GL_ERROR(geom_shader_id_ = glCreateShader(GL_GEOMETRY_SHADER));
-      id = geom_shader_id_;
-      break;
-    case ShaderStage::kTessControl:
-    case ShaderStage::kTessEval:
-    case ShaderStage::kCompute:
-      CHECK(false);
-  }
+  auto shader_stage = cache.getShaderStage();
+  CHECK_LT(static_cast<int>(shader_stage), kShaderStageCount) << "Invalid ShaderStage";
+  CHECK_GL_ERROR(id = glCreateShader(shader_stage_to_gl_enum[shader_stage]));
+  shader_ids_[static_cast<int>(shader_stage)] = id;
 
   auto& spirv = cache.getSpirv();
   auto& entry_point = cache.getEntryPoint();
@@ -142,12 +142,10 @@ void GLShaderProgram::initResource(std::string_view resource_tracking_string,
     RUNTIME_EX_ASSERT(program_id_ != 0,
                       "An error occurred trying to create a shader program");
 
-    CHECK_GL_ERROR(glAttachShader(program_id_, vert_shader_id_));
-    if (frag_shader_id_) {
-      CHECK_GL_ERROR(glAttachShader(program_id_, frag_shader_id_));
-    }
-    if (geom_shader_id_) {
-      CHECK_GL_ERROR(glAttachShader(program_id_, geom_shader_id_));
+    for (auto shader_id : shader_ids_) {
+      if (shader_id) {
+        CHECK_GL_ERROR(glAttachShader(program_id_, shader_id));
+      }
     }
 
     auto link_result = linkProgram();
@@ -177,16 +175,12 @@ void GLShaderProgram::cloneTo(GLShaderProgram& dest) const {
 }
 
 void GLShaderProgram::cleanupResourceBase() {
-  // delete shaders
-  if (vert_shader_id_) {
-    CHECK_GL_ERROR(glDeleteShader(vert_shader_id_));
+  for (auto shader_id : shader_ids_) {
+    if (shader_id) {
+      CHECK_GL_ERROR(glDeleteShader(shader_id));
+    }
   }
-  if (geom_shader_id_) {
-    CHECK_GL_ERROR(glDeleteShader(geom_shader_id_));
-  }
-  if (frag_shader_id_) {
-    CHECK_GL_ERROR(glDeleteShader(frag_shader_id_));
-  }
+
   if (program_id_) {
     CHECK_GL_ERROR(glDeleteProgram(program_id_));
   }
@@ -197,9 +191,7 @@ void GLShaderProgram::cleanupResourceBase() {
 
 void GLShaderProgram::makeEmpty() {
   caches_.clear();
-  vert_shader_id_ = 0;
-  geom_shader_id_ = 0;
-  frag_shader_id_ = 0;
+  shader_ids_.fill(0u);
   program_id_ = 0;
 }
 

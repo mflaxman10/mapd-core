@@ -174,6 +174,15 @@ struct CmdDrawIndexedMulti final : public Command<CmdDrawIndexedMulti> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdDrawMeshTasksNV final : public Command<CmdDrawMeshTasksNV> {
+  Pipeline& pipeline;
+  uint32_t task_count;
+  uint32_t first_task;
+  CmdDrawMeshTasksNV(Pipeline& pipeline, uint32_t task_count, uint32_t first_task)
+      : pipeline{pipeline}, task_count{task_count}, first_task{first_task} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdTransitionFramebufferLayout final
     : public Command<CmdTransitionFramebufferLayout> {
   Framebuffer& framebuffer;

@@ -38,8 +38,11 @@ static const std::vector<ExtensionCapability> g_extension_capabilities{
     {DriverCapability::kNoError, {"GL_KHR_no_error"}},
     {DriverCapability::kPipelineStats, {"GL_ARB_pipeline_statistics_query"}},
     {DriverCapability::kShaderAtomicCounter, {"GL_ARB_shader_atomic_counter_ops"}},
-    {DriverCapability::kExternalMemoryObject, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}},
-    {DriverCapability::kExternalSemaphore, {"GL_EXT_semaphore", "GL_EXT_semaphore_fd"}}};
+    {DriverCapability::kExternalMemoryObject, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}}
+#if ENABLE_GL_MESH_SHADER_SUPPORT
+    ,{DriverCapability::kMeshShaders, {"GL_NV_mesh_shader"}}
+#endif // ENABLE_GL_MESH_SHADER_SUPPORT
+    };
 // clang-format on
 
 namespace {
@@ -55,7 +58,10 @@ std::vector<std::string> getRequiredExtensions() {
             << std::endl;
   return {};
 #else
-  return {"GL_NV_vertex_attrib_integer_64bit"};
+  return {"GL_NV_vertex_attrib_integer_64bit",
+          "GL_ARB_gl_spirv",
+          "GL_ARB_spirv_extensions",
+          "GL_EXT_memory_object"};
 #endif
 }
 }  // namespace
@@ -69,7 +75,7 @@ OpenGLDriver::OpenGLDriver(bool allow_egl_release_thread) {
 OpenGLDriver::~OpenGLDriver() {}
 
 void OpenGLDriver::initializePlatform() {
-  platform_->enumerateDevices([this]() -> bool {
+  platform_->enumerateDevices(*this, [this]() {
     const char* opengl_version = (const char*)CHECK_GL_ERROR(glGetString(GL_VERSION));
     CHECK(opengl_version) << "Unable to retrieve OpenGL version information";
     int32_t major, minor;
@@ -86,9 +92,6 @@ void OpenGLDriver::initializePlatform() {
           << "OpenGL Driver does not support external memory extensions, using "
              "fallback option. Please contact support@omnisci.com for additional "
              "troubleshooting.";
-      return false;
-    } else {
-      return true;
     }
   });
 }
@@ -123,6 +126,7 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
   // An openGL context must be active before calling this function.
   // We perform this checking while enumerating devices with the default 'init'
   // eglcontext.
+  // This assumes a homogeneous set of devices!
   supported_gl_extensions_.clear();
   GLint num_extensions = 0;
   CHECK_GL_ERROR(glGetIntegerv(GL_NUM_EXTENSIONS, &num_extensions));

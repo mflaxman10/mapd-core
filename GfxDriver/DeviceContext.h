@@ -63,8 +63,9 @@ class DeviceContext : boost::noncopyable {
   DriverType getDriverType() const;
   virtual DeviceVendor getVendor() const = 0;
 
-  // Device Limits
+  // Device Limits and Capabilites
   virtual const DeviceLimits& getLimits() const = 0;
+  virtual DeviceCapabilityBits getCapabilityBits() const = 0;
 
   // Clear attachments
   virtual void clearAttachmentsToZero() const = 0;

@@ -226,6 +226,13 @@ void GLCommandExecutor::drawIndexed(Pipeline& pipeline,
       primitive_mode, first_index, index_count, first_instance, instance_count);
 }
 
+void GLCommandExecutor::drawMeshTasksNV(Pipeline& pipeline,
+                                        uint32_t task_count,
+                                        uint32_t first_task) {
+  bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.drawMeshTasksNV(task_count, first_task);
+}
+
 void GLCommandExecutor::clearFramebufferAttachment(Framebuffer& framebuffer,
                                                    Framebuffer::Attachment attachment) {
   auto* texture = framebuffer.getAttachmentManager().getAttachmentTexture(attachment);

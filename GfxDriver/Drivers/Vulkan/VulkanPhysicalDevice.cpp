@@ -27,7 +27,10 @@ static std::array<std::string_view, 5> g_device_type_to_string = {"Other",
 }  // namespace
 
 VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
-    : vk_physical_device_{device}, are_extensions_enumerated_{false}, properties_{} {
+    : vk_physical_device_{device}
+    , are_extensions_enumerated_{false}
+    , capability_bits_{0}
+    , properties_{} {
   vkGetPhysicalDeviceProperties(device, &properties_.base);
   queryExtensionSupport();
 
@@ -76,7 +79,24 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
               &properties_.driver_properties);
   }
 
-  // Get everything in the properties chain
+  // Mesh and Task shaders (NVidia)
+  if (supportsExtension(VK_NV_MESH_SHADER_EXTENSION_NAME)) {
+    // Note: support for mesh shaders also requires the device to support spirv 1.4
+    // which in turn requires shader float controls. All 3 need to be enabled but
+    // we only need to check for mesh shader support
+    capability_bits_ |= DeviceCapabilityBits::kMeshShaders;
+    chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_NV,
+              &properties_.mesh_shader_props_nv);
+
+    // Nvidia driver < 460 crashes with Task shaders
+    if (properties_.vendor == DeviceVendor::kNvidia) {
+      if (std::get<0>(unpack_nvidia_driver_version(getDriverVersion())) >= 460u) {
+        capability_bits_ |= DeviceCapabilityBits::kTaskShaders;
+      }
+    }
+  }
+
+  // Get everything
   vkGetPhysicalDeviceProperties2(device, &props2);
 
   // Now check feature flags
@@ -135,11 +155,8 @@ bool VulkanPhysicalDevice::supportsExtension(const std::string& extension_name) 
   return false;
 }
 
-bool VulkanPhysicalDevice::supportsExtensions(const CStrVector& required_extensions) {
-  if (!are_extensions_enumerated_) {
-    queryExtensionSupport();
-  }
-
+bool VulkanPhysicalDevice::supportsExtensions(
+    const CStrVector& required_extensions) const {
   std::set<std::string> missing_extensions(required_extensions.begin(),
                                            required_extensions.end());
   for (const auto& extension : available_extensions_) {

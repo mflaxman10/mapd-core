@@ -92,6 +92,10 @@ class VulkanCommandExecutor : public CommandExecutor {
                    uint32_t instance_count,
                    uint32_t start_instance) final;
 
+  void drawMeshTasksNV(Pipeline& pipeline,
+                       uint32_t task_count,
+                       uint32_t first_task) final;
+
   void transitionFramebufferLayout(Framebuffer& framebuffer, ImageLayout layout) final;
   void clearFramebufferAttachment(Framebuffer& framebuffer,
                                   Framebuffer::Attachment attachment) final;
@@ -114,6 +118,7 @@ class VulkanCommandExecutor : public CommandExecutor {
  private:
   VulkanDeviceContext& device_context_;
   VulkanQueue& queue_;
+  const VulkanDeviceFunctions& device_funcs_;
   std::unique_ptr<VulkanCommandPool> command_pool_;
 
   VulkanCommandBuffer* active_buffer_;

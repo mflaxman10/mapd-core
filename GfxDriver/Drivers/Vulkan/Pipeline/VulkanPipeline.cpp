@@ -4,6 +4,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
@@ -195,36 +196,15 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   //
   // shader stages
   //
-
   std::vector<VkPipelineShaderStageCreateInfo> shader_stage_cis;
-
-  if (auto const vk_shader_module_vert =
-          vk_material->getShaderModule(ShaderStage::kVertex)) {
+  auto const& shader_modules = vk_material->getShaderModuleMap();
+  for (auto const& [shader_stage, shader_module] : shader_modules) {
     VkPipelineShaderStageCreateInfo shader_stage_ci = {};
     shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    shader_stage_ci.stage = VK_SHADER_STAGE_VERTEX_BIT;
-    shader_stage_ci.module = vk_shader_module_vert;
-    shader_stage_ci.pName = vk_material->getEntryPoint(ShaderStage::kVertex);
-    shader_stage_cis.push_back(shader_stage_ci);
-  }
-
-  if (auto const vk_shader_module_frag =
-          vk_material->getShaderModule(ShaderStage::kFragment)) {
-    VkPipelineShaderStageCreateInfo shader_stage_ci = {};
-    shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    shader_stage_ci.stage = VK_SHADER_STAGE_FRAGMENT_BIT;
-    shader_stage_ci.module = vk_shader_module_frag;
-    shader_stage_ci.pName = vk_material->getEntryPoint(ShaderStage::kFragment);
-    shader_stage_cis.push_back(shader_stage_ci);
-  }
-
-  if (auto const vk_shader_module_geom =
-          vk_material->getShaderModule(ShaderStage::kGeometry)) {
-    VkPipelineShaderStageCreateInfo shader_stage_ci = {};
-    shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
-    shader_stage_ci.stage = VK_SHADER_STAGE_GEOMETRY_BIT;
-    shader_stage_ci.module = vk_shader_module_geom;
-    shader_stage_ci.pName = vk_material->getEntryPoint(ShaderStage::kGeometry);
+    shader_stage_ci.stage = shader_stage_to_vk_shader_stage_flag(shader_stage);
+    shader_stage_ci.module =
+        reinterpret_cast<VkShaderModule>(shader_module->getResourceHandle());
+    shader_stage_ci.pName = vk_material->getEntryPoint(shader_stage);
     shader_stage_cis.push_back(shader_stage_ci);
   }
 

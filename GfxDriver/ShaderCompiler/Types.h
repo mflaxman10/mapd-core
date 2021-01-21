@@ -16,8 +16,13 @@ enum class ShaderStage : uint8_t {
   kGeometry,
   kTessControl,
   kTessEval,
-  kCompute
+  kCompute,
+  kMeshNV,
+  kTaskNV
 };
+
+// must be kept in sync with enum
+static constexpr int kShaderStageCount = 8;
 
 enum ShaderArtifactTypeBits {
   kNone = 0x00,

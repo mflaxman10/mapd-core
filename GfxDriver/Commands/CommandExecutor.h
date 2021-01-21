@@ -95,6 +95,10 @@ class CommandExecutor : boost::noncopyable {
                            uint32_t instance_count,
                            uint32_t start_instance) = 0;
 
+  virtual void drawMeshTasksNV(Pipeline& pipeline,
+                               uint32_t task_count,
+                               uint32_t first_task) = 0;
+
   virtual void transitionFramebufferLayout(Framebuffer& framebuffer,
                                            ImageLayout layout) = 0;
   virtual void clearFramebufferAttachment(Framebuffer& framebuffer,

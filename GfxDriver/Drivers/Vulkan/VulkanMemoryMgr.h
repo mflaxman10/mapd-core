@@ -30,7 +30,9 @@ struct VulkanAllocation {
  public:
   enum class AllocationType { kGeneric, kExportable };
 
-  explicit VulkanAllocation(VkDevice device, uint64_t size, VkDeviceMemory handle);
+  explicit VulkanAllocation(const VulkanDeviceContext& device_ctx,
+                            uint64_t size,
+                            VkDeviceMemory handle);
   VulkanAllocation() = delete;
   virtual ~VulkanAllocation() = default;
 
@@ -42,20 +44,20 @@ struct VulkanAllocation {
 
  protected:
   explicit VulkanAllocation(AllocationType alloc_type,
-                            VkDevice device,
+                            const VulkanDeviceContext& device_ctx,
                             uint64_t size,
                             VkDeviceMemory handle);
 
   AllocationType const alloc_type_;
 
-  VkDevice device_;
+  const VulkanDeviceContext& device_ctx_;
   uint64_t size_;
   VkDeviceMemory handle_;
 };
 
 struct VulkanExportableAllocation : public VulkanAllocation {
  public:
-  explicit VulkanExportableAllocation(VkDevice device,
+  explicit VulkanExportableAllocation(const VulkanDeviceContext& device_ctx,
                                       uint64_t size,
                                       VkDeviceMemory handle);
   ~VulkanExportableAllocation() override = default;

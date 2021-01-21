@@ -15,6 +15,8 @@
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/RenderPass.h"
 
+#define ENABLE_GL_MESH_SHADER_SUPPORT 0
+
 namespace gfx {
 
 namespace GL {
@@ -37,6 +39,8 @@ class OpenGLContext : public DeviceContext {
   // DeviceContext
   //
   ResourceManager& getResourceManager() const override;
+
+  DeviceCapabilityBits getCapabilityBits() const final;
 
   // we only ever clear to zero (either all, or depth only, or stencil only)
   void clearAttachmentsToZero() const final;
@@ -97,6 +101,8 @@ class OpenGLContext : public DeviceContext {
                                  const uint32_t start_instances_index = 0,
                                  int32_t num_instances = -1);
 
+  void drawMeshTasksNV(const uint32_t task_count, const uint32_t first_task);
+
   void drawFullscreenQuad();
 
   // flush pending command buffers to make sure they're on the gpu
@@ -122,6 +128,7 @@ class OpenGLContext : public DeviceContext {
   void createResourceManager(const ShaderManager& shader_mgr) final;
   void createCommandList() final;
 
+  DeviceCapabilityBits capability_bits_;
   GLBindState bind_state_;
   const Material* current_material_;
 

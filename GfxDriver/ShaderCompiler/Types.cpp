@@ -16,6 +16,10 @@ std::string to_string(const ShaderStage value) {
       return "TessEval";
     case ShaderStage::kCompute:
       return "Compute";
+    case ShaderStage::kMeshNV:
+      return "Mesh";
+    case ShaderStage::kTaskNV:
+      return "Task";
   }
   return "";
 }

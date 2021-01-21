@@ -141,6 +141,11 @@ class CommandList : boost::noncopyable {
                            uint32_t instance_count = 0u,
                            uint32_t start_instance = 0u);
 
+  // Mesh Shader task dispatch
+  CommandList& drawMeshTasksNV(Pipeline& pipeline,
+                               uint32_t task_count,
+                               uint32_t first_task);
+
   //
   // Image layouts and texture clearing
   //

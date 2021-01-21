@@ -19,6 +19,8 @@ class Library {
     kTessControl,
     kTessEval,
     kCompute,
+    kMeshNV,
+    kTaskNV,
     kGlsl
   };
 

@@ -33,7 +33,7 @@ struct EglDeviceInfo {
 };
 
 // Return true if external memory extension is available allowing UUID support
-using EglOnFirstDeviceCB = std::function<bool()>;
+using EglOnFirstDeviceCB = std::function<void()>;
 
 class EglPlatform : boost::noncopyable {
  public:
@@ -42,7 +42,6 @@ class EglPlatform : boost::noncopyable {
 
  private:
   std::vector<EglDeviceInfo> device_infos_;
-  bool is_uuid_supported_;
   bool allow_egl_release_thread_;
 
   struct {
@@ -61,7 +60,8 @@ class EglPlatform : boost::noncopyable {
   // Loop over all the egl devices and create temp contexts for UUID retrieval
   // and cuda device id pairing. The callback function will be called when
   // the first context is active to enable the driver to query extensions
-  void enumerateDevices(EglOnFirstDeviceCB on_first_device_cb);
+  void enumerateDevices(const OpenGLDriver& driver,
+                        EglOnFirstDeviceCB on_first_device_cb);
   bool createEglContext(EglDeviceInfo& device_info, const EGLint config_attribs[]) const;
   void destroyEglContext(EglDeviceInfo& device_info) const;
   void maybeReleaseEglThread() const;

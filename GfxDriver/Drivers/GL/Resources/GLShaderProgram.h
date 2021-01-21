@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include <glbinding/gl/types.h>
 
 #include "GfxDriver/Drivers/GL/Types.h"
@@ -19,9 +21,7 @@ class GLShaderProgram : public Resource {
  private:
   using CompileResult = std::pair<gl::GLint, std::string>;
 
-  gl::GLuint vert_shader_id_;
-  gl::GLuint geom_shader_id_;
-  gl::GLuint frag_shader_id_;
+  std::array<gl::GLuint, kShaderStageCount> shader_ids_;
   gl::GLuint program_id_;
 
   ShaderCacheShPtrVector caches_;

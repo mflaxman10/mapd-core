@@ -17,6 +17,11 @@ add_executable(GfxInteropTest
   Utils/AttachmentUtils.cpp
   Utils/ImageUtils.cpp)
 
+add_executable(GfxExperimentalTest
+  GfxExperimental/GfxExperimentalTest.cpp
+  Utils/AttachmentUtils.cpp
+  Utils/ImageUtils.cpp)
+
 add_executable(QueryRendererTest
   QueryRenderer/QueryRendererTest.cpp
   Utils/ImageUtils.cpp)
@@ -27,6 +32,7 @@ add_compile_definitions(RENDER_TESTS_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(GfxDriverTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(GfxInteropTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
+target_include_directories(GfxExperimentalTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 
 target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared ShaderTemplates)
@@ -38,6 +44,8 @@ if (ENABLE_CUDA)
 endif()
 target_link_libraries(GfxInteropTest ${GFX_INTEROP_TEST_LIBS} ${CMAKE_DL_LIBS})
 
+target_link_libraries(GfxExperimentalTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
+
 set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES})
 target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})
 
@@ -45,12 +53,14 @@ set(TEST_ARGS "--gtest_output=xml:../../")
 add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})
 add_test(GfxDriverTest GfxDriverTest ${TEST_ARGS})
 add_test(GfxInteropTest GfxInteropTest ${TEST_ARGS})
+add_test(GfxExperimentalTest GfxExperimentalTest ${TEST_ARGS})
 add_test(QueryRendererTest QueryRendererTest ${TEST_ARGS})
 
 set(RENDER_SANITY_TESTS
   ShaderCompilerTest
   GfxDriverTest
   GfxInteropTest
+  GfxExperimentalTest
   QueryRendererTest
 )
 
@@ -61,27 +71,32 @@ add_custom_target(render_sanity_tests_build_only DEPENDS ${RENDER_SANITY_TESTS})
 set(TEST_COMMAND GTEST_COLOR=1 ${CMAKE_CTEST_COMMAND} --verbose)
 
 add_custom_target(render_sanity_tests
-    COMMAND env ${TEST_COMMAND} --label-regex render_sanity
-    DEPENDS ${RENDER_SANITY_TESTS}
-    USES_TERMINAL)
+  COMMAND env ${TEST_COMMAND} --label-regex render_sanity
+  DEPENDS ${RENDER_SANITY_TESTS}
+  USES_TERMINAL)
 
 if (ENABLE_TESTS)
   add_dependencies(sanity_tests render_sanity_tests)
 endif()
 
 add_custom_target(shader_compiler_tests
-    COMMAND ${TEST_COMMAND} --tests-regex "\"(ShaderCompilerTest)\""
-    DEPENDS ShaderCompilerTest
-    USES_TERMINAL)
+  COMMAND ${TEST_COMMAND} --tests-regex "\"(ShaderCompilerTest)\""
+  DEPENDS ShaderCompilerTest
+  USES_TERMINAL)
 
 add_custom_target(gfx_driver_tests
-    COMMAND ${TEST_COMMAND} --tests-regex "\"(GfxDriverTest)\""
-    DEPENDS GfxDriverTest
-    USES_TERMINAL)
+  COMMAND ${TEST_COMMAND} --tests-regex "\"(GfxDriverTest)\""
+  DEPENDS GfxDriverTest
+  USES_TERMINAL)
 
 add_custom_target(gfx_interop_tests
   COMMAND ${TEST_COMMAND} --tests-regex "\"(GfxInteropTest)\""
   DEPENDS GfxInteropTest
+  USES_TERMINAL)
+
+add_custom_target(gfx_experimental_tests
+  COMMAND ${TEST_COMMAND} --tests-regex "\"(GfxExperimentalTest)\""
+  DEPENDS GfxExperimentalTest
   USES_TERMINAL)
 
 # Symlink to build/QueryEngine to enable locating runtime files for native codegen and cuda (.bc and .fatbin)

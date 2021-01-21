@@ -1,5 +1,7 @@
 #include "GfxDriver/Pipeline/Material.h"
 
+#include <unordered_set>
+
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
@@ -12,6 +14,7 @@ Material::Material(const DeviceContext& device_ctx,
     : device_ctx_{device_ctx}
     , resource_tracking_string_{resource_tracking_string}
     , shader_caches_{shader_caches} {
+  validateShaderCaches();
   createLocalUniformBuffers();
 }
 
@@ -38,6 +41,38 @@ void Material::shutdown() {
 
   // forget caches
   shader_caches_.clear();
+}
+
+void Material::validateShaderCaches() const {
+  // Ensure there are no invalid ShaderStage combinations
+  std::unordered_set<ShaderStage> stages;
+  for (auto const& cache : shader_caches_) {
+    stages.insert(cache->getShaderStage());
+  }
+
+  if (stages.count(ShaderStage::kVertex)) {
+    RUNTIME_EX_ASSERT(stages.count(ShaderStage::kCompute) +
+                              stages.count(ShaderStage::kMeshNV) +
+                              stages.count(ShaderStage::kTaskNV) ==
+                          0,
+                      "Invalid ShaderStage combination in Material");
+  }
+  if (stages.count(ShaderStage::kCompute)) {
+    RUNTIME_EX_ASSERT(
+        stages.count(ShaderStage::kGeometry) + stages.count(ShaderStage::kFragment) +
+                stages.count(ShaderStage::kTessControl) +
+                stages.count(ShaderStage::kTessEval) +
+                stages.count(ShaderStage::kMeshNV) + stages.count(ShaderStage::kTaskNV) ==
+            0,
+        "Invalid ShaderStage combination in Material");
+  }
+  if (stages.count(ShaderStage::kMeshNV)) {
+    RUNTIME_EX_ASSERT(stages.count(ShaderStage::kGeometry) +
+                              stages.count(ShaderStage::kTessControl) +
+                              stages.count(ShaderStage::kTessEval) ==
+                          0,
+                      "Invalid ShaderStage combination in Material");
+  }
 }
 
 void Material::createLocalUniformBuffers() {

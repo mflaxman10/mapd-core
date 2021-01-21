@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <vector>
 
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
@@ -32,6 +33,8 @@ class VulkanPlatform : boost::noncopyable {
   uint32_t getNumGpus() const;
   std::vector<omnisci::UUID> getUUIDs() const;
 
+  DeviceCapabilityBits getHomogeneousCapabilityBits() const;
+
   // Find the VulkanPhysicalDevice that corresponds to the specified UUID and configure it
   // for rendering (provided it is suitable)
   DeviceContextUqPtr createDeviceContext(const omnisci::UUID uuid, const DeviceId gpu_id);
@@ -52,6 +55,9 @@ class VulkanPlatform : boost::noncopyable {
   const BaseDriver& driver_;
   VkInstance vk_instance_;
   std::map<omnisci::UUID, std::unique_ptr<VulkanPhysicalDevice>> physical_devices_;
+
+  DeviceCapabilityBits capability_bits_;
+  CStrVector enable_extensions_;
 
   // Vulkan loader
   void initLoader();

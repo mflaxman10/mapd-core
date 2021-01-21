@@ -12,16 +12,16 @@
 
 namespace gfx {
 
-static PFN_vkGetMemoryFdKHR fpGetMemoryFdKHR = nullptr;
-
-VulkanAllocation::VulkanAllocation(VkDevice device, uint64_t size, VkDeviceMemory handle)
-    : VulkanAllocation(AllocationType::kGeneric, device, size, handle) {}
-
-VulkanAllocation::VulkanAllocation(AllocationType alloc_type,
-                                   VkDevice device,
+VulkanAllocation::VulkanAllocation(const VulkanDeviceContext& device_ctx,
                                    uint64_t size,
                                    VkDeviceMemory handle)
-    : alloc_type_{alloc_type}, device_{device}, size_{size}, handle_{handle} {}
+    : VulkanAllocation(AllocationType::kGeneric, device_ctx, size, handle) {}
+
+VulkanAllocation::VulkanAllocation(AllocationType alloc_type,
+                                   const VulkanDeviceContext& device_ctx,
+                                   uint64_t size,
+                                   VkDeviceMemory handle)
+    : alloc_type_{alloc_type}, device_ctx_{device_ctx}, size_{size}, handle_{handle} {}
 
 uint64_t VulkanAllocation::size() {
   return size_;
@@ -31,11 +31,6 @@ VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
     : device_{device}, total_allocation_count_{0}, ext_mem_type_index_{0} {
   vkGetPhysicalDeviceMemoryProperties(device_.getPhysicalDevice().getHandle(),
                                       &mem_properties_);
-
-  fpGetMemoryFdKHR =
-      (PFN_vkGetMemoryFdKHR)vkGetDeviceProcAddr(device.getHandle(), "vkGetMemoryFdKHR");
-
-  RUNTIME_EX_ASSERT(fpGetMemoryFdKHR, "Failed to get function pointer vkGetMemoryFdKHR");
 
   // Get the memory type to use for external memory allocations
   VkBufferCreateInfo buffer_info{};
@@ -69,15 +64,17 @@ int VulkanExportableAllocation::exportHandle() {
   vkMemoryGetFdInfoKHR.memory = handle_;
   vkMemoryGetFdInfoKHR.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT_KHR;
 
-  VkResult vkres = fpGetMemoryFdKHR(device_, &vkMemoryGetFdInfoKHR, &fd);
+  auto vkres = device_ctx_.getFunctions().vkGetMemoryFdKHR(
+      device_ctx_.getHandle(), &vkMemoryGetFdInfoKHR, &fd);
   CHECK_VKRESULT(vkres, "Failed to export Vulkan memory handle.");
 
   return fd;
 }
-VulkanExportableAllocation::VulkanExportableAllocation(VkDevice device,
-                                                       uint64_t size,
-                                                       VkDeviceMemory handle)
-    : VulkanAllocation(AllocationType::kExportable, device, size, handle) {}
+VulkanExportableAllocation::VulkanExportableAllocation(
+    const VulkanDeviceContext& device_ctx,
+    uint64_t size,
+    VkDeviceMemory handle)
+    : VulkanAllocation(AllocationType::kExportable, device_ctx, size, handle) {}
 
 VulkanMemoryMgr::~VulkanMemoryMgr() {
   freeAllAllocations();
@@ -136,10 +133,10 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
 
   if (enable_export) {
     return make_sinked_ptr<VulkanAllocation, VulkanExportableAllocation, VulkanMemoryMgr>(
-        device_.getHandle(), requirements.size, vk_mem);
+        device_, requirements.size, vk_mem);
   } else {
     return make_sinked_ptr<VulkanAllocation, VulkanAllocation, VulkanMemoryMgr>(
-        device_.getHandle(), requirements.size, vk_mem);
+        device_, requirements.size, vk_mem);
   }
 }
 

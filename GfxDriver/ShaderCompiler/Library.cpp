@@ -23,6 +23,8 @@ static std::unordered_map<std::string, Library::TemplateType> class_name_to_type
     {"tess_control", Library::TemplateType::kTessControl},
     {"tess_eval", Library::TemplateType::kTessEval},
     {"compute", Library::TemplateType::kCompute},
+    {"mesh", Library::TemplateType::kMeshNV},
+    {"task", Library::TemplateType::kTaskNV},
     {"glsl", Library::TemplateType::kGlsl},
 };
 

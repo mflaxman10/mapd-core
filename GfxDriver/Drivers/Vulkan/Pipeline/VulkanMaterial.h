@@ -15,6 +15,9 @@ class VulkanShaderModule;
 
 class VulkanMaterial : public Material {
  public:
+  using ShaderModuleMap =
+      std::unordered_map<ShaderStage, resource_ptr<VulkanShaderModule>>;
+
   explicit VulkanMaterial(const DeviceContext& device_ctx,
                           std::string_view resource_tracking_string,
                           ShaderCacheShPtrVector& shader_caches);
@@ -51,6 +54,7 @@ class VulkanMaterial : public Material {
   //
 
   VkShaderModule getShaderModule(ShaderStage shader_stage) const;
+  const ShaderModuleMap& getShaderModuleMap() const;
   const char* getEntryPoint(ShaderStage shader_stage) const;
   bool hasFragmentShaderOutputLocation(int location) const;
   VkDescriptorSetLayout getDescriptorSetLayout() const;
@@ -70,7 +74,7 @@ class VulkanMaterial : public Material {
   VkDescriptorPool descriptor_pool_;
   VkDescriptorSet descriptor_set_;
 
-  std::unordered_map<ShaderStage, resource_ptr<VulkanShaderModule>> shader_stage_modules_;
+  ShaderModuleMap shader_stage_modules_;
 
   std::vector<VkWriteDescriptorSet> descriptor_set_writers_;
   std::deque<VkDescriptorBufferInfo> descriptor_set_writer_buffer_infos_;

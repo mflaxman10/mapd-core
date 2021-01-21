@@ -48,6 +48,10 @@ std::string stage_to_extension(ShaderStage stage) {
       return "tese";
     case ShaderStage::kCompute:
       return "comp";
+    case ShaderStage::kMeshNV:
+      return "mesh";
+    case ShaderStage::kTaskNV:
+      return "task";
   }
   return "";
 }
@@ -66,6 +70,10 @@ ShaderStage template_type_to_shader_stage(Library::TemplateType type) {
       return ShaderStage::kTessControl;
     case Library::TemplateType::kCompute:
       return ShaderStage::kCompute;
+    case Library::TemplateType::kMeshNV:
+      return ShaderStage::kMeshNV;
+    case Library::TemplateType::kTaskNV:
+      return ShaderStage::kTaskNV;
     // TODO(scb) need to handle this better without breaking
     // the ShaderStage enum
     case Library::TemplateType::kGlsl:

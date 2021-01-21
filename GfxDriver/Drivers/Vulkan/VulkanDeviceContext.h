@@ -13,6 +13,24 @@ class VulkanMemoryMgr;
 class StagingContext;
 class FenceManager;
 
+struct VulkanDeviceFunctions {
+  explicit VulkanDeviceFunctions(const VkDevice vk_device,
+                                 const DeviceCapabilityBits& capability_bits);
+
+  //
+  // Required
+  //
+  PFN_vkGetMemoryFdKHR vkGetMemoryFdKHR = nullptr;
+
+  //
+  // Optional
+  //
+  // Mesh and Task shaders
+  PFN_vkCmdDrawMeshTasksNV vkCmdDrawMeshTasksNV = nullptr;
+  PFN_vkCmdDrawMeshTasksIndirectNV vkCmdDrawMeshTasksIndirectNV = nullptr;
+  PFN_vkCmdDrawMeshTasksIndirectCountNV vkCmdDrawMeshTasksIndirectCountNV = nullptr;
+};
+
 class VulkanDeviceContext : public DeviceContext {
  public:
   explicit VulkanDeviceContext(const BaseDriver& driver,
@@ -29,6 +47,9 @@ class VulkanDeviceContext : public DeviceContext {
   const omnisci::UUID& getGpuUUID() const final { return physical_device_.getUUID(); }
   DeviceVendor getVendor() const final { return physical_device_.getVendor(); }
   const DeviceLimits& getLimits() const final { return limits_; }
+  DeviceCapabilityBits getCapabilityBits() const final {
+    return physical_device_.getCapabilityBits();
+  }
 
   void clearAttachmentsToZero() const final {}
   void clearDepthAttachmentToZero() const final {}
@@ -55,6 +76,9 @@ class VulkanDeviceContext : public DeviceContext {
   const VulkanPhysicalDevice& getPhysicalDevice() const;
   const VkPhysicalDevice getPhysicalDeviceHandle() const;
 
+  // Device dispatch functions
+  const VulkanDeviceFunctions& getFunctions() const { return *device_funcs_; };
+
   // Support classes
   VulkanMemoryMgr& getMemoryManager() const { return *memory_mgr_; }
   StagingContext& getStagingContext() const { return *staging_context_; }
@@ -70,7 +94,6 @@ class VulkanDeviceContext : public DeviceContext {
   VulkanQueue* getTransferQueue() { return transfer_queue_.get(); }
 
   // Utility functions
-
   VkFormat pixelFormatToVkFormat(PixelFormat pixel_format) const;
 
  protected:
@@ -85,6 +108,7 @@ class VulkanDeviceContext : public DeviceContext {
   const DeviceId gpu_id_;
   const VulkanPhysicalDevice& physical_device_;
   VkDevice vk_device_;
+  std::unique_ptr<VulkanDeviceFunctions> device_funcs_;
   std::unique_ptr<VulkanMemoryMgr> memory_mgr_;
   ResourceManagerUqPtr resource_manager_;
   std::unique_ptr<StagingContext> staging_context_;

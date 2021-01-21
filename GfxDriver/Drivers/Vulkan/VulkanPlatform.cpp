@@ -1,6 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 
 #include <dlfcn.h>
+#include <set>
 #include <sstream>
 #include <vector>
 
@@ -41,14 +42,40 @@
 
 namespace gfx {
 
+//
+// Instance extensions
+//
 static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_REPORT_EXTENSION_NAME};
 #if USE_VALIDATION_LAYERS
 static const CStrVector g_validation_layers = {"VK_LAYER_KHRONOS_validation"};
 #endif
 
+//
+// Device extensions
+//
+
+// Required device extensions
 static const CStrVector g_required_device_extensions = {
-    VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME  // required for PPLL
+    VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
+    VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME};
+
+// Struct to pair DeviceCapabilityBit with extensions required to support it
+// These are used to enable a capability after support has been detected
+struct CapabilityExtensionInfo {
+  DeviceCapabilityBits capability_bit;
+  CStrVector enable_extensions;
 };
+
+// Mesh shader extension info
+static CapabilityExtensionInfo mesh_shader_capability_extension_info = {
+    DeviceCapabilityBits::kMeshShaders,
+    {VK_NV_MESH_SHADER_EXTENSION_NAME,
+     VK_KHR_SPIRV_1_4_EXTENSION_NAME,
+     VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME}};
+
+// All CapabilityExtensionInfos
+static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_infos = {
+    mesh_shader_capability_extension_info};
 
 //
 // Helper class for setting and automatically restoring process environment variables
@@ -78,7 +105,11 @@ class EnvVarSetRestore {
 // VulkanPlatform
 //
 VulkanPlatform::VulkanPlatform(const BaseDriver& driver)
-    : loader_{}, layers_{}, driver_{driver}, vk_instance_{VK_NULL_HANDLE} {
+    : loader_{}
+    , layers_{}
+    , driver_{driver}
+    , vk_instance_{VK_NULL_HANDLE}
+    , capability_bits_{0} {
   initLoader();
   createInstance();
 }
@@ -214,6 +245,10 @@ std::vector<omnisci::UUID> VulkanPlatform::getUUIDs() const {
   return ids;
 }
 
+DeviceCapabilityBits VulkanPlatform::getHomogeneousCapabilityBits() const {
+  return capability_bits_;
+}
+
 // Experimental (unused)
 void VulkanPlatform::logDeviceGroups() {
   uint32_t group_count = 0;
@@ -249,8 +284,10 @@ void VulkanPlatform::enumerateDevices() {
       vkEnumeratePhysicalDevices(vk_instance_, &device_count, vk_devices.data()),
       "Error enumerating Vulkan devices");
 
+  capability_bits_ = DeviceCapabilityBits::kAll;
   for (auto const& vk_device : vk_devices) {
     auto physical_device = std::make_unique<VulkanPhysicalDevice>(vk_device);
+    CHECK(physical_device);
     if (isDeviceSuitable(*physical_device)) {
       auto const& [itr, result] = physical_devices_.try_emplace(
           physical_device->getUUID(), std::move(physical_device));
@@ -262,6 +299,7 @@ void VulkanPlatform::enumerateDevices() {
         VLOG(1) << "Found usable Vulkan device:\n"
                 << itr->second->buildLog(true, true).str();
       }
+      capability_bits_ &= itr->second->getCapabilityBits();
     } else {
       LOG(INFO) << "Skipping Vulkan device (enable verbose logging for details): "
                 << physical_device->getUUID();
@@ -270,7 +308,28 @@ void VulkanPlatform::enumerateDevices() {
     }
   }
 
+  // Ensure at least suitable device was found
+  // TODO (scb): should this throw and disable vulkan rendering in the server instead?
   LOG_IF(FATAL, physical_devices_.empty()) << "No suitable Vulkan devices found";
+
+  //
+  // Build set of extensions to enable, starting with any required extensions
+  //
+  enable_extensions_.clear();
+  std::set<const char*> unique_extensions(g_required_device_extensions.begin(),
+                                          g_required_device_extensions.end());
+  // check optional capabilities and add required extensions
+  for (auto const& capability_info : g_optional_capability_extension_infos) {
+    // Check if all devices support the capability
+    if (any_bits_set(capability_info.capability_bit & capability_bits_)) {
+      unique_extensions.insert(capability_info.enable_extensions.begin(),
+                               capability_info.enable_extensions.end());
+    }
+  }
+
+  // Build final vector
+  enable_extensions_.insert(
+      enable_extensions_.end(), unique_extensions.begin(), unique_extensions.end());
 }
 
 bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const {
@@ -327,6 +386,38 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
     return false;
   }
 
+  // Check required features
+  {
+    auto const& features = device.getFeatures();
+    bool all_supported = true;
+
+    auto check_feature = [&](VkBool32 value, std::string_view name) {
+      if (!value) {
+        all_supported = false;
+        LOG(WARNING) << "Device does not support " << name;
+      }
+    };
+
+    check_feature(features.geometryShader, "geometryShader");
+    check_feature(features.multiDrawIndirect, "multiDrawIndirect");
+    check_feature(features.largePoints, "largePoints");
+    check_feature(features.fragmentStoresAndAtomics, "fragmentStoresAndAtomics");
+    check_feature(features.shaderFloat64, "shaderFloat64");
+    check_feature(features.shaderInt64, "shaderInt64");
+    check_feature(features.independentBlend, "independentBlend");
+    check_feature(features.sampleRateShading, "sampleRateShading");
+
+    if (!all_supported) {
+      return false;
+    }
+  }
+
+  // Check required extensions
+  if (!device.supportsExtensions(g_required_device_extensions)) {
+    LOG(WARNING) << "Required Vulkan device extensions not supported";
+    return false;
+  }
+
   return true;
 }
 
@@ -337,10 +428,8 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     auto const& physical_device = *physical_device_itr->second;
     // Create DeviceContext and configure Vulkan logical device
     auto device = std::make_unique<VulkanDeviceContext>(driver_, gpu_id, physical_device);
-    // TODO(scb): we should check that the physical device supports the set of features
-    // we need to enable before attempting to created the device. We can either check
-    // each feature explicitly to allow detailed logging, or just do a brute force && of
-    // each VkBool32 in the struct.
+
+    // Required features - support must be checked in isDeviceSuitable
     VkPhysicalDeviceFeatures enable_features = {};
     enable_features.geometryShader = VK_TRUE;
     enable_features.multiDrawIndirect = VK_TRUE;
@@ -356,14 +445,8 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
       enable_features.pipelineStatisticsQuery = VK_TRUE;
     }
 
-    // NOTE: All external memory queries were promoted to core in Vulkan 1.1
-    // and are no longer optional. Keeping these around for potential future
-    // exploration of Vulkan 1.0 constrained platforms
-    CStrVector required_extensions{VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
-                                   VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
-                                   VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME};
-
-    device->createDevice(required_extensions, enable_features);
+    // Create the VkDevice
+    device->createDevice(enable_extensions_, enable_features);
 
 #if ENABLE_RENDERDOC
     renderdoc::set_vulkan_device(vk_instance_);
@@ -371,7 +454,7 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
 
     return device;
   } else {
-    // TODO(scb): We should provide a rich log entry for device mismatches
+    // TODO(scb): More detailed error message?
     THROW_RUNTIME_EX("Unable to find Vulkan device matching requested device UUID.");
     return nullptr;
   }

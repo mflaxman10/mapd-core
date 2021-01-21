@@ -44,6 +44,12 @@ class VulkanPhysicalDevice : boost::noncopyable {
     return properties_.device_features_;
   }
   const VkPhysicalDeviceLimits& getLimits() const { return properties_.base.limits; }
+  const VkPhysicalDeviceMeshShaderPropertiesNV& getMeshShaderProps() const {
+    return properties_.mesh_shader_props_nv;
+  }
+  bool supportsExtension(const std::string& extension);
+  bool supportsExtensions(const CStrVector& required_extensions) const;
+  DeviceCapabilityBits getCapabilityBits() const { return capability_bits_; }
 
   // Supported queue families
   const QueueFamilyIndices& getQueueFamilyIndices() const {
@@ -67,6 +73,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
   // extensions
   bool are_extensions_enumerated_;
   std::vector<VkExtensionProperties> available_extensions_;
+  DeviceCapabilityBits capability_bits_;
 
   // queue families
   std::vector<VkQueueFamilyProperties> queue_family_props_;
@@ -87,14 +94,15 @@ class VulkanPhysicalDevice : boost::noncopyable {
     VkPhysicalDeviceMaintenance3Properties maintenance3;
     VkExternalBufferProperties external_vertex_or_storage_buffer_props;
     VkPhysicalDeviceDriverPropertiesKHR driver_properties;
+
+    // NVidia extensions
+    VkPhysicalDeviceMeshShaderPropertiesNV mesh_shader_props_nv;
   } properties_;
 
   void findQueueFamilies();
 
   void queryExtensionSupport();
   void queryExternalMemorySupport();
-  bool supportsExtensions(const CStrVector& required_extensions);
-  bool supportsExtension(const std::string& extension);
   bool supportsQueueFamilies() const;
 };
 

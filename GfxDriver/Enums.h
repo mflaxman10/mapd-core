@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 
+#include "Shared/EnumBitmaskOps.h"
+
 namespace gfx {
 
 /**
@@ -29,7 +31,25 @@ enum class DriverCapability {
   kPipelineStats,
   kShaderAtomicCounter,
   kExternalMemoryObject,
-  kExternalSemaphore
+  kMeshShaders,
+  kTaskShaders  // nvidia driver ver < 460 crashes
+};
+
+/**
+ * Bit flags for querying individual device capabilities
+ * These are intended to simplify coalescing Vulkan device capabilities across
+ * all devices in the system, and for querying individual devices in
+ * experimental tests
+ * */
+
+enum class DeviceCapabilityBits : uint32_t {
+  kNone = 0x0000,
+  kMemoryBudget = 0x0001,
+  kMeshShaders = 0x0002,
+  kTaskShaders = 0x0004,  // nvidia driver ver < 460 crashes
+  kAll = 0xFFFF
 };
 
 }  // namespace gfx
+
+ENABLE_BITMASK_OPS(::gfx::DeviceCapabilityBits);

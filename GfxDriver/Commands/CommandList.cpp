@@ -229,6 +229,15 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
   return *this;
 }
 
+CommandList& CommandList::drawMeshTasksNV(Pipeline& pipeline,
+                                          uint32_t task_count,
+                                          uint32_t first_task) {
+  CHECK_EQ(is_inside_renderpass_, true)
+      << "drawMeshTasksNV command must be recorded inside a render pass";
+  addCommand<CmdDrawMeshTasksNV>(pipeline, task_count, first_task);
+  return *this;
+}
+
 CommandList& CommandList::transitionFramebufferLayout(Framebuffer& framebuffer,
                                                       ImageLayout layout) {
   addCommand<CmdTransitionFramebufferLayout>(framebuffer, layout);

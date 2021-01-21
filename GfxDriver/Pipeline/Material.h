@@ -88,6 +88,7 @@ class Material {
 
   void shutdown();
 
+  void validateShaderCaches() const;
   void createLocalUniformBuffers();
 
   const ShaderReflection::ItemInfo& getUniformBufferAttrInfo(

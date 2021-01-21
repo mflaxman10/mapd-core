@@ -324,6 +324,10 @@ VkShaderModule VulkanMaterial::getShaderModule(ShaderStage shader_stage) const {
   return VK_NULL_HANDLE;
 }
 
+const VulkanMaterial::ShaderModuleMap& VulkanMaterial::getShaderModuleMap() const {
+  return shader_stage_modules_;
+}
+
 const char* VulkanMaterial::getEntryPoint(ShaderStage shader_stage) const {
   auto const itr = shader_stage_modules_.find(shader_stage);
   CHECK(itr != shader_stage_modules_.end());

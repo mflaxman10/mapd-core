@@ -71,6 +71,10 @@ void CmdDrawIndexedMulti::executeImpl(CommandExecutor& executor) {
                        start_instance);
 }
 
+void CmdDrawMeshTasksNV::executeImpl(CommandExecutor& executor) {
+  executor.drawMeshTasksNV(pipeline, task_count, first_task);
+}
+
 void CmdTransitionFramebufferLayout::executeImpl(CommandExecutor& executor) {
   executor.transitionFramebufferLayout(framebuffer, layout);
 }

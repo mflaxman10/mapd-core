@@ -7,6 +7,7 @@
 #include <glbinding/gl/gl.h>
 
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
+#include "GfxDriver/Drivers/GL/OpenGLContext.h"  // for ENABLE_GL_MESH_SHADER_SUPPORT
 #include "GfxDriver/Drivers/GL/egl/EglContext.h"
 #include "GfxDriver/Drivers/GL/egl/EglError.h"
 #include "GfxDriver/RenderDoc/RenderDoc.h"
@@ -50,7 +51,7 @@ DeviceVendor get_device_vendor_from_gl_vendor_string() {
 // EglPlatform
 //
 EglPlatform::EglPlatform(bool allow_egl_release_thread)
-    : is_uuid_supported_{false}, allow_egl_release_thread_{allow_egl_release_thread} {
+    : allow_egl_release_thread_{allow_egl_release_thread} {
   LOG_IF(WARNING, !allow_egl_release_thread_) << "Calls to eglReleaseThread disabled";
   extension_funcs_.eglQueryDevicesEXT =
       (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
@@ -253,7 +254,8 @@ void EglPlatform::destroyEglContext(EglDeviceInfo& info) const {
 }
 
 #define USE_CUDA_ID 1
-void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
+void EglPlatform::enumerateDevices(const OpenGLDriver& driver,
+                                   EglOnFirstDeviceCB on_first_device_cb) {
   std::vector<EGLDeviceEXT> egl_devices;
   EGLint num_devices;
 
@@ -303,12 +305,12 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
 
         if (on_first_device_cb) {
           // let OpenGLDriver query for version and extension information
-          is_uuid_supported_ = on_first_device_cb();
+          on_first_device_cb();
         }
         have_api_versions = true;
       }
 
-      if (is_uuid_supported_) {
+      if (driver.queryCapability(DriverCapability::kDeviceUUID)) {
         gl::GLint num_uuids = 0;
         CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_NUM_DEVICE_UUIDS_EXT, &num_uuids));
         LOG_IF(WARNING, num_uuids > 1)
@@ -322,7 +324,9 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
         }
       }
 
+      //
       // capture limits
+      //
       gl::GLint value = 0;
       CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_UNIFORM_BUFFER_OFFSET_ALIGNMENT, &value));
       info.limits.uniform_buffer_alignment = static_cast<uint32_t>(value);
@@ -339,6 +343,33 @@ void EglPlatform::enumerateDevices(EglOnFirstDeviceCB on_first_device_cb) {
       RUNTIME_EX_ASSERT(
           info.limits.areValid(),
           "Failed to get valid Device Limits for EglDevice " + to_string(info.uuid));
+
+#if ENABLE_GL_MESH_SHADER_SUPPORT
+      // clang-format off
+      if (driver.queryCapability(DriverCapability::kMeshShaders)) {
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_DRAW_MESH_TASKS_COUNT_NV, &value));
+        info.limits.max_draw_mesh_tasks_count = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_MESH_OUTPUT_VERTICES_NV, &value));
+        info.limits.mesh_max_output_vertices = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_MESH_OUTPUT_PRIMITIVES_NV, &value));
+        info.limits.mesh_max_output_primitives = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegeri_v(gl::GL_MAX_MESH_WORK_GROUP_SIZE_NV, 0, &value));
+        info.limits.mesh_max_workgroup_size = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_MESH_TOTAL_MEMORY_SIZE_NV, &value));
+        info.limits.mesh_max_total_memory_size = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MESH_OUTPUT_PER_VERTEX_GRANULARITY_NV, &value));
+        info.limits.mesh_output_per_vertex_granularity = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MESH_OUTPUT_PER_PRIMITIVE_GRANULARITY_NV, &value));
+        info.limits.mesh_output_per_primitive_granularity = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegeri_v(gl::GL_MAX_TASK_WORK_GROUP_SIZE_NV, 0, &value));
+        info.limits.task_max_workgroup_size = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_TASK_OUTPUT_COUNT_NV, &value));
+        info.limits.task_max_output_size = static_cast<uint32_t>(value);
+        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_TASK_TOTAL_MEMORY_SIZE_NV, &value));
+        info.limits.task_max_total_memory_size = static_cast<uint32_t>(value);
+      }
+      // clang-format on
+#endif  // ENABLE_GL_MESH_SHADERS
 
       // capture vendor
       info.device_vendor = get_device_vendor_from_gl_vendor_string();
@@ -412,7 +443,7 @@ DeviceContextUqPtr EglPlatform::createDeviceContext(const BaseDriver& driver,
                                                     const omnisci::UUID& uuid,
                                                     const DeviceId gpu_id) {
   std::function<bool(const EglDeviceInfo&)> predicate;
-  if (is_uuid_supported_) {
+  if (driver.queryCapability(DriverCapability::kDeviceUUID)) {
     predicate = [&](const EglDeviceInfo& info) { return info.uuid == uuid; };
   } else {
     predicate = [&](const EglDeviceInfo& info) { return info.cuda_handle == gpu_id; };

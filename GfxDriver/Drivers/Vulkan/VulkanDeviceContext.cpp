@@ -91,8 +91,8 @@ void VulkanDeviceContext::createDevice(
 
   // Enable optional features
   auto const& capability_bits = physical_device_.getCapabilityBits();
+  VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
   if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
-    VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
     mesh_shader_features_nv.sType =
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV;
     mesh_shader_features_nv.meshShader = VK_TRUE;

@@ -22,77 +22,9 @@
 #include "Catalog/ForeignServer.h"
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/CsvReaderS3.h"
+#include "DataMgr/ForeignStorage/ee/S3Utils.h"
 
 namespace foreign_storage {
-
-namespace {
-
-Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_options) {
-  Aws::Client::ClientConfiguration s3_config;
-  s3_config.region = server_options->options.find(ForeignServer::AWS_REGION_KEY)->second;
-
-  // Find SSL certificate trust store to connect to S3
-  std::list<std::string> v_known_ca_paths({
-      "/etc/ssl/certs/ca-certificates.crt",
-      "/etc/pki/tls/certs/ca-bundle.crt",
-      "/usr/share/ssl/certs/ca-bundle.crt",
-      "/usr/local/share/certs/ca-root.crt",
-      "/etc/ssl/cert.pem",
-      "/etc/ssl/ca-bundle.pem",
-  });
-  char* env;
-  if (nullptr != (env = getenv("SSL_CERT_DIR"))) {
-    s3_config.caPath = env;
-  }
-  if (nullptr != (env = getenv("SSL_CERT_FILE"))) {
-    v_known_ca_paths.push_front(env);
-  }
-  for (const auto& known_ca_path : v_known_ca_paths) {
-    if (boost::filesystem::exists(known_ca_path)) {
-      s3_config.caFile = known_ca_path;
-      break;
-    }
-  }
-  return s3_config;
-}
-
-Aws::S3::Model::GetObjectRequest create_request(const std::string& bucket_name,
-                                                const std::string& obj_name,
-                                                size_t start = 0,
-                                                size_t end = 0) {
-  CHECK(start <= end);
-  Aws::S3::Model::GetObjectRequest object_request;
-  object_request.WithBucket(bucket_name).WithKey(obj_name);
-  if (end > 0) {
-    object_request.SetRange(std::string("bytes=") + std::to_string(start) + "-" +
-                            std::to_string(end));
-  }
-  return object_request;
-}
-
-std::string get_access_error_message(const std::string& bucket,
-                                     const std::string& object_name,
-                                     const std::string& exception_name,
-                                     const std::string& message) {
-  return "Unable to access s3 file: " + bucket + "/" + object_name + ". " +
-         exception_name + ": " + message;
-}
-
-std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
-    const UserMapping* user_mapping) {
-  if (user_mapping) {
-    const auto options = user_mapping->getUnencryptedOptions();
-    if (options.find(UserMapping::S3_ACCESS_KEY) != options.end() &&
-        options.find(UserMapping::S3_SECRET_KEY) != options.end()) {
-      return std::make_shared<Aws::Auth::SimpleAWSCredentialsProvider>(
-          options.find(UserMapping::S3_ACCESS_KEY)->second,
-          options.find(UserMapping::S3_SECRET_KEY)->second);
-    }
-  }
-  return std::make_shared<Aws::Auth::AnonymousAWSCredentialsProvider>();
-}
-
-}  // namespace
 
 CsvReaderS3::CsvReaderS3(const std::string& obj_key,
                          size_t file_size,

@@ -1,0 +1,80 @@
+/*
+ * Copyright 2021 OmniSci, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "DataMgr/ForeignStorage/ee/S3Utils.h"
+#include <boost/filesystem.hpp>
+#include "Catalog/ForeignServer.h"
+#include "Catalog/ee/UserMapping.h"
+namespace foreign_storage {
+
+Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_options) {
+  Aws::Client::ClientConfiguration s3_config;
+  s3_config.region = server_options->options.find(ForeignServer::AWS_REGION_KEY)->second;
+
+  // Find SSL certificate trust store to connect to S3
+  std::list<std::string> v_known_ca_paths({
+      "/etc/ssl/certs/ca-certificates.crt",
+      "/etc/pki/tls/certs/ca-bundle.crt",
+      "/usr/share/ssl/certs/ca-bundle.crt",
+      "/usr/local/share/certs/ca-root.crt",
+      "/etc/ssl/cert.pem",
+      "/etc/ssl/ca-bundle.pem",
+  });
+  char* env;
+  if (nullptr != (env = getenv("SSL_CERT_DIR"))) {
+    s3_config.caPath = env;
+  }
+  if (nullptr != (env = getenv("SSL_CERT_FILE"))) {
+    v_known_ca_paths.push_front(env);
+  }
+  for (const auto& known_ca_path : v_known_ca_paths) {
+    if (boost::filesystem::exists(known_ca_path)) {
+      s3_config.caFile = known_ca_path;
+      break;
+    }
+  }
+  return s3_config;
+}
+
+Aws::S3::Model::GetObjectRequest create_request(const std::string& bucket_name,
+                                                const std::string& obj_name,
+                                                size_t start,
+                                                size_t end) {
+  CHECK(start <= end);
+  Aws::S3::Model::GetObjectRequest object_request;
+  object_request.WithBucket(bucket_name).WithKey(obj_name);
+  if (end > 0) {
+    object_request.SetRange(std::string("bytes=") + std::to_string(start) + "-" +
+                            std::to_string(end));
+  }
+  return object_request;
+}
+
+std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
+    const UserMapping* user_mapping) {
+  if (user_mapping) {
+    const auto options = user_mapping->getUnencryptedOptions();
+    if (options.find(UserMapping::S3_ACCESS_KEY) != options.end() &&
+        options.find(UserMapping::S3_SECRET_KEY) != options.end()) {
+      return std::make_shared<Aws::Auth::SimpleAWSCredentialsProvider>(
+          options.find(UserMapping::S3_ACCESS_KEY)->second,
+          options.find(UserMapping::S3_SECRET_KEY)->second);
+    }
+  }
+  return std::make_shared<Aws::Auth::AnonymousAWSCredentialsProvider>();
+}
+
+}  // namespace foreign_storage

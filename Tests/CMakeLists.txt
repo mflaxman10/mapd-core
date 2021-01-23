@@ -103,6 +103,7 @@ endif()
 if(("${MAPD_EDITION_LOWER}" STREQUAL "ee") AND ENABLE_AWS_S3)
   add_executable(UserMappingDdlTest ee/UserMappingDdlTest.cpp)
   add_executable(PkiEncryptorTest ee/PkiEncryptorTest.cpp)
+  add_executable(S3SelectClientTest ee/S3SelectClientTest.cpp)
 endif()
 
 #Tests + Microbenchmarks
@@ -199,6 +200,7 @@ endif()
 if(("${MAPD_EDITION_LOWER}" STREQUAL "ee") AND ENABLE_AWS_S3)
   target_link_libraries(UserMappingDdlTest ${THRIFT_HANDLER_TEST_LIBRARIES})
   target_link_libraries(PkiEncryptorTest gtest Logger Shared)
+  target_link_libraries(S3SelectClientTest ${EXECUTE_TEST_LIBS})
 endif()
 
 set(TEST_ARGS "--gtest_output=xml:../")
@@ -274,6 +276,7 @@ endif()
 if(("${MAPD_EDITION_LOWER}" STREQUAL "ee") AND ENABLE_AWS_S3)
   add_test(UserMappingDdlTest UserMappingDdlTest ${TEST_ARGS})
   add_test(PkiEncryptorTest PkiEncryptorTest ${TEST_ARGS})
+  add_test(S3SelectClientTest S3SelectClientTest ${TEST_ARGS})
 endif()
 
 add_executable(ArrowIpcIntegrationTest ArrowIpcIntegrationTest.cpp)

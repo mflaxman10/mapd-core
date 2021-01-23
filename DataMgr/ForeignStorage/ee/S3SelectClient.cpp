@@ -1,0 +1,180 @@
+/*
+ * Copyright 2021 OmniSci, Inc.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include <aws/core/Aws.h>
+#include <aws/core/auth/AWSCredentialsProvider.h>
+#include <aws/s3/S3Client.h>
+#include <aws/s3/model/GetObjectRequest.h>
+#include <aws/s3/model/ListObjectsV2Request.h>
+#include <aws/s3/model/Object.h>
+#include <aws/s3/model/SelectObjectContentRequest.h>
+
+#include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
+#include "DataMgr/ForeignStorage/ee/S3Utils.h"
+
+namespace foreign_storage {
+
+S3SelectClient::S3SelectClient(
+    const std::string& obj_key,
+    const ForeignServer* server_options,
+    std::shared_ptr<Aws::Auth::AWSCredentialsProvider> aws_credentials,
+    bool has_header)
+    : obj_key_(obj_key), has_header_(has_header) {
+  bucket_name_ = server_options->options.find(ForeignServer::S3_BUCKET_KEY)->second;
+  s3_client_ =
+      std::make_unique<Aws::S3::S3Client>(aws_credentials, get_s3_config(server_options));
+}
+
+Aws::S3::Model::SelectObjectContentRequest S3SelectClient::createRequest(
+    std::string sql,
+    S3ScanRange range) const {
+  // Create s3 select request
+  Aws::S3::Model::SelectObjectContentRequest select_object_request;
+  select_object_request.SetBucket(bucket_name_);
+  select_object_request.SetKey(obj_key_);
+  select_object_request.SetExpressionType(Aws::S3::Model::ExpressionType::SQL);
+  select_object_request.SetExpression(sql);
+
+  Aws::S3::Model::CSVInput csv_input;
+  // The first full line within a range is treated as a header so only ignore header
+  // starting at 0
+  bool skip_header = has_header_ && !(range != std::nullopt && range.value().first > 0);
+  csv_input.SetFileHeaderInfo(skip_header ? Aws::S3::Model::FileHeaderInfo::IGNORE
+                                          : Aws::S3::Model::FileHeaderInfo::NONE);
+  Aws::S3::Model::InputSerialization input_serialization;
+
+  input_serialization.SetCSV(csv_input);
+  select_object_request.SetInputSerialization(input_serialization);
+
+  Aws::S3::Model::CSVOutput csv_output;
+  Aws::S3::Model::OutputSerialization output_serialization;
+  output_serialization.SetCSV(csv_output);
+  select_object_request.SetOutputSerialization(output_serialization);
+  // If range is set add scanrange to request
+  if (range != std::nullopt) {
+    Aws::S3::Model::ScanRange scan_range;
+    scan_range.SetStart(range.value().first);
+    scan_range.SetEnd(range.value().second);
+    select_object_request.SetScanRange(scan_range);
+  }
+  return select_object_request;
+}
+
+namespace {
+std::string get_index_string(int index) {
+  // Format is s._N, where is is column index starting at 1
+  return "s._" + std::to_string(index + 1);
+}
+}  // namespace
+std::string S3SelectClient::getSelectResult(
+    Aws::S3::Model::SelectObjectContentRequest& request) const {
+  Aws::S3::Model::SelectObjectContentHandler handler;
+  std::string result;
+  // Callback to save records into string
+  handler.SetRecordsEventCallback([&](const Aws::S3::Model::RecordsEvent& records_event) {
+    auto records_vector = records_event.GetPayload();
+    result = std::string(records_vector.begin(), records_vector.end());
+  });
+  request.SetEventStreamHandler(handler);
+
+  auto outcome = s3_client_->SelectObjectContent(request);
+  if (!outcome.IsSuccess()) {
+    throw std::runtime_error{
+        get_access_error_message(bucket_name_,
+                                 obj_key_,
+                                 outcome.GetError().GetExceptionName(),
+                                 outcome.GetError().GetMessage())};
+  }
+  return result;
+}
+
+int S3SelectClient::getNumRows(S3ScanRange range) const {
+  auto request = createRequest("select COUNT(*) from S3Object s", range);
+  return atoi(getSelectResult(request).c_str());
+}
+
+// Get columns as comma seperated text
+std::string S3SelectClient::getColumns(const std::vector<int>& column_ids,
+                                       S3ScanRange range) const {
+  std::string query = "SELECT ";
+  // Address columns by index
+  for (auto iter = column_ids.begin(); iter != column_ids.end(); ++iter) {
+    if (iter != column_ids.begin()) {
+      query += ", ";
+    }
+    query += get_index_string(*iter);
+  }
+  query += " from S3Object s";
+  auto request = createRequest(query, range);
+  return getSelectResult(request);
+}
+
+// Get columns stats as comma seperated text
+std::string S3SelectClient::getStats(
+    const std::vector<std::pair<int, std::string>>& column_id_types,
+    S3ScanRange range) const {
+  std::string query = "SELECT ";
+  for (auto iter = column_id_types.begin(); iter != column_id_types.end(); ++iter) {
+    if (iter != column_id_types.begin()) {
+      query += ", ";
+    }
+    // Address columns by index
+    std::string column = get_index_string((*iter).first);
+    // Treat empty strings as null
+    std::string nulled_column = "NULLIF(" + column + ",'')";
+    // Cast to supplied type
+    std::string cast_column = "CAST(" + nulled_column + " as " + (*iter).second + ")";
+
+    // Min/Max
+    query += "MIN(" + cast_column + "), ";
+    query += "MAX(" + cast_column + "),";
+    // Returns 1 if any entries are null
+    query += "MAX(case " + column + " when '' then 1 else 0 end)";
+  }
+  query += " from S3Object s";
+  auto request = createRequest(query, range);
+  return getSelectResult(request);
+}
+
+size_t S3SelectClient::getSize() const {
+  // Use listobjects to get file size
+  Aws::S3::Model::ListObjectsV2Request objects_request;
+  objects_request.WithBucket(bucket_name_);
+  objects_request.WithPrefix(obj_key_);
+  auto list_objects_outcome = s3_client_->ListObjectsV2(objects_request);
+
+  size_t size = 0;
+  if (list_objects_outcome.IsSuccess()) {
+    auto object_list = list_objects_outcome.GetResult().GetContents();
+    if (0 == object_list.size()) {
+      throw std::runtime_error{get_access_error_message(
+          bucket_name_, obj_key_, "Error", "No object was found at the given path.")};
+    }
+    if (object_list.size() > 1) {
+      throw std::runtime_error{get_access_error_message(
+          bucket_name_, obj_key_, "Error", "Multiple objects found at the given path.")};
+    }
+    size = object_list[0].GetSize();
+
+  } else {
+    throw std::runtime_error{
+        get_access_error_message(bucket_name_,
+                                 obj_key_,
+                                 list_objects_outcome.GetError().GetExceptionName(),
+                                 list_objects_outcome.GetError().GetMessage())};
+  }
+  return size;
+}
+}  // namespace foreign_storage

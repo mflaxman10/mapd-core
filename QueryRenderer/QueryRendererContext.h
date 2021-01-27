@@ -171,6 +171,8 @@ class QueryRendererContext : boost::noncopyable {
 
   // Get the max used accumulator textures. Used to initialize compositor resources
   uint32_t getNumRequiredAccumulatorTextures() const;
+  // Total number of accumulating marks
+  uint32_t getNumAccumulatingMarks() const;
 
   bool isLeafRender() const;
   bool isAggregatorRender() const;
@@ -304,6 +306,7 @@ class QueryRendererContext : boost::noncopyable {
   MarkUqPtrVector mark_configs_;
 
   uint32_t num_required_accumulator_textures_;
+  uint32_t num_accumulating_marks_;
 
   //
   // System

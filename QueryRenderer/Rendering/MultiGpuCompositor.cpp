@@ -216,6 +216,12 @@ void MultiGpuCompositor::purgeResourceCache() {
   destroyAccumTextureArrays();
 }
 
+void MultiGpuCompositor::clearAccumulationTextureArray() {
+  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
+  CHECK(accumulation_texture_array_);
+  accumulation_texture_array_->clearPixels();
+}
+
 static constexpr std::array<FboAttachment, 3> id_attachment_types = {FboAttachment::ID1A,
                                                                      FboAttachment::ID1B,
                                                                      FboAttachment::ID2};

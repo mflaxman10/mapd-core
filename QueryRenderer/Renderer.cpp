@@ -48,9 +48,10 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
                             const std::set<GpuId>& used_gpus,
                             PerPassGpuCBFunc per_pass_gpu_callback,
                             PassCompleteCBFunc pass_complete_callback) const {
+  auto* compositor = global_context_.getMultiGpuCompositor();
   ScaleAccumRenderState* active_accum_render_state{nullptr};
   ScaleAccumRenderState* prev_accum_render_state{nullptr};
-  ScaleAccumRenderState* curr_accum_render_state{nullptr};
+  auto pending_accumulating_marks = ctx.getNumAccumulatingMarks();
   int accumulator_index = 0;
   int pass_index = 0;
   int gpu_index = 0;
@@ -61,13 +62,18 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
 
   for (size_t i = 0; i < ctx.mark_configs_.size(); ++i) {
     auto curr_accum_scale = ctx.mark_configs_[i]->getAccumulatorScale();
-    curr_accum_render_state =
+    ScaleAccumRenderState* next_accum_render_state =
         curr_accum_scale ? curr_accum_scale->getAccumRenderState() : nullptr;
     if (active_accum_render_state) {
-      if (active_accum_render_state != curr_accum_render_state) {
+      if (active_accum_render_state != next_accum_render_state) {
         if (pass_complete_callback) {
           pass_complete_callback(
               used_gpus, pass_gpus, ctx, pass_index++, active_accum_render_state);
+        }
+        if (compositor && pending_accumulating_marks) {
+          // clear the compositor accumulation texture if the vega still has
+          // accumulating marks to render
+          compositor->clearAccumulationTextureArray();
         }
         prev_accum_render_state = active_accum_render_state;
         pass_gpus.clear();
@@ -75,13 +81,16 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
       } else {
         accumulator_index++;
       }
-    } else if (curr_accum_render_state) {
+    } else if (next_accum_render_state) {
       prev_accum_render_state = nullptr;
     } else {
       prev_accum_render_state = nullptr;
       accumulator_index = 0;
     }
-    active_accum_render_state = curr_accum_render_state;
+    active_accum_render_state = next_accum_render_state;
+    if (active_accum_render_state) {
+      pending_accumulating_marks--;
+    }
 
     RENDER_LOG() << "Drawing mark " << i
                  << (active_accum_render_state ? " with accum" : "");

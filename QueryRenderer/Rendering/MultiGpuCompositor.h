@@ -70,6 +70,9 @@ class MultiGpuCompositor {
   // recreating render target textures
   void purgeResourceCache();
 
+  // Clear accumulation texture array used to sum per gpu accumulation
+  void clearAccumulationTextureArray();
+
   // Primary render function called by QueryRenderer. Sets up the per gpu post
   // render callback and the per pass post render callback
   void render(const QueryRendererContext& ctx,

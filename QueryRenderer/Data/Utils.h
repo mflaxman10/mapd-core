@@ -41,7 +41,7 @@ constexpr char kTransformProp[] = "transform";
 
 std::string getDataTableNameFromJSONObj(const JSONLocation& json_loc);
 std::string getSourcedDataTableNameFromJSONObj(const JSONLocation& json_loc);
-std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONObj(
+std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
     const JSONLocation& json_loc);
 QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                     QueryRendererContext& ctx,

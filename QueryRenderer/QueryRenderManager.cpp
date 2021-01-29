@@ -570,7 +570,7 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixel_radius) {
   auto rtnRowId = static_cast<int64_t>(hitInfo.rowId) - 1;
   auto idx = static_cast<int8_t>(hitInfo.vegaDataId) - 1;
   auto node_index = hitInfo.nodeIdx - 1;
-  std::string vega_table_name = render_context.getVegaTableNameFromIndex(idx);
+  auto vega_table_name = render_context.getVegaDataNameFromIndex(idx);
   render_session_mgr_->updateActiveLastRenderTime();
 
   return std::make_tuple(rtnTableId, rtnRowId, vega_table_name, node_index);
@@ -582,8 +582,8 @@ bool QueryRenderManager::isPolyQueryCache(const TableId table_id) const {
   RUNTIME_EX_ASSERT(active_session_info,
                     "getIdAt(): There is no active render_session. Must set an active "
                     "render_session before requesting table info.");
-  return active_session_info->render_context->getVegaTableTypeWithTableId(table_id) ==
-         QueryDataTableBaseType::POLY;
+  return active_session_info->render_context->getVegaDataOutputFormatForTableId(
+             table_id) == DataOutputFormat::kPolys;
 }
 
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(

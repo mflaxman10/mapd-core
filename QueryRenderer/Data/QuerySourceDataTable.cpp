@@ -14,7 +14,7 @@ using ::gfx::InterleavedBufferLayoutShPtr;
 QuerySourceDataTable::QuerySourceDataTable(QueryRendererContext& ctx,
                                            const std::string& name,
                                            const JSONLocation& json_loc)
-    : BaseQueryDataTable(QueryDataTableType::SOURCED, QueryDataTableBaseType::BASIC_VBO)
+    : BaseQueryDataTable(DataInputFormat::kSourced, DataOutputFormat::kRows)
     , BaseQueryDataTableJSON(ctx, name, json_loc) {
   updateFromJSONObjInternal(json_loc);
 }

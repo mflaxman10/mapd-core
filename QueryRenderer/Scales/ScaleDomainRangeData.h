@@ -252,9 +252,9 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
   std::pair<bool, bool> updateDataFromDataRef(const ScaleType type,
                                               const JSONLocation& data_loc,
                                               const QueryDataTableShPtr& data_ref) final {
-    auto table_type = data_ref->getType();
-    RUNTIME_EX_ASSERT(table_type == QueryDataTableType::EMBEDDED ||
-                          table_type == QueryDataTableType::SOURCED,
+    auto data_input_format = data_ref->getInputFormat();
+    RUNTIME_EX_ASSERT(data_input_format == DataInputFormat::kEmbedded ||
+                          data_input_format == DataInputFormat::kSourced,
                       RapidJSONUtils::createJsonParseError(
                           data_loc,
                           "scale data references only support JSON-embedded or sourced "
@@ -265,7 +265,7 @@ class ScaleDomainRangeData : public BaseScaleDomainRangeData {
 
     const auto prev_size = data_vector_.size();
     // TODO(scb): replace with
-    if (table_type == QueryDataTableType::EMBEDDED) {
+    if (data_input_format == DataInputFormat::kEmbedded) {
       // TODO(scb): replace explicit scale type checks with supports / capabilities flags
       if (type == ScaleType::kLinear || type == ScaleType::kQuantize) {
         try {

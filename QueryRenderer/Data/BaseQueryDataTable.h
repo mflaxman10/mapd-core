@@ -20,8 +20,8 @@ namespace QueryRenderer {
 
 class BaseQueryDataTable {
  public:
-  BaseQueryDataTable(QueryDataTableType type, QueryDataTableBaseType base_type)
-      : type_(type), base_type_(base_type) {}
+  BaseQueryDataTable(DataInputFormat input_format, DataOutputFormat output_format)
+      : input_format_(input_format), output_format_(output_format) {}
   virtual ~BaseQueryDataTable() {}
 
   virtual bool hasData() const = 0;
@@ -38,14 +38,14 @@ class BaseQueryDataTable {
   virtual gfx::BufferLayoutShPtr getAttributeGLDataLayout(
       const std::string& attr_name) = 0;
 
-  QueryDataTableType getType() const { return type_; }
-  QueryDataTableBaseType getBaseType() const { return base_type_; }
+  DataInputFormat getInputFormat() const { return input_format_; }
+  DataOutputFormat getOutputFormat() const { return output_format_; }
 
   virtual std::set<GpuId> getUsedGpuIds() const = 0;
 
  protected:
-  QueryDataTableType type_;
-  QueryDataTableBaseType base_type_;
+  DataInputFormat input_format_;
+  DataOutputFormat output_format_;
 
  private:
   virtual bool initGpuResources(const GlobalRenderContext& global_ctx) = 0;

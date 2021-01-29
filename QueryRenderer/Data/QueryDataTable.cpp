@@ -44,9 +44,9 @@ void BaseQueryDataTableVBO::initGpuResourcesFromBuffers(
   // to BaseQueryPolyDataTable::_initGpuResourcesFromBuffers()
 
   std::vector<GpuId> unused_gpus;
-  switch (getType()) {
-    case QueryDataTableType::EMBEDDED:
-    case QueryDataTableType::URL: {
+  switch (getInputFormat()) {
+    case DataInputFormat::kEmbedded:
+    case DataInputFormat::kURL: {
       // forcing these tables to always be on the first gpu
       auto& qrm_per_gpu_data = global_ctx.getRootPerGpuData();
       auto itr = qrm_per_gpu_data.begin();
@@ -60,7 +60,7 @@ void BaseQueryDataTableVBO::initGpuResourcesFromBuffers(
 
       break;
     }
-    case QueryDataTableType::SQLQUERY: {
+    case DataInputFormat::kSQL: {
       // Must have a layout. If not, there's no data from the query.
       if (layout) {
         for (const auto& item : global_ctx.getRootPerGpuData()) {
@@ -85,7 +85,7 @@ void BaseQueryDataTableVBO::initGpuResourcesFromBuffers(
     }
     default:
       THROW_RUNTIME_EX("Unsupported data table type for mult-gpu configuration: " +
-                       std::to_string(static_cast<int>(getType())));
+                       std::to_string(static_cast<int>(getInputFormat())));
   }
 
   RENDER_LOG() << "erasing per gpu data for " << unused_gpus.size() << " gpus";
@@ -97,7 +97,7 @@ void BaseQueryDataTableVBO::initGpuResourcesFromBuffers(
 SqlQueryDataTableJSON::SqlQueryDataTableJSON(QueryRendererContext& ctx,
                                              const std::string& name,
                                              const JSONLocation& json_loc)
-    : BaseQueryDataTableVBO(QueryDataTableType::SQLQUERY)
+    : BaseQueryDataTableVBO(DataInputFormat::kSQL)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::NONE)
     , just_initialized_(false) {
   updateFromJSONObjInternal(json_loc);
@@ -401,10 +401,10 @@ DataColumnUqPtr DataTable::createColorDataColumnFromRowMajorObj(
 DataTable::DataTable(QueryRendererContext& ctx,
                      const std::string& name,
                      const JSONLocation& json_loc,
-                     QueryDataTableType type,
+                     DataInputFormat input_format,
                      bool build_id_column,
                      VboType vbo_type)
-    : BaseQueryDataTableVBO(type)
+    : BaseQueryDataTableVBO(input_format)
     , BaseQueryDataTableJSON(ctx, name, json_loc)
     , vbo_type_{vbo_type}
     , num_rows_{0} {

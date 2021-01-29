@@ -41,10 +41,10 @@ std::string getSourcedDataTableNameFromJSONObj(const JSONLocation& json_loc) {
   return src_loc.getString();
 }
 
-std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONObj(
+std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
     const JSONLocation& json_loc) {
-  QueryDataTableBaseType base_type = QueryDataTableBaseType::BASIC_VBO;
-  QueryDataTableType table_type = QueryDataTableType::UNSUPPORTED;
+  DataInputFormat input_format = DataInputFormat::kUnsupported;
+  DataOutputFormat output_format = DataOutputFormat::kRows;
 
   RUNTIME_EX_ASSERT(json_loc.isObject(),
                     RapidJSONUtils::createJsonParseError(
@@ -55,9 +55,9 @@ std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONO
     if (format_loc.isString()) {
       std::string format = format_loc.getString();
       if (format == "polys") {
-        base_type = QueryDataTableBaseType::POLY;
+        output_format = DataOutputFormat::kPolys;
       } else if (format == "lines") {
-        base_type = QueryDataTableBaseType::LINE;
+        output_format = DataOutputFormat::kLines;
       } else {
         THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
             format_loc, "Unsupported table format type \"" + format + "\""));
@@ -67,7 +67,7 @@ std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONO
       if (format_type_loc.isValid()) {
         std::string type = format_type_loc.getString();
         if (type == "lines") {
-          base_type = QueryDataTableBaseType::LINE;
+          output_format = DataOutputFormat::kLines;
         } else {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               format_type_loc, "Unsupported table format type \"" + type + "\""));
@@ -89,25 +89,25 @@ std::pair<QueryDataTableBaseType, QueryDataTableType> getDataTableTypesFromJSONO
                           data_type_loc,
                           "Cannot get data table's type - the sql property for a data "
                           "table must be a string."));
-    table_type = QueryDataTableType::SQLQUERY;
+    input_format = DataInputFormat::kSQL;
   } else if ((data_type_loc = json_loc.getMember(JSONSchema_v1::Data::kValuesProp))
                  .isValid()) {
-    table_type = QueryDataTableType::EMBEDDED;
+    input_format = DataInputFormat::kEmbedded;
   } else if ((data_type_loc = json_loc.getMember(JSONSchema_v1::Data::kUrlProp))
                  .isValid()) {
-    table_type = QueryDataTableType::URL;
+    input_format = DataInputFormat::kURL;
   } else if ((data_type_loc = json_loc.getMember(JSONSchema_v1::Data::kSourceProp))
                  .isValid()) {
-    table_type = QueryDataTableType::SOURCED;
+    input_format = DataInputFormat::kSourced;
   }
 
   RUNTIME_EX_ASSERT(
-      table_type != QueryDataTableType::UNSUPPORTED,
+      input_format != DataInputFormat::kUnsupported,
       RapidJSONUtils::createJsonParseError(
           json_loc,
           "Cannot get data table's type - the data table's type is not supported."));
 
-  return std::make_pair(base_type, table_type);
+  return std::make_pair(input_format, output_format);
 }
 
 QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
@@ -130,46 +130,46 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
                                            "Cannot create data table - The data table "
                                            "has an empty name. It must have a name."));
 
-  auto table_types = getDataTableTypesFromJSONObj(json_loc);
-  switch (table_types.second) {
-    case QueryDataTableType::SQLQUERY:
-      switch (table_types.first) {
-        case QueryDataTableBaseType::BASIC_VBO:
+  auto const [input_format, output_format] = getDataIOFormatsFromJSONObj(json_loc);
+  switch (input_format) {
+    case DataInputFormat::kSQL:
+      switch (output_format) {
+        case DataOutputFormat::kRows:
           return std::make_shared<SqlQueryDataTableJSON>(ctx, table_name, json_loc);
-        case QueryDataTableBaseType::POLY:
+        case DataOutputFormat::kPolys:
           return std::make_shared<SqlQueryPolyDataTableJSON>(ctx, table_name, json_loc);
-        case QueryDataTableBaseType::LINE:
+        case DataOutputFormat::kLines:
           return std::make_shared<SqlQueryLineDataTableJSON>(ctx, table_name, json_loc);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Cannot create data table \"" + table_name + "\". " +
-                  to_string(table_types.first) + " is not a supported table."));
+                  to_string(input_format) + " is not a supported table."));
       }
-    case QueryDataTableType::EMBEDDED:
-    case QueryDataTableType::URL:
-      switch (table_types.first) {
-        case QueryDataTableBaseType::BASIC_VBO:
+    case DataInputFormat::kEmbedded:
+    case DataInputFormat::kURL:
+      switch (output_format) {
+        case DataOutputFormat::kRows:
           return std::make_shared<DataTable>(ctx,
                                              table_name,
                                              json_loc,
-                                             table_types.second,
+                                             input_format,
                                              ctx.doHitTest(),
                                              DataTable::VboType::INTERLEAVED);
 
-        case QueryDataTableBaseType::POLY:
+        case DataOutputFormat::kPolys:
           return std::make_shared<PolyDataTable>(ctx,
                                                  table_name,
                                                  json_loc,
-                                                 table_types.second,
+                                                 input_format,
                                                  ctx.doHitTest(),
                                                  DataTable::VboType::INTERLEAVED);
 
-        case QueryDataTableBaseType::LINE:
+        case DataOutputFormat::kLines:
           return std::make_shared<LineDataTable>(ctx,
                                                  table_name,
                                                  json_loc,
-                                                 table_types.second,
+                                                 input_format,
                                                  ctx.doHitTest(),
                                                  DataTable::VboType::INTERLEAVED);
 
@@ -177,17 +177,17 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Cannot create data table \"" + table_name + "\". " +
-                  to_string(table_types.first) + " is not a supported table."));
+                  to_string(input_format) + " is not a supported table."));
       }
-    case QueryDataTableType::SOURCED:
-      switch (table_types.first) {
-        case QueryDataTableBaseType::BASIC_VBO:
+    case DataInputFormat::kSourced:
+      switch (output_format) {
+        case DataOutputFormat::kRows:
           return std::make_shared<QuerySourceDataTable>(ctx, table_name, json_loc);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,
               "Cannot create data table \"" + table_name + "\". " +
-                  to_string(table_types.first) + " is not a supported table."));
+                  to_string(input_format) + " is not a supported table."));
       }
     default:
       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(

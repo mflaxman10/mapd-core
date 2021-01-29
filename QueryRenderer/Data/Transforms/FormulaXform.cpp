@@ -70,12 +70,12 @@ void FormulaXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& ob
   CHECK(data_);
 
   RUNTIME_EX_ASSERT(
-      data_->getType() == QueryDataTableType::TRANSFORMED,
+      data_->getInputFormat() == DataInputFormat::kTransformed,
       RapidJSONUtils::createJsonParseError(
           obj_loc,
           "Formula transform objects only currently support expressions run against "
           "other transform data table inputs. The input data table is of type " +
-              to_string(data_->getType()) + "."));
+              to_string(data_->getInputFormat()) + "."));
 
   auto parent = dynamic_cast<BaseXform*>(data_.get());
   CHECK(parent);

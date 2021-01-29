@@ -21,7 +21,7 @@ using ::gfx::ShaderStage;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::kPoints, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
+    : BaseMark(GeomType::kPoints, ctx, obj_loc, DataOutputFormat::kRows, false)
     , size_{this, "size", ctx}
     , fill_color_{this, "fillColor", ctx}
     , fill_opacity_{this, "fillOpacity", ctx, true, false} {

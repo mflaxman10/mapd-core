@@ -26,7 +26,7 @@ inline std::string getLineBlockName() {
 }  // namespace
 
 LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::kLines, ctx, obj_loc, QueryDataTableBaseType::LINE, true)
+    : BaseMark(GeomType::kLines, ctx, obj_loc, DataOutputFormat::kLines, true)
     , stroke_color_(this, "strokeColor", ctx, true, true)
     , stroke_width_(this, "strokeWidth", ctx)
     , stroke_opacity_(this, "strokeOpacity", ctx)

@@ -93,8 +93,8 @@ class QueryRendererContext : boost::noncopyable {
   bool doDepthTest() const { return do_depth_test_; }
 
   HitInfo getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius);
-  std::string getVegaTableNameFromIndex(const int8_t data_id) const;
-  QueryDataTableBaseType getVegaTableTypeWithTableId(const TableId table_id) const;
+  std::string getVegaDataNameFromIndex(const int8_t data_id) const;
+  DataOutputFormat getVegaDataOutputFormatForTableId(const TableId table_id) const;
 
   //
   // QueryEngine / Executor

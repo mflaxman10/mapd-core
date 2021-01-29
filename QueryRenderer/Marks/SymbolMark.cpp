@@ -210,11 +210,7 @@ std::vector<::gfx::IndirectDrawIndexData> SymbolMark::geom_fill_data = {};
 std::vector<::gfx::IndirectDrawVertexData> SymbolMark::geom_stroke_data = {};
 
 SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::kLegacySymbols,
-               ctx,
-               obj_loc,
-               QueryDataTableBaseType::BASIC_VBO,
-               false)
+    : BaseMark(GeomType::kLegacySymbols, ctx, obj_loc, DataOutputFormat::kRows, false)
     , shape_(this,
              "shape",
              QueryDataType::SYMBOL_SHAPE_ENUM,

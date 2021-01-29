@@ -23,8 +23,8 @@ namespace QueryRenderer {
 
 class BaseQueryDataTableVBO : public BaseQueryDataTable {
  public:
-  BaseQueryDataTableVBO(QueryDataTableType type)
-      : BaseQueryDataTable(type, QueryDataTableBaseType::BASIC_VBO) {}
+  BaseQueryDataTableVBO(DataInputFormat input_format)
+      : BaseQueryDataTable(input_format, DataOutputFormat::kRows) {}
 
   ~BaseQueryDataTableVBO() override {}
 
@@ -244,7 +244,7 @@ class DataTable : public BaseQueryDataTableVBO, public BaseQueryDataTableJSON {
   DataTable(QueryRendererContext& ctx,
             const std::string& name,
             const JSONLocation& json_loc,
-            QueryDataTableType type,
+            DataInputFormat input_format,
             bool build_id_column = false,
             VboType vbo_type = VboType::SEQUENTIAL);
   ~DataTable() override {}

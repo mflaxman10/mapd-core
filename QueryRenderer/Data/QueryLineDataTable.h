@@ -9,8 +9,8 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
   static const std::string x_coord_name;
   static const std::string y_coord_name;
 
-  BaseQueryLineDataTable(QueryDataTableType type)
-      : BaseQueryDataTable(type, QueryDataTableBaseType::LINE) {}
+  BaseQueryLineDataTable(DataInputFormat input_format)
+      : BaseQueryDataTable(input_format, DataOutputFormat::kLines) {}
   ~BaseQueryLineDataTable() override {}
 
   const gfx::VertexBuffer* getVertexBuffer(const GpuId gpu_id) const;
@@ -161,7 +161,7 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
   LineDataTable(QueryRendererContext& ctx,
                 const std::string& name,
                 const JSONLocation& json_loc,
-                QueryDataTableType type,
+                DataInputFormat input_format,
                 bool build_id_column = false,
                 DataTable::VboType vbo_type = DataTable::VboType::SEQUENTIAL);
   ~LineDataTable() override;

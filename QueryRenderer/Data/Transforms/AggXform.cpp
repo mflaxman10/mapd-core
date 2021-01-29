@@ -78,13 +78,13 @@ std::set<std::string> AggXform::getAllOutputNames() const {
 void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_loc) {
   CHECK(data_);
   RUNTIME_EX_ASSERT(
-      isBaseDataTableType(data_->getType()),
+      isExternallySourcedInputFormat(data_->getInputFormat()),
       RapidJSONUtils::createJsonParseError(
           obj_loc,
           "Aggregator transform objects only support aggregation on input data of one of "
           "these types " +
-              getBaseDataTableTypesAsStr() + ". The input data table is of type " +
-              to_string(data_->getType()) + "."));
+              getDataInputFormatsAsStr() + ". The input data table is of type " +
+              to_string(data_->getInputFormat()) + "."));
 
   auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
   CHECK(json_data);

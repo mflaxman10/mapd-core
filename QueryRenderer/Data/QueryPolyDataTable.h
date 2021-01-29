@@ -10,8 +10,8 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
   static std::string x_coord_name;
   static std::string y_coord_name;
 
-  BaseQueryPolyDataTable(QueryDataTableType type)
-      : BaseQueryDataTable(type, QueryDataTableBaseType::POLY) {}
+  BaseQueryPolyDataTable(DataInputFormat input_format)
+      : BaseQueryDataTable(input_format, DataOutputFormat::kPolys) {}
   ~BaseQueryPolyDataTable() override {}
 
   const gfx::VertexBuffer* getVertexBuffer(const GpuId gpu_id) const;
@@ -144,7 +144,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   PolyDataTable(QueryRendererContext& ctx,
                 const std::string& name,
                 const JSONLocation& json_loc,
-                QueryDataTableType type,
+                DataInputFormat input_format,
                 bool build_id_column = false,
                 DataTable::VboType vbo_type = DataTable::VboType::SEQUENTIAL);
   ~PolyDataTable() override;

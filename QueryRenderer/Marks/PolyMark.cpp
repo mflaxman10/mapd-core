@@ -35,7 +35,7 @@ inline std::string getStrokeBlockName() {
 }  // namespace
 
 PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::kPolys, ctx, obj_loc, QueryDataTableBaseType::POLY, true)
+    : BaseMark(GeomType::kPolys, ctx, obj_loc, DataOutputFormat::kPolys, true)
     , fill_color_(this, "fillColor", ctx, true, false)
     , fill_opacity_(this, "fillOpacity", ctx, true, false)
     , stroke_color_(this, "strokeColor", ctx, true, false)

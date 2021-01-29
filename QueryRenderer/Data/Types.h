@@ -31,20 +31,20 @@ enum class QueryDataType {
   LINE_DOUBLE
 };
 
-enum class QueryDataTableType {
-  SQLQUERY = 0,
-  EMBEDDED,
-  URL,
-  SOURCED,
-  TRANSFORMED,
-  UNSUPPORTED  // leave UNSUPPORTED as last enum
+enum class DataInputFormat {
+  kSQL = 0,
+  kEmbedded,
+  kURL,
+  kSourced,
+  kTransformed,
+  kUnsupported  // leave UNSUPPORTED as last enum
 };
 
-enum class QueryDataTableBaseType {
-  BASIC_VBO = 0,
-  POLY,
-  LINE,
-  UNSUPPORTED  // leave as last enum
+enum class DataOutputFormat {
+  kRows = 0,
+  kPolys,
+  kLines,
+  kUnsupported  // leave as last enum
 };
 
 // Layout changed flags for query data table.
@@ -56,8 +56,8 @@ enum class QDTLayoutChangedFlags : uint8_t {
   kSsboContents = 0x04          // ssbo contents
 };
 
-bool isBaseDataTableType(const QueryDataTableType);
-std::string getBaseDataTableTypesAsStr();
+bool isExternallySourcedInputFormat(const DataInputFormat);
+std::string getDataInputFormatsAsStr();
 
 class BaseQueryDataTable;
 using QueryDataTableUqPtr = std::unique_ptr<BaseQueryDataTable>;
@@ -92,8 +92,8 @@ class QuerySourceDataTable;
 using QuerySourceDataTableShPtr = std::shared_ptr<QuerySourceDataTable>;
 
 std::string to_string(QueryDataType data_type);
-std::string to_string(QueryDataTableType data_table_type);
-std::string to_string(QueryDataTableBaseType data_table_base_type);
+std::string to_string(DataInputFormat data_input_format);
+std::string to_string(DataOutputFormat data_output_format);
 
 template <typename T, class Enable = void>
 struct TypeToQueryDataTypeSelector {
@@ -210,8 +210,8 @@ struct QueryDataTypeSelector<QueryDataType::POLYGON_DOUBLE> {
 };
 
 std::ostream& operator<<(std::ostream&, QueryDataType);
-std::ostream& operator<<(std::ostream&, QueryDataTableType);
-std::ostream& operator<<(std::ostream&, QueryDataTableBaseType);
+std::ostream& operator<<(std::ostream&, DataInputFormat);
+std::ostream& operator<<(std::ostream&, DataOutputFormat);
 
 }  // namespace QueryRenderer
 

@@ -45,58 +45,63 @@ std::string to_string(QueryDataType data_type) {
   return "";
 }
 
-std::string to_string(QueryDataTableType data_table_type) {
-  switch (data_table_type) {
-    case QueryDataTableType::SQLQUERY:
-      return "SQLQUERY";
-    case QueryDataTableType::EMBEDDED:
-      return "EMBEDDED";
-    case QueryDataTableType::URL:
-      return "URL";
-    case QueryDataTableType::SOURCED:
-      return "SOURCED";
-    case QueryDataTableType::TRANSFORMED:
-      return "TRANSFORMED";
-    case QueryDataTableType::UNSUPPORTED:
-      return "UNSUPPORTED";
+std::string to_string(DataInputFormat data_input_format) {
+  switch (data_input_format) {
+    case DataInputFormat::kSQL:
+      return "SqlQuery";
+    case DataInputFormat::kEmbedded:
+      return "Embedded";
+    case DataInputFormat::kURL:
+      return "Url";
+    case DataInputFormat::kSourced:
+      return "Sourced";
+    case DataInputFormat::kTransformed:
+      return "Transformed";
+    case DataInputFormat::kUnsupported:
+      return "Unsupported";
   }
+  UNREACHABLE();
   return "";
 }
 
-std::string to_string(QueryDataTableBaseType data_table_base_type) {
-  switch (data_table_base_type) {
-    case QueryDataTableBaseType::BASIC_VBO:
-      return "BASIC_VBO";
-    case QueryDataTableBaseType::POLY:
-      return "POLY";
-    case QueryDataTableBaseType::LINE:
-      return "LINE";
-    case QueryDataTableBaseType::UNSUPPORTED:
-      return "UNSUPPORTED";
+std::string to_string(DataOutputFormat data_output_format) {
+  switch (data_output_format) {
+    case DataOutputFormat::kRows:
+      return "BasicVbo";
+    case DataOutputFormat::kPolys:
+      return "Poly";
+    case DataOutputFormat::kLines:
+      return "Line";
+    case DataOutputFormat::kUnsupported:
+      return "Unsupported";
   }
+  UNREACHABLE();
   return "";
 }
 
-bool isBaseDataTableType(const QueryDataTableType val) {
-  switch (val) {
-    case QueryDataTableType::SQLQUERY:
-    case QueryDataTableType::EMBEDDED:
-    case QueryDataTableType::URL:
+bool isExternallySourcedInputFormat(const DataInputFormat data_input_format) {
+  switch (data_input_format) {
+    case DataInputFormat::kSQL:
+    case DataInputFormat::kEmbedded:
+    case DataInputFormat::kURL:
       return true;
-    case QueryDataTableType::SOURCED:
-    case QueryDataTableType::TRANSFORMED:
-    case QueryDataTableType::UNSUPPORTED:
+    case DataInputFormat::kSourced:
+    case DataInputFormat::kTransformed:
+    case DataInputFormat::kUnsupported:
       return false;
   }
+  UNREACHABLE();
   return false;
 }
 
-std::string getBaseDataTableTypesAsStr() {
-  return enum_to_string<QueryDataTableType>(
-      static_cast<QueryDataTableType>(0),
-      QueryDataTableType::UNSUPPORTED,
-      static_cast<std::string (*)(QueryDataTableType)>(&to_string),
-      [](const QueryDataTableType val) { return isBaseDataTableType(val); });
+std::string getDataInputFormatsAsStr() {
+  return enum_to_string<DataInputFormat>(
+      static_cast<DataInputFormat>(0),
+      DataInputFormat::kUnsupported,
+      static_cast<std::string (*)(DataInputFormat)>(&to_string),
+      [](const DataInputFormat input_format) {
+        return isExternallySourcedInputFormat(input_format);
+      });
 }
 
 template <>
@@ -199,13 +204,13 @@ std::ostream& operator<<(std::ostream& os, QueryDataType value) {
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, QueryDataTableType value) {
-  os << to_string(value);
+std::ostream& operator<<(std::ostream& os, DataInputFormat input_format) {
+  os << to_string(input_format);
   return os;
 }
 
-std::ostream& operator<<(std::ostream& os, QueryDataTableBaseType value) {
-  os << to_string(value);
+std::ostream& operator<<(std::ostream& os, DataOutputFormat output_format) {
+  os << to_string(output_format);
   return os;
 }
 

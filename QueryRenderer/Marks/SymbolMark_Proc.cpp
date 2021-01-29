@@ -91,7 +91,7 @@ const RenderProperty<float>* getPropFromCoordType(
 }  // namespace
 
 SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererContext& ctx)
-    : BaseMark(GeomType::kSymbols, ctx, obj_loc, QueryDataTableBaseType::BASIC_VBO, false)
+    : BaseMark(GeomType::kSymbols, ctx, obj_loc, DataOutputFormat::kRows, false)
     , shape_(this,
              "shape",
              QueryDataType::SYMBOL_SHAPE_ENUM,

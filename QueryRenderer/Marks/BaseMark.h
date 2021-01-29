@@ -42,7 +42,7 @@ class BaseMark {
   BaseMark(GeomType geom_type,
            QueryRendererContext& ctx,
            const JSONLocation& obj_loc,
-           QueryDataTableBaseType base_type,
+           DataOutputFormat data_output_format,
            bool must_use_data_ref);
   virtual ~BaseMark();
 
@@ -191,7 +191,7 @@ class BaseMark {
 
   PerGpuDataMap per_gpu_data_;
   QueryRendererContext& ctx_;
-  QueryDataTableBaseType base_type_;
+  DataOutputFormat data_output_format_;
 
   rapidjson::Pointer data_ptr_json_path_;
   rapidjson::Pointer properties_json_path_;

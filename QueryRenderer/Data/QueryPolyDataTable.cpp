@@ -410,9 +410,9 @@ void BaseQueryPolyDataTable::initGpuResourcesFromBuffers(
   // TODO(croot/simon): collapse this function into BQDT
 
   std::vector<GpuId> unused_gpus;
-  switch (getType()) {
-    case QueryDataTableType::EMBEDDED:
-    case QueryDataTableType::URL: {
+  switch (getInputFormat()) {
+    case DataInputFormat::kEmbedded:
+    case DataInputFormat::kURL: {
       // forcing these tables to always be on the first gpu
       auto& qrm_per_gpu_data = global_ctx.getRootPerGpuData();
       auto itr = qrm_per_gpu_data.begin();
@@ -426,7 +426,7 @@ void BaseQueryPolyDataTable::initGpuResourcesFromBuffers(
 
       break;
     }
-    case QueryDataTableType::SQLQUERY: {
+    case DataInputFormat::kSQL: {
       RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
                         "Unable to find name for poly data table when attempting to "
                         "initialize from buffers.");
@@ -474,7 +474,7 @@ void BaseQueryPolyDataTable::initGpuResourcesFromBuffers(
     }
     default:
       THROW_RUNTIME_EX("Unsupported data table type for multi-gpu configuration: " +
-                       std::to_string(static_cast<int>(getType())));
+                       std::to_string(static_cast<int>(getInputFormat())));
   }
 
   for (auto gpu_id : unused_gpus) {
@@ -496,7 +496,7 @@ void BaseQueryPolyDataTable::cleanupGpuResources() {
 SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
-    : BaseQueryPolyDataTable(QueryDataTableType::SQLQUERY)
+    : BaseQueryPolyDataTable(DataInputFormat::kSQL)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::POLYS)
     , just_initialized_{false}
     , query_type_changed_{true} {
@@ -1410,10 +1410,10 @@ std::string PolyDataTable::kDefaultPolyDataColumnName = "__polydata__";
 PolyDataTable::PolyDataTable(QueryRendererContext& ctx,
                              const std::string& name,
                              const JSONLocation& json_loc,
-                             QueryDataTableType type,
+                             DataInputFormat input_format,
                              bool build_id_column,
                              DataTable::VboType vbo_type)
-    : BaseQueryPolyDataTable(type)
+    : BaseQueryPolyDataTable(input_format)
     , BaseQueryDataTableJSON(ctx, name, json_loc)
     , vbo_type_{vbo_type}
     , num_rows_{0} {

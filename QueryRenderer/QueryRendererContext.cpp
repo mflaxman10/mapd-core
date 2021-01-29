@@ -27,11 +27,8 @@ QueryRendererContext::DataTableTypeKey::result_type
 QueryRendererContext::DataTableTypeKey::operator()(
     const QueryDataTableJSONShPtr& table) const {
   auto const* data_table = dynamic_cast<const BaseQueryDataTable*>(table.get());
-  QueryDataTableType rtn(QueryDataTableType::UNSUPPORTED);
-  if (data_table) {
-    rtn = data_table->getType();
-  }
-  return static_cast<result_type>(rtn);
+  return static_cast<result_type>(data_table == nullptr ? DataInputFormat::kUnsupported
+                                                        : data_table->getInputFormat());
 }
 
 QueryRendererContext::QueryRendererContext(const RenderSession* render_session,
@@ -366,7 +363,7 @@ HitInfo QueryRendererContext::getIdAt(uint32_t x, uint32_t y, uint32_t pixel_rad
   }
 }
 
-std::string QueryRendererContext::getVegaTableNameFromIndex(const int8_t data_id) const {
+std::string QueryRendererContext::getVegaDataNameFromIndex(const int8_t data_id) const {
   if (data_id < 0 || static_cast<size_t>(data_id) >= data_table_map_.size()) {
     return "";
   }
@@ -374,7 +371,7 @@ std::string QueryRendererContext::getVegaTableNameFromIndex(const int8_t data_id
   return data_table_map_[data_id]->getName();
 }
 
-QueryDataTableBaseType QueryRendererContext::getVegaTableTypeWithTableId(
+DataOutputFormat QueryRendererContext::getVegaDataOutputFormatForTableId(
     const TableId table_id) const {
   RUNTIME_EX_ASSERT(table_id != QueryResultCache::empty_table_id,
                     "TableId " + std::to_string(table_id) + " is not a valid table id.");
@@ -383,17 +380,17 @@ QueryDataTableBaseType QueryRendererContext::getVegaTableTypeWithTableId(
   // for the data objects that is query-able by table id?
   // I don't expect the number of tables in a vega to be very many, so just iterating
   // over them all shouldn't be a big deal for now.
-  QueryDataTableBaseType base_type = QueryDataTableBaseType::UNSUPPORTED;
+  DataOutputFormat output_format = DataOutputFormat::kUnsupported;
   std::for_each(
       data_table_map_.begin(), data_table_map_.end(), [&](const auto& data_table) {
         auto sql_table = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_table);
         if (sql_table && sql_table->getPrimaryTableId() == table_id) {
           auto base_table = std::dynamic_pointer_cast<BaseQueryDataTable>(data_table);
           CHECK(base_table);
-          if (base_type == QueryDataTableBaseType::UNSUPPORTED) {
-            base_type = base_table->getBaseType();
+          if (output_format == DataOutputFormat::kUnsupported) {
+            output_format = base_table->getOutputFormat();
           } else {
-            RUNTIME_EX_ASSERT(base_table->getBaseType() == base_type,
+            RUNTIME_EX_ASSERT(base_table->getOutputFormat() == output_format,
                               std::string(*render_session_) +
                                   ": There is more than 1 table in the vega with the "
                                   "same table id, but the tables have "
@@ -404,12 +401,12 @@ QueryDataTableBaseType QueryRendererContext::getVegaTableTypeWithTableId(
         }
       });
 
-  RUNTIME_EX_ASSERT(base_type != QueryDataTableBaseType::UNSUPPORTED,
+  RUNTIME_EX_ASSERT(output_format != DataOutputFormat::kUnsupported,
                     std::string(*render_session_) + ": The table id " +
                         std::to_string(table_id) +
                         " is not used by any of the vega tables.");
 
-  return base_type;
+  return output_format;
 }
 
 void QueryRendererContext::setQueryExecutionParams(

@@ -123,7 +123,7 @@ BaseMark::ValidateFunc BaseMark::validateEnumPropFunc(BaseMark& mark) {
 BaseMark::BaseMark(GeomType geom_type,
                    QueryRendererContext& ctx,
                    const JSONLocation& obj_loc,
-                   QueryDataTableBaseType base_type,
+                   DataOutputFormat data_output_format,
                    bool must_use_data_ref)
     : type_{geom_type}
     , key_{this, "key", ctx, true}
@@ -131,7 +131,7 @@ BaseMark::BaseMark(GeomType geom_type,
     , data_{nullptr}
     , per_gpu_data_{}
     , ctx_{ctx}
-    , base_type_{base_type}
+    , data_output_format_{data_output_format}
     , is_empty_{true}
     , shader_dirty_{true}
     , props_dirty_{true}
@@ -386,21 +386,22 @@ bool BaseMark::initFromJSONObj(const JSONLocation& obj_loc, bool must_use_data_r
                             "Data reference \"" + std::string(data_loc.getString()) +
                                 "\" does not exist in the vega."));
 
-      RUNTIME_EX_ASSERT(curr_data->getType() != QueryDataTableType::SOURCED,
+      RUNTIME_EX_ASSERT(curr_data->getInputFormat() != DataInputFormat::kSourced,
                         RapidJSONUtils::createJsonParseError(
                             data_loc,
                             "\"" + std::string(data_loc.getString()) + "\" is a " +
-                                to_string(curr_data->getType()) +
+                                to_string(curr_data->getInputFormat()) +
                                 " data table. Referencing tables of type " +
-                                to_string(curr_data->getType()) +
+                                to_string(curr_data->getInputFormat()) +
                                 " by marks is not currently supported."));
 
-      RUNTIME_EX_ASSERT(curr_data->getBaseType() == base_type_,
-                        RapidJSONUtils::createJsonParseError(
-                            data_loc,
-                            "Mark data table reference is the wrong type. It is a " +
-                                to_string(curr_data->getBaseType()) + " table but a " +
-                                to_string(base_type_) + " table is required."));
+      RUNTIME_EX_ASSERT(
+          curr_data->getOutputFormat() == data_output_format_,
+          RapidJSONUtils::createJsonParseError(
+              data_loc,
+              "Mark data table reference is the wrong type. It is a " +
+                  to_string(curr_data->getOutputFormat()) + " table but a " +
+                  to_string(data_output_format_) + " table is required."));
 
       data_ref_changed = (curr_data != data_);
     }
@@ -641,7 +642,7 @@ class PropBufferStateHandler {
 
       if (itr != vbo_props.end()) {
         auto vbo = (*itr)->getVboPtr();
-        if (vbo && data && data->getType() == QueryDataTableType::SQLQUERY &&
+        if (vbo && data && data->getInputFormat() == DataInputFormat::kSQL &&
             vbo->hasAttribute(key_name, vbo_layout_)) {
           key.initializeFromData(key_name, data);
           if (vbo_props.insert(&key).second) {

@@ -38,8 +38,7 @@ class BaseXform : public BaseQueryDataTable {
 
  protected:
   BaseXform(const QueryRendererContext& ctx, const QueryDataTableShPtr& data)
-      : BaseQueryDataTable(QueryDataTableType::TRANSFORMED,
-                           QueryDataTableBaseType::BASIC_VBO)
+      : BaseQueryDataTable(DataInputFormat::kTransformed, DataOutputFormat::kRows)
       , ctx_{ctx}
       , data_{data}
       , initialized_{false} {}

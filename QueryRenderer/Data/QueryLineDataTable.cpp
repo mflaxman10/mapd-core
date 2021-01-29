@@ -140,9 +140,9 @@ void BaseQueryLineDataTable::initGpuResourcesFromBuffers(
   // to BaseQueryPolyDataTable::_initGpuResourcesFromBuffers()
 
   std::vector<GpuId> unused_gpus;
-  switch (getType()) {
-    case QueryDataTableType::EMBEDDED:
-    case QueryDataTableType::URL: {
+  switch (getInputFormat()) {
+    case DataInputFormat::kEmbedded:
+    case DataInputFormat::kURL: {
       // forcing these tables to always be on the first gpu
       auto& qrm_per_gpu_data = global_ctx.getRootPerGpuData();
       auto itr = qrm_per_gpu_data.begin();
@@ -156,7 +156,7 @@ void BaseQueryLineDataTable::initGpuResourcesFromBuffers(
 
       break;
     }
-    case QueryDataTableType::SQLQUERY: {
+    case DataInputFormat::kSQL: {
       RUNTIME_EX_ASSERT(vega_data_table_name.size() > 0,
                         "Unable to find name for line data table when attempting to "
                         "initialize from buffers.");
@@ -199,7 +199,7 @@ void BaseQueryLineDataTable::initGpuResourcesFromBuffers(
     }
     default:
       THROW_RUNTIME_EX("Unsupported data table type for multi-gpu configuration: " +
-                       std::to_string(static_cast<int>(getType())));
+                       std::to_string(static_cast<int>(getInputFormat())));
   }
 
   for (auto gpu_id : unused_gpus) {
@@ -387,7 +387,7 @@ bool SqlQueryLineJSONParser::ShouldAttemptInSituRender(const JSONLocation& data_
 SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
-    : BaseQueryLineDataTable(QueryDataTableType::SQLQUERY)
+    : BaseQueryLineDataTable(DataInputFormat::kSQL)
     , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::LINES)
     , just_initialized_{false} {
   updateFromJSONObj(json_loc);
@@ -1065,10 +1065,10 @@ std::string LineDataTable::kDefaultLineDataColumnName = "__linedata__";
 LineDataTable::LineDataTable(QueryRendererContext& ctx,
                              const std::string& name,
                              const JSONLocation& json_loc,
-                             QueryDataTableType type,
+                             DataInputFormat input_format,
                              bool build_id_column,
                              DataTable::VboType vbo_type)
-    : BaseQueryLineDataTable(type)
+    : BaseQueryLineDataTable(input_format)
     , BaseQueryDataTableJSON(ctx, name, json_loc)
     , vbo_type_{vbo_type}
     , num_rows_{0}

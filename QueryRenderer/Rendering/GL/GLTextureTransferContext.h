@@ -39,7 +39,8 @@ class GLTextureTransferContext : public TextureTransferContext {
 
   void copyTexturesFromDevice(GpuId source_gpu_id) final;
   void copyTextureArrayFromDevice(GpuId source_gpu_id,
-                                  const gfx::Texture2dArray* source_texture_array) final;
+                                  const gfx::Texture2dArray* source_texture_array,
+                                  uint32_t num_layers_to_copy) final;
 
  private:
   class CudaStateGuard;

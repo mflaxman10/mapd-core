@@ -497,7 +497,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
 
     // copy the source textures into the copy texture array
     auto const* src_texture_array = scale_accum_render_state->getTextureArray(src_gpu_id);
-    accum_transfer_ctx_->copyTextureArrayFromDevice(src_gpu_id, src_texture_array);
+    accum_transfer_ctx_->copyTextureArrayFromDevice(
+        src_gpu_id, src_texture_array, scale_accum_render_state->getNumTextures());
 
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
 
@@ -506,7 +507,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
         0, 0, viewport_width, viewport_height);
 
     accumulator_material_->setUniformAttribute(
-        "numAccumTextures", static_cast<int32_t>(src_texture_array->getDepth()));
+        "numAccumTextures",
+        static_cast<int32_t>(scale_accum_render_state->getNumTextures()));
 
     cmd_list
         .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),

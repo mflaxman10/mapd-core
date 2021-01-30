@@ -210,15 +210,16 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id) {
 
 void GLTextureTransferContext::copyTextureArrayFromDevice(
     GpuId gpu_id,
-    const gfx::Texture2dArray* texture_array) {
+    const gfx::Texture2dArray* texture_array,
+    uint32_t num_layers_to_copy) {
   static const std::string kErrAppendStr = "GL compositing";
 
   CHECK_GT(dest_texture_arrays_.size(), size_t(0));
   CHECK_LE(texture_array->getWidth(), width_);
   CHECK_LE(texture_array->getHeight(), height_);
-  CHECK_LE(texture_array->getDepth(), dest_texture_arrays_[0]->getDepth());
+  CHECK_LE(num_layers_to_copy, texture_array->getDepth());
+  CHECK_LE(num_layers_to_copy, dest_texture_arrays_[0]->getDepth());
   CHECK_EQ(texture_array->getPixelFormat(), dest_texture_arrays_[0]->getPixelFormat());
-  const uint32_t num_layers = texture_array->getDepth();
 
   // Get source gpu data
   auto src_data_itr = source_gpu_data_.find(gpu_id);
@@ -230,8 +231,8 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
   auto dest_state_guard =
       std::make_unique<CudaStateGuard>(dest_device_ctx_, dest_cuda_ctx_);
   dest_state_guard->mapCudaResource(dest_cuda_resources_[0]);
-  std::vector<CUarray> dest_cuda_arrays(num_layers);
-  for (uint32_t i = 0; i < num_layers; ++i) {
+  std::vector<CUarray> dest_cuda_arrays(num_layers_to_copy);
+  for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
         cuGraphicsSubResourceGetMappedArray(
             &dest_cuda_arrays[i], dest_cuda_resources_[0], i, 0),
@@ -257,8 +258,8 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
   // Init source resource
   src_cuda_resource = init_cuda_graphics_resource(gpu_id, texture_array);
   src_state_guard->mapCudaResource(src_cuda_resource);
-  std::vector<CUarray> src_cuda_arrays(num_layers);
-  for (uint32_t i = 0; i < num_layers; ++i) {
+  std::vector<CUarray> src_cuda_arrays(num_layers_to_copy);
+  for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
         cuGraphicsSubResourceGetMappedArray(&src_cuda_arrays[i], src_cuda_resource, i, 0),
         src_gpu_data.gpu_id,
@@ -267,7 +268,7 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
 
   // Copy one layer at a time
   // @TODO(se/scb) find out how to copy the entire array
-  for (size_t i = 0; i < num_layers; ++i) {
+  for (size_t i = 0; i < num_layers_to_copy; ++i) {
     // Submit copy command
     CUDA_MEMCPY3D_PEER copy_params = {};
     copy_params.Depth = 1;

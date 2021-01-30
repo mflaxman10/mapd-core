@@ -235,6 +235,9 @@ void ScaleAccumRenderState::destroyPipelines() {
 AccumulatorType ScaleAccumRenderState::getAccumulatorType() const {
   return scale_accum_state_.accumulator_type_;
 }
+uint32_t ScaleAccumRenderState::getNumTextures() const {
+  return scale_accum_state_.getNumTextures();
+}
 bool ScaleAccumRenderState::getDoFindMinDensity() const {
   return scale_accum_state_.do_find_min_density_;
 }

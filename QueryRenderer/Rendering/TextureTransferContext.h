@@ -54,9 +54,9 @@ class TextureTransferContext {
   // but previously registered source textures are ignored. Instead cuda
   // resources are created and destroyed within this call. This is used to
   // composite accumulation textures
-  virtual void copyTextureArrayFromDevice(
-      GpuId source_gpu_id,
-      const gfx::Texture2dArray* source_texture_array) = 0;
+  virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
+                                          const gfx::Texture2dArray* source_texture_array,
+                                          uint32_t num_layers_to_copy) = 0;
 };
 
 }  // namespace QueryRenderer

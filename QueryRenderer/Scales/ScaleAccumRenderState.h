@@ -41,6 +41,7 @@ class ScaleAccumRenderState : boost::noncopyable {
   // facades to ScaleAccumState as needed by AccumRenderer
   // @TODO(se/scb) make mo better
   AccumulatorType getAccumulatorType() const;
+  uint32_t getNumTextures() const;
   bool getDoFindMinDensity() const;
   bool getDoFindMaxDensity() const;
   bool getDoFindStdDev() const;

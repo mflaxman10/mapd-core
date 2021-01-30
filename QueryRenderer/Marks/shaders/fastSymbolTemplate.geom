@@ -29,8 +29,8 @@ layout(std140) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
   float uPivotx;
   float uPivoty;
   mat3x2 uVPmatrix;
-  float uInvWidth;
-  float uInvHeight;
+  float uInvViewportWidth;
+  float uInvViewportHeight;
 #if useUangle == 1
   float uSinAngle;
   float uCosAngle;
@@ -59,7 +59,7 @@ void processVertex() {
   point_size += 0.1;
 
   float max_size = max(point_size.x, point_size.y);
-  float out_stroke_width = ceil(gStrokeWidth[0]);
+  float out_stroke_width = gStrokeWidth[0];
 
   // determine the approximate maximum pixel coverage for the symbol. This is needed
   // for sizes < 1.0
@@ -68,27 +68,26 @@ void processVertex() {
 
   // always round up otherwise we'll lose strokes that are < 0.5 pixels
   // on shapes that abut the edge of the quad
-  float out_point_size = max_size + out_stroke_width;
+  float out_point_size = max_size + ceil(out_stroke_width);
 
   vec2 scale = point_size / out_point_size;
 
 #if useUangle == 0
   float sin_angle = sin(-gAngle[0]);
   float cos_angle = cos(-gAngle[0]);
-  mat2 rot_tm = mat2(cos_angle, -sin_angle, sin_angle, cos_angle);
+  mat2 rot_tm = mat2(cos_angle * uInvViewportWidth, -sin_angle * uInvViewportWidth,
+                     sin_angle * uInvViewportHeight, cos_angle * uInvViewportHeight);
 #else // useUangle
-  mat2 rot_tm = mat2(uCosAngle, -uSinAngle, uSinAngle, uCosAngle);
+  mat2 rot_tm = mat2(uCosAngle * uInvViewportWidth, -uSinAngle * uInvViewportWidth,
+                     uSinAngle * uInvViewportHeight, uCosAngle * uInvViewportHeight);
 #endif
-
-  vec2 size = vec2(out_point_size * uInvWidth, out_point_size * uInvHeight);
 
   vec2 raw_pos = gl_in[0].gl_Position.xy;
   vec2 pos = vec2((uVPmatrix[0][0] * raw_pos.x) + uVPmatrix[2][0],
                   (uVPmatrix[1][1] * raw_pos.y) + uVPmatrix[2][1]);
 
   float pivot_y = gShapeType[0] == WEDGE ? uPivoty + 0.3333 : uPivoty;
-  vec2 pivot = vec2((uPivotx * 2.0) * (out_point_size - out_stroke_width) * uInvWidth,
-                    (pivot_y * 2.0) * (out_point_size - out_stroke_width) * uInvHeight);
+  vec2 pivot = vec2((uPivotx * 2.0) * point_size.x, (pivot_y * 2.0) * point_size.y);
 
   vec2 out_symbol_verts[MAX_SYMBOL_VERTS];
   int out_segment_count;
@@ -124,25 +123,25 @@ void processVertex() {
 
   // VERTEX 0
   fUV = vec2(0.0, 0.0);
-  gl_Position = vec4((vec2(-size.x, -size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
+  gl_Position = vec4((vec2(-out_point_size, -out_point_size) + pivot) * rot_tm + pos, 0.0, 1.0);
   EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
   // VERTEX 1
   fUV = vec2(1.0, 0.0);
-  gl_Position = vec4((vec2(size.x, -size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
+  gl_Position = vec4((vec2(out_point_size, -out_point_size) + pivot) * rot_tm + pos, 0.0, 1.0);
   EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
   // VERTEX 2
   fUV = vec2(0.0, 1.0);
-  gl_Position = vec4((vec2(-size.x, size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
+  gl_Position = vec4((vec2(-out_point_size, out_point_size) + pivot) * rot_tm + pos, 0.0, 1.0);
   EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
   // VERTEX 3
   fUV = vec2(1.0, 1.0);
-  gl_Position = vec4((vec2(size.x, size.y) + pivot) * rot_tm + pos, 0.0, 1.0);
+  gl_Position = vec4((vec2(out_point_size, out_point_size) + pivot) * rot_tm + pos, 0.0, 1.0);
   EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 }

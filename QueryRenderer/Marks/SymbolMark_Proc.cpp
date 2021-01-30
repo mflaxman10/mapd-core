@@ -832,8 +832,10 @@ void SymbolMark_Proc::setUniformAttributes(PerGpuData& mark_gpu_data) {
   active_material.setUniformAttribute("uPivoty", pivoty);
 
   if (doAngle()) {
-    active_material.setUniformAttribute("uInvWidth", 1.0f / (float)viewport_width);
-    active_material.setUniformAttribute("uInvHeight", 1.0f / (float)viewport_height);
+    active_material.setUniformAttribute("uInvViewportWidth",
+                                        1.0f / (float)viewport_width);
+    active_material.setUniformAttribute("uInvViewportHeight",
+                                        1.0f / (float)viewport_height);
     if (!angle_.isDataDriven()) {
       float angle = -angle_.getUniformValue();
       if (angle_unit_.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {

@@ -529,9 +529,9 @@ outTstrokeOpacity getstrokeOpacity(in inTstrokeOpacity strokeOpacity) {
 #endif
 }
 
-vec2 NDCtoScreen(in float x, in float y) {
-  return vec2((x + 1) * (float(viewport.width) / 2.0) + viewport.x,
-              (y + 1) * (float(viewport.height) / 2.0) + viewport.y);
+vec2 NDCtoScreen(in vec2 p) {
+  return vec2((p.x + 1) * (float(viewport.width) * 0.5) + viewport.x,
+              (p.y + 1) * (float(viewport.height) * 0.5) + viewport.y);
 }
 #endif  // isFillPass
 
@@ -669,31 +669,28 @@ void processVertex() {
     }
 #endif  // isCircle == 1
 #endif  // isFillPass == 0
-    vec2 screenPt = vec2(finalxPos, finalyPos);
-    mat3x2 mvp = mat3x2(uViewProjMatrix[0][0] * widthToUse,
-                        0,
-                        0,
-                        uViewProjMatrix[1][1] * heightToUse,
-                        uViewProjMatrix[0][0] * screenPt.x + uViewProjMatrix[2][0],
-                        uViewProjMatrix[1][1] * screenPt.y + uViewProjMatrix[2][1]);
-
+    vec2 vpScale = vec2(uViewProjMatrix[0][0], uViewProjMatrix[1][1]);
+    vec2 vpTranslate = vec2(uViewProjMatrix[0][0] * finalxPos + uViewProjMatrix[2][0],
+                            uViewProjMatrix[1][1] * finalyPos + uViewProjMatrix[2][1]);
 #if useUangle == 0
     float theta = float(getangle(angle));
     if (uint(getangleUnit(angleUnit)) == 1) {
       theta = radians(theta);
     }
-    float sin_angle = sin(-theta);
-    float cos_angle = cos(-theta);
-    mat2 rot_tm = mat2(cos_angle, -sin_angle, sin_angle, cos_angle);
+    float sinAngle = sin(-theta);
+    float cosAngle = cos(-theta);
+    mat2 modelViewTM = mat2(cosAngle * vpScale.x, -sinAngle * vpScale.x,
+                            sinAngle * vpScale.y, cosAngle * vpScale.y);
 #else  // useUangle
-    mat2 rot_tm = mat2(uCosAngle, -uSinAngle, uSinAngle, uCosAngle);
+    mat2 modelViewTM = mat2(uCosAngle * vpScale.x, -uSinAngle * vpScale.x,
+                            uSinAngle * vpScale.y, uCosAngle * vpScale.y);
 #endif
-    vec2 shape_pt = vec2(shapeposx + uPivotx, shapeposy + uPivoty) * rot_tm;
+    vec2 shape_pt = vec2((shapeposx + uPivotx) * widthToUse,
+                         (shapeposy + uPivoty) * heightToUse) * modelViewTM + vpTranslate;
 
 #if isFillPass == 1 || isCircle == 1
     gl_Position = vec4(
-        shape_pt.x * mvp[0][0] + mvp[2][0],
-        shape_pt.y * mvp[1][1] + mvp[2][1],
+        shape_pt,
         clamp(float(gl_InstanceID + 1) / float(totalNumInstances), 0.0, 1.0),
         1.0);
 
@@ -716,8 +713,7 @@ void processVertex() {
 #else
     // start stroke output data
     gl_Position = vec4(
-        NDCtoScreen(shape_pt.x * mvp[0][0] + mvp[2][0],
-                    shape_pt.y * mvp[1][1] + mvp[2][1]),
+        NDCtoScreen(shape_pt),
         clamp(float(gl_InstanceID + 1) / float(totalNumInstances), 0.0, 1.0),
         1.0);
 

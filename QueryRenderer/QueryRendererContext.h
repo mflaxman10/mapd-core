@@ -426,6 +426,8 @@ class QueryRendererContext : boost::noncopyable {
 
   // @TODO(se) should this be an EventedProperty?
   ViewRenderOptions view_render_options_;
+
+  bool force_mark_uniform_update_;
 };
 
 }  // namespace QueryRenderer

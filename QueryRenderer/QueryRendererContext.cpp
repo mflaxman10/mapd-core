@@ -47,7 +47,8 @@ QueryRendererContext::QueryRendererContext(const RenderSession* render_session,
     , curr_callback_id_{0}
     , curr_prop_callback_id_{0}
     , width_{0}
-    , height_{0} {}
+    , height_{0}
+    , force_mark_uniform_update_{false} {}
 
 QueryRendererContext::~QueryRendererContext() {
   clear();
@@ -67,6 +68,7 @@ void QueryRendererContext::clear() {
   event_callbacks_map_.clear();
   json_cache_ = nullptr;
   num_required_accumulator_textures_ = 0;
+  force_mark_uniform_update_ = false;
 }
 
 Data_Namespace::DataMgr* QueryRendererContext::getDataMgr() const {
@@ -122,18 +124,23 @@ void QueryRendererContext::postJSONUpdate() {
 }
 
 void QueryRendererContext::setWidthHeight(const uint32_t width, const uint32_t height) {
-  width_ = width;
-  height_ = height;
+  if ((width != width_) || (height != height_)) {
+    width_ = width;
+    height_ = height;
 
-  auto fwidth = static_cast<float>(width);
-  auto fheight = static_cast<float>(height);
-  auto proja = 2.0f / fwidth;
-  auto projb = 2.0f / fheight;
-  gfx::Math::Matrix2d<float> tmp = {{{proja, 0, 0, projb, -1, -1}}};
-  view_proj_matrix_ = tmp;
+    auto fwidth = static_cast<float>(width);
+    auto fheight = static_cast<float>(height);
+    auto proja = 2.0f / fwidth;
+    auto projb = 2.0f / fheight;
+    gfx::Math::Matrix2d<float> tmp = {{{proja, 0, 0, projb, -1, -1}}};
+    view_proj_matrix_ = tmp;
 
-  if (do_hit_test_) {
-    hit_test_buffers_->resize(width, height);
+    if (do_hit_test_) {
+      hit_test_buffers_->resize(width, height);
+    }
+
+    // Ensure view dependent uniforms update
+    force_mark_uniform_update_ = true;
   }
 }
 
@@ -956,8 +963,12 @@ void QueryRendererContext::fireRefEvent(const RefEventType event_type,
 void QueryRendererContext::updateSceneGraph() {
   RENDER_LOG_SCOPE();
   for (auto& mark : mark_configs_) {
+    if (force_mark_uniform_update_) {
+      mark->setUniformsDirty();
+    }
     mark->update();
   }
+  force_mark_uniform_update_ = false;
 
   // now notify that resource update is complete - essentially means the entire scene
   // graph is green-lit to render, so any per-frame state can be cleared.

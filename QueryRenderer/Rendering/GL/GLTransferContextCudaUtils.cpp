@@ -80,43 +80,43 @@ void destroy_cuda_graphics_resources(const GpuId gpu_id,
   }
 }
 
-GLTextureTransferContext::CudaStateGuard::CudaStateGuard(
+GLTextureTransferContext::CudaGLStateGuard::CudaGLStateGuard(
     const gfx::DeviceContext& device_ctx,
     const CUcontext& cuda_ctx)
     : device_ctx_{device_ctx}, cuda_ctx_{cuda_ctx} {
   CHECK_RENDER_CUDA_ERRORS(cuCtxPushCurrent(cuda_ctx), device_ctx.getGpuId());
 }
 
-GLTextureTransferContext::CudaStateGuard::~CudaStateGuard() {
+GLTextureTransferContext::CudaGLStateGuard::~CudaGLStateGuard() {
   unmapAllCudaResources();
   CHECK_RENDER_CUDA_ERRORS(cuCtxPopCurrent(0), device_ctx_.getGpuId());
 }
 
-std::unique_ptr<GLTextureTransferContext::CudaStateGuard>
-GLTextureTransferContext::CudaStateGuard::createGuardIfInactive(gfx::DeviceId gpu_id) {
+std::unique_ptr<GLTextureTransferContext::CudaGLStateGuard>
+GLTextureTransferContext::CudaGLStateGuard::createGuardIfInactive(gfx::DeviceId gpu_id) {
   CUdevice curr_dev;
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&curr_dev), gpu_id);
   if (curr_dev != static_cast<int>(gpu_id)) {
-    return std::make_unique<CudaStateGuard>(device_ctx_, cuda_ctx_);
+    return std::make_unique<CudaGLStateGuard>(device_ctx_, cuda_ctx_);
   } else {
     return nullptr;
   }
 }
 
-void GLTextureTransferContext::CudaStateGuard::mapCudaResource(
+void GLTextureTransferContext::CudaGLStateGuard::mapCudaResource(
     CUgraphicsResource& cuda_resource) {
   if (mapped_cuda_resources_.find(cuda_resource) == mapped_cuda_resources_.end()) {
     const auto gpu_id = device_ctx_.getGpuId();
-    std::unique_ptr<CudaStateGuard> new_guard = createGuardIfInactive(gpu_id);
+    std::unique_ptr<CudaGLStateGuard> new_guard = createGuardIfInactive(gpu_id);
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
         cuGraphicsMapResources(1, &cuda_resource, 0), gpu_id, kErrAppendStr);
     mapped_cuda_resources_.insert(cuda_resource);
   }
 }
 
-void GLTextureTransferContext::CudaStateGuard::unmapAllCudaResources() {
+void GLTextureTransferContext::CudaGLStateGuard::unmapAllCudaResources() {
   const auto gpu_id = device_ctx_.getGpuId();
-  std::unique_ptr<CudaStateGuard> new_guard = createGuardIfInactive(gpu_id);
+  std::unique_ptr<CudaGLStateGuard> new_guard = createGuardIfInactive(gpu_id);
   gfx::DeviceContext::ContextGuard gfx_guard(&device_ctx_, true);
   for (auto resource : mapped_cuda_resources_) {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(

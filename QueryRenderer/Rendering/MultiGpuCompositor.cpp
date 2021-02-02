@@ -251,15 +251,14 @@ void MultiGpuCompositor::initTransferContexts(
   }
 
   if (init_id_context) {
-    id_transfer_ctx_ =
-        TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "ID  ");
+    id_transfer_ctx_ = TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "ID");
     id_transfer_ctx_->setDestinationTextureArrays(
         {id1A_texture_array_.get(), id1B_texture_array_.get(), id2_texture_array_.get()});
   }
 
   if (init_accum_context) {
     accum_transfer_ctx_ =
-        TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "ACC ");
+        TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "ACC");
     accum_transfer_ctx_->setDestinationTextureArrays(
         {accumulation_copy_texture_array_.get()});
   }

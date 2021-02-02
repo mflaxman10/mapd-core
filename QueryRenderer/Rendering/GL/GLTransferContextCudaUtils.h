@@ -10,11 +10,11 @@ using namespace gl;  // note, we need to do this before importing from cudaGL.h
 
 namespace QueryRenderer {
 
-class GLTextureTransferContext::CudaStateGuard {
+class GLTextureTransferContext::CudaGLStateGuard {
  public:
-  explicit CudaStateGuard(const gfx::DeviceContext& device_ctx,
-                          const CUcontext& cuda_ctx);
-  ~CudaStateGuard();
+  explicit CudaGLStateGuard(const gfx::DeviceContext& device_ctx,
+                            const CUcontext& cuda_ctx);
+  ~CudaGLStateGuard();
 
   void mapCudaResource(CUgraphicsResource& cuda_resource);
   void unmapAllCudaResources();
@@ -24,7 +24,7 @@ class GLTextureTransferContext::CudaStateGuard {
   CUcontext cuda_ctx_;
   std::unordered_set<CUgraphicsResource> mapped_cuda_resources_;
 
-  std::unique_ptr<CudaStateGuard> createGuardIfInactive(gfx::DeviceId gpu_id);
+  std::unique_ptr<CudaGLStateGuard> createGuardIfInactive(gfx::DeviceId gpu_id);
 };
 
 CUgraphicsResource init_cuda_graphics_resource(const GpuId gpu_id,

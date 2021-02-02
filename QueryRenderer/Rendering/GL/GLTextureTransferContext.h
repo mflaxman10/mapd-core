@@ -3,6 +3,10 @@
 #include <map>
 #include <vector>
 
+#include <glbinding/gl/enum.h>
+#include <glbinding/gl/functions.h>
+#include <glbinding/gl/types.h>
+
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/Texture2d.h"
@@ -44,7 +48,7 @@ class GLTextureTransferContext : public TextureTransferContext {
                                   uint32_t num_layers_to_copy) final;
 
  private:
-  class CudaStateGuard;
+  class CudaGLStateGuard;
   const CudaMgr_Namespace::CudaMgr* cuda_mgr_;
 
   GpuId start_gpu_id_;

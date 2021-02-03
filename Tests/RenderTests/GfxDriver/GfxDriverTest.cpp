@@ -1051,13 +1051,13 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
 
     // get pixels
     EXPECT_NO_THROW(
-        staging.getPixels(vk_texture,
+        staging.getPixels(vk_texture.getImage(),
                           kFullWidth,
                           kFullHeight,
+                          1,
                           PixelFormat::kRGBA8,
                           reinterpret_cast<std::byte*>(full_get_pixels.data()),
-                          full_image_size_bytes,
-                          false));
+                          full_image_size_bytes));
 
     // compare with ramp
     EXPECT_EQ(ramp_pixels, full_get_pixels);
@@ -1076,13 +1076,13 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
 
     // get pixels again
     EXPECT_NO_THROW(
-        staging.getPixels(vk_texture,
+        staging.getPixels(vk_texture.getImage(),
                           kFullWidth,
                           kFullHeight,
+                          1,
                           PixelFormat::kRGBA8,
                           reinterpret_cast<std::byte*>(full_get_pixels.data()),
-                          full_image_size_bytes,
-                          false));
+                          full_image_size_bytes));
 
     // compare with ramp
     EXPECT_EQ(ramp_pixels, full_get_pixels);
@@ -1101,13 +1101,13 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
 
     // get sub-region
     EXPECT_NO_THROW(
-        staging.getPixels(vk_texture,
+        staging.getPixels(vk_texture.getImage(),
                           kRegionWidth,
                           kRegionHeight,
+                          1,
                           PixelFormat::kRGBA8,
                           reinterpret_cast<std::byte*>(region_get_pixels.data()),
-                          region_image_size_bytes,
-                          false));
+                          region_image_size_bytes));
 
     // compare
     EXPECT_EQ(region_ramp_pixels, region_get_pixels);
@@ -1171,14 +1171,13 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
 
     // get pixels
     EXPECT_NO_THROW(
-        staging.getPixels(vk_texture_array,
+        staging.getPixels(vk_texture_array.getImage(),
                           kFullWidth,
                           kFullHeight,
                           kLayerCount,
                           PixelFormat::kRGBA8,
                           reinterpret_cast<std::byte*>(full_get_pixels.data()),
-                          full_image_size_bytes,
-                          false));
+                          full_image_size_bytes));
 
     // compare with ramp
     EXPECT_EQ(ramp_pixels, full_get_pixels);
@@ -1197,14 +1196,13 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
 
     // get pixels again
     EXPECT_NO_THROW(
-        staging.getPixels(vk_texture_array,
+        staging.getPixels(vk_texture_array.getImage(),
                           kFullWidth,
                           kFullHeight,
                           kLayerCount,
                           PixelFormat::kRGBA8,
                           reinterpret_cast<std::byte*>(full_get_pixels.data()),
-                          full_image_size_bytes,
-                          false));
+                          full_image_size_bytes));
 
     // compare with ramp
     EXPECT_EQ(ramp_pixels, full_get_pixels);
@@ -1223,14 +1221,13 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
 
     // get sub-region
     EXPECT_NO_THROW(
-        staging.getPixels(vk_texture_array,
+        staging.getPixels(vk_texture_array.getImage(),
                           kRegionWidth,
                           kRegionHeight,
                           kLayerCount,
                           PixelFormat::kRGBA8,
                           reinterpret_cast<std::byte*>(region_get_pixels.data()),
-                          region_image_size_bytes,
-                          false));
+                          region_image_size_bytes));
 
     // compare
     EXPECT_EQ(region_ramp_pixels, region_get_pixels);

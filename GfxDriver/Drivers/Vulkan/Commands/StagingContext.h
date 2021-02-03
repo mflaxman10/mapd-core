@@ -19,21 +19,14 @@ class StagingContext : boost::noncopyable {
   StagingContext() = delete;
   ~StagingContext();
 
-  void getPixels(const VulkanTexture2d& texture,
+  void getPixels(VkImage src_image,
                  const uint32_t width,
                  const uint32_t height,
+                 const uint32_t layer_count,
                  const PixelFormat pixel_format,
                  std::byte* pixel_data,
                  const uint64_t pixel_data_size,
-                 const bool invert_y);
-  void getPixels(const VulkanTexture2dArray& texture,
-                 const uint32_t width,
-                 const uint32_t height,
-                 const uint32_t depth,
-                 const PixelFormat pixel_format,
-                 std::byte* pixel_data,
-                 const uint64_t pixel_data_size,
-                 const bool invert_y);
+                 const bool invert_y = false);
 
   void copyOrResolvePixels(const VulkanTexture2d& src_texture,
                            const VulkanTexture2d& dst_texture,
@@ -78,15 +71,6 @@ class StagingContext : boost::noncopyable {
 
   // Caller must perform range checking to ensure source and dest can accomodate size
   void copyBuffer(VkBuffer source, VkBuffer dest, VkDeviceSize size);
-
-  void getPixels(VkImage src_image,
-                 const uint32_t width,
-                 const uint32_t height,
-                 const uint32_t layer_count,
-                 const PixelFormat pixel_format,
-                 std::byte* pixel_data,
-                 const uint64_t pixel_data_size,
-                 const bool invert_y);
 
   void releaseStagingBuffer(VkImage image,
                             const uint32_t width,

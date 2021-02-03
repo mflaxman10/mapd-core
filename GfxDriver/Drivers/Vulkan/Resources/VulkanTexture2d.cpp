@@ -256,13 +256,13 @@ void VulkanTexture2d::getPixels(const uint32_t width,
 
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& staging = vk_device.getStagingContext();
-  staging.getPixels(*this,
+  staging.getPixels(getImage(),
                     width,
                     height,
+                    1,
                     pixel_format,
                     static_cast<std::byte*>(pixel_data),
-                    buffer_size,
-                    false);
+                    buffer_size);
 }
 
 void VulkanTexture2d::setPixelsInternal(const uint32_t width,

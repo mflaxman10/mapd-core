@@ -148,13 +148,14 @@ void VulkanFramebuffer::readPixels(const Attachment attachment,
   CHECK_LE(width, texture->getWidth());
   CHECK_LE(height, texture->getHeight());
 
-  staging.getPixels(*static_cast<VulkanTexture2d*>(texture),
+  auto vk_image = static_cast<VulkanTexture2d*>(texture)->getImage();
+  staging.getPixels(vk_image,
                     width,
                     height,
+                    1,
                     pixel_format,
                     static_cast<std::byte*>(data),
-                    pixel_data_size,
-                    false);
+                    pixel_data_size);
 }
 
 void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,

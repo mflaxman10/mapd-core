@@ -297,14 +297,13 @@ void VulkanTexture2dArray::getPixels(const uint32_t width,
 
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& staging = vk_device.getStagingContext();
-  staging.getPixels(*this,
+  staging.getPixels(getImage(),
                     width_,
                     height_,
                     depth_,
                     pixel_format_,
                     static_cast<std::byte*>(pixel_data),
-                    buffer_size,
-                    false);
+                    buffer_size);
 }
 
 void VulkanTexture2dArray::clearPixels() {

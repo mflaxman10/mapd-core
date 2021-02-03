@@ -53,81 +53,6 @@ StagingContext::~StagingContext() {
 
 constexpr static uint64_t kCommandSequenceTimeout = 1000;
 
-void StagingContext::getPixels(const VulkanTexture2d& texture,
-                               const uint32_t width,
-                               const uint32_t height,
-                               const PixelFormat pixel_format,
-                               std::byte* pixel_data,
-                               const uint64_t pixel_data_size,
-                               bool invert_y) {
-  CHECK(pixel_data);
-  CHECK_EQ(texture.getNumSamples(), 1u)
-      << "Texture readback unsupported for multi-sampled images";
-  auto texture_width = texture.getWidth();
-  auto texture_height = texture.getHeight();
-  auto texture_pixel_format = texture.getPixelFormat();
-
-  // pixel format must match
-  CHECK_EQ(pixel_format, texture_pixel_format);
-
-  // dimensions requested can be smaller than the texture
-  // we only fetch the requested dimensions to the staging image
-  CHECK_LE(width, texture_width);
-  CHECK_LE(height, texture_height);
-
-  // validate size
-  CHECK_EQ(pixel_data_size, width * height * pixelFormatDataSize(pixel_format));
-
-  getPixels(texture.getImage(),
-            width,
-            height,
-            1,
-            pixel_format,
-            pixel_data,
-            pixel_data_size,
-            invert_y);
-}
-
-void StagingContext::getPixels(const VulkanTexture2dArray& texture_array,
-                               const uint32_t width,
-                               const uint32_t height,
-                               const uint32_t depth,
-                               const PixelFormat pixel_format,
-                               std::byte* pixel_data,
-                               const uint64_t pixel_data_size,
-                               bool invert_y) {
-  CHECK(pixel_data);
-  CHECK_EQ(texture_array.getNumSamples(), 1u)
-      << "Texture readback unsupported for multi-sampled images";
-  auto texture_width = texture_array.getWidth();
-  auto texture_height = texture_array.getHeight();
-  auto texture_depth = texture_array.getDepth();
-  auto texture_pixel_format = texture_array.getPixelFormat();
-  CHECK(is_color_pixel_format(texture_pixel_format))
-      << "getPixels does not support non-color formats from texture arrays";
-
-  // pixel format must match
-  CHECK_EQ(pixel_format, texture_pixel_format);
-
-  // dimensions requested can be smaller than the texture
-  // we only fetch the requested dimensions to the staging image
-  CHECK_LE(width, texture_width);
-  CHECK_LE(height, texture_height);
-  CHECK_LE(depth, texture_depth);
-
-  // validate size
-  CHECK_EQ(pixel_data_size, width * height * depth * pixelFormatDataSize(pixel_format));
-
-  getPixels(texture_array.getImage(),
-            width,
-            height,
-            depth,
-            pixel_format,
-            pixel_data,
-            pixel_data_size,
-            invert_y);
-}
-
 void StagingContext::getPixels(VkImage src_image,
                                const uint32_t width,
                                const uint32_t height,
@@ -142,7 +67,7 @@ void StagingContext::getPixels(VkImage src_image,
 
   // create temp buffer
   auto temp_buffer = resource_mgr.createBaseBuffer("Staging Context getPixels Temp",
-                                                   {BufferType::kPixelBuffer,
+                                                   {BufferType::kUnspecified,
                                                     pixel_data_size,
                                                     BufferUsageBits::kTransferDestBit,
                                                     BufferAccessType::kHostVisibleCached,

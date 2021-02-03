@@ -15,7 +15,7 @@ namespace QueryRenderer {
 
 class SeparateMultiSamplesPass : boost::noncopyable {
  public:
-  SeparateMultiSamplesPass(const GlobalRenderContext& global_ctx);
+  SeparateMultiSamplesPass(const GlobalRenderContext& global_ctx, bool enable_api_export);
   ~SeparateMultiSamplesPass();
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
@@ -31,7 +31,10 @@ class SeparateMultiSamplesPass : boost::noncopyable {
     explicit GpuData(const gfx::DeviceContext& device_ctx);
     ~GpuData();
 
-    void prepareRenderTargets(uint32_t width, uint32_t height, uint32_t num_samples);
+    void prepareRenderTargets(uint32_t width,
+                              uint32_t height,
+                              uint32_t num_samples,
+                              bool enable_api_export);
     void destroyResources();
     void postPrepareRenderTargets(const GlobalRenderContext& global_ctx,
                                   const GpuId gpu_id);
@@ -59,6 +62,7 @@ class SeparateMultiSamplesPass : boost::noncopyable {
   std::unordered_map<GpuId, GpuData> gpu_data_map_;
 
   uint32_t num_samples_;
+  bool enable_api_export_;
 
   bool initialized_;
 

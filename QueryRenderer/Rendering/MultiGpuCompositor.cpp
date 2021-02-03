@@ -52,7 +52,7 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
                << " for multi-gpu compositing";
 
   framebuffer_ = std::make_unique<QueryFramebuffer>(
-      comp_device_ctx_, true, false, false, num_samples_);
+      comp_device_ctx_, true, false, false, num_samples_, false);
 
   initMaterialResources();
   initPipelines();
@@ -306,8 +306,9 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   rgba_texture_arrays_.resize(num_samples_);
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
-  gfx::ImageUsageBits usage_bits =
-      ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit;
+  gfx::ImageUsageBits usage_bits = ImageUsageBits::kSampledBit |
+                                   ImageUsageBits::kTransferDestBit |
+                                   ImageUsageBits::kExternalApi;
   for (uint32_t i = 0; i < num_samples_; ++i) {
     rgba_texture_arrays_[i] = resource_mgr.createTexture2dArray(
         ResourceTrackingString("MultiGpuCompositor RGBA", i),

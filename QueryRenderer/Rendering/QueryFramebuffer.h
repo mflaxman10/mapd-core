@@ -28,10 +28,11 @@ enum class FboAttachment : uint8_t {
 class QueryFramebuffer {
  public:
   QueryFramebuffer(const gfx::DeviceContext& device_ctx,
-                   bool do_hit_test = false,
-                   bool do_depth_test = false,
-                   bool do_stencil = false,
-                   uint32_t num_samples = 1);
+                   bool do_hit_test,
+                   bool do_depth_test,
+                   bool do_stencil,
+                   uint32_t num_samples,
+                   bool enable_api_export);
 
   ~QueryFramebuffer();
 
@@ -111,6 +112,7 @@ class QueryFramebuffer {
   bool default_do_hit_test_, default_do_depth_test_, default_do_stencil_;
   bool do_hit_test_, do_depth_test_, do_stencil_;
   uint32_t num_samples_;
+  bool enable_api_export_;
   bool initialized_;
 
   gfx::resource_ptr<gfx::Texture2d> rgba_texture_;

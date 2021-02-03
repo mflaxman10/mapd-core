@@ -9,7 +9,7 @@ namespace gfx {
 //
 // Command Buffer
 //
-VulkanCommandBuffer::VulkanCommandBuffer(VulkanDeviceContext& device_ctx,
+VulkanCommandBuffer::VulkanCommandBuffer(const VulkanDeviceContext& device_ctx,
                                          VulkanCommandPool& owning_pool,
                                          VkCommandBuffer handle,
                                          uint32_t index)
@@ -116,7 +116,7 @@ void VulkanCommandBuffer::endRenderPass() {
 //
 // Command Pool
 //
-VulkanCommandPool::VulkanCommandPool(VulkanDeviceContext& device_context)
+VulkanCommandPool::VulkanCommandPool(const VulkanDeviceContext& device_context)
     : device_ctx_{device_context}
     , vk_command_pool_{VK_NULL_HANDLE}
     , queue_family_index_{0} {}

@@ -86,10 +86,10 @@ class VulkanDeviceContext : public DeviceContext {
   // Command queues
   //
   // Graphics queue is required
-  VulkanQueue& getGraphicsQueue() { return *graphics_queue_; }
+  VulkanQueue& getGraphicsQueue() const { return *graphics_queue_; }
   // Optional dedicated compute and transfer queues
-  VulkanQueue* getComputeQueue() { return compute_queue_.get(); }
-  VulkanQueue* getTransferQueue() { return transfer_queue_.get(); }
+  VulkanQueue* getComputeQueue() const { return compute_queue_.get(); }
+  VulkanQueue* getTransferQueue() const { return transfer_queue_.get(); }
 
   // Utility functions
   VkFormat pixelFormatToVkFormat(PixelFormat pixel_format) const;

@@ -165,6 +165,13 @@ void GlobalRenderContext::initCachesAndResources(
   //
   // Build global gpu resources
   //
+  // The multi-gpu compositor requires cuda / vulkan interop when rendering with
+  // vulkan on multiple gpus. The ms_framebuffer attachments must be backed by
+  // exportable memory
+  bool require_api_export_for_compositing =
+      (gfx_context_.getPrimaryDriver().getType() == gfx::DriverType::kVulkan) &&
+      (device_group.size() > 1) && (cuda_mgr_);
+
   for (auto const& device_info : device_group) {
     if (cuda_mgr_) {
       // need to set a cuda context before creating gl/cuda interop buffers
@@ -182,7 +189,7 @@ void GlobalRenderContext::initCachesAndResources(
 
     // create a multi-sampled framebuffer
     gpu_data->ms_framebuffer_ = std::make_unique<QueryFramebuffer>(
-        device_context, true, true, true, num_samples_);
+        device_context, true, true, true, num_samples_, false);
 
     // create a single-sampled framebuffer
     // this is used for accumulation mark passes (Vulkan only) (needs depth/stencil)
@@ -194,8 +201,13 @@ void GlobalRenderContext::initCachesAndResources(
     // textures
     auto const needs_depth_stencil =
         device_context.getDriverType() == gfx::DriverType::kVulkan;
-    gpu_data->aa_framebuffer_ = std::make_unique<QueryFramebuffer>(
-        device_context, true, needs_depth_stencil, needs_depth_stencil, 1);
+    gpu_data->aa_framebuffer_ =
+        std::make_unique<QueryFramebuffer>(device_context,
+                                           true,
+                                           needs_depth_stencil,
+                                           needs_depth_stencil,
+                                           1,
+                                           require_api_export_for_compositing);
 
     // create common RenderPasses
     createCommonRenderPasses(*gpu_data);
@@ -307,7 +319,8 @@ void GlobalRenderContext::initCachesAndResources(
       QueryRenderSMAAPass::SMAAEdgeDetectionType::kLuma);
 
   if (num_samples_ > 1) {
-    separate_multisamples_pass_ = std::make_unique<SeparateMultiSamplesPass>(*this);
+    separate_multisamples_pass_ = std::make_unique<SeparateMultiSamplesPass>(
+        *this, require_api_export_for_compositing);
   }
 
   // Initialize the multi-gpu compositor

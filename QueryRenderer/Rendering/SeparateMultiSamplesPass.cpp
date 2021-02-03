@@ -37,7 +37,8 @@ SeparateMultiSamplesPass::GpuData::~GpuData() {
 
 void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
                                                              uint32_t height,
-                                                             uint32_t num_samples) {
+                                                             uint32_t num_samples,
+                                                             bool enable_api_export) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
 
@@ -45,6 +46,13 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
   if (num_samples > 1) {
     if (fbo_ == nullptr) {
       // Populate attachments
+      attachment_mgr_.clear();
+      ImageUsageBits usage_bits = ImageUsageBits::kColorAttachmentBit |
+                                  ImageUsageBits::kSampledBit |
+                                  ImageUsageBits::kTransferSrcBit;
+      if (enable_api_export) {
+        usage_bits |= ImageUsageBits::kExternalApi;
+      }
       for (uint32_t i = 0; i < num_samples; ++i) {
         auto ms_tex = resource_mgr.createTexture2d(
             ResourceTrackingString(resource_tracking_name, i),
@@ -52,7 +60,7 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
             height,
             gfx::PixelFormat::kRGBA8,
             1,
-            ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
+            usage_bits,
             gfx::TextureSamplerState(SamplerFilterMode::kLinear,
                                      SamplerFilterMode::kLinear,
                                      SamplerWrapMode::kClampEdge,
@@ -147,9 +155,11 @@ void SeparateMultiSamplesPass::GpuData::destroyResources() {
   resources_comp_.material = nullptr;
 }
 
-SeparateMultiSamplesPass::SeparateMultiSamplesPass(const GlobalRenderContext& global_ctx)
+SeparateMultiSamplesPass::SeparateMultiSamplesPass(const GlobalRenderContext& global_ctx,
+                                                   bool enable_api_export)
     : global_ctx_{global_ctx}
     , num_samples_{global_ctx.getNumSamples()}
+    , enable_api_export_{enable_api_export}
     , initialized_{false} {
   CHECK((num_samples_ == 2) || (num_samples_ == 4))
       << "SeparateMultiSamplesPass only supported for 2 or 4 samples";
@@ -226,7 +236,8 @@ void SeparateMultiSamplesPass::prepareRenderTargets(uint32_t width, uint32_t hei
     CHECK(initialized_);
   }
   for (auto& gpu_data_itr : gpu_data_map_) {
-    gpu_data_itr.second.prepareRenderTargets(width, height, num_samples_);
+    gpu_data_itr.second.prepareRenderTargets(
+        width, height, num_samples_, enable_api_export_);
   }
 }
 

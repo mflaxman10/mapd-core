@@ -19,7 +19,7 @@ class VulkanCommandBuffer : boost::noncopyable {
  public:
   enum State { kInitial, kRecording, kInRenderpass, kExecutable, kPending, kInvalid };
 
-  explicit VulkanCommandBuffer(VulkanDeviceContext& device_ctx,
+  explicit VulkanCommandBuffer(const VulkanDeviceContext& device_ctx,
                                VulkanCommandPool& owning_pool,
                                VkCommandBuffer handle,
                                uint32_t index);
@@ -38,7 +38,7 @@ class VulkanCommandBuffer : boost::noncopyable {
   const VulkanQueue& getSubmitQueue() const { return *submit_queue_; }
 
  private:
-  VulkanDeviceContext& device_ctx_;
+  const VulkanDeviceContext& device_ctx_;
   VulkanCommandPool& owning_pool_;
   VulkanQueue* submit_queue_;
   VkCommandBuffer vk_command_buffer_;
@@ -63,7 +63,7 @@ class VulkanCommandBuffer : boost::noncopyable {
 //
 class VulkanCommandPool : boost::noncopyable {
  public:
-  explicit VulkanCommandPool(VulkanDeviceContext& device_context);
+  explicit VulkanCommandPool(const VulkanDeviceContext& device_context);
   VulkanCommandPool() = delete;
   ~VulkanCommandPool() = default;
 
@@ -92,7 +92,7 @@ class VulkanCommandPool : boost::noncopyable {
   VkCommandPool getHandle() const { return vk_command_pool_; }
 
  private:
-  VulkanDeviceContext& device_ctx_;
+  const VulkanDeviceContext& device_ctx_;
   VkCommandPool vk_command_pool_;
   uint32_t queue_family_index_;
 

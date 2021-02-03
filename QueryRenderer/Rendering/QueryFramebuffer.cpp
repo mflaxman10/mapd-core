@@ -64,7 +64,8 @@ QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
                                    bool do_hit_test,
                                    bool do_depth_test,
                                    bool do_stencil,
-                                   uint32_t num_samples)
+                                   uint32_t num_samples,
+                                   bool enable_api_export)
     : device_ctx_(device_ctx)
     , default_do_hit_test_(do_hit_test)
     , default_do_depth_test_(do_depth_test)
@@ -73,6 +74,7 @@ QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
     , do_depth_test_(do_depth_test)
     , do_stencil_(do_stencil)
     , num_samples_(num_samples)
+    , enable_api_export_(enable_api_export)
     , initialized_(false)
     , rgba_texture_(nullptr)
     , id1A_texture_(nullptr)
@@ -126,6 +128,10 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
   ImageUsageBits extra_usage_bits = ImageUsageBits::kSampledBit |
                                     ImageUsageBits::kTransferSrcBit |
                                     ImageUsageBits::kTransferDestBit;
+
+  if (enable_api_export_) {
+    extra_usage_bits |= ImageUsageBits::kExternalApi;
+  }
 
   rgba_texture_ = createFboTexture2d(ResourceTrackingString("QueryFramebuffer RGBA"),
                                      resource_mgr,

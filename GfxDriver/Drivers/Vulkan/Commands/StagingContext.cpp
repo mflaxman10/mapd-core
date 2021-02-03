@@ -21,24 +21,17 @@ namespace gfx {
 StagingContext::StagingContext(VulkanDeviceContext& device_context)
     : device_context_{device_context} {
   graphics_command_pool_ = std::make_unique<VulkanCommandPool>(device_context_);
-  graphics_command_pool_->createPool(
-      (uint32_t)device_context_.getPhysicalDevice().getQueueFamilyIndices().graphics);
   graphics_queue_ = &device_context.getGraphicsQueue();
+  graphics_command_pool_->createPool(graphics_queue_->getFamilyIndex());
 
   transfer_command_pool_ = std::make_unique<VulkanCommandPool>(device_context_);
 #if USE_TRANSFER_QUEUE_IF_AVAILABLE
-  transfer_queue_ = device_context.getTransferQueue();
+  auto* device_transfer_queue = device_context.getTransferQueue();
+  transfer_queue_ = device_transfer_queue ? device_transfer_queue : graphics_queue_;
 #else
-  transfer_queue_ = nullptr;
+  transfer_queue_ = graphics_queue_;
 #endif
-  if (transfer_queue_) {
-    transfer_command_pool_->createPool(
-        (uint32_t)device_context_.getPhysicalDevice().getQueueFamilyIndices().transfer);
-  } else {
-    transfer_command_pool_->createPool(
-        (uint32_t)device_context_.getPhysicalDevice().getQueueFamilyIndices().graphics);
-    transfer_queue_ = graphics_queue_;
-  }
+  transfer_command_pool_->createPool(transfer_queue_->getFamilyIndex());
 }
 
 StagingContext::~StagingContext() {

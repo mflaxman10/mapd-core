@@ -21,6 +21,7 @@ struct VulkanDeviceFunctions {
   // Required
   //
   PFN_vkGetMemoryFdKHR vkGetMemoryFdKHR = nullptr;
+  PFN_vkGetSemaphoreFdKHR vkGetSemaphoreFdKHR = nullptr;
 
   //
   // Optional

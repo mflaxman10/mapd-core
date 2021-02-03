@@ -105,7 +105,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
   void findQueueFamilies();
 
   void queryExtensionSupport();
-  void queryExternalMemorySupport();
+  void queryExternalObjectSupport();
   bool supportsQueueFamilies() const;
 };
 

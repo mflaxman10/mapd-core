@@ -231,12 +231,20 @@ VulkanDeviceFunctions::VulkanDeviceFunctions(
   // clang-format off
   // Required functions
   vkGetMemoryFdKHR = (PFN_vkGetMemoryFdKHR)vkGetDeviceProcAddr(vk_device, "vkGetMemoryFdKHR");
+  vkGetSemaphoreFdKHR = (PFN_vkGetSemaphoreFdKHR)vkGetDeviceProcAddr(vk_device, "vkGetSemaphoreFdKHR");
+
+  CHECK(vkGetMemoryFdKHR);
+  CHECK(vkGetSemaphoreFdKHR);
 
   // Optional functions
   if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
     vkCmdDrawMeshTasksNV = (PFN_vkCmdDrawMeshTasksNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksNV");
     vkCmdDrawMeshTasksIndirectNV = (PFN_vkCmdDrawMeshTasksIndirectNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectNV");
     vkCmdDrawMeshTasksIndirectCountNV = (PFN_vkCmdDrawMeshTasksIndirectCountNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectNV");
+
+    CHECK(vkCmdDrawMeshTasksNV);
+    CHECK(vkCmdDrawMeshTasksIndirectNV);
+    CHECK(vkCmdDrawMeshTasksIndirectCountNV);
   }
   // clang-format on
 }

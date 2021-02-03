@@ -47,9 +47,10 @@ enum class DeviceCapabilityBits : uint32_t {
   kNone = 0,
   kBufferMemoryExport = 1 << 0,
   kImageMemoryExport = 1 << 1,
-  kMemoryBudget = 1 << 2,
-  kMeshShaders = 1 << 3,
-  kTaskShaders = 1 << 4,  // nvidia driver ver < 460 crashes
+  kSemaphoreExport = 1 << 2,
+  kMemoryBudget = 1 << 3,
+  kMeshShaders = 1 << 4,
+  kTaskShaders = 1 << 5,  // nvidia driver ver < 460 crashes
   kAll = 0xFFFF
 };
 

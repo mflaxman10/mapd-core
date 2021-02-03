@@ -105,11 +105,11 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
   uuid_ = omnisci::UUID(properties_.id_props.deviceUUID);
   driver_uuid_ = omnisci::UUID(properties_.id_props.driverUUID);
 
-  queryExternalMemorySupport();
+  queryExternalObjectSupport();
   findQueueFamilies();
 }
 
-void VulkanPhysicalDevice::queryExternalMemorySupport() {
+void VulkanPhysicalDevice::queryExternalObjectSupport() {
   // Get support for exported vertex or storage buffer
   VkPhysicalDeviceExternalBufferInfo buffer_info{};
   buffer_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_BUFFER_INFO;
@@ -174,6 +174,24 @@ void VulkanPhysicalDevice::queryExternalMemorySupport() {
   if (properties_.external_image_feature_flags &
       VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT) {
     capability_bits_ |= DeviceCapabilityBits::kImageMemoryExport;
+  }
+
+  // Semaphores
+  VkPhysicalDeviceExternalSemaphoreInfo semaphore_info = {};
+  semaphore_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO;
+  semaphore_info.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT;
+
+  VkExternalSemaphoreProperties semaphore_props = {};
+  semaphore_props.sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES;
+
+  vkGetPhysicalDeviceExternalSemaphoreProperties(
+      vk_physical_device_, &semaphore_info, &semaphore_props);
+
+  if ((semaphore_props.externalSemaphoreFeatures &
+       VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT) &&
+      (semaphore_props.compatibleHandleTypes &
+       VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT)) {
+    capability_bits_ |= DeviceCapabilityBits::kSemaphoreExport;
   }
 }
 

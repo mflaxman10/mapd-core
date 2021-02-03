@@ -55,9 +55,12 @@ static const CStrVector g_validation_layers = {"VK_LAYER_KHRONOS_validation"};
 //
 
 // Required device extensions
+// TODO(scb) make these optional for eg cpu + render build
 static const CStrVector g_required_device_extensions = {
     VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
-    VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME};
+    VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
+    VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
+    VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME};
 
 // Struct to pair DeviceCapabilityBit with extensions required to support it
 // These are used to enable a capability after support has been detected
@@ -67,7 +70,7 @@ struct CapabilityExtensionInfo {
 };
 
 // Mesh shader extension info
-static CapabilityExtensionInfo mesh_shader_capability_extension_info = {
+static CapabilityExtensionInfo g_mesh_shader_capability_extension_info = {
     DeviceCapabilityBits::kMeshShaders,
     {VK_NV_MESH_SHADER_EXTENSION_NAME,
      VK_KHR_SPIRV_1_4_EXTENSION_NAME,
@@ -75,7 +78,7 @@ static CapabilityExtensionInfo mesh_shader_capability_extension_info = {
 
 // All CapabilityExtensionInfos
 static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_infos = {
-    mesh_shader_capability_extension_info};
+    g_mesh_shader_capability_extension_info};
 
 //
 // Helper class for setting and automatically restoring process environment variables

@@ -60,31 +60,11 @@ if(ENABLE_CUDA)
       )
   list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o)
 
-  add_custom_command(
-      DEPENDS RenderQueryUtils/thrust/ThrustTransform.cu
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o
-      COMMAND nvcc
-      ARGS
-          -I ${CMAKE_SOURCE_DIR}
-          -I ${glbinding_INCLUDE_DIR}
-          ${MAPD_HOST_COMPILER_FLAG}
-          -Xcompiler -fPIC
-          -D_FORCE_INLINES
-          ${MAPD_DEFINITIONS}
-          ${CUDA_COMPILATION_ARCH}
-          -std=c++14
-          -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
-          ${NVCC_BUILD_TYPE_ARGS}
-          -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustTransform.cu
-      )
-  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o)
-
   # indicates to cmake that these files can be generated concurrently with other tasks
   add_custom_target(ERIThrustTargets
       DEPENDS
           ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o
           ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o
-          ${CMAKE_CURRENT_BINARY_DIR}/ThrustTransform.o
       )
 
   list(APPEND EXECUTE_RENDER_INTERFACE_DEPS ERIThrustTargets)
@@ -94,14 +74,12 @@ else()
 
   list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
     RenderQueryUtils/thrust/ThrustPolygons.cu
-    RenderQueryUtils/thrust/ThrustLines.cu
-    RenderQueryUtils/thrust/ThrustTransform.cu)
+    RenderQueryUtils/thrust/ThrustLines.cu)
 
   # need to tell the compiler to recognize the .cu files as cpp files.
   set_source_files_properties(
     RenderQueryUtils/thrust/ThrustPolygons.cu
     RenderQueryUtils/thrust/ThrustLines.cu
-    RenderQueryUtils/thrust/ThrustTransform.cu
     PROPERTIES LANGUAGE CXX COMPILE_FLAGS "-x c++"
   )
 

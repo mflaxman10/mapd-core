@@ -42,12 +42,6 @@ class Projection : public JSONRefObject {
   virtual void setUniformAttributes(gfx::Material& active_material) = 0;
   virtual ProjectionShaderShPtrPair getShaderSrc() = 0;
 
-  virtual void applyProjectionTransformToData(
-      const QueryDataTableShPtr data,
-      Data_Namespace::DataMgr& data_mgr,
-      const GlobalRenderContext& global_ctx,
-      const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const = 0;
-
   void updateShader(gfx::ShaderManager::Builder& builder,
                     const ProjectionShaderPolicy& mark_policy) {
     auto projection_shader_src = getShaderSrc();
@@ -56,18 +50,6 @@ class Projection : public JSONRefObject {
 
   ProjectionType type() const { return type_; }
   virtual operator std::string() const = 0;
-
-  template <class PROJECTION_TRANSFORM_POLICY>
-  static void applyProjectionTransform(
-      DataMgrThrustContext& thrust_context,
-      const InteropBufferInfo& interop_buffer_info,
-      const BufferLayoutShPtr& data_layout,
-      const std::string& x_attr_name,
-      const std::string& y_attr_name,
-      PROJECTION_TRANSFORM_POLICY const& TransformPolicy) {
-    TransformPolicy.x(thrust_context, interop_buffer_info, data_layout, x_attr_name);
-    TransformPolicy.y(thrust_context, interop_buffer_info, data_layout, y_attr_name);
-  }
 
   static void updateShaderFunction(gfx::ShaderManager::Builder& builder,
                                    const std::string& func_name,
@@ -110,12 +92,6 @@ class MercatorProjection : public Projection {
 
   bool updateFromJSONObj(const JSONLocation& json_loc) override;
 
-  void applyProjectionTransformToData(
-      const QueryDataTableShPtr data,
-      Data_Namespace::DataMgr& data_mgr,
-      const GlobalRenderContext& global_ctx,
-      const std::vector<BaseMark::CoordAttrInfo2d>& coord_attr_info) const override;
-
   ProjectionShaderShPtrPair getShaderSrc() final;
 
   void setUniformAttributes(gfx::Material& active_material) final;
@@ -133,6 +109,9 @@ class MercatorProjection : public Projection {
   std::array<double, 2> y_bounds_ = {{-85.06, 85.06}};
 
   void initShaderSource();
+
+  static double transformX(const double x);
+  static double transformY(const double y);
 };
 
 }  // namespace QueryRenderer

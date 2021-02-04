@@ -1406,8 +1406,8 @@ class PolyResultBufferInfo {
                                      const PolyPtrVisitor& poly_row,
                                      size_t& bounds_idx) {
     // Adds the bounds data.
-    // NOTE: ThrustPolygons::CopyAndTransformVertexAndBoundsDataFunctor()
-    // expects xmin, ymin, xmax, ymax, as that's the form the bounds are stored by
+    // NOTE: ThrustPolygons::CopyVertexAndBoundsDataFunctor() expects
+    // xmin, ymin, xmax, ymax, as that's the form the bounds are stored by
     // query engine
     const auto& row_bounds = poly_row.getBoundsRef();
     bounds[bounds_idx++] = row_bounds[DependentColumns::XMIN];
@@ -1645,7 +1645,6 @@ class PolyResultBufferInfo {
                            qob_geo_coords_slot,
                            qob_geo_rings_slot,
                            qob_geo_bounds_slot,
-                           TransformMode::kPassThrough,
                            geo_enc_type,
                            per_row_data_buffer_col_idxs,
                            per_row_data_ssbo_offsets,
@@ -1665,7 +1664,6 @@ class PolyResultBufferInfo {
                            qob_geo_coords_slot,
                            qob_geo_rings_slot,
                            qob_geo_bounds_slot,
-                           TransformMode::kPassThrough,
                            geo_enc_type,
                            per_row_data_buffer_col_idxs,
                            per_row_data_ssbo_offsets,
@@ -2689,7 +2687,6 @@ void RenderResultProcessor::renderGeoInSitu(
                           coords_ptr_buffer_col_idx,
                           ring_sizes_ptr_buffer_col_idx,
                           bounds_ptr_buffer_col_idx,
-                          TransformMode::kPassThrough,
                           coords_encoding,
                           per_row_data_buffer_col_idxs,
                           per_row_data_ssbo_offsets,
@@ -2791,7 +2788,6 @@ void RenderResultProcessor::renderGeoInSitu(
         ldc.ConvertStage2(query_output_buffer_base_ptr,
                           query_output_buffer_stride,
                           coords_ptr_buffer_col_idx,
-                          TransformMode::kPassThrough,
                           coords_encoding,
                           per_row_data_buffer_col_idxs,
                           per_row_data_ssbo_offsets,

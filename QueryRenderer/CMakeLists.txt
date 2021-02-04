@@ -91,45 +91,24 @@ if(ENABLE_CUDA)
         -c ${CMAKE_CURRENT_SOURCE_DIR}/Data/Transforms/thrust/QueryDataThrustAggregator.cu
       )
 
-  add_custom_command(
-    DEPENDS Projections/Mercator/MercatorImpl.cu
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o
-    COMMAND nvcc
-    ARGS
-      -I ${CMAKE_SOURCE_DIR}
-      -I ${glbinding_INCLUDE_DIR}
-      ${MAPD_HOST_COMPILER_FLAG}
-      -Xcompiler -fPIC
-      -D_FORCE_INLINES
-      ${MAPD_DEFINITIONS}
-      ${CUDA_COMPILATION_ARCH}
-      -std=c++14
-      -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
-      ${NVCC_BUILD_TYPE_ARGS}
-      -c ${CMAKE_CURRENT_SOURCE_DIR}/Projections/Mercator/MercatorImpl.cu
-    )
-
 
   # indicates to cmake that these files can be generated concurrently with other tasks
   add_custom_target(QueryDataThrustTargets
     DEPENDS
       ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o
-      ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o
     )
 
-  list(APPEND RENDER_COMPUTE_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o ${CMAKE_CURRENT_BINARY_DIR}/MercatorImpl.o)
+  list(APPEND RENDER_COMPUTE_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o)
 else()
   find_package(TBB REQUIRED)
   find_package(Thrust REQUIRED)
 
   list(APPEND QUERY_RENDERER_SOURCES
-    Data/Transforms/thrust/QueryDataThrustAggregator.cu
-    Projections/Mercator/MercatorImpl.cu)
+    Data/Transforms/thrust/QueryDataThrustAggregator.cu)
 
   # need to tell the compiler to recognize the .cu files as cpp files.
   set_source_files_properties(
     Data/Transforms/thrust/QueryDataThrustAggregator.cu
-    Projections/Mercator/MercatorImpl.cu
     PROPERTIES LANGUAGE CXX COMPILE_FLAGS "-x c++"
   )
 

@@ -18,7 +18,6 @@
 
 #include <memory>
 
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/TransformMode.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "QueryRenderer/Interop/InteropBufferHandle.h"
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
@@ -81,7 +80,6 @@ class PolygonDataConverter {
       uint32_t coords_ptr_buffer_col_idx,
       uint32_t ring_sizes_ptr_buffer_col_idx,
       uint32_t bounds_ptr_buffer_col_idx,
-      const TransformMode transformMode,
       const EncodingType coords_encoding,
       const std::vector<uint32_t> per_row_data_buffer_col_idxs,
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,

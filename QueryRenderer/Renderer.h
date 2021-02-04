@@ -32,9 +32,6 @@ class Renderer {
                                    const std::vector<RawRenderData>& buffers,
                                    int compression_level) const;
 
-  // Spatially transform data for any marks with projections
-  void applyProjectionTransforms(QueryRendererContext& ctx) const;
-
  private:
   GlobalRenderContext& global_context_;
 

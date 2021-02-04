@@ -34,7 +34,6 @@
 #include <thrust/tuple.h>
 
 #include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/RenderError.h"
 #include "Logger/Logger.h"
 #include "QueryEngine/GpuRtConstants.h"
@@ -196,7 +195,7 @@ struct GetNumVertsAndPolysFunctor {
 };
 
 template <bool IsInSitu, bool BoundsIsInSitu = IsInSitu>
-struct CopyAndTransformVertexAndBoundsDataFunctor {
+struct CopyVertexAndBoundsDataFunctor {
   int8_t* _query_output_buffer_base_ptr;
   uint32_t _query_output_buffer_stride;
   PolyBufferAccessor<double, IsInSitu> _coords_accessor;
@@ -205,16 +204,14 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
   PolyBufferAccessor<double, BoundsIsInSitu> _bounds_accessor;
   EncodingType _coords_encoding;
   double* _pd_vertex_data;
-  TransformFunctionPtr _transform_function_ptr;
 
-  CopyAndTransformVertexAndBoundsDataFunctor(
+  CopyVertexAndBoundsDataFunctor(
       int8_t* query_output_buffer_base_ptr,
       uint32_t query_output_buffer_stride,
       PolyBufferAccessor<double, IsInSitu> coords_accessor,
       PolyBufferAccessor<int32_t, IsInSitu> rings_accessor,
       PolyBufferAccessor<double, BoundsIsInSitu> bounds_accessor,
       double* pd_vertex_data,
-      TransformFunctionPtr transform_function_ptr,
       EncodingType coords_encoding)
       : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
       , _query_output_buffer_stride(query_output_buffer_stride)
@@ -223,8 +220,7 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
       , _ring_sizes_num_idx(_rings_accessor._buffer_ptr_idx + 1)
       , _bounds_accessor(std::move(bounds_accessor))
       , _coords_encoding(coords_encoding)
-      , _pd_vertex_data(pd_vertex_data)
-      , _transform_function_ptr(transform_function_ptr) {}
+      , _pd_vertex_data(pd_vertex_data) {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -273,8 +269,6 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
           int32_t yc = p_coords_compressed[coords_ring_idx++];
           double x = (180.0 / double(INT32_MAX)) * double(xc);
           double y = (90.0 / double(INT32_MAX)) * double(yc);
-          if (_transform_function_ptr)
-            _transform_function_ptr(x, y);
           _pd_vertex_data[vertex_data_idx++] = x;
           _pd_vertex_data[vertex_data_idx++] = y;
         };
@@ -283,8 +277,6 @@ struct CopyAndTransformVertexAndBoundsDataFunctor {
         [this, p_coords_uncompressed, &coords_ring_idx, &vertex_data_idx]() {
           double x = p_coords_uncompressed[coords_ring_idx++];
           double y = p_coords_uncompressed[coords_ring_idx++];
-          if (_transform_function_ptr)
-            _transform_function_ptr(x, y);
           _pd_vertex_data[vertex_data_idx++] = x;
           _pd_vertex_data[vertex_data_idx++] = y;
         };
@@ -824,7 +816,6 @@ void PolygonDataConverter::ConvertStage2(
     uint32_t coords_ptr_buffer_col_idx,
     uint32_t ring_sizes_ptr_buffer_col_idx,
     uint32_t bounds_ptr_buffer_col_idx,
-    const TransformMode transform_mode,
     const EncodingType coords_encoding,
     const std::vector<uint32_t> per_row_data_buffer_col_idxs,
     const std::vector<uint32_t> per_row_data_buffer_col_offsets,
@@ -854,34 +845,12 @@ void PolygonDataConverter::ConvertStage2(
       reinterpret_cast<int8_t*>(cuda_handles.ssbo_handle.handle));
 
   //
-  // SELECT TRANSFORM FUNCTION
-  //
-
-  // which one to use?
-  TransformFunctionPtr h_transform_function_ptr = nullptr;
-  switch (transform_mode) {
-    case TransformMode::kPassThrough:
-      // leave function pointer null
-      break;
-    case TransformMode::kLonLatToMercator:
-#ifdef HAVE_CUDA
-      cudaMemcpyFromSymbol(&h_transform_function_ptr, LonLatToMercator, sizeof(void*));
-#else
-      h_transform_function_ptr = LonLatToMercator;
-#endif
-      break;
-    default:
-      throw std::runtime_error("In-Situ Poly Data Conversion has invalid Transform Mode");
-  }
-
-  //
   // COPY AND TRANSFORM VERTEX DATA
   //
 
   // we can now allocate the final renderable vertex buffer
   // now that we know the total num verts
   // then run a functor to copy in the vertex and bounds data
-  // we also pass each coordinate through a transform function
 
   auto copy_and_transform_vertex_data = [&] {
     auto start_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
@@ -892,7 +861,7 @@ void PolygonDataConverter::ConvertStage2(
       ::thrust::for_each(thrust_context_.device_policy,
                          start_copy_itr,
                          end_copy_itr,
-                         CopyAndTransformVertexAndBoundsDataFunctor<false>(
+                         CopyVertexAndBoundsDataFunctor<false>(
                              ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
                              query_output_buffer_stride,
                              PolyBufferAccessor<double, false>(coords_buffer_base_ptr,
@@ -902,14 +871,13 @@ void PolygonDataConverter::ConvertStage2(
                              PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
                                                                bounds_ptr_buffer_col_idx),
                              ::thrust::raw_pointer_cast(pd_vertex_data),
-                             h_transform_function_ptr,
                              coords_encoding));
     } else if (bounds_buffer_base_ptr) {
       ::thrust::for_each(
           thrust_context_.device_policy,
           start_copy_itr,
           end_copy_itr,
-          CopyAndTransformVertexAndBoundsDataFunctor<true, false>(
+          CopyVertexAndBoundsDataFunctor<true, false>(
               ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
               query_output_buffer_stride,
               PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
@@ -917,21 +885,19 @@ void PolygonDataConverter::ConvertStage2(
               PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
                                                 bounds_ptr_buffer_col_idx),
               ::thrust::raw_pointer_cast(pd_vertex_data),
-              h_transform_function_ptr,
               coords_encoding));
     } else {
       ::thrust::for_each(
           thrust_context_.device_policy,
           start_copy_itr,
           end_copy_itr,
-          CopyAndTransformVertexAndBoundsDataFunctor<true>(
+          CopyVertexAndBoundsDataFunctor<true>(
               ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
               query_output_buffer_stride,
               PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
               PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
               PolyBufferAccessor<double, true>(bounds_ptr_buffer_col_idx),
               ::thrust::raw_pointer_cast(pd_vertex_data),
-              h_transform_function_ptr,
               coords_encoding));
     }
   };

@@ -1,10 +1,6 @@
 #include "QueryRenderer/Projections/Projection.h"
 
 #include "GfxDriver/Math/Matrix2d.h"
-#include "GfxDriver/Pipeline/BufferLayoutManager.h"
-#include "GfxInterop/Utils/CudaErrorCheck.h"
-#include "QueryRenderer/Data/Utils.h"
-#include "QueryRenderer/Projections/Mercator/MercatorPolicy.h"
 #include "QueryRenderer/Projections/Utils.h"
 
 namespace QueryRenderer {
@@ -81,156 +77,70 @@ bool MercatorProjection::updateFromJSONObj(const JSONLocation& json_loc) {
   }
 }
 
-void MercatorProjection::applyProjectionTransformToData(
-    const QueryDataTableShPtr data,
-    Data_Namespace::DataMgr& data_mgr,
-    const GlobalRenderContext& global_ctx,
-    const std::vector<BaseMark::CoordAttrInfo2d>& coord_prop_info) const {
-  if (!data->hasData() || !coord_prop_info.size()) {
-    // early out
-    // TODO(croot): what about if a user puts in a uniform for x/y?
-    // For example:
-    //
-    //   {
-    //     ...,
-    //     "projections": [
-    //       {
-    //         "type": "mercator",
-    //         "name": "merc",
-    //         ...
-    //       }
-    //     ],
-    //     "marks": [
-    //       {
-    //         "type": "point",
-    //         ...
-    //         "properties": {
-    //           "x": 0,
-    //           "y": 0,
-    //           ...
-    //         },
-    //         "transform": {
-    //           "projection": "merc"
-    //         }
-    //       }
-    //     ]
-    //   }
-    //
-    // Should we properly handle this case? If so, how do we apply? If we use uniform
-    // buffers (see: https://github.com/omnisci/mapd-core-internal/issues/2780), then we
-    // can continue to use the code below as long as getDataLayoutForAttribute() works
-    // with uniform buffers too
-    return;
-  }
-
-  auto cuda_mgr_ptr = data_mgr.getCudaMgr();
-  LayoutAttrInfoSet inputs;
-  std::unordered_map<std::string, std::string> xy_map;
-
-  for (const auto& coord_prop : coord_prop_info) {
-    // NOTE: it is assumed here that the x/y attrs for each coordinate exist in the same
-    // buffer
-    const auto x_col = coord_prop.getXAttr();
-    const auto y_col = coord_prop.getYAttr();
-
-    if (x_col && y_col) {
-      const auto& x_attr = *x_col;
-      const auto& y_attr = *y_col;
-      auto query_data_layout = getDataLayoutForAttribute(data, x_attr);
-      CHECK(query_data_layout == getDataLayoutForAttribute(data, y_attr));
-      if (query_data_layout) {
-        query_data_layout->setSpatialProjection(ProjectionType::kMercator);
-        if (!query_data_layout->hasSpatialProjectionForAttr(x_attr)) {
-          query_data_layout->setSpatialProjectionForAttr(x_attr, true);
-          const auto gl_layout = data->getAttributeGLDataLayout(x_attr);
-          inputs.emplace(
-              x_attr, query_data_layout->getAttrSQLTypeInfoRef(x_attr), gl_layout);
-          xy_map.insert({x_attr, y_attr});
-        }
-      }
-    } else {
-      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-          ctx_.getRenderSession(),
-          coord_prop.x_prop->getJsonPath(),
-          "Applying projections to mark coordinate properties \"" +
-              coord_prop.x_prop->getName() + "\" (" +
-              RapidJSONUtils::getPointerPath(coord_prop.x_prop->getJsonPath()) +
-              ") and \"" + coord_prop.y_prop->getName() + "\" (" +
-              RapidJSONUtils::getPointerPath(coord_prop.y_prop->getJsonPath()) +
-              ") is not currently supported for non data referenced properties."));
-    }
-  }
-
-  if (inputs.size()) {
-    InteropBufferMgr buffer_interop_handler(cuda_mgr_ptr, global_ctx);
-    auto all_input_info = buffer_interop_handler.getThrustBuffersForAttrs(data, inputs);
-
-    auto per_gpu_work = [&data_mgr, cuda_mgr_ptr](const auto& gpu_item,
-                                                  const auto& data_layout,
-                                                  const auto& x_attr_name,
-                                                  const auto& y_attr_name) {
-#ifdef HAVE_CUDA
-      CHECK(cuda_mgr_ptr);
-      cuda_mgr_ptr->setContext(gpu_item.first);
-#endif  // HAVE_CUDA
-
-      DataMgrThrustContext thrust_context(ThrustAllocator(&data_mgr, gpu_item.first));
-
-      // making a copy of the interop buffer info here in order to do in-place
-      // size/offsets.
-      auto interop_buffer_info = gpu_item.second;
-      const auto offset =
-          gpu_item.second.layout_buffer->getLayoutManager().getOffsetBytes(data_layout);
-      const auto bytestouse =
-          gpu_item.second.layout_buffer->getLayoutManager().getNumUsedBytes(data_layout);
-      interop_buffer_info.mapped_buffer_descriptor.handle += offset;
-      interop_buffer_info.mapped_buffer_descriptor.num_bytes = bytestouse;
-      Projection::applyProjectionTransform(thrust_context,
-                                           interop_buffer_info,
-                                           data_layout,
-                                           x_attr_name,
-                                           y_attr_name,
-                                           MercatorTransformationPolicy());
-    };
-    for (auto& input_info : all_input_info) {
-      if (input_info.buffer_data_map.size()) {
-        if (input_info.buffer_data_map.size() == 1) {
-          per_gpu_work(*(input_info.buffer_data_map.begin()),
-                       input_info.buffer_layout,
-                       input_info.attr_name,
-                       xy_map.at(input_info.attr_name));
-        } else {
-          std::vector<std::future<void>> threads;
-          for (auto& item : input_info.buffer_data_map) {
-            threads.push_back(std::async(std::launch::async,
-                                         per_gpu_work,
-                                         item,
-                                         input_info.buffer_layout,
-                                         input_info.attr_name,
-                                         xy_map.at(input_info.attr_name)));
-          }
-          for (auto& child : threads) {
-            child.get();
-          }
-        }
-      }
-    }
-  }
-}
-
 ProjectionShaderShPtrPair MercatorProjection::getShaderSrc() {
   CHECK(x_projection_shader_);
   CHECK(y_projection_shader_);
   return {x_projection_shader_, y_projection_shader_};
 }
 
+//
+// MercatorProjection
+//
+// The Mercator projection is linear in x/longitude, with the
+// normalization to screen coordinates being done purely by
+// the uProjectionViewProjMatrix transform, with no conversion
+// to radians required.
+//
+// The expression to convert latitude in degrees (WGS84) to a
+// quasi-linear north/south coordinate, nominally in meters,
+// is as follows:
+//
+//   EARTH_RADIUS_M * log(tan(45 + (latitude_degrees / 2)))
+//
+// We approximate the entire log(tan())) term with a polynomial
+// expression, derived using the "lolremez" tool, from:
+//
+// https://github.com/samhocevar/lolremez
+//
+// Considering the equalities...
+//
+//   tan((pi / 2) - x) = 1 / tan(x)
+//   log(1 / x) = -log(x)
+//
+// ...we see that...
+//
+//   log(tan((pi / 2) - x)) = -log(tan(x))
+//
+// ...then given...
+//
+//   x = (pi / 4) + (latitude_radians / 2)
+//
+// ...we see that the original expression is "odd" with respect
+// to "latitude" (i.e. f(-x)=-f(x)) we can also use the technique
+// described in Tutorial 3 of the lolremez docs, to optimize the
+// behaviour at the range extremes, and to minimize the error term.
+//
+// To achieve the desired accuracy over the +/-80 degrees range,
+// we are obliged to request that the tool solve for a 15th-degree
+// polynomial. This gives a maximum error of 6cm in world space.
+//
+// The command options are therefore:
+//
+// --double -d 15 -r '1e-50:80^2' 'log(tan(pi/4+(sqrt(x)*pi/360)))/sqrt(x)' '1/sqrt(x)'
+//
+// Since the result of the log(tan()) is defined as the normalized
+// linear scale of the resulting map, again no additional units
+// conversion is required, and we rely on the uProjectionViewProjMatrix
+// transform to handle the rest.
+//
+
 void MercatorProjection::setUniformAttributes(gfx::Material& active_material) {
-  auto x_min_bounds = MercatorTransformationPolicy::transformX(x_bounds_[0]);
-  auto x_max_bounds = MercatorTransformationPolicy::transformX(x_bounds_[1]);
+  auto x_min_bounds = transformX(x_bounds_[0]);
+  auto x_max_bounds = transformX(x_bounds_[1]);
   double x_scale = 1.0 / (x_max_bounds - x_min_bounds);
 
-  auto y_min_bounds = MercatorTransformationPolicy::transformY(y_bounds_[0]);
-  auto y_max_bounds = MercatorTransformationPolicy::transformY(y_bounds_[1]);
+  auto y_min_bounds = transformY(y_bounds_[0]);
+  auto y_max_bounds = transformY(y_bounds_[1]);
   double y_scale = 1.0 / (y_max_bounds - y_min_bounds);
 
   gfx::Math::Matrix2d<double> view_proj_matrix(
@@ -241,19 +151,91 @@ void MercatorProjection::setUniformAttributes(gfx::Material& active_material) {
 
 void MercatorProjection::initShaderSource() {
   x_projection_shader_ = std::make_shared<ProjectionShader>("x");
-
   x_projection_shader_->addUniform("dmat3x2", "uProjectionViewProjMatrix");
   x_projection_shader_->addFunctionArgument("<inTType>", "x");
+
   x_projection_shader_->setFunctionBody(R"glsl(
-    return <inTType>( (double(x) + uProjectionViewProjMatrix[2][0]) * uProjectionViewProjMatrix[0][0] * double(viewport.width) );
+    double x_degrees = double(x);
+    return <inTType>((x_degrees + uProjectionViewProjMatrix[2][0]) * uProjectionViewProjMatrix[0][0] * double(viewport.width));
 )glsl");
 
   y_projection_shader_ = std::make_shared<ProjectionShader>("y");
-
   y_projection_shader_->addFunctionArgument("<inTType>", "y");
+
   y_projection_shader_->setFunctionBody(R"glsl(
-    return <inTType>( (double(y) + uProjectionViewProjMatrix[2][1]) * uProjectionViewProjMatrix[1][1] * double(viewport.height) );
+    double y_degrees = double(y);
+    double y_degrees_squared = y_degrees * y_degrees;
+    double u = 3.4610923509293134e-58;
+    u = u * y_degrees_squared + -1.5769148644800835e-53;
+    u = u * y_degrees_squared + 3.2614389778678079e-49;
+    u = u * y_degrees_squared + -4.0419356089559425e-45;
+    u = u * y_degrees_squared + 3.3400810865720711e-41;
+    u = u * y_degrees_squared + -1.9384919158744696e-37;
+    u = u * y_degrees_squared + 8.109756477389658e-34;
+    u = u * y_degrees_squared + -2.4706635166875875e-30;
+    u = u * y_degrees_squared + 5.4743860481394333e-27;
+    u = u * y_degrees_squared + -8.7044049318367135e-24;
+    u = u * y_degrees_squared + 9.7754101107915972e-21;
+    u = u * y_degrees_squared + -6.728626361457436e-18;
+    u = u * y_degrees_squared + 9.438525614268527e-15;
+    u = u * y_degrees_squared + 6.6543759286927401e-11;
+    u = u * y_degrees_squared + 8.8621455747926686e-7;
+    u = u * y_degrees_squared + 1.7453288065056974e-2;
+    double log_tan = y_degrees * u;
+    return <inTType>((log_tan + uProjectionViewProjMatrix[2][1]) * uProjectionViewProjMatrix[1][1] * double(viewport.height));
 )glsl");
+}
+
+double MercatorProjection::transformX(const double x) {
+  // Any linear value will do, and the uProjectionViewProjMatrix
+  // transformation will handle the rest. Longitude, even in degrees,
+  // is already linear, so just return it.
+  double x_degrees = x;
+  return x_degrees;
+
+  // This is what this used to be. The conversion to radians and
+  // remap to 0-2PI is superfluous
+  //
+  //   double in_radians = x * M_PI / 180.0;
+  //   return (in_radians + M_PI) / (2.0 * M_PI);
+}
+
+double MercatorProjection::transformY(const double y) {
+  // This could be just...
+  //
+  //   return log(tan(M_PI_4 + (y * M_PI / 360.0)));
+  //
+  // ...but we use the exact same approximation here, to ensure
+  // that the uProjectionViewProjMatrix transformation matches.
+
+  double y_degrees = y;
+  double y_degrees_squared = y_degrees * y_degrees;
+  double u = 3.4610923509293134e-58;
+  u = u * y_degrees_squared + -1.5769148644800835e-53;
+  u = u * y_degrees_squared + 3.2614389778678079e-49;
+  u = u * y_degrees_squared + -4.0419356089559425e-45;
+  u = u * y_degrees_squared + 3.3400810865720711e-41;
+  u = u * y_degrees_squared + -1.9384919158744696e-37;
+  u = u * y_degrees_squared + 8.109756477389658e-34;
+  u = u * y_degrees_squared + -2.4706635166875875e-30;
+  u = u * y_degrees_squared + 5.4743860481394333e-27;
+  u = u * y_degrees_squared + -8.7044049318367135e-24;
+  u = u * y_degrees_squared + 9.7754101107915972e-21;
+  u = u * y_degrees_squared + -6.728626361457436e-18;
+  u = u * y_degrees_squared + 9.438525614268527e-15;
+  u = u * y_degrees_squared + 6.6543759286927401e-11;
+  u = u * y_degrees_squared + 8.8621455747926686e-7;
+  u = u * y_degrees_squared + 1.7453288065056974e-2;
+  double log_tan = y_degrees * u;
+  return log_tan;
+
+  // This is what this used to be. Again, the remap to 0-2PI is
+  // superfluous, and indeed bogus. Not sure what the units of the
+  // log(tan()) value are, but they're certainly not radians!
+  //
+  //   double in_radians = y * M_PI / 180.0;
+  //   double in_arg = M_PI_4 + in_radians * 0.5;
+  //   return (M_PI + log(tan(in_arg))) / (2.0 * M_PI);
 }
 
 }  // namespace QueryRenderer

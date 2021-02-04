@@ -31,7 +31,6 @@
 #include <thrust/tuple.h>
 
 #include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustTransform.h"
 #include "GfxDriver/RenderError.h"
 #include "Logger/Logger.h"
 #include "QueryEngine/GpuRtConstants.h"
@@ -150,26 +149,23 @@ struct GetNumVertsAndLinesFunctor {
   }
 };
 
-struct CopyAndTransformVertexDataFunctor {
+struct CopyVertexDataFunctor {
   int8_t* _query_output_buffer_base_ptr;
   uint32_t _query_output_buffer_stride;
   uint32_t _coords_ptr_idx;
   EncodingType _coords_encoding;
   double* _pd_vertex_data;
-  TransformFunctionPtr _transform_function_ptr;
 
-  CopyAndTransformVertexDataFunctor(int8_t* query_output_buffer_base_ptr,
-                                    uint32_t query_output_buffer_stride,
-                                    uint32_t coords_ptr_idx,
-                                    double* pd_vertex_data,
-                                    TransformFunctionPtr transform_function_ptr,
-                                    EncodingType coords_encoding)
+  CopyVertexDataFunctor(int8_t* query_output_buffer_base_ptr,
+                        uint32_t query_output_buffer_stride,
+                        uint32_t coords_ptr_idx,
+                        double* pd_vertex_data,
+                        EncodingType coords_encoding)
       : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
       , _query_output_buffer_stride(query_output_buffer_stride)
       , _coords_ptr_idx(coords_ptr_idx)
       , _coords_encoding(coords_encoding)
-      , _pd_vertex_data(pd_vertex_data)
-      , _transform_function_ptr(transform_function_ptr) {}
+      , _pd_vertex_data(pd_vertex_data) {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -204,8 +200,6 @@ struct CopyAndTransformVertexDataFunctor {
         int32_t yc = p_coords_compressed[coords_index++];
         double x = (180.0 / double(INT32_MAX)) * double(xc);
         double y = (90.0 / double(INT32_MAX)) * double(yc);
-        if (_transform_function_ptr)
-          _transform_function_ptr(x, y);
         _pd_vertex_data[vertex_index++] = x;
         _pd_vertex_data[vertex_index++] = y;
       }
@@ -213,8 +207,6 @@ struct CopyAndTransformVertexDataFunctor {
       for (uint32_t i = 0; i < num_original_verts; i++) {
         double x = p_coords_uncompressed[coords_index++];
         double y = p_coords_uncompressed[coords_index++];
-        if (_transform_function_ptr)
-          _transform_function_ptr(x, y);
         _pd_vertex_data[vertex_index++] = x;
         _pd_vertex_data[vertex_index++] = y;
       }
@@ -615,7 +607,6 @@ void LineDataConverter::ConvertStage2(
     int8_t* query_output_buffer_base_ptr,
     uint32_t query_output_buffer_stride,
     uint32_t coords_ptr_buffer_col_idx,
-    const TransformMode transform_mode,
     const EncodingType coords_encoding,
     const std::vector<uint32_t> per_row_data_buffer_col_idxs,
     const std::vector<uint32_t> per_row_data_buffer_col_offsets,
@@ -635,54 +626,31 @@ void LineDataConverter::ConvertStage2(
       reinterpret_cast<int8_t*>(cuda_handles.ssbo_handle.handle));
 
   //
-  // SELECT TRANSFORM FUNCTION
-  //
-
-  // which one to use?
-  TransformFunctionPtr h_transform_function_ptr = nullptr;
-  switch (transform_mode) {
-    case TransformMode::kPassThrough:
-      // leave function pointer null
-      break;
-    case TransformMode::kLonLatToMercator:
-#ifdef HAVE_CUDA
-      cudaMemcpyFromSymbol(&h_transform_function_ptr, LonLatToMercator, sizeof(void*));
-#else
-      h_transform_function_ptr = LonLatToMercator;
-#endif
-      break;
-    default:
-      throw std::runtime_error("In-Situ Line Data Conversion has invalid Transform Mode");
-  }
-
-  //
   // COPY AND TRANSFORM VERTEX DATA
   //
 
   // we can now allocate the final renderable vertex buffer
   // now that we know the total num verts
   // then run a functor to copy in the vertex and bounds data
-  // we also pass each coordinate through a transform function
 
   uint32_t row_count = state_->d_valid_row_indices.size();
 
   auto copy_and_transform_vertex_data = [&] {
-    ::thrust::for_each(thrust_context_.device_policy,
-                       ::thrust::make_zip_iterator(::thrust::make_tuple(
-                           state_->d_valid_row_indices.begin(),
-                           state_->d_first_vert_per_valid_row.begin(),
-                           state_->d_num_verts_per_valid_row.begin())),
-                       ::thrust::make_zip_iterator(
-                           ::thrust::make_tuple(state_->d_valid_row_indices.end(),
-                                                state_->d_first_vert_per_valid_row.end(),
-                                                state_->d_num_verts_per_valid_row.end())),
-                       CopyAndTransformVertexDataFunctor(
-                           ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                           query_output_buffer_stride,
-                           coords_ptr_buffer_col_idx,
-                           ::thrust::raw_pointer_cast(pd_vertex_data),
-                           h_transform_function_ptr,
-                           coords_encoding));
+    ::thrust::for_each(
+        thrust_context_.device_policy,
+        ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(state_->d_valid_row_indices.begin(),
+                                 state_->d_first_vert_per_valid_row.begin(),
+                                 state_->d_num_verts_per_valid_row.begin())),
+        ::thrust::make_zip_iterator(
+            ::thrust::make_tuple(state_->d_valid_row_indices.end(),
+                                 state_->d_first_vert_per_valid_row.end(),
+                                 state_->d_num_verts_per_valid_row.end())),
+        CopyVertexDataFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                              query_output_buffer_stride,
+                              coords_ptr_buffer_col_idx,
+                              ::thrust::raw_pointer_cast(pd_vertex_data),
+                              coords_encoding));
   };
 
   run_thrust_stage_checked("copy and transform vertex data",

@@ -337,12 +337,6 @@ void QueryRenderManager::executeVegaParse(
     render_query_runner->notifyQueryExecutionComplete();
   }
 
-  // Apply projections after calling prepForRendering. For now, we will assume all
-  // buffers have been unmapped back to GL. The projection code will map the buffers to
-  // CUDA and then unset cuda handles for Rendering use once it's done.
-  auto session_info = render_session_mgr_->getActiveSession();
-  global_context_->getRenderer().applyProjectionTransforms(*session_info->render_context);
-
   // Note: this time includes query queue time
   render_timer->vega_parse_time_ms =
       timer_stop(clock_begin) - render_timer->getFullExecutionTime();

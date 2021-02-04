@@ -6,7 +6,6 @@
 #include "GfxDriver/Resources/Texture2dArray.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/BaseMark.h"
-#include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/DistributedCompositor.h"
@@ -873,24 +872,6 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     // previously handled. Is this required?
     ctx.clear();
     std::rethrow_exception(std::current_exception());
-  }
-}
-
-void Renderer::applyProjectionTransforms(QueryRendererContext& ctx) const {
-  // TODO(adb): for now, we will just apply a transform to each data table for each mark.
-  // In the future, we will need to be smarter about not applying the same transform
-  // twice. In the distant future, we will also need to be smarter about dealing with the
-  // case where two marks with different projections reference the same data (not allowed,
-  // for now)
-  for (auto const& mark : ctx.mark_configs_) {
-    if (mark->hasProjection()) {
-      auto const data_ptr = mark->getDataPtr();
-      CHECK(data_ptr);
-      auto const proj_ptr = mark->getProjection();
-      CHECK(proj_ptr);
-      proj_ptr->applyProjectionTransformToData(
-          data_ptr, *ctx.getDataMgr(), global_context_, mark->getCoordProps());
-    }
   }
 }
 

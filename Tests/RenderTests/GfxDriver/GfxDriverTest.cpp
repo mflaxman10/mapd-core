@@ -902,8 +902,9 @@ TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
 #ifdef HAVE_VULKAN
 
 /*
- * Vulkan Shader
+ * Vulkan Shaders and Materials
  */
+
 using VulkanShaderTest =
     DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
 TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
@@ -944,6 +945,84 @@ TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
     EXPECT_EQ(shader_module_vert, nullptr);
     EXPECT_EQ(shader_module_frag, nullptr);
     EXPECT_EQ(vk_resource_mgr.getStats(), initial_resource_stats);
+  }
+}
+
+using VulkanMaterialTest =
+    DeviceContextTest<::testing::Test, VulkanDriver, GfxDriverTestShaderLibrary>;
+TEST_F(VulkanMaterialTest, CanUpdateDescriptors) {
+  ShaderCacheShPtrVector caches;
+  ASSERT_NO_THROW(
+      caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+          {{"DriverTests/fullScreenTriangle.vert"},
+           {"DriverTests/descriptorTest.frag"}}));
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  for (auto& device : this->device_contexts_) {
+    auto& vk_resource_mgr =
+        static_cast<VulkanResourceManager&>(device->getResourceManager());
+
+    static constexpr uint32_t kTextureWidth = 64;
+    static constexpr uint32_t kTextureHeight = 64;
+    static constexpr uint32_t kTextureArrayDepth = 4;
+    static constexpr int kVectorSize = 4;
+    static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
+    static ImageUsageBits kUsageBits = ImageUsageBits::kSampledBit;
+
+    resource_ptr<Texture2d> texture;
+    resource_ptr<Texture2dArray> texture_array;
+    std::vector<resource_ptr<Texture2dArray>> array_of_texture_arrays(kVectorSize);
+    std::unique_ptr<Material> material;
+
+    ScopeGuard resource_cleanup = [&]() {
+      material = nullptr;
+      if (texture) {
+        vk_resource_mgr.destroyTexture2d(std::move(texture));
+      }
+      if (texture_array) {
+        vk_resource_mgr.destroyTexture2dArray(std::move(texture_array));
+      }
+      for (auto& texture_array : array_of_texture_arrays) {
+        if (texture_array) {
+          vk_resource_mgr.destroyTexture2dArray(std::move(texture_array));
+        }
+      }
+    };
+
+    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture2d("Test CanUpdateDescriptors",
+                                                              kTextureWidth,
+                                                              kTextureHeight,
+                                                              kPixelFormat,
+                                                              1,
+                                                              kUsageBits));
+
+    auto create_texture_array = [&]() -> resource_ptr<Texture2dArray> {
+      return vk_resource_mgr.createTexture2dArray("Test CanUpdateDescriptors",
+                                                  kTextureWidth,
+                                                  kTextureHeight,
+                                                  kTextureArrayDepth,
+                                                  kPixelFormat,
+                                                  1,
+                                                  kUsageBits);
+    };
+
+    ASSERT_NO_THROW(texture_array = create_texture_array());
+
+    for (auto& texture_array : array_of_texture_arrays) {
+      ASSERT_NO_THROW(texture_array = create_texture_array());
+    }
+
+    // material
+    material = vk_resource_mgr.createMaterial("CanUpdateDescriptors Test", caches);
+    ASSERT_NE(material, nullptr);
+
+    material->setSamplerAttribute("sampler2d", *texture);
+    material->setSamplerAttribute("sampler2dArray", *texture_array);
+    material->setSamplerArrayAttribute("arrayOfSampler2dArray", array_of_texture_arrays);
+
+    material->updateDescriptorSets();
   }
 }
 

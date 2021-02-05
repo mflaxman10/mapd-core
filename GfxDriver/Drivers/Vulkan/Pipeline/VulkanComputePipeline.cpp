@@ -56,6 +56,12 @@ void VulkanComputePipeline::create() {
     pipeline_ = VK_NULL_HANDLE;
   }
 
+  // destroy existing layout
+  if (pipeline_layout_ != VK_NULL_HANDLE) {
+    vkDestroyPipelineLayout(vk_device.getHandle(), pipeline_layout_, nullptr);
+    pipeline_layout_ = VK_NULL_HANDLE;
+  }
+
   VkResult result = VK_SUCCESS;
 
   // get material
@@ -95,7 +101,12 @@ void VulkanComputePipeline::create() {
   // create pipeline
   result = vkCreateComputePipelines(
       vk_device.getHandle(), VK_NULL_HANDLE, 1, &pipeline_ci, nullptr, &pipeline_);
-  CHECK_VKRESULT(result, "creating Compute Pipeline");
+
+  if (result != VK_SUCCESS) {
+    vkDestroyPipelineLayout(vk_device.getHandle(), pipeline_layout_, nullptr);
+    pipeline_layout_ = VK_NULL_HANDLE;
+    CHECK_VKRESULT(result, "creating Compute Pipeline");
+  }
 
   // done
   setUsable();

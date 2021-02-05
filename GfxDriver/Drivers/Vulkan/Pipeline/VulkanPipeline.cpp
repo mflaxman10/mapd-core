@@ -84,6 +84,11 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
     vkDestroyPipeline(vk_device.getHandle(), pipeline_, nullptr);
     pipeline_ = VK_NULL_HANDLE;
   }
+  // Destroy existing pipeline layout
+  if (pipeline_layout_ != VK_NULL_HANDLE) {
+    vkDestroyPipelineLayout(vk_device.getHandle(), pipeline_layout_, nullptr);
+    pipeline_layout_ = VK_NULL_HANDLE;
+  }
 
   auto const* vk_material = static_cast<const VulkanMaterial*>(material_);
 
@@ -341,7 +346,12 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
 
   result = vkCreateGraphicsPipelines(
       vk_device.getHandle(), VK_NULL_HANDLE, 1, &pipeline_ci, nullptr, &pipeline_);
-  CHECK_VKRESULT(result, "creating Graphics Pipeline");
+
+  if (result != VK_SUCCESS) {
+    vkDestroyPipelineLayout(vk_device.getHandle(), pipeline_layout_, nullptr);
+    pipeline_layout_ = VK_NULL_HANDLE;
+    CHECK_VKRESULT(result, "creating Graphics Pipeline");
+  }
 
   //
   // done!

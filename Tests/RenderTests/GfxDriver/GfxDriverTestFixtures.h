@@ -91,6 +91,14 @@ class EmptyShaderLibrary {
   static void init(Library& library) {}
 };
 
+class GfxDriverTestShaderLibrary {
+ public:
+  static void init(Library& library) {
+    library.addFromManifestFile("ShaderManifest.json",
+                                std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
+  }
+};
+
 class QueryRendererShaderLibrary {
  public:
   static void init(Library& library) {

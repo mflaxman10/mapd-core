@@ -3,9 +3,16 @@
     {
       "filename": "fullScreenTriangle.vert",
       "file_path": ".",
-      "internal_path": "RenderTests/",
+      "internal_path": "DriverTests/",
       "language": "glsl",
       "class": "vertex"
+    },
+    {
+      "filename": "descriptorTest.frag",
+      "file_path": ".",
+      "internal_path": "DriverTests/",
+      "language": "glsl",
+      "class": "fragment"
     },
     {
       "filename": "drawFullScreenTest.frag",

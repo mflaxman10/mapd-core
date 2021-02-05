@@ -90,6 +90,10 @@ class VulkanMaterial : public Material {
                                      VkSampler sampler,
                                      uint32_t binding,
                                      bool as_storage_image);
+  void addDescriptorSetWriteForTexture2dArrayVector(
+      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays,
+      uint32_t binding,
+      bool as_storage_image);
 };
 
 }  // namespace gfx

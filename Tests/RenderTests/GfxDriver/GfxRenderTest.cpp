@@ -42,25 +42,14 @@ static constexpr bool regenerate_golden_images = false;
 namespace {
 static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
                                         "GfxDriver/golden_images/");
-static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
 }  // namespace
-
-//
-// GfxRenderTestShaderLibrary
-//
-class GfxRenderTestShaderLibrary {
- public:
-  static void init(Library& library) {
-    library.addFromManifestFile("ShaderManifest.json", g_shaders_path);
-  }
-};
 
 //
 // RenderTestBase fixture template
 //
 template <typename GTEST_BASE,
           typename DRIVER_TYPE,
-          typename SHADER_LIBRARY = GfxRenderTestShaderLibrary>
+          typename SHADER_LIBRARY = GfxDriverTestShaderLibrary>
 class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_LIBRARY> {
  protected:
   using Base = DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_LIBRARY>;
@@ -80,7 +69,7 @@ class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_
 #if USE_TYPED_TEST
 template <typename DRIVER_TYPE>
 using TypedRenderTest =
-    RenderTestBase<::testing::Test, DRIVER_TYPE, GfxRenderTestShaderLibrary>;
+    RenderTestBase<::testing::Test, DRIVER_TYPE, GfxDriverTestShaderLibrary>;
 TYPED_TEST_SUITE(TypedRenderTest, DriverTypes);
 #ifdef HAVE_VULKAN
 using VulkanRenderTest = RenderTestBase<::testing::Test, VulkanDriver>;
@@ -103,7 +92,7 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
-      {{"RenderTests/fullScreenTriangle.vert"}, {"RenderTests/drawFullScreenTest.frag"}});
+      {{"DriverTests/fullScreenTriangle.vert"}, {"RenderTests/drawFullScreenTest.frag"}});
   ASSERT_NE(caches.size(), size_t{0});
   ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
   ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
@@ -141,6 +130,9 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
   // pipeline
   PipelineDescriptor pipeline_desc;
   auto pipeline = resource_mgr.createPipeline("Test", &pipeline_desc, material.get());
+  pipeline->create(*render_pass);
+
+  // Deliberately call pipeline->create twice to ensure recreating works properly
   pipeline->create(*render_pass);
 
   // render via command list
@@ -830,6 +822,9 @@ TEST_F(VulkanRenderTest, ComputeTest) {
 
   // pipeline
   auto pipeline = resource_mgr.createComputePipeline("Test", material.get());
+  pipeline->create();
+
+  // Deliberately call pipeline->create twice to ensure recreating works properly
   pipeline->create();
 
   constexpr uint32_t kWidth = 3200;

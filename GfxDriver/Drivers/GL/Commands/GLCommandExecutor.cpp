@@ -60,12 +60,9 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
 }
 
 void GLCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {
-#if 0
-  // This can be useful profiling, but is obviously not somethign to leave in place
-  if (submit_type == CommandList::SubmitType::kWaitComplete) {
-    gl_context_.finish();
+  if (submit_type == CommandList::SubmitType::kGLFlush) {
+    gl_context_.flush();
   }
-#endif
 }
 
 void GLCommandExecutor::waitForCompletion(bool is_profiling_run) {

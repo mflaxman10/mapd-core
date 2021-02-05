@@ -35,9 +35,9 @@ bool isNullVal_<name>(in domainType_<name> val) {
 
 #if doAccum_QuantizeScale_<name> == 1
 #if supportsGeoAccum == 1
-out int gAccumIdx;
+layout(location = 1) out int gAccumIdx;
 #else
-flat out int accumIdx;   // the ordinal domain index for accumulations
+layout(location = 1) flat out int accumIdx;   // the ordinal domain index for accumulations
 #endif
 #endif
 

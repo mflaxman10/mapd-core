@@ -361,6 +361,14 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
   gpu_data
       .common_render_passes_[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
       rsrc_mgr.createRenderPass("Common all attachments", attachment_mgr);
+  gpu_data
+      .common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnlyClear)] =
+      rsrc_mgr.createRenderPass("Common color only (cleared)",
+                                attachment_mgr,
+                                gfx::RenderPass::ClearBits::kColor,
+                                gfx::ImageLayout::kAttachment,
+                                gfx::ImageLayout::kAttachment,
+                                {{{gfx::Framebuffer::Attachment::kColor0}}});
   gpu_data.common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnly)] =
       rsrc_mgr.createRenderPass("Common color only",
                                 attachment_mgr,

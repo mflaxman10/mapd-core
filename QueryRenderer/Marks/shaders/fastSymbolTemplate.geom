@@ -10,20 +10,17 @@ layout(triangle_strip, max_vertices = 4) out;
 #define useUangle <useUangle>
 
 layout(location = 0) flat in uint64_t gId[];
-
-layout(location = 1) flat in vec4 gFillColor[];
-layout(location = 2) flat in vec4 gStrokeColor[];
-layout(location = 3) flat in float gStrokeWidth[];
-
-layout(location = 4) flat in uint gShapeType[];
-layout(location = 5) flat in vec2 gPointSize[];
-#if useUangle == 0
-layout(location = 6) flat in float gAngle[];
-#endif // useUangle
-
 #if doAccumIndex == 1
-in int gAccumIdx[];
+layout(location = 1) in int gAccumIdx[];
 #endif
+layout(location = 2) flat in vec4 gFillColor[];
+layout(location = 3) flat in vec4 gStrokeColor[];
+layout(location = 4) flat in float gStrokeWidth[];
+layout(location = 5) flat in uint gShapeType[];
+layout(location = 6) flat in vec2 gPointSize[];
+#if useUangle == 0
+layout(location = 7) flat in float gAngle[];
+#endif // useUangle
 
 layout(std140) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
   float uPivotx;

@@ -79,16 +79,18 @@ struct AccumExtentsPipelines {
 enum class CommonRenderPassType {
   kAllAttachmentsClear,
   kAllAttachments,
+  kColorOnlyClear,
   kColorOnly,
   kDepthStencilThenAll,
   kCount
 };
 
 enum class CommonRenderPassTypeBits : uint32_t {
-  kAllAttachmentsClear = 0x0001,
-  kAllAttachments = 0x0002,
-  kColorOnly = 0x0004,
-  kDepthStencilThenAll = 0x0008,
+  kAllAttachmentsClear = 1 << 0,
+  kAllAttachments = 1 << 1,
+  kColorOnlyClear = 1 << 2,
+  kColorOnly = 1 << 3,
+  kDepthStencilThenAll = 1 << 4,
 };
 
 class RootPerGpuData : private boost::noncopyable {

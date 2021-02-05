@@ -125,6 +125,56 @@ void VulkanPhysicalDevice::queryExternalMemorySupport() {
       vk_physical_device_,
       &buffer_info,
       &properties_.external_vertex_or_storage_buffer_props);
+
+  if (properties_.external_vertex_or_storage_buffer_props.externalMemoryProperties
+          .externalMemoryFeatures &
+      VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT) {
+    capability_bits_ |= DeviceCapabilityBits::kBufferMemoryExport;
+  }
+
+  // Images
+  // Query all the required formats and generate homogenous ExternalMemoryFeatureFlags
+  // so the device only reports exportable images if all formats are supported
+  static constexpr std::array<VkFormat, 3> image_formats = {
+      VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_R32_UINT, VK_FORMAT_R32_SINT};
+
+  auto get_image_format_info = [this](VkFormat format) -> VkExternalMemoryFeatureFlags {
+    VkPhysicalDeviceExternalImageFormatInfo format_info = {};
+    format_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO;
+    format_info.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+
+    VkPhysicalDeviceImageFormatInfo2 image_info = {};
+    image_info.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2;
+    image_info.format = format;
+    image_info.type = VK_IMAGE_TYPE_2D;
+    image_info.tiling = VK_IMAGE_TILING_OPTIMAL;
+    image_info.usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                       VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+    image_info.pNext = &format_info;
+
+    VkImageFormatProperties2 image_format_props = {};
+    image_format_props.sType = VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2;
+
+    VkExternalImageFormatProperties external_image_props = {};
+
+    external_image_props.sType = VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES;
+    image_format_props.pNext = &external_image_props;
+
+    vkGetPhysicalDeviceImageFormatProperties2(
+        vk_physical_device_, &image_info, &image_format_props);
+
+    return external_image_props.externalMemoryProperties.externalMemoryFeatures;
+  };
+
+  properties_.external_image_feature_flags = 0xFFFF;
+  for (auto const format : image_formats) {
+    properties_.external_image_feature_flags &= get_image_format_info(format);
+  }
+
+  if (properties_.external_image_feature_flags &
+      VK_EXTERNAL_MEMORY_FEATURE_EXPORTABLE_BIT) {
+    capability_bits_ |= DeviceCapabilityBits::kImageMemoryExport;
+  }
 }
 
 VkPhysicalDeviceMemoryBudgetPropertiesEXT VulkanPhysicalDevice::queryMemoryBudget() {

@@ -30,7 +30,8 @@ enum class DriverCapability {
   kDeviceUUID,
   kPipelineStats,
   kShaderAtomicCounter,
-  kExternalMemoryObject,
+  kBufferMemoryExport,
+  kImageMemoryExport,
   kMeshShaders,
   kTaskShaders  // nvidia driver ver < 460 crashes
 };
@@ -43,10 +44,12 @@ enum class DriverCapability {
  * */
 
 enum class DeviceCapabilityBits : uint32_t {
-  kNone = 0x0000,
-  kMemoryBudget = 0x0001,
-  kMeshShaders = 0x0002,
-  kTaskShaders = 0x0004,  // nvidia driver ver < 460 crashes
+  kNone = 0,
+  kBufferMemoryExport = 1 << 0,
+  kImageMemoryExport = 1 << 1,
+  kMemoryBudget = 1 << 2,
+  kMeshShaders = 1 << 3,
+  kTaskShaders = 1 << 4,  // nvidia driver ver < 460 crashes
   kAll = 0xFFFF
 };
 

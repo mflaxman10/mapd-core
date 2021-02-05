@@ -38,7 +38,11 @@ static const std::vector<ExtensionCapability> g_extension_capabilities{
     {DriverCapability::kNoError, {"GL_KHR_no_error"}},
     {DriverCapability::kPipelineStats, {"GL_ARB_pipeline_statistics_query"}},
     {DriverCapability::kShaderAtomicCounter, {"GL_ARB_shader_atomic_counter_ops"}},
-    {DriverCapability::kExternalMemoryObject, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}}
+    // OpenGL does not provide ability to query further details of external memory support
+    // so just lump it all together (we only use external memory for Vulkan, but need the
+    // EXT_memory_object extension for UUID support, so may as well tag the other capabilities)
+    {DriverCapability::kBufferMemoryExport, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}},
+    {DriverCapability::kImageMemoryExport, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}}
 #if ENABLE_GL_MESH_SHADER_SUPPORT
     ,{DriverCapability::kMeshShaders, {"GL_NV_mesh_shader"}}
 #endif // ENABLE_GL_MESH_SHADER_SUPPORT

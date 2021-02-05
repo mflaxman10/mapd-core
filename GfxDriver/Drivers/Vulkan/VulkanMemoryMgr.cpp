@@ -28,7 +28,10 @@ uint64_t VulkanAllocation::size() {
 }
 
 VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
-    : device_{device}, total_allocation_count_{0}, ext_mem_type_index_{0} {
+    : device_{device}
+    , mem_properties_{}
+    , total_allocation_count_{0}
+    , ext_mem_type_index_{0} {
   vkGetPhysicalDeviceMemoryProperties(device_.getPhysicalDevice().getHandle(),
                                       &mem_properties_);
 
@@ -102,7 +105,7 @@ VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& requirements,
                       "Unable to allocate device memory: Max allocation count reached!");
   */
 
-  VkMemoryAllocateInfo alloc_info{};
+  VkMemoryAllocateInfo alloc_info = {};
   alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
   alloc_info.allocationSize = requirements.size;
   alloc_info.memoryTypeIndex = findProperties(requirements.memoryTypeBits, properties);

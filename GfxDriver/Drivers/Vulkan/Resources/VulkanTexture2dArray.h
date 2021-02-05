@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Resources/Texture2dArray.h"
 #include "GfxDriver/Types.h"
 
@@ -29,6 +30,7 @@ class VulkanTexture2dArray : public Texture2dArray {
   VkImage getImage() const { return vk_image_; }
   VkImageView getImageView() const { return vk_image_view_; }
   VkSampler getSampler() const { return vk_sampler_; }
+  VulkanAllocation* getMemoryAllocation() { return vk_memory_allocation_.get(); }
 
   uint32_t getWidth() const { return width_; }
   uint32_t getHeight() const { return height_; }
@@ -64,9 +66,10 @@ class VulkanTexture2dArray : public Texture2dArray {
   VkImage vk_image_;
   VkImageView vk_image_view_;
   VkSampler vk_sampler_;
+  ImageUsageBits usage_bits_;
   VkImageUsageFlagBits vk_usage_bits_;
 
-  VkDeviceMemory vk_device_memory_;
+  VulkanMemoryMgr::allocation_ptr vk_memory_allocation_;
   VkMemoryRequirements vk_memory_requirements_;
 };
 

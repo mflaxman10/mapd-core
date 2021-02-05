@@ -6,7 +6,6 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
-#include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Resources/Texture2d.h"
 #include "Shared/scope.h"
@@ -28,11 +27,11 @@ VulkanTexture2dArray::VulkanTexture2dArray(const DeviceContext& device_ctx,
                      pixel_format,
                      num_samples,
                      std::move(sampler_state))
-    , vk_image_(VK_NULL_HANDLE)
+    , vk_image_{VK_NULL_HANDLE}
     , vk_image_view_{VK_NULL_HANDLE}
     , vk_sampler_{VK_NULL_HANDLE}
+    , usage_bits_{usage_bits}
     , vk_usage_bits_{image_usage_bits_to_vk_image_usage_bits(usage_bits)}
-    , vk_device_memory_(VK_NULL_HANDLE)
     , vk_memory_requirements_({}) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0 && depth > 0,
                     "Invalid dimensions for the texture array. Dimensions must be > 0");
@@ -49,6 +48,14 @@ void VulkanTexture2dArray::initResource() {
 
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
+
+  bool allow_export =
+      (usage_bits_ & ImageUsageBits::kExternalApi) == ImageUsageBits::kExternalApi;
+
+  if (allow_export) {
+    CHECK(any_bits_set(vk_device.getCapabilityBits() &
+                       DeviceCapabilityBits::kImageMemoryExport));
+  }
 
   //
   // create image
@@ -73,6 +80,14 @@ void VulkanTexture2dArray::initResource() {
   image_info.usage = vk_usage_bits_;
   image_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
+  // memory export
+  VkExternalMemoryImageCreateInfo ext_mem_image_ci = {};
+  if (allow_export) {
+    ext_mem_image_ci.sType = VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO;
+    ext_mem_image_ci.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+    image_info.pNext = &ext_mem_image_ci;
+  }
+
   // create
   VkResult result =
       vkCreateImage(vk_device.getHandle(), &image_info, nullptr, &vk_image_);
@@ -84,14 +99,13 @@ void VulkanTexture2dArray::initResource() {
       vk_device.getHandle(), vk_image_, &vk_memory_requirements_);
 
   // allocate memory
-  result = vk_device.getMemoryManager().alloc(vk_memory_requirements_,
-                                              VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
-                                              false,  // no export
-                                              &vk_device_memory_);
+  vk_memory_allocation_ = vk_device.getMemoryManager().alloc(
+      vk_memory_requirements_, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, allow_export);
   CHECK_VKRESULT(result, "allocating image memory");
 
   // bind memory to image
-  vkBindImageMemory(vk_device.getHandle(), vk_image_, vk_device_memory_, 0);
+  vkBindImageMemory(
+      vk_device.getHandle(), vk_image_, vk_memory_allocation_->getHandle(), 0);
 
   // add to ImageLayoutManager
   static_cast<VulkanResourceManager*>(&vk_device.getResourceManager())
@@ -189,9 +203,8 @@ void VulkanTexture2dArray::cleanupResourceBase() {
     vk_image_ = VK_NULL_HANDLE;
   }
 
-  if (vk_device_memory_ != VK_NULL_HANDLE) {
-    vk_device.getMemoryManager().free(vk_device_memory_);
-    vk_device_memory_ = VK_NULL_HANDLE;
+  if (vk_memory_allocation_) {
+    vk_device.getMemoryManager().free(std::move(vk_memory_allocation_));
   }
 
   vk_memory_requirements_ = {};

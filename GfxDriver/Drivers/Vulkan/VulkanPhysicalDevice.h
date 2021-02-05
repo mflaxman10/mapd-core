@@ -92,8 +92,11 @@ class VulkanPhysicalDevice : boost::noncopyable {
     // Extended properties of interest
     VkPhysicalDeviceIDProperties id_props;
     VkPhysicalDeviceMaintenance3Properties maintenance3;
-    VkExternalBufferProperties external_vertex_or_storage_buffer_props;
     VkPhysicalDeviceDriverPropertiesKHR driver_properties;
+
+    // External API support
+    VkExternalBufferProperties external_vertex_or_storage_buffer_props;
+    VkExternalMemoryFeatureFlags external_image_feature_flags;
 
     // NVidia extensions
     VkPhysicalDeviceMeshShaderPropertiesNV mesh_shader_props_nv;

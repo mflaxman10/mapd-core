@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #endif
@@ -184,6 +185,8 @@ TEST_P(VulkanMemoryCreateWithUsageBitTest, WithUsageBit) {
     ASSERT_NE(vulkan_dc, nullptr);
 
     auto& memory_mgr = vulkan_dc->getMemoryManager();
+    bool device_supports_export =
+        any_bits_set(dc->getCapabilityBits() & DeviceCapabilityBits::kBufferMemoryExport);
 
     // create info
     VkBufferCreateInfo buffer_info = {};
@@ -193,10 +196,13 @@ TEST_P(VulkanMemoryCreateWithUsageBitTest, WithUsageBit) {
     buffer_info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
 
     VkExternalMemoryBufferCreateInfo external_memory_buffer_ci = {};
-    external_memory_buffer_ci.sType =
-        VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO;
-    external_memory_buffer_ci.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
-    buffer_info.pNext = &external_memory_buffer_ci;
+    if (device_supports_export) {
+      external_memory_buffer_ci.sType =
+          VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_BUFFER_CREATE_INFO;
+      external_memory_buffer_ci.handleTypes =
+          VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
+      buffer_info.pNext = &external_memory_buffer_ci;
+    }
 
     // create it
     VkBuffer resource_handle = {};
@@ -211,13 +217,18 @@ TEST_P(VulkanMemoryCreateWithUsageBitTest, WithUsageBit) {
 
     // allocate memory
     VulkanMemoryMgr::allocation_ptr vulkan_allocation;
-    EXPECT_NO_THROW(
-        vulkan_allocation = memory_mgr.alloc(
-            vk_memory_requirements, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, true));
+    EXPECT_NO_THROW(vulkan_allocation =
+                        memory_mgr.alloc(vk_memory_requirements,
+                                         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                                         device_supports_export));
 
     ASSERT_NE(nullptr, vulkan_allocation);
-    EXPECT_EQ(vulkan_allocation->getAllocationType(),
-              VulkanAllocation::AllocationType::kExportable);
+    auto allocation_type = vulkan_allocation->getAllocationType();
+    if (device_supports_export) {
+      EXPECT_EQ(allocation_type, VulkanAllocation::AllocationType::kExportable);
+    } else {
+      EXPECT_EQ(allocation_type, VulkanAllocation::AllocationType::kGeneric);
+    }
     EXPECT_EQ(mem_size, vulkan_allocation->size());
 
     // Bind the buffer to the memory allocation to ensure the block is valid
@@ -487,14 +498,39 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
                      PixelFormat::kDepthHighP,
                      PixelFormat::kDepthStencil,
                      PixelFormat::kDepthStencilHighP}};
+
+  static std::set<PixelFormat> exportable_format_set{
+      PixelFormat::kRGBA8, PixelFormat::kR32UI, PixelFormat::kR32I};
+
   constexpr uint32_t width = 512;
   constexpr uint32_t height = 386;  // test non-power of 2
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
+#ifdef HAVE_VULKAN
+    bool device_supports_export = false;
+    if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {
+      device_supports_export = any_bits_set(device->getCapabilityBits() &
+                                            DeviceCapabilityBits::kImageMemoryExport);
+      if (!device_supports_export) {
+        std::cerr << "Image memory export not supported on device. Skipping export test."
+                  << std::endl;
+      }
+    }
+#endif  // HAVE_VULKAN
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
     for (auto const& pixel_format : pixel_formats) {
       auto usage_bits = pixel_format_to_image_usage_bits(pixel_format);
+      bool should_export = false;
+#ifdef HAVE_VULKAN
+      if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {
+        should_export =
+            device_supports_export && exportable_format_set.count(pixel_format);
+      }
+#endif  // HAVE_VULKAN
+      if (should_export) {
+        usage_bits = usage_bits | ImageUsageBits::kExternalApi;
+      }
 
       // Texture2d
       {
@@ -507,6 +543,16 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture->getPixelFormat(), pixel_format);
         EXPECT_EQ(texture->getWidth(), width);
         EXPECT_EQ(texture->getHeight(), height);
+#ifdef HAVE_VULKAN
+        if (should_export) {
+          auto* vk_texture = static_cast<VulkanTexture2d*>(texture.get());
+          auto* vk_alloc = vk_texture->getMemoryAllocation();
+          ASSERT_EQ(vk_alloc->getAllocationType(),
+                    VulkanAllocation::AllocationType::kExportable);
+          auto* vk_exp_alloc = static_cast<VulkanExportableAllocation*>(vk_alloc);
+          EXPECT_NE(vk_exp_alloc->exportHandle(), 0);
+        }
+#endif  // HAVE_VULKAN
         EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
         EXPECT_EQ(nullptr, texture);
       }
@@ -530,6 +576,17 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture_array->getWidth(), width);
         EXPECT_EQ(texture_array->getHeight(), height);
         EXPECT_EQ(texture_array->getDepth(), array_depth);
+#ifdef HAVE_VULKAN
+        if (should_export) {
+          auto* vk_texture_array =
+              static_cast<VulkanTexture2dArray*>(texture_array.get());
+          auto* vk_alloc = vk_texture_array->getMemoryAllocation();
+          ASSERT_EQ(vk_alloc->getAllocationType(),
+                    VulkanAllocation::AllocationType::kExportable);
+          auto* vk_exp_alloc = static_cast<VulkanExportableAllocation*>(vk_alloc);
+          EXPECT_NE(vk_exp_alloc->exportHandle(), 0);
+        }
+#endif  // HAVE_VULKAN
         EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));
         EXPECT_EQ(nullptr, texture_array);
       }

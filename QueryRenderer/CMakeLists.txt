@@ -129,7 +129,6 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/MarkProjectionShaderPolicy.cpp)
 
 list(APPEND QUERY_RENDERER_SOURCES
-  Rendering/QueryAccumTxPool.cpp
   Rendering/QueryFramebuffer.cpp
   Rendering/QueryIdMapPixelBuffer.cpp
   Rendering/HitTestBuffers.cpp

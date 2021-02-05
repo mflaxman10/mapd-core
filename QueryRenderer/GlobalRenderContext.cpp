@@ -45,15 +45,16 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
                                          const size_t render_mem_bytes,
                                          const bool use_last_gpu_for_compositor,
                                          const uint32_t num_samples)
-    : gfx_context_(gfx_context)
-    , data_mgr_(data_mgr)
-    , cuda_mgr_(cuda_mgr)
-    , query_result_cache_(std::make_unique<QueryResultCache>())
-    , render_mem_bytes_(render_mem_bytes)
-    , use_last_gpu_for_compositor_(use_last_gpu_for_compositor)
-    , num_samples_(num_samples)
-    , render_target_width_(0)
-    , render_target_height_(0) {
+    : gfx_context_{gfx_context}
+    , data_mgr_{data_mgr}
+    , cuda_mgr_{cuda_mgr}
+    , query_result_cache_{std::make_unique<QueryResultCache>()}
+    , render_mem_bytes_{render_mem_bytes}
+    , use_last_gpu_for_compositor_{use_last_gpu_for_compositor}
+    , num_samples_{num_samples}
+    , render_target_width_{0}
+    , render_target_height_{0}
+    , accum_tx_array_depth_{0} {
   CHECK(query_result_cache_);
 }
 
@@ -240,6 +241,19 @@ void GlobalRenderContext::initCachesAndResources(
                                   pipelines.std_dev_pipeline_desc.get(),
                                   pipelines.std_dev_material.get());
     }
+
+    // create accum extents texture
+    gpu_data->accum_extents_tx_ = rsrc_mgr.createTexture2d(
+        "Accum Extents",
+        5,
+        1,
+        gfx::PixelFormat::kR32UI,
+        1,
+        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kSampledBit,
+        gfx::TextureSamplerState(gfx::SamplerFilterMode::kNearest,
+                                 gfx::SamplerFilterMode::kNearest,
+                                 gfx::SamplerWrapMode::kClampEdge,
+                                 gfx::SamplerWrapMode::kClampEdge));
   }
 
   // Renderer and support components
@@ -300,6 +314,7 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
   // TODO: maybe destroy any render targets we don't need anymore base on above
   // information
   RENDER_LOG_SCOPE_P(used_gpus);
+
   auto [required_width, required_height] = get_render_target_size_from_render_size(
       render_context.getWidth(), render_context.getHeight());
   auto width_to_use = std::max(render_target_width_, required_width);
@@ -311,13 +326,10 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
     if (multi_gpu_compositor_) {
       multi_gpu_compositor_->purgeResourceCache();
     }
-    render_target_width_ = width_to_use;
-    render_target_height_ = height_to_use;
 
     // Prepare framebuffer resources for all gpus
     for (auto& gpu_data : gpu_data_map_) {
-      DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
-      gpu_data->prepareRenderTargets(render_target_width_, render_target_height_);
+      gpu_data->prepareRenderTargets(width_to_use, height_to_use);
 
       // create common RenderPasses if uninitialized
       if (!gpu_data->common_render_passes_[0]) {
@@ -325,12 +337,37 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
       }
     }
     // Update antialiasing passes
-    smaa_pass_->prepareRenderTargets(render_target_width_, render_target_height_);
+    smaa_pass_->prepareRenderTargets(width_to_use, height_to_use);
     if (separate_multisamples_pass_ != nullptr) {
-      separate_multisamples_pass_->prepareRenderTargets(render_target_width_,
-                                                        render_target_height_);
+      separate_multisamples_pass_->prepareRenderTargets(width_to_use, height_to_use);
     }
   }
+
+  // prepare/destroy accum texture array
+  auto required_accum_depth = render_context.getNumRequiredAccumulatorTextures();
+  auto accum_tx_array_depth_to_use =
+      std::max(accum_tx_array_depth_, required_accum_depth);
+  if (accum_tx_array_depth_to_use > 0u) {
+    if ((width_to_use > render_target_width_) ||
+        (height_to_use > render_target_height_) ||
+        (accum_tx_array_depth_to_use > accum_tx_array_depth_)) {
+      RENDER_LOG() << "preparing accum tx array [" << width_to_use << "x" << height_to_use
+                   << "x" << accum_tx_array_depth_to_use << "]";
+      for (auto& gpu_data : gpu_data_map_) {
+        gpu_data->prepareAccumTextureArray(
+            width_to_use, height_to_use, accum_tx_array_depth_to_use);
+      }
+    }
+  } else {
+    for (auto& gpu_data : gpu_data_map_) {
+      gpu_data->destroyAccumTextureArray();
+    }
+  }
+
+  // the new sizes, whether we resized anything or not
+  render_target_width_ = width_to_use;
+  render_target_height_ = height_to_use;
+  accum_tx_array_depth_ = accum_tx_array_depth_to_use;
 
   // Update the multi-gpu and distributed compositors
   if (multi_gpu_compositor_) {
@@ -393,6 +430,7 @@ void GlobalRenderContext::resetRenderTargetSize() {
   RENDER_LOG_SCOPE();
   render_target_width_ = 0u;
   render_target_height_ = 0u;
+  accum_tx_array_depth_ = 0u;
 }
 
 void GlobalRenderContext::clearGpuMemory() {
@@ -408,8 +446,9 @@ void GlobalRenderContext::clearGpuMemory() {
   smaa_pass_ = nullptr;
   separate_multisamples_pass_ = nullptr;
   gpu_data_map_.clear();
-  render_target_width_ = 0;
-  render_target_height_ = 0;
+  render_target_width_ = 0u;
+  render_target_height_ = 0u;
+  accum_tx_array_depth_ = 0u;
 
   // Clear hit-test cache
   query_result_cache_->clear();

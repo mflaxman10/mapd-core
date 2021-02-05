@@ -13,7 +13,6 @@
 #include "GfxInterop/InteropBufferManager.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
 #include "QueryRenderer/Interop/Types.h"
-#include "QueryRenderer/Rendering/QueryAccumTxPool.h"
 #include "QueryRenderer/Rendering/QueryBufferPool.h"
 #include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
 #include "QueryRenderer/Rendering/Types.h"
@@ -105,6 +104,8 @@ class RootPerGpuData : private boost::noncopyable {
   gfx::CommandList& getCommandList() const;
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
+  void prepareAccumTextureArray(uint32_t width, uint32_t height, uint32_t depth);
+  void destroyAccumTextureArray();
 
   QueryVertexBuffer* getQueryResultBuffer() { return query_result_buffer_.get(); }
   QueryVertexBufferShPtr getQueryResultBufferShPtr() { return query_result_buffer_; }
@@ -122,9 +123,6 @@ class RootPerGpuData : private boost::noncopyable {
   QueryIdMapPboPoolInt* getTableIdMapPboPool() { return pbo_pool_int_.get(); }
   QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(uint32_t width, uint32_t height);
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
-
-  bool hasAccumTxPool() const { return accum_tx_pool_ != nullptr; }
-  QueryAccumTxPool& getAccumTxPool();
 
   QueryBufferPool<QueryVertexBuffer>& getVboBufferPool() {
     CHECK(vbo_buffer_pool_);
@@ -150,6 +148,14 @@ class RootPerGpuData : private boost::noncopyable {
   const AccumExtentsPipelines& getAccumExtentsPipelines() const {
     CHECK(accum_extents_pipelines_);
     return *accum_extents_pipelines_;
+  }
+  gfx::Texture2dArray* getAccumTextureArray() const {
+    CHECK(accum_tx_array_);
+    return accum_tx_array_.get();
+  }
+  gfx::Texture2d* getAccumExtentsTexture() const {
+    CHECK(accum_extents_tx_);
+    return accum_extents_tx_.get();
   }
 
   TmpLineBufferWkPtrs* getTmpLineBuffersForDataTable(const std::string& data_table_name);
@@ -182,7 +188,9 @@ class RootPerGpuData : private boost::noncopyable {
   QueryFramebufferUqPtr aa_framebuffer_;
   QueryIdMapPboPoolUIntUqPtr pbo_pool_uint_;
   QueryIdMapPboPoolIntUqPtr pbo_pool_int_;
-  QueryAccumTxPoolUqPtr accum_tx_pool_;
+
+  gfx::resource_ptr<gfx::Texture2dArray> accum_tx_array_;
+  gfx::resource_ptr<gfx::Texture2d> accum_extents_tx_;
 
   std::array<gfx::resource_ptr<gfx::RenderPass>,
              static_cast<int>(CommonRenderPassType::kCount)>
@@ -247,9 +255,6 @@ class BasePerGpuData {
 
   QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(uint32_t width, uint32_t height);
   void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
-
-  bool hasAccumTxPool() const;
-  QueryAccumTxPool& getAccumTxPool();
 
  private:
   RootPerGpuData& root_per_gpu_data_;

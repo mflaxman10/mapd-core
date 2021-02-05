@@ -132,16 +132,13 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
     // there should only be 1 accumulation texture when the accumulation
     // type is DENSITY
 
-    auto& global_gpu_data = global_ctx_.getGpuDataFromIndex(gpu_id);
-
     // Get the extents from the texture pools. This involves building a shader
     // and running a full-screen pass.
-    extent_texture = global_gpu_data.getAccumTxPool().acquireExtentsTexture();
-    CHECK(extent_texture);
+    extent_texture = gpu_data.getAccumExtentsTexture();
 
     auto accum_stats = runExtentsPass(device_context,
                                       *fbo,
-                                      global_gpu_data.getAccumExtentsPipelines(),
+                                      gpu_data.getAccumExtentsPipelines(),
                                       extent_texture,
                                       texture_array,
                                       scale_accum_render_state.getDoFindStdDev(),
@@ -154,13 +151,6 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
   // make sure the command buffer is flushed to ensure all previous commands are
   // buffered first
   gpu_data.getCommandList().flush(gfx::CommandList::SubmitType::kGLFlush);
-
-  ScopeGuard const release_texture = [&] {
-    if (extent_texture) {
-      global_ctx_.getGpuDataFromIndex(gpu_id).getAccumTxPool().releaseExtentsTexture(
-          extent_texture);
-    }
-  };
 
   auto* accum_material = scale_accum_render_state.get2ndPassMaterial(gpu_id);
   CHECK(accum_material);

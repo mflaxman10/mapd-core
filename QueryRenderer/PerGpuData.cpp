@@ -2,8 +2,8 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/Resources/Texture2dArray.h"
 #include "Rendering/DistributedCompositor.h"
-#include "Rendering/QueryAccumTxPool.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryIdMapPboPool.h"
 #include "Rendering/QueryRenderSMAAPass.h"
@@ -56,12 +56,39 @@ void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
   CHECK(ms_framebuffer_);
   ms_framebuffer_->resize(width, height);
 
-  if (accum_tx_pool_) {
-    accum_tx_pool_->resizeTextures(width, height);
-  }
-
   if (aa_framebuffer_) {
     aa_framebuffer_->resize(width, height);
+  }
+}
+
+void RootPerGpuData::prepareAccumTextureArray(uint32_t width,
+                                              uint32_t height,
+                                              uint32_t depth) {
+  RENDER_LOG_SCOPE_P(getGpuId());
+  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
+  if (accum_tx_array_) {
+    accum_tx_array_->resize(width, height, depth);
+  } else {
+    accum_tx_array_ = getResourceManager().createTexture2dArray(
+        "Accum Texture Array",
+        width,
+        height,
+        depth,
+        gfx::PixelFormat::kR32UI,
+        1,
+        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kSampledBit,
+        gfx::TextureSamplerState(gfx::SamplerFilterMode::kNearest,
+                                 gfx::SamplerFilterMode::kNearest,
+                                 gfx::SamplerWrapMode::kClampEdge,
+                                 gfx::SamplerWrapMode::kClampEdge));
+  }
+}
+
+void RootPerGpuData::destroyAccumTextureArray() {
+  RENDER_LOG_SCOPE_P(getGpuId());
+  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
+  if (accum_tx_array_) {
+    getResourceManager().destroyTexture2dArray(std::move(accum_tx_array_));
   }
 }
 
@@ -116,16 +143,6 @@ QueryIdMapPixelBufferIntWkPtr RootPerGpuData::getInactiveTableIdMapPbo(uint32_t 
 void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo) {
   CHECK(pbo_pool_int_);
   pbo_pool_int_->setRsrcInactive(pbo);
-}
-
-QueryAccumTxPool& RootPerGpuData::getAccumTxPool() {
-  if (!accum_tx_pool_) {
-    CHECK(ms_framebuffer_);
-    accum_tx_pool_ = std::make_unique<QueryAccumTxPool>(
-        ms_framebuffer_->getWidth(), ms_framebuffer_->getHeight(), getDeviceContext());
-  }
-
-  return *accum_tx_pool_;
 }
 
 TmpLineBufferWkPtrs* RootPerGpuData::getTmpLineBuffersForDataTable(
@@ -236,7 +253,6 @@ void RootPerGpuData::clearResources() {
   ssbo_buffer_pool_.reset();
   ibo_buffer_pool_.reset();
   vbo_buffer_pool_.reset();
-  accum_tx_pool_.reset();
   pbo_pool_int_.reset();
   pbo_pool_uint_.reset();
   aa_framebuffer_.reset();
@@ -248,6 +264,12 @@ void RootPerGpuData::clearResources() {
   if (accum_extents_pipelines_) {
     accum_extents_pipelines_->destroyPipelines(resource_mgr);
     accum_extents_pipelines_ = nullptr;
+  }
+  if (accum_tx_array_) {
+    resource_mgr.destroyTexture2dArray(std::move(accum_tx_array_));
+  }
+  if (accum_extents_tx_) {
+    resource_mgr.destroyTexture2d(std::move(accum_extents_tx_));
   }
 
   for (auto& render_pass : common_render_passes_) {
@@ -290,14 +312,6 @@ QueryIdMapPixelBufferIntWkPtr BasePerGpuData::getInactiveTableIdMapPbo(uint32_t 
 
 void BasePerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo) {
   root_per_gpu_data_.setTableIdMapPboInactive(pbo);
-}
-
-bool BasePerGpuData::hasAccumTxPool() const {
-  return root_per_gpu_data_.hasAccumTxPool();
-}
-
-QueryAccumTxPool& BasePerGpuData::getAccumTxPool() {
-  return root_per_gpu_data_.getAccumTxPool();
 }
 
 }  // namespace QueryRenderer

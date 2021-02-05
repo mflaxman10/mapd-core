@@ -124,9 +124,10 @@ class GlobalRenderContext : private boost::noncopyable {
   const bool use_last_gpu_for_compositor_;
   const uint32_t num_samples_;
 
-  // current size of framebuffers and dependent textures (accum pools, etc)
+  // current size of framebuffers and dependent textures
   uint32_t render_target_width_;
   uint32_t render_target_height_;
+  uint32_t accum_tx_array_depth_;
 
   void initCachesAndResources(const omnisci::DeviceGroup& device_group);
   bool areCachesAndResourcesComplete() const;

@@ -7,6 +7,9 @@
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Scales/ScaleAccumState.h"
 
+// for clearPixels, unless we can do that elsewhere?
+#include "GfxDriver/Resources/Texture2dArray.h"
+
 namespace QueryRenderer {
 
 using ::gfx::DeviceContext;
@@ -133,14 +136,16 @@ void ScaleAccumRenderState::preRender(const GpuId gpu_id,
                                       const uint32_t height) {
   auto& gpu_data = getGpuData(gpu_id);
   CHECK(gpu_data.accumulator_texture_array == nullptr);
-  gpu_data.accumulator_texture_array = gpu_data.getAccumTxPool().acquireAccumTextureArray(
-      width, height, scale_accum_state_.getNumTextures());
+  gpu_data.accumulator_texture_array =
+      gpu_data.getRootPerGpuData().getAccumTextureArray();
+  // @TODO(se) guard necessary? the old acquire didn't have one...
+  DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
+  gpu_data.accumulator_texture_array->clearPixels();
 }
 
 void ScaleAccumRenderState::postRender(const GpuId gpu_id) {
   auto& gpu_data = getGpuData(gpu_id);
   CHECK(gpu_data.accumulator_texture_array);
-  gpu_data.getAccumTxPool().releaseAccumTextureArray(gpu_data.accumulator_texture_array);
   gpu_data.accumulator_texture_array = nullptr;
 }
 
@@ -209,14 +214,7 @@ void ScaleAccumRenderState::clearResources() {
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& gpu_data_itr : per_gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
-
-    // release any accum textures still checked out
-    if (gpu_data.accumulator_texture_array && gpu_data.hasAccumTxPool()) {
-      ctx_guard.activate(&gpu_data.getDeviceContext());
-      gpu_data.getAccumTxPool().releaseAccumTextureArray(
-          gpu_data.accumulator_texture_array);
-      gpu_data.accumulator_texture_array = nullptr;
-    }
+    gpu_data.accumulator_texture_array = nullptr;
     gpu_data.accum_2nd_pass_material = nullptr;
   }
 }

@@ -41,6 +41,7 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
     , num_samples_{global_context_.getNumSamples()}
     , used_texture_array_bitmap_{0u}
     , are_resources_complete_{false}
+    , is_accum_texture_dirty_{true}
     , render_target_width_{0}
     , render_target_height_{0} {
   CHECK(cuda_mgr) << "cuda is currently required for egl compositing";
@@ -214,12 +215,6 @@ void MultiGpuCompositor::purgeResourceCache() {
 
   destroyBaseTextureArrays();
   destroyAccumTextureArrays();
-}
-
-void MultiGpuCompositor::clearAccumulationTextureArray() {
-  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
-  CHECK(accumulation_texture_array_);
-  accumulation_texture_array_->clearPixels();
 }
 
 static constexpr std::array<FboAttachment, 3> id_attachment_types = {FboAttachment::ID1A,
@@ -510,6 +505,12 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
         "numAccumTextures",
         static_cast<int32_t>(scale_accum_render_state->getNumTextures()));
 
+    if (is_accum_texture_dirty_) {
+      // Need to clear the texture from the previous mark composite
+      accumulation_texture_array_->clearPixels();
+      is_accum_texture_dirty_ = false;
+    }
+
     cmd_list
         .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
                          *framebuffer_->getFramebuffer())
@@ -574,6 +575,10 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
             pass_index == 0,  // clear fbo on pass 0
             accumulation_texture_array_.get());
       }
+
+      // Set flag so we clear the texture when the next accumulation layer
+      // begins rendering
+      is_accum_texture_dirty_ = true;
 
       if (!do_hit_test) {
         // Can just return at this point
@@ -660,14 +665,6 @@ void MultiGpuCompositor::render(const QueryRendererContext& ctx,
   auto pass_complete_cb = [this](auto&&... args) {
     compositePass(std::forward<decltype(args)>(args)...);
   };
-
-  // clear out the accumulation texture if needed
-  if (ctx.getNumRequiredAccumulatorTextures()) {
-    RENDER_LOG() << "clearing accum texture array for "
-                 << ctx.getNumRequiredAccumulatorTextures() << " textures";
-    gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, false);
-    accumulation_texture_array_->clearPixels();
-  }
 
   global_context_.getRenderer().renderPasses(
       ctx, used_gpus, per_pass_gpu_cb, pass_complete_cb);

@@ -36,7 +36,6 @@ QueryRendererContext::QueryRendererContext(const RenderSession* render_session,
                                            bool do_hit_test,
                                            bool do_depth_test)
     : num_required_accumulator_textures_{0}
-    , num_accumulating_marks_{0}
     , global_context_{global_context}
     , render_session_{render_session}
     , do_hit_test_{do_hit_test}
@@ -103,12 +102,8 @@ void QueryRendererContext::updateConfigGpuResources() {
     }
   }
 
-  num_accumulating_marks_ = 0;
   for (auto& mark : mark_configs_) {
     mark->initGpuResources(*this, false);
-    if (mark->getAccumulatorScale()) {
-      num_accumulating_marks_++;
-    }
   }
 }
 
@@ -673,10 +668,6 @@ std::set<GpuId> QueryRendererContext::getUsedGpus() const {
 
 uint32_t QueryRendererContext::getNumRequiredAccumulatorTextures() const {
   return num_required_accumulator_textures_;
-}
-
-uint32_t QueryRendererContext::getNumAccumulatingMarks() const {
-  return num_accumulating_marks_;
 }
 
 bool QueryRendererContext::isLeafRender() const {

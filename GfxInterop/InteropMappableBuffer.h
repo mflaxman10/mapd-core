@@ -4,7 +4,7 @@
 
 #include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
-#include "GfxInterop/InteropMapper/InteropMapper.h"
+#include "GfxInterop/InteropMapper.h"
 
 namespace gfx {
 

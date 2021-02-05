@@ -1,7 +1,7 @@
 #pragma once
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxInterop/InteropMapper/InteropMapper.h"
+#include "GfxInterop/InteropMapper.h"
 
 namespace gfx {
 

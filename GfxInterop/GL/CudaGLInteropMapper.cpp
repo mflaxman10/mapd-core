@@ -1,4 +1,4 @@
-#include "GfxInterop/InteropMapper/Drivers/GL/CudaGLInteropMapper.h"
+#include "GfxInterop/GL/CudaGLInteropMapper.h"
 
 // don't reorder
 #if CUDA_VERSION < 10010
@@ -6,9 +6,8 @@ using namespace gl;  // note, we need to do this before importing from cudaGL.h
 #endif               // CUDA_VERSION < 10010
 #include <cudaGL.h>
 
-#include "GfxInterop/InteropMapper/Utils/CudaContextUtils.h"
+#include "GfxInterop/Utils/CudaContextUtils.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
-#include "Shared/scope.h"
 
 namespace gfx {
 

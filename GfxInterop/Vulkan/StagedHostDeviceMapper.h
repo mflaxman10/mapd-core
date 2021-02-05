@@ -1,7 +1,7 @@
 #pragma once
 
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
-#include "GfxInterop/InteropMapper/InteropMapper.h"
+#include "GfxInterop/InteropMapper.h"
 
 namespace gfx {
 

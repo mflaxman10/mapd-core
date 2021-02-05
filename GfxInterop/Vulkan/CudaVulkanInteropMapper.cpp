@@ -1,9 +1,9 @@
-#include "GfxInterop/InteropMapper/Drivers/Vulkan/CudaVulkanInteropMapper.h"
+#include "GfxInterop/Vulkan/CudaVulkanInteropMapper.h"
 
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-#include "GfxInterop/InteropMapper/Utils/CudaContextUtils.h"
+#include "GfxInterop/Utils/CudaContextUtils.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 
 namespace gfx {

@@ -1,7 +1,7 @@
 set(GFXINTEROP_SOURCES
   InteropBufferManager.cpp
-  InteropMapper/InteropMapper.cpp
-  InteropMapper/UnstagedHostDeviceMapper.cpp)
+  InteropMapper.cpp
+  UnstagedHostDeviceMapper.cpp)
 
 # Pick up the defs from GFXDRIVER. Some are unnecesary, like SHADER_ARTIFACTS_ENABLED,
 # but easier to just grab all to make sure the ones we care about are set (such as OMNISCI_GL)
@@ -12,22 +12,28 @@ set(GFXINTEROP_LIBS "")
 if (ENABLE_CUDA)
   list(APPEND GFXINTEROP_SOURCES
     Utils/CudaErrorCheck.cpp
-    InteropMapper/Utils/CudaContextUtils.cpp)
-
-  if(ENABLE_VULKAN)
-  list(APPEND GFXINTEROP_SOURCES
-    InteropMapper/Drivers/Vulkan/CudaVulkanInteropMapper.cpp)
-  endif()
-
-  if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
-    list(APPEND GFXINTEROP_SOURCES
-      InteropMapper/Drivers/GL/CudaGLInteropMapper.cpp)
-  endif()
+    Utils/CudaContextUtils.cpp)
 endif()
 
 if(ENABLE_VULKAN)
   list(APPEND GFXINTEROP_SOURCES
-    InteropMapper/Drivers/Vulkan/StagedHostDeviceMapper.cpp)
+    Vulkan/StagedHostDeviceMapper.cpp
+    Vulkan/InteropBufferManagerVulkan.cpp)
+
+  if (ENABLE_CUDA)
+    list(APPEND GFXINTEROP_SOURCES
+      Vulkan/CudaVulkanInteropMapper.cpp)
+  endif()
+endif()
+
+if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
+  list(APPEND GFXINTEROP_SOURCES
+    GL/InteropBufferManagerGL.cpp)
+
+  if (ENABLE_CUDA)
+    list(APPEND GFXINTEROP_SOURCES
+      GL/CudaGLInteropMapper.cpp)
+  endif()
 endif()
 
 add_library(GfxInterop ${GFXINTEROP_SOURCES})

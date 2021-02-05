@@ -1,4 +1,4 @@
-#include "GfxInterop/InteropMapper/UnstagedHostDeviceMapper.h"
+#include "GfxInterop/UnstagedHostDeviceMapper.h"
 
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/ResourceManager.h"

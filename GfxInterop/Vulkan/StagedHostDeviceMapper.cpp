@@ -1,4 +1,4 @@
-#include "GfxInterop/InteropMapper/Drivers/Vulkan/StagedHostDeviceMapper.h"
+#include "GfxInterop/Vulkan/StagedHostDeviceMapper.h"
 
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"

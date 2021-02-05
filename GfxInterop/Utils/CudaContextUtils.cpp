@@ -1,5 +1,5 @@
 #ifdef HAVE_CUDA
-#include "GfxInterop/InteropMapper/Utils/CudaContextUtils.h"
+#include "GfxInterop/Utils/CudaContextUtils.h"
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"

@@ -3,7 +3,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxInterop/InteropMappedBufferDescriptor.h"
-#include "GfxInterop/InteropMapper/InteropMapper.h"
+#include "GfxInterop/InteropMapper.h"
 
 namespace gfx {
 

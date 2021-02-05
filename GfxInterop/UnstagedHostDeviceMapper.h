@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GfxInterop/InteropMapper/InteropMapper.h"
+#include "GfxInterop/InteropMapper.h"
 
 namespace gfx {
 

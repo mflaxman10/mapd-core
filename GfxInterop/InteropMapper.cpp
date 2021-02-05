@@ -1,4 +1,4 @@
-#include "GfxInterop/InteropMapper/InteropMapper.h"
+#include "GfxInterop/InteropMapper.h"
 
 #include "GfxDriver/DeviceContext.h"
 

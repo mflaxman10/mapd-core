@@ -3,7 +3,7 @@
 #include <cuda.h>
 
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBufferInternalsAccessor.h"
-#include "GfxInterop/InteropMapper/InteropMapper.h"
+#include "GfxInterop/InteropMapper.h"
 
 namespace gfx {
 

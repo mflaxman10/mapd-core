@@ -24,7 +24,7 @@ struct InteropBufferCreateInfo : public BufferCreateInfo {
   InteropType interop_type;
 };
 
-class InteropBufferManager {
+class InteropBufferManager : boost::noncopyable {
  public:
   static std::unique_ptr<InteropBufferManager> createInteropBufferManager(
       DeviceContext& device_ctx);
@@ -57,21 +57,16 @@ class InteropBufferManager {
   [[nodiscard]] std::unique_ptr<InteropMappableBuffer> unmapBuffer(
       std::unique_ptr<InteropMappedBuffer>& mapped_buffer) noexcept;
 
- protected:
-  InteropBufferManager(DeviceContext& device_ctx);
-
  private:
   DeviceContext& device_ctx_;
-};
 
-class VulkanInteropBufferManager : public InteropBufferManager {
- public:
-  VulkanInteropBufferManager(DeviceContext& device_ctx);
-};
+  virtual std::unique_ptr<InteropMapper> createInteropMappableBufferImpl(
+      std::string_view resource_tracking_string,
+      const InteropBufferCreateInfo& create_info,
+      const DeviceContext& device_ctx) = 0;
 
-class GLInteropBufferManager : public InteropBufferManager {
- public:
-  GLInteropBufferManager(DeviceContext& device_ctx);
+ protected:
+  InteropBufferManager(DeviceContext& device_ctx);
 };
 
 }  // namespace gfx

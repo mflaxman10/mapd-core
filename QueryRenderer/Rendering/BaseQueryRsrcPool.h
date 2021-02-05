@@ -1,15 +1,15 @@
 #pragma once
 
-#include <GfxDriver/RenderError.h>
-#include <GfxDriver/Types.h>
-#include "QueryRenderer/Utils/TimeUtils.h"
+#include <list>
+#include <mutex>
 
 #include <boost/multi_index/hashed_index.hpp>
 #include <boost/multi_index/member.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include <list>
-#include <mutex>
+#include "GfxDriver/RenderError.h"
+#include "GfxDriver/Types.h"
+#include "QueryRenderer/Utils/TimeUtils.h"
 
 namespace QueryRenderer {
 
@@ -17,126 +17,124 @@ namespace QueryRenderer {
 // to own the pools and eliminate all the smart pointer usage (at least shared/weak).
 // ownership / lifetime control relationship:
 // PerGpuData -> DeviceContext -> ResourceManager -> Pool -> Resources
-template <typename T, size_t maxInactiveTime, class... InitTypes>
+template <typename T, size_t max_inactive_time, class... InitTypes>
 class BaseQueryRsrcPool {
  public:
-  BaseQueryRsrcPool(gfx::InteropBufferManager& interop_buffer_mgr)
-      : interop_buffer_mgr_(interop_buffer_mgr) {}
+  BaseQueryRsrcPool() = default;
   virtual ~BaseQueryRsrcPool() {}
 
   std::weak_ptr<T> getInactiveRsrc(InitTypes... args) {
-    std::lock_guard<std::mutex> pool_lock(_poolMtx);
+    std::lock_guard<std::mutex> pool_lock(pool_mtx_);
 
     std::shared_ptr<T> rtn;
-    if (_inactiveRsrcQueue.size() == 0) {
-      rtn = _initializeRsrc(args...);
+    if (inactive_rsrc_queue_.size() == 0) {
+      rtn = initializeRsrc(args...);
       CHECK(rtn.use_count() == 1);
-      _rsrcMap.emplace(rtn);
+      rsrc_map_.emplace(rtn);
     } else {
-      std::weak_ptr<T> rsrcWkPtr;
-      while ((rsrcWkPtr = _inactiveRsrcQueue.front()).expired()) {
-        _inactiveRsrcQueue.pop_front();
+      std::weak_ptr<T> rsrc_wk_ptr;
+      while ((rsrc_wk_ptr = inactive_rsrc_queue_.front()).expired()) {
+        inactive_rsrc_queue_.pop_front();
       }
-      _inactiveRsrcQueue.pop_front();
-      rtn = rsrcWkPtr.lock();
+      inactive_rsrc_queue_.pop_front();
+      rtn = rsrc_wk_ptr.lock();
       CHECK(rtn);
-      _updateRsrc(rtn, args...);
-      CHECK(rsrcWkPtr.use_count() == 2);
+      updateRsrc(rtn, args...);
+      CHECK(rsrc_wk_ptr.use_count() == 2);
     }
 
-    _flushInactiveQueue();
+    flushInactiveQueue();
     return rtn;
   }
 
-  void setRsrcInactive(std::weak_ptr<T>& rsrcPtr) {
+  void setRsrcInactive(std::weak_ptr<T>& rsrc_ptr) {
     // resource may never have been acquired in the first place
-    if (rsrcPtr.expired()) {
+    if (rsrc_ptr.expired()) {
       return;
     }
 
-    std::lock_guard<std::mutex> pool_lock(_poolMtx);
+    std::lock_guard<std::mutex> pool_lock(pool_mtx_);
 
-    auto rsrcShPtr = rsrcPtr.lock();
-    auto itr = _rsrcMap.find(rsrcShPtr);
-    CHECK(itr != _rsrcMap.end() && rsrcPtr.use_count() == 2);
+    auto rsrc_sh_ptr = rsrc_ptr.lock();
+    auto itr = rsrc_map_.find(rsrc_sh_ptr);
+    CHECK(itr != rsrc_map_.end() && rsrc_ptr.use_count() == 2);
 
-    _inactivateRsrc(rsrcShPtr.get());
-    _rsrcMap.modify(itr, ChangeLastUsedTime());
-    _flushInactiveQueue();
-    _inactiveRsrcQueue.push_back(rsrcPtr);
+    inactivateRsrc(rsrc_sh_ptr.get());
+    rsrc_map_.modify(itr, ChangeLastUsedTime());
+    flushInactiveQueue();
+    inactive_rsrc_queue_.push_back(rsrc_ptr);
   }
 
-  void deleteRsrc(std::weak_ptr<T>& rsrcPtr) {
-    std::lock_guard<std::mutex> pool_lock(_poolMtx);
+  void deleteRsrc(std::weak_ptr<T>& rsrc_ptr) {
+    std::lock_guard<std::mutex> pool_lock(pool_mtx_);
     {
-      auto rsrcShPtr = rsrcPtr.lock();
-      CHECK(rsrcShPtr);
-      auto itr = _rsrcMap.find(rsrcShPtr);
-      CHECK(itr != _rsrcMap.end() && rsrcPtr.use_count() == 2);
-      _rsrcMap.erase(itr);
-      _deleteRsrc(rsrcShPtr.get());
+      auto rsrc_sh_ptr = rsrc_ptr.lock();
+      CHECK(rsrc_sh_ptr);
+      auto itr = rsrc_map_.find(rsrc_sh_ptr);
+      CHECK(itr != rsrc_map_.end() && rsrc_ptr.use_count() == 2);
+      rsrc_map_.erase(itr);
+      deleteRsrc(rsrc_sh_ptr.get());
     }
-    _flushInactiveQueue();
+    flushInactiveQueue();
   }
 
  protected:
-  virtual std::shared_ptr<T> _initializeRsrc(InitTypes... args) = 0;
-  virtual void _updateRsrc(std::shared_ptr<T>& rsrcPtr, InitTypes... args) = 0;
-  virtual void _inactivateRsrc(T* inactivatedRsrcPtr) noexcept {}
-  virtual void _deleteRsrc(const T* deletedRsrcPtr) {}
-  gfx::InteropBufferManager& interop_buffer_mgr_;
+  virtual std::shared_ptr<T> initializeRsrc(InitTypes... args) = 0;
+  virtual void updateRsrc(std::shared_ptr<T>& rsrc_ptr, InitTypes... args) = 0;
+  virtual void inactivateRsrc(T* inactivated_rsrc_ptr) noexcept {}
+  virtual void deleteRsrc(const T* deleted_rsrc_ptr) {}
 
  private:
-  void _flushInactiveQueue() {
+  void flushInactiveQueue() {
     // delete rsrcs that have been inactive for a while
-    static const std::chrono::milliseconds maxRsrcIdleTime =
-        std::chrono::milliseconds(maxInactiveTime);
-    std::chrono::milliseconds cutoffTime = getCurrentTimeMS() - maxRsrcIdleTime;
+    static const std::chrono::milliseconds max_rsrc_idle_time =
+        std::chrono::milliseconds(max_inactive_time);
+    std::chrono::milliseconds cutoff_time = getCurrentTimeMS() - max_rsrc_idle_time;
 
-    while (_inactiveRsrcQueue.begin() != _inactiveRsrcQueue.end()) {
-      auto ptr = _inactiveRsrcQueue.front();
-      auto rsrcShPtr = ptr.lock();
-      if (rsrcShPtr) {
-        auto itr = _rsrcMap.find(rsrcShPtr);
-        CHECK(itr != _rsrcMap.end());
+    while (inactive_rsrc_queue_.begin() != inactive_rsrc_queue_.end()) {
+      auto ptr = inactive_rsrc_queue_.front();
+      auto rsrc_sh_ptr = ptr.lock();
+      if (rsrc_sh_ptr) {
+        auto itr = rsrc_map_.find(rsrc_sh_ptr);
+        CHECK(itr != rsrc_map_.end());
 
-        if (itr->lastUsedTime >= cutoffTime) {
+        if (itr->last_used_time >= cutoff_time) {
           break;
         }
 
-        _rsrcMap.erase(itr);
-        _deleteRsrc(rsrcShPtr.get());
+        rsrc_map_.erase(itr);
+        deleteRsrc(rsrc_sh_ptr.get());
       }
-      _inactiveRsrcQueue.pop_front();
+      inactive_rsrc_queue_.pop_front();
     }
   }
 
   struct RsrcContainer {
-    std::shared_ptr<T> rsrcPtr;
-    std::chrono::milliseconds lastUsedTime;
+    std::shared_ptr<T> rsrc_ptr;
+    std::chrono::milliseconds last_used_time;
 
-    RsrcContainer(const std::shared_ptr<T>& rsrcPtr) : rsrcPtr(rsrcPtr) {
-      lastUsedTime = getCurrentTimeMS();
+    RsrcContainer(const std::shared_ptr<T>& resource_ptr) : rsrc_ptr(resource_ptr) {
+      last_used_time = getCurrentTimeMS();
     }
   };
 
   struct ChangeLastUsedTime {
-    ChangeLastUsedTime() : new_time(getCurrentTimeMS()) {}
-    void operator()(RsrcContainer& container) { container.lastUsedTime = new_time; }
+    ChangeLastUsedTime() : new_time_(getCurrentTimeMS()) {}
+    void operator()(RsrcContainer& container) { container.last_used_time = new_time_; }
 
    private:
-    std::chrono::milliseconds new_time;
+    std::chrono::milliseconds new_time_;
   };
 
-  using RsrcMap = ::boost::multi_index_container<
+  using RsrcMap = boost::multi_index_container<
       RsrcContainer,
-      ::boost::multi_index::indexed_by<::boost::multi_index::hashed_unique<
-          ::boost::multi_index::
-              member<RsrcContainer, std::shared_ptr<T>, &RsrcContainer::rsrcPtr>>>>;
+      boost::multi_index::indexed_by<boost::multi_index::hashed_unique<
+          boost::multi_index::
+              member<RsrcContainer, std::shared_ptr<T>, &RsrcContainer::rsrc_ptr>>>>;
 
-  RsrcMap _rsrcMap;
-  std::list<std::weak_ptr<T>> _inactiveRsrcQueue;
-  std::mutex _poolMtx;
+  RsrcMap rsrc_map_;
+  std::list<std::weak_ptr<T>> inactive_rsrc_queue_;
+  std::mutex pool_mtx_;
 };
 
 }  // namespace QueryRenderer

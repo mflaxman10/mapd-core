@@ -201,9 +201,8 @@ void GlobalRenderContext::initCachesAndResources(
              : nullptr);
 
     gpu_data->pbo_pool_uint_ =
-        std::make_unique<QueryIdMapPboPool<unsigned int>>(interop_buffer_mgr, rsrc_mgr);
-    gpu_data->pbo_pool_int_ =
-        std::make_unique<QueryIdMapPboPool<int>>(interop_buffer_mgr, rsrc_mgr);
+        std::make_unique<QueryIdMapPboPool<unsigned int>>(rsrc_mgr);
+    gpu_data->pbo_pool_int_ = std::make_unique<QueryIdMapPboPool<int>>(rsrc_mgr);
 
     gpu_data->vbo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryVertexBuffer>>(interop_buffer_mgr);

@@ -21,7 +21,11 @@
 #ifdef EE_FSI_ODBC
 #include "DataMgr/ForeignStorage/ODBC/OdbcDataWrapper.h"
 #endif
+#include "DataMgr/ForeignStorage/CsvShared.h"
 #include "DataMgr/ForeignStorage/ParquetDataWrapper.h"
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#include "DataMgr/ForeignStorage/ee/S3SelectDataWrapper.h"
+#endif
 #include "Shared/DateTimeParser.h"
 
 bool g_enable_seconds_refresh{false};
@@ -197,9 +201,24 @@ void ForeignTable::validateRefreshOptionValues() const {
 }
 
 void ForeignTable::validateDataWrapperOptions() const {
+#if !(defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3))
+  if (foreign_server->options.find(ForeignServer::STORAGE_TYPE_KEY)->second ==
+      ForeignServer::S3_STORAGE_TYPE) {
+    throw std::runtime_error(
+        "Cannot create S3 backed foreign table as AWS S3 support is currently disabled.");
+  }
+#endif
   const auto wrapper_type = foreign_server->data_wrapper_type;
   if (wrapper_type == foreign_storage::DataWrapperType::CSV) {
-    foreign_storage::CsvDataWrapper::validateOptions(this);
+    if (Csv::validate_and_get_is_s3_select(this)) {
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+      foreign_storage::S3SelectDataWrapper::validateOptions(this);
+#else
+      UNREACHABLE();
+#endif
+    } else {
+      foreign_storage::CsvDataWrapper::validateOptions(this);
+    }
   } else if (wrapper_type == foreign_storage::DataWrapperType::PARQUET) {
     foreign_storage::ParquetDataWrapper::validateOptions(this);
   }

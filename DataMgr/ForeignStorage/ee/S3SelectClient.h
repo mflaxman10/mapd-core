@@ -32,9 +32,8 @@ class S3SelectClient {
                  bool has_header = true);
 
   // Get num rows in scan range
-  int getNumRows(S3ScanRange range = std::nullopt) const;
-  // Get num rows in scan range
   std::vector<int> getNumRows(std::vector<S3ScanRange> ranges) const;
+
   // Get columns as comma seperated text
   std::string getColumns(const std::vector<int>& column_ids,
                          S3ScanRange range = std::nullopt) const;

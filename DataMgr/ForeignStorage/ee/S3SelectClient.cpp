@@ -100,9 +100,49 @@ std::string S3SelectClient::getSelectResult(
   return result;
 }
 
-int S3SelectClient::getNumRows(S3ScanRange range) const {
-  auto request = createRequest("select COUNT(*) from S3Object s", range);
-  return atoi(getSelectResult(request).c_str());
+std::vector<std::string> S3SelectClient::getSelectResults(
+    std::vector<Aws::S3::Model::SelectObjectContentRequest>& requests) const {
+  std::vector<std::string> results;
+  std::vector<std::future<Aws::S3::Model::SelectObjectContentOutcome>> outcomes;
+
+  for (auto& request : requests) {
+    // Callback to save records into string
+    int index = results.size();
+    results.push_back(std::string());
+    Aws::S3::Model::SelectObjectContentHandler handler;
+    handler.SetRecordsEventCallback(
+        [&, index](const Aws::S3::Model::RecordsEvent& recordsEvent) {
+          auto recordsVector = recordsEvent.GetPayload();
+          results[index] = std::string(recordsVector.begin(), recordsVector.end());
+        });
+    request.SetEventStreamHandler(handler);
+    outcomes.push_back(s3_client_->SelectObjectContentCallable(request));
+  }
+  for (auto& outcome_callable : outcomes) {
+    auto outcome = outcome_callable.get();
+    if (!outcome.IsSuccess()) {
+      throw std::runtime_error{
+          get_access_error_message(bucket_name_,
+                                   obj_key_,
+                                   outcome.GetError().GetExceptionName(),
+                                   outcome.GetError().GetMessage())};
+    }
+  }
+
+  return results;
+}
+
+std::vector<int> S3SelectClient::getNumRows(std::vector<S3ScanRange> ranges) const {
+  std::vector<Aws::S3::Model::SelectObjectContentRequest> requests;
+  for (const auto& range : ranges) {
+    requests.push_back(createRequest("select COUNT(*) from S3Object s", range));
+  }
+  auto str_results = getSelectResults(requests);
+  std::vector<int> result;
+  for (const auto& str : str_results) {
+    result.push_back(atoi(str.c_str()));
+  }
+  return result;
 }
 
 // Get columns as comma seperated text

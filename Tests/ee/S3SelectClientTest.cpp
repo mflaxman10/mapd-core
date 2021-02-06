@@ -199,11 +199,17 @@ TEST_P(S3PartitionedSelectTest, CountRows) {
   auto test_client =
       foreign_storage::S3SelectClient("scalar_types.csv", &server, get_credentials());
 
-  int num_rows = 0;
+  std::vector<foreign_storage::S3ScanRange> ranges;
   for (const auto& range : get_partition_ranges(test_client.getSize(), GetParam())) {
-    num_rows += test_client.getNumRows(range);
+    ranges.emplace_back(foreign_storage::S3ScanRange({range.first, range.second}));
   }
-  ASSERT_EQ(num_rows, 3);
+
+  int total_rows = 0;
+  for (int rows : test_client.getNumRows(ranges)) {
+    total_rows += rows;
+  }
+
+  ASSERT_EQ(total_rows, 3);
 }
 
 TEST_F(S3SelectTest, GetSize) {

@@ -2,7 +2,10 @@
 
 #ifdef HAVE_CUDA
 #include "QueryRenderer/Rendering/GL/GLTextureTransferContext.h"
-#endif
+#ifdef HAVE_VULKAN
+#include "QueryRenderer/Rendering/Vulkan/VulkanTextureTransferContext.h"
+#endif  // HAVE_VULKAN
+#endif  // HAVE_CUDA
 
 namespace QueryRenderer {
 
@@ -14,8 +17,13 @@ std::unique_ptr<TextureTransferContext> TextureTransferContext::create(
   switch (device_ctx.getDriverType()) {
     case gfx::DriverType::kOpenGL:
       return std::make_unique<GLTextureTransferContext>(cuda_mgr, device_ctx, name);
+#ifdef HAVE_VULKAN
     case gfx::DriverType::kVulkan:
-      LOG(FATAL) << "Vulkan not supported by TextureTransferContext";
+      return std::make_unique<VulkanTextureTransferContext>(cuda_mgr, device_ctx, name);
+#else
+    case gfx::DriverType::kVulkan:
+      LOG(FATAL) << "Vulkan unsupported in this build";
+#endif
   }
   UNREACHABLE();
 #else

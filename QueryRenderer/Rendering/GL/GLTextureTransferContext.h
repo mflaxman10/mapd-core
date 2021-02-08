@@ -42,7 +42,7 @@ class GLTextureTransferContext : public TextureTransferContext {
   void buildResources(uint32_t width, uint32_t height) final;
   void destroyResources();
 
-  void copyTexturesFromDevice(GpuId source_gpu_id) final;
+  void copyTexturesFromDevice(GpuId source_gpu_id, SyncType sync_type) final;
   void copyTextureArrayFromDevice(GpuId source_gpu_id,
                                   const gfx::Texture2dArray* source_texture_array,
                                   uint32_t num_layers_to_copy) final;

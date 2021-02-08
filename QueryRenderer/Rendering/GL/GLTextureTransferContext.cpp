@@ -119,7 +119,7 @@ void GLTextureTransferContext::registerSourceDevice(
   result.first->second.textures = textures;
 }
 
-void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id) {
+void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType sync_type) {
   static const std::string kErrAppendStr = "GL compositing";
 #if PROFILE_TRANSFER
   dest_device_ctx_.getCommandExecutor().waitForCompletion(true);

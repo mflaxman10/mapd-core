@@ -68,6 +68,34 @@ void VulkanCommandBuffer::endRecordingAndSubmit() {
   state_ = State::kPending;
 }
 
+void VulkanCommandBuffer::endRecordingAndSubmit(
+    const std::vector<VkSemaphore>& wait_semaphores,
+    const std::vector<VkPipelineStageFlags>& wait_stages,
+    const std::vector<VkSemaphore>& signal_semaphores) {
+  CHECK(state_ == State::kRecording);
+  // Finish recording command buffer and check for errors
+  CHECK_VKRESULT(vkEndCommandBuffer(vk_command_buffer_),
+                 "ending command buffer recording");
+  state_ = State::kExecutable;
+
+  CHECK_EQ(wait_semaphores.size(), wait_stages.size());
+
+  VkSubmitInfo submit_info = {};
+  submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+  submit_info.commandBufferCount = 1;
+  submit_info.pCommandBuffers = &vk_command_buffer_;
+  submit_info.pWaitSemaphores = wait_semaphores.data();
+  submit_info.waitSemaphoreCount = wait_semaphores.size();
+  submit_info.pWaitDstStageMask = wait_stages.data();
+  submit_info.pSignalSemaphores = signal_semaphores.data();
+  submit_info.signalSemaphoreCount = signal_semaphores.size();
+
+  auto vk_fence = fence_->getHandle();
+  submit_queue_->submit(1, &submit_info, vk_fence);
+
+  state_ = State::kPending;
+}
+
 VulkanCommandBuffer::State VulkanCommandBuffer::refreshFenceState() {
   if (state_ == State::kPending) {
     if (fence_->refreshStatus() == Fence::Status::kSignaled) {
@@ -153,6 +181,16 @@ void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer) {
   CHECK(cmd_buffer);
   CHECK_EQ(&cmd_buffer->getOwningPool(), this);
   cmd_buffer->endRecordingAndSubmit();
+  pending_buffer_ids_.push_back(cmd_buffer->index_);
+}
+
+void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer,
+                                     const std::vector<VkSemaphore>& wait_semaphores,
+                                     const std::vector<VkPipelineStageFlags>& wait_stages,
+                                     const std::vector<VkSemaphore>& signal_semaphores) {
+  CHECK(cmd_buffer);
+  CHECK_EQ(&cmd_buffer->getOwningPool(), this);
+  cmd_buffer->endRecordingAndSubmit(wait_semaphores, wait_stages, signal_semaphores);
   pending_buffer_ids_.push_back(cmd_buffer->index_);
 }
 

@@ -130,6 +130,7 @@ class RootPerGpuData : private boost::noncopyable {
   gfx::Framebuffer& getFramebufferForCommonRenderPass(CommonRenderPassType type,
                                                       bool multisampled) const;
 
+  const gfx::RenderPass& getEmptyRenderPass() const;
   std::pair<gfx::RenderPass&, gfx::Framebuffer&> getEmptyRenderPassAndFramebuffer() const;
 
   QueryIdMapPboPoolUInt* getRowIdMapPboPool() { return pbo_pool_uint_.get(); }

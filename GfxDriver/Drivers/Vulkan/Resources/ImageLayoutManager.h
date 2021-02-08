@@ -30,6 +30,7 @@ class ImageLayoutManager : boost::noncopyable {
                           const VkImageSubresourceRange& subresource_range);
 
   void transitionToLayout(const std::vector<VkImage>& color_images,
+                          const uint32_t num_color_layers,
                           const std::optional<ImageAndFormat> depth_image_and_format,
                           const ImageLayout layout,
                           VulkanCommandBuffer& cmd_buffer,

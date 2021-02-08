@@ -26,6 +26,11 @@ namespace QueryRenderer {
 
 class TextureTransferContext {
  public:
+  // TEMP enum to identify sync requirements for copyTexturesFromDevice
+  // TODO: replace with semaphores OR standardize this and use it to
+  // to replace the name in the factory
+  enum class SyncType { kRGBA, kID };
+
   // Factory function
   // Returns proper implementation based on DriverType
   static std::unique_ptr<TextureTransferContext> create(
@@ -51,7 +56,7 @@ class TextureTransferContext {
   // destination texture array. Source textures must have been set using
   // registerSourceDevice() which caches the cuda resources required for copying
   // Used to copy standard RGBA and ID buffers
-  virtual void copyTexturesFromDevice(GpuId source_gpu_id) = 0;
+  virtual void copyTexturesFromDevice(GpuId source_gpu_id, SyncType sync_type) = 0;
 
   // Copy the source texture array from source GPU to the destination
   // texture array. Source GPU must have been set using registerSourceDevice,
@@ -61,6 +66,8 @@ class TextureTransferContext {
   virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
                                           const gfx::Texture2dArray* source_texture_array,
                                           uint32_t num_layers_to_copy) = 0;
+
+  virtual void waitComplete(){};
 
  protected:
   std::string name_;

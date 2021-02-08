@@ -94,7 +94,7 @@ void RootPerGpuData::prepareAccumTextureArray(uint32_t width,
         gfx::PixelFormat::kR32UI,
         1,
         gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kTransferDestBit |
-            gfx::ImageUsageBits::kTransferSrcBit,
+            gfx::ImageUsageBits::kTransferSrcBit | gfx::ImageUsageBits::kExternalApi,
         gfx::TextureSamplerState(gfx::SamplerFilterMode::kNearest,
                                  gfx::SamplerFilterMode::kNearest,
                                  gfx::SamplerWrapMode::kClampEdge,
@@ -167,6 +167,10 @@ void RootPerGpuData::prepareCommonFramebuffers(CommonRenderPassTypeBits type_bit
     aa_framebuffer_->getOrCreateFramebufferForRenderPass(
         getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll, false));
   }
+}
+
+const gfx::RenderPass& RootPerGpuData::getEmptyRenderPass() const {
+  return *empty_renderpass_;
 }
 
 std::pair<gfx::RenderPass&, gfx::Framebuffer&>

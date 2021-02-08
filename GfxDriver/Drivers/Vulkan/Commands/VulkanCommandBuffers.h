@@ -51,6 +51,9 @@ class VulkanCommandBuffer : boost::noncopyable {
 
   void beginRecording();
   void endRecordingAndSubmit();
+  void endRecordingAndSubmit(const std::vector<VkSemaphore>& wait_semaphores,
+                             const std::vector<VkPipelineStageFlags>& wait_stage_flags,
+                             const std::vector<VkSemaphore>& signal_semaphores);
 
   State refreshFenceState();
   void waitForCompletion(uint64_t timeout_in_ms);
@@ -87,6 +90,18 @@ class VulkanCommandPool : boost::noncopyable {
   // Submit buffer to the queue specified by acquireBuffer. This will set the state to
   // kPending, making the buffer unusable until it completes and is reset
   void submitBuffer(VulkanCommandBuffer* cmd_buffer);
+
+  // Submit buffer including optional vectors of wait and signal semaphores
+  // Pass empty vectors if wait and/or signal aren't needed
+  // Commands will hold until all wait semaphores are completed before execution starts
+  // All signal semaphores will be set to the signalled state after commands complete
+  void submitBuffer(VulkanCommandBuffer* cmd_buffer,
+                    const std::vector<VkSemaphore>& wait_semaphores,
+                    const std::vector<VkPipelineStageFlags>& wait_stages,
+                    const std::vector<VkSemaphore>& signal_semaphores);
+
+  // Wait for any pending buffers for timeout milliseconds
+  // Returns true if all pending buffers completed
   bool waitForPendingBuffers(uint64_t timeout_in_ms);
 
   VkCommandPool getHandle() const { return vk_command_pool_; }

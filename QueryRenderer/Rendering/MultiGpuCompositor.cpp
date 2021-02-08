@@ -24,11 +24,6 @@
 #include "Shared/measure.h"
 #endif
 
-// TODO(scb) Use a header with defines for selection and make it sharable with the shader
-// and standard compositor which uses the same selection method
-constexpr int COMP_FUNC_COLOR_SELECTOR = 0;
-constexpr int COMP_FUNC_ID_SELECTOR = 1;
-
 using ::gfx::ImageUsageBits;
 using ::gfx::PixelFormat;
 using ::gfx::SamplerFilterMode;
@@ -58,8 +53,12 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
   RENDER_LOG() << "Using gpu " << comp_device_ctx_.getGpuId()
                << " for multi-gpu compositing";
 
+  // Create the internal compositing framebuffer
+  // Depth is enabled to allow it to work interchangably with the msFramebuffer
+  // when calling AccumRenderer::render. Once all renders flow through the compositor
+  // it should be possible to disable it
   framebuffer_ = std::make_unique<QueryFramebuffer>(
-      comp_device_ctx_, true, false, false, num_samples_, false);
+      comp_device_ctx_, true, true, true, num_samples_, false);
 
   initRenderPasses();
   initMaterialResources();
@@ -400,7 +399,8 @@ void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
         num_accum_textures,
         PixelFormat::kR32UI,
         1,
-        ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit,
+        ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
+            ImageUsageBits::kTransferDestBit,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
     accumulation_copy_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("MultiGpuCompositor Accum Cp"),
@@ -412,6 +412,11 @@ void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
         ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit |
             ImageUsageBits::kExternalApi,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
+
+    // Call clearPixels on the copy array which will transition it to General layout
+    // accumulation_texture_array_ is marked as dirty during in the ctor and will be
+    // cleared later
+    accumulation_copy_texture_array_->clearPixels();
   }
 }
 
@@ -520,6 +525,13 @@ void MultiGpuCompositor::initPipelines() {
       "GL multi-comp accumulation pass",
       accumulator_pipeline_descriptor_.get(),
       accumulator_material_.get());
+
+  compositor_pipeline_->create(*render_pass_);
+  compositor_id_pipeline_->create(*render_pass_id_);
+
+  auto& gpu_data = global_context_.getGpuData(comp_device_ctx_.getGpuId());
+  auto const& empty_renderpass = gpu_data.getEmptyRenderPass();
+  accumulator_pipeline_->create(empty_renderpass);
 }
 
 void MultiGpuCompositor::destroyPipelines() {
@@ -552,6 +564,23 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   auto viewport_height = render_context.getHeight();
 
   ScopeGuard command_list_guard = [&]() {
+    // Ensure all pending command buffers have completed. This will force the render loop
+    // to serialize on GPU transfers even when any remaining waits are removed
+    // This will be improved in the future once all CommandPool cleanup can happen in
+    // Renderer and by altering the render loop to issue the Mark draw on all gpus first,
+    // then looping over gpus to execute the postPerGpuCallback so the draws can execute
+    // in parallel
+    if (render_context.doHitTest()) {
+      id_transfer_ctx_->waitComplete();
+    }
+    if (scale_accum_render_state) {
+      accum_transfer_ctx_->waitComplete();
+    } else {
+      rgba_transfer_ctx_->waitComplete();
+      // Clear src executor command pool from SeparateMultiSamplesPass
+      src_gpu_data.getDeviceContext().getCommandExecutor().waitForCompletion(false);
+    }
+
 #if PROFILE_GPU_CALLBACK
     comp_device_ctx_.getCommandExecutor().waitForCompletion(true);
     auto const wall_time =
@@ -614,7 +643,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
       global_context_.getSeparateMultiSamplesPass()->runPass(
           src_gpu_id, src_gpu_data.getCommandList(), src_framebuffer.getFramebuffer());
 
-      rgba_transfer_ctx_->copyTexturesFromDevice(src_gpu_id);
+      rgba_transfer_ctx_->copyTexturesFromDevice(src_gpu_id,
+                                                 TextureTransferContext::SyncType::kRGBA);
     } else {
       // TODO(scb): Fix rendering without multi-sampling
       CHECK(false) << "Disabling multi-sampling is not supported";
@@ -630,7 +660,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
       src_framebuffer.copyToFramebuffer(
           *(aaFbo), 0, 0, viewport_width, viewport_height, false, true, false);
     }
-    id_transfer_ctx_->copyTexturesFromDevice(src_gpu_id);
+    id_transfer_ctx_->copyTexturesFromDevice(src_gpu_id,
+                                             TextureTransferContext::SyncType::kID);
   }
 }
 
@@ -653,6 +684,36 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
   comp_device_ctx_.getCommandExecutor().setRenderArea(
       0, 0, viewport_width, viewport_height);
 
+  // Flag to deal with ID stepping on accumulation color with Vulkan
+  // Normally if this is the first Mark to draw, and we're using accumulation, the
+  // accumulation pass will clear the color0 attachment before writing to it, then the ID
+  // pass will run and should only clear ID buffers
+  // Unforunately the current design of VulkanRenderPass doesn't handle having different
+  // loadOps for each attachment. In theory this shouldn't matter if no subpass uses the
+  // attachment. However we always reference attachments from attachment manager, and just
+  // mark the ones not used by the subpass as UNUSED and add them to the
+  // preserveAttachments vector. So we now have a state where no subpass actually uses the
+  // attachment, but it is still marked as LOAD_OP_CLEAR. This seems to be a bit of a gray
+  // area for correct behavior since this behaves differently on different drivers and/or
+  // architectures
+  // A proper fix will require a small refactor of VulkanRenderPass and possibly
+  // Framebuffers
+  // The workaround simply clears the compositor's framebuffer (all attachments) if this
+  // is the first Mark to draw, and then skips the more selective clearing that occurs in
+  // the accumulation and ID passes
+
+#define RENDERPASS_CLEAR_WORKAROUND 1
+#if RENDERPASS_CLEAR_WORKAROUND == 1
+  if (pass_index == 0) {
+    comp_device_ctx_.getCommandList()
+        .beginRenderPass(*render_pass_clear_, *framebuffer_->getFramebuffer())
+        .endRenderPass();
+  }
+  const bool do_selective_clears = false;
+#else
+  const bool do_selective_clears = pass_index == 0;
+#endif
+
   if (pass_used_gpus.size() > 0) {
     if (scale_accum_render_state) {
       RENDER_LOG() << "Run accumulation 2nd pass targetting compositor framebuffer";
@@ -664,12 +725,13 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       }
 
       if (!pass_complete_override_cb_) {
-        global_context_.getAccumRenderer().render(comp_device_ctx_,
-                                                  *scale_accum_render_state,
-                                                  *accumulation_texture_array_,
-                                                  *framebuffer_,
-                                                  pass_index == 0,  // clear fbo on pass 0
-                                                  false);
+        global_context_.getAccumRenderer().render(
+            comp_device_ctx_,
+            *scale_accum_render_state,
+            *accumulation_texture_array_,
+            *framebuffer_,
+            do_selective_clears,  // clear fbo on pass 0
+            false);
       }
 
       // Set flag so we clear the texture when the next accumulation layer
@@ -722,11 +784,13 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       auto& cmd_list = comp_device_ctx_.getCommandList();
       if (scale_accum_render_state) {
         // clear IDs on first pass
-        auto& rp = (pass_index == 0) ? *render_pass_id_clear_ : *render_pass_id_;
+        auto& rp = do_selective_clears ? *render_pass_id_clear_ : *render_pass_id_;
         cmd_list.beginRenderPass(rp, *id_only_pass_framebuffer_)
             .drawFullscreen(*compositor_id_pipeline_);
       } else {
-        // clear fbo on first pass
+        // Clear entire framebuffer on first pass
+        // This is redundant if RENDERPASS_CLEAR_WORKAROUND is set, but there's no
+        // performance penalty, so just leave it as that workaround is temporary
         auto& rp = (pass_index == 0) ? *render_pass_clear_ : *render_pass_;
         cmd_list.beginRenderPass(rp, *framebuffer_->getFramebuffer())
             .drawFullscreen(*compositor_pipeline_);

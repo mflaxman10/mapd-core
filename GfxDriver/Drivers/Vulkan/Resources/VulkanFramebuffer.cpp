@@ -114,7 +114,8 @@ void VulkanFramebuffer::transitionToImageLayout(VulkanCommandBuffer& cmd_buffer,
       }
       break;
     case ImageLayout::kShaderReadOnly:
-      src_stage_flags = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+      src_stage_flags =
+          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
       dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
       break;
     default:
@@ -125,6 +126,7 @@ void VulkanFramebuffer::transitionToImageLayout(VulkanCommandBuffer& cmd_buffer,
   static_cast<VulkanResourceManager*>(&vk_device_.getResourceManager())
       ->getImageLayoutManager()
       .transitionToLayout(vk_color_images_,
+                          1,
                           depth_image_and_format_,
                           layout,
                           cmd_buffer,

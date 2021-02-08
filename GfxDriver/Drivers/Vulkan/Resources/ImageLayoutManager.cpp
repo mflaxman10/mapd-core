@@ -119,6 +119,7 @@ void ImageLayoutManager::transitionToLayout(
 
 void ImageLayoutManager::transitionToLayout(
     const std::vector<VkImage>& color_images,
+    const uint32_t num_color_layers,
     const std::optional<ImageAndFormat> depth_image_and_format,
     const ImageLayout new_layout,
     VulkanCommandBuffer& cmd_buffer,
@@ -136,9 +137,10 @@ void ImageLayoutManager::transitionToLayout(
   }
 
   // Create VkImageMemoryBarriers for all the color images we need to transition
-  VkImageSubresourceRange subresource_range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
   std::vector<VkImageMemoryBarrier> barriers;
 
+  VkImageSubresourceRange subresource_range{
+      VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, num_color_layers};
   if (!color_iterators.empty()) {
     auto [out_access_mask, out_vk_layout] =
         access_mask_and_image_layout(new_layout, true);
@@ -171,6 +173,7 @@ void ImageLayoutManager::transitionToLayout(
 
       // aspect may be depth or depth + stencil
       subresource_range.aspectMask = pixel_format_to_vk_image_aspect_flags(depth_format);
+      subresource_range.layerCount = 1;  // no depth arrays
 
       VkImageMemoryBarrier barrier = {};
       barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;

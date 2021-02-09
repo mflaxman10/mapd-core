@@ -61,8 +61,6 @@ class Material {
                                           const Texture2d& texture) = 0;
   virtual void setImageLoadStoreAttribute(std::string_view attr_name,
                                           const Texture2dArray& texture_array) = 0;
-  virtual void setImageLoadStoreAttribute(std::string_view attr_name,
-                                          const Texture2dArray*& texture_array) = 0;
   virtual void bindShaderStorageBufferToBlock(std::string_view block_name,
                                               const ShaderStorageBuffer* ssbo) = 0;
 

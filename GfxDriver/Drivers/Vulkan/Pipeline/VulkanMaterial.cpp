@@ -267,20 +267,6 @@ void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                 true);
 }
 
-void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
-                                                const Texture2dArray*& texture_array) {
-  auto const [binding, array_size] = getStorageImageBindingAndArraySize(attr_name);
-  CHECK_GE(binding, 0);
-  CHECK_EQ(array_size, 1);
-  CHECK(texture_array);
-  auto const& vulkan_texture_array =
-      static_cast<const VulkanTexture2dArray&>(*texture_array);
-  addDescriptorSetWriteForImage(vulkan_texture_array.getImageView(),
-                                vulkan_texture_array.getSampler(),
-                                binding,
-                                true);
-}
-
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
                                                     const ShaderStorageBuffer* ssbo) {
   for (auto const& cache : shader_caches_) {

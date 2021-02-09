@@ -491,7 +491,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
     // texture is where we are summing the accumulation values from all the gpus
 
     // copy the source textures into the copy texture array
-    auto const* src_texture_array = scale_accum_render_state->getTextureArray(src_gpu_id);
+    auto const* src_texture_array =
+        global_context_.getGpuData(src_gpu_id).getAccumTextureArray();
     accum_transfer_ctx_->copyTextureArrayFromDevice(
         src_gpu_id, src_texture_array, scale_accum_render_state->getNumTextures());
 
@@ -567,13 +568,11 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       RENDER_LOG() << "Run accumulation 2nd pass targetting compositor framebuffer";
       if (!pass_complete_override_cb_) {
         render_context.getGlobalContext().getAccumRenderer().render(
-            *scale_accum_render_state,
             comp_device_ctx_,
+            *scale_accum_render_state,
+            *accumulation_texture_array_.get(),
             *framebuffer_,
-            viewport_width,
-            viewport_height,
-            pass_index == 0,  // clear fbo on pass 0
-            accumulation_texture_array_.get());
+            pass_index == 0);  // clear fbo on pass 0
       }
 
       // Set flag so we clear the texture when the next accumulation layer

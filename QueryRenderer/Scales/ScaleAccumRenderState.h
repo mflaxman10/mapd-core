@@ -30,10 +30,6 @@ class ScaleAccumRenderState : boost::noncopyable {
                     const AnyDataType* pct_margin_val);
 
   void initGpuResources(QueryRendererContext& render_context, bool is_initializing);
-  const gfx::Texture2dArray* getTextureArray(const GpuId gpu_id);
-
-  void preRender(const GpuId gpu_id, const uint32_t width, const uint32_t height);
-  void postRender(const GpuId gpu_id);
 
   gfx::Material* get2ndPassMaterial(const GpuId gpu_id);
   gfx::Pipeline* getPipeline(const GpuId gpu_id);

@@ -40,15 +40,12 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
     const gfx::DeviceContext& device_context,
     gfx::Framebuffer& framebuffer,
     const AccumExtentsPipelines& pipelines,
-    Texture2d* extent_texture,
-    const Texture2dArray* texture_array,
-    bool do_calc_std_dev,
-    const uint32_t width,
-    const uint32_t height) {
+    Texture2d& extent_texture,
+    const Texture2dArray& accum_texture_array,
+    bool do_calc_std_dev) {
   auto const gpu_id = device_context.getGpuId();
   auto& gpu_data = global_ctx_.getGpuData(gpu_id);
 
-  CHECK(texture_array);
   {
     // flushing to make sure all commands from the previous passes are complete
     // to ensure that the accumulation buffers are updated properly
@@ -62,12 +59,12 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
          0,
          0});
 
-    extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
+    extent_texture.setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
 
     pipelines.extents_material->clearResourceBindingCache();
     pipelines.extents_material->setSamplerAttribute("inTxArrayPixelCounter",
-                                                    *texture_array);
-    pipelines.extents_material->setImageLoadStoreAttribute("inExtents", *extent_texture);
+                                                    accum_texture_array);
+    pipelines.extents_material->setImageLoadStoreAttribute("inExtents", extent_texture);
 
     gpu_data.getCommandList()
         .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
@@ -83,9 +80,9 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
     gpu_data.getCommandList().flush(gfx::CommandList::SubmitType::kGLFlush);
 
     pipelines.std_dev_material->clearResourceBindingCache();
-    pipelines.std_dev_material->setImageLoadStoreAttribute("inExtents", *extent_texture);
+    pipelines.std_dev_material->setImageLoadStoreAttribute("inExtents", extent_texture);
     pipelines.std_dev_material->setSamplerAttribute("inTxArrayPixelCounter",
-                                                    *texture_array);
+                                                    accum_texture_array);
     gpu_data.getCommandList()
         .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
                          framebuffer)
@@ -95,22 +92,20 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
   }
 
   std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
-  extent_texture->getPixels(5,
-                            1,
-                            gfx::PixelFormat::kR32UI,
-                            extents.data(),
-                            sizeof(unsigned int) * extents.size());
+  extent_texture.getPixels(5,
+                           1,
+                           gfx::PixelFormat::kR32UI,
+                           extents.data(),
+                           sizeof(unsigned int) * extents.size());
 
   return std::make_unique<RenderAccumStats>(extents);
 }
 
-void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
-                           const gfx::DeviceContext& device_context,
+void AccumRenderer::render(const gfx::DeviceContext& device_context,
+                           ScaleAccumRenderState& scale_accum_render_state,
+                           const Texture2dArray& accum_texture_array,
                            QueryFramebuffer& framebuffer,
-                           const uint32_t width,
-                           const uint32_t height,
-                           const bool do_clear_framebuffer,
-                           const Texture2dArray* comp_texture_array) {
+                           const bool do_clear_framebuffer) {
   RENDER_LOG_SCOPE();
 
   auto gpu_id = device_context.getGpuId();
@@ -121,29 +116,18 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
 
   Texture2d* extent_texture = nullptr;
 
-  auto const* texture_array = comp_texture_array
-                                  ? comp_texture_array
-                                  : scale_accum_render_state.getTextureArray(gpu_id);
-
   if (scale_accum_render_state.getAccumulatorType() == AccumulatorType::kDensity &&
       (scale_accum_render_state.getDoFindMinDensity() ||
        scale_accum_render_state.getDoFindMaxDensity() ||
        scale_accum_render_state.getDoFindStdDev())) {
-    // there should only be 1 accumulation texture when the accumulation
-    // type is DENSITY
-
-    // Get the extents from the texture pools. This involves building a shader
-    // and running a full-screen pass.
     extent_texture = gpu_data.getAccumExtentsTexture();
 
     auto accum_stats = runExtentsPass(device_context,
                                       *fbo,
                                       gpu_data.getAccumExtentsPipelines(),
-                                      extent_texture,
-                                      texture_array,
-                                      scale_accum_render_state.getDoFindStdDev(),
-                                      width,
-                                      height);
+                                      *extent_texture,
+                                      accum_texture_array,
+                                      scale_accum_render_state.getDoFindStdDev());
 
     scale_accum_render_state.setAccumStats(std::move(accum_stats));
   }
@@ -156,13 +140,9 @@ void AccumRenderer::render(ScaleAccumRenderState& scale_accum_render_state,
   CHECK(accum_material);
 
   accum_material->clearResourceBindingCache();
-
-  accum_material->setImageLoadStoreAttribute("inTxArrayPixelCounter", *texture_array);
-
-  if (scale_accum_render_state.getDoFindMinDensity() ||
-      scale_accum_render_state.getDoFindMaxDensity() ||
-      scale_accum_render_state.getDoFindStdDev()) {
-    CHECK(extent_texture);
+  accum_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
+                                             accum_texture_array);
+  if (extent_texture) {
     accum_material->setSamplerAttribute("densityExtents", *extent_texture);
   }
 

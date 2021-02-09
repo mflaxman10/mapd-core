@@ -26,7 +26,6 @@ namespace GL {
 struct GLMaterial::BindingCache {
   using Texture2dMap = std::map<std::string, const Texture2d*>;
   using Texture2dArrayMap = std::map<std::string, const Texture2dArray*>;
-  using Texture2dArrayPtrMap = std::map<std::string, const Texture2dArray**>;
   using Texture2dArrayVectorMap =
       std::map<std::string, const std::vector<resource_ptr<Texture2dArray>>*>;
   using SSBOStorageToBlockBinding = std::pair<uint32_t, const ShaderStorageBuffer*>;
@@ -36,7 +35,6 @@ struct GLMaterial::BindingCache {
   Texture2dArrayVectorMap sampler_vec_map;
   Texture2dMap load_store_2d_map;
   Texture2dArrayMap load_store_2da_map;
-  Texture2dArrayPtrMap load_store_2dap_map;
   std::map<std::string, SSBOStorageToBlockBinding> ssbo_storage_map;
 
   void clear() {
@@ -45,7 +43,6 @@ struct GLMaterial::BindingCache {
     sampler_vec_map.clear();
     load_store_2d_map.clear();
     load_store_2da_map.clear();
-    load_store_2dap_map.clear();
     ssbo_storage_map.clear();
   }
 };
@@ -116,26 +113,13 @@ void GLMaterial::bindResources() const {
     CHECK_GL_ERROR(gl::glBindImageTextures(image_unit, 1, &id));
   }
 
-  // Image load/store bindings Texture2dArray (references)
+  // Image load/store bindings Texture2dArray
   for (auto const& load_store_binding : binding_cache_->load_store_2da_map) {
     int first_image_unit, array_size;
     std::tie(first_image_unit, array_size) =
         getStorageImageBindingAndArraySize(load_store_binding.first);
     CHECK_EQ(array_size, 1);
     const gl::GLuint id = load_store_binding.second->getResourceHandle();
-    CHECK_GL_ERROR(gl::glBindImageTextures(first_image_unit, 1, &id));
-  }
-
-  // Image load/store bindings Texture2dArray (pointers)
-  for (auto const& load_store_binding : binding_cache_->load_store_2dap_map) {
-    int first_image_unit, array_size;
-    std::tie(first_image_unit, array_size) =
-        getStorageImageBindingAndArraySize(load_store_binding.first);
-    CHECK_EQ(array_size, 1);
-    CHECK(load_store_binding.second);
-    auto const* texture_array = *load_store_binding.second;
-    CHECK(texture_array);
-    const gl::GLuint id = texture_array->getResourceHandle();
     CHECK_GL_ERROR(gl::glBindImageTextures(first_image_unit, 1, &id));
   }
 
@@ -225,16 +209,6 @@ void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
                                             const Texture2dArray& texture_array) {
   auto [itr, inserted] = binding_cache_->load_store_2da_map.try_emplace(
-      std::string(attr_name), &texture_array);
-  if (!inserted) {
-    DEBUG_CHECK(inserted) << "Failed to add ImageLoadStore2dArray binding";
-    itr->second = &texture_array;
-  }
-}
-
-void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
-                                            const Texture2dArray*& texture_array) {
-  auto [itr, inserted] = binding_cache_->load_store_2dap_map.try_emplace(
       std::string(attr_name), &texture_array);
   if (!inserted) {
     DEBUG_CHECK(inserted) << "Failed to add ImageLoadStore2dArray binding";

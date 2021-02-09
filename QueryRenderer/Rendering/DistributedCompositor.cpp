@@ -375,13 +375,11 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
               CHECK(scale_accum_render_state);
               scale_accum_render_state->initGpuResources(ctx, true);
               ctx.getGlobalContext().getAccumRenderer().render(
-                  *scale_accum_render_state,
                   device_context,
+                  *scale_accum_render_state,
+                  *accumulation_texture_array_.get(),
                   framebuffer_,
-                  width,
-                  height,
-                  false,
-                  accumulation_texture_array_.get());
+                  false);
 
               // restore state that the accum render changed
               framebuffer_.setHitTest(do_hit_test);

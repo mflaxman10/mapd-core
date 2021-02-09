@@ -16,23 +16,19 @@ class AccumRenderer : boost::noncopyable {
   AccumRenderer() = delete;
   ~AccumRenderer() = default;
 
-  void render(ScaleAccumRenderState& scale_accum_render_state,
-              const gfx::DeviceContext& device_context,
+  void render(const gfx::DeviceContext& device_context,
+              ScaleAccumRenderState& scale_accum_render_state,
+              const gfx::Texture2dArray& accum_texture_array,
               QueryFramebuffer& framebuffer,
-              const uint32_t width,
-              const uint32_t height,
-              const bool do_clear_framebuffer,
-              const gfx::Texture2dArray* comp_texture_array);
+              const bool do_clear_framebuffer);
 
  private:
   RenderAccumStatsUqPtr runExtentsPass(const gfx::DeviceContext& device_context,
                                        gfx::Framebuffer& framebuffer,
                                        const AccumExtentsPipelines& pipelines,
-                                       gfx::Texture2d* extent_texture,
-                                       const gfx::Texture2dArray* texture_array,
-                                       bool do_calc_std_dev,
-                                       const uint32_t width,
-                                       const uint32_t height);
+                                       gfx::Texture2d& extent_texture,
+                                       const gfx::Texture2dArray& accum_texture_array,
+                                       bool do_calc_std_dev);
 
   GlobalRenderContext& global_ctx_;
 };

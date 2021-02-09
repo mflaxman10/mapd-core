@@ -74,12 +74,10 @@ void ScaleAccumRenderState::bindPercentUniforms(gfx::Material& material,
 
 class ScaleAccumRenderState::PerGpuData : public BasePerGpuData {
  public:
-  gfx::Texture2dArray* accumulator_texture_array;
   gfx::MaterialUqPtr accum_2nd_pass_material;
   gfx::resource_ptr<gfx::Pipeline> pipeline;
 
-  explicit PerGpuData(RootPerGpuData& root_data)
-      : BasePerGpuData(root_data), accumulator_texture_array{nullptr} {}
+  explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
 };
 
 ScaleAccumRenderState::ScaleAccumRenderState(ScaleAccumState& scale_accum_state)
@@ -106,10 +104,9 @@ void ScaleAccumRenderState::bindUniforms(gfx::Material& material,
                                          const AnyDataType* pct_margin_val) {
   RENDER_LOG_SCOPE();
   auto& gpu_data = getGpuData(material.getDeviceContext().getGpuId());
-  // @TODO(se) not sure how else to get around this
-  const gfx::Texture2dArray*& ptr_ref =
-      const_cast<const gfx::Texture2dArray*&>(gpu_data.accumulator_texture_array);
-  material.setImageLoadStoreAttribute("inTxArrayPixelCounter", ptr_ref);
+  auto const* accum_texture_array = gpu_data.getRootPerGpuData().getAccumTextureArray();
+  CHECK(accum_texture_array);
+  material.setImageLoadStoreAttribute("inTxArrayPixelCounter", *accum_texture_array);
 
   // TODO(croot): Do we need to be concerned about the possibility of
   // the pct data being overridden?
@@ -131,35 +128,10 @@ void ScaleAccumRenderState::bindUniforms(gfx::Material& material,
 // Rendering
 //
 
-void ScaleAccumRenderState::preRender(const GpuId gpu_id,
-                                      const uint32_t width,
-                                      const uint32_t height) {
-  auto& gpu_data = getGpuData(gpu_id);
-  CHECK(gpu_data.accumulator_texture_array == nullptr);
-  gpu_data.accumulator_texture_array =
-      gpu_data.getRootPerGpuData().getAccumTextureArray();
-  // @TODO(se) guard necessary? the old acquire didn't have one...
-  DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
-  gpu_data.accumulator_texture_array->clearPixels();
-}
-
-void ScaleAccumRenderState::postRender(const GpuId gpu_id) {
-  auto& gpu_data = getGpuData(gpu_id);
-  CHECK(gpu_data.accumulator_texture_array);
-  gpu_data.accumulator_texture_array = nullptr;
-}
-
-// made non-const
-const gfx::Texture2dArray* ScaleAccumRenderState::getTextureArray(const GpuId gpu_id) {
-  auto* texture_array = getGpuData(gpu_id).accumulator_texture_array;
-  CHECK(texture_array);
-  return texture_array;
-}
-
-// added (some maybe temporary)
 gfx::Material* ScaleAccumRenderState::get2ndPassMaterial(const GpuId gpu_id) {
   return getGpuData(gpu_id).accum_2nd_pass_material.get();
 }
+
 gfx::Pipeline* ScaleAccumRenderState::getPipeline(const GpuId gpu_id) {
   return getGpuData(gpu_id).pipeline.get();
 }
@@ -214,7 +186,6 @@ void ScaleAccumRenderState::clearResources() {
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& gpu_data_itr : per_gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
-    gpu_data.accumulator_texture_array = nullptr;
     gpu_data.accum_2nd_pass_material = nullptr;
   }
 }

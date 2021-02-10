@@ -26,6 +26,7 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
   ~VulkanPrimitiveAssembly() = default;
 
   uint32_t numVertices() const final { return num_vertices_; }
+  uint64_t getVertexBufferOffsetBytes() const final { return vertex_buffer_offset_; }
   uint32_t numIndices() const final { return num_indices_; }
   uint32_t numInstances() const final { return num_instances_; }
 
@@ -53,6 +54,7 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
   std::vector<VkVertexInputBindingDescription> binding_descriptions_;
 
   uint32_t num_vertices_;
+  uint64_t vertex_buffer_offset_;
   uint32_t num_indices_;
   uint32_t num_instances_;
 

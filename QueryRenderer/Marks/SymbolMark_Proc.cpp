@@ -872,7 +872,8 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
           framebuffer)
       .drawVertices(*mark_gpu_data.pipelines[0],
                     *primitive_assembly->getVertexBuffer(),
-                    primitive_assembly->numVertices())
+                    primitive_assembly->numVertices(),
+                    primitive_assembly->getVertexBufferOffsetBytes())
       .endRenderPass()
       .flush();
 

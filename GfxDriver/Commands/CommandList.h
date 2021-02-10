@@ -5,6 +5,7 @@
 #include "GfxDriver/Commands/MemoryArena.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/Types.h"
+#include "GfxDriver/Resources/VertexBufferRef.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
 #include "Logger/Logger.h"
@@ -103,6 +104,7 @@ class CommandList : boost::noncopyable {
   CommandList& drawVertices(Pipeline& pipeline,
                             const VertexBuffer& vertex_buffer,
                             uint32_t vertex_count,
+                            uint64_t offset_bytes = 0u,
                             uint32_t first_vertex = 0u,
                             uint32_t instance_count = 1u,
                             uint32_t start_instance = 0u);

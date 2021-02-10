@@ -74,13 +74,12 @@ class BaseBufferLayout {
   using BindAttributeLambda = std::function<void(gfx::BaseTypeGLSL* attr,
                                                  uint32_t location,
                                                  uint64_t stride,
-                                                 uint64_t offset,
+                                                 uint32_t attr_offset_bytes,
                                                  uint32_t num_instances)>;
 
   virtual void bindToMaterial(BindAttributeLambda bind_attribute,
                               const Material& material,
                               const uint64_t used_bytes,
-                              const uint64_t offset_bytes,
                               const std::string& attr = "",
                               const std::string& shader_attr = "",
                               const uint32_t num_instances_for_attr = 0) const = 0;
@@ -150,7 +149,6 @@ class InterleavedBufferLayout : public BaseBufferLayout {
   void bindToMaterial(BindAttributeLambda bind_attribute,
                       const Material& material,
                       const uint64_t used_bytes,
-                      const uint64_t offset_bytes,
                       const std::string& attr = "",
                       const std::string& shader_attr = "",
                       const uint32_t num_instances_for_attr = 0) const final;
@@ -184,7 +182,6 @@ class SequentialBufferLayout : public BaseBufferLayout {
   void bindToMaterial(BindAttributeLambda bind_attribute,
                       const Material& material,
                       const uint64_t used_bytes,
-                      const uint64_t offset_bytes,
                       const std::string& attr = "",
                       const std::string& shader_attr = "",
                       const uint32_t num_instances_for_attr = 0) const final;

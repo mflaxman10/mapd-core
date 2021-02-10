@@ -274,6 +274,7 @@ class ExecutorMock : public CommandExecutor {
   void drawVertices(Pipeline& pipeline,
                     const VertexBuffer& vertex_buffer,
                     uint32_t vertex_count,
+                    uint64_t offset_bytes,
                     uint32_t first_vertex,
                     uint32_t instance_count,
                     uint32_t start_instance) override {

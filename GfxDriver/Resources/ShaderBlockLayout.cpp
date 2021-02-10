@@ -444,7 +444,6 @@ uint64_t ShaderBlockLayout::_addDataFromSizeInternal(const uint64_t data_size,
 void ShaderBlockLayout::bindToMaterial(BindAttributeLambda bind_attribute,
                                        const Material& material,
                                        const uint64_t used_bytes,
-                                       const uint64_t offset_bytes,
                                        const std::string& attr,
                                        const std::string& shader_attr,
                                        const uint32_t num_instances_per_attr) const {

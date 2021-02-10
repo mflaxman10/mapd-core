@@ -29,6 +29,9 @@ class GLPrimitiveAssembly : public PrimitiveAssembly {
   ~GLPrimitiveAssembly() final;
 
   uint32_t numVertices() const final;
+  // TODO: Implement here or remove getVertexBufferOffsetBytes once VertexBufferView
+  // exists See issues [BE-5814][BE-5815][BE-5816]
+  uint64_t getVertexBufferOffsetBytes() const final { return 0u; }
   uint32_t numIndices() const final;
   uint32_t numInstances() const final;
   bool isDirty() const final;

@@ -992,7 +992,13 @@ void SymbolMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
   // cache the references to the two VBOs that will be used
   // this ensures they persist longer than the command execution
   CHECK(instances_attr_info.vbo_and_layout.first) << "No instances VBO";
-  gpu_data.vertex_buffer_refs_cache = {*vbo, *instances_attr_info.vbo_and_layout.first};
+
+  auto layout_data =
+      instances_attr_info.vbo_and_layout.first->getLayoutManager()
+          .getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.second,
+                                    "Cannot get VertexBuffer offset");
+  gpu_data.vertex_buffer_refs_cache = {
+      {*vbo, 0u}, {*instances_attr_info.vbo_and_layout.first, layout_data.offset_bytes}};
 
   gpu_data.fill_primitive_assemblies.clear();
   gpu_data.fill_primitive_assemblies.resize(gpu_data.fill_materials.size());
@@ -1093,7 +1099,13 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   // cache the references to the two VBOs that will be used
   // this ensures they persist longer than the command execution
   CHECK(instances_attr_info.vbo_and_layout.first) << "No instances VBO";
-  gpu_data.vertex_buffer_refs_cache = {*vbo, *instances_attr_info.vbo_and_layout.first};
+
+  auto layout_data =
+      instances_attr_info.vbo_and_layout.first->getLayoutManager()
+          .getBufferLayoutDataToUse(instances_attr_info.vbo_and_layout.second,
+                                    "Cannot get VertexBuffer offset");
+  gpu_data.vertex_buffer_refs_cache = {
+      {*vbo, 0u}, {*instances_attr_info.vbo_and_layout.first, layout_data.offset_bytes}};
 
   gpu_data.stroke_primitive_assemblies.clear();
   gpu_data.stroke_primitive_assemblies.resize(gpu_data.stroke_materials.size());

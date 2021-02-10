@@ -215,12 +215,12 @@ void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
 
 void VulkanCommandExecutor::bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer,
                                              const VertexBuffer& vertex_buffer,
-                                             const uint32_t binding) {
+                                             const uint32_t binding,
+                                             const uint64_t offset_bytes) {
   auto vk_vertex_buffer = reinterpret_cast<VkBuffer>(vertex_buffer.getResourceHandle());
   CHECK_LT(binding, bound_vertex_buffers_.size());
   if (vk_vertex_buffer != bound_vertex_buffers_[binding]) {
-    static VkDeviceSize offsets[] = {0u};
-    vkCmdBindVertexBuffers(vk_cmd_buffer, binding, 1, &vk_vertex_buffer, offsets);
+    vkCmdBindVertexBuffers(vk_cmd_buffer, binding, 1, &vk_vertex_buffer, &offset_bytes);
     bound_vertex_buffers_[binding] = vk_vertex_buffer;
   }
   CHECK(bound_vertex_buffers_[binding] != VK_NULL_HANDLE);
@@ -254,6 +254,7 @@ void VulkanCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
 void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
                                          const VertexBuffer& vertex_buffer,
                                          uint32_t vertex_count,
+                                         uint64_t offset_bytes,
                                          uint32_t first_vertex,
                                          uint32_t instance_count,
                                          uint32_t start_instance) {
@@ -265,7 +266,7 @@ void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // bind vertex buffer
-  bindVertexBuffer(vk_cmd_buffer, vertex_buffer, 0);
+  bindVertexBuffer(vk_cmd_buffer, vertex_buffer, 0, offset_bytes);
 
   // draw
   vkCmdDraw(vk_cmd_buffer, vertex_count, instance_count, first_vertex, start_instance);
@@ -286,8 +287,11 @@ void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
 
   // bind vertex buffers
   uint32_t vertex_buffer_binding{0U};
-  for (auto const& vertex_buffer : vertex_buffer_refs) {
-    bindVertexBuffer(vk_cmd_buffer, vertex_buffer, vertex_buffer_binding++);
+  for (auto const& vertex_buffer_ref : vertex_buffer_refs) {
+    bindVertexBuffer(vk_cmd_buffer,
+                     vertex_buffer_ref.vertex_buffer,
+                     vertex_buffer_binding++,
+                     vertex_buffer_ref.offset_bytes);
   }
 
   // draw
@@ -307,7 +311,7 @@ void VulkanCommandExecutor::drawIndirect(Pipeline& pipeline,
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // bind vertex buffer
-  bindVertexBuffer(vk_cmd_buffer, vertex_buffer, 0);
+  bindVertexBuffer(vk_cmd_buffer, vertex_buffer, 0, 0u);
 
   // draw
   auto buffer_handle = reinterpret_cast<VkBuffer>(indirect_buffer.getResourceHandle());
@@ -331,7 +335,7 @@ void VulkanCommandExecutor::drawIndirectIndexed(
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // bind vertex and index buffers
-  bindVertexBuffer(vk_cmd_buffer, vertex_buffer, 0);
+  bindVertexBuffer(vk_cmd_buffer, vertex_buffer, 0, 0u);
   bindIndexBuffer(vk_cmd_buffer, index_buffer);
 
   // draw
@@ -359,7 +363,7 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // bind vertex and index buffers
-  bindVertexBuffer(vk_cmd_buffer, vertex_buffer, 0);
+  bindVertexBuffer(vk_cmd_buffer, vertex_buffer, 0, 0u);
   bindIndexBuffer(vk_cmd_buffer, index_buffer);
 
   // draw
@@ -383,8 +387,11 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
 
   // bind vertex and index buffers
   uint32_t vertex_buffer_binding{0U};
-  for (auto const& vertex_buffer : vertex_buffer_refs) {
-    bindVertexBuffer(vk_cmd_buffer, vertex_buffer, vertex_buffer_binding++);
+  for (auto const& vertex_buffer_ref : vertex_buffer_refs) {
+    bindVertexBuffer(vk_cmd_buffer,
+                     vertex_buffer_ref.vertex_buffer,
+                     vertex_buffer_binding++,
+                     vertex_buffer_ref.offset_bytes);
   }
   bindIndexBuffer(vk_cmd_buffer, index_buffer);
 

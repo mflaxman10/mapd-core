@@ -239,11 +239,12 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
   CHECK_GL_ERROR(gl::glBindBuffer(gl::GL_ARRAY_BUFFER, vbo_handle));
 
   // lambda for the layout to call for each attribute
-  auto bind_attribute = [](gfx::BaseTypeGLSL* attr_type,
-                           uint32_t location,
-                           uint64_t stride,
-                           uint64_t offset,
-                           uint32_t num_instances) {
+  auto bind_attribute = [&](gfx::BaseTypeGLSL* attr_type,
+                            uint32_t location,
+                            uint64_t stride,
+                            uint64_t attr_offset_bytes,
+                            uint32_t num_instances) {
+    uint64_t offset = attr_offset_bytes + layout_data.offset_bytes;
     auto base_type = attr_type->baseType();
     switch (base_type) {
       case BufferAttrType::kDouble:
@@ -303,7 +304,6 @@ void GLVertexArray::setVboLayoutAttrs(const Material& material,
     layout_data.layout->bindToMaterial(bind_attribute,
                                        material,
                                        layout_data.used_bytes,
-                                       layout_data.offset_bytes,
                                        attr_pair.first,
                                        attr_pair.second,
                                        num_instances_per_attr);

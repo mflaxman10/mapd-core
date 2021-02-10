@@ -140,6 +140,7 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const IndexBuffer* ibo)
     : PrimitiveAssembly(topology, attr_info, ibo)
     , num_vertices_{0}
+    , vertex_buffer_offset_{0}
     , num_indices_{0}
     , num_instances_{1}
     , is_dirty_{false} {
@@ -162,6 +163,7 @@ VulkanPrimitiveAssembly::VulkanPrimitiveAssembly(
     const IndexBuffer* instanced_ibo)
     : PrimitiveAssembly(topology)
     , num_vertices_{0}
+    , vertex_buffer_offset_{0}
     , num_indices_{0}
     , num_instances_{1}
     , is_dirty_{false} {
@@ -212,6 +214,9 @@ void VulkanPrimitiveAssembly::init(const Material& material,
     auto layout_data = vbo->getLayoutManager().getBufferLayoutDataToUse(
         layout, "Cannot bind vertex buffer to shader. ");
 
+    // get vertex buffer offset
+    vertex_buffer_offset_ = layout_data.offset_bytes;
+
     // prepare to capture stride
     uint32_t the_stride = 0U;
 
@@ -219,14 +224,14 @@ void VulkanPrimitiveAssembly::init(const Material& material,
     auto bind_attribute = [this, &the_stride, binding](gfx::BaseTypeGLSL* attr_type,
                                                        uint32_t location,
                                                        uint64_t stride,
-                                                       uint64_t offset,
+                                                       uint32_t attr_offset_bytes,
                                                        uint32_t num_instances) {
       // append a description for this attribute
       VkVertexInputAttributeDescription attribute_description = {};
       attribute_description.binding = binding;
       attribute_description.location = location;
       attribute_description.format = attr_type_to_vk_format(attr_type);
-      attribute_description.offset = static_cast<uint32_t>(offset);
+      attribute_description.offset = attr_offset_bytes;
       attribute_descriptions_.push_back(attribute_description);
 
       // capture stride and enforce that it is the same for all attributes
@@ -243,7 +248,6 @@ void VulkanPrimitiveAssembly::init(const Material& material,
           bind_attribute,
           material,
           layout_data.used_bytes,
-          layout_data.offset_bytes,
           attr_pair.first,
           attr_pair.second,
           1);  // should this be num_instances_ ? but it's not used in the lambda!

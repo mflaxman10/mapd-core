@@ -27,6 +27,7 @@ void CmdDrawVerticesSingle::executeImpl(CommandExecutor& executor) {
   executor.drawVertices(pipeline,
                         vertex_buffer,
                         vertex_count,
+                        offset_bytes,
                         first_vertex,
                         instance_count,
                         start_instance);

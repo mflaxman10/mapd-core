@@ -148,6 +148,7 @@ void GLCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
 void GLCommandExecutor::drawVertices(Pipeline& pipeline,
                                      const VertexBuffer& vertex_buffer,
                                      uint32_t vertex_count,
+                                     uint64_t offset_bytes,
                                      uint32_t first_vertex,
                                      uint32_t instance_count,
                                      uint32_t start_instance) {
@@ -171,8 +172,9 @@ void GLCommandExecutor::drawVertices(Pipeline& pipeline,
   CHECK_EQ(vertex_buffer_refs.size(), 2U);
   // just call the other method to avoid code duplication
   drawVertices(pipeline,
-               vertex_buffer_refs[0],
+               vertex_buffer_refs[0].vertex_buffer,
                vertex_count,
+               0u,
                first_vertex,
                instance_count,
                start_instance);

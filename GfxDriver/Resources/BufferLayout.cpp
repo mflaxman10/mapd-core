@@ -240,7 +240,6 @@ void InterleavedBufferLayout::bindToMaterial(
     BindAttributeLambda bind_attribute,
     const Material& material,
     const uint64_t used_bytes,
-    const uint64_t offset_bytes,
     const std::string& attr,
     const std::string& shader_attr,
     const uint32_t num_instances_for_attr) const {
@@ -254,7 +253,7 @@ void InterleavedBufferLayout::bindToMaterial(
       itr->type_info,
       material.getVertexAttributeLocation(shader_attr.length() ? shader_attr : itr->name),
       item_byte_size_,
-      offset_bytes + itr->offset,
+      itr->offset,
       num_instances_for_attr);
 }
 
@@ -277,7 +276,6 @@ void SequentialBufferLayout::addAttribute(const std::string& attr_name,
 void SequentialBufferLayout::bindToMaterial(BindAttributeLambda bind_attribute,
                                             const Material& material,
                                             const uint64_t used_bytes,
-                                            const uint64_t offset_bytes,
                                             const std::string& attr,
                                             const std::string& shader_attr,
                                             const uint32_t num_instances_for_attr) const {
@@ -285,7 +283,7 @@ void SequentialBufferLayout::bindToMaterial(BindAttributeLambda bind_attribute,
                     "SequentialBufferLayout::bindToRenderer(): attribute " + attr +
                         " doesn't exist in layout.");
 
-  uint64_t offset = offset_bytes;
+  uint64_t attr_offset_bytes = 0u;
   auto num_verts = used_bytes / item_byte_size_;
 
   for (auto const& element : attr_map_) {
@@ -293,11 +291,14 @@ void SequentialBufferLayout::bindToMaterial(BindAttributeLambda bind_attribute,
     if (element.name == attr) {
       auto attr_location = material.getVertexAttributeLocation(
           shader_attr.length() ? shader_attr : element.name);
-      bind_attribute(
-          attr_type_glsl, attr_location, element.stride, offset, num_instances_for_attr);
+      bind_attribute(attr_type_glsl,
+                     attr_location,
+                     element.stride,
+                     attr_offset_bytes,
+                     num_instances_for_attr);
       break;
     }
-    offset += attr_type_glsl->numBytes() * num_verts;
+    attr_offset_bytes += attr_type_glsl->numBytes() * num_verts;
   }
 }
 

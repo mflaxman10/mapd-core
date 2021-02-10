@@ -66,9 +66,6 @@ using PrimitiveAssemblyUqPtr = std::unique_ptr<PrimitiveAssembly>;
 class Material;
 using MaterialUqPtr = std::unique_ptr<Material>;
 
-// Container for multiple const VertexBuffer references
-using VertexBufferRefs = std::vector<std::reference_wrapper<const VertexBuffer>>;
-
 /*
  * conversions to string
  */

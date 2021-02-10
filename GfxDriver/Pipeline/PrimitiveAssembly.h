@@ -44,6 +44,7 @@ class PrimitiveAssembly {
   virtual ~PrimitiveAssembly();
 
   virtual uint32_t numVertices() const = 0;
+  virtual uint64_t getVertexBufferOffsetBytes() const = 0;
   const VertexBuffer* getVertexBuffer() { return vertex_buffer_; }
 
   virtual uint32_t numIndices() const = 0;

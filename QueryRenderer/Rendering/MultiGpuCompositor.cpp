@@ -25,6 +25,8 @@ constexpr int COMP_FUNC_ID_SELECTOR = 1;
 
 using ::gfx::ImageUsageBits;
 using ::gfx::PixelFormat;
+using ::gfx::SamplerFilterMode;
+using ::gfx::SamplerWrapMode;
 
 namespace QueryRenderer {
 
@@ -303,6 +305,8 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   rgba_texture_arrays_.resize(num_samples_);
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
+  gfx::ImageUsageBits usage_bits =
+      ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit;
   for (uint32_t i = 0; i < num_samples_; ++i) {
     rgba_texture_arrays_[i] = resource_mgr.createTexture2dArray(
         ResourceTrackingString("MultiGpuCompositor RGBA", i),
@@ -311,7 +315,8 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         num_gpus,
         PixelFormat::kRGBA8,
         1,
-        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
+        usage_bits,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kRGBA8));
   }
   if (framebuffer_->doHitTest()) {
     id1A_texture_array_ = resource_mgr.createTexture2dArray(
@@ -321,7 +326,9 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         num_gpus,
         PixelFormat::kR32UI,
         1,
-        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
+        usage_bits,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
+
     id1B_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("MultiGpuCompositor ID1B"),
         render_target_width_,
@@ -329,7 +336,8 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         num_gpus,
         PixelFormat::kR32UI,
         1,
-        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
+        usage_bits,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
 
     id2_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("MultiGpuCompositor ID2"),
@@ -338,7 +346,8 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         num_gpus,
         PixelFormat::kR32I,
         1,
-        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
+        usage_bits,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32I));
   }
 }
 
@@ -354,7 +363,8 @@ void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
         num_accum_textures,
         PixelFormat::kR32UI,
         1,
-        ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit);
+        ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
     accumulation_copy_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("MultiGpuCompositor Accum Cp"),
         render_target_width_,
@@ -362,7 +372,8 @@ void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
         num_accum_textures,
         PixelFormat::kR32UI,
         1,
-        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
+        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
   }
 }
 

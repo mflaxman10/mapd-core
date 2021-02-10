@@ -142,14 +142,14 @@ void VulkanTexture2d::initResource(const void* pixel_data) {
     VkSamplerCreateInfo sampler_info = {};
     sampler_info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
     sampler_info.magFilter =
-        sampler_filter_mode_to_vk_filter(getSamplerState().magFilterMode);
+        sampler_filter_mode_to_vk_filter(getSamplerState().mag_filter_mode);
     sampler_info.minFilter =
-        sampler_filter_mode_to_vk_filter(getSamplerState().magFilterMode);
+        sampler_filter_mode_to_vk_filter(getSamplerState().min_filter_mode);
 
     sampler_info.addressModeU =
-        sampler_wrap_mode_to_vk_sampler_address_mode(getSamplerState().wrapModeS);
+        sampler_wrap_mode_to_vk_sampler_address_mode(getSamplerState().wrap_mode_s);
     sampler_info.addressModeV =
-        sampler_wrap_mode_to_vk_sampler_address_mode(getSamplerState().wrapModeT);
+        sampler_wrap_mode_to_vk_sampler_address_mode(getSamplerState().wrap_mode_t);
     sampler_info.addressModeW = VK_SAMPLER_ADDRESS_MODE_REPEAT;
 
     sampler_info.anisotropyEnable = VK_FALSE;  // @TODO enable aniso?

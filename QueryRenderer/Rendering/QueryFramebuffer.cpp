@@ -20,6 +20,7 @@ using ::gfx::ImageUsageBits;
 using ::gfx::PixelFormat;
 using ::gfx::ResourceManager;
 using ::gfx::SamplerFilterMode;
+using ::gfx::SamplerWrapMode;
 using ::gfx::Texture2d;
 using ::gfx::GL::OpenGLContext;
 
@@ -779,55 +780,42 @@ gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
     uint32_t height,
     uint32_t num_samples,
     ImageUsageBits extra_usage_bits) {
+  PixelFormat pixel_format;
+  ImageUsageBits attachment_usage_bit;
   switch (texture_type) {
     case FboAttachment::Color:
-      return resource_mgr.createTexture2d(
-          resource_tracking_string,
-          width,
-          height,
-          PixelFormat::kRGBA8,
-          num_samples,
-          ImageUsageBits::kColorAttachmentBit | extra_usage_bits);
+      pixel_format = PixelFormat::kRGBA8;
+      attachment_usage_bit = ImageUsageBits::kColorAttachmentBit;
+      break;
     case FboAttachment::ID1A:
     case FboAttachment::ID1B:
-      return resource_mgr.createTexture2d(
-          resource_tracking_string,
-          width,
-          height,
-          PixelFormat::kR32UI,
-          num_samples,
-          ImageUsageBits::kColorAttachmentBit | extra_usage_bits);
+      pixel_format = PixelFormat::kR32UI;
+      attachment_usage_bit = ImageUsageBits::kColorAttachmentBit;
+      break;
     case FboAttachment::ID2:
       // The ID2_BUFFER is used to store the table-id of the id stored in ID_BUFFER.
       // We need the table id hit-testing in multi-layer rendering.
-      return resource_mgr.createTexture2d(
-          resource_tracking_string,
-          width,
-          height,
-          PixelFormat::kR32I,
-          num_samples,
-          ImageUsageBits::kColorAttachmentBit | extra_usage_bits);
+      pixel_format = PixelFormat::kR32I;
+      attachment_usage_bit = ImageUsageBits::kColorAttachmentBit;
+      break;
     case FboAttachment::Depth:
-      return resource_mgr.createTexture2d(
-          resource_tracking_string,
-          width,
-          height,
-          PixelFormat::kDepth,
-          num_samples,
-          ImageUsageBits::kDepthStencilAttachmentBit | extra_usage_bits);
+      pixel_format = PixelFormat::kDepth;
+      attachment_usage_bit = ImageUsageBits::kDepthStencilAttachmentBit;
+      break;
     case FboAttachment::Depth_And_Stencil:
-      return resource_mgr.createTexture2d(
-          resource_tracking_string,
-          width,
-          height,
-          PixelFormat::kDepthStencil,
-          num_samples,
-          ImageUsageBits::kDepthStencilAttachmentBit | extra_usage_bits);
-    default:
-      CHECK(false);
+      pixel_format = PixelFormat::kDepthStencil;
+      attachment_usage_bit = ImageUsageBits::kDepthStencilAttachmentBit;
+      break;
   }
 
-  return nullptr;
+  return resource_mgr.createTexture2d(
+      resource_tracking_string,
+      width,
+      height,
+      pixel_format,
+      num_samples,
+      attachment_usage_bit | extra_usage_bits,
+      gfx::get_default_sampler_state_for_format(pixel_format));
 }
 
 }  // namespace QueryRenderer

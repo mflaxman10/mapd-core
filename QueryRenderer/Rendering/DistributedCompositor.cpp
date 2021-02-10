@@ -82,7 +82,8 @@ void DistributedCompositor::initResources() {
       num_samples_,
       PixelFormat::kRGBA8,
       1,
-      usage_bits);
+      usage_bits,
+      gfx::get_default_sampler_state_for_format(PixelFormat::kRGBA8));
   id1a_texture_ = QueryFramebuffer::createFboTexture2d(
       ResourceTrackingString("DistributedCompositor ID1A"),
       resource_mgr,
@@ -242,7 +243,8 @@ void DistributedCompositor::combineAccumulationLayers(
         max_depth,
         PixelFormat::kR32UI,
         1,
-        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit);
+        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
     accumulation_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("DistributedCompositor Accum"),
         width,
@@ -250,7 +252,8 @@ void DistributedCompositor::combineAccumulationLayers(
         max_depth,
         PixelFormat::kR32UI,
         1,
-        ImageUsageBits::kStorageBit);
+        ImageUsageBits::kStorageBit,
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
     initAccumMaterialBindingCache();
   } else {
     if (static_cast<uint32_t>(width) > accumulation_copy_texture_array_->getWidth() ||

@@ -43,7 +43,7 @@ class ResourceManager {
       PixelFormat pixel_format,
       uint32_t num_samples,
       ImageUsageBits usage_bits,
-      TextureSamplerState sampler_state = TextureSamplerState(),
+      TextureSamplerState sampler_state,
       const void* pixel_data = nullptr) = 0;
 
   virtual resource_ptr<Texture2dArray> createTexture2dArray(
@@ -54,7 +54,7 @@ class ResourceManager {
       PixelFormat pixel_format,
       uint32_t num_samples,
       ImageUsageBits usage_bits,
-      TextureSamplerState sampler_state = TextureSamplerState()) = 0;
+      TextureSamplerState sampler_state) = 0;
 
   virtual void destroyTexture2d(resource_ptr<Texture2d> tex);
   virtual void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array);

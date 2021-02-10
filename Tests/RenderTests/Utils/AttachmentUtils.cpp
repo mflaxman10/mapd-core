@@ -14,8 +14,14 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
     usage_bits |= gfx::ImageUsageBits::kSampledBit;
     usage_bits |= gfx::ImageUsageBits::kTransferSrcBit;
     usage_bits |= gfx::ImageUsageBits::kTransferDestBit;
-    textures.emplace_back(
-        resource_mgr.createTexture2d("Test", width, height, pixel_format, 1, usage_bits));
+    textures.emplace_back(resource_mgr.createTexture2d(
+        "Test",
+        width,
+        height,
+        pixel_format,
+        1,
+        usage_bits,
+        gfx::get_default_sampler_state_for_format(pixel_format)));
     CHECK(textures.back());
     attachment_mgr.setAttachment(attachment, textures.back().get());
   }

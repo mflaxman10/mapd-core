@@ -537,7 +537,13 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         resource_ptr<Texture2d> texture;
         std::string tracking_string("CanCreateTextureTest_" + to_string(pixel_format));
         EXPECT_NO_THROW(texture = resource_mgr.createTexture2d(
-                            tracking_string, width, height, pixel_format, 1, usage_bits));
+                            tracking_string,
+                            width,
+                            height,
+                            pixel_format,
+                            1,
+                            usage_bits,
+                            get_default_sampler_state_for_format(pixel_format)));
         ASSERT_NE(nullptr, texture);
         EXPECT_EQ(texture->getTrackingData().origin, tracking_string);
         EXPECT_EQ(texture->getPixelFormat(), pixel_format);
@@ -563,13 +569,15 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         resource_ptr<Texture2dArray> texture_array;
         std::string tracking_string("CanCreateTextureArrayTest_" +
                                     to_string(pixel_format));
-        EXPECT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(tracking_string,
-                                                                          width,
-                                                                          height,
-                                                                          array_depth,
-                                                                          pixel_format,
-                                                                          1,
-                                                                          usage_bits));
+        EXPECT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(
+                            tracking_string,
+                            width,
+                            height,
+                            array_depth,
+                            pixel_format,
+                            1,
+                            usage_bits,
+                            get_default_sampler_state_for_format(pixel_format)));
         ASSERT_NE(nullptr, texture_array);
         EXPECT_EQ(texture_array->getTrackingData().origin, tracking_string);
         EXPECT_EQ(texture_array->getPixelFormat(), pixel_format);
@@ -789,7 +797,7 @@ TYPED_TEST(TypedDeviceContextTest, Texture2dArraySetGetAndClear) {
                         kPixelFormat,
                         1,
                         kUsageBits,
-                        TextureSamplerState()));
+                        get_default_sampler_state_for_format(kPixelFormat)));
 
     ScopeGuard assert_cleanup = [&]() {
       if (texture_array) {
@@ -860,15 +868,16 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
     };
 
     // Attachment texture
-    ASSERT_NO_THROW(
-        texture = resource_mgr.createTexture2d("Test Framebuffer Attachment",
-                                               size_1,
-                                               size_1,
-                                               PixelFormat::kRGBA8,
-                                               1,
-                                               ImageUsageBits::kColorAttachmentBit |
-                                                   ImageUsageBits::kTransferSrcBit |
-                                                   ImageUsageBits::kTransferDestBit));
+    ASSERT_NO_THROW(texture = resource_mgr.createTexture2d(
+                        "Test Framebuffer Attachment",
+                        size_1,
+                        size_1,
+                        PixelFormat::kRGBA8,
+                        1,
+                        ImageUsageBits::kColorAttachmentBit |
+                            ImageUsageBits::kTransferSrcBit |
+                            ImageUsageBits::kTransferDestBit,
+                        get_default_sampler_state_for_format(PixelFormat::kRGBA8)));
     attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
     // RenderPass
@@ -1048,21 +1057,25 @@ TEST_F(VulkanMaterialTest, CanUpdateDescriptors) {
       }
     };
 
-    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture2d("Test CanUpdateDescriptors",
-                                                              kTextureWidth,
-                                                              kTextureHeight,
-                                                              kPixelFormat,
-                                                              1,
-                                                              kUsageBits));
+    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture2d(
+                        "Test CanUpdateDescriptors",
+                        kTextureWidth,
+                        kTextureHeight,
+                        kPixelFormat,
+                        1,
+                        kUsageBits,
+                        get_default_sampler_state_for_format(kPixelFormat)));
 
     auto create_texture_array = [&]() -> resource_ptr<Texture2dArray> {
-      return vk_resource_mgr.createTexture2dArray("Test CanUpdateDescriptors",
-                                                  kTextureWidth,
-                                                  kTextureHeight,
-                                                  kTextureArrayDepth,
-                                                  kPixelFormat,
-                                                  1,
-                                                  kUsageBits);
+      return vk_resource_mgr.createTexture2dArray(
+          "Test CanUpdateDescriptors",
+          kTextureWidth,
+          kTextureHeight,
+          kTextureArrayDepth,
+          kPixelFormat,
+          1,
+          kUsageBits,
+          get_default_sampler_state_for_format(kPixelFormat));
     };
 
     ASSERT_NO_THROW(texture_array = create_texture_array());
@@ -1290,7 +1303,7 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
                         1,
                         ImageUsageBits::kSampledBit | ImageUsageBits::kTransferSrcBit |
                             ImageUsageBits::kTransferDestBit,
-                        TextureSamplerState()));
+                        get_default_sampler_state_for_format(PixelFormat::kRGBA8)));
     auto& vk_texture_array = static_cast<gfx::VulkanTexture2dArray&>(*texture_array);
 
     // set pixels (undefined to shader-read)
@@ -1411,36 +1424,25 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
     };
 
     // Create textures to use as attachments
-    rgba_tex = resource_mgr.createTexture2d("Test",
-                                            tex_size,
-                                            tex_size,
-                                            PixelFormat::kRGBA8,
-                                            samples,
-                                            ImageUsageBits::kColorAttachmentBit);
-    id1a_tex = resource_mgr.createTexture2d("Test",
-                                            tex_size,
-                                            tex_size,
-                                            PixelFormat::kR32UI,
-                                            samples,
-                                            ImageUsageBits::kColorAttachmentBit);
-    id1b_tex = resource_mgr.createTexture2d("Test",
-                                            tex_size,
-                                            tex_size,
-                                            PixelFormat::kR32UI,
-                                            samples,
-                                            ImageUsageBits::kColorAttachmentBit);
-    id2_tex = resource_mgr.createTexture2d("Test",
-                                           tex_size,
-                                           tex_size,
-                                           PixelFormat::kR32I,
-                                           samples,
-                                           ImageUsageBits::kColorAttachmentBit);
-    depth_tex = resource_mgr.createTexture2d("Test",
-                                             tex_size,
-                                             tex_size,
-                                             PixelFormat::kDepth,
-                                             samples,
-                                             ImageUsageBits::kDepthStencilAttachmentBit);
+    auto create_texture =
+        [&](const PixelFormat pixel_format,
+            const ImageUsageBits usage_bits) -> resource_ptr<Texture2d> {
+      return resource_mgr.createTexture2d(
+          "CanCreateVulkanRenderPassWithSubpasses Test",
+          tex_size,
+          tex_size,
+          pixel_format,
+          samples,
+          usage_bits,
+          get_default_sampler_state_for_format(pixel_format));
+    };
+
+    rgba_tex = create_texture(PixelFormat::kRGBA8, ImageUsageBits::kColorAttachmentBit);
+    id1a_tex = create_texture(PixelFormat::kR32UI, ImageUsageBits::kColorAttachmentBit);
+    id1b_tex = create_texture(PixelFormat::kR32UI, ImageUsageBits::kColorAttachmentBit);
+    id2_tex = create_texture(PixelFormat::kR32I, ImageUsageBits::kColorAttachmentBit);
+    depth_tex =
+        create_texture(PixelFormat::kDepth, ImageUsageBits::kDepthStencilAttachmentBit);
 
     ASSERT_NE(rgba_tex, nullptr);
     ASSERT_NE(id1a_tex, nullptr);

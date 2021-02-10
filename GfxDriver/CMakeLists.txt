@@ -32,7 +32,6 @@ list(APPEND GFXDRIVER_SOURCES
   Resources/ShaderBlockLayout.cpp
   Resources/Texture2d.cpp
   Resources/Texture2dArray.cpp
-  Resources/TextureSamplerState.cpp
   Resources/Types.cpp
   Resources/VertexBuffer.cpp)
 

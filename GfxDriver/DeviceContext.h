@@ -69,8 +69,6 @@ class DeviceContext : boost::noncopyable {
 
   // Clear attachments
   virtual void clearAttachmentsToZero() const = 0;
-  virtual void clearDepthAttachmentToZero() const = 0;
-  virtual void clearStencilAttachmentToZero() const = 0;
 
   // Command support
   // TODO: move to a command context?

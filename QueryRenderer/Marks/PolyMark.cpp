@@ -775,11 +775,12 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     sm->updateDescriptorSets();
   }
 
-  // TODO(scb): clear attachment in beginRenderPass
-  device_ctx.clearDepthAttachmentToZero();
-
   auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& cmd_list = root_gpu_data.getCommandList();
+
+  // TODO(scb): clear depth in first beginRenderPass instead?
+  cmd_list.clearPixels(*framebuffer.getAttachmentManager().getAttachmentTexture(
+      gfx::Framebuffer::Attachment::kDepthStencil));
 
 #if PROFILE_DRAW_LOOP == 1
   device_ctx.getCommandExecutor().waitForCompletion(true);

@@ -52,8 +52,6 @@ class VulkanDeviceContext : public DeviceContext {
   }
 
   void clearAttachmentsToZero() const final {}
-  void clearDepthAttachmentToZero() const final {}
-  void clearStencilAttachmentToZero() const final {}
 
   ResourceManager& getResourceManager() const final { return *resource_manager_; }
 

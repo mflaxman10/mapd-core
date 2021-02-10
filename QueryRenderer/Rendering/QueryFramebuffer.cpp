@@ -143,7 +143,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                            width,
                            height,
                            num_samples_,
-                           ImageUsageBits::kNone);
+                           ImageUsageBits::kTransferDestBit);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepthStencil,
                                   depth_texture_.get());
   } else if (default_do_depth_test_) {
@@ -153,7 +153,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                         width,
                                         height,
                                         num_samples_,
-                                        ImageUsageBits::kNone);
+                                        ImageUsageBits::kTransferDestBit);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
   }
 

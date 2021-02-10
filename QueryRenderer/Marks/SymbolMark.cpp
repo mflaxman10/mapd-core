@@ -1312,12 +1312,15 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
   static constexpr std::string_view kCurrShapeTypeName{"currShapeType"};
 
   // NOTE: shader should have been updated before calling this
-  device_ctx.clearDepthAttachmentToZero();
 
   auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& cmd_list = root_gpu_data.getCommandList();
   auto& render_pass =
       root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments);
+
+  // TODO(scb): clear depth in first beginRenderPass instead?
+  cmd_list.clearPixels(*framebuffer.getAttachmentManager().getAttachmentTexture(
+      gfx::Framebuffer::Attachment::kDepthStencil));
 
   auto const& instanced_ibo =
       static_cast<gfx::IndexBuffer&>(*mark_gpu_data.instanced_geom_ibo.get());

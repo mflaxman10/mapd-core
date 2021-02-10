@@ -71,15 +71,6 @@ DeviceCapabilityBits OpenGLContext::getCapabilityBits() const {
   return capability_bits_;
 }
 
-void OpenGLContext::clearDepthAttachmentToZero() const {
-  CHECK_GL_ERROR(glClear(GL_DEPTH_BUFFER_BIT));
-}
-
-void OpenGLContext::clearStencilAttachmentToZero() const {
-  static constexpr int32_t zero = 0;
-  CHECK_GL_ERROR(glClearBufferiv(GL_STENCIL, 0, &zero));
-}
-
 void OpenGLContext::clearAttachmentsToZero() const {
   CHECK_GL_ERROR(
       glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT));

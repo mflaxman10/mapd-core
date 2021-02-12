@@ -56,8 +56,6 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
   {
     // flushing to make sure all commands from the previous passes are complete
     // to ensure that the accumulation buffers are updated properly
-    gpu_data.getCommandList().flush(gfx::CommandList::SubmitType::kGLFlush);
-
     static constexpr std::array<uint32_t, 6> init_extents(
         {std::numeric_limits<uint32_t>::max(),
          std::numeric_limits<uint32_t>::min(),
@@ -84,13 +82,13 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
   if (do_calc_std_dev) {
     // flushing to make sure all commands from the above extents pass complete
     // as we're using the extents texture here.
-    gpu_data.getCommandList().flush(gfx::CommandList::SubmitType::kGLFlush);
-
     pipelines.std_dev_material->clearResourceBindingCache();
     pipelines.std_dev_material->setImageLoadStoreAttribute("inExtents", extent_texture);
     pipelines.std_dev_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                            accum_texture_array);
     gpu_data.getCommandList()
+        .imageMemoryBarrier(extent_texture,
+                            gfx::ImageMemoryBarrierType::kStorageImageWriteRead)
         .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
                          framebuffer)
         .drawFullscreen(*pipelines.std_dev_pipeline)
@@ -110,7 +108,7 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
 
 void AccumRenderer::render(const gfx::DeviceContext& device_context,
                            ScaleAccumRenderState& scale_accum_render_state,
-                           const Texture2dArray& accum_texture_array,
+                           Texture2dArray& accum_texture_array,
                            QueryFramebuffer& framebuffer,
                            const bool do_clear_framebuffer) {
   RENDER_LOG_SCOPE();
@@ -120,6 +118,10 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
   CHECK(fbo != nullptr);
 
   auto& gpu_data = global_ctx_.getGpuData(gpu_id);
+
+  auto& cmd_list = device_context.getCommandList();
+  cmd_list.imageMemoryBarrier(accum_texture_array,
+                              gfx::ImageMemoryBarrierType::kStorageImageWriteRead);
 
   Texture2d* extent_texture = nullptr;
 
@@ -141,17 +143,12 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
 
   // make sure the command buffer is flushed to ensure all previous commands are
   // buffered first
-  gpu_data.getCommandList().flush(gfx::CommandList::SubmitType::kGLFlush);
-
   auto* accum_material = scale_accum_render_state.get2ndPassMaterial(gpu_id);
   CHECK(accum_material);
 
   accum_material->clearResourceBindingCache();
   accum_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                              accum_texture_array);
-  if (extent_texture) {
-    accum_material->setImageLoadStoreAttribute("densityExtents", *extent_texture);
-  }
 
   bool use_domain, use_range;
   switch (scale_accum_render_state.getAccumulatorType()) {
@@ -192,6 +189,12 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
   scale_accum_render_state.getParentScale().bindAccumulatorColors(*accum_material,
                                                                   "inColors");
 
+  if (extent_texture) {
+    accum_material->setImageLoadStoreAttribute("densityExtents", *extent_texture);
+    cmd_list.imageMemoryBarrier(*extent_texture,
+                                gfx::ImageMemoryBarrierType::kStorageImageWriteRead);
+  }
+
   auto& render_pass =
       do_clear_framebuffer
           ? gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnlyClear)
@@ -200,8 +203,9 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
 #if PROFILE_ACCUMULATION
 #define AVERAGE_OVER 10
   int64_t total_time{0};
+  // Ensure all previous commands are complete
+  device_context.getCommandExecutor().waitForCompletion(true);
   for (int i = 0; i < AVERAGE_OVER; i++) {
-    device_context.getCommandExecutor().waitForCompletion(true);
     auto const clock_begin = timer_start();
 #endif
 
@@ -212,6 +216,8 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
         .flush();
 
 #if PROFILE_ACCUMULATION
+    // Wait for draw commands to complete
+    device_context.getCommandExecutor().waitForCompletion(true);
     auto const this_time =
         timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
             clock_begin);

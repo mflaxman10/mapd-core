@@ -66,9 +66,6 @@ void VulkanCommandExecutor::beginCommandSequence() {
 }
 
 void VulkanCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {
-  if (submit_type == CommandList::SubmitType::kGLFlush) {
-    return;
-  }
   CHECK(active_buffer_);
   command_pool_->submitBuffer(active_buffer_);
   if (submit_type == CommandList::SubmitType::kWaitComplete) {

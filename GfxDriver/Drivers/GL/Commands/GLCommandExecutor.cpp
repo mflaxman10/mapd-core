@@ -59,11 +59,7 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
   }
 }
 
-void GLCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {
-  if (submit_type == CommandList::SubmitType::kGLFlush) {
-    gl_context_.flush();
-  }
-}
+void GLCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {}
 
 void GLCommandExecutor::waitForCompletion(bool is_profiling_run) {
   if (is_profiling_run) {

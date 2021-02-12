@@ -59,7 +59,7 @@ struct Command : public BaseCommand {
  * */
 class CommandList : boost::noncopyable {
  public:
-  enum class SubmitType { kImmediateReturn, kWaitComplete, kGLFlush };
+  enum class SubmitType { kImmediateReturn, kWaitComplete };
 
   // target limit for max command list size. This is not a hard limit
   static constexpr int32_t kMaxCommandsPerSubmit = 500;
@@ -81,7 +81,6 @@ class CommandList : boost::noncopyable {
   // SubmitType::kImmediateReturn will not wait for command completion
   // SubmitType::kWaitComplete will wait on completion of submission and
   // any other pending command buffers
-  // SubmitType::kGLFlush will force a flush on GL, no-op on Vulkan
   void flush(SubmitType type = SubmitType::kWaitComplete);
 
   // Clear all commands in the list. Does NOT destruct the commands

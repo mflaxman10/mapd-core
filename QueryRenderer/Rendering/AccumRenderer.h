@@ -18,7 +18,7 @@ class AccumRenderer : boost::noncopyable {
 
   void render(const gfx::DeviceContext& device_context,
               ScaleAccumRenderState& scale_accum_render_state,
-              const gfx::Texture2dArray& accum_texture_array,
+              gfx::Texture2dArray& accum_texture_array,
               QueryFramebuffer& framebuffer,
               const bool do_clear_framebuffer);
 

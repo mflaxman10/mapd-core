@@ -780,8 +780,8 @@ gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
     uint32_t height,
     uint32_t num_samples,
     ImageUsageBits extra_usage_bits) {
-  PixelFormat pixel_format;
-  ImageUsageBits attachment_usage_bit;
+  PixelFormat pixel_format = PixelFormat::kCOUNT;
+  ImageUsageBits attachment_usage_bit = ImageUsageBits::kNone;
   switch (texture_type) {
     case FboAttachment::Color:
       pixel_format = PixelFormat::kRGBA8;
@@ -807,6 +807,9 @@ gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
       attachment_usage_bit = ImageUsageBits::kDepthStencilAttachmentBit;
       break;
   }
+
+  CHECK(pixel_format != PixelFormat::kCOUNT);
+  CHECK(attachment_usage_bit != gfx::ImageUsageBits::kNone);
 
   return resource_mgr.createTexture2d(
       resource_tracking_string,

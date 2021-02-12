@@ -431,8 +431,8 @@ void MultiGpuCompositor::initMaterialResourceBindingCaches() {
   // Accumulator material
   accumulator_material_->clearResourceBindingCache();
   if (accumulation_texture_array_) {
-    accumulator_material_->setSamplerAttribute("accumulatorSampler",
-                                               *accumulation_copy_texture_array_);
+    accumulator_material_->setImageLoadStoreAttribute("accumulationCopyTxArray",
+                                                      *accumulation_copy_texture_array_);
     accumulator_material_->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                       *accumulation_texture_array_);
   }

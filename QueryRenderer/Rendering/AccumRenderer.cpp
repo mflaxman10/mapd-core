@@ -62,8 +62,8 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
     extent_texture.setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
 
     pipelines.extents_material->clearResourceBindingCache();
-    pipelines.extents_material->setSamplerAttribute("inTxArrayPixelCounter",
-                                                    accum_texture_array);
+    pipelines.extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
+                                                           accum_texture_array);
     pipelines.extents_material->setImageLoadStoreAttribute("inExtents", extent_texture);
 
     gpu_data.getCommandList()
@@ -81,8 +81,8 @@ RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
 
     pipelines.std_dev_material->clearResourceBindingCache();
     pipelines.std_dev_material->setImageLoadStoreAttribute("inExtents", extent_texture);
-    pipelines.std_dev_material->setSamplerAttribute("inTxArrayPixelCounter",
-                                                    accum_texture_array);
+    pipelines.std_dev_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
+                                                           accum_texture_array);
     gpu_data.getCommandList()
         .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
                          framebuffer)
@@ -143,7 +143,7 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
   accum_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                              accum_texture_array);
   if (extent_texture) {
-    accum_material->setSamplerAttribute("densityExtents", *extent_texture);
+    accum_material->setImageLoadStoreAttribute("densityExtents", *extent_texture);
   }
 
   bool use_domain, use_range;

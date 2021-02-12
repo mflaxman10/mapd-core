@@ -1,13 +1,10 @@
 layout(location = 0) out vec4 color;
 
-layout(r32ui) uniform coherent uimage2D inExtents;
-
-// NOTE: this should only be called in the density accumulation
-// case, and thus there should only be 1 counter texture
-uniform usampler2DArray inTxArrayPixelCounter;
+layout(r32ui) uniform coherent restrict uimage2D inExtents;
+layout(r32ui) uniform coherent restrict readonly uimage2DArray inTxArrayPixelCounter;
 
 void main() {
-  uint cnt = texelFetch(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, 0), 0).r;
+  uint cnt = imageLoad(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, 0)).r;
   if (cnt > 0) {
     // NOTE: float conversions can be much faster than doubles, so there's a tradeoff
     // between speed and accuracy here

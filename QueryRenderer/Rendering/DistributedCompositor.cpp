@@ -205,8 +205,8 @@ void DistributedCompositor::initBaseCompositorMaterialBindingCache() {
 
 void DistributedCompositor::initAccumMaterialBindingCache() {
   accumulator_material_->clearResourceBindingCache();
-  accumulator_material_->setSamplerAttribute("accumulatorSampler",
-                                             *accumulation_copy_texture_array_);
+  accumulator_material_->setImageLoadStoreAttribute("accumulationCopyTxArray",
+                                                    *accumulation_copy_texture_array_);
   accumulator_material_->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                     *accumulation_texture_array_);
 }

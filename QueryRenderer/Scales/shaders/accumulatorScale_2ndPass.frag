@@ -2,9 +2,10 @@
 
 #include <Marks/typeDefines.glsl>
 
-layout(location = 0) out vec4 color;
-
 #define numAccumColors_<name> <numAccumColors>
+#define numAccumTextures_<name> <numAccumTextures>
+
+layout(location = 0) out vec4 color;
 
 layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
   vec4 inColors[numAccumColors_<name>];
@@ -14,11 +15,8 @@ layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
   float maxStdDev;
 };
 
-// this one can't be in a UBO (yet)
-uniform usampler2D densityExtents;
-
-#define numAccumTextures_<name> <numAccumTextures>
-layout(r32ui) uniform readonly uimage2DArray inTxArrayPixelCounter;
+layout(r32ui) uniform coherent restrict readonly uimage2D densityExtents;
+layout(r32ui) uniform coherent restrict readonly uimage2DArray inTxArrayPixelCounter;
 
 //
 // Accumulated count handling
@@ -42,9 +40,9 @@ void getEmptyMeanStdDev(out float mean, out float stddev) {
 }
 
 void getTextureMeanStdDev(out float mean, out float stddev) {
-  float numPixels = float(texelFetch(densityExtents, ivec2(3, 0), 0).r);
-  mean = float(texelFetch(densityExtents, ivec2(2, 0), 0).r) / numPixels;
-  float variance = float(texelFetch(densityExtents, ivec2(4, 0), 0).r) / numPixels;
+  float numPixels = float(imageLoad(densityExtents, ivec2(3, 0)).r);
+  mean = float(imageLoad(densityExtents, ivec2(2, 0)).r) / numPixels;
+  float variance = float(imageLoad(densityExtents, ivec2(4, 0)).r) / numPixels;
   stddev = sqrt(variance);
 }
 
@@ -60,11 +58,11 @@ uint getUniformMinDensity(in float mean, in float stddev) {
 }
 
 uint getTextureMinDensity(in float mean, in float stddev) {
-  return texelFetch(densityExtents, ivec2(0, 0), 0).r;
+  return imageLoad(densityExtents, ivec2(0, 0)).r;
 }
 
 uint getStdDevMinDensity(in float mean, in float stddev) {
-  uint min = texelFetch(densityExtents, ivec2(0, 0), 0).r;
+  uint min = imageLoad(densityExtents, ivec2(0, 0)).r;
   return uint(max(floor(mean - minStdDev*stddev), float(min)));
 }
 
@@ -73,11 +71,11 @@ uint getUniformMaxDensity(in float mean, in float stddev) {
 }
 
 uint getTextureMaxDensity(in float mean, in float stddev) {
-  return texelFetch(densityExtents, ivec2(1, 0), 0).r;
+  return imageLoad(densityExtents, ivec2(1, 0)).r;
 }
 
 uint getStdDevMaxDensity(in float mean, in float stddev) {
-  uint max = texelFetch(densityExtents, ivec2(1, 0), 0).r;
+  uint max = imageLoad(densityExtents, ivec2(1, 0)).r;
   return uint(min(ceil(mean + maxStdDev*stddev), float(max)));
 }
 

@@ -24,9 +24,12 @@ struct Viewport {
   int height;
 };
 
+layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+  Viewport viewport;
+};
+
 layout(std140) uniform POLY_STENCIL_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
-  Viewport viewport;
 };
 
 inTx projectx(in inTx x) {

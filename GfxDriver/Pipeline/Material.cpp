@@ -78,8 +78,9 @@ void Material::validateShaderCaches() const {
 void Material::createLocalUniformBuffers() {
   auto& rsrc_mgr = device_ctx_.getResourceManager();
 
-  std::unordered_set<std::string> unique_names;
-  std::unordered_set<int> unique_bindings;
+  std::unordered_map<int, std::string> ubo_bindings_and_names;
+
+  auto const& ubo_alignment = getDeviceContext().getLimits().uniform_buffer_alignment;
 
   // for each cache
   for (auto const& cache : shader_caches_) {
@@ -91,32 +92,35 @@ void Material::createLocalUniformBuffers() {
       auto binding = reflection.getUniformBufferBinding(uniform_buffer_name);
       auto block_size = reflection.getUniformBufferBlockSize(uniform_buffer_name);
       CHECK(binding >= 0 && block_size > 0)
-          << "Failed to get binding and/or size for UBO '" << uniform_buffer_name << "'";
+          << "Failed to create local UBOs for '" << resource_tracking_string_ << "': "
+          << "Invalid binding/size for UBO '" << uniform_buffer_name << "'";
 
-      // ensure unique names and bindings across all reflections
-      CHECK(unique_names.find(std::string(uniform_buffer_name)) == unique_names.end())
-          << "Found duplicate UBO name '" << uniform_buffer_name << "'";
-      CHECK(unique_bindings.find(binding) == unique_bindings.end())
-          << "Found duplicate UBO binding " << binding << " for UBO '"
-          << uniform_buffer_name << "'";
-      unique_names.insert(std::string(uniform_buffer_name));
-      unique_bindings.insert(binding);
+      // if we already have this binding and name, we don't need to create another one
+      auto const [itr, create] =
+          ubo_bindings_and_names.try_emplace(binding, uniform_buffer_name);
+      CHECK(create || itr->second == uniform_buffer_name)
+          << "Failed to create local UBOs for '" << resource_tracking_string_ << "': '"
+          << itr->second << "' and '" << uniform_buffer_name << "' at binding "
+          << binding;
 
-      // round up the required size to the UBO alignment for the device
-      // otherwise the UBO creation will throw a warning
-      uint64_t ubo_alignment = getDeviceContext().getLimits().uniform_buffer_alignment;
-      uint64_t required_buffer_size =
-          (((uint64_t)block_size + ubo_alignment - 1) / ubo_alignment) * ubo_alignment;
+      // create buffer if needed
+      if (create) {
+        // round up the required size to the UBO alignment for the device
+        // otherwise the UBO creation will throw a warning
+        auto const required_buffer_size =
+            ((static_cast<uint64_t>(block_size) + ubo_alignment - 1) / ubo_alignment) *
+            ubo_alignment;
 
-      // create the buffer
-      auto buffer_resource_tracking_string =
-          resource_tracking_string_ + " UBO(" + std::to_string(binding) + ")";
-      local_uniform_buffers_[binding] = rsrc_mgr.createBuffer(
-          buffer_resource_tracking_string,
-          BufferCreateInfo{.buffer_type = BufferType::kUniformBuffer,
-                           .size = required_buffer_size,
-                           .access_type = BufferAccessType::kHostVisible,
-                           .access_freq = BufferAccessFreq::kDynamic});
+        // create the buffer
+        auto buffer_resource_tracking_string =
+            resource_tracking_string_ + " UBO(" + std::to_string(binding) + ")";
+        local_uniform_buffers_[binding] = rsrc_mgr.createBuffer(
+            buffer_resource_tracking_string,
+            BufferCreateInfo{.buffer_type = BufferType::kUniformBuffer,
+                             .size = required_buffer_size,
+                             .access_type = BufferAccessType::kHostVisible,
+                             .access_freq = BufferAccessFreq::kDynamic});
+      }
     }
   }
 }
@@ -178,13 +182,6 @@ void Material::setViewportAttributes(uint32_t x,
   setUniformAttribute<int>("viewport.y", y);
   setUniformAttribute<int>("viewport.width", width);
   setUniformAttribute<int>("viewport.height", height);
-
-  if (hasUniformAttribute("viewport_geom.x")) {
-    setUniformAttribute<int>("viewport_geom.x", x);
-    setUniformAttribute<int>("viewport_geom.y", y);
-    setUniformAttribute<int>("viewport_geom.width", width);
-    setUniformAttribute<int>("viewport_geom.height", height);
-  }
 }
 
 bool Material::hasUniformAttribute(std::string_view attr_name) const {

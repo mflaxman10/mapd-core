@@ -107,6 +107,10 @@ layout(push_constant) uniform LINE_VERT_PUSH_CONSTANTS {
   uint totalNumItems;
 } pushConstants;
 
+layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+  Viewport viewport;
+};
+
 layout(std140) uniform LINE_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 
@@ -149,8 +153,6 @@ layout(std140) uniform LINE_VERT_UBO_TYPE {
 #if useSSBO == 1
   int uSSBOIndexBase;
 #endif
-
-  Viewport viewport;
 };
 
 // TODO(croot): create general conversion utilities somewhere

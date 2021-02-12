@@ -104,7 +104,7 @@ class IoMapResolver : public glslang::TIoMapResolver {
 
   int resolveBinding(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
     if (!ent.symbol->getType().getQualifier().hasBinding()) {
-      return ent.newBinding = ShaderRedecorator::kUninitializedDecoration;
+      return ent.newBinding = ShaderRedecorator::kUninitializedBinding;
     }
     return -1;
   }
@@ -112,7 +112,7 @@ class IoMapResolver : public glslang::TIoMapResolver {
   int resolveSet(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
     if (use_vulkan_rules_) {
       if (!ent.symbol->getType().getQualifier().hasSet()) {
-        return ent.newBinding = ShaderRedecorator::kUninitializedDecoration;
+        return ent.newSet = ShaderRedecorator::kUninitializedSet;
       }
     }
     return -1;
@@ -135,7 +135,7 @@ class IoMapResolver : public glslang::TIoMapResolver {
       auto const& name = ent.symbol->getName();
       if (stage == EShLangVertex && type.getQualifier().isPipeInput() && !name.empty() &&
           std::string(name).substr(0, 3) != "gl_") {
-        return ent.newLocation = ShaderRedecorator::kUninitializedDecoration;
+        return ent.newLocation = ShaderRedecorator::kUninitializedLocation;
       }
     }
     return ent.newLocation = -1;

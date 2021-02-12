@@ -188,6 +188,10 @@ struct Viewport {
   int height;
 };
 
+layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+  Viewport viewport;
+};
+
 layout(std140) uniform FAST_SYMBOL_VERT_UBO_TYPE {
   mat3x2 uVPmatrix;
   float uPivotx;
@@ -280,8 +284,6 @@ float angle;
 #endif
   int64_t invalidKey;
 #endif
-
-  Viewport viewport;
 };
 
 // TODO(croot): create general conversion utilities somewhere

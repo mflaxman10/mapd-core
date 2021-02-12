@@ -29,7 +29,7 @@ class ShaderReflection {
         , offset{offset}
         , block_or_array_size{block_or_array_size} {}
     ItemInfo() : ItemInfo(-1, -1, -1, -1) {}
-    bool operator==(const ItemInfo& rhs) {
+    bool operator==(const ItemInfo& rhs) const {
       return set == rhs.set && binding_or_location == rhs.binding_or_location &&
              offset == rhs.offset && block_or_array_size == rhs.block_or_array_size;
     }

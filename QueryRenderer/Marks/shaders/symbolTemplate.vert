@@ -226,6 +226,10 @@ layout(push_constant) uniform PUSH_CONSTANTS {
   uint32_t currShapeType;
 } pushConstants;
 
+layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+  Viewport viewport;
+};
+
 layout(std140) uniform SYMBOL_VERT_UBO_TYPE {
   uint totalNumInstances;
   mat3x2 uViewProjMatrix;
@@ -339,8 +343,6 @@ layout(std140) uniform SYMBOL_VERT_UBO_TYPE {
 #endif
   int64_t invalidKey;
 #endif
-
-  Viewport viewport;
 };
 
 // TODO(croot): create general conversion utilities somewhere

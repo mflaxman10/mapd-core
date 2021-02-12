@@ -97,6 +97,10 @@ struct Viewport {
   int height;
 };
 
+layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+  Viewport viewport;
+};
+
 layout(std140) uniform POINT_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 
@@ -140,8 +144,6 @@ layout(std140) uniform POINT_VERT_UBO_TYPE {
 #endif
   int64_t invalidKey;
 #endif
-
-  Viewport viewport;
 };
 
 // TODO(croot): create general conversion utilities somewhere

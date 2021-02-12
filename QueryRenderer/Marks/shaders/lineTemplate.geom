@@ -13,8 +13,8 @@ struct Viewport
   int height;
 };
 
-layout(std140) uniform LINE_GEOM_UBO_TYPE {
-  Viewport viewport_geom;
+layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+  Viewport viewport;
 };
 
 #define usePerVertId <usePerVertId>
@@ -65,8 +65,8 @@ layout(location = 7) flat out float fStrokeOpacity;
 // end output data
 
 vec2 ScreentoNDC(in vec2 v) {
-  return vec2(((2.0 / float(viewport_geom.width)) * (v.x - viewport_geom.x)) - 1, ((2.0 / float(viewport_geom.height)) * (v.y -
-viewport_geom.y)) - 1);
+  return vec2(((2.0 / float(viewport.width)) * (v.x - viewport.x)) - 1, ((2.0 / float(viewport.height)) * (v.y -
+viewport.y)) - 1);
 }
 
 void emitVertex(in vec2 pos,

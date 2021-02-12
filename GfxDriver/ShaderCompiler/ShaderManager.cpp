@@ -883,32 +883,54 @@ void ShaderManager::saveArtifacts(const Builder& builder,
 
 ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& builders,
                                                         bool save_artifacts) const {
-  ShaderCacheShPtrVector caches;
-  ShaderRedecorator shader_redecorator;
-  // TODO(matt.t): pass in a real resource tracking string
-  shader_redecorator.initialize(use_vulkan_rules_, "");
+  // construct a shader string from all the builder template names
+  std::string shader_name;
+  for (auto const& builder : builders) {
+    if (shader_name.size()) {
+      shader_name += "+";
+    }
+    shader_name += builder->getTemplateName();
+  }
 
-  string_view_unordered_map<std::string> ubo_duplicates_map, ssbo_duplicates_map;
+  // decorate this vector of shaders for use by a single material
+  ShaderRedecorator shader_redecorator(use_vulkan_rules_, shader_name);
+
+  string_view_unordered_map<std::pair<ShaderReflection::ItemInfo, std::string>>
+      ubo_duplicates_map, ssbo_duplicates_map;
+
+  ShaderCacheShPtrVector caches;
 
   for (auto& builder : builders) {
     caches.push_back(
         buildSpirv(*builder, &shader_redecorator, use_vulkan_rules_, save_artifacts));
 
     // reject duplicate UBO or SSBO attr names across shader stages
+    // unless their buffer is shared (ItemInfo is identical)
     auto const& template_name = builder->getTemplateName();
-    auto cache_ubo_attr_names =
-        caches.back()->getReflection().getAllUniformBufferAttrNames();
-    auto cache_ssbo_attr_names =
-        caches.back()->getReflection().getAllShaderStorageBufferAttrNames();
+    auto const& reflection = caches.back()->getReflection();
+    auto cache_ubo_attr_names = reflection.getAllUniformBufferAttrNames();
+    auto cache_ssbo_attr_names = reflection.getAllShaderStorageBufferAttrNames();
     for (auto const& name : cache_ubo_attr_names) {
-      auto const [itr, emplaced] = ubo_duplicates_map.try_emplace(name, template_name);
-      CHECK(emplaced) << "Duplicate UBO attr name '" << name << "' in templates '"
-                      << template_name << "' and '" << itr->second << "'";
+      auto const& item_info = reflection.getUniformBufferAttrItemInfo(name);
+      auto const [itr, emplaced] =
+          ubo_duplicates_map.try_emplace(name, std::make_pair(item_info, template_name));
+      if (!emplaced) {
+        auto const& existing_item_info = itr->second.first;
+        CHECK(existing_item_info == item_info)
+            << "Duplicate non-shared UBO attr name '" << name << "' in templates '"
+            << template_name << "' and '" << itr->second.second << "'";
+      }
     }
     for (auto const& name : cache_ssbo_attr_names) {
-      auto const [itr, emplaced] = ssbo_duplicates_map.try_emplace(name, template_name);
-      CHECK(emplaced) << "Duplicate SSBO attr name '" << name << "' in templates '"
-                      << template_name << "' and '" << itr->second << "'";
+      auto const& item_info = reflection.getShaderStorageBufferAttrItemInfo(name);
+      auto const [itr, emplaced] =
+          ssbo_duplicates_map.try_emplace(name, std::make_pair(item_info, template_name));
+      if (!emplaced) {
+        auto const& existing_item_info = itr->second.first;
+        CHECK(existing_item_info == item_info)
+            << "Duplicate non-shared SSBO attr name '" << name << "' in templates '"
+            << template_name << "' and '" << itr->second.second << "'";
+      }
     }
   }
 

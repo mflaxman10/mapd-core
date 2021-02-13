@@ -241,7 +241,7 @@ void PointMark::buildPipelineDescriptors() {
   }
 
   pipeline_descriptor_->setEnableProgramPointSize(true);
-  pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
 }
 
 void PointMark::buildPipelines(PerGpuData& per_gpu_data) {

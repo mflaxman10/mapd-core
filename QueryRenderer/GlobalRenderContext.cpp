@@ -227,7 +227,7 @@ void GlobalRenderContext::initCachesAndResources(
       pipelines.std_dev_material =
           rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_caches);
 
-      // create pipeline descs
+      // create pipeline descs (MS off)
       pipelines.extents_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
       pipelines.std_dev_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
 

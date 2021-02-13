@@ -242,6 +242,8 @@ class BaseMark {
 
   virtual void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj);
 
+  bool needsMultisampleEnabled() const;
+
  private:
   void updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& data,
                                  const bool force_fill,

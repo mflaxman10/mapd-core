@@ -168,6 +168,10 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
     destroyPipelines();
     pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
 
+    // multisample?
+    auto const ms_enabled = render_context.getGlobalContext().getNumSamples() > 1;
+    pipeline_descriptor_->setEnableMultisample(ms_enabled);
+
     for (auto& gpu_data_itr : per_gpu_data_map_) {
       auto& gpu_data = gpu_data_itr.second;
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);

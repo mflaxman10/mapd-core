@@ -349,7 +349,7 @@ void LineMark::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
   pipeline_descriptor_->clearPushConstantRanges();
   pipeline_descriptor_->insertPushConstantRange(
       ShaderStage::kVertex, 0, sizeof(uint32_t));

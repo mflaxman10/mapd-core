@@ -871,7 +871,7 @@ void SymbolMark::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
   pipeline_descriptor_->setEnableDepthTest(true);
   pipeline_descriptor_->clearPushConstantRanges();
   pipeline_descriptor_->insertPushConstantRange(

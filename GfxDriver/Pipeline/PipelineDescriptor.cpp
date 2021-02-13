@@ -11,8 +11,8 @@ namespace gfx {
 
 PipelineDescriptor::PipelineDescriptor()
     : subpass_index_{0u}
-    , enable_blend_{true}  // not GL default
-    , enable_multisample_{false}
+    , enable_blend_{true}         // not GL default
+    , enable_multisample_{false}  // not GL default
     , enable_depth_test_{false}
     , enable_stencil_test_{false}
     , enable_program_point_size_{false}

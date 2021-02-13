@@ -698,7 +698,7 @@ void SymbolMark_Proc::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
 
   // TODO(scb): this is a fix for visible symbol
   // boundaries when rendering binned queries (for

@@ -434,7 +434,7 @@ void PolyMark::buildPipelineDescriptors() {
   // stencil
   //
 
-  pipeline_descriptors_[kStencil]->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptors_[kStencil]->setEnableMultisample(needsMultisampleEnabled());
   pipeline_descriptors_[kStencil]->setEnableStencilTest(true);
   pipeline_descriptors_[kStencil]->setEnableDepthTest(false);
   pipeline_descriptors_[kStencil]->setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
@@ -447,7 +447,7 @@ void PolyMark::buildPipelineDescriptors() {
   //
 
   pipeline_descriptors_[kCover]->setSubpassIndex(1);
-  pipeline_descriptors_[kCover]->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptors_[kCover]->setEnableMultisample(needsMultisampleEnabled());
   pipeline_descriptors_[kCover]->setEnableStencilTest(true);
   pipeline_descriptors_[kCover]->setEnableDepthTest(true);
   pipeline_descriptors_[kCover]->setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
@@ -465,7 +465,7 @@ void PolyMark::buildPipelineDescriptors() {
   // outline
   //
 
-  pipeline_descriptors_[kOutline]->setEnableMultisample(!hasAccumulator());
+  pipeline_descriptors_[kOutline]->setEnableMultisample(needsMultisampleEnabled());
   pipeline_descriptors_[kOutline]->setEnableDepthTest(true);
   pipeline_descriptors_[kOutline]->clearPushConstantRanges();
   pipeline_descriptors_[kOutline]->insertPushConstantRange(

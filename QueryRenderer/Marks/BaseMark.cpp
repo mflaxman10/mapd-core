@@ -1792,4 +1792,8 @@ bool BaseMark::hasPackedPixelCoordDataColumn(std::string& data_column_name) cons
   return false;
 }
 
+bool BaseMark::needsMultisampleEnabled() const {
+  return !hasAccumulator() && (ctx_.getGlobalContext().getNumSamples() > 1);
+}
+
 }  // namespace QueryRenderer

@@ -630,7 +630,7 @@ class Catalog final {
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
   SqliteConnector sqliteConnector_;
-  DBMetadata currentDB_;
+  const DBMetadata currentDB_;
   std::shared_ptr<Data_Namespace::DataMgr> dataMgr_;
 
   std::vector<LeafHostInfo> string_dict_hosts_;

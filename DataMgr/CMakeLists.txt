@@ -35,6 +35,8 @@ set(datamgr_source_files
     ForeignStorage/LazyParquetChunkLoader.cpp
     ForeignStorage/ParquetShared.cpp
     ForeignStorage/ForeignTableRefresh.cpp
+    ForeignStorage/AbstractFileStorageDataWrapper.cpp
+    ForeignStorage/ForeignDataWrapperFactory.cpp
 )
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
@@ -48,7 +50,7 @@ endif()
 
 
 if(ENABLE_FSI_ODBC)
-  message(STATUS "Enabled FSI FDb")
+  message(STATUS "Enabled FSI ODBC")
   include_directories(${CMAKE_SOURCE_DIR}/DataMgr/ForeignStorage)
   list(APPEND datamgr_source_files 
     ForeignStorage/ODBC/OdbcDataWrapper.cpp)

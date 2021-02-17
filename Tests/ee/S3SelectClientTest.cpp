@@ -26,6 +26,7 @@
 
 #include "Archive/S3Archive.h"
 #include "Catalog/ForeignServer.h"
+#include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
 #include "DataMgr/OmniSciAwsSdk.h"
 
@@ -35,11 +36,11 @@ extern bool g_enable_s3_fsi;
 namespace {
 foreign_storage::ForeignServer create_foreign_server() {
   foreign_storage::OptionsMap options;
-  options[std::string(foreign_storage::ForeignServer::STORAGE_TYPE_KEY)] =
-      std::string(foreign_storage::ForeignServer::S3_STORAGE_TYPE);
-  options[std::string(foreign_storage::ForeignServer::S3_BUCKET_KEY)] =
+  options[foreign_storage::AbstractFileStorageDataWrapper::STORAGE_TYPE_KEY] =
+      foreign_storage::AbstractFileStorageDataWrapper::S3_STORAGE_TYPE;
+  options[foreign_storage::AbstractFileStorageDataWrapper::S3_BUCKET_KEY] =
       "fsi-s3-select-experiments";
-  options[std::string(foreign_storage::ForeignServer::AWS_REGION_KEY)] = "us-west-1";
+  options[foreign_storage::AbstractFileStorageDataWrapper::AWS_REGION_KEY] = "us-west-1";
   foreign_storage::ForeignServer foreign_server{"default", "CSV", options, 0};
 
   return foreign_server;

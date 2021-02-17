@@ -21,6 +21,7 @@
 #include <aws/s3/model/Object.h>
 #include <aws/s3/model/SelectObjectContentRequest.h>
 
+#include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
 
@@ -32,7 +33,8 @@ S3SelectClient::S3SelectClient(
     std::shared_ptr<Aws::Auth::AWSCredentialsProvider> aws_credentials,
     bool has_header)
     : obj_key_(obj_key), has_header_(has_header) {
-  bucket_name_ = server_options->options.find(ForeignServer::S3_BUCKET_KEY)->second;
+  bucket_name_ =
+      server_options->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   s3_client_ =
       std::make_unique<Aws::S3::S3Client>(aws_credentials, get_s3_config(server_options));
 }

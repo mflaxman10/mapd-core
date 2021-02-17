@@ -28,9 +28,7 @@ namespace foreign_storage {
 
 class OdbcDataWrapper : public ForeignDataWrapper {
  public:
-  static void validateOptions(const ForeignTable* foreign_table);
-  // Can't realy see the point of the std::vector copy - s
-  static std::vector<std::string_view> getSupportedOptions();
+  OdbcDataWrapper();
   OdbcDataWrapper(const int db_id, const ForeignTable* foreign_table);
 
   void populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) override;
@@ -45,8 +43,25 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   std::optional<std::string> getDbConnectionStr() const;
   std::optional<std::string> getDbSelect() const;
 
+  void validateServerOptions(const ForeignServer* foreign_server) const override;
+
+  void validateTableOptions(const ForeignTable* foreign_table) const override;
+
+  const std::set<std::string_view>& getSupportedTableOptions() const override;
+
+  void validateUserMappingOptions(const UserMapping* user_mapping,
+                                  const ForeignServer* foreign_server) const override;
+
+  const std::set<std::string_view>& getSupportedUserMappingOptions() const override;
+
+  inline static const std::string ODBC_STORAGE_TYPE = "ODBC";
+  inline static const std::string ODBC_DSN_KEY = "ODBC_DSN";
+  inline static const std::string ODBC_SELECT_KEY = "SQL_SELECT";
+
  private:
-  static constexpr std::array<char const*, 1> supported_options_{};
+  static const std::set<std::string_view> supported_table_options_;
+  static const std::set<std::string_view> supported_server_options_;
+  static const std::set<std::string_view> supported_user_mapping_options_;
 
   const int db_id_;
   const ForeignTable* foreign_table_;

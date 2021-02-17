@@ -22,15 +22,6 @@
 
 namespace foreign_storage {
 
-template <typename T>
-bool contains(const T& set, const std::string_view element) {
-  if (std::find(set.begin(), set.end(), element) == set.end()) {
-    return false;
-  } else {
-    return true;
-  }
-}
-
 struct ForeignTable : public TableDescriptor, public OptionsContainer {
   ForeignTable();
 
@@ -47,10 +38,6 @@ struct ForeignTable : public TableDescriptor, public OptionsContainer {
   }
 
   // Option keys
-#ifdef EE_FSI_ODBC
-  static constexpr const char* ODBC_SELECT_KEY = "SQL_SELECT";
-#endif
-  static constexpr const char* FILE_PATH_KEY = "FILE_PATH";
   static constexpr const char* FRAGMENT_SIZE_KEY = "FRAGMENT_SIZE";
   static constexpr const char* REFRESH_TIMING_TYPE_KEY = "REFRESH_TIMING_TYPE";
   static constexpr const char* REFRESH_START_DATE_TIME_KEY = "REFRESH_START_DATE_TIME";
@@ -65,15 +52,12 @@ struct ForeignTable : public TableDescriptor, public OptionsContainer {
 
   const ForeignServer* foreign_server;
   int64_t last_refresh_time{NULL_REFRESH_TIME}, next_refresh_time{NULL_REFRESH_TIME};
-#ifdef EE_FSI_ODBC
-  inline static const std::set<const char*> supported_options {
-    ODBC_SELECT_KEY, FILE_PATH_KEY,
-#else
-  inline static const std::set<const char*> supported_options{FILE_PATH_KEY,
-#endif
-        FRAGMENT_SIZE_KEY, REFRESH_TIMING_TYPE_KEY, REFRESH_START_DATE_TIME_KEY,
-        REFRESH_INTERVAL_KEY, REFRESH_UPDATE_TYPE_KEY
-  };
+
+  inline static const std::set<const char*> supported_options{FRAGMENT_SIZE_KEY,
+                                                              REFRESH_TIMING_TYPE_KEY,
+                                                              REFRESH_START_DATE_TIME_KEY,
+                                                              REFRESH_INTERVAL_KEY,
+                                                              REFRESH_UPDATE_TYPE_KEY};
 
   inline static const std::set<const char*> upper_case_options{
       REFRESH_TIMING_TYPE_KEY,
@@ -109,12 +93,6 @@ struct ForeignTable : public TableDescriptor, public OptionsContainer {
   void initializeOptions(const rapidjson::Value& options);
 
   /**
-    @brief Returns the list of required data wrapper options based on the type of data
-    wrapper.
-   */
-  std::vector<std::string_view> getSupportedDataWrapperOptions() const;
-
-  /**
     @brief Verifies that the options_map contains the keys required by a foreign table;
     including those specified by the table's data wrapper.
    */
@@ -126,27 +104,19 @@ struct ForeignTable : public TableDescriptor, public OptionsContainer {
   bool isAppendMode() const;
 
   /**
-    @brief Returns the path to the source file/dir of the table.  Depending on options
-    this may result from a concatenation of server and table path options.
-  */
-  std::string getFullFilePath() const;
-
-  /**
     @brief Creates an options map from given options.  Converts options that must be upper
     case appropriately.
    */
-  static OptionsMap create_options_map(const rapidjson::Value& json_options);
+  static OptionsMap createOptionsMap(const rapidjson::Value& json_options);
 
   /**
     @brief Verifies that the given options map only contains options that can be legally
     altered.
    */
-  static void validate_alter_options(const OptionsMap& options_map);
+  static void validateAlterOptions(const OptionsMap& options_map);
 
  private:
   void validateDataWrapperOptions() const;
   void validateRefreshOptionValues() const;
-  void validateFilePathOptionKey() const;
-  void throwFilePathError(const std::string_view& missing_path) const;
 };
 }  // namespace foreign_storage

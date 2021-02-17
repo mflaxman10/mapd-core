@@ -1340,18 +1340,20 @@ CreateUserMappingCommand::CreateUserMappingCommand(
 ExecutionResult CreateUserMappingCommand::execute() {
   auto& ddl_payload = extractPayload(ddl_data_);
   auto user_mapping = std::make_unique<foreign_storage::UserMapping>();
-  user_mapping->foreign_server_id = getForeignServer()->id;
 
   const auto& [user_id, user_mapping_type] = getUserIdAndUserMappingType();
   user_mapping->user_id = user_id;
   user_mapping->type = user_mapping_type;
 
-  // TODO: validate user mapping options when S3 data wrapper is added
   rapidjson::StringBuffer buffer;
   rapidjson::Writer<rapidjson::StringBuffer> writer{buffer};
   ddl_payload["options"].Accept(writer);
   const std::string options_str = buffer.GetString();
   user_mapping->options = PkiEncryptor::publicKeyEncrypt(options_str);
+
+  auto foreign_server = getForeignServer();
+  user_mapping->foreign_server_id = foreign_server->id;
+  user_mapping->validate(foreign_server);
   session_ptr_->getCatalog().createUserMapping(std::move(user_mapping),
                                                ddl_payload["ifNotExists"].GetBool());
 
@@ -1528,9 +1530,9 @@ void AlterForeignTableCommand::alterOptions(
   const std::string& table_name = ddl_payload["tableName"].GetString();
   auto& cat = session_ptr_->getCatalog();
   auto new_options_map =
-      foreign_storage::ForeignTable::create_options_map(ddl_payload["options"]);
+      foreign_storage::ForeignTable::createOptionsMap(ddl_payload["options"]);
   foreign_table->validateSupportedOptionKeys(new_options_map);
-  foreign_storage::ForeignTable::validate_alter_options(new_options_map);
+  foreign_storage::ForeignTable::validateAlterOptions(new_options_map);
   cat.setForeignTableOptions(table_name, new_options_map, false);
 }
 

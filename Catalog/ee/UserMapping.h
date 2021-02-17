@@ -16,8 +16,11 @@
 
 #pragma once
 
+#include "Catalog/ForeignServer.h"
 #include "Catalog/OptionsContainer.h"
+#include "DataMgr/ForeignStorage/ForeignDataWrapperFactory.h"
 #include "Shared/ee/Encryption.h"
+#include "Shared/misc.h"
 
 namespace foreign_storage {
 struct UserMappingType {
@@ -26,9 +29,6 @@ struct UserMappingType {
 };
 
 struct UserMapping {
-  static constexpr std::string_view S3_ACCESS_KEY = "S3_ACCESS_KEY";
-  static constexpr std::string_view S3_SECRET_KEY = "S3_SECRET_KEY";
-
   int32_t id;
   int32_t user_id;
   int32_t foreign_server_id;
@@ -53,6 +53,21 @@ struct UserMapping {
     OptionsContainer options_container{};
     options_container.populateOptionsMap(plain_text);
     return options_container.options;
+  }
+
+  void validate(const ForeignServer* foreign_server) {
+    const auto& data_wrapper =
+        ForeignDataWrapperFactory::createForValidation(foreign_server->data_wrapper_type);
+    const auto options = getUnencryptedOptions();
+    const auto& supported_options = data_wrapper.getSupportedUserMappingOptions();
+    for (const auto& entry : options) {
+      if (!shared::contains(supported_options, entry.first)) {
+        throw std::runtime_error{"Invalid user mapping option \"" + entry.first +
+                                 "\". Option must be one of the following: " +
+                                 join(supported_options, ", ") + "."};
+      }
+    }
+    data_wrapper.validateUserMappingOptions(this, foreign_server);
   }
 };
 }  // namespace foreign_storage

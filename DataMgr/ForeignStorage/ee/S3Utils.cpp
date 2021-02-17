@@ -18,11 +18,14 @@
 #include <boost/filesystem.hpp>
 #include "Catalog/ForeignServer.h"
 #include "Catalog/ee/UserMapping.h"
+#include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 namespace foreign_storage {
 
 Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_options) {
   Aws::Client::ClientConfiguration s3_config;
-  s3_config.region = server_options->options.find(ForeignServer::AWS_REGION_KEY)->second;
+  s3_config.region =
+      server_options->options.find(AbstractFileStorageDataWrapper::AWS_REGION_KEY)
+          ->second;
 
   // Find SSL certificate trust store to connect to S3
   std::list<std::string> v_known_ca_paths({
@@ -67,11 +70,11 @@ std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
     const UserMapping* user_mapping) {
   if (user_mapping) {
     const auto options = user_mapping->getUnencryptedOptions();
-    if (options.find(UserMapping::S3_ACCESS_KEY) != options.end() &&
-        options.find(UserMapping::S3_SECRET_KEY) != options.end()) {
+    if (options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY) != options.end() &&
+        options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY) != options.end()) {
       return std::make_shared<Aws::Auth::SimpleAWSCredentialsProvider>(
-          options.find(UserMapping::S3_ACCESS_KEY)->second,
-          options.find(UserMapping::S3_SECRET_KEY)->second);
+          options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
+          options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second);
     }
   }
   return std::make_shared<Aws::Auth::AnonymousAWSCredentialsProvider>();

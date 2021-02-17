@@ -20,6 +20,7 @@
 #include <aws/s3/model/Object.h>
 
 #include "Catalog/ForeignServer.h"
+#include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/CsvReaderS3.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
@@ -38,7 +39,8 @@ CsvReaderS3::CsvReaderS3(const std::string& obj_key,
     , copy_params_(copy_params)
     , current_offset_(0)
     , header_offset_(0) {
-  bucket_name_ = server_options->options.find(ForeignServer::S3_BUCKET_KEY)->second;
+  bucket_name_ =
+      server_options->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   s3_client_.reset(new Aws::S3::S3Client(get_credentials(user_mapping),
                                          get_s3_config(server_options)));
   skipHeader();
@@ -59,7 +61,8 @@ CsvReaderS3::CsvReaderS3(const std::string& obj_key,
     , copy_params_(copy_params)
     , current_offset_(0)
     , header_offset_(0) {
-  bucket_name_ = server_options->options.find(ForeignServer::S3_BUCKET_KEY)->second;
+  bucket_name_ =
+      server_options->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   s3_client_.reset(new Aws::S3::S3Client(get_credentials(user_mapping),
                                          get_s3_config(server_options)));
   scan_finished_ = true;
@@ -200,7 +203,8 @@ MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
   auto credentials = get_credentials(user_mapping);
   auto config = get_s3_config(foreign_server);
   s3_client_.reset(new Aws::S3::S3Client(credentials, config));
-  bucket_name_ = foreign_server->options.find(ForeignServer::S3_BUCKET_KEY)->second;
+  bucket_name_ =
+      foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   std::set<S3FileInfo> file_info_set;
   list_files_s3(s3_client_, prefix_name, bucket_name_, file_info_set);
   for (const auto& file_info : file_info_set) {
@@ -220,7 +224,8 @@ MultiS3Reader::MultiS3Reader(const std::string& file_path,
   auto credentials = get_credentials(user_mapping);
   auto config = get_s3_config(foreign_server);
   s3_client_.reset(new Aws::S3::S3Client(credentials, config));
-  bucket_name_ = foreign_server->options.find(ForeignServer::S3_BUCKET_KEY)->second;
+  bucket_name_ =
+      foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   // reconstruct files from metadata
   CHECK(value.HasMember("files_metadata"));
   for (size_t index = 0; index < file_locations_.size(); index++) {

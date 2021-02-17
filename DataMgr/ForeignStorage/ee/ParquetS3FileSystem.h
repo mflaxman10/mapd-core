@@ -37,15 +37,16 @@ class ParquetS3FileSystem {
     auto s3_options = arrow::fs::S3Options::Anonymous();
     if (user_mapping) {
       const auto options = user_mapping->getUnencryptedOptions();
-      if (options.find(UserMapping::S3_ACCESS_KEY) != options.end() &&
-          options.find(UserMapping::S3_SECRET_KEY) != options.end()) {
+      if (options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY) != options.end() &&
+          options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY) != options.end()) {
         s3_options = arrow::fs::S3Options::FromAccessKey(
-            options.find(UserMapping::S3_ACCESS_KEY)->second,
-            options.find(UserMapping::S3_SECRET_KEY)->second);
+            options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
+            options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second);
       }
     }
     s3_options.region =
-        foreign_server->options.find(ForeignServer::AWS_REGION_KEY)->second;
+        foreign_server->options.find(AbstractFileStorageDataWrapper::AWS_REGION_KEY)
+            ->second;
     auto fs_result = arrow::fs::S3FileSystem::Make(s3_options);
     if (!fs_result.ok()) {
       throw std::runtime_error{"An error occurred when setting up S3 connection. " +

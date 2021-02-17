@@ -16,17 +16,51 @@
 
 #include "ODBC/OdbcDataWrapper.h"
 
+#include "Shared/misc.h"
+
 namespace foreign_storage {
 
-void OdbcDataWrapper::validateOptions(const ForeignTable* foreign_table) {}
-
-std::vector<std::string_view> OdbcDataWrapper::getSupportedOptions() {
-  return std::vector<std::string_view>{supported_options_.begin(),
-                                       supported_options_.end()};
-}
+OdbcDataWrapper::OdbcDataWrapper() : db_id_(-1), foreign_table_(nullptr) {}
 
 OdbcDataWrapper::OdbcDataWrapper(const int db_id, const ForeignTable* foreign_table)
     : db_id_(db_id), foreign_table_(foreign_table) {}
+
+void OdbcDataWrapper::validateServerOptions(const ForeignServer* foreign_server) const {
+  const auto& options = foreign_server->options;
+  for (const auto& entry : options) {
+    if (!shared::contains(supported_server_options_, entry.first)) {
+      throw std::runtime_error{"Invalid foreign server option \"" + entry.first +
+                               "\". Option must be one of the following: " +
+                               join(supported_server_options_, ", ") + "."};
+    }
+  }
+
+  if (options.find(ODBC_DSN_KEY) == options.end()) {
+    throw std::runtime_error{"Foreign server options must contain a value for \"" +
+                             std::string(ODBC_DSN_KEY) + "\"."};
+  }
+}
+
+void OdbcDataWrapper::validateTableOptions(const ForeignTable* foreign_table) const {
+  if (foreign_table->options.find(ODBC_SELECT_KEY) == foreign_table->options.end() ||
+      foreign_table->options.find(ODBC_SELECT_KEY)->second.empty()) {
+    throw std::runtime_error{"Foreign server options must contain a value for \"" +
+                             std::string(ODBC_SELECT_KEY) + "\"."};
+  }
+}
+
+const std::set<std::string_view>& OdbcDataWrapper::getSupportedTableOptions() const {
+  return supported_table_options_;
+}
+
+void OdbcDataWrapper::validateUserMappingOptions(
+    const UserMapping* user_mapping,
+    const ForeignServer* foreign_server) const {};
+
+const std::set<std::string_view>& OdbcDataWrapper::getSupportedUserMappingOptions()
+    const {
+  return supported_user_mapping_options_;
+}
 
 void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) {}
 
@@ -44,7 +78,7 @@ bool OdbcDataWrapper::isRestored() const {
 
 std::optional<std::string> OdbcDataWrapper::getDbConnectionStr() const {
   auto& server_options = foreign_table_->foreign_server->options;
-  auto entry = server_options.find(ForeignServer::ODBC_DSN_KEY);
+  auto entry = server_options.find(ODBC_DSN_KEY);
   if (entry == server_options.end()) {
     return {};
   }
@@ -53,13 +87,15 @@ std::optional<std::string> OdbcDataWrapper::getDbConnectionStr() const {
 
 std::optional<std::string> OdbcDataWrapper::getDbSelect() const {
   auto& server_options = foreign_table_->foreign_server->options;
-  auto entry = server_options.find(ForeignTable::ODBC_SELECT_KEY);
+  auto entry = server_options.find(ODBC_SELECT_KEY);
   if (entry == server_options.end()) {
     return {};
   }
   return {entry->second};
 }
 
-void populateChunks(std::map<int, Chunk_NS::Chunk>& column_id_to_chunk_map,
-                    int fragment_id) {}
+const std::set<std::string_view> OdbcDataWrapper::supported_table_options_{
+    ODBC_SELECT_KEY};
+const std::set<std::string_view> OdbcDataWrapper::supported_server_options_{ODBC_DSN_KEY};
+const std::set<std::string_view> OdbcDataWrapper::supported_user_mapping_options_{};
 }  // namespace foreign_storage

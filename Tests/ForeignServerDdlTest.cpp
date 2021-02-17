@@ -22,6 +22,7 @@
 #include <gtest/gtest.h>
 
 #include "DBHandlerTestHelpers.h"
+#include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "TestHelpers.h"
 
 #ifndef BASE_PATH
@@ -30,6 +31,37 @@
 
 extern bool g_enable_fsi;
 extern bool g_enable_s3_fsi;
+
+namespace {
+std::string get_file_server_options() {
+  return
+// Supported options are returned in a sorted order
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+      "AWS_REGION, "
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+      "BASE_PATH, "
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+      "S3_BUCKET, "
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+      "STORAGE_TYPE.";
+}
+
+std::string get_file_storage_types() {
+  return "LOCAL_FILE"
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+         ", AWS_S3"
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+         ".";
+}
+
+std::string get_data_wrapper_types() {
+  return "OMNISCI_PARQUET, OMNISCI_CSV"
+#ifdef EE_FSI_ODBC
+         ", OMNISCI_ODBC"
+#endif  // EE_FSI_ODBC
+         ".";
+}
+}  // namespace
 
 class CreateForeignServerTest : public DBHandlerTestFixture {
  protected:
@@ -55,19 +87,20 @@ class CreateForeignServerTest : public DBHandlerTestFixture {
     ASSERT_EQ(foreign_storage::DataWrapperType::CSV, foreign_server->data_wrapper_type);
     ASSERT_EQ(OMNISCI_ROOT_USER_ID, foreign_server->user_id);
 
-    ASSERT_TRUE(
-        foreign_server->options.find(foreign_storage::ForeignServer::STORAGE_TYPE_KEY) !=
-        foreign_server->options.end());
-    ASSERT_EQ(
-        foreign_storage::ForeignServer::LOCAL_FILE_STORAGE_TYPE,
-        foreign_server->options.find(foreign_storage::ForeignServer::STORAGE_TYPE_KEY)
-            ->second);
+    ASSERT_TRUE(foreign_server->options.find(
+                    foreign_storage::AbstractFileStorageDataWrapper::STORAGE_TYPE_KEY) !=
+                foreign_server->options.end());
+    ASSERT_EQ(foreign_storage::AbstractFileStorageDataWrapper::LOCAL_FILE_STORAGE_TYPE,
+              foreign_server->options
+                  .find(foreign_storage::AbstractFileStorageDataWrapper::STORAGE_TYPE_KEY)
+                  ->second);
 
-    ASSERT_TRUE(
-        foreign_server->options.find(foreign_storage::ForeignServer::BASE_PATH_KEY) !=
-        foreign_server->options.end());
+    ASSERT_TRUE(foreign_server->options.find(
+                    foreign_storage::AbstractFileStorageDataWrapper::BASE_PATH_KEY) !=
+                foreign_server->options.end());
     ASSERT_EQ("/test_path/",
-              foreign_server->options.find(foreign_storage::ForeignServer::BASE_PATH_KEY)
+              foreign_server->options
+                  .find(foreign_storage::AbstractFileStorageDataWrapper::BASE_PATH_KEY)
                   ->second);
   }
 
@@ -90,28 +123,29 @@ class CreateForeignServerTest : public DBHandlerTestFixture {
     ASSERT_EQ(foreign_storage::DataWrapperType::CSV, foreign_server->data_wrapper_type);
     ASSERT_EQ(OMNISCI_ROOT_USER_ID, foreign_server->user_id);
 
-    ASSERT_TRUE(
-        foreign_server->options.find(foreign_storage::ForeignServer::STORAGE_TYPE_KEY) !=
-        foreign_server->options.end());
-    ASSERT_EQ(
-        foreign_storage::ForeignServer::S3_STORAGE_TYPE,
-        foreign_server->options.find(foreign_storage::ForeignServer::STORAGE_TYPE_KEY)
-            ->second);
-
-    ASSERT_TRUE(
-        foreign_server->options.find(foreign_storage::ForeignServer::S3_BUCKET_KEY) !=
-        foreign_server->options.end());
-    ASSERT_EQ("test_bucket",
-              foreign_server->options.find(foreign_storage::ForeignServer::S3_BUCKET_KEY)
+    ASSERT_TRUE(foreign_server->options.find(
+                    foreign_storage::AbstractFileStorageDataWrapper::STORAGE_TYPE_KEY) !=
+                foreign_server->options.end());
+    ASSERT_EQ(foreign_storage::AbstractFileStorageDataWrapper::S3_STORAGE_TYPE,
+              foreign_server->options
+                  .find(foreign_storage::AbstractFileStorageDataWrapper::STORAGE_TYPE_KEY)
                   ->second);
 
-    ASSERT_TRUE(
-        foreign_server->options.find(foreign_storage::ForeignServer::AWS_REGION_KEY) !=
-        foreign_server->options.end());
-    ASSERT_EQ(
-        "us-east-1",
-        foreign_server->options.find(foreign_storage::ForeignServer::AWS_REGION_KEY)
-            ->second);
+    ASSERT_TRUE(foreign_server->options.find(
+                    foreign_storage::AbstractFileStorageDataWrapper::S3_BUCKET_KEY) !=
+                foreign_server->options.end());
+    ASSERT_EQ("test_bucket",
+              foreign_server->options
+                  .find(foreign_storage::AbstractFileStorageDataWrapper::S3_BUCKET_KEY)
+                  ->second);
+
+    ASSERT_TRUE(foreign_server->options.find(
+                    foreign_storage::AbstractFileStorageDataWrapper::AWS_REGION_KEY) !=
+                foreign_server->options.end());
+    ASSERT_EQ("us-east-1",
+              foreign_server->options
+                  .find(foreign_storage::AbstractFileStorageDataWrapper::AWS_REGION_KEY)
+                  ->second);
   }
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 };
@@ -121,14 +155,6 @@ TEST_F(CreateForeignServerTest, AllValidParameters) {
       "WITH (storage_type = 'LOCAL_FILE', base_path = '/test_path/');");
   assertExpectedForeignServer();
 }
-
-#ifdef EE_FSI_ODBC
-TEST_F(CreateForeignServerTest, AllValidParametersFDb) {
-  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
-      "WITH (storage_type = 'ODBC', odbc_dsn = 'dsn_name');");
-  assertExpectedForeignServer(foreign_storage::DataWrapperType::ODBC, "test_server");
-}
-#endif
 
 TEST_F(CreateForeignServerTest, AllValidParametersAndReadFromCache) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
@@ -180,18 +206,10 @@ TEST_F(CreateForeignServerTest, InvalidOption) {
   std::string query{
       "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv WITH "
       "(invalid_key = 'value', storage_type = 'LOCAL_FILE', base_path = '/test_path/');"};
-  std::string error_message {
-    "Exception: Invalid option \"INVALID_KEY\". "
-    "Option must be one of the following: "
-#ifdef EE_FSI_ODBC
-    "ODBC_DSN, "
-#endif
-    "STORAGE_TYPE, BASE_PATH, "
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    "S3_BUCKET, "
-    "AWS_REGION."
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  };
+  std::string error_message{
+      "Exception: Invalid foreign server option \"INVALID_KEY\". "
+      "Option must be one of the following: " +
+      get_file_server_options()};
   queryAndAssertException(query, error_message);
 }
 
@@ -199,16 +217,10 @@ TEST_F(CreateForeignServerTest, InvalidStorageType) {
   std::string query{
       "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv WITH "
       "(storage_type = 'INVALID_TYPE', base_path = '/test_path/');"};
-  std::string error_message {
-    "Exception: Invalid storage type value. Value must be one of the following: "
-#ifdef EE_FSI_ODBC
-    "ODBC, "
-#endif
-    "LOCAL_FILE, "
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    "AWS_S3."
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  };
+  std::string error_message{
+      "Exception: Invalid \"STORAGE_TYPE\" option value. Value must be one of the "
+      "following: " +
+      get_file_storage_types()};
   queryAndAssertException(query, error_message);
 }
 
@@ -226,12 +238,8 @@ TEST_F(CreateForeignServerTest, InvalidDataWrapper) {
       "(storage_type = 'LOCAL_FILE', base_path = '/test_path/');"};
   std::string error_message{
       "Exception: Invalid data wrapper type \"INVALID_WRAPPER\". "
-#ifdef EE_FSI_ODBC
-      "Data wrapper type must be one of the following: OMNISCI_ODBC, OMNISCI_PARQUET, "
-      "OMNISCI_CSV."};
-#else
-      "Data wrapper type must be one of the following: OMNISCI_PARQUET, OMNISCI_CSV."};
-#endif
+      "Data wrapper type must be one of the following: " +
+      get_data_wrapper_types()};
   queryAndAssertException(query, error_message);
 }
 
@@ -254,6 +262,43 @@ TEST_F(CreateForeignServerTest, S3StorageTypeWithS3FsiDisabled) {
                           "not allowed because FSI S3 support is currently disabled.");
 }
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+
+#ifdef EE_FSI_ODBC
+TEST_F(CreateForeignServerTest, OdbcAllValidParameters) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (odbc_dsn = 'dsn_name');");
+  assertExpectedForeignServer(foreign_storage::DataWrapperType::ODBC, "test_server");
+}
+
+TEST_F(CreateForeignServerTest, OdbcWrapperWithFileOption) {
+  std::string query{
+      "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (base_path = 'test_path');"};
+  queryAndAssertException(query,
+                          "Exception: Invalid foreign server option \"BASE_PATH\". "
+                          "Option must be one of the following: ODBC_DSN.");
+}
+
+TEST_F(CreateForeignServerTest, FileWrapperWithOdbcOption) {
+  std::string query{
+      "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
+      "WITH (storage_type = 'LOCAL_FILE', odbc_dsn = 'dsn_name');"};
+  queryAndAssertException(query,
+                          "Exception: Invalid foreign server option \"ODBC_DSN\". Option "
+                          "must be one of the following: " +
+                              get_file_server_options());
+}
+
+TEST_F(CreateForeignServerTest, FileWrapperWithOdbcStorageType) {
+  std::string query{
+      "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
+      "WITH (storage_type = 'ODBC', base_path = 'test_path');"};
+  queryAndAssertException(query,
+                          "Exception: Invalid \"STORAGE_TYPE\" option value. Value must "
+                          "be one of the following: " +
+                              get_file_storage_types());
+}
+#endif
 
 class DropForeignServerTest : public DBHandlerTestFixture {
  protected:
@@ -1215,18 +1260,10 @@ TEST_F(AlterForeignServerTest, RenameServerToOmniSciPrefix) {
 TEST_F(AlterForeignServerTest, InvalidOption) {
   createTestServer();
   std::string query{"ALTER SERVER test_server SET (invalid_key = 'value');"};
-  std::string error_message {
-    "Exception: Invalid option \"INVALID_KEY\". "
-    "Option must be one of the following: "
-#ifdef EE_FSI_ODBC
-    "ODBC_DSN, "
-#endif
-    "STORAGE_TYPE, BASE_PATH, "
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    "S3_BUCKET, "
-    "AWS_REGION."
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  };
+  std::string error_message{
+      "Exception: Invalid foreign server option \"INVALID_KEY\". "
+      "Option must be one of the following: " +
+      get_file_server_options()};
   queryAndAssertException(query, error_message);
   assertExpectedForeignServer(
       createExpectedForeignServer("test_server", "omnisci_csv", DEFAULT_OPTIONS));
@@ -1237,18 +1274,10 @@ TEST_F(AlterForeignServerTest, InvalidStorageType) {
   std::string query{
       "ALTER SERVER test_server SET "
       "(storage_type = 'INVALID_TYPE', base_path = '/test_path/');"};
-  std::string error_message {
-    "Exception: Invalid storage type value. Value must be one of the following: "
-#ifdef EE_FSI_ODBC
-    "ODBC, "
-#endif
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    "LOCAL_FILE, AWS_S3."
-  };
-#else   // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    "LOCAL_FILE."
-  };
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  std::string error_message{
+      "Exception: Invalid \"STORAGE_TYPE\" option value. Value must be one of the "
+      "following: " +
+      get_file_storage_types()};
   queryAndAssertException(query, error_message);
   assertExpectedForeignServer(
       createExpectedForeignServer("test_server", "omnisci_csv", DEFAULT_OPTIONS));
@@ -1259,16 +1288,48 @@ TEST_F(AlterForeignServerTest, InvalidDataWrapper) {
   std::string query{"ALTER SERVER test_server SET FOREIGN DATA WRAPPER invalid_wrapper;"};
   std::string error_message{
       "Exception: Invalid data wrapper type \"INVALID_WRAPPER\". "
-#ifdef EE_FSI_ODBC
-      "Data wrapper type must be one of the following: OMNISCI_ODBC, OMNISCI_PARQUET, "
-      "OMNISCI_CSV."};
-#else
-      "Data wrapper type must be one of the following: OMNISCI_PARQUET, OMNISCI_CSV."};
-#endif
+      "Data wrapper type must be one of the following: " +
+      get_data_wrapper_types()};
   queryAndAssertException(query, error_message);
   assertExpectedForeignServer(
       createExpectedForeignServer("test_server", "omnisci_csv", DEFAULT_OPTIONS));
 }
+
+#ifdef EE_FSI_ODBC
+TEST_F(AlterForeignServerTest, OdbcAllValidParameters) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (odbc_dsn = 'dsn_name');");
+  sql("ALTER SERVER test_server SET (odbc_dsn = 'dsn_name_2');");
+  assertExpectedForeignServer(createExpectedForeignServer(
+      "test_server", "omnisci_odbc", {{"odbc_dsn", "dsn_name_2"}}));
+}
+
+TEST_F(AlterForeignServerTest, OdbcWrapperWithFileOption) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (odbc_dsn = 'dsn_name');");
+  queryAndAssertException("ALTER SERVER test_server SET (base_path = 'test_path');",
+                          "Exception: Invalid foreign server option \"BASE_PATH\". "
+                          "Option must be one of the following: ODBC_DSN.");
+}
+
+TEST_F(AlterForeignServerTest, FileWrapperWithOdbcOption) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_parquet "
+      "WITH (storage_type = 'LOCAL_FILE', base_path = 'test_path');");
+  queryAndAssertException("ALTER SERVER test_server SET (odbc_dsn = 'dsn_name');",
+                          "Exception: Invalid foreign server option \"ODBC_DSN\". Option "
+                          "must be one of the following: " +
+                              get_file_server_options());
+}
+
+TEST_F(AlterForeignServerTest, FileWrapperWithOdbcStorageType) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_parquet "
+      "WITH (storage_type = 'LOCAL_FILE', base_path = 'test_path');");
+  queryAndAssertException("ALTER SERVER test_server SET (storage_type = 'ODBC');",
+                          "Exception: Invalid \"STORAGE_TYPE\" option value. Value must "
+                          "be one of the following: " +
+                              get_file_storage_types());
+}
+#endif
 
 int main(int argc, char** argv) {
   g_enable_fsi = true;

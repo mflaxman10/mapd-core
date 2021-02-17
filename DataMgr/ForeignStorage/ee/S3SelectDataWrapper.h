@@ -29,8 +29,10 @@
 
 namespace foreign_storage {
 
-class S3SelectDataWrapper : public ForeignDataWrapper {
+class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
  public:
+  S3SelectDataWrapper();
+
   S3SelectDataWrapper(const int db_id, const ForeignTable* foreign_table);
 
   void populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) override;
@@ -39,7 +41,9 @@ class S3SelectDataWrapper : public ForeignDataWrapper {
       std::map<ChunkKey, AbstractBuffer*>& required_buffers,
       std::map<ChunkKey, AbstractBuffer*>& optional_buffers) override;
 
-  static void validateOptions(const ForeignTable* foreign_table);
+  void validateTableOptions(const ForeignTable* foreign_table) const override;
+
+  const std::set<std::string_view>& getSupportedTableOptions() const override;
 
   void serializeDataWrapperInternals(const std::string& file_path) const override;
 

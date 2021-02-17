@@ -16,12 +16,8 @@
 
 #include "S3SelectDataWrapper.h"
 
-#include <algorithm>
-#include <condition_variable>
-#include <mutex>
 #include <queue>
 
-#include <rapidjson/document.h>
 #include <boost/filesystem.hpp>
 
 #include "DataMgr/ForeignStorage/CsvShared.h"
@@ -30,16 +26,21 @@
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
 #include "ImportExport/CopyParams.h"
-#include "Shared/sqltypes.h"
-#include "Utils/DdlUtils.h"
 
 namespace foreign_storage {
+S3SelectDataWrapper::S3SelectDataWrapper() : db_id_(-1), foreign_table_(nullptr) {}
+
 S3SelectDataWrapper::S3SelectDataWrapper(const int db_id,
                                          const ForeignTable* foreign_table)
     : db_id_(db_id), foreign_table_(foreign_table), is_restored_(false) {}
 
-void S3SelectDataWrapper::validateOptions(const ForeignTable* foreign_table) {
+void S3SelectDataWrapper::validateTableOptions(const ForeignTable* foreign_table) const {
+  AbstractFileStorageDataWrapper::validateTableOptions(foreign_table);
   foreign_storage::Csv::validate_options(foreign_table);
+}
+
+const std::set<std::string_view>& S3SelectDataWrapper::getSupportedTableOptions() const {
+  return CsvDataWrapper{}.getSupportedTableOptions();
 }
 
 void S3SelectDataWrapper::populateChunkBuffers(
@@ -122,7 +123,8 @@ void S3SelectDataWrapper::populateChunkMetadata(
     // S3 select requires a valid user mapping
     throw ForeignStorageException{"S3_SELECT access requires a valid User Mapping."};
   }
-  auto reduced_file_path = foreign_table_->getOption(ForeignTable::FILE_PATH_KEY);
+  auto reduced_file_path =
+      foreign_table_->getOption(AbstractFileStorageDataWrapper::FILE_PATH_KEY);
 
   select_client_ = std::make_unique<S3SelectClient>(
       (reduced_file_path ? *reduced_file_path : ""),

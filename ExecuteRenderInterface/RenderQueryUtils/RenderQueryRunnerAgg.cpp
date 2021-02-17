@@ -47,11 +47,14 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   if (!isAggregateQuery(query_ra, render_info_.getSessionInfo())) {
+    // Locks needs to be acquired thru the getReferencedTablesPostQueryRun() method. Locks
+    // will be released upon exist of this scope.
+    auto execution_lock = std::move(query_lock_state);
+
     // be sure to force non-in-situ data in this case
     render_info_.setForceNonInSituData();
     auto clock_begin = timer_start();
-    auto [result, query_data_layout] =
-        getDataLayoutFromQueryRA(query_ra, std::move(query_lock_state));
+    auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
     render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
     render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
@@ -84,6 +87,8 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
   }
 
   render_info_.setInSituDataIfUnset(false);
+
+  // NOTE: table/query execution lock ownership passed down.
   return executeAggRenderQuery(render_timer,
                                query_str,
                                query_ra,
@@ -102,29 +107,35 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   CHECK(executor_);
   const auto& session_info = render_info_.getSessionInfo();
 
-  const auto execution_clock = timer_start();
-  const auto exe_result = executeQuery(*executor_,
-                                       render_info_,
-                                       &leaf_aggregator_,
-                                       query_ra,
-                                       std::move(query_lock_state),
-                                       render_query_exec_opts_);
+  ExecutionResult exe_result;
+  SQLSelectedTableContainer referenced_tables;
+  std::chrono::steady_clock::time_point result_processor_clock;
+  {
+    // NOTE: locks get released upon leaving this scope
+    auto execution_lock = std::move(query_lock_state);
 
-  const auto& results = exe_result.getRows();
+    const auto execution_clock = timer_start();
+    exe_result = executeQuery(
+        *executor_, render_info_, &leaf_aggregator_, query_ra, render_query_exec_opts_);
 
-  // reduce execution time by the time spent during queue waiting
-  render_timer.query_execution_time_ms +=
-      timer_stop(execution_clock) - results->getQueueTime();
-  render_timer.queue_time_ms += results->getQueueTime();
+    const auto& results = exe_result.getRows();
 
-  // start clock for query result processing
-  auto result_processor_clock = timer_start();
+    // reduce execution time by the time spent during queue waiting
+    render_timer.query_execution_time_ms +=
+        timer_stop(execution_clock) - results->getQueueTime();
+    render_timer.queue_time_ms += results->getQueueTime();
+
+    // start clock for query result processing
+    result_processor_clock = timer_start();
+
+    // this call needs to be kept under the execution lock to keep the catalog in sync
+    // with the executor
+    referenced_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
+  }
 
   CHECK(!render_info_.hasInSituData());
   switch (render_query_type) {
     case RenderQuerySpecialtyType::POLYS: {
-      auto referenced_tables =
-          getReferencedTablesPostQueryRun(query_str, render_query_type);
       RenderResultProcessor::renderPolygonsNonInSitu(
           *executor_,
           render_manager_,
@@ -160,10 +171,10 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   render_timer.render_time_ms += timer_stop(result_processor_clock);
 
   return {{render_info_.targets,
-           getReferencedTablesPostQueryRun(query_str, render_query_type),
+           std::move(referenced_tables),
            render_info_.getQueryVboLayout(),
            render_info_.getQuerySsboLayout()},
-          results,
+          exe_result.getRows(),
           render_info_.hasInSituData(),
           false};  // distributed agg queries can never run in-situ
 }

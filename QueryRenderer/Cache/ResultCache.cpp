@@ -64,10 +64,12 @@ struct QueryResultCache::UpdateCacheGeoReturnType {
 QueryResultCache::UpdateCacheResults::UpdateCacheResults(
     const std::shared_ptr<ResultSet>& results,
     TargetEntries&& result_targets,
+    std::shared_ptr<SQLSelectedTableContainer> used_tables_in_query,
     const size_t num_bytes,
     bool update_time)
     : new_results_(results)
     , new_result_targets_(std::move(result_targets))
+    , new_used_tables_in_query_(std::move(used_tables_in_query))
     , new_size_(num_bytes)
     , update_time_(update_time) {
   new_time_ = getCurrentTimeMS();
@@ -80,6 +82,7 @@ void QueryResultCache::UpdateCacheResults::operator()(
   }
   render_cache->results = std::move(new_results_);
   render_cache->result_targets = std::move(new_result_targets_);
+  render_cache->used_tables_in_query = std::move(new_used_tables_in_query_);
   render_cache->cached_bytes = new_size_;
   CHECK(render_cache->used_tables_in_query);
   // the new result targets above require an update of the rowid offsets to ensure
@@ -181,7 +184,8 @@ QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
 QueryResultCacheItemShPtr QueryResultCache::updateQueryResultsInCache(
     const std::string& sql_str,
     const std::shared_ptr<ResultSet>& results,
-    TargetEntries&& result_targets) {
+    TargetEntries&& result_targets,
+    const std::shared_ptr<SQLSelectedTableContainer>& used_tables_in_query) {
   // TODO(croot): make thread safe?
   purgeUnusedCaches();
   auto& cache_map_by_sql = query_result_map_.get<SqlStrTag>();
@@ -195,7 +199,9 @@ QueryResultCacheItemShPtr QueryResultCache::updateQueryResultsInCache(
   auto curr_bytes = (*itr)->cached_bytes;
 
   cache_map_by_sql.modify(
-      itr, UpdateCacheResults(results, std::move(result_targets), num_bytes));
+      itr,
+      UpdateCacheResults(
+          results, std::move(result_targets), used_tables_in_query, num_bytes));
   total_cached_bytes_ += (num_bytes - curr_bytes);
   return *itr;
 }

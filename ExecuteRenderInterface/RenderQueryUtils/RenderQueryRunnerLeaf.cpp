@@ -27,14 +27,16 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     const RenderQuerySpecialtyType render_query_type) {
   CHECK(executor_);
   if (RenderQueryRunnerAgg::isAggregateQuery(query_ra, render_info_.getSessionInfo())) {
+    // NOTE: locks released upon leaving this scope
+    auto execution_lock = std::move(query_lock_state);
+
     // not doing any aggregated rendering on the leaves
     // but we need to grab the resulting column types from the
     // query for proper validation
     // be sure to force render info to not be in-situ here
     render_info_.setForceNonInSituData();
     auto clock_begin = timer_start();
-    auto [result, query_data_layout] =
-        getDataLayoutFromQueryRA(query_ra, std::move(query_lock_state));
+    auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
     CHECK(render_info_.render_allocator_map_ptr);
     render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
     render_timer.query_execution_time_ms += timer_stop(clock_begin);

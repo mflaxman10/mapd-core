@@ -76,7 +76,6 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       Executor& executor,
       RenderInfo& render_info,
       const std::string& query_ra,
-      RenderHandler::Impl::QueryLockState&& query_lock_state,
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
   static ExecutionResult executeQuery(
@@ -84,7 +83,6 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       RenderInfo& render_info,
       LeafAggregator* leaf_aggregator,
       const std::string& query_ra,
-      RenderHandler::Impl::QueryLockState&& query_lock_state,
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
  protected:
@@ -114,8 +112,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const RenderQuerySpecialtyType render_query_type);
 
   std::pair<ExecutionResult, QueryDataLayoutShPtr> getDataLayoutFromQueryRA(
-      const std::string& query_ra,
-      RenderHandler::Impl::QueryLockState&& query_ra_result);
+      const std::string& query_ra);
 
   RenderQueryExecuteData executeRenderQuery(
       RenderQueryExecuteTimer& render_timer,

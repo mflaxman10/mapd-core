@@ -58,7 +58,8 @@ class QueryResultCache {
   QueryResultCacheItemShPtr updateQueryResultsInCache(
       const std::string& sql_str,
       const std::shared_ptr<ResultSet>& results,
-      TargetEntries&& result_row_shape);
+      TargetEntries&& result_row_shape,
+      const std::shared_ptr<SQLSelectedTableContainer>& used_tables_in_query);
 
   void removeQueryResultsFromCache(const QueryResultCacheItemShPtr& item);
   void clear();
@@ -83,6 +84,7 @@ class QueryResultCache {
   struct UpdateCacheResults {
     UpdateCacheResults(const std::shared_ptr<ResultSet>& results,
                        TargetEntries&& result_targets,
+                       std::shared_ptr<SQLSelectedTableContainer> used_tables_in_query,
                        const size_t num_bytes,
                        bool update_time = true);
 
@@ -92,6 +94,7 @@ class QueryResultCache {
     std::chrono::milliseconds new_time_;
     std::shared_ptr<ResultSet> new_results_;
     TargetEntries new_result_targets_;
+    std::shared_ptr<SQLSelectedTableContainer> new_used_tables_in_query_;
     size_t new_size_;
     bool update_time_;
   };

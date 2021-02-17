@@ -97,7 +97,6 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
       parent_render_query_runner.getExecutor(),
       my_render_info,
       query_ra,
-      std::move(query_lock_state),
       parent_render_query_runner.getRenderQueryExecutionOptions());
 
   return {my_render_info.table_names, my_render_info.targets};

@@ -164,7 +164,7 @@ void BaseQueryDataTableSQLJSON::addNonInSituResultsToHitTestCache(
         sql_query, results, std::move(target_entries), all_table_info, could_run_insitu);
   } else {
     query_cache_ = query_cache_map.updateQueryResultsInCache(
-        sql_query, results, std::move(target_entries));
+        sql_query, results, std::move(target_entries), all_table_info);
   }
 }
 

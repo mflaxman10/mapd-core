@@ -101,8 +101,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   clock_begin = timer_start();
-  auto query_data_layout =
-      getDataLayoutFromQueryRA(query_ra, std::move(query_lock_state)).second;
+  auto query_data_layout = getDataLayoutFromQueryRA(query_ra).second;
   render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
   // TODO(croot): note that the following is passing the query_data_layout as the
@@ -187,11 +186,7 @@ ExecutionResult RenderQueryRunner::validateQuery(
     Executor& executor,
     RenderInfo& render_info,
     const std::string& query_ra,
-    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const RenderQueryExecutionOptions& render_query_exec_opts) {
-  // NOTE: table locks will be released upon exit
-  auto execute_locks = std::move(query_lock_state);
-
   const auto& session_info = render_info.getSessionInfo();
   const auto [compilation_opts, execution_opts] =
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
@@ -207,11 +202,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
     RenderInfo& render_info,
     LeafAggregator* leaf_aggregator,
     const std::string& query_ra,
-    RenderHandler::Impl::QueryLockState&& query_lock_state,
     const RenderQueryExecutionOptions& render_query_exec_opts) {
-  // NOTE: locks will be released upon exit
-  auto execute_locks = std::move(query_lock_state);
-
   const auto& session_info = render_info.getSessionInfo();
   const auto [compilation_opts, execution_opts] =
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, false);
@@ -335,15 +326,10 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
 }
 
 std::pair<ExecutionResult, QueryDataLayoutShPtr>
-RenderQueryRunner::getDataLayoutFromQueryRA(
-    const std::string& query_ra,
-    RenderHandler::Impl::QueryLockState&& query_lock_state) {
+RenderQueryRunner::getDataLayoutFromQueryRA(const std::string& query_ra) {
   CHECK(executor_);
-  auto result = validateQuery(*executor_,
-                              render_info_,
-                              query_ra,
-                              std::move(query_lock_state),
-                              render_query_exec_opts_);
+  auto result =
+      validateQuery(*executor_, render_info_, query_ra, render_query_exec_opts_);
   return std::make_pair(
       result,
       std::make_shared<QueryDataLayout>(&render_info_.getSessionInfo().getCatalog(),
@@ -374,33 +360,40 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   // would act as another layer of abstraction that DBHandler::sql_query_impl would
   // call.
 
-  auto execution_clock = timer_start();
-  const auto exe_result = executeQuery(*executor_,
-                                       render_info_,
-                                       nullptr,
-                                       query_ra,
-                                       std::move(query_lock_state),
-                                       render_query_exec_opts_);
+  bool could_run_in_situ{false};
+  ExecutionResult exe_result;
+  SQLSelectedTableContainer referenced_tables;
+  std::chrono::steady_clock::time_point result_processor_clock;
+  {
+    // NOTE: locks will be released upon exit of this block
+    auto execute_locks = std::move(query_lock_state);
 
-  // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
-  // render...() calls below since the render() call can monkey with the render_info
-  // state
-  // TODO(croot): revisit this function so that it isn't stateful Perhaps a
-  // finish_execution() method could be called at the conclusion of the
-  // executeRelAlgQuery above that would handle copying state on whether the query
-  // "could" be run in-situ
-  const auto could_run_in_situ = render_info_.couldRunInSitu();
-  const auto& results = exe_result.getRows();
+    auto execution_clock = timer_start();
+    exe_result = executeQuery(
+        *executor_, render_info_, nullptr, query_ra, render_query_exec_opts_);
 
-  // reduce execution time by the time spent during queue waiting
-  render_timer.query_execution_time_ms +=
-      timer_stop(execution_clock) - results->getQueueTime();
-  render_timer.queue_time_ms += results->getQueueTime();
+    // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
+    // render...() calls below since the render() call can monkey with the render_info
+    // state
+    // TODO(croot): revisit this function so that it isn't stateful Perhaps a
+    // finish_execution() method could be called at the conclusion of the
+    // executeRelAlgQuery above that would handle copying state on whether the query
+    // "could" be run in-situ
+    could_run_in_situ = render_info_.couldRunInSitu();
+    const auto& results = exe_result.getRows();
 
-  // start clock for query result processing
-  auto result_processor_clock = timer_start();
+    // reduce execution time by the time spent during queue waiting
+    render_timer.query_execution_time_ms +=
+        timer_stop(execution_clock) - results->getQueueTime();
+    render_timer.queue_time_ms += results->getQueueTime();
 
-  auto referenced_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
+    // start clock for query result processing
+    result_processor_clock = timer_start();
+
+    // need to call getReferencedTablesPostQueryRun under execution locks to keep the
+    // catalog in-sync with what was used in query execution
+    referenced_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
+  }
 
   if (render_info_.isPotentialInSituRender()) {
     // in-situ data
@@ -490,7 +483,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
            std::move(referenced_tables),
            render_info_.getQueryVboLayout(),
            render_info_.getQuerySsboLayout()},
-          results,
+          exe_result.getRows(),
           render_info_.hasInSituData(),
           could_run_in_situ};
 }  // namespace QueryRenderer

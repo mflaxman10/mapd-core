@@ -192,10 +192,21 @@ VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,
       return VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     case ImageLayout::kMapRead:
     case ImageLayout::kMapWrite:
+    case ImageLayout::kGeneral:
       return VK_IMAGE_LAYOUT_GENERAL;
   }
   UNREACHABLE();
   return VK_IMAGE_LAYOUT_UNDEFINED;
+}
+
+ImageLayout image_usage_bits_to_final_layout(ImageUsageBits bits) {
+  // return a desirable final layout for an image after a clear or get
+  // for now, storage and sampled are mutually-exclusive, but one must be set
+  // we enforce this here only, so it will be easy to relax in the future
+  auto const usage_storage = any_bits_set(bits & ImageUsageBits::kStorageBit);
+  auto const usage_sampled = any_bits_set(bits & ImageUsageBits::kSampledBit);
+  CHECK(usage_storage ^ usage_sampled);
+  return usage_storage ? ImageLayout::kGeneral : ImageLayout::kShaderReadOnly;
 }
 
 }  // namespace gfx

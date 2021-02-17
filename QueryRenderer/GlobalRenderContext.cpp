@@ -249,7 +249,8 @@ void GlobalRenderContext::initCachesAndResources(
         1,
         gfx::PixelFormat::kR32UI,
         1,
-        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kSampledBit,
+        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kTransferDestBit |
+            gfx::ImageUsageBits::kTransferSrcBit,
         gfx::TextureSamplerState(gfx::SamplerFilterMode::kNearest,
                                  gfx::SamplerFilterMode::kNearest,
                                  gfx::SamplerWrapMode::kClampEdge,

@@ -433,7 +433,8 @@ void VulkanCommandExecutor::clearFramebufferAttachment(
 void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
                                        const VkImage vk_image,
                                        const VkImageAspectFlags vk_image_aspect,
-                                       const uint32_t layer_count) {
+                                       const uint32_t layer_count,
+                                       ImageLayout final_layout_if_undefined) {
   VkImageSubresourceRange subresource_range{vk_image_aspect, 0, 1, 0, layer_count};
 
   auto& layout_mgr =
@@ -471,10 +472,15 @@ void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
                                 &subresource_range);
   }
 
+  // what layout do we need to leave the image in?
+  auto new_layout = (current_layout == ImageLayout::kUndefined)
+                        ? final_layout_if_undefined
+                        : current_layout;
+
   // restore layout if necessary
-  if (current_layout != ImageLayout::kTransferDst) {
+  if (new_layout != ImageLayout::kTransferDst) {
     layout_mgr.transitionToLayout(vk_image,
-                                  current_layout,
+                                  new_layout,
                                   *active_buffer_,
                                   VK_PIPELINE_STAGE_TRANSFER_BIT,
                                   VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
@@ -486,20 +492,33 @@ void VulkanCommandExecutor::clearPixels(Texture2d& texture) {
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
 
+  auto const& vulkan_texture = static_cast<const VulkanTexture2d&>(texture);
+
+  auto const final_layout_if_undefined =
+      image_usage_bits_to_final_layout(vulkan_texture.getUsageBits());
+
   clearImage(active_buffer_->getHandle(),
-             static_cast<const VulkanTexture2d&>(texture).getImage(),
+             vulkan_texture.getImage(),
              pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat()),
-             1);
+             1,
+             final_layout_if_undefined);
 }
 
 void VulkanCommandExecutor::clearPixels(Texture2dArray& texture_array) {
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
 
+  auto const& vulkan_texture_array =
+      static_cast<const VulkanTexture2dArray&>(texture_array);
+
+  auto const final_layout_if_undefined =
+      image_usage_bits_to_final_layout(vulkan_texture_array.getUsageBits());
+
   clearImage(active_buffer_->getHandle(),
              static_cast<const VulkanTexture2dArray&>(texture_array).getImage(),
              pixel_format_to_vk_image_aspect_flags(texture_array.getPixelFormat()),
-             texture_array.getDepth());
+             texture_array.getDepth(),
+             final_layout_if_undefined);
 }
 
 void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,

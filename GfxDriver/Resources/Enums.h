@@ -67,6 +67,7 @@ enum class ImageUsageBits {
  * */
 enum class ImageLayout {
   kUndefined,
+  kGeneral,
   kAttachment,
   kShaderReadOnly,
   kTransferSrc,

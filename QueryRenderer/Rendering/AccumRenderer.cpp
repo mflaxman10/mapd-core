@@ -26,6 +26,13 @@
 #include "QueryRenderer/Utils/StringUtils.h"
 #include "Shared/scope.h"
 
+#define PROFILE_ACCUMULATION 0
+
+#if PROFILE_ACCUMULATION
+#include <iostream>
+#include "Shared/measure.h"
+#endif
+
 namespace QueryRenderer {
 
 using ::gfx::DeviceContext;
@@ -190,11 +197,31 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
           ? gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnlyClear)
           : gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly);
 
-  gpu_data.getCommandList()
-      .beginRenderPass(render_pass, *fbo)
-      .drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id))
-      .endRenderPass()
-      .flush();
+#if PROFILE_ACCUMULATION
+#define AVERAGE_OVER 10
+  int64_t total_time{0};
+  for (int i = 0; i < AVERAGE_OVER; i++) {
+    device_context.getCommandExecutor().waitForCompletion(true);
+    auto const clock_begin = timer_start();
+#endif
+
+    gpu_data.getCommandList()
+        .beginRenderPass(render_pass, *fbo)
+        .drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id))
+        .endRenderPass()
+        .flush();
+
+#if PROFILE_ACCUMULATION
+    auto const this_time =
+        timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
+            clock_begin);
+    total_time += this_time;
+  }
+  auto const average_time = total_time / AVERAGE_OVER;
+  std::cout << "DEBUG: Accumulation Final Pass Average Render Time: " << average_time
+            << std::endl;
+#undef AVERAGE_OVER
+#endif
 }
 
 }  // namespace QueryRenderer

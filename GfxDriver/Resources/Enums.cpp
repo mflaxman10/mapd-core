@@ -89,6 +89,8 @@ std::string to_string(const ImageLayout value) {
   switch (value) {
     case ImageLayout::kUndefined:
       return "Undefined";
+    case ImageLayout::kGeneral:
+      return "General";
     case ImageLayout::kAttachment:
       return "Attachment";
     case ImageLayout::kShaderReadOnly:

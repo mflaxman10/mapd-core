@@ -37,6 +37,10 @@ static std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
       access_mask = 0;
       image_layout = VK_IMAGE_LAYOUT_UNDEFINED;
       break;
+    case ImageLayout::kGeneral:
+      access_mask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+      image_layout = VK_IMAGE_LAYOUT_GENERAL;
+      break;
     case ImageLayout::kAttachment:
       if (is_color_format) {
         access_mask =

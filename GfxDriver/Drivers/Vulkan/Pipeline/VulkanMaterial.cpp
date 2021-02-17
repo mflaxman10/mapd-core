@@ -384,9 +384,8 @@ void VulkanMaterial::addDescriptorSetWriteForImage(VkImageView image_view,
                                                    uint32_t binding,
                                                    bool as_storage_image) {
   VkDescriptorImageInfo image_info = {};
-  image_info.imageLayout =
-      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;  // assume all images have been
-                                                 // transitioned to this?
+  image_info.imageLayout = as_storage_image ? VK_IMAGE_LAYOUT_GENERAL
+                                            : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
   image_info.imageView = image_view;
   image_info.sampler = as_storage_image ? VK_NULL_HANDLE : sampler;
 

@@ -27,4 +27,6 @@ VkIndexType index_buffer_data_type_to_vk_index_type(IndexBufferDataType data_typ
 VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,
                                               bool is_color_attachment);
 
+ImageLayout image_usage_bits_to_final_layout(ImageUsageBits bits);
+
 }  // namespace gfx

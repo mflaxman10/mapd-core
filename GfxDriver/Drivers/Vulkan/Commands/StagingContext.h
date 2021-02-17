@@ -75,7 +75,8 @@ class StagingContext : boost::noncopyable {
   void releaseStagingBuffer(VkImage image,
                             const uint32_t width,
                             const uint32_t height,
-                            const uint32_t layer_count);
+                            const uint32_t layer_count,
+                            ImageLayout final_layout);
 };
 
 }  // namespace gfx

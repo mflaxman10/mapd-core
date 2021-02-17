@@ -155,7 +155,8 @@ class VulkanCommandExecutor : public CommandExecutor {
   void clearImage(const VkCommandBuffer vk_cmd_buffer,
                   const VkImage vk_image,
                   const VkImageAspectFlags vk_image_aspect,
-                  const uint32_t layer_count);
+                  const uint32_t layer_count,
+                  ImageLayout final_layout_if_undefined);
 };
 
 }  // namespace gfx

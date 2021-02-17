@@ -31,6 +31,7 @@ class VulkanTexture2dArray : public Texture2dArray {
   VkImageView getImageView() const { return vk_image_view_; }
   VkSampler getSampler() const { return vk_sampler_; }
   VulkanAllocation* getMemoryAllocation() { return vk_memory_allocation_.get(); }
+  ImageUsageBits getUsageBits() const { return usage_bits_; }
 
   uint32_t getWidth() const { return width_; }
   uint32_t getHeight() const { return height_; }

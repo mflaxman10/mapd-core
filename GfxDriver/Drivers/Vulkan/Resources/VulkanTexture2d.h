@@ -28,6 +28,7 @@ class VulkanTexture2d : public Texture2d {
   VkImageView getImageView() const { return vk_image_view_; }
   VkSampler getSampler() const { return vk_sampler_; }
   VulkanAllocation* getMemoryAllocation() { return vk_memory_allocation_.get(); }
+  ImageUsageBits getUsageBits() const { return usage_bits_; }
 
   void clearPixels() final;
 

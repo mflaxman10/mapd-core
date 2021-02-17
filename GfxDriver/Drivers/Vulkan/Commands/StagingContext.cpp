@@ -81,15 +81,21 @@ void StagingContext::getPixels(VkImage src_image,
   // start recording
   auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 
-  // transition source image to Transfer Source
   auto image_aspect = pixel_format_to_vk_image_aspect_flags(pixel_format);
   VkImageSubresourceRange subresource_range{image_aspect, 0, 1, 0, layer_count};
-  image_layout_mgr.transitionToLayout(src_image,
-                                      ImageLayout::kTransferSrc,
-                                      *cmd_buffer,
-                                      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                      VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                      subresource_range);
+
+  // if the image is in General, leave it alone
+  // if not, transition it to TransferSrc
+  // @TODO(se/scb) ensure access safety if we skip the barrier here
+  auto const src_layout = image_layout_mgr.getCurrentLayout(src_image);
+  if (src_layout != ImageLayout::kGeneral && src_layout != ImageLayout::kTransferSrc) {
+    image_layout_mgr.transitionToLayout(src_image,
+                                        ImageLayout::kTransferSrc,
+                                        *cmd_buffer,
+                                        VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                        VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                        subresource_range);
+  }
 
   // the region to copy
   VkBufferImageCopy copy_region{};
@@ -103,9 +109,11 @@ void StagingContext::getPixels(VkImage src_image,
 
   // copy to buffer
   auto vk_temp_buffer = reinterpret_cast<VkBuffer>(temp_buffer->getResourceHandle());
+  auto const layout_for_copy = image_layout_to_vk_image_layout(
+      image_layout_mgr.getCurrentLayout(src_image), false);
   vkCmdCopyImageToBuffer(cmd_buffer->getHandle(),
                          src_image,
-                         VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                         layout_for_copy,
                          vk_temp_buffer,
                          1,
                          &copy_region);
@@ -325,11 +333,16 @@ void StagingContext::releaseStagingBuffer(Texture2d* dest_texture) {
                           " bytes to device buffer, target buffer is only " +
                           std::to_string(dest_size) + " bytes");
 
-    auto* vk_dest_texture = static_cast<VulkanTexture2d*>(dest_texture);
+    auto const* vk_dest_texture = static_cast<VulkanTexture2d*>(dest_texture);
+
+    auto const final_layout =
+        image_usage_bits_to_final_layout(vk_dest_texture->getUsageBits());
+
     releaseStagingBuffer(vk_dest_texture->getImage(),
                          dest_texture->getWidth(),
                          dest_texture->getHeight(),
-                         1);
+                         1,
+                         final_layout);
   }
 }
 
@@ -350,18 +363,25 @@ void StagingContext::releaseStagingBuffer(Texture2dArray* dest_texture_array) {
                           " bytes to device buffer, target buffer is only " +
                           std::to_string(dest_size) + " bytes");
 
-    auto* vk_dest_texture_array = static_cast<VulkanTexture2dArray*>(dest_texture_array);
+    auto const* vk_dest_texture_array =
+        static_cast<VulkanTexture2dArray*>(dest_texture_array);
+
+    auto const final_layout =
+        image_usage_bits_to_final_layout(vk_dest_texture_array->getUsageBits());
+
     releaseStagingBuffer(vk_dest_texture_array->getImage(),
                          dest_texture_array->getWidth(),
                          dest_texture_array->getHeight(),
-                         dest_texture_array->getDepth());
+                         dest_texture_array->getDepth(),
+                         final_layout);
   }
 }
 
 void StagingContext::releaseStagingBuffer(VkImage image,
                                           const uint32_t width,
                                           const uint32_t height,
-                                          const uint32_t layer_count) {
+                                          const uint32_t layer_count,
+                                          ImageLayout final_layout) {
   auto* cmd_buffer = beginCommandRecording(SubmitQueue::kTransfer);
 
   VkImageSubresourceRange subresource_range{
@@ -401,10 +421,9 @@ void StagingContext::releaseStagingBuffer(VkImage image,
                          1,
                          &copy_region);
 
-  // Transition to "shader read only" layout which is required for any read usage
-  // of the image (and the only logical layout to transition to)
+  // transition to requested final layout
   image_layout_mgr.transitionToLayout(image,
-                                      ImageLayout::kShaderReadOnly,
+                                      final_layout,
                                       *cmd_buffer,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
                                       VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,

@@ -248,8 +248,6 @@ class Scale : public ScaleImplBase {
   }
 
  private:
-  void setParentBaseScale(BaseScale& prnt) { parent_base_scale_ = prnt; }
-
   void getDomainTypeUniformsInternal(BaseScale::DomainTypeUniforms& uniform_data,
                                      const std::string& extra_suffix,
                                      const SQLTypeInfo* sql_type_info) const final {

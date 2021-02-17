@@ -60,6 +60,8 @@ std::string to_string(const SymbolShapeType value) {
       return "HEXAGON-VERT";
     case SymbolShapeType::kWedge:
       return "WEDGE";
+    case SymbolShapeType::kArrow:
+      return "ARROW";
     case SymbolShapeType::kCOUNT:
       CHECK(false);
   }
@@ -92,6 +94,8 @@ int convertStringToSymbolShapeEnum(const std::string& val) {
     return static_cast<int>(SymbolShapeType::kHexagonVert);
   } else if (upper_case == to_string(SymbolShapeType::kWedge)) {
     return static_cast<int>(SymbolShapeType::kWedge);
+  } else if (upper_case == to_string(SymbolShapeType::kArrow)) {
+    return static_cast<int>(SymbolShapeType::kArrow);
   }
 
   return -1;

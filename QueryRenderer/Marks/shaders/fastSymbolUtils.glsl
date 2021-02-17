@@ -24,7 +24,7 @@ void getShapeData(in uint shape_type,
       break;
 
     case SQUARE:
-      flags = FLAG_SYMMETRY;
+      flags = FLAG_XY_SYMMETRY;
       segment_count = 2;
       verts[0] = vec2(0.0, scale.y);
       verts[1] = vec2(scale.x, scale.y);
@@ -32,7 +32,7 @@ void getShapeData(in uint shape_type,
       break;
 
     case CROSS:
-      flags = FLAG_SYMMETRY;
+      flags = FLAG_XY_SYMMETRY;
       segment_count = 4;
       verts[0] = vec2(0.0, scale.y);
       verts[1] = vec2(0.3333 * scale.x, scale.y);
@@ -42,7 +42,7 @@ void getShapeData(in uint shape_type,
       break;
 
     case DIAMOND:
-      flags = FLAG_SYMMETRY;
+      flags = FLAG_XY_SYMMETRY;
       segment_count = 1;
       verts[0] = vec2(0.0, scale.y);
       verts[1] = vec2(scale.x, 0.0);
@@ -85,7 +85,7 @@ void getShapeData(in uint shape_type,
       break;
 
     case HEX_HORIZ:
-      flags = FLAG_SYMMETRY;
+      flags = FLAG_XY_SYMMETRY;
       segment_count = 2;
       verts[0] = vec2(0.0, scale.y);
       verts[1] = vec2(scale.x, 0.5 * scale.y);
@@ -93,7 +93,7 @@ void getShapeData(in uint shape_type,
       break;
 
     case HEX_VERT:
-      flags = FLAG_SYMMETRY;
+      flags = FLAG_XY_SYMMETRY;
       segment_count = 2;
       verts[0] = vec2(0.0, scale.y);
       verts[1] = vec2(0.5 * scale.x, scale.y);
@@ -108,5 +108,14 @@ void getShapeData(in uint shape_type,
       verts[2] = vec2(scale.x * 0.25, -scale.y);
       verts[3] = vec2(0.0, scale.y);
       break;
+
+    case ARROW:
+      flags = FLAG_X_SYMMETRY | FLAG_ROBUST_INOUT_TEST;
+      segment_count = 4;
+      verts[0] = vec2(0.0, scale.y);
+      verts[1] = vec2(scale.x * 0.4, scale.y * 0.1);
+      verts[2] = vec2(scale.x * 0.15, scale.y * 0.1);
+      verts[3] = vec2(scale.x * 0.15, -scale.y);
+      verts[4] = vec2(0.0, -scale.y);
   }
 }

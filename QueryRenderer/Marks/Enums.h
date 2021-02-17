@@ -18,6 +18,7 @@ enum class SymbolShapeType {
   kHexagonHoriz,
   kHexagonVert,
   kWedge,
+  kArrow,
   kCOUNT
 };
 enum class AngleUnit { kRadians, kDegrees };

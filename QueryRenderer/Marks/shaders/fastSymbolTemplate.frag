@@ -4,6 +4,7 @@
 #define USING_GEOM_SHADER <usingGeomShader>
 
 #define DO_SMOOTHING 0
+#define USE_SEGMENT_DEBUG_COLORS 0
 
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
@@ -38,24 +39,31 @@ layout(location = 10) flat in vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 // Stub for color mapping function (dynamically bound)
 vec4 mapDistanceToColor(in float, in bool) {return vec4(0);}
 
-float squaredDistPtToLine(vec2 p, vec2 a, vec2 b) {
+#if USE_SEGMENT_DEBUG_COLORS
+const vec3 debug_colors[4] = {vec3(1,0,0), vec3(0,1,0), vec3(0,0,1), vec3(1,0,1)};
+#endif
+
+float squaredDistPtToLine(vec2 p, vec2 a, vec2 b, out bool isSegInterior) {
   vec2 d = b - a;
   vec2 pma = p - a;
   float t = dot(d, pma);
 
   if (t <= 0.0) {
     // a is closer to p
+    isSegInterior = false;
     return dot(pma, pma);
   }
 
   float dd = dot(d, d);
   if (t >= dd) {
     // b is closest to P
+    isSegInterior = false;
     vec2 pmb = p - b;
     return dot(pmb, pmb);
   }
 
   // closest point is interior to segment
+  isSegInterior = true;
   return dot(pma, pma) - t * t / dd;
 }
 
@@ -154,30 +162,67 @@ void main(void) {
     else
       isOutside = false;
 
-    vec2 stroke_center;
+    vec2 strokeCenter;
     if (abs(fSymbolVerts[1].x - fSymbolVerts[1].y) > 0.01) {
-      stroke_center = ellipsePoint(p, fSymbolVerts[1].x, fSymbolVerts[1].y);
+      strokeCenter = ellipsePoint(p, fSymbolVerts[1].x, fSymbolVerts[1].y);
     } else {
-      stroke_center = normalize(p) * fSymbolVerts[1];
+      strokeCenter = normalize(p) * fSymbolVerts[1];
     }
-    dpix = distance(p, stroke_center) * fPointSize;
+    dpix = distance(p, strokeCenter) * fPointSize;
   } else {
     float dist = 2.0;
-    if ((fSymbolFlags & FLAG_SYMMETRY) == FLAG_SYMMETRY) {
+    if ((fSymbolFlags & FLAG_XY_SYMMETRY) == FLAG_XY_SYMMETRY) {
       p = abs(p);
     }
-
-    for (int i = 0; i < fSegmentCount; i++) {
-      float segDist = squaredDistPtToLine(p, fSymbolVerts[i], fSymbolVerts[i + 1]);
-      if (segDist < dist) {
-        dist = segDist;
-        closestSegment = i;
-      }
+    else if ((fSymbolFlags & FLAG_X_SYMMETRY) == FLAG_X_SYMMETRY) {
+      p.x = abs(p.x);
     }
 
     if ((fSymbolFlags & FLAG_TRIANGLE) == FLAG_TRIANGLE) {
       isOutside = isOutsideTriangle(p);
+    } else if ((fSymbolFlags & FLAG_ROBUST_INOUT_TEST) == FLAG_ROBUST_INOUT_TEST) {
+      // Find the closest segment regardless of where on the segment (interior
+      // or endpoint)for stroke, and the next closest segment where the closest
+      // point is on the interior of the line segment (not the endpoint)
+      // To determine inside or outside, only consider either line segment if the
+      // closest point on the line was an interior point. If neither line segment
+      // qualifies, we're outside the shape, otherwise we're outside only if we're
+      // outside the acceptable line segment candidate(s)
+      int segId[2] = {-1, -1};   // initialize to -1 to indicate not interior to line segment
+      float segDist[2] = {2, 2}; // Ensure min segment distances start outside the billboard
+      for (int i = 0; i < fSegmentCount; i++) {
+        bool isSegInterior = false;
+        float d = squaredDistPtToLine(p, fSymbolVerts[i], fSymbolVerts[i + 1], isSegInterior);
+        if (d < segDist[0]) {
+          segDist[0] = d;
+          if (isSegInterior) {
+            segId[0] = i;
+          }
+        } else if (isSegInterior && (d < segDist[1])) {
+          segDist[1] = d;
+          segId[1] = i;
+        }
+      }
+      dist = segDist[0];
+      closestSegment = segId[0];
+      isOutside = true;
+      if (segId[0] != -1) {
+        isOutside = isOutsideLine(p, fSymbolVerts[segId[0]], fSymbolVerts[segId[0] + 1]);
+      }
+      if (segId[1] != -1) {
+        isOutside = isOutside || isOutsideLine(p, fSymbolVerts[segId[1]], fSymbolVerts[segId[1] + 1]);
+      }
     } else {
+      // Find the closest line segment, and check which side we're on to determine inside / outside
+      // regardless of whether the closest point on the line is interior or an end point
+      for (int i = 0; i < fSegmentCount; i++) {
+        bool isSegInterior = false; // unused in this branch
+        float segDist = squaredDistPtToLine(p, fSymbolVerts[i], fSymbolVerts[i + 1], isSegInterior);
+        if (segDist < dist) {
+          dist = segDist;
+          closestSegment = i;
+        }
+      }
       isOutside = isOutsideLine(p, fSymbolVerts[closestSegment], fSymbolVerts[closestSegment + 1]);
     }
     dpix = sqrt(dist) * fPointSize;
@@ -185,6 +230,9 @@ void main(void) {
 
   // TODO(scb): switch to using squared distances
   vec4 tempColor = mapDistanceToColor(dpix, isOutside);
+  #if USE_SEGMENT_DEBUG_COLORS
+  color = vec4(debug_colors[closestSegment], 1.0);
+  #endif
   color = getFragColor(tempColor);
 
   // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported

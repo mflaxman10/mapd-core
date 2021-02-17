@@ -3,9 +3,11 @@
 */
 #define MAX_SYMBOL_VERTS 5
 
-#define FLAG_SYMMETRY (1 << 0)
-#define FLAG_CIRCLE (1 << 1)
-#define FLAG_TRIANGLE (1 << 2)
+#define FLAG_XY_SYMMETRY (1 << 0)
+#define FLAG_X_SYMMETRY (1 << 1)
+#define FLAG_CIRCLE (1 << 2)
+#define FLAG_TRIANGLE (1 << 3)
+#define FLAG_ROBUST_INOUT_TEST (1 << 4)
 
 #define CIRCLE 0
 #define SQUARE 1
@@ -18,5 +20,6 @@
 #define HEX_HORIZ 8
 #define HEX_VERT 9
 #define WEDGE 10
+#define ARROW 11
 
-#define NUM_SYMBOL_TYPES 11
+#define NUM_SYMBOL_TYPES 12

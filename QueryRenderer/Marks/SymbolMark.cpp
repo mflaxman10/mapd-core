@@ -41,19 +41,19 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
   if (!instanced_geom_vbo) {
     // Attributes in 2 pairs [x, y], [u, v]
     // All vertex attributes for stroke shape first, followed by fill shape
+    // Repeat the first 3 vertices at the end for the stroke line adjacency
     std::vector<float> rect_data({
-        -0.5,    -0.5,  0,       0,     0.5,    -0.5,    1,       0,      0.5,    0.5,     1,      1,      -0.5,
-        0.5,     0,     1,  // circle
+        -0.5,   -0.5,  0,       0,     0.5,    -0.5,    1,       0,      0.5,    0.5,     1,      1,      -0.5,
+         0.5,    0,     1,  // circle
 
-        -0.5,    -0.5,  0,       0,     0.5,    -0.5,    1,       0,      0.5,    0.5,     1,      1,      -0.5,
-        0.5,     0,     1,       -0.5,  -0.5,   0,       0,       0.5,    -0.5,   1,       0,      0.5,    0.5,
-        1,       1,  // square
+        -0.5,  -0.5,  0, 0,   0.5, -0.5,  1, 0,   0.5, 0.5,  1, 1,  -0.5,  0.5,   0,  1,
+        -0.5,  -0.5,  0, 0,   0.5, -0.5,  1, 0,   0.5, 0.5,  1, 1,  // square
 
-        -0.1667, -0.5,  0.3333,  0.0,   0.1667, -0.5,    0.6667,  0.0,    0.1667, -0.1667, 0.6667, 0.3333, 0.5,
-        -0.1667, 1.0,   0.3333,  0.5,   0.1667, 1.0,     0.6667,  0.1667, 0.1667, 0.6667,  0.6667, 0.1667, 0.5,
-        0.6667,  1.0,   -0.1667, 0.5,   0.3333, 1.0,     -0.1667, 0.1667, 0.3333, 0.6667,  -0.5,   0.1667, 0.0,
-        0.6667,  -0.5,  -0.1667, 0.0,   0.3333, -0.1667, -0.1667, 0.3333, 0.3333, -0.1667, -0.5,   0.3333, 0.0,
-        0.1667,  -0.5,  0.6667,  0.0,   0.1667, -0.1667, 0.6667,  0.3333,  // cross
+        -0.1667, -0.5,   0.3333,  0.0,   0.1667, -0.5,     0.6667,  0.0,     0.1667, -0.1667,  0.6667, 0.3333, 0.5,
+        -0.1667,  1.0,   0.3333,  0.5,   0.1667,  1.0,     0.6667,  0.1667,  0.1667,  0.6667,  0.6667, 0.1667, 0.5,
+         0.6667,  1.0,  -0.1667,  0.5,   0.3333,  1.0,    -0.1667,  0.1667,  0.3333,  0.6667, -0.5,    0.1667, 0.0,
+         0.6667, -0.5,  -0.1667,  0.0,   0.3333, -0.1667, -0.1667,  0.3333,  0.3333, -0.1667, -0.5,    0.3333, 0.0,
+         0.1667, -0.5,   0.6667,  0.0,   0.1667, -0.1667,  0.6667,  0.3333,  // cross
 
         0.0,     -0.5,  0.5,     0.0,   0.5,    0.0,     1.0,     0.5,    0.0,    0.5,     0.5,    1.0,    -0.5,
         0.0,     0.0,   0.5,     0.0,   -0.5,   0.5,     0.0,     0.5,    0.0,    1.0,     0.5,    0.0,    0.5,
@@ -81,7 +81,13 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
 
         -0.125, -0.1667,   0.0, 0.0,   0.125, -0.1667,   1.0, 0.0,    0.0, 0.8333,   0.5, 1.0,
         -0.125, -0.1667,   0.0, 0.0,   0.125, -0.1667,   1.0, 0.0,    0.0, 0.8333,   0.5, 1.0, // wedge
+
+         0.0,    0.5,  0.0, 0.0,   0.2,   0.05,  0.0, 0.0,   0.075, 0.05,  0.0, 0.0,   0.075, -0.5,  0.0, 0.0,
+        -0.075, -0.5,  0.0, 0.0,  -0.075, 0.05,  0.0, 0.0,  -0.2,   0.05,  0.0, 0.0,
+         0.0,    0.5,  0.0, 0.0,   0.2,   0.05,  0.0, 0.0,   0.075, 0.05,  0.0, 0.0 // arrow
     });
+
+    // Triangle indices for fill
     std::vector<unsigned int> rect_ibo({
         0,  1,  2,  0,  2,  3,                                                   // circle
         4,  5,  6,  4,  6,  7,                                                   // square
@@ -93,34 +99,39 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
         51, 52, 53,                                                              // triangle-left
         57, 58, 59, 57, 59, 60, 57, 60, 62, 62, 60, 61,                          // hexagon-horiz
         71, 66, 70, 66, 69, 70, 66, 67, 69, 67, 68, 69,                          // hexagon-vert
-        75, 76, 77                                                               // wedge
+        75, 76, 77,                                                              // wedge
+        81, 82, 83, 81, 83, 86, 81, 86, 87, 83, 84, 85, 83, 85, 86               // arrow
     });
     // clang-format on
 
+    // Num indices and start index for fill triangles
     if (!geom_fill_data.size()) {
-      geom_fill_data = {{6, 0},    // circle
-                        {6, 6},    // square
-                        {18, 12},  // cross
-                        {6, 30},   // diamond
-                        {3, 36},   // triangle-up
-                        {3, 39},   // triangle-down
-                        {3, 42},   // triangle-right
-                        {3, 45},   // triangle-left
-                        {12, 48},  // hexagon-horiz
-                        {12, 60},  // hexagon-vert
-                        {3, 72}};  // wedge
+      geom_fill_data = {{6, 0},     // circle
+                        {6, 6},     // square
+                        {18, 12},   // cross
+                        {6, 30},    // diamond
+                        {3, 36},    // triangle-up
+                        {3, 39},    // triangle-down
+                        {3, 42},    // triangle-right
+                        {3, 45},    // triangle-left
+                        {12, 48},   // hexagon-horiz
+                        {12, 60},   // hexagon-vert
+                        {3, 72},    // wedge
+                        {15, 75}};  // arrow
 
-      geom_stroke_data = {{4, 0},    // circle
-                          {7, 4},    // square
-                          {15, 11},  // cross
-                          {7, 26},   // diamond
-                          {6, 33},   // triangle-up
-                          {6, 39},   // triangle-down
-                          {6, 45},   // triangle-right
-                          {6, 51},   // triangle-left
-                          {9, 57},   // hexgon-horiz
-                          {9, 66},   // hexagon-vert
-                          {6, 75}};  // wedge
+      // Num vertices and start vertex for stroke lines
+      geom_stroke_data = {{4, 0},     // circle
+                          {7, 4},     // square
+                          {15, 11},   // cross
+                          {7, 26},    // diamond
+                          {6, 33},    // triangle-up
+                          {6, 39},    // triangle-down
+                          {6, 45},    // triangle-right
+                          {6, 51},    // triangle-left
+                          {9, 57},    // hexgon-horiz
+                          {9, 66},    // hexagon-vert
+                          {6, 75},    // wedge
+                          {10, 81}};  // arrow
     }
 
     auto rect_layout = std::make_shared<InterleavedBufferLayout>();

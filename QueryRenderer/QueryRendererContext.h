@@ -34,6 +34,10 @@ struct VegaMetaData {
   // Debug / Test data
   gfx::ShaderArtifactTypeBits shader_artifacts_to_save =
       gfx::ShaderArtifactTypeBits::kNone;
+
+  // if true, will attempt to clear caches of a current render session to do a fresh
+  // render.
+  bool clear_caches = false;
 };
 
 // @TODO(se) here for now
@@ -120,7 +124,7 @@ class QueryRendererContext : boost::noncopyable {
   bool isJSONCacheUpToDate(const rapidjson::Pointer& prev_path,
                            const JSONLocation& obj_location) const;
   JSONLocation getJSONObj(const rapidjson::Pointer& obj_path);
-  bool jsonNeedsUpdating() const;
+  bool jsonNeedsUpdating(const JSONLocation& root_json) const;
 
   //
   // Global context

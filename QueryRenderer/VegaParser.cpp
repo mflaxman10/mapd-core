@@ -22,6 +22,7 @@ namespace JSONSchema_v1 {
 constexpr char kMetaProp[] = "usermeta";
 constexpr char kShortNameProp[] = "shortName";
 constexpr char kShaderArtifactsProp[] = "shaderArtifacts";
+constexpr char kClearCachesProp[] = "clearCaches";
 constexpr char kDataProp[] = "data";
 constexpr char kProjProp[] = "projections";
 constexpr char kScaleProp[] = "scales";
@@ -98,11 +99,55 @@ void VegaParser::parseInternal(const std::string& json_str) {
 
   // Check if the json cache is either empty or not equivalent to json_document
   // Also check if a data table member invalidates the json (jsonNeedsUpdating)
-  if (!ctx_.json_cache_ || *ctx_.json_cache_ != *json_document ||
-      ctx_.jsonNeedsUpdating()) {
+  if (ctx_.jsonNeedsUpdating(root_loc)) {
     RUNTIME_EX_ASSERT(root_loc.isObject(),
                       RapidJSONUtils::createJsonParseError(
                           root_loc, "Root object is not a JSON object."));
+
+    //
+    // Metadata
+    //
+    // Parsing the metadata first in case we need to clear caches
+    //
+    {
+      const auto meta_loc =
+          root_loc.getMember(JSONSchema_v1::kMetaProp, JSONValueType::kObject, false);
+
+      if (meta_loc.isValid()) {
+        auto metadata = std::make_unique<VegaMetaData>();
+
+        const auto shortname_loc = meta_loc.getMember(
+            JSONSchema_v1::kShortNameProp, JSONValueType::kString, false);
+        if (shortname_loc.isValid()) {
+          metadata->short_name = meta_loc[JSONSchema_v1::kShortNameProp].getString();
+        }
+        const auto artifacts = meta_loc.getMember(
+            JSONSchema_v1::kShaderArtifactsProp, JSONValueType::kArray, false);
+        if (artifacts.isValid()) {
+          int bits = GfxDriver::ShaderArtifactTypeBits::kNone;
+          for (size_t i = 0; i < artifacts.size(); ++i) {
+            bits |= GfxDriver::string_to_shader_artifact_type(
+                artifacts.getArrayMember(i, JSONValueType::kString).getString());
+          }
+          metadata->shader_artifacts_to_save =
+              static_cast<GfxDriver::ShaderArtifactTypeBits>(bits);
+        }
+
+        const auto clear_caches_json = meta_loc.getMember(
+            JSONSchema_v1::kClearCachesProp, JSONValueType::kBool, false);
+        if (clear_caches_json.isValid()) {
+          metadata->clear_caches = clear_caches_json.getBool();
+        }
+
+        if (metadata->clear_caches) {
+          ctx_.clear();
+        }
+
+        ctx_.vega_meta_data_ = std::move(metadata);
+      } else {
+        ctx_.vega_meta_data_ = nullptr;
+      }
+    }
 
     //
     // Render dimensions
@@ -138,36 +183,6 @@ void VegaParser::parseInternal(const std::string& json_str) {
       ctx_.setViewRenderOptions(vro);
     }
 
-    //
-    // Metadata
-    //
-    {
-      const auto meta_loc =
-          root_loc.getMember(JSONSchema_v1::kMetaProp, JSONValueType::kObject, false);
-
-      if (meta_loc.isValid()) {
-        auto metadata = std::make_unique<VegaMetaData>();
-
-        const auto shortname_loc = meta_loc.getMember(
-            JSONSchema_v1::kShortNameProp, JSONValueType::kString, false);
-        if (shortname_loc.isValid()) {
-          metadata->short_name = meta_loc[JSONSchema_v1::kShortNameProp].getString();
-        }
-        const auto artifacts = meta_loc.getMember(
-            JSONSchema_v1::kShaderArtifactsProp, JSONValueType::kArray, false);
-        if (artifacts.isValid()) {
-          int bits = GfxDriver::ShaderArtifactTypeBits::kNone;
-          for (size_t i = 0; i < artifacts.size(); ++i) {
-            bits |= GfxDriver::string_to_shader_artifact_type(
-                artifacts.getArrayMember(i, JSONValueType::kString).getString());
-          }
-          metadata->shader_artifacts_to_save =
-              static_cast<GfxDriver::ShaderArtifactTypeBits>(bits);
-        }
-
-        ctx_.vega_meta_data_ = std::move(metadata);
-      }
-    }
     //
     // Data table (DataRef in context)
     //

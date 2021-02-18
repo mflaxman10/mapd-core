@@ -247,7 +247,12 @@ JSONLocation QueryRendererContext::getJSONObj(const rapidjson::Pointer& obj_path
                       obj_path);
 }
 
-bool QueryRendererContext::jsonNeedsUpdating() const {
+bool QueryRendererContext::jsonNeedsUpdating(const JSONLocation& root_json) const {
+  if (!json_cache_ || *json_cache_ != root_json.getValueRef() ||
+      (vega_meta_data_ && vega_meta_data_->clear_caches)) {
+    return true;
+  }
+
   for (auto data_table : data_table_map_) {
     if (data_table->jsonNeedsUpdating()) {
       return true;

@@ -20,11 +20,17 @@ class GLRenderPass : public RenderPass {
 
   // GLRenderPass
   ClearBits getClearBits() const { return clear_bits_; }
+
+  // Get attachments used (not passthrough) by any subpass. Used for clearing
+  const Framebuffer::AttachmentVector& getAttachmentsToClear() const;
+
+  // Get attachments used by a specific subpass
   const Framebuffer::AttachmentVector& getSubpassAttachments(
       uint32_t subpass_index) const;
 
  private:
   std::vector<Framebuffer::AttachmentVector> subpass_attachments_;
+  Framebuffer::AttachmentVector attachments_to_clear_;
   ClearBits clear_bits_;
 
   void cleanupResourceBase() override;

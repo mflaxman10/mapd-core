@@ -8,16 +8,38 @@ GLRenderPass::GLRenderPass(const DeviceContext& device_ctx,
                            ClearBits clear_bits,
                            const std::vector<SubpassDescriptor>& subpass_descriptors)
     : RenderPass{device_ctx}, clear_bits_{clear_bits} {
+  Framebuffer::AttachmentSet used_attachment_set;
   if (subpass_descriptors.empty()) {
+    // An empty descriptor vector uses all attachments in the single implicit subpass
     subpass_attachments_.emplace_back(attachment_mgr.getAllAttachments());
+    used_attachment_set = attachment_mgr.getAllAttachmentsSet();
   } else {
     // copy the set into an AttachmentVector which we need to enable/disable them
     subpass_attachments_.reserve(subpass_descriptors.size());
     for (auto const& subpass : subpass_descriptors) {
       subpass_attachments_.emplace_back(subpass.attachments.begin(),
                                         subpass.attachments.end());
+      used_attachment_set.insert(subpass.attachments.begin(), subpass.attachments.end());
     }
   }
+  // Build vector of attachments to clear on beginRenderPass. To match Vulkan
+  // behavior, the attachment must be used by a subpass, and the clear bit for
+  // the type of attachment (color, depth, depth-stencil) must be set. In the
+  // case of an empty subpass vector, assume all attachments are used
+  for (auto const& attachment : used_attachment_set) {
+    if (AttachmentManager::isColorAttachment(attachment) &&
+        any_bits_set(clear_bits & ClearBits::kColor)) {
+      attachments_to_clear_.push_back(attachment);
+    } else if (any_bits_set(clear_bits & ClearBits::kDepthStencil)) {
+      // Treat depth and stencil together relying on glClear bits to clear just
+      // depth or stencil
+      attachments_to_clear_.push_back(attachment);
+    }
+  }
+}
+
+const Framebuffer::AttachmentVector& GLRenderPass::getAttachmentsToClear() const {
+  return attachments_to_clear_;
 }
 
 const Framebuffer::AttachmentVector& GLRenderPass::getSubpassAttachments(

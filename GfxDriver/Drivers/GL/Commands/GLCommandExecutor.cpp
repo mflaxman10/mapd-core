@@ -81,11 +81,18 @@ void GLCommandExecutor::beginRenderPass(RenderPass& render_pass,
 
   auto& attachment_manager = framebuffer_->getAttachmentManager();
   restore_attachments_ = attachment_manager.getEnabledAttachments();
-  framebuffer_->getAttachmentManager().setEnabledAttachments(
-      render_pass_->getSubpassAttachments(0));
-  framebuffer_->activateEnabledAttachmentsForDrawing();
 
-  gl_context_.clearAttachmentsToZero(render_pass_->getClearBits());
+  auto const clear_bits = render_pass_->getClearBits();
+  if (any_bits_set(clear_bits)) {
+    // Set draw buffers for attachments to clear
+    attachment_manager.enableAttachments(render_pass_->getAttachmentsToClear());
+    framebuffer_->activateEnabledAttachmentsForDrawing();
+    gl_context_.clearAttachmentsToZero(render_pass_->getClearBits());
+  }
+
+  // Set draw buffers for render attachments
+  attachment_manager.setEnabledAttachments(render_pass_->getSubpassAttachments(0));
+  framebuffer_->activateEnabledAttachmentsForDrawing();
 }
 
 void GLCommandExecutor::endRenderPass() {

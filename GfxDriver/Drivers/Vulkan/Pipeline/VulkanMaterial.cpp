@@ -101,16 +101,31 @@ void VulkanMaterial::createDescriptorResources() {
     auto const storage_image_names = reflection.getAllStorageImageNames();
 
     // helper lambda
-    auto add_layout_binding_for =
-        [&layout_bindings, stage_flag](
-            int binding, int array_size, VkDescriptorType descriptor_type) {
-          VkDescriptorSetLayoutBinding layout_binding = {};
-          layout_binding.binding = binding;
-          layout_binding.descriptorType = descriptor_type;
-          layout_binding.descriptorCount = array_size;
-          layout_binding.stageFlags = stage_flag;
-          layout_bindings.push_back(layout_binding);
-        };
+    auto add_layout_binding_for = [&layout_bindings, stage_flag](
+                                      uint32_t binding,
+                                      uint32_t array_size,
+                                      VkDescriptorType descriptor_type) {
+      // Check if we already have the binding
+      auto predicate = [&](auto const& vkbinding) {
+        return vkbinding.binding == binding;
+      };
+      auto itr = std::find_if(layout_bindings.begin(), layout_bindings.end(), predicate);
+      if (itr != layout_bindings.end()) {
+        // Binding in use, ensure identical type and array_size
+        CHECK_EQ(itr->descriptorType, descriptor_type);
+        CHECK_EQ(itr->descriptorCount, array_size);
+        // Add our stage mask to the existing binding
+        itr->stageFlags |= stage_flag;
+      } else {
+        // Add a new binding
+        VkDescriptorSetLayoutBinding layout_binding = {};
+        layout_binding.binding = binding;
+        layout_binding.descriptorType = descriptor_type;
+        layout_binding.descriptorCount = array_size;
+        layout_binding.stageFlags = stage_flag;
+        layout_bindings.push_back(layout_binding);
+      }
+    };
 
     // do uniform buffers
     for (auto const& name : uniform_buffer_names) {

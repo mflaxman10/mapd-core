@@ -205,7 +205,7 @@ ImageLayout image_usage_bits_to_final_layout(ImageUsageBits bits) {
   // we enforce this here only, so it will be easy to relax in the future
   auto const usage_storage = any_bits_set(bits & ImageUsageBits::kStorageBit);
   auto const usage_sampled = any_bits_set(bits & ImageUsageBits::kSampledBit);
-  CHECK(usage_storage ^ usage_sampled);
+  CHECK_EQ(usage_storage && usage_sampled, false);
   return usage_storage ? ImageLayout::kGeneral : ImageLayout::kShaderReadOnly;
 }
 

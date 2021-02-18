@@ -1,6 +1,6 @@
 #extension GL_NV_mesh_shader : enable
 
-#include "ExperimentalTests/testUtils.glsl"
+#include "DriverTests/testUtils.glsl"
 
 #define MAX_NUM_MESH_TASKS <maxNumMeshTasks>
 #define MAX_NUM_QUADS <maxNumQuads>

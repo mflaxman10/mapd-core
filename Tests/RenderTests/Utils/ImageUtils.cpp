@@ -237,10 +237,13 @@ testing::AssertionResult GoldenImage::write(const std::vector<uint8_t>& pixels,
   return testing::AssertionSuccess();
 }
 
-testing::AssertionResult GoldenImage::compare(Framebuffer& framebuffer,
-                                              const Framebuffer::Attachment attachment,
-                                              const std::string& base_filename,
-                                              const bool append_driver_suffix) const {
+testing::AssertionResult GoldenImage::compare(
+    Framebuffer& framebuffer,
+    const Framebuffer::Attachment attachment,
+    const std::string& base_filename,
+    const uint32_t failed_pixel_count_tolerance,
+    const uint8_t max_delta_per_channel_tolerance,
+    const bool append_driver_suffix) const {
   // Get images
   auto [width, height, format, pixels] =
       get_pixels_from_framebuffer(framebuffer, attachment);
@@ -250,15 +253,20 @@ testing::AssertionResult GoldenImage::compare(Framebuffer& framebuffer,
                  height,
                  pixelFormatDataSize(format),
                  base_filename,
+                 failed_pixel_count_tolerance,
+                 max_delta_per_channel_tolerance,
                  append_driver_suffix);
 }
 
-testing::AssertionResult GoldenImage::compare(const std::vector<uint8_t>& pixels,
-                                              const uint32_t width,
-                                              const uint32_t height,
-                                              const uint32_t pixel_format_channels,
-                                              const std::string& base_filename,
-                                              const bool append_driver_suffix) const {
+testing::AssertionResult GoldenImage::compare(
+    const std::vector<uint8_t>& pixels,
+    const uint32_t width,
+    const uint32_t height,
+    const uint32_t pixel_format_channels,
+    const std::string& base_filename,
+    const uint32_t failed_pixel_count_tolerance,
+    const uint8_t max_delta_per_channel_tolerance,
+    const bool append_driver_suffix) const {
   if (force_write_) {
     return write(pixels, width, height, base_filename, append_driver_suffix);
   } else {
@@ -291,7 +299,31 @@ testing::AssertionResult GoldenImage::compare(const std::vector<uint8_t>& pixels
              << golden_image_channels << " but render=" << pixel_format_channels;
     }
     if (pixels != golden_image_pixels) {
-      return testing::AssertionFailure() << "Pixels do not match";
+      uint32_t failed_pixel_count = 0;
+      size_t num_pixels = pixels.size() / pixel_format_channels;
+      auto* pixel = pixels.data();
+      auto* golden = golden_image_pixels.data();
+      uint8_t max_channel_delta = 0;
+      for (size_t i = 0; i < num_pixels;
+           ++i, pixel += pixel_format_channels, golden += pixel_format_channels) {
+        uint32_t did_pixel_fail = 0u;
+        for (uint32_t channel = 0; channel < pixel_format_channels; ++channel) {
+          uint8_t channel_delta =
+              static_cast<uint8_t>(abs(static_cast<int16_t>(pixel[channel]) -
+                                       static_cast<int16_t>(golden[channel])));
+          if (channel_delta) {
+            max_channel_delta = std::max(channel_delta, max_channel_delta);
+            did_pixel_fail = 1u;
+          }
+        }
+        failed_pixel_count += did_pixel_fail;
+      }
+      if ((failed_pixel_count > failed_pixel_count_tolerance) ||
+          (max_channel_delta > max_delta_per_channel_tolerance)) {
+        return testing::AssertionFailure()
+               << failed_pixel_count
+               << " pixels do not match. Max delta = " << +max_channel_delta;
+      }
     }
     return testing::AssertionSuccess();
   }

@@ -1,6 +1,13 @@
 {
   "sources": [
     {
+      "filename": "testUtils.glsl",
+      "file_path": ".",
+      "internal_path": "DriverTests/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
       "filename": "fullScreenTriangle.vert",
       "file_path": ".",
       "internal_path": "DriverTests/",
@@ -69,6 +76,41 @@
       "internal_path": "RenderTests/",
       "language": "glsl",
       "class": "vertex"
+    },
+    {
+      "filename": "loadStoreTest_draw.vert",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "loadStoreTest_draw.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "loadStoreTest_color.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "loadStoreTest_extents.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "loadStoreTest_stddev.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
     },
     {
       "filename": "computeTest.comp",

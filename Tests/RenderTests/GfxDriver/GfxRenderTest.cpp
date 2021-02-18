@@ -1,6 +1,7 @@
 #include "Tests/RenderTests/GfxDriver/GfxDriverTestFixtures.h"
 
 #include <memory>
+#include <random>
 #include <string>
 
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
@@ -64,6 +65,11 @@ class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_
   std::unique_ptr<GoldenImage> golden_image_;
 };
 
+#ifdef HAVE_VULKAN
+using VulkanRenderTest = RenderTestBase<::testing::Test, VulkanDriver>;
+#endif
+using OpenGLRenderTest = RenderTestBase<::testing::Test, GL::OpenGLDriver>;
+
 #define USE_TYPED_TEST 1
 
 #if USE_TYPED_TEST
@@ -71,11 +77,8 @@ template <typename DRIVER_TYPE>
 using TypedRenderTest =
     RenderTestBase<::testing::Test, DRIVER_TYPE, GfxDriverTestShaderLibrary>;
 TYPED_TEST_SUITE(TypedRenderTest, DriverTypes);
-#ifdef HAVE_VULKAN
-using VulkanRenderTest = RenderTestBase<::testing::Test, VulkanDriver>;
-#endif
 #else
-using RenderTest = RenderTestBase<::testing::Test, VulkanDriver>;
+using RenderTest = OpenGLRenderTest;
 #endif
 
 //
@@ -797,6 +800,303 @@ TEST_F(RenderTest, SubpassTest) {
   }
   resource_mgr.destroyRenderPass(std::move(render_pass_2passes));
   resource_mgr.destroyRenderPass(std::move(render_pass_1pass));
+  // end_renderdoc_vulkan_capture();
+}
+
+//
+// ImageLoadStore test
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, ImageLoadStoreTest) {
+#else
+TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
+#endif
+  // begin_renderdoc_vulkan_capture();
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  static constexpr uint32_t kRenderWidth = 640;
+  static constexpr uint32_t kRenderHeight = 640;
+
+  // Generate spirv
+  auto const& shader_mgr = this->gfx_context_->getShaderManager();
+  auto caches_draw_pass = shader_mgr.createCacheVectorFromTemplate(
+      {{"RenderTests/loadStoreTest_draw.vert"}, {"RenderTests/loadStoreTest_draw.frag"}});
+  ASSERT_NE(caches_draw_pass.size(), size_t{0});
+  ASSERT_NE(caches_draw_pass[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches_draw_pass[1]->getSpirv().size(), size_t{0});
+
+  auto caches_extents_pass = shader_mgr.createCacheVectorFromTemplate(
+      {{"DriverTests/fullScreenTriangle.vert"},
+       {"RenderTests/loadStoreTest_extents.frag"}});
+  ASSERT_NE(caches_extents_pass.size(), size_t{0});
+  ASSERT_NE(caches_extents_pass[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches_extents_pass[1]->getSpirv().size(), size_t{0});
+
+  auto caches_stddev_pass = shader_mgr.createCacheVectorFromTemplate(
+      {{"DriverTests/fullScreenTriangle.vert"},
+       {"RenderTests/loadStoreTest_stddev.frag"}});
+  ASSERT_NE(caches_extents_pass.size(), size_t{0});
+  ASSERT_NE(caches_extents_pass[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches_extents_pass[1]->getSpirv().size(), size_t{0});
+
+  auto caches_color_pass = shader_mgr.createCacheVectorFromTemplate(
+      {{"DriverTests/fullScreenTriangle.vert"},
+       {"RenderTests/loadStoreTest_color.frag"}});
+  ASSERT_NE(caches_color_pass.size(), size_t{0});
+  ASSERT_NE(caches_color_pass[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches_color_pass[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // materials
+  auto material_draw_pass =
+      resource_mgr.createMaterial("ImageLoadStoreTest draw", caches_draw_pass);
+  ASSERT_NE(material_draw_pass, nullptr);
+
+  auto material_extents_pass =
+      resource_mgr.createMaterial("ImageLoadStoreTest extents", caches_extents_pass);
+  ASSERT_NE(material_extents_pass, nullptr);
+
+  auto material_stddev_pass =
+      resource_mgr.createMaterial("ImageLoadStoreTest stddev", caches_stddev_pass);
+  ASSERT_NE(material_stddev_pass, nullptr);
+
+  auto material_color_pass =
+      resource_mgr.createMaterial("ImageLoadStoreTest color", caches_color_pass);
+  ASSERT_NE(material_color_pass, nullptr);
+
+  // storage texture
+  auto storage_image = resource_mgr.createTexture2d(
+      "ImageLoadStoreTest",
+      kRenderWidth,
+      kRenderHeight,
+      PixelFormat::kR32UI,
+      1,
+      ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
+          ImageUsageBits::kTransferDestBit,
+      get_default_sampler_state_for_format(PixelFormat::kR32UI));
+  ASSERT_NE(storage_image, nullptr);
+
+  // extents textures
+  auto extents_image = resource_mgr.createTexture2d(
+      "ImageLoadStoreTest extents",
+      5,
+      1,
+      PixelFormat::kR32UI,
+      1,
+      ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit,
+      get_default_sampler_state_for_format(PixelFormat::kR32UI));
+  ASSERT_NE(extents_image, nullptr);
+
+  // Set attributes and update descriptor sets
+  material_draw_pass->setImageLoadStoreAttribute("pixelCounter", *storage_image);
+  material_draw_pass->updateDescriptorSets();
+
+  material_extents_pass->setImageLoadStoreAttribute("pixelCounter", *storage_image);
+  material_extents_pass->setImageLoadStoreAttribute("extents", *extents_image);
+  material_extents_pass->updateDescriptorSets();
+
+  material_stddev_pass->setImageLoadStoreAttribute("pixelCounter", *storage_image);
+  material_stddev_pass->setImageLoadStoreAttribute("extents", *extents_image);
+  material_stddev_pass->updateDescriptorSets();
+
+  material_color_pass->setImageLoadStoreAttribute("pixelCounter", *storage_image);
+  material_color_pass->setImageLoadStoreAttribute("extents", *extents_image);
+  material_color_pass->updateDescriptorSets();
+
+  // attachment manager and textures for final output image
+  auto [attachment_mgr, textures] =
+      build_attachments(resource_mgr,
+                        kRenderWidth,
+                        kRenderHeight,
+                        {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0},
+                         {PixelFormat::kRGBA8, Framebuffer::Attachment::kColor1}});
+
+  // Renderpass and framebuffer
+  // There are 4 subpasses:
+  // - draw which draws the point primitives filling the accumulation storage image
+  // - extents reads the storage image and generates reduction stats (min, max, etc)
+  // - stddev computes the mean and variance using the accumulation and extents images
+  // - color generates 2 color outputs, 1 encoding the basic density, the other outputs
+  //   standard dev (sqrt of the variance computed by the stddev pass)
+  enum { kDrawPass, kExtentsPass, kStdDevPass, kColorPass };
+  std::vector<SubpassDescriptor> subpasses(4);
+  subpasses[kDrawPass].dependencies = SubpassDependencyBits::kFragmentShaderWrite;
+  subpasses[kExtentsPass].dependencies = SubpassDependencyBits::kFragmentShaderRead |
+                                         SubpassDependencyBits::kFragmentShaderWrite;
+  subpasses[kStdDevPass].dependencies = SubpassDependencyBits::kFragmentShaderRead |
+                                        SubpassDependencyBits::kFragmentShaderWrite;
+  subpasses[kColorPass].attachments = attachment_mgr.getAllAttachmentsSet();
+  subpasses[kColorPass].dependencies = SubpassDependencyBits::kFragmentShaderRead;
+
+  auto render_pass = resource_mgr.createRenderPass("ImageLoadStoreTest",
+                                                   attachment_mgr,
+                                                   gfx::RenderPass::ClearBits::kAll,
+                                                   ImageLayout::kUndefined,
+                                                   ImageLayout::kAttachment,
+                                                   subpasses);
+  ASSERT_NE(render_pass, nullptr);
+  auto framebuffer = resource_mgr.createFramebuffer("ImageLoadStoreTest",
+                                                    *render_pass,
+                                                    attachment_mgr,
+                                                    kRenderWidth,
+                                                    kRenderHeight,
+                                                    1u);
+  ASSERT_NE(framebuffer, nullptr);
+
+  // vertex buffer, layout, and attr map
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("ImageLoadStoreTest",
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
+  auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  ASSERT_NE(buffer_layout, nullptr);
+  buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
+  buffer_layout->addAttribute("in_pointSize", BufferAttrType::kFloat);
+
+  // Generate pseudo random radial distribution of vertices
+  static constexpr uint32_t kNumPoints = 500000;
+  std::vector<float> vertex_data(kNumPoints * 3);
+
+  std::mt19937 theta_gen;
+  std::mt19937 radius_gen;
+  theta_gen.seed(1);
+  radius_gen.seed(2);
+  std::uniform_real_distribution<float> pos_dis(0.0f, 1.0f);
+  std::uniform_real_distribution<float> radius_dis(0.1f, 1.0f);
+  uint32_t index = 0u;
+  for (uint32_t i = 0; i < kNumPoints; ++i) {
+    float theta = pos_dis(theta_gen) * 6.28318530718f;
+    float r = radius_dis(radius_gen);
+    vertex_data[index++] = r * cosf(theta);
+    vertex_data[index++] = r * sinf(theta);
+    vertex_data[index++] = 30.0f;  // size
+  }
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->createWithLayout(
+      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+
+  PrimitiveAssemblyAttrInfo attr_info = {
+      {vertex_buffer, buffer_layout},
+      {{"in_position", "in_position"}, {"in_pointSize", "in_pointSize"}}};
+
+  // Pipelines
+  // Point draw pass
+  auto primitive_assembly_draw_pass =
+      resource_mgr.createPrimitiveAssembly("ImageLoadStoreTest draw",
+                                           PrimitiveTopology::kPointList,
+                                           *material_draw_pass,
+                                           attr_info);
+  PipelineDescriptor pipeline_desc_draw_pass;
+  pipeline_desc_draw_pass.setEnableProgramPointSize(true);
+  pipeline_desc_draw_pass.setSubpassIndex(kDrawPass);
+  auto pipeline_draw_pass =
+      resource_mgr.createPipeline("ImageLoadStoreTest draw",
+                                  &pipeline_desc_draw_pass,
+                                  material_draw_pass.get(),
+                                  primitive_assembly_draw_pass.get());
+  ASSERT_NE(pipeline_draw_pass, nullptr);
+
+  pipeline_draw_pass->create(*render_pass);
+
+  // extents pass
+  PipelineDescriptor pipeline_desc_extents_pass;
+  pipeline_desc_extents_pass.setSubpassIndex(kExtentsPass);
+  auto pipeline_extents_pass = resource_mgr.createPipeline("ImageLoadStoreTest extents",
+                                                           &pipeline_desc_extents_pass,
+                                                           material_extents_pass.get());
+  ASSERT_NE(pipeline_extents_pass, nullptr);
+  pipeline_extents_pass->create(*render_pass);
+
+  // stddev pass
+  PipelineDescriptor pipeline_desc_stddev_pass;
+  pipeline_desc_stddev_pass.setSubpassIndex(kStdDevPass);
+  auto pipeline_stddev_pass = resource_mgr.createPipeline("ImageLoadStoreTest stddev",
+                                                          &pipeline_desc_stddev_pass,
+                                                          material_stddev_pass.get());
+  ASSERT_NE(pipeline_stddev_pass, nullptr);
+  pipeline_stddev_pass->create(*render_pass);
+
+  // color pass
+  PipelineDescriptor pipeline_desc_color_pass;
+  pipeline_desc_color_pass.setSubpassIndex(kColorPass);
+  auto pipeline_color_pass = resource_mgr.createPipeline(
+      "ImageLoadStoreTest color", &pipeline_desc_color_pass, material_color_pass.get());
+  ASSERT_NE(pipeline_color_pass, nullptr);
+  pipeline_color_pass->create(*render_pass);
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, kRenderWidth, kRenderHeight);
+  auto& cmd_list = device.getCommandList();
+
+  // test layout transition commands
+  cmd_list
+      .imageMemoryBarrier(
+          *storage_image, ImageMemoryBarrierType::kImageLayout, ImageLayout::kGeneral)
+      .imageMemoryBarrier(
+          *extents_image, ImageMemoryBarrierType::kImageLayout, ImageLayout::kGeneral);
+
+  // Loop to ensure memory barriers work correctly in multiple renders
+  static constexpr int kLoopCount = 10;
+
+  for (int i = 0; i < kLoopCount; ++i) {
+    // Initialize the storage image and initialize extents
+    cmd_list.clearPixels(*storage_image);
+
+    static constexpr std::array<uint32_t, 5> init_extents_pass(
+        {std::numeric_limits<uint32_t>::max(),
+         std::numeric_limits<uint32_t>::min(),
+         0,
+         0,
+         0});
+    extents_image->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents_pass.data());
+
+    // Draw all the subpasses
+    cmd_list.beginRenderPass(*render_pass, *framebuffer)
+        .drawVertices(*pipeline_draw_pass, *vertex_buffer, kNumPoints)
+        .nextSubpass()
+        .drawFullscreen(*pipeline_extents_pass)
+        .nextSubpass()
+        .drawFullscreen(*pipeline_stddev_pass)
+        .nextSubpass()
+        .drawFullscreen(*pipeline_color_pass)
+        .endRenderPass()
+        .flush();
+
+    // Compare to golden images
+    EXPECT_TRUE(this->golden_image_->compare(*framebuffer,
+                                             Framebuffer::Attachment::kColor0,
+                                             "load_store_test_density",
+                                             8u,
+                                             6u));
+    EXPECT_TRUE(this->golden_image_->compare(
+        *framebuffer, Framebuffer::Attachment::kColor1, "load_store_test_stddev"));
+  }
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline_draw_pass));
+  resource_mgr.destroyPipeline(std::move(pipeline_extents_pass));
+  resource_mgr.destroyPipeline(std::move(pipeline_stddev_pass));
+  resource_mgr.destroyPipeline(std::move(pipeline_color_pass));
+  material_draw_pass = nullptr;
+  material_extents_pass = nullptr;
+  material_stddev_pass = nullptr;
+  material_color_pass = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture2d(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+  resource_mgr.destroyTexture2d(std::move(storage_image));
+  resource_mgr.destroyTexture2d(std::move(extents_image));
   // end_renderdoc_vulkan_capture();
 }
 

@@ -63,9 +63,17 @@ class GoldenImage {
                        gfx::DriverType driver_type,
                        bool force_write = false);
 
+  // Compare pixels to golden image
+  // Tolerances should only be used as a last resort, for renders where driver or
+  // architecture differences create mismatches
+  // failed_pixels_count_tolerance: maximum number of pixels that do not match exactly
+  // max_delta_per_channel_tolerance: maximum allowed difference in any channel of any
+  //   pixel (0-255)
   testing::AssertionResult compare(gfx::Framebuffer& framebuffer,
                                    const gfx::Framebuffer::Attachment attachment,
                                    const std::string& base_filename,
+                                   const uint32_t failed_pixel_count_tolerance = 0u,
+                                   const uint8_t max_delta_per_channel_tolerance = 0u,
                                    const bool append_driver_suffix = false) const;
 
   testing::AssertionResult compare(const std::vector<uint8_t>& pixels,
@@ -73,6 +81,8 @@ class GoldenImage {
                                    const uint32_t height,
                                    const uint32_t pixel_format_channels,
                                    const std::string& base_filename,
+                                   const uint32_t failed_pixel_count_tolerance = 0u,
+                                   const uint8_t max_delta_per_channel_tolerance = 0u,
                                    const bool append_driver_suffix = false) const;
 
   testing::AssertionResult write(gfx::Framebuffer& framebuffer,

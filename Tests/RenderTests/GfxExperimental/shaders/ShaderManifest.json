@@ -51,8 +51,8 @@
     },
     {
       "filename": "testUtils.glsl",
-      "file_path": ".",
-      "internal_path": "ExperimentalTests/",
+      "file_path": "../../GfxDriver/shaders",
+      "internal_path": "DriverTests/",
       "language": "glsl",
       "class": "glsl"
     }

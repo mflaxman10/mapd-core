@@ -114,11 +114,16 @@ void GLCommandExecutor::endRenderPass() {
 void GLCommandExecutor::nextSubpass() {
   CHECK(render_pass_);
   CHECK(framebuffer_);
-  gl_context_.flush();
   if (++subpass_index_ < render_pass_->getNumSubpasses()) {
     framebuffer_->getAttachmentManager().setEnabledAttachments(
         render_pass_->getSubpassAttachments(subpass_index_));
     framebuffer_->activateEnabledAttachmentsForDrawing();
+
+    auto dependencies = render_pass_->getSubpassDependencyBits(subpass_index_);
+    if (any_bits_set(dependencies & (SubpassDependencyBits::kFragmentShaderRead |
+                                     SubpassDependencyBits::kFragmentShaderWrite))) {
+      gl_context_.memoryBarrier(ImageMemoryBarrierType::kStorageImageWriteRead);
+    }
   }
 }
 

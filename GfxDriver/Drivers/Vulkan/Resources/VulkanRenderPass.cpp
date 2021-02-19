@@ -18,60 +18,88 @@ struct SubpassData {
   VkAttachmentReference* depth_stencil_attachment = nullptr;
   std::vector<VkAttachmentReference> input_attachments;
   std::vector<uint32_t> preserve_attachments;
+  bool is_any_color_active = false;
+  bool is_depth_active = false;
+  bool is_any_input_active = false;
+  SubpassDependencyBits dependencies = SubpassDependencyBits::kNone;
+
+  bool hasDependencies() const {
+    return is_any_color_active || is_depth_active || is_any_input_active ||
+           any_bits_set(dependencies);
+  }
 };
 
 // Get memory access and pipeline stage dependencies for a subpass
-// This is conservative in that it generates dependencies for any attachments
-// used by the Subpass, even if there is no actual dependency. In most cases
-// Pipeline stages returned are only those involved in fragment shader (or
+// This is conservative in that it will generate access and stage masks for
+// any attachments used by the Subpass, even if there is no actual dependency.
+// In most cases Pipeline stages returned are only those involved in fragment shading (or
 // depth culling prior to fragment shading)
+// It will also incorporate any explicit dependencies encoded in the
+// SubpassDescriptor's SubpassDependencyBits
 std::pair<VkAccessFlags, VkPipelineStageFlags> get_dependency_flags(
-    const VkSubpassDescription& subpass_desc,
+    const SubpassData& subpass_data,
     const bool is_src) {
   VkAccessFlags access_flags = {};
   VkPipelineStageFlags stage_flags = {};
 
   // Access flags
+
+  // Automatic flags based on attachment usage in subpass
   if (is_src) {
-    if (subpass_desc.colorAttachmentCount || subpass_desc.inputAttachmentCount) {
+    if (subpass_data.is_any_color_active || subpass_data.is_any_input_active) {
       access_flags |= VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
     }
-    if (subpass_desc.pDepthStencilAttachment) {
+    if (subpass_data.is_depth_active) {
       access_flags |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     }
   } else {
-    if (subpass_desc.colorAttachmentCount) {
-      // TBD (scb): this generates a validation error, but seems like it
-      // should be needed?
-      // access_flags |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
-      access_flags |= VK_ACCESS_SHADER_READ_BIT;
-    }
-    if (subpass_desc.inputAttachmentCount) {
+    // TBD (scb): this generates a validation error, but seems like it
+    // should be needed to allow blending to be correct. Needs further
+    // investigation
+    // if (subpass_data.is_any_color_active) {
+    //   access_flags |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+    // }
+    if (subpass_data.is_any_input_active) {
       access_flags |= VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
     }
-    if (subpass_desc.pDepthStencilAttachment) {
+    if (subpass_data.is_depth_active) {
       access_flags |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
     }
   }
 
-  // Pipeline stages
-  if (subpass_desc.colorAttachmentCount) {
-    if (is_src) {
-      stage_flags |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
-    } else {
-      stage_flags |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
-    }
+  // Explicit dependencies set in SubpassDescriptor
+  if (any_bits_set(subpass_data.dependencies &
+                   SubpassDependencyBits::kFragmentShaderRead)) {
+    access_flags |= VK_ACCESS_SHADER_READ_BIT;
   }
-  if (subpass_desc.pDepthStencilAttachment) {
+  if (any_bits_set(subpass_data.dependencies &
+                   SubpassDependencyBits::kFragmentShaderWrite)) {
+    access_flags |= VK_ACCESS_SHADER_WRITE_BIT;
+  }
+
+  // Pipeline stages
+
+  // Automatic flags based on attachment usage in subpass
+  if (subpass_data.is_any_color_active) {
+    stage_flags |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+  }
+  if (subpass_data.is_depth_active) {
     stage_flags |= VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
                    VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
   }
-  if (subpass_desc.inputAttachmentCount) {
+  if (subpass_data.is_any_input_active) {
     stage_flags |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
   }
-  return std::make_pair(access_flags, stage_flags);
-}
 
+  // Explicit dependencies set in SubpassDescriptor
+  if (any_bits_set(subpass_data.dependencies &
+                   (SubpassDependencyBits::kFragmentShaderRead |
+                    SubpassDependencyBits::kFragmentShaderWrite))) {
+    stage_flags |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+  }
+
+  return {access_flags, stage_flags};
+}
 }  // namespace
 
 VulkanRenderPass::VulkanRenderPass(
@@ -207,6 +235,8 @@ VulkanRenderPass::VulkanRenderPass(
         if (subpass.attachments.count(bind_point) == 0) {
           unused_attachments.insert(ref.attachment);
           ref.attachment = VK_ATTACHMENT_UNUSED;
+        } else {
+          data.is_any_color_active = true;
         }
       }
 
@@ -215,6 +245,7 @@ VulkanRenderPass::VulkanRenderPass(
         auto bind_point = layout.attachments[vk_depth_stencil_ref.attachment].bind_point;
         if (subpass.attachments.count(bind_point)) {
           data.depth_stencil_attachment = &vk_depth_stencil_ref;
+          data.is_depth_active = true;
         } else {
           data.depth_stencil_attachment = nullptr;
           unused_attachments.insert(vk_depth_stencil_ref.attachment);
@@ -232,8 +263,12 @@ VulkanRenderPass::VulkanRenderPass(
         input_ref.attachment = layout.getIndex(input_attachment);
         input_ref.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         data.input_attachments.push_back(input_ref);
+        data.is_any_input_active = true;
         unused_attachments.erase(input_ref.attachment);
       }
+
+      // Copy explicit dependency flags
+      data.dependencies = subpass.dependencies;
 
       // Populate VkSubpassDescription and add to vector
       VkSubpassDescription desc = {};
@@ -263,11 +298,11 @@ VulkanRenderPass::VulkanRenderPass(
   std::vector<VkSubpassDependency> dependencies;
 
   for (uint32_t i = 0; i < num_subpasses; ++i) {
-    auto const* curr_desc = &vk_subpass_descs[i];
-    auto const* next_desc =
-        (i >= (num_subpasses - 1)) ? nullptr : &vk_subpass_descs[i + 1];
+    auto const& this_subpass = subpass_data[i];
+    auto const* next_subpass =
+        (i >= (num_subpasses - 1)) ? nullptr : &subpass_data[i + 1];
 
-    // push external
+    // Add external if first subpass
     if (i == 0) {
       VkSubpassDependency dep = {};
       dep.dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
@@ -275,22 +310,32 @@ VulkanRenderPass::VulkanRenderPass(
       dep.srcStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
       dep.srcAccessMask = 0;
       dep.dstSubpass = 0;
-      std::tie(dep.dstAccessMask, dep.dstStageMask) =
-          get_dependency_flags(*curr_desc, false);
+      if (this_subpass.hasDependencies()) {
+        std::tie(dep.dstAccessMask, dep.dstStageMask) =
+            get_dependency_flags(this_subpass, false);
+      } else {
+        // If the first subpass has no dependencies
+        // Just use top of pipe to create a barrier between the end of the previous
+        // renderpass pipe and the start of this pipe
+        dep.dstStageMask = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+      }
       dependencies.push_back(dep);
     }
 
-    // Add dependency from this subpass to the next subpass
-    {
+    // Add subpass dependency from this subpass if this subpass has any dependencies
+    // (attachments in use or explicit) AND the next subpass also has dependencies OR
+    // if it's the last subpass (external)
+    if (this_subpass.hasDependencies() &&
+        (next_subpass == nullptr || next_subpass->hasDependencies())) {
       VkSubpassDependency dep = {};
       dep.dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT;
       dep.srcSubpass = i;
       std::tie(dep.srcAccessMask, dep.srcStageMask) =
-          get_dependency_flags(*curr_desc, true);
-      if (next_desc) {
+          get_dependency_flags(this_subpass, true);
+      if (next_subpass) {
         dep.dstSubpass = i + 1;
         std::tie(dep.dstAccessMask, dep.dstStageMask) =
-            get_dependency_flags(*next_desc, false);
+            get_dependency_flags(*next_subpass, false);
       } else {  // last subpass
         dep.dstSubpass = VK_SUBPASS_EXTERNAL;
         dep.dstStageMask = VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;

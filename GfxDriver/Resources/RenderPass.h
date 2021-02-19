@@ -11,18 +11,25 @@
 
 namespace gfx {
 
+enum class SubpassDependencyBits {
+  kNone = 0,
+  kFragmentShaderRead = 1 << 0,
+  kFragmentShaderWrite = 1 << 1
+};
+
 struct SubpassDescriptor {
   Framebuffer::AttachmentSet attachments;
   Framebuffer::AttachmentSet input_attachments;
+  SubpassDependencyBits dependencies = SubpassDependencyBits::kNone;
 };
 
 class RenderPass : public Resource {
  public:
   enum class ClearBits {
-    kNone = 0x0000,
-    kColor = 0x0001,
-    kDepth = 0x0002,
-    kStencil = 0x0004,
+    kNone = 0,
+    kColor = 1 << 0,
+    kDepth = 1 << 1,
+    kStencil = 1 << 2,
     kDepthStencil = kDepth | kStencil,
     kAll = 0xffff
   };
@@ -38,3 +45,4 @@ class RenderPass : public Resource {
 }  // namespace gfx
 
 ENABLE_BITMASK_OPS(::gfx::RenderPass::ClearBits);
+ENABLE_BITMASK_OPS(::gfx::SubpassDependencyBits);

@@ -28,9 +28,13 @@ class GLRenderPass : public RenderPass {
   const Framebuffer::AttachmentVector& getSubpassAttachments(
       uint32_t subpass_index) const;
 
+  // Get explicit subpass dependencies for a subpass
+  const SubpassDependencyBits getSubpassDependencyBits(uint32_t subpass_index) const;
+
  private:
   std::vector<Framebuffer::AttachmentVector> subpass_attachments_;
   Framebuffer::AttachmentVector attachments_to_clear_;
+  std::vector<SubpassDependencyBits> subpass_dependency_bits_;
   ClearBits clear_bits_;
 
   void cleanupResourceBase() override;

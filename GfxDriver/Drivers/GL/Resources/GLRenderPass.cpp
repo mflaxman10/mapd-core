@@ -15,11 +15,14 @@ GLRenderPass::GLRenderPass(const DeviceContext& device_ctx,
     used_attachment_set = attachment_mgr.getAllAttachmentsSet();
   } else {
     // copy the set into an AttachmentVector which we need to enable/disable them
-    subpass_attachments_.reserve(subpass_descriptors.size());
+    auto num_subpasses = subpass_descriptors.size();
+    subpass_attachments_.reserve(num_subpasses);
+    subpass_dependency_bits_.reserve(num_subpasses);
     for (auto const& subpass : subpass_descriptors) {
       subpass_attachments_.emplace_back(subpass.attachments.begin(),
                                         subpass.attachments.end());
       used_attachment_set.insert(subpass.attachments.begin(), subpass.attachments.end());
+      subpass_dependency_bits_.push_back(subpass.dependencies);
     }
   }
   // Build vector of attachments to clear on beginRenderPass. To match Vulkan
@@ -46,6 +49,12 @@ const Framebuffer::AttachmentVector& GLRenderPass::getSubpassAttachments(
     uint32_t subpass_index) const {
   CHECK_LT(subpass_index, subpass_attachments_.size());
   return subpass_attachments_[subpass_index];
+}
+
+const SubpassDependencyBits GLRenderPass::getSubpassDependencyBits(
+    uint32_t subpass_index) const {
+  CHECK_LT(subpass_index, subpass_dependency_bits_.size());
+  return subpass_dependency_bits_[subpass_index];
 }
 
 void GLRenderPass::cleanupResourceBase() {}

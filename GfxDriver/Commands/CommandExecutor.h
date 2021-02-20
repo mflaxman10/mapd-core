@@ -108,6 +108,13 @@ class CommandExecutor : boost::noncopyable {
   virtual void clearPixels(Texture2d& texture) = 0;
   virtual void clearPixels(Texture2dArray& texture_array) = 0;
 
+  virtual void imageMemoryBarrier(Texture2d& texture,
+                                  ImageMemoryBarrierType barrier_type,
+                                  std::optional<ImageLayout> to_layout) = 0;
+  virtual void imageMemoryBarrier(Texture2dArray& texture,
+                                  ImageMemoryBarrierType barrier_type,
+                                  std::optional<ImageLayout> to_layout) = 0;
+
   virtual void setPushConstantUInt32(Pipeline& pipeline,
                                      std::string_view name,
                                      ShaderStage shader_stage,

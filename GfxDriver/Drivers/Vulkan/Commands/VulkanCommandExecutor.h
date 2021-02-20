@@ -8,6 +8,7 @@
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -104,6 +105,13 @@ class VulkanCommandExecutor : public CommandExecutor {
   void clearPixels(Texture2d& texture) final;
   void clearPixels(Texture2dArray& texture_array) final;
 
+  void imageMemoryBarrier(Texture2d& texture,
+                          ImageMemoryBarrierType barrier_type,
+                          std::optional<ImageLayout> to_layout) final;
+  void imageMemoryBarrier(Texture2dArray& texture_array,
+                          ImageMemoryBarrierType barrier_type,
+                          std::optional<ImageLayout> to_layout) final;
+
   void setPushConstantUInt32(Pipeline& pipeline,
                              std::string_view name,
                              ShaderStage shader_stage,
@@ -121,6 +129,7 @@ class VulkanCommandExecutor : public CommandExecutor {
   VulkanQueue& queue_;
   const VulkanDeviceFunctions& device_funcs_;
   std::unique_ptr<VulkanCommandPool> command_pool_;
+  ImageLayoutManager& image_layout_mgr_;
 
   VulkanCommandBuffer* active_buffer_;
 
@@ -157,6 +166,12 @@ class VulkanCommandExecutor : public CommandExecutor {
                   const VkImageAspectFlags vk_image_aspect,
                   const uint32_t layer_count,
                   ImageLayout final_layout_if_undefined);
+
+  void imageMemoryBarrier(const VkImage vk_image,
+                          const PixelFormat pixel_format,
+                          const uint32_t layer_count,
+                          ImageMemoryBarrierType barrier_type,
+                          std::optional<ImageLayout> to_layout);
 };
 
 }  // namespace gfx

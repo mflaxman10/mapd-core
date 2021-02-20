@@ -268,6 +268,20 @@ CommandList& CommandList::clearPixels(Texture2dArray& texture_array) {
   return *this;
 }
 
+CommandList& CommandList::imageMemoryBarrier(Texture2d& texture,
+                                             ImageMemoryBarrierType barrier_type,
+                                             std::optional<ImageLayout> to_layout) {
+  addCommand<CmdImageMemoryBarrierTexture2d>(texture, barrier_type, to_layout);
+  return *this;
+}
+
+CommandList& CommandList::imageMemoryBarrier(Texture2dArray& texture_array,
+                                             ImageMemoryBarrierType barrier_type,
+                                             std::optional<ImageLayout> to_layout) {
+  addCommand<CmdImageMemoryBarrierTexture2dArray>(texture_array, barrier_type, to_layout);
+  return *this;
+}
+
 CommandList& CommandList::setPushConstantUInt32(Pipeline& pipeline,
                                                 std::string_view name,
                                                 ShaderStage shader_stage,

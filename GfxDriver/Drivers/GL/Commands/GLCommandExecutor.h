@@ -94,6 +94,13 @@ class GLCommandExecutor : public CommandExecutor {
   void clearPixels(Texture2d& texture) final;
   void clearPixels(Texture2dArray& texture_array) final;
 
+  void imageMemoryBarrier(Texture2d& texture,
+                          ImageMemoryBarrierType barrier_type,
+                          std::optional<ImageLayout> to_layout);
+  void imageMemoryBarrier(Texture2dArray& texture_array,
+                          ImageMemoryBarrierType barrier_type,
+                          std::optional<ImageLayout> to_layout);
+
   void setPushConstantUInt32(Pipeline& pipeline,
                              std::string_view name,
                              ShaderStage shader_stage,
@@ -120,6 +127,7 @@ class GLCommandExecutor : public CommandExecutor {
   uint32_t subpass_index_;
 
   gl::GLenum bindPipelineAndGetPrimitiveMode(Pipeline& pipeline);
+  void imageMemoryBarrier(ImageMemoryBarrierType barrier_type);
 };
 
 using GLCommandExecutorUqPtr = std::unique_ptr<GLCommandExecutor>;

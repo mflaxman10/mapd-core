@@ -372,6 +372,16 @@ void OpenGLContext::cleanupResources() {
   // the entire context and recreate it if needed.
 }
 
+void OpenGLContext::memoryBarrier(ImageMemoryBarrierType barrier_type) {
+  switch (barrier_type) {
+    case ImageMemoryBarrierType::kImageLayout:
+      break;  // not relevant to GL
+    case ImageMemoryBarrierType::kStorageImageWriteRead:
+      glMemoryBarrierByRegion(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+      break;
+  }
+}
+
 void OpenGLContext::flush() {
   CHECK_GL_ERROR(glFlush());
 }

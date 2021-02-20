@@ -103,6 +103,8 @@ class OpenGLContext : public DeviceContext {
 
   void drawFullscreenQuad();
 
+  void memoryBarrier(ImageMemoryBarrierType barrier_type);
+
   // flush pending command buffers to make sure they're on the gpu
   void flush();
 

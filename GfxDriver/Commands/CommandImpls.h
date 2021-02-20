@@ -218,6 +218,30 @@ struct CmdClearPixelsTexture2dArray final : public Command<CmdClearPixelsTexture
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdImageMemoryBarrierTexture2d final
+    : public Command<CmdImageMemoryBarrierTexture2d> {
+  Texture2d& texture;
+  ImageMemoryBarrierType barrier_type;
+  std::optional<ImageLayout> to_layout;
+  CmdImageMemoryBarrierTexture2d(Texture2d& texture,
+                                 ImageMemoryBarrierType barrier_type,
+                                 std::optional<ImageLayout> to_layout)
+      : texture{texture}, barrier_type{barrier_type}, to_layout{to_layout} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdImageMemoryBarrierTexture2dArray final
+    : public Command<CmdImageMemoryBarrierTexture2dArray> {
+  Texture2dArray& texture_array;
+  ImageMemoryBarrierType barrier_type;
+  std::optional<ImageLayout> to_layout;
+  CmdImageMemoryBarrierTexture2dArray(Texture2dArray& texture_array,
+                                      ImageMemoryBarrierType barrier_type,
+                                      std::optional<ImageLayout> to_layout)
+      : texture_array{texture_array}, barrier_type{barrier_type}, to_layout{to_layout} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdSetPushConstantUInt32 final : public Command<CmdSetPushConstantUInt32> {
   Pipeline& pipeline;
   std::string_view name;

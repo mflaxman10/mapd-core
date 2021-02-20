@@ -346,6 +346,17 @@ class ExecutorMock : public CommandExecutor {
   void clearPixels(Texture2d& texture) override { maybe_throw(); }
   void clearPixels(Texture2dArray& texture_array) override { maybe_throw(); }
 
+  void imageMemoryBarrier(Texture2d& texture,
+                          ImageMemoryBarrierType barrier_type,
+                          std::optional<ImageLayout> to_layout) override {
+    maybe_throw();
+  }
+  void imageMemoryBarrier(Texture2dArray& texture_array,
+                          ImageMemoryBarrierType barrier_type,
+                          std::optional<ImageLayout> to_layout) override {
+    maybe_throw();
+  }
+
   void setPushConstantUInt32(Pipeline& pipeline,
                              std::string_view name,
                              ShaderStage shader_stage,

@@ -247,6 +247,18 @@ void GLCommandExecutor::clearPixels(Texture2dArray& texture_array) {
   texture_array.clearPixels();
 }
 
+void GLCommandExecutor::imageMemoryBarrier(Texture2d& texture,
+                                           ImageMemoryBarrierType barrier_type,
+                                           std::optional<ImageLayout> to_layout) {
+  gl_context_.memoryBarrier(barrier_type);
+}
+
+void GLCommandExecutor::imageMemoryBarrier(Texture2dArray& texture_array,
+                                           ImageMemoryBarrierType barrier_type,
+                                           std::optional<ImageLayout> to_layout) {
+  gl_context_.memoryBarrier(barrier_type);
+}
+
 void GLCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
                                               std::string_view name,
                                               ShaderStage shader_stage,

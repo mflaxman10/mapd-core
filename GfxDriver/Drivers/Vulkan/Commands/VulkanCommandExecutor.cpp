@@ -3,7 +3,6 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
@@ -29,6 +28,9 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     , queue_{queue}
     , device_funcs_{device_context.getFunctions()}
     , command_pool_{std::make_unique<VulkanCommandPool>(device_context)}
+    , image_layout_mgr_{static_cast<VulkanResourceManager&>(
+                            device_context.getResourceManager())
+                            .getImageLayoutManager()}
     , active_buffer_{nullptr}
     , render_area_{}
     , current_render_pass_{nullptr}
@@ -437,21 +439,17 @@ void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
                                        ImageLayout final_layout_if_undefined) {
   VkImageSubresourceRange subresource_range{vk_image_aspect, 0, 1, 0, layer_count};
 
-  auto& layout_mgr =
-      static_cast<VulkanResourceManager*>(&device_context_.getResourceManager())
-          ->getImageLayoutManager();
-
-  auto const current_layout = layout_mgr.getCurrentLayout(vk_image);
+  auto const current_layout = image_layout_mgr_.getCurrentLayout(vk_image);
 
   // Clear commands are technically a transfer operation so we must be in transfer dest
   // layout and barriers should bracket on PIPELINE_STAGE_TRANSFER_BIT
   if (current_layout != ImageLayout::kTransferDst) {
-    layout_mgr.transitionToLayout(vk_image,
-                                  ImageLayout::kTransferDst,
-                                  *active_buffer_,
-                                  VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                  VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                  subresource_range);
+    image_layout_mgr_.transitionToLayout(vk_image,
+                                         ImageLayout::kTransferDst,
+                                         *active_buffer_,
+                                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                         VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                         subresource_range);
   }
 
   if (vk_image_aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
@@ -479,12 +477,12 @@ void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
 
   // restore layout if necessary
   if (new_layout != ImageLayout::kTransferDst) {
-    layout_mgr.transitionToLayout(vk_image,
-                                  new_layout,
-                                  *active_buffer_,
-                                  VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                  VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                  subresource_range);
+    image_layout_mgr_.transitionToLayout(vk_image,
+                                         new_layout,
+                                         *active_buffer_,
+                                         VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                         subresource_range);
   }
 }
 
@@ -519,6 +517,94 @@ void VulkanCommandExecutor::clearPixels(Texture2dArray& texture_array) {
              pixel_format_to_vk_image_aspect_flags(texture_array.getPixelFormat()),
              texture_array.getDepth(),
              final_layout_if_undefined);
+}
+
+void VulkanCommandExecutor::imageMemoryBarrier(VkImage vk_image,
+                                               PixelFormat pixel_format,
+                                               uint32_t layer_count,
+                                               ImageMemoryBarrierType barrier_type,
+                                               std::optional<ImageLayout> to_layout) {
+  CHECK(active_buffer_);
+  CHECK_NE(*to_layout, ImageLayout::kUndefined)
+      << "Cannot transition to ImageLayout::kUndefined";
+
+  auto image_aspect = pixel_format_to_vk_image_aspect_flags(pixel_format);
+  VkImageSubresourceRange subresource_range{image_aspect, 0, 1, 0, layer_count};
+
+  // Let ImageLayoutManager handle pure layout transitions
+  if (barrier_type == ImageMemoryBarrierType::kImageLayout) {
+    CHECK(to_layout) << "Layout required for kImageLayout barrier";
+    image_layout_mgr_.transitionToLayout(vk_image,
+                                         *to_layout,
+                                         *active_buffer_,
+                                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                         subresource_range);
+  } else {
+    // Allow folding layout transitions into other barriers
+    bool is_color_format = is_color_pixel_format(pixel_format);
+    VkImageLayout old_layout = image_layout_to_vk_image_layout(
+        image_layout_mgr_.getCurrentLayout(vk_image), is_color_format);
+    VkImageLayout new_layout = old_layout;  // default to no layout change
+    if (to_layout) {
+      new_layout = image_layout_to_vk_image_layout(*to_layout, is_color_format);
+      image_layout_mgr_.addOrSetLayout(vk_image, *to_layout);
+    }
+
+    // Populate the memory barrier
+    VkImageMemoryBarrier vk_barrier = {};
+    vk_barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    vk_barrier.image = vk_image;
+    vk_barrier.oldLayout = old_layout;
+    vk_barrier.newLayout = new_layout;
+    vk_barrier.subresourceRange = subresource_range;
+    vk_barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    vk_barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+
+    VkPipelineStageFlags src_stage_flags = 0u;
+    VkPipelineStageFlags dst_stage_flags = 0u;
+
+    switch (barrier_type) {
+      case ImageMemoryBarrierType::kImageLayout:
+        UNREACHABLE();
+      case ImageMemoryBarrierType::kStorageImageWriteRead:
+        vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    }
+
+    vkCmdPipelineBarrier(active_buffer_->getHandle(),
+                         src_stage_flags,
+                         dst_stage_flags,
+                         VK_DEPENDENCY_BY_REGION_BIT,
+                         0,
+                         nullptr,
+                         0,
+                         nullptr,
+                         1,
+                         &vk_barrier);
+  }
+}
+
+void VulkanCommandExecutor::imageMemoryBarrier(Texture2d& texture,
+                                               ImageMemoryBarrierType barrier_type,
+                                               std::optional<ImageLayout> to_layout) {
+  imageMemoryBarrier(reinterpret_cast<VkImage>(texture.getResourceHandle()),
+                     texture.getPixelFormat(),
+                     1,
+                     barrier_type,
+                     to_layout);
+}
+
+void VulkanCommandExecutor::imageMemoryBarrier(Texture2dArray& texture_array,
+                                               ImageMemoryBarrierType barrier_type,
+                                               std::optional<ImageLayout> to_layout) {
+  imageMemoryBarrier(reinterpret_cast<VkImage>(texture_array.getResourceHandle()),
+                     texture_array.getPixelFormat(),
+                     texture_array.getDepth(),
+                     barrier_type,
+                     to_layout);
 }
 
 void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,

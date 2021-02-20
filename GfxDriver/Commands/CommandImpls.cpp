@@ -92,6 +92,14 @@ void CmdClearPixelsTexture2dArray::executeImpl(CommandExecutor& executor) {
   executor.clearPixels(texture_array);
 }
 
+void CmdImageMemoryBarrierTexture2d::executeImpl(CommandExecutor& executor) {
+  executor.imageMemoryBarrier(texture, barrier_type, to_layout);
+}
+
+void CmdImageMemoryBarrierTexture2dArray::executeImpl(CommandExecutor& executor) {
+  executor.imageMemoryBarrier(texture_array, barrier_type, to_layout);
+}
+
 void CmdSetPushConstantUInt32::executeImpl(CommandExecutor& executor) {
   executor.setPushConstantUInt32(pipeline, name, shader_stage, value);
 }

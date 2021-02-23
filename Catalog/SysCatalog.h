@@ -61,7 +61,8 @@
 #include "LeafHostInfo.h"
 
 #include "../Calcite/Calcite.h"
-#include "../Shared/mapd_shared_mutex.h"
+#include "Shared/Restriction.h"
+#include "Shared/mapd_shared_mutex.h"
 #if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
 #include "gssapi_authentication.h"
 #endif
@@ -108,9 +109,12 @@ struct UserMetadata {
   std::atomic<bool> isSuper{false};
   int32_t defaultDbId;
   bool can_login{true};
+  Restriction restriction;
 
   // Return a string that is safe to log for the username based on --log-user-id.
   std::string userLoggable() const;
+
+  void setRestriction(Restriction in_restriction) { restriction = in_restriction; }
 };
 
 /*

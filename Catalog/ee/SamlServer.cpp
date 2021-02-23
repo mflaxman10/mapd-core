@@ -111,10 +111,12 @@ SamlServer::SamlServer(const AuthMetadata& authMetadata)
   }
 }
 
-void SamlServer::login(std::string& username, const std::string& saml_response_base64) {
+void SamlServer::login(std::string& username,
+                       const std::string& saml_response_base64,
+                       Restriction& restriction) {
   auto& syscat = Catalog_Namespace::SysCatalog::instance();
   std::vector<std::string> saml_roles;
-  if (!authenticate_user(username, saml_response_base64, saml_roles)) {
+  if (!authenticate_user(username, saml_response_base64, saml_roles, restriction)) {
     throw std::runtime_error("Invalid credentials.");
   }
   if (isRoleSyncInUse()) {
@@ -150,9 +152,50 @@ static std::vector<std::string> getGroups(const saml2::Assertion* assertion) {
   return groups;
 }
 
+static Restriction getRestriction(const saml2::Assertion* assertion) {
+  std::string col_name;
+  std::vector<std::string> values;
+  std::unique_ptr<XMLCh, std::function<void(XMLCh*)>> attribute_name(
+      XMLString::transcode("Entitlement"), [](XMLCh* ptr) { XMLString::release(&ptr); });
+  for (const AttributeStatement* attr_stmt : assertion->getAttributeStatements()) {
+    for (const Attribute* attribute : attr_stmt->getAttributes()) {
+      LOG(DEBUG4) << "Saml found attribute '" << attribute->getName() << "'";
+      if (0 == XMLString::compareIString(attribute->getName(), attribute_name.get())) {
+        for (const XMLObject* attribute_value : attribute->getAttributeValues()) {
+          std::unique_ptr<char, std::function<void(char*)>> raw_value(
+              XMLString::transcode(attribute_value->getTextContent()),
+              [](char* ptr) { XMLString::release(&ptr); });
+          // data should come in as {"colName":["a","b","c"]}
+          const std::string raw = raw_value.get();
+          using namespace rapidjson;
+          Document document;
+          document.Parse(raw);
+
+          if (document.HasMember("columnName") && document["columnName"].IsString() &&
+              document.HasMember("values") && document["values"].IsArray()) {
+            col_name = document["columnName"].GetString();
+            for (SizeType i = 0; i < document["values"].Size(); i++) {
+              values.push_back(document["values"][i].GetString());
+            }
+          } else {
+            LOG(WARNING) << "SAML Entitlement '" << raw
+                         << "' ignored due to incorrect format";
+            continue;
+          }
+        }
+      }
+    }
+  }
+  Restriction restriction{col_name, values};
+  if (!restriction.column.empty())
+    LOG(DEBUG1) << "Found Restriction for user " << restriction;
+  return restriction;
+}
+
 bool SamlServer::authenticate_user(std::string& user_name,
                                    const std::string& saml_response_base64,
-                                   std::vector<std::string>& saml_roles) {
+                                   std::vector<std::string>& saml_roles,
+                                   Restriction& restriction) {
   // parse assertion from string
 
   std::string response_str = shared::decode_base64(saml_response_base64);
@@ -238,6 +281,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
     user_name = name;
     XMLString::release(&name);
     saml_roles = getGroups(assertion);
+    restriction = getRestriction(assertion);
   } catch (const std::exception& e) {
     LOG(WARNING) << "Error validating SAML response. " << e.what();
     return false;

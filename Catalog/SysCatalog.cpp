@@ -827,8 +827,10 @@ void SysCatalog::loginImpl(std::string& username,
 #ifdef HAVE_SAML
   if (saml_server_->isRoleSyncInUse()) {
     try {
-      saml_server_->login(username, password);
+      Restriction restriction;
+      saml_server_->login(username, password, restriction);
       getMetadataForUser(username, user_meta);
+      user_meta.setRestriction(restriction);
       return;
     } catch (const std::exception& e) {
       LOG(WARNING) << "SAML login failed: " << e.what();
@@ -1359,8 +1361,10 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
   if (saml_server_->inUse()) {
     try {
       std::vector<std::string> saml_roles;
-      if (saml_server_->authenticate_user(name, passwd, saml_roles) &&
+      Restriction restriction;
+      if (saml_server_->authenticate_user(name, passwd, saml_roles, restriction) &&
           getMetadataForUser(name, user)) {
+        user.setRestriction(restriction);
         return true;
       } else {
         LOG(WARNING) << "SAML login failed: Invalid credentials";

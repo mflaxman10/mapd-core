@@ -222,6 +222,15 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
 
 std::shared_ptr<ExecutionResult> DistributedQueryRunner::runSelectQuery(
     const std::string& query_str,
+    CompilationOptions co,
+    ExecutionOptions eo) {
+  throw std::runtime_error(
+      "QueryRunner::runSelectQuery is not currently supported in distributed mode. Use "
+      "::runSQL instead.");
+}
+
+std::shared_ptr<ExecutionResult> DistributedQueryRunner::runSelectQuery(
+    const std::string& query_str,
     const ExecutorDeviceType device_type,
     const bool hoist_literals,
     const bool allow_loop_joins,

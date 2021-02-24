@@ -34,6 +34,9 @@ class DistributedQueryRunner : public QueryRunner {
                                     const ExecutorDeviceType device_type,
                                     const bool hoist_literals = true,
                                     const bool allow_loop_joins = true) override;
+  std::shared_ptr<ExecutionResult> runSelectQuery(const std::string& query_str,
+                                                  CompilationOptions co,
+                                                  ExecutionOptions eo) override;
   ExecutionResult runSelectQuery(const std::string& query_str,
                                  const ExecutorDeviceType device_type,
                                  const bool hoist_literals,

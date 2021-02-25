@@ -51,7 +51,6 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
   int accumulator_index = 0;
   int pass_index = 0;
   int gpu_index = 0;
-  auto do_hit_test = ctx.doHitTest();
   std::set<GpuId> pass_gpus;
 
   RENDER_LOG_SCOPE_P(used_gpus);
@@ -108,16 +107,9 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
                             std::to_string(gpu_id) + ". Cannot render.");
 
       if (i == 0) {
-        framebuffer->setHitTest(do_hit_test);
-        if (use_ss_framebuffer) {
-          // set hit-test on the MS FB also
-          ms_framebuffer->setHitTest(do_hit_test);
-        }
         device_context.getCommandExecutor().setRenderArea(
             0, 0, ctx.getWidth(), ctx.getHeight());
       }
-
-      framebuffer->bind();
 
       auto& cmd_list = device_context.getCommandList();
 
@@ -359,7 +351,6 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
     auto width = render_context.getWidth();
     auto height = render_context.getHeight();
     if (pass_used_gpus.size()) {
-      render_fbo->bind();
       CHECK(pass_used_gpus.size() == 1);
 
       auto do_hit_test = render_context.doHitTest();
@@ -463,7 +454,6 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
       DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
       auto& comp_fbo = compositor->getFramebuffer();
-      comp_fbo.bind();
 
       auto width = render_context.getWidth();
       auto height = render_context.getHeight();
@@ -733,7 +723,6 @@ PngData Renderer::renderToPng(QueryRendererContext& ctx, int compression_level) 
         auto* antialiasing_fbo = comp_gpu_data.getAntiAliasingFramebuffer();
         if (antialiasing_fbo) {
           RENDER_LOG() << "using global antialiasing framebuffer";
-          antialiasing_fbo->bind();
           pixels = antialiasing_fbo->readColorBuffer(0, 0, width, height);
         } else {
           RENDER_LOG() << "reading directly from compositor's framebuffer";
@@ -748,7 +737,6 @@ PngData Renderer::renderToPng(QueryRendererContext& ctx, int compression_level) 
 
         DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
 
-        antialiasing_fbo->bind();
         pixels = antialiasing_fbo->readColorBuffer(0, 0, width, height);
       }
       if (!ctx.getViewRenderOptions().premultiplied_alpha) {

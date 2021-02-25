@@ -23,8 +23,6 @@ class AttachmentManager {
 
   void validateAttachments(uint32_t width, uint32_t height, uint32_t num_samples);
 
-  void enableAttachments(const Framebuffer::AttachmentVector& attachments);
-  void disableAttachments(const Framebuffer::AttachmentVector& attachments);
   void setEnabledAttachments(const Framebuffer::AttachmentVector& attachments);
 
   Framebuffer::AttachmentVector getAllAttachments() const;

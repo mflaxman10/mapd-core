@@ -314,8 +314,7 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
   // TODO(scb): restore state?
   DeviceContext::ContextGuard ctx_guard(&device_context_, false);
 
-  bool do_hit_test = false;
-  bool do_depth_test = false;
+  bool do_hit_test = ctx.doHitTest();
 
   // if the render is intentionally blank, this will capture nothing
   std::array<int, 2> pass_index_range = {std::numeric_limits<int>::max(), -1};
@@ -336,10 +335,6 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
       }
     }
   }
-
-  framebuffer_.setHitTest(do_hit_test);
-  framebuffer_.setDepthTest(do_depth_test);
-  framebuffer_.bind();
 
   auto& cmd_list = device_context_.getCommandList();
   auto& gpu_data = global_context_.getGpuData(device_context_.getGpuId());
@@ -398,11 +393,6 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
                   framebuffer_,
                   false,   // don't clear framebuffer
                   false);  // don't run ID pass
-
-              // restore state that the accum render changed
-              framebuffer_.setHitTest(do_hit_test);
-              framebuffer_.setDepthTest(do_depth_test);
-              framebuffer_.bind();
 
               compositor_material_->setUniformAttribute("functionSelector",
                                                         COMP_FUNC_ID_SELECTOR);

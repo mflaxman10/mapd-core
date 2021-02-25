@@ -53,33 +53,17 @@ void AttachmentManager::validateAttachments(uint32_t width,
   }
 }
 
-void AttachmentManager::enableAttachments(
-    const Framebuffer::AttachmentVector& attachments) {
-  CHECK(is_layout_frozen_);
-  for (auto const& attachment : attachments) {
-    auto itr = attachment_map_.find(attachment);
-    CHECK(itr != attachment_map_.end());
-    itr->second.active = true;
-  }
-}
-
-void AttachmentManager::disableAttachments(
-    const Framebuffer::AttachmentVector& attachments) {
-  CHECK(is_layout_frozen_);
-  for (auto const& attachment : attachments) {
-    auto itr = attachment_map_.find(attachment);
-    CHECK(itr != attachment_map_.end());
-    itr->second.active = false;
-  }
-}
-
 void AttachmentManager::setEnabledAttachments(
     const Framebuffer::AttachmentVector& attachments) {
   CHECK(is_layout_frozen_);
   for (auto& elem : attachment_map_) {
     elem.second.active = false;
   }
-  enableAttachments(attachments);
+  for (auto const& attachment : attachments) {
+    auto itr = attachment_map_.find(attachment);
+    CHECK(itr != attachment_map_.end());
+    itr->second.active = true;
+  }
 }
 
 Framebuffer::AttachmentVector AttachmentManager::getAllAttachments() const {

@@ -10,11 +10,6 @@
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/scope.h"
 
-#define DEBUG_LOG_LAYOUT 0
-#if DEBUG_LOG_LAYOUT
-#include <iostream>
-#endif
-
 using namespace gl;
 
 namespace QueryRenderer {
@@ -62,19 +57,16 @@ static bool clampWidthAndHeightToSrc(uint32_t start_x,
 
 QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
                                    std::string_view name,
-                                   bool do_hit_test,
-                                   bool do_depth_test,
-                                   bool do_stencil,
+                                   bool do_support_hit_test,
+                                   bool do_support_depth_test,
+                                   bool do_support_stencil,
                                    uint32_t num_samples,
                                    bool enable_api_export)
     : device_ctx_(device_ctx)
     , name_{name}
-    , default_do_hit_test_(do_hit_test)
-    , default_do_depth_test_(do_depth_test)
-    , default_do_stencil_(do_stencil)
-    , do_hit_test_(do_hit_test)
-    , do_depth_test_(do_depth_test)
-    , do_stencil_(do_stencil)
+    , supports_hit_test_(do_support_hit_test)
+    , supports_depth_test_(do_support_depth_test)
+    , supports_stencil_(do_support_stencil)
     , num_samples_(num_samples)
     , enable_api_export_(enable_api_export)
     , initialized_(false)
@@ -87,13 +79,13 @@ QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
   // Build our Framebuffer::Layout and create internal renderpass
   Framebuffer::Layout::Builder layout_builder(num_samples);
   layout_builder.addAttachment(Framebuffer::Attachment::kColor0, PixelFormat::kRGBA8);
-  if (do_hit_test) {
+  if (do_support_hit_test) {
     layout_builder.addAttachment(Framebuffer::Attachment::kColor1, PixelFormat::kR32UI)
         .addAttachment(Framebuffer::Attachment::kColor2, PixelFormat::kR32UI)
         .addAttachment(Framebuffer::Attachment::kColor3, PixelFormat::kR32I);
   }
-  if (do_depth_test) {
-    if (do_stencil) {
+  if (do_support_depth_test) {
+    if (do_support_stencil) {
       layout_builder.addAttachment(Framebuffer::Attachment::kDepthStencil,
                                    PixelFormat::kDepthStencil);
     } else {
@@ -144,7 +136,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                      extra_usage_bits);
   attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor0, rgba_texture_.get());
 
-  if (default_do_hit_test_) {
+  if (supports_hit_test_) {
     id1A_texture_ = createFboTexture2d(ResourceTrackingString("QFB " + name_ + " ID1A"),
                                        resource_mgr,
                                        FboAttachment::ID1A,
@@ -173,7 +165,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor3, id2_texture_.get());
   }
 
-  if (default_do_depth_test_ && default_do_stencil_) {
+  if (supports_depth_test_ && supports_stencil_) {
     depth_texture_ =
         createFboTexture2d(ResourceTrackingString("QFB " + name_ + " Depth/Stencil"),
                            resource_mgr,
@@ -184,7 +176,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                            ImageUsageBits::kTransferDestBit);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepthStencil,
                                   depth_texture_.get());
-  } else if (default_do_depth_test_) {
+  } else if (supports_depth_test_) {
     depth_texture_ = createFboTexture2d(ResourceTrackingString("QFB " + name_ + " Depth"),
                                         resource_mgr,
                                         FboAttachment::Depth,
@@ -202,21 +194,6 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                         height,
                                         num_samples_);
   CHECK(fbo_);
-
-#if DEBUG_LOG_LAYOUT
-  std::cout << "manual layout: ";
-  for (auto [binding, index] : framebuffer_layout_->indices) {
-    std::cout << "(" << binding << "," << index << ")";
-  }
-  std::cout << std::endl;
-
-  auto const& layout = attachment_mgr_.getLayout();
-  std::cout << "auto layout: ";
-  for (auto [binding, index] : layout.indices) {
-    std::cout << "(" << binding << "," << index << ")";
-  }
-  std::cout << std::endl << std::endl;
-#endif
 
   initialized_ = true;
 }
@@ -340,24 +317,6 @@ uint32_t QueryFramebuffer::getNumSamples() const {
   return num_samples_;
 }
 
-void QueryFramebuffer::setHitTest(bool do_hit_test) {
-  if (do_hit_test) {
-    RUNTIME_EX_ASSERT(default_do_hit_test_,
-                      "Cannot activate hit testing for query framebuffer that wasn't "
-                      "initialized for hit-testing.");
-  }
-  do_hit_test_ = do_hit_test;
-}
-
-void QueryFramebuffer::setDepthTest(bool do_depth_test) {
-  if (do_depth_test) {
-    RUNTIME_EX_ASSERT(default_do_depth_test_,
-                      "Cannot activate depth testing for query framebuffer that wasn't "
-                      "initialized for depth-testing.");
-  }
-  do_depth_test_ = do_depth_test;
-}
-
 const DeviceContext& QueryFramebuffer::getDeviceContext() const {
   return device_ctx_;
 }
@@ -380,52 +339,6 @@ Texture2d* QueryFramebuffer::getTexture2d(FboAttachment texType) const {
       CHECK(false);
   }
   return nullptr;
-}
-
-std::pair<Framebuffer::AttachmentVector, Framebuffer::AttachmentVector>
-QueryFramebuffer::getEnabledDisabledAttachments() const {
-  Framebuffer::AttachmentVector enableAttachments = {};
-  Framebuffer::AttachmentVector disableAttachments = {};
-
-  if (do_hit_test_) {
-    enableAttachments.push_back(Framebuffer::Attachment::kColor1);
-    if (id1B_texture_) {
-      enableAttachments.push_back(Framebuffer::Attachment::kColor2);
-    } else {
-      disableAttachments.push_back(Framebuffer::Attachment::kColor2);
-    }
-    enableAttachments.push_back(Framebuffer::Attachment::kColor3);
-  } else if (default_do_hit_test_) {
-    disableAttachments.push_back(Framebuffer::Attachment::kColor1);
-    disableAttachments.push_back(Framebuffer::Attachment::kColor2);
-    disableAttachments.push_back(Framebuffer::Attachment::kColor3);
-  }
-
-  // Pick the correct attachment type (depth or depth + stencil) based
-  // on what was used during creation
-  auto depth_attachment_type = default_do_stencil_
-                                   ? Framebuffer::Attachment::kDepthStencil
-                                   : Framebuffer::Attachment::kDepth;
-  if (do_depth_test_) {
-    enableAttachments.push_back(depth_attachment_type);
-  } else if (default_do_depth_test_) {
-    disableAttachments.push_back(depth_attachment_type);
-  }
-
-  return {std::move(enableAttachments), std::move(disableAttachments)};
-}
-
-void QueryFramebuffer::bind() {
-  if (device_ctx_.getDriverType() == gfx::DriverType::kOpenGL) {
-    CHECK(initialized_);
-    auto gl_context = OpenGLContext::getGLFromDevice(device_ctx_);
-    gl_context->bindFramebuffer(fbo_.get());
-
-    auto attachments = getEnabledDisabledAttachments();
-    fbo_->getAttachmentManager().enableAttachments(attachments.first);
-    fbo_->getAttachmentManager().disableAttachments(attachments.second);
-    fbo_->activateEnabledAttachmentsForDrawing();
-  }
 }
 
 std::vector<std::byte> QueryFramebuffer::readColorBuffer(uint32_t start_x,
@@ -484,12 +397,9 @@ RowIdVector QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
                                               int32_t width,
                                               int32_t height) {
   CHECK(initialized_);
-  RUNTIME_EX_ASSERT(default_do_hit_test_,
+  RUNTIME_EX_ASSERT(supports_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
                     "Cannot read row IDs.");
-
-  LOG_IF(WARNING, !do_hit_test_)
-      << "Requesting to read row ids from a framebuffer with hit-testing disabled";
 
   uint32_t my_width = getWidth();
   uint32_t my_height = getHeight();
@@ -544,12 +454,9 @@ TableIdVector QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
                                                   int32_t width,
                                                   int32_t height) {
   CHECK(initialized_);
-  RUNTIME_EX_ASSERT(default_do_hit_test_,
+  RUNTIME_EX_ASSERT(supports_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
                     "Cannot read table IDs.");
-
-  LOG_IF(WARNING, !do_hit_test_)
-      << "Requesting to read table ids from a framebuffer with hit-testing disabled";
 
   uint32_t my_width = getWidth();
   uint32_t my_height = getHeight();
@@ -610,12 +517,9 @@ std::vector<float> QueryFramebuffer::readDepthBuffer(uint32_t start_x,
                                                      int32_t width,
                                                      int32_t height) {
   CHECK(initialized_);
-  RUNTIME_EX_ASSERT(default_do_depth_test_,
+  RUNTIME_EX_ASSERT(supports_depth_test_,
                     "QueryFramebuffer: The framebuffer was not setup for depth testing. "
                     "Cannot read the depth buffer.");
-
-  LOG_IF(WARNING, !do_depth_test_)
-      << "Requesting to read depth values from a framebuffer with depth-testing disabled";
 
   uint32_t my_width = getWidth();
   uint32_t my_height = getHeight();
@@ -680,12 +584,12 @@ void QueryFramebuffer::copyToFramebuffer(QueryFramebuffer& dst_fbo,
   if (do_color) {
     attachments.push_back(Framebuffer::Attachment::kColor0);
   }
-  if (do_hit_test_ && do_hit && dst_fbo.doHitTest()) {
+  if (do_hit && supports_hit_test_ && dst_fbo.supportsHitTest()) {
     attachments.push_back(Framebuffer::Attachment::kColor1);
     attachments.push_back(Framebuffer::Attachment::kColor2);
     attachments.push_back(Framebuffer::Attachment::kColor3);
   }
-  if (do_depth_test_ && do_depth && dst_fbo.doDepthTest()) {
+  if (do_depth && supports_depth_test_ && dst_fbo.supportsDepthTest()) {
     attachments.push_back(Framebuffer::Attachment::kDepth);
   }
   if (!attachments.empty()) {

@@ -360,7 +360,7 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kRGBA8));
   }
-  if (framebuffer_->doHitTest()) {
+  if (framebuffer_->supportsHitTest()) {
     id1A_texture_array_ = resource_mgr.createTexture2dArray(
         ResourceTrackingString("MultiGpuCompositor ID1A"),
         render_target_width_,
@@ -475,7 +475,7 @@ void MultiGpuCompositor::initMaterialResourceBindingCaches() {
   compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
                                                  rgba_texture_arrays_);
 
-  if (framebuffer_->doHitTest()) {
+  if (framebuffer_->supportsHitTest()) {
     // TODO: move these to a different descriptor set in vulkan so we can skip
     // them if a render doesn't require them
     CHECK(id1A_texture_array_);

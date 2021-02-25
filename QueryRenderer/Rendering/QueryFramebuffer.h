@@ -29,17 +29,15 @@ class QueryFramebuffer {
  public:
   QueryFramebuffer(const gfx::DeviceContext& device_ctx,
                    std::string_view name,
-                   bool do_hit_test,
-                   bool do_depth_test,
-                   bool do_stencil,
-                   uint32_t num_samples,
-                   bool enable_api_export);
+                   bool do_support_hit_test = false,
+                   bool do_support_depth_test = false,
+                   bool do_support_stencil = false,
+                   uint32_t num_samples = 1,
+                   bool enable_api_export = false);
 
   ~QueryFramebuffer();
 
   void resize(int32_t width, int32_t height);
-
-  void bind();
 
   std::vector<std::byte> readColorBuffer(uint32_t start_x = 0,
                                          uint32_t start_y = 0,
@@ -77,12 +75,9 @@ class QueryFramebuffer {
   uint32_t getWidth() const;
   uint32_t getHeight() const;
   uint32_t getNumSamples() const;
-  bool doHitTest() const { return do_hit_test_; }
-  bool doDepthTest() const { return do_depth_test_; }
-  bool doStencil() const { return do_stencil_; }
 
-  void setHitTest(bool doHitTest);
-  void setDepthTest(bool doDepthTest);
+  bool supportsHitTest() const { return supports_hit_test_; }
+  bool supportsDepthTest() const { return supports_depth_test_; }
 
   const gfx::DeviceContext& getDeviceContext() const;
 
@@ -111,8 +106,7 @@ class QueryFramebuffer {
  private:
   const gfx::DeviceContext& device_ctx_;
   const std::string name_;
-  bool default_do_hit_test_, default_do_depth_test_, default_do_stencil_;
-  bool do_hit_test_, do_depth_test_, do_stencil_;
+  bool supports_hit_test_, supports_depth_test_, supports_stencil_;
   uint32_t num_samples_;
   bool enable_api_export_;
   bool initialized_;
@@ -133,8 +127,6 @@ class QueryFramebuffer {
 
   void init(uint32_t width, uint32_t height);
   void destroy();
-  std::pair<gfx::Framebuffer::AttachmentVector, gfx::Framebuffer::AttachmentVector>
-  getEnabledDisabledAttachments() const;
 };
 
 using QueryFramebufferUqPtr = std::unique_ptr<QueryFramebuffer>;

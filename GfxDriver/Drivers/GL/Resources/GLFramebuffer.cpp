@@ -279,8 +279,7 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
   validateUsability(__FILE__, __LINE__);
   dst_fbo.validateUsability(__FILE__, __LINE__);
 
-  GLint curr_read_buffer, curr_read_fbo;
-  GLint curr_draw_buffer, curr_draw_fbo;
+  GLint curr_read_fbo, curr_draw_fbo;
   GLint src_fbo_id = static_cast<GLint>(fbo_);
   GLint dst_fbo_id = static_cast<GLint>(dst_fbo.getResourceHandle());
   bool bind_src = false;
@@ -288,21 +287,11 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
 
   // Get all state before changing
   CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
-  CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
   CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
-  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_BUFFER, &curr_draw_buffer));
 
   ScopeGuard restore_bindings = [&]() {
-    if (curr_read_buffer != static_cast<GLint>(src_attachment)) {
-      CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
-    }
-
     if (bind_src) {
       CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
-    }
-
-    if (curr_draw_buffer != static_cast<GLint>(dst_attachment)) {
-      CHECK_GL_ERROR(glDrawBuffer(static_cast<GLenum>(curr_draw_buffer)));
     }
 
     if (bind_dst) {
@@ -385,8 +374,7 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
   validateUsability(__FILE__, __LINE__);
   dst_fbo.validateUsability(__FILE__, __LINE__);
 
-  GLint curr_read_buffer, curr_read_fbo;
-  GLint curr_draw_buffer, curr_draw_fbo;
+  GLint curr_read_fbo, curr_draw_fbo;
   GLint src_fbo_id = static_cast<GLint>(fbo_);
   GLint dst_fbo_id = static_cast<GLint>(dst_fbo.getResourceHandle());
   bool bind_src = false;
@@ -394,21 +382,11 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
 
   // Get all state before changing
   CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
-  CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
   CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
-  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_BUFFER, &curr_draw_buffer));
 
   ScopeGuard restore_bindings = [&]() {
-    if (curr_read_buffer != static_cast<GLint>(attachments.back())) {
-      CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
-    }
-
     if (bind_src) {
       CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
-    }
-
-    if (curr_draw_buffer != static_cast<GLint>(attachments.back())) {
-      CHECK_GL_ERROR(glDrawBuffer(static_cast<GLenum>(curr_draw_buffer)));
     }
 
     if (bind_dst) {

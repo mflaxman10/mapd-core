@@ -7,6 +7,7 @@
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
@@ -238,7 +239,7 @@ void GlobalRenderContext::initCachesAndResources(
     gpu_data->accum_extents_pipelines_ = std::make_unique<AccumExtentsPipelines>();
     {
       auto& pipelines = *gpu_data->accum_extents_pipelines_;
-      using Pipeline = AccumExtentsPipelines;
+
       // create materials
       pipelines.extents_material =
           rsrc_mgr.createMaterial("Accum Extents", accum_extents_caches);
@@ -247,17 +248,37 @@ void GlobalRenderContext::initCachesAndResources(
 
       // create pipeline descs (MS off)
       pipelines.extents_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
+      pipelines.extents_pipeline_desc->setSubpassIndex(0);
       pipelines.std_dev_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
+      pipelines.std_dev_pipeline_desc->setSubpassIndex(1);
 
       // create pipelines
-      pipelines.extents_pipeline =
-          rsrc_mgr.createPipeline("Accum Extents",
+      pipelines.extents_pipelines[0] =
+          rsrc_mgr.createPipeline("Accum Extents 0",
+                                  pipelines.extents_pipeline_desc.get(),
+                                  pipelines.extents_material.get());
+      pipelines.extents_pipelines[1] =
+          rsrc_mgr.createPipeline("Accum Extents 1",
                                   pipelines.extents_pipeline_desc.get(),
                                   pipelines.extents_material.get());
       pipelines.std_dev_pipeline =
           rsrc_mgr.createPipeline("Accum StdDev",
                                   pipelines.std_dev_pipeline_desc.get(),
                                   pipelines.std_dev_material.get());
+
+      // Create pipelines using appropriate accum RenderPass. There are 3 accumulation
+      // RenderPasses (by index):
+      // 0 = color+id only, no extents
+      // 1 = extents, color+id
+      // 2 = extents, stddev, color+id
+
+      // extents, color+id = extents pipeline 0, with renderpass 1
+      pipelines.extents_pipelines[0]->create(*gpu_data->accum_render_passes_[1]);
+
+      // extents, stddev, color+id = extents pipeline 1, with renderpass 2
+      auto& rp = gpu_data->accum_render_passes_[2];
+      pipelines.extents_pipelines[1]->create(*rp);
+      pipelines.std_dev_pipeline->create(*rp);
     }
 
     // create accum extents texture
@@ -461,6 +482,13 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
                                         subpasses);
         };
 
+    // There are 3 accumulation RenderPasses (by index):
+    // 0 = color+id only, no extents
+    // 1 = extents, color+id
+    // 2 = extents, stddev, color+id
+    // Build RenderPasses starting with color+id only, then insert extents followed by
+    // stddev passes at the front. Extents and stddev are dependency only subpasses. They
+    // do not reference any attachments, only interacting with storage images
     std::vector<gfx::SubpassDescriptor> subpasses(1);
     subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
     subpasses[0].dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead;

@@ -65,7 +65,9 @@ struct AccumExtentsPipelines {
   gfx::PipelineDescriptorUqPtr extents_pipeline_desc;
   gfx::PipelineDescriptorUqPtr std_dev_pipeline_desc;
 
-  gfx::resource_ptr<gfx::Pipeline> extents_pipeline;
+  // Two pipelines for extents subpass to cover different subpass
+  // counts (2 total subpasses with just extents, 3 total with stddev)
+  gfx::resource_ptr<gfx::Pipeline> extents_pipelines[2];
   gfx::resource_ptr<gfx::Pipeline> std_dev_pipeline;
 
   void destroyPipelines(gfx::ResourceManager& resource_mgr);

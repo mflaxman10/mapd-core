@@ -11,8 +11,11 @@
 namespace QueryRenderer {
 
 void AccumExtentsPipelines::destroyPipelines(gfx::ResourceManager& resource_mgr) {
-  if (extents_pipeline) {
-    resource_mgr.destroyPipeline(std::move(extents_pipeline));
+  if (extents_pipelines[0]) {
+    resource_mgr.destroyPipeline(std::move(extents_pipelines[0]));
+  }
+  if (extents_pipelines[1]) {
+    resource_mgr.destroyPipeline(std::move(extents_pipelines[1]));
   }
   if (std_dev_pipeline) {
     resource_mgr.destroyPipeline(std::move(std_dev_pipeline));

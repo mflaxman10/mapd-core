@@ -50,9 +50,7 @@ std::pair<Texture2d*, bool> AccumRenderer::updateMaterials(
   // Get extent texture if needed
   Texture2d* extent_texture = nullptr;
   bool do_find_std_dev = scale_accum_render_state.getDoFindStdDev();
-  if (scale_accum_render_state.getAccumulatorType() == AccumulatorType::kDensity &&
-      (scale_accum_render_state.getDoFindMinDensity() ||
-       scale_accum_render_state.getDoFindMaxDensity() || do_find_std_dev)) {
+  if (scale_accum_render_state.getDoFindExtents()) {
     extent_texture = gpu_data.getAccumExtentsTexture();
   }
 
@@ -118,19 +116,23 @@ std::pair<Texture2d*, bool> AccumRenderer::updateMaterials(
     extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
 
     auto& extent_pipelines = gpu_data.getAccumExtentsPipelines();
-    extent_pipelines.extents_material->clearResourceBindingCache();
-    extent_pipelines.extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
-                                                                  accum_texture_array);
-    extent_pipelines.extents_material->setImageLoadStoreAttribute("inExtents",
-                                                                  *extent_texture);
+    auto& extents_material = extent_pipelines.extents_material;
+    extents_material->clearResourceBindingCache();
+    extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
+                                                 accum_texture_array);
+    extents_material->setImageLoadStoreAttribute("inExtents", *extent_texture);
+    extents_material->updateDescriptorSets();
     if (do_find_std_dev) {
-      extent_pipelines.std_dev_material->clearResourceBindingCache();
-      extent_pipelines.std_dev_material->setImageLoadStoreAttribute("inExtents",
-                                                                    *extent_texture);
-      extent_pipelines.std_dev_material->setImageLoadStoreAttribute(
-          "inTxArrayPixelCounter", accum_texture_array);
+      auto& std_dev_material = extent_pipelines.std_dev_material;
+      std_dev_material->clearResourceBindingCache();
+      std_dev_material->setImageLoadStoreAttribute("inExtents", *extent_texture);
+      std_dev_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
+                                                   accum_texture_array);
+      std_dev_material->updateDescriptorSets();
     }
   }
+  accum_material->updateDescriptorSets();
+
   return {extent_texture, do_find_std_dev};
 }
 
@@ -149,8 +151,8 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
       updateMaterials(scale_accum_render_state, accum_texture_array, gpu_data);
 
   // Get RenderPass with correct number of subpasses
-  uint32_t num_subpasses = do_find_std_dev ? 3 : (extent_texture ? 2 : 1);
-  auto& render_pass = gpu_data.getAccumRenderPass(num_subpasses, do_clear_framebuffer);
+  auto& render_pass = gpu_data.getAccumRenderPass(
+      scale_accum_render_state.getNumSubpasses(), do_clear_framebuffer);
 
   // Get FBO for the RenderPass from the QueryFramebuffer
   // TODO(scb): Ideally these would be cached in advance so we aren't creating any
@@ -174,7 +176,7 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
     // Do extents and stddev passes if needed
     if (extent_texture) {
       auto& pipelines = gpu_data.getAccumExtentsPipelines();
-      cmd_list.drawFullscreen(*pipelines.extents_pipeline);
+      cmd_list.drawFullscreen(*pipelines.extents_pipelines[do_find_std_dev ? 1 : 0]);
       cmd_list.nextSubpass();
       if (do_find_std_dev) {
         cmd_list.drawFullscreen(*pipelines.std_dev_pipeline);

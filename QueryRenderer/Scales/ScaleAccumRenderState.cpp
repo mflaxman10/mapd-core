@@ -2,6 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -136,6 +137,10 @@ gfx::Pipeline* ScaleAccumRenderState::getPipeline(const GpuId gpu_id) {
   return getGpuData(gpu_id).pipeline.get();
 }
 
+uint32_t ScaleAccumRenderState::getNumSubpasses() const {
+  return getDoFindStdDev() ? 3 : (getDoFindExtents() ? 2 : 1);
+}
+
 void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_context,
                                              bool initializing) {
   // Get the number of texture to use per-gpu
@@ -167,8 +172,11 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
 
     destroyPipelines();
     pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
+    auto num_subpasses = getNumSubpasses();
+    pipeline_descriptor_->setSubpassIndex(num_subpasses - 1);  // last subpass
 
-    // multisample?
+    // Multi-sampling impacts the color subpass only. Extents and stddev subpasses
+    // do not write to the framebuffer and their pipelines single sample
     auto const ms_enabled = render_context.getGlobalContext().getNumSamples() > 1;
     pipeline_descriptor_->setEnableMultisample(ms_enabled);
 
@@ -181,6 +189,11 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
           "ScaleAccum Accum",
           pipeline_descriptor_.get(),
           gpu_data.accum_2nd_pass_material.get());
+
+      // Create the pipeline using the RenderPass that matches the subpass count
+      // do_clear can be true or false as this doesn't impact pipeline compatibility.
+      gpu_data.pipeline->create(
+          gpu_data.getRootPerGpuData().getAccumRenderPass(num_subpasses, false));
     }
     scale_accum_state_.is_shader_dirty_ = false;
   }
@@ -219,6 +232,11 @@ bool ScaleAccumRenderState::getDoFindMaxDensity() const {
 }
 bool ScaleAccumRenderState::getDoFindStdDev() const {
   return scale_accum_state_.do_find_std_dev_;
+}
+bool ScaleAccumRenderState::getDoFindExtents() const {
+  auto const& sas = scale_accum_state_;
+  return sas.accumulator_type_ == AccumulatorType::kDensity &&
+         (sas.do_find_min_density_ || sas.do_find_max_density_ || sas.do_find_std_dev_);
 }
 uint32_t ScaleAccumRenderState::getMinDensity() const {
   return scale_accum_state_.min_density_;

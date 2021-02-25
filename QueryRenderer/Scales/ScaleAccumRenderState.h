@@ -34,12 +34,14 @@ class ScaleAccumRenderState : boost::noncopyable {
   gfx::Material* get2ndPassMaterial(const GpuId gpu_id);
   gfx::Pipeline* getPipeline(const GpuId gpu_id);
 
+  uint32_t getNumSubpasses() const;
+
   // facades to ScaleAccumState as needed by AccumRenderer
-  // @TODO(se/scb) make mo better
   AccumulatorType getAccumulatorType() const;
   uint32_t getNumTextures() const;
   bool getDoFindMinDensity() const;
   bool getDoFindMaxDensity() const;
+  bool getDoFindExtents() const;
   bool getDoFindStdDev() const;
   uint32_t getMinDensity() const;
   uint32_t getMaxDensity() const;
@@ -56,7 +58,6 @@ class ScaleAccumRenderState : boost::noncopyable {
 
   PerGpuDataMap per_gpu_data_map_;
 
-  enum PipelineIndex { kSingle, kArray };
   gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
   void clearResources();

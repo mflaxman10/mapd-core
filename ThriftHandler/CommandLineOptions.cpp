@@ -1174,6 +1174,8 @@ void CommandLineOptions::validate() {
     LOG(INFO) << "Cluster file specified at '" << cluster_topology_file << "'";
   }
 #endif
+  g_read_only = read_only;
+  LOG(INFO) << " Server read-only mode is " << read_only;
   LOG(INFO) << " Watchdog is set to " << enable_watchdog;
   LOG(INFO) << " Dynamic Watchdog is set to " << enable_dynamic_watchdog;
   if (enable_dynamic_watchdog) {

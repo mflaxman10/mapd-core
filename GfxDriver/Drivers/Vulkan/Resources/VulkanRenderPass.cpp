@@ -15,7 +15,7 @@ namespace {
 
 struct SubpassData {
   std::vector<VkAttachmentReference> color_attachments;
-  VkAttachmentReference* depth_stencil_attachment = nullptr;
+  VkAttachmentReference depth_stencil_attachment = {};
   std::vector<VkAttachmentReference> input_attachments;
   std::vector<uint32_t> preserve_attachments;
   bool is_any_color_active = false;
@@ -227,6 +227,7 @@ VulkanRenderPass::VulkanRenderPass(
       // arbitrary attachments as unused and also maintains the shader output
       // locations across all subpasses which is less insane
       data.color_attachments = vk_color_refs;
+      data.depth_stencil_attachment = vk_depth_stencil_ref;
 
       // Loop over the AttachmentReferences and check if the bind point is used in the
       // subpass
@@ -244,12 +245,12 @@ VulkanRenderPass::VulkanRenderPass(
       // Check depth / stencil
       if (have_depth_stencil) {
         auto bind_point = layout_attachments[vk_depth_stencil_ref.attachment].bind_point;
-        if (subpass.attachments.count(bind_point)) {
-          data.depth_stencil_attachment = &vk_depth_stencil_ref;
-          data.is_depth_active = true;
+        data.depth_stencil_attachment = vk_depth_stencil_ref;
+        if (subpass.attachments.count(bind_point) == 0) {
+          unused_attachments.insert(data.depth_stencil_attachment.attachment);
+          data.depth_stencil_attachment.attachment = VK_ATTACHMENT_UNUSED;
         } else {
-          data.depth_stencil_attachment = nullptr;
-          unused_attachments.insert(vk_depth_stencil_ref.attachment);
+          data.is_depth_active = true;
         }
       }
 
@@ -278,7 +279,11 @@ VulkanRenderPass::VulkanRenderPass(
         desc.colorAttachmentCount = data.color_attachments.size();
         desc.pColorAttachments = data.color_attachments.data();
       }
-      desc.pDepthStencilAttachment = data.depth_stencil_attachment;
+      if (have_depth_stencil) {
+        desc.pDepthStencilAttachment = &data.depth_stencil_attachment;
+      } else {
+        desc.pDepthStencilAttachment = nullptr;
+      }
       if (!unused_attachments.empty()) {
         data.preserve_attachments =
             std::vector<uint32_t>(unused_attachments.begin(), unused_attachments.end());

@@ -825,7 +825,7 @@ void SysCatalog::loginImpl(std::string& username,
     }
   }
 #ifdef HAVE_SAML
-  if (saml_server_->isRoleSyncInUse()) {
+  if (saml_server_->inUse()) {
     try {
       Restriction restriction;
       saml_server_->login(username, password, restriction);
@@ -838,7 +838,7 @@ void SysCatalog::loginImpl(std::string& username,
   }
 #endif
 #ifdef HAVE_LDAP
-  if (ldap_server_->isRoleSyncInUse()) {
+  if (ldap_server_->inUse()) {
     try {
       ldap_server_->login(username, password);
       getMetadataForUser(username, user_meta);

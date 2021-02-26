@@ -804,6 +804,101 @@ TEST_F(RenderTest, SubpassTest) {
 }
 
 //
+// CanUseEmptyFramebufferTest
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, CanUseEmptyFramebufferTest) {
+#else
+TEST_F(OpenGLRenderTest, CanUseEmptyRenderPassTest) {
+#endif
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto shader_caches =
+      this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+          {{"DriverTests/fullScreenTriangle.vert"},
+           {"RenderTests/emptyFramebufferTest.frag"}});
+  ASSERT_NE(shader_caches.size(), size_t{0});
+  ASSERT_NE(shader_caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(shader_caches[1]->getSpirv().size(), size_t{0});
+
+  auto material = resource_mgr.createMaterial("EmptyFramebufferTest", shader_caches);
+  ASSERT_NE(material, nullptr);
+
+  // storage texture
+  auto storage_image = resource_mgr.createTexture2d(
+      "EmptyFramebufferTest",
+      render_width,
+      render_height,
+      PixelFormat::kR32UI,
+      1,
+      ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
+          ImageUsageBits::kTransferDestBit,
+      get_default_sampler_state_for_format(PixelFormat::kR32UI));
+  ASSERT_NE(storage_image, nullptr);
+
+  // Clear pixels and implicit transition to general layout
+  storage_image->clearPixels();
+
+  material->setImageLoadStoreAttribute("pixelCounter", *storage_image);
+  material->updateDescriptorSets();
+
+  // Create an empty AttachmentManager, RenderPass, and Framebuffer
+  AttachmentManager attachment_mgr;
+  auto render_pass =
+      resource_mgr.createRenderPass("EmptyFramebufferTest", attachment_mgr);
+  ASSERT_NE(render_pass, nullptr);
+
+  // Framebuffer still requires a size and sample  count to control rasterization
+  auto framebuffer = resource_mgr.createFramebuffer("EmptyFramebufferTest",
+                                                    *render_pass,
+                                                    attachment_mgr,
+                                                    render_width,
+                                                    render_height,
+                                                    1);
+  ASSERT_NE(render_pass, nullptr);
+
+  // Create a pipeline
+  PipelineDescriptor pipeline_desc;
+  auto pipeline =
+      resource_mgr.createPipeline("EmptyFramebufferTest", &pipeline_desc, material.get());
+  ASSERT_NE(pipeline, nullptr);
+  ASSERT_NO_THROW(pipeline->create(*render_pass));
+
+  // Render a fullscreen triangle that should increment each pixel once in the fragment
+  // shader
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  cmd_list.beginRenderPass(*render_pass, *framebuffer)
+      .drawFullscreen(*pipeline)
+      .endRenderPass()
+      .flush();
+
+  // Check that all pixels == 1
+  uint32_t num_pixels = render_width * render_height;
+  std::vector<uint32_t> pixels(num_pixels);
+  storage_image->getPixels(
+      render_width, render_height, PixelFormat::kR32UI, pixels.data(), num_pixels * 4);
+  uint32_t failed_pixel_count = 0u;
+  for (auto pixel : pixels) {
+    if (pixel != 1u) {
+      failed_pixel_count++;
+    }
+  }
+  EXPECT_EQ(failed_pixel_count, 0u);
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+  material = nullptr;
+  resource_mgr.destroyTexture2d(std::move(storage_image));
+}
+
+//
 // ImageLoadStore test
 //
 #if USE_TYPED_TEST

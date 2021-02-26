@@ -401,8 +401,7 @@ void MultiGpuCompositor::initMaterialResources() {
 
   // Create builders and material for accumulation compositing pass
   auto accum_caches = shader_mgr.createCacheVectorFromTemplate(
-      {{"Rendering/fullScreenTriangle.vert"},
-       {"Rendering/multiGpuCompositeAccumulator.frag"}});
+      {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/accumulationComposite.frag"}});
 
   accumulator_material_ = comp_device_ctx_.getResourceManager().createMaterial(
       "Multi GPU Comp Accum", accum_caches);
@@ -523,9 +522,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
       is_accum_texture_dirty_ = false;
     }
 
-    cmd_list
-        .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
-                         *framebuffer_->getFramebuffer())
+    auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
+    cmd_list.beginRenderPass(empty_renderpass, empty_fbo)
         .drawFullscreen(*accumulator_pipeline_)
         .endRenderPass()
         .flush();

@@ -211,7 +211,7 @@
       "class": "fragment"
     },
     {
-      "filename": "multiGpuCompositeAccumulator.frag",
+      "filename": "accumulationComposite.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",

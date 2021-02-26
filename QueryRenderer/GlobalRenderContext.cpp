@@ -216,6 +216,15 @@ void GlobalRenderContext::initCachesAndResources(
     gpu_data->indvbo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryIndirectVbo>>(interop_buffer_mgr);
 
+    // empty renderpass
+    static gfx::AttachmentManager empty_attachment_mgr;
+    gpu_data->empty_renderpass_ =
+        rsrc_mgr.createRenderPass("Empty", empty_attachment_mgr);
+    // Create empty Framebuffer as 1x1 (0 size is not legal). It will be resized in
+    // prepareRenderTargets
+    gpu_data->empty_framebuffer_ = rsrc_mgr.createFramebuffer(
+        "Empty", *gpu_data->empty_renderpass_, empty_attachment_mgr, 1, 1, 1);
+
     // accum extents
     gpu_data->accum_extents_pipelines_ = std::make_unique<AccumExtentsPipelines>();
     {

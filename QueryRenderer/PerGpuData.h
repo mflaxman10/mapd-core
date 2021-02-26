@@ -116,6 +116,8 @@ class RootPerGpuData : private boost::noncopyable {
   void prepareCommonFramebuffers(CommonRenderPassTypeBits type_bits);
   gfx::Framebuffer& getFramebufferForCommonRenderPass(CommonRenderPassType type) const;
 
+  std::pair<gfx::RenderPass&, gfx::Framebuffer&> getEmptyRenderPassAndFramebuffer() const;
+
   QueryIdMapPboPoolUInt* getRowIdMapPboPool() { return pbo_pool_uint_.get(); }
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
@@ -195,6 +197,9 @@ class RootPerGpuData : private boost::noncopyable {
   std::array<gfx::resource_ptr<gfx::RenderPass>,
              static_cast<int>(CommonRenderPassType::kCount)>
       common_render_passes_;
+
+  gfx::resource_ptr<gfx::RenderPass> empty_renderpass_;
+  gfx::resource_ptr<gfx::Framebuffer> empty_framebuffer_;
 
   std::unique_ptr<QueryBufferPool<QueryVertexBuffer>> vbo_buffer_pool_;
   std::unique_ptr<QueryBufferPool<QueryIndexBuffer>> ibo_buffer_pool_;

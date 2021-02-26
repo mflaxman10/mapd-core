@@ -136,4 +136,8 @@ void AttachmentManager::clear() {
   frozen_layout_.attachments.clear();
 }
 
+bool AttachmentManager::is_empty() const {
+  return attachment_map_.empty();
+}
+
 }  // namespace gfx

@@ -59,6 +59,8 @@ void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
   if (aa_framebuffer_) {
     aa_framebuffer_->resize(width, height);
   }
+
+  empty_framebuffer_->resize(width, height);
 }
 
 void RootPerGpuData::prepareAccumTextureArray(uint32_t width,
@@ -122,6 +124,11 @@ void RootPerGpuData::prepareCommonFramebuffers(CommonRenderPassTypeBits type_bit
     ms_framebuffer_->getOrCreateFramebufferForRenderPass(
         getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll));
   }
+}
+
+std::pair<gfx::RenderPass&, gfx::Framebuffer&>
+RootPerGpuData::getEmptyRenderPassAndFramebuffer() const {
+  return {*empty_renderpass_, *empty_framebuffer_};
 }
 
 QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(uint32_t width,
@@ -261,6 +268,13 @@ void RootPerGpuData::clearResources() {
   query_result_buffer_.reset();
 
   auto& resource_mgr = getResourceManager();
+
+  if (empty_framebuffer_) {
+    resource_mgr.destroyFramebuffer(std::move(empty_framebuffer_));
+  }
+  if (empty_renderpass_) {
+    resource_mgr.destroyRenderPass(std::move(empty_renderpass_));
+  }
 
   if (accum_extents_pipelines_) {
     accum_extents_pipelines_->destroyPipelines(resource_mgr);

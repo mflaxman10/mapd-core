@@ -56,15 +56,19 @@ void GLFramebuffer::initResource() {
   CHECK_GL_ERROR(glGenFramebuffers(1, &fbo_));
   CHECK_GL_ERROR(glBindFramebuffer(GL_FRAMEBUFFER, fbo_));
 
-  auto const& all_attachments = attachment_mgr_.getAllAttachments();
-  for (auto const& attachment : all_attachments) {
-    auto* gl_texture =
-        static_cast<const GLTexture2d*>(attachment_mgr_.getAttachmentTexture(attachment));
-    CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER,
-                                          framebufferAttachmentToGLEnum(attachment),
-                                          gl_texture->getTarget(),
-                                          gl_texture->getResourceHandle(),
-                                          0));
+  if (attachment_mgr_.is_empty()) {
+    setEmptyFramebufferDefaults();
+  } else {
+    auto const& all_attachments = attachment_mgr_.getAllAttachments();
+    for (auto const& attachment : all_attachments) {
+      auto* gl_texture = static_cast<const GLTexture2d*>(
+          attachment_mgr_.getAttachmentTexture(attachment));
+      CHECK_GL_ERROR(glFramebufferTexture2D(GL_FRAMEBUFFER,
+                                            framebufferAttachmentToGLEnum(attachment),
+                                            gl_texture->getTarget(),
+                                            gl_texture->getResourceHandle(),
+                                            0));
+    }
   }
 
   activateEnabledAttachmentsForDrawing();
@@ -388,9 +392,13 @@ void GLFramebuffer::resize(uint32_t width, uint32_t height) {
   width_ = width;
   height_ = height;
   DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), true);
-  auto const& all_attachments = attachment_mgr_.getAllAttachments();
-  for (auto const& attachment : all_attachments) {
-    attachment_mgr_.getAttachmentTexture(attachment)->resize(width, height);
+  if (attachment_mgr_.is_empty()) {
+    setEmptyFramebufferDefaults();
+  } else {
+    auto const& all_attachments = attachment_mgr_.getAllAttachments();
+    for (auto const& attachment : all_attachments) {
+      attachment_mgr_.getAttachmentTexture(attachment)->resize(width, height);
+    }
   }
 }
 
@@ -409,6 +417,20 @@ void GLFramebuffer::activateEnabledAttachmentsForDrawing() {
 
   CHECK_GL_ERROR(glNamedFramebufferDrawBuffers(
       fbo_, active_color_attachments.size(), &active_color_attachments[0]));
+}
+
+void GLFramebuffer::setEmptyFramebufferDefaults() {
+  // The Framebuffer is empty (likely for use with load/store passes). We need to set
+  // the default width, height, and num samples which will be used to control the
+  // rasterizer and allow the completeness checks to pass
+  // https://www.khronos.org/registry/OpenGL/extensions/ARB/ARB_framebuffer_no_attachments.txt
+  CHECK_GL_ERROR(
+      glNamedFramebufferParameteriEXT(fbo_, GL_FRAMEBUFFER_DEFAULT_WIDTH, width_));
+  CHECK_GL_ERROR(
+      glNamedFramebufferParameteriEXT(fbo_, GL_FRAMEBUFFER_DEFAULT_HEIGHT, height_));
+  CHECK_GL_ERROR(glNamedFramebufferParameteriEXT(fbo_, GL_FRAMEBUFFER_DEFAULT_LAYERS, 1));
+  CHECK_GL_ERROR(glNamedFramebufferParameteriEXT(
+      fbo_, GL_FRAMEBUFFER_DEFAULT_SAMPLES, num_samples_));
 }
 
 }  // namespace GL

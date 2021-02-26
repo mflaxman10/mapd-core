@@ -70,6 +70,8 @@ class GLFramebuffer : public Framebuffer {
   void initResource() final;
   void cleanupResourceBase() final;
   void makeEmpty() final;
+
+  void setEmptyFramebufferDefaults();
 };
 
 }  // namespace GL

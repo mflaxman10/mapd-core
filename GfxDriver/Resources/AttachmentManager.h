@@ -37,6 +37,7 @@ class AttachmentManager {
   const Framebuffer::Layout& getLayout();
 
   void clear();
+  bool is_empty() const;
 
  private:
   struct AttachmentData {

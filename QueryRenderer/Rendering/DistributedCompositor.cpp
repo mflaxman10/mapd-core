@@ -61,8 +61,7 @@ void DistributedCompositor::initResources() {
   auto& shader_mgr = resource_mgr.getShaderManager();
 
   auto accum_caches = shader_mgr.createCacheVectorFromTemplate(
-      {{"Rendering/fullScreenTriangle.vert"},
-       {"Rendering/multiGpuCompositeAccumulator.frag"}});
+      {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/accumulationComposite.frag"}});
 
   accumulator_material_ = resource_mgr.createMaterial("Dist Comp Accum", accum_caches);
 
@@ -213,7 +212,7 @@ void DistributedCompositor::initAccumMaterialBindingCache() {
 
 void DistributedCompositor::combineAccumulationLayers(
     const DeviceContext& device_context,
-    gfx::RenderPass& render_pass,
+    RootPerGpuData& gpu_data,
     const std::vector<RawRenderData>::const_iterator& start_data_itr,
     const std::vector<RawRenderData>::const_iterator& end_data_itr,
     const int layer_index) {
@@ -270,23 +269,11 @@ void DistributedCompositor::combineAccumulationLayers(
 
   cmd_list.clearPixels(*accumulation_texture_array_);
 
-  // deactivate writing to the id/depth buffers - do that by disabling hit/depth
-  // on the fbo before binding
-  auto const curr_hit_test = framebuffer_.doHitTest();
-  auto const curr_depth_test = framebuffer_.doDepthTest();
-
-  ScopeGuard const reset_framebuffer = [&] {
-    framebuffer_.setHitTest(curr_hit_test);
-    framebuffer_.setDepthTest(curr_depth_test);
-  };
-
-  framebuffer_.setHitTest(false);
-  framebuffer_.setDepthTest(false);
-
   device_context.getCommandExecutor().setRenderArea(0, 0, width, height);
+  auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
 
   for (auto const& accum_layer_ptr : all_accum_layers) {
-    cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer());
+    cmd_list.beginRenderPass(empty_renderpass, empty_fbo);
     // TODO: make numAccumTextures a push constant [BE-5366]
     cmd_list.setIntUniformAttribute(*accumulator_material_,
                                     "numAccumTextures",
@@ -363,11 +350,7 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
             pass_found = true;
             if (itr->second.isAccumulationLayer()) {
               combineAccumulationLayers(
-                  device_context,
-                  gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
-                  leaf_itr,
-                  pixel_data.end(),
-                  i);
+                  device_context, gpu_data, leaf_itr, pixel_data.end(), i);
               is_accum_pass = true;
 
               auto mark_configs = ctx.getMarkConfigsForPassIndex(i);

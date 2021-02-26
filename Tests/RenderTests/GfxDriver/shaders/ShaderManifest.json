@@ -78,6 +78,13 @@
       "class": "vertex"
     },
     {
+      "filename": "emptyFramebufferTest.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "loadStoreTest_draw.vert",
       "file_path": ".",
       "internal_path": "RenderTests/",

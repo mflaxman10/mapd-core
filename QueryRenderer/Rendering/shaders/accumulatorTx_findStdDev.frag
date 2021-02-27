@@ -1,7 +1,5 @@
-layout(location = 0) out vec4 color;
-
 layout(r32ui) uniform coherent restrict uimage2D inExtents;
-layout(r32ui) uniform coherent restrict readonly uimage2DArray inTxArrayPixelCounter;
+layout(r32ui) uniform restrict readonly uimage2DArray inTxArrayPixelCounter;
 
 void main() {
   uint cnt = imageLoad(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, 0)).r;
@@ -19,6 +17,4 @@ void main() {
     uint roundSqrDiff = uint(round(sqrDiff));
     imageAtomicAdd(inExtents, ivec2(4, 0), roundSqrDiff);
   }
-
-  color = vec4(0, 0, 0, 0);
 }

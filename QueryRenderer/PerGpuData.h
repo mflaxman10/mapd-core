@@ -89,8 +89,10 @@ enum class CommonRenderPassTypeBits : uint32_t {
   kAllAttachments = 1 << 1,
   kColorOnlyClear = 1 << 2,
   kColorOnly = 1 << 3,
-  kDepthStencilThenAll = 1 << 4,
+  kDepthStencilThenAll = 1 << 4
 };
+
+static constexpr uint32_t kAccumMaxSubpassCount = 3;
 
 class RootPerGpuData : private boost::noncopyable {
  public:
@@ -147,6 +149,8 @@ class RootPerGpuData : private boost::noncopyable {
     return *indibo_buffer_pool_;
   }
 
+  gfx::RenderPass& getAccumRenderPass(uint32_t num_subpasses, bool do_clear) const;
+
   const AccumExtentsPipelines& getAccumExtentsPipelines() const {
     CHECK(accum_extents_pipelines_);
     return *accum_extents_pipelines_;
@@ -200,6 +204,9 @@ class RootPerGpuData : private boost::noncopyable {
 
   gfx::resource_ptr<gfx::RenderPass> empty_renderpass_;
   gfx::resource_ptr<gfx::Framebuffer> empty_framebuffer_;
+
+  std::array<gfx::resource_ptr<gfx::RenderPass>, kAccumMaxSubpassCount * 2>
+      accum_render_passes_;
 
   std::unique_ptr<QueryBufferPool<QueryVertexBuffer>> vbo_buffer_pool_;
   std::unique_ptr<QueryBufferPool<QueryIndexBuffer>> ibo_buffer_pool_;

@@ -15,8 +15,8 @@ layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
   float maxStdDev;
 };
 
-layout(r32ui) uniform coherent restrict readonly uimage2D densityExtents;
-layout(r32ui) uniform coherent restrict readonly uimage2DArray inTxArrayPixelCounter;
+layout(r32ui) uniform restrict readonly uimage2D densityExtents;
+layout(r32ui) uniform restrict readonly uimage2DArray inTxArrayPixelCounter;
 
 //
 // Accumulated count handling

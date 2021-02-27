@@ -216,7 +216,13 @@ void GlobalRenderContext::initCachesAndResources(
     gpu_data->indvbo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryIndirectVbo>>(interop_buffer_mgr);
 
-    // empty renderpass
+    // Empty RenderPass and Framebuffer
+
+    // Use a static empty AttachmentManager since it contains no per gpu resources.
+    // TODO: This *could* be retrieved from the Framebuffer and modified, which
+    // would break a bunch of stuff. Once active attachment juggling is moved into
+    // GLRenderPass we should be able to remove the Framebuffer getter, making
+    // it safer
     static gfx::AttachmentManager empty_attachment_mgr;
     gpu_data->empty_renderpass_ =
         rsrc_mgr.createRenderPass("Empty", empty_attachment_mgr);
@@ -422,18 +428,54 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
                                 gfx::ImageLayout::kAttachment,
                                 gfx::ImageLayout::kAttachment,
                                 {{{gfx::Framebuffer::Attachment::kColor0}}});
+  {
+    std::vector<gfx::SubpassDescriptor> subpasses(2);
+    subpasses[0] = {{gfx::Framebuffer::Attachment::kDepthStencil}, {}};
+    subpasses[1] = {{attachment_mgr.getAllAttachmentsSet()}, {}};
+    gpu_data.common_render_passes_[static_cast<int>(
+        CommonRenderPassType::kDepthStencilThenAll)] =
+        rsrc_mgr.createRenderPass("Common depthstencil then all",
+                                  attachment_mgr,
+                                  gfx::RenderPass::ClearBits::kNone,
+                                  gfx::ImageLayout::kAttachment,
+                                  gfx::ImageLayout::kAttachment,
+                                  subpasses);
+  }
 
-  std::vector<gfx::SubpassDescriptor> subpasses(2);
-  subpasses[0] = {{gfx::Framebuffer::Attachment::kDepthStencil}, {}};
-  subpasses[1] = {{attachment_mgr.getAllAttachmentsSet()}, {}};
-  gpu_data.common_render_passes_[static_cast<int>(
-      CommonRenderPassType::kDepthStencilThenAll)] =
-      rsrc_mgr.createRenderPass("Common depthstencil then all",
-                                attachment_mgr,
-                                gfx::RenderPass::ClearBits::kNone,
-                                gfx::ImageLayout::kAttachment,
-                                gfx::ImageLayout::kAttachment,
-                                subpasses);
+  // Build accum renderpasses
+  {
+    auto create_accum_renderpass =
+        [&](int i, const std::vector<gfx::SubpassDescriptor>& subpasses) {
+          auto suffix = std::to_string(i);
+          gpu_data.accum_render_passes_[i] =
+              rsrc_mgr.createRenderPass("Accum clear " + suffix,
+                                        attachment_mgr,
+                                        gfx::RenderPass::ClearBits::kColor,
+                                        gfx::ImageLayout::kAttachment,
+                                        gfx::ImageLayout::kAttachment,
+                                        subpasses);
+          gpu_data.accum_render_passes_[i + kAccumMaxSubpassCount] =
+              rsrc_mgr.createRenderPass("Accum " + suffix,
+                                        attachment_mgr,
+                                        gfx::RenderPass::ClearBits::kNone,
+                                        gfx::ImageLayout::kAttachment,
+                                        gfx::ImageLayout::kAttachment,
+                                        subpasses);
+        };
+
+    std::vector<gfx::SubpassDescriptor> subpasses(1);
+    subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
+    subpasses[0].dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead;
+    create_accum_renderpass(0, subpasses);
+    gfx::SubpassDescriptor deps_only_subpass;
+    deps_only_subpass.dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead |
+                                     gfx::SubpassDependencyBits::kFragmentShaderWrite;
+    subpasses.insert(subpasses.begin(), deps_only_subpass);
+    create_accum_renderpass(1, subpasses);
+
+    subpasses.insert(subpasses.begin(), deps_only_subpass);
+    create_accum_renderpass(2, subpasses);
+  }
 }
 
 void GlobalRenderContext::resetRenderTargetSize() {

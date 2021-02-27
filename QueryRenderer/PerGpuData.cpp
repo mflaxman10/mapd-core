@@ -131,6 +131,13 @@ RootPerGpuData::getEmptyRenderPassAndFramebuffer() const {
   return {*empty_renderpass_, *empty_framebuffer_};
 }
 
+gfx::RenderPass& RootPerGpuData::getAccumRenderPass(uint32_t num_subpasses,
+                                                    bool do_clear) const {
+  CHECK_LE(num_subpasses, kAccumMaxSubpassCount);
+  int i = do_clear ? (num_subpasses - 1) : (num_subpasses + kAccumMaxSubpassCount - 1);
+  return *accum_render_passes_[i];
+}
+
 QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveRowIdMapPbo(uint32_t width,
                                                                       uint32_t height) {
   CHECK(pbo_pool_uint_);
@@ -288,6 +295,11 @@ void RootPerGpuData::clearResources() {
   }
 
   for (auto& render_pass : common_render_passes_) {
+    if (render_pass) {
+      resource_mgr.destroyRenderPass(std::move(render_pass));
+    }
+  }
+  for (auto& render_pass : accum_render_passes_) {
     if (render_pass) {
       resource_mgr.destroyRenderPass(std::move(render_pass));
     }

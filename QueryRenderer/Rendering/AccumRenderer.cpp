@@ -43,107 +43,21 @@ using ::gfx::Texture2d;
 using ::gfx::Texture2dArray;
 using ::gfx::TypeGLSLShPtr;
 
-RenderAccumStatsUqPtr AccumRenderer::runExtentsPass(
-    const gfx::DeviceContext& device_context,
-    gfx::Framebuffer& framebuffer,
-    const AccumExtentsPipelines& pipelines,
-    Texture2d& extent_texture,
-    const Texture2dArray& accum_texture_array,
-    bool do_calc_std_dev) {
-  auto const gpu_id = device_context.getGpuId();
-  auto& gpu_data = global_ctx_.getGpuData(gpu_id);
-
-  {
-    // flushing to make sure all commands from the previous passes are complete
-    // to ensure that the accumulation buffers are updated properly
-    static constexpr std::array<uint32_t, 6> init_extents(
-        {std::numeric_limits<uint32_t>::max(),
-         std::numeric_limits<uint32_t>::min(),
-         0,
-         0,
-         0,
-         0});
-
-    extent_texture.setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
-
-    pipelines.extents_material->clearResourceBindingCache();
-    pipelines.extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
-                                                           accum_texture_array);
-    pipelines.extents_material->setImageLoadStoreAttribute("inExtents", extent_texture);
-
-    gpu_data.getCommandList()
-        .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
-                         framebuffer)
-        .drawFullscreen(*pipelines.extents_pipeline)
-        .endRenderPass()
-        .flush();
-  }
-
-  if (do_calc_std_dev) {
-    // flushing to make sure all commands from the above extents pass complete
-    // as we're using the extents texture here.
-    pipelines.std_dev_material->clearResourceBindingCache();
-    pipelines.std_dev_material->setImageLoadStoreAttribute("inExtents", extent_texture);
-    pipelines.std_dev_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
-                                                           accum_texture_array);
-    gpu_data.getCommandList()
-        .imageMemoryBarrier(extent_texture,
-                            gfx::ImageMemoryBarrierType::kStorageImageWriteRead)
-        .beginRenderPass(gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly),
-                         framebuffer)
-        .drawFullscreen(*pipelines.std_dev_pipeline)
-        .endRenderPass()
-        .flush();
-  }
-
-  std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
-  extent_texture.getPixels(5,
-                           1,
-                           gfx::PixelFormat::kR32UI,
-                           extents.data(),
-                           sizeof(unsigned int) * extents.size());
-
-  return std::make_unique<RenderAccumStats>(extents);
-}
-
-void AccumRenderer::render(const gfx::DeviceContext& device_context,
-                           ScaleAccumRenderState& scale_accum_render_state,
-                           Texture2dArray& accum_texture_array,
-                           QueryFramebuffer& framebuffer,
-                           const bool do_clear_framebuffer) {
-  RENDER_LOG_SCOPE();
-
-  auto gpu_id = device_context.getGpuId();
-  auto fbo = framebuffer.getFramebuffer();
-  CHECK(fbo != nullptr);
-
-  auto& gpu_data = global_ctx_.getGpuData(gpu_id);
-
-  auto& cmd_list = device_context.getCommandList();
-  cmd_list.imageMemoryBarrier(accum_texture_array,
-                              gfx::ImageMemoryBarrierType::kStorageImageWriteRead);
-
+std::pair<Texture2d*, bool> AccumRenderer::updateMaterials(
+    ScaleAccumRenderState& scale_accum_render_state,
+    const gfx::Texture2dArray& accum_texture_array,
+    const RootPerGpuData& gpu_data) {
+  // Get extent texture if needed
   Texture2d* extent_texture = nullptr;
-
+  bool do_find_std_dev = scale_accum_render_state.getDoFindStdDev();
   if (scale_accum_render_state.getAccumulatorType() == AccumulatorType::kDensity &&
       (scale_accum_render_state.getDoFindMinDensity() ||
-       scale_accum_render_state.getDoFindMaxDensity() ||
-       scale_accum_render_state.getDoFindStdDev())) {
+       scale_accum_render_state.getDoFindMaxDensity() || do_find_std_dev)) {
     extent_texture = gpu_data.getAccumExtentsTexture();
-
-    auto accum_stats = runExtentsPass(device_context,
-                                      *fbo,
-                                      gpu_data.getAccumExtentsPipelines(),
-                                      *extent_texture,
-                                      accum_texture_array,
-                                      scale_accum_render_state.getDoFindStdDev());
-
-    scale_accum_render_state.setAccumStats(std::move(accum_stats));
   }
 
-  // make sure the command buffer is flushed to ensure all previous commands are
-  // buffered first
-  auto* accum_material = scale_accum_render_state.get2ndPassMaterial(gpu_id);
+  // Update 2nd pass material
+  auto* accum_material = scale_accum_render_state.get2ndPassMaterial(gpu_data.getGpuId());
   CHECK(accum_material);
 
   accum_material->clearResourceBindingCache();
@@ -190,30 +104,88 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
                                                                   "inColors");
 
   if (extent_texture) {
+    // 2nd pass material will need extents
     accum_material->setImageLoadStoreAttribute("densityExtents", *extent_texture);
-    cmd_list.imageMemoryBarrier(*extent_texture,
-                                gfx::ImageMemoryBarrierType::kStorageImageWriteRead);
-  }
 
-  auto& render_pass =
-      do_clear_framebuffer
-          ? gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnlyClear)
-          : gpu_data.getCommonRenderPass(CommonRenderPassType::kColorOnly);
+    // Prepare for extents
+    static constexpr std::array<uint32_t, 5> init_extents(
+        {std::numeric_limits<uint32_t>::max(),
+         std::numeric_limits<uint32_t>::min(),
+         0,
+         0,
+         0});
+
+    extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
+
+    auto& extent_pipelines = gpu_data.getAccumExtentsPipelines();
+    extent_pipelines.extents_material->clearResourceBindingCache();
+    extent_pipelines.extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
+                                                                  accum_texture_array);
+    extent_pipelines.extents_material->setImageLoadStoreAttribute("inExtents",
+                                                                  *extent_texture);
+    if (do_find_std_dev) {
+      extent_pipelines.std_dev_material->clearResourceBindingCache();
+      extent_pipelines.std_dev_material->setImageLoadStoreAttribute("inExtents",
+                                                                    *extent_texture);
+      extent_pipelines.std_dev_material->setImageLoadStoreAttribute(
+          "inTxArrayPixelCounter", accum_texture_array);
+    }
+  }
+  return {extent_texture, do_find_std_dev};
+}
+
+void AccumRenderer::render(const gfx::DeviceContext& device_context,
+                           ScaleAccumRenderState& scale_accum_render_state,
+                           Texture2dArray& accum_texture_array,
+                           QueryFramebuffer& framebuffer,
+                           const bool do_clear_framebuffer) {
+  RENDER_LOG_SCOPE();
+
+  auto gpu_id = device_context.getGpuId();
+  auto& gpu_data = global_ctx_.getGpuData(gpu_id);
+  auto& cmd_list = device_context.getCommandList();
+
+  auto [extent_texture, do_find_std_dev] =
+      updateMaterials(scale_accum_render_state, accum_texture_array, gpu_data);
+
+  // Get RenderPass with correct number of subpasses
+  uint32_t num_subpasses = do_find_std_dev ? 3 : (extent_texture ? 2 : 1);
+  auto& render_pass = gpu_data.getAccumRenderPass(num_subpasses, do_clear_framebuffer);
+
+  // Get FBO for the RenderPass from the QueryFramebuffer
+  // TODO(scb): Ideally these would be cached in advance so we aren't creating any
+  // resources here, but that gets messy given the prepareRenderTargets ordering.
+  // Will save it for a dedicated set of changes
+  auto* fbo = framebuffer.getOrCreateFramebufferForRenderPass(render_pass);
+  CHECK(fbo != nullptr);
 
 #if PROFILE_ACCUMULATION
-#define AVERAGE_OVER 10
+  // Final image will be incorrect, this is just for timing
+  const int kProfileLoopCount = 10;
   int64_t total_time{0};
   // Ensure all previous commands are complete
   device_context.getCommandExecutor().waitForCompletion(true);
-  for (int i = 0; i < AVERAGE_OVER; i++) {
+  for (int i = 0; i < kProfileLoopCount; i++) {
     auto const clock_begin = timer_start();
 #endif
 
-    gpu_data.getCommandList()
-        .beginRenderPass(render_pass, *fbo)
-        .drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id))
-        .endRenderPass()
-        .flush();
+    cmd_list.beginRenderPass(render_pass, *fbo);
+
+    // Do extents and stddev passes if needed
+    if (extent_texture) {
+      auto& pipelines = gpu_data.getAccumExtentsPipelines();
+      cmd_list.drawFullscreen(*pipelines.extents_pipeline);
+      cmd_list.nextSubpass();
+      if (do_find_std_dev) {
+        cmd_list.drawFullscreen(*pipelines.std_dev_pipeline);
+        cmd_list.nextSubpass();
+      }
+    }
+
+    // Do the final color pass
+    cmd_list.drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id));
+
+    cmd_list.endRenderPass().flush();
 
 #if PROFILE_ACCUMULATION
     // Wait for draw commands to complete
@@ -223,11 +195,21 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
             clock_begin);
     total_time += this_time;
   }
-  auto const average_time = total_time / AVERAGE_OVER;
-  std::cout << "DEBUG: Accumulation Final Pass Average Render Time: " << average_time
-            << std::endl;
-#undef AVERAGE_OVER
+  auto const average_time = total_time / kProfileLoopCount;
+  std::cout << "AccumRenderer wall time (average): " << average_time << std::endl;
 #endif
+
+  // update accumulation stats
+  if (extent_texture) {
+    std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
+    extent_texture->getPixels(5,
+                              1,
+                              gfx::PixelFormat::kR32UI,
+                              extents.data(),
+                              sizeof(unsigned int) * extents.size());
+
+    scale_accum_render_state.setAccumStats(std::make_unique<RenderAccumStats>(extents));
+  }
 }
 
 }  // namespace QueryRenderer

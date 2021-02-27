@@ -23,12 +23,11 @@ class AccumRenderer : boost::noncopyable {
               const bool do_clear_framebuffer);
 
  private:
-  RenderAccumStatsUqPtr runExtentsPass(const gfx::DeviceContext& device_context,
-                                       gfx::Framebuffer& framebuffer,
-                                       const AccumExtentsPipelines& pipelines,
-                                       gfx::Texture2d& extent_texture,
-                                       const gfx::Texture2dArray& accum_texture_array,
-                                       bool do_calc_std_dev);
+  // extents_texture (may be null), do_std_dev
+  std::pair<gfx::Texture2d*, bool> updateMaterials(
+      ScaleAccumRenderState& scale_accum_render_state,
+      const gfx::Texture2dArray& accum_texture_array,
+      const RootPerGpuData& gpu_data);
 
   GlobalRenderContext& global_ctx_;
 };

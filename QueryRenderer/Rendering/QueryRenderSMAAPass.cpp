@@ -48,7 +48,6 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
 
   // Edge and weight RenderPass and Framebuffer
   if (edge_detect_fbo_ == nullptr) {
-    edge_detect_attachment_mgr_.clear();
     edge_detection_texture_ = resource_mgr.createTexture2d(
         ResourceTrackingString("SMAA Edge Detection"),
         width,
@@ -69,7 +68,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
 
     edge_detect_render_pass_ =
         resource_mgr.createRenderPass("SMAA Edge Detection",
-                                      edge_detect_attachment_mgr_,
+                                      edge_detect_attachment_mgr_.getLayout(),
                                       gfx::RenderPass::ClearBits::kAll,
                                       gfx::ImageLayout::kUndefined,
                                       gfx::ImageLayout::kShaderReadOnly);
@@ -106,7 +105,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
 
     blending_weight_render_pass_ =
         resource_mgr.createRenderPass("SMAA Blending Weight",
-                                      blending_weight_attachment_mgr_,
+                                      blending_weight_attachment_mgr_.getLayout(),
                                       gfx::RenderPass::ClearBits::kAll,
                                       gfx::ImageLayout::kUndefined,
                                       gfx::ImageLayout::kShaderReadOnly);
@@ -122,7 +121,6 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
     blending_weight_fbo_->resize(width, height);
   }
 
-  neighborhood_blend_attachment_mgr_.clear();
   auto* texture =
       aa_fb_attachment_mgr.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor0);
   CHECK(texture);
@@ -133,7 +131,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
   if (neighborhood_blend_first_render_pass_ == nullptr) {
     neighborhood_blend_first_render_pass_ =
         resource_mgr.createRenderPass("SMAA Blend First",
-                                      neighborhood_blend_attachment_mgr_,
+                                      neighborhood_blend_attachment_mgr_.getLayout(),
                                       gfx::RenderPass::ClearBits::kAll,
                                       gfx::ImageLayout::kUndefined,
                                       gfx::ImageLayout::kAttachment,
@@ -144,7 +142,7 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
   if (neighborhood_blend_other_render_pass_ == nullptr) {
     neighborhood_blend_other_render_pass_ =
         resource_mgr.createRenderPass("SMAA Blend Other",
-                                      neighborhood_blend_attachment_mgr_,
+                                      neighborhood_blend_attachment_mgr_.getLayout(),
                                       gfx::RenderPass::ClearBits::kNone,
                                       gfx::ImageLayout::kAttachment,
                                       gfx::ImageLayout::kAttachment,
@@ -201,6 +199,11 @@ void QueryRenderSMAAPass::GpuData::destroyResources() {
   if (neighborhood_blend_fbo_) {
     resource_mgr.destroyFramebuffer(std::move(neighborhood_blend_fbo_));
   }
+
+  // clear AttachmentManagers
+  edge_detect_attachment_mgr_.clear();
+  blending_weight_attachment_mgr_.clear();
+  neighborhood_blend_attachment_mgr_.clear();
 
   // destroy FBO textures
   if (edge_detection_texture_) {

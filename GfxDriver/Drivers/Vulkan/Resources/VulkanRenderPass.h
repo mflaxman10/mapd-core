@@ -11,7 +11,7 @@ namespace gfx {
 class VulkanRenderPass : public RenderPass {
  public:
   explicit VulkanRenderPass(const DeviceContext& device_ctx,
-                            AttachmentManager& attachment_mgr,
+                            const Framebuffer::Layout& framebuffer_layout,
                             ClearBits clear_bits,
                             ImageLayout initial_layout,
                             ImageLayout final_layout,

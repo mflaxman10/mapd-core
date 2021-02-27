@@ -113,9 +113,10 @@ void MultiGpuCompositor::destroyAccumTextureArrays() {
 void MultiGpuCompositor::initRenderPasses() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
   auto& attachment_mgr = framebuffer_->getAttachmentManager();
-  render_pass_ = resource_mgr.createRenderPass("MultiGpuCompositor_All", attachment_mgr);
+  render_pass_ =
+      resource_mgr.createRenderPass("MultiGpuCompositor_All", attachment_mgr.getLayout());
   render_pass_clear_ = resource_mgr.createRenderPass("MultiGpuCompositor_All_Clear",
-                                                     attachment_mgr,
+                                                     attachment_mgr.getLayout(),
                                                      gfx::RenderPass::ClearBits::kAll,
                                                      gfx::ImageLayout::kUndefined);
 }

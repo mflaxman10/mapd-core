@@ -669,13 +669,13 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
 
     // Create a RenderPass
     // We'te going to prefill the attachments with a ramp, so don't clear them
-    ASSERT_NO_THROW(render_pass =
-                        resource_mgr.createRenderPass("FramebufferAttachmentClear test",
-                                                      attachments.attachment_mgr,
-                                                      RenderPass::ClearBits::kNone,
-                                                      ImageLayout::kShaderReadOnly,
-                                                      ImageLayout::kTransferSrc,
-                                                      {}));
+    ASSERT_NO_THROW(render_pass = resource_mgr.createRenderPass(
+                        "FramebufferAttachmentClear test",
+                        attachments.attachment_mgr.getLayout(),
+                        RenderPass::ClearBits::kNone,
+                        ImageLayout::kShaderReadOnly,
+                        ImageLayout::kTransferSrc,
+                        {}));
     ASSERT_NO_THROW(framebuffer =
                         resource_mgr.createFramebuffer("FramebufferAttachmentClear test",
                                                        *render_pass,
@@ -883,7 +883,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
     // RenderPass
     ASSERT_NO_THROW(render_pass =
                         resource_mgr.createRenderPass("Test RenderPass",
-                                                      attachment_mgr,
+                                                      attachment_mgr.getLayout(),
                                                       gfx::RenderPass::ClearBits::kAll,
                                                       ImageLayout::kUndefined,
                                                       ImageLayout::kAttachment));
@@ -1459,7 +1459,7 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
 
     // Default RenderPass - 1 automatic subpass using all attachments
     render_pass = resource_mgr.createRenderPass("Test",
-                                                attachment_mgr,
+                                                attachment_mgr.getLayout(),
                                                 gfx::RenderPass::ClearBits::kAll,
                                                 ImageLayout::kUndefined,
                                                 ImageLayout::kAttachment);
@@ -1477,7 +1477,7 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
     subpasses[1].input_attachments = {Framebuffer::Attachment::kColor0,
                                       Framebuffer::Attachment::kDepth};
     render_pass = resource_mgr.createRenderPass("Test",
-                                                attachment_mgr,
+                                                attachment_mgr.getLayout(),
                                                 gfx::RenderPass::ClearBits::kNone,
                                                 ImageLayout::kAttachment,
                                                 ImageLayout::kAttachment,

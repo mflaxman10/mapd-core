@@ -193,6 +193,9 @@ void GlobalRenderContext::initCachesAndResources(
     gpu_data->aa_framebuffer_ =
         std::make_unique<QueryFramebuffer>(device_context, true, false, false, 1);
 
+    // create common RenderPasses
+    createCommonRenderPasses(*gpu_data);
+
     // TODO(croot): can make the query result buffer a unique ptr when the embedded data
     // is decoupled from the BaseQueryDataTableVBO class in QueryDataLayout.cpp and the
     // PerGpuData.vbo in that class is made into a pointer or reference.
@@ -225,7 +228,7 @@ void GlobalRenderContext::initCachesAndResources(
     // it safer
     static gfx::AttachmentManager empty_attachment_mgr;
     gpu_data->empty_renderpass_ =
-        rsrc_mgr.createRenderPass("Empty", empty_attachment_mgr);
+        rsrc_mgr.createRenderPass("Empty", empty_attachment_mgr.getLayout());
     // Create empty Framebuffer as 1x1 (0 size is not legal). It will be resized in
     // prepareRenderTargets
     gpu_data->empty_framebuffer_ = rsrc_mgr.createFramebuffer(
@@ -346,11 +349,6 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
     // Prepare framebuffer resources for all gpus
     for (auto& gpu_data : gpu_data_map_) {
       gpu_data->prepareRenderTargets(width_to_use, height_to_use);
-
-      // create common RenderPasses if uninitialized
-      if (!gpu_data->common_render_passes_[0]) {
-        createCommonRenderPasses(*gpu_data);
-      }
     }
     // Update antialiasing passes
     smaa_pass_->prepareRenderTargets(width_to_use, height_to_use);
@@ -403,27 +401,27 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
 
 void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
   auto& rsrc_mgr = gpu_data.getDeviceContext().getResourceManager();
-  auto& attachment_mgr = gpu_data.ms_framebuffer_->getAttachmentManager();
+  auto const& framebuffer_layout = gpu_data.ms_framebuffer_->getFramebufferLayout();
   gpu_data.common_render_passes_[static_cast<int>(
       CommonRenderPassType::kAllAttachmentsClear)] =
       rsrc_mgr.createRenderPass("Common all attachments (cleared)",
-                                attachment_mgr,
+                                framebuffer_layout,
                                 gfx::RenderPass::ClearBits::kAll,
                                 gfx::ImageLayout::kUndefined);
   gpu_data
       .common_render_passes_[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
-      rsrc_mgr.createRenderPass("Common all attachments", attachment_mgr);
+      rsrc_mgr.createRenderPass("Common all attachments", framebuffer_layout);
   gpu_data
       .common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnlyClear)] =
       rsrc_mgr.createRenderPass("Common color only (cleared)",
-                                attachment_mgr,
+                                framebuffer_layout,
                                 gfx::RenderPass::ClearBits::kColor,
                                 gfx::ImageLayout::kAttachment,
                                 gfx::ImageLayout::kAttachment,
                                 {{{gfx::Framebuffer::Attachment::kColor0}}});
   gpu_data.common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnly)] =
       rsrc_mgr.createRenderPass("Common color only",
-                                attachment_mgr,
+                                framebuffer_layout,
                                 gfx::RenderPass::ClearBits::kNone,
                                 gfx::ImageLayout::kAttachment,
                                 gfx::ImageLayout::kAttachment,
@@ -431,11 +429,11 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
   {
     std::vector<gfx::SubpassDescriptor> subpasses(2);
     subpasses[0] = {{gfx::Framebuffer::Attachment::kDepthStencil}, {}};
-    subpasses[1] = {{attachment_mgr.getAllAttachmentsSet()}, {}};
+    subpasses[1] = {{framebuffer_layout.getAttachmentBindingSet()}, {}};
     gpu_data.common_render_passes_[static_cast<int>(
         CommonRenderPassType::kDepthStencilThenAll)] =
         rsrc_mgr.createRenderPass("Common depthstencil then all",
-                                  attachment_mgr,
+                                  framebuffer_layout,
                                   gfx::RenderPass::ClearBits::kNone,
                                   gfx::ImageLayout::kAttachment,
                                   gfx::ImageLayout::kAttachment,
@@ -449,14 +447,14 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
           auto suffix = std::to_string(i);
           gpu_data.accum_render_passes_[i] =
               rsrc_mgr.createRenderPass("Accum clear " + suffix,
-                                        attachment_mgr,
+                                        framebuffer_layout,
                                         gfx::RenderPass::ClearBits::kColor,
                                         gfx::ImageLayout::kAttachment,
                                         gfx::ImageLayout::kAttachment,
                                         subpasses);
           gpu_data.accum_render_passes_[i + kAccumMaxSubpassCount] =
               rsrc_mgr.createRenderPass("Accum " + suffix,
-                                        attachment_mgr,
+                                        framebuffer_layout,
                                         gfx::RenderPass::ClearBits::kNone,
                                         gfx::ImageLayout::kAttachment,
                                         gfx::ImageLayout::kAttachment,

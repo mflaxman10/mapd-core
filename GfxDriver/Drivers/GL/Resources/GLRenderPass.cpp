@@ -4,15 +4,15 @@ namespace gfx {
 namespace GL {
 
 GLRenderPass::GLRenderPass(const DeviceContext& device_ctx,
-                           AttachmentManager& attachment_mgr,
+                           const Framebuffer::Layout& layout,
                            ClearBits clear_bits,
                            const std::vector<SubpassDescriptor>& subpass_descriptors)
     : RenderPass{device_ctx}, clear_bits_{clear_bits} {
   Framebuffer::AttachmentSet used_attachment_set;
   if (subpass_descriptors.empty()) {
     // An empty descriptor vector uses all attachments in the single implicit subpass
-    subpass_attachments_.emplace_back(attachment_mgr.getAllAttachments());
-    used_attachment_set = attachment_mgr.getAllAttachmentsSet();
+    subpass_attachments_.emplace_back(layout.getAttachmentBindingVector());
+    used_attachment_set = layout.getAttachmentBindingSet();
   } else {
     // copy the set into an AttachmentVector which we need to enable/disable them
     auto num_subpasses = subpass_descriptors.size();

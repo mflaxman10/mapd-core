@@ -29,21 +29,56 @@ class Framebuffer : public Resource {
   using AttachmentVector = std::vector<Attachment>;
   using AttachmentSet = std::set<Attachment>;
 
-  struct Layout {
+  //
+  // Framebuffer::Layout
+  //
+  class Layout {
+   public:
     struct AttachmentDesc {
       Framebuffer::Attachment bind_point;
       PixelFormat format;
       uint32_t num_samples;
     };
-    std::vector<AttachmentDesc> attachments;
-    std::map<Framebuffer::Attachment, uint32_t> indices;
-    const uint32_t getIndex(const Framebuffer::Attachment attachment) const {
-      auto const& itr = indices.find(attachment);
-      CHECK(itr != indices.end());
-      return itr->second;
-    }
+
+    //
+    // Framebuffer::Layout::Builder
+    //
+    class Builder {
+     public:
+      explicit Builder(uint32_t num_samples);
+      Builder& addAttachment(Framebuffer::Attachment bind_point,
+                             PixelFormat pixel_format);
+
+     private:
+      uint32_t num_samples_;
+      std::map<Framebuffer::Attachment, PixelFormat> attachment_map_;
+      void buildLayout(Layout& layout);
+      friend class Layout;
+    };
+
+    // Consume a builder, populating the internal Layout data
+    void build(Builder&& builder);
+
+    const std::vector<AttachmentDesc>& getAttachmentDescs() const;
+    const AttachmentDesc& getAttachmentDesc(
+        const Framebuffer::Attachment attachment) const;
+    const uint32_t getIndex(const Framebuffer::Attachment attachment) const;
+    AttachmentVector getAttachmentBindingVector() const;
+    AttachmentSet getAttachmentBindingSet() const;
+
+    bool is_empty() const;
+    void clear();
+
+   private:
+    std::vector<AttachmentDesc> attachments_;
+    std::map<Framebuffer::Attachment, uint32_t> indices_;
+    AttachmentVector binding_vector_;
+    AttachmentSet binding_set_;
   };
 
+  //
+  // Framebuffer
+  //
   explicit Framebuffer(const DeviceContext& device_ctx,
                        const RenderPass& render_pass,
                        AttachmentManager& attachment_mgr,

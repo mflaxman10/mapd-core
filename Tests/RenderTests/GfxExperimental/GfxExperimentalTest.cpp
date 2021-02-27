@@ -126,7 +126,7 @@ TEST_F(VulkanExperimentalTest, MeshShaderDrawTriangleTest) {
 
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("MeshShaderTriangleTest",
-                                                   attachment_mgr,
+                                                   attachment_mgr.getLayout(),
                                                    gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
                                                    ImageLayout::kAttachment);
@@ -222,7 +222,7 @@ TEST_F(VulkanExperimentalTest, MeshShaderWorkgroupIDTest) {
 
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("meshShaderWorkgroupIDTest",
-                                                   attachment_mgr,
+                                                   attachment_mgr.getLayout(),
                                                    gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
                                                    ImageLayout::kAttachment);
@@ -325,7 +325,7 @@ TEST_F(VulkanExperimentalTest, TaskShaderTest) {
 
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("TaskShaderTest",
-                                                   attachment_mgr,
+                                                   attachment_mgr.getLayout(),
                                                    gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
                                                    ImageLayout::kAttachment);

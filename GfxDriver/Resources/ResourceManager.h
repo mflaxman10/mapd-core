@@ -65,7 +65,7 @@ class ResourceManager {
 
   virtual resource_ptr<RenderPass> createRenderPass(
       std::string_view resource_tracking_string,
-      AttachmentManager& attachment_mgr,
+      const Framebuffer::Layout& framebuffer_layout,
       RenderPass::ClearBits clear_bits = RenderPass::ClearBits::kNone,
       ImageLayout initial_layout = ImageLayout::kAttachment,
       ImageLayout final_layout = ImageLayout::kAttachment,

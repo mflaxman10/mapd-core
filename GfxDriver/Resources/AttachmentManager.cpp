@@ -12,6 +12,8 @@ namespace gfx {
          attachment == Framebuffer::Attachment::kColor3;
 }
 
+AttachmentManager::AttachmentManager() : is_layout_frozen_{false} {}
+
 bool AttachmentManager::hasAttachment(const Framebuffer::Attachment attachment) const {
   return (attachment_map_.find(attachment) != attachment_map_.end());
 }
@@ -19,17 +21,18 @@ bool AttachmentManager::hasAttachment(const Framebuffer::Attachment attachment) 
 void AttachmentManager::setAttachment(const Framebuffer::Attachment attachment,
                                       Texture2d* texture) {
   CHECK(texture) << "Must be passed a texture!";
-  if (frozen_layout_.attachments.size()) {
+  if (is_layout_frozen_) {
     // find in the map
-    auto itr = attachment_map_.find(attachment);
-    CHECK(itr != attachment_map_.end()) << "Attachment not found!";
-    // ensure new texture has the same format as the old
-    CHECK(itr->second.texture->getPixelFormat() == texture->getPixelFormat())
-        << "New Texture has different PixelFormat!";
-    CHECK(itr->second.texture->getNumSamples() == texture->getNumSamples())
-        << "New Texture has different NumSamples!";
+    auto map_itr = attachment_map_.find(attachment);
+    auto layout_desc = layout_.getAttachmentDesc(attachment);
+    CHECK(map_itr != attachment_map_.end()) << "Attachment not found!";
+    // ensure new texture has the same format as the Layout's
+    CHECK(layout_desc.format == texture->getPixelFormat())
+        << "New texture format does not match Layout!";
+    CHECK_EQ(layout_desc.num_samples, texture->getNumSamples())
+        << "New texture has different samples from Layout!";
     // update texture
-    itr->second.texture = texture;
+    map_itr->second.texture = texture;
   } else {
     // insert in map (must not already be present)
     CHECK(attachment_map_.try_emplace(attachment, texture, true).second)
@@ -40,6 +43,7 @@ void AttachmentManager::setAttachment(const Framebuffer::Attachment attachment,
 void AttachmentManager::validateAttachments(uint32_t width,
                                             uint32_t height,
                                             uint32_t num_samples) {
+  CHECK(is_layout_frozen_);
   for (auto const& elem : attachment_map_) {
     auto* texture = elem.second.texture;
     CHECK(texture);
@@ -51,6 +55,7 @@ void AttachmentManager::validateAttachments(uint32_t width,
 
 void AttachmentManager::enableAttachments(
     const Framebuffer::AttachmentVector& attachments) {
+  CHECK(is_layout_frozen_);
   for (auto const& attachment : attachments) {
     auto itr = attachment_map_.find(attachment);
     CHECK(itr != attachment_map_.end());
@@ -60,6 +65,7 @@ void AttachmentManager::enableAttachments(
 
 void AttachmentManager::disableAttachments(
     const Framebuffer::AttachmentVector& attachments) {
+  CHECK(is_layout_frozen_);
   for (auto const& attachment : attachments) {
     auto itr = attachment_map_.find(attachment);
     CHECK(itr != attachment_map_.end());
@@ -69,6 +75,7 @@ void AttachmentManager::disableAttachments(
 
 void AttachmentManager::setEnabledAttachments(
     const Framebuffer::AttachmentVector& attachments) {
+  CHECK(is_layout_frozen_);
   for (auto& elem : attachment_map_) {
     elem.second.active = false;
   }
@@ -76,23 +83,18 @@ void AttachmentManager::setEnabledAttachments(
 }
 
 Framebuffer::AttachmentVector AttachmentManager::getAllAttachments() const {
-  Framebuffer::AttachmentVector rtn;
-  for (auto const& elem : attachment_map_) {
-    rtn.push_back(elem.first);
-  }
-  return rtn;
+  CHECK(is_layout_frozen_);
+  return layout_.getAttachmentBindingVector();
 }
 
 Framebuffer::AttachmentSet AttachmentManager::getAllAttachmentsSet() const {
-  Framebuffer::AttachmentSet rtn;
-  for (auto const& elem : attachment_map_) {
-    rtn.insert(elem.first);
-  }
-  return rtn;
+  CHECK(is_layout_frozen_);
+  return layout_.getAttachmentBindingSet();
 }
 
 Framebuffer::AttachmentVector AttachmentManager::getEnabledAttachments() const {
   Framebuffer::AttachmentVector rtn;
+  CHECK(is_layout_frozen_);
   for (auto const& elem : attachment_map_) {
     if (elem.second.active) {
       rtn.push_back(elem.first);
@@ -103,6 +105,7 @@ Framebuffer::AttachmentVector AttachmentManager::getEnabledAttachments() const {
 
 Framebuffer::AttachmentVector AttachmentManager::getEnabledColorAttachments() const {
   Framebuffer::AttachmentVector rtn;
+  CHECK(is_layout_frozen_);
   for (auto const& elem : attachment_map_) {
     if (isColorAttachment(elem.first) && elem.second.active) {
       rtn.push_back(elem.first);
@@ -113,27 +116,37 @@ Framebuffer::AttachmentVector AttachmentManager::getEnabledColorAttachments() co
 
 Texture2d* AttachmentManager::getAttachmentTexture(
     const Framebuffer::Attachment attachment) const {
+  CHECK(is_layout_frozen_);
   auto itr = attachment_map_.find(attachment);
   CHECK(itr != attachment_map_.end());
   return itr->second.texture;
 }
 
-const Framebuffer::Layout& AttachmentManager::getLayout() {
-  if (frozen_layout_.attachments.size() == 0) {
-    uint32_t index = 0;
-    for (auto const& elem : attachment_map_) {
-      frozen_layout_.attachments.push_back({elem.first,
-                                            elem.second.texture->getPixelFormat(),
-                                            elem.second.texture->getNumSamples()});
-      frozen_layout_.indices.try_emplace(elem.first, index++);
+void AttachmentManager::freezeLayout() {
+  if (!is_layout_frozen_) {
+    // Allow empty attachment_map_ for CommandTest mocking
+    if (!attachment_map_.empty()) {
+      // Grab num samples from the first texture as they all must match
+      Framebuffer::Layout::Builder builder(
+          attachment_map_.begin()->second.texture->getNumSamples());
+      for (auto const& elem : attachment_map_) {
+        builder.addAttachment(elem.first, elem.second.texture->getPixelFormat());
+      }
+      layout_.build(std::move(builder));
     }
+    is_layout_frozen_ = true;
   }
-  return frozen_layout_;
+}
+
+const Framebuffer::Layout& AttachmentManager::getLayout() {
+  freezeLayout();
+  return layout_;
 }
 
 void AttachmentManager::clear() {
   attachment_map_.clear();
-  frozen_layout_.attachments.clear();
+  layout_.clear();
+  is_layout_frozen_ = false;
 }
 
 bool AttachmentManager::is_empty() const {

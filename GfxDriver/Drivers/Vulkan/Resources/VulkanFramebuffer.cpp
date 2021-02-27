@@ -89,7 +89,6 @@ void VulkanFramebuffer::cleanupResourceBase() {
 
 void VulkanFramebuffer::makeEmpty() {
   vk_framebuffer_ = VK_NULL_HANDLE;
-  attachment_mgr_.clear();
 }
 
 void VulkanFramebuffer::transitionToImageLayout(VulkanCommandBuffer& cmd_buffer,

@@ -104,7 +104,7 @@ std::pair<VkAccessFlags, VkPipelineStageFlags> get_dependency_flags(
 
 VulkanRenderPass::VulkanRenderPass(
     const DeviceContext& device_ctx,
-    AttachmentManager& attachment_mgr,
+    const Framebuffer::Layout& framebuffer_layout,
     ClearBits clear_bits,
     ImageLayout initial_layout,
     ImageLayout final_layout,
@@ -128,8 +128,9 @@ VulkanRenderPass::VulkanRenderPass(
   // Create VkAttachmentReferences for all attachments to use with subpasses
   // Fill attachment index set to use for preserve attachment init
   //
-  auto const& layout = attachment_mgr.getLayout();
-  vk_attachment_descs.reserve(layout.attachments.size());
+  auto const& layout_attachments = framebuffer_layout.getAttachmentDescs();
+
+  vk_attachment_descs.reserve(layout_attachments.size());
   std::set<uint32_t> attachment_id_set;
 
   // Select the loadOp to use if an attachment type is not marked for clearing
@@ -142,8 +143,8 @@ VulkanRenderPass::VulkanRenderPass(
                                    : VK_ATTACHMENT_LOAD_OP_LOAD;
 
   std::vector<bool> all_color_attachments_blendable;
-  for (auto const& item : layout.attachments) {
-    auto attachment_index = layout.getIndex(item.bind_point);
+  for (auto const& item : layout_attachments) {
+    auto attachment_index = framebuffer_layout.getIndex(item.bind_point);
     VkAttachmentDescription vk_desc = {};
     vk_desc.flags = 0;  // optional - alias bit
     vk_desc.format = vk_device.pixelFormatToVkFormat(item.format);
@@ -231,7 +232,7 @@ VulkanRenderPass::VulkanRenderPass(
       // subpass
       std::set<uint32_t> unused_attachments;
       for (auto& ref : data.color_attachments) {
-        auto bind_point = layout.attachments[ref.attachment].bind_point;
+        auto bind_point = layout_attachments[ref.attachment].bind_point;
         if (subpass.attachments.count(bind_point) == 0) {
           unused_attachments.insert(ref.attachment);
           ref.attachment = VK_ATTACHMENT_UNUSED;
@@ -242,7 +243,7 @@ VulkanRenderPass::VulkanRenderPass(
 
       // Check depth / stencil
       if (have_depth_stencil) {
-        auto bind_point = layout.attachments[vk_depth_stencil_ref.attachment].bind_point;
+        auto bind_point = layout_attachments[vk_depth_stencil_ref.attachment].bind_point;
         if (subpass.attachments.count(bind_point)) {
           data.depth_stencil_attachment = &vk_depth_stencil_ref;
           data.is_depth_active = true;
@@ -260,7 +261,7 @@ VulkanRenderPass::VulkanRenderPass(
       // Input attachments
       for (auto const& input_attachment : subpass_descriptors[i].input_attachments) {
         VkAttachmentReference input_ref = {};
-        input_ref.attachment = layout.getIndex(input_attachment);
+        input_ref.attachment = framebuffer_layout.getIndex(input_attachment);
         input_ref.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         data.input_attachments.push_back(input_ref);
         data.is_any_input_active = true;
@@ -370,8 +371,8 @@ void VulkanRenderPass::updateImageLayouts(Framebuffer& framebuffer) const {
       static_cast<VulkanResourceManager*>(&getDeviceContext().getResourceManager())
           ->getImageLayoutManager();
   auto& attachment_mgr = framebuffer.getAttachmentManager();
-  auto const& layout = attachment_mgr.getLayout();
-  for (auto const& item : layout.attachments) {
+  auto const& attachments = attachment_mgr.getLayout().getAttachmentDescs();
+  for (auto const& item : attachments) {
     auto vk_image = static_cast<VulkanTexture2d*>(
                         attachment_mgr.getAttachmentTexture(item.bind_point))
                         ->getImage();

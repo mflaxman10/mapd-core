@@ -8,7 +8,7 @@ namespace GL {
 class GLRenderPass : public RenderPass {
  public:
   explicit GLRenderPass(const DeviceContext& device_ctx,
-                        AttachmentManager& attachment_mgr,
+                        const Framebuffer::Layout& layout,
                         ClearBits clear_bits,
                         const std::vector<SubpassDescriptor>& subpass_descriptors);
   ~GLRenderPass() override = default;

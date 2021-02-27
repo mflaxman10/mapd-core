@@ -10,6 +10,11 @@
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/scope.h"
 
+#define DEBUG_LOG_LAYOUT 0
+#if DEBUG_LOG_LAYOUT
+#include <iostream>
+#endif
+
 using namespace gl;
 
 namespace QueryRenderer {
@@ -74,7 +79,33 @@ QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
     , id1B_texture_(nullptr)
     , id2_texture_(nullptr)
     , depth_texture_(nullptr)
-    , fbo_(nullptr) {}
+    , fbo_(nullptr) {
+  // Build our Framebuffer::Layout and create internal renderpass
+  Framebuffer::Layout::Builder layout_builder(num_samples);
+  layout_builder.addAttachment(Framebuffer::Attachment::kColor0, PixelFormat::kRGBA8);
+  if (do_hit_test) {
+    layout_builder.addAttachment(Framebuffer::Attachment::kColor1, PixelFormat::kR32UI)
+        .addAttachment(Framebuffer::Attachment::kColor2, PixelFormat::kR32UI)
+        .addAttachment(Framebuffer::Attachment::kColor3, PixelFormat::kR32I);
+  }
+  if (do_depth_test) {
+    if (do_stencil) {
+      layout_builder.addAttachment(Framebuffer::Attachment::kDepthStencil,
+                                   PixelFormat::kDepthStencil);
+    } else {
+      layout_builder.addAttachment(Framebuffer::Attachment::kDepth, PixelFormat::kDepth);
+    }
+  }
+  framebuffer_layout_.build(std::move(layout_builder));
+
+  render_pass_ =
+      device_ctx_.getResourceManager().createRenderPass("QueryFramebuffer",
+                                                        framebuffer_layout_,
+                                                        gfx::RenderPass::ClearBits::kAll,
+                                                        gfx::ImageLayout::kUndefined,
+                                                        gfx::ImageLayout::kAttachment);
+  CHECK(render_pass_);
+}
 
 QueryFramebuffer::~QueryFramebuffer() {
   destroy();
@@ -92,7 +123,6 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
 
   auto& resource_mgr = device_ctx_.getResourceManager();
 
-  attachment_mgr_.clear();
   ImageUsageBits extra_usage_bits = ImageUsageBits::kSampledBit |
                                     ImageUsageBits::kTransferSrcBit |
                                     ImageUsageBits::kTransferDestBit;
@@ -157,16 +187,24 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
   }
 
-  render_pass_ = resource_mgr.createRenderPass("QueryFramebuffer",
-                                               attachment_mgr_,
-                                               gfx::RenderPass::ClearBits::kAll,
-                                               gfx::ImageLayout::kUndefined,
-                                               gfx::ImageLayout::kAttachment);
-  CHECK(render_pass_);
-
   fbo_ = resource_mgr.createFramebuffer(
       "QueryFramebuffer", *render_pass_, attachment_mgr_, width, height, num_samples_);
   CHECK(fbo_);
+
+#if DEBUG_LOG_LAYOUT
+  std::cout << "manual layout: ";
+  for (auto [binding, index] : framebuffer_layout_->indices) {
+    std::cout << "(" << binding << "," << index << ")";
+  }
+  std::cout << std::endl;
+
+  auto const& layout = attachment_mgr_.getLayout();
+  std::cout << "auto layout: ";
+  for (auto [binding, index] : layout.indices) {
+    std::cout << "(" << binding << "," << index << ")";
+  }
+  std::cout << std::endl << std::endl;
+#endif
 
   initialized_ = true;
 }
@@ -229,6 +267,9 @@ void QueryFramebuffer::destroy() {
       resource_mgr.destroyFramebuffer(std::move(map_item.second));
     }
   }
+
+  // clear AttachmentManager
+  attachment_mgr_.clear();
 
   // destroy mandatory FBO textures
   if (rgba_texture_) {

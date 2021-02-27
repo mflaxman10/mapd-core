@@ -25,5 +25,6 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
     CHECK(textures.back());
     attachment_mgr.setAttachment(attachment, textures.back().get());
   }
+  attachment_mgr.freezeLayout();
   return {attachment_mgr, std::move(textures)};
 }

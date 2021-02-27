@@ -45,7 +45,6 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
   if (num_samples > 1) {
     if (fbo_ == nullptr) {
       // Populate attachments
-      attachment_mgr_.clear();
       for (uint32_t i = 0; i < num_samples; ++i) {
         auto ms_tex = resource_mgr.createTexture2d(
             ResourceTrackingString(resource_tracking_name, i),
@@ -67,7 +66,7 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
         resource_mgr.destroyRenderPass(std::move(render_pass_));
       }
       render_pass_ = resource_mgr.createRenderPass(resource_tracking_name,
-                                                   attachment_mgr_,
+                                                   attachment_mgr_.getLayout(),
                                                    gfx::RenderPass::ClearBits::kAll,
                                                    gfx::ImageLayout::kUndefined,
                                                    gfx::ImageLayout::kShaderReadOnly);
@@ -127,6 +126,8 @@ void SeparateMultiSamplesPass::GpuData::destroyResources() {
   if (fbo_) {
     resource_mgr.destroyFramebuffer(std::move(fbo_));
   }
+
+  attachment_mgr_.clear();
 
   for (auto& tex : textures_) {
     resource_mgr.destroyTexture2d(std::move(tex));

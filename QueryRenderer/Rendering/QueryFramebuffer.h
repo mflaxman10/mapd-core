@@ -87,6 +87,9 @@ class QueryFramebuffer {
   gfx::Framebuffer* getFramebuffer() const { return fbo_.get(); }
   gfx::Texture2d* getTexture2d(FboAttachment texture_type) const;
   gfx::AttachmentManager& getAttachmentManager() { return attachment_mgr_; }
+  const gfx::Framebuffer::Layout& getFramebufferLayout() const {
+    return framebuffer_layout_;
+  }
 
   gfx::Framebuffer* getOrCreateFramebufferForRenderPass(
       const gfx::RenderPass& render_pass);
@@ -117,6 +120,7 @@ class QueryFramebuffer {
   gfx::resource_ptr<gfx::Texture2d> depth_texture_;  // depth or depth+stencil
   gfx::resource_ptr<gfx::Framebuffer> fbo_;
   gfx::resource_ptr<gfx::RenderPass> render_pass_;
+  gfx::Framebuffer::Layout framebuffer_layout_;
   gfx::AttachmentManager attachment_mgr_;
 
   using FramebufferMap =

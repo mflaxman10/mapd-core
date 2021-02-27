@@ -49,7 +49,7 @@ class VulkanResourceManager : public ResourceManager {
 
   resource_ptr<RenderPass> createRenderPass(
       std::string_view resource_tracking_string,
-      AttachmentManager& attachment_mgr,
+      const Framebuffer::Layout& framebuffer_layout,
       RenderPass::ClearBits clear_bits,
       ImageLayout initial_layout,
       ImageLayout final_layout,

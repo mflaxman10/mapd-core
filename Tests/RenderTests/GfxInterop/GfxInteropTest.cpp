@@ -296,7 +296,7 @@ struct DrawOneInteropTriangleExecutor {
 
       // renderpass and framebuffer
       auto render_pass = resource_mgr.createRenderPass("Test",
-                                                       attachment_mgr,
+                                                       attachment_mgr.getLayout(),
                                                        gfx::RenderPass::ClearBits::kAll,
                                                        ImageLayout::kUndefined,
                                                        ImageLayout::kAttachment);

@@ -133,7 +133,6 @@ void GLFramebuffer::cleanupResourceBase() {
 
 void GLFramebuffer::makeEmpty() {
   fbo_ = 0;
-  attachment_mgr_.clear();
 }
 
 void GLFramebuffer::readPixels(const Attachment attachment,

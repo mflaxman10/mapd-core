@@ -5,6 +5,73 @@
 
 namespace gfx {
 
+Framebuffer::Layout::Builder::Builder(uint32_t num_samples) : num_samples_{num_samples} {}
+Framebuffer::Layout::Builder& Framebuffer::Layout::Builder::addAttachment(
+    Attachment bind_point,
+    PixelFormat pixel_format) {
+  auto const& itr = attachment_map_.find(bind_point);
+  CHECK(itr == attachment_map_.end());
+  attachment_map_.try_emplace(bind_point, pixel_format);
+  return *this;
+}
+
+void Framebuffer::Layout::Builder::buildLayout(Layout& layout) {
+  uint32_t index{0};
+  for (auto [binding, pixel_format] : attachment_map_) {
+    layout.attachments_.push_back({binding, pixel_format, num_samples_});
+    layout.indices_.try_emplace(binding, index++);
+    layout.binding_vector_.push_back(binding);
+    layout.binding_set_.insert(binding);
+  }
+
+  auto map_size = attachment_map_.size();
+  CHECK_EQ(layout.attachments_.size(), map_size);
+  CHECK_EQ(layout.indices_.size(), map_size);
+  CHECK_EQ(layout.binding_vector_.size(), map_size);
+  CHECK_EQ(layout.binding_set_.size(), map_size)
+      << "Duplicate Framebuffer Layout bindings are not allowed";
+}
+
+void Framebuffer::Layout::build(Framebuffer::Layout::Builder&& builder) {
+  CHECK(attachments_.empty()) << "Framebuffer::Layout must be cleared before rebuilding";
+  builder.buildLayout(*this);
+}
+
+const std::vector<Framebuffer::Layout::AttachmentDesc>&
+Framebuffer::Layout::getAttachmentDescs() const {
+  return attachments_;
+}
+
+const Framebuffer::Layout::AttachmentDesc& Framebuffer::Layout::getAttachmentDesc(
+    const Framebuffer::Attachment attachment) const {
+  auto index = getIndex(attachment);
+  CHECK_LT(index, attachments_.size());
+  return attachments_[index];
+}
+
+const uint32_t Framebuffer::Layout::getIndex(
+    const Framebuffer::Attachment attachment) const {
+  auto const& itr = indices_.find(attachment);
+  CHECK(itr != indices_.end());
+  return itr->second;
+}
+
+Framebuffer::AttachmentVector Framebuffer::Layout::getAttachmentBindingVector() const {
+  return binding_vector_;
+}
+
+Framebuffer::AttachmentSet Framebuffer::Layout::getAttachmentBindingSet() const {
+  return binding_set_;
+}
+
+bool Framebuffer::Layout::is_empty() const {
+  return attachments_.empty();
+}
+
+void Framebuffer::Layout::clear() {
+  attachments_.clear();
+}
+
 Framebuffer::Framebuffer(const DeviceContext& device_context,
                          const RenderPass& render_pass,
                          AttachmentManager& attachment_mgr,
@@ -16,6 +83,7 @@ Framebuffer::Framebuffer(const DeviceContext& device_context,
     , width_{width}
     , height_{height}
     , num_samples_{num_samples} {
+  attachment_mgr_.freezeLayout();
   attachment_mgr_.validateAttachments(width_, height_, num_samples_);
 }
 

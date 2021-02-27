@@ -121,7 +121,7 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
 
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",
-                                                   attachment_mgr,
+                                                   attachment_mgr.getLayout(),
                                                    gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
                                                    ImageLayout::kAttachment);
@@ -196,7 +196,7 @@ TEST_F(RenderTest, DrawOneTriangle) {
 
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",
-                                                   attachment_mgr,
+                                                   attachment_mgr.getLayout(),
                                                    gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
                                                    ImageLayout::kAttachment);
@@ -303,7 +303,7 @@ TEST_F(RenderTest, PushConstantTest) {
 
   // renderpass and framebuffer
   auto render_pass = resource_mgr.createRenderPass("Test",
-                                                   attachment_mgr,
+                                                   attachment_mgr.getLayout(),
                                                    gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
                                                    ImageLayout::kAttachment);
@@ -411,14 +411,14 @@ TEST_F(RenderTest, DepthTest) {
   // renderpass and framebuffer
   auto render_pass_initial =
       resource_mgr.createRenderPass("Test",
-                                    attachment_mgr,
+                                    attachment_mgr.getLayout(),
                                     gfx::RenderPass::ClearBits::kAll,
                                     ImageLayout::kUndefined,
                                     ImageLayout::kAttachment);
   auto render_pass_clear_depth = resource_mgr.createRenderPass(
-      "Test", attachment_mgr, gfx::RenderPass::ClearBits::kDepth);
+      "Test", attachment_mgr.getLayout(), gfx::RenderPass::ClearBits::kDepth);
 
-  auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr);
+  auto render_pass = resource_mgr.createRenderPass("Test", attachment_mgr.getLayout());
 
   ASSERT_NE(render_pass, nullptr);
   auto framebuffer = resource_mgr.createFramebuffer(
@@ -567,13 +567,15 @@ TEST_F(RenderTest, SubpassTest) {
   //
   // Renderpasses
   //
-  auto render_pass_1pass = resource_mgr.createRenderPass(
-      "SubpassTest 1-pass RenderPass", attachment_mgr, gfx::RenderPass::ClearBits::kNone);
+  auto render_pass_1pass =
+      resource_mgr.createRenderPass("SubpassTest 1-pass RenderPass",
+                                    attachment_mgr.getLayout(),
+                                    gfx::RenderPass::ClearBits::kNone);
   ASSERT_NE(render_pass_1pass, nullptr);
 
   auto render_pass_2passes = resource_mgr.createRenderPass(
       "SubpassTest 2-pass RenderPass",
-      attachment_mgr,
+      attachment_mgr.getLayout(),
       gfx::RenderPass::ClearBits::kNone,
       ImageLayout::kAttachment,
       ImageLayout::kAttachment,
@@ -849,7 +851,7 @@ TEST_F(OpenGLRenderTest, CanUseEmptyRenderPassTest) {
   // Create an empty AttachmentManager, RenderPass, and Framebuffer
   AttachmentManager attachment_mgr;
   auto render_pass =
-      resource_mgr.createRenderPass("EmptyFramebufferTest", attachment_mgr);
+      resource_mgr.createRenderPass("EmptyFramebufferTest", attachment_mgr.getLayout());
   ASSERT_NE(render_pass, nullptr);
 
   // Framebuffer still requires a size and sample  count to control rasterization
@@ -1026,7 +1028,7 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
   subpasses[kColorPass].dependencies = SubpassDependencyBits::kFragmentShaderRead;
 
   auto render_pass = resource_mgr.createRenderPass("ImageLoadStoreTest",
-                                                   attachment_mgr,
+                                                   attachment_mgr.getLayout(),
                                                    gfx::RenderPass::ClearBits::kAll,
                                                    ImageLayout::kUndefined,
                                                    ImageLayout::kAttachment,

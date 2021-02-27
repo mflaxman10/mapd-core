@@ -98,22 +98,31 @@ void RootPerGpuData::destroyAccumTextureArray() {
   }
 }
 
-gfx::RenderPass& RootPerGpuData::getCommonRenderPass(CommonRenderPassType type) const {
+gfx::RenderPass& RootPerGpuData::getCommonRenderPass(CommonRenderPassType type,
+                                                     bool multisampled) const {
   CHECK(type != CommonRenderPassType::kCount);
-  auto* render_pass = common_render_passes_[static_cast<int>(type)].get();
+  static constexpr int kCount = static_cast<int>(CommonRenderPassType::kCount);
+  int i = multisampled ? static_cast<int>(type) : (static_cast<int>(type) + kCount);
+  auto* render_pass = common_render_passes_[i].get();
   CHECK(render_pass);
   return *render_pass;
 }
 
 gfx::Framebuffer& RootPerGpuData::getFramebufferForCommonRenderPass(
-    CommonRenderPassType type) const {
+    CommonRenderPassType type,
+    bool multisampled) const {
   CHECK(type != CommonRenderPassType::kAllAttachments)
       << "Use primary FBO for kAllAttachments";
   CHECK(type != CommonRenderPassType::kAllAttachmentsClear)
       << "Use primary FBO for kAllAttachmentsClear";
   CHECK(type != CommonRenderPassType::kCount) << "Invalid type kCount";
-  auto* rtn =
-      ms_framebuffer_->getOrCreateFramebufferForRenderPass(getCommonRenderPass(type));
+  if (multisampled) {
+    auto* rtn = ms_framebuffer_->getOrCreateFramebufferForRenderPass(
+        getCommonRenderPass(type, true));
+    return *rtn;
+  }
+  auto* rtn = aa_framebuffer_->getOrCreateFramebufferForRenderPass(
+      getCommonRenderPass(type, false));
   return *rtn;
 }
 
@@ -121,7 +130,9 @@ void RootPerGpuData::prepareCommonFramebuffers(CommonRenderPassTypeBits type_bit
   // Ensure common framebuffers are created for non-compatible render passes
   if (any_bits_set(type_bits & CommonRenderPassTypeBits::kDepthStencilThenAll)) {
     ms_framebuffer_->getOrCreateFramebufferForRenderPass(
-        getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll));
+        getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll, true));
+    aa_framebuffer_->getOrCreateFramebufferForRenderPass(
+        getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll, false));
   }
 }
 

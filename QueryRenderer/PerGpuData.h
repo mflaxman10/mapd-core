@@ -110,11 +110,13 @@ class RootPerGpuData : private boost::noncopyable {
   QueryVertexBuffer* getQueryResultBuffer() { return query_result_buffer_.get(); }
   QueryVertexBufferShPtr getQueryResultBufferShPtr() { return query_result_buffer_; }
   QueryFramebuffer* getRenderFramebuffer() { return ms_framebuffer_.get(); }
-  QueryFramebuffer* getAntiAliasingFramebuffer() { return aa_framebuffer_.get(); }
+  QueryFramebuffer* getAntiAliasingFramebuffer() const { return aa_framebuffer_.get(); }
 
-  gfx::RenderPass& getCommonRenderPass(CommonRenderPassType type) const;
+  gfx::RenderPass& getCommonRenderPass(CommonRenderPassType type,
+                                       bool multisampled) const;
   void prepareCommonFramebuffers(CommonRenderPassTypeBits type_bits);
-  gfx::Framebuffer& getFramebufferForCommonRenderPass(CommonRenderPassType type) const;
+  gfx::Framebuffer& getFramebufferForCommonRenderPass(CommonRenderPassType type,
+                                                      bool multisampled) const;
 
   std::pair<gfx::RenderPass&, gfx::Framebuffer&> getEmptyRenderPassAndFramebuffer() const;
 
@@ -197,7 +199,7 @@ class RootPerGpuData : private boost::noncopyable {
   gfx::resource_ptr<gfx::Texture2d> accum_extents_tx_;
 
   std::array<gfx::resource_ptr<gfx::RenderPass>,
-             static_cast<int>(CommonRenderPassType::kCount)>
+             static_cast<int>(CommonRenderPassType::kCount) * 2>
       common_render_passes_;
 
   gfx::resource_ptr<gfx::RenderPass> empty_renderpass_;

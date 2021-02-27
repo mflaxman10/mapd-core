@@ -131,6 +131,23 @@ std::pair<Texture2d*, bool> AccumRenderer::updateMaterials(
       std_dev_material->updateDescriptorSets();
     }
   }
+
+  if (gpu_data.getDeviceContext().getDriverType() == gfx::DriverType::kVulkan) {
+    // in Vulkan
+    // bind SS FBO ID buffers as textures
+    auto const* ss_fbo = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
+    auto const& am = ss_fbo->getAttachmentManager();
+    auto const* id1A_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor1);
+    auto const* id1B_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor2);
+    auto const* id2_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor3);
+    CHECK(id1A_tx);
+    CHECK(id1B_tx);
+    CHECK(id2_tx);
+    accum_material->setSamplerAttribute("id1ASampler", *id1A_tx);
+    accum_material->setSamplerAttribute("id1BSampler", *id1B_tx);
+    accum_material->setSamplerAttribute("id2Sampler", *id2_tx);
+  }
+
   accum_material->updateDescriptorSets();
 
   return {extent_texture, do_find_std_dev};

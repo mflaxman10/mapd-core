@@ -349,7 +349,8 @@ void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
 
 bool QueryRendererContext::drawMark(const uint32_t mark_config_index,
                                     const gfx::DeviceContext& device_context,
-                                    gfx::Framebuffer& framebuffer) const {
+                                    gfx::Framebuffer& framebuffer,
+                                    const int accumulator_index) const {
   CHECK(mark_config_index < mark_configs_.size());
   auto& mark = *mark_configs_[mark_config_index];
   if (mark.is_empty_ || !mark.isVisible()) {
@@ -359,7 +360,7 @@ bool QueryRendererContext::drawMark(const uint32_t mark_config_index,
   if (itr == mark.per_gpu_data_.end()) {
     return false;
   }
-  return mark.draw(device_context, itr->second, framebuffer);
+  return mark.draw(device_context, itr->second, framebuffer, accumulator_index);
 }
 
 HitInfo QueryRendererContext::getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius) {

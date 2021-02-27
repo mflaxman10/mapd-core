@@ -159,7 +159,8 @@ class QueryRendererContext : boost::noncopyable {
   void clearMarkShaders(BaseMark& mark) const;
   bool drawMark(const uint32_t mark_config_index,
                 const gfx::DeviceContext& device_context,
-                gfx::Framebuffer& framebuffer) const;
+                gfx::Framebuffer& framebuffer,
+                const int accumulator_index) const;
 
   // Entity validation
   bool isReadyForRender(const BaseScale& scale) const;

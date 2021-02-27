@@ -106,6 +106,8 @@ class GlobalRenderContext : private boost::noncopyable {
     return *accum_renderer_;
   }
 
+  gfx::DriverType getDriverType() const;
+
  private:
   const gfx::GfxContext& gfx_context_;
   Data_Namespace::DataMgr* const data_mgr_;

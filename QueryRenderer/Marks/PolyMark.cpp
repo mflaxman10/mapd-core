@@ -493,7 +493,7 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         per_gpu_data.fill_primitive_assemblies[kStencil].get());
     per_gpu_data.pipelines[kStencil]->create(
         per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-            CommonRenderPassType::kDepthStencilThenAll));
+            CommonRenderPassType::kDepthStencilThenAll, needsMultisampleEnabled()));
 
     //
     // cover
@@ -506,7 +506,7 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         per_gpu_data.fill_primitive_assemblies[kCover].get());
     per_gpu_data.pipelines[kCover]->create(
         per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-            CommonRenderPassType::kDepthStencilThenAll));
+            CommonRenderPassType::kDepthStencilThenAll, needsMultisampleEnabled()));
   }
 
   if (per_gpu_data.stroke_primitive_assemblies.size() &&
@@ -524,7 +524,7 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
         per_gpu_data.stroke_primitive_assemblies[0].get());
     per_gpu_data.pipelines[kOutline]->create(
         per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-            CommonRenderPassType::kAllAttachments));
+            CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
   }
 }
 
@@ -763,7 +763,8 @@ CommonRenderPassTypeBits PolyMark::getRequiredCommonRenderPassTypes() const {
 
 bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                     const PerGpuData& mark_gpu_data,
-                    gfx::Framebuffer& framebuffer) {
+                    gfx::Framebuffer& framebuffer,
+                    const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   // NOTE: shader should have been updated before calling this
   CHECK(data_);
@@ -780,9 +781,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
   auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& cmd_list = root_gpu_data.getCommandList();
 
-  // TODO(scb): clear depth in first beginRenderPass instead?
-  cmd_list.clearPixels(*framebuffer.getAttachmentManager().getAttachmentTexture(
-      gfx::Framebuffer::Attachment::kDepthStencil));
+  doManualClear(root_gpu_data, accumulator_index, framebuffer);
 
 #if PROFILE_DRAW_LOOP == 1
   device_ctx.getCommandExecutor().waitForCompletion(true);
@@ -811,10 +810,10 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     mark_gpu_data.fill_materials[kCover]->setUniformAttribute(
         "totalNumPolys", std::max(1u, static_cast<uint32_t>(num_polys)));
 
-    auto& ds_render_pass =
-        root_gpu_data.getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll);
+    auto& ds_render_pass = root_gpu_data.getCommonRenderPass(
+        CommonRenderPassType::kDepthStencilThenAll, needsMultisampleEnabled());
     auto& ds_framebuffer = root_gpu_data.getFramebufferForCommonRenderPass(
-        CommonRenderPassType::kDepthStencilThenAll);
+        CommonRenderPassType::kDepthStencilThenAll, needsMultisampleEnabled());
 
     // do we have any render groups?
     if (rows_and_polys_per_render_group.size()) {
@@ -910,10 +909,10 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                                    ShaderStage::kVertex,
                                    std::max(num_items, 1u));
 
-    cmd_list
-        .beginRenderPass(
-            root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
-            framebuffer)
+    auto& render_pass = root_gpu_data.getCommonRenderPass(
+        CommonRenderPassType::kAllAttachments, needsMultisampleEnabled());
+
+    cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[kOutline], *vbo, *indvbo_lines, num_items)
         .endRenderPass()
         .flush();

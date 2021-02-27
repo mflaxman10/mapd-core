@@ -823,8 +823,7 @@ void SymbolMark::updateShader() {
     if (requires_non_circle_shaders) {
       // @TODO(se) REMOVE THIS WHEN LINE SHADER TRANSITION COMPLETE
       auto const is_vulkan =
-          ctx_.getGlobalContext().getGfxContext().getPrimaryDriver().getType() ==
-          gfx::DriverType::kVulkan;
+          ctx_.getGlobalContext().getDriverType() == gfx::DriverType::kVulkan;
       auto const frag_shader =
           is_vulkan ? "Marks/lineTemplate_new.frag" : "Marks/lineTemplate.frag";
       auto const geom_shader =
@@ -912,7 +911,7 @@ void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
   auto const is_static_shape = isEnumExplicitlyDefined(shape_, per_gpu_data.getGpuId());
 
   auto const& render_pass = per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-      CommonRenderPassType::kAllAttachments);
+      CommonRenderPassType::kAllAttachments, needsMultisampleEnabled());
 
   //
   // fill pipelines
@@ -1330,7 +1329,8 @@ void SymbolMark::setUniformAttributes(PerGpuData& gpu_data) {
 
 bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                       const PerGpuData& mark_gpu_data,
-                      gfx::Framebuffer& framebuffer) {
+                      gfx::Framebuffer& framebuffer,
+                      const int accumulator_index) {
   auto const gpu_id = device_ctx.getGpuId();
   auto const is_static_shape = isEnumExplicitlyDefined(shape_, gpu_id);
 
@@ -1342,12 +1342,10 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
 
   auto const& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& cmd_list = root_gpu_data.getCommandList();
-  auto& render_pass =
-      root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments);
+  auto& render_pass = root_gpu_data.getCommonRenderPass(
+      CommonRenderPassType::kAllAttachments, needsMultisampleEnabled());
 
-  // TODO(scb): clear depth in first beginRenderPass instead?
-  cmd_list.clearPixels(*framebuffer.getAttachmentManager().getAttachmentTexture(
-      gfx::Framebuffer::Attachment::kDepthStencil));
+  doManualClear(root_gpu_data, accumulator_index, framebuffer);
 
   auto const& instanced_ibo =
       static_cast<gfx::IndexBuffer&>(*mark_gpu_data.instanced_geom_ibo.get());

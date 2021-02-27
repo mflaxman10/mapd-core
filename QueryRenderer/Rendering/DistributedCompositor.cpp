@@ -331,7 +331,8 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
   device_context.clearAttachmentsToZero();
 
   auto& gpu_data = ctx.getGlobalContext().getGpuData(device_context.getGpuId());
-  auto& render_pass = gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments);
+  auto& render_pass =
+      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments, false);
 
   for (int i = pass_index_range[0]; i <= pass_index_range[1]; i++) {
     bool pass_found{false};

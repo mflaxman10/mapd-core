@@ -11,7 +11,8 @@ class LineMark : public BaseMark {
 
   bool draw(const gfx::DeviceContext& device_ctx,
             const PerGpuData& mark_gpu_data,
-            gfx::Framebuffer& framebuffer) final;
+            gfx::Framebuffer& framebuffer,
+            const int accumulator_index) final;
 
   operator std::string() const final;
 

@@ -267,7 +267,7 @@ void PointMark::buildPipelines(PerGpuData& per_gpu_data) {
   CHECK(per_gpu_data.pipelines[0]);
 
   per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-      CommonRenderPassType::kAllAttachments));
+      CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
 void PointMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
@@ -353,7 +353,8 @@ void PointMark::updateRenderPropertyGpuResources(const QueryRendererContext& ctx
 
 bool PointMark::draw(const gfx::DeviceContext& device_ctx,
                      const PerGpuData& mark_gpu_data,
-                     gfx::Framebuffer& framebuffer) {
+                     gfx::Framebuffer& framebuffer,
+                     const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   // NOTE: shader should have been updated before calling this
   CHECK(!mark_gpu_data.fill_materials.empty() &&
@@ -363,11 +364,10 @@ bool PointMark::draw(const gfx::DeviceContext& device_ctx,
   auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
   mark_gpu_data.fill_materials[0]->updateDescriptorSets();
 
-  // TODO: color only if accumulation?
+  auto& render_pass = selectDrawRenderPass(root_gpu_data, accumulator_index);
+
   root_gpu_data.getCommandList()
-      .beginRenderPass(
-          root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
-          framebuffer)
+      .beginRenderPass(render_pass, framebuffer)
       .drawVertices(*mark_gpu_data.pipelines[0],
                     *primitive_assembly->getVertexBuffer(),
                     primitive_assembly->numVertices())

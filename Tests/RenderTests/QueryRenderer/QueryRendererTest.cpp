@@ -140,7 +140,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
 
   // get renderpass from common render passes
   auto& render_pass =
-      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear);
+      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear, true);
 
   // create pipeline instance
   pipeline->create(render_pass);

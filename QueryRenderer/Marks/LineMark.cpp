@@ -308,19 +308,18 @@ void LineMark::updateShader() {
   RENDER_LOG() << "building shaders";
 
   auto& shader_mgr = ctx_.getShaderManager();
-
   // @TODO(se) REMOVE THIS WHEN LINE SHADER TRANSITION COMPLETE
-  auto const is_vulkan =
-      ctx_.getGlobalContext().getGfxContext().getPrimaryDriver().getType() ==
-      gfx::DriverType::kVulkan;
-  auto const vert_shader =
-      is_vulkan ? "Marks/lineTemplate_new.vert" : "Marks/lineTemplate.vert";
-  auto const frag_shader =
-      is_vulkan ? "Marks/lineTemplate_new.frag" : "Marks/lineTemplate.frag";
-  auto const geom_shader =
-      is_vulkan ? "Marks/lineTemplate_new.geom" : "Marks/lineTemplate.geom";
-  auto builders =
-      shader_mgr.createBuilderVector({{vert_shader}, {frag_shader}, {geom_shader}});
+  std::vector<gfx::ShaderManager::Builder::ConstructionArgs> args_vector;
+  if (ctx_.getGlobalContext().getDriverType() == gfx::DriverType::kVulkan) {
+    args_vector = {{"Marks/lineTemplate_new.vert"},
+                   {"Marks/lineTemplate_new.frag"},
+                   {"Marks/lineTemplate_new.geom"}};
+  } else {
+    args_vector = {{"Marks/lineTemplate.vert"},
+                   {"Marks/lineTemplate.frag"},
+                   {"Marks/lineTemplate.geom"}};
+  }
+  auto builders = shader_mgr.createBuilderVector(args_vector);
   buildShaders(builders, used_props_const_, getLineBlockName(), "lineData");
 
   // Line only has subroutines in the vertex and fragment shaders
@@ -372,7 +371,7 @@ void LineMark::buildPipelines(PerGpuData& per_gpu_data) {
       per_gpu_data.stroke_materials[0].get(),
       per_gpu_data.stroke_primitive_assemblies[0].get()));
   per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-      CommonRenderPassType::kAllAttachments));
+      CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
 void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
@@ -529,7 +528,8 @@ void LineMark::updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
 
 bool LineMark::draw(const gfx::DeviceContext& device_ctx,
                     const PerGpuData& mark_gpu_data,
-                    gfx::Framebuffer& framebuffer) {
+                    gfx::Framebuffer& framebuffer,
+                    const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   // NOTE: shader should have been updated before calling this
   CHECK(data_);
@@ -553,6 +553,8 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
   auto const* vbo = primitive_assembly->getVertexBuffer();
   CHECK(vbo);
 
+  auto& render_pass = selectDrawRenderPass(root_gpu_data, accumulator_index);
+
   auto const* indibo = line_table->getIndirectDrawIndexBuffer(gpu_id);
   if (indibo) {
     auto const* ibo = primitive_assembly->getIndexBuffer();
@@ -562,10 +564,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
                                    "totalNumItems",
                                    ShaderStage::kVertex,
                                    std::max(num_items, 1u));
-    cmd_list
-        .beginRenderPass(
-            root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
-            framebuffer)
+    cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirectIndexed(*mark_gpu_data.pipelines[0], *vbo, *ibo, *indibo, num_items)
         .endRenderPass()
         .flush();
@@ -577,10 +576,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
                                    "totalNumItems",
                                    ShaderStage::kVertex,
                                    std::max(num_items, 1u));
-    cmd_list
-        .beginRenderPass(
-            root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
-            framebuffer)
+    cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[0], *vbo, *indvbo, num_items)
         .endRenderPass()
         .flush();

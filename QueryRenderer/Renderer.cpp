@@ -89,7 +89,19 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
         gpu_data.getAccumTextureArray()->clearPixels();
       }
 
-      auto* framebuffer = gpu_data.getRenderFramebuffer();
+      // in Vulkan, use AA FBO if this mark is accumulating
+      // otherwise regular MS FBO
+      // active_accum_render_state is set or cleared per mark
+      auto const is_vulkan = device_context.getDriverType() == gfx::DriverType::kVulkan;
+      auto const use_ss_framebuffer = is_vulkan && active_accum_render_state;
+      auto* ss_framebuffer = gpu_data.getAntiAliasingFramebuffer();
+      auto* ms_framebuffer = gpu_data.getRenderFramebuffer();
+      auto* framebuffer = use_ss_framebuffer ? ss_framebuffer : ms_framebuffer;
+
+      //
+      // @TODO(se) TIDY ALL THIS UP!!!
+      // probably wait until framebuffer->bind() has gone away!
+      //
 
       RUNTIME_EX_ASSERT(framebuffer != nullptr,
                         "QueryRenderer " + std::string(ctx.getRenderSession()) +
@@ -98,6 +110,10 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
 
       if (i == 0) {
         framebuffer->setHitTest(do_hit_test);
+        if (use_ss_framebuffer) {
+          // set hit-test on the MS FB also
+          ms_framebuffer->setHitTest(do_hit_test);
+        }
         device_context.getCommandExecutor().setRenderArea(
             0, 0, ctx.getWidth(), ctx.getHeight());
       }
@@ -116,16 +132,20 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
         // The API is temporary and will be further cleaned up once the depth / stencil
         // clearing API is resolved
         // device_context.clearAttachmentsToZero();
+
+        // we don't need to clear the SS buffer, as all mark accum draws will auto-clear
+        // we must ALWAYS just clear the MS buffer, as that's where the final image goes
         cmd_list
-            .beginRenderPass(
-                gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear),
-                *framebuffer->getFramebuffer())
+            .beginRenderPass(gpu_data.getCommonRenderPass(
+                                 CommonRenderPassType::kAllAttachmentsClear, true),
+                             *ms_framebuffer->getFramebuffer())
             .endRenderPass();
       }
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use
       // this gpu
-      if (ctx.drawMark(i, device_context, *framebuffer->getFramebuffer())) {
+      if (ctx.drawMark(
+              i, device_context, *framebuffer->getFramebuffer(), accumulator_index)) {
         pass_gpus.insert(gpu_id);
 
         if (per_pass_gpu_callback) {

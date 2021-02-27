@@ -78,8 +78,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
         gfxDriver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
   }
 
-  if (cuda_mgr_ &&
-      gfx_context_.getPrimaryDriver().getType() == gfx::DriverType::kOpenGL) {
+  if (cuda_mgr_ && getDriverType() == gfx::DriverType::kOpenGL) {
     unsigned int cuda_device_count;
     std::vector<CUdevice> cuda_devices(GfxDriver::g_max_num_render_devices);
     for (auto& gpu_data : gpu_data_map_) {
@@ -181,18 +180,22 @@ void GlobalRenderContext::initCachesAndResources(
     auto& interop_buffer_mgr = gpu_data->getInteropBufferMgr();
     DeviceContext::ContextGuard ctx_guard(&device_context, true);
 
+    // create a multi-sampled framebuffer
     gpu_data->ms_framebuffer_ = std::make_unique<QueryFramebuffer>(
         device_context, true, true, true, num_samples_);
 
-    // create a framebuffer for anti-aliasing.
+    // create a single-sampled framebuffer
+    // this is used for accumulation mark passes (Vulkan only) (needs depth/stencil)
+    // it is also used for anti-aliasing (GL and Vulkan)
     // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers
     // into, otherwise it's used to store the output of an anti-aliasing post-processing
     // pass
-
     // NOTE: The multi-gpu compositor uses these resources to blit/sample multi-sampled
     // textures
-    gpu_data->aa_framebuffer_ =
-        std::make_unique<QueryFramebuffer>(device_context, true, false, false, 1);
+    auto const needs_depth_stencil =
+        device_context.getDriverType() == gfx::DriverType::kVulkan;
+    gpu_data->aa_framebuffer_ = std::make_unique<QueryFramebuffer>(
+        device_context, true, needs_depth_stencil, needs_depth_stencil, 1);
 
     // create common RenderPasses
     createCommonRenderPasses(*gpu_data);
@@ -422,29 +425,49 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
 
 void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
   auto& rsrc_mgr = gpu_data.getDeviceContext().getResourceManager();
-  auto const& framebuffer_layout = gpu_data.ms_framebuffer_->getFramebufferLayout();
-  gpu_data.common_render_passes_[static_cast<int>(
-      CommonRenderPassType::kAllAttachmentsClear)] =
-      rsrc_mgr.createRenderPass("Common all attachments (cleared)",
-                                framebuffer_layout,
-                                gfx::RenderPass::ClearBits::kAll,
-                                gfx::ImageLayout::kUndefined);
-  gpu_data
-      .common_render_passes_[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
-      rsrc_mgr.createRenderPass("Common all attachments", framebuffer_layout);
-  {
+  auto const& ms_layout = gpu_data.ms_framebuffer_->getFramebufferLayout();
+  auto const& ss_layout = gpu_data.aa_framebuffer_->getFramebufferLayout();
+
+  static constexpr int kAllAttachmentsClear =
+      static_cast<int>(CommonRenderPassType::kAllAttachmentsClear);
+  static constexpr int kAllAttachments =
+      static_cast<int>(CommonRenderPassType::kAllAttachments);
+  static constexpr int kDepthStencilThenAll =
+      static_cast<int>(CommonRenderPassType::kDepthStencilThenAll);
+  static constexpr int kCount = static_cast<int>(CommonRenderPassType::kCount);
+
+  // Build common renderpasses
+  // the triples are identical apart from AllAttachmentsClear where we set
+  // the final layout for the SS variant to be ShaderReadOnly
+  auto create_common_render_passes = [&](const gfx::Framebuffer::Layout& layout,
+                                         const gfx::ImageLayout all_clear_final_layout,
+                                         const std::string& suffix,
+                                         int offset) {
+    gpu_data.common_render_passes_[kAllAttachmentsClear + offset] =
+        rsrc_mgr.createRenderPass("Common all attachments (cleared) " + suffix,
+                                  layout,
+                                  gfx::RenderPass::ClearBits::kAll,
+                                  gfx::ImageLayout::kUndefined,
+                                  all_clear_final_layout);
+
+    gpu_data.common_render_passes_[kAllAttachments + offset] =
+        rsrc_mgr.createRenderPass("Common all attachments " + suffix, layout);
+
     std::vector<gfx::SubpassDescriptor> subpasses(2);
     subpasses[0] = {{gfx::Framebuffer::Attachment::kDepthStencil}, {}};
-    subpasses[1] = {{framebuffer_layout.getAttachmentBindingSet()}, {}};
-    gpu_data.common_render_passes_[static_cast<int>(
-        CommonRenderPassType::kDepthStencilThenAll)] =
-        rsrc_mgr.createRenderPass("Common depthstencil then all",
-                                  framebuffer_layout,
+    subpasses[1] = {{ms_layout.getAttachmentBindingSet()}, {}};
+    gpu_data.common_render_passes_[kDepthStencilThenAll + offset] =
+        rsrc_mgr.createRenderPass("Common depthstencil then all " + suffix,
+                                  layout,
                                   gfx::RenderPass::ClearBits::kNone,
                                   gfx::ImageLayout::kAttachment,
                                   gfx::ImageLayout::kAttachment,
                                   subpasses);
-  }
+  };
+
+  create_common_render_passes(ms_layout, gfx::ImageLayout::kAttachment, "(MS)", 0);
+  create_common_render_passes(
+      ss_layout, gfx::ImageLayout::kShaderReadOnly, "(SS)", kCount);
 
   // Build accum renderpasses
   {
@@ -453,14 +476,14 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
           auto suffix = std::to_string(i);
           gpu_data.accum_render_passes_[i] =
               rsrc_mgr.createRenderPass("Accum clear " + suffix,
-                                        framebuffer_layout,
+                                        ms_layout,
                                         gfx::RenderPass::ClearBits::kColor,
                                         gfx::ImageLayout::kAttachment,
                                         gfx::ImageLayout::kAttachment,
                                         subpasses);
           gpu_data.accum_render_passes_[i + kAccumMaxSubpassCount] =
               rsrc_mgr.createRenderPass("Accum " + suffix,
-                                        framebuffer_layout,
+                                        ms_layout,
                                         gfx::RenderPass::ClearBits::kNone,
                                         gfx::ImageLayout::kAttachment,
                                         gfx::ImageLayout::kAttachment,
@@ -468,14 +491,24 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
         };
 
     // There are 3 accumulation RenderPasses (by index):
-    // 0 = color+id only, no extents
-    // 1 = extents, color+id
-    // 2 = extents, stddev, color+id
-    // Build RenderPasses starting with color+id only, then insert extents followed by
+    // 0 = "2ndPass" only, no extents
+    // 1 = extents, "2ndPass"
+    // 2 = extents, stddev, "2ndPass"
+    // Build RenderPasses starting with "2ndPass" only, then insert extents followed by
     // stddev passes at the front. Extents and stddev are dependency only subpasses. They
     // do not reference any attachments, only interacting with storage images
+    // Attachment-wise, for "2ndPass"
+    //   in GL, we just enable the Color0 attachment as the shader only generates that
+    //   in Vulkan, we enable all four attachments as 2ndPass needs to copy IDs
     std::vector<gfx::SubpassDescriptor> subpasses(1);
-    subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
+    if (gpu_data.getDeviceContext().getDriverType() == gfx::DriverType::kVulkan) {
+      subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0,
+                                  gfx::Framebuffer::Attachment::kColor1,
+                                  gfx::Framebuffer::Attachment::kColor2,
+                                  gfx::Framebuffer::Attachment::kColor3};
+    } else {
+      subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
+    }
     subpasses[0].dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead;
     create_accum_renderpass(0, subpasses);
     gfx::SubpassDescriptor deps_only_subpass;
@@ -598,6 +631,10 @@ Data_Namespace::DataMgr* GlobalRenderContext::getDataMgr() {
 
 const CudaMgr_Namespace::CudaMgr* GlobalRenderContext::getCudaMgr() const {
   return cuda_mgr_;
+}
+
+gfx::DriverType GlobalRenderContext::getDriverType() const {
+  return gfx_context_.getPrimaryDriver().getType();
 }
 
 }  // namespace QueryRenderer

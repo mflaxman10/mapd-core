@@ -172,10 +172,16 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,
                                       subresource_range);
 
   // Transition destination image to "transfer-destination"
+  // additional logic is to handle SMAA resolve where the images is in ShaderReadOnly
+  // @TODO(se/scb) infer first (and possibly second) mask
+  auto const dst_current_layout = image_layout_mgr.getCurrentLayout(dst_image);
+  VkPipelineStageFlags dst_stage_mask = dst_current_layout == ImageLayout::kShaderReadOnly
+                                            ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT
+                                            : VK_PIPELINE_STAGE_TRANSFER_BIT;
   image_layout_mgr.transitionToLayout(dst_image,
                                       ImageLayout::kTransferDst,
                                       *cmd_buffer,
-                                      VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                      dst_stage_mask,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
                                       subresource_range);
 

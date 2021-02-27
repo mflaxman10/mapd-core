@@ -748,7 +748,7 @@ void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {
       per_gpu_data.fill_materials[0].get(),
       per_gpu_data.fill_primitive_assemblies[0].get()));
   per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-      CommonRenderPassType::kAllAttachments));
+      CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
 void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
@@ -860,7 +860,8 @@ void SymbolMark_Proc::updateRenderPropertyGpuResources(
 
 bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
                            const PerGpuData& mark_gpu_data,
-                           gfx::Framebuffer& framebuffer) {
+                           gfx::Framebuffer& framebuffer,
+                           const int accumulator_index) {
   RENDER_LOG_SCOPE_P(device_ctx.getGpuId());
   // NOTE: shader should have been updated before calling this
 
@@ -868,10 +869,10 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
   auto& primitive_assembly = mark_gpu_data.fill_primitive_assemblies[0];
   mark_gpu_data.fill_materials[0]->updateDescriptorSets();
 
+  auto& render_pass = selectDrawRenderPass(root_gpu_data, accumulator_index);
+
   root_gpu_data.getCommandList()
-      .beginRenderPass(
-          root_gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments),
-          framebuffer)
+      .beginRenderPass(render_pass, framebuffer)
       .drawVertices(*mark_gpu_data.pipelines[0],
                     *primitive_assembly->getVertexBuffer(),
                     primitive_assembly->numVertices(),

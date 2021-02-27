@@ -77,7 +77,8 @@ class BaseMark {
 
   virtual bool draw(const gfx::DeviceContext& device_ctx,
                     const PerGpuData& mark_gpu_data,
-                    gfx::Framebuffer& framebuffer) = 0;
+                    gfx::Framebuffer& framebuffer,
+                    const int accumulator_index) = 0;
 
   void setInvalidKey(const int64_t invalid_key) { invalid_key_ = invalid_key; }
 
@@ -247,6 +248,15 @@ class BaseMark {
 
   bool needsMultisampleEnabled() const;
   void updateVisibility(const bool is_visible);
+
+  // centralize these for now
+  // @TODO(se/scb) improve this
+  gfx::RenderPass& selectDrawRenderPass(
+      const QueryRenderer::RootPerGpuData& root_gpu_data,
+      const int accumulator_index) const;
+  void doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,
+                     const int accumulator_index,
+                     gfx::Framebuffer& framebuffer) const;
 
  private:
   void updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& data,

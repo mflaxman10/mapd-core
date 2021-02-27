@@ -725,9 +725,7 @@ void processVertex() {
     gStrokeWidth = finalStrokeWidth;
     gStrokeOpacity = float(getstrokeOpacity(strokeOpacity));
     gLineJoin = lineJoin;
-    if (gLineJoin == 2) {
-      gMiterLimit = float(getmiterLimit(miterLimit));
-    }
+    gMiterLimit = float(getmiterLimit(miterLimit));
     // end stroke output data
 #endif  // isFillPass
   }

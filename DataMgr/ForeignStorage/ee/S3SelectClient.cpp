@@ -40,8 +40,8 @@ S3SelectClient::S3SelectClient(
 }
 
 Aws::S3::Model::SelectObjectContentRequest S3SelectClient::createRequest(
-    std::string sql,
-    S3ScanRange range) const {
+    const std::string sql,
+    const S3ScanRange range) const {
   // Create s3 select request
   Aws::S3::Model::SelectObjectContentRequest select_object_request;
   select_object_request.SetBucket(bucket_name_);
@@ -84,10 +84,12 @@ std::string S3SelectClient::getSelectResult(
     Aws::S3::Model::SelectObjectContentRequest& request) const {
   Aws::S3::Model::SelectObjectContentHandler handler;
   std::string result;
+  std::mutex callback_mutex;
   // Callback to save records into string
   handler.SetRecordsEventCallback([&](const Aws::S3::Model::RecordsEvent& records_event) {
+    std::lock_guard<std::mutex> callback_lock(callback_mutex);
     auto records_vector = records_event.GetPayload();
-    result = std::string(records_vector.begin(), records_vector.end());
+    result += std::string(records_vector.begin(), records_vector.end());
   });
   request.SetEventStreamHandler(handler);
 
@@ -104,22 +106,27 @@ std::string S3SelectClient::getSelectResult(
 
 std::vector<std::string> S3SelectClient::getSelectResults(
     std::vector<Aws::S3::Model::SelectObjectContentRequest>& requests) const {
-  std::vector<std::string> results;
+  std::vector<std::string> results(requests.size());
   std::vector<std::future<Aws::S3::Model::SelectObjectContentOutcome>> outcomes;
+  outcomes.reserve(requests.size());
+  std::mutex results_mutex;
 
+  int index = 0;
   for (auto& request : requests) {
     // Callback to save records into string
-    int index = results.size();
-    results.push_back(std::string());
     Aws::S3::Model::SelectObjectContentHandler handler;
     handler.SetRecordsEventCallback(
         [&, index](const Aws::S3::Model::RecordsEvent& recordsEvent) {
+          std::lock_guard<std::mutex> results_lock(results_mutex);
           auto recordsVector = recordsEvent.GetPayload();
-          results[index] = std::string(recordsVector.begin(), recordsVector.end());
+          results[index] += std::string(recordsVector.begin(), recordsVector.end());
         });
+    index++;
     request.SetEventStreamHandler(handler);
-    outcomes.push_back(s3_client_->SelectObjectContentCallable(request));
+    outcomes.emplace_back(std::async(
+        std::launch::async, [&] { return s3_client_->SelectObjectContent(request); }));
   }
+
   for (auto& outcome_callable : outcomes) {
     auto outcome = outcome_callable.get();
     if (!outcome.IsSuccess()) {
@@ -130,11 +137,10 @@ std::vector<std::string> S3SelectClient::getSelectResults(
                                    outcome.GetError().GetMessage())};
     }
   }
-
   return results;
 }
 
-std::vector<int> S3SelectClient::getNumRows(std::vector<S3ScanRange> ranges) const {
+std::vector<int> S3SelectClient::getNumRows(const std::vector<S3ScanRange> ranges) const {
   std::vector<Aws::S3::Model::SelectObjectContentRequest> requests;
   for (const auto& range : ranges) {
     requests.push_back(createRequest("select COUNT(*) from S3Object s", range));
@@ -148,8 +154,8 @@ std::vector<int> S3SelectClient::getNumRows(std::vector<S3ScanRange> ranges) con
 }
 
 // Get columns as comma seperated text
-std::string S3SelectClient::getColumns(const std::vector<int>& column_ids,
-                                       S3ScanRange range) const {
+std::string S3SelectClient::getColumnsAsCsv(const std::vector<int>& column_ids,
+                                            const S3ScanRange range) const {
   std::string query = "SELECT ";
   // Address columns by index
   for (auto iter = column_ids.begin(); iter != column_ids.end(); ++iter) {
@@ -164,9 +170,9 @@ std::string S3SelectClient::getColumns(const std::vector<int>& column_ids,
 }
 
 // Get columns stats as comma seperated text
-std::string S3SelectClient::getStats(
+std::vector<std::string> S3SelectClient::getStatsAsCsv(
     const std::vector<std::pair<int, std::string>>& column_id_types,
-    S3ScanRange range) const {
+    const std::vector<S3ScanRange> ranges) const {
   std::string query = "SELECT ";
   for (auto iter = column_id_types.begin(); iter != column_id_types.end(); ++iter) {
     if (iter != column_id_types.begin()) {
@@ -186,8 +192,11 @@ std::string S3SelectClient::getStats(
     query += "MAX(case " + column + " when '' then 1 else 0 end)";
   }
   query += " from S3Object s";
-  auto request = createRequest(query, range);
-  return getSelectResult(request);
+  std::vector<Aws::S3::Model::SelectObjectContentRequest> requests;
+  for (const auto& range : ranges) {
+    requests.push_back(createRequest(query, range));
+  };
+  return getSelectResults(requests);
 }
 
 size_t S3SelectClient::getSize() const {

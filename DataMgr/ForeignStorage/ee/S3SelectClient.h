@@ -32,23 +32,24 @@ class S3SelectClient {
                  bool has_header = true);
 
   // Get num rows in scan range
-  std::vector<int> getNumRows(std::vector<S3ScanRange> ranges) const;
+  std::vector<int> getNumRows(const std::vector<S3ScanRange> ranges) const;
 
   // Get columns as comma seperated text
-  std::string getColumns(const std::vector<int>& column_ids,
-                         S3ScanRange range = std::nullopt) const;
+  std::string getColumnsAsCsv(const std::vector<int>& column_ids,
+                              S3ScanRange range = std::nullopt) const;
 
   // Get columns stats as comma seperated text
-  std::string getStats(const std::vector<std::pair<int, std::string>>& column_id_types,
-                       S3ScanRange range = std::nullopt) const;
+  std::vector<std::string> getStatsAsCsv(
+      const std::vector<std::pair<int, std::string>>& column_id_types,
+      const std::vector<S3ScanRange> ranges) const;
 
   // Get total size of file
   size_t getSize() const;
 
  private:
   Aws::S3::Model::SelectObjectContentRequest createRequest(
-      std::string sql,
-      S3ScanRange range = std::nullopt) const;
+      const std::string sql,
+      const S3ScanRange range = std::nullopt) const;
 
   std::string getSelectResult(Aws::S3::Model::SelectObjectContentRequest& request) const;
   std::vector<std::string> getSelectResults(

@@ -25,6 +25,7 @@
 #include "Tests/TestHelpers.h"
 
 #include "Archive/S3Archive.h"
+#include "AwsHelpers.h"
 #include "Catalog/ForeignServer.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
@@ -68,16 +69,14 @@ std::string get_columns(foreign_storage::S3SelectClient& test_client,
                         int num_partitions) {
   std::string result;
   for (const auto& range : get_partition_ranges(test_client.getSize(), num_partitions)) {
-    result += test_client.getColumns(columns_to_fetch, range);
+    result += test_client.getColumnsAsCsv(columns_to_fetch, range);
   }
   return result;
 }
 
 std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials() {
-  auto access_key = std::getenv("AWS_ACCESS_KEY_ID");
-  auto secret_key = std::getenv("AWS_SECRET_ACCESS_KEY");
-  return std::make_shared<Aws::Auth::SimpleAWSCredentialsProvider>(access_key,
-                                                                   secret_key);
+  auto key = get_aws_keys_from_env();
+  return std::make_shared<Aws::Auth::SimpleAWSCredentialsProvider>(key.first, key.second);
 }
 
 std::string get_reference_result(const std::vector<int>& columns_to_fetch) {
@@ -226,8 +225,10 @@ TEST_F(S3SelectTest, GetStats) {
       "scalar_types_w_nulls.csv", &server, get_credentials());
 
   const auto column_id_types = get_stat_column_id_types();
+
   for (const auto& type : column_id_types) {
-    ASSERT_EQ(test_client.getStats({type}), get_column_stats({type.first}));
+    ASSERT_EQ(test_client.getStatsAsCsv({type}, {std::nullopt})[0],
+              get_column_stats({type.first}));
   }
 }
 
@@ -236,7 +237,7 @@ TEST_F(S3SelectTest, GetStatsMulti) {
   auto test_client = foreign_storage::S3SelectClient(
       "scalar_types_w_nulls.csv", &server, get_credentials());
 
-  ASSERT_EQ(test_client.getStats(get_stat_column_id_types()),
+  ASSERT_EQ(test_client.getStatsAsCsv(get_stat_column_id_types(), {std::nullopt})[0],
             get_column_stats({1, 2, 3, 4, 5, 6}));
 }
 

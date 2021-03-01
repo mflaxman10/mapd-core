@@ -30,6 +30,7 @@
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "DataMgr/OmniSciAwsSdk.h"
 #include "Shared/ee/Encryption.h"
+#include "ee/AwsHelpers.h"
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Geospatial/Types.h"
 #include "TestHelpers.h"
@@ -571,10 +572,11 @@ class S3QueryTest : public RecoverCacheQueryTest,
 
   void createForeignTable(const std::string& server_name,
                           const std::string& file_name,
-                          const std::map<std::string, std::string> options = {}) {
-    std::string query =
-        "CREATE FOREIGN TABLE test_foreign_table (t TEXT, i INTEGER, f DOUBLE) "s +
-        "SERVER " + server_name + " WITH (file_path = 'FsiDataFiles/" + file_name + "'";
+                          const std::map<std::string, std::string> options = {},
+                          const std::string& schema = "t TEXT, i INTEGER, f DOUBLE") {
+    std::string query = "CREATE FOREIGN TABLE test_foreign_table (" + schema + ") "s +
+                        "SERVER " + server_name + " WITH (file_path = 'FsiDataFiles/" +
+                        file_name + "'";
     if (GetParam() == "csv_s3_select") {
       query += ", S3_ACCESS_TYPE = 'S3_SELECT'";
     }
@@ -585,20 +587,25 @@ class S3QueryTest : public RecoverCacheQueryTest,
     query += ");";
 
     sql(query);
+
+    // csv_s3_select needs a user mapping, even for public servers
+    if (GetParam() == "csv_s3_select" && server_name != "s3_private_server") {
+      createUserMappingFromEnv(server_name);
+    }
   }
 
-  void createUserMapping(const std::string& access_key, const std::string& secret_key) {
-    sql("CREATE USER MAPPING FOR PUBLIC SERVER s3_private_server WITH (s3_access_key = "
+  void createUserMapping(const std::string& access_key,
+                         const std::string& secret_key,
+                         const std::string& server = "s3_private_server") {
+    sql("CREATE USER MAPPING FOR PUBLIC SERVER " + server +
+        " WITH (s3_access_key = "
         "'" +
         access_key + "', s3_secret_key = '" + secret_key + "');");
   }
 
-  void createUserMappingFromEnv() {
-    auto access_key = std::getenv("AWS_ACCESS_KEY_ID");
-    ASSERT_NE(access_key, nullptr);
-    auto secret_key = std::getenv("AWS_SECRET_ACCESS_KEY");
-    ASSERT_NE(secret_key, nullptr);
-    createUserMapping(access_key, secret_key);
+  void createUserMappingFromEnv(const std::string& server = "s3_private_server") {
+    auto key = get_aws_keys_from_env();
+    createUserMapping(key.first, key.second, server);
   }
   std::string getFileType() {
     std::string data_wrapper_type = GetParam();
@@ -625,6 +632,12 @@ class S3QueryTest : public RecoverCacheQueryTest,
                          result);
   }
 
+  void queryAndAssertExample2SingleColumn() {
+    TQueryResult result;
+    sql(result, "SELECT i FROM test_foreign_table;");
+    assertResultSetEqual({{i(1)}, {i(1)}, {i(2)}, {i(1)}, {i(2)}, {i(3)}}, result);
+  }
+
   void queryAndAssertFileAccessException(const std::string& file_path) {
     try {
       sql("SELECT * FROM test_foreign_table;");
@@ -635,27 +648,30 @@ class S3QueryTest : public RecoverCacheQueryTest,
       ASSERT_EQ(expected_prefix, error_message.substr(0, expected_prefix.length()));
     }
   }
+  // Have necessary credentials to access private buckets
+  bool insufficient_private_credentials() {
+    return !is_valid_aws_key(get_aws_keys_from_env());
+  }
+  // Have necessary credentials to access public buckets
+  bool insufficient_public_credentials() {
+    return (GetParam() == "csv_s3_select") && !is_valid_aws_key(get_aws_keys_from_env());
+  }
 };
 
 TEST_P(S3QueryTest, SingleFile) {
-  // TODO: Undo parquet skipping when Arrow alloc/dealloc issue is resolved
-  std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "parquet") {
-    GTEST_SKIP();
-  }
   createForeignTable("s3_public_server", getExample2FileName());
-  if (data_wrapper_type == "csv_s3_select") {
-    queryAndAssertException("SELECT * FROM test_foreign_table;",
-                            "Exception: S3_SELECT access requires a valid User Mapping.");
-    return;
-  }
   queryAndAssertExample2Result();
 }
 
+TEST_P(S3QueryTest, SingleFile_1col) {
+  createForeignTable("s3_public_server", getExample2FileName());
+  queryAndAssertExample2SingleColumn();
+}
+
 TEST_P(S3QueryTest, Directory) {
-  // TODO: Undo parquet skipping when Arrow alloc/dealloc issue is resolved
+  // No directory support for S3 select yet
   std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "parquet" || data_wrapper_type == "csv_s3_select") {
+  if (data_wrapper_type == "csv_s3_select") {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", getExample2DirectoryName());
@@ -665,9 +681,9 @@ TEST_P(S3QueryTest, Directory) {
 // TODO(Misiu): Enable this test (possibly with alterations) once we establish if
 // file_path is a mandatory field for S3 tables.
 TEST_P(S3QueryTest, DISABLED_DirectoryNoFilePath) {
-  // TODO: Undo parquet skipping when Arrow alloc/dealloc issue is resolved
+  // No directory support for S3 select yet
   std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "parquet" || data_wrapper_type == "csv_s3_select") {
+  if (data_wrapper_type == "csv_s3_select") {
     GTEST_SKIP();
   }
   sql("DROP SERVER IF EXISTS s3_public_server;");
@@ -679,9 +695,9 @@ TEST_P(S3QueryTest, DISABLED_DirectoryNoFilePath) {
 }
 
 TEST_P(S3QueryTest, DirectoryAppendNothing) {
-  // TODO: Undo parquet skipping when Arrow alloc/dealloc issue is resolved
+  // No directory support for S3 select yet
   std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "parquet" || data_wrapper_type == "csv_s3_select") {
+  if (data_wrapper_type == "csv_s3_select") {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server",
@@ -693,25 +709,28 @@ TEST_P(S3QueryTest, DirectoryAppendNothing) {
 }
 
 TEST_P(S3QueryTest, FileMissing) {
-  std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select") {
+  if (insufficient_public_credentials()) {
     GTEST_SKIP();
   }
+  std::string data_wrapper_type = GetParam();
   createForeignTable("s3_public_server", "missing_file");
   queryAndAssertFileAccessException("omnisci-fsi-test-public/FsiDataFiles/missing_file");
 }
 
 TEST_P(S3QueryTest, InvalidBucket) {
-  std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select") {
+  if (insufficient_public_credentials()) {
     GTEST_SKIP();
   }
+  std::string data_wrapper_type = GetParam();
   createForeignTable("s3_invalid_server", getExample2FileName());
   queryAndAssertFileAccessException("invalid-bucket/FsiDataFiles/" +
                                     getExample2FileName());
 }
 
 TEST_P(S3QueryTest, PrivateBucketWithoutUserMapping) {
+  if (insufficient_private_credentials()) {
+    GTEST_SKIP();
+  }
   std::string data_wrapper_type = GetParam();
   createForeignTable("s3_private_server", getExample2FileName());
   if (data_wrapper_type == "csv_s3_select") {
@@ -733,23 +752,23 @@ TEST_P(S3QueryTest, PrivateBucketWithUnauthorizedPublicUserMapping) {
 // TODO: Setup expected environment variables on test machines. For now, tests
 // can be enabled and run locally with the access key and secret key environment
 // variables set.
-TEST_P(S3QueryTest, DISABLED_PrivateBucketWithAuthorizedPublicUserMapping_SingleFile) {
+TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_SingleFile) {
+  if (insufficient_private_credentials()) {
+    GTEST_SKIP();
+  }
   createUserMappingFromEnv();
   createForeignTable("s3_private_server", getExample2FileName());
   std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select") {
-    queryAndAssertException(
-        "SELECT * from test_foreign_table;",
-        "Exception: Accessing data using S3_SELECT not yet supported");
-    return;
-  }
   queryAndAssertExample2Result();
 }
 
 // TODO: Setup expected environment variables on test machines. For now, tests
 // can be enabled and run locally with the access key and secret key environment
 // variables set.
-TEST_P(S3QueryTest, DISABLED_PrivateBucketWithAuthorizedPublicUserMapping_Directory) {
+TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_Directory) {
+  if (insufficient_private_credentials()) {
+    GTEST_SKIP();
+  }
   std::string data_wrapper_type = GetParam();
   if (data_wrapper_type == "csv_s3_select") {
     GTEST_SKIP();
@@ -761,9 +780,9 @@ TEST_P(S3QueryTest, DISABLED_PrivateBucketWithAuthorizedPublicUserMapping_Direct
 
 // Check that csv datawrapper metadata is generated and restored correctly for S3 bucket
 TEST_P(S3QueryTest, WrapperOnDisk) {
-  // TODO: Undo parquet skipping when Arrow alloc/dealloc issue is resolved
+  // No directory support for S3 select yet
   std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "parquet" || data_wrapper_type == "csv_s3_select") {
+  if (data_wrapper_type == "csv_s3_select") {
     GTEST_SKIP();
   }
 
@@ -789,11 +808,6 @@ TEST_P(S3QueryTest, WrapperOnDisk) {
 }
 
 TEST_P(S3QueryTest, FsiS3Disabled) {
-  // TODO: Undo parquet skipping when Arrow alloc/dealloc issue is resolved
-  std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "parquet") {
-    GTEST_SKIP();
-  }
   createForeignTable("s3_public_server", getExample2FileName());
 
   g_enable_s3_fsi = false;
@@ -803,9 +817,12 @@ TEST_P(S3QueryTest, FsiS3Disabled) {
 }
 
 // Test record counting for S3 select wrapper, requires user mapping
-TEST_P(S3QueryTest, DISABLED_SelectCount) {
+TEST_P(S3QueryTest, SelectCount) {
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
   createUserMappingFromEnv();
-  createForeignTable("s3_private_server", getExample2FileName());
+  createForeignTable("s3_public_server", getExample2FileName());
   TQueryResult result;
   sql(result, "SELECT COUNT(*) from test_foreign_table;");
   assertResultSetEqual({{
@@ -816,16 +833,55 @@ TEST_P(S3QueryTest, DISABLED_SelectCount) {
 
 // Force multiple iterations of the row counting in S3 Select wrapper, requires user
 // mapping
-TEST_P(S3QueryTest, DISABLED_SelectCount_Split) {
+TEST_P(S3QueryTest, SelectCount_Split) {
+  std::string data_wrapper_type = GetParam();
+  if (data_wrapper_type == "parquet" || insufficient_public_credentials()) {
+    // Fragment size is too small for row group size
+    GTEST_SKIP();
+  }
   createUserMappingFromEnv();
-  createForeignTable(
-      "s3_private_server", getExample2FileName(), {{"FRAGMENT_SIZE", "2"}});
+  createForeignTable("s3_public_server", getExample2FileName(), {{"FRAGMENT_SIZE", "2"}});
   TQueryResult result;
   sql(result, "SELECT COUNT(*) from test_foreign_table;");
   assertResultSetEqual({{
                            i(6),
                        }},
                        result);
+}
+
+TEST_P(S3QueryTest, ColumnsMismatch) {
+  std::string data_wrapper_type = GetParam();
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server", "0." + getFileType());
+  if (data_wrapper_type == "csv_s3_select") {
+    // S3 select will return empty columns instead of erroring out
+    // TODO - Add initial non-select based verification of first row?
+    TQueryResult result;
+    sql(result, "SELECT * FROM test_foreign_table");
+    assertResultSetEqual({{"0", i(NULL_INT), NULL_DOUBLE}}, result);
+  } else {
+    queryAndAssertException(
+        "SELECT * FROM test_foreign_table;",
+        "Exception: Mismatched number of logical columns: (expected 3 columns, has 1): "
+        "in file 'omnisci-fsi-test-public/FsiDataFiles/0." +
+            getFileType() + "'");
+  }
+}
+
+TEST_P(S3QueryTest, ParseError) {
+  std::string data_wrapper_type = GetParam();
+  // Only valid for CSV
+  if (data_wrapper_type == "parquet" || insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
+  // Force fragment to be parsed in multiple requests
+  createForeignTable("s3_public_server", "1badint.csv", {{"buffer_size", "8"}}, "i INT");
+  queryAndAssertException(
+      "SELECT * FROM test_foreign_table;",
+      "Exception: Parsing failure \"Invalid conversion from string to INTEGER\" in row "
+      "\"-a\" in file \"omnisci-fsi-test-public/FsiDataFiles/1badint.csv\"");
 }
 
 INSTANTIATE_TEST_SUITE_P(S3QueryTest,
@@ -1382,6 +1438,16 @@ TEST_F(SelectQueryTest, SchemaMismatch_CSV_Multithreaded) {
                           "Exception: Mismatched number of logical columns: (expected 5 "
                           "columns, has 4): in file '" +
                               getDataFilesPath() + "0_255.csv'");
+}
+TEST_F(SelectQueryTest, ParseError) {
+  const auto& query = getCreateForeignTableQuery(
+      "(i INTEGER)", {{"buffer_size", "25"}}, "1badint", "csv");
+  sql(query);
+  queryAndAssertException(
+      "SELECT * FROM test_foreign_table;",
+      "Exception: Parsing failure \"Invalid conversion from string to INTEGER\" in row "
+      "\"-a\" in file \"" +
+          getDataFilesPath() + "1badint.csv\"");
 }
 
 TEST_F(SelectQueryTest, ExistingTableWithFsiDisabled) {

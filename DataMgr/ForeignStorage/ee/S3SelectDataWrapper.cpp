@@ -20,12 +20,15 @@
 
 #include <boost/filesystem.hpp>
 
+#include "DataMgr/ForeignStorage/CsvFileBufferParser.h"
 #include "DataMgr/ForeignStorage/CsvShared.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/ForeignTableSchema.h"
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
 #include "ImportExport/CopyParams.h"
+
+extern size_t g_max_import_threads;
 
 namespace foreign_storage {
 S3SelectDataWrapper::S3SelectDataWrapper() : db_id_(-1), foreign_table_(nullptr) {}
@@ -38,6 +41,35 @@ void S3SelectDataWrapper::validateTableOptions(const ForeignTable* foreign_table
   AbstractFileStorageDataWrapper::validateTableOptions(foreign_table);
   foreign_storage::Csv::validate_options(foreign_table);
 }
+namespace {
+// Fetch requested columns using S3 select and convert to import buffers
+foreign_storage::csv_file_buffer_parser::ParseBufferResult fetch_and_import(
+    const std::unique_ptr<foreign_storage::S3SelectClient>& s3_client,
+    const ForeignTable* foreign_table,
+    const foreign_storage::FileRegion& region,
+    csv_file_buffer_parser::ParseBufferRequest& request,
+    const std::set<int>& columns_to_parse) {
+  auto range = S3ScanRange(
+      {region.first_row_file_offset, region.first_row_file_offset + region.region_size});
+
+  // TODO - get mapping of columns for geos if they are supported
+  std::vector<int> column_ids;
+  for (int column_id : columns_to_parse) {
+    column_ids.push_back(column_id - 1);
+  }
+  auto columns = s3_client->getColumnsAsCsv(column_ids, range);
+
+  request.buffer_size = columns.size();
+  request.buffer = std::make_unique<char[]>(columns.size() + 1);
+  strncpy(request.buffer.get(), columns.c_str(), columns.size() + 1);
+  request.begin_pos = 0;
+  request.end_pos = region.region_size;
+  request.first_row_index = region.first_row_index;
+  request.file_offset = region.first_row_file_offset;
+  request.process_row_count = region.row_count;
+  return csv_file_buffer_parser::parse_buffer(request, true, true);
+}
+}  // namespace
 
 const std::set<std::string_view>& S3SelectDataWrapper::getSupportedTableOptions() const {
   return CsvDataWrapper{}.getSupportedTableOptions();
@@ -46,7 +78,115 @@ const std::set<std::string_view>& S3SelectDataWrapper::getSupportedTableOptions(
 void S3SelectDataWrapper::populateChunkBuffers(
     std::map<ChunkKey, AbstractBuffer*>& required_buffers,
     std::map<ChunkKey, AbstractBuffer*>& optional_buffers) {
-  throw ForeignStorageException{"Accessing data using S3_SELECT not yet supported"};
+  auto fragment_id = required_buffers.begin()->first[CHUNK_KEY_FRAGMENT_IDX];
+  std::map<ChunkKey, Chunk_NS::Chunk> chunks;
+  std::set<int> columns_to_parse;
+  for (auto& buffers : {required_buffers, optional_buffers}) {
+    for (const auto& [chunk_key, buffer] : buffers) {
+      CHECK(fragment_id == chunk_key[CHUNK_KEY_FRAGMENT_IDX]);
+      if (!is_varlen_index_key(chunk_key)) {
+        ChunkKey base_key =
+            ChunkKey(chunk_key.begin(), chunk_key.begin() + CHUNK_KEY_FRAGMENT_IDX + 1);
+        chunks[chunk_key] =
+            Csv::make_chunk_for_column(base_key, chunk_metadata_map_, buffers);
+        columns_to_parse.emplace(chunk_key[CHUNK_KEY_COLUMN_IDX]);
+      }
+    }
+  }
+
+  // Requests need to exist until data_blocks are added to chunks
+  std::vector<csv_file_buffer_parser::ParseBufferRequest> requests;
+  std::vector<std::future<csv_file_buffer_parser::ParseBufferResult>> futures{};
+  auto num_regions = fragment_id_to_file_regions_map_[fragment_id].size();
+  requests.reserve(num_regions);
+  futures.reserve(num_regions);
+
+  // Default cap, will be tuned with performance testing
+  size_t max_threads = g_max_import_threads;
+  std::set<int> outstanding_threads;
+  size_t next_import_region = 0;
+  auto end = fragment_id_to_file_regions_map_[fragment_id].end();
+  const auto copy_params = Csv::validate_and_get_copy_params(foreign_table_);
+  for (auto iter = fragment_id_to_file_regions_map_[fragment_id].begin(); iter != end;
+       iter++) {
+    outstanding_threads.insert(requests.size());
+    requests.emplace_back(0,  // Buffer size is currently unknown
+                          copy_params,
+                          required_buffers.begin()->first[CHUNK_KEY_DB_IDX],
+                          foreign_table_,
+                          columns_to_parse,
+                          getFullFilePath(foreign_table_));
+    // Launch async to fetch data and convert to import buffers
+    futures.emplace_back(std::async(std::launch::async,
+                                    fetch_and_import,
+                                    std::ref(select_client_),
+                                    foreign_table_,
+                                    std::ref(*iter),
+                                    std::ref(requests.back()),
+                                    std::ref(columns_to_parse)));
+
+    // Cap max outstanding threads
+    // Finish all outstanding threads
+    if (iter + 1 == end) {
+      max_threads = 0;
+    }
+    std::chrono::milliseconds span(0);
+    while (outstanding_threads.size() > max_threads) {
+      auto iter = outstanding_threads.begin();
+      // Iterate through threads until we find one that is finished
+      while (iter != outstanding_threads.end() &&
+             outstanding_threads.size() > max_threads) {
+        if (!futures[*iter].valid() ||
+            futures[*iter].wait_for(span) == std::future_status::ready) {
+          iter = outstanding_threads.erase(iter);
+        } else {
+          iter++;
+        }
+      }
+    }
+
+    // Append import buffers from all completed threads in order
+    while ((next_import_region < futures.size()) &&
+           futures[next_import_region].wait_for(span) == std::future_status::ready) {
+      auto result = futures[next_import_region++].get();
+      if (result.row_count > 0) {
+        for (auto& buffers : {required_buffers, optional_buffers}) {
+          for (const auto& [chunk_key, buffer] : buffers) {
+            if (!is_varlen_index_key(chunk_key)) {
+              CHECK(chunks.find(chunk_key) != chunks.end());
+              chunks[chunk_key].appendData(
+                  result.column_id_to_data_blocks_map[chunk_key[CHUNK_KEY_COLUMN_IDX]],
+                  result.row_count,
+                  0);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Update metadata in catalog
+  // TODO - update in cache?
+  auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
+  CHECK(catalog);
+  for (auto& buffers : {required_buffers, optional_buffers}) {
+    for (const auto& [chunk_key, buffer] : buffers) {
+      if (!is_varlen_index_key(chunk_key)) {
+        const auto& column = catalog->getMetadataForColumnUnlocked(
+            foreign_table_->tableId, chunk_key[CHUNK_KEY_COLUMN_IDX]);
+        CHECK(foreign_table_->fragmenter);
+        CHECK(chunks.find(chunk_key) != chunks.end());
+        auto& chunk = chunks[chunk_key];
+        auto metadata = chunk.getBuffer()->getEncoder()->getMetadata(column->columnType);
+        auto& cached_metadata = chunk_metadata_map_[chunk_key];
+        cached_metadata->chunkStats.max = metadata->chunkStats.max;
+        cached_metadata->chunkStats.min = metadata->chunkStats.min;
+        cached_metadata->numBytes = chunk.getBuffer()->size();
+        foreign_table_->fragmenter->updateColumnChunkMetadata(
+            column, fragment_id, cached_metadata);
+      }
+    }
+  }
 }
 
 namespace {
@@ -74,6 +214,9 @@ void add_placeholder_metadata(
     auto chunk_metadata = empty_buffer.getEncoder()->getMetadata(column->columnType);
     chunk_metadata->numElements = num_elements;
     chunk_key[CHUNK_KEY_FRAGMENT_IDX] = fragment_id;
+    if (!column->columnType.is_varlen_indeed()) {
+      chunk_metadata->numBytes = column->columnType.get_size() * num_elements;
+    }
     chunk_metadata_map[chunk_key] = chunk_metadata;
   }
 }
@@ -161,7 +304,7 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
   // Some ranges may need so be split, so multiple passes may be needed
   while (ranges.size()) {
     auto row_counts = select_client_->getNumRows(ranges);
-
+    CHECK(row_counts.size() == ranges.size());
     // Keep track of regions too big to fit in a fragment
     std::vector<S3ScanRange> split_ranges;
     // Iterate over row counts adding them to split_ranges if too big
@@ -218,11 +361,36 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
 }
 
 void S3SelectDataWrapper::serializeDataWrapperInternals(
-    const std::string& file_path) const {}
+    const std::string& file_path) const {
+  rapidjson::Document d;
+  d.SetObject();
+
+  // Save fragment map
+  json_utils::add_value_to_object(d,
+                                  fragment_id_to_file_regions_map_,
+                                  "fragment_id_to_file_regions_map",
+                                  d.GetAllocator());
+
+  json_utils::add_value_to_object(d, num_rows_, "num_rows", d.GetAllocator());
+}
 
 void S3SelectDataWrapper::restoreDataWrapperInternals(
     const std::string& file_path,
     const ChunkMetadataVector& chunk_metadata) {
+  auto d = json_utils::read_from_file(file_path);
+  CHECK(d.IsObject());
+
+  // Restore fragment map
+  json_utils::get_value_from_object(
+      d, fragment_id_to_file_regions_map_, "fragment_id_to_file_regions_map");
+
+  json_utils::get_value_from_object(d, num_rows_, "num_rows");
+
+  // Now restore the internal metadata maps
+  CHECK(chunk_metadata_map_.empty());
+  for (auto& [key, metadata] : chunk_metadata) {
+    chunk_metadata_map_[key] = metadata;
+  }
   is_restored_ = true;
 }
 

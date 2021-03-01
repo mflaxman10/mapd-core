@@ -52,8 +52,14 @@ endif()
 if(ENABLE_FSI_ODBC)
   message(STATUS "Enabled FSI ODBC")
   include_directories(${CMAKE_SOURCE_DIR}/DataMgr/ForeignStorage)
+  include_directories(${CMAKE_SOURCE_DIR}/DataMgr/ForeignStorage/ee)
+  find_package(iODBC REQUIRED)
+  include_directories(${iODBC_INCLUDE_DIR})
   list(APPEND datamgr_source_files 
-    ForeignStorage/ODBC/OdbcDataWrapper.cpp)
+    ForeignStorage/ee/ODBC/OdbcDataWrapper.cpp
+    ForeignStorage/ee/ODBC/OdbcDataWrapper.h
+    ForeignStorage/ee/ODBC/odbc_utils.cpp
+    ForeignStorage/ee/ODBC/odbc_utils.h)
 endif()
 
 # On Linux, Arrow internally links symbols for its dependency libraries (such as the C++ AWS SDK)
@@ -77,8 +83,7 @@ endif()
 
 add_library(DataMgr ${datamgr_source_files})
 
-
-target_link_libraries(DataMgr CudaMgr Shared ${Boost_THREAD_LIBRARY} ${TBB_LIBS})
+target_link_libraries(DataMgr CudaMgr Shared ${Boost_THREAD_LIBRARY} ${TBB_LIBS} $<$<BOOL:${ENABLE_FSI_ODBC}>:${iODBC_LIBRARIES}>)
 
 option(ENABLE_CRASH_CORRUPTION_TEST "Enable crash using SIGUSR2 during page deletion to faster and affirmative test/repro db corruption" OFF)
 if(ENABLE_CRASH_CORRUPTION_TEST)

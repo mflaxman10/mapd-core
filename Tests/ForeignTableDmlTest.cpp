@@ -424,6 +424,7 @@ class RecoverCacheQueryTest : public ForeignTableTest {
   static void SetUpTestSuite() {}
   static void TearDownTestSuite() {}
 };
+//#define EE_FSI_ODBC
 #ifdef EE_FSI_ODBC
 class FDbTest : public ForeignTableTest,
                 public ::testing::WithParamInterface<
@@ -437,8 +438,16 @@ class FDbTest : public ForeignTableTest,
 
   void TearDown() override {
     sql("DROP FOREIGN TABLE IF EXISTS test_db_foreign_table;");
-    auto [server_name, data_wrapper_name, fdb_connection_str] = GetParam();
+    auto [server_name, dummy1, dummy2] = GetParam();
     dropServer(server_name);
+  }
+
+  void createValidTable(const std::string& table_name, const std::string& sql_command) {
+    auto [server_name, data_wrapper_name, dummy1] = GetParam();
+    std::string query = "CREATE FOREIGN TABLE " + table_name + "(i INTEGER, f DOUBLE) " +
+                        "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
+                        "', fragment_size = 2);";
+    sql(query);
   }
 
  private:
@@ -454,23 +463,61 @@ class FDbTest : public ForeignTableTest,
 };
 
 TEST_P(FDbTest, CreateDropTable) {
-  std::string server_name, data_wrapper_name, fdb_connection_str;
-  std::tie(server_name, data_wrapper_name, fdb_connection_str) = GetParam();
-  auto sql_command = "select * from pg_tble"s;
-
+  // auto [server_name, data_wrapper_name, fdb_connection_str] = GetParam();
+  auto sql_command = "select * from foreign_table"s;
   auto table_name = "test_db_foreign_table"s;
-  std::string query = "CREATE FOREIGN TABLE " + table_name +
-                      "(t TEXT, i INTEGER, f DOUBLE) " + "SERVER " + server_name +
-                      " WITH (sql_select = '" + sql_command + "');";
-  sql(query);
-  query = "DROP FOREIGN TABLE " + table_name + ";";
+
+  createValidTable(table_name, sql_command);
+  std::string query = "DROP FOREIGN TABLE " + table_name + ";";
   sql(query);
 }
 
+TEST_P(FDbTest, Select) {
+  auto sql_command = "select * from foreign_table"s;
+  auto table_name = "test_db_foreign_table"s;
+  createValidTable(table_name, sql_command);
+
+  TQueryResult result;
+
+  sql(result, "SELECT * FROM test_db_foreign_table;");
+}
+
+TEST_P(FDbTest, SelectCount) {
+  auto sql_command = "select * from foreign_table"s;
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query = "CREATE FOREIGN TABLE " + table_name + "(i INTEGER, f DOUBLE) " +
+                      "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
+                      "');";
+
+  sql(query);
+  TQueryResult result;
+  sql(result, "SELECT count(*) FROM test_db_foreign_table;");
+  assertResultSetEqual({{i(3)}}, result);
+}
+
+TEST_P(FDbTest, SelectInvalidForeignTable) {
+  auto sql_command = "select * from foreign_table"s;
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query = "CREATE FOREIGN TABLE " + table_name + "(i TEXT, f DOUBLE) " +
+                      "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
+                      "');";
+  sql(query);
+
+  try {
+    sql("SELECT * FROM test_db_foreign_table;");
+  } catch (const TOmniSciException& e) {
+    std::string msg{e.what()};
+    ASSERT_TRUE(
+        msg.find("For column i catalog type and foreign db type don't match. Remote Db "
+                 "[4] Catalog type [13]"));
+  }
+}
 INSTANTIATE_TEST_SUITE_P(
     FDbSelectQueryList,
     FDbTest,
-    ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "xxx")));
+    ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "sqlite")));
 #endif
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 class S3QueryTest : public RecoverCacheQueryTest,
@@ -911,6 +958,7 @@ TEST_P(CacheControllingSelectQueryTest, DefaultLocalParquetServer) {
   sql(query);
   TQueryResult result;
   sql(result, "SELECT * FROM test_foreign_table;");
+
   assertResultSetEqual({{"a", i(1), 1.1},
                         {"aa", i(1), 1.1},
                         {"aa", i(2), 2.2},

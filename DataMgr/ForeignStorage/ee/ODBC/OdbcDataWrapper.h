@@ -54,7 +54,6 @@ class OdbcDataWrapper : public ForeignDataWrapper {
 
   const std::set<std::string_view>& getSupportedUserMappingOptions() const override;
 
-  inline static const std::string ODBC_STORAGE_TYPE = "ODBC";
   inline static const std::string ODBC_DSN_KEY = "ODBC_DSN";
   inline static const std::string ODBC_SELECT_KEY = "SQL_SELECT";
 
@@ -63,7 +62,14 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   static const std::set<std::string_view> supported_server_options_;
   static const std::set<std::string_view> supported_user_mapping_options_;
 
+  void reserve_index_buffer(const ChunkKey& chunk_key,
+                            const ColumnDescriptor* columnm,
+                            int fragment_id,
+                            const std::map<ChunkKey, AbstractBuffer*>& buffers,
+                            std::shared_ptr<ChunkMetadata> md);
+
   const int db_id_;
   const ForeignTable* foreign_table_;
+  std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
 };
 }  // namespace foreign_storage

@@ -80,8 +80,6 @@ struct AccumExtentsPipelines {
 enum class CommonRenderPassType {
   kAllAttachmentsClear,
   kAllAttachments,
-  kColorOnlyClear,
-  kColorOnly,
   kDepthStencilThenAll,
   kCount
 };
@@ -89,9 +87,7 @@ enum class CommonRenderPassType {
 enum class CommonRenderPassTypeBits : uint32_t {
   kAllAttachmentsClear = 1 << 0,
   kAllAttachments = 1 << 1,
-  kColorOnlyClear = 1 << 2,
-  kColorOnly = 1 << 3,
-  kDepthStencilThenAll = 1 << 4
+  kDepthStencilThenAll = 1 << 2
 };
 
 static constexpr uint32_t kAccumMaxSubpassCount = 3;

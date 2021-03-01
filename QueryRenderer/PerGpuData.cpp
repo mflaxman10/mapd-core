@@ -119,10 +119,6 @@ gfx::Framebuffer& RootPerGpuData::getFramebufferForCommonRenderPass(
 
 void RootPerGpuData::prepareCommonFramebuffers(CommonRenderPassTypeBits type_bits) {
   // Ensure common framebuffers are created for non-compatible render passes
-  if (any_bits_set(type_bits & CommonRenderPassTypeBits::kColorOnly)) {
-    ms_framebuffer_->getOrCreateFramebufferForRenderPass(
-        getCommonRenderPass(CommonRenderPassType::kColorOnly));
-  }
   if (any_bits_set(type_bits & CommonRenderPassTypeBits::kDepthStencilThenAll)) {
     ms_framebuffer_->getOrCreateFramebufferForRenderPass(
         getCommonRenderPass(CommonRenderPassType::kDepthStencilThenAll));

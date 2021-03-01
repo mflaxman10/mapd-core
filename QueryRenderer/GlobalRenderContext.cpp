@@ -432,21 +432,6 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
   gpu_data
       .common_render_passes_[static_cast<int>(CommonRenderPassType::kAllAttachments)] =
       rsrc_mgr.createRenderPass("Common all attachments", framebuffer_layout);
-  gpu_data
-      .common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnlyClear)] =
-      rsrc_mgr.createRenderPass("Common color only (cleared)",
-                                framebuffer_layout,
-                                gfx::RenderPass::ClearBits::kColor,
-                                gfx::ImageLayout::kAttachment,
-                                gfx::ImageLayout::kAttachment,
-                                {{{gfx::Framebuffer::Attachment::kColor0}}});
-  gpu_data.common_render_passes_[static_cast<int>(CommonRenderPassType::kColorOnly)] =
-      rsrc_mgr.createRenderPass("Common color only",
-                                framebuffer_layout,
-                                gfx::RenderPass::ClearBits::kNone,
-                                gfx::ImageLayout::kAttachment,
-                                gfx::ImageLayout::kAttachment,
-                                {{{gfx::Framebuffer::Attachment::kColor0}}});
   {
     std::vector<gfx::SubpassDescriptor> subpasses(2);
     subpasses[0] = {{gfx::Framebuffer::Attachment::kDepthStencil}, {}};

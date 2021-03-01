@@ -880,7 +880,8 @@ TEST_P(S3QueryTest, ParseError) {
   createForeignTable("s3_public_server", "1badint.csv", {{"buffer_size", "8"}}, "i INT");
   queryAndAssertException(
       "SELECT * FROM test_foreign_table;",
-      "Exception: Parsing failure \"Invalid conversion from string to INTEGER\" in row "
+      "Exception: Parsing failure \"Unexpected character \"-\" encountered in INTEGER "
+      "value -a\" in row "
       "\"-a\" in file \"omnisci-fsi-test-public/FsiDataFiles/1badint.csv\"");
 }
 
@@ -1443,11 +1444,11 @@ TEST_F(SelectQueryTest, ParseError) {
   const auto& query = getCreateForeignTableQuery(
       "(i INTEGER)", {{"buffer_size", "25"}}, "1badint", "csv");
   sql(query);
-  queryAndAssertException(
-      "SELECT * FROM test_foreign_table;",
-      "Exception: Parsing failure \"Invalid conversion from string to INTEGER\" in row "
-      "\"-a\" in file \"" +
-          getDataFilesPath() + "1badint.csv\"");
+  queryAndAssertException("SELECT * FROM test_foreign_table;",
+                          "Exception: Parsing failure \"Unexpected character \"-\" "
+                          "encountered in INTEGER value -a\" in row "
+                          "\"-a\" in file \"" +
+                              getDataFilesPath() + "1badint.csv\"");
 }
 
 TEST_F(SelectQueryTest, ExistingTableWithFsiDisabled) {

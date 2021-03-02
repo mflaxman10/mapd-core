@@ -693,7 +693,8 @@ void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialize
       case TCountDistinctImplType::Bitmap: {
         CHECK(!count_distinct_set.storage.bitmap.empty());
         const auto bitmap_byte_sz = count_distinct_set.storage.bitmap.size();
-        auto count_distinct_buffer = row_set_mem_owner_->allocate(bitmap_byte_sz);
+        auto count_distinct_buffer =
+            row_set_mem_owner_->allocate(bitmap_byte_sz, /*thread_idx=*/0);
         memcpy(
             count_distinct_buffer, &count_distinct_set.storage.bitmap[0], bitmap_byte_sz);
         row_set_mem_owner_->addCountDistinctBuffer(

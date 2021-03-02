@@ -8,11 +8,12 @@ namespace QueryRenderer {
 
 std::unique_ptr<TextureTransferContext> TextureTransferContext::create(
     const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-    const gfx::DeviceContext& device_ctx) {
+    const gfx::DeviceContext& device_ctx,
+    std::string_view name) {
 #ifdef HAVE_CUDA
   switch (device_ctx.getDriverType()) {
     case gfx::DriverType::kOpenGL:
-      return std::make_unique<GLTextureTransferContext>(cuda_mgr, device_ctx);
+      return std::make_unique<GLTextureTransferContext>(cuda_mgr, device_ctx, name);
     case gfx::DriverType::kVulkan:
       LOG(FATAL) << "Vulkan not supported by TextureTransferContext";
   }

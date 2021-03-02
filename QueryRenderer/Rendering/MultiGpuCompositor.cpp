@@ -18,6 +18,12 @@
 #include "QueryRenderer/Scales/ScaleAccumState.h"
 #include "Shared/scope.h"
 
+#define PROFILE_GPU_CALLBACK 0
+#if PROFILE_GPU_CALLBACK
+#include <iostream>
+#include "Shared/measure.h"
+#endif
+
 // TODO(scb) Use a header with defines for selection and make it sharable with the shader
 // and standard compositor which uses the same selection method
 constexpr int COMP_FUNC_COLOR_SELECTOR = 0;
@@ -119,6 +125,9 @@ void MultiGpuCompositor::initRenderPasses() {
                                                      attachment_mgr.getLayout(),
                                                      gfx::RenderPass::ClearBits::kAll,
                                                      gfx::ImageLayout::kUndefined);
+
+  compositor_pipeline_->create(*render_pass_);
+  accumulator_pipeline_->create(*render_pass_);
 }
 
 void MultiGpuCompositor::destroyRenderPasses() {
@@ -232,7 +241,8 @@ void MultiGpuCompositor::initTransferContexts(
 
   // Set destination texture arrays
   if (init_rgba_context) {
-    rgba_transfer_ctx_ = TextureTransferContext::create(cuda_mgr_, comp_device_ctx_);
+    rgba_transfer_ctx_ =
+        TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "RGBA");
     std::vector<gfx::Texture2dArray*> dest_texture_arrays(num_samples_);
     for (size_t i = 0; i < dest_texture_arrays.size(); ++i) {
       dest_texture_arrays[i] = rgba_texture_arrays_[i].get();
@@ -241,13 +251,15 @@ void MultiGpuCompositor::initTransferContexts(
   }
 
   if (init_id_context) {
-    id_transfer_ctx_ = TextureTransferContext::create(cuda_mgr_, comp_device_ctx_);
+    id_transfer_ctx_ =
+        TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "ID  ");
     id_transfer_ctx_->setDestinationTextureArrays(
         {id1A_texture_array_.get(), id1B_texture_array_.get(), id2_texture_array_.get()});
   }
 
   if (init_accum_context) {
-    accum_transfer_ctx_ = TextureTransferContext::create(cuda_mgr_, comp_device_ctx_);
+    accum_transfer_ctx_ =
+        TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "ACC ");
     accum_transfer_ctx_->setDestinationTextureArrays(
         {accumulation_copy_texture_array_.get()});
   }
@@ -374,7 +386,8 @@ void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
         num_accum_textures,
         PixelFormat::kR32UI,
         1,
-        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferDestBit,
+        ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit |
+            ImageUsageBits::kExternalApi,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
   }
 }
@@ -437,6 +450,9 @@ void MultiGpuCompositor::initMaterialResourceBindingCaches() {
     accumulator_material_->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                       *accumulation_texture_array_);
   }
+
+  compositor_material_->updateDescriptorSets();
+  accumulator_material_->updateDescriptorSets();
 }
 
 void MultiGpuCompositor::initPipelines() {
@@ -452,7 +468,10 @@ void MultiGpuCompositor::initPipelines() {
     CHECK(accumulator_pipeline_descriptor_);
   }
 
-  compositor_pipeline_descriptor_->setEnableMultisample(true);
+  compositor_pipeline_descriptor_->setEnableMultisample(num_samples_ > 1);
+
+  // TODO(scb): dedicated render pass
+  accumulator_pipeline_descriptor_->setEnableMultisample(num_samples_ > 1);
 
   // accumulator PD default
 
@@ -484,6 +503,11 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
                                           const int gpu_index,
                                           ScaleAccumRenderState* scale_accum_render_state,
                                           const int accumulator_index) {
+#if PROFILE_GPU_CALLBACK
+  comp_device_ctx_.getCommandExecutor().waitForCompletion(true);
+  auto clock_begin = timer_start();
+#endif
+
   auto src_gpu_id = src_device_ctx.getGpuId();
   RENDER_LOG_SCOPE_P(src_gpu_id);
 
@@ -553,6 +577,14 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
 
     id_transfer_ctx_->copyTexturesFromDevice(src_gpu_id);
   }
+
+#if PROFILE_GPU_CALLBACK
+  comp_device_ctx_.getCommandExecutor().waitForCompletion(true);
+  auto const wall_time =
+      timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
+          clock_begin);
+  std::cout << "GPU[" << src_gpu_id << "] callback time: " << wall_time << std::endl;
+#endif
 }
 
 void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,

@@ -30,9 +30,13 @@ class TextureTransferContext {
   // Returns proper implementation based on DriverType
   static std::unique_ptr<TextureTransferContext> create(
       const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-      const gfx::DeviceContext& device_ctx);
+      const gfx::DeviceContext& device_ctx,
+      std::string_view name);
 
+  explicit TextureTransferContext(const std::string_view name) : name_{name} {}
   virtual ~TextureTransferContext() = default;
+
+  const std::string& getName() const;
 
   virtual void setDestinationTextureArrays(
       std::vector<gfx::Texture2dArray*>&& texture_arrays) = 0;
@@ -57,6 +61,9 @@ class TextureTransferContext {
   virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
                                           const gfx::Texture2dArray* source_texture_array,
                                           uint32_t num_layers_to_copy) = 0;
+
+ protected:
+  std::string name_;
 };
 
 }  // namespace QueryRenderer

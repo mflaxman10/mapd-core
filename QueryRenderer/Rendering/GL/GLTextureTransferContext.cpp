@@ -14,8 +14,10 @@ namespace QueryRenderer {
 
 GLTextureTransferContext::GLTextureTransferContext(
     const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-    const gfx::DeviceContext& device_ctx)
-    : cuda_mgr_{cuda_mgr}
+    const gfx::DeviceContext& device_ctx,
+    std::string_view name)
+    : TextureTransferContext(name)
+    , cuda_mgr_{cuda_mgr}
     , start_gpu_id_{static_cast<GpuId>(cuda_mgr->getStartGpu())}
     , dest_device_ctx_{device_ctx}
     , dest_gpu_id_{device_ctx.getGpuId()}

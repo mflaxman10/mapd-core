@@ -22,7 +22,8 @@ namespace QueryRenderer {
 class GLTextureTransferContext : public TextureTransferContext {
  public:
   explicit GLTextureTransferContext(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
-                                    const gfx::DeviceContext& device_ctx);
+                                    const gfx::DeviceContext& device_ctx,
+                                    std::string_view name);
   GLTextureTransferContext() = delete;
 
   ~GLTextureTransferContext();

@@ -278,19 +278,25 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 #endif
 
   auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
-  auto query_submitted_time = std::chrono::system_clock::now();
   std::string query_session = session_ptr->get_session_id();
+  auto query_start_time_str = query_state_proxy.getQueryState().getQuerySubmittedTime();
   bool allow_runtime_query_interrupt =
       g_enable_runtime_query_interrupt && !query_session.empty();
   bool acquire_spin_lock = false;
   auto execute_calcite_permissable_query =
-      [this, &query_state_proxy, &system_parameters, &allow_runtime_query_interrupt](
+      [this,
+       &query_state_proxy,
+       &system_parameters,
+       &allow_runtime_query_interrupt,
+       &query_session](
           TQueryResult& _return,
           std::shared_ptr<Catalog_Namespace::SessionInfo const> const& session_ptr,
           const std::string& query_str,
+          const std::string& query_start_time_str,
           const bool acquire_locks,
           const ParserWrapper& pw,
-          std::vector<std::vector<size_t>> outer_fragment_indices) {
+          std::vector<std::vector<size_t>> outer_fragment_indices,
+          bool allow_interrupt = false) {
         auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
 
         mapd_shared_lock<mapd_shared_mutex> execute_read_lock;
@@ -318,12 +324,36 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                false,
                                mapd_handler_->system_parameters_.gpu_input_mem_limit,
                                allow_runtime_query_interrupt,
+                               g_running_query_interrupt_freq,
                                g_pending_query_interrupt_freq};
         const auto clock_begin = timer_start();
         auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
+
+        if (allow_runtime_query_interrupt) {
+          // In the clean-up phase of the query execution for collecting aggregated result
+          // of SELECT query, we remove its query session info, so we need to enroll the
+          // session info again
+          executor->enrollQuerySession(query_session,
+                                       query_str,
+                                       query_start_time_str,
+                                       Executor::UNITARY_EXECUTOR_ID,
+                                       QuerySessionStatus::QueryStatus::RUNNING);
+        }
+
+        ScopeGuard clearRuntimeInterruptStatus = [executor,
+                                                  &allow_runtime_query_interrupt,
+                                                  &query_session,
+                                                  &query_start_time_str] {
+          if (allow_runtime_query_interrupt) {
+            executor->clearQuerySessionStatus(query_session, query_start_time_str, false);
+          }
+        };
+
         const auto result = leaf_aggregator.execute(executor.get(),
                                                     *session_ptr,
                                                     query_ra,
+                                                    query_str,
+                                                    query_start_time_str,
                                                     eo,
                                                     pw.isUpdateDelete(),
                                                     nullptr,
@@ -393,12 +423,12 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
     ScopeGuard clearRuntimeInterruptStatus = [&executor,
                                               &query_session,
-                                              &query_submitted_time,
+                                              &query_start_time_str,
                                               &acquire_spin_lock,
                                               &allow_runtime_query_interrupt] {
       if (allow_runtime_query_interrupt) {
         // reset the runtime query interrupt status
-        executor->clearQuerySessionStatus(query_session, query_submitted_time, false);
+        executor->clearQuerySessionStatus(query_session, query_start_time_str, false);
         // in agg node, we explicitly control spinlock since we use UNITARY_EXECUTOR
         // to manage query session and locking the executor with internal spinlock
         // may incur UB, so we use 'execute_spin_lock_' instead
@@ -421,7 +451,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         // the currently running query, so we set the session status as "PENDING_EXECUTOR"
         executor->enrollQuerySession(query_session,
                                      query_str,
-                                     query_submitted_time,
+                                     query_start_time_str,
                                      Executor::UNITARY_EXECUTOR_ID,
                                      QuerySessionStatus::QueryStatus::PENDING_EXECUTOR);
         // After the registration, the session needs to acquire a spinlock
@@ -463,7 +493,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         }
         // if we reach here, we now ready to run the query, so update the session status
         executor->updateQuerySessionStatus(query_session,
-                                           query_submitted_time,
+                                           query_start_time_str,
                                            QuerySessionStatus::QueryStatus::RUNNING);
         // in distributed execution mode, the query is actually executed in leaves
         // so the agg node does not need to attach a query session to
@@ -473,7 +503,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       }
 
       result = std::make_unique<AggregatedResult>(execute_calcite_permissable_query(
-          _return, session_ptr, query_str, true, pw, {}));
+          _return, session_ptr, query_str, query_start_time_str, true, pw, {}));
     }
     CHECK(result);
     mapd_handler_->convert_rows(_return,
@@ -565,10 +595,10 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         return {0, count};
       }
 
-      std::vector<AggregatedResult> query(
-          QueryStateProxy query_state_proxy,
-          std::string& sql_query_string,
-          std::vector<size_t> outer_frag_indices) override {
+      std::vector<AggregatedResult> query(QueryStateProxy query_state_proxy,
+                                          std::string& sql_query_string,
+                                          std::vector<size_t> outer_frag_indices,
+                                          bool allow_interrupt) override {
         CHECK(sql_query_string == current_query_);
         auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
         TQueryResult result;
@@ -588,12 +618,15 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           }
         }
 
-        return {execute_calcite_permissable_query_(result,
-                                                   session_ptr,
-                                                   sql_query_string,
-                                                   false,
-                                                   pw,
-                                                   leaf_outer_fragment_indices)};
+        return {execute_calcite_permissable_query_(
+            result,
+            session_ptr,
+            sql_query_string,
+            query_state_proxy.getQueryState().getQuerySubmittedTime(),
+            false,
+            pw,
+            leaf_outer_fragment_indices,
+            allow_interrupt)};
       }
       size_t leafCount() override { return mapd_handler_->leaf_aggregator_.leafCount(); }
       void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
@@ -716,12 +749,15 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(stmt);
       CHECK(itas);
 
-      mapd_unique_lock<mapd_shared_mutex> leaf_flow_lock(leafFlowMutex_);
-
       try {
+        // Previously we lock the leaf_flow at the outside of this try-catch clause
+        // but we need to grab the lock in here to avoid deadlock when
+        // the exception is thrown during ITAS/CTAS, i.e., interruption
+        mapd_unique_lock<mapd_shared_mutex> leaf_flow_lock(leafFlowMutex_);
         // using thrift distributed leafs connector
         ThriftDistributedItasLeafConnector connector(mapd_handler_,
                                                      execute_calcite_permissable_query);
+        itas->set_leaf_aggregator(&leaf_aggregator);
         itas->leafs_connector_ = &connector;
         const auto clock_begin = timer_start();
         itas->execute(*session_ptr);
@@ -731,6 +767,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         try {
           // drop the created table in case of an error...
           if (pw.is_ctas) {
+            VLOG(1) << "CTAS Failed, drop the table (" << itas->get_table() << ")";
             std::string drop_stmt = "DROP TABLE " + itas->get_table() + ";";
             TQueryResult drop_result;
             cluster_execute(drop_result,
@@ -787,8 +824,19 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
                            true,
                            ExecutorOptLevel::LoopStrengthReduction,
                            false};
-  ExecutionOptions eo = {
-      false, true, false, true, false, false, false, false, 10000, false, false, 0.9};
+  ExecutionOptions eo = {false,
+                         true,
+                         false,
+                         true,
+                         false,
+                         false,
+                         false,
+                         false,
+                         10000,
+                         false,
+                         false,
+                         0.9,
+                         false};
   auto frag_count = ra_executor.getOuterFragmentCount(co, eo);
 
   return static_cast<int64_t>(frag_count);
@@ -833,6 +881,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                   const TSessionId& leaf_session,
                                   const TSessionId& parent_session,
                                   const std::string& query_ra,
+                                  const std::string& start_time_str,
                                   const bool just_explain,
                                   const std::vector<int64_t>& outer_fragment_indices) {
 #ifdef MAPD_EDITION_EE
@@ -854,6 +903,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   if (query_hints.cpu_mode || mapd_handler_->cpu_mode_only_) {
     co.device_type = ExecutorDeviceType::CPU;
   }
+
   co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
   ExecutionOptions eo = {false,
                          mapd_handler_->allow_multifrag_,
@@ -868,6 +918,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                          false,
                          mapd_handler_->system_parameters_.gpu_input_mem_limit,
                          g_enable_runtime_query_interrupt,
+                         g_running_query_interrupt_freq,
                          g_pending_query_interrupt_freq,
                          ExecutorType::Native,
                          outer_frags};
@@ -899,12 +950,34 @@ TableGenerations table_generations_from_thrift(
 
 void MapDLeafHandler::execute_query_step(TStepResult& _return,
                                          const TPendingQuery& pending_query,
-                                         const TSubqueryId subquery_id) {
+                                         const TSubqueryId subquery_id,
+                                         const std::string& start_time_str) {
 #ifdef MAPD_EDITION_EE
+  auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
+  if (g_enable_runtime_query_interrupt) {
+    auto query_str = "STEP-" + std::to_string(pending_query.id);
+    executor->enrollQuerySession(pending_query.parent_session_id,
+                                 query_str,
+                                 start_time_str,
+                                 Executor::UNITARY_EXECUTOR_ID,
+                                 QuerySessionStatus::QueryStatus::RUNNING);
+  }
+
+  ScopeGuard clearRuntimeInterruptStatus = [&] {
+    // reset the runtime query interrupt status
+    if (g_enable_runtime_query_interrupt) {
+      // in dist mode, agg node controls queued query request so each leaf does not need
+      // to consider spin_lock (in other words, the agg node manages the spin lock)
+      executor->clearQuerySessionStatus(
+          pending_query.parent_session_id, start_time_str, false);
+      // reset the interrupt status here since only agg_node uses spin_lock so each leaf
+      // node has no chance to reset the interrupt status
+      executor->resetInterrupt();
+    }
+  };
   const auto first_step_result = PendingExecutionClosure::executeQueryStep(
       pending_query.id,
       subquery_id,
-      pending_query.parent_session_id,
       ThriftSerializers::column_ranges_from_thrift(pending_query.column_ranges),
       ThriftSerializers::string_dictionary_generations_from_thrift(
           pending_query.dictionary_generations),

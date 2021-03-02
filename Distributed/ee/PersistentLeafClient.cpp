@@ -83,6 +83,7 @@ void PersistentLeafClient::start_query(TPendingQuery& _return,
                                        const TSessionId leaf_session,
                                        const TSessionId parent_session,
                                        const std::string& query_ra,
+                                       const std::string& start_time_str,
                                        const bool just_explain,
                                        std::vector<size_t> outer_fragment_indices) {
   auto client = getClient();
@@ -91,15 +92,21 @@ void PersistentLeafClient::start_query(TPendingQuery& _return,
     outer_frags.push_back(static_cast<int64_t>(idx));
   }
 
-  client->start_query(
-      _return, leaf_session, parent_session, query_ra, just_explain, outer_frags);
+  client->start_query(_return,
+                      leaf_session,
+                      parent_session,
+                      query_ra,
+                      start_time_str,
+                      just_explain,
+                      outer_frags);
 }
 
 void PersistentLeafClient::execute_query_step(TStepResult& _return,
                                               const TPendingQuery& pending_query,
-                                              const TSubqueryId subquery_id) {
+                                              const TSubqueryId subquery_id,
+                                              const std::string& start_time_str) {
   auto client = getClient();
-  client->execute_query_step(_return, pending_query, subquery_id);
+  client->execute_query_step(_return, pending_query, subquery_id, start_time_str);
 }
 
 void PersistentLeafClient::broadcast_serialized_rows(
@@ -305,6 +312,22 @@ void PersistentLeafClient::clear_cpu_memory(const TSessionId session) {
 void PersistentLeafClient::clear_gpu_memory(const TSessionId session) {
   auto client = getClient();
   client->clear_gpu_memory(session);
+}
+
+void PersistentLeafClient::set_cur_session(const TSessionId parent_session,
+                                           const TSessionId leaf_session,
+                                           const std::string& start_time_str,
+                                           const std::string& label) {
+  auto client = getClient();
+  client->set_cur_session(parent_session, leaf_session, start_time_str, label);
+}
+
+void PersistentLeafClient::invalidate_cur_session(const TSessionId parent_session,
+                                                  const TSessionId leaf_session,
+                                                  const std::string& start_time_str,
+                                                  const std::string& label) {
+  auto client = getClient();
+  client->invalidate_cur_session(parent_session, leaf_session, start_time_str, label);
 }
 
 TLicenseInfo PersistentLeafClient::set_license_key(const std::string& key,

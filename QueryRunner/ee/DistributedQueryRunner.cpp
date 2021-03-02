@@ -103,6 +103,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
   boost::algorithm::trim_left(query_str);
 
   auto query_state = create_query_state(session_info_, query_str);
+  auto query_start_time_str = query_state->getQuerySubmittedTime();
   auto stdlog = STDLOG(query_state);
 
   try {
@@ -138,8 +139,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                false,
                                false,
                                g_gpu_mem_limit_percent,
-                               false,
-                               1000};
+                               false};
 
         const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
                                                    pg_shim(query_str),
@@ -152,6 +152,8 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
         const auto result = leaf_aggregator_->execute(executor.get(),
                                                       *session_info_,
                                                       query_ra.plan_result,
+                                                      query_str,
+                                                      query_start_time_str,
                                                       eo,
                                                       pw.isUpdateDelete());
         return result.rs;

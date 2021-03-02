@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include "ErrorHandling.h"
 #include "Execute.h"
 #include "GroupByAndAggregate.h"
 #include "ResultSet.h"
@@ -74,6 +75,15 @@ void unpackage_buffers(int8_t* storage_buff, const TSerializedRows& serialized_r
     offset += uncompressed_result.size();
     current++;
   }
+}
+
+bool checkInterrupt(Executor* executor) {
+  mapd_shared_lock<mapd_shared_mutex> session_read_lock(executor->getSessionLock());
+  const auto query_session = executor->getCurrentQuerySession(session_read_lock);
+  const auto isInterrupted =
+      executor->checkIsQuerySessionInterrupted(query_session, session_read_lock);
+  session_read_lock.unlock();
+  return isInterrupted;
 }
 
 }  // namespace
@@ -358,10 +368,12 @@ void ResultSet::serializeProjection(TSerializedRows& serialized_rows) const {
   auto row_ptr = serialized_storage.get();
   size_t row_count{0};
   std::vector<std::string> varlen_buffer;
-  while (true) {
+  bool done = false;
+  auto do_work = [this, &row_ptr, &varlen_buffer, &one_row_size, &row_count, &done]() {
     const auto crt_row = getNextRow(false, false);
     if (crt_row.empty()) {
-      break;
+      done = true;
+      return;
     }
     CHECK_EQ(colCount(), crt_row.size());
     *reinterpret_cast<int64_t*>(row_ptr) = row_count;
@@ -373,6 +385,19 @@ void ResultSet::serializeProjection(TSerializedRows& serialized_rows) const {
     }
     ++row_count;
     row_ptr += one_row_size;
+  };
+  if (g_enable_non_kernel_time_query_interrupt) {
+    auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
+    while (!done) {
+      if (UNLIKELY((row_count & 0xFFFF) == 0 && checkInterrupt(executor))) {
+        throw QueryExecutionError(Executor::ERR_INTERRUPTED);
+      }
+      do_work();
+    }
+  } else {
+    while (!done) {
+      do_work();
+    }
   }
   proj_query_mem_desc.setEntryCount(row_count);
   std::string temp_buffer = std::string(

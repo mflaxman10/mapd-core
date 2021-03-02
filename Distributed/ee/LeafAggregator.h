@@ -46,6 +46,8 @@ class LeafAggregator {
   AggregatedResult execute(Executor* executor,
                            const Catalog_Namespace::SessionInfo& parent_session_info,
                            const std::string& query_ra,
+                           const std::string& query_str,
+                           const std::string& query_start_time_str,
                            const ExecutionOptions& eo,
                            const bool is_update_delete,
                            RenderInfo* render_info = nullptr,
@@ -155,6 +157,14 @@ class LeafAggregator {
 
   void clear_leaf_gpu_memory(const TSessionId session);
 
+  void set_cur_session(const TSessionId parent_session,
+                       const std::string& start_time_str,
+                       const std::string& label);
+
+  void invalidate_cur_session(const TSessionId parent_session,
+                              const std::string& start_time_str,
+                              const std::string& label);
+
   std::vector<size_t> query_get_outer_fragment_counts(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       std::string& sql_query);
@@ -166,6 +176,8 @@ class LeafAggregator {
   std::vector<TPendingQuery> startQueryOnLeaves(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       const std::string& query_ra,
+      const std::string& query_str,
+      const std::string& query_start_time_str,
       const bool just_explain,
       std::vector<std::vector<size_t>> outer_fragment_indices = {});
 

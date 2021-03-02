@@ -444,6 +444,7 @@ struct QueryStepExecutor {
       RelAlgExecutor& ra_executor,
       std::vector<TPendingQuery>& pending_queries,
       const int64_t subquery_id,
+      const std::string& start_time_str,
       const bool replicated,
       const bool just_explain) {
     QueryStepMeta ret;
@@ -459,6 +460,7 @@ struct QueryStepExecutor {
            &ret,
            &pending_queries,
            &ra_executor,
+           &start_time_str,
            &target_infos,
            &subquery_id,
            leaf_idx] {
@@ -466,7 +468,7 @@ struct QueryStepExecutor {
             const auto& leaf = leaves[leaf_idx];
             const auto time_to_execute = measure<>::execution([&]() {
               leaf->execute_query_step(
-                  step_result, pending_queries[leaf_idx], subquery_id);
+                  step_result, pending_queries[leaf_idx], subquery_id, start_time_str);
             });
             std::unique_ptr<ResultSet> unserialized_result_set;
             const auto time_to_unserialize = measure<>::execution([&]() {
@@ -493,6 +495,7 @@ struct QueryStepExecutor {
     for (auto& leaf_future : leaf_futures) {
       leaf_future.wait();
     }
+
     for (size_t leaf_idx = 0; leaf_idx < leaf_futures.size(); ++leaf_idx) {
       auto& leaf_future = leaf_futures[leaf_idx];
       auto result_set = leaf_future.get();
@@ -534,6 +537,8 @@ AggregatedResult LeafAggregator::execute(
     Executor* executor,
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_ra,
+    const std::string& query_str,
+    const std::string& query_start_time_str,
     const ExecutionOptions& eo,
     const bool is_update_delete,
     RenderInfo* render_info,
@@ -542,8 +547,12 @@ AggregatedResult LeafAggregator::execute(
   const auto clock_begin = timer_start();
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
   const auto queue_time_ms = timer_stop(clock_begin);
-  auto pending_queries = startQueryOnLeaves(
-      parent_session_info, query_ra, eo.just_explain, outer_fragment_indices);
+  auto pending_queries = startQueryOnLeaves(parent_session_info,
+                                            query_ra,
+                                            query_str,
+                                            query_start_time_str,
+                                            eo.just_explain,
+                                            outer_fragment_indices);
   // Don't support inconsistent catalogs or replicated table size across leaves, we need
   // to add an API for retrieving tables at a given generation in the fragmenter.
   check_query_tables_consistency(pending_queries, parent_session_info.getCatalog());
@@ -555,6 +564,7 @@ AggregatedResult LeafAggregator::execute(
   for (auto& pending_query : pending_queries) {
     pending_query.column_ranges = column_ranges;
     pending_query.dictionary_generations = string_dictionary_generations;
+    pending_query.parent_session_id = parent_session_info.get_session_id();
   }
 
   const auto& cat = parent_session_info.getCatalog();
@@ -591,6 +601,7 @@ AggregatedResult LeafAggregator::execute(
                                   &subqueries,
                                   &pending_queries,
                                   &queue_time_ms,
+                                  &query_start_time_str,
                                   &co,
                                   &eo,
                                   &render_info,
@@ -620,8 +631,13 @@ AggregatedResult LeafAggregator::execute(
       WriteQueryParams write_query_params =
           get_write_query_params(this, parent_session_info, db_id, step_ra);
       try {
-        std::tie(step_result_meta, reduced_rs) = step_executor.execute(
-            ra_executor, pending_queries, subquery_id, replicated, eo.just_explain);
+        std::tie(step_result_meta, reduced_rs) =
+            step_executor.execute(ra_executor,
+                                  pending_queries,
+                                  subquery_id,
+                                  query_start_time_str,
+                                  replicated,
+                                  eo.just_explain);
       } catch (...) {
         if (write_query_params.is_write_query_step) {
           setLeafTableEpochs(parent_session_info, db_id, write_query_params.table_epochs);
@@ -1302,6 +1318,8 @@ void LeafAggregator::setLeafTableEpochs(
 std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_ra,
+    const std::string& query_str,
+    const std::string& query_start_time_str,
     const bool just_explain,
     std::vector<std::vector<size_t>> outer_fragment_indices) {
   auto leaf_session_ids = getClientSessionIds(parent_session_info);
@@ -1324,6 +1342,8 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
          &leaf_session_ids,
          &parent_session_info,
          &query_ra,
+         &query_str,
+         &query_start_time_str,
          &outer_fragment_indices,
          this] {
           TPendingQuery pending_query;
@@ -1332,6 +1352,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
                                            leaf_session_ids[leaf_idx],
                                            parent_session_info.get_session_id(),
                                            query_ra,
+                                           query_start_time_str,
                                            just_explain,
                                            outer_fragment_indices[leaf_idx]);
           } catch (const TException&) {
@@ -1342,6 +1363,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
                                            leaf_session_ids[leaf_idx],
                                            parent_session_info.get_session_id(),
                                            query_ra,
+                                           query_start_time_str,
                                            just_explain,
                                            outer_fragment_indices[leaf_idx]);
           }
@@ -1552,6 +1574,30 @@ void LeafAggregator::clear_leaf_gpu_memory(const TSessionId session) {
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
     leaf->clear_gpu_memory(leaf_session_ids[leaf_idx]);
+  }
+}
+
+void LeafAggregator::set_cur_session(const TSessionId parent_session,
+                                     const std::string& start_time_str,
+                                     const std::string& label) {
+  const auto leaf_session_ids = getClientSessionIds(parent_session);
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    const auto& leaf = leaves_[leaf_idx];
+    leaf->set_cur_session(
+        parent_session, leaf_session_ids[leaf_idx], start_time_str, label);
+  }
+}
+
+void LeafAggregator::invalidate_cur_session(const TSessionId parent_session,
+                                            const std::string& start_time_str,
+                                            const std::string& label) {
+  const auto leaf_session_ids = getClientSessionIds(parent_session);
+  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
+    const auto& leaf = leaves_[leaf_idx];
+    leaf->invalidate_cur_session(
+        parent_session, leaf_session_ids[leaf_idx], start_time_str, label);
   }
 }
 

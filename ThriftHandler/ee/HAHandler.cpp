@@ -618,20 +618,23 @@ void HAHandler::start_query(TPendingQuery& _return,
                             const TSessionId& leaf_session,
                             const TSessionId& parent_session,
                             const std::string& query_ra,
+                            const std::string& start_time_str,
                             const bool just_explain,
                             const std::vector<int64_t>& outer_fragment_indices) {
   db_handler_->start_query(_return,
                            leaf_session,
                            parent_session,
                            query_ra,
+                           start_time_str,
                            just_explain,
                            outer_fragment_indices);
 };
 
 void HAHandler::execute_query_step(TStepResult& _return,
                                    const TPendingQuery& pending_query,
-                                   const TSubqueryId subquery_id) {
-  db_handler_->execute_query_step(_return, pending_query, subquery_id);
+                                   const TSubqueryId subquery_id,
+                                   const std::string& start_time_str) {
+  db_handler_->execute_query_step(_return, pending_query, subquery_id, start_time_str);
 };
 
 void HAHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,
@@ -676,6 +679,21 @@ void HAHandler::get_table_details(TTableDetails& _return,
 void HAHandler::clear_gpu_memory(const TSessionId& session) {
   db_handler_->clear_gpu_memory(session);
 };
+
+void HAHandler::set_cur_session(const TSessionId& parent_session,
+                                const TSessionId& leaf_session,
+                                const std::string& start_time_str,
+                                const std::string& label) {
+  db_handler_->set_cur_session(parent_session, leaf_session, start_time_str, label);
+}
+
+void HAHandler::invalidate_cur_session(const TSessionId& parent_session,
+                                       const TSessionId& leaf_session,
+                                       const std::string& start_time_str,
+                                       const std::string& label) {
+  db_handler_->invalidate_cur_session(
+      parent_session, leaf_session, start_time_str, label);
+}
 
 void HAHandler::get_internal_table_details(TTableDetails& _return,
                                            const TSessionId& session,

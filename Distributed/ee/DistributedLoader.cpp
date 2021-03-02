@@ -1,4 +1,6 @@
 #include "DistributedLoader.h"
+#include "QueryEngine/ErrorHandling.h"
+#include "QueryEngine/Execute.h"
 
 #include <future>
 
@@ -22,6 +24,10 @@ void DistributedLoader::checkpoint() {
   }
 }
 
+LeafAggregator* DistributedLoader::getLeafAggregator() {
+  return aggregator_;
+}
+
 // only called from bulk loader to rollback entire load
 void DistributedLoader::setTableEpochs(
     const std::vector<Catalog_Namespace::TableEpochInfo>& table_epochs) {
@@ -42,21 +48,24 @@ std::vector<Catalog_Namespace::TableEpochInfo> DistributedLoader::getTableEpochs
 
 bool DistributedLoader::load(
     const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
-    const size_t row_count) {
-  bool ret = loadDistImpl(import_buffers, row_count);
+    const size_t row_count,
+    const Catalog_Namespace::SessionInfo* session_info) {
+  bool ret = loadDistImpl(import_buffers, row_count, session_info);
   checkpoint();
   return ret;
 }
 
 bool DistributedLoader::loadNoCheckpoint(
     const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
-    const size_t row_count) {
-  return loadDistImpl(import_buffers, row_count);
+    const size_t row_count,
+    const Catalog_Namespace::SessionInfo* session_info) {
+  return loadDistImpl(import_buffers, row_count, session_info);
 }
 
 bool DistributedLoader::loadDistImpl(
     const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
-    const size_t row_count) {
+    const size_t row_count,
+    const Catalog_Namespace::SessionInfo* session_info) {
   if (table_desc_->nShards) {
     std::vector<OneShardBuffers> all_shard_import_buffers;
     std::vector<size_t> all_shard_row_counts;
@@ -65,33 +74,40 @@ bool DistributedLoader::loadDistImpl(
                        all_shard_row_counts,
                        import_buffers,
                        row_count,
-                       total_shard_count);
+                       total_shard_count,
+                       session_info);
     std::vector<std::future<bool>> leaf_load_tasks;
     bool success = true;
     for (size_t shard_idx = 0; shard_idx < total_shard_count; ++shard_idx) {
       if (!all_shard_row_counts[shard_idx]) {
         continue;
       }
-      leaf_load_tasks.push_back(std::async(
-          std::launch::async,
-          [this, &all_shard_import_buffers, &all_shard_row_counts, shard_idx]() {
-            return loadToShard(all_shard_import_buffers[shard_idx],
-                               all_shard_row_counts[shard_idx],
-                               shard_idx);
-          }));
+      leaf_load_tasks.push_back(std::async(std::launch::async,
+                                           [this,
+                                            &all_shard_import_buffers,
+                                            &all_shard_row_counts,
+                                            shard_idx,
+                                            session_info]() {
+                                             return loadToShard(
+                                                 all_shard_import_buffers[shard_idx],
+                                                 all_shard_row_counts[shard_idx],
+                                                 shard_idx,
+                                                 session_info);
+                                           }));
     }
     for (auto& leaf_load_task : leaf_load_tasks) {
       success = success && leaf_load_task.get();
     }
     return success;
   }
-  return loadToShard(import_buffers, row_count, 0);
+  return loadToShard(import_buffers, row_count, 0, session_info);
 }
 
 bool DistributedLoader::loadToShard(
     const std::vector<std::unique_ptr<import_export::TypedImportBuffer>>& import_buffers,
     const size_t row_count,
-    const size_t shard_idx) {
+    const size_t shard_idx,
+    const Catalog_Namespace::SessionInfo* session_info) {
   const auto shard_tables = catalog_.getPhysicalTablesDescriptors(table_desc_);
   const auto shards_per_leaf = table_desc_->nShards;
   const auto shard_leaf_idx = shards_per_leaf ? shard_idx / shards_per_leaf : 0;

@@ -56,11 +56,13 @@ class PersistentLeafClient {
                    const TSessionId leaf_session,
                    const TSessionId parent_session,
                    const std::string& query_ra,
+                   const std::string& start_time_str,
                    const bool just_explain,
                    std::vector<size_t> outer_fragment_indices);
   void execute_query_step(TStepResult& _return,
                           const TPendingQuery& pending_query,
-                          const TSubqueryId subquery_id);
+                          const TSubqueryId subquery_id,
+                          const std::string& start_time_str);
   void broadcast_serialized_rows(const TSerializedRows& serialized_rows,
                                  const TRowDescriptor& row_desc,
                                  const TQueryId query_id,
@@ -126,6 +128,16 @@ class PersistentLeafClient {
   void clear_cpu_memory(const TSessionId session);
 
   void clear_gpu_memory(const TSessionId session);
+
+  void set_cur_session(const TSessionId parent_session,
+                       const TSessionId leaf_session,
+                       const std::string& start_time_str,
+                       const std::string& label);
+
+  void invalidate_cur_session(const TSessionId parent_session,
+                              const TSessionId leaf_session,
+                              const std::string& start_time_str,
+                              const std::string& label);
 
   TLicenseInfo set_license_key(const std::string& key, const std::string& nonce);
 

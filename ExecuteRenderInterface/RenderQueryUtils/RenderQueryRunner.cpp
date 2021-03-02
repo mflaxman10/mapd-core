@@ -220,7 +220,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
 
   if (leaf_aggregator) {
     const auto agg_result = leaf_aggregator->execute(
-        &executor, session_info, query_ra, execution_opts, false, &render_info);
+        &executor, session_info, query_ra, "", "", execution_opts, false, &render_info);
     return {std::move(agg_result.rs), std::move(agg_result.targets_meta)};
   }
   return RelAlgExecutor(&executor,

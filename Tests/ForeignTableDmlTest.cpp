@@ -659,11 +659,17 @@ class S3QueryTest : public RecoverCacheQueryTest,
 };
 
 TEST_P(S3QueryTest, SingleFile) {
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
   createForeignTable("s3_public_server", getExample2FileName());
   queryAndAssertExample2Result();
 }
 
 TEST_P(S3QueryTest, SingleFile_1col) {
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
   createForeignTable("s3_public_server", getExample2FileName());
   queryAndAssertExample2SingleColumn();
 }

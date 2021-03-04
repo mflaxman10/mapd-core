@@ -148,7 +148,8 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,
                                          const VulkanTexture2d& dst_texture,
                                          const uint32_t width,
                                          const uint32_t height,
-                                         const PixelFormat pixel_format) {
+                                         const PixelFormat pixel_format,
+                                         const bool wait_for_completion) {
   auto src_image = src_texture.getImage();
   auto dst_image = dst_texture.getImage();
 
@@ -222,7 +223,9 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,
   }
 
   // Make it so!
-  submitCommandSequence(cmd_buffer, SubmitQueue::kGraphics, kCommandSequenceTimeout);
+  submitCommandSequence(cmd_buffer,
+                        SubmitQueue::kGraphics,
+                        wait_for_completion ? kCommandSequenceTimeout : 0u);
 }
 
 void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture2d& texture,
@@ -473,6 +476,13 @@ void StagingContext::waitForCommandSequence(VulkanCommandBuffer* cmd_buffer,
                                        ? *graphics_command_pool_
                                        : *transfer_command_pool_;
   bool result = pool_to_use.waitForPendingBuffers(timeout_in_ms);
+  RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
+}
+
+void StagingContext::waitForCompletion() {
+  bool result = graphics_command_pool_->waitForPendingBuffers(kCommandSequenceTimeout);
+  result =
+      result && transfer_command_pool_->waitForPendingBuffers(kCommandSequenceTimeout);
   RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
 }
 

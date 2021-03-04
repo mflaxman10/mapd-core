@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+#include "Shared/scope.h"
 
 namespace gfx {
 
@@ -197,7 +198,51 @@ void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
                               *static_cast<VulkanTexture2d*>(dst_texture),
                               src_width,
                               src_height,
-                              src_pixel_format);
+                              src_pixel_format,
+                              true);
+}
+
+void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
+                                          const std::vector<Attachment>& attachments,
+                                          const uint32_t src_x,
+                                          const uint32_t src_y,
+                                          const uint32_t src_width,
+                                          const uint32_t src_height,
+                                          const uint32_t dst_x,
+                                          const uint32_t dst_y,
+                                          const uint32_t dst_width,
+                                          const uint32_t dst_height) {
+  CHECK_EQ(src_x, 0U);
+  CHECK_EQ(src_y, 0U);
+  CHECK_EQ(dst_x, 0U);
+  CHECK_EQ(dst_y, 0U);
+  CHECK_EQ(src_width, dst_width);
+  CHECK_EQ(src_height, dst_height);
+
+  auto& staging = vk_device_.getStagingContext();
+  ScopeGuard wait_guard = [&]() { staging.waitForCompletion(); };
+
+  for (auto const& attachment : attachments) {
+    CHECK(AttachmentManager::isColorAttachment(attachment));
+
+    auto* src_texture = attachment_mgr_.getAttachmentTexture(attachment);
+    auto* dst_texture = dst_fbo.getAttachmentManager().getAttachmentTexture(attachment);
+    CHECK(src_texture) << "Invalid src texture";
+    CHECK(dst_texture) << "Invalid dst texture";
+
+    auto src_pixel_format = src_texture->getPixelFormat();
+    auto dst_pixel_format = dst_texture->getPixelFormat();
+    CHECK_EQ(src_pixel_format, dst_pixel_format) << "Mismatched pixel formats";
+
+    CHECK_EQ(dst_texture->getNumSamples(), 1U);
+
+    staging.copyOrResolvePixels(*static_cast<VulkanTexture2d*>(src_texture),
+                                *static_cast<VulkanTexture2d*>(dst_texture),
+                                src_width,
+                                src_height,
+                                src_pixel_format,
+                                false);
+  }
 }
 
 void VulkanFramebuffer::copyToPixelBuffer(PixelBuffer2d& dst_pbo,

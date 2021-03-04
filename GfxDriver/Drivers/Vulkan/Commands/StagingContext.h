@@ -32,7 +32,8 @@ class StagingContext : boost::noncopyable {
                            const VulkanTexture2d& dst_texture,
                            const uint32_t width,
                            const uint32_t height,
-                           const PixelFormat pixel_format);
+                           const PixelFormat pixel_format,
+                           const bool wait_for_completion);
 
   void copyTextureToPixelBufferStart(const VulkanTexture2d& texture,
                                      PixelBuffer2d& pbo,
@@ -50,6 +51,8 @@ class StagingContext : boost::noncopyable {
   void releaseStagingBuffer(Buffer* dest_buffer);
   void releaseStagingBuffer(Texture2d* dest_texture);
   void releaseStagingBuffer(Texture2dArray* dest_texture_array);
+
+  void waitForCompletion();
 
  private:
   VulkanDeviceContext& device_context_;

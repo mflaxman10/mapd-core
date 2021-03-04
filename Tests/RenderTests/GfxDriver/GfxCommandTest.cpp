@@ -47,6 +47,7 @@ class FramebufferMock : public Framebuffer {
                   const uint32_t height,
                   const PixelFormat pixel_format,
                   void* data) override {}
+
   void copyToFramebuffer(Framebuffer& dst_fbo,
                          const Attachment src_attachment,
                          const uint32_t src_x,
@@ -59,6 +60,17 @@ class FramebufferMock : public Framebuffer {
                          const uint32_t dst_width,
                          const uint32_t dst_height,
                          const SamplerFilterMode filter) override {}
+
+  void copyToFramebuffer(Framebuffer& dst_fbo,
+                         const std::vector<Attachment>& attachments,
+                         const uint32_t src_x,
+                         const uint32_t src_y,
+                         const uint32_t src_width,
+                         const uint32_t src_height,
+                         const uint32_t dst_x,
+                         const uint32_t dst_y,
+                         const uint32_t dst_width,
+                         const uint32_t dst_height) override {}
 
   void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
                          const Attachment attachment,

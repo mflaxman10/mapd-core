@@ -664,77 +664,29 @@ void QueryFramebuffer::copyToFramebuffer(QueryFramebuffer& dst_fbo,
 
   CHECK(my_width == dst_fbo.getWidth() && my_height == dst_fbo.getHeight());
 
+  std::vector<Framebuffer::Attachment> attachments;
   if (do_color) {
-    fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
-                            Framebuffer::Attachment::kColor0,
-                            start_x,
-                            start_y,
-                            width,
-                            height,
-                            Framebuffer::Attachment::kColor0,
-                            start_x,
-                            start_y,
-                            width,
-                            height,
-                            SamplerFilterMode::kNearest);
+    attachments.push_back(Framebuffer::Attachment::kColor0);
   }
-
   if (do_hit_test_ && do_hit && dst_fbo.doHitTest()) {
-    fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
-                            Framebuffer::Attachment::kColor1,
-                            start_x,
-                            start_y,
-                            width,
-                            height,
-                            Framebuffer::Attachment::kColor1,
-                            start_x,
-                            start_y,
-                            width,
-                            height,
-                            SamplerFilterMode::kNearest);
-
-    if (id1B_texture_) {
-      fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
-                              Framebuffer::Attachment::kColor2,
-                              start_x,
-                              start_y,
-                              width,
-                              height,
-                              Framebuffer::Attachment::kColor2,
-                              start_x,
-                              start_y,
-                              width,
-                              height,
-                              SamplerFilterMode::kNearest);
-    }
-
-    fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
-                            Framebuffer::Attachment::kColor3,
-                            start_x,
-                            start_y,
-                            width,
-                            height,
-                            Framebuffer::Attachment::kColor3,
-                            start_x,
-                            start_y,
-                            width,
-                            height,
-                            SamplerFilterMode::kNearest);
+    attachments.push_back(Framebuffer::Attachment::kColor1);
+    attachments.push_back(Framebuffer::Attachment::kColor2);
+    attachments.push_back(Framebuffer::Attachment::kColor3);
   }
-
   if (do_depth_test_ && do_depth && dst_fbo.doDepthTest()) {
+    attachments.push_back(Framebuffer::Attachment::kDepth);
+  }
+  if (!attachments.empty()) {
     fbo_->copyToFramebuffer(*(dst_fbo.getFramebuffer()),
-                            Framebuffer::Attachment::kDepth,
+                            attachments,
                             start_x,
                             start_y,
                             width,
                             height,
-                            Framebuffer::Attachment::kDepth,
                             start_x,
                             start_y,
                             width,
-                            height,
-                            SamplerFilterMode::kNearest);
+                            height);
   }
 }
 

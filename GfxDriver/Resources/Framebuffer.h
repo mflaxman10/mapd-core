@@ -115,6 +115,17 @@ class Framebuffer : public Resource {
                                  const uint32_t dst_height,
                                  const SamplerFilterMode filter) = 0;
 
+  virtual void copyToFramebuffer(Framebuffer& dst_fbo,
+                                 const std::vector<Attachment>& attachments,
+                                 const uint32_t src_x,
+                                 const uint32_t src_y,
+                                 const uint32_t src_width,
+                                 const uint32_t src_height,
+                                 const uint32_t dst_x,
+                                 const uint32_t dst_y,
+                                 const uint32_t dst_width,
+                                 const uint32_t dst_height) = 0;
+
   virtual void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
                                  const Attachment attachment,
                                  const uint32_t start_x,

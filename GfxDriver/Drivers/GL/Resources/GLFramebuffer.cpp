@@ -283,21 +283,42 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
   GLint curr_draw_buffer, curr_draw_fbo;
   GLint src_fbo_id = static_cast<GLint>(fbo_);
   GLint dst_fbo_id = static_cast<GLint>(dst_fbo.getResourceHandle());
-  bool bind_src, bind_dst;
+  bool bind_src = false;
+  bool bind_dst = false;
 
+  // Get all state before changing
   CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
+  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_BUFFER, &curr_draw_buffer));
+
+  ScopeGuard restore_bindings = [&]() {
+    if (curr_read_buffer != static_cast<GLint>(src_attachment)) {
+      CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
+    }
+
+    if (bind_src) {
+      CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
+    }
+
+    if (curr_draw_buffer != static_cast<GLint>(dst_attachment)) {
+      CHECK_GL_ERROR(glDrawBuffer(static_cast<GLenum>(curr_draw_buffer)));
+    }
+
+    if (bind_dst) {
+      CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, curr_draw_fbo));
+    }
+  };
+
+  // Bind framebuffers and drawbuffers
   bind_src = (curr_read_fbo != src_fbo_id);
   if (bind_src) {
     CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, src_fbo_id));
   }
-  CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
-
-  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
   bind_dst = (curr_draw_fbo != dst_fbo_id);
   if (bind_dst) {
     CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst_fbo_id));
   }
-  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_BUFFER, &curr_draw_buffer));
 
   CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(src_attachment)));
   CHECK_GL_ERROR(glDrawBuffer(framebufferAttachmentToGLEnum(dst_attachment)));
@@ -312,27 +333,144 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
                                    dst_y0,
                                    mask,
                                    samplerFilterModeToGLEnum(filter)));
+}
 
-  GLenum err = glGetError();
+void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
+                                      const std::vector<Attachment>& attachments,
+                                      const uint32_t src_x,
+                                      const uint32_t src_y,
+                                      const uint32_t src_width,
+                                      const uint32_t src_height,
+                                      const uint32_t dst_x,
+                                      const uint32_t dst_y,
+                                      const uint32_t dst_width,
+                                      const uint32_t dst_height) {
+  RUNTIME_EX_ASSERT(
+      src_width > 0 && src_height > 0 && dst_width > 0 && dst_height > 0,
+      "Error trying to blit fbos: Invalid dimensions: " + std::to_string(src_width) +
+          "x" + std::to_string(src_height) + " blit to " + std::to_string(dst_width) +
+          "x" + std::to_string(dst_height));
 
-  if (curr_read_buffer != static_cast<GLint>(src_attachment)) {
-    CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
-  }
+  auto src_x0 = src_x + src_width;
+  auto src_y0 = src_y + src_height;
 
+  auto dst_x0 = dst_x + dst_width;
+  auto dst_y0 = dst_y + dst_height;
+
+  auto src_full_width = getWidth();
+  auto src_full_height = getHeight();
+  auto dst_full_width = dst_fbo.getWidth();
+  auto dst_full_height = dst_fbo.getHeight();
+
+  RUNTIME_EX_ASSERT(
+      src_x <= src_full_width && src_x0 <= src_full_width && src_y <= src_full_height &&
+          src_y0 <= src_full_height,
+      "Error trying to blit fbos: src bounds extend beyond the bounds of the fbo - "
+      "startPt: [" +
+          std::to_string(src_x) + ", " + std::to_string(src_y) + "], endPt: [" +
+          std::to_string(src_x0) + ", " + std::to_string(src_y0) + "], dims: " +
+          std::to_string(src_full_width) + "x" + std::to_string(src_full_height));
+
+  RUNTIME_EX_ASSERT(
+      dst_x <= dst_full_width && dst_x0 <= dst_full_width && dst_y <= dst_full_height &&
+          dst_y0 <= dst_full_height,
+      "Error trying to blit fbos: dst bounds extend beyond the bounds of the fbo - "
+      "startPt: [" +
+          std::to_string(dst_x) + ", " + std::to_string(dst_y) + "], endPt: [" +
+          std::to_string(dst_x0) + ", " + std::to_string(dst_y0) + "], dims: " +
+          std::to_string(dst_full_width) + "x" + std::to_string(dst_full_height));
+
+  ClearBufferMask mask;
+
+  validateUsability(__FILE__, __LINE__);
+  dst_fbo.validateUsability(__FILE__, __LINE__);
+
+  GLint curr_read_buffer, curr_read_fbo;
+  GLint curr_draw_buffer, curr_draw_fbo;
+  GLint src_fbo_id = static_cast<GLint>(fbo_);
+  GLint dst_fbo_id = static_cast<GLint>(dst_fbo.getResourceHandle());
+  bool bind_src = false;
+  bool bind_dst = false;
+
+  // Get all state before changing
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &curr_read_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_READ_BUFFER, &curr_read_buffer));
+  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &curr_draw_fbo));
+  CHECK_GL_ERROR(glGetIntegerv(GL_DRAW_BUFFER, &curr_draw_buffer));
+
+  ScopeGuard restore_bindings = [&]() {
+    if (curr_read_buffer != static_cast<GLint>(attachments.back())) {
+      CHECK_GL_ERROR(glReadBuffer(static_cast<GLenum>(curr_read_buffer)));
+    }
+
+    if (bind_src) {
+      CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
+    }
+
+    if (curr_draw_buffer != static_cast<GLint>(attachments.back())) {
+      CHECK_GL_ERROR(glDrawBuffer(static_cast<GLenum>(curr_draw_buffer)));
+    }
+
+    if (bind_dst) {
+      CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, curr_draw_fbo));
+    }
+  };
+
+  // Bind read and draw framebuffer
+  bind_src = (curr_read_fbo != src_fbo_id);
   if (bind_src) {
-    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, curr_read_fbo));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_READ_FRAMEBUFFER, src_fbo_id));
   }
-
-  if (curr_draw_buffer != static_cast<GLint>(dst_attachment)) {
-    CHECK_GL_ERROR(glDrawBuffer(static_cast<GLenum>(curr_draw_buffer)));
-  }
-
+  bind_dst = (curr_draw_fbo != dst_fbo_id);
   if (bind_dst) {
-    CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, curr_draw_fbo));
+    CHECK_GL_ERROR(glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dst_fbo_id));
   }
 
-  RUNTIME_EX_ASSERT(err == GL_NO_ERROR,
-                    "Error trying to blit framebuffers: " + getGLErrorStr(err));
+  for (auto const& attachment : attachments) {
+    RUNTIME_EX_ASSERT(attachment_mgr_.hasAttachment(attachment),
+                      "Error trying to blit fbo attachment " +
+                          std::to_string(static_cast<int>(attachment)) +
+                          ". Attachment doesn't exist in src fbo.");
+
+    RUNTIME_EX_ASSERT(dst_fbo.getAttachmentManager().hasAttachment(attachment),
+                      "Error trying to blit fbo attachment " +
+                          std::to_string(static_cast<int>(attachment)) +
+                          ". Attachment doesn't exist in dst fbo.");
+
+    if (AttachmentManager::isColorAttachment(attachment)) {
+      mask = GL_COLOR_BUFFER_BIT;
+    } else {
+      switch (attachment) {
+        case Attachment::kDepth:
+          mask = GL_DEPTH_BUFFER_BIT;
+          break;
+        case Attachment::kStencil:
+          mask = GL_STENCIL_BUFFER_BIT;
+          break;
+        case Attachment::kDepthStencil:
+          mask = GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT;
+          break;
+        default:
+          THROW_RUNTIME_EX("Error trying to blit fbos: unsupported attachment " +
+                           std::to_string(static_cast<int>(attachment)));
+      }
+    }
+
+    CHECK_GL_ERROR(glReadBuffer(framebufferAttachmentToGLEnum(attachment)));
+    CHECK_GL_ERROR(glDrawBuffer(framebufferAttachmentToGLEnum(attachment)));
+
+    CHECK_GL_ERROR(
+        glBlitFramebuffer(src_x,
+                          src_y,
+                          src_x0,
+                          src_y0,
+                          dst_x,
+                          dst_y,
+                          dst_x0,
+                          dst_y0,
+                          mask,
+                          samplerFilterModeToGLEnum(SamplerFilterMode::kNearest)));
+  }
 }
 
 void GLFramebuffer::copyToPixelBuffer(PixelBuffer2d& dst_pbo,

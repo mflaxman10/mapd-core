@@ -70,24 +70,34 @@ bool LeafAggregator::queryShouldRunOnLeaves(const std::string& query_str) {
 
 namespace {
 
-std::vector<const TableDescriptor*> get_dag_inputs(const RelAlgNode* ra) {
+std::vector<const TableDescriptor*> get_dag_inputs(const RelAlgNode* ra,
+                                                   const RelAlgNode* prev) {
   CHECK(ra);
+  if (ra == prev) {
+    return {};
+  }
   const auto scan_ra = dynamic_cast<const RelScan*>(ra);
   if (scan_ra) {
     return {scan_ra->getTableDescriptor()};
   }
   std::vector<const TableDescriptor*> result;
+  // only descend to the previous RA node
   for (size_t i = 0; i < ra->inputCount(); ++i) {
     const auto in_ra = ra->getInput(i);
-    const auto in_ra_inputs = get_dag_inputs(in_ra);
+    const auto in_ra_inputs = get_dag_inputs(in_ra, prev);
     result.insert(result.end(), in_ra_inputs.begin(), in_ra_inputs.end());
   }
   return result;
 }
 
-bool input_is_replicated(const RelAlgNode* ra) {
+bool input_is_replicated(const RelAlgNode* ra, const RelAlgNode* prev) {
   CHECK(ra);
-  const auto inputs = get_dag_inputs(ra);
+  if (dynamic_cast<const RelLogicalValues*>(ra)) {
+    return false;
+  }
+  const auto inputs = get_dag_inputs(ra, prev);
+  // only RA nodes with inputs should be executed on the leaf nodes, so we should always
+  // have inputs here
   CHECK(!inputs.empty());
   return table_is_replicated(inputs.front());
 }
@@ -617,13 +627,11 @@ AggregatedResult LeafAggregator::execute(
       CHECK(next_desc);
       CHECK_LT(++crt_query_step_idx, static_cast<int32_t>(sequence.size()));
       auto step_ra = next_desc->getBody();
-
-      // new execution step
       CHECK(step_ra);
-      bool replicated = false;
-      if (!dynamic_cast<const RelLogicalValues*>(step_ra)) {
-        replicated = input_is_replicated(step_ra);
-      }
+
+      auto prev_desc = sequence.prev();
+      bool replicated =
+          input_is_replicated(step_ra, prev_desc ? prev_desc->getBody() : nullptr);
 
       QueryStepMeta step_result_meta;
       std::shared_ptr<ResultSet> reduced_rs;

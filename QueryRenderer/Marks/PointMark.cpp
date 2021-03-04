@@ -41,6 +41,12 @@ BaseRenderPropertyConstSet PointMark::getUsedProps() const {
   return used_props_const_;
 }
 
+bool PointMark::doFill() const {
+  return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
+         (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
+         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
+}
+
 void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                           const bool data_changed,
                                           const bool init) {
@@ -180,6 +186,8 @@ void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     if (init || data_changed) {
       updateProps(getUsedProps());
     }
+
+    updateVisibility(doFill());
   }
 }
 

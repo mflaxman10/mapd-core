@@ -221,6 +221,8 @@ void LineMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     if (init || data_changed) {
       updateProps(getUsedProps());
     }
+
+    updateVisibility(doStroke());
   }
 }
 
@@ -301,32 +303,26 @@ void LineMark::updateShader() {
   }
   RENDER_LOG() << "building shaders";
 
-  // TODO(scb): If stroke is disabled the Mark should be skipped entirely. We need to add
-  // an API to allow the renderer to check if a Mark should be processed at all. We may
-  // also want to log the reason behind a Mark not rendering if it exists in the Vega as
-  // a debugging tool for users.
-  bool do_stroke = doStroke();
   auto& shader_mgr = ctx_.getShaderManager();
-  if (do_stroke) {
+
 #if USE_NEW_LINE_SHADERS
-    auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate_new.vert"},
-                                                    {"Marks/lineTemplate_new.frag"},
-                                                    {"Marks/lineTemplate_new.geom"}});
+  auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate_new.vert"},
+                                                  {"Marks/lineTemplate_new.frag"},
+                                                  {"Marks/lineTemplate_new.geom"}});
 #else
-    auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
-                                                    {"Marks/lineTemplate.frag"},
-                                                    {"Marks/lineTemplate.geom"}});
+  auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
+                                                  {"Marks/lineTemplate.frag"},
+                                                  {"Marks/lineTemplate.geom"}});
 #endif
-    buildShaders(builders, used_props_const_, getLineBlockName(), "lineData");
+  buildShaders(builders, used_props_const_, getLineBlockName(), "lineData");
 
-    // Line only has subroutines in the vertex and fragment shaders
-    buildSubroutineBindings(*builders[0]);
-    buildSubroutineBindings(*builders[1]);
+  // Line only has subroutines in the vertex and fragment shaders
+  buildSubroutineBindings(*builders[0]);
+  buildSubroutineBindings(*builders[1]);
 
-    ctx_.clearMarkShaders(*this);
-    ctx_.buildMarkShaders(
-        *this, MarkGpuResourceSlot::kStroke, "LineMark Stroke", std::move(builders));
-  }
+  ctx_.clearMarkShaders(*this);
+  ctx_.buildMarkShaders(
+      *this, MarkGpuResourceSlot::kStroke, "LineMark Stroke", std::move(builders));
 
   // TODO(croot): should check the shader block layout attached
   // to the uniform buffer with that in the shader when the GLShader

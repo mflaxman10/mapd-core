@@ -352,8 +352,11 @@ bool QueryRendererContext::drawMark(const uint32_t mark_config_index,
                                     gfx::Framebuffer& framebuffer) const {
   CHECK(mark_config_index < mark_configs_.size());
   auto& mark = *mark_configs_[mark_config_index];
+  if (mark.is_empty_ || !mark.isVisible()) {
+    return false;
+  }
   auto itr = mark.per_gpu_data_.find(device_context.getGpuId());
-  if (itr == mark.per_gpu_data_.end() || mark.is_empty_) {
+  if (itr == mark.per_gpu_data_.end()) {
     return false;
   }
   return mark.draw(device_context, itr->second, framebuffer);
@@ -663,8 +666,10 @@ std::set<GpuId> QueryRendererContext::getUsedGpus() const {
   std::set<GpuId> rtn;
 
   for (auto& mark : mark_configs_) {
-    for (auto gpu_id : mark->getUsedGpus()) {
-      rtn.insert(gpu_id);
+    if (mark->isVisible()) {
+      for (auto gpu_id : mark->getUsedGpus()) {
+        rtn.insert(gpu_id);
+      }
     }
   }
 

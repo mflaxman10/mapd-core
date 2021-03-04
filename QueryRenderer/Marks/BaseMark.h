@@ -56,6 +56,8 @@ class BaseMark {
   void setPipelinesDirty() { pipelines_dirty_ = true; }
   void setUniformsDirty() { uniforms_dirty_ = true; }
 
+  bool isVisible() const { return is_visible_; }
+
   const QueryDataTableShPtr getDataPtr() const { return data_; }
   const std::unordered_set<QueryDataTableShPtr> getDataRefs() const;
   const std::unordered_set<ScaleShPtr> getScaleRefs() const;
@@ -244,6 +246,7 @@ class BaseMark {
   virtual void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj);
 
   bool needsMultisampleEnabled() const;
+  void updateVisibility(const bool is_visible);
 
  private:
   void updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& data,
@@ -284,6 +287,7 @@ class BaseMark {
 
   bool hasPackedPixelCoordDataColumn(std::string& name) const;
 
+  bool is_visible_;
   ScaleWkPtr active_accumulator_;
   ProjectionWkPtr active_projection_;
   RefCallbackId projection_ref_subscription_id_ = 0;

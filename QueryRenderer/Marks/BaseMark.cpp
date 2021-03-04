@@ -139,7 +139,8 @@ BaseMark::BaseMark(GeomType geom_type,
     , uniforms_dirty_{true}
     , x_{this, "x", ctx}
     , y_{this, "y", ctx}
-    , opacity_{this, "opacity", ctx} {
+    , opacity_{this, "opacity", ctx}
+    , is_visible_{false} {
   initFromJSONObj(obj_loc, must_use_data_ref);
 }
 
@@ -810,7 +811,7 @@ void BaseMark::update() {
       for (auto const& itr : per_gpu_data_) {
         if (!force_fill) {
           for (auto const& pa : itr.second.fill_primitive_assemblies) {
-            if (pa->isDirty()) {
+            if (pa && pa->isDirty()) {
               force_fill = true;
               break;
             }
@@ -819,7 +820,7 @@ void BaseMark::update() {
 
         if (!force_stroke) {
           for (auto const& pa : itr.second.stroke_primitive_assemblies) {
-            if (pa->isDirty()) {
+            if (pa && pa->isDirty()) {
               force_stroke = true;
               break;
             }
@@ -845,10 +846,13 @@ void BaseMark::update() {
 
   initIds(props_dirty_ || force_fill || force_stroke);
   updateProps(getUsedProps());
-  updateShader();
-  updatePrimitiveAssemblies(data, force_fill, force_stroke);
-  updatePipelines();
-  updateUniformProperties();
+  // force flags somewhat speculative here...
+  if (isVisible() || force_fill || force_stroke) {
+    updateShader();
+    updatePrimitiveAssemblies(data, force_fill, force_stroke);
+    updatePipelines();
+    updateUniformProperties();
+  }
 }
 
 std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
@@ -1794,6 +1798,10 @@ bool BaseMark::hasPackedPixelCoordDataColumn(std::string& data_column_name) cons
 
 bool BaseMark::needsMultisampleEnabled() const {
   return !hasAccumulator() && (ctx_.getGlobalContext().getNumSamples() > 1);
+}
+
+void BaseMark::updateVisibility(const bool is_visible) {
+  is_visible_ = is_visible;
 }
 
 }  // namespace QueryRenderer

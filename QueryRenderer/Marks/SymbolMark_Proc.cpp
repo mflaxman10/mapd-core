@@ -493,6 +493,8 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       prop_buf_loc_state_.clear();
       updateProps(getUsedProps());
     }
+
+    updateVisibility(is_fill_enabled || is_stroke_enabled);
   }
 }
 

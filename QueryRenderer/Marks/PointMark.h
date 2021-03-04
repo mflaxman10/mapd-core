@@ -25,6 +25,7 @@ class PointMark : public BaseMark {
 
   gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
+  bool doFill() const;
   BaseRenderPropertyConstSet getUsedProps() const final;
   void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                  const bool data_changed,

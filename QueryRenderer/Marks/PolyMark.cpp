@@ -265,6 +265,8 @@ void PolyMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     if (init || data_changed) {
       updateProps(getUsedProps());
     }
+
+    updateVisibility(is_fill_enabled || is_stroke_enabled);
   }
 }
 

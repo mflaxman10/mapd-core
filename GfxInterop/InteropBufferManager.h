@@ -28,7 +28,7 @@ class InteropBufferManager : boost::noncopyable {
  public:
   static std::unique_ptr<InteropBufferManager> createInteropBufferManager(
       DeviceContext& device_ctx);
-  ~InteropBufferManager() = default;
+  virtual ~InteropBufferManager() = default;
 
   std::unique_ptr<InteropMappableBuffer> createInteropMappableBuffer(
       std::string_view resource_tracking_string,

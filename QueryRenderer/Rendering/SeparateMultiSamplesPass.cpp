@@ -274,7 +274,7 @@ void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
       .beginRenderPass(*gpu_data.render_pass_, *gpu_data.fbo_)
       .drawFullscreen(*pipeline_to_use)
       .endRenderPass()
-      .flush();
+      .flush(gfx::CommandList::SubmitType::kImmediateReturn);
 }
 
 }  // namespace QueryRenderer

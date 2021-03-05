@@ -311,6 +311,10 @@ std::vector<std::byte> get_concatenated_color_sample_buffers(
   auto* gfx_framebuffer = render_fbo.getFramebuffer();
   separate_multisamples_pass.runPass(gpu_id, gpu_data->getCommandList(), gfx_framebuffer);
 
+  // Ensure SeparateMSPass completed before initiating transfer. This can eventually be
+  // replaced with a semaphore and queue transfer barrier
+  gpu_data->getDeviceContext().getCommandExecutor().waitForCompletion(false);
+
   auto& separate_ms_textures =
       separate_multisamples_pass.getTextures(gpu_data->getGpuId());
   CHECK_EQ(separate_ms_textures.size(), num_samples);

@@ -32,9 +32,8 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   OdbcDataWrapper(const int db_id, const ForeignTable* foreign_table);
 
   void populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) override;
-  void populateChunkBuffers(
-      std::map<ChunkKey, AbstractBuffer*>& required_buffers,
-      std::map<ChunkKey, AbstractBuffer*>& optional_buffers) override;
+  void populateChunkBuffers(const ChunkToBufferMap& required_buffers,
+                            const ChunkToBufferMap& optional_buffers) override;
 
   void serializeDataWrapperInternals(const std::string& file_path) const override;
   void restoreDataWrapperInternals(const std::string& file_path,

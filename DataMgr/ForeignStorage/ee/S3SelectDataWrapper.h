@@ -37,9 +37,8 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
 
   void populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) override;
 
-  void populateChunkBuffers(
-      std::map<ChunkKey, AbstractBuffer*>& required_buffers,
-      std::map<ChunkKey, AbstractBuffer*>& optional_buffers) override;
+  void populateChunkBuffers(const ChunkToBufferMap& required_buffers,
+                            const ChunkToBufferMap& optional_buffers) override;
 
   void validateTableOptions(const ForeignTable* foreign_table) const override;
 

@@ -75,9 +75,8 @@ const std::set<std::string_view>& S3SelectDataWrapper::getSupportedTableOptions(
   return CsvDataWrapper{}.getSupportedTableOptions();
 }
 
-void S3SelectDataWrapper::populateChunkBuffers(
-    std::map<ChunkKey, AbstractBuffer*>& required_buffers,
-    std::map<ChunkKey, AbstractBuffer*>& optional_buffers) {
+void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_buffers,
+                                               const ChunkToBufferMap& optional_buffers) {
   auto fragment_id = required_buffers.begin()->first[CHUNK_KEY_FRAGMENT_IDX];
   std::map<ChunkKey, Chunk_NS::Chunk> chunks;
   std::set<int> columns_to_parse;

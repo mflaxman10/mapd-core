@@ -370,7 +370,8 @@ bool PointMark::draw(const gfx::DeviceContext& device_ctx,
       .beginRenderPass(render_pass, framebuffer)
       .drawVertices(*mark_gpu_data.pipelines[0],
                     *primitive_assembly->getVertexBuffer(),
-                    primitive_assembly->numVertices())
+                    primitive_assembly->numVertices(),
+                    primitive_assembly->getVertexBufferOffsetBytes())
       .endRenderPass()
       .flush();
 

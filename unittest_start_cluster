@@ -127,7 +127,7 @@ MAPD_LEAD1_PID=$!
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then
-  ./bin/omnisci_server Tests/tmp $AGG_GPU_ARG --enable-columnar-output=$COLUMNAR --verbose --port 6274 --http-port 6278 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
+  ./bin/omnisci_server Tests/tmp $AGG_GPU_ARG --enable-columnar-output=$COLUMNAR --verbose --port 6274 --http-port 6278 --calcite-port 6279 --allowed-import-paths '["/"]' --allowed-export-paths '["/"]' --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
   MAPD_AGG_PID=$!
   ./bin/omnisci_web_server --port 6273 --backend-url "http://localhost:6278"
 else

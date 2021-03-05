@@ -89,6 +89,10 @@ QueryRunner* QueryRunner::init(const char* db_path,
                                const int reserved_gpu_mem,
                                const bool create_user,
                                const bool create_db) {
+  // Whitelist root path for tests by default
+  ddl_utils::FilePathWhitelist::clear();
+  ddl_utils::FilePathWhitelist::initialize(db_path, "[\"/\"]", "[\"/\"]");
+
 #ifdef MAPD_EDITION_EE
   if (!leaf_servers.empty()) {
     // TODO: Support UDF tests in distributed mode

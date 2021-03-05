@@ -83,7 +83,8 @@ foreign_storage::csv_file_buffer_parser::ParseBufferResult fetch_and_import(
     const std::set<int>& columns_to_parse) {
   auto range = S3ScanRange(region.filename,
                            region.first_row_file_offset,
-                           region.first_row_file_offset + region.region_size);
+                           region.first_row_file_offset + region.region_size -
+                               1);  // ScanRange is inclusive so -1 here
 
   // TODO - get mapping of columns for geos if they are supported
   std::vector<int> column_ids;
@@ -233,14 +234,16 @@ void add_placeholder_metadata(
     const ForeignTable* foreign_table,
     const int db_id,
     const std::vector<size_t>& fragment_sizes,
+    const int first_fragment_id,
     std::map<ChunkKey, std::shared_ptr<ChunkMetadata>>& chunk_metadata_map) {
   ChunkKey chunk_key = {db_id, foreign_table->tableId, column->columnId, 0};
   // Handle varlen column
   if (column->columnType.is_varlen_indeed()) {
     chunk_key.emplace_back(1);
   }
-  // Create default metadata for each fragment
-  for (size_t fragment_id = 0; fragment_id < fragment_sizes.size(); fragment_id++) {
+  // Create default metadata for each fragment starting at first_fragment_id
+  for (size_t fragment_id = first_fragment_id; fragment_id < fragment_sizes.size();
+       fragment_id++) {
     size_t num_elements = fragment_sizes[fragment_id];
     ForeignStorageBuffer empty_buffer;
     // Use default encoder metadata as in parquet wrapper
@@ -276,8 +279,9 @@ void add_scan_ranges(std::string file,
 void divide_scan_range(const S3ScanRange& range,
                        int num_parts,
                        std::vector<S3ScanRange>& result) {
+  // Inclusive range, so add 1 to find total size
   size_t partition_size =
-      std::ceil(((range.byte_range->second - range.byte_range->first) / num_parts));
+      std::ceil(((range.byte_range->second - range.byte_range->first + 1) / num_parts));
   add_scan_ranges(range.file_name,
                   range.byte_range->first,
                   range.byte_range->second,
@@ -318,20 +322,58 @@ void S3SelectDataWrapper::populateChunkMetadata(
  * @param partition_size - default size of regions to partition files into
  */
 void S3SelectDataWrapper::mapFileRegions(int partition_size) {
-  num_rows_ = 0;
-  fragment_id_to_file_regions_map_.clear();
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
   std::vector<S3ScanRange> ranges;
+  auto new_file_infos = select_client_->getFileInfos();
+  if (foreign_table_->isAppendMode() && !processed_file_infos_.empty()) {
+    // Check we are in a legal state
+    if (processed_file_infos_.size() == 1 && new_file_infos.size() == 1) {
+      // Possible file append
+      const std::string old_filename = processed_file_infos_.begin()->first;
+      const std::string new_filename = new_file_infos.begin()->first;
+      size_t old_size = processed_file_infos_.begin()->second;
+      size_t new_size = new_file_infos.begin()->second;
+      // Check we are in a legal state
+      if (old_filename != new_filename) {
+        throw_removed_file_error(old_filename);
+      } else if (new_size < old_size) {
+        throw_removed_row_error(old_filename);
+      } else if (new_size > old_size) {
+        // add remainder of file to ranges
+        add_scan_ranges(old_filename, old_size, new_size - 1, partition_size, ranges);
+        processed_file_infos_[old_filename] = new_size;
+      }  // else file is unchanged, add nothing to ranges
 
-  auto file_infos = select_client_->getFileInfos();
-  for (const auto& [filename, file_size] : file_infos) {
-    // Make an initial partitioning of the file
-    add_scan_ranges(filename, 0, file_size, partition_size, ranges);
+    } else {
+      // Possible added files
+      // Add any new files to processed_file_infos_ and scan ranges to ranges
+      for (const auto& [filename, file_size] : new_file_infos) {
+        if (processed_file_infos_.count(filename) == 0) {
+          // Make an initial partitioning of the file
+          add_scan_ranges(filename, 0, file_size - 1, partition_size, ranges);
+          processed_file_infos_.insert({filename, file_size});
+        }
+      }
+    }
+
+  } else {
+    // clear old data
+    processed_file_infos_.clear();
+    fragment_row_counts_.clear();
+    fragment_id_to_file_regions_map_.clear();
+    // Add all files to processed_file_infos_ and scan ranges to ranges
+    for (const auto& [filename, file_size] : new_file_infos) {
+      // Make an initial partitioning of the file
+      add_scan_ranges(filename, 0, file_size - 1, partition_size, ranges);
+      processed_file_infos_.insert({filename, file_size});
+    }
   }
 
+  // Get the row counts for each range
   std::map<S3ScanRange, size_t> range_row_counts;
-  // Some ranges may need so be split, so multiple passes may be needed
+  // Some ranges may need so be split if bigger than the fragment size, so multiple passes
+  // may be needed
   while (ranges.size()) {
     auto row_counts = select_client_->getNumRows(ranges);
     CHECK(row_counts.size() == ranges.size());
@@ -357,37 +399,42 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
     ranges = std::move(split_ranges);
   }
 
-  size_t fragment_row_count = 0;
-  int frag_id = 0;
-  std::vector<size_t> fragment_row_counts;
-  // Add ranges to framgment map
+  if (fragment_row_counts_.size() == 0) {
+    // Initialize first empty fragment
+    fragment_row_counts_.push_back(0);
+  }
+  // If appending, start at last fragment
+  int start_frag_id = fragment_row_counts_.size() - 1;
+
+  // Add ranges to fragment map
   for (const auto& [range, row_count] : range_row_counts) {
-    if (static_cast<int>(row_count + fragment_row_count) > foreign_table_->maxFragRows) {
-      fragment_row_counts.push_back(fragment_row_count);
-      fragment_row_count = row_count;
-      frag_id++;
+    if (static_cast<int>(row_count + fragment_row_counts_.back()) >
+        foreign_table_->maxFragRows) {
+      fragment_row_counts_.push_back(row_count);
     } else {
-      fragment_row_count += row_count;
+      fragment_row_counts_.back() += row_count;
     }
     CHECK(range.byte_range != std::nullopt);
-    fragment_id_to_file_regions_map_[frag_id].emplace_back(
-        FileRegion(range.file_name,
-                   range.byte_range->first,                               // start offset
-                   fragment_row_count - row_count,                        // first row
-                   row_count,                                             // num rows
-                   range.byte_range->second - range.byte_range->first));  // num bytes
-    num_rows_ += row_count;
+    int frag_id = fragment_row_counts_.size() - 1;
+    fragment_id_to_file_regions_map_[frag_id].emplace_back(FileRegion(
+        range.file_name,
+        range.byte_range->first,                    // start offset
+        fragment_row_counts_[frag_id] - row_count,  // first row in the current fragment
+        row_count,                                  // num rows
+        range.byte_range->second - range.byte_range->first +
+            1));  // num bytes from inclusive ScanRange
   }
 
-  // Add final fragments
-  fragment_row_counts.push_back(fragment_row_count);
-
-  // Create placeholder metadata
+  // Create placeholder metadata for any new/updated fragments
   auto columns = catalog->getAllColumnMetadataForTableUnlocked(
       foreign_table_->tableId, false, false, true);
   for (auto column : columns) {
-    add_placeholder_metadata(
-        column, foreign_table_, db_id_, fragment_row_counts, chunk_metadata_map_);
+    add_placeholder_metadata(column,
+                             foreign_table_,
+                             db_id_,
+                             fragment_row_counts_,
+                             start_frag_id,
+                             chunk_metadata_map_);
   }
 }
 
@@ -402,7 +449,11 @@ void S3SelectDataWrapper::serializeDataWrapperInternals(
                                   "fragment_id_to_file_regions_map",
                                   d.GetAllocator());
 
-  json_utils::add_value_to_object(d, num_rows_, "num_rows", d.GetAllocator());
+  json_utils::add_value_to_object(
+      d, processed_file_infos_, "processed_file_infos", d.GetAllocator());
+  json_utils::add_value_to_object(
+      d, fragment_row_counts_, "fragment_row_counts", d.GetAllocator());
+
   json_utils::write_to_file(d, file_path);
 }
 
@@ -415,8 +466,8 @@ void S3SelectDataWrapper::restoreDataWrapperInternals(
   // Restore fragment map
   json_utils::get_value_from_object(
       d, fragment_id_to_file_regions_map_, "fragment_id_to_file_regions_map");
-
-  json_utils::get_value_from_object(d, num_rows_, "num_rows");
+  json_utils::get_value_from_object(d, processed_file_infos_, "processed_file_infos");
+  json_utils::get_value_from_object(d, fragment_row_counts_, "fragment_row_counts");
 
   // Now restore the internal metadata maps
   CHECK(chunk_metadata_map_.empty());

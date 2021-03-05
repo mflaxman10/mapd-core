@@ -721,6 +721,17 @@ TEST_P(S3QueryTest, DirectoryAppendNothing) {
   queryAndAssertExample2Result();
 }
 
+TEST_P(S3QueryTest, DirectoryRefreshAll) {
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
+  createForeignTable(
+      "s3_public_server", getExample2DirectoryName(), {{"REFRESH_UPDATE_TYPE", "ALL"}});
+  queryAndAssertExample2Result();
+  sql("REFRESH FOREIGN TABLES test_foreign_table;");
+  queryAndAssertExample2Result();
+}
+
 TEST_P(S3QueryTest, FileMissing) {
   if (insufficient_public_credentials()) {
     GTEST_SKIP();
@@ -881,6 +892,59 @@ TEST_P(S3QueryTest, ParseError) {
       "Exception: Parsing failure \"Unexpected character \"-\" encountered in INTEGER "
       "value -a\" in row "
       "\"-a\" in file \"omnisci-fsi-test-public/FsiDataFiles/1badint.csv\"");
+}
+
+TEST_P(S3QueryTest, ScalarTypes) {
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server",
+                     "scalar_types." + getFileType(),
+                     {},
+                     "FsiDataFiles/",
+                     "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
+                     "dc DECIMAL(10, 5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
+                     "txt_2 TEXT ENCODING NONE");
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM test_foreign_table ORDER BY s;");
+  // clang-format off
+  assertResultSetEqual({
+    {
+      True, i(100), i(30000), i(2000000000), i(9000000000000000000), 10.1f, 100.1234, "00:00:10",
+      "1/1/2000 00:00:59", "1/1/2000", "text_1", "quoted text"
+    },
+    {
+      False, i(110), i(30500), i(2000500000), i(9000000050000000000), 100.12f, 2.1234, "00:10:00",
+      "6/15/2020 00:59:59", "6/15/2020", "text_2", "quoted text 2"
+    },
+    {
+      True, i(120), i(31000), i(2100000000), i(9100000000000000000), 1000.123f, 100.1, "10:00:00",
+      "12/31/2500 23:59:59", "12/31/2500", "text_3", "quoted text 3"
+    }},
+    result);
+
+  // clang-format on
+}
+
+TEST_P(S3QueryTest, ScalarNulls1Col) {
+  std::string data_wrapper_type = GetParam();
+  // Only valid for CSV
+  if (data_wrapper_type == "parquet" || insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server",
+                     "scalar_types_w_nulls.csv",
+                     {},
+                     "FsiDataFiles/",
+                     "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
+                     "dc DECIMAL(10, 5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
+                     "txt_2 TEXT ENCODING NONE");
+
+  TQueryResult result;
+  sql(result, "SELECT f FROM test_foreign_table ORDER BY f;");
+
+  assertResultSetEqual({{10.1f}, {1000.123f}, {NULL_FLOAT}}, result);
 }
 
 INSTANTIATE_TEST_SUITE_P(S3QueryTest,

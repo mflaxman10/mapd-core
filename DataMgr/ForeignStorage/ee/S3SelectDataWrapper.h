@@ -69,9 +69,12 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
   const ForeignTable* foreign_table_;
 
   std::unique_ptr<S3SelectClient> select_client_;
-  // How many rows have been read
-  size_t num_rows_;
+
   // Is this datawrapper restored from disk
   bool is_restored_;
+  // Files with sizes we have previously scanned
+  std::map<std::string, size_t> processed_file_infos_;
+  // Number of rows per fragment
+  std::vector<size_t> fragment_row_counts_;
 };
 }  // namespace foreign_storage

@@ -556,7 +556,11 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
           ASSERT_EQ(vk_alloc->getAllocationType(),
                     VulkanAllocation::AllocationType::kExportable);
           auto* vk_exp_alloc = static_cast<VulkanExportableAllocation*>(vk_alloc);
-          EXPECT_NE(vk_exp_alloc->exportHandle(), 0);
+          auto fd = vk_exp_alloc->exportHandle();
+          EXPECT_NE(fd, 0);
+          if (fd) {
+            close(fd);
+          }
         }
 #endif  // HAVE_VULKAN
         EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
@@ -592,7 +596,11 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
           ASSERT_EQ(vk_alloc->getAllocationType(),
                     VulkanAllocation::AllocationType::kExportable);
           auto* vk_exp_alloc = static_cast<VulkanExportableAllocation*>(vk_alloc);
-          EXPECT_NE(vk_exp_alloc->exportHandle(), 0);
+          auto fd = vk_exp_alloc->exportHandle();
+          EXPECT_NE(fd, 0);
+          if (fd) {
+            close(fd);
+          }
         }
 #endif  // HAVE_VULKAN
         EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));

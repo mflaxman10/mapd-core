@@ -146,55 +146,6 @@ void CsvReaderS3::increaseFileSize(size_t new_size) {
   scan_finished_ = false;
 }
 
-namespace {
-
-using S3FileInfo = std::pair<std::string, size_t>;
-void list_files_s3(std::unique_ptr<Aws::S3::S3Client>& s3_client,
-                   const std::string& prefix_name,
-                   const std::string& bucket_name,
-                   std::set<S3FileInfo>& file_info_set) {
-  Aws::S3::Model::ListObjectsV2Request objects_request;
-  objects_request.WithBucket(bucket_name);
-  objects_request.WithPrefix(prefix_name);
-  auto list_objects_outcome = s3_client->ListObjectsV2(objects_request);
-  if (list_objects_outcome.IsSuccess()) {
-    auto object_list = list_objects_outcome.GetResult().GetContents();
-    if (0 == object_list.size()) {
-      throw std::runtime_error{get_access_error_message(
-          bucket_name, prefix_name, "Error", "No object was found at the given path.")};
-    }
-    // Instantiate CsvReaderS3 for each valid object
-    for (auto const& obj : object_list) {
-      std::string objkey = obj.GetKey().c_str();
-
-      // skip keys with trailing / or basename with heading '.'
-      boost::filesystem::path path{objkey};
-      if (0 == obj.GetSize()) {
-        continue;
-      }
-      if ('/' == objkey.back()) {
-        continue;
-      }
-      if ('.' == path.filename().string().front()) {
-        continue;
-      }
-      // TODO: remove filename restriction on txt when new S3 test datasests are added
-      if (boost::filesystem::extension(path) != ".csv" &&
-          boost::filesystem::extension(path) != ".tsv") {
-        continue;
-      }
-      file_info_set.insert(S3FileInfo(objkey, obj.GetSize()));
-    }
-  } else {
-    throw std::runtime_error{
-        get_access_error_message(bucket_name,
-                                 prefix_name,
-                                 list_objects_outcome.GetError().GetExceptionName(),
-                                 list_objects_outcome.GetError().GetMessage())};
-  }
-}
-}  // namespace
-
 MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
                              const import_export::CopyParams& copy_params,
                              const ForeignServer* foreign_server,
@@ -205,8 +156,7 @@ MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
   s3_client_.reset(new Aws::S3::S3Client(credentials, config));
   bucket_name_ =
       foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
-  std::set<S3FileInfo> file_info_set;
-  list_files_s3(s3_client_, prefix_name, bucket_name_, file_info_set);
+  auto file_info_set = list_files_s3(s3_client_, prefix_name, bucket_name_);
   for (const auto& file_info : file_info_set) {
     files_.emplace_back(std::make_unique<CsvReaderS3>(
         file_info.first, file_info.second, copy_params, foreign_server, user_mapping));
@@ -253,8 +203,7 @@ void MultiS3Reader::checkForMoreRows(size_t file_offset,
   CHECK(foreign_server != nullptr);
 
   // Look for new files
-  std::set<S3FileInfo> file_info_set;
-  list_files_s3(s3_client_, file_path_, bucket_name_, file_info_set);
+  auto file_info_set = list_files_s3(s3_client_, file_path_, bucket_name_);
   int new_files = 0;
   for (const auto& file_info : file_info_set) {
     if (std::find(file_locations_.begin(), file_locations_.end(), file_info.first) ==

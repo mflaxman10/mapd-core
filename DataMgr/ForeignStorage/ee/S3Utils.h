@@ -40,4 +40,9 @@ inline std::string get_access_error_message(const std::string& bucket,
 std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
     const UserMapping* user_mapping);
 
+using S3FileInfo = std::pair<std::string, size_t>;
+std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
+                                   const std::string& prefix_name,
+                                   const std::string& bucket_name);
+
 }  // namespace foreign_storage

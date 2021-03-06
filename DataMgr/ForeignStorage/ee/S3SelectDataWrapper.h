@@ -53,6 +53,8 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
  private:
   void mapFileRegions(int partition_size);
 
+  void initializeClient(const foreign_storage::UserMapping* user_mapping);
+
   std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
   std::map<int, FileRegions> fragment_id_to_file_regions_map_;
   const int db_id_;

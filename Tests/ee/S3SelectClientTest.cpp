@@ -48,9 +48,9 @@ foreign_storage::ForeignServer create_foreign_server() {
 }
 
 // Create vector of pairs partitioning file into num_partitions
-std::vector<std::pair<size_t, size_t>> get_partition_ranges(size_t size,
-                                                            int num_partitions) {
-  std::vector<std::pair<size_t, size_t>> ranges;
+std::vector<foreign_storage::S3ScanRange>
+get_partition_ranges(size_t size, int num_partitions, const std::string& filename) {
+  std::vector<foreign_storage::S3ScanRange> ranges;
   int partition_size = size / num_partitions;
   size_t start = 0;
   while (start < size) {
@@ -58,17 +58,25 @@ std::vector<std::pair<size_t, size_t>> get_partition_ranges(size_t size,
     if (end > size - 1) {
       end = size - 1;
     }
-    ranges.emplace_back(start, end);
+    ranges.emplace_back(filename, start, end);
     start = end + 1;
   }
   return ranges;
 }
 
+size_t get_file_size(foreign_storage::S3SelectClient& test_client) {
+  auto file_infos = test_client.getFileInfos();
+  CHECK(file_infos.size() == 1);
+  return file_infos.begin()->second;
+}
+
 std::string get_columns(foreign_storage::S3SelectClient& test_client,
                         const std::vector<int>& columns_to_fetch,
-                        int num_partitions) {
+                        int num_partitions,
+                        const std::string& filename) {
   std::string result;
-  for (const auto& range : get_partition_ranges(test_client.getSize(), num_partitions)) {
+  for (const auto& range :
+       get_partition_ranges(get_file_size(test_client), num_partitions, filename)) {
     result += test_client.getColumnsAsCsv(columns_to_fetch, range);
   }
   return result;
@@ -154,7 +162,7 @@ TEST_P(S3PartitionedSelectTest, GetColumn) {
       foreign_storage::S3SelectClient("scalar_types.csv", &server, get_credentials());
 
   std::vector<int> columns_to_fetch = {1};
-  ASSERT_EQ(get_columns(test_client, columns_to_fetch, GetParam()),
+  ASSERT_EQ(get_columns(test_client, columns_to_fetch, GetParam(), "scalar_types.csv"),
             get_reference_result(columns_to_fetch));
 }
 
@@ -164,7 +172,7 @@ TEST_P(S3PartitionedSelectTest, GetColumns) {
       foreign_storage::S3SelectClient("scalar_types.csv", &server, get_credentials());
 
   std::vector<int> columns_to_fetch = {1, 2, 4};
-  ASSERT_EQ(get_columns(test_client, columns_to_fetch, GetParam()),
+  ASSERT_EQ(get_columns(test_client, columns_to_fetch, GetParam(), "scalar_types.csv"),
             get_reference_result(columns_to_fetch));
 }
 
@@ -174,8 +182,9 @@ TEST_P(S3PartitionedSelectTest, GetColumns_NoHeader) {
       "scalar_types_noheader.csv", &server, get_credentials(), false);
 
   std::vector<int> columns_to_fetch = {1, 2, 4};
-  ASSERT_EQ(get_columns(test_client, columns_to_fetch, GetParam()),
-            get_reference_result(columns_to_fetch));
+  ASSERT_EQ(
+      get_columns(test_client, columns_to_fetch, GetParam(), "scalar_types_noheader.csv"),
+      get_reference_result(columns_to_fetch));
 }
 
 // File with 1-3 character row to exercise line boundary conditions
@@ -191,7 +200,8 @@ TEST_P(S3PartitionedSelectTest, GetColumn_LineBoundaries) {
     reference += std::to_string(i);
     reference += "\n";
   }
-  ASSERT_EQ(get_columns(test_client, columns_to_fetch, GetParam()), reference);
+  ASSERT_EQ(get_columns(test_client, columns_to_fetch, GetParam(), "0_255_1col.csv"),
+            reference);
 }
 
 TEST_P(S3PartitionedSelectTest, CountRows) {
@@ -199,10 +209,8 @@ TEST_P(S3PartitionedSelectTest, CountRows) {
   auto test_client =
       foreign_storage::S3SelectClient("scalar_types.csv", &server, get_credentials());
 
-  std::vector<foreign_storage::S3ScanRange> ranges;
-  for (const auto& range : get_partition_ranges(test_client.getSize(), GetParam())) {
-    ranges.emplace_back(foreign_storage::S3ScanRange({range.first, range.second}));
-  }
+  auto ranges =
+      get_partition_ranges(get_file_size(test_client), GetParam(), "scalar_types.csv");
 
   int total_rows = 0;
   for (int rows : test_client.getNumRows(ranges)) {
@@ -212,11 +220,36 @@ TEST_P(S3PartitionedSelectTest, CountRows) {
   ASSERT_EQ(total_rows, 3);
 }
 
-TEST_F(S3SelectTest, GetSize) {
+TEST_P(S3PartitionedSelectTest, CountRowsDirectory) {
+  auto server = create_foreign_server();
+  auto test_client =
+      foreign_storage::S3SelectClient("example_1_dir", &server, get_credentials());
+  ASSERT_EQ(test_client.getNumRows(
+                {foreign_storage::S3ScanRange("example_1_dir/example_1a.csv"),
+                 foreign_storage::S3ScanRange("example_1_dir/example_1b.csv"),
+                 foreign_storage::S3ScanRange("example_1_dir/example_1c.csv")}),
+            std::vector<int>({1, 1, 1}));
+}
+
+TEST_F(S3SelectTest, GetFileInfos) {
   auto server = create_foreign_server();
   auto test_client =
       foreign_storage::S3SelectClient("scalar_types.csv", &server, get_credentials());
-  ASSERT_EQ(test_client.getSize(), 453u);
+  auto file_infos = test_client.getFileInfos();
+  ASSERT_EQ(file_infos.size(), 1u);
+  ASSERT_EQ(file_infos.begin()->first, "scalar_types.csv");
+  ASSERT_EQ(file_infos.begin()->second, 453u);
+}
+
+TEST_F(S3SelectTest, GetFileInfosDirectory) {
+  auto server = create_foreign_server();
+  auto test_client =
+      foreign_storage::S3SelectClient("example_1_dir", &server, get_credentials());
+  auto file_infos = test_client.getFileInfos();
+  ASSERT_EQ(file_infos.size(), 3u);
+  ASSERT_NE(file_infos.find({"example_1_dir/example_1a.csv", 23u}), file_infos.end());
+  ASSERT_NE(file_infos.find({"example_1_dir/example_1b.csv", 27u}), file_infos.end());
+  ASSERT_NE(file_infos.find({"example_1_dir/example_1c.csv", 28u}), file_infos.end());
 }
 
 TEST_F(S3SelectTest, GetStats) {
@@ -227,7 +260,8 @@ TEST_F(S3SelectTest, GetStats) {
   const auto column_id_types = get_stat_column_id_types();
 
   for (const auto& type : column_id_types) {
-    ASSERT_EQ(test_client.getStatsAsCsv({type}, {std::nullopt})[0],
+    ASSERT_EQ(test_client.getStatsAsCsv(
+                  {type}, {foreign_storage::S3ScanRange("scalar_types_w_nulls.csv")})[0],
               get_column_stats({type.first}));
   }
 }
@@ -237,7 +271,9 @@ TEST_F(S3SelectTest, GetStatsMulti) {
   auto test_client = foreign_storage::S3SelectClient(
       "scalar_types_w_nulls.csv", &server, get_credentials());
 
-  ASSERT_EQ(test_client.getStatsAsCsv(get_stat_column_id_types(), {std::nullopt})[0],
+  ASSERT_EQ(test_client.getStatsAsCsv(
+                get_stat_column_id_types(),
+                {foreign_storage::S3ScanRange("scalar_types_w_nulls.csv")})[0],
             get_column_stats({1, 2, 3, 4, 5, 6}));
 }
 

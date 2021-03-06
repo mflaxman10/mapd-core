@@ -20,8 +20,22 @@
 #include <aws/s3/model/SelectObjectContentRequest.h>
 #include "Catalog/ForeignServer.h"
 namespace foreign_storage {
+using S3FileInfo = std::pair<std::string, size_t>;
 
-using S3ScanRange = std::optional<std::pair<size_t, size_t>>;
+struct S3ScanRange {
+  S3ScanRange(std::string file_name) : file_name(file_name), byte_range(std::nullopt){};
+
+  S3ScanRange(std::string file_name, size_t start, size_t end)
+      : file_name(file_name), byte_range({start, end}){};
+  // Needed to maintain order in set
+  bool operator<(const S3ScanRange& other) const {
+    return file_name < other.file_name ||
+           ((file_name == other.file_name) && byte_range < other.byte_range);
+  };
+
+  std::string file_name;
+  std::optional<std::pair<size_t, size_t>> byte_range;
+};
 
 // Wrapper for S3 CSV select, returning sets of columns or stats in text form
 class S3SelectClient {
@@ -36,7 +50,7 @@ class S3SelectClient {
 
   // Get columns as comma seperated text
   std::string getColumnsAsCsv(const std::vector<int>& column_ids,
-                              S3ScanRange range = std::nullopt) const;
+                              S3ScanRange range) const;
 
   // Get columns stats as comma seperated text
   std::vector<std::string> getStatsAsCsv(
@@ -44,12 +58,11 @@ class S3SelectClient {
       const std::vector<S3ScanRange> ranges) const;
 
   // Get total size of file
-  size_t getSize() const;
+  std::set<S3FileInfo> getFileInfos() const;
 
  private:
-  Aws::S3::Model::SelectObjectContentRequest createRequest(
-      const std::string sql,
-      const S3ScanRange range = std::nullopt) const;
+  Aws::S3::Model::SelectObjectContentRequest createRequest(const std::string sql,
+                                                           const S3ScanRange range) const;
 
   std::string getSelectResult(Aws::S3::Model::SelectObjectContentRequest& request) const;
   std::vector<std::string> getSelectResults(

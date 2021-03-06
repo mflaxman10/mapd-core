@@ -41,6 +41,25 @@ void S3SelectDataWrapper::validateTableOptions(const ForeignTable* foreign_table
   AbstractFileStorageDataWrapper::validateTableOptions(foreign_table);
   foreign_storage::Csv::validate_options(foreign_table);
 }
+
+void S3SelectDataWrapper::initializeClient(
+    const foreign_storage::UserMapping* user_mapping) {
+  const auto copy_params = Csv::validate_and_get_copy_params(foreign_table_);
+
+  if (user_mapping == nullptr) {
+    // S3 select requires a valid user mapping
+    throw ForeignStorageException{"S3_SELECT access requires a valid User Mapping."};
+  }
+  auto reduced_file_path =
+      foreign_table_->getOption(AbstractFileStorageDataWrapper::FILE_PATH_KEY);
+
+  select_client_ = std::make_unique<S3SelectClient>(
+      (reduced_file_path ? *reduced_file_path : ""),
+      foreign_table_->foreign_server,
+      get_credentials(user_mapping),
+      copy_params.has_header != import_export::ImportHeaderRow::NO_HEADER);
+}
+
 namespace {
 // Fetch requested columns using S3 select and convert to import buffers
 foreign_storage::csv_file_buffer_parser::ParseBufferResult fetch_and_import(
@@ -49,8 +68,9 @@ foreign_storage::csv_file_buffer_parser::ParseBufferResult fetch_and_import(
     const foreign_storage::FileRegion& region,
     csv_file_buffer_parser::ParseBufferRequest& request,
     const std::set<int>& columns_to_parse) {
-  auto range = S3ScanRange(
-      {region.first_row_file_offset, region.first_row_file_offset + region.region_size});
+  auto range = S3ScanRange(region.filename,
+                           region.first_row_file_offset,
+                           region.first_row_file_offset + region.region_size);
 
   // TODO - get mapping of columns for geos if they are supported
   std::vector<int> column_ids;
@@ -173,16 +193,18 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
       if (!is_varlen_index_key(chunk_key)) {
         const auto& column = catalog->getMetadataForColumnUnlocked(
             foreign_table_->tableId, chunk_key[CHUNK_KEY_COLUMN_IDX]);
-        CHECK(foreign_table_->fragmenter);
-        CHECK(chunks.find(chunk_key) != chunks.end());
-        auto& chunk = chunks[chunk_key];
-        auto metadata = chunk.getBuffer()->getEncoder()->getMetadata(column->columnType);
-        auto& cached_metadata = chunk_metadata_map_[chunk_key];
-        cached_metadata->chunkStats.max = metadata->chunkStats.max;
-        cached_metadata->chunkStats.min = metadata->chunkStats.min;
-        cached_metadata->numBytes = chunk.getBuffer()->size();
-        foreign_table_->fragmenter->updateColumnChunkMetadata(
-            column, fragment_id, cached_metadata);
+        if (foreign_table_->fragmenter) {
+          CHECK(chunks.find(chunk_key) != chunks.end());
+          auto& chunk = chunks[chunk_key];
+          auto metadata =
+              chunk.getBuffer()->getEncoder()->getMetadata(column->columnType);
+          auto& cached_metadata = chunk_metadata_map_[chunk_key];
+          cached_metadata->chunkStats.max = metadata->chunkStats.max;
+          cached_metadata->chunkStats.min = metadata->chunkStats.min;
+          cached_metadata->numBytes = chunk.getBuffer()->size();
+          foreign_table_->fragmenter->updateColumnChunkMetadata(
+              column, fragment_id, cached_metadata);
+        }
       }
     }
   }
@@ -221,7 +243,8 @@ void add_placeholder_metadata(
 }
 
 // Construct range_size or smaller scan ranges between start and end
-void add_scan_ranges(size_t start,
+void add_scan_ranges(std::string file,
+                     size_t start,
                      size_t end,
                      size_t range_size,
                      std::vector<S3ScanRange>& result) {
@@ -231,7 +254,7 @@ void add_scan_ranges(size_t start,
     if (partition_end > end) {
       partition_end = end;
     }
-    result.emplace_back(S3ScanRange({partition_start, partition_end}));
+    result.emplace_back(file, partition_start, partition_end);
     partition_start = partition_end + 1;
   }
 }
@@ -240,8 +263,13 @@ void add_scan_ranges(size_t start,
 void divide_scan_range(const S3ScanRange& range,
                        int num_parts,
                        std::vector<S3ScanRange>& result) {
-  size_t partition_size = std::ceil(((range->second - range->first) / num_parts));
-  add_scan_ranges(range->first, range->second, partition_size, result);
+  size_t partition_size =
+      std::ceil(((range.byte_range->second - range.byte_range->first) / num_parts));
+  add_scan_ranges(range.file_name,
+                  range.byte_range->first,
+                  range.byte_range->second,
+                  partition_size,
+                  result);
 }
 }  // namespace
 
@@ -258,21 +286,8 @@ void S3SelectDataWrapper::populateChunkMetadata(
   const auto copy_params = Csv::validate_and_get_copy_params(foreign_table_);
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
-
-  auto user_mapping =
-      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
-  if (user_mapping == nullptr) {
-    // S3 select requires a valid user mapping
-    throw ForeignStorageException{"S3_SELECT access requires a valid User Mapping."};
-  }
-  auto reduced_file_path =
-      foreign_table_->getOption(AbstractFileStorageDataWrapper::FILE_PATH_KEY);
-
-  select_client_ = std::make_unique<S3SelectClient>(
-      (reduced_file_path ? *reduced_file_path : ""),
-      foreign_table_->foreign_server,
-      get_credentials(user_mapping),
-      copy_params.has_header != import_export::ImportHeaderRow::NO_HEADER);
+  initializeClient(
+      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id));
 
   // split file into region and count rows to find size of each fragment
   mapFileRegions(copy_params.buffer_size);
@@ -294,10 +309,12 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
   std::vector<S3ScanRange> ranges;
-  size_t file_size = select_client_->getSize();
 
-  // Make an initial partitioning of the file
-  add_scan_ranges(0, file_size, partition_size, ranges);
+  auto file_infos = select_client_->getFileInfos();
+  for (const auto& [filename, file_size] : file_infos) {
+    // Make an initial partitioning of the file
+    add_scan_ranges(filename, 0, file_size, partition_size, ranges);
+  }
 
   std::map<S3ScanRange, size_t> range_row_counts;
   // Some ranges may need so be split, so multiple passes may be needed
@@ -338,12 +355,13 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
     } else {
       fragment_row_count += row_count;
     }
+    CHECK(range.byte_range != std::nullopt);
     fragment_id_to_file_regions_map_[frag_id].emplace_back(
-        FileRegion("",
-                   range->first,                    // start offset
-                   fragment_row_count - row_count,  // first row
-                   row_count,                       // num rows
-                   range->second - range->first));  // num bytes
+        FileRegion(range.file_name,
+                   range.byte_range->first,                               // start offset
+                   fragment_row_count - row_count,                        // first row
+                   row_count,                                             // num rows
+                   range.byte_range->second - range.byte_range->first));  // num bytes
     num_rows_ += row_count;
   }
 
@@ -371,6 +389,7 @@ void S3SelectDataWrapper::serializeDataWrapperInternals(
                                   d.GetAllocator());
 
   json_utils::add_value_to_object(d, num_rows_, "num_rows", d.GetAllocator());
+  json_utils::write_to_file(d, file_path);
 }
 
 void S3SelectDataWrapper::restoreDataWrapperInternals(
@@ -390,6 +409,10 @@ void S3SelectDataWrapper::restoreDataWrapperInternals(
   for (auto& [key, metadata] : chunk_metadata) {
     chunk_metadata_map_[key] = metadata;
   }
+  auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
+  CHECK(catalog);
+  initializeClient(catalog->getUserMappingUnlocked(OMNISCI_ROOT_USER_ID,
+                                                   foreign_table_->foreign_server->id));
   is_restored_ = true;
 }
 

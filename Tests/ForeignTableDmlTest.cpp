@@ -675,9 +675,7 @@ TEST_P(S3QueryTest, SingleFile_1col) {
 }
 
 TEST_P(S3QueryTest, Directory) {
-  // No directory support for S3 select yet
-  std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select") {
+  if (insufficient_public_credentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", getExample2DirectoryName());
@@ -687,11 +685,6 @@ TEST_P(S3QueryTest, Directory) {
 // TODO(Misiu): Enable this test (possibly with alterations) once we establish if
 // file_path is a mandatory field for S3 tables.
 TEST_P(S3QueryTest, DISABLED_DirectoryNoFilePath) {
-  // No directory support for S3 select yet
-  std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select") {
-    GTEST_SKIP();
-  }
   sql("DROP SERVER IF EXISTS s3_public_server;");
   createServer("s3_public_server",
                "omnisci-fsi-test-public/FsiDataFiles/" + getExample2DirectoryName());
@@ -701,9 +694,7 @@ TEST_P(S3QueryTest, DISABLED_DirectoryNoFilePath) {
 }
 
 TEST_P(S3QueryTest, DirectoryAppendNothing) {
-  // No directory support for S3 select yet
-  std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select") {
+  if (insufficient_public_credentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server",
@@ -755,9 +746,6 @@ TEST_P(S3QueryTest, PrivateBucketWithUnauthorizedPublicUserMapping) {
                                     getExample2FileName());
 }
 
-// TODO: Setup expected environment variables on test machines. For now, tests
-// can be enabled and run locally with the access key and secret key environment
-// variables set.
 TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_SingleFile) {
   if (insufficient_private_credentials()) {
     GTEST_SKIP();
@@ -768,15 +756,8 @@ TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_SingleFile) {
   queryAndAssertExample2Result();
 }
 
-// TODO: Setup expected environment variables on test machines. For now, tests
-// can be enabled and run locally with the access key and secret key environment
-// variables set.
 TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_Directory) {
   if (insufficient_private_credentials()) {
-    GTEST_SKIP();
-  }
-  std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select") {
     GTEST_SKIP();
   }
   createUserMappingFromEnv();
@@ -786,12 +767,10 @@ TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_Directory) {
 
 // Check that csv datawrapper metadata is generated and restored correctly for S3 bucket
 TEST_P(S3QueryTest, WrapperOnDisk) {
-  // No directory support for S3 select yet
   std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select") {
+  if (insufficient_public_credentials()) {
     GTEST_SKIP();
   }
-
   createForeignTable("s3_public_server", getExample2DirectoryName());
   // Query for # of rows to populate metadata but not actual data
   TQueryResult result;

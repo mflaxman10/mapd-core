@@ -15,6 +15,7 @@
  */
 
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
+#include <aws/s3/model/ListObjectsV2Request.h>
 #include <boost/filesystem.hpp>
 #include "Catalog/ForeignServer.h"
 #include "Catalog/ee/UserMapping.h"
@@ -78,6 +79,48 @@ std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
     }
   }
   return std::make_shared<Aws::Auth::AnonymousAWSCredentialsProvider>();
+}
+
+std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
+                                   const std::string& prefix_name,
+                                   const std::string& bucket_name) {
+  Aws::S3::Model::ListObjectsV2Request objects_request;
+  std::set<S3FileInfo> file_info_set;
+  objects_request.WithBucket(bucket_name);
+  objects_request.WithPrefix(prefix_name);
+  auto list_objects_outcome = s3_client->ListObjectsV2(objects_request);
+  if (list_objects_outcome.IsSuccess()) {
+    auto object_list = list_objects_outcome.GetResult().GetContents();
+    if (0 == object_list.size()) {
+      throw std::runtime_error{get_access_error_message(
+          bucket_name, prefix_name, "Error", "No object was found at the given path.")};
+    }
+    // Instantiate CsvReaderS3 for each valid object
+    for (auto const& obj : object_list) {
+      std::string objkey = obj.GetKey().c_str();
+
+      // skip keys with trailing / (directories) or basename with heading '.'
+      // (hidden/system files)
+      boost::filesystem::path path{objkey};
+      if (0 == obj.GetSize()) {
+        continue;
+      }
+      if ('/' == objkey.back()) {
+        continue;
+      }
+      if ('.' == path.filename().string().front()) {
+        continue;
+      }
+      file_info_set.insert(S3FileInfo(objkey, obj.GetSize()));
+    }
+  } else {
+    throw std::runtime_error{
+        get_access_error_message(bucket_name,
+                                 prefix_name,
+                                 list_objects_outcome.GetError().GetExceptionName(),
+                                 list_objects_outcome.GetError().GetMessage())};
+  }
+  return file_info_set;
 }
 
 }  // namespace foreign_storage

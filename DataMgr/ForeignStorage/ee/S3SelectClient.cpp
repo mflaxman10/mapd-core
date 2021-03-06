@@ -45,14 +45,15 @@ Aws::S3::Model::SelectObjectContentRequest S3SelectClient::createRequest(
   // Create s3 select request
   Aws::S3::Model::SelectObjectContentRequest select_object_request;
   select_object_request.SetBucket(bucket_name_);
-  select_object_request.SetKey(obj_key_);
+  select_object_request.SetKey(range.file_name);
   select_object_request.SetExpressionType(Aws::S3::Model::ExpressionType::SQL);
   select_object_request.SetExpression(sql);
 
   Aws::S3::Model::CSVInput csv_input;
   // The first full line within a range is treated as a header so only ignore header
   // starting at 0
-  bool skip_header = has_header_ && !(range != std::nullopt && range.value().first > 0);
+  bool skip_header = has_header_ && !(range.byte_range != std::nullopt &&
+                                      range.byte_range.value().first > 0);
   csv_input.SetFileHeaderInfo(skip_header ? Aws::S3::Model::FileHeaderInfo::IGNORE
                                           : Aws::S3::Model::FileHeaderInfo::NONE);
   Aws::S3::Model::InputSerialization input_serialization;
@@ -65,10 +66,10 @@ Aws::S3::Model::SelectObjectContentRequest S3SelectClient::createRequest(
   output_serialization.SetCSV(csv_output);
   select_object_request.SetOutputSerialization(output_serialization);
   // If range is set add scanrange to request
-  if (range != std::nullopt) {
+  if (range.byte_range != std::nullopt) {
     Aws::S3::Model::ScanRange scan_range;
-    scan_range.SetStart(range.value().first);
-    scan_range.SetEnd(range.value().second);
+    scan_range.SetStart(range.byte_range.value().first);
+    scan_range.SetEnd(range.byte_range.value().second);
     select_object_request.SetScanRange(scan_range);
   }
   return select_object_request;
@@ -199,33 +200,7 @@ std::vector<std::string> S3SelectClient::getStatsAsCsv(
   return getSelectResults(requests);
 }
 
-size_t S3SelectClient::getSize() const {
-  // Use listobjects to get file size
-  Aws::S3::Model::ListObjectsV2Request objects_request;
-  objects_request.WithBucket(bucket_name_);
-  objects_request.WithPrefix(obj_key_);
-  auto list_objects_outcome = s3_client_->ListObjectsV2(objects_request);
-
-  size_t size = 0;
-  if (list_objects_outcome.IsSuccess()) {
-    auto object_list = list_objects_outcome.GetResult().GetContents();
-    if (0 == object_list.size()) {
-      throw std::runtime_error{get_access_error_message(
-          bucket_name_, obj_key_, "Error", "No object was found at the given path.")};
-    }
-    if (object_list.size() > 1) {
-      throw std::runtime_error{get_access_error_message(
-          bucket_name_, obj_key_, "Error", "Multiple objects found at the given path.")};
-    }
-    size = object_list[0].GetSize();
-
-  } else {
-    throw std::runtime_error{
-        get_access_error_message(bucket_name_,
-                                 obj_key_,
-                                 list_objects_outcome.GetError().GetExceptionName(),
-                                 list_objects_outcome.GetError().GetMessage())};
-  }
-  return size;
+std::set<S3FileInfo> S3SelectClient::getFileInfos() const {
+  return list_files_s3(s3_client_, obj_key_, bucket_name_);
 }
 }  // namespace foreign_storage

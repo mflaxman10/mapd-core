@@ -836,23 +836,16 @@ TEST_P(S3QueryTest, SelectCount_Split) {
 
 TEST_P(S3QueryTest, ColumnsMismatch) {
   std::string data_wrapper_type = GetParam();
-  if (insufficient_public_credentials()) {
+  if (data_wrapper_type == "csv_s3_select" || insufficient_public_credentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", "0." + getFileType());
-  if (data_wrapper_type == "csv_s3_select") {
-    // S3 select will return empty columns instead of erroring out
-    // TODO - Add initial non-select based verification of first row?
-    TQueryResult result;
-    sql(result, "SELECT * FROM test_foreign_table");
-    assertResultSetEqual({{"0", i(NULL_INT), NULL_DOUBLE}}, result);
-  } else {
-    queryAndAssertException(
-        "SELECT * FROM test_foreign_table;",
-        "Exception: Mismatched number of logical columns: (expected 3 columns, has 1): "
-        "in file 'omnisci-fsi-test-public/FsiDataFiles/0." +
-            getFileType() + "'");
-  }
+
+  queryAndAssertException(
+      "SELECT * FROM test_foreign_table;",
+      "Exception: Mismatched number of logical columns: (expected 3 columns, has 1): "
+      "in file 'omnisci-fsi-test-public/FsiDataFiles/0." +
+          getFileType() + "'");
 }
 
 TEST_P(S3QueryTest, ParseError) {

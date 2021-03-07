@@ -60,6 +60,21 @@ void S3SelectDataWrapper::initializeClient(
       copy_params.has_header != import_export::ImportHeaderRow::NO_HEADER);
 }
 
+void S3SelectDataWrapper::validateSchema(
+    const std::list<ColumnDescriptor>& columns) const {
+  bool contains_arrays = false;
+  bool contains_geotypes = false;
+  for (auto column : columns) {
+    contains_arrays |= column.columnType.is_array();
+    contains_geotypes |= column.columnType.is_geometry();
+  }
+  if (contains_arrays || contains_geotypes) {
+    throw ForeignStorageException{
+        "Geo Types and Array Types not currently supported with S3_ACCESS_TYPE : "
+        "S3_SELECT. Please use S3_ACCESS_TYPE : S3_DIRECT"};
+  }
+}
+
 namespace {
 // Fetch requested columns using S3 select and convert to import buffers
 foreign_storage::csv_file_buffer_parser::ParseBufferResult fetch_and_import(

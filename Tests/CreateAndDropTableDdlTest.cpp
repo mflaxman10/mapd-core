@@ -1169,6 +1169,7 @@ INSTANTIATE_TEST_SUITE_P(
     });
 
 class CreateForeignTableTest : public CreateAndDropTableDdlTest {
+ protected:
   void SetUp() override {
     CreateAndDropTableDdlTest::SetUp();
     sql("DROP FOREIGN TABLE IF EXISTS test_foreign_table;");
@@ -1402,10 +1403,19 @@ TEST_F(CreateForeignTableTest, RevokedDatabaseServerUsage) {
 }
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-TEST_F(CreateForeignTableTest, InvalidS3AccessType) {
-  g_enable_s3_fsi = true;
-  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv WITH (storage_type = "
-      "'AWS_S3', s3_bucket = 'test_bucket', aws_region = 'test_region');");
+
+class CreateS3ForeignTableTest : public CreateForeignTableTest {
+  void SetUp() override {
+    CreateForeignTableTest::SetUp();
+    g_enable_s3_fsi = true;
+    sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv WITH (storage_type = "
+        "'AWS_S3', s3_bucket = 'test_bucket', aws_region = 'test_region');");
+  }
+
+  void TearDown() override { CreateForeignTableTest::TearDown(); }
+};
+
+TEST_F(CreateS3ForeignTableTest, InvalidS3AccessType) {
   std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
                       "SERVER test_server WITH (S3_ACCESS_TYPE = 'Invalid_Type', "
                       "file_path = '../../Tests/FsiDataFiles/0.csv');";
@@ -1414,6 +1424,42 @@ TEST_F(CreateForeignTableTest, InvalidS3AccessType) {
       "Exception: Invalid value provided for the \"S3_ACCESS_TYPE\" option. Value must "
       "be one of the following: S3_DIRECT, S3_SELECT.");
 }
+TEST_F(CreateS3ForeignTableTest, S3AccessTypeDirect) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER test_server WITH (S3_ACCESS_TYPE = 'S3_DIRECT', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  sql(query);
+}
+
+TEST_F(CreateS3ForeignTableTest, S3AccessTypeSelect) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER test_server WITH (S3_ACCESS_TYPE = 'S3_SELECT', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  sql(query);
+}
+
+class S3SelectDisallowedTypeTest : public CreateS3ForeignTableTest,
+                                   public testing::WithParamInterface<std::string> {};
+
+TEST_P(S3SelectDisallowedTypeTest, S3Select) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (g " + GetParam() + ") "s +
+                      "SERVER test_server WITH (S3_ACCESS_TYPE = 'S3_SELECT', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(
+      query,
+      "Exception: Geo Types and Array Types not currently supported with S3_ACCESS_TYPE "
+      ": S3_SELECT. Please use S3_ACCESS_TYPE : S3_DIRECT");
+}
+
+INSTANTIATE_TEST_SUITE_P(DisallowedTypes,
+                         S3SelectDisallowedTypeTest,
+                         ::testing::Values("POINT",
+                                           "LINESTRING",
+                                           "POLYGON",
+                                           "MULTIPOLYGON",
+                                           "INT []",
+                                           "INT [4]"));
+
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 class DropTableTest : public CreateAndDropTableDdlTest,

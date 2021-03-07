@@ -50,6 +50,8 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
                                    const ChunkMetadataVector& chunk_metadata) override;
   bool isRestored() const override;
 
+  void validateSchema(const std::list<ColumnDescriptor>& columns) const override;
+
  private:
   void mapFileRegions(int partition_size);
 

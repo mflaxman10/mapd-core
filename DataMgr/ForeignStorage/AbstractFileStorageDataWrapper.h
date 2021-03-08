@@ -44,7 +44,12 @@ class AbstractFileStorageDataWrapper : public ForeignDataWrapper {
   this may result from a concatenation of server and table path options.
 */
   static std::string getFullFilePath(const ForeignTable* foreign_table);
-
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  /**
+  @brief Returns the S3 file key without the S3 bucket
+  */
+  static std::string getS3FileKey(const ForeignTable* foreign_table);
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
  private:
   static void validateFilePath(const ForeignTable* foreign_table);
 

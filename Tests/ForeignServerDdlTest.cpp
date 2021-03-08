@@ -146,6 +146,14 @@ class CreateForeignServerTest : public DBHandlerTestFixture {
               foreign_server->options
                   .find(foreign_storage::AbstractFileStorageDataWrapper::AWS_REGION_KEY)
                   ->second);
+
+    ASSERT_TRUE(foreign_server->options.find(
+                    foreign_storage::AbstractFileStorageDataWrapper::BASE_PATH_KEY) !=
+                foreign_server->options.end());
+    ASSERT_EQ("TestFiles",
+              foreign_server->options
+                  .find(foreign_storage::AbstractFileStorageDataWrapper::BASE_PATH_KEY)
+                  ->second);
   }
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 };
@@ -247,7 +255,7 @@ TEST_F(CreateForeignServerTest, InvalidDataWrapper) {
 TEST_F(CreateForeignServerTest, S3StorageTypeWithS3FsiEnabled) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
       "WITH (storage_type = 'AWS_S3', s3_bucket = 'test_bucket', "
-      "aws_region = 'us-east-1');");
+      "aws_region = 'us-east-1', base_path = 'TestFiles');");
   assertExpectedS3ForeignServer();
 }
 

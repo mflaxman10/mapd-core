@@ -50,11 +50,9 @@ void S3SelectDataWrapper::initializeClient(
     // S3 select requires a valid user mapping
     throw ForeignStorageException{"S3_SELECT access requires a valid User Mapping."};
   }
-  auto reduced_file_path =
-      foreign_table_->getOption(AbstractFileStorageDataWrapper::FILE_PATH_KEY);
 
   select_client_ = std::make_unique<S3SelectClient>(
-      (reduced_file_path ? *reduced_file_path : ""),
+      getS3FileKey(foreign_table_),
       foreign_table_->foreign_server,
       get_credentials(user_mapping),
       copy_params.has_header != import_export::ImportHeaderRow::NO_HEADER);
@@ -301,6 +299,7 @@ void S3SelectDataWrapper::populateChunkMetadata(
   const auto copy_params = Csv::validate_and_get_copy_params(foreign_table_);
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
+
   initializeClient(
       catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id));
 

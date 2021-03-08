@@ -548,7 +548,9 @@ class S3QueryTest : public RecoverCacheQueryTest,
     RecoverCacheQueryTest::TearDown();
   }
 
-  void createServer(const std::string& server_name, const std::string& bucket_name) {
+  void createServer(const std::string& server_name,
+                    const std::string& bucket_name,
+                    const std::string& base_path = "") {
     std::string data_wrapper;
     std::string file_type = getFileType();
     if (file_type == "csv") {
@@ -558,10 +560,13 @@ class S3QueryTest : public RecoverCacheQueryTest,
     } else {
       UNREACHABLE();
     }
-
+    std::string base_path_option;
+    if (base_path.size() > 0) {
+      base_path_option = ", BASE_PATH = '" + base_path + "'";
+    }
     sql("CREATE SERVER " + server_name + " FOREIGN DATA WRAPPER " + data_wrapper +
         " WITH (storage_type = 'AWS_S3', s3_bucket = '" + bucket_name +
-        "', AWS_REGION = 'us-west-1');");
+        "', AWS_REGION = 'us-west-1'" + base_path_option + ");");
   }
 
   void dropServers() {
@@ -573,10 +578,11 @@ class S3QueryTest : public RecoverCacheQueryTest,
   void createForeignTable(const std::string& server_name,
                           const std::string& file_name,
                           const std::map<std::string, std::string> options = {},
+                          const std::string& directory_name = "FsiDataFiles/",
                           const std::string& schema = "t TEXT, i INTEGER, f DOUBLE") {
     std::string query = "CREATE FOREIGN TABLE test_foreign_table (" + schema + ") "s +
-                        "SERVER " + server_name + " WITH (file_path = 'FsiDataFiles/" +
-                        file_name + "'";
+                        "SERVER " + server_name + " WITH (file_path = '" +
+                        directory_name + file_name + "'";
     if (GetParam() == "csv_s3_select") {
       query += ", S3_ACCESS_TYPE = 'S3_SELECT'";
     }
@@ -672,6 +678,16 @@ TEST_P(S3QueryTest, SingleFile_1col) {
   }
   createForeignTable("s3_public_server", getExample2FileName());
   queryAndAssertExample2SingleColumn();
+}
+
+TEST_P(S3QueryTest, SingleFileBasePath) {
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
+  sql("DROP SERVER IF EXISTS s3_public_server;");
+  createServer("s3_public_server", "omnisci-fsi-test-public", "FsiDataFiles");
+  createForeignTable("s3_public_server", getExample2FileName(), {}, "");
+  queryAndAssertExample2Result();
 }
 
 TEST_P(S3QueryTest, Directory) {
@@ -855,7 +871,11 @@ TEST_P(S3QueryTest, ParseError) {
     GTEST_SKIP();
   }
   // Force fragment to be parsed in multiple requests
-  createForeignTable("s3_public_server", "1badint.csv", {{"buffer_size", "8"}}, "i INT");
+  createForeignTable("s3_public_server",
+                     "1badint.csv",
+                     {{"buffer_size", "8"}},
+                     "FsiDataFiles/",
+                     "i INT");
   queryAndAssertException(
       "SELECT * FROM test_foreign_table;",
       "Exception: Parsing failure \"Unexpected character \"-\" encountered in INTEGER "

@@ -890,12 +890,10 @@ void CsvDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_v
       // is passed down to the data wrappers
       auto user_mapping = catalog->getUserMapping(OMNISCI_ROOT_USER_ID,
                                                   foreign_table_->foreign_server->id);
-      auto reduced_file_path = foreign_table_->getOption(FILE_PATH_KEY);
-      csv_reader_ =
-          std::make_unique<MultiS3Reader>((reduced_file_path ? *reduced_file_path : ""),
-                                          copy_params,
-                                          foreign_table_->foreign_server,
-                                          user_mapping);
+      csv_reader_ = std::make_unique<MultiS3Reader>(getS3FileKey(foreign_table_),
+                                                    copy_params,
+                                                    foreign_table_->foreign_server,
+                                                    user_mapping);
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else {
       UNREACHABLE();

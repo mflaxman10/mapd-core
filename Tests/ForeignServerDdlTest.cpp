@@ -251,6 +251,12 @@ TEST_F(CreateForeignServerTest, InvalidDataWrapper) {
   queryAndAssertException(query, error_message);
 }
 
+TEST_F(CreateForeignServerTest, MissingWithClause) {
+  std::string query{"CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_parquet;"};
+  queryAndAssertException(
+      query, "Exception: Foreign server options must contain \"STORAGE_TYPE\".");
+}
+
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 TEST_F(CreateForeignServerTest, S3StorageTypeWithS3FsiEnabled) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "

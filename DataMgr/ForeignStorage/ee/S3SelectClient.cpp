@@ -31,8 +31,8 @@ S3SelectClient::S3SelectClient(
     const std::string& obj_key,
     const ForeignServer* server_options,
     std::shared_ptr<Aws::Auth::AWSCredentialsProvider> aws_credentials,
-    const import_export::CopyParams& copy_params)
-    : obj_key_(obj_key), copy_params_(copy_params) {
+    bool has_header)
+    : obj_key_(obj_key), has_header_(has_header) {
   bucket_name_ =
       server_options->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   s3_client_ =
@@ -52,18 +52,10 @@ Aws::S3::Model::SelectObjectContentRequest S3SelectClient::createRequest(
   Aws::S3::Model::CSVInput csv_input;
   // The first full line within a range is treated as a header so only ignore header
   // starting at 0
-  bool skip_header =
-      (copy_params_.has_header != import_export::ImportHeaderRow::NO_HEADER) &&
-      !(range.byte_range != std::nullopt && range.byte_range.value().first > 0);
-
+  bool skip_header = has_header_ && !(range.byte_range != std::nullopt &&
+                                      range.byte_range.value().first > 0);
   csv_input.SetFileHeaderInfo(skip_header ? Aws::S3::Model::FileHeaderInfo::IGNORE
                                           : Aws::S3::Model::FileHeaderInfo::NONE);
-
-  csv_input.SetRecordDelimiter(std::string({copy_params_.line_delim}));
-  csv_input.SetFieldDelimiter(std::string({copy_params_.delimiter}));
-  csv_input.SetQuoteCharacter(std::string({copy_params_.quote}));
-  csv_input.SetQuoteEscapeCharacter(std::string({copy_params_.escape}));
-
   Aws::S3::Model::InputSerialization input_serialization;
 
   input_serialization.SetCSV(csv_input);

@@ -19,7 +19,6 @@
 #include <aws/s3/S3Client.h>
 #include <aws/s3/model/SelectObjectContentRequest.h>
 #include "Catalog/ForeignServer.h"
-#include "ImportExport/CopyParams.h"
 namespace foreign_storage {
 using S3FileInfo = std::pair<std::string, size_t>;
 
@@ -44,7 +43,7 @@ class S3SelectClient {
   S3SelectClient(const std::string& obj_key,
                  const ForeignServer* server_options,
                  std::shared_ptr<Aws::Auth::AWSCredentialsProvider> aws_credentials,
-                 const import_export::CopyParams& copy_params);
+                 bool has_header = true);
 
   // Get num rows in scan range
   std::vector<int> getNumRows(const std::vector<S3ScanRange> ranges) const;
@@ -72,6 +71,6 @@ class S3SelectClient {
   std::unique_ptr<Aws::S3::S3Client> s3_client_;
   std::string obj_key_;
   std::string bucket_name_;
-  import_export::CopyParams copy_params_;
+  bool has_header_;
 };
 }  // namespace foreign_storage

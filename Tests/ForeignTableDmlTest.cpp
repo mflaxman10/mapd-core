@@ -672,6 +672,47 @@ TEST_P(S3QueryTest, SingleFile) {
   queryAndAssertExample2Result();
 }
 
+TEST_P(S3QueryTest, CSVFieldDelim) {
+  std::string data_wrapper_type = GetParam();
+  if (insufficient_public_credentials() || data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable(
+      "s3_public_server", "example_2_field_delim.csv", {{"delimiter", "|"}});
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryTest, CSVLineDelim) {
+  std::string data_wrapper_type = GetParam();
+  if (insufficient_public_credentials() || data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable(
+      "s3_public_server", "example_2_line_delim.csv", {{"line_delimiter", "*"}});
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryTest, CSVQuote) {
+  std::string data_wrapper_type = GetParam();
+  if (insufficient_public_credentials() || data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server", "example_2_quote.csv", {{"quote", "~"}});
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryTest, CSVQuoteEscape) {
+  std::string data_wrapper_type = GetParam();
+  if (insufficient_public_credentials() || data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server",
+                     "example_2_quote_escape.csv",
+                     {{"quote", "a"}, {"escape", "$"}});
+  // 'a' used as quote, so "a" is a$aa in csv file
+  queryAndAssertExample2Result();
+}
+
 TEST_P(S3QueryTest, SingleFile_1col) {
   if (insufficient_public_credentials()) {
     GTEST_SKIP();

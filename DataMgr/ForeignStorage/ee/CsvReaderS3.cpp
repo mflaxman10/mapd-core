@@ -118,7 +118,8 @@ void CsvReaderS3::skipHeader() {
                                      get_object_outcome.GetError().GetMessage())};
       }
 
-      get_object_outcome.GetResult().GetBody().getline((header_buff.get()), header_size);
+      get_object_outcome.GetResult().GetBody().getline(
+          (header_buff.get()), header_size, copy_params_.line_delim);
       if (get_object_outcome.GetResult().GetBody().fail()) {
         // We didnt get a full line
         if (header_size == file_size_) {

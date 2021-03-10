@@ -51,11 +51,10 @@ void S3SelectDataWrapper::initializeClient(
     throw ForeignStorageException{"S3_SELECT access requires a valid User Mapping."};
   }
 
-  select_client_ = std::make_unique<S3SelectClient>(
-      getS3FileKey(foreign_table_),
-      foreign_table_->foreign_server,
-      get_credentials(user_mapping),
-      copy_params.has_header != import_export::ImportHeaderRow::NO_HEADER);
+  select_client_ = std::make_unique<S3SelectClient>(getS3FileKey(foreign_table_),
+                                                    foreign_table_->foreign_server,
+                                                    get_credentials(user_mapping),
+                                                    copy_params);
 }
 
 void S3SelectDataWrapper::validateSchema(
@@ -103,6 +102,19 @@ foreign_storage::csv_file_buffer_parser::ParseBufferResult fetch_and_import(
   request.process_row_count = region.row_count;
   return csv_file_buffer_parser::parse_buffer(request, true, true);
 }
+
+// s3 select will reformat output so change copy params to reflect this
+// other parameters such as 'null_str' are still valid
+import_export::CopyParams get_copy_params_for_s3_output(
+    const ForeignTable* foreign_table) {
+  auto copy_params = Csv::validate_and_get_copy_params(foreign_table);
+  copy_params.delimiter = ',';
+  copy_params.quote = '"';
+  copy_params.line_delim = '\n';
+  copy_params.escape = '"';
+  return copy_params;
+}
+
 }  // namespace
 
 const std::set<std::string_view>& S3SelectDataWrapper::getSupportedTableOptions() const {
@@ -139,7 +151,9 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
   std::set<int> outstanding_threads;
   size_t next_import_region = 0;
   auto end = fragment_id_to_file_regions_map_[fragment_id].end();
-  const auto copy_params = Csv::validate_and_get_copy_params(foreign_table_);
+  // S3 Select will reformat with standard delimiters
+  const auto copy_params = get_copy_params_for_s3_output(foreign_table_);
+
   for (auto iter = fragment_id_to_file_regions_map_[fragment_id].begin(); iter != end;
        iter++) {
     outstanding_threads.insert(requests.size());

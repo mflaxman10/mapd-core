@@ -24,9 +24,9 @@
 #include "Licensing/AWSMarketplace.h"
 #include "MapDRelease.h"
 #include "QueryEngine/GroupByAndAggregate.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Shared/ee/Encryption.h"
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Shared/Compressor.h"
 #include "StringDictionary/StringDictionary.h"
 #include "Utils/DdlUtils.h"
@@ -369,25 +369,17 @@ void CommandLineOptions::fillOptions() {
                           po::value<std::string>(&disk_cache_config.path),
                           "Specify the path for the disk cache.");
 
-#ifdef ENABLE_GENERAL_DISK_CACHE
   help_desc.add_options()(
       "disk-cache-level",
       po::value<std::string>(&(disk_cache_level))->default_value("foreign_tables"),
       "Specify level of disk cache. Valid options are 'foreign_tables', "
       "'local_tables', 'none', and 'all'.");
-#else
-  help_desc.add_options()(
-      "disk-cache-level",
-      po::value<std::string>(&(disk_cache_level))->default_value("foreign_tables"),
-      "Specify level of disk cache. Valid options are 'foreign_tables' "
-      "and 'none'.");
-#endif  // ENABLE_GENERAL_DISK_CACHE
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   help_desc.add_options()("encryption-key-store",
                           po::value<std::string>(&encryption_key_store_path),
                           "Path to directory where encryption related keys will reside.");
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   help_desc.add_options()(
       "enable-interoperability",
       po::value<bool>(&g_enable_interop)
@@ -1213,7 +1205,7 @@ void CommandLineOptions::validate() {
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_log");
   g_enable_s3_fsi = false;
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   if (g_enable_fsi) {
     g_enable_s3_fsi = true;
     const std::string default_key_store_path = base_path + "/omnisci_key_store";
@@ -1238,7 +1230,7 @@ void CommandLineOptions::validate() {
     PkiEncryptor::generateEncryptionCertificateIfNotExists();
     ddl_utils::FilePathBlacklist::addToBlacklist(encryption_key_store_path);
   }
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3) && defined(ENABLE_S3_FSI)
+#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
   if (disk_cache_level == "foreign_tables") {
     if (g_enable_fsi) {
@@ -1248,29 +1240,20 @@ void CommandLineOptions::validate() {
       LOG(INFO) << "Cannot enable disk cache for fsi when fsi is disabled.  Defaulted to "
                    "disk cache disabled";
     }
-#ifdef ENABLE_GENERAL_DISK_CACHE
   } else if (disk_cache_level == "all") {
     disk_cache_config.enabled_level = DiskCacheLevel::all;
     LOG(INFO) << "Disk cache enabled for all tables";
   } else if (disk_cache_level == "local_tables") {
     disk_cache_config.enabled_level = DiskCacheLevel::non_fsi;
     LOG(INFO) << "Disk cache enabled for non-FSI tables";
-#endif  // ENABLE_GENERAL_DISK_CACHE
   } else if (disk_cache_level == "none") {
     disk_cache_config.enabled_level = DiskCacheLevel::none;
     LOG(INFO) << "Disk cache disabled";
   } else {
-#ifdef ENABLE_GENERAL_DISK_CACHE
     throw std::runtime_error{
         "Unexpected \"disk-cache-level\" value: " + disk_cache_level +
         ". Valid options are 'foreign_tables', "
         "'local_tables', 'none', and 'all'."};
-#else
-    throw std::runtime_error{
-        "Unexpected \"disk-cache-level\" value: " + disk_cache_level +
-        ". Valid options are 'foreign_tables' and "
-        "'none'."};
-#endif  // ENABLE_GENERAL_DISK_CACHE
   }
 
   if (disk_cache_config.path.empty()) {

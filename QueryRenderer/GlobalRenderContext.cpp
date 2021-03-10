@@ -472,7 +472,7 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
     gpu_data.common_render_passes_[kDepthStencilThenAll + offset] =
         rsrc_mgr.createRenderPass("Common depthstencil then all " + suffix,
                                   layout,
-                                  gfx::RenderPass::ClearBits::kNone,
+                                  gfx::RenderPass::ClearBits::kStencil,
                                   gfx::ImageLayout::kAttachment,
                                   gfx::ImageLayout::kAttachment,
                                   subpasses);

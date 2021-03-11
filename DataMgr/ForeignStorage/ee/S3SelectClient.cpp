@@ -208,6 +208,15 @@ std::vector<std::string> S3SelectClient::getStatsAsCsv(
   return getSelectResults(requests);
 }
 
+std::vector<std::string> S3SelectClient::getFirstRowAsCsv(
+    const std::vector<S3ScanRange> ranges) {
+  std::vector<Aws::S3::Model::SelectObjectContentRequest> requests;
+  for (const auto& range : ranges) {
+    requests.push_back(createRequest("select * from S3Object s LIMIT 1;", range));
+  }
+  return getSelectResults(requests);
+}
+
 std::set<S3FileInfo> S3SelectClient::getFileInfos() const {
   return list_files_s3(s3_client_, obj_key_, bucket_name_);
 }

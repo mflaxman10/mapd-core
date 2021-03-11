@@ -61,6 +61,8 @@ class S3SelectClient {
   // Get total size of file
   std::set<S3FileInfo> getFileInfos() const;
 
+  std::vector<std::string> getFirstRowAsCsv(const std::vector<S3ScanRange> ranges);
+
  private:
   Aws::S3::Model::SelectObjectContentRequest createRequest(const std::string sql,
                                                            const S3ScanRange range) const;

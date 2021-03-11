@@ -63,6 +63,8 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
 
   void initializeClient(const foreign_storage::UserMapping* user_mapping);
 
+  void validateColumnCounts(std::vector<S3ScanRange>& first_line_ranges);
+
   std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
   std::map<int, FileRegions> fragment_id_to_file_regions_map_;
   const int db_id_;

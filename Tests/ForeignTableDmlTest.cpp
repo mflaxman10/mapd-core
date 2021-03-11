@@ -888,7 +888,8 @@ TEST_P(S3QueryTest, SelectCount) {
 // mapping
 TEST_P(S3QueryTest, SelectCount_Split) {
   std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "parquet" || insufficient_public_credentials()) {
+  if (data_wrapper_type == "parquet" || data_wrapper_type == "csv_s3_select" ||
+      insufficient_public_credentials()) {
     // Fragment size is too small for row group size
     GTEST_SKIP();
   }
@@ -904,7 +905,7 @@ TEST_P(S3QueryTest, SelectCount_Split) {
 
 TEST_P(S3QueryTest, ColumnsMismatch) {
   std::string data_wrapper_type = GetParam();
-  if (data_wrapper_type == "csv_s3_select" || insufficient_public_credentials()) {
+  if (insufficient_public_credentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", "0." + getFileType());

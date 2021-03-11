@@ -330,6 +330,34 @@ void S3SelectDataWrapper::populateChunkMetadata(
 }
 
 /**
+ * Fetch first line of each range and confirms the column count is correct
+ *
+ * @param first_line_ranges - vector of scan range of all files to check
+ */
+void S3SelectDataWrapper::validateColumnCounts(
+    std::vector<S3ScanRange>& first_line_ranges) {
+  // Get first row from each file
+  const auto sample_rows = select_client_->getFirstRowAsCsv(first_line_ranges);
+
+  // Verify columns count for each row
+  // S3 Select will reformat with standard delimiters
+  const auto copy_params = get_copy_params_for_s3_output(foreign_table_);
+  int num_columns = ForeignTableSchema(db_id_, foreign_table_).numLogicalColumns();
+  CHECK(sample_rows.size() == first_line_ranges.size());
+  for (size_t i = 0; i < sample_rows.size(); i++) {
+    csv_file_buffer_parser::parse_and_validate_expected_column_count(
+        sample_rows[i],
+        copy_params,
+        num_columns,
+        0,  // no point cols as we dont support GEO types
+        foreign_table_->foreign_server->options
+                .find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)
+                ->second +
+            "/" + first_line_ranges[i].file_name);
+  }
+}
+
+/**
  * Scan the file set, breaking each file into subregions
  * Populate the fragment_id_to_file_regions_map_ with each region
  * Populate the chunk_metadata_map_ with default metadata
@@ -339,6 +367,8 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
   std::vector<S3ScanRange> ranges;
+  // Scan range of each new file to check first line for # of rows
+  std::vector<S3ScanRange> first_line_ranges;
   auto new_file_infos = select_client_->getFileInfos();
   if (foreign_table_->isAppendMode() && !processed_file_infos_.empty()) {
     // Check we are in a legal state
@@ -366,6 +396,7 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
         if (processed_file_infos_.count(filename) == 0) {
           // Make an initial partitioning of the file
           add_scan_ranges(filename, 0, file_size - 1, partition_size, ranges);
+          first_line_ranges.emplace_back(filename);
           processed_file_infos_.insert({filename, file_size});
         }
       }
@@ -380,8 +411,13 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
     for (const auto& [filename, file_size] : new_file_infos) {
       // Make an initial partitioning of the file
       add_scan_ranges(filename, 0, file_size - 1, partition_size, ranges);
+      first_line_ranges.emplace_back(filename);
       processed_file_infos_.insert({filename, file_size});
     }
+  }
+
+  if (first_line_ranges.size() > 0) {
+    validateColumnCounts(first_line_ranges);
   }
 
   // Get the row counts for each range

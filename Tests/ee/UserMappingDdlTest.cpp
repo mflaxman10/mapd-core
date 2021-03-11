@@ -43,6 +43,9 @@ class UserMappingTest : public DBHandlerTestFixture {
     test_user_2_id = createTestUser("test_user_2", "test_pass");
     test_server_id = createTestS3Server("test_s3_server");
     test_server_id_2 = createTestLocalServer("test_local_server");
+    login("test_user_1", "test_pass");
+    test_server_id_user = createTestS3Server("test_s3_user_server");
+    loginAdmin();
   }
 
   static void TearDownTestSuite() {
@@ -51,6 +54,7 @@ class UserMappingTest : public DBHandlerTestFixture {
     dropTestUser("test_user_2");
     sql("DROP SERVER IF EXISTS test_s3_server;");
     sql("DROP SERVER IF EXISTS test_local_server;");
+    sql("DROP SERVER IF EXISTS test_s3_user_server;");
   }
 
  protected:
@@ -65,12 +69,14 @@ class UserMappingTest : public DBHandlerTestFixture {
     getCatalog().dropUserMapping(test_user_2_id, test_server_id, true);
     getCatalog().dropUserMapping(OMNISCI_ROOT_USER_ID, test_server_id, true);
     getCatalog().dropUserMapping(OMNISCI_ROOT_USER_ID, test_server_id_2, true);
+    getCatalog().dropUserMapping(OMNISCI_ROOT_USER_ID, test_server_id_user, true);
     DBHandlerTestFixture::TearDown();
   }
 
   static int32_t createTestUser(const std::string& user_name, const std::string& pass) {
     sql("CREATE USER " + user_name + " (password = '" + pass + "');");
     sql("GRANT ACCESS ON DATABASE omnisci TO " + user_name + ";");
+    sql("GRANT CREATE SERVER ON DATABASE omnisci TO " + user_name + ";");
     Catalog_Namespace::UserMetadata user_metadata{};
     Catalog_Namespace::SysCatalog::instance().getMetadataForUser(user_name,
                                                                  user_metadata);
@@ -101,44 +107,22 @@ class UserMappingTest : public DBHandlerTestFixture {
     return getCatalog().getForeignServer(server_name)->id;
   }
 
-  void assertExpectedUserMapping(const int32_t user_id,
-                                 const int server_id = test_server_id) {
+  void assertExpectedPublicUserMapping(const int server_id) {
     auto& catalog = getCatalog();
-    assertExpectedUserMappingAttributes(
-        catalog.getUserMapping(user_id, server_id), user_id, server_id);
+    auto user_mapping = catalog.getUserMapping(OMNISCI_ROOT_USER_ID, server_id);
+    assertExpectedPublicUserMappingAttributes(user_mapping, server_id);
     auto user_mapping_from_storage =
-        catalog.getUserMappingFromStorage(user_id, server_id);
-    assertExpectedUserMappingAttributes(
-        user_mapping_from_storage.get(), user_id, server_id);
-  }
-
-  void assertExpectedUserMappingAttributes(
-      const foreign_storage::UserMapping* user_mapping,
-      const int32_t user_id,
-      const int server_id) {
-    ASSERT_TRUE(user_mapping != nullptr);
-    ASSERT_GT(user_mapping->id, 0);
-    ASSERT_EQ(user_id, user_mapping->user_id);
-    ASSERT_EQ(server_id, user_mapping->foreign_server_id);
-    ASSERT_EQ(foreign_storage::UserMappingType::USER, user_mapping->type);
-    assertEncryptedOptions(user_mapping->options);
-  }
-
-  void assertExpectedPublicUserMapping() {
-    auto& catalog = getCatalog();
-    auto user_mapping = catalog.getUserMapping(OMNISCI_ROOT_USER_ID, test_server_id);
-    assertExpectedPublicUserMappingAttributes(user_mapping);
-    auto user_mapping_from_storage =
-        catalog.getUserMappingFromStorage(OMNISCI_ROOT_USER_ID, test_server_id);
-    assertExpectedPublicUserMappingAttributes(user_mapping_from_storage.get());
+        catalog.getUserMappingFromStorage(OMNISCI_ROOT_USER_ID, server_id);
+    assertExpectedPublicUserMappingAttributes(user_mapping_from_storage.get(), server_id);
   }
 
   void assertExpectedPublicUserMappingAttributes(
-      const foreign_storage::UserMapping* user_mapping) {
+      const foreign_storage::UserMapping* user_mapping,
+      const int server_id) {
     ASSERT_NE(nullptr, user_mapping);
     ASSERT_GT(user_mapping->id, 0);
     ASSERT_EQ(OMNISCI_ROOT_USER_ID, user_mapping->user_id);
-    ASSERT_EQ(test_server_id, user_mapping->foreign_server_id);
+    ASSERT_EQ(server_id, user_mapping->foreign_server_id);
     ASSERT_EQ(foreign_storage::UserMappingType::PUBLIC, user_mapping->type);
     assertEncryptedOptions(user_mapping->options);
   }
@@ -165,6 +149,7 @@ class UserMappingTest : public DBHandlerTestFixture {
   inline static int32_t test_user_2_id;
   inline static int test_server_id;
   inline static int test_server_id_2;
+  inline static int test_server_id_user;
 };
 
 class CreateUserMappingTest : public UserMappingTest {
@@ -174,32 +159,18 @@ class CreateUserMappingTest : public UserMappingTest {
   static void TearDownTestSuite() { UserMappingTest::TearDownTestSuite(); }
 };
 
-TEST_F(CreateUserMappingTest, WithCurrentUser) {
-  login("test_user_1", "test_pass");
-  sql("CREATE USER MAPPING FOR CURRENT_USER SERVER test_s3_server WITH (S3_ACCESS_KEY = "
-      "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedUserMapping(getCurrentUser().userId);
-}
-
-TEST_F(CreateUserMappingTest, WithUsername) {
-  sql("CREATE USER MAPPING FOR test_user_1 SERVER test_s3_server WITH (S3_ACCESS_KEY = "
-      "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedUserMapping(test_user_1_id);
-}
-
-TEST_F(CreateUserMappingTest, WithUsernameAndNonSuperUser) {
-  login("test_user_1", "test_pass");
+TEST_F(CreateUserMappingTest, NotPublic) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR test_user_2 SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: User mappings for other users can only be created or dropped by admins "
-      "or super users.");
+      "Exception: Invalid user 'test_user_2' specified for CREATE or DROP USER MAPPING "
+      "command. Only PUBLIC user mappings are supported.");
 }
 
 TEST_F(CreateUserMappingTest, WithPublicUser) {
   sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedPublicUserMapping();
+  assertExpectedPublicUserMapping(test_server_id);
 }
 
 TEST_F(CreateUserMappingTest, WithPublicUserAndNonSuperUser) {
@@ -207,56 +178,38 @@ TEST_F(CreateUserMappingTest, WithPublicUserAndNonSuperUser) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: Public user mappings can only be created or dropped by admins or super "
-      "users.");
+      "Exception: Public user mappings can only be created or dropped by super user or "
+      "owner of the "
+      "server.");
+}
+
+TEST_F(CreateUserMappingTest, WithPublicUserAndNonSuperUserOwner) {
+  login("test_user_1", "test_pass");
+  sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_user_server WITH (S3_ACCESS_KEY = "
+      "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
+  assertExpectedPublicUserMapping(test_server_id_user);
 }
 
 TEST_F(CreateUserMappingTest, ExistingUserMappingWithIfNotExists) {
-  sql("CREATE USER MAPPING FOR CURRENT_USER SERVER test_s3_server WITH (S3_ACCESS_KEY = "
+  sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  sql("CREATE USER MAPPING IF NOT EXISTS FOR CURRENT_USER SERVER test_s3_server WITH "
+  sql("CREATE USER MAPPING IF NOT EXISTS FOR PUBLIC SERVER test_s3_server WITH "
       "(S3_ACCESS_KEY = 'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedUserMapping(getCurrentUser().userId);
+  assertExpectedPublicUserMapping(test_server_id);
 }
 
 TEST_F(CreateUserMappingTest, ExistingUserMappingWithoutIfNotExists) {
   std::string query{
-      "CREATE USER MAPPING FOR CURRENT_USER SERVER test_s3_server WITH (S3_ACCESS_KEY = "
+      "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');"};
   sql(query);
   queryAndAssertException(
       query, "Exception: A user mapping already exists for user and foreign server.");
 }
 
-TEST_F(CreateUserMappingTest, WithPublicUserAndExistingUserSpecificMapping) {
-  sql("CREATE USER MAPPING FOR test_user_1 SERVER test_s3_server WITH (S3_ACCESS_KEY = "
-      "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
-      "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedUserMapping(test_user_1_id);
-  assertExpectedPublicUserMapping();
-}
-
-TEST_F(CreateUserMappingTest, WithUsernameAndExistingPublicUserMapping) {
-  sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
-      "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  sql("CREATE USER MAPPING FOR test_user_1 SERVER test_s3_server WITH (S3_ACCESS_KEY = "
-      "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedUserMapping(test_user_1_id);
-  assertExpectedPublicUserMapping();
-}
-
-TEST_F(CreateUserMappingTest, NonExistentUsername) {
-  queryAndAssertException(
-      "CREATE USER MAPPING FOR non_existent_user SERVER test_s3_server WITH "
-      "(S3_ACCESS_KEY = "
-      "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: User with name \"non_existent_user\" does not exist.");
-}
-
 TEST_F(CreateUserMappingTest, NonExistentServer) {
   queryAndAssertException(
-      "CREATE USER MAPPING FOR test_user_1 SERVER non_existent_server WITH "
+      "CREATE USER MAPPING FOR PUBLIC SERVER non_existent_server WITH "
       "(S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
       "Exception: Foreign server with name \"non_existent_server\" does not exist.");
@@ -309,107 +262,80 @@ class DropUserMappingTest : public UserMappingTest {
 
   void SetUp() override {
     UserMappingTest::SetUp();
-    sql("CREATE USER MAPPING FOR CURRENT_USER SERVER test_s3_server WITH (S3_ACCESS_KEY "
+    sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_user_server WITH (S3_ACCESS_KEY "
         "= "
-        "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-    sql("CREATE USER MAPPING FOR test_user_1 SERVER test_s3_server WITH (S3_ACCESS_KEY = "
         "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
     sql("DROP SERVER IF EXISTS test_s3_server_1");
   }
 
-  void assertNullUserMapping(const int32_t user_id,
-                             const int server_id = test_server_id) {
+  void assertNullPublicUserMapping(const int server_id) {
     auto& catalog = getCatalog();
-    ASSERT_EQ(nullptr, catalog.getUserMapping(user_id, server_id));
-    ASSERT_EQ(nullptr, catalog.getUserMappingFromStorage(user_id, server_id));
-  }
-
-  void assertNullPublicUserMapping() {
-    auto& catalog = getCatalog();
-    ASSERT_EQ(nullptr, catalog.getUserMapping(OMNISCI_ROOT_USER_ID, test_server_id));
+    ASSERT_EQ(nullptr, catalog.getUserMapping(OMNISCI_ROOT_USER_ID, server_id));
     ASSERT_EQ(nullptr,
-              catalog.getUserMappingFromStorage(OMNISCI_ROOT_USER_ID, test_server_id));
+              catalog.getUserMappingFromStorage(OMNISCI_ROOT_USER_ID, server_id));
   }
 };
 
-TEST_F(DropUserMappingTest, WithCurrentUser) {
-  login("test_user_1", "test_pass");
-  sql("DROP USER MAPPING FOR CURRENT_USER SERVER test_s3_server;");
-  assertNullUserMapping(getCurrentUser().userId);
-}
-
-TEST_F(DropUserMappingTest, WithUsername) {
-  sql("DROP USER MAPPING FOR test_user_1 SERVER test_s3_server;");
-  assertNullUserMapping(test_user_1_id);
-}
-
-TEST_F(DropUserMappingTest, WithUsernameAndNonSuperUser) {
-  login("test_user_1", "test_pass");
-  queryAndAssertException("DROP USER MAPPING FOR test_user_1 SERVER test_s3_server;",
-                          "Exception: User mappings for other users can only be created "
-                          "or dropped by admins or super users.");
+TEST_F(DropUserMappingTest, NotPublic) {
+  queryAndAssertException(
+      "DROP USER MAPPING FOR test_user_1 SERVER test_s3_server;",
+      "Exception: Invalid user 'test_user_1' specified for CREATE or DROP USER MAPPING "
+      "command. Only PUBLIC user mappings are supported.");
 }
 
 TEST_F(DropUserMappingTest, WithPublicUser) {
-  sql("DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;");
-  assertNullPublicUserMapping();
+  sql("DROP USER MAPPING FOR PUBLIC SERVER test_s3_user_server;");
+  assertNullPublicUserMapping(test_server_id_user);
 }
 
 TEST_F(DropUserMappingTest, WithPublicUserAndNonSuperUser) {
   login("test_user_1", "test_pass");
-  queryAndAssertException("DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
-                          "Exception: Public user mappings can only be created or "
-                          "dropped by admins or super users.");
+  queryAndAssertException(
+      "DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
+      "Exception: Public user mappings can only be created or dropped by super user or "
+      "owner of the "
+      "server.");
+}
+
+TEST_F(DropUserMappingTest, WithPublicUserAndNonSuperUserOwner) {
+  login("test_user_1", "test_pass");
+  sql("DROP USER MAPPING FOR PUBLIC SERVER test_s3_user_server;");
+  assertNullPublicUserMapping(test_server_id_user);
 }
 
 TEST_F(DropUserMappingTest, NonExistentUserMappingWithIfExists) {
   createTestS3Server("test_s3_server_1");
-  sql("DROP USER MAPPING IF EXISTS FOR CURRENT_USER SERVER test_s3_server_1;");
+  sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER test_s3_server_1;");
   sql("DROP SERVER test_s3_server_1;");
 }
 
 TEST_F(DropUserMappingTest, NonExistentUserMappingWithoutIfExists) {
   createTestS3Server("test_s3_server_1");
   queryAndAssertException(
-      "DROP USER MAPPING FOR CURRENT_USER SERVER test_s3_server_1;",
+      "DROP USER MAPPING FOR PUBLIC SERVER test_s3_server_1;",
       "Exception: A user mapping does not exist for user and foreign server.");
   sql("DROP SERVER test_s3_server_1;");
 }
 
-TEST_F(DropUserMappingTest, NonExistentUsername) {
-  queryAndAssertException(
-      "DROP USER MAPPING FOR non_existent_user SERVER test_s3_server;",
-      "Exception: User with name \"non_existent_user\" does not exist.");
-}
-
 TEST_F(DropUserMappingTest, NonExistentServer) {
   queryAndAssertException(
-      "DROP USER MAPPING FOR test_user_1 SERVER non_existent_server;",
+      "DROP USER MAPPING FOR PUBLIC SERVER non_existent_server;",
       "Exception: Foreign server with name \"non_existent_server\" does not exist.");
 }
 
 TEST_F(DropUserMappingTest, DropServer) {
   auto server_id = createTestS3Server("test_s3_server_1");
-  sql("CREATE USER MAPPING FOR CURRENT_USER SERVER test_s3_server_1 WITH (S3_ACCESS_KEY "
+  sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server_1 WITH (S3_ACCESS_KEY "
       "= "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedUserMapping(getCurrentUser().userId, server_id);
+  assertExpectedPublicUserMapping(server_id);
   sql("DROP SERVER test_s3_server_1;");
-  assertNullUserMapping(getCurrentUser().userId, server_id);
-}
-
-TEST_F(DropUserMappingTest, DropUser) {
-  auto user_id = createTestUser("test_user_3", "test_pass");
-  sql("CREATE USER MAPPING FOR test_user_3 SERVER test_s3_server WITH (S3_ACCESS_KEY = "
-      "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedUserMapping(user_id);
-  sql("DROP USER test_user_3;");
-  assertNullUserMapping(user_id);
+  assertNullPublicUserMapping(server_id);
 }
 
 TEST_F(DropUserMappingTest, FsiDisabled) {
   g_enable_fsi = false;
-  queryAndAssertException("DROP USER MAPPING FOR test_user_1 SERVER test_s3_server;",
+  queryAndAssertException("DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
                           "Exception: Syntax error at: FOR");
 }
 

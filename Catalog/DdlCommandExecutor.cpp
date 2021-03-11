@@ -1408,33 +1408,27 @@ const foreign_storage::ForeignServer* UserMappingDdlCommand::getForeignServer() 
 std::pair<int32_t, std::string> UserMappingDdlCommand::getUserIdAndUserMappingType() {
   auto& ddl_payload = extractPayload(ddl_data_);
   std::string user = ddl_payload["user"].GetString();
+  std::string server_name = ddl_payload["serverName"].GetString();
   const auto& current_user = session_ptr_->get_currentUser();
   int32_t user_id;
   std::string user_mapping_type;
-  if (boost::iequals(user, "CURRENT_USER")) {
-    user_id = current_user.userId;
-    user_mapping_type = foreign_storage::UserMappingType::USER;
-  } else if (boost::iequals(user, "PUBLIC")) {
-    if (!current_user.isSuper) {
-      throw std::runtime_error{
-          "Public user mappings can only be created or dropped by admins or super "
-          "users."};
+  if (boost::iequals(user, "PUBLIC")) {
+    if (!current_user.isSuper &&
+        !Catalog_Namespace::SysCatalog::instance().verifyDBObjectOwnership(
+            current_user,
+            DBObject(server_name, ServerDBObjectType),
+            session_ptr_->getCatalog())) {
+      throw std::runtime_error(
+          "Public user mappings can only be created or dropped by super user or "
+          "owner of the "
+          "server.");
     }
     user_id = OMNISCI_ROOT_USER_ID;
     user_mapping_type = foreign_storage::UserMappingType::PUBLIC;
   } else {
-    if (!current_user.isSuper) {
-      throw std::runtime_error{
-          "User mappings for other users can only be created or dropped by admins or "
-          "super users."};
-    }
-    Catalog_Namespace::UserMetadata user_metadata{};
-    if (!Catalog_Namespace::SysCatalog::instance().getMetadataForUser(user,
-                                                                      user_metadata)) {
-      throw std::runtime_error{"User with name \"" + user + "\" does not exist."};
-    }
-    user_id = user_metadata.userId;
-    user_mapping_type = foreign_storage::UserMappingType::USER;
+    throw std::runtime_error{"Invalid user '" + user +
+                             "' specified for CREATE or DROP USER MAPPING command. Only "
+                             "PUBLIC user mappings are supported."};
   }
   return {user_id, user_mapping_type};
 }

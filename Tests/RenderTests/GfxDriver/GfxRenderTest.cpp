@@ -1076,10 +1076,8 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
   static constexpr uint32_t kNumPoints = 500000;
   std::vector<float> vertex_data(kNumPoints * 3);
 
-  std::mt19937 theta_gen;
-  std::mt19937 radius_gen;
-  theta_gen.seed(1);
-  radius_gen.seed(2);
+  std::mt19937 theta_gen(1);
+  std::mt19937 radius_gen(2);
   std::uniform_real_distribution<float> pos_dis(0.0f, 1.0f);
   std::uniform_real_distribution<float> radius_dis(0.1f, 1.0f);
   uint32_t index = 0u;

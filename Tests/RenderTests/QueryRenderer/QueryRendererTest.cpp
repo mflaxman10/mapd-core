@@ -1,5 +1,7 @@
 #include "Tests/RenderTests/QueryRenderer/QueryRendererTestFixtures.h"
 
+#include <random>
+
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/GfxContext.h"
@@ -16,6 +18,7 @@
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "Tests/RenderTests/Utils/ImageUtils.h"
+#include "Tests/RenderTests/Utils/MeshUtils.h"
 #include "Tests/TestHelpers.h"
 
 namespace QueryRendererTests {
@@ -50,14 +53,21 @@ class QueryRendererTestShaderLibrary {
   }
 };
 
+#ifdef HAVE_VULKAN
+using VulkanQueryRendererTest =
+    QueryRendererTestBase<::testing::Test, VulkanDriver, QueryRendererTestShaderLibrary>;
+#endif
+using OpenGLQueryRendererTest = QueryRendererTestBase<::testing::Test,
+                                                      GL::OpenGLDriver,
+                                                      QueryRendererTestShaderLibrary>;
+
 #if USE_TYPED_TEST
 template <typename DRIVER_TYPE>
 using TypedQueryRendererTest =
     QueryRendererTestBase<::testing::Test, DRIVER_TYPE, QueryRendererTestShaderLibrary>;
 TYPED_TEST_SUITE(TypedQueryRendererTest, DriverTypes);
 #else
-using QueryRendererTest =
-    QueryRendererTestBase<::testing::Test, VulkanDriver, QueryRendererTestShaderLibrary>;
+using QueryRendererTest = OpenGLQueryRendererTest;
 #endif
 
 #if USE_TYPED_TEST
@@ -161,12 +171,669 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
 
   // Image operation (golden-image compare)
   EXPECT_TRUE(this->golden_image_->compare(
-      *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_one_triangle_test"));
+      *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_aa_triangle_test"));
 
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));
   material = nullptr;
   resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+}
+
+#if USE_TYPED_TEST
+TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedQuadTest) {
+#else
+TEST_F(OpenGLQueryRendererTest, DrawAntialiasedQuadTest) {
+#endif
+  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  ASSERT_NE(nullptr, qrc);
+  qrc->setWidthHeight(render_width, render_height);
+  std::set<GpuId> used_gpus{0};
+  this->global_ctx_->prepareRenderTargets(*qrc, used_gpus);
+
+  auto& gpu_data = this->global_ctx_->getGpuData(0);
+  auto const& device = gpu_data.getDeviceContext();
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Generate spirv
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/drawAAQuadTest.vert"}, {"RenderTests/drawAAQuadTest.frag"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("DrawQuadTest", caches);
+  ASSERT_NE(material, nullptr);
+
+  // vertex buffer, layout, and attr map
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("DrawQuadTest",
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
+  auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  ASSERT_NE(buffer_layout, nullptr);
+  buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
+  buffer_layout->addAttribute("in_uv", BufferAttrType::kVec2f);
+
+  // clang-format off
+  std::array<float, 16> vertex_data{-0.5f,  0.5f,  0.0f, 1.0f,
+                                     0.5f,  0.5f,  1.0f, 1.0f,
+                                     0.5f, -0.5f,  1.0f, 0.0f,
+                                    -0.5f, -0.5f,  0.0f, 0.0f};
+
+  std::vector<uint32_t> index_data{0, 1, 2, 0, 2, 3};
+  // clang-format on
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->createWithLayout(
+      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+
+  auto index_buffer_wrapper = resource_mgr.createIndexBuffer(
+      "DrawQuadTest",
+      {index_data, gfx::BufferAccessType::kDeviceLocal, gfx::BufferAccessFreq::kStatic});
+  auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
+  PrimitiveAssemblyAttrInfo attr_info{
+      {vertex_buffer, buffer_layout},
+      {{"in_position", "in_position"}, {"in_uv", "in_uv"}}};
+
+  // pipeline
+  auto primitive_assembly =
+      resource_mgr.createPrimitiveAssembly("DrawQuadTest",
+                                           PrimitiveTopology::kTriangleList,
+                                           *material,
+                                           attr_info,
+                                           index_buffer);
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.setEnableMultisample(true);
+  auto pipeline = resource_mgr.createPipeline(
+      "DrawQuadTest", &pipeline_desc, material.get(), primitive_assembly.get());
+
+  // get renderpass from common render passes
+  auto& render_pass =
+      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear, true);
+
+  // create pipeline instance
+  pipeline->create(render_pass);
+
+  // set uniforms
+  std::array<float, 2> image_size{static_cast<float>(render_width),
+                                  static_cast<float>(render_height)};
+  material->setUniformAttribute("imageSize", image_size);
+  // Offset from screen center to check for projection / coord system mismatch
+  material->setUniformAttribute("screenOffset", std::array<float, 2>{-0.2f, -0.2f});
+  material->updateDescriptorSets();
+
+  auto* ms_framebuffer = gpu_data.getRenderFramebuffer()->getFramebuffer();
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
+      .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, index_data.size())
+      .endRenderPass()
+      .flush();
+
+  auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
+  this->global_ctx_->getSMAAPass().runPass(
+      render_width, render_height, device, ms_framebuffer);
+
+  // Image operation (golden-image compare)
+  EXPECT_TRUE(this->golden_image_->compare(
+      *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_aa_quad_test"));
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(index_buffer_wrapper));
+}
+
+#if USE_TYPED_TEST
+TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedPointsTest) {
+#else
+TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
+#endif
+  //
+  // Test control constants
+  //
+
+  // Enable multi-sampling
+  const bool kDoMultiSampling = true;
+  // Write out SeparateMultiSamplesPass images
+  const bool kDoSaveMultisampleImages = false;
+
+  // Toggle dPointCoord (dUV) calculation between using dFdx+dFdy or computing
+  // it manually with gl_PointSize. Since dFdx, dFdy, and fwidth are known to
+  // suffer from side effects of flow control and discard this can help isolate
+  // issues
+  static constexpr bool kUseDifferentials = false;
+
+  // When calculating distance from the center of the pixel to determine if the
+  // fragment should discard, optionally offset the pixel center based on
+  // gl_SamplePosition
+  // COMPARE FAIL: this causes OpenGL and Vulkan compares to fail
+  static constexpr bool kDoSampleOffset = false;
+
+  // Use gl_SampleID and some fixed faux sample positions to test effects at the
+  // edge, without using gl_SamplePosition. This does not attempt to match the
+  // real sample positions
+  static constexpr bool kUsePseudoSamplePositions = false;
+
+  // Shrink the individual circles to 20% of the point size, then multply the
+  // sample offset by 10. This enables better comparison of the numerical values
+  // of the sample positions by allowing direct visualization
+  static constexpr bool kDoMagnifySamplePositions = false;
+
+  // Use discard if outside the radius, or if disabled just modulate alpha. discard has
+  // side effects so it's useful to be able to isolate it
+  static constexpr bool kDoDiscard = true;
+
+  // Optionally use smoothstep to feather the edges of the point by reducing alpha.
+  // The smoothstep edge blend makes OpenGL non-deterministic
+  // Without sample_offset above, the difference is ~5 pixels, with
+  // some outlier runs. Combined with sample_offset it's many more pixels, multiplied
+  // further with SMAA
+  // bool kDoSmoothStep = this->global_ctx_->getDriverType() == gfx::DriverType::kVulkan;
+  static constexpr bool kDoSmoothStep = false;
+
+  // When finally writing the color, use gl_PointCoord or solid white. The latter
+  // makes viewing magnified sample positions easier
+  static constexpr bool kDoColors = true;
+
+  // Enable/disable depth clipping
+  // Useful for experimenting with depth on the above behaviors (seems to have no
+  // effect on OpenGL or Vulkan behaviors)
+  static constexpr bool kDoDepthClipping = false;
+
+  // Enable auto compare of images
+  // This allows editing the shader and comparing without having to recompile
+  const bool kDoAutoImageCompare = false;
+
+  // Append driver suffix if not using auto-compare
+  const bool kAppendDriverSuffix = false;
+
+  // Point control
+  const uint32_t kNumPoints = 1000;
+  const float kPointSize = 20.0f;
+
+  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  ASSERT_NE(nullptr, qrc);
+  qrc->setWidthHeight(render_width, render_height);
+
+  static constexpr GpuId kGpuId{0};
+  std::set<GpuId> used_gpus{kGpuId};
+  this->global_ctx_->prepareRenderTargets(*qrc, used_gpus);
+
+  auto& gpu_data = this->global_ctx_->getGpuData(kGpuId);
+  auto const& device = gpu_data.getDeviceContext();
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Build shaders and generate spirv. This sets the programmatic #defines
+  // defines are used instead of conditionals for both speed, and because
+  // the mere presence of a variable or directive can change behavior
+  // (eg gl_SamplePosition and discard)
+  auto const& shader_mgr = this->gfx_context_->getShaderManager();
+  auto builders = shader_mgr.createBuilderVector(
+      {{"RenderTests/drawAAPointsTest.vert"}, {"RenderTests/drawAAPointsTest.frag"}});
+  builders[1]->replaceFirstTag("useDifferentials", std::to_string(kUseDifferentials));
+  builders[1]->replaceFirstTag("doSampleOffset", std::to_string(kDoSampleOffset));
+  builders[1]->replaceFirstTag("usePseudoSamplePositions",
+                               std::to_string(kUsePseudoSamplePositions));
+  builders[1]->replaceFirstTag("doMagnifySamplePositions",
+                               std::to_string(kDoMagnifySamplePositions));
+  builders[1]->replaceFirstTag("doDiscard", std::to_string(kDoDiscard));
+  builders[1]->replaceFirstTag("doSmoothstep", std::to_string(kDoSmoothStep));
+  builders[1]->replaceFirstTag("doColors", std::to_string(kDoColors));
+  auto caches = shader_mgr.createCacheVector(std::move(builders));
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("DrawPointsTest", caches);
+  ASSERT_NE(material, nullptr);
+
+  // vertex buffer, layout, and attr map
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("DrawPointsTest",
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
+  auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  ASSERT_NE(buffer_layout, nullptr);
+  buffer_layout->addAttribute("in_position", BufferAttrType::kVec3f);
+  buffer_layout->addAttribute("in_pointSize", BufferAttrType::kFloat);
+
+  // Generate pseudo random radial distribution of vertices
+  std::vector<float> vertex_data(kNumPoints * 4);
+  float aspect = static_cast<float>(render_height) / static_cast<float>(render_width);
+  std::mt19937 theta_gen(1);
+  std::mt19937 radius_gen(2);
+  std::uniform_real_distribution<float> pos_dis(0.0f, 1.0f);
+  std::uniform_real_distribution<float> radius_dis(0.1f, 1.0f);
+  uint32_t index = 0u;
+  float z = 0.1f;
+  float z_step = 0.8f / static_cast<float>(kNumPoints);
+  for (uint32_t i = 0; i < kNumPoints; ++i, z += z_step) {
+    float theta = pos_dis(theta_gen) * 6.28318530718f;
+    float r = radius_dis(radius_gen);
+    vertex_data[index++] = r * cosf(theta) * aspect;
+    vertex_data[index++] = r * sinf(theta);
+    if constexpr (kDoDepthClipping) {
+      vertex_data[index++] = z;
+    } else {
+      vertex_data[index++] = 0.5f;
+    }
+    vertex_data[index++] = kPointSize;  // size
+  }
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->createWithLayout(
+      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+
+  PrimitiveAssemblyAttrInfo attr_info = {
+      {vertex_buffer, buffer_layout},
+      {{"in_position", "in_position"}, {"in_pointSize", "in_pointSize"}}};
+
+  // pipeline
+  auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
+      "DrawPointsTest", PrimitiveTopology::kPointList, *material, attr_info);
+
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.setEnableProgramPointSize(true);
+  pipeline_desc.setEnableMultisample(kDoMultiSampling);
+  pipeline_desc.setEnableDepthTest(kDoDepthClipping);
+  auto pipeline = resource_mgr.createPipeline(
+      "DrawPointsTest", &pipeline_desc, material.get(), primitive_assembly.get());
+
+  // get renderpass from common render passes
+  auto& render_pass = gpu_data.getCommonRenderPass(
+      CommonRenderPassType::kAllAttachmentsClear, kDoMultiSampling);
+
+  // create pipeline instance
+  pipeline->create(render_pass);
+
+  // set uniforms
+  std::array<float, 2> image_size{static_cast<float>(render_width),
+                                  static_cast<float>(render_height)};
+  material->setUniformAttribute("imageSize", image_size);
+  material->updateDescriptorSets();
+
+  auto* ms_framebuffer = gpu_data.getRenderFramebuffer()->getFramebuffer();
+  auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  cmd_list
+      .beginRenderPass(render_pass, kDoMultiSampling ? *ms_framebuffer : *aa_framebuffer)
+      .drawVertices(*pipeline, *vertex_buffer, kNumPoints)
+      .endRenderPass()
+      .flush();
+
+  std::string filename{kDoMultiSampling ? "draw_aa_points_test_ms"
+                                        : "draw_aa_points_test_ss"};
+
+  // If multisampling - run the SMAA pass and optionally save out separate images for
+  // each sample
+  if (kDoMultiSampling) {
+    this->global_ctx_->getSMAAPass().runPass(
+        render_width, render_height, device, ms_framebuffer);
+
+    if (kDoSaveMultisampleImages) {
+      this->golden_image_->writeImageVector(
+          this->global_ctx_->getSeparateMultiSamplesPass()->getTextures(kGpuId),
+          filename,
+          true);
+    }
+  }
+
+  // Image operation (golden-image compare)
+  if (kDoAutoImageCompare) {
+    EXPECT_TRUE(this->golden_image_->autoCompareDrivers(
+        *aa_framebuffer, Framebuffer::Attachment::kColor0, filename));
+  } else {
+    EXPECT_TRUE(this->golden_image_->write(*aa_framebuffer,
+                                           Framebuffer::Attachment::kColor0,
+                                           filename,
+                                           kAppendDriverSuffix));
+  }
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+}
+
+#if USE_TYPED_TEST
+TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedSpheresTest) {
+#else
+TEST_F(VulkanQueryRendererTest, DrawAntialiasedSpheresTest) {
+#endif
+  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  ASSERT_NE(nullptr, qrc);
+  qrc->setWidthHeight(render_width, render_height);
+  std::set<GpuId> used_gpus{0};
+  this->global_ctx_->prepareRenderTargets(*qrc, used_gpus);
+
+  auto& gpu_data = this->global_ctx_->getGpuData(0);
+  auto const& device = gpu_data.getDeviceContext();
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Generate spirv
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/drawAASpheresTest.vert"}, {"RenderTests/drawAASpheresTest.frag"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // get renderpass from common render passes
+  auto& render_pass_clear =
+      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear, true);
+  auto& render_pass =
+      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments, true);
+
+  // material
+  auto material = resource_mgr.createMaterial("SpheresTest", caches);
+  ASSERT_NE(material, nullptr);
+
+  // vertex buffer, layout, and attr map
+  auto mesh = build_uv_sphere(20, 10);
+  auto [buffer_layout, vertex_buffer_wrapper, index_buffer_wrapper] =
+      mesh.buildResources(resource_mgr);
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
+
+  PrimitiveAssemblyAttrInfo attr_info = {{vertex_buffer, buffer_layout},
+                                         {{"in_position", "in_position"}}};
+
+  // pipeline
+  auto primitive_assembly =
+      resource_mgr.createPrimitiveAssembly("SpheresTest",
+                                           PrimitiveTopology::kTriangleList,
+                                           *material,
+                                           attr_info,
+                                           index_buffer);
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.setEnableDepthTest(true);
+  pipeline_desc.setFaceCullMode(gfx::FaceCullMode::kBack);
+  pipeline_desc.setEnableMultisample(true);
+
+  auto pipeline = resource_mgr.createPipeline(
+      "SpheresTest", &pipeline_desc, material.get(), primitive_assembly.get());
+
+  pipeline->create(render_pass);
+
+  // static uniforms
+  mat4x4 view_tm;
+  static constexpr float kMaxDepth = 6.0f;
+  view_tm.perspective(render_width, render_height, 40.0f, 0.01f, kMaxDepth);
+  material->setUniformAttribute("scale", 0.35f);
+  material->setUniformAttribute("viewTM", view_tm);
+
+  material->updateDescriptorSets();
+
+  auto* ms_framebuffer = gpu_data.getRenderFramebuffer()->getFramebuffer();
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+
+  cmd_list.beginRenderPass(render_pass_clear, *ms_framebuffer).endRenderPass();
+
+  // Draw a single sphere
+  auto draw_sphere = [&](float x, float y, float z, float scale) {
+    material->setUniformAttribute("scale", scale);
+    material->setUniformAttribute("translate", std::array<float, 3>{x, y, z});
+    cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
+        .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0)
+        .endRenderPass()
+        .flush(gfx::CommandList::SubmitType::kWaitComplete);
+    // force OpenGL to glFinish to make draw order deterministic (doesn't help)
+    device.getCommandExecutor().waitForCompletion(true);
+  };
+
+  static constexpr uint32_t kNumSpheres = 500;
+
+  std::mt19937 pos_gen(1);
+
+  std::uniform_real_distribution<float> pos_dis(-1.0f, 1.0f);
+  float z = -2.0f;
+  float z_step = -(kMaxDepth - 2.0f) / kNumSpheres;
+  for (uint32_t i = 0; i < kNumSpheres; ++i, z += z_step) {
+    float x = pos_dis(pos_gen);
+    float y = pos_dis(pos_gen);
+    draw_sphere(x, y, z, 0.1f);
+  }
+
+  auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
+  this->global_ctx_->getSMAAPass().runPass(
+      render_width, render_height, device, ms_framebuffer);
+
+  // Image operation (golden-image compare)
+  // OpenGL is non-deterministic in this test requiring large compare tolerances,
+  // so just skip it
+  if (this->global_ctx_->getDriverType() == gfx::DriverType::kVulkan) {
+    EXPECT_TRUE(this->golden_image_->compare(
+        *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_aa_spheres_test"));
+  } else {
+    std::cerr << "Skipping image compare for OpenGL as it is not deterministic"
+              << std::endl;
+  }
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(index_buffer_wrapper));
+}
+
+#if USE_TYPED_TEST
+TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedLinesTest) {
+#else
+TEST_F(VulkanQueryRendererTest, DrawAntialiasedLinesTest) {
+#endif
+  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  ASSERT_NE(nullptr, qrc);
+  qrc->setWidthHeight(render_width, render_height);
+  std::set<GpuId> used_gpus{0};
+  this->global_ctx_->prepareRenderTargets(*qrc, used_gpus);
+
+  auto& gpu_data = this->global_ctx_->getGpuData(0);
+  auto const& device = gpu_data.getDeviceContext();
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Generate spirv
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/drawAALinesTest.vert"},
+       {"RenderTests/drawAALinesTest.frag"},
+       {"RenderTests/drawAALinesTest.geom"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches[2]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // get renderpass from common render passes
+  auto& render_pass_clear =
+      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear, true);
+  auto& render_pass =
+      gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments, true);
+
+  // material
+  auto material = resource_mgr.createMaterial("DrawLinesTest", caches);
+  ASSERT_NE(material, nullptr);
+
+  // vertex buffer
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("DrawLinesTest Vertex",
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
+  // indirect draw buffer
+  auto indirect_draw_buffer_wrapper =
+      resource_mgr.createBuffer("DrawLinesTest Indirect",
+                                {BufferType::kIndirectDrawVertexBuffer,
+                                 0,
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
+
+  // layout
+  auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  ASSERT_NE(buffer_layout, nullptr);
+  buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
+  buffer_layout->addAttribute("in_color", BufferAttrType::kVec3f);
+  buffer_layout->addAttribute("in_stroke_width", BufferAttrType::kFloat);
+  buffer_layout->addAttribute("in_line_join", BufferAttrType::kFloat);
+
+  // vertex buffer contents
+  static constexpr uint32_t kNumLines = 6;
+  static constexpr uint32_t kNumVertsPerLine = 7;
+  static constexpr uint32_t kNumFloatsPerVert = 7;
+  std::vector<float> vertex_data(kNumLines * kNumVertsPerLine * kNumFloatsPerVert);
+  uint32_t index = 0u;
+  auto push_vertex = [&](const float x,
+                         const float y,
+                         const float r,
+                         const float g,
+                         const float b,
+                         const float stroke_width,
+                         const int line_join) {
+    vertex_data[index++] = x;
+    vertex_data[index++] = y;
+    vertex_data[index++] = r;
+    vertex_data[index++] = g;
+    vertex_data[index++] = b;
+    vertex_data[index++] = stroke_width;
+    vertex_data[index++] = float(line_join);
+  };
+
+  std::mt19937 color_gen(42);
+  std::uniform_real_distribution<float> color_dis(0.1f, 1.0f);
+
+  for (uint32_t i = 0; i < kNumLines; i++) {
+    // line horizontal position
+    float line_x = -0.7 + (i * 0.25);
+    // wiggle
+    float wiggle_x = 0.25;
+    // random color
+    float r = color_dis(color_gen);
+    float g = color_dis(color_gen);
+    float b = color_dis(color_gen);
+    // stroke width
+    // start at ~2 pixels wide and increase
+    float stroke_width = (2.0f / render_width) + (i * 0.008);
+    // join
+    int line_join = (i % 3);
+    // first point (repeated)
+    push_vertex(line_x - wiggle_x, 0.9, r, g, b, stroke_width, line_join);
+    push_vertex(line_x - wiggle_x, 0.9, r, g, b, stroke_width, line_join);
+    // middle points
+    push_vertex(line_x + wiggle_x, 0.45, r, g, b, stroke_width, line_join);
+    push_vertex(line_x - wiggle_x, 0.0, r, g, b, stroke_width, line_join);
+    push_vertex(line_x + wiggle_x, -0.45, r, g, b, stroke_width, line_join);
+    // last point (repeated)
+    push_vertex(line_x - wiggle_x, -0.9, r, g, b, stroke_width, line_join);
+    push_vertex(line_x - wiggle_x, -0.9, r, g, b, stroke_width, line_join);
+  }
+
+  // create and fill vertex buffer
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->createWithLayout(
+      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+
+  // indirect draw buffer contents
+  std::vector<IndirectDrawVertexData> indirect_draw_data;
+  uint32_t first_index{0u};
+  for (uint32_t i = 0; i < kNumLines; i++) {
+    indirect_draw_data.emplace_back(kNumVertsPerLine, first_index);
+    first_index += kNumVertsPerLine;
+  }
+
+  // create and fill indirect draw buffer
+  auto* indirect_draw_buffer =
+      static_cast<IndirectDrawVertexBuffer*>(indirect_draw_buffer_wrapper.get());
+  indirect_draw_buffer->create(
+      indirect_draw_data.data(),
+      indirect_draw_data.size() * sizeof(IndirectDrawVertexData));
+
+  // vertex buffer attr info
+  PrimitiveAssemblyAttrInfo attr_info = {{vertex_buffer, buffer_layout},
+                                         {{"in_position", "in_position"},
+                                          {"in_color", "in_color"},
+                                          {"in_stroke_width", "in_stroke_width"},
+                                          {"in_line_join", "in_line_join"}}};
+
+  // primitive assembly
+  auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
+      "LinesTest", PrimitiveTopology::kLineStripAdjacency, *material, attr_info);
+
+  // pipeline descriptor
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.setEnableDepthTest(true);
+  pipeline_desc.setFaceCullMode(gfx::FaceCullMode::kBack);
+  pipeline_desc.setEnableMultisample(true);
+
+  // pipeline
+  auto pipeline = resource_mgr.createPipeline(
+      "LinesTest", &pipeline_desc, material.get(), primitive_assembly.get());
+  pipeline->create(render_pass);
+
+  // no uniforms any more but have to do this anyway
+  material->updateDescriptorSets();
+
+  // the framebuffer to render into
+  auto* ms_framebuffer = gpu_data.getRenderFramebuffer()->getFramebuffer();
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+
+  // draw
+  cmd_list.beginRenderPass(render_pass_clear, *ms_framebuffer)
+      .drawIndirect(*pipeline,
+                    *vertex_buffer,
+                    *indirect_draw_buffer,
+                    indirect_draw_buffer->numItems())
+      .endRenderPass()
+      .flush();
+
+  // SMAA
+  auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
+  this->global_ctx_->getSMAAPass().runPass(
+      render_width, render_height, device, ms_framebuffer);
+
+  // compare image
+  EXPECT_TRUE(this->golden_image_->compare(
+      *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_aa_lines_test"));
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  material = nullptr;
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(indirect_draw_buffer_wrapper));
 }
 
 }  // namespace QueryRendererTests

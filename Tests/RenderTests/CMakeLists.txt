@@ -24,7 +24,8 @@ add_executable(GfxExperimentalTest
 
 add_executable(QueryRendererTest
   QueryRenderer/QueryRendererTest.cpp
-  Utils/ImageUtils.cpp)
+  Utils/ImageUtils.cpp
+  Utils/MeshUtils.cpp)
 
 # Path to tests for data file loading
 add_compile_definitions(RENDER_TESTS_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")

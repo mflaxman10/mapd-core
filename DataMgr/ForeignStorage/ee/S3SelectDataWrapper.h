@@ -52,6 +52,12 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
 
   void validateSchema(const std::list<ColumnDescriptor>& columns) const override;
 
+  ParallelismLevel getCachedParallelismLevel() const override { return INTRA_FRAGMENT; }
+
+  ParallelismLevel getNonCachedParallelismLevel() const override {
+    return INTRA_FRAGMENT;
+  }
+
  private:
   void mapFileRegions(int partition_size);
 

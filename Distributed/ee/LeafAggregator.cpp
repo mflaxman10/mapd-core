@@ -1350,7 +1350,6 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
          &leaf_session_ids,
          &parent_session_info,
          &query_ra,
-         &query_str,
          &query_start_time_str,
          &outer_fragment_indices,
          this] {

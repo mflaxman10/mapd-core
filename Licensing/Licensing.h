@@ -13,6 +13,7 @@ struct Claims {
   std::string edition;
   std::string issuer;
   bool is_trial;
+  int32_t num_sessions;
   int32_t num_gpus;
   int32_t num_nodes;
   int64_t not_before;
@@ -31,6 +32,7 @@ struct Claims {
       : edition("ce")
       , issuer("MapD")
       , is_trial(false)
+      , num_sessions(-1)
       , num_gpus(-1)
       , num_nodes(1)
       , not_before(0)

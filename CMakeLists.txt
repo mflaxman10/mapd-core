@@ -1012,16 +1012,13 @@ endif()
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
   set(EULA_FILE "${CMAKE_SOURCE_DIR}/EULA-EE.txt")
-else()
-  set(EULA_FILE "${CMAKE_SOURCE_DIR}/EULA-CE.txt")
+  set(CPACK_RESOURCE_FILE_LICENSE "${EULA_FILE}")
+  install(FILES "${EULA_FILE}" DESTINATION "."  COMPONENT "doc")
 endif()
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "os")
   install(FILES LICENSE.md DESTINATION "." COMPONENT "doc")
 endif()
-
-set(CPACK_RESOURCE_FILE_LICENSE "${EULA_FILE}")
-install(FILES "${EULA_FILE}" DESTINATION "."  COMPONENT "doc")
 
 install(PROGRAMS startomnisci DESTINATION ".")
 install(PROGRAMS scripts/inneromnisci DESTINATION "scripts")

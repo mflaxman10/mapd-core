@@ -6,12 +6,13 @@ import (
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	jwt "github.com/dgrijalva/jwt-go"
 )
 
 const (
-	PublicKey string = `
+	EnterprisePublicKey string = `
 -----BEGIN PUBLIC KEY-----
 MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAyGTp+19TL93fo4B5ROSc
 IgqGQXLwtWLK6qn3zWicz/kpoIXaK5HIzGcGFskg1mcqQxV4ayeCiloPG8yUlGGj
@@ -20,6 +21,40 @@ Tcz+WPZMD/cLORrnZgh6vEMjEsxSsJcTr4Asv2BQCcadzS/3hDcqaP5yKq0SJvTN
 cvwIhWjE93LS+3ilfouiuzj8Sn2GGUT3wm6D8j18ayFjqnk5ybU4fG6SUckfI1/T
 RTCa2ZlJxAnqfe3t0Hfic7Llxyu6XR/CGclmj9cSnMCffY8egwBO9CyrZN2e1X8O
 fQIDAQAB
+-----END PUBLIC KEY-----
+`
+
+	DesktopPublicKey string = `
+-----BEGIN PUBLIC KEY-----
+MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA6FHmSwqR6hNcM1mFlQ0V
+wVqooadJoF21tMJ58BCBuU9avxk4y42qLXzzTKuGAnk/uSBxhdhmnmiIu9NI/U78
+a8EimJ2jknkmRrypIG5cFKbT714bGlOP56C4DDFRozcl98aEkAYqZi0TWLOpeoZb
+XihKEe/pqaTQ9LOsP2m1IpY23aug+3EAfkditJ1exyUX5UzK/qZCqNoZbpxS9ADs
+Au4LOs/IjAYymLyciAFhYskhgWbFZncFaTGzcX5awoJtAMbhHiE6dCyRZhFsF5ya
+RvB4o4injTcCZ0EOydnDaDEfnnMyAqg4KErV9yoWIW6k0feFyg/CYlBk5LxDb6iO
+oQegiP2Ezl7CWsvRPrDb5d31QT+ABJ/qGLV9wKgVQllFqfPUpaQyCbahEUA4prYW
+5Zx/WKYLV8KAXVNx2ccUg+HLr3pREReU78fuPUU7wqF5aLpgi6oYEQgZqUVCJIlZ
+Aj2shckg410VYXyiBtayJBMXRJfdnNgjndUyS4SaEGy7h1kETlVfurxCCkn4gS9N
+53M7TcQ8wGIZk3esKIHK/Fw/XwO37qKkW5hBQaj2MvrfOCBxROTIb1lxSg6N++xa
+rAQeFqJ2NaxoPeomMTHRFGWenUS1pNXrbLs0GGaokptX+Am/pgLB951Td8vBwefP
+rnvY4s890ongEKGPvMY1q28CAwEAAQ==
+-----END PUBLIC KEY-----
+`
+
+	FreePublicKey string = `
+-----BEGIN PUBLIC KEY-----
+MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEA3v2WIvDXXYP0qugbAfUe
+hRTA+b5Bbt4p1aiXKfFvdYq3W025fFzESK6CqogD7pGVevdYc1ULSQNVpRKv/SAp
+TwTBaPKm5UfgIp2Tya02OCVVIFCaJUqG2KLt6sC1DCrcJtL+4eLvrbvUaWf+wMJ1
+fvF6mL89ncGXf+GIbUvSgTIzdYnFSOkDL44Do+QzHgtnRryVQB2vCSZFAznFxmD+
+QGplTs62NjPYDm0TGa5m3pJz3AV71y8O0i9Vpd4qHGF+O0lbgkTOGUwSCTvvK77k
+3cBRehl5Rvm0tGHlQqxf1UC5EuxwRjYARar0l5OHncCQNVk5BP+XJ+3U5pGIoXLt
+wgd4y/johyl7HuEUPNWcRDNgQaIKGAwKEshv6wnzgDQFyuKwqIUyEJrncZCVt4fP
+agItBnw4KsLuKJX0zOBmvZG4kqKF7habOBBk5bmGaOrMNFkPNR6Ml75RYijmLroc
+uW+N+/ig5thzp9JEKyE6gAS3U3G9BqwrijeF+kM+YKBAOKx5fj+MvdKAOciKflsI
+Fezwzdl3LRaQTcOycZHCaBoHKz1RWsGv8Ihfch/7shOBEqK2hXdWpQuZFf7I2S7q
+jCA/ldaWW02ad/UT9IDoUnlMtHufiiMi1/PMGJjwS5Vb9Lx5K5TcqjcvwLXZ3D1m
+mApIUO/n4VXs8ctPNyFrMR8CAwEAAQ==
 -----END PUBLIC KEY-----
 `
 
@@ -48,6 +83,7 @@ type MapDClaims struct {
 	Edition          string `json:"edition"`
 	Issuer           string `json:"iss"`
 	IsTrial          bool   `json:"is_trial"`
+	NumSessions      int32  `json:"num_sessions"`
 	NumGPUs          int32  `json:"num_gpus"`
 	NumNodes         int32  `json:"num_nodes"`
 	NotBefore        int64  `json:"nbf"`
@@ -69,7 +105,15 @@ type MapDClaims struct {
 
 //export ValidateToken
 func ValidateToken(Token string) (*C.char, *C.char) {
-	ecdsaKey, err := jwt.ParseRSAPublicKeyFromPEM([]byte(PublicKey))
+	enterpriseKey, err := jwt.ParseRSAPublicKeyFromPEM([]byte(EnterprisePublicKey))
+	if err != nil {
+		fmt.Printf("Unable to parse RSA public key: %v", err)
+	}
+	desktopKey, err := jwt.ParseRSAPublicKeyFromPEM([]byte(DesktopPublicKey))
+	if err != nil {
+		fmt.Printf("Unable to parse RSA public key: %v", err)
+	}
+	freeKey, err := jwt.ParseRSAPublicKeyFromPEM([]byte(FreePublicKey))
 	if err != nil {
 		fmt.Printf("Unable to parse RSA public key: %v", err)
 	}
@@ -78,6 +122,7 @@ func ValidateToken(Token string) (*C.char, *C.char) {
 		Edition:          "enterprise",
 		Issuer:           "MapD",
 		IsTrial:          true,
+		NumSessions:      -1,
 		NumGPUs:          -1,
 		ImmerseEdition:   "advanced",
 		NumNodes:         1,
@@ -91,13 +136,38 @@ func ValidateToken(Token string) (*C.char, *C.char) {
 	var jwtp jwt.Parser
 	jwtp.SkipClaimsValidation = true
 	token, err := jwtp.ParseWithClaims(Token, &claims, func(token *jwt.Token) (interface{}, error) {
-		return ecdsaKey, nil
+		claims, _ := token.Claims.(*MapDClaims)
+		switch strings.ToLower(claims.Edition) {
+		case "free":
+			return freeKey, nil
+		case "desktop":
+			return desktopKey, nil
+		default:
+			return enterpriseKey, nil
+		}
 	})
 	if err != nil {
 		return nil, C.CString("Failed to parse key")
 	}
 
-	b, _ := json.Marshal(token.Claims)
+	claims.Edition = strings.ToLower(claims.Edition)
+
+	if claims.Edition == "free" {
+		if claims.NumSessions == -1 {
+			claims.NumSessions = 3
+		}
+		if claims.NumGPUs == -1 {
+			claims.NumGPUs = 3
+		}
+	}
+
+	if claims.Edition == "desktop" {
+		if claims.NumGPUs == -1 {
+			claims.NumGPUs = 0
+		}
+	}
+
+	b, _ := json.Marshal(claims)
 
 	_, ok := token.Claims.(*MapDClaims)
 	if !ok || !token.Valid {

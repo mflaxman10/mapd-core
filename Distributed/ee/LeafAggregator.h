@@ -172,6 +172,9 @@ class LeafAggregator {
   // For testing purposes only
   void setLeafClient(size_t index, std::unique_ptr<PersistentLeafClient> client);
 
+  // Workaround to disable distributed if the license disallows it.
+  void clear() { leaves_.clear(); }
+
  private:
   std::vector<TPendingQuery> startQueryOnLeaves(
       const Catalog_Namespace::SessionInfo& parent_session_info,

@@ -8,6 +8,7 @@
 #include <iostream>
 #include <string>
 #include "Logger/Logger.h"
+#include "Shared/StringTransform.h"
 #include "Shared/mapd_shared_mutex.h"
 #include "libjwt.hpp"
 #include "rapidjson/document.h"
@@ -145,6 +146,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
       "edition": "enterprise",
       "is_trial": false,
       "issuer": "MapD",
+      "num_sessions": -1,
       "num_gpus": -1,
       "num_nodes": -1,
       "nbf": 0,
@@ -172,6 +174,8 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
                     claims_.remind_start = document["remind_start"].GetInt64());
   CLAIMS_HAS_MEMBER("soft_exp", claims_.soft_exp = document["soft_exp"].GetInt64());
   CLAIMS_HAS_MEMBER("exp", claims_.expires_at = document["exp"].GetInt64());
+  CLAIMS_HAS_MEMBER("num_sessions",
+                    claims_.num_sessions = document["num_sessions"].GetInt());
   CLAIMS_HAS_MEMBER("num_gpus", claims_.num_gpus = document["num_gpus"].GetInt());
   CLAIMS_HAS_MEMBER("num_nodes", claims_.num_nodes = document["num_nodes"].GetInt());
   CLAIMS_HAS_MEMBER("allow_ldap", claims_.allow_ldap = document["allow_ldap"].GetBool());
@@ -181,6 +185,21 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   CLAIMS_HAS_MEMBER("allow_rendering",
                     claims_.allow_rendering = document["allow_rendering"].GetBool());
   CLAIMS_HAS_MEMBER("user_id", claims_.user_id = document["user_id"].GetString());
+
+  claims_.edition = to_lower(claims_.edition);
+
+  if (claims_.edition == "free") {
+    if (claims_.num_sessions < 0) {
+      claims_.num_sessions = 3;
+    }
+  }
+
+  // 2021-03-01: Desktop licenses are only valid on macOS
+#ifndef __APPLE__
+  if (claims_.edition == "desktop") {
+    throw std::runtime_error("license not valid for target platform");
+  }
+#endif
 }
 
 Claims License::getClaims() {

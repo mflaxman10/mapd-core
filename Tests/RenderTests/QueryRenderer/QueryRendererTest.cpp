@@ -160,8 +160,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
       render_width, render_height, 0, cmd_list, ms_framebuffer, aa_framebuffer);
 
   // Image operation (golden-image compare)
-  this->golden_image_->compare(
-      *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_one_triangle_test");
+  EXPECT_TRUE(this->golden_image_->compare(
+      *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_one_triangle_test"));
 
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));

@@ -276,9 +276,8 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
   neighborhood_blend_other_pipeline_descriptor_ =
       std::make_unique<gfx::PipelineDescriptor>();
   neighborhood_blend_other_pipeline_descriptor_->setEnableBlend(true);
-  neighborhood_blend_other_pipeline_descriptor_->setBlendColor(0.0f, 0.0f, 0.0f, 0.5f);
-  neighborhood_blend_other_pipeline_descriptor_->setBlendFunc(
-      gfx::BlendFunc::kConstantAlpha, gfx::BlendFunc::kOneMinusConstantAlpha);
+  neighborhood_blend_other_pipeline_descriptor_->setBlendFunc(gfx::BlendFunc::kOne,
+                                                              gfx::BlendFunc::kOne);
 }
 
 QueryRenderSMAAPass::~QueryRenderSMAAPass() {
@@ -594,6 +593,8 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
     // SMAA RenderPass
     {
       gpu_data.neighborhood_blend_material_->clearResourceBindingCache();
+      gpu_data.neighborhood_blend_material_->setUniformAttribute("sampleWeight",
+                                                                 1.0f / num_samples_);
       gpu_data.neighborhood_blend_material_->setSamplerAttribute(
           smaa_attr_names::kColorTex, *input_texture);
       gpu_data.neighborhood_blend_material_->setSamplerAttribute(

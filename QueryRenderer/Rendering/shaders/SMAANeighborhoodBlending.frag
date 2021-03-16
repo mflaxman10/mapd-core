@@ -39,6 +39,7 @@
 layout(std140) uniform SMAA_NEIGHBORHOOD_BLENDING_FRAG_UBO_TYPE {
   vec4 SMAA_RT_METRICS;
   vec4 FULL_SMAA_RT_METRICS;
+  float sampleWeight;
 };
 
 /**
@@ -146,5 +147,5 @@ void main(void)
                                      #ifdef SMAA_REPROJECTION
                                      , velocityTex
                                      #endif
-                                     );
+                                     ) * sampleWeight;
 }

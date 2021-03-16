@@ -869,11 +869,17 @@ std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
   // grabs all the selected-from tables, even views. This is used by the renderer to
   // resolve view hit-testing.
   // NOTE: the same table name could exist in both the primary and resolved tables.
+  // TODO 12 Apr 2021 MAT need to include the returned schema for correct behaviour
+  // this is just to keep it compiling for now as explore the QE path
   auto& primary_tables = thrift_plan_result.primary_accessed_objects.tables_selected_from;
-  render_info.table_names.insert(primary_tables.begin(), primary_tables.end());
+  for (auto& name : primary_tables) {
+    render_info.table_names.insert(name[0]);
+  }
   auto& resolved_tables =
       thrift_plan_result.resolved_accessed_objects.tables_selected_from;
-  render_info.table_names.insert(resolved_tables.begin(), resolved_tables.end());
+  for (auto& name : resolved_tables) {
+    render_info.table_names.insert(name[0]);
+  }
 
   if (query_lock_state) {
     query_lock_state->takeOwnershipOfTableLocks(std::move(locks));

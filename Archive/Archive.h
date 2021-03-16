@@ -128,8 +128,8 @@ class Archive {
          c) customize init_for_read() which uses archive_read_open
 
    */
-  virtual int open() { return ARCHIVE_OK; }              // nop
-  virtual int close() { return ARCHIVE_OK; }             // nop
+  virtual int open() { return ARCHIVE_OK; }                // nop
+  virtual int close() { return ARCHIVE_OK; }               // nop
   virtual ptrdiff_t read(const void** buff) { return 0; }  // nop
 
   virtual void init_for_read() {

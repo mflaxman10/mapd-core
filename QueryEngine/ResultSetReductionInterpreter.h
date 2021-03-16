@@ -34,7 +34,7 @@ class ReductionInterpreter {
   static EvalValue run(const Function* function, const std::vector<EvalValue>& inputs);
 
   template <typename T>
-  static EvalValue MakeEvalValue(const T &val) {
+  static EvalValue MakeEvalValue(const T& val) {
     EvalValue ret;
     if constexpr (std::is_integral<T>::value) {
       ret.int_val = static_cast<int64_t>(val);

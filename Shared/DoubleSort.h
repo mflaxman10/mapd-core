@@ -53,8 +53,7 @@ struct Value {
   // thrust::sort() copies Values, std::sort() moves Values.
 #ifdef __CUDACC__
   DEVICE Value() : ref_(false) {}
-  DEVICE Value(Value const& b)
-      : ref_(false) {
+  DEVICE Value(Value const& b) : ref_(false) {
     v0_.value_ = b.ref_ ? *b.v0_.ptr_ : b.v0_.value_;
     v1_.value_ = b.ref_ ? *b.v1_.ptr_ : b.v1_.value_;
   }
@@ -70,8 +69,7 @@ struct Value {
     return *this;
   }
 #else
-  Value(Value&& b)
-      : ref_(false) {
+  Value(Value&& b) : ref_(false) {
     v0_.value_ = b.ref_ ? std::move(*b.v0_.ptr_) : std::move(b.v0_.value_);
     v1_.value_ = b.ref_ ? std::move(*b.v1_.ptr_) : std::move(b.v1_.value_);
   }

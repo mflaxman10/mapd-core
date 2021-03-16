@@ -178,9 +178,7 @@ void main(void) {
       p.x = abs(p.x);
     }
 
-    if ((fSymbolFlags & FLAG_TRIANGLE) == FLAG_TRIANGLE) {
-      isOutside = isOutsideTriangle(p);
-    } else if ((fSymbolFlags & FLAG_ROBUST_INOUT_TEST) == FLAG_ROBUST_INOUT_TEST) {
+    if ((fSymbolFlags & FLAG_ROBUST_INOUT_TEST) == FLAG_ROBUST_INOUT_TEST) {
       // Find the closest segment regardless of where on the segment (interior
       // or endpoint)for stroke, and the next closest segment where the closest
       // point is on the interior of the line segment (not the endpoint)
@@ -223,7 +221,11 @@ void main(void) {
           closestSegment = i;
         }
       }
-      isOutside = isOutsideLine(p, fSymbolVerts[closestSegment], fSymbolVerts[closestSegment + 1]);
+      if ((fSymbolFlags & FLAG_TRIANGLE) == FLAG_TRIANGLE) {
+        isOutside = isOutsideTriangle(p);
+      } else {
+        isOutside = isOutsideLine(p, fSymbolVerts[closestSegment], fSymbolVerts[closestSegment + 1]);
+      }
     }
     dpix = sqrt(dist) * fPointSize;
   }

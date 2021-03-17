@@ -1495,12 +1495,23 @@ void LeafAggregator::disconnect(const TSessionId session) {
   auto session_it = get_leaf_session_from_map(session, leaf_sessions_);
   const auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  // lets make sure we send the disconnect to all leaves regardless of failures on one
+  std::exception thrown_here;
+  bool failure = false;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
-    leaf->disconnect(leaf_session_ids[leaf_idx]);
+    try {
+      leaf->disconnect(leaf_session_ids[leaf_idx]);
+    } catch (std::exception e) {
+      failure = true;
+      thrown_here = e;
+    }
   }
   leaf_sessions_.erase(session);
   session_credentials_.erase(session);
+  if (failure) {
+    throw thrown_here;
+  }
 }
 
 void LeafAggregator::switch_database(const TSessionId session,

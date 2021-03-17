@@ -1186,11 +1186,13 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
     EXPECT_TRUE(this->golden_image_->compare(*framebuffer,
                                              Framebuffer::Attachment::kColor0,
                                              "load_store_test_density",
+                                             false,
                                              8u,
                                              6u));
     EXPECT_TRUE(this->golden_image_->compare(*framebuffer,
                                              Framebuffer::Attachment::kColor1,
                                              "load_store_test_stddev",
+                                             false,
                                              2u,
                                              1u));
 

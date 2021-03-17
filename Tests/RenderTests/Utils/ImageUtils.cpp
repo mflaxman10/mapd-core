@@ -94,22 +94,29 @@ void remap_byte_buffer_to_rgba(const PixelFormat pixel_format,
 //
 GetPixelsResult get_pixels_from_framebuffer(Framebuffer& framebuffer,
                                             const Framebuffer::Attachment attachment) {
-  auto width = framebuffer.getWidth();
-  auto height = framebuffer.getHeight();
   auto texture = framebuffer.getAttachmentManager().getAttachmentTexture(attachment);
   CHECK(texture);
-  auto pixel_format = texture->getPixelFormat();
+  return get_pixels_from_texture(*texture);
+}
+
+//
+// get_pixels_from_texture
+//
+GetPixelsResult get_pixels_from_texture(const Texture2d& texture) {
+  auto width = texture.getWidth();
+  auto height = texture.getHeight();
+  auto pixel_format = texture.getPixelFormat();
   auto data_size = pixelFormatDataSize(pixel_format);
 
   std::vector<uint8_t> pixels(width * height * data_size, 0);
-  texture->getPixels(width, height, pixel_format, pixels.data(), pixels.size());
+  texture.getPixels(width, height, pixel_format, pixels.data(), pixels.size());
 
   // remap format to 32-bit RGBA
   if (!is_color_pixel_format(pixel_format)) {
     remap_byte_buffer_to_rgba(
-        pixel_format, pixels, framebuffer.getDeviceContext().getDriverType());
+        pixel_format, pixels, texture.getDeviceContext().getDriverType());
   }
-  return {width, height, pixel_format, pixels};
+  return {width, height, pixel_format, std::move(pixels)};
 }
 
 //
@@ -130,6 +137,12 @@ void write_png_image(const std::vector<uint8_t>& pixels,
   auto result =
       stbi_write_png(filename.c_str(), width, height, 4, pixels.data(), width * 4);
   CHECK_NE(result, 0);
+}
+
+void write_png_image(const GetPixelsResult& pixel_result, const std::string& filename) {
+  auto const& [width, height, pixel_format, pixels] = pixel_result;
+  CHECK(is_color_pixel_format(pixel_format));
+  stbi_write_png(filename.c_str(), width, height, 4, pixels.data(), width * 4);
 }
 
 //
@@ -198,6 +211,7 @@ GoldenImage::GoldenImage(std::string_view base_path,
                          gfx::DriverType driver_type,
                          bool force_write)
     : base_path_{base_path}
+    , driver_type_{driver_type}
     , driver_suffix_{driver_type == DriverType::kOpenGL ? "_gl" : "_vk"}
     , force_write_{force_write} {
   if (force_write_) {
@@ -237,13 +251,31 @@ testing::AssertionResult GoldenImage::write(const std::vector<uint8_t>& pixels,
   return testing::AssertionSuccess();
 }
 
-testing::AssertionResult GoldenImage::compare(
+testing::AssertionResult GoldenImage::autoCompareDrivers(
     Framebuffer& framebuffer,
     const Framebuffer::Attachment attachment,
     const std::string& base_filename,
     const uint32_t failed_pixel_count_tolerance,
-    const uint8_t max_delta_per_channel_tolerance,
-    const bool append_driver_suffix) const {
+    const uint8_t max_delta_per_channel_tolerance) const {
+  if (driver_type_ == gfx::DriverType::kVulkan) {
+    return write(framebuffer, Framebuffer::Attachment::kColor0, base_filename);
+  } else {
+    return compare(framebuffer,
+                   Framebuffer::Attachment::kColor0,
+                   base_filename,
+                   false,
+                   failed_pixel_count_tolerance,
+                   max_delta_per_channel_tolerance);
+  }
+}
+
+testing::AssertionResult GoldenImage::compare(
+    Framebuffer& framebuffer,
+    const Framebuffer::Attachment attachment,
+    const std::string& base_filename,
+    const bool append_driver_suffix,
+    const uint32_t failed_pixel_count_tolerance,
+    const uint8_t max_delta_per_channel_tolerance) const {
   // Get images
   auto [width, height, format, pixels] =
       get_pixels_from_framebuffer(framebuffer, attachment);
@@ -253,9 +285,9 @@ testing::AssertionResult GoldenImage::compare(
                  height,
                  pixelFormatDataSize(format),
                  base_filename,
+                 append_driver_suffix,
                  failed_pixel_count_tolerance,
-                 max_delta_per_channel_tolerance,
-                 append_driver_suffix);
+                 max_delta_per_channel_tolerance);
 }
 
 testing::AssertionResult GoldenImage::compare(
@@ -264,9 +296,9 @@ testing::AssertionResult GoldenImage::compare(
     const uint32_t height,
     const uint32_t pixel_format_channels,
     const std::string& base_filename,
+    const bool append_driver_suffix,
     const uint32_t failed_pixel_count_tolerance,
-    const uint8_t max_delta_per_channel_tolerance,
-    const bool append_driver_suffix) const {
+    const uint8_t max_delta_per_channel_tolerance) const {
   if (force_write_) {
     return write(pixels, width, height, base_filename, append_driver_suffix);
   } else {
@@ -326,5 +358,22 @@ testing::AssertionResult GoldenImage::compare(
       }
     }
     return testing::AssertionSuccess();
+  }
+}
+
+void GoldenImage::writeImageVector(
+    const std::vector<gfx::resource_ptr<gfx::Texture2d>>& textures,
+    const std::string& base_filename,
+    const bool append_driver_suffix) const {
+  for (size_t i = 0; i < textures.size(); ++i) {
+    auto pixels = get_pixels_from_texture(*textures[i]);
+    std::string png_filename;
+    if (append_driver_suffix) {
+      png_filename = base_path_ + base_filename + driver_suffix_;
+    } else {
+      png_filename = base_path_ + base_filename;
+    }
+    png_filename += "_" + std::to_string(i) + ".png";
+    write_png_image(pixels, png_filename);
   }
 }

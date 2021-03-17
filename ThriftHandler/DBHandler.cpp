@@ -5236,8 +5236,9 @@ std::vector<PushedDownFilterInfo> DBHandler::execute_rel_alg(
                              query_state_proxy.getQueryState().shared_from_this());
   // handle hints
   const auto& query_hints = ra_executor.getParsedQueryHints();
+  const bool cpu_mode_enabled = query_hints.isHintRegistered("cpu_mode");
   CompilationOptions co = {
-      query_hints.cpu_mode ? ExecutorDeviceType::CPU : executor_device_type,
+      cpu_mode_enabled ? ExecutorDeviceType::CPU : executor_device_type,
       /*hoist_literals=*/true,
       ExecutorOptLevel::Default,
       g_enable_dynamic_watchdog,
@@ -5319,7 +5320,8 @@ void DBHandler::execute_rel_alg_df(TDataFrame& _return,
                              query_ra,
                              query_state_proxy.getQueryState().shared_from_this());
   const auto& query_hints = ra_executor.getParsedQueryHints();
-  CompilationOptions co = {query_hints.cpu_mode ? ExecutorDeviceType::CPU : device_type,
+  const bool cpu_mode_enabled = query_hints.isHintRegistered("cpu_mode");
+  CompilationOptions co = {cpu_mode_enabled ? ExecutorDeviceType::CPU : device_type,
                            /*hoist_literals=*/true,
                            ExecutorOptLevel::Default,
                            g_enable_dynamic_watchdog,

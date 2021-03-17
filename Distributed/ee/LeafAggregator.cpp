@@ -1502,7 +1502,7 @@ void LeafAggregator::disconnect(const TSessionId session) {
     const auto& leaf = leaves_[leaf_idx];
     try {
       leaf->disconnect(leaf_session_ids[leaf_idx]);
-    } catch (std::exception e) {
+    } catch (std::exception& e) {
       failure = true;
       thrown_here = e;
     }

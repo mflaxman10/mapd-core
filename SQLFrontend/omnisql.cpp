@@ -25,8 +25,8 @@
 #ifndef _WIN32
 #include <termios.h>
 #else
-#include <windows.h>
 #include <Shlobj.h>
+#include <windows.h>
 #include "Shared/cleanup_global_namespace.h"
 #endif
 #include <boost/algorithm/string.hpp>

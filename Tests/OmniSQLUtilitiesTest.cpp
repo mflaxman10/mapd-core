@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#include "gtest/gtest.h"
 #include "../SQLFrontend/CommandHistoryFile.h"
+#include "gtest/gtest.h"
 
 #include <boost/program_options.hpp>
 #include <cstring>
@@ -87,22 +87,19 @@ TEST(CommandHistoryFile, NoHomeEnv) {
   ASSERT_EQ(std::string(getDefaultHistoryFilename()), std::string(cmd_file));
 
   CommandHistoryFile_NoHomePWEnt cmd_file2;
-  ASSERT_EQ(getHomeDirectory() + '/' +
-                std::string(getDefaultHistoryFilename()),
+  ASSERT_EQ(getHomeDirectory() + '/' + std::string(getDefaultHistoryFilename()),
             std::string(cmd_file2));
 }
 
 TEST(CommandHistoryFile, HomeEnv) {
   CommandHistoryFile_Home cmd_file;
-  ASSERT_EQ(getHomeDirectory() + '/' +
-                std::string(getDefaultHistoryFilename()),
+  ASSERT_EQ(getHomeDirectory() + '/' + std::string(getDefaultHistoryFilename()),
             std::string(cmd_file));
 }
 
 TEST(CommandHistoryFile, Basic) {
   CommandHistoryFile cmd_file;
-  ASSERT_EQ(getHomeDirectory() + '/' +
-                std::string(getDefaultHistoryFilename()),
+  ASSERT_EQ(getHomeDirectory() + '/' + std::string(getDefaultHistoryFilename()),
             std::string(cmd_file));
 }
 
@@ -125,8 +122,7 @@ TEST(CommandHistoryFile, BoostProgramOptionsCompatibility_DefaultOption) {
   po::store(po::command_line_parser(fake_argc, fake_argv).options(desc).run(), vm);
   po::notify(vm);
 
-  ASSERT_EQ(getHomeDirectory() + '/' +
-                std::string(getDefaultHistoryFilename()),
+  ASSERT_EQ(getHomeDirectory() + '/' + std::string(getDefaultHistoryFilename()),
             std::string(cmd_file));
 }
 

@@ -27,8 +27,8 @@
 #include "ImportExport/DelimitedParserUtils.h"
 #include "Logger/Logger.h"
 
-#include <thread>
 #include <chrono>
+#include <thread>
 
 using namespace ::apache::thrift;
 

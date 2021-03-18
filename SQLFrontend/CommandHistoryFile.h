@@ -23,9 +23,9 @@
 
 #include <sys/types.h>
 #ifdef _WIN32
-#include <shlobj_core.h>
-#include"Shared/cleanup_global_namespace.h"
 #include <folly/portability/unistd.h>
+#include <shlobj_core.h>
+#include "Shared/cleanup_global_namespace.h"
 using namespace folly::portability::unistd;
 #else
 #include <pwd.h>
@@ -45,31 +45,31 @@ class DefaultEnvResolver {
 
   const char* getpwdir(decltype(::getuid()) uid) const {
 #ifdef _WIN32
-  if (uid != getuid()) {
+    if (uid != getuid()) {
+      return nullptr;
+    }
+#ifdef _UNICODE
+    wchar_t home_dir_w[MAX_PATH];
+    if (SUCCEEDED(SHGetFolderPath(NULL, CSIDL_PERSONAL, NULL, 0, home_dir_w))) {
+      wcstombs(home_dir_, home_dir_w, MAX_PATH);
+      return home_dir_;
+    }
+#else
+    if (SUCCEEDED(SHGetFolderPath(NULL, CSIDL_PERSONAL, NULL, 0, home_dir))) {
+      return home_dir_;
+    }
+#endif
+#else
+    auto* p = getpwuid(uid);
+    if (p) {
+      return p->pw_dir;
+    }
+#endif
     return nullptr;
   }
-#ifdef _UNICODE
-  wchar_t home_dir_w[MAX_PATH];
-  if (SUCCEEDED(SHGetFolderPath(NULL, CSIDL_PERSONAL, NULL, 0, home_dir_w))) {
-    wcstombs(home_dir_, home_dir_w, MAX_PATH);
-    return home_dir_;
-  }
-#else
-  if (SUCCEEDED(SHGetFolderPath(NULL, CSIDL_PERSONAL, NULL, 0, home_dir))) {
-    return home_dir_;
-  }
-#endif
-#else
-  auto* p = getpwuid(uid);
-  if (p) {
-    return p->pw_dir;
-  }
-#endif
-  return nullptr;
-}
 
 #if defined(_APPLE__) || defined(_WIN32)
-  auto const* getenv(char const* env_var_name) const {return ::getenv(env_var_name); }
+  auto const* getenv(char const* env_var_name) const { return ::getenv(env_var_name); }
 #else
   auto const* getenv(char const* env_var_name) const {
     return ::secure_getenv(env_var_name);

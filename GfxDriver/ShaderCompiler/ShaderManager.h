@@ -10,6 +10,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderCache.h"
 #include "GfxDriver/ShaderCompiler/ShaderRedecorator.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
+#include "Shared/EnumBitmaskOps.h"
 
 namespace gfx {
 
@@ -46,8 +47,11 @@ class ShaderManager : boost::noncopyable {
    * */
   class Builder {
    public:
-    // classic enum for bit ops
-    enum Requires { kNothing = 0x00, kSaveArtifacts = 0x02 };
+    enum class Requires {
+      kNothing = 0,
+      kUseSpirvToGlslCompilePath = 1 << 0,
+      kSaveArtifacts = 1 << 1
+    };
 
     struct ConstructionArgs {
       std::string template_name;
@@ -56,9 +60,9 @@ class ShaderManager : boost::noncopyable {
       ConstructionArgs(std::string template_name,
                        Requires requires = Requires::kNothing,
                        std::string entry_point = std::string())
-          : template_name(std::move(template_name))
-          , requires(requires)
-          , entry_point(std::move(entry_point)) {}
+          : template_name{std::move(template_name)}
+          , requires {requires}
+          , entry_point{std::move(entry_point)} {}
       ConstructionArgs() = delete;
     };
 
@@ -268,3 +272,5 @@ class ShaderManager : boost::noncopyable {
 };
 
 }  // namespace gfx
+
+ENABLE_BITMASK_OPS(gfx::ShaderManager::Builder::Requires);

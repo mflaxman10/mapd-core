@@ -300,8 +300,8 @@ void RootPerGpuData::clearResources() {
   if (accum_tx_array_) {
     resource_mgr.destroyTexture2dArray(std::move(accum_tx_array_));
   }
-  if (accum_extents_tx_) {
-    resource_mgr.destroyTexture2d(std::move(accum_extents_tx_));
+  if (accum_extents_buffer_) {
+    resource_mgr.destroyHostVisibleBuffer(std::move(accum_extents_buffer_));
   }
 
   for (auto& render_pass : common_render_passes_) {

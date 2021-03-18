@@ -1,12 +1,19 @@
 layout(r32ui) uniform restrict readonly uimage2D pixelCounter;
-layout(r32ui) uniform coherent restrict uimage2D extents;
+
+layout(std430) buffer IMAGE_STATS_SSBO {
+  uint64_t totalNonZeroCount;
+  uint64_t totalSqrDiff;
+  uint32_t minCount;
+  uint32_t maxCount;
+  uint32_t numNonZeroCount;
+} imageStats;
 
 void main() {
-  uint count = imageLoad(pixelCounter, ivec2(gl_FragCoord.xy)).r;
-  if (count > 0) {
-    imageAtomicMin(extents, ivec2(0, 0), count);
-    imageAtomicMax(extents, ivec2(1, 0), count);
-    imageAtomicAdd(extents, ivec2(2, 0), count);
-    imageAtomicAdd(extents, ivec2(3, 0), 1);
+  uint32_t count = imageLoad(pixelCounter, ivec2(gl_FragCoord.xy)).r;
+  if (count > 0u) {
+    atomicMin(imageStats.minCount, count);
+    atomicMax(imageStats.maxCount, count);
+    atomicAdd(imageStats.totalNonZeroCount, uint64_t(count));
+    atomicAdd(imageStats.numNonZeroCount, 1);
   }
 }

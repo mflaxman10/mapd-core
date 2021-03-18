@@ -156,11 +156,13 @@ void GlobalRenderContext::initCachesAndResources(
 
   auto accum_extents_caches = shader_mgr.createCacheVectorFromTemplate(
       {{"Rendering/fullScreenTriangle.vert"},
-       {"Rendering/accumulatorTx_findExtents.frag"}});
+       {"Rendering/accumulatorTx_findExtents.frag",
+        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
 
   auto accum_stddev_caches = shader_mgr.createCacheVectorFromTemplate(
       {{"Rendering/fullScreenTriangle.vert"},
-       {"Rendering/accumulatorTx_findStdDev.frag"}});
+       {"Rendering/accumulatorTx_findStdDev.frag",
+        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
 
   //
   // Build global gpu resources
@@ -296,19 +298,10 @@ void GlobalRenderContext::initCachesAndResources(
       pipelines.std_dev_pipeline->create(*rp);
     }
 
-    // create accum extents texture
-    gpu_data->accum_extents_tx_ = rsrc_mgr.createTexture2d(
+    // create accum extents buffer
+    gpu_data->accum_extents_buffer_ = rsrc_mgr.createHostVisibleBuffer(
         "Accum Extents",
-        5,
-        1,
-        gfx::PixelFormat::kR32UI,
-        1,
-        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kTransferDestBit |
-            gfx::ImageUsageBits::kTransferSrcBit,
-        gfx::TextureSamplerState(gfx::SamplerFilterMode::kNearest,
-                                 gfx::SamplerFilterMode::kNearest,
-                                 gfx::SamplerWrapMode::kClampEdge,
-                                 gfx::SamplerWrapMode::kClampEdge));
+        {gfx::BufferType::kShaderStorageBuffer, sizeof(AccumRenderer::Extents)});
   }
 
   // Renderer and support components

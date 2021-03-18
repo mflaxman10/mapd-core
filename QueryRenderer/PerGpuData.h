@@ -159,9 +159,9 @@ class RootPerGpuData : private boost::noncopyable {
     CHECK(accum_tx_array_);
     return accum_tx_array_.get();
   }
-  gfx::Texture2d* getAccumExtentsTexture() const {
-    CHECK(accum_extents_tx_);
-    return accum_extents_tx_.get();
+  gfx::HostVisibleBufferWrapper* getAccumExtentsBuffer() const {
+    CHECK(accum_extents_buffer_);
+    return accum_extents_buffer_.get();
   }
 
   TmpLineBufferWkPtrs* getTmpLineBuffersForDataTable(const std::string& data_table_name);
@@ -196,7 +196,7 @@ class RootPerGpuData : private boost::noncopyable {
   QueryIdMapPboPoolIntUqPtr pbo_pool_int_;
 
   gfx::resource_ptr<gfx::Texture2dArray> accum_tx_array_;
-  gfx::resource_ptr<gfx::Texture2d> accum_extents_tx_;
+  gfx::resource_ptr<gfx::HostVisibleBufferWrapper> accum_extents_buffer_;
 
   std::array<gfx::resource_ptr<gfx::RenderPass>,
              static_cast<int>(CommonRenderPassType::kCount) * 2>

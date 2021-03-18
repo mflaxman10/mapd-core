@@ -18,6 +18,11 @@
 #include "Tests/RenderTests/Utils/ImageUtils.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
 
+#define SHOW_IMAGE_LOAD_STORE_STATS 0
+#if SHOW_IMAGE_LOAD_STORE_STATS
+#include <iostream>
+#endif
+
 /**
  * GfxRenderTests
  *
@@ -925,14 +930,16 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
 
   auto caches_extents_pass = shader_mgr.createCacheVectorFromTemplate(
       {{"DriverTests/fullScreenTriangle.vert"},
-       {"RenderTests/loadStoreTest_extents.frag"}});
+       {"RenderTests/loadStoreTest_extents.frag",
+        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
   ASSERT_NE(caches_extents_pass.size(), size_t{0});
   ASSERT_NE(caches_extents_pass[0]->getSpirv().size(), size_t{0});
   ASSERT_NE(caches_extents_pass[1]->getSpirv().size(), size_t{0});
 
   auto caches_stddev_pass = shader_mgr.createCacheVectorFromTemplate(
       {{"DriverTests/fullScreenTriangle.vert"},
-       {"RenderTests/loadStoreTest_stddev.frag"}});
+       {"RenderTests/loadStoreTest_stddev.frag",
+        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
   ASSERT_NE(caches_extents_pass.size(), size_t{0});
   ASSERT_NE(caches_extents_pass[0]->getSpirv().size(), size_t{0});
   ASSERT_NE(caches_extents_pass[1]->getSpirv().size(), size_t{0});
@@ -963,8 +970,8 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
       resource_mgr.createMaterial("ImageLoadStoreTest color", caches_color_pass);
   ASSERT_NE(material_color_pass, nullptr);
 
-  // storage texture
-  auto storage_image = resource_mgr.createTexture2d(
+  // pixel counter image
+  auto pixel_counter_image = resource_mgr.createTexture2d(
       "ImageLoadStoreTest",
       kRenderWidth,
       kRenderHeight,
@@ -973,33 +980,41 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
       ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
           ImageUsageBits::kTransferDestBit,
       get_default_sampler_state_for_format(PixelFormat::kR32UI));
-  ASSERT_NE(storage_image, nullptr);
+  ASSERT_NE(pixel_counter_image, nullptr);
 
-  // extents textures
-  auto extents_image = resource_mgr.createTexture2d(
-      "ImageLoadStoreTest extents",
-      5,
-      1,
-      PixelFormat::kR32UI,
-      1,
-      ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit,
-      get_default_sampler_state_for_format(PixelFormat::kR32UI));
-  ASSERT_NE(extents_image, nullptr);
+  // image stats struct
+  struct ImageStats {
+    uint64_t totalNonZeroCount;
+    uint64_t totalSqrDiff;
+    uint32_t minCount;
+    uint32_t maxCount;
+    uint32_t numNonZeroCount;
+  };
+
+  // image stats SSBO
+  auto image_stats_ssbo_buffer = resource_mgr.createHostVisibleBuffer(
+      "ImageLoadStoreTest stats", {BufferType::kShaderStorageBuffer, sizeof(ImageStats)});
+  ASSERT_NE(image_stats_ssbo_buffer, nullptr);
+  auto const& image_stats_ssbo = static_cast<const ShaderStorageBuffer&>(
+      image_stats_ssbo_buffer->getSourceBufferWrapper());
 
   // Set attributes and update descriptor sets
-  material_draw_pass->setImageLoadStoreAttribute("pixelCounter", *storage_image);
+  material_draw_pass->setImageLoadStoreAttribute("pixelCounter", *pixel_counter_image);
   material_draw_pass->updateDescriptorSets();
 
-  material_extents_pass->setImageLoadStoreAttribute("pixelCounter", *storage_image);
-  material_extents_pass->setImageLoadStoreAttribute("extents", *extents_image);
+  material_extents_pass->setImageLoadStoreAttribute("pixelCounter", *pixel_counter_image);
+  material_extents_pass->bindShaderStorageBufferToBlock("IMAGE_STATS_SSBO",
+                                                        &image_stats_ssbo);
   material_extents_pass->updateDescriptorSets();
 
-  material_stddev_pass->setImageLoadStoreAttribute("pixelCounter", *storage_image);
-  material_stddev_pass->setImageLoadStoreAttribute("extents", *extents_image);
+  material_stddev_pass->setImageLoadStoreAttribute("pixelCounter", *pixel_counter_image);
+  material_stddev_pass->bindShaderStorageBufferToBlock("IMAGE_STATS_SSBO",
+                                                       &image_stats_ssbo);
   material_stddev_pass->updateDescriptorSets();
 
-  material_color_pass->setImageLoadStoreAttribute("pixelCounter", *storage_image);
-  material_color_pass->setImageLoadStoreAttribute("extents", *extents_image);
+  material_color_pass->setImageLoadStoreAttribute("pixelCounter", *pixel_counter_image);
+  material_color_pass->bindShaderStorageBufferToBlock("IMAGE_STATS_SSBO",
+                                                      &image_stats_ssbo);
   material_color_pass->updateDescriptorSets();
 
   // attachment manager and textures for final output image
@@ -1134,26 +1149,26 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
   auto& cmd_list = device.getCommandList();
 
   // test layout transition commands
-  cmd_list
-      .imageMemoryBarrier(
-          *storage_image, ImageMemoryBarrierType::kImageLayout, ImageLayout::kGeneral)
-      .imageMemoryBarrier(
-          *extents_image, ImageMemoryBarrierType::kImageLayout, ImageLayout::kGeneral);
+  cmd_list.imageMemoryBarrier(
+      *pixel_counter_image, ImageMemoryBarrierType::kImageLayout, ImageLayout::kGeneral);
 
   // Loop to ensure memory barriers work correctly in multiple renders
   static constexpr int kLoopCount = 10;
 
   for (int i = 0; i < kLoopCount; ++i) {
     // Initialize the storage image and initialize extents
-    cmd_list.clearPixels(*storage_image);
+    cmd_list.clearPixels(*pixel_counter_image);
 
-    static constexpr std::array<uint32_t, 5> init_extents_pass(
-        {std::numeric_limits<uint32_t>::max(),
-         std::numeric_limits<uint32_t>::min(),
-         0,
-         0,
-         0});
-    extents_image->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents_pass.data());
+    // Initialize image stats
+    ImageStats* image_stats{};
+    image_stats_ssbo_buffer->map((void**)&image_stats);
+    EXPECT_NE(nullptr, image_stats);
+    image_stats->totalNonZeroCount = 0ull;
+    image_stats->totalSqrDiff = 0ull;
+    image_stats->minCount = std::numeric_limits<uint32_t>::max();
+    image_stats->maxCount = std::numeric_limits<uint32_t>::min();
+    image_stats->numNonZeroCount = 0u;
+    image_stats_ssbo_buffer->unmap();
 
     // Draw all the subpasses
     cmd_list.beginRenderPass(*render_pass, *framebuffer)
@@ -1173,8 +1188,29 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
                                              "load_store_test_density",
                                              8u,
                                              6u));
-    EXPECT_TRUE(this->golden_image_->compare(
-        *framebuffer, Framebuffer::Attachment::kColor1, "load_store_test_stddev"));
+    EXPECT_TRUE(this->golden_image_->compare(*framebuffer,
+                                             Framebuffer::Attachment::kColor1,
+                                             "load_store_test_stddev",
+                                             2u,
+                                             1u));
+
+    // Fetch and log image stats (first time only)
+    if (i == 0) {
+      image_stats_ssbo_buffer->map((void**)&image_stats);
+      EXPECT_NE(nullptr, image_stats);
+#if SHOW_IMAGE_LOAD_STORE_STATS
+      std::cout << "minCount          " << image_stats->minCount << std::endl;
+      std::cout << "maxCount          " << image_stats->maxCount << std::endl;
+      std::cout << "totalNonZeroCount " << image_stats->totalNonZeroCount << std::endl;
+      std::cout << "numNonZeroCount   " << image_stats->numNonZeroCount << std::endl;
+      std::cout << "totalSqrDiff      " << image_stats->totalSqrDiff << std::endl;
+#endif
+      // just check these three, as the large totals are platform-variant
+      EXPECT_EQ(image_stats->minCount, 1u);
+      EXPECT_EQ(image_stats->maxCount, 3742u);
+      EXPECT_EQ(image_stats->numNonZeroCount, 341189u);
+      image_stats_ssbo_buffer->unmap();
+    }
   }
 
   // destroy resources
@@ -1192,8 +1228,8 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
     resource_mgr.destroyTexture2d(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
-  resource_mgr.destroyTexture2d(std::move(storage_image));
-  resource_mgr.destroyTexture2d(std::move(extents_image));
+  resource_mgr.destroyTexture2d(std::move(pixel_counter_image));
+  resource_mgr.destroyHostVisibleBuffer(std::move(image_stats_ssbo_buffer));
   // end_renderdoc_vulkan_capture();
 }
 

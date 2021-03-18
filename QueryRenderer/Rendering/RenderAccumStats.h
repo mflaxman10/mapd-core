@@ -4,24 +4,28 @@
 #include <memory>
 
 struct RenderAccumStats {
-  unsigned int min{0};
-  unsigned int max{0};
-  unsigned int count{0};
-  unsigned int numpixels{0};
-  unsigned int sqdiffsum{0};
-  double avg{0};
-  double variance{0};
-  double stddev{0};
+  uint32_t min{0u};
+  uint32_t max{0u};
+  uint64_t count{0ull};
+  uint32_t numpixels{0};
+  uint64_t sqdiffsum{0ull};
+  double avg{0.0};
+  double variance{0.0};
+  double stddev{0.0};
 
   RenderAccumStats() = default;
-  RenderAccumStats(const std::array<unsigned int, 5>& statsarray)
-      : min{statsarray[0]}
-      , max{statsarray[1]}
-      , count{statsarray[2]}
-      , numpixels{statsarray[3]}
-      , sqdiffsum{statsarray[4]}
-      , avg{numpixels > 0 ? double(count) / double(numpixels) : 0}
-      , variance{numpixels > 0 ? double(sqdiffsum) / double(numpixels) : 0}
+  explicit RenderAccumStats(const uint32_t min,
+                            const uint32_t max,
+                            const uint64_t count,
+                            const uint32_t numpixels,
+                            const uint64_t sqdiffsum)
+      : min{min}
+      , max{max}
+      , count{count}
+      , numpixels{numpixels}
+      , sqdiffsum{sqdiffsum}
+      , avg{numpixels > 0u ? double(count) / double(numpixels) : 0.0}
+      , variance{numpixels > 0u ? double(sqdiffsum) / double(numpixels) : 0.0}
       , stddev{std::sqrt(variance)} {}
 };
 

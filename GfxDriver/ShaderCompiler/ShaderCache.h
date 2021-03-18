@@ -14,13 +14,15 @@ class ShaderCache : boost::noncopyable {
                        const std::string&& glsl,
                        ShaderReflection&& reflection,
                        const ShaderStage shader_stage,
-                       std::string&& entry_point);
+                       std::string&& entry_point,
+                       const bool use_spirv_to_glsl_compile_path);
 
   spirv_t& getSpirv();
   const std::string& getGlsl() const;
   const std::string& getEntryPoint() const;
   ShaderReflection& getReflection();
   const ShaderStage getShaderStage() const;
+  const bool getUseSpirvToGlslCompilePath() const;
 
  private:
   spirv_t spirv_;
@@ -28,5 +30,6 @@ class ShaderCache : boost::noncopyable {
   ShaderReflection reflection_;
   const ShaderStage stage_;
   const std::string entry_point_;
+  const bool use_spirv_to_glsl_compile_path_;
 };
 }  // namespace gfx

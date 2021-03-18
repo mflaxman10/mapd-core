@@ -4,29 +4,36 @@ layout(location = 0) out vec4 densityColor;
 layout(location = 1) out vec4 stdDevColor;
 
 layout(r32ui) uniform restrict readonly uimage2D pixelCounter;
-layout(r32ui) uniform restrict readonly uimage2D extents;
+
+layout(std430) buffer IMAGE_STATS_SSBO {
+  uint64_t totalNonZeroCount;
+  uint64_t totalSqrDiff;
+  uint32_t minCount;
+  uint32_t maxCount;
+  uint32_t numNonZeroCount;
+} imageStats;
 
 vec4 getDensityColor(in uint count) {
-  float fmax = float(imageLoad(extents, ivec2(1, 0)).r);
+  float fmax = float(imageStats.maxCount);
   float fcount = float(count);
   float opacity_scale = 1.0 / fmax;
   return transformHSLtoRGB(vec4(fcount, 1.0, 0.5, fcount * opacity_scale));
 }
 
 vec4 getStdDevColor(in uint count) {
-  float numPixels = float(imageLoad(extents, ivec2(3, 0)).r);
-  float mean = float(imageLoad(extents, ivec2(2, 0)).r) / numPixels;
-  float variance = float(imageLoad(extents, ivec2(4, 0)).r) / numPixels;
+  float numPixels = float(imageStats.numNonZeroCount);
+  float mean = float(imageStats.totalNonZeroCount) / numPixels;
+  float variance = float(imageStats.totalSqrDiff) / numPixels;
   float stddev = sqrt(variance);
-  float fmin = float(imageLoad(extents, ivec2(0, 0)).r);
-  float fmax = float(imageLoad(extents, ivec2(0, 1)).r);
+  float fmin = float(imageStats.minCount);
+  float fmax = float(imageStats.maxCount);
 
   return vec4(stddev / float(count));
 }
 
 void main() {
-  uint count = imageLoad(pixelCounter, ivec2(gl_FragCoord.xy)).r;
-  if (count > 0) {
+  uint32_t count = imageLoad(pixelCounter, ivec2(gl_FragCoord.xy)).r;
+  if (count > 0u) {
     densityColor = getDensityColor(count);
     stdDevColor = getStdDevColor(count);
   } else {

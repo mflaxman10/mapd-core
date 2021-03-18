@@ -26,7 +26,7 @@ class GLShaderProgram : public Resource {
 
   ShaderCacheShPtrVector caches_;
 
-  CompileResult compileShader(ShaderCache& cache);
+  CompileResult compileShader(ShaderCache& cache, bool use_spirv_to_glsl_compile_path);
   CompileResult linkProgram();
   void initResource(std::string_view resource_tracking_string,
                     const ShaderCacheShPtrVector& caches);

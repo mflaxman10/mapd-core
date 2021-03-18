@@ -12,6 +12,7 @@
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/Utils.h"
 #include "GfxDriver/ShaderCompiler/SpirvArtifacts.h"
+#include "Shared/StringTransform.h"
 
 using namespace gl;
 
@@ -62,7 +63,9 @@ static std::map<ShaderStage, gl::GLenum> shader_stage_to_gl_enum = {
 };
 }  // namespace
 
-GLShaderProgram::CompileResult GLShaderProgram::compileShader(ShaderCache& cache) {
+GLShaderProgram::CompileResult GLShaderProgram::compileShader(
+    ShaderCache& cache,
+    bool use_spirv_to_glsl_compile_path) {
   GLuint id{0U};
   auto shader_stage = cache.getShaderStage();
   CHECK_LT(static_cast<int>(shader_stage), kShaderStageCount) << "Invalid ShaderStage";
@@ -74,7 +77,9 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(ShaderCache& cache
   CHECK(!spirv.empty());
 
   // pass to GL
-  if (getDeviceContext().queryDriverCapability(DriverCapability::kSpirV)) {
+  if (getDeviceContext().queryDriverCapability(DriverCapability::kSpirV) &&
+      !use_spirv_to_glsl_compile_path) {
+    // create shader directly from SPIR-V
     CHECK_GL_ERROR(glShaderBinary(1,
                                   &id,
                                   GL_SHADER_BINARY_FORMAT_SPIR_V,
@@ -82,24 +87,33 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(ShaderCache& cache
                                   static_cast<GLsizei>(spirv.size() * 4)));
     CHECK_GL_ERROR(glSpecializeShaderARB(id, entry_point.c_str(), 0, nullptr, nullptr));
   } else {
-    // Fallback for using OpenGL without spir-v support. Use spirv-cross to take
-    // the layout decorated spirv back to GLSL and feed that to OpenGL.
+    // Fallback for using OpenGL without SPIR-V support or for shaders using certain
+    // instructions (currently 64-bit atomic operations) which may cause the resulting
+    // program to fail to link
+    // Use spirv-cross to take the decorated SPIR-V back to GLSL and feed that to OpenGL
     spirv_cross::CompilerGLSL glsl(spirv);
     spirv_cross::CompilerGLSL::Options options;
+
     // These happen to be the default options. Set them anyway in case that changes
     options.version = 450;
     options.es = false;
     options.vulkan_semantics = false;
     glsl.set_common_options(options);
+
+    // Add the minimal extension requirements which are otherwise stripped
+    // @TODO(se/scb) split GLSL extension enables back out of the preamble code
+    // and handle them explicitly in ShaderManager
+    glsl.require_extension("GL_NV_gpu_shader5");
+    glsl.require_extension("GL_NV_shader_atomic_int64");
+
+    // Cross-compile back to GLSL
     std::string glsl_source(glsl.compile());
-
     CHECK(!glsl_source.empty());
-    const GLchar* src = glsl_source.c_str();
 
+    // Compile GLSL into a shader the old-fashioned way
+    const GLchar* src = glsl_source.c_str();
     CHECK_GL_ERROR(glShaderSource(id, 1, &src, nullptr));
     CHECK_GL_ERROR(glCompileShader(id));
-    glShaderSource(id, 1, &src, nullptr);
-    glCompileShader(id);
   }
 
   GLint compiled = 0;
@@ -120,9 +134,19 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(ShaderCache& cache
 
 void GLShaderProgram::initResource(std::string_view resource_tracking_string,
                                    const ShaderCacheShPtrVector& caches) {
+  // check compile requirements
+  bool use_spirv_to_glsl_compile_path{false};
+  for (auto const& cache : caches) {
+    if (cache->getUseSpirvToGlslCompilePath()) {
+      use_spirv_to_glsl_compile_path = true;
+      break;
+    }
+  }
+
+  // compile shaders
   for (auto const& cache : caches) {
     if (cache != nullptr) {
-      auto compile_result = compileShader(*cache);
+      auto compile_result = compileShader(*cache, use_spirv_to_glsl_compile_path);
       if (!compile_result.first) {
         cleanupResourceBase();
         // TODO(matt.t): Disabled as we convert from builder to caches
@@ -136,32 +160,32 @@ void GLShaderProgram::initResource(std::string_view resource_tracking_string,
     }
   }
 
-  // Program
-  {
-    CHECK_GL_ERROR((program_id_ = glCreateProgram()));
-    RUNTIME_EX_ASSERT(program_id_ != 0,
-                      "An error occurred trying to create a shader program");
+  // create and link program
+  CHECK_GL_ERROR((program_id_ = glCreateProgram()));
+  RUNTIME_EX_ASSERT(program_id_ != 0,
+                    "An error occurred trying to create a shader program");
 
-    for (auto shader_id : shader_ids_) {
-      if (shader_id) {
-        CHECK_GL_ERROR(glAttachShader(program_id_, shader_id));
-      }
+  for (auto shader_id : shader_ids_) {
+    if (shader_id) {
+      CHECK_GL_ERROR(glAttachShader(program_id_, shader_id));
     }
+  }
 
-    auto link_result = linkProgram();
-    if (!link_result.first) {
+  auto link_result = linkProgram();
+  if (!link_result.first) {
 // clean out the shader references
 #ifndef NDEBUG
-      // TODO(matt.t): fix this to work with caches
+    // TODO(matt.t): fix this to work with caches
 //      for (auto builder : caches) {
 //        if (builder != nullptr) {
 //          shader_mgr.saveArtifacts(*builder);
 //        }
 //      }
 #endif
-      cleanupResourceBase();
-      THROW_RUNTIME_EX("Error linking shader program: " + link_result.second);
-    }
+    cleanupResourceBase();
+    THROW_RUNTIME_EX("Error linking GL Program for '" +
+                     std::string(resource_tracking_string) + "' (" +
+                     simple_sanitize(link_result.second) + ")");
   }
 
   caches_ = caches;

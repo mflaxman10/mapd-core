@@ -517,6 +517,7 @@ constexpr char spirv_shader_header_opengl[] = R"(#version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_ARB_gpu_shader_int64 : require
+#extension GL_NV_shader_atomic_int64 : require
 
 #define IS_OPENGL_DRIVER 1
 )";
@@ -525,6 +526,7 @@ constexpr char spirv_shader_header_vulkan[] = R"(#version 450 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_ARB_gpu_shader_int64 : require
+#extension GL_EXT_shader_atomic_int64 : require
 
 #define IS_OPENGL_DRIVER 0
 
@@ -820,7 +822,8 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
   if (can_save_artifacts_) {
     ShaderArtifactTypeBits artifacts_to_save;
 
-    if (save_artifacts || (Builder::Requires::kSaveArtifacts & builder.requires_)) {
+    if (save_artifacts ||
+        any_bits_set(builder.requires_ & Builder::Requires::kSaveArtifacts)) {
       artifacts_to_save = ShaderArtifactTypeBits::kAll;
     } else {
       artifacts_to_save = always_save_artifacts_;
@@ -851,12 +854,16 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
   std::cout << "  glsl:     " << builder.cache_.glsl.size() << "\n";
 #endif
 
+  auto const use_spirv_to_glsl_compile_path = any_bits_set(
+      builder.requires_ & ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath);
+
   return std::make_unique<ShaderCache>(
       std::move(spirv),
       std::move(glsl),
       std::move(reflection),
-      builder.getShaderStage(),
-      builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_));
+      builder.shader_stage_,
+      builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_),
+      use_spirv_to_glsl_compile_path);
 }
 
 void ShaderManager::saveArtifacts(const Builder& builder,

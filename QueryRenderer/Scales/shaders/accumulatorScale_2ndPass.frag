@@ -22,7 +22,14 @@ layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
   float maxStdDev;
 };
 
-layout(r32ui) uniform restrict readonly uimage2D densityExtents;
+layout(std430) buffer EXTENTS_SSBO {
+  uint64_t totalNonZeroCount;
+  uint64_t totalSqrDiff;
+  uint32_t minCount;
+  uint32_t maxCount;
+  uint32_t numNonZeroCount;
+} extents;
+
 layout(r32ui) uniform restrict readonly uimage2DArray inTxArrayPixelCounter;
 
 #if !IS_OPENGL_DRIVER
@@ -54,9 +61,9 @@ void getEmptyMeanStdDev(out float mean, out float stddev) {
 }
 
 void getTextureMeanStdDev(out float mean, out float stddev) {
-  float numPixels = float(imageLoad(densityExtents, ivec2(3, 0)).r);
-  mean = float(imageLoad(densityExtents, ivec2(2, 0)).r) / numPixels;
-  float variance = float(imageLoad(densityExtents, ivec2(4, 0)).r) / numPixels;
+  float numPixels = float(extents.numNonZeroCount);
+  mean = float(extents.totalNonZeroCount) / numPixels;
+  float variance = float(extents.totalSqrDiff) / numPixels;
   stddev = sqrt(variance);
 }
 
@@ -72,12 +79,11 @@ uint getUniformMinDensity(in float mean, in float stddev) {
 }
 
 uint getTextureMinDensity(in float mean, in float stddev) {
-  return imageLoad(densityExtents, ivec2(0, 0)).r;
+  return extents.minCount;
 }
 
 uint getStdDevMinDensity(in float mean, in float stddev) {
-  uint min = imageLoad(densityExtents, ivec2(0, 0)).r;
-  return uint(max(floor(mean - minStdDev*stddev), float(min)));
+  return uint(max(floor(mean - minStdDev * stddev), float(extents.minCount)));
 }
 
 uint getUniformMaxDensity(in float mean, in float stddev) {
@@ -85,16 +91,15 @@ uint getUniformMaxDensity(in float mean, in float stddev) {
 }
 
 uint getTextureMaxDensity(in float mean, in float stddev) {
-  return imageLoad(densityExtents, ivec2(1, 0)).r;
+  return extents.maxCount;
 }
 
 uint getStdDevMaxDensity(in float mean, in float stddev) {
-  uint max = imageLoad(densityExtents, ivec2(1, 0)).r;
-  return uint(min(ceil(mean + maxStdDev*stddev), float(max)));
+  return uint(min(ceil(mean + maxStdDev * stddev), float(extents.maxCount)));
 }
 
 vec4 getDensityColor(in domainType_<name>_ACCUMULATION pct) {
-  return float(pct)*inColors[0];
+  return float(pct) * inColors[0];
 }
 
 //

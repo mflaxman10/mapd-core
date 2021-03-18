@@ -66,7 +66,8 @@ std::vector<std::string> getRequiredExtensions() {
           "GL_ARB_gl_spirv",
           "GL_ARB_spirv_extensions",
           "GL_EXT_memory_object",
-          "GL_ARB_framebuffer_no_attachments"};
+          "GL_ARB_framebuffer_no_attachments",
+          "GL_NV_shader_atomic_int64"};
 #endif
 }
 }  // namespace

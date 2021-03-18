@@ -22,9 +22,17 @@ class AccumRenderer : boost::noncopyable {
               QueryFramebuffer& framebuffer,
               const bool do_clear_framebuffer);
 
+  struct Extents {
+    uint64_t totalNonZeroCount;
+    uint64_t totalSqrDiff;
+    uint32_t minCount;
+    uint32_t maxCount;
+    uint32_t numNonZeroCount;
+  };
+
  private:
-  // extents_texture (may be null), do_std_dev
-  std::pair<gfx::Texture2d*, bool> updateMaterials(
+  // extents buffer (may be null), do_std_dev
+  std::pair<gfx::HostVisibleBufferWrapper*, bool> updateMaterials(
       ScaleAccumRenderState& scale_accum_render_state,
       const gfx::Texture2dArray& accum_texture_array,
       const RootPerGpuData& gpu_data);

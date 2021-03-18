@@ -11,7 +11,6 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
-#include "GfxDriver/Resources/Texture2d.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/PerGpuData.h"
@@ -27,9 +26,12 @@
 #include "Shared/scope.h"
 
 #define PROFILE_ACCUMULATION 0
+#define LOG_EXTENTS_VALUES 0
 
-#if PROFILE_ACCUMULATION
+#if LOG_EXTENTS_VALUES || PROFILE_ACCUMULATION
 #include <iostream>
+#endif
+#if PROFILE_ACCUMULATION
 #include "Shared/measure.h"
 #endif
 
@@ -37,22 +39,21 @@ namespace QueryRenderer {
 
 using ::gfx::DeviceContext;
 using ::gfx::Framebuffer;
+using ::gfx::HostVisibleBufferWrapper;
 using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
-using ::gfx::Texture2d;
+using ::gfx::ShaderStorageBuffer;
 using ::gfx::Texture2dArray;
 using ::gfx::TypeGLSLShPtr;
 
-std::pair<Texture2d*, bool> AccumRenderer::updateMaterials(
+std::pair<HostVisibleBufferWrapper*, bool> AccumRenderer::updateMaterials(
     ScaleAccumRenderState& scale_accum_render_state,
     const gfx::Texture2dArray& accum_texture_array,
     const RootPerGpuData& gpu_data) {
-  // Get extent texture if needed
-  Texture2d* extent_texture = nullptr;
+  bool do_extents = scale_accum_render_state.getDoFindExtents();
   bool do_find_std_dev = scale_accum_render_state.getDoFindStdDev();
-  if (scale_accum_render_state.getDoFindExtents()) {
-    extent_texture = gpu_data.getAccumExtentsTexture();
-  }
+
+  gfx::HostVisibleBufferWrapper* extents_buffer = nullptr;
 
   // Update 2nd pass material
   auto* accum_material = scale_accum_render_state.get2ndPassMaterial(gpu_data.getGpuId());
@@ -101,31 +102,38 @@ std::pair<Texture2d*, bool> AccumRenderer::updateMaterials(
   scale_accum_render_state.getParentScale().bindAccumulatorColors(*accum_material,
                                                                   "inColors");
 
-  if (extent_texture) {
-    // 2nd pass material will need extents
-    accum_material->setImageLoadStoreAttribute("densityExtents", *extent_texture);
+  if (do_extents) {
+    extents_buffer = gpu_data.getAccumExtentsBuffer();
+    CHECK(extents_buffer);
 
-    // Prepare for extents
-    static constexpr std::array<uint32_t, 5> init_extents(
-        {std::numeric_limits<uint32_t>::max(),
-         std::numeric_limits<uint32_t>::min(),
-         0,
-         0,
-         0});
+    // Initialize image stats
+    Extents* extents_map{};
+    extents_buffer->map((void**)&extents_map);
+    CHECK(extents_map != nullptr);
+    extents_map->totalNonZeroCount = 0ull;
+    extents_map->totalSqrDiff = 0ull;
+    extents_map->minCount = std::numeric_limits<uint32_t>::max();
+    extents_map->maxCount = std::numeric_limits<uint32_t>::min();
+    extents_map->numNonZeroCount = 0u;
+    extents_buffer->unmap();
 
-    extent_texture->setPixels(5, 1, gfx::PixelFormat::kR32UI, init_extents.data());
+    auto const* extents_ssbo = static_cast<const gfx::ShaderStorageBuffer*>(
+        &extents_buffer->getSourceBufferWrapper());
+
+    accum_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
 
     auto& extent_pipelines = gpu_data.getAccumExtentsPipelines();
     auto& extents_material = extent_pipelines.extents_material;
     extents_material->clearResourceBindingCache();
     extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                  accum_texture_array);
-    extents_material->setImageLoadStoreAttribute("inExtents", *extent_texture);
+    extents_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
     extents_material->updateDescriptorSets();
+
     if (do_find_std_dev) {
       auto& std_dev_material = extent_pipelines.std_dev_material;
       std_dev_material->clearResourceBindingCache();
-      std_dev_material->setImageLoadStoreAttribute("inExtents", *extent_texture);
+      std_dev_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
       std_dev_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                    accum_texture_array);
       std_dev_material->updateDescriptorSets();
@@ -150,7 +158,7 @@ std::pair<Texture2d*, bool> AccumRenderer::updateMaterials(
 
   accum_material->updateDescriptorSets();
 
-  return {extent_texture, do_find_std_dev};
+  return {extents_buffer, do_find_std_dev};
 }
 
 void AccumRenderer::render(const gfx::DeviceContext& device_context,
@@ -164,7 +172,7 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
   auto& gpu_data = global_ctx_.getGpuData(gpu_id);
   auto& cmd_list = device_context.getCommandList();
 
-  auto [extent_texture, do_find_std_dev] =
+  auto [extents_buffer, do_find_std_dev] =
       updateMaterials(scale_accum_render_state, accum_texture_array, gpu_data);
 
   // Get RenderPass with correct number of subpasses
@@ -191,7 +199,7 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
     cmd_list.beginRenderPass(render_pass, *fbo);
 
     // Do extents and stddev passes if needed
-    if (extent_texture) {
+    if (extents_buffer) {
       auto& pipelines = gpu_data.getAccumExtentsPipelines();
       cmd_list.drawFullscreen(*pipelines.extents_pipelines[do_find_std_dev ? 1 : 0]);
       cmd_list.nextSubpass();
@@ -219,15 +227,31 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
 #endif
 
   // update accumulation stats
-  if (extent_texture) {
-    std::array<unsigned int, 5> extents({0, 0, 0, 0, 0});
-    extent_texture->getPixels(5,
-                              1,
-                              gfx::PixelFormat::kR32UI,
-                              extents.data(),
-                              sizeof(unsigned int) * extents.size());
+  if (extents_buffer) {
+    // fetch final values from buffer
+    Extents extents;
+    Extents* extents_map{};
+    extents_buffer->map((void**)&extents_map);
+    CHECK(extents_map != nullptr);
+    std::memcpy(&extents, extents_map, sizeof(Extents));
+    extents_buffer->unmap();
 
-    scale_accum_render_state.setAccumStats(std::make_unique<RenderAccumStats>(extents));
+#if LOG_EXTENTS_VALUES
+    std::cout << "DEBUG: Extents:" << std::endl;
+    std::cout << "DEBUG:   minCount          " << extents.minCount << std::endl;
+    std::cout << "DEBUG:   maxCount          " << extents.maxCount << std::endl;
+    std::cout << "DEBUG:   totalNonZeroCount " << extents.totalNonZeroCount << std::endl;
+    std::cout << "DEBUG:   numNonZeroCount   " << extents.numNonZeroCount << std::endl;
+    std::cout << "DEBUG:   totalSqrDiff      " << extents.totalSqrDiff << std::endl;
+#endif
+
+    // send to state
+    scale_accum_render_state.setAccumStats(
+        std::make_unique<RenderAccumStats>(extents.minCount,
+                                           extents.maxCount,
+                                           extents.totalNonZeroCount,
+                                           extents.numNonZeroCount,
+                                           extents.totalSqrDiff));
   }
 }
 

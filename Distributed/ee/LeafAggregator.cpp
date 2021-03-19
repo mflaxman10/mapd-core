@@ -652,12 +652,6 @@ AggregatedResult LeafAggregator::execute(
         }
         throw;
       }
-      if (write_query_params.is_write_query_step &&
-          write_query_params.table_descriptor->persistenceLevel ==
-              Data_Namespace::MemoryLevel::DISK_LEVEL) {
-        checkpointLeaves(parent_session_info,
-                         write_query_params.table_descriptor->tableId);
-      }
 
       std::vector<TargetMetaInfo> target_meta_infos;
       if (eo.just_explain) {

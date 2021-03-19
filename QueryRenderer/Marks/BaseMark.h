@@ -185,6 +185,7 @@ class BaseMark {
       }
       pipelines.clear();
     }
+
     void cloneShaders(PerGpuData& dest);
   };
 

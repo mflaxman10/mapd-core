@@ -1189,7 +1189,20 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
       // Ensure framebuffers are ready for any custom renderpasses
       mark_gpu_data.getRootPerGpuData().prepareCommonFramebuffers(
           getRequiredCommonRenderPassTypes());
-      if (mark_gpu_data.fill_primitive_assemblies.empty()) {
+
+      auto const rebuild_fill_primitive_assemblies =
+          (mark_gpu_data.fill_materials.size() > 0 &&
+           mark_gpu_data.fill_primitive_assemblies.size() == 0) ||
+          (mark_gpu_data.fill_materials.size() == 0 &&
+           mark_gpu_data.fill_primitive_assemblies.size() > 0);
+
+      auto const rebuild_stroke_primitive_assemblies =
+          (mark_gpu_data.stroke_materials.size() > 0 &&
+           mark_gpu_data.stroke_primitive_assemblies.size() == 0) ||
+          (mark_gpu_data.stroke_materials.size() == 0 &&
+           mark_gpu_data.stroke_primitive_assemblies.size() > 0);
+
+      if (rebuild_fill_primitive_assemblies || rebuild_stroke_primitive_assemblies) {
         auto const& device_ctx = mark_gpu_data.getDeviceContext();
         gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
 
@@ -1218,9 +1231,7 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
           mark_gpu_data.stroke_primitive_assemblies.clear();
         }
 
-        if (mark_gpu_data.pipelines.empty()) {
-          buildPipelines(mark_gpu_data);
-        }
+        buildPipelines(mark_gpu_data);
       }
     }
   }

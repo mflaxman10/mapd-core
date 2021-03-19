@@ -225,6 +225,11 @@ layout(location = 0) flat out uint64_t fPrimitiveId;  // the id of the primitive
 layout(location = 2) flat out vec4 fColor;         // the output color of the primitive
 layout(location = 3) flat out float fPointSize;    // the point size of the vertex
 
+// Grow primitive slightly to avoid multi-sampling issues at the edges
+// This is compensated in the fragment shader which shrinks the circle diameter
+// by 2 pixels
+const float kSizePad = 2.0;
+
 void main() {
 #if useKey == 1
   if (key != invalidKey) {
@@ -233,7 +238,7 @@ void main() {
              float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
              0.5,
              1.0);
-    float sz = float(getsize(size));
+    float sz = float(getsize(size)) + kSizePad;
     fPointSize = sz;
     gl_PointSize = sz;
 
@@ -250,7 +255,7 @@ void main() {
            float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
            0.5,
            1.0);
-  float sz = float(getsize(size));
+  float sz = float(getsize(size)) + kSizePad;
   fPointSize = sz;
   gl_PointSize = sz;
 

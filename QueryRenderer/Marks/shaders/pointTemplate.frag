@@ -28,7 +28,9 @@ void main() {
   float alpha = 1.0;
   float pixsize = 1.0 / fPointSize;
   vec2 coord = gl_PointCoord + ((gl_SamplePosition - halfvec) * pixsize);
-  if (distance(coord, halfvec) > 0.5) {
+  // using (0.5 - pixsize) shrinks the circle diameter by 2 pixels to compensate for
+  // the extra 2 pixel diameter pad to avoid multi-sampling issues
+  if (distance(coord, halfvec) > (0.5 - pixsize)) {
     discard;
   }
   vec4 fragColor = getFragColor(fColor);
@@ -40,8 +42,8 @@ void main() {
   // uvec2 vals = unpackUint2x32(fPrimitiveId);
   // idA = vals[0];
   // idB = vals[1];
-    idA = uint32_t(fPrimitiveId);
-    idB = uint32_t(uint64_t(fPrimitiveId) >> uint64_t(32));
+  idA = uint32_t(fPrimitiveId);
+  idB = uint32_t(uint64_t(fPrimitiveId) >> uint64_t(32));
 
   tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
 }

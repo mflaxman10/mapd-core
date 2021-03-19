@@ -85,7 +85,7 @@ void GLCommandExecutor::beginRenderPass(RenderPass& render_pass,
   auto const clear_bits = render_pass_->getClearBits();
   if (any_bits_set(clear_bits)) {
     // Set draw buffers for attachments to clear
-    attachment_manager.enableAttachments(render_pass_->getAttachmentsToClear());
+    attachment_manager.setEnabledAttachments(render_pass_->getAttachmentsToClear());
     framebuffer_->activateEnabledAttachmentsForDrawing();
     gl_context_.clearAttachmentsToZero(render_pass_->getClearBits());
   }

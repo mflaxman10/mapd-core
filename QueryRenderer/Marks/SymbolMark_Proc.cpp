@@ -762,7 +762,7 @@ void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {
 
   per_gpu_data.destroyPipelines();
   per_gpu_data.pipelines.push_back(per_gpu_data.getResourceManager().createPipeline(
-      "PointMark Fill",
+      "SymbolMark Fill",
       pipeline_descriptor_.get(),
       per_gpu_data.fill_materials[0].get(),
       per_gpu_data.fill_primitive_assemblies[0].get()));

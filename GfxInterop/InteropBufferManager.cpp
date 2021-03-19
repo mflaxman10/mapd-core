@@ -29,6 +29,8 @@ std::unique_ptr<InteropBufferManager> InteropBufferManager::createInteropBufferM
     LOG(FATAL) << "OpenGL not supported";
 #endif  // OMNISCI_GL
   }
+  UNREACHABLE();
+  return nullptr;
 }
 
 InteropBufferManager::InteropBufferManager(DeviceContext& device_ctx)

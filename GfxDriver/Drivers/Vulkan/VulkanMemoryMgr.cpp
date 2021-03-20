@@ -28,10 +28,7 @@ uint64_t VulkanAllocation::size() {
 }
 
 VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
-    : device_{device}
-    , mem_properties_{}
-    , total_allocation_count_{0}
-    , ext_mem_type_index_{0} {
+    : device_{device}, mem_properties_{}, ext_mem_type_index_{0} {
   vkGetPhysicalDeviceMemoryProperties(device_.getPhysicalDevice().getHandle(),
                                       &mem_properties_);
 
@@ -83,11 +80,13 @@ VulkanMemoryMgr::~VulkanMemoryMgr() {
   freeAllAllocations();
 }
 
-VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& requirements,
-                                VkMemoryPropertyFlags properties,
-                                bool enable_export,
-                                VkDeviceMemory* mem_handle) {
+VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
+    const VkMemoryRequirements& requirements,
+    VkMemoryPropertyFlags properties,
+    bool enable_export) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
+
+  VkDeviceMemory mem_handle;
 
 #if TEST_MEMORY_BUDGET_EXT
   if (enable_export) {
@@ -101,7 +100,7 @@ VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& requirements,
 #endif
 
   /*
-    RUNTIME_EX_ASSERT(total_allocation_count_ < max_allocation_count_,
+    RUNTIME_EX_ASSERT(allocation_map_.size() < max_allocation_count_,
                       "Unable to allocate device memory: Max allocation count reached!");
   */
 
@@ -117,47 +116,36 @@ VkResult VulkanMemoryMgr::alloc(const VkMemoryRequirements& requirements,
     alloc_info.pNext = &export_info;
   }
 
-  CHECK_VKRESULT(vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, mem_handle),
+  CHECK_VKRESULT(vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, &mem_handle),
                  "Error allocating device memory");
 
-  allocation_map_.insert({*mem_handle, requirements.size});
-  total_allocation_count_++;
+  auto [itr, inserted] = allocation_map_.try_emplace(
+      mem_handle,
+      enable_export
+          ? std::make_unique<VulkanExportableAllocation>(
+                device_, requirements.size, mem_handle)
+          : std::make_unique<VulkanAllocation>(device_, requirements.size, mem_handle));
 
-  return VK_SUCCESS;
-}
+  CHECK(inserted) << device_.getGpuId() << ':' << "0x" << std::hex << mem_handle << ":"
+                  << std::dec << requirements.size;
 
-VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
-    const VkMemoryRequirements& requirements,
-    VkMemoryPropertyFlags properties,
-    bool enable_export) {
-  VkDeviceMemory vk_mem;
-
-  alloc(requirements, properties, enable_export, &vk_mem);
-
-  if (enable_export) {
-    return make_sinked_ptr<VulkanAllocation, VulkanExportableAllocation, VulkanMemoryMgr>(
-        device_, requirements.size, vk_mem);
-  } else {
-    return make_sinked_ptr<VulkanAllocation, VulkanAllocation, VulkanMemoryMgr>(
-        device_, requirements.size, vk_mem);
-  }
+  // The sinked ptr is what we hand out to callers. It does not own the allocation.
+  return make_sinked_ptr<VulkanAllocation, VulkanMemoryMgr>(itr->second.get());
 }
 
 void VulkanMemoryMgr::free(allocation_ptr allocation) {
+  std::lock_guard<std::mutex> auto_lock(allocation_lock_);
+
   auto& deleter = allocation.get_deleter();
   CHECK(typeid(deleter) == typeid(SinkedDeleter<VulkanAllocation, VulkanMemoryMgr>));
   deleter.allow_delete_ = true;
 
-  this->free(allocation->getHandle());
-}
+  auto handle = allocation->getHandle();
+  allocation.reset();
 
-void VulkanMemoryMgr::free(VkDeviceMemory handle) {
-  std::lock_guard<std::mutex> auto_lock(allocation_lock_);
   if (handle != VK_NULL_HANDLE) {
     auto it = allocation_map_.find(handle);
     if (it != allocation_map_.end()) {
-      total_allocation_size_ -= it->second;
-      total_allocation_count_--;
       vkFreeMemory(device_.getHandle(), handle, nullptr);
       allocation_map_.erase(handle);
     } else {
@@ -186,11 +174,9 @@ void VulkanMemoryMgr::freeAllAllocations() {
   LOG(WARNING)
       << "Vulkan memory manager has outstanding allocations on shutdown for device "
       << device_.getGpuUUID();
-  for (auto allocation : allocation_map_) {
-    total_allocation_count_--;
-    total_allocation_size_ -= allocation.second;
+  for (auto& allocation : allocation_map_) {
 #if COUT_DEBUG
-    std::cout << "Freeing " << allocation.second << " bytes" << std::endl;
+    std::cout << "Freeing " << allocation.second->size() << " bytes" << std::endl;
 #endif
     vkFreeMemory(device_.getHandle(), allocation.first, nullptr);
   }

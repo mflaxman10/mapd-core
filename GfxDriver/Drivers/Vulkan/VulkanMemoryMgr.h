@@ -77,22 +77,15 @@ class VulkanMemoryMgr {
                        bool enable_export);
   void free(allocation_ptr allocation);
 
-  VkResult alloc(const VkMemoryRequirements& requirements,
-                 VkMemoryPropertyFlags properties,
-                 bool enable_export,
-                 VkDeviceMemory* mem_handle);
-  void free(VkDeviceMemory handle);
-
  private:
   const VulkanDeviceContext& device_;
   VkPhysicalDeviceMemoryProperties mem_properties_;
-  uint32_t total_allocation_count_;
-  VkDeviceSize total_allocation_size_;
   std::mutex allocation_lock_;
 
   uint32_t ext_mem_type_index_;
 
-  using AllocationMap = std::unordered_map<VkDeviceMemory, VkDeviceSize>;
+  using AllocationMap =
+      std::unordered_map<VkDeviceMemory, std::unique_ptr<VulkanAllocation>>;
   AllocationMap allocation_map_;
 
   uint32_t findProperties(uint32_t mem_type_bits_requirement,

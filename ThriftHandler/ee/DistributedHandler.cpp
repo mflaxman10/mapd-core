@@ -699,13 +699,21 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       if (pw.is_copy) {
         leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
       }
-      mapd_handler_->sql_execute_impl(_return,
+      ExecutionResult result;
+      mapd_handler_->sql_execute_impl(result,
                                       query_state_proxy,
                                       column_format,
-                                      nonce,
                                       session_ptr->get_executor_device_type(),
                                       first_n,
-                                      at_most_n);
+                                      at_most_n,
+                                      /*use_calcite=*/true);
+      mapd_handler_->convert_data(_return,
+                                  result,
+                                  query_state_proxy,
+                                  query_str,
+                                  column_format,
+                                  first_n,
+                                  at_most_n);
       return;
     }
 
@@ -717,20 +725,28 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           std::launch::async,
           [this,
            query_state_proxy,
+           &query_str,
            column_format,
-           &nonce,
            &session_ptr,
            first_n,
            at_most_n] {
-            TQueryResult result;
+            ExecutionResult result;
             mapd_handler_->sql_execute_impl(result,
                                             query_state_proxy,
                                             column_format,
-                                            nonce,
                                             session_ptr->get_executor_device_type(),
                                             first_n,
-                                            at_most_n);
-            return result;
+                                            at_most_n,
+                                            /*use_calcite=*/true);
+            TQueryResult ret;
+            mapd_handler_->convert_data(ret,
+                                        result,
+                                        query_state_proxy,
+                                        query_str,
+                                        column_format,
+                                        first_n,
+                                        at_most_n);
+            return ret;
           })};
       if (LeafAggregator::queryShouldRunOnLeaves(query_str)) {
         auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);

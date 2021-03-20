@@ -747,43 +747,51 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                                                  item.second);
             }
 
-            TQueryResult tmpResult;
-            auto query_state = db_handler_->create_query_state(
-                session_info, std::move(hittest_query_str));
+            ExecutionResult tmp_exec_result;
+            auto query_state =
+                db_handler_->create_query_state(session_info, hittest_query_str);
             stdlog.setQueryState(query_state);
-            db_handler_->sql_execute_impl(tmpResult,
+            db_handler_->sql_execute_impl(tmp_exec_result,
                                           query_state->createQueryStateProxy(),
                                           column_format,
-                                          nonce,
                                           ExecutorDeviceType::CPU,
                                           -1,
-                                          -1);
+                                          -1,
+                                          /*uses_calcite=*/true);
+            TQueryResult tmp_result;
+            db_handler_->convert_data(tmp_result,
+                                      tmp_exec_result,
+                                      query_state->createQueryStateProxy(),
+                                      hittest_query_str,
+                                      column_format,
+                                      -1,
+                                      -1);
 
             // build out the results of from the hit-test query, placed in the
             // appropriate slot index
             auto proj_col_itr = unused_projected_col_idx.find(&hittest_table_info);
             CHECK(proj_col_itr != unused_projected_col_idx.end());
-            CHECK_EQ(tmpResult.row_set.row_desc.size(), proj_col_itr->second.size());
-            CHECK(column_format || tmpResult.row_set.rows.size() == 1)
+            CHECK_EQ(tmp_result.row_set.row_desc.size(), proj_col_itr->second.size());
+            CHECK(column_format || tmp_result.row_set.rows.size() == 1)
                 << "column_format: " << column_format
-                << ", row size: " << tmpResult.row_set.rows.size();
+                << ", row size: " << tmp_result.row_set.rows.size();
 
             if (ret.row_set.row_desc.empty()) {
               ret.row_set.row_desc.resize(itr->second.size());
             }
             for (i = 0; i < proj_col_itr->second.size(); ++i) {
               auto idx = proj_col_itr->second[i];
-              ret.row_set.row_desc[idx] = tmpResult.row_set.row_desc[i];
+              ret.row_set.row_desc[idx] = tmp_result.row_set.row_desc[i];
 
               if (column_format) {
                 if (ret.row_set.columns.empty()) {
                   ret.row_set.columns.resize(itr->second.size());
                 }
-                ret.row_set.columns[idx] = tmpResult.row_set.columns[i];
+                ret.row_set.columns[idx] = tmp_result.row_set.columns[i];
               } else {
                 // NOTE: already checked that the number of rows in tmp result is 1
                 CHECK(!trow.cols.empty());
-                trow.cols[idx] = tmpResult.row_set.rows[0].cols[i];
+                trow.cols[idx] = tmp_result.row_set.rows[0].cols[i];
               }
             }
           }

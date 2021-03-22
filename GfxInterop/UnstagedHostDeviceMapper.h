@@ -6,7 +6,7 @@ namespace gfx {
 
 class UnstagedHostDeviceMapper : public InteropMapper {
  public:
-  explicit UnstagedHostDeviceMapper(resource_ptr<BufferWrapper>&& source_buffer,
+  explicit UnstagedHostDeviceMapper(BufferWrapperUqPtr&& source_buffer,
                                     ResourceManager& resource_mgr);
   UnstagedHostDeviceMapper() = delete;
   ~UnstagedHostDeviceMapper() override = default;
@@ -20,7 +20,7 @@ class UnstagedHostDeviceMapper : public InteropMapper {
 
  private:
   ResourceManager& resource_mgr_;
-  resource_ptr<HostVisibleBufferWrapper> host_visible_source_buffer_;
+  HostVisibleBufferWrapperUqPtr host_visible_source_buffer_;
 
   InteropMappedBufferDescriptor mapImpl() override;
   void unmapImpl() noexcept override;

@@ -5,9 +5,8 @@
 
 namespace gfx {
 
-UnstagedHostDeviceMapper::UnstagedHostDeviceMapper(
-    resource_ptr<BufferWrapper>&& source_buffer,
-    ResourceManager& resource_mgr)
+UnstagedHostDeviceMapper::UnstagedHostDeviceMapper(BufferWrapperUqPtr&& source_buffer,
+                                                   ResourceManager& resource_mgr)
     : InteropMapper(std::move(source_buffer)), resource_mgr_(resource_mgr) {}
 
 const BufferWrapper& UnstagedHostDeviceMapper::getSourceBuffer() const {

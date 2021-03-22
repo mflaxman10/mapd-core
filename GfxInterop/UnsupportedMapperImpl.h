@@ -13,7 +13,7 @@ namespace gfx {
  */
 class UnsupportedMapperImpl : public InteropMapper {
  public:
-  explicit UnsupportedMapperImpl(resource_ptr<BufferWrapper>&& source_buffer)
+  explicit UnsupportedMapperImpl(BufferWrapperUqPtr&& source_buffer)
       : InteropMapper(std::move(source_buffer)) {}
   UnsupportedMapperImpl() = delete;
   ~UnsupportedMapperImpl() override = default;

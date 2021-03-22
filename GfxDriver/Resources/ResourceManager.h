@@ -94,52 +94,49 @@ class ResourceManager {
   virtual resource_ptr<Buffer> createBaseBuffer(std::string_view resource_tracking_string,
                                                 const BufferCreateInfo& create_info) = 0;
 
-  resource_ptr<BufferWrapper> createBuffer(std::string_view resource_tracking_string,
-                                           const BufferCreateInfo& create_info);
+  BufferWrapperUqPtr createBuffer(std::string_view resource_tracking_string,
+                                  const BufferCreateInfo& create_info);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(std::string_view resource_tracking_string,
-                                                const IndexBufferCreateInfo& create_info);
+  BufferWrapperUqPtr createIndexBuffer(std::string_view resource_tracking_string,
+                                       const IndexBufferCreateInfo& create_info);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(
+  BufferWrapperUqPtr createIndexBuffer(
       std::string_view resource_tracking_string,
       const IndexBufferDataCreateInfo<uint16_t>& create_info);
 
-  resource_ptr<BufferWrapper> createIndexBuffer(
+  BufferWrapperUqPtr createIndexBuffer(
       std::string_view resource_tracking_string,
       const IndexBufferDataCreateInfo<uint32_t>& create_info);
 
-  resource_ptr<BufferWrapper> createIndirectDrawVertexBuffer(
+  BufferWrapperUqPtr createIndirectDrawVertexBuffer(
       std::string_view resource_tracking_string,
       const IndirectDrawVertexBufferCreateInfo& create_info);
 
-  resource_ptr<BufferWrapper> createIndirectDrawIndexBuffer(
+  BufferWrapperUqPtr createIndirectDrawIndexBuffer(
       std::string_view resource_tracking_string,
       const IndirectDrawIndexBufferCreateInfo& create_info);
 
-  resource_ptr<HostVisibleBufferWrapper> createHostVisibleBuffer(
+  HostVisibleBufferWrapperUqPtr createHostVisibleBuffer(
       std::string_view resource_tracking_string,
       const HostVisibleBufferCreateInfo& create_info);
 
-  resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBuffer(
-      resource_ptr<BufferWrapper>&& source_buffer);
+  HostVisibleBufferWrapperUqPtr convertToHostVisibleBuffer(
+      BufferWrapperUqPtr&& source_buffer);
 
-  virtual resource_ptr<BufferWrapper> createPixelBuffer(
-      std::string_view resource_tracking_string,
-      uint32_t width,
-      uint32_t height,
-      PixelFormat pixel_format) = 0;
+  virtual BufferWrapperUqPtr createPixelBuffer(std::string_view resource_tracking_string,
+                                               uint32_t width,
+                                               uint32_t height,
+                                               PixelFormat pixel_format) = 0;
 
-  virtual resource_ptr<BufferWrapper> createPixelBuffer(
-      std::string_view resource_tracking_string,
-      uint32_t width,
-      uint32_t height,
-      PixelFormat pixel_format,
-      void* pixel_data) = 0;
+  virtual BufferWrapperUqPtr createPixelBuffer(std::string_view resource_tracking_string,
+                                               uint32_t width,
+                                               uint32_t height,
+                                               PixelFormat pixel_format,
+                                               void* pixel_data) = 0;
 
   virtual void destroyBaseBuffer(resource_ptr<Buffer> buffer);
-  void destroyBuffer(resource_ptr<BufferWrapper> buffer_wrapper);
-  void releaseSharedBuffer(shared_resource_ptr<BufferWrapper> buffer_wrapper);
-  void destroyHostVisibleBuffer(resource_ptr<HostVisibleBufferWrapper> buffer_wrapper);
+  void destroyBuffer(BufferWrapperUqPtr buffer_wrapper);
+  void destroyHostVisibleBuffer(HostVisibleBufferWrapperUqPtr buffer_wrapper);
 
   //
   // pipelines
@@ -230,21 +227,12 @@ class ResourceManager {
     return p.get();
   }
 
-  template <typename RESOURCE_TYPE>
-  RESOURCE_TYPE* unlockSharedResourcePtr(shared_resource_ptr<RESOURCE_TYPE>& p) {
-    auto* deleter = std::get_deleter<SinkedDeleter<RESOURCE_TYPE, ResourceManager>>(p);
-    CHECK(deleter);
-    CHECK(typeid(*deleter) == typeid(SinkedDeleter<RESOURCE_TYPE, ResourceManager>));
-    deleter->allow_delete_ = true;
-    return p.get();
-  }
-
  private:
   /**
    * This is called internally after validation of the source_buffer
    */
-  virtual resource_ptr<HostVisibleBufferWrapper> convertToHostVisibleBufferImpl(
-      resource_ptr<BufferWrapper> source_buffer) = 0;
+  virtual HostVisibleBufferWrapperUqPtr convertToHostVisibleBufferImpl(
+      BufferWrapperUqPtr source_buffer) = 0;
 };
 
 }  // namespace gfx

@@ -145,7 +145,7 @@ resource_ptr<GLVertexArray> GLResourceManager::createInstancingVertexArray(
       addResource(std::move(r), resource_tracking_string));
 }
 
-resource_ptr<BufferWrapper> GLResourceManager::createPixelBuffer(
+BufferWrapperUqPtr GLResourceManager::createPixelBuffer(
     std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
@@ -156,13 +156,13 @@ resource_ptr<BufferWrapper> GLResourceManager::createPixelBuffer(
                                   BufferUsageBits::kTransferDestBit,
                                   BufferAccessType::kHostVisible,
                                   BufferAccessFreq::kDynamic});
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
+  auto buffer_wrapper = std::make_unique<GL::GLPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, nullptr);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
-resource_ptr<BufferWrapper> GLResourceManager::createPixelBuffer(
+BufferWrapperUqPtr GLResourceManager::createPixelBuffer(
     std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
@@ -174,7 +174,7 @@ resource_ptr<BufferWrapper> GLResourceManager::createPixelBuffer(
                                   BufferUsageBits::kTransferDestBit,
                                   BufferAccessType::kHostVisible,
                                   BufferAccessFreq::kDynamic});
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, GL::GLPixelBuffer2d>(
+  auto buffer_wrapper = std::make_unique<GL::GLPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, pixel_data);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
@@ -209,10 +209,9 @@ resource_ptr<Buffer> GLResourceManager::createBaseBuffer(
   return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
 }
 
-resource_ptr<HostVisibleBufferWrapper> GLResourceManager::convertToHostVisibleBufferImpl(
-    resource_ptr<BufferWrapper> source_buffer) {
-  return make_resource_ptr<HostVisibleBufferWrapper, GLHostVisibleBufferWrapper>(
-      std::move(source_buffer));
+HostVisibleBufferWrapperUqPtr GLResourceManager::convertToHostVisibleBufferImpl(
+    BufferWrapperUqPtr source_buffer) {
+  return std::make_unique<GLHostVisibleBufferWrapper>(std::move(source_buffer));
 };
 
 resource_ptr<Pipeline> GLResourceManager::createPipeline(

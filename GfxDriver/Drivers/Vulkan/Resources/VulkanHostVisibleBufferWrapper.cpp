@@ -6,7 +6,7 @@
 namespace gfx {
 
 VulkanHostVisibleBufferWrapper::VulkanHostVisibleBufferWrapper(
-    resource_ptr<BufferWrapper> source_buffer_wrapper)
+    BufferWrapperUqPtr source_buffer_wrapper)
     : HostVisibleBufferWrapper(std::move(source_buffer_wrapper)) {}
 
 VulkanHostVisibleBufferWrapper::~VulkanHostVisibleBufferWrapper() {

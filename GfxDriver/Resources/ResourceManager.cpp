@@ -18,33 +18,30 @@
 
 namespace gfx {
 
-resource_ptr<BufferWrapper> ResourceManager::createBuffer(
+BufferWrapperUqPtr ResourceManager::createBuffer(
     std::string_view resource_tracking_string,
     const BufferCreateInfo& create_info) {
   auto buffer = createBaseBuffer(resource_tracking_string, create_info);
 
-  resource_ptr<BufferWrapper> buffer_wrapper;
+  BufferWrapperUqPtr buffer_wrapper;
   switch (create_info.buffer_type) {
     case BufferType::kVertexBuffer:
-      buffer_wrapper = make_resource_ptr<BufferWrapper, VertexBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<VertexBuffer>(std::move(buffer));
       break;
     case BufferType::kUniformBuffer:
-      buffer_wrapper = make_resource_ptr<BufferWrapper, UniformBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<UniformBuffer>(std::move(buffer));
       break;
     case BufferType::kIndexBuffer:
-      buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<IndexBuffer>(std::move(buffer));
       break;
     case BufferType::kShaderStorageBuffer:
-      buffer_wrapper =
-          make_resource_ptr<BufferWrapper, ShaderStorageBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<ShaderStorageBuffer>(std::move(buffer));
       break;
     case BufferType::kIndirectDrawVertexBuffer:
-      buffer_wrapper =
-          make_resource_ptr<BufferWrapper, IndirectDrawVertexBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<IndirectDrawVertexBuffer>(std::move(buffer));
       break;
     case BufferType::kIndirectDrawIndexBuffer:
-      buffer_wrapper =
-          make_resource_ptr<BufferWrapper, IndirectDrawIndexBuffer>(std::move(buffer));
+      buffer_wrapper = std::make_unique<IndirectDrawIndexBuffer>(std::move(buffer));
       break;
     default:
       CHECK(false) << "Unsupported BufferType (" << create_info.buffer_type
@@ -54,60 +51,60 @@ resource_ptr<BufferWrapper> ResourceManager::createBuffer(
   return buffer_wrapper;
 }
 
-resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
+BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
     const IndexBufferCreateInfo& create_info) {
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(
+  auto buffer_wrapper = std::make_unique<IndexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info), create_info.index_type);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
-resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
+BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
     const IndexBufferDataCreateInfo<uint16_t>& create_info) {
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(
+  auto buffer_wrapper = std::make_unique<IndexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info), create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
-resource_ptr<BufferWrapper> ResourceManager::createIndexBuffer(
+BufferWrapperUqPtr ResourceManager::createIndexBuffer(
     std::string_view resource_tracking_string,
     const IndexBufferDataCreateInfo<uint32_t>& create_info) {
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndexBuffer>(
+  auto buffer_wrapper = std::make_unique<IndexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info), create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
-resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawVertexBuffer(
+BufferWrapperUqPtr ResourceManager::createIndirectDrawVertexBuffer(
     std::string_view resource_tracking_string,
     const IndirectDrawVertexBufferCreateInfo& create_info) {
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndirectDrawVertexBuffer>(
+  auto buffer_wrapper = std::make_unique<IndirectDrawVertexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info), create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
-resource_ptr<BufferWrapper> ResourceManager::createIndirectDrawIndexBuffer(
+BufferWrapperUqPtr ResourceManager::createIndirectDrawIndexBuffer(
     std::string_view resource_tracking_string,
     const IndirectDrawIndexBufferCreateInfo& create_info) {
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, IndirectDrawIndexBuffer>(
+  auto buffer_wrapper = std::make_unique<IndirectDrawIndexBuffer>(
       createBaseBuffer(resource_tracking_string, create_info), create_info.items);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
-resource_ptr<HostVisibleBufferWrapper> ResourceManager::createHostVisibleBuffer(
+HostVisibleBufferWrapperUqPtr ResourceManager::createHostVisibleBuffer(
     std::string_view resource_tracking_string,
     const HostVisibleBufferCreateInfo& create_info) {
   return convertToHostVisibleBufferImpl(
       createBuffer(resource_tracking_string, create_info));
 }
 
-resource_ptr<HostVisibleBufferWrapper> ResourceManager::convertToHostVisibleBuffer(
-    resource_ptr<BufferWrapper>&& source_buffer) {
+HostVisibleBufferWrapperUqPtr ResourceManager::convertToHostVisibleBuffer(
+    BufferWrapperUqPtr&& source_buffer) {
   // NOTE: it would probably make more sense to throw an error if the source_buffer is not
   // tagged as a kHostVisible buffer, but what if the caller wants to retain ownership of
   // the source_buffer after the throw as part of error resolution? How would we pass the
@@ -133,25 +130,14 @@ void ResourceManager::destroyBaseBuffer(resource_ptr<Buffer> buffer) {
   removeResource(unlockResourcePtr(buffer), buffer->getResourceType());
 }
 
-void ResourceManager::destroyBuffer(resource_ptr<BufferWrapper> buffer_wrapper) {
+void ResourceManager::destroyBuffer(BufferWrapperUqPtr buffer_wrapper) {
   CHECK(buffer_wrapper);
-  CHECK(buffer_wrapper->buffer_);
   destroyBaseBuffer(std::move(buffer_wrapper->buffer_));
-  unlockResourcePtr<BufferWrapper>(buffer_wrapper);
-}
-
-void ResourceManager::releaseSharedBuffer(
-    shared_resource_ptr<BufferWrapper> buffer_wrapper) {
-  CHECK(buffer_wrapper);
-  CHECK(buffer_wrapper->buffer_);
-  if (buffer_wrapper.use_count() == 1) {
-    destroyBaseBuffer(std::move(buffer_wrapper->buffer_));
-    unlockSharedResourcePtr<BufferWrapper>(buffer_wrapper);
-  }
+  buffer_wrapper = nullptr;
 }
 
 void ResourceManager::destroyHostVisibleBuffer(
-    resource_ptr<HostVisibleBufferWrapper> buffer_wrapper) {
+    HostVisibleBufferWrapperUqPtr buffer_wrapper) {
   CHECK(buffer_wrapper);
   if (buffer_wrapper->source_buffer_wrapper_) {
     if (buffer_wrapper->isMapped()) {
@@ -159,7 +145,6 @@ void ResourceManager::destroyHostVisibleBuffer(
     }
     destroyBuffer(std::move(buffer_wrapper->source_buffer_wrapper_));
   }
-  unlockResourcePtr<HostVisibleBufferWrapper>(buffer_wrapper);
 }
 
 void ResourceManager::destroyPipeline(resource_ptr<Pipeline> pipeline) {

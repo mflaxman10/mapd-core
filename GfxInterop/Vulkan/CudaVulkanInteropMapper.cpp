@@ -23,8 +23,7 @@ CudaVulkanInteropMapper::makeCudaDeviceUniquePtr() {
   return CudaDeviceUniquePtr(new CUdeviceptr(0));
 }
 
-CudaVulkanInteropMapper::CudaVulkanInteropMapper(
-    resource_ptr<BufferWrapper>&& source_buffer)
+CudaVulkanInteropMapper::CudaVulkanInteropMapper(BufferWrapperUqPtr&& source_buffer)
     : InteropMapper(std::move(source_buffer))
     , cuda_resource_ctx_{nullptr}
     , cuda_external_memory_{nullptr}

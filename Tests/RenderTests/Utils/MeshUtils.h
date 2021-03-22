@@ -52,9 +52,8 @@ class Mesh {
  public:
   using Vertex = std::array<float, NUM_ATTRS>;
   using Attribute = std::pair<std::string, BufferAttrType>;
-  using Resources = std::tuple<InterleavedBufferLayoutShPtr,
-                               resource_ptr<BufferWrapper>,
-                               resource_ptr<BufferWrapper>>;
+  using Resources =
+      std::tuple<InterleavedBufferLayoutShPtr, BufferWrapperUqPtr, BufferWrapperUqPtr>;
 
   const float* vertexData() const {
     return reinterpret_cast<const float*>(vertices_.data());

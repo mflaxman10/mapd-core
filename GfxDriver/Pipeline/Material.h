@@ -73,7 +73,7 @@ class Material {
  protected:
   const DeviceContext& device_ctx_;
   std::string resource_tracking_string_;
-  std::unordered_map<int, resource_ptr<BufferWrapper>> local_uniform_buffers_;
+  std::unordered_map<int, BufferWrapperUqPtr> local_uniform_buffers_;
 
   ShaderCacheShPtrVector shader_caches_;
 

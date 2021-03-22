@@ -14,8 +14,7 @@ StagingContext& get_staging_context(const DeviceContext& device_context) {
 }
 }  // namespace
 
-StagedHostDeviceMapper::StagedHostDeviceMapper(
-    resource_ptr<BufferWrapper>&& source_buffer)
+StagedHostDeviceMapper::StagedHostDeviceMapper(BufferWrapperUqPtr&& source_buffer)
     : InteropMapper(std::move(source_buffer))
     , staging_context_(get_staging_context(getDeviceContext()))
     , staging_buffer_(nullptr) {}

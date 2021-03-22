@@ -57,8 +57,7 @@ void BufferWrapper::makeEmpty() {
 }
 
 void BufferWrapper::cleanupResource() {
-  CHECK(buffer_);
-  buffer_->cleanupResource();
+  // The wrapped buffer will be cleaned up by ResourceManager
 }
 
 void BufferWrapper::markDirty() {

@@ -11,7 +11,7 @@ namespace gfx {
 
 class CudaGLInteropMapper : public InteropMapper {
  public:
-  explicit CudaGLInteropMapper(resource_ptr<BufferWrapper>&& source_buffer);
+  explicit CudaGLInteropMapper(BufferWrapperUqPtr&& source_buffer);
   CudaGLInteropMapper() = delete;
   ~CudaGLInteropMapper() override;
 

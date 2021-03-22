@@ -7,7 +7,7 @@ namespace gfx {
 
 class VulkanHostVisibleBufferWrapper : public HostVisibleBufferWrapper {
  public:
-  VulkanHostVisibleBufferWrapper(resource_ptr<BufferWrapper> source_buffer_wrapper);
+  VulkanHostVisibleBufferWrapper(BufferWrapperUqPtr source_buffer_wrapper);
   VulkanHostVisibleBufferWrapper() = delete;
   ~VulkanHostVisibleBufferWrapper() override;
 

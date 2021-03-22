@@ -7,7 +7,7 @@ namespace gfx {
 
 class StagedHostDeviceMapper : public InteropMapper {
  public:
-  explicit StagedHostDeviceMapper(resource_ptr<BufferWrapper>&& source_buffer);
+  explicit StagedHostDeviceMapper(BufferWrapperUqPtr&& source_buffer);
   StagedHostDeviceMapper() = delete;
   ~StagedHostDeviceMapper() override = default;
 

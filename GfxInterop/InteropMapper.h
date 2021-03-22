@@ -11,7 +11,7 @@ using BufferAccessFlags = std::pair<BufferAccessType, BufferAccessFreq>;
 
 class InteropMapper : boost::noncopyable, public BufferWrapperInternalsAccessor {
  public:
-  InteropMapper(resource_ptr<BufferWrapper>&& source_buffer);
+  InteropMapper(BufferWrapperUqPtr&& source_buffer);
   virtual ~InteropMapper() = default;
 
   BufferWrapper& getSourceBuffer();
@@ -23,7 +23,7 @@ class InteropMapper : boost::noncopyable, public BufferWrapperInternalsAccessor 
   void unmap() noexcept;
 
  protected:
-  resource_ptr<BufferWrapper> source_buffer_;
+  BufferWrapperUqPtr source_buffer_;
   bool is_mapped_;
 
   DeviceId getDeviceId() const;

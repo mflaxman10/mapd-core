@@ -88,7 +88,7 @@ resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
   return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
 }
 
-resource_ptr<BufferWrapper> VulkanResourceManager::createPixelBuffer(
+BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
     std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
@@ -99,13 +99,13 @@ resource_ptr<BufferWrapper> VulkanResourceManager::createPixelBuffer(
                                   BufferUsageBits::kTransferDestBit,
                                   BufferAccessType::kHostVisibleCached,
                                   BufferAccessFreq::kDynamic});
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, VulkanPixelBuffer2d>(
+  auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, nullptr);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
-resource_ptr<BufferWrapper> VulkanResourceManager::createPixelBuffer(
+BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
     std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
@@ -117,17 +117,15 @@ resource_ptr<BufferWrapper> VulkanResourceManager::createPixelBuffer(
                                   BufferUsageBits::kTransferDestBit,
                                   BufferAccessType::kHostVisibleCached,
                                   BufferAccessFreq::kDynamic});
-  auto buffer_wrapper = make_resource_ptr<BufferWrapper, VulkanPixelBuffer2d>(
+  auto buffer_wrapper = std::make_unique<VulkanPixelBuffer2d>(
       std::move(buffer), width, height, pixel_format, pixel_data);
   CHECK(buffer_wrapper);
   return buffer_wrapper;
 }
 
-resource_ptr<HostVisibleBufferWrapper>
-VulkanResourceManager::convertToHostVisibleBufferImpl(
-    resource_ptr<BufferWrapper> source_buffer) {
-  return make_resource_ptr<HostVisibleBufferWrapper, VulkanHostVisibleBufferWrapper>(
-      std::move(source_buffer));
+HostVisibleBufferWrapperUqPtr VulkanResourceManager::convertToHostVisibleBufferImpl(
+    BufferWrapperUqPtr source_buffer) {
+  return std::make_unique<VulkanHostVisibleBufferWrapper>(std::move(source_buffer));
 }
 
 resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(

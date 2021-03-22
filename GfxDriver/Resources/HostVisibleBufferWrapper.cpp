@@ -3,12 +3,12 @@
 namespace gfx {
 
 HostVisibleBufferWrapper::HostVisibleBufferWrapper(
-    resource_ptr<BufferWrapper> source_buffer_wrapper)
+    BufferWrapperUqPtr source_buffer_wrapper)
     : source_buffer_wrapper_(std::move(source_buffer_wrapper)), is_mapped_(false) {
   CHECK_EQ(source_buffer_wrapper_->getAccessType(), BufferAccessType::kHostVisible);
 }
 
-resource_ptr<BufferWrapper>&& HostVisibleBufferWrapper::releaseSourceBuffer() {
+BufferWrapperUqPtr&& HostVisibleBufferWrapper::releaseSourceBuffer() {
   CHECK(!is_mapped_) << "can only release an unmapped buffer";
 
   // NOTE: source_buffer_wrapper_ should be nulled by stl after the move.

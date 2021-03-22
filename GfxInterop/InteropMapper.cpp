@@ -4,7 +4,7 @@
 
 namespace gfx {
 
-InteropMapper::InteropMapper(resource_ptr<BufferWrapper>&& source_buffer)
+InteropMapper::InteropMapper(BufferWrapperUqPtr&& source_buffer)
     : source_buffer_(std::move(source_buffer)), is_mapped_(false) {}
 
 DeviceId InteropMapper::getDeviceId() const {

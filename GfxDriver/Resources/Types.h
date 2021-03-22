@@ -24,6 +24,8 @@ class RenderPass;
 // resource wrapper classes
 class BufferWrapper;
 class HostVisibleBufferWrapper;
+using BufferWrapperUqPtr = std::unique_ptr<BufferWrapper>;
+using HostVisibleBufferWrapperUqPtr = std::unique_ptr<HostVisibleBufferWrapper>;
 
 // other shared classes
 class AttachmentManager;

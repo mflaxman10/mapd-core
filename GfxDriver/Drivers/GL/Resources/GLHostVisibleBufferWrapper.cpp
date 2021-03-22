@@ -37,7 +37,7 @@ gl::BufferAccessMask build_access_mask_for_mapping(gl::GLbitfield buffer_usage) 
 }  // namespace
 
 GLHostVisibleBufferWrapper::GLHostVisibleBufferWrapper(
-    resource_ptr<BufferWrapper> source_buffer_wrapper)
+    BufferWrapperUqPtr source_buffer_wrapper)
     : HostVisibleBufferWrapper(std::move(source_buffer_wrapper)) {}
 
 GLHostVisibleBufferWrapper::~GLHostVisibleBufferWrapper() {

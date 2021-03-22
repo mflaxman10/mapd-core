@@ -71,13 +71,6 @@ TEST(GfxContextTest, CanInitVulkan) {
   auto const& driver = gfx_context->getPrimaryDriver();
   EXPECT_EQ(std::string("Vulkan"), driver.getName());
   EXPECT_NE(0u, driver.getNumGpus());
-  // Check if OpenGL inits as a secondary driver
-  // (it does not. OpenGL must be initialized before vulkan if using them together
-  // otherwise the driver segfaults. See [BE-4735])
-  // EXPECT_NO_THROW({
-  //   auto const& secondary = gfx_context->getDriver(DriverType::kOpenGL);
-  //   secondary.getNumGpus();
-  // });
   EXPECT_NO_THROW(gfx_context = nullptr);
 }
 #endif
@@ -302,7 +295,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
-    resource_ptr<BufferWrapper> vertex_buffer;
+    BufferWrapperUqPtr vertex_buffer;
     std::string tracking_string("TestCanCreateVertexBuffer");
     EXPECT_NO_THROW(vertex_buffer =
                         resource_mgr.createBuffer(tracking_string,
@@ -332,8 +325,8 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
     auto& resource_mgr = device->getResourceManager();
 
     for (auto buffer_type : generic_buffer_types) {
-      resource_ptr<BufferWrapper> buffer_wrapper;
-      resource_ptr<HostVisibleBufferWrapper> host_visible_buffer_wrapper;
+      BufferWrapperUqPtr buffer_wrapper;
+      HostVisibleBufferWrapperUqPtr host_visible_buffer_wrapper;
       ScopeGuard assert_cleanup = [&]() {
         if (buffer_wrapper) {
           resource_mgr.destroyBuffer(std::move(buffer_wrapper));
@@ -423,7 +416,7 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
     auto initial_resource_stats = resource_mgr.getStats();
 
     for (auto buffer_type : generic_buffer_types) {
-      resource_ptr<BufferWrapper> buffer_wrapper;
+      BufferWrapperUqPtr buffer_wrapper;
       std::string tracking_string("ResourcePtrBufferWrapperTest_" +
                                   to_string(buffer_type));
       // Test unique resource_ptr
@@ -438,28 +431,6 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
       EXPECT_EQ(buffer_wrapper->getTrackingData().origin, tracking_string);
       EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(buffer_wrapper)));
       EXPECT_EQ(nullptr, buffer_wrapper);
-
-      // Test shared_resource_ptr
-      EXPECT_NO_THROW(buffer_wrapper =
-                          resource_mgr.createBuffer(tracking_string,
-                                                    {BufferType::kVertexBuffer,
-                                                     buffer_size,
-                                                     BufferUsageBits::kNone,
-                                                     BufferAccessType::kDeviceLocal,
-                                                     BufferAccessFreq::kStatic}));
-      ASSERT_NE(nullptr, buffer_wrapper);
-
-      auto shared_1 = make_shared_resource_ptr(std::move(buffer_wrapper));
-      EXPECT_EQ(nullptr, buffer_wrapper);  // test resource_ptr wrapper nulls pointer
-      EXPECT_EQ(1, shared_1.use_count());
-      auto shared_2 = shared_1;
-      EXPECT_EQ(shared_1.get(), shared_2.get());
-      EXPECT_EQ(2, shared_1.use_count());
-      EXPECT_NO_THROW(resource_mgr.releaseSharedBuffer(std::move(shared_1)));
-      EXPECT_EQ(nullptr, shared_1);
-      EXPECT_EQ(1, shared_2.use_count());
-      EXPECT_NO_THROW(resource_mgr.releaseSharedBuffer(std::move(shared_2)));
-      EXPECT_EQ(nullptr, shared_2);
     }
     EXPECT_EQ(initial_resource_stats, resource_mgr.getStats());
   }
@@ -925,7 +896,7 @@ TEST_P(GLBufferCreateWithSizeTest, WithSize) {
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
-    resource_ptr<BufferWrapper> vertex_buffer{};
+    BufferWrapperUqPtr vertex_buffer{};
     EXPECT_NO_THROW(vertex_buffer =
                         resource_mgr.createBuffer("CreateSizedBufferTests",
                                                   {BufferType::kVertexBuffer,
@@ -1506,7 +1477,7 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
 #endif
 
 /*
- * Death tests
+ * Resource leak tests
  */
 
 // Helpers for sinked_ptr tests
@@ -1514,21 +1485,13 @@ class SinkedPtrTestSink;
 template <typename T>
 using test_sinked_ptr = sinked_ptr<T, SinkedPtrTestSink>;
 
-template <typename T>
-using test_shared_sinked_ptr = shared_sinked_ptr<T>;
-
 class SinkedPtrTestSink {
  public:
   test_sinked_ptr<int> createObject() {
     return make_sinked_ptr<int, SinkedPtrTestSink>(new int{0});
   }
-  test_shared_sinked_ptr<int> createSharedObject() {
-    auto ptr = createObject();
-    return make_shared_sinked_ptr<int, SinkedPtrTestSink>(std::move(ptr));
-  }
 
   void destroyObject(test_sinked_ptr<int> ptr) { unlockPtr(ptr); }
-  void releaseSharedObject(test_shared_sinked_ptr<int> ptr) { unlockSharedPtr(ptr); }
 
  private:
   template <typename T>
@@ -1536,13 +1499,6 @@ class SinkedPtrTestSink {
     auto& deleter = p.get_deleter();
     ASSERT_EQ(typeid(deleter), typeid(SinkedDeleter<T, SinkedPtrTestSink>));
     deleter.allow_delete_ = true;
-  }
-  template <typename T>
-  void unlockSharedPtr(test_shared_sinked_ptr<T>& p) {
-    auto* deleter = std::get_deleter<SinkedDeleter<T, SinkedPtrTestSink>>(p);
-    ASSERT_NE(nullptr, deleter);
-    ASSERT_EQ(typeid(*deleter), typeid(SinkedDeleter<T, SinkedPtrTestSink>));
-    deleter->allow_delete_ = true;
   }
 };
 
@@ -1553,10 +1509,6 @@ TEST(SinkedPtrTests, SinkedPtrTest) {
     auto ptr = sink.createObject();
     sink.destroyObject(std::move(ptr));
   }
-  {
-    auto ptr = sink.createSharedObject();
-    sink.releaseSharedObject(std::move(ptr));
-  }
 
   LogCapture log_capture;
   static constexpr std::string_view compare_str(
@@ -1564,10 +1516,6 @@ TEST(SinkedPtrTests, SinkedPtrTest) {
 
   // Test sinked_ptr leak trap and verify correct error message
   { auto ptr = sink.createObject(); }
-  EXPECT_TRUE(log_capture.contains(compare_str));
-
-  // Test shared_sink_ptr leak trap and verify correct error message
-  { auto ptr = sink.createSharedObject(); }
   EXPECT_TRUE(log_capture.contains(compare_str));
 }
 
@@ -1578,7 +1526,7 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
 
   LogCapture log_capture;
   static constexpr std::string_view compare_str(
-      "gfx::BufferWrapper must be destroyed using gfx::ResourceManager sink");
+      "gfx::Buffer must be destroyed using gfx::ResourceManager sink");
 
   {
     // Trying to delete a resource_ptr directly, must use ResourceManager sink
@@ -1593,25 +1541,13 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
     EXPECT_TRUE(log_capture.contains(compare_str));
   }
 
-  // Leaking shared_resource_ptr
-  {
-    auto buffer =
-        device->getResourceManager().createBuffer("ResourcePtrLeakDeathTest",
-                                                  {BufferType::kVertexBuffer,
-                                                   buffer_size,
-                                                   BufferUsageBits::kNone,
-                                                   BufferAccessType::kDeviceLocal,
-                                                   BufferAccessFreq::kDynamic});
-    auto shared_1 = make_shared_resource_ptr(std::move(buffer));
-    auto shared_2 = shared_1;
-    shared_1 = nullptr;
-    // use_count is still 1
-  }
-  EXPECT_TRUE(log_capture.contains(compare_str));
-
   // explicitly cleanup leaked resource so the test fixture doesn't fail the test
   device->getResourceManager().cleanupResources();
 }
+
+/*
+ * Death tests
+ */
 
 #if ENABLE_OPENGL_TESTS
 TEST(GfxContextDeathTest, TestInvalidDriverTypeDeathTest) {

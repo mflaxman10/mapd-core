@@ -10,7 +10,7 @@ namespace gfx {
 class CudaVulkanInteropMapper : public InteropMapper,
                                 public VulkanBaseBufferInternalsAccessor {
  public:
-  explicit CudaVulkanInteropMapper(resource_ptr<BufferWrapper>&& source_buffer);
+  explicit CudaVulkanInteropMapper(BufferWrapperUqPtr&& source_buffer);
   CudaVulkanInteropMapper() = delete;
   ~CudaVulkanInteropMapper() override;
 

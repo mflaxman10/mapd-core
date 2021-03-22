@@ -7,7 +7,7 @@ namespace GL {
 
 class GLHostVisibleBufferWrapper : public HostVisibleBufferWrapper {
  public:
-  explicit GLHostVisibleBufferWrapper(resource_ptr<BufferWrapper> source_buffer_wrapper);
+  explicit GLHostVisibleBufferWrapper(BufferWrapperUqPtr source_buffer_wrapper);
   GLHostVisibleBufferWrapper() = delete;
   ~GLHostVisibleBufferWrapper() override;
 

@@ -22,7 +22,7 @@ constexpr uint64_t max_4byte_int() {
 
 }  // namespace
 
-CudaGLInteropMapper::CudaGLInteropMapper(resource_ptr<BufferWrapper>&& source_buffer)
+CudaGLInteropMapper::CudaGLInteropMapper(BufferWrapperUqPtr&& source_buffer)
     : InteropMapper(std::move(source_buffer))
     , cuda_resource_ctx_{nullptr}
     , cuda_gfx_resource_{nullptr} {}

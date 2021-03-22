@@ -6,13 +6,17 @@
  *              goes beyond standard memory objects, including host / device
  *              synchronization. This requires creation and destruction to be
  *              carefully managed at a system level. To help prevent leaks,
- *              leverage unique_ptr and shared_ptr with a custom deleter. The
- *              deleter uses a private "cookie" only accessible by the
- *              SINK, which can "unlock" the pointer to allow it to be deleted.
+ *              leverage unique_ptr with a custom deleter. The deleter uses a private
+ *              "cookie" only accessible by the SINK, which can "unlock" the pointer
+ *              to allow it to be deleted.
+ *
+ *              The sinked_ptr does not own nor free the resource, it acts as a
+ *              check to ensure the proper sink function is called, it is up to
+ *              the SINK object to ensure the resources are freed
  *              Failure to use the proper sink function will cause trigger a CHECK
  *
- *              Along with the Deleter functor, there are alias templates for
- *              unique_ptr and shared_ptr, along with a set of make_sinked_ptr
+ *              Along with the Deleter functor, there is an alias template for
+ *              unique_ptr, along with a set of make_sinked_ptr
  *              helper functions to simplify construction and improve exception
  *              safety.
  */
@@ -55,22 +59,9 @@ struct SinkedDeleter {
 template <typename T, typename SINK>
 using sinked_ptr = std::unique_ptr<T, SinkedDeleter<T, SINK>>;
 
-// shared_sinked_ptrs should only be constructed by converting a sinked_ptr
-// As with any shared_ptr, the Deleter will be handled automatically so it doesn't
-// need to be respecified
-template <typename T>
-using shared_sinked_ptr = std::shared_ptr<T>;
-
 //
 // make_sinked_ptr helpers
 //
-
-// Construct a new object forwarding ctor arguments to new. Usage is intended for wrapped
-// types that add meta information to more generic types
-template <typename T, typename CREATE_TYPE, typename SINK, typename... ARGS>
-inline auto make_sinked_ptr(ARGS&&... args) {
-  return sinked_ptr<T, SINK>(new CREATE_TYPE(std::forward<ARGS>(args)...));
-}
 
 // Wrap a constructed type in a sinked_ptr of the same type (will deduce
 // T from the passed pointer's type)
@@ -86,17 +77,6 @@ template <typename T, typename BASE, typename SINK>
 inline auto make_sinked_ptr(BASE* r) {
   SinkedDeleter<T, SINK> del;
   return sinked_ptr<T, SINK>(static_cast<T*>(r), del);
-}
-
-//
-// make_shared_sinked_ptr helpers
-//
-template <typename T, typename SINK>
-auto make_shared_sinked_ptr(sinked_ptr<T, SINK>&& p) {
-  // shared_ptr's constructor will handle the deleter for us, but check the typeid
-  // for safety
-  CHECK(typeid(p.get_deleter()) == typeid(SinkedDeleter<T, SINK>));
-  return shared_sinked_ptr<T>(std::move(p));
 }
 
 }  // namespace gfx

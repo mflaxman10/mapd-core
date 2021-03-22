@@ -196,7 +196,7 @@ class RootPerGpuData : private boost::noncopyable {
   QueryIdMapPboPoolIntUqPtr pbo_pool_int_;
 
   gfx::resource_ptr<gfx::Texture2dArray> accum_tx_array_;
-  gfx::resource_ptr<gfx::HostVisibleBufferWrapper> accum_extents_buffer_;
+  std::unique_ptr<gfx::HostVisibleBufferWrapper> accum_extents_buffer_;
 
   std::array<gfx::resource_ptr<gfx::RenderPass>,
              static_cast<int>(CommonRenderPassType::kCount) * 2>

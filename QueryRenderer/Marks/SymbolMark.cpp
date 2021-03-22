@@ -39,8 +39,8 @@ bool isEnumExplicitlyDefined(const EnumRenderProperty& enum_prop, int gpu_id = -
 }
 
 void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
-                            gfx::resource_ptr<gfx::BufferWrapper>& instanced_geom_vbo,
-                            gfx::resource_ptr<gfx::BufferWrapper>& instanced_geom_ibo,
+                            gfx::BufferWrapperUqPtr& instanced_geom_vbo,
+                            gfx::BufferWrapperUqPtr& instanced_geom_ibo,
                             std::vector<gfx::IndirectDrawIndexData>& geom_fill_data,
                             std::vector<gfx::IndirectDrawVertexData>& geom_stroke_data) {
   // clang-format off

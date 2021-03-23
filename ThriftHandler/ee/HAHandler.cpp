@@ -1022,6 +1022,19 @@ void HAHandler::load_table_binary_columnar(const TSessionId& session,
   throw ex;
 };
 
+void HAHandler::load_table_binary_columnar_polys(
+    const TSessionId& session,
+    const std::string& table_name,
+    const std::vector<TColumn>& cols,
+    const std::vector<std::string>& column_names,
+    const bool assign_render_groups) {
+  // TODO: implement this method
+  TOmniSciException ex;
+  ex.error_msg = "HA mode: Unsupported currently";
+  LOG(ERROR) << ex.error_msg;
+  throw ex;
+};
+
 void HAHandler::load_table_binary_arrow(const TSessionId& session,
                                         const std::string& table_name,
                                         const std::string& arrow_stream,

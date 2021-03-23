@@ -227,7 +227,7 @@ void main(void) {
         isOutside = isOutsideLine(p, fSymbolVerts[closestSegment], fSymbolVerts[closestSegment + 1]);
       }
     }
-    dpix = sqrt(dist) * fPointSize;
+    dpix = sqrt(max(0.0, dist)) * fPointSize;
   }
 
   // TODO(scb): switch to using squared distances

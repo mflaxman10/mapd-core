@@ -374,7 +374,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       // return the ra as the result
-      mapd_handler_->convert_explain(_return, ResultSet(query_ra), true);
+      DBHandler::convertExplain(_return, ResultSet(query_ra), true);
       return;
     } else if (pw.isPlanExplain()) {
       const auto query_ra =
@@ -388,7 +388,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                                    ExecutionOptions::defaults(),
                                                    /*just_explain_plan=*/true,
                                                    nullptr);
-      mapd_handler_->convert_explain(_return, *result.getDataPtr(), true);
+      DBHandler::convertExplain(_return, *result.getDataPtr(), true);
       return;
     } else if (pw.isCalciteDdl()) {
       const auto query_ra =
@@ -508,13 +508,13 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           _return, session_ptr, query_str, query_start_time_str, true, pw, {}));
     }
     CHECK(result);
-    mapd_handler_->convert_rows(_return,
-                                query_state_proxy,
-                                result->targets_meta,
-                                *(result->rs),
-                                column_format,
-                                first_n,
-                                at_most_n);
+    DBHandler::convertRows(_return,
+                           query_state_proxy,
+                           result->targets_meta,
+                           *(result->rs),
+                           column_format,
+                           first_n,
+                           at_most_n);
   } else if (pw.is_update_dml && !pw.is_itas) {
     {
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
@@ -707,13 +707,13 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                       first_n,
                                       at_most_n,
                                       /*use_calcite=*/true);
-      mapd_handler_->convert_data(_return,
-                                  result,
-                                  query_state_proxy,
-                                  query_str,
-                                  column_format,
-                                  first_n,
-                                  at_most_n);
+      DBHandler::convertData(_return,
+                             result,
+                             query_state_proxy,
+                             query_str,
+                             column_format,
+                             first_n,
+                             at_most_n);
       return;
     }
 
@@ -739,13 +739,13 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                             at_most_n,
                                             /*use_calcite=*/true);
             TQueryResult ret;
-            mapd_handler_->convert_data(ret,
-                                        result,
-                                        query_state_proxy,
-                                        query_str,
-                                        column_format,
-                                        first_n,
-                                        at_most_n);
+            DBHandler::convertData(ret,
+                                   result,
+                                   query_state_proxy,
+                                   query_str,
+                                   column_format,
+                                   first_n,
+                                   at_most_n);
             return ret;
           })};
       if (LeafAggregator::queryShouldRunOnLeaves(query_str)) {

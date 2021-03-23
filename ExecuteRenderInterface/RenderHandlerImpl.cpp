@@ -759,13 +759,13 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                                           -1,
                                           /*uses_calcite=*/true);
             TQueryResult tmp_result;
-            db_handler_->convert_data(tmp_result,
-                                      tmp_exec_result,
-                                      query_state->createQueryStateProxy(),
-                                      hittest_query_str,
-                                      column_format,
-                                      -1,
-                                      -1);
+            DBHandler::convertData(tmp_result,
+                                   tmp_exec_result,
+                                   query_state->createQueryStateProxy(),
+                                   hittest_query_str,
+                                   column_format,
+                                   -1,
+                                   -1);
 
             // build out the results of from the hit-test query, placed in the
             // appropriate slot index

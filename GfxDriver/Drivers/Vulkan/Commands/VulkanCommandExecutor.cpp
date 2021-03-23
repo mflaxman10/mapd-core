@@ -33,6 +33,7 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
                             .getImageLayoutManager()}
     , active_buffer_{nullptr}
     , render_area_{}
+    , viewport_{}
     , current_render_pass_{nullptr}
     , subpass_index_{0u}
     , bound_graphics_pipeline_{VK_NULL_HANDLE}
@@ -57,7 +58,12 @@ void VulkanCommandExecutor::setRenderArea(uint32_t x,
                                           uint32_t y,
                                           uint32_t width,
                                           uint32_t height) {
-  render_area_ = {{(int32_t)x, (int32_t)y}, {width, height}};
+  viewport_ = {{static_cast<int32_t>(x), static_cast<int32_t>(y)}, {width, height}};
+  render_area_ = viewport_;
+  // Expand render area width by 1 pixel to avoid artifacts when multisampling along the
+  // right edge of the image. This is the same artifact that occurs in OpenGL if the
+  // render target is the same size as the viewport
+  render_area_.extent.width++;
 }
 
 void VulkanCommandExecutor::beginCommandSequence() {
@@ -111,7 +117,14 @@ void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,
   render_pass_info.framebuffer =
       reinterpret_cast<VkFramebuffer>(framebuffer.getResourceHandle());
 
-  render_pass_info.renderArea = render_area_;
+  // Ensure render area doesn't exceed the Framebuffer dimensions
+  // This occurs due to the +1 width padding required to avoid artifacts
+  // when multisampling. Some framebuffers (such as those in tests),
+  // do not have this padding
+  render_pass_info.renderArea.extent.width =
+      std::min(render_area_.extent.width, framebuffer.getWidth());
+  render_pass_info.renderArea.extent.height =
+      std::min(render_area_.extent.height, framebuffer.getHeight());
 
   auto* vulkan_render_pass = reinterpret_cast<VulkanRenderPass*>(&render_pass);
   auto const& clear_values = vulkan_render_pass->getClearValues();
@@ -119,7 +132,7 @@ void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,
   render_pass_info.pClearValues = clear_values.data();
 
   active_buffer_->beginRenderPass(&render_pass_info, VK_SUBPASS_CONTENTS_INLINE);
-  setViewport(0, 0, render_area_.extent.width, render_area_.extent.height);
+  setViewport(0, 0, viewport_.extent.width, viewport_.extent.height);
   current_render_pass_ = vulkan_render_pass;
   subpass_index_ = 0;
 }

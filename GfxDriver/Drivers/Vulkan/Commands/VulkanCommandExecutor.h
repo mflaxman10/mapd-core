@@ -134,6 +134,7 @@ class VulkanCommandExecutor : public CommandExecutor {
   VulkanCommandBuffer* active_buffer_;
 
   VkRect2D render_area_;
+  VkRect2D viewport_;
   VulkanRenderPass* current_render_pass_;
   uint32_t subpass_index_;
 

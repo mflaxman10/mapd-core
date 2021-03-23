@@ -442,7 +442,14 @@ void VulkanRenderPass::clearAttachment(Framebuffer& framebuffer,
 
   VkClearRect clear_rect = {};
   clear_rect.layerCount = 1;
-  clear_rect.rect = render_area;
+  // Ensure clear area doesn't exceed the Framebuffer dimensions
+  // This occurs due to the +1 width padding required to avoid artifacts
+  // when multisampling. Some framebuffers (such as those in tests),
+  // do not have this padding
+  clear_rect.rect.extent.width =
+      std::min(render_area.extent.width, framebuffer.getWidth());
+  clear_rect.rect.extent.height =
+      std::min(render_area.extent.height, framebuffer.getHeight());
   vkCmdClearAttachments(
       cmd_buffer.getHandle(), 1, &clear_attachment_info, 1, &clear_rect);
 }

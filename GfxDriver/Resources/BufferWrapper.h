@@ -31,8 +31,6 @@ class BufferWrapper {
   void getData(void* data, const uint64_t num_bytes) const;
 
   virtual void create(const void* data, uint64_t num_bytes);
-  virtual void makeEmpty();
-  virtual void cleanupResource();
   virtual void markDirty();
 
  private:

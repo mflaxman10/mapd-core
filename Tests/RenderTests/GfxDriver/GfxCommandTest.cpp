@@ -180,8 +180,6 @@ class BufferWrapperMock : public BufferWrapper {
   ~BufferWrapperMock() override = default;
 
   void create(const void* data, uint64_t num_bytes) override {}
-  void makeEmpty() override {}
-  void cleanupResource() override {}
   void markDirty() override {}
 };
 

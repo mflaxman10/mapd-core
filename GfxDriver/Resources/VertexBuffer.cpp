@@ -5,15 +5,6 @@ namespace gfx {
 VertexBuffer::VertexBuffer(resource_ptr<Buffer> buffer)
     : LayoutBuffer(std::move(buffer)) {}
 
-VertexBuffer::~VertexBuffer() {
-  cleanupResource();
-}
-
-void VertexBuffer::makeEmpty() {
-  PrimitiveAssemblyDependency::removeAllDependents();
-  LayoutBuffer::makeEmpty();
-}
-
 void VertexBuffer::updateSubDataWithLayout(const void* data,
                                            const uint64_t num_bytes,
                                            const uint64_t offset_bytes,

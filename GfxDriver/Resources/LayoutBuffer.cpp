@@ -10,11 +10,6 @@ BufferLayoutManager& LayoutBuffer::getLayoutManager() const {
   return *layout_mgr_;
 }
 
-void LayoutBuffer::makeEmpty() {
-  BufferWrapper::makeEmpty();
-  getLayoutManager().deleteAllBufferLayouts();
-}
-
 void LayoutBuffer::createWithLayout(const void* data,
                                     const uint64_t num_bytes,
                                     const BufferLayoutShPtr& layout) {

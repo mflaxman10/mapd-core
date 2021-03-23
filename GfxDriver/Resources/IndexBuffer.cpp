@@ -5,16 +5,6 @@ namespace gfx {
 IndexBuffer::IndexBuffer(resource_ptr<Buffer> buffer, IndexBufferDataType data_type)
     : BufferWrapper(std::move(buffer)), data_type_(data_type), num_items_(0) {}
 
-IndexBuffer::~IndexBuffer() {
-  BufferWrapper::cleanupResource();
-}
-
-void IndexBuffer::makeEmpty() {
-  num_items_ = 0;
-  BufferWrapper::makeEmpty();
-  PrimitiveAssemblyDependency::removeAllDependents();
-}
-
 void IndexBuffer::create(const void* data, uint64_t num_bytes) {
   auto typesz = getIndexDataTypeByteSize();
   RUNTIME_EX_ASSERT(num_bytes % typesz == 0,

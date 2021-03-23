@@ -50,10 +50,6 @@ class Resource : boost::noncopyable {
   ResourceTrackingData tracking_data_;
 
   friend class ResourceManager;
-
-  // so BufferWrapper can call makeEmpty()
-  // @TODO(se) fix it
-  friend class BufferWrapper;
 };
 
 }  // namespace gfx

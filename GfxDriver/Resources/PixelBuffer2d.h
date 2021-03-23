@@ -13,7 +13,7 @@ class PixelBuffer2d : public BufferWrapper {
                          const PixelFormat pixel_format,
                          void* data = nullptr);
 
-  ~PixelBuffer2d() override;
+  ~PixelBuffer2d() override = default;
 
   uint32_t getWidth() const { return width_; }
   uint32_t getHeight() const { return height_; }
@@ -27,8 +27,6 @@ class PixelBuffer2d : public BufferWrapper {
                           void* data) = 0;
 
  protected:
-  void makeEmpty() final;
-
   uint32_t width_;
   uint32_t height_;
   PixelFormat pixel_format_;

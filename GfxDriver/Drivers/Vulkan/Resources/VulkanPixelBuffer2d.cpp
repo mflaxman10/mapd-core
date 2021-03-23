@@ -15,7 +15,9 @@ VulkanPixelBuffer2d::VulkanPixelBuffer2d(resource_ptr<Buffer> buffer,
     , cmd_buffer_{nullptr} {}
 
 VulkanPixelBuffer2d::~VulkanPixelBuffer2d() {
-  finishCommandBuffer();
+  // Dangling command buffers are currently cleaned up by StagingContext destructor
+  // TODO(scb) This should be made more robust as part of async ID readback scheduling
+  // fixes in Renderer
 }
 
 void VulkanPixelBuffer2d::finishCommandBuffer() {

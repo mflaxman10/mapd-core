@@ -51,15 +51,6 @@ uint64_t BufferWrapper::getNumBytes() const {
   return buffer_->getNumBytes();
 }
 
-void BufferWrapper::makeEmpty() {
-  CHECK(buffer_);
-  buffer_->makeEmpty();
-}
-
-void BufferWrapper::cleanupResource() {
-  // The wrapped buffer will be cleaned up by ResourceManager
-}
-
 void BufferWrapper::markDirty() {
   CHECK(buffer_);
   buffer_->markDirty();

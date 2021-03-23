@@ -15,8 +15,6 @@ class LayoutBuffer : public BufferWrapper {
 
   BufferLayoutManager& getLayoutManager() const;
 
-  void makeEmpty() override;
-
   virtual void createWithLayout(const void* data,
                                 const uint64_t num_bytes,
                                 const BufferLayoutShPtr& layout);

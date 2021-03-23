@@ -37,7 +37,7 @@ class QueryIdMapPixelBuffer {
  private:
   void _init(::GfxDriver::ResourceManager& rsrcMgr, uint32_t width, uint32_t height);
 
-  std::unique_ptr<GfxDriver::BufferWrapper> pbo_;
+  GfxDriver::BufferWrapperUqPtr pbo_;
   GfxDriver::ResourceManager& resource_manager_;
 };
 

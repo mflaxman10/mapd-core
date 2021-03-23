@@ -69,7 +69,7 @@ class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
     create(items);
   }
 
-  ~IndexBuffer() override;
+  ~IndexBuffer() final = default;
 
   uint32_t numItems() const { return num_items_; }
 
@@ -85,8 +85,6 @@ class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
     BufferWrapper::create(&indices[0], indices.size() * sizeof(T));
     num_items_ = indices.size();
   }
-
-  void makeEmpty() final;
 
  private:
   IndexBufferDataType data_type_;

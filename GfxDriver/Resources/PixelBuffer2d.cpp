@@ -21,16 +21,6 @@ PixelBuffer2d::PixelBuffer2d(resource_ptr<Buffer> buffer,
   BufferWrapper::create(data, width * height * pixelFormatDataSize(pixel_format_));
 }
 
-PixelBuffer2d::~PixelBuffer2d() {
-  BufferWrapper::cleanupResource();
-}
-
-void PixelBuffer2d::makeEmpty() {
-  BufferWrapper::makeEmpty();
-  width_ = 0;
-  height_ = 0;
-}
-
 void PixelBuffer2d::resize(uint32_t width, uint32_t height, void* data) {
   if (width != width_ || height != height_) {
     RUNTIME_EX_ASSERT(width > 0 && height > 0,

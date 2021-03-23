@@ -9,7 +9,7 @@ class VertexBuffer : public PrimitiveAssemblyDependency, public LayoutBuffer {
  public:
   explicit VertexBuffer(resource_ptr<Buffer> buffer);
 
-  ~VertexBuffer() override;
+  ~VertexBuffer() override = default;
 
   void updateSubDataWithLayout(const void* data,
                                const uint64_t num_bytes,
@@ -17,8 +17,6 @@ class VertexBuffer : public PrimitiveAssemblyDependency, public LayoutBuffer {
                                const BufferLayoutShPtr& layout) final;
 
  private:
-  void makeEmpty() final;
-
   void markDirty() final { markPrimitiveAssembliesDirty(); }
 };
 

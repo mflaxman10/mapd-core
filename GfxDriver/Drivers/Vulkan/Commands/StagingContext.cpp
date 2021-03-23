@@ -35,6 +35,10 @@ StagingContext::StagingContext(VulkanDeviceContext& device_context)
 }
 
 StagingContext::~StagingContext() {
+  // Cleanup an dangling command buffers, generally from async ID readback in
+  // VulkanPixelBuffer
+  graphics_command_pool_->waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
+  transfer_command_pool_->waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
   graphics_command_pool_->destroyPool();
   graphics_command_pool_ = nullptr;
   transfer_command_pool_->destroyPool();

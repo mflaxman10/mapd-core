@@ -208,6 +208,13 @@ void PointMark::updateShader() {
 
   BaseMark::setKeyInShaderBuilder(*builders[0]);
 
+  // Set multisampling flag
+  // controls use of gl_SamplePosition
+  builders[0]->replaceFirstTag("isMultiSampling",
+                               std::to_string(needsMultisampleEnabled()));
+  builders[1]->replaceFirstTag("isMultiSampling",
+                               std::to_string(needsMultisampleEnabled()));
+
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     auto const& scale_ref = prop->getScaleReference();
     if (scale_ref != nullptr) {

@@ -1,5 +1,7 @@
 // FRAGMENT SHADER
 
+#define IS_MULTISAMPLING <isMultiSampling>
+
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
@@ -26,6 +28,7 @@ vec4 getFragColor(in vec4 originalColor) {
 
 void main() {
   float alpha = 1.0;
+#if IS_MULTISAMPLING
   float pixsize = 1.0 / fPointSize;
   vec2 coord = gl_PointCoord + ((gl_SamplePosition - halfvec) * pixsize);
   // using (0.5 - pixsize) shrinks the circle diameter by 2 pixels to compensate for
@@ -33,6 +36,12 @@ void main() {
   if (distance(coord, halfvec) > (0.5 - pixsize)) {
     discard;
   }
+#else
+  if (distance(gl_PointCoord, halfvec) > 0.5) {
+    discard;
+  }
+#endif
+
   vec4 fragColor = getFragColor(fColor);
   fragColor.a *= alpha;
   color = vec4(fragColor.rgb * fragColor.a, fragColor.a);

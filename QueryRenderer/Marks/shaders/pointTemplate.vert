@@ -3,6 +3,8 @@
 #include <Marks/typeDefines.glsl>
 #include <Marks/colorConvertSubroutines.glsl>
 
+#define IS_MULTISAMPLING <isMultiSampling>
+
 // Color conversion declarations
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
 vec4 unpackfillColor(in uint c) { return vec4(0); }
@@ -228,7 +230,7 @@ layout(location = 3) flat out float fPointSize;    // the point size of the vert
 // Grow primitive slightly to avoid multi-sampling issues at the edges
 // This is compensated in the fragment shader which shrinks the circle diameter
 // by 2 pixels
-const float kSizePad = 2.0;
+const float kMultiSamplingSizePad = 2.0;
 
 void main() {
 #if useKey == 1
@@ -238,7 +240,11 @@ void main() {
              float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
              0.5,
              1.0);
-    float sz = float(getsize(size)) + kSizePad;
+#if IS_MULTISAMPLING == 1
+    float sz = float(getsize(size)) + kMultiSamplingSizePad;
+#else
+    float sz = float(getsize(size));
+#endif
     fPointSize = sz;
     gl_PointSize = sz;
 

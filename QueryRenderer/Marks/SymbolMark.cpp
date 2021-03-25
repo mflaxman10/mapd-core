@@ -12,12 +12,6 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
 
-// only needed for Vulkan check
-// @TODO(se) REMOVE THIS WHEN LINE SHADER TRANSITION COMPLETE
-#include "GfxDriver/DriverInstance.h"
-#include "GfxDriver/GfxContext.h"
-#include "QueryRenderer/GlobalRenderContext.h"
-
 namespace QueryRenderer {
 
 using ::gfx::InterleavedBufferLayout;
@@ -821,15 +815,8 @@ void SymbolMark::updateShader() {
 
     // requires non-circle shaders (stroke is geometry shader driven)
     if (requires_non_circle_shaders) {
-      // @TODO(se) REMOVE THIS WHEN LINE SHADER TRANSITION COMPLETE
-      auto const is_vulkan =
-          ctx_.getGlobalContext().getDriverType() == gfx::DriverType::kVulkan;
-      auto const frag_shader =
-          is_vulkan ? "Marks/lineTemplate_new.frag" : "Marks/lineTemplate.frag";
-      auto const geom_shader =
-          is_vulkan ? "Marks/lineTemplate_new.geom" : "Marks/lineTemplate.geom";
-      auto stroke_frag_builder = shader_mgr.createBuilder(frag_shader);
-      auto stroke_geom_builder = shader_mgr.createBuilder(geom_shader);
+      auto stroke_frag_builder = shader_mgr.createBuilder("Marks/lineTemplate.frag");
+      auto stroke_geom_builder = shader_mgr.createBuilder("Marks/lineTemplate.geom");
       stroke_vert_builder->replaceFirstTag("isCircle", "0");
       stroke_geom_builder->replaceFirstTag("doStrokeAccum", "0");
       geom_stroke_builders.push_back(std::move(stroke_vert_builder));

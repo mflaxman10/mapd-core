@@ -11,12 +11,6 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
 
-// only needed for Vulkan check
-// @TODO(se) REMOVE THIS WHEN LINE SHADER TRANSITION COMPLETE
-#include "GfxDriver/DriverInstance.h"
-#include "GfxDriver/GfxContext.h"
-#include "QueryRenderer/GlobalRenderContext.h"
-
 namespace QueryRenderer {
 
 using ::gfx::ShaderStage;
@@ -308,18 +302,9 @@ void LineMark::updateShader() {
   RENDER_LOG() << "building shaders";
 
   auto& shader_mgr = ctx_.getShaderManager();
-  // @TODO(se) REMOVE THIS WHEN LINE SHADER TRANSITION COMPLETE
-  std::vector<gfx::ShaderManager::Builder::ConstructionArgs> args_vector;
-  if (ctx_.getGlobalContext().getDriverType() == gfx::DriverType::kVulkan) {
-    args_vector = {{"Marks/lineTemplate_new.vert"},
-                   {"Marks/lineTemplate_new.frag"},
-                   {"Marks/lineTemplate_new.geom"}};
-  } else {
-    args_vector = {{"Marks/lineTemplate.vert"},
-                   {"Marks/lineTemplate.frag"},
-                   {"Marks/lineTemplate.geom"}};
-  }
-  auto builders = shader_mgr.createBuilderVector(args_vector);
+  auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
+                                                  {"Marks/lineTemplate.frag"},
+                                                  {"Marks/lineTemplate.geom"}});
   buildShaders(builders, used_props_const_, getLineBlockName(), "lineData");
 
   // Line only has subroutines in the vertex and fragment shaders

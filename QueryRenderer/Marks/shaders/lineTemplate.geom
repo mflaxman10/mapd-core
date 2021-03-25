@@ -3,7 +3,7 @@
 #extension GL_ARB_shader_draw_parameters : require
 
 layout(lines_adjacency) in;
-layout(triangle_strip, max_vertices = 10) out;
+layout(triangle_strip, max_vertices = 8) out;
 
 struct Viewport
 {
@@ -18,13 +18,18 @@ layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
 };
 
 #define usePerVertId <usePerVertId>
-#define numid <numid>
 
 #define usePerVertColor <usePerVertColor>
 #define usePerVertOpacity <usePerVertOpacity>
 #define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 
 #define doStrokeAccum <doStrokeAccum>
+
+#define LINE_JOIN_BEVEL 0
+#define LINE_JOIN_ROUND 1
+#define LINE_JOIN_MITER 2
+
+#define NO_DIST_COORDS vec2(0.0)
 
 // start input data
 layout(location = 0) in uint64_t gId[];
@@ -40,402 +45,68 @@ layout(location = 7) in float gMiterLimit[];
 // end input data
 
 // start output data
-layout(location = 0) flat out uint64_t fPrimitiveId;  // the id of the primitive
+layout(location = 0) flat out uint64_t fPrimitiveId;
 #if doStrokeAccum == 1
 layout(location = 1) flat out int accumIdx;
 #endif
-layout(location = 2) flat out int fLineJoin;
-layout(location = 3) out vec2 fNormDistCoords;
-layout(location = 4) flat out int fIsCorner;
+layout(location = 2) out vec2 fNormDistCoords;
 #if usePerVertColor == 1
-layout(location = 5) out vec4 fColor;
+layout(location = 3) out vec4 fColor;
 #else
-layout(location = 5) flat out vec4 fColor;
+layout(location = 3) flat out vec4 fColor;
 #endif
 #if usePerVertOpacity == 1
-layout(location = 6) out float fOpacity;
+layout(location = 4) out float fOpacity;
 #else
-layout(location = 6) flat out float fOpacity;
+layout(location = 4) flat out float fOpacity;
 #endif
 #if usePerVertStrokeOpacity == 1
-layout(location = 7) out float fStrokeOpacity;
+layout(location = 5) out float fStrokeOpacity;
 #else
-layout(location = 7) flat out float fStrokeOpacity;
+layout(location = 5) flat out float fStrokeOpacity;
 #endif
 // end output data
 
 vec2 ScreentoNDC(in vec2 v) {
-  return vec2(((2.0 / float(viewport.width)) * (v.x - viewport.x)) - 1, ((2.0 / float(viewport.height)) * (v.y -
-viewport.y)) - 1);
+  float nx = ((2.0 / float(viewport.width)) * (v.x - viewport.x)) - 1.0;
+  float ny = ((2.0 / float(viewport.height)) * (v.y - viewport.y)) - 1.0;
+  return vec2(nx, ny);
 }
 
-void emitVertex(in vec2 pos,
-                in vec2 zw,
-                in uint64_t primitive_id,
-                in vec2 norm_dist_coords,
-                in int is_corner,
-                in vec4 color,
-                in float opacity,
-                in float stroke_opacity) {
+void emitVertex(
+  in vec2 pos,
+  in vec2 zw,
+  in uint64_t id,
+  in vec2 norm_dist_coords,
+  in vec4 color,
+  in float opacity,
+  in float stroke_opacity) {
   gl_Position = vec4(ScreentoNDC(pos), zw);
-  fPrimitiveId = primitive_id;
+  fPrimitiveId = id;
 #if doStrokeAccum == 1
   accumIdx = gAccumIdx[1];
 #endif
-  fLineJoin = gLineJoin[1];
   fNormDistCoords = norm_dist_coords;
-  fIsCorner = is_corner;
   fColor = color;
   fOpacity = opacity;
   fStrokeOpacity = stroke_opacity;
   EmitVertex();
 }
 
-void emitBevelVertexData(
-      in vec2 pos1,
-      in vec2 zw1,
-      in vec2 miter1,
-      in vec2 halfMiter1,
-      in float halfMiterLength1,
-      in float halfThickness1,
-      in float fullThickness1,
-      in uint64_t id1,
-      in vec4 color1,
-      in float opacity1,
-      in float strokeOpacity1,
-      in vec2 pos2,
-      in vec2 zw2,
-      in vec2 miter2,
-      in vec2 halfMiter2,
-      in float halfMiterLength2,
-      in float halfThickness2,
-      in float fullThickness2,
-#if usePerVertId == 1
-      in uint64_t id2,
-#endif
-#if usePerVertColor == 1
-      in vec4 color2,
-#endif
-#if usePerVertOpacity == 1
-      in float opacity2,
-#endif
-#if usePerVertStrokeOpacity == 1
-      in float strokeOpacity2,
-#endif
-      in vec2 lineNorm,
-      bool swap)
-{
-  float ratio;
-  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
-  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
-
-  vec2 miterPt1 = pos1 + halfMiter1;
-  vec2 miterPt2 = pos2 + halfMiter2;
-  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
-  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
-  vec2 cornerPt2a = pos2 + halfNextLineNorm;
-  vec2 cornerPt2b = pos2 - halfNextLineNorm;
-
-  vec2 norm_dist_coords = vec2(0.0, 0.0);
-  
-  uint64_t primitive_id = id1;
-  vec4 color = color1;
-  float opacity = opacity1;
-  float stroke_opacity = strokeOpacity1;
-  int is_corner = 1;
-  norm_dist_coords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
-  emitVertex(miterPt1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  norm_dist_coords[0] = 1.0;
-  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  // will be 0 the rest of the way out
-  norm_dist_coords[0] = 0.0;
-  emitVertex(pos1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  EndPrimitive();
-
-  // will not be a vertex of a corner triangle until we write out
-  // the last tri
-  is_corner = 0;
-  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt1b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt2a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt2b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  EndPrimitive();
-
-#if usePerVertId == 1
-  primitive_id = id2;
-#endif
-
-#if usePerVertColor == 1
-  color = color2;
-#endif
-
-#if usePerVertOpacity == 1
-  opacity = opacity2;
-#endif
-
-#if usePerVertStrokeOpacity == 1
-  stroke_opacity = strokeOpacity2;
-#endif
-
-  is_corner = 1;
-  emitVertex(pos2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  if (swap) {
-    norm_dist_coords[0] = 1.0;
-    emitVertex(cornerPt2b, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-    norm_dist_coords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
-    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  } else {
-    norm_dist_coords[0] = 1.0;
-    emitVertex(cornerPt2a, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-    norm_dist_coords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
-    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  }
-
-  EndPrimitive();
+vec2 orthogonal(in vec2 v) {
+  return vec2(v.y, -v.x);
 }
 
-void emitRoundVertexData(
-      in vec2 pos1,
-      in vec2 zw1,
-      in vec2 miter1,
-      in vec2 halfMiter1,
-      in float halfMiterLength1,
-      in float halfThickness1,
-      in float fullThickness1,
-      in uint64_t id1,
-      in vec4 color1,
-      in float opacity1,
-      in float strokeOpacity1,
-      in vec2 pos2,
-      in vec2 zw2,
-      in vec2 miter2,
-      in vec2 halfMiter2,
-      in float halfMiterLength2,
-      in float halfThickness2,
-      in float fullThickness2,
-#if usePerVertId == 1
-      in uint64_t id2,
-#endif
-#if usePerVertColor == 1
-      in vec4 color2,
-#endif
-#if usePerVertOpacity == 1
-      in float opacity2,
-#endif
-#if usePerVertStrokeOpacity == 1
-      in float strokeOpacity2,
-#endif
-      in vec2 lineNorm,
-      bool swap)
-{
-
-  float ratio;
-  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
-  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
-
-  vec2 miterPt1 = pos1 + halfMiter1;
-  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
-  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
-
-  vec2 miterPt2 = pos2 + halfMiter2;
-  vec2 cornerPt2a = pos2 + halfNextLineNorm;
-  vec2 cornerPt2b = pos2 - halfNextLineNorm;
-
-  vec2 norm_dist_coords = vec2(0.0, 0.0);
-
-  uint64_t primitive_id = id1;
-  vec4 color = color1;
-  float opacity = opacity1;
-  float stroke_opacity = strokeOpacity1;
-  int is_corner = 1;
-  norm_dist_coords = halfMiter1 / halfThickness1;
-  emitVertex(miterPt1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  norm_dist_coords = lineNorm;
-  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  // will be 0 the rest of the way out
-  norm_dist_coords = vec2(0, 0);
-  emitVertex(pos1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  EndPrimitive();
-
-  // will not be a vertex of a corner triangle until we write out
-  // the last tri
-  is_corner = 0;
-  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt1b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt2a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt2b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  EndPrimitive();
-
-#if usePerVertId == 1
-  primitive_id = id2;
-#endif
-
-#if usePerVertColor == 1
-  color = color2;
-#endif
-
-#if usePerVertOpacity == 1
-  opacity = opacity2;
-#endif
-
-#if usePerVertStrokeOpacity == 1
-  stroke_opacity = strokeOpacity2;
-#endif
-
-  is_corner = 1;
-  emitVertex(pos2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  if (swap) {
-    norm_dist_coords = -1 * lineNorm;
-    emitVertex(cornerPt2b, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-    norm_dist_coords = halfMiter2 / halfThickness2;
-    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  } else {
-    norm_dist_coords = lineNorm;
-    emitVertex(cornerPt2a, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-    norm_dist_coords = halfMiter2 / halfThickness2;
-    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  }
-
-  EndPrimitive();
-}
-
-void emitMiterVertexData(
-      in vec2 pos1,
-      in vec2 zw1,
-      in float miterLimit,
-      in vec2 miter1,
-      in vec2 halfMiter1,
-      in float halfMiterLength1,
-      in float halfThickness1,
-      in float fullThickness1,
-      in uint64_t id1,
-      in vec4 color1,
-      in float opacity1,
-      in float strokeOpacity1,
-      in vec2 pos2,
-      in vec2 zw2,
-      in vec2 miter2,
-      in vec2 halfMiter2,
-      in float halfMiterLength2,
-      in float halfThickness2,
-      in float fullThickness2,
-#if usePerVertId == 1
-      in uint64_t id2,
-#endif
-#if usePerVertColor == 1
-      in vec4 color2,
-#endif
-#if usePerVertOpacity == 1
-      in float opacity2,
-#endif
-#if usePerVertStrokeOpacity == 1
-      in float strokeOpacity2,
-#endif
-      in vec2 lineNorm,
-      bool swap)
-{
-  float ratio;
-  vec2 halfPrevLineNorm = halfThickness1 * lineNorm;
-  vec2 halfNextLineNorm = halfThickness2 * lineNorm;
-
-  vec2 miterPt1 = pos1 + halfMiter1;
-  vec2 cornerPt1a = pos1 + halfPrevLineNorm;
-  vec2 cornerPt1b = pos1 - halfPrevLineNorm;
-
-  vec2 miterPt2 = pos2 + halfMiter2;
-  vec2 cornerPt2a = pos2 + halfNextLineNorm;
-  vec2 cornerPt2b = pos2 - halfNextLineNorm;
-
-  vec2 norm_dist_coords = vec2(0.0, 0.0);
-
-  uint64_t primitive_id = id1;
-  vec4 color = color1;
-  float opacity = opacity1;
-  float stroke_opacity = strokeOpacity1;
-  int is_corner = 1;
-  if (miterLimit > 0 && halfMiterLength1 / halfThickness1 > miterLimit) {
-    norm_dist_coords[0] = halfMiterLength1 / dot(halfPrevLineNorm, miter1);
-  } else {
-    norm_dist_coords[0] = 1.0;
-  }
-
-  emitVertex(miterPt1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  norm_dist_coords[0] = 1.0;
-  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  // will be 0 the rest of the way out
-  norm_dist_coords[0] = 0.0;
-  emitVertex(pos1, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  EndPrimitive();
-
-  // will not be a vertex of a corner triangle until we write out
-  // the last tri
-  is_corner = 0;
-  emitVertex(cornerPt1a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt1b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt2a, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  emitVertex(cornerPt2b, zw1, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  EndPrimitive();
-
-
-#if usePerVertId == 1
-  primitive_id = id2;
-#endif
-
-#if usePerVertColor == 1
-  color = color2;
-#endif
-
-#if usePerVertOpacity == 1
-  opacity == opacity2;
-#endif
-
-#if usePerVertStrokeOpacity == 1
-  stroke_opacity == strokeOpacity2;
-#endif
-
-  is_corner = 1;
-  emitVertex(pos2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-  if (swap) {
-    norm_dist_coords[0] = 1.0;
-    emitVertex(cornerPt2b, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-    if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {
-      norm_dist_coords[0] = halfMiterLength2 / -dot(halfNextLineNorm, miter2);
-    }
-    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  } else {
-    norm_dist_coords[0] = 1.0;
-    emitVertex(cornerPt2a, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-
-    if (miterLimit > 0 && halfMiterLength2 / halfThickness2 > miterLimit) {
-      norm_dist_coords[0] = halfMiterLength2 / dot(halfNextLineNorm, miter2);
-    }
-    emitVertex(miterPt2, zw2, primitive_id, norm_dist_coords, is_corner, color, opacity, stroke_opacity);
-  }
-
-  EndPrimitive();
+float cross(in vec2 v1, in vec2 v2) {
+  return (v1.x * v2.y) - (v1.y * v2.x);
 }
 
 void renderStroke(
-  in vec2 pos0, in vec2 pos1, in vec2 pos2, in vec2 pos3,
+  in vec2 pos0,
+  in vec2 pos1,
+  in vec2 pos2,
+  in vec2 zw1,
+  in vec2 zw2,
   in uint64_t id1,
 #if usePerVertId == 1
   in uint64_t id2,
@@ -448,171 +119,157 @@ void renderStroke(
 #if usePerVertOpacity == 1
   in float opacity2,
 #endif
-  in float strokeOpacity1,
+  in float stroke_opacity1,
 #if usePerVertStrokeOpacity == 1
-  in float strokeOpacity2,
+  in float stroke_opacity2,
 #endif
-  in vec2 zw1, in vec2 zw2,
-  in float strokeWidth1, in float strokeWidth2,
-  in float miterLimit
-) {
-  vec2 lineDir = pos2 - pos1;
-  if (length(lineDir) > 0) {
-    float prevThickness = strokeWidth1;
-    float nextThickness = strokeWidth2;
+  in float begin_line_width,
+  in float end_line_width,
+  in int line_join,
+  in float miter_limit) {
+  // main segment
+  vec2 segment_dir = pos2 - pos1;
+  float segment_len = length(segment_dir);
+  if (segment_len > 0.0) {
+    // worth drawing this segment
+    segment_dir = segment_dir / segment_len;
 
-    float prevHalfThickness = 0.5 * prevThickness;
-    float nextHalfThickness = 0.5 * nextThickness;
-    float prevMiterDot, nextMiterDot;
+    // previous segment
+    vec2 prev_segment_dir = pos1 - pos0;
+    float prev_segment_dir_len = length(prev_segment_dir);
+    if (prev_segment_dir_len > 0.0) {
+      prev_segment_dir = prev_segment_dir / prev_segment_dir_len;
+    } else {
+      prev_segment_dir = segment_dir;
+    }
 
-    lineDir = normalize(lineDir);
+    // main segment
+    vec2 segment_norm = orthogonal(segment_dir);
 
-    vec2 prevTangent = pos1 - pos0;
-    if (length(prevTangent) > 0) {
-      prevTangent = normalize(prevTangent);
-      if (length(lineDir + prevTangent) > 0) {
-        prevTangent = normalize(lineDir + prevTangent);
-      }
-      prevMiterDot = dot(prevTangent, lineDir);
-      if (abs(prevMiterDot) < 0.01) {
-        prevTangent = lineDir;
-        prevMiterDot = 1.0;
+    // line widths
+    float begin_line_half_width = 0.5 * begin_line_width;
+    float end_line_half_width = 0.5 * end_line_width;
+    vec2 begin_line_half_width_offset = segment_norm * begin_line_half_width;
+    vec2 end_line_half_width_offset = segment_norm * end_line_half_width;
+
+    // the four corners of the main segment
+    vec2 pos1a = pos1 + begin_line_half_width_offset;
+    vec2 pos1b = pos1 - begin_line_half_width_offset;
+    vec2 pos2a = pos2 + end_line_half_width_offset;
+    vec2 pos2b = pos2 - end_line_half_width_offset;
+
+    // if not doing per-vertex
+#if usePerVertId == 0
+    uint64_t id2 = id1;
+#endif
+#if usePerVertColor == 0
+    vec4 color2 = color1;
+#endif
+#if usePerVertOpacity == 0
+    float opacity2 = opacity1;
+#endif
+#if usePerVertStrokeOpacity == 0
+    float stroke_opacity2 = stroke_opacity1;
+#endif
+
+    // draw the joint with the previous segment
+    vec2 prev_segment_norm = orthogonal(prev_segment_dir);
+    if (line_join == LINE_JOIN_BEVEL) {
+      // single triangle to fill bevel
+      if (cross(prev_segment_dir, segment_dir) > 0.0) {
+        // right turn
+        vec2 prev_pos2a = pos1 + (begin_line_half_width * prev_segment_norm);
+        emitVertex(prev_pos2a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+        emitVertex(pos1a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+        emitVertex(pos1, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+        EndPrimitive();
+      } else {
+        // left turn
+        vec2 prev_pos2b = pos1 - (begin_line_half_width * prev_segment_norm);
+        emitVertex(prev_pos2b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+        emitVertex(pos1, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+        emitVertex(pos1b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+        EndPrimitive();
       }
     } else {
-      prevTangent = lineDir;
-      prevMiterDot = 1.0;
-    }
-
-    vec2 prevMiter = vec2(prevTangent.y, -prevTangent.x);
-    vec2 prevLineNorm = vec2(lineDir.y, -lineDir.x);
-    float prevDot = dot(lineDir, prevMiter);
-    if (prevDot > 0) {
-      prevMiter *= -1;
-      prevLineNorm *= -1;
-    }
-    float prevMiterHalfLength = prevHalfThickness / prevMiterDot;
-    vec2 prevMiterHalf = prevMiterHalfLength * prevMiter;
-
-    vec2 nextTangent = pos3 - pos2;
-    if (length(nextTangent) > 0) {
-      nextTangent = normalize(nextTangent);
-      if (length(nextTangent + lineDir) > 0) {
-        nextTangent = normalize(nextTangent + lineDir);
+      // two triangles for miter or round
+      vec2 half_norm_sum = prev_segment_norm + segment_norm;
+      float half_norm_sum_length = length(half_norm_sum);
+      // skip joint if segment doubles back on itself
+      if (half_norm_sum_length > 0.0) {
+        vec2 half_norm = half_norm_sum / half_norm_sum_length;
+        float inv_miter_limit = 1.0 / clamp(miter_limit, 1.0, 10.0);
+        float half_dot_limited = max(dot(half_norm, segment_norm), inv_miter_limit);
+        vec2 miter_pos_norm = half_norm / half_dot_limited;
+        if (cross(prev_segment_dir, segment_dir) > 0.0) {
+          // right turn
+          vec2 prev_pos2a_norm = prev_segment_norm;
+          vec2 pos1a_norm = segment_norm;
+          vec2 prev_pos2a = pos1 + (begin_line_half_width * prev_pos2a_norm);
+          vec2 miter_pos = pos1 + (begin_line_half_width * miter_pos_norm);
+          if (line_join == LINE_JOIN_ROUND) {
+            // draw with coords for clipping
+            emitVertex(prev_pos2a, zw1, id1, prev_pos2a_norm, color1, opacity1, stroke_opacity1);
+            emitVertex(miter_pos, zw1, id1, miter_pos_norm, color1, opacity1, stroke_opacity1);
+            emitVertex(pos1, zw1, id1, vec2(0.0), color1, opacity1, stroke_opacity1);
+            emitVertex(pos1a, zw1, id1, pos1a_norm, color1, opacity1, stroke_opacity1);
+            EndPrimitive();
+          } else {
+            // draw with no coords
+            emitVertex(prev_pos2a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            emitVertex(miter_pos, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            emitVertex(pos1, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            emitVertex(pos1a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            EndPrimitive();
+          }
+        } else {
+          // left turn
+          vec2 prev_pos2b_norm = prev_segment_norm;
+          vec2 pos1b_norm = segment_norm;
+          vec2 prev_pos2b = pos1 - (begin_line_half_width * prev_pos2b_norm);
+          vec2 miter_pos = pos1 - (begin_line_half_width * miter_pos_norm);
+          if (line_join == LINE_JOIN_ROUND) {
+            // draw with coords for clipping
+            emitVertex(prev_pos2b, zw1, id1, prev_pos2b_norm, color1, opacity1, stroke_opacity1);
+            emitVertex(pos1, zw1, id1, vec2(0.0), color1, opacity1, stroke_opacity1);
+            emitVertex(miter_pos, zw1, id1, miter_pos_norm, color1, opacity1, stroke_opacity1);
+            emitVertex(pos1b, zw1, id1, pos1b_norm, color1, opacity1, stroke_opacity1);
+            EndPrimitive();
+          } else {
+            // draw with no coords
+            emitVertex(prev_pos2b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            emitVertex(pos1, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            emitVertex(miter_pos, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            emitVertex(pos1b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+            EndPrimitive();
+          }
+        }
       }
-      nextMiterDot = dot(lineDir, nextTangent);
-      if (abs(nextMiterDot) < 0.01) {
-        nextTangent = lineDir;
-        nextMiterDot = 1.0;
-      }
-    } else {
-      nextTangent = lineDir;
-      nextMiterDot = 1.0;
     }
 
-    vec2 nextMiter = vec2(nextTangent.y, -nextTangent.x);
-    vec2 nextLineNorm = vec2(lineDir.y, -lineDir.x);
-    float nextDot = dot(lineDir, nextMiter);
-    if (nextDot < 0) {
-      nextMiter *= -1;
-      nextLineNorm *= -1;
-    }
-    float nextMiterHalfLength = nextHalfThickness / nextMiterDot;
-    vec2 nextMiterHalf = nextMiterHalfLength * nextMiter;
-
-    bool swap = (dot(prevLineNorm, nextLineNorm) < 0);
-
-    if (gLineJoin[1] == 0) {
-      emitBevelVertexData(
-        pos1, zw1,
-        prevMiter, prevMiterHalf, prevMiterHalfLength,
-        prevHalfThickness, prevThickness,
-        id1,
-        color1,
-        opacity1,
-        strokeOpacity1,
-        pos2, zw2,
-        nextMiter, nextMiterHalf, nextMiterHalfLength,
-        nextHalfThickness, nextThickness,
-#if usePerVertId == 1
-        id2,
-#endif
-#if usePerVertColor == 1
-        color2,
-#endif
-#if usePerVertOpacity == 1
-        opacity2,
-#endif
-#if usePerVertStrokeOpacity == 1
-        strokeOpacity2,
-#endif
-        prevLineNorm, swap);
-    } else if (gLineJoin[1] == 1) {
-      emitRoundVertexData(
-        pos1, zw1,
-        prevMiter, prevMiterHalf, prevMiterHalfLength,
-        prevHalfThickness, prevThickness,
-        id1,
-        color1,
-        opacity1,
-        strokeOpacity1,
-        pos2, zw2,
-        nextMiter, nextMiterHalf, nextMiterHalfLength,
-        nextHalfThickness, nextThickness,
-#if usePerVertId == 1
-        id2,
-#endif
-#if usePerVertColor == 1
-        color2,
-#endif
-#if usePerVertOpacity == 1
-        opacity2,
-#endif
-#if usePerVertStrokeOpacity == 1
-        strokeOpacity2,
-#endif
-        prevLineNorm, swap);
-    } else {
-      emitMiterVertexData(
-        pos1, zw1,
-        miterLimit, prevMiter, prevMiterHalf, prevMiterHalfLength,
-        prevHalfThickness, prevThickness,
-        id1,
-        color1,
-        opacity1,
-        strokeOpacity1,
-        pos2, zw2,
-        nextMiter, nextMiterHalf, nextMiterHalfLength,
-        nextHalfThickness, nextThickness,
-#if usePerVertId == 1
-        id2,
-#endif
-#if usePerVertColor == 1
-        color2,
-#endif
-#if usePerVertOpacity == 1
-        opacity2,
-#endif
-#if usePerVertStrokeOpacity == 1
-        strokeOpacity2,
-#endif
-        prevLineNorm, swap);
-    }
+    // draw the main segment
+    emitVertex(pos1a, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+    emitVertex(pos2a, zw2, id2, NO_DIST_COORDS, color2, opacity2, stroke_opacity2);
+    emitVertex(pos1b, zw1, id1, NO_DIST_COORDS, color1, opacity1, stroke_opacity1);
+    emitVertex(pos2b, zw2, id2, NO_DIST_COORDS, color2, opacity2, stroke_opacity2);
+    EndPrimitive();
   }
 }
 
 void main() {
 #if doStrokeAccum == 1
-  if (true) { // force geometry build for all lines when doing accumulation rendering
+  // always draw
+  {
 #else
-  if (gColor[1].a > 0.0) {
+  // draw if not transparent
+  if (gColor[1].a > 0.0 || gColor[2].a > 0.0) {
 #endif
-    vec2 pos0 = gl_in[0].gl_Position.xy;
-    vec2 pos1 = gl_in[1].gl_Position.xy;
-    vec2 pos2 = gl_in[2].gl_Position.xy;
-    vec2 pos3 = gl_in[3].gl_Position.xy;
-
     renderStroke(
-      pos0, pos1, pos2, pos3,
+      gl_in[0].gl_Position.xy,
+      gl_in[1].gl_Position.xy,
+      gl_in[2].gl_Position.xy,
+      gl_in[1].gl_Position.zw,
+      gl_in[2].gl_Position.zw,
       gId[1],
 #if usePerVertId == 1
       gId[2],
@@ -629,8 +286,9 @@ void main() {
 #if usePerVertStrokeOpacity == 1
       gStrokeOpacity[2],
 #endif
-      gl_in[1].gl_Position.zw, gl_in[2].gl_Position.zw,
-      gStrokeWidth[1], gStrokeWidth[2],
+      gStrokeWidth[1],
+      gStrokeWidth[2],
+      gLineJoin[1],
       gMiterLimit[1]);
   }
 }

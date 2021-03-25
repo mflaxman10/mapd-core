@@ -9,53 +9,45 @@ layout(location = 3) out int finalTableId;
 
 #define useSSBO <useSSBO>
 
+#define usePerVertColor <usePerVertColor>
+#define usePerVertOpacity <usePerVertOpacity>
+#define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
+
 layout(std140) uniform LINE_FRAG_UBO_TYPE {
   int uTableId;
   int uDataId;
   int uNodeIdx;
 };
 
-#define numid <numid>
+// start input data
 layout(location = 0) flat in uint64_t fPrimitiveId;
 // location 1 reserved for accumIdx injection
-
-// start input data
-layout(location = 2) flat in int fLineJoin;
-layout(location = 3) in vec2 fNormDistCoords;
-layout(location = 4) flat in int fIsCorner;
-// end input data
-
-#define usePerVertColor <usePerVertColor>
+layout(location = 2) in vec2 fNormDistCoords;
 #if usePerVertColor == 1
-layout(location = 5) in vec4 fColor;
+layout(location = 3) in vec4 fColor;
 #else
-layout(location = 5) flat in vec4 fColor;
+layout(location = 3) flat in vec4 fColor;
 #endif
-
-#define usePerVertOpacity <usePerVertOpacity>
 #if usePerVertOpacity == 1
-layout(location = 6) in float fOpacity;
+layout(location = 4) in float fOpacity;
 #else
-layout(location = 6) flat in float fOpacity;
+layout(location = 4) flat in float fOpacity;
 #endif
-
-#define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 #if usePerVertStrokeOpacity == 1
-layout(location = 7) in float fStrokeOpacity;
+layout(location = 5) in float fStrokeOpacity;
 #else
-layout(location = 7) flat in float fStrokeOpacity;
+layout(location = 5) flat in float fStrokeOpacity;
 #endif
+// end input data
 
 vec4 getFragColor(in vec4 originalColor) {
   return originalColor;
 }
 
 void main() {
-  if (fIsCorner == 1) {
-    if ((fLineJoin == 1 && length(fNormDistCoords) > 1) ||
-        (fLineJoin != 1 && fNormDistCoords[0] > 1)) {
-      discard;
-    }
+  // clip round joint, avoiding sqrt
+  if (dot(fNormDistCoords, fNormDistCoords) > 1.0) {
+    discard;
   }
 
   // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported

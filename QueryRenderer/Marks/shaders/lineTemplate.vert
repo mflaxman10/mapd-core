@@ -258,8 +258,8 @@ void main() {
       vec4(NDCtoScreen(
                float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
                float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1]),
-               clamp(float(iSSBOIndex + 1) / float(pushConstants.totalNumItems), 0.0, 1.0),
-               1.0);
+           clamp(float(iSSBOIndex + 1) / float(pushConstants.totalNumItems), 0.0, 1.0),
+           1.0);
 #else
   gl_Position =
       vec4(NDCtoScreen(
@@ -324,11 +324,9 @@ void main() {
 #else
   gLineJoin = lineJoin;
 #endif
-  if (gLineJoin == 2) {
 #if useSSBO == 1 && useUmiterLimit == 0
-    gMiterLimit = float(getmiterLimit(lineData[iSSBOIndex].<miterLimit>));
+  gMiterLimit = float(getmiterLimit(lineData[iSSBOIndex].<miterLimit>));
 #else
-    gMiterLimit = float(getmiterLimit(miterLimit));
+  gMiterLimit = float(getmiterLimit(miterLimit));
 #endif
-  }
 }

@@ -78,6 +78,8 @@ vec4 unpackstrokeColor(in uint c) { return vec4(0); }
 #define useKey <useKey>
 #define useUkey <useUkey>
 
+#define doHeatmapEdgePad <doHeatmapEdgePad>
+
 #if useUshape == 0
 in inTshape shape;
 #endif
@@ -512,7 +514,9 @@ void processVertex() {
 
   // Grow the point slightly in order to guarantee there are no subpixel gaps between the
   // points when rendering binned heatmaps
+#if doHeatmapEdgePad == 1
   size += 0.1;
+#endif // doHeatmapEdgePad
 
   float maxSize = max(size.x, size.y);
   float useStrokeWidth = float(getstrokeWidth(strokeWidth));
@@ -532,7 +536,7 @@ void processVertex() {
                      pivot_y * uVPmatrix[1][1] * size.y + uVPmatrix[1][1] * finalyPos + uVPmatrix[2][1],
                      0.0, 1.0);
 
-  float d = 1.0 / fPointSize;
+  float d = 1.0 / (fPointSize + NUM_PAD_PIXELS);
   vec2 scale = size * d;
 
   getShapeData(shapeType,
@@ -543,7 +547,7 @@ void processVertex() {
                fSegmentCount,
                fSymbolFlags);
 
-  gl_PointSize = fPointSize;
+  gl_PointSize = fPointSize + NUM_PAD_PIXELS;
 
   fStrokeWidth = useStrokeWidth;
   fFillColor = transformfillColorToRGB(getfillColor(fillColor));

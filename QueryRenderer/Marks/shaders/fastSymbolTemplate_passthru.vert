@@ -533,14 +533,14 @@ void processVertex() {
 #endif  // computeY
 
 #if computeWidth == 0
-  gPointSize.x = float(getwidth(width));
+  gPointSize.x = float(getwidth(width)) + NUM_PAD_PIXELS;
 #else
-  gPointSize.x = float(getx2(projectx2(x2))) - finalxPos;
+  gPointSize.x = float(getx2(projectx2(x2))) - finalxPos + NUM_PAD_PIXELS;
 #endif  // computeWidth
 #if computeHeight == 0
-  gPointSize.y = float(getheight(height));
+  gPointSize.y = float(getheight(height)) + NUM_PAD_PIXELS;
 #else
-  gPointSize.y = float(gety2(projecty2(y2))) - finalyPos;
+  gPointSize.y = float(gety2(projecty2(y2))) - finalyPos + NUM_PAD_PIXELS;
 #endif  // computeHeight
 
   gl_Position = vec4(finalxPos, finalyPos, 0.0, 1.0);

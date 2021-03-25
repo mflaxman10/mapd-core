@@ -57,6 +57,8 @@ class SymbolMark_Proc : public BaseMark {
 
   gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
+  bool is_binned_heatmap_;
+
   BaseRenderPropertyConstSet getUsedProps() const final;
   void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                  const bool data_changed,
@@ -65,7 +67,8 @@ class SymbolMark_Proc : public BaseMark {
   bool doFill();
   bool doStroke();
   bool doAngle();
-  bool doStandardBlend();
+
+  void updateIsBinnedHeatmap();
 
   void updateShader() final;
   void setUniformAttributes(PerGpuData& mark_gpu_data) final;

@@ -125,7 +125,8 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
     pos_dim_types_({CoordinateType::kPrimary,
                     CoordinateType::kPrimary,
                     DimensionType::kValue,
-                    DimensionType::kValue}) {
+                    DimensionType::kValue})
+    , is_binned_heatmap_{false} {
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   initGpuResources(ctx_, true);
@@ -516,9 +517,14 @@ bool SymbolMark_Proc::doAngle() {
   return (angle_.isDataDriven() || angle_.getUniformValue() != 0);
 }
 
-bool SymbolMark_Proc::doStandardBlend() {
+void SymbolMark_Proc::updateIsBinnedHeatmap() {
+  // Check if we're doing a binned heatmap query. We need to check for the rect_pixel_bin
+  // and hex_pixel_bin functions in the query and verify that the width matches the mark
+  // width. In these cases we need to ensure that mark edges align and change blending
+  // mode to Max
+  is_binned_heatmap_ = false;  // Assume false to allow early outs when possible
   if (width_.isDataDriven() || height_.isDataDriven()) {
-    return true;
+    return;
   }
   auto sql_data = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
   if (sql_data) {
@@ -539,13 +545,13 @@ bool SymbolMark_Proc::doStandardBlend() {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
           if (std::stof(val_match[0]) != width_.getUniformValue()) {
-            return true;
+            return;
           }
         }
         search_str = val_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
           if (std::stof(val_match[0]) != height_.getUniformValue()) {
-            return true;
+            return;
           }
         }
       }
@@ -556,13 +562,13 @@ bool SymbolMark_Proc::doStandardBlend() {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
           if (std::stof(val_match[0]) != width_.getUniformValue()) {
-            return true;
+            return;
           }
         }
         search_str = val_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
           if (std::stof(val_match[0]) != height_.getUniformValue()) {
-            return true;
+            return;
           }
         }
       }
@@ -573,7 +579,7 @@ bool SymbolMark_Proc::doStandardBlend() {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
           if (std::stof(val_match[0]) != width_.getUniformValue()) {
-            return true;
+            return;
           }
         }
       }
@@ -584,15 +590,14 @@ bool SymbolMark_Proc::doStandardBlend() {
         search_str = fn_match.suffix();
         if (regex_search(search_str, val_match, val_regex)) {
           if (std::stof(val_match[0]) != height_.getUniformValue()) {
-            return true;
+            return;
           }
         }
       }
-      // Doing a standard uni-variate pixel bin query so use GL_MAX blending
-      return false;
+      // Doing a standard uni-variate pixel bin query
+      is_binned_heatmap_ = true;
     }
   }
-  return true;
 }
 
 void SymbolMark_Proc::updateShader() {
@@ -604,6 +609,8 @@ void SymbolMark_Proc::updateShader() {
     return;
   }
   RENDER_LOG() << "building shaders";
+
+  updateIsBinnedHeatmap();
 
   auto& shader_mgr = ctx_.getShaderManager();
   auto do_angle = doAngle();
@@ -628,14 +635,29 @@ void SymbolMark_Proc::updateShader() {
 
   BaseMark::setKeyInShaderBuilder(*builders[0]);
 
+  // Set multisampling flag
+  // controls use of gl_SamplePosition
+  // creates a no-discard zone of 1 pixel from the edge to ensure no contributing samples
+  // are also discarded
+  builders[1]->replaceFirstTag("isMultiSampling",
+                               std::to_string(needsMultisampleEnabled()));
+
   // Fragment shader needs to switch out fUV for gl_PointCoord when using geometry
   // shader billboards
   builders[1]->replaceFirstTag("usingGeomShader", std::to_string(do_angle));
 
-  // Insert accumIdx passthrough in the geometry shader for accumulation support
+  // Vertex / geometry shaders need to expand billboard by 0.1 pixels if rendering a
+  // heatmap in order to avoid edge artifacts. This grows the symbol as well, it is
+  // not inverse scaled
+  builders[0]->replaceFirstTag("doHeatmapEdgePad", std::to_string(is_binned_heatmap_));
+
+  // Insert geometry shader defines
+  auto has_accumulator = fill_color_.hasAccumulator();
   if (do_angle) {
-    builders[2]->replaceFirstTag("doAccumIndex",
-                                 std::to_string(fill_color_.hasAccumulator()));
+    // Insert accumIdx passthrough in the geometry shader for accumulation support
+    builders[2]->replaceFirstTag("doAccumIndex", std::to_string(has_accumulator));
+    // Heatmap pad
+    builders[2]->replaceFirstTag("doHeatmapEdgePad", std::to_string(is_binned_heatmap_));
   }
 
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
@@ -675,14 +697,20 @@ void SymbolMark_Proc::updateShader() {
   bool do_stroke = doStroke();
 
   if (do_fill && do_stroke) {
-    builders[1]->addSubroutineBinding(
-        "mapDistanceToColor", "mapDistanceToColorBoth", true);
+    builders[1]->addSubroutineBinding("mapDistanceToColor",
+                                      has_accumulator ? "mapDistanceToAccumFillAndStroke"
+                                                      : "mapDistanceToColorFillAndStroke",
+                                      true);
   } else if (do_fill) {
     builders[1]->addSubroutineBinding(
-        "mapDistanceToColor", "mapDistanceToColorFill", true);
+        "mapDistanceToColor",
+        has_accumulator ? "mapDistanceToAccumFill" : "mapDistanceToColorFill",
+        true);
   } else {
     builders[1]->addSubroutineBinding(
-        "mapDistanceToColor", "mapDistanceToColorStroke", true);
+        "mapDistanceToColor",
+        has_accumulator ? "mapDistanceToAccumStroke" : "mapDistanceToColorStroke",
+        true);
   }
 
   ctx_.clearMarkShaders(*this);
@@ -702,35 +730,26 @@ void SymbolMark_Proc::buildPipelineDescriptors() {
 
   pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
 
-  // TODO(scb): this is a fix for visible symbol
-  // boundaries when rendering binned queries (for
-  // heatmaps). We switch to using GL_MAX for the blend
-  // equation, which prevents the alpha channel from
-  // becoming too opaque and the color channel from
-  // becoming too bright on the edges of symbols. This
-  // is actually only a problem when the symbol is not
-  // 100% opaque OR if stroke is being used and not
-  // accounted for by the query parameters (stroke grows
-  // the symbol beyond its width and height by a factor
-  // of strokeWidth*0.5)
+  // TODO(scb): this is a fix for visible symbol boundaries when rendering binned queries
+  // (for heatmaps). We switch to using GL_MAX for the blend equation, which prevents the
+  // alpha channel from becoming too opaque and the color channel from becoming too bright
+  // on the edges of symbols. This is actually only a problem when the symbol is not 100%
+  // opaque OR if stroke is being used and not accounted for by the query parameters
+  // (stroke grows the symbol beyond its width and height by a factor of strokeWidth*0.5)
 
   // NOTES:
-  // 1/ In the case of bi- or multi-variate queries,
-  // where symbol size is also driven by a data field,
-  // we need to use standard compositing, since visible
-  // overlap of the symbols is expected, and should be
-  // captured properly. We also need to check if width
-  // and height are constant values, but greater than
-  // the step factor specified in the original query.
-  // This latter case would be very odd, but is also a
-  // case where symbol overlap is expected. 2/
-  // TODO(scb): Having rendering method vary based on
-  // query type/parameters is quite reasonable, but this
-  // feels very ad hoc. We should define a more explicit
-  // API for this going forward.
+  // 1/ In the case of bi- or multi-variate queries, where symbol size is also driven by a
+  // data field, we need to use standard compositing, since visible overlap of the symbols
+  // is expected, and should be captured properly. We also need to check if width and
+  // height are constant values, but greater than the step factor specified in the
+  // original query. This latter case would be very odd, but is also a case where symbol
+  // overlap is expected.
+  // 2/ TODO(scb): Having rendering method vary based on query type/parameters is quite
+  // reasonable, but this feels very ad hoc. We should define a more explicit API for this
+  // going forward.
 
-  pipeline_descriptor_->setBlendEquation(doStandardBlend() ? gfx::BlendEquation::kAdd
-                                                           : gfx::BlendEquation::kMax);
+  pipeline_descriptor_->setBlendEquation(is_binned_heatmap_ ? gfx::BlendEquation::kMax
+                                                            : gfx::BlendEquation::kAdd);
 
   pipeline_descriptor_->setEnableProgramPointSize(!doAngle());
 }

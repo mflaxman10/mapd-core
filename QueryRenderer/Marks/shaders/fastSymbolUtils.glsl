@@ -17,10 +17,10 @@ void getShapeData(in uint shape_type,
     case CIRCLE:
       flags = FLAG_CIRCLE;
       segment_count = 0;
-      verts[0].x = point_size / size.x;
-      verts[0].y = point_size / size.y;
-      verts[1].x = size.x / point_size;
-      verts[1].y = size.y / point_size;
+      verts[0].x = (point_size + NUM_PAD_PIXELS) / size.x;
+      verts[0].y = (point_size + NUM_PAD_PIXELS) / size.y;
+      verts[1].x = size.x / (point_size + NUM_PAD_PIXELS);
+      verts[1].y = size.y / (point_size + NUM_PAD_PIXELS);
       break;
 
     case SQUARE:

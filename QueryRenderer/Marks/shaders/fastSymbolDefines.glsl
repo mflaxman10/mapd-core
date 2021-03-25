@@ -1,6 +1,7 @@
 /*
 #defines for the procedural symbol rendering
 */
+#define NUM_PAD_PIXELS 2.0
 #define MAX_SYMBOL_VERTS 5
 
 #define FLAG_XY_SYMMETRY (1 << 0)

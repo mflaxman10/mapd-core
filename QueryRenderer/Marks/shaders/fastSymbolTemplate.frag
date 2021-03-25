@@ -2,6 +2,13 @@
 #include <Marks/fastSymbolDefines.glsl>
 
 #define USING_GEOM_SHADER <usingGeomShader>
+#define IS_MULTISAMPLING <isMultiSampling>
+
+#if IS_MULTISAMPLING == 1
+#define DISCARD_SAFETY_PAD 1.0
+#else
+#define DISCARD_SAFETY_PAD 0.0
+#endif
 
 #define DO_SMOOTHING 0
 #define USE_SEGMENT_DEBUG_COLORS 0
@@ -23,7 +30,7 @@ layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE {
 layout(location = 0) flat in uint64_t fId;
 // location 1 reserved for accumIdx injection
 // symbol inputs
-#if USING_GEOM_SHADER
+#if USING_GEOM_SHADER == 1
 layout(location = 2) in vec2 fUV;
 #endif
 layout(location = 3) flat in int fSegmentCount;
@@ -140,12 +147,19 @@ vec4 getFragColor(in vec4 tempColor) {
 }
 
 void main(void) {
-  float pixsize = 1.0 / fPointSize;
-#if USING_GEOM_SHADER
-  vec2 p = (fUV * 2.0 - vec2(1.0)) + ((gl_SamplePosition - vec2(0.5)) * pixsize);
+#if USING_GEOM_SHADER == 1
+  vec2 p = fUV;
 #else
-  vec2 p = (gl_PointCoord * 2.0 - vec2(1.0)) + ((gl_SamplePosition - vec2(0.5)) * pixsize);
+  vec2 p = gl_PointCoord;
 #endif
+
+#if IS_MULTISAMPLING == 1
+  float pixsize = 1.0 / fPointSize;
+  p = (p * 2.0 - vec2(1.0)) + ((gl_SamplePosition - vec2(0.5)) * pixsize);
+#else
+  p = p * 2.0 - vec2(1.0);
+#endif
+
   bool isOutside = true;
   int closestSegment = 0;
 
@@ -253,9 +267,9 @@ void main(void) {
 
 // Fill and Stroke enabled
 const vec4 transparent = vec4(0);
-vec4 mapDistanceToColorBoth(in float dpix, in bool isOutside) {
+vec4 mapDistanceToColorFillAndStroke(in float dpix, in bool isOutside) {
 #if DO_SMOOTHING
-  if (isOutside && (dpix > fStrokeWidth + 1.0)) {
+  if (isOutside && (dpix > fStrokeWidth + DISCARD_SAFETY_PAD)) {
     discard;
   }
   float blend = (1.0 - smoothstep(fStrokeWidth - 0.5, fStrokeWidth + 0.5, dpix)) * min(fStrokeWidth, 1.0);
@@ -263,7 +277,7 @@ vec4 mapDistanceToColorBoth(in float dpix, in bool isOutside) {
 #else
     // be sure we are completely out of the pixel before discarding else other samples may be discarded
   if (isOutside) {
-    if (dpix > (fStrokeWidth + 1.0)) {
+    if (dpix > (fStrokeWidth + DISCARD_SAFETY_PAD)) {
       discard;
     }
     return (dpix > fStrokeWidth ? transparent : fStrokeColor) * fApproxMaxCoverage;
@@ -276,7 +290,7 @@ vec4 mapDistanceToColorBoth(in float dpix, in bool isOutside) {
 vec4 mapDistanceToColorFill(in float dpix, in bool isOutside) {
 #if DO_SMOOTHING
   if (isOutside) {
-    if (dpix > 1.0) {
+    if (dpix > DISCARD_SAFETY_PAD) {
       discard;
     }
     dpix = -dpix;
@@ -286,7 +300,7 @@ vec4 mapDistanceToColorFill(in float dpix, in bool isOutside) {
 #else
   if (isOutside) {
     // be sure we are completely out of the pixel before discarding else other samples may be discarded
-    if (dpix > 1.0) {
+    if (dpix > DISCARD_SAFETY_PAD) {
       discard;
     }
     if (dpix > 0.0) {
@@ -300,14 +314,14 @@ vec4 mapDistanceToColorFill(in float dpix, in bool isOutside) {
 // Stroke only
 vec4 mapDistanceToColorStroke(in float dpix, in bool isOutside) {
 #if DO_SMOOTHING
-  if (dpix > fStrokeWidth + 1.0) {
+  if (dpix > fStrokeWidth + DISCARD_SAFETY_PAD) {
     discard;
   }
  float blend = (1.0 - smoothstep(fStrokeWidth - 0.5, fStrokeWidth + 0.5, dpix)) * min(fStrokeWidth, 1.0);
  return fStrokeColor * blend;
 #else
     // be sure we are completely out of the pixel before discarding else other samples may be discarded
-  if (dpix > (fStrokeWidth + 1.0)) {
+  if (dpix > (fStrokeWidth + DISCARD_SAFETY_PAD)) {
     discard;
   }
   if (dpix < fStrokeWidth) {
@@ -315,4 +329,32 @@ vec4 mapDistanceToColorStroke(in float dpix, in bool isOutside) {
   }
   return transparent;
 #endif
+}
+
+//
+// accumulation mappers
+//
+const vec4 white = vec4(1);
+// Fill and Stroke enabled
+vec4 mapDistanceToAccumFillAndStroke(in float dpix, in bool isOutside) {
+  if (isOutside && (dpix > fStrokeWidth)) {
+    discard;
+  }
+  return white;
+}
+
+// Fill only
+vec4 mapDistanceToAccumFill(in float dpix, in bool isOutside) {
+  if (isOutside) {
+    discard;
+  }
+  return white;
+}
+
+// Stroke only
+vec4 mapDistanceToAccumStroke(in float dpix, in bool isOutside) {
+  if (dpix > fStrokeWidth) {
+    discard;
+  }
+  return white;
 }

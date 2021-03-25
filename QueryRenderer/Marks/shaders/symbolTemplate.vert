@@ -569,18 +569,20 @@ inTyc projectyc(in inTyc y) {
  */
 #if isFillPass == 1 || isCircle == 1
 layout(location = 0) flat out uint64_t fId;  // the id of the primitive
-layout(location = 1) flat out vec4 fColor;   // the output color of the primitive
+// location 1 reserved for accumIdx injection
+layout(location = 2) flat out vec4 fColor;   // the output color of the primitive
 #if isCircle == 1
-layout(location = 2) flat out float fWidth;
-layout(location = 3) flat out float fHeight;
-layout(location = 4) out vec2 fouterUVCoord;
+layout(location = 3) flat out float fWidth;
+layout(location = 4) flat out float fHeight;
+layout(location = 5) out vec2 fouterUVCoord;
 #if isFillPass == 0
-layout(location = 5) out vec2 finnerUVCoord;
-layout(location = 6) flat out float fStrokeWidth;
+layout(location = 6) out vec2 finnerUVCoord;
+layout(location = 7) flat out float fStrokeWidth;
 #endif  // isFillPass == 0
 #endif  // isCircle == 1
 #else
 layout(location = 0) out uint64_t gId;
+// location 1 reserved for accumIdx injection
 layout(location = 2) out float gOpacity;
 layout(location = 3) out vec4 gColor;
 layout(location = 4) out float gStrokeWidth;

@@ -2,8 +2,12 @@
 
 Automation for maintaining input data and results is not in place yet. Input data consists of `ShaderManager::Builder` serialization files (JSON), which are deserialized by the test. These builders are processed to produce Spir-V which is then compared to the matching results data set:
 
-* The Manual dataset files are created by loading the matching vega into vega-editor and producing the required artifacts. These will be replaced with more comprehensive coverage files based on be-render-tests.
+* The Manual dataset files are created by loading the matching vega into vega-editor and producing the required artifacts. These could be replaced with more comprehensive coverage files based on be-render-tests.
 * The Renderer dataset files are the non-dynamic shaders created during server startup.
+
+Fast symbol Manual files are generated via 2 different builder files:
+* `FastSymbolTest.json` vega generates `fastSymbolTemplate.vert.builder` and `fastSymbolTemplate.frag.builder`
+* `FastSymbolTest_angle.json` vega generates `fastSymbolTemplate_passthru.vert.builder` and `fastSymbolTemplate.geom.builder`
 
 Until we can control artifacts with vega metadata, the easiest way to generate artifacts is by using the environment variable control in Debug builds:
 

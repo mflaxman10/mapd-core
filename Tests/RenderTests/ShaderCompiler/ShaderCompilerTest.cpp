@@ -139,7 +139,8 @@ class ShaderCompilerTest : public GTEST_BASE {
     auto builder = deserialize_builder(builder_pathname, *shaderMgr);
     ASSERT_NE(builder, nullptr)
         << "Failed to deserialize builder file: " << builder_pathname;
-    auto shader_cache = shaderMgr->createCache(std::move(builder));
+    ShaderCacheShPtr shader_cache;
+    ASSERT_NO_THROW(shader_cache = shaderMgr->createCache(std::move(builder)));
     auto& spirv_gen = shader_cache->getSpirv();
 
     if (g_regenerate_spv) {
@@ -177,6 +178,10 @@ std::string FileNameAsCustomTestSuffix(
 struct FromFileTestInfo {
   std::string sub_path;
   std::string filename;
+
+  friend std::ostream& operator<<(std::ostream& os, const FromFileTestInfo& info) {
+    return os << info.sub_path << "/" << info.filename;
+  }
 };
 
 //
@@ -206,9 +211,11 @@ using CompileToOpenGLSpirv =
 
 TEST_P(CompileToOpenGLSpirv, FromFile) {
   auto const& info = GetParam();
-  loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
-                                 tests_path + info.sub_path + "/Results/OpenGL/",
-                                 info.filename);
+  EXPECT_NO_THROW(
+      loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
+                                     tests_path + info.sub_path + "/Results/OpenGL/",
+                                     info.filename))
+      << "OpenGL/" << info.filename;
 }
 
 using CompileToVulkanSpirv =
@@ -216,9 +223,11 @@ using CompileToVulkanSpirv =
 
 TEST_P(CompileToVulkanSpirv, FromFile) {
   auto const& info = GetParam();
-  loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
-                                 tests_path + info.sub_path + "/Results/Vulkan/",
-                                 info.filename);
+  EXPECT_NO_THROW(
+      loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
+                                     tests_path + info.sub_path + "/Results/Vulkan/",
+                                     info.filename))
+      << "Vulkan/" << info.filename;
 }
 
 /**

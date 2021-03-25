@@ -8,6 +8,7 @@ layout(triangle_strip, max_vertices = 4) out;
 
 #define doAccumIndex <doAccumIndex>
 #define useUangle <useUangle>
+#define doHeatmapEdgePad <doHeatmapEdgePad>
 
 layout(location = 0) flat in uint64_t gId[];
 #if doAccumIndex == 1
@@ -53,7 +54,9 @@ void processVertex() {
 
   // Grow the point slightly in order to guarantee there are no subpixel gaps between the
   // points when rendering binned heatmaps
+#if doHeatmapEdgePad == 1
   point_size += 0.1;
+#endif // doHeatmapEdgePad
 
   float max_size = max(point_size.x, point_size.y);
   float out_stroke_width = gStrokeWidth[0];
@@ -66,8 +69,6 @@ void processVertex() {
   // always round up otherwise we'll lose strokes that are < 0.5 pixels
   // on shapes that abut the edge of the quad
   float out_point_size = max_size + ceil(out_stroke_width);
-
-  vec2 scale = point_size / out_point_size;
 
 #if useUangle == 0
   float sin_angle = sin(-gAngle[0]);
@@ -83,8 +84,12 @@ void processVertex() {
   vec2 pos = vec2((uVPmatrix[0][0] * raw_pos.x) + uVPmatrix[2][0],
                   (uVPmatrix[1][1] * raw_pos.y) + uVPmatrix[2][1]);
 
-  float pivot_y = gShapeType[0] == WEDGE ? uPivoty + 0.3333 : uPivoty;
+  // pivot for wedge is offset 30%, however we need to adjust this back 1/4 of the billboard pixel
+  // pad (2 pixels total = 1 pixel per edge, but pivot_y get multiplied by 2 in the next step so 0.5)
+  float pivot_y = gShapeType[0] == WEDGE ? uPivoty + (0.3333 - (NUM_PAD_PIXELS * 0.25 / out_point_size)) : uPivoty;
   vec2 pivot = vec2((uPivotx * 2.0) * point_size.x, (pivot_y * 2.0) * point_size.y);
+
+  vec2 scale = point_size / (out_point_size + NUM_PAD_PIXELS);
 
   vec2 out_symbol_verts[MAX_SYMBOL_VERTS];
   int out_segment_count;

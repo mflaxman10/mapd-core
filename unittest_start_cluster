@@ -2,34 +2,7 @@
 
 set -e
 
-OPTS=`getopt -o ihaczgGA: --long init-db,help,aggregator,columnar,zummy,leaf1-gpus,leaf2-gpus,agg-gpus: -n 'parse-options' -- "$@"`
-
-if [ $? != 0 ] ; then echo "Failed parsing options." >&2 ; exit 1 ; fi
-
-eval set -- "$OPTS"
-
-INITDB=false
-HELP=false
-AGGREGATOR=false
-COLUMNAR=false
-
-while true; do
-  case "$1" in
-    -i | --init-db ) INITDB=true; shift ;;
-    -h | --help )    HELP=true; shift ;;
-    -a | --aggregator ) AGGREGATOR=true; shift ;;
-    -c | --columnar ) COLUMNAR=true; shift ;;
-    -g | --leaf1-gpus ) LEAF1_GPUS=""; shift ;;
-    -G | --leaf2-gpus ) LEAF2_GPUS=""; shift ;;
-    -A | --agg-gpus ) AGG_GPUS=""; shift ;;
-    -- ) shift; break ;;
-    * ) break ;;
-  esac
-done
-
-trap 'trap - SIGTERM && kill -- -$$' SIGINT SIGTERM EXIT
-
-if $HELP ; then
+function usage {
   echo "Usage $0 "
   echo "  "
   echo "  -i/--init-db     - initialise DBs"
@@ -38,8 +11,35 @@ if $HELP ; then
   echo "  -g/--leaf1-gpus    - number of GPUs for leaf1"
   echo "  -G/--leaf2-gpus    - number of GPUs for leaf2"
   echo "  -A/--agg-gpus    - number of GPUs for aggregator"
+  echo "  -o/--extra-options  - any additional options to pass to leaf/agg nodes"
   exit 0
-fi;
+}
+
+INITDB=false
+HELP=false
+AGGREGATOR=false
+COLUMNAR=false
+
+optstring=":ihaczgGAo:"
+
+while getopts ${optstring} arg; do
+  case ${arg} in
+    i) INITDB=true ;;
+    h)    usage ;;
+    a) AGGREGATOR=true ;;
+    c) COLUMNAR=true ;;
+    g) LEAF1_GPUS="${OPTARG}" ;;
+    G) LEAF2_GPUS="${OPTARG}" ;;
+    A) AGG_GPUS="${OPTARG}" ;;
+    o) EXTRA_OPTIONS="${OPTARG}" ;;
+    ? ) echo "Invalid option: -${OPTARG}."
+        echo
+        usage ;;
+  esac
+done
+
+trap 'trap - SIGTERM && kill -- -$$' SIGINT SIGTERM EXIT
+
 
 if $INITDB ; then
   echo "Initialising DBs...."
@@ -117,17 +117,23 @@ else
   AGG_GPU_ARG=""
 fi
 
+if [ "$EXTRA_OPTIONS" != "" ] ; then
+  echo "Adding extra options to agg / leaf startup params: "
+  echo "$EXTRA_OPTIONS"
+  echo
+fi
+
 ./bin/omnisci_sd_server --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/ sds1> /' | tee unittest_cluster_data/sds.log) &
 MAPD_SDS1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-columnar-output=$COLUMNAR --verbose --enable-union=1 --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
+./bin/omnisci_server unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --enable-union=1 --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
 MAPD_LEAD1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-columnar-output=$COLUMNAR --verbose --enable-union=1 --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
+./bin/omnisci_server unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --enable-union=1 --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
 MAPD_LEAD2_PID=$!
 
 if $AGGREGATOR ; then
-  ./bin/omnisci_server Tests/tmp $AGG_GPU_ARG --enable-columnar-output=$COLUMNAR --verbose --port 6274 --http-port 6278 --calcite-port 6279 --allowed-import-paths '["/"]' --allowed-export-paths '["/"]' --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
+  ./bin/omnisci_server Tests/tmp $AGG_GPU_ARG --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --port 6274 --http-port 6278 --calcite-port 6279 --allowed-import-paths '["/"]' --allowed-export-paths '["/"]' --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
   MAPD_AGG_PID=$!
   ./bin/omnisci_web_server --port 6273 --backend-url "http://localhost:6278"
 else

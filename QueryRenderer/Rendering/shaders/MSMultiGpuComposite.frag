@@ -1,4 +1,3 @@
-
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
@@ -9,30 +8,22 @@ layout(location = 3) out int tableId;
 
 #if doMultiSample == 1
 uniform sampler2DArray[numSamples] rgbaArraySampler;
-uniform usampler2DArray id1AArraySampler;
-uniform usampler2DArray id1BArraySampler;
-uniform isampler2DArray id2ArraySampler;
 #else
 uniform sampler2DArray rgbaArraySampler;
+#endif
 uniform usampler2DArray id1AArraySampler;
 uniform usampler2DArray id1BArraySampler;
 uniform isampler2DArray id2ArraySampler;
-#endif
-
-#define COMP_FUNC_COLOR 0
-#define COMP_FUNC_ID 1
 
 layout(std140) uniform EGL_MULTI_GPU_COMPOSITE_FRAG_UBO_TYPE {
   int usedIndexRangeStart;
   int usedIndexRangeEnd;
   uint usedIndexBitmap;
   int useIds;
-  int useIdsB;
   int passIdx;
-  int functionSelector;
 };
 
-void compositeColor() {
+void main() {
   vec4 dstColor = vec4(0, 0, 0, 0);
   vec4 srcColor = vec4(0, 0, 0, 0);
   float dstFactor = 1.0;
@@ -81,9 +72,7 @@ void compositeColor() {
 
   if (useIds == 1) {
     primitiveId1A = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
-    if (useIdsB == 1) {
-      primitiveId1B = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
-    }
+    primitiveId1B = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
     primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, idIdx), 0).r;
     idA = primitiveId1A;
     idB = primitiveId1B;
@@ -91,39 +80,4 @@ void compositeColor() {
   }
 
   color = dstColor;
-}
-
-void compositeAccumulatorIds() {
-  uint primitiveIdA = 0;
-  uint primitiveIdB = 0;
-  int primitiveTableId = 0;
-  int i = usedIndexRangeStart;
-  while (i <= usedIndexRangeEnd) {
-    primitiveIdA = texelFetch(id1AArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;
-    if (useIdsB == 1) {
-      primitiveIdB = texelFetch(id1BArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;
-    }
-    primitiveTableId = texelFetch(id2ArraySampler, ivec3(gl_FragCoord.xy, i), 0).r;
-
-    if (primitiveIdA > 0 || primitiveIdB > 0) {
-      break;
-    }
-    ++i;
-  }
-
-  if (passIdx > 0 && primitiveIdA == 0 && primitiveIdB == 0) {
-    discard;
-  }
-
-  idA = primitiveIdA;
-  idB = primitiveIdB;
-  tableId = primitiveTableId;
-}
-
-void main() {
-  if (functionSelector == COMP_FUNC_COLOR) {
-    compositeColor();
-  } else {
-    compositeAccumulatorIds();
-  }
 }

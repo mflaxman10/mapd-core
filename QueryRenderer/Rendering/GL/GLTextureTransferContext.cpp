@@ -261,92 +261,74 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
   // Map destination resource
   gfx::DeviceContext::ContextGuard ctx_guard(&dest_device_ctx_, true);
 
-  if (dest_gpu_id_ == gpu_id) {
-    // Just copy into the arrays with glCopyImageSubdata
-    CHECK_GL_ERROR(glCopyImageSubData(
-        static_cast<GLint>(texture_array->getResourceHandle()),
-        static_cast<gl::GLenum>(GL_TEXTURE_2D_ARRAY),
-        0,
-        0,
-        0,
-        0,
-        static_cast<GLint>(dest_texture_arrays_[0]->getResourceHandle()),
-        static_cast<gl::GLenum>(GL_TEXTURE_2D_ARRAY),
-        0,
-        0,
-        0,
-        0,
-        width_,
-        height_,
-        num_layers_to_copy));
-  } else {
-    auto dest_state_guard =
-        std::make_unique<CudaGLStateGuard>(dest_device_ctx_, dest_cuda_ctx_);
-    dest_state_guard->mapCudaResource(dest_cuda_resources_[0]);
-    std::vector<CUarray> dest_cuda_arrays(num_layers_to_copy);
-    for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
-      CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-          cuGraphicsSubResourceGetMappedArray(
-              &dest_cuda_arrays[i], dest_cuda_resources_[0], i, 0),
-          dest_gpu_id_,
-          kErrAppendStr);
-    }
+  // Don't try and do a local copy, just use the src array directly for local accumulation
+  CHECK_NE(gpu_id, dest_gpu_id_)
+      << "Attempting local device copy of accumulation TextureArray";
 
-    // Map source resource
-    ctx_guard.activate(&src_gpu_data.device_ctx);
-    auto src_state_guard = std::make_unique<CudaGLStateGuard>(src_gpu_data.device_ctx,
-                                                              src_gpu_data.cuda_ctx);
+  auto dest_state_guard =
+      std::make_unique<CudaGLStateGuard>(dest_device_ctx_, dest_cuda_ctx_);
+  dest_state_guard->mapCudaResource(dest_cuda_resources_[0]);
+  std::vector<CUarray> dest_cuda_arrays(num_layers_to_copy);
+  for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        cuGraphicsSubResourceGetMappedArray(
+            &dest_cuda_arrays[i], dest_cuda_resources_[0], i, 0),
+        dest_gpu_id_,
+        kErrAppendStr);
+  }
 
-    // Source resource
-    CUgraphicsResource src_cuda_resource{};
+  // Map source resource
+  ctx_guard.activate(&src_gpu_data.device_ctx);
+  auto src_state_guard =
+      std::make_unique<CudaGLStateGuard>(src_gpu_data.device_ctx, src_gpu_data.cuda_ctx);
 
-    // Auto clean-up
-    ScopeGuard scope_guard = [&] {
-      src_state_guard->unmapAllCudaResources();
-      dest_state_guard->unmapAllCudaResources();
-      destroy_cuda_graphics_resources(gpu_id, src_cuda_resource);
-    };
+  // Source resource
+  CUgraphicsResource src_cuda_resource{};
 
-    // Init source resource
-    src_cuda_resource = init_cuda_graphics_resource(gpu_id, texture_array);
-    src_state_guard->mapCudaResource(src_cuda_resource);
-    std::vector<CUarray> src_cuda_arrays(num_layers_to_copy);
-    for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
-      CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsSubResourceGetMappedArray(
-                                            &src_cuda_arrays[i], src_cuda_resource, i, 0),
-                                        src_gpu_data.gpu_id,
-                                        kErrAppendStr);
-    }
+  // Auto clean-up
+  ScopeGuard scope_guard = [&] {
+    src_state_guard->unmapAllCudaResources();
+    dest_state_guard->unmapAllCudaResources();
+    destroy_cuda_graphics_resources(gpu_id, src_cuda_resource);
+  };
 
-#if PROFILE_TRANSFER
-    CUevent end_cuda_event;
-    cuEventCreate(&end_cuda_event, CU_EVENT_BLOCKING_SYNC);
-#endif
-
-    // Copy one layer at a time
-    // @TODO(se/scb) find out how to copy the entire array
-    for (size_t i = 0; i < num_layers_to_copy; ++i) {
-      // Submit copy command
-      CUDA_MEMCPY3D_PEER copy_params = {};
-      copy_params.Depth = 1;
-      copy_params.Height = texture_array->getHeight();
-      copy_params.WidthInBytes = texture_array->getWidth() * element_size_;
-      copy_params.dstArray = dest_cuda_arrays[i];
-      copy_params.dstMemoryType = CU_MEMORYTYPE_ARRAY;
-      copy_params.srcArray = src_cuda_arrays[i];
-      copy_params.srcMemoryType = CU_MEMORYTYPE_ARRAY;
-
-      CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-          cuMemcpy3DPeerAsync(&copy_params, 0), src_gpu_data.gpu_id, kErrAppendStr);
-    }
-#if PROFILE_TRANSFER
-    cuEventRecord(end_cuda_event, 0);
-    cuEventSynchronize(end_cuda_event);
-    cuEventDestroy(end_cuda_event);
-#endif
+  // Init source resource
+  src_cuda_resource = init_cuda_graphics_resource(gpu_id, texture_array);
+  src_state_guard->mapCudaResource(src_cuda_resource);
+  std::vector<CUarray> src_cuda_arrays(num_layers_to_copy);
+  for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        cuGraphicsSubResourceGetMappedArray(&src_cuda_arrays[i], src_cuda_resource, i, 0),
+        src_gpu_data.gpu_id,
+        kErrAppendStr);
   }
 
 #if PROFILE_TRANSFER
+  CUevent end_cuda_event;
+  cuEventCreate(&end_cuda_event, CU_EVENT_BLOCKING_SYNC);
+#endif
+
+  // Copy one layer at a time
+  // @TODO(se/scb) find out how to copy the entire array
+  for (size_t i = 0; i < num_layers_to_copy; ++i) {
+    // Submit copy command
+    CUDA_MEMCPY3D_PEER copy_params = {};
+    copy_params.Depth = 1;
+    copy_params.Height = texture_array->getHeight();
+    copy_params.WidthInBytes = texture_array->getWidth() * element_size_;
+    copy_params.dstArray = dest_cuda_arrays[i];
+    copy_params.dstMemoryType = CU_MEMORYTYPE_ARRAY;
+    copy_params.srcArray = src_cuda_arrays[i];
+    copy_params.srcMemoryType = CU_MEMORYTYPE_ARRAY;
+
+    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+        cuMemcpy3DPeerAsync(&copy_params, 0), src_gpu_data.gpu_id, kErrAppendStr);
+  }
+#if PROFILE_TRANSFER
+  cuEventRecord(end_cuda_event, 0);
+  cuEventSynchronize(end_cuda_event);
+  cuEventDestroy(end_cuda_event);
+
   dest_device_ctx_.getCommandExecutor().waitForCompletion(true);
 
   std::cout << "[" << std::setw(4) << std::left << name_ << "] "

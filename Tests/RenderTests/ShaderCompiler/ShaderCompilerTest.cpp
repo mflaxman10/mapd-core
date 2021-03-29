@@ -282,7 +282,7 @@ INSTANTIATE_TEST_SUITE_P(Legacy,
 // TODO(matt.t): This needs to be cleaned up before PR
 using CompileSubBuilder = ShaderCompilerTest<::testing::Test, false>;
 TEST_F(CompileSubBuilder, SubBuilderTest) {
-  auto super_builder = shaderMgr->createBuilder("Rendering/multiGpuComposite.frag");
+  auto super_builder = shaderMgr->createBuilder("Rendering/MSMultiGpuComposite.frag");
   super_builder->replaceAllTags("doMultiSample", "Kilroy was here");
   // Need to cast the unq ptr to a shared ptr, so can't use auto
   std::shared_ptr<ShaderManager::Builder> sub_builder =

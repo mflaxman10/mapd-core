@@ -104,6 +104,9 @@ class MultiGpuCompositor {
   // Composite pass RenderPasses
   gfx::resource_ptr<gfx::RenderPass> render_pass_;
   gfx::resource_ptr<gfx::RenderPass> render_pass_clear_;
+  gfx::resource_ptr<gfx::RenderPass> render_pass_id_;
+  gfx::resource_ptr<gfx::RenderPass> render_pass_id_clear_;
+  gfx::Framebuffer* id_only_pass_framebuffer_;
 
   // Transfer contexts
   std::unique_ptr<TextureTransferContext> rgba_transfer_ctx_;
@@ -134,13 +137,15 @@ class MultiGpuCompositor {
   //
   // Compositing materials for fullscreen passes
   //
-  gfx::MaterialUqPtr compositor_material_;   // composite RGBA and ID texture arrays
-  gfx::MaterialUqPtr accumulator_material_;  // add copy texture array to texture array
+  gfx::MaterialUqPtr compositor_material_;     // composite RGBA and ID texture arrays
+  gfx::MaterialUqPtr compositor_id_material_;  // composite ID texture arrays only
+  gfx::MaterialUqPtr accumulator_material_;    // add copy texture array to texture array
 
   // Pipeline Descriptors and Pipelines
   gfx::PipelineDescriptorUqPtr compositor_pipeline_descriptor_;
   gfx::PipelineDescriptorUqPtr accumulator_pipeline_descriptor_;
   gfx::resource_ptr<gfx::Pipeline> compositor_pipeline_;
+  gfx::resource_ptr<gfx::Pipeline> compositor_id_pipeline_;
   gfx::resource_ptr<gfx::Pipeline> accumulator_pipeline_;
 
   void createBaseTextureArrays(uint32_t num_gpus);

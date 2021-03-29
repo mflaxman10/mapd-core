@@ -183,13 +183,6 @@
       "class": "fragment"
     },
     {
-      "filename": "multiGpuComposite.frag",
-      "file_path": "./Rendering/shaders",
-      "internal_path": "Rendering/",
-      "language": "glsl",
-      "class": "fragment"
-    },
-    {
       "filename": "accumulationComposite.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
@@ -233,6 +226,13 @@
     },
     {
       "filename": "MSMultiGpuComposite.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "multiGpuCompositeIDs.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",

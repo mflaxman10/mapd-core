@@ -89,11 +89,10 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
         gpu_data.getAccumTextureArray()->clearPixels();
       }
 
-      // in Vulkan, use AA FBO if this mark is accumulating
+      // use AA FBO if this mark is accumulating
       // otherwise regular MS FBO
       // active_accum_render_state is set or cleared per mark
-      auto const is_vulkan = device_context.getDriverType() == gfx::DriverType::kVulkan;
-      auto const use_ss_framebuffer = is_vulkan && active_accum_render_state;
+      auto const use_ss_framebuffer = active_accum_render_state ? true : false;
       auto* ss_framebuffer = gpu_data.getAntiAliasingFramebuffer();
       auto* ms_framebuffer = gpu_data.getRenderFramebuffer();
       auto* framebuffer = use_ss_framebuffer ? ss_framebuffer : ms_framebuffer;
@@ -213,8 +212,8 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
         }
         CHECK(render_fbo);
 
-        // Apply accumulation after each gpu renders a pass
-        auto post_per_gpu_callback =
+        // Apply accumulation after the mark is finished drawing
+        auto pass_complete_callback =
             [&device_context, render_fbo, &ctx, &gpu_data](
                 const std::set<GpuId>&,
                 const std::set<GpuId>&,
@@ -227,12 +226,13 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
                     *scale_accum_render_state,
                     *gpu_data.getAccumTextureArray(),
                     *render_fbo,
-                    false);
+                    false,  // don't clear framebuffer
+                    true);  // do run ID pass
               }
             };
 
         // Render all the passes
-        renderPasses(ctx, {gpu_id}, nullptr, post_per_gpu_callback);
+        renderPasses(ctx, {gpu_id}, nullptr, pass_complete_callback);
 
         // Antialias an copy hit buffers if needed
         auto* aa_fbo = runAntialiasingPass(ctx, gpu_data, *render_fbo);
@@ -388,7 +388,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
 
         if (do_hit_test) {
           if (render_fbo->getNumSamples() > 1) {
-            render_fbo->copyToFramebuffer(*antialiasing_fbo, 0, 0, width, height, false);
+            // Id will already be in the single sample framebuffer
             id_buffers = antialiasing_fbo->readIdBuffers(width, height);
             *final_id_fbo = antialiasing_fbo;
           } else {

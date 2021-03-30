@@ -22,6 +22,18 @@ void AccumExtentsPipelines::destroyPipelines(gfx::ResourceManager& resource_mgr)
   }
 }
 
+void AccumIdPassResources::destroyResources(gfx::ResourceManager& resource_mgr) {
+  material = nullptr;
+  pipeline_desc = nullptr;
+  framebuffer = nullptr;
+  if (pipeline) {
+    resource_mgr.destroyPipeline(std::move(pipeline));
+  }
+  if (renderpass) {
+    resource_mgr.destroyRenderPass(std::move(renderpass));
+  }
+}
+
 RootPerGpuData::RootPerGpuData(gfx::DeviceContextUqPtr&& device_ctx)
     : device_ctx_(std::move(device_ctx))
     , interop_buffer_mgr_(
@@ -96,6 +108,27 @@ void RootPerGpuData::destroyAccumTextureArray() {
   if (accum_tx_array_) {
     getResourceManager().destroyTexture2dArray(std::move(accum_tx_array_));
   }
+}
+
+void RootPerGpuData::updateAccumIDPassResources() {
+  auto& r = *accum_id_pass_resources_;
+  r.framebuffer =
+      getRenderFramebuffer()->getOrCreateFramebufferForRenderPass(*r.renderpass);
+
+  // bind SS FBO ID buffers as textures
+  r.material->clearResourceBindingCache();
+  auto const* ss_fbo = getAntiAliasingFramebuffer()->getFramebuffer();
+  auto const& am = ss_fbo->getAttachmentManager();
+  auto const* id1A_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor1);
+  auto const* id1B_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor2);
+  auto const* id2_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor3);
+  CHECK(id1A_tx);
+  CHECK(id1B_tx);
+  CHECK(id2_tx);
+  r.material->setSamplerAttribute("id1ASampler", *id1A_tx);
+  r.material->setSamplerAttribute("id1BSampler", *id1B_tx);
+  r.material->setSamplerAttribute("id2Sampler", *id2_tx);
+  r.material->updateDescriptorSets();
 }
 
 gfx::RenderPass& RootPerGpuData::getCommonRenderPass(CommonRenderPassType type,
@@ -302,6 +335,10 @@ void RootPerGpuData::clearResources() {
   }
   if (accum_extents_buffer_) {
     resource_mgr.destroyHostVisibleBuffer(std::move(accum_extents_buffer_));
+  }
+
+  if (accum_id_pass_resources_) {
+    accum_id_pass_resources_->destroyResources(resource_mgr);
   }
 
   for (auto& render_pass : common_render_passes_) {

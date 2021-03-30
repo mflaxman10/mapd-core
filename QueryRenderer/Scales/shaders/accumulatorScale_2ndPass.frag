@@ -7,13 +7,6 @@
 
 layout(location = 0) out vec4 color;
 
-#if !IS_OPENGL_DRIVER
-// outputs for copying ID buffers (Vulkan only)
-layout(location = 1) out uint idA;
-layout(location = 2) out uint idB;
-layout(location = 3) out int tableId;
-#endif
-
 layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
   vec4 inColors[numAccumColors_<name>];
   uint minDensity;
@@ -31,13 +24,6 @@ layout(std430) buffer EXTENTS_SSBO {
 } extents;
 
 layout(r32ui) uniform restrict readonly uimage2DArray inTxArrayPixelCounter;
-
-#if !IS_OPENGL_DRIVER
-// samplers for copying ID buffers (Vulkan only)
-uniform usampler2D id1ASampler;
-uniform usampler2D id1BSampler;
-uniform isampler2D id2Sampler;
-#endif
 
 //
 // Accumulated count handling
@@ -244,16 +230,7 @@ void main() {
   if (final_color.a > 0.0) {
     // output premultiplied color
     color = vec4(final_color.rgb * final_color.a, final_color.a);
-
-#if !IS_OPENGL_DRIVER
-    // copy ID buffers (Vulkan only)
-    ivec2 coord = ivec2(gl_FragCoord.xy);
-    idA = texelFetch(id1ASampler, coord, 0).r;
-    idB = texelFetch(id1BSampler, coord, 0).r;
-    tableId = texelFetch(id2Sampler, coord, 0).r;
-#endif
   } else {
-    // don't overwrite existing IDs
     discard;
   }
 }

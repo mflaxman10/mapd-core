@@ -614,7 +614,8 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
             *scale_accum_render_state,
             *accumulation_texture_array_.get(),
             *framebuffer_,
-            pass_index == 0);  // clear fbo on pass 0
+            pass_index == 0,  // clear fbo on pass 0
+            false);           // don't run ID pass
       }
 
       // Set flag so we clear the texture when the next accumulation layer

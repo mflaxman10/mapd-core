@@ -366,7 +366,8 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
                   *scale_accum_render_state,
                   *accumulation_texture_array_.get(),
                   framebuffer_,
-                  false);
+                  false,   // don't clear framebuffer
+                  false);  // don't run ID pass
 
               // restore state that the accum render changed
               framebuffer_.setHitTest(do_hit_test);

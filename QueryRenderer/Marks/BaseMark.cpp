@@ -1819,29 +1819,26 @@ gfx::RenderPass& BaseMark::selectDrawRenderPass(
     const QueryRenderer::RootPerGpuData& root_gpu_data,
     const int accumulator_index) const {
   // select a render pass for draw
-  // for Vulkan accum renders, we render single-sampled
-  // for Vulkan FIRST accum renders, we also clear
+  // for accum renders, we render single-sampled
+  // for FIRST accum renders, we also clear
   // used by Line, Point, and Symbol
-  auto const vulkan_accum = hasAccumulator() && ctx_.getGlobalContext().getDriverType() ==
-                                                    gfx::DriverType::kVulkan;
-  auto const render_pass_type = vulkan_accum && accumulator_index == 0
+  auto const has_accumulator = hasAccumulator();
+  auto const render_pass_type = has_accumulator && accumulator_index == 0
                                     ? CommonRenderPassType::kAllAttachmentsClear
                                     : CommonRenderPassType::kAllAttachments;
-  auto const multisampled = needsMultisampleEnabled() && !vulkan_accum;
-  return root_gpu_data.getCommonRenderPass(render_pass_type, multisampled);
+  return root_gpu_data.getCommonRenderPass(render_pass_type,
+                                           needsMultisampleEnabled() && !has_accumulator);
 }
 
 void BaseMark::doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,
                              const int accumulator_index,
                              gfx::Framebuffer& framebuffer) const {
   // multi-render-pass operation, so for now we clear manually
-  // for Vulkan FIRST accum render, we clear all (SS)
+  // for FIRST accum render, we clear all (SS)
   // for all other cases, we clear depth only
   // @TODO(se/scb) do clear in first render pass
-  auto const is_vulkan =
-      ctx_.getGlobalContext().getDriverType() == gfx::DriverType::kVulkan;
   auto& cmd_list = root_gpu_data.getCommandList();
-  if (is_vulkan && hasAccumulator() && accumulator_index == 0) {
+  if (hasAccumulator() && accumulator_index == 0) {
     cmd_list
         .beginRenderPass(root_gpu_data.getCommonRenderPass(
                              CommonRenderPassType::kAllAttachmentsClear, false),

@@ -140,22 +140,6 @@ std::pair<HostVisibleBufferWrapper*, bool> AccumRenderer::updateMaterials(
     }
   }
 
-  if (gpu_data.getDeviceContext().getDriverType() == gfx::DriverType::kVulkan) {
-    // in Vulkan
-    // bind SS FBO ID buffers as textures
-    auto const* ss_fbo = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
-    auto const& am = ss_fbo->getAttachmentManager();
-    auto const* id1A_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor1);
-    auto const* id1B_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor2);
-    auto const* id2_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor3);
-    CHECK(id1A_tx);
-    CHECK(id1B_tx);
-    CHECK(id2_tx);
-    accum_material->setSamplerAttribute("id1ASampler", *id1A_tx);
-    accum_material->setSamplerAttribute("id1BSampler", *id1B_tx);
-    accum_material->setSamplerAttribute("id2Sampler", *id2_tx);
-  }
-
   accum_material->updateDescriptorSets();
 
   return {extents_buffer, do_find_std_dev};
@@ -165,7 +149,8 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
                            ScaleAccumRenderState& scale_accum_render_state,
                            Texture2dArray& accum_texture_array,
                            QueryFramebuffer& framebuffer,
-                           const bool do_clear_framebuffer) {
+                           const bool do_clear_framebuffer,
+                           const bool do_id_pass) {
   RENDER_LOG_SCOPE();
 
   auto gpu_id = device_context.getGpuId();
@@ -210,9 +195,19 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
     }
 
     // Do the final color pass
-    cmd_list.drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id));
+    cmd_list.drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id))
+        .endRenderPass();
 
-    cmd_list.endRenderPass().flush();
+    // Optional ID pass
+    if (do_id_pass) {
+      auto& id_pass = gpu_data.getAccumIDPassResources();
+      cmd_list.beginRenderPass(*id_pass.renderpass, *id_pass.framebuffer)
+          .drawFullscreen(*id_pass.pipeline)
+          .endRenderPass();
+    }
+
+    // do it!
+    cmd_list.flush();
 
 #if PROFILE_ACCUMULATION
     // Wait for draw commands to complete

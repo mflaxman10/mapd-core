@@ -73,6 +73,16 @@ struct AccumExtentsPipelines {
   void destroyPipelines(gfx::ResourceManager& resource_mgr);
 };
 
+struct AccumIdPassResources {
+  gfx::MaterialUqPtr material;
+  gfx::PipelineDescriptorUqPtr pipeline_desc;
+  gfx::resource_ptr<gfx::Pipeline> pipeline;
+  gfx::resource_ptr<gfx::RenderPass> renderpass;
+  gfx::Framebuffer* framebuffer;
+
+  void destroyResources(gfx::ResourceManager& resource_mgr);
+};
+
 // CommonRenderPassType
 // Single subpass except kDepthStencilThenColor which is 2 subpasses:
 //  subpass 0 = DepthStencil only
@@ -106,6 +116,8 @@ class RootPerGpuData : private boost::noncopyable {
   void prepareRenderTargets(uint32_t width, uint32_t height);
   void prepareAccumTextureArray(uint32_t width, uint32_t height, uint32_t depth);
   void destroyAccumTextureArray();
+
+  void updateAccumIDPassResources();
 
   QueryVertexBuffer* getQueryResultBuffer() { return query_result_buffer_.get(); }
   QueryVertexBufferShPtr getQueryResultBufferShPtr() { return query_result_buffer_; }
@@ -163,6 +175,10 @@ class RootPerGpuData : private boost::noncopyable {
     CHECK(accum_extents_buffer_);
     return accum_extents_buffer_.get();
   }
+  const AccumIdPassResources& getAccumIDPassResources() const {
+    CHECK(accum_id_pass_resources_);
+    return *accum_id_pass_resources_;
+  }
 
   TmpLineBufferWkPtrs* getTmpLineBuffersForDataTable(const std::string& data_table_name);
   TmpLineBufferWkPtrs& createTmpLineBuffersForDataTable(
@@ -195,9 +211,6 @@ class RootPerGpuData : private boost::noncopyable {
   QueryIdMapPboPoolUIntUqPtr pbo_pool_uint_;
   QueryIdMapPboPoolIntUqPtr pbo_pool_int_;
 
-  gfx::resource_ptr<gfx::Texture2dArray> accum_tx_array_;
-  gfx::HostVisibleBufferWrapperUqPtr accum_extents_buffer_;
-
   std::array<gfx::resource_ptr<gfx::RenderPass>,
              static_cast<int>(CommonRenderPassType::kCount) * 2>
       common_render_passes_;
@@ -214,7 +227,10 @@ class RootPerGpuData : private boost::noncopyable {
   std::unique_ptr<QueryBufferPool<QueryIndirectVbo>> indvbo_buffer_pool_;
   std::unique_ptr<QueryBufferPool<QueryIndirectIbo>> indibo_buffer_pool_;
 
+  gfx::resource_ptr<gfx::Texture2dArray> accum_tx_array_;
+  gfx::HostVisibleBufferWrapperUqPtr accum_extents_buffer_;
   std::unique_ptr<AccumExtentsPipelines> accum_extents_pipelines_;
+  std::unique_ptr<AccumIdPassResources> accum_id_pass_resources_;
 
   // Support multi-layer rendering using buffer pool allocations by mapping the
   // data table name to the temporary buffer pointers and other data

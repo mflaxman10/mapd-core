@@ -164,6 +164,9 @@ void GlobalRenderContext::initCachesAndResources(
        {"Rendering/accumulatorTx_findStdDev.frag",
         gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
 
+  auto accum_id_pass_caches = shader_mgr.createCacheVectorFromTemplate(
+      {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/accumulatorIDPass.frag"}});
+
   //
   // Build global gpu resources
   //
@@ -251,6 +254,28 @@ void GlobalRenderContext::initCachesAndResources(
     // prepareRenderTargets
     gpu_data->empty_framebuffer_ = rsrc_mgr.createFramebuffer(
         "Empty", *gpu_data->empty_renderpass_, empty_attachment_mgr, 1, 1, 1);
+
+    // Build resources for accumulation ID pass
+    gpu_data->accum_id_pass_resources_ = std::make_unique<AccumIdPassResources>();
+    auto& id_resources = *gpu_data->accum_id_pass_resources_;
+    gfx::SubpassDescriptor subpass_desc;
+    subpass_desc.attachments = {gfx::Framebuffer::Attachment::kColor1,
+                                gfx::Framebuffer::Attachment::kColor2,
+                                gfx::Framebuffer::Attachment::kColor3};
+    id_resources.renderpass =
+        rsrc_mgr.createRenderPass("MultiGpuCompositor_ID_Only",
+                                  gpu_data->ms_framebuffer_->getFramebufferLayout(),
+                                  gfx::RenderPass::ClearBits::kNone,
+                                  gfx::ImageLayout::kAttachment,
+                                  gfx::ImageLayout::kAttachment,
+                                  {subpass_desc});
+    id_resources.material =
+        rsrc_mgr.createMaterial("Accum ID Pass", accum_id_pass_caches);
+    id_resources.pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
+    id_resources.pipeline_desc->setEnableMultisample(num_samples_ > 1);
+    id_resources.pipeline = rsrc_mgr.createPipeline(
+        "Accum ID Pass", id_resources.pipeline_desc.get(), id_resources.material.get());
+    id_resources.pipeline->create(*id_resources.renderpass);
 
     // accum extents
     gpu_data->accum_extents_pipelines_ = std::make_unique<AccumExtentsPipelines>();
@@ -400,6 +425,7 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
       for (auto& gpu_data : gpu_data_map_) {
         gpu_data->prepareAccumTextureArray(
             width_to_use, height_to_use, accum_tx_array_depth_to_use);
+        gpu_data->updateAccumIDPassResources();
       }
     }
   } else {
@@ -503,18 +529,9 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
     // Build RenderPasses starting with "2ndPass" only, then insert extents followed by
     // stddev passes at the front. Extents and stddev are dependency only subpasses. They
     // do not reference any attachments, only interacting with storage images
-    // Attachment-wise, for "2ndPass"
-    //   in GL, we just enable the Color0 attachment as the shader only generates that
-    //   in Vulkan, we enable all four attachments as 2ndPass needs to copy IDs
+    // The "2ndPass" only uses the color attachment. ID attachments have a dedicated pass
     std::vector<gfx::SubpassDescriptor> subpasses(1);
-    if (gpu_data.getDeviceContext().getDriverType() == gfx::DriverType::kVulkan) {
-      subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0,
-                                  gfx::Framebuffer::Attachment::kColor1,
-                                  gfx::Framebuffer::Attachment::kColor2,
-                                  gfx::Framebuffer::Attachment::kColor3};
-    } else {
-      subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
-    }
+    subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
     subpasses[0].dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead;
     create_accum_renderpass(0, subpasses);
     gfx::SubpassDescriptor deps_only_subpass;

@@ -992,6 +992,27 @@ TEST_P(S3QueryTest, ScalarNulls1Col) {
   assertResultSetEqual({{10.1f}, {1000.123f}, {NULL_FLOAT}}, result);
 }
 
+TEST_P(S3QueryTest, AggregateAndGroupByNull) {
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server",
+                     "null_str." + getFileType(),
+                     {},
+                     "FsiDataFiles/",
+                     "t TEXT, i INT");
+
+  TQueryResult result;
+  sql(result, "select t, count( * )  from test_foreign_table group by 1 order by 1 asc;");
+  // clang-format off
+  assertResultSetEqual({{"a", i(1)},
+                        {"b", i(1)},
+                        {"c", i(1)},
+                        {Null, i(1)}},
+                       result);
+  // clang-format on
+}
+
 INSTANTIATE_TEST_SUITE_P(S3QueryTest,
                          S3QueryTest,
                          ::testing::Values("csv", "parquet", "csv_s3_select"),
@@ -1725,6 +1746,21 @@ TEST_P(CacheControllingSelectQueryTest, CSV_CustomDelimiters) {
       "quoted text 3", array({i(10), i(20), i(30)}), array({"quoted_text_4", "quoted_text_5"})
     }},
     result);
+  // clang-format on
+}
+
+TEST_P(DataWrapperSelectQueryTest, AggregateAndGroupByNull) {
+  const auto& query =
+      getCreateForeignTableQuery("(t TEXT, i INT)", "null_str", GetParam());
+  sql(query);
+  TQueryResult result;
+  sql(result, "select t, count( * )  from test_foreign_table group by 1 order by 1 asc;");
+  // clang-format off
+  assertResultSetEqual({{"a", i(1)},
+                        {"b", i(1)},
+                        {"c", i(1)},
+                        {Null, i(1)}},
+                       result);
   // clang-format on
 }
 

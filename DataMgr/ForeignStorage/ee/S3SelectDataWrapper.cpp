@@ -213,7 +213,6 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
   }
 
   // Update metadata in catalog
-  // TODO - update in cache?
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
   for (auto& buffers : {required_buffers, optional_buffers}) {
@@ -229,6 +228,7 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
           auto& cached_metadata = chunk_metadata_map_[chunk_key];
           cached_metadata->chunkStats.max = metadata->chunkStats.max;
           cached_metadata->chunkStats.min = metadata->chunkStats.min;
+          cached_metadata->chunkStats.has_nulls = metadata->chunkStats.has_nulls;
           cached_metadata->numBytes = chunk.getBuffer()->size();
           foreign_table_->fragmenter->updateColumnChunkMetadata(
               column, fragment_id, cached_metadata);
@@ -259,16 +259,8 @@ void add_placeholder_metadata(
   for (size_t fragment_id = first_fragment_id; fragment_id < fragment_sizes.size();
        fragment_id++) {
     size_t num_elements = fragment_sizes[fragment_id];
-    ForeignStorageBuffer empty_buffer;
-    // Use default encoder metadata as in parquet wrapper
-    empty_buffer.initEncoder(column->columnType);
-    auto chunk_metadata = empty_buffer.getEncoder()->getMetadata(column->columnType);
-    chunk_metadata->numElements = num_elements;
     chunk_key[CHUNK_KEY_FRAGMENT_IDX] = fragment_id;
-    if (!column->columnType.is_varlen_indeed()) {
-      chunk_metadata->numBytes = column->columnType.get_size() * num_elements;
-    }
-    chunk_metadata_map[chunk_key] = chunk_metadata;
+    chunk_metadata_map[chunk_key] = Csv::get_placeholder_metadata(column, num_elements);
   }
 }
 

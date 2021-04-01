@@ -64,25 +64,21 @@ class QueryBuffer {
 
   int32_t getGpuId() const;
   gfx::ResourceType getResourceType() const;
+  bool isMapped() const;
   uint64_t getNumUsedBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
   uint64_t getNumBytes() const;
-  void setUsedBytes(const uint64_t mapped_used_bytes);
   void rebuild(const uint64_t num_bytes);
-  void reset();
 
   const gfx::BufferWrapper* getBufferWrapper() const;
   gfx::BufferWrapper* getBufferWrapper();
 
   gfx::InteropMappedBufferDescriptor getHandleForInteropUse();
-  void releaseHandleForRenderUse();
-  void updateMappedBytesUsedPostQuery(const uint64_t num_used_bytes);
+  void unmap();
 
  private:
   gfx::InteropBufferManager& interop_buffer_mgr_;
   std::unique_ptr<gfx::InteropMappableBuffer> mappable_buffer_;
   std::unique_ptr<gfx::InteropMappedBuffer> mapped_buffer_;
-
-  uint64_t mapped_used_byte_size_;
 };
 
 class QueryLayoutBuffer {
@@ -103,12 +99,11 @@ class QueryLayoutBuffer {
   uint64_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
 
   gfx::InteropMappedBufferDescriptor getHandleForInteropUse();
-  void releaseHandleForRenderUse();
-  void updateMappedBytesUsedPostQuery(const uint64_t num_used_bytes);
   void rebuild(const uint64_t num_bytes);
   void reset();
 
   gfx::ResourceType getResourceType() const;
+  bool isMapped() const;
   const gfx::BufferWrapper* getBufferWrapper() const;
   bool hasAttribute(const std::string& attr_name,
                     const QueryDataLayout* layout_ptr = nullptr) const;
@@ -127,7 +122,7 @@ class QueryLayoutBuffer {
 
   void deleteAllQueryDataLayouts();
 
-  gfx::BufferLayoutManager& getLayoutManager() const;
+  const gfx::BufferLayoutManager& getLayoutManager() const;
 
  protected:
   QueryBuffer src_interop_buffer_;
@@ -151,6 +146,8 @@ class QueryLayoutBuffer {
         static_cast<gfx::LayoutBuffer*>(src_interop_buffer_.getBufferWrapper());
     layout_buffer->createWithLayout(data, num_bytes, layout_ptr);
   }
+
+  gfx::BufferLayoutManager& getLayoutManagerInternal();
 };
 
 class QueryVertexBuffer : public QueryLayoutBuffer {
@@ -165,7 +162,7 @@ class QueryVertexBuffer : public QueryLayoutBuffer {
 
   ~QueryVertexBuffer() override = default;
 
-  const gfx::VertexBuffer* getVertexBufferPtr() const;
+  gfx::VertexBuffer* unmapForDraw();
 
   uint32_t numVertices(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
   void updateSubDataWithLayout(const void* data,
@@ -182,7 +179,7 @@ class QueryIndexBuffer : public QueryBuffer {
                             const std::vector<uint32_t>& items);
   ~QueryIndexBuffer() = default;
 
-  const gfx::IndexBuffer* getIndexBufferPtr() const;
+  gfx::IndexBuffer* unmapForDraw();
 
   uint32_t numItems() const;
 };
@@ -199,7 +196,7 @@ class QueryShaderStorageBuffer : public QueryLayoutBuffer {
 
   ~QueryShaderStorageBuffer() override = default;
 
-  const gfx::ShaderStorageBuffer* getShaderStorageBufferPtr() const;
+  gfx::ShaderStorageBuffer* unmapForDraw();
 };
 
 class QueryIndirectVbo : public QueryBuffer {
@@ -210,7 +207,7 @@ class QueryIndirectVbo : public QueryBuffer {
                             const std::vector<gfx::IndirectDrawVertexData>& items);
   ~QueryIndirectVbo() = default;
 
-  const gfx::IndirectDrawVertexBuffer* getIndirectVboPtr() const;
+  gfx::IndirectDrawVertexBuffer* unmapForDraw();
 
   uint32_t numItems() const;
 };
@@ -223,7 +220,7 @@ class QueryIndirectIbo : public QueryBuffer {
                             const std::vector<gfx::IndirectDrawIndexData>& items);
   ~QueryIndirectIbo() = default;
 
-  const gfx::IndirectDrawIndexBuffer* getIndirectIboPtr() const;
+  gfx::IndirectDrawIndexBuffer* unmapForDraw();
 
   uint32_t numItems() const;
 };

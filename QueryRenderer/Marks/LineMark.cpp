@@ -489,7 +489,7 @@ void LineMark::setUniformAttributes(PerGpuData& gpu_data) {
     // so only need to grab from first one
     auto* ssbo = (*prop_buf_loc_state_.ssbo_props.begin())
                      ->getSsboPtr(gpu_data.getGpuId())
-                     ->getShaderStorageBufferPtr();
+                     ->unmapForDraw();
     CHECK(ssbo);
 
     active_material.setUniformAttribute("uSSBOIndexBase", static_cast<int32_t>(0));

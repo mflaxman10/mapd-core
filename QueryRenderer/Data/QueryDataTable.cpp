@@ -633,8 +633,7 @@ BufferLayoutShPtr DataTable::getAttributeGLDataLayout(const std::string& attr_na
   auto itr = per_gpu_data_.begin();
   CHECK(itr != per_gpu_data_.end());
   initBuffers(itr->second);
-  auto gl_buffer = itr->second.vbo->getVertexBufferPtr();
-  auto layout = gl_buffer->getLayoutManager().getBufferLayoutAtIndex(0);
+  auto layout = itr->second.vbo->getLayoutManager().getBufferLayoutAtIndex(0);
   RUNTIME_EX_ASSERT(
       layout,
       createJSONRefError("Cannot get the layout for attribute \"" + attr_name +

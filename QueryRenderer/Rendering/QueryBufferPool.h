@@ -29,7 +29,11 @@ class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
     }
   }
 
-  void inactivateRsrc(T* inactivated_rsrc) noexcept final { inactivated_rsrc->reset(); }
+  void inactivateRsrc(T* inactivated_rsrc) noexcept final {
+    if constexpr (std::is_base_of_v<QueryLayoutBuffer, T>) {
+      inactivated_rsrc->reset();
+    }
+  }
 
   void deleteRsrc(const T* deleted_rsrc_ptr) final {
     total_used_bytes_ -= deleted_rsrc_ptr->getNumBytes();

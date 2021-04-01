@@ -356,16 +356,16 @@ void BaseRenderProperty::addToPrimitiveAssemblyAttrInfo(
                         "defined. Cannot add vbo attrs to "
                         "vbo->shader attr map.");
 
-  auto const* gl_vbo = itr->second.vbo.lock()->getVertexBufferPtr();
+  auto const* vertex_buffer = itr->second.vbo.lock()->unmapForDraw();
   auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
 
   auto layout = data ? data->getVboGLBufferLayout() : nullptr;
   if (attr_info.vbo_and_layout.first) {
     // VBO and layout must be the same for all attrs in this info
-    CHECK_EQ(attr_info.vbo_and_layout.first, gl_vbo);
+    CHECK_EQ(attr_info.vbo_and_layout.first, vertex_buffer);
     CHECK_EQ(attr_info.vbo_and_layout.second.get(), layout.get());
   } else {
-    attr_info.vbo_and_layout.first = gl_vbo;
+    attr_info.vbo_and_layout.first = vertex_buffer;
     attr_info.vbo_and_layout.second = layout;
   }
   attr_info.attr_pairs.emplace_back(vbo_attr_name_, name_);

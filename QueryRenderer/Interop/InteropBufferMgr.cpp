@@ -30,30 +30,8 @@ InteropBufferMgr::InteropBufferMgr(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
 
 InteropBufferMgr::~InteropBufferMgr() {
 #ifdef HAVE_CUDA
-  ScopeGuard atexit = [this] {
-    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(curr_cuda_ctx_), 0);
-  };
-  auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
+  CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(curr_cuda_ctx_), 0);
 #endif  // HAVE_CUDA
-
-  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, true);
-  for (auto& [gpu_idx, layout_descriptor_map] : mapped_buffers_) {
-    bool device_active = false;
-#ifdef HAVE_CUDA
-    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_idx]), gpu_idx);
-#endif
-    for (auto& [buffer_layout, interop_descriptor] : layout_descriptor_map) {
-      if (buffer_layout && interop_descriptor.handle) {
-        if (!device_active) {
-          auto buffer_wrapper = buffer_layout->getBufferWrapper();
-          auto const& device_context = buffer_wrapper->getDeviceContext();
-          ctx_guard.activate(&device_context);
-          device_active = true;
-        }
-        buffer_layout->releaseHandleForRenderUse();
-      }
-    }
-  }
 }
 
 InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttrs(

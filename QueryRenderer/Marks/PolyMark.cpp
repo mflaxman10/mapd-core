@@ -646,9 +646,8 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
     if (prop_buf_loc_state_.ssbo_props.size()) {
       // the same ssbo should be used for all ssbo
       // props, so only need to grab from first one
-      auto* ssbo = (*prop_buf_loc_state_.ssbo_props.begin())
-                       ->getSsboPtr(gpu_id)
-                       ->getShaderStorageBufferPtr();
+      auto* ssbo =
+          (*prop_buf_loc_state_.ssbo_props.begin())->getSsboPtr(gpu_id)->unmapForDraw();
       CHECK(ssbo);
 
       // Validate SSBO item counts
@@ -667,9 +666,8 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
     if (prop_buf_loc_state_.ssbo_props.size()) {
       // the same SSBO should be used for all SSBO
       // props, so only need to grab from first one
-      auto* ssbo = (*prop_buf_loc_state_.ssbo_props.begin())
-                       ->getSsboPtr(gpu_id)
-                       ->getShaderStorageBufferPtr();
+      auto* ssbo =
+          (*prop_buf_loc_state_.ssbo_props.begin())->getSsboPtr(gpu_id)->unmapForDraw();
       CHECK(ssbo);
 
       // Validate SSBO item counts

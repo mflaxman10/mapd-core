@@ -59,41 +59,18 @@ void set_the_line_table_buffers_ready_for_render(
     const QueryDataLayoutShPtr& vert_layout,
     const QueryDataLayoutShPtr& ssbo_layout) {
   // NOTE: it is assumed that all bytes allocated are used
-  if (line_buffers.verts) {
-    auto used_bytes = line_buffers.verts->getNumBytes();
-    line_buffers.verts->updateMappedBytesUsedPostQuery(used_bytes);
-
-    if (vert_layout) {
-      line_buffers.verts->setQueryDataLayout(vert_layout, used_bytes, 0);
-    }
+  if (line_buffers.verts && vert_layout) {
+    line_buffers.verts->setQueryDataLayout(
+        vert_layout, line_buffers.verts->getNumBytes(), 0);
   } else if (vert_layout && !vert_layout->hasBeenConverted()) {
     vert_layout->convertToBufferLayout();
   }
 
-  if (line_buffers.per_row_data) {
-    auto used_bytes = line_buffers.per_row_data->getNumBytes();
-    line_buffers.per_row_data->updateMappedBytesUsedPostQuery(used_bytes);
-
-    if (ssbo_layout) {
-      line_buffers.per_row_data->setQueryDataLayout(ssbo_layout, used_bytes, 0);
-    }
+  if (line_buffers.per_row_data && ssbo_layout) {
+    line_buffers.per_row_data->setQueryDataLayout(
+        ssbo_layout, line_buffers.per_row_data->getNumBytes(), 0);
   } else if (ssbo_layout && !ssbo_layout->hasBeenConverted()) {
     ssbo_layout->convertToSSBOLayout();
-  }
-
-  if (line_buffers.indices) {
-    line_buffers.indices->updateMappedBytesUsedPostQuery(
-        line_buffers.indices->getNumBytes());
-  }
-
-  if (line_buffers.indirect_vertex_struct) {
-    line_buffers.indirect_vertex_struct->updateMappedBytesUsedPostQuery(
-        line_buffers.indirect_vertex_struct->getNumBytes());
-  }
-
-  if (line_buffers.indirect_index_struct) {
-    line_buffers.indirect_index_struct->updateMappedBytesUsedPostQuery(
-        line_buffers.indirect_index_struct->getNumBytes());
   }
 }
 

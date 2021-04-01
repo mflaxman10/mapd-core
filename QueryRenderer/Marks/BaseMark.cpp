@@ -1544,15 +1544,14 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
     // double check the ssbo block layout
     // matches that in the shader
     CHECK(data_);
-    auto ssbo = (per_gpu_data_.size() ? (*prop_buf_loc_state_.ssbo_props.begin())
-                                            ->getSsboPtr(per_gpu_data_.begin()->first)
-                                      : nullptr);
+    CHECK_GT(per_gpu_data_.size(), 0ul);
+    auto ssbo = (*prop_buf_loc_state_.ssbo_props.begin())
+                    ->getSsboPtr(per_gpu_data_.begin()->first);
     CHECK(ssbo);
 
-    auto const* gl_ssbo = ssbo->getShaderStorageBufferPtr();
-    CHECK_EQ(gl_ssbo->getLayoutManager().getNumBufferLayouts(), 1u);
+    CHECK_EQ(ssbo->getLayoutManager().getNumBufferLayouts(), 1u);
     auto shader_block_layout = std::dynamic_pointer_cast<gfx::ShaderBlockLayout>(
-        gl_ssbo->getLayoutManager().getBufferLayoutAtIndex(0));
+        ssbo->getLayoutManager().getBufferLayoutAtIndex(0));
 
     // Storage buffers are tagged as readonly
     std::string shader_block_code = shader_block_layout->buildShaderBlockCode(

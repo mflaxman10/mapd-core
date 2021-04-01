@@ -24,17 +24,6 @@ using ::gfx::ShaderBlockLayoutType;
 const std::string BaseQueryLineDataTable::x_coord_name = "x";
 const std::string BaseQueryLineDataTable::y_coord_name = "y";
 
-const gfx::VertexBuffer* BaseQueryLineDataTable::getVertexBuffer(
-    const GpuId gpu_id) const {
-  auto itr = per_gpu_data_.find(gpu_id);
-  RUNTIME_EX_ASSERT(
-      itr != per_gpu_data_.end(),
-      "Cannot find gpu id: " + std::to_string(gpu_id) +
-          " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
-
-  return (itr->second.vbo ? itr->second.vbo->getVertexBufferPtr() : nullptr);
-}
-
 const gfx::IndexBuffer* BaseQueryLineDataTable::getIndexBuffer(const GpuId gpu_id) const {
   auto itr = per_gpu_data_.find(gpu_id);
   RUNTIME_EX_ASSERT(
@@ -42,7 +31,7 @@ const gfx::IndexBuffer* BaseQueryLineDataTable::getIndexBuffer(const GpuId gpu_i
       "Cannot find gpu id: " + std::to_string(gpu_id) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.ibo ? itr->second.ibo->getIndexBufferPtr() : nullptr);
+  return (itr->second.ibo ? itr->second.ibo->unmapForDraw() : nullptr);
 }
 
 const gfx::ShaderStorageBuffer* BaseQueryLineDataTable::getShaderStorageBuffer(
@@ -53,7 +42,7 @@ const gfx::ShaderStorageBuffer* BaseQueryLineDataTable::getShaderStorageBuffer(
       "Cannot find gpu id: " + std::to_string(gpu_id) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.ssbo ? itr->second.ssbo->getShaderStorageBufferPtr() : nullptr);
+  return (itr->second.ssbo ? itr->second.ssbo->unmapForDraw() : nullptr);
 }
 
 const gfx::IndirectDrawVertexBuffer* BaseQueryLineDataTable::getIndirectDrawVertexBuffer(
@@ -64,7 +53,7 @@ const gfx::IndirectDrawVertexBuffer* BaseQueryLineDataTable::getIndirectDrawVert
       "Cannot find gpu id: " + std::to_string(gpu_id) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.ind_vbo ? itr->second.ind_vbo->getIndirectVboPtr() : nullptr);
+  return (itr->second.ind_vbo ? itr->second.ind_vbo->unmapForDraw() : nullptr);
 }
 
 const gfx::IndirectDrawIndexBuffer* BaseQueryLineDataTable::getIndirectDrawIndexBuffer(
@@ -75,7 +64,7 @@ const gfx::IndirectDrawIndexBuffer* BaseQueryLineDataTable::getIndirectDrawIndex
       "Cannot find gpu id: " + std::to_string(gpu_id) +
           " in per-gpu resources. Used gpus: " + to_string(getUsedGpuIds()));
 
-  return (itr->second.ind_ibo ? itr->second.ind_ibo->getIndirectIboPtr() : nullptr);
+  return (itr->second.ind_ibo ? itr->second.ind_ibo->unmapForDraw() : nullptr);
 }
 
 std::set<GpuId> BaseQueryLineDataTable::getUsedGpuIds() const {
@@ -1196,11 +1185,9 @@ BufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& att
 
   BufferLayoutShPtr rtnlayout;
   if (itr->second.vbo->hasAttribute(attr_name)) {
-    auto glbuffer = itr->second.vbo->getVertexBufferPtr();
-    rtnlayout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
+    rtnlayout = itr->second.vbo->getLayoutManager().getBufferLayoutAtIndex(0);
   } else if (itr->second.ssbo->hasAttribute(attr_name)) {
-    auto glbuffer = itr->second.ssbo->getShaderStorageBufferPtr();
-    rtnlayout = glbuffer->getLayoutManager().getBufferLayoutAtIndex(0);
+    rtnlayout = itr->second.ssbo->getLayoutManager().getBufferLayoutAtIndex(0);
   } else {
     THROW_RUNTIME_EX(
         createJSONRefError("Attribute \"" + attr_name + "\" does not exist in table."));

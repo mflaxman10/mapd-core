@@ -236,7 +236,6 @@ void QueryRenderManager::releaseQueryOutputBufferDescriptor(
     command_queue_->submit([&] {
       setCudaContext(gpu_index);
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
-      query_result_buffer->updateMappedBytesUsedPostQuery(num_used_bytes);
 
       if (vert_layout) {
         query_result_buffer->setQueryDataLayout(vert_layout, num_used_bytes);

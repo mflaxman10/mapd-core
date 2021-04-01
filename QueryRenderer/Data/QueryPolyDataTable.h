@@ -14,8 +14,6 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       : BaseQueryDataTable(input_format, DataOutputFormat::kPolys) {}
   ~BaseQueryPolyDataTable() override {}
 
-  const gfx::VertexBuffer* getVertexBuffer(const GpuId gpu_id) const;
-  const gfx::ShaderStorageBuffer* getShaderStorageBuffer(const GpuId gpu_id) const;
   const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_lines(
       const GpuId gpu_id) const;
   const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_polys(

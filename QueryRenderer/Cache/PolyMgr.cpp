@@ -70,37 +70,14 @@ void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffe
                                                 const QueryDataLayoutShPtr& vert_layout,
                                                 const QueryDataLayoutShPtr& ssbo_layout) {
   // NOTE: it is assumed that all bytes allocated are used
-  if (poly_buffers.verts) {
-    auto used_bytes = poly_buffers.verts->getNumBytes();
-    poly_buffers.verts->updateMappedBytesUsedPostQuery(used_bytes);
-
-    if (vert_layout) {
-      poly_buffers.verts->setQueryDataLayout(vert_layout, used_bytes, 0);
-    }
+  if (poly_buffers.verts && vert_layout) {
+    poly_buffers.verts->setQueryDataLayout(
+        vert_layout, poly_buffers.verts->getNumBytes(), 0);
   }
 
-  if (poly_buffers.per_row_data) {
-    auto used_bytes = poly_buffers.per_row_data->getNumBytes();
-    poly_buffers.per_row_data->updateMappedBytesUsedPostQuery(used_bytes);
-
-    if (ssbo_layout) {
-      poly_buffers.per_row_data->setQueryDataLayout(ssbo_layout, used_bytes, 0);
-    }
-  }
-
-  if (poly_buffers.line_draw_struct) {
-    poly_buffers.line_draw_struct->updateMappedBytesUsedPostQuery(
-        poly_buffers.line_draw_struct->getNumBytes());
-  }
-
-  if (poly_buffers.poly_draw_struct) {
-    poly_buffers.poly_draw_struct->updateMappedBytesUsedPostQuery(
-        poly_buffers.poly_draw_struct->getNumBytes());
-  }
-
-  if (poly_buffers.bounds_draw_struct) {
-    poly_buffers.bounds_draw_struct->updateMappedBytesUsedPostQuery(
-        poly_buffers.bounds_draw_struct->getNumBytes());
+  if (poly_buffers.per_row_data && ssbo_layout) {
+    poly_buffers.per_row_data->setQueryDataLayout(
+        ssbo_layout, poly_buffers.per_row_data->getNumBytes(), 0);
   }
 }
 

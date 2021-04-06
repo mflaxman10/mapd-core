@@ -373,7 +373,7 @@ void BaseRenderProperty::addToPrimitiveAssemblyAttrInfo(
 
 void BaseRenderProperty::setDecimalScaleUniformAttribute(
     gfx::Material& active_material) const {
-  if (decimal_exp_scale_ > 0 && out_type_) {
+  if (decimal_exp_scale_ > 0) {
     active_material.setUniformAttribute<uint64_t>(name_ + "_ExpScale",
                                                   decimal_exp_scale_);
   }

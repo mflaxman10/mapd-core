@@ -335,7 +335,7 @@ class DateTimeColumnDescriptor : public TestColumnDescriptor {
     time_t t = offset + (scale * row);
 #ifdef _WIN32
     // On Windows gmtime is thread safe.
-    auto *tm_struct = gmtime(&t);
+    auto* tm_struct = gmtime(&t);
     strftime(buf, 128, format.c_str(), tm_struct);
 #else
     std::tm tm_struct;

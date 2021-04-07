@@ -236,8 +236,8 @@ void renameForDelete(const std::string directoryName) {
     // use this retry loop as a workaround.
     int tries = 10;
     while (ec.value() != boost::system::errc::success && tries) {
-      LOG(ERROR) << "Failed to rename directory " << directoryPath << " error was "
-                 << ec << " (" << tries << " attempts left)";
+      LOG(ERROR) << "Failed to rename directory " << directoryPath << " error was " << ec
+                 << " (" << tries << " attempts left)";
       std::this_thread::sleep_for(std::chrono::milliseconds(100 / tries));
       tries--;
       boost::filesystem::rename(directoryPath, newDirectoryPath, ec);

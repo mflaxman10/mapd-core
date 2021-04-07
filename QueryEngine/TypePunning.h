@@ -32,6 +32,6 @@ template <class T>
     FORCE_INLINE T __attribute__((__may_alias__)) * may_alias_ptr(T* ptr) {
   return ptr;
 }
-#endif 
+#endif
 
 #endif  // QUERYENGINE_TYPEPUNNING_H

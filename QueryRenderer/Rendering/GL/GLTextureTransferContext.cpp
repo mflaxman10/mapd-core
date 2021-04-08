@@ -42,7 +42,7 @@ GLTextureTransferContext::~GLTextureTransferContext() {
 
 void GLTextureTransferContext::setDestinationTextureArrays(
     std::vector<gfx::Texture2dArray*>&& texture_arrays) {
-  dest_texture_arrays_ = texture_arrays;
+  dest_texture_arrays_ = std::move(texture_arrays);
   CHECK_GT(dest_texture_arrays_.size(), size_t(0));
 
   // Get size in bytes of each pixel and verify all textures have the same size
@@ -116,7 +116,7 @@ void GLTextureTransferContext::registerSourceDevice(
   auto result = source_gpu_data_.try_emplace(
       gpu_id, device_ctx, cuda_ctx, gpu_id, dest_texture_array_index);
   CHECK(result.second) << "Failed to register source gpu";
-  result.first->second.textures = textures;
+  result.first->second.textures = std::move(textures);
 }
 
 void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType sync_type) {
@@ -167,10 +167,9 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
 
     // Map source resources and get pointers
     gfx::DeviceContext::ContextGuard ctx_guard(&src_gpu_data.device_ctx, true);
-    auto src_state_guard = std::make_unique<CudaGLStateGuard>(src_gpu_data.device_ctx,
-                                                              src_gpu_data.cuda_ctx);
+    CudaGLStateGuard src_state_guard(src_gpu_data.device_ctx, src_gpu_data.cuda_ctx);
     for (size_t i = 0; i < num_textures; ++i) {
-      src_state_guard->mapCudaResource(src_gpu_data.cuda_resources[i]);
+      src_state_guard.mapCudaResource(src_gpu_data.cuda_resources[i]);
       CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
           cuGraphicsSubResourceGetMappedArray(
               &src_cuda_array_ptrs[i], src_gpu_data.cuda_resources[i], 0, 0),
@@ -180,11 +179,10 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
 
     // Map destination resources and get pointers
     ctx_guard.activate(&dest_device_ctx_);
-    auto dest_state_guard =
-        std::make_unique<CudaGLStateGuard>(dest_device_ctx_, dest_cuda_ctx_);
+    CudaGLStateGuard dest_state_guard(dest_device_ctx_, dest_cuda_ctx_);
     for (size_t i = 0; i < num_textures; ++i) {
       CHECK_LT(texture_array_index, dest_texture_arrays_[i]->getDepth());
-      dest_state_guard->mapCudaResource(dest_cuda_resources_[i]);
+      dest_state_guard.mapCudaResource(dest_cuda_resources_[i]);
       CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
           cuGraphicsSubResourceGetMappedArray(
               &dest_cuda_array_ptrs[i], dest_cuda_resources_[i], texture_array_index, 0),
@@ -213,8 +211,8 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
     // Unmap
     // Do this explicitly in the right order to avoid context switch
     // destination first since those contexts are active
-    dest_state_guard->unmapAllCudaResources();
-    src_state_guard->unmapAllCudaResources();
+    dest_state_guard.unmapAllCudaResources();
+    src_state_guard.unmapAllCudaResources();
 #if PROFILE_TRANSFER
     cuEventRecord(end_cuda_event, 0);
     cuEventSynchronize(end_cuda_event);
@@ -265,9 +263,8 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
   CHECK_NE(gpu_id, dest_gpu_id_)
       << "Attempting local device copy of accumulation TextureArray";
 
-  auto dest_state_guard =
-      std::make_unique<CudaGLStateGuard>(dest_device_ctx_, dest_cuda_ctx_);
-  dest_state_guard->mapCudaResource(dest_cuda_resources_[0]);
+  CudaGLStateGuard dest_state_guard(dest_device_ctx_, dest_cuda_ctx_);
+  dest_state_guard.mapCudaResource(dest_cuda_resources_[0]);
   std::vector<CUarray> dest_cuda_arrays(num_layers_to_copy);
   for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
@@ -279,22 +276,21 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
 
   // Map source resource
   ctx_guard.activate(&src_gpu_data.device_ctx);
-  auto src_state_guard =
-      std::make_unique<CudaGLStateGuard>(src_gpu_data.device_ctx, src_gpu_data.cuda_ctx);
+  CudaGLStateGuard src_state_guard(src_gpu_data.device_ctx, src_gpu_data.cuda_ctx);
 
   // Source resource
   CUgraphicsResource src_cuda_resource{};
 
   // Auto clean-up
   ScopeGuard scope_guard = [&] {
-    src_state_guard->unmapAllCudaResources();
-    dest_state_guard->unmapAllCudaResources();
+    src_state_guard.unmapAllCudaResources();
+    dest_state_guard.unmapAllCudaResources();
     destroy_cuda_graphics_resources(gpu_id, src_cuda_resource);
   };
 
   // Init source resource
   src_cuda_resource = init_cuda_graphics_resource(gpu_id, texture_array);
-  src_state_guard->mapCudaResource(src_cuda_resource);
+  src_state_guard.mapCudaResource(src_cuda_resource);
   std::vector<CUarray> src_cuda_arrays(num_layers_to_copy);
   for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(

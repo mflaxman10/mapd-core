@@ -52,13 +52,15 @@ resource_ptr<RenderPass> VulkanResourceManager::createRenderPass(
     RenderPass::ClearBits clear_bits,
     ImageLayout initial_layout,
     ImageLayout final_layout,
-    const std::vector<SubpassDescriptor>& subpass_descriptors) {
+    const std::vector<SubpassDescriptor>& subpass_descriptors,
+    const AttachmentToImageLayoutMap& unused_attachment_layouts) {
   auto r(std::make_unique<VulkanRenderPass>(device_ctx_,
                                             framebuffer_layout,
                                             clear_bits,
                                             initial_layout,
                                             final_layout,
-                                            subpass_descriptors));
+                                            subpass_descriptors,
+                                            unused_attachment_layouts));
   return make_resource_ptr<RenderPass>(
       addResource(std::move(r), resource_tracking_string));
 }

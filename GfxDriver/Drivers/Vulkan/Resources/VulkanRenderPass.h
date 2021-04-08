@@ -2,6 +2,8 @@
 
 #include "GfxDriver/Resources/RenderPass.h"
 
+#include <map>
+
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
@@ -15,7 +17,8 @@ class VulkanRenderPass : public RenderPass {
                             ClearBits clear_bits,
                             ImageLayout initial_layout,
                             ImageLayout final_layout,
-                            const std::vector<SubpassDescriptor>& subpass_descriptors);
+                            const std::vector<SubpassDescriptor>& subpass_descriptors,
+                            const AttachmentToImageLayoutMap& unused_attachment_layouts);
 
   ~VulkanRenderPass() override;
 

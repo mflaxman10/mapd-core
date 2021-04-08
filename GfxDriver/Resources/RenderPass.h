@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Resources/Resource.h"
 
+#include <map>
 #include <vector>
 
 #include "GfxDriver/Resources/AttachmentManager.h"
@@ -22,6 +23,8 @@ struct SubpassDescriptor {
   Framebuffer::AttachmentSet input_attachments;
   SubpassDependencyBits dependencies = SubpassDependencyBits::kNone;
 };
+
+using AttachmentToImageLayoutMap = std::map<Framebuffer::Attachment, ImageLayout>;
 
 class RenderPass : public Resource {
  public:

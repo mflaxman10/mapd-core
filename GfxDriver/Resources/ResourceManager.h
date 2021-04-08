@@ -69,7 +69,8 @@ class ResourceManager {
       RenderPass::ClearBits clear_bits = RenderPass::ClearBits::kNone,
       ImageLayout initial_layout = ImageLayout::kAttachment,
       ImageLayout final_layout = ImageLayout::kAttachment,
-      const std::vector<SubpassDescriptor>& subpass_descriptors = {}) = 0;
+      const std::vector<SubpassDescriptor>& subpass_descriptors = {},
+      const AttachmentToImageLayoutMap& unused_attachment_layouts = {}) = 0;
 
   virtual void destroyRenderPass(resource_ptr<RenderPass> render_pass);
 

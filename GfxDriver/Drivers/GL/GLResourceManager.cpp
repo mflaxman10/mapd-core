@@ -98,7 +98,8 @@ resource_ptr<RenderPass> GLResourceManager::createRenderPass(
     RenderPass::ClearBits clear_bits,
     ImageLayout initial_layout,
     ImageLayout final_layout,
-    const std::vector<SubpassDescriptor>& subpass_descriptors) {
+    const std::vector<SubpassDescriptor>& subpass_descriptors,
+    const AttachmentToImageLayoutMap& unused_attachment_layouts) {
   auto r(std::make_unique<GLRenderPass>(
       device_ctx_, framebuffer_layout, clear_bits, subpass_descriptors));
   return make_resource_ptr<RenderPass>(

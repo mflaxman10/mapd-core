@@ -108,7 +108,8 @@ VulkanRenderPass::VulkanRenderPass(
     ClearBits clear_bits,
     ImageLayout initial_layout,
     ImageLayout final_layout,
-    const std::vector<SubpassDescriptor>& subpass_descriptors)
+    const std::vector<SubpassDescriptor>& subpass_descriptors,
+    const AttachmentToImageLayoutMap& unused_attachment_layouts)
     : RenderPass(device_ctx)
     , vk_render_pass_{VK_NULL_HANDLE}
     , final_layout_{final_layout}
@@ -133,6 +134,18 @@ VulkanRenderPass::VulkanRenderPass(
   vk_attachment_descs.reserve(layout_attachments.size());
   std::set<uint32_t> attachment_id_set;
 
+  // Build a set of bindpoints used by subpasses. If the SubpassDesc vector is empty
+  // default to all bindpoints in the layout
+  std::set<Framebuffer::Attachment> used_bindpoint_set;
+  if (subpass_descriptors.empty()) {
+    used_bindpoint_set = framebuffer_layout.getAttachmentBindingSet();
+  } else {
+    for (auto const& subpass_desc : subpass_descriptors) {
+      used_bindpoint_set.insert(subpass_desc.attachments.begin(),
+                                subpass_desc.attachments.end());
+    }
+  }
+
   // Select the loadOp to use if an attachment type is not marked for clearing
   // WARNING!
   // If initial layout is Undefined, and clearing is not set, the attachment
@@ -151,13 +164,45 @@ VulkanRenderPass::VulkanRenderPass(
     vk_desc.samples = num_samples_to_vk_sample_flag_bits(item.num_samples);
 
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
-      vk_desc.initialLayout = image_layout_to_vk_image_layout(initial_layout, true);
-      vk_desc.finalLayout = image_layout_to_vk_image_layout(final_layout, true);
-
-      vk_desc.loadOp = any_bits_set(clear_bits & ClearBits::kColor)
-                           ? VK_ATTACHMENT_LOAD_OP_CLEAR
-                           : load_op;
-      vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+      // Check if the attachment is used by any subpasses
+      if (used_bindpoint_set.count(item.bind_point)) {
+        vk_desc.initialLayout = image_layout_to_vk_image_layout(initial_layout, true);
+        vk_desc.finalLayout = image_layout_to_vk_image_layout(final_layout, true);
+        vk_desc.loadOp = any_bits_set(clear_bits & ClearBits::kColor)
+                             ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                             : load_op;
+        vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+      } else {
+        // Attachment unused, check for a layout in the unused attachment layout map
+        auto layout_itr = unused_attachment_layouts.find(item.bind_point);
+        if (layout_itr != unused_attachment_layouts.end()) {
+          // Layout specified, use it for both initial and final layout (this will not
+          // work for undefined since we can't use VK_IMAGE_LAYOUT_UNDEFINED for
+          // finalLayout). This allows unreferenced passthrough (preserved) attachments
+          CHECK_NE(layout_itr->second, ImageLayout::kUndefined)
+              << "Layout cannot be kUndefined when specifying unused attachment layouts";
+          auto layout = image_layout_to_vk_image_layout(layout_itr->second, true);
+          vk_desc.initialLayout = layout;
+          vk_desc.finalLayout = layout;
+          vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+          vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        } else {
+          // No layout explicitly specified for unused attachments
+          vk_desc.initialLayout = image_layout_to_vk_image_layout(initial_layout, true);
+          vk_desc.finalLayout = image_layout_to_vk_image_layout(final_layout, true);
+          // If initialLayout is undefined, and the attachment is not used by any subpass,
+          // then don't bother storing the result. The attachment will be transitioned to
+          // finalLayout since we can't leave it in undefined but likely contains garbage.
+          // A subsequent RenderPass will need to handle clearing the attachment
+          if (initial_layout == ImageLayout::kUndefined) {
+            vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+            vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+          } else {
+            vk_desc.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD;
+            vk_desc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+          }
+        }
+      }
 
       VkAttachmentReference ref = {};
       ref.attachment = attachment_index;

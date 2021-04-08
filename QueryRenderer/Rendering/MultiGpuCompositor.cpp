@@ -139,13 +139,19 @@ void MultiGpuCompositor::initRenderPasses() {
                                                   gfx::ImageLayout::kAttachment,
                                                   {subpass_desc});
 
+  // kColor0 will already be in kAttachment, so ensure the layout transition for
+  // the ID attachments doesn't clear it
+  gfx::AttachmentToImageLayoutMap unused_attachment_layouts;
+  unused_attachment_layouts[gfx::Framebuffer::Attachment::kColor0] =
+      gfx::ImageLayout::kAttachment;
   render_pass_id_clear_ =
       resource_mgr.createRenderPass("MultiGpuCompositor_ID_Only_Clear",
                                     layout,
                                     gfx::RenderPass::ClearBits::kAll,
                                     gfx::ImageLayout::kUndefined,
                                     gfx::ImageLayout::kAttachment,
-                                    {subpass_desc});
+                                    {subpass_desc},
+                                    unused_attachment_layouts);
 }
 
 void MultiGpuCompositor::destroyRenderPasses() {
@@ -212,7 +218,7 @@ void MultiGpuCompositor::prepareRenderTargets(uint32_t width,
 
   // Check if the required number accumulation textures has changed
   auto current_num_accum_textures =
-      accumulation_texture_array_ ? accumulation_texture_array_->getDepth() : size_t(0);
+      accumulation_texture_array_ ? accumulation_texture_array_->getDepth() : 0ULL;
   auto required_num_accum_textures = render_context.getNumRequiredAccumulatorTextures();
 
   // Prepare for accumulation
@@ -684,54 +690,16 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
   comp_device_ctx_.getCommandExecutor().setRenderArea(
       0, 0, viewport_width, viewport_height);
 
-  // Flag to deal with ID stepping on accumulation color with Vulkan
-  // Normally if this is the first Mark to draw, and we're using accumulation, the
-  // accumulation pass will clear the color0 attachment before writing to it, then the ID
-  // pass will run and should only clear ID buffers
-  // Unforunately the current design of VulkanRenderPass doesn't handle having different
-  // loadOps for each attachment. In theory this shouldn't matter if no subpass uses the
-  // attachment. However we always reference attachments from attachment manager, and just
-  // mark the ones not used by the subpass as UNUSED and add them to the
-  // preserveAttachments vector. So we now have a state where no subpass actually uses the
-  // attachment, but it is still marked as LOAD_OP_CLEAR. This seems to be a bit of a gray
-  // area for correct behavior since this behaves differently on different drivers and/or
-  // architectures
-  // A proper fix will require a small refactor of VulkanRenderPass and possibly
-  // Framebuffers
-  // The workaround simply clears the compositor's framebuffer (all attachments) if this
-  // is the first Mark to draw, and then skips the more selective clearing that occurs in
-  // the accumulation and ID passes
-
-#define RENDERPASS_CLEAR_WORKAROUND 1
-#if RENDERPASS_CLEAR_WORKAROUND == 1
-  if (pass_index == 0) {
-    comp_device_ctx_.getCommandList()
-        .beginRenderPass(*render_pass_clear_, *framebuffer_->getFramebuffer())
-        .endRenderPass();
-  }
-  const bool do_selective_clears = false;
-#else
-  const bool do_selective_clears = pass_index == 0;
-#endif
-
   if (pass_used_gpus.size() > 0) {
     if (scale_accum_render_state) {
-      RENDER_LOG() << "Run accumulation 2nd pass targetting compositor framebuffer";
-      if (pass_index == 0) {
-        comp_device_ctx_.getCommandList()
-            .beginRenderPass(*render_pass_clear_, *framebuffer_->getFramebuffer())
-            .endRenderPass()
-            .flush();
-      }
-
       if (!pass_complete_override_cb_) {
-        global_context_.getAccumRenderer().render(
-            comp_device_ctx_,
-            *scale_accum_render_state,
-            *accumulation_texture_array_,
-            *framebuffer_,
-            do_selective_clears,  // clear fbo on pass 0
-            false);
+        RENDER_LOG() << "Run accumulation 2nd pass targetting compositor framebuffer";
+        global_context_.getAccumRenderer().render(comp_device_ctx_,
+                                                  *scale_accum_render_state,
+                                                  *accumulation_texture_array_,
+                                                  *framebuffer_,
+                                                  pass_index == 0,  // clear fbo on pass 0
+                                                  false);
       }
 
       // Set flag so we clear the texture when the next accumulation layer
@@ -784,13 +752,11 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       auto& cmd_list = comp_device_ctx_.getCommandList();
       if (scale_accum_render_state) {
         // clear IDs on first pass
-        auto& rp = do_selective_clears ? *render_pass_id_clear_ : *render_pass_id_;
+        auto& rp = pass_index == 0 ? *render_pass_id_clear_ : *render_pass_id_;
         cmd_list.beginRenderPass(rp, *id_only_pass_framebuffer_)
             .drawFullscreen(*compositor_id_pipeline_);
       } else {
         // Clear entire framebuffer on first pass
-        // This is redundant if RENDERPASS_CLEAR_WORKAROUND is set, but there's no
-        // performance penalty, so just leave it as that workaround is temporary
         auto& rp = (pass_index == 0) ? *render_pass_clear_ : *render_pass_;
         cmd_list.beginRenderPass(rp, *framebuffer_->getFramebuffer())
             .drawFullscreen(*compositor_pipeline_);

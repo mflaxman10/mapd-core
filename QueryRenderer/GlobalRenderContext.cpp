@@ -510,7 +510,7 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
               rsrc_mgr.createRenderPass("Accum clear " + suffix,
                                         ms_layout,
                                         gfx::RenderPass::ClearBits::kColor,
-                                        gfx::ImageLayout::kAttachment,
+                                        gfx::ImageLayout::kUndefined,
                                         gfx::ImageLayout::kAttachment,
                                         subpasses);
           gpu_data.accum_render_passes_[i + kAccumMaxSubpassCount] =

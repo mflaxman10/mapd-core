@@ -97,7 +97,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   RenderHandler::Impl::QueryLockState query_lock_state;
   auto clock_begin = timer_start();
   auto query_ra = render_handler_.parseToRelAlgAndAcquireLocks(
-      query_str, render_info_, query_lock_state);
+      query_str, render_info_, &query_lock_state);
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   clock_begin = timer_start();
@@ -146,7 +146,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   RenderHandler::Impl::QueryLockState query_lock_state;
   auto clock_begin = timer_start();
   auto query_ra = render_handler_.parseToRelAlgAndAcquireLocks(
-      query_str, render_info_, query_lock_state);
+      query_str, render_info_, &query_lock_state);
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   // NOTE: render allocator only really needs to be initialized for in-situ queries, but

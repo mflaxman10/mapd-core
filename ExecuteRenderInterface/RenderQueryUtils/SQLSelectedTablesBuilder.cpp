@@ -82,12 +82,13 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
   // then bypassed in calcite. We need to maintain the view table so permissions are
   // properly checked during the calcite parse. The workaround is to do a SELECT * LIMIT 0
   // on the view so all columns are retrieved yet permissions retained.
-  RenderHandler::Impl::QueryLockState query_lock_state;
+
+  // NOTE: table read locks should have been acquired somewhere up the callstack
   auto query_ra = RenderQueryRunner::parseToRAAndAcquireTableLocks(
       parent_render_query_runner.getRenderHandler(),
       "SELECT * FROM " + td.tableName + " LIMIT 0",
       my_render_info,
-      query_lock_state);
+      nullptr);
 
   // TODO(croot): should we use a new Executor here?
   // NOTE: do not need to use the return ExecutionOptions from the validate.

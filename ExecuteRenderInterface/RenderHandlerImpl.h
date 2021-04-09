@@ -105,9 +105,16 @@ class RenderHandler::Impl : public boost::noncopyable {
     lockmgr::LockedTableDescriptors table_descriptor_locks_;
   };
 
+  /**
+   * Parses a SQL query and produces a JSON representation of the Relational Algebra (RA)
+   * tree. See: https://calcite.apache.org/docs/algebra.html
+   * A list of referenced tables used in the query is stored in the RenderInfo argument,
+   * and optionally acquires the table locks for the referenced tables.
+   * Table-level locks Will only be acquired if the QueryLockState argument != nullptr
+   */
   std::string parseToRelAlgAndAcquireLocks(const std::string& query_str,
                                            RenderInfo& render_info,
-                                           QueryLockState& query_lock_state);
+                                           QueryLockState* query_lock_state);
 
  private:
   void disconnect(const TSessionId& session);

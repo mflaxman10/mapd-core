@@ -841,17 +841,24 @@ void RenderHandler::Impl::QueryLockState::takeOwnershipOfTableLocks(
     lockmgr::LockedTableDescriptors&& table_descriptor_locks) {
   CHECK(execute_read_lock_ && execute_read_lock_.owns_lock())
       << "Execute read lock needs to be acquired first before table descriptor locks";
+  CHECK_EQ(table_descriptor_locks_.size(), 0ul);
   table_descriptor_locks_ = std::move(table_descriptor_locks);
 }
 
 std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
     const std::string& query_str,
     RenderInfo& render_info,
-    QueryLockState& query_lock_state) {
+    QueryLockState* query_lock_state) {
   auto query_state =
       db_handler_->create_query_state(render_info.getSessionInfoPtr(), query_str);
-  auto [thrift_plan_result, locks] = db_handler_->parse_to_ra(
-      query_state->createQueryStateProxy(), query_str, {}, true, system_parameters_);
+
+  const bool acquire_locks = query_lock_state != nullptr;
+  auto [thrift_plan_result, locks] =
+      db_handler_->parse_to_ra(query_state->createQueryStateProxy(),
+                               query_str,
+                               {},
+                               acquire_locks,
+                               system_parameters_);
 
   // grabs all the selected-from tables, even views. This is used by the renderer to
   // resolve view hit-testing.
@@ -862,6 +869,8 @@ std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
       thrift_plan_result.resolved_accessed_objects.tables_selected_from;
   render_info.table_names.insert(resolved_tables.begin(), resolved_tables.end());
 
-  query_lock_state.takeOwnershipOfTableLocks(std::move(locks));
+  if (query_lock_state) {
+    query_lock_state->takeOwnershipOfTableLocks(std::move(locks));
+  }
   return thrift_plan_result.plan_result;
 }

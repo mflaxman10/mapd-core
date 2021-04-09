@@ -63,6 +63,8 @@ struct SQLSelectedTablesBuilder {
   /**
    * Evaluates the view sql via a validate sql execution and returns the selected-from
    * table names and result-set targets from the query.
+   *
+   * NOTE: read locks for the view's tables must be acquired before calling.
    */
   std::pair<ViewUsedTables, ViewColumnTargets> resolveView(const TableDescriptor& td);
 };

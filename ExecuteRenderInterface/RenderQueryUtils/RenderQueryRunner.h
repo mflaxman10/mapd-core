@@ -63,11 +63,18 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
                                              const QueryDataLayout* query_data_layout,
                                              const ResultSet* results) const final;
 
+  /**
+   * Parses a SQL query and produces a JSON representation of the Relational Algebra (RA)
+   * tree. See: https://calcite.apache.org/docs/algebra.html
+   * A list of referenced tables used in the query is stored in the RenderInfo argument,
+   * and optionally acquires the table locks for the referenced tables.
+   * Table-level locks will only be acquired if the QueryLockState argument != nullptr
+   */
   inline static std::string parseToRAAndAcquireTableLocks(
       RenderHandler::Impl& render_handler,
       const std::string& sql_str,
       RenderInfo& render_info,
-      RenderHandler::Impl::QueryLockState& query_lock_state) {
+      RenderHandler::Impl::QueryLockState* query_lock_state) {
     return render_handler.parseToRelAlgAndAcquireLocks(
         sql_str, render_info, query_lock_state);
   }

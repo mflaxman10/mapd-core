@@ -131,7 +131,6 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   initGpuResources(ctx_, true);
   json_path_ = obj_loc.getPathRef();
-  updateShader();
 }
 
 SymbolMark_Proc::~SymbolMark_Proc() {}

@@ -32,7 +32,6 @@ PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   initGpuResources(ctx_, true);
   json_path_ = obj_loc.getPathRef();
-  updateShader();
 }
 
 PointMark::~PointMark() {}

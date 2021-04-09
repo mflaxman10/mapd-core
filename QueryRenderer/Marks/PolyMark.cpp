@@ -67,7 +67,6 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   initGpuResources(ctx_, true);
   json_path_ = obj_loc.getPathRef();
-  updateShader();
 }
 
 PolyMark::~PolyMark() {}

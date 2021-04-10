@@ -234,9 +234,7 @@ bool ScaleAccumRenderState::getDoFindStdDev() const {
   return scale_accum_state_.do_find_std_dev_;
 }
 bool ScaleAccumRenderState::getDoFindExtents() const {
-  auto const& sas = scale_accum_state_;
-  return sas.accumulator_type_ == AccumulatorType::kDensity &&
-         (sas.do_find_min_density_ || sas.do_find_max_density_ || sas.do_find_std_dev_);
+  return scale_accum_state_.getDoFindExtents();
 }
 uint32_t ScaleAccumRenderState::getMinDensity() const {
   return scale_accum_state_.min_density_;

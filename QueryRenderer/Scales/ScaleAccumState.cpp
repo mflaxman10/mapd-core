@@ -596,6 +596,8 @@ gfx::ShaderManager::BuilderUqPtrVector ScaleAccumState::get2ndPassShaderBuilders
   builders[1]->replaceAll("getDensityColor(pct)", func_signature);
   builders[1]->replaceAll("getPctColor(pct)", func_signature);
 
+  builders[1]->replaceFirstTag("useExtentsSSBO", getDoFindExtents() ? "1" : "0");
+
   // handle common subroutines
   buildSubroutineBindings(*builders[1]);
 
@@ -610,6 +612,11 @@ void ScaleAccumState::bindScaleSubroutines(ShaderManager::Builder& builder) {
 
 std::string ScaleAccumState::toString() const {
   return parent_scale_.getName();
+}
+
+bool ScaleAccumState::getDoFindExtents() const {
+  return (accumulator_type_ == AccumulatorType::kDensity) &&
+         (do_find_min_density_ || do_find_max_density_ || do_find_std_dev_);
 }
 
 }  // namespace QueryRenderer

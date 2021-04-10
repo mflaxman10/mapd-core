@@ -74,6 +74,8 @@ class ScaleAccumState : boost::noncopyable {
 
   void setAccumStats(RenderAccumStatsUqPtr&& accum_stats);
 
+  bool getDoFindExtents() const;
+
  private:
   BaseScale& parent_scale_;
   AccumulatorType accumulator_type_;

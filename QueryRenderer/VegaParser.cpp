@@ -120,6 +120,8 @@ void VegaParser::parseInternal(const std::string& json_str) {
             JSONSchema_v1::kShortNameProp, JSONValueType::kString, false);
         if (shortname_loc.isValid()) {
           metadata->short_name = meta_loc[JSONSchema_v1::kShortNameProp].getString();
+          LOG(INFO) << "Vega name: " << metadata->short_name;
+          RENDER_LOG() << "Vega name: " << metadata->short_name;
         }
         const auto artifacts = meta_loc.getMember(
             JSONSchema_v1::kShaderArtifactsProp, JSONValueType::kArray, false);

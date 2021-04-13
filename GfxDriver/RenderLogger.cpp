@@ -70,11 +70,14 @@ Closure::~Closure() {
   }
 }
 
-Logger::Logger() : os_{std::make_unique<std::ostringstream>()} {}
+Logger::Logger() : os_{std::make_unique<std::ostringstream>()} {
+  *os_ << std::boolalpha;  // default to true/false for bools
+}
 
 Logger::Logger(const char* file, int line, const char* name, ClosureUqPtr& closure)
     : os_{std::make_unique<std::ostringstream>()} {
   CHECK(name != nullptr) << "Scoped RenderLogger requires a name";
+  *os_ << std::boolalpha;  // default to true/false for bools
   indent() << name << "  " << filename(file) << ':' << line << " ";
   closure = std::make_unique<Closure>();
   if constexpr (log_scope_closure) {
@@ -93,19 +96,25 @@ Logger::Logger(const char* file,
                ClosureUqPtr& closure,
                const std::set<uint32_t>& gpu_set)
     : Logger(file, line, name, closure) {
-  *os_ << "- gpus [";
-  if (gpu_set.empty()) {
-    *os_ << "empty";
-  } else {
-    auto first = *gpu_set.begin();
-    for (auto id : gpu_set) {
-      if (id != first) {
-        *os_ << ' ';
-      }
-      *os_ << id;
-    }
-  }
-  *os_ << "]";
+  *os_ << "- " << format_gpuid_set(gpu_set);
+}
+
+Logger::Logger(const char* file,
+               int line,
+               const char* name,
+               ClosureUqPtr& closure,
+               const std::vector<uint32_t>& gpu_vector)
+    : Logger(file, line, name, closure) {
+  *os_ << "- " << format_gpuid_vector(gpu_vector);
+}
+
+Logger::Logger(const char* file,
+               int line,
+               const char* name,
+               ClosureUqPtr& closure,
+               LogCallback callback)
+    : Logger(file, line, name, closure) {
+  callback(*os_);
 }
 
 Logger::Logger(const char* file,

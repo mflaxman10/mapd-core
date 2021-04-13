@@ -82,6 +82,7 @@ class Closure {
 };
 
 using ClosureUqPtr = std::unique_ptr<Closure>;
+using LogCallback = std::function<void(std::ostringstream& os)>;
 
 // Lifetime of logger is current line
 class Logger : boost::noncopyable {
@@ -92,13 +93,22 @@ class Logger : boost::noncopyable {
                   int line,
                   const char* name,
                   ClosureUqPtr& closure,
+                  const std::vector<uint32_t>& gpu_vector);
+  explicit Logger(const char* file,
+                  int line,
+                  const char* name,
+                  ClosureUqPtr& closure,
                   const std::set<uint32_t>& gpu_set);
   explicit Logger(const char* file,
                   int line,
                   const char* name,
                   ClosureUqPtr& closure,
                   uint32_t gpu_id);
-
+  explicit Logger(const char* file,
+                  int line,
+                  const char* name,
+                  ClosureUqPtr& closure,
+                  LogCallback callback);
   ~Logger();
 
   std::ostream& get();
@@ -112,6 +122,28 @@ class Logger : boost::noncopyable {
   // Use pointer to limit inline object size
   std::unique_ptr<std::ostringstream> os_;
 };
+
+template <typename T>
+std::string format_gpuid_container(T container) {
+  std::ostringstream os;
+  os << "gpus [";
+  if (container.empty()) {
+    os << "empty";
+  } else {
+    auto first = *container.begin();
+    for (auto id : container) {
+      if (id != first) {
+        os << ' ';
+      }
+      os << id;
+    }
+  }
+  os << "]";
+  return os.str();
+}
+
+const auto format_gpuid_vector = format_gpuid_container<std::vector<uint32_t>>;
+const auto format_gpuid_set = format_gpuid_container<std::set<uint32_t>>;
 
 // Change the max scope depth for the current scope and child scopes
 // Usage: render_logger::DepthFilter log_filter{4};

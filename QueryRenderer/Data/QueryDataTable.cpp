@@ -73,7 +73,6 @@ void BaseQueryDataTableVBO::initGpuResourcesFromBuffers(
               rtn.first->second.vbo = item->getQueryResultBufferShPtr();
             }
           } else {
-            RENDER_LOG() << "unusedGpu - " << item->getGpuId();
             unused_gpus.push_back(item->getGpuId());
           }
         }
@@ -88,7 +87,8 @@ void BaseQueryDataTableVBO::initGpuResourcesFromBuffers(
                        std::to_string(static_cast<int>(getInputFormat())));
   }
 
-  RENDER_LOG() << "erasing per gpu data for " << unused_gpus.size() << " gpus";
+  RENDER_LOG() << "erasing query VBO data from "
+               << render_logger::format_gpuid_vector(unused_gpus);
   for (auto gpu_id : unused_gpus) {
     per_gpu_data_.erase(gpu_id);
   }

@@ -1,6 +1,5 @@
 set(string_dictionary_service_thrift_files
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/RemoteStringDictionary.cpp
-    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/string_dictionary_constants.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/string_dictionary_types.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/RemoteStringDictionary.h
     )

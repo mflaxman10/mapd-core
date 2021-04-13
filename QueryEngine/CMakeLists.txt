@@ -91,7 +91,6 @@ set(query_engine_source_files
     ResultSetReductionJIT.cpp
     ResultSetSerialization.cpp
     ResultSetStorage.cpp
-    ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/TableFunctionsFactory_init.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/LoopControlFlow/JoinLoop.cpp
@@ -181,7 +180,6 @@ add_custom_command(
 list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/)
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
-set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp GENERATED)
 set_source_files_properties(${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp GENERATED)
 
 if(ENABLE_JIT_DEBUG AND NOT ENABLE_CUDA)

@@ -48,7 +48,7 @@ add_custom_command(
     ${CMAKE_BINARY_DIR}/libjwt.hpp
   COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/go/src/
   COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/ThirdParty/go/src/mapd/vendor/ ${CMAKE_CURRENT_BINARY_DIR}/go/src/
-  COMMAND GOPATH=${CMAKE_CURRENT_BINARY_DIR}/go CGO_LDFLAGS=${CGO_LDFLAGS} ${GO_EXECUTABLE}
+  COMMAND GO111MODULE=off GOPATH=${CMAKE_CURRENT_BINARY_DIR}/go CGO_LDFLAGS=${CGO_LDFLAGS} ${GO_EXECUTABLE}
   ARGS build -buildmode=c-archive -o ${CMAKE_BINARY_DIR}/libjwt.a ${jwt_sources}
   COMMAND mv ${CMAKE_BINARY_DIR}/libjwt.h ${CMAKE_BINARY_DIR}/libjwt.hpp
   DEPENDS ${jwt_depends}

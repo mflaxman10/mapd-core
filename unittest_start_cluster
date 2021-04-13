@@ -5,13 +5,13 @@ set -e
 function usage {
   echo "Usage $0 "
   echo "  "
-  echo "  -i/--init-db     - initialise DBs"
-  echo "  -a/--aggregator  - also start an aggregator node (on port 6274)"
-  echo "  -c/--columnar    - enables columnar memory layout"
-  echo "  -g/--leaf1-gpus    - number of GPUs for leaf1"
-  echo "  -G/--leaf2-gpus    - number of GPUs for leaf2"
-  echo "  -A/--agg-gpus    - number of GPUs for aggregator"
-  echo "  -o/--extra-options  - any additional options to pass to leaf/agg nodes"
+  echo "  -i : initialise DBs"
+  echo "  -a : also start an aggregator node (on port 6274)"
+  echo "  -c : enables columnar memory layout"
+  echo "  -g : number of GPUs for leaf1"
+  echo "  -G : number of GPUs for leaf2"
+  echo "  -A : number of GPUs for aggregator"
+  echo "  -o : any additional options to pass to leaf/agg nodes"
   exit 0
 }
 

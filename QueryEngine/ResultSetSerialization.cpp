@@ -593,10 +593,6 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
 
 void ResultSet::create_active_buffer_set(
     BufferSet& count_distinct_active_buffer_set) const {
-  if (query_mem_desc_.didOutputColumnar()) {
-    LOG(FATAL) << "Trying to serialize leaf results sets, columnar layout not supported "
-                  "currently";
-  }
   // this function is only interested in distinct targets so lets short circuit
   size_t distinct_count = 0;
 
@@ -610,56 +606,114 @@ void ResultSet::create_active_buffer_set(
     return;
   }
 
-  std::vector<std::pair<size_t, size_t>> distinct_details;
-  for (size_t i = 0; i < query_mem_desc_.getEntryCount(); ++i) {
-    const auto storage_lookup_result = StorageLookupResult{storage_.get(), i, 0};
-    const auto storage = storage_lookup_result.storage_ptr;
-    const auto local_entry_idx = storage_lookup_result.fixedup_entry_idx;
+  if (query_mem_desc_.didOutputColumnar()) {
+    std::vector<std::pair<size_t, size_t>> distinct_details;
+    for (size_t i = 0; i < query_mem_desc_.getEntryCount(); ++i) {
+      const auto storage_lookup_result = StorageLookupResult{storage_.get(), i, 0};
+      const auto storage = storage_lookup_result.storage_ptr;
+      const auto local_entry_idx = storage_lookup_result.fixedup_entry_idx;
 
-    const auto buff = storage->buff_;
-    CHECK(buff);
+      const auto buff = storage->buff_;
+      CHECK(buff);
 
-    size_t agg_col_idx = 0;
-    int8_t* rowwise_target_ptr{nullptr};
-    int8_t* keys_ptr{nullptr};
+      size_t agg_col_idx = 0;
+      int8_t* keys_ptr{nullptr};
 
-    keys_ptr = row_ptr_rowwise(buff, query_mem_desc_, local_entry_idx);
-    const auto key_bytes_with_padding =
-        align_to_int64(get_key_bytes_rowwise(query_mem_desc_));
-    rowwise_target_ptr = keys_ptr + key_bytes_with_padding;
+      keys_ptr = buff;
+      auto crt_col_ptr = get_cols_ptr(buff, storage->query_mem_desc_);
 
-    // gather offsets of count buffers from first row
-    if (i == 0) {
-      int8_t* current_target_ptr = rowwise_target_ptr;
-      for (size_t target_idx = 0; target_idx < storage_->targets_.size(); ++target_idx) {
-        const auto& agg_info = storage_->targets_[target_idx];
-        if (is_distinct_target(agg_info)) {
+      // gather offsets of count buffers from first row
+      if (i == 0) {
+        int8_t* current_target_ptr = crt_col_ptr;
+        for (size_t target_idx = 0; target_idx < storage_->targets_.size();
+             ++target_idx) {
+          const auto& agg_info = storage_->targets_[target_idx];
+          if (is_distinct_target(agg_info)) {
+            // TODO: rename
+            auto ref_ptr = getDistinctBufferRefFromBufferRowwise(crt_col_ptr, agg_info);
+            if (ref_ptr != int64_t{-1}) {
+              count_distinct_active_buffer_set.emplace(ref_ptr);
+            }
+            // capture the target and the offset from last distinct
+            distinct_details.emplace_back(
+                std::make_pair(target_idx, crt_col_ptr - current_target_ptr));
+            current_target_ptr = crt_col_ptr;
+          }
+          crt_col_ptr = advance_target_ptr_col_wise(crt_col_ptr,
+                                                    agg_info,
+                                                    agg_col_idx,
+                                                    query_mem_desc_,
+                                                    separate_varlen_storage_valid_);
+          agg_col_idx =
+              advance_slot(agg_col_idx, agg_info, separate_varlen_storage_valid_);
+        }
+      } else {
+        for (auto target_details : distinct_details) {
+          const auto& agg_info = storage_->targets_[target_details.first];
+          crt_col_ptr += target_details.second;
+
+          auto ref_ptr = getDistinctBufferRefFromBufferRowwise(crt_col_ptr, agg_info);
+          if (ref_ptr != int64_t{-1}) {
+            count_distinct_active_buffer_set.emplace(ref_ptr);
+          }
+        }
+      }
+    }
+  } else {
+    std::vector<std::pair<size_t, size_t>> distinct_details;
+    for (size_t i = 0; i < query_mem_desc_.getEntryCount(); ++i) {
+      const auto storage_lookup_result = StorageLookupResult{storage_.get(), i, 0};
+      const auto storage = storage_lookup_result.storage_ptr;
+      const auto local_entry_idx = storage_lookup_result.fixedup_entry_idx;
+
+      const auto buff = storage->buff_;
+      CHECK(buff);
+
+      size_t agg_col_idx = 0;
+      int8_t* rowwise_target_ptr{nullptr};
+      int8_t* keys_ptr{nullptr};
+
+      keys_ptr = row_ptr_rowwise(buff, query_mem_desc_, local_entry_idx);
+      const auto key_bytes_with_padding =
+          align_to_int64(get_key_bytes_rowwise(query_mem_desc_));
+      rowwise_target_ptr = keys_ptr + key_bytes_with_padding;
+
+      // gather offsets of count buffers from first row
+      if (i == 0) {
+        int8_t* current_target_ptr = rowwise_target_ptr;
+        for (size_t target_idx = 0; target_idx < storage_->targets_.size();
+             ++target_idx) {
+          const auto& agg_info = storage_->targets_[target_idx];
+          if (is_distinct_target(agg_info)) {
+            auto ref_ptr =
+                getDistinctBufferRefFromBufferRowwise(rowwise_target_ptr, agg_info);
+            if (ref_ptr != int64_t{-1}) {
+              count_distinct_active_buffer_set.emplace(ref_ptr);
+            }
+            // capture the target and the offset from last distinct
+            distinct_details.emplace_back(
+                std::make_pair(target_idx, rowwise_target_ptr - current_target_ptr));
+            current_target_ptr = rowwise_target_ptr;
+          }
+          rowwise_target_ptr =
+              advance_target_ptr_row_wise(rowwise_target_ptr,
+                                          agg_info,
+                                          agg_col_idx,
+                                          query_mem_desc_,
+                                          separate_varlen_storage_valid_);
+          agg_col_idx =
+              advance_slot(agg_col_idx, agg_info, separate_varlen_storage_valid_);
+        }
+      } else {
+        for (auto target_details : distinct_details) {
+          const auto& agg_info = storage_->targets_[target_details.first];
+          rowwise_target_ptr += target_details.second;
+
           auto ref_ptr =
               getDistinctBufferRefFromBufferRowwise(rowwise_target_ptr, agg_info);
           if (ref_ptr != int64_t{-1}) {
             count_distinct_active_buffer_set.emplace(ref_ptr);
           }
-          // capture the target and the offset from last distinct
-          distinct_details.emplace_back(
-              std::make_pair(target_idx, rowwise_target_ptr - current_target_ptr));
-          current_target_ptr = rowwise_target_ptr;
-        }
-        rowwise_target_ptr = advance_target_ptr_row_wise(rowwise_target_ptr,
-                                                         agg_info,
-                                                         agg_col_idx,
-                                                         query_mem_desc_,
-                                                         separate_varlen_storage_valid_);
-        agg_col_idx = advance_slot(agg_col_idx, agg_info, separate_varlen_storage_valid_);
-      }
-    } else {
-      for (auto target_details : distinct_details) {
-        const auto& agg_info = storage_->targets_[target_details.first];
-        rowwise_target_ptr += target_details.second;
-
-        auto ref_ptr =
-            getDistinctBufferRefFromBufferRowwise(rowwise_target_ptr, agg_info);
-        if (ref_ptr != int64_t{-1}) {
-          count_distinct_active_buffer_set.emplace(ref_ptr);
         }
       }
     }

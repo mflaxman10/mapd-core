@@ -61,14 +61,37 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   static const std::set<std::string_view> supported_server_options_;
   static const std::set<std::string_view> supported_user_mapping_options_;
 
-  void reserve_index_buffer(const ChunkKey& chunk_key,
-                            const ColumnDescriptor* columnm,
-                            int fragment_id,
-                            const std::map<ChunkKey, AbstractBuffer*>& buffers,
-                            std::shared_ptr<ChunkMetadata> md);
+  void reserveIndexBuffer(const ChunkKey& chunk_key,
+                          const ColumnDescriptor* columnm,
+                          int fragment_id,
+                          const std::map<ChunkKey, AbstractBuffer*>& buffers,
+                          std::shared_ptr<ChunkMetadata> md);
+
+  std::unique_ptr<int8_t[]> readRemoteDataSource(const std::string& column_name,
+                                                 int64_t remote_starting_row,
+                                                 int32_t num_rows,
+                                                 int64_t num_bytes,
+                                                 SQLTypes sql_type);
+
+  void processChunkbuffer(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
+                          const ColumnDescriptor* column_descriptor,
+                          const ChunkKey& key);
 
   const int db_id_;
   const ForeignTable* foreign_table_;
+
+  // The following members keep meta data state between populate metadata and populate
+  // chunks
+  //
   std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
+
+  // map the starting row of the record in the remote db loaded into a
+  // fragment.  Used in the limit portion of the select statement executed
+  // against the remote db. The key is the fragment id
+  std::map<int, int64_t> fragment_remote_db_rownumber_start_;
+
+  // Ordered vector of the columns in the remote db table.
+  // Used to construct the remote db select statment.
+  std::vector<std::string> remote_column_names_;
 };
 }  // namespace foreign_storage

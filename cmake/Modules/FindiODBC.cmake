@@ -31,17 +31,12 @@
 
 find_path(iODBC_INCLUDE_DIR
   NAMES sql.h
-  HINTS $ENV{iODBC}
-  $ENV{iODBC}/include
-  NO_DEFAULT_PATH
+  HINTS ENV CXX_INCLUDE_PATH
 )
 
 macro(find_lib libname)
   find_library(${libname}_LIBRARY
     NAMES ${libname}
-    HINTS ENV iODBC
-    PATH_SUFFIXES lib
-    NO_DEFAULT_PATH
   )
   set(iODBC_LIBRARIES ${iODBC_LIBRARIES} ${${libname}_LIBRARY})
 endmacro()

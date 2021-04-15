@@ -25,10 +25,17 @@ class OdbcConnection {
  public:
   static std::unique_ptr<OdbcConnection> create(const std::string& name);
   virtual size_t getRecordCnt(const std::string& sql_select) = 0;
-  virtual void validateRemoteMetaData(
+  virtual void getRemoteColumnNamesValidateRemoteMetaData(
       std::string sql_command,
-      std::list<ColumnDescriptor const*>& catalog_sqltypes) = 0;
+      std::list<ColumnDescriptor const*>& catalog_sqltypes,
+      std::vector<std::string>& remote_column_names) = 0;
   virtual ~OdbcConnection() = 0;
+  virtual void runSelectCmd(int64_t table_row_offset,
+                            uint32_t num_rows_to_select,
+                            std::string selectCommand,
+                            SQLTypes omnsci_column_type,
+                            std::string remote_column_name,
+                            int8_t* results) = 0;
 };
 
 }  // namespace foreign_storage

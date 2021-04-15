@@ -448,7 +448,7 @@ class FDbTest : public ForeignTableTest,
 
   void createValidTable(const std::string& table_name, const std::string& sql_command) {
     auto [server_name, data_wrapper_name, dummy1] = GetParam();
-    std::string query = "CREATE FOREIGN TABLE " + table_name + "(i INTEGER, f DOUBLE) " +
+    std::string query = "CREATE FOREIGN TABLE " + table_name + "(i INTEGER) " +
                         "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
                         "', fragment_size = 2);";
     sql(query);
@@ -476,35 +476,157 @@ TEST_P(FDbTest, CreateDropTable) {
   sql(query);
 }
 
-TEST_P(FDbTest, Select) {
-  auto sql_command = "select * from foreign_table"s;
+TEST_P(FDbTest, SelectInt) {
+  auto sql_command = "select mint from fb1 order by mint"s;
   auto table_name = "test_db_foreign_table"s;
   createValidTable(table_name, sql_command);
 
   TQueryResult result;
 
   sql(result, "SELECT * FROM test_db_foreign_table;");
+  assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}, {i(6)}, {i(8)}, {i(9)}},
+                       result);
+}
+TEST_P(FDbTest, SelectIntWithConditionGreaterThan) {
+  auto sql_command = "select mint from fb1 order by mint"s;
+  auto table_name = "test_db_foreign_table"s;
+  createValidTable(table_name, sql_command);
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM test_db_foreign_table where i > 4 order by i;");
+  assertResultSetEqual({{i(5)}, {i(6)}, {i(8)}, {i(9)}}, result);
+}
+
+TEST_P(FDbTest, SelectIntWithConditionLessThan) {
+  auto sql_command = "select mint from fb1 order by mint"s;
+  auto table_name = "test_db_foreign_table"s;
+  createValidTable(table_name, sql_command);
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM test_db_foreign_table where i < 4 order by i;");
+  assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}}, result);
+}
+
+TEST_P(FDbTest, SelectInvalidColumnName) {
+  auto [dummy1, dummy2, fdb_connection_str] = GetParam();
+  auto sql_command = "select wrong_field from fb1 order by mint"s;
+  auto table_name = "test_db_foreign_table"s;
+  createValidTable(table_name, sql_command);
+
+  TQueryResult result;
+  try {
+    sql("SELECT * FROM test_db_foreign_table;");
+    ASSERT_TRUE(false);
+  } catch (const TOmniSciException& e) {
+    if (fdb_connection_str == "postgres") {
+      std::string err{e.what()};
+      auto pos = err.find(
+          "Native Error Code = [1]. Details:\"ERROR: column \"wrong_field\" does not "
+          "exist");
+      ASSERT_NE(pos, std::string::npos);
+    } else {
+      std::string expected_err{
+          "TException - service has thrown: TOmniSciException(error_msg=Exception: "
+          "Error: "
+          "recieved code [-1]. Expected [0] or [1]\n"
+          ":Type[SQL_ERROR] [Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. "
+          "Details:\"no such column: wrong_field (1)\"] .Extra details [select "
+          "wrong_field "
+          "from fb1 order by mint])"};
+      std::string err{e.what()};
+      ASSERT_EQ(err, expected_err);
+    }
+  }
+}
+
+TEST_P(FDbTest, SelectBigInt) {
+  auto sql_command = "select mbigint from fb3 order by mbigint"s;
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query = "CREATE FOREIGN TABLE " + table_name + "(mbigint bigint)" +
+                      "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
+                      "', fragment_size = 2);";
+  sql(query);
+
+  TQueryResult result;
+
+  sql(result, "SELECT * FROM test_db_foreign_table;");
+  assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}}, result);
+}
+
+TEST_P(FDbTest, SelectMulitpleNumeric) {
+  auto [server_name, data_wrapper_name, fdb_connection_str] = GetParam();
+  /* Postgres and sqlite have a number of difference, for example postgres
+   * reports floats as floats but doesn't have a TINYINT type or double.
+   * Postgres does habe doube precision, but it reports this a float.
+   *
+   * sqlite has a TINYINT type but reports floats as doubles.
+   * For the moment to be able to run this test with out changing code I'ves
+   * added the switch on connection string.  TODO going forward we'll need
+   * to improve the db flavour detection.
+   *
+   * TODO review and add per DB flavour for type mapping
+   */
+  auto table_name = "test_db_foreign_table"s;
+  std::string base_sql_command;
+  std::string omnisci_table_creation_sql;
+  std::vector<std::vector<TargetValue>> expected_result_set;
+  // Note the following sql_command have trailing ';' to test there removal.
+  if (fdb_connection_str == "postgres") {
+    // Note the odbc postgres driver can support select field from (select * from
+    // tablename) while for sqliteodbc the fields have to enumerated in the sub query.
+    // Postgres doesn't ha
+    base_sql_command = "select * from fb2 order by mint ; "s;
+    omnisci_table_creation_sql = "CREATE FOREIGN TABLE " + table_name +
+                                 "(mint integer, msmall smallint, mfloat float)" +
+                                 "SERVER " + server_name + " WITH (sql_select = '" +
+                                 base_sql_command + "', fragment_size = 2);";
+    expected_result_set = {{i(1), i(1), 1.0},
+                           {i(2), i(2), 2.0},
+                           {
+                               i(3),
+                               i(3),
+                               3.0,
+                           }};
+  } else {
+    base_sql_command =
+        "select mint, msmall, mtiny, mdouble, mfloat from fb2 order by mint ; "s;
+    // SQLite float reports as a double via odbc column query - hence mreal double.
+    omnisci_table_creation_sql =
+        "CREATE FOREIGN TABLE " + table_name +
+        "(mint integer, msmall smallint, mtiny tinyint, mdouble double, mfloat double)" +
+        "SERVER " + server_name + " WITH (sql_select = '" + base_sql_command +
+        "', fragment_size = 2);";
+    expected_result_set = {{i(1), i(1), i(1), 1.0, 1.0},
+                           {i(2), i(2), i(2), 2.0, 2.0},
+                           {i(3), i(3), i(3), 3.0, 3.0}};
+  }
+
+  sql(omnisci_table_creation_sql);
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM test_db_foreign_table;");
+  assertResultSetEqual(expected_result_set, result);
 }
 
 TEST_P(FDbTest, SelectCount) {
-  auto sql_command = "select * from foreign_table"s;
+  auto sql_command = "select * from fb1"s;
   auto table_name = "test_db_foreign_table"s;
   auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query = "CREATE FOREIGN TABLE " + table_name + "(i INTEGER, f DOUBLE) " +
-                      "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
-                      "');";
+  std::string query = "CREATE FOREIGN TABLE " + table_name + "(i INTEGER) " + "SERVER " +
+                      server_name + " WITH (sql_select = '" + sql_command + "');";
 
   sql(query);
   TQueryResult result;
   sql(result, "SELECT count(*) FROM test_db_foreign_table;");
-  assertResultSetEqual({{i(3)}}, result);
+  assertResultSetEqual({{i(8)}}, result);
 }
 
 TEST_P(FDbTest, SelectInvalidForeignTable) {
   auto sql_command = "select * from foreign_table"s;
   auto table_name = "test_db_foreign_table"s;
   auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query = "CREATE FOREIGN TABLE " + table_name + "(i TEXT, f DOUBLE) " +
+  std::string query = "CREATE FOREIGN TABLE " + table_name + "(i TEXT, f float) " +
                       "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
                       "');";
   sql(query);
@@ -512,16 +634,29 @@ TEST_P(FDbTest, SelectInvalidForeignTable) {
   try {
     sql("SELECT * FROM test_db_foreign_table;");
   } catch (const TOmniSciException& e) {
+    std::string expected_errSqlite{
+        "TException - service has thrown: TOmniSciException(error_msg=Exception: Error. "
+        "Remote db column [i], type [int] , type code [4] does not map to omnisci column "
+        "[i], type [TEXT], omnisci type code [13])"};
+    std::string expected_errPostgres{
+        "TException - service has thrown: TOmniSciException(error_msg=Exception: Error. "
+        "Remote db column [i], type [int4] , type code [4] does not map to omnisci "
+        "column "
+        "[i], type [TEXT], omnisci type code [13])"};
     std::string msg{e.what()};
-    ASSERT_TRUE(
-        msg.find("For column i catalog type and foreign db type don't match. Remote Db "
-                 "[4] Catalog type [13]"));
+    bool result = (msg == expected_errPostgres || msg == expected_errSqlite);
+    ASSERT_TRUE(result);
   }
 }
 INSTANTIATE_TEST_SUITE_P(
-    FDbSelectQueryList,
+    FDbSelectQuerySqlite,
     FDbTest,
     ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "sqlite")));
+INSTANTIATE_TEST_SUITE_P(
+    FDbSelectQueryPostgres,
+    FDbTest,
+    ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "postgres")));
+
 #endif
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 class S3QueryTest : public RecoverCacheQueryTest,

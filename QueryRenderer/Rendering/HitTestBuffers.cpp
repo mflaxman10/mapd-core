@@ -326,6 +326,8 @@ void HitTestBuffers::resize(uint32_t width, uint32_t height) {
 }
 
 void HitTestBuffers::resetCpuCache() {
+  releasePbo();
+
   if (id_1a_pixels_) {
     id_1a_pixels_->resetToDefault();
   }

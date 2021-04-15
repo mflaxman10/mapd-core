@@ -33,7 +33,7 @@
 
 class Cluster;
 
-enum class NodeRole { DbLeaf, String, Aggregator };
+enum class NodeRole { DbLeaf, String, Aggregator, Master };
 
 class ReadOnlyFileStream {
  public:

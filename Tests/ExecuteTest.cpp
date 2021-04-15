@@ -20985,6 +20985,8 @@ void setup_session_50(boost::program_options::variables_map& vm,
           break;
         case NodeRole::Aggregator:
           break;
+        case NodeRole::Master:
+          break;
       }
     };
 

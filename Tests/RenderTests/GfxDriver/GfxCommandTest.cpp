@@ -216,7 +216,7 @@ class CommandListBuilder {
     // This is not valid, but the vertex_buffer is not accessed by the mock executor
     // so we can get away with it
     auto* vertex_buffer = reinterpret_cast<VertexBuffer*>(buffer_.get());
-    cmd_list.drawVertices(*pipeline_, *vertex_buffer, 0, 0);
+    cmd_list.drawVertices(*pipeline_, *vertex_buffer, 1);
     cmd_list.nextSubpass();
     cmd_list.endRenderPass();
   }

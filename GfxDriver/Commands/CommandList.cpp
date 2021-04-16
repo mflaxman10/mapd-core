@@ -140,6 +140,8 @@ CommandList& CommandList::drawVertices(Pipeline& pipeline,
                                        uint32_t start_instance) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawVertices command must be recording inside a render pass";
+  CHECK_GT(vertex_count, 0u);
+  CHECK_GT(instance_count, 0u);
   addCommand<CmdDrawVerticesSingle>(pipeline,
                                     vertex_buffer,
                                     vertex_count,
@@ -158,6 +160,8 @@ CommandList& CommandList::drawVertices(Pipeline& pipeline,
                                        uint32_t start_instance) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawVertices command must be recording inside a render pass";
+  CHECK_GT(vertex_count, 0u);
+  CHECK_GT(instance_count, 0u);
   addCommand<CmdDrawVerticesMulti>(pipeline,
                                    vertex_buffer_refs,
                                    vertex_count,
@@ -176,6 +180,7 @@ CommandList& CommandList::drawIndirect(Pipeline& pipeline,
       << "drawIndirect command must be recording inside a render pass";
   addCommand<CmdDrawIndirect>(
       pipeline, vertex_buffer, indirect_buffer, draw_count, first_index);
+  CHECK_GT(draw_count, 0u);
   return *this;
 }
 
@@ -188,6 +193,7 @@ CommandList& CommandList::drawIndirectIndexed(
     uint32_t first_index) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawIndirectIndexed command must be recording inside a render pass";
+  CHECK_GT(draw_count, 0u);
   addCommand<CmdDrawIndirectIndexed>(
       pipeline, vertex_buffer, index_buffer, indirect_buffer, draw_count, first_index);
   return *this;
@@ -202,6 +208,8 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
                                       uint32_t start_instance) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawIndexed command must be recording inside a render pass";
+  CHECK_GT(index_count, 0u);
+  CHECK_GT(instance_count, 0u);
   addCommand<CmdDrawIndexedSingle>(pipeline,
                                    vertex_buffer,
                                    index_buffer,
@@ -221,6 +229,8 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
                                       uint32_t start_instance) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawIndexed command must be recording inside a render pass";
+  CHECK_GT(index_count, 0u);
+  CHECK_GT(instance_count, 0u);
   addCommand<CmdDrawIndexedMulti>(pipeline,
                                   vertex_buffer_refs,
                                   index_buffer,
@@ -236,6 +246,7 @@ CommandList& CommandList::drawMeshTasksNV(Pipeline& pipeline,
                                           uint32_t first_task) {
   CHECK_EQ(is_inside_renderpass_, true)
       << "drawMeshTasksNV command must be recorded inside a render pass";
+  CHECK_GT(task_count, 0u);
   addCommand<CmdDrawMeshTasksNV>(pipeline, task_count, first_task);
   return *this;
 }

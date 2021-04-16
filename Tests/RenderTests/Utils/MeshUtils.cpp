@@ -32,7 +32,7 @@ Mesh<3> build_uv_sphere(uint32_t meridians, uint32_t parallels) {
   for (uint32_t i = 0; i < meridians; ++i) {
     uint32_t a = i + 1;
     uint32_t b = (i + 1) % meridians + 1;
-    mesh.addTriangle(0, a, b);
+    mesh.addTriangle(b, a, 0);
   }
 
   // body

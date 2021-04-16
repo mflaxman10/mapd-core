@@ -189,7 +189,7 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   multisample_state_ci.rasterizationSamples =
       pd.enable_multisample_ ? VK_SAMPLE_COUNT_4_BIT : VK_SAMPLE_COUNT_1_BIT;
   multisample_state_ci.sampleShadingEnable = VK_FALSE;
-  multisample_state_ci.minSampleShading = VK_FALSE;
+  multisample_state_ci.minSampleShading = 0.0f;
   multisample_state_ci.pSampleMask = nullptr;  // enable all samples
   multisample_state_ci.alphaToCoverageEnable = VK_FALSE;
   multisample_state_ci.alphaToOneEnable = VK_FALSE;

@@ -148,7 +148,7 @@ class CommandList : boost::noncopyable {
                            const IndexBuffer& index_buffer,
                            uint32_t index_count,
                            uint32_t start_index = 0u,
-                           uint32_t instance_count = 0u,
+                           uint32_t instance_count = 1u,
                            uint32_t start_instance = 0u);
 
   CommandList& drawIndexed(Pipeline& pipeline,
@@ -156,7 +156,7 @@ class CommandList : boost::noncopyable {
                            const IndexBuffer& index_buffer,
                            uint32_t index_count,
                            uint32_t start_index = 0u,
-                           uint32_t instance_count = 0u,
+                           uint32_t instance_count = 1u,
                            uint32_t start_instance = 0u);
 
   // Mesh Shader task dispatch

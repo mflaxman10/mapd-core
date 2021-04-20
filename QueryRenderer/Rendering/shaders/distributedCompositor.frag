@@ -43,6 +43,7 @@ void compositeAccumulatorIds() {
   if (primitiveIdA == 0 && primitiveIdB == 0 && primitiveTableId == 0) {
     discard;
   }
+  color = vec4(0.0);
   idA = primitiveIdA;
   idB = primitiveIdB;
   tableId = primitiveTableId;

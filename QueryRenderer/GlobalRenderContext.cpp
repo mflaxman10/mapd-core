@@ -194,7 +194,7 @@ void GlobalRenderContext::initCachesAndResources(
 
     // create a multi-sampled framebuffer
     gpu_data->ms_framebuffer_ = std::make_unique<QueryFramebuffer>(
-        device_context, true, true, true, num_samples_, false);
+        device_context, "Render MS", true, true, true, num_samples_, false);
 
     // create a single-sampled framebuffer
     // this is used for accumulation mark passes (Vulkan only) (needs depth/stencil)
@@ -208,6 +208,7 @@ void GlobalRenderContext::initCachesAndResources(
         device_context.getDriverType() == gfx::DriverType::kVulkan;
     gpu_data->aa_framebuffer_ =
         std::make_unique<QueryFramebuffer>(device_context,
+                                           "Render SS",
                                            true,
                                            needs_depth_stencil,
                                            needs_depth_stencil,
@@ -627,7 +628,7 @@ DistributedCompositor* GlobalRenderContext::getDistributedCompositor(
     auto* fbo = getGpuData(gpu_id_to_use).getRenderFramebuffer();
     CHECK(fbo);
     CHECK(fbo->getNumSamples() == 4);  // until [BE-3318] is done
-    distributed_compositor_ = std::make_unique<DistributedCompositor>(*fbo);
+    distributed_compositor_ = std::make_unique<DistributedCompositor>(*this, *fbo);
     CHECK(distributed_compositor_);
   }
   return distributed_compositor_.get();

@@ -250,10 +250,9 @@ void VulkanTexture2dArray::setPixels(const uint32_t width,
   CHECK_EQ(pixel_format, pixel_format_);
   CHECK_EQ(num_samples_, 1U);
 
-  // does not need to support sub-region
-  CHECK_EQ(width, width_);
-  CHECK_EQ(height, height_);
-  CHECK_EQ(depth, depth_);
+  CHECK_LE(width, width_);
+  CHECK_LE(height, height_);
+  CHECK_LE(depth, depth_);
 
   auto const pixel_size = pixelFormatDataSize(pixel_format_);
   const uint64_t num_bytes = width_ * height_ * depth_ * pixel_size;

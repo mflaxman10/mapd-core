@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 
+#include <iostream>
+
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
@@ -226,6 +228,38 @@ MaterialUqPtr VulkanResourceManager::createMaterial(
 MaterialUqPtr VulkanResourceManager::cloneMaterial(
     const Material& material_to_clone) const {
   return std::make_unique<VulkanMaterial>(device_ctx_, material_to_clone);
+}
+
+void VulkanResourceManager::logImageResourceDetails() {
+  std::cerr << "Vulkan Image Resources:" << std::endl;
+  for (auto const& resource : resources_) {
+    if (resource.get()) {
+      switch (resource->getResourceType()) {
+        case ResourceType::kTexture2d: {
+          auto const* texture = static_cast<VulkanTexture2d*>(resource.get());
+          auto const vk_image = texture->getImage();
+          auto layout = getImageLayoutManager().getCurrentLayout(vk_image);
+          std::cerr << "  VkImage " << std::hex << vk_image << std::dec << ", '"
+                    << texture->getTrackingData().origin << "' (single), format "
+                    << texture->getPixelFormat() << ", size " << texture->getWidth()
+                    << "x" << texture->getHeight() << ", layout " << layout << std::endl;
+        } break;
+        case ResourceType::kTexture2dArray: {
+          auto const* texture_array = static_cast<VulkanTexture2dArray*>(resource.get());
+          auto const vk_image = texture_array->getImage();
+          auto layout = getImageLayoutManager().getCurrentLayout(vk_image);
+          std::cerr << "  VkImage " << std::hex << vk_image << std::dec << ", '"
+                    << texture_array->getTrackingData().origin << "' (array), format "
+                    << texture_array->getPixelFormat() << ", size "
+                    << texture_array->getWidth() << "x" << texture_array->getHeight()
+                    << "x" << texture_array->getDepth() << ", layout " << layout
+                    << std::endl;
+        } break;
+        default:
+          break;
+      }
+    }
+  }
 }
 
 }  // namespace gfx

@@ -207,6 +207,8 @@ class ResourceManager {
   virtual bool hasResources() const;
   virtual const Stats getStats() const;
 
+  virtual void logImageResourceDetails() = 0;
+
  protected:
   Resource* addResource(ResourceUqPtr&& resource,
                         std::string_view resource_tracking_string);

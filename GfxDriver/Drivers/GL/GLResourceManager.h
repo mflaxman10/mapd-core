@@ -129,6 +129,8 @@ class GLResourceManager : public ResourceManager {
   GLResourceManager(const GLResourceManager&) = delete;
   GLResourceManager& operator=(const GLResourceManager&) = delete;
 
+  void logImageResourceDetails() final {}
+
  private:
   HostVisibleBufferWrapperUqPtr convertToHostVisibleBufferImpl(
       BufferWrapperUqPtr source_buffer) final;

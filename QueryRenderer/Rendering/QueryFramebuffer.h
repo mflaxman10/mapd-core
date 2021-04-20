@@ -28,6 +28,7 @@ enum class FboAttachment : uint8_t {
 class QueryFramebuffer {
  public:
   QueryFramebuffer(const gfx::DeviceContext& device_ctx,
+                   std::string_view name,
                    bool do_hit_test,
                    bool do_depth_test,
                    bool do_stencil,
@@ -109,6 +110,7 @@ class QueryFramebuffer {
 
  private:
   const gfx::DeviceContext& device_ctx_;
+  const std::string name_;
   bool default_do_hit_test_, default_do_depth_test_, default_do_stencil_;
   bool do_hit_test_, do_depth_test_, do_stencil_;
   uint32_t num_samples_;

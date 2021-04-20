@@ -782,6 +782,9 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
                                            int compression_level) const {
   RENDER_LOG_SCOPE();
   try {
+    auto width = ctx.getWidth();
+    auto height = ctx.getHeight();
+
     // BE-3915
     // this should never be the case, but tolerate it just in case
     // @TODO remove this if proven impossible
@@ -789,27 +792,21 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
       if (ctx.doHitTest()) {
         ctx.hit_test_buffers_->resetCpuCache();
       }
-      return PngData(ctx.getWidth(), ctx.getHeight());
+      return PngData(width, height);
     }
-
-    auto width = buffers[0].width;
-    auto height = buffers[0].height;
-
-    // update everything marked dirty before rendering
-    // TODO(scb): Why are we calling update during a composite pass???
-    ctx.updateSceneGraph();
-
-    std::vector<std::byte> pixels;
-
-    auto* dist_compositor = global_context_.getDistributedCompositor(ctx);
-    auto const& device_context = dist_compositor->getDeviceContext();
 
     // determine max number of pixel samples in the buffers
     // and validate that all buffers with pixel data (those
     // where num_pixel_channels > 0) have the same num_pixel_samples
     int max_num_pixel_samples = 0;
     int last_num_pixel_samples = -1;
+    bool any_valid_buffers = false;
     for (auto const& buffer : buffers) {
+      if (!buffer.isEmpty()) {
+        CHECK_EQ(buffer.width, width);
+        CHECK_EQ(buffer.height, height);
+        any_valid_buffers = true;
+      }
       for (auto const& pass_data : buffer.raw_pass_data) {
         auto const& this_num_pixel_channels = pass_data.second.num_pixel_channels;
         if (this_num_pixel_channels > 0) {
@@ -824,6 +821,21 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
       }
     }
 
+    if (!any_valid_buffers) {
+      if (ctx.doHitTest()) {
+        ctx.hit_test_buffers_->resetCpuCache();
+      }
+      return PngData(width, height);
+    }
+
+    // update everything marked dirty before rendering
+    // accumulation 2nd pass requires scales to be up to date
+    ctx.updateSceneGraph();
+
+    auto* dist_compositor = global_context_.getDistributedCompositor(ctx);
+    CHECK(dist_compositor);
+
+    auto const& device_context = dist_compositor->getDeviceContext();
     auto gpu_id = device_context.getGpuId();
     global_context_.prepareRenderTargets(ctx, std::set<GpuId>{gpu_id});
     if (ctx.doHitTest()) {
@@ -839,8 +851,10 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     CHECK(fbo);
     CHECK(fbo->getNumSamples() == 1 || fbo->getNumSamples() == 4);
 
+    device_context.getCommandExecutor().setRenderArea(0, 0, width, height);
+
     // render the image
-    dist_compositor->render(ctx, buffers);
+    dist_compositor->render(ctx, buffers, width, height);
 
     // do final SMAA and BLIT to single-sample target
     auto* aa_fbo = runAntialiasingPass(ctx, gpu_data, *fbo);
@@ -854,7 +868,7 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     }
 
     // now fetch the color buffer
-    pixels = fbo->readColorBuffer(0, 0, width, height);
+    auto pixels = fbo->readColorBuffer(0, 0, width, height);
 
     // mark the host row id/table id caches as dirty
     ctx.hit_test_buffers_->setCpuCacheDirty();

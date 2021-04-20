@@ -58,7 +58,7 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
   // when calling AccumRenderer::render. Once all renders flow through the compositor
   // it should be possible to disable it
   framebuffer_ = std::make_unique<QueryFramebuffer>(
-      comp_device_ctx_, true, true, true, num_samples_, false);
+      comp_device_ctx_, "MultiGpuCompositor", true, true, true, num_samples_, false);
 
   initRenderPasses();
   initMaterialResources();
@@ -513,6 +513,10 @@ void MultiGpuCompositor::initPipelines() {
 
   compositor_pipeline_descriptor_->setEnableMultisample(num_samples_ > 1);
 
+  accumulator_pipeline_descriptor_->clearPushConstantRanges();
+  accumulator_pipeline_descriptor_->insertPushConstantRange(
+      gfx::ShaderStage::kFragment, 0, sizeof(int32_t));
+
   //
   // pipelines
   //
@@ -624,10 +628,6 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
                                                       *accumulation_texture_array_);
     accumulator_material_->updateDescriptorSets();
 
-    accumulator_material_->setUniformAttribute(
-        "numAccumTextures",
-        static_cast<int32_t>(scale_accum_render_state->getNumTextures()));
-
     auto& cmd_list = comp_device_ctx_.getCommandList();
     comp_device_ctx_.getCommandExecutor().setRenderArea(
         0, 0, viewport_width, viewport_height);
@@ -640,6 +640,10 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
 
     auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
     cmd_list.beginRenderPass(empty_renderpass, empty_fbo)
+        .setPushConstantUInt32(*accumulator_pipeline_,
+                               "numAccumTextures",
+                               gfx::ShaderStage::kFragment,
+                               scale_accum_render_state->getNumTextures())
         .drawFullscreen(*accumulator_pipeline_)
         .endRenderPass()
         .flush();

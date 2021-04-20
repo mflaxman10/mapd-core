@@ -12,7 +12,8 @@ namespace QueryRenderer {
 
 class DistributedCompositor {
  public:
-  DistributedCompositor(QueryFramebuffer& framebuffer);
+  DistributedCompositor(const GlobalRenderContext& global_context,
+                        QueryFramebuffer& framebuffer);
   ~DistributedCompositor();
 
   const gfx::DeviceContext& getDeviceContext() const;
@@ -22,9 +23,15 @@ class DistributedCompositor {
   uint32_t getHeight() const;
 
   void prepareRenderTargets(const uint32_t width, const uint32_t height);
-  void render(QueryRendererContext& ctx, const std::vector<RawRenderData>& pixel_data);
+  void render(QueryRendererContext& ctx,
+              const std::vector<RawRenderData>& pixel_data,
+              const uint32_t width,
+              const uint32_t height);
 
  private:
+  const GlobalRenderContext& global_context_;
+  const gfx::DeviceContext& device_context_;
+
   QueryFramebuffer& framebuffer_;
 
   gfx::MaterialUqPtr compositor_material_;
@@ -52,8 +59,6 @@ class DistributedCompositor {
   void initBaseCompositorMaterialBindingCache();
   void initAccumMaterialBindingCache();
   void combineAccumulationLayers(
-      const gfx::DeviceContext& device_context,
-      RootPerGpuData& gpu_data,
       const std::vector<RawRenderData>::const_iterator& start_data_itr,
       const std::vector<RawRenderData>::const_iterator& end_data_itr,
       const int layer_index);

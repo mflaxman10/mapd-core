@@ -107,6 +107,8 @@ class VulkanResourceManager : public ResourceManager {
                                ShaderCacheShPtrVector& caches) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
 
+  void logImageResourceDetails() final;
+
  private:
   const VulkanDeviceContext& vulkan_device_ctx_;
   ImageLayoutManager image_layout_mgr_;

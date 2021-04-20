@@ -30,8 +30,34 @@ InteropBufferMgr::InteropBufferMgr(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
 
 InteropBufferMgr::~InteropBufferMgr() {
 #ifdef HAVE_CUDA
-  CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(curr_cuda_ctx_), 0);
+  ScopeGuard atexit = [this] {
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(curr_cuda_ctx_), 0);
+  };
+  auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
 #endif  // HAVE_CUDA
+
+  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, true);
+  for (auto& [gpu_idx, layout_descriptor_map] : mapped_buffers_) {
+    bool device_active = false;
+#ifdef HAVE_CUDA
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_idx]), gpu_idx);
+#endif
+    for (auto& [buffer_layout, initial_buffer_state] : layout_descriptor_map) {
+      // NOTE: if the initial buffer state was unmapped, means the buffer was mapped
+      // for this specific interop use, therefore unmap it at close. Otherwise let
+      // something else handle the unmapping
+      if (buffer_layout && !initial_buffer_state.initially_mapped &&
+          initial_buffer_state.mapped_buffer_descriptor.handle) {
+        if (!device_active) {
+          auto buffer_wrapper = buffer_layout->getBufferWrapper();
+          auto const& device_context = buffer_wrapper->getDeviceContext();
+          ctx_guard.activate(&device_context);
+          device_active = true;
+        }
+        buffer_layout->unmap();
+      }
+    }
+  }
 }
 
 InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttrs(
@@ -85,9 +111,10 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
               // TODO(scb) pull this out and capture in the lambda instead?
               gfx::DeviceContext::ContextGuard ctx_guard(
                   &(*per_gpu_itr)->getDeviceContext(), false);
+              auto const initially_mapped = buffer_layout->isMapped();
               auto interop_handle = buffer_layout->getHandleForInteropUse();
-              auto insert =
-                  layout_to_interop_handle_map.insert({buffer_layout, interop_handle});
+              auto insert = layout_to_interop_handle_map.insert(
+                  {buffer_layout, {initially_mapped, interop_handle}});
               CHECK(insert.second);
               layout_handle_map_itr = insert.first;
             }
@@ -110,7 +137,10 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
             buffer_inputs.modify(
                 buffer_inputs_itr,
                 InteropBufferAttrSetModifier(
-                    gpu_idx, layout_handle_map_itr->second, layout_buffer, invalid_key));
+                    gpu_idx,
+                    layout_handle_map_itr->second.mapped_buffer_descriptor,
+                    layout_buffer,
+                    invalid_key));
           }
         }
       });

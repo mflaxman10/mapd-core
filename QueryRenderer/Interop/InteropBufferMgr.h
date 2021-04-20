@@ -76,8 +76,12 @@ class InteropBufferMgr : ::boost::noncopyable {
     const InteropBufferInfo buffer_info_;
   };
 
+  struct InitialLayoutBufferState {
+    bool initially_mapped = false;
+    InteropMappedBufferDescriptor mapped_buffer_descriptor = {};
+  };
   using LayoutInteropHandleMap =
-      std::unordered_map<QueryLayoutBufferShPtr, InteropMappedBufferDescriptor>;
+      std::unordered_map<QueryLayoutBufferShPtr, InitialLayoutBufferState>;
   using InteropHandleMap = std::map<size_t, LayoutInteropHandleMap>;
   InteropHandleMap mapped_buffers_;
 };

@@ -99,6 +99,7 @@ class QueryLayoutBuffer {
   uint64_t getLayoutOffsetBytes(const QueryDataLayoutShPtr& layout_ptr = nullptr) const;
 
   gfx::InteropMappedBufferDescriptor getHandleForInteropUse();
+  void unmap();
   void rebuild(const uint64_t num_bytes);
   void reset();
 

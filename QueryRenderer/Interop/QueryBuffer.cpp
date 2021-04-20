@@ -113,6 +113,10 @@ InteropMappedBufferDescriptor QueryLayoutBuffer::getHandleForInteropUse() {
   return src_interop_buffer_.getHandleForInteropUse();
 }
 
+void QueryLayoutBuffer::unmap() {
+  src_interop_buffer_.unmap();
+}
+
 void QueryLayoutBuffer::rebuild(const uint64_t num_bytes) {
   src_interop_buffer_.rebuild(num_bytes);
 }
@@ -230,9 +234,7 @@ QueryVertexBuffer::QueryVertexBuffer(gfx::InteropBufferManager& interop_buffer_m
           QueryLayoutBuffer::BufferTypeValidator<gfx::BufferType::kVertexBuffer>()) {}
 
 gfx::VertexBuffer* QueryVertexBuffer::unmapForDraw() {
-  if (isMapped()) {
-    src_interop_buffer_.unmap();
-  }
+  unmap();
   return static_cast<gfx::VertexBuffer*>(src_interop_buffer_.getBufferWrapper());
 }
 
@@ -296,9 +298,7 @@ QueryShaderStorageBuffer::QueryShaderStorageBuffer(
                             gfx::BufferType::kShaderStorageBuffer>()) {}
 
 gfx::ShaderStorageBuffer* QueryShaderStorageBuffer::unmapForDraw() {
-  if (isMapped()) {
-    src_interop_buffer_.unmap();
-  }
+  unmap();
   return static_cast<gfx::ShaderStorageBuffer*>(src_interop_buffer_.getBufferWrapper());
 }
 

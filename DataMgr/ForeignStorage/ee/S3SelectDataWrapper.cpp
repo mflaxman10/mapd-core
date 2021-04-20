@@ -395,10 +395,10 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
     }
 
   } else {
-    // clear old data
-    processed_file_infos_.clear();
-    fragment_row_counts_.clear();
-    fragment_id_to_file_regions_map_.clear();
+    // ensure no previous data
+    CHECK(processed_file_infos_.empty());
+    CHECK(fragment_row_counts_.empty());
+    CHECK(fragment_id_to_file_regions_map_.empty());
     // Add all files to processed_file_infos_ and scan ranges to ranges
     for (const auto& [filename, file_size] : new_file_infos) {
       // Make an initial partitioning of the file

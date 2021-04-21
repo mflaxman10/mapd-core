@@ -803,8 +803,8 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     bool any_valid_buffers = false;
     for (auto const& buffer : buffers) {
       if (!buffer.isEmpty()) {
-        CHECK_EQ(buffer.width, width);
-        CHECK_EQ(buffer.height, height);
+        CHECK_EQ(static_cast<uint32_t>(buffer.width), width);
+        CHECK_EQ(static_cast<uint32_t>(buffer.height), height);
         any_valid_buffers = true;
       }
       for (auto const& pass_data : buffer.raw_pass_data) {

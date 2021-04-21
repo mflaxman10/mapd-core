@@ -754,14 +754,15 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       material.setUniformAttribute("passIdx", pass_index);
 
       auto& cmd_list = comp_device_ctx_.getCommandList();
+      const bool should_clear = render_context.isLeafRender() || (pass_index == 0);
       if (scale_accum_render_state) {
         // clear IDs on first pass
-        auto& rp = pass_index == 0 ? *render_pass_id_clear_ : *render_pass_id_;
+        auto& rp = should_clear ? *render_pass_id_clear_ : *render_pass_id_;
         cmd_list.beginRenderPass(rp, *id_only_pass_framebuffer_)
             .drawFullscreen(*compositor_id_pipeline_);
       } else {
         // Clear entire framebuffer on first pass
-        auto& rp = (pass_index == 0) ? *render_pass_clear_ : *render_pass_;
+        auto& rp = should_clear ? *render_pass_clear_ : *render_pass_;
         cmd_list.beginRenderPass(rp, *framebuffer_->getFramebuffer())
             .drawFullscreen(*compositor_pipeline_);
       }

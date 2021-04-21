@@ -6340,6 +6340,7 @@ void DBHandler::update_leaf(const LeafHostInfo& host_info) {
         break;
       }
       case NodeRole::Aggregator:
+      case NodeRole::Master:
         break;
     };
   } catch (std::exception& e) {

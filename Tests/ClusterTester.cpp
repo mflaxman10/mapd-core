@@ -57,7 +57,8 @@ void Cluster::onMemberUpdated(const LeafHostInfo& host_info) {
         sys_cat.updateLeaves(host_info);
         break;
       }
-      case NodeRole::Aggregator: {
+      case NodeRole::Aggregator:
+      case NodeRole::Master: {
         break;  // No action needed, for now at least
       }
     }

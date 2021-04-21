@@ -67,9 +67,6 @@ class DeviceContext : boost::noncopyable {
   virtual const DeviceLimits& getLimits() const = 0;
   virtual DeviceCapabilityBits getCapabilityBits() const = 0;
 
-  // Clear attachments
-  virtual void clearAttachmentsToZero() const = 0;
-
   // Command support
   // TODO: move to a command context?
   CommandList& getCommandList() const;

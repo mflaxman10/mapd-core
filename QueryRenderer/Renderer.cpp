@@ -128,9 +128,6 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
         // cleared every pass)
         // Use an "empty" renderpass for this, which automatically handles
         // transitioning the images to attachment layout from any other layout
-        // The API is temporary and will be further cleaned up once the depth / stencil
-        // clearing API is resolved
-        // device_context.clearAttachmentsToZero();
 
         // we don't need to clear the SS buffer, as all mark accum draws will auto-clear
         // we must ALWAYS just clear the MS buffer, as that's where the final image goes
@@ -445,7 +442,6 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
               pass_count, width, height, 4, 1, pixels, id_buffers);
         }
       }
-      device_context->clearAttachmentsToZero();
     } else {
       raw_data_return->addEmptyRenderPass(pass_count, width, height);
     }
@@ -546,7 +542,6 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
               pass_index, width, height, 4, 1, pixels, id_buffers);
         }
       }
-      device_context.clearAttachmentsToZero();
     }
   };
 }

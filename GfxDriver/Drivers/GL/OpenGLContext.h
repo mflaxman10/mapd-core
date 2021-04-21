@@ -42,10 +42,6 @@ class OpenGLContext : public DeviceContext {
 
   DeviceCapabilityBits getCapabilityBits() const final;
 
-  // we only ever clear to zero (either all, or depth only, or stencil only)
-  void clearAttachmentsToZero() const final;
-
-  // Replacement method for above (not virtual)
   void clearAttachmentsToZero(RenderPass::ClearBits clear_bits) const;
 
   // pipelines

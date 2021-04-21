@@ -52,8 +52,6 @@ class VulkanDeviceContext : public DeviceContext {
     return physical_device_.getCapabilityBits();
   }
 
-  void clearAttachmentsToZero() const final {}
-
   ResourceManager& getResourceManager() const final { return *resource_manager_; }
 
   //

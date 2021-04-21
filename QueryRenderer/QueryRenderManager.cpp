@@ -49,6 +49,7 @@ void QueryRenderManager::atExitHandler() {
 
 QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const bool renderer_use_vulkan_driver,
+                                       const ServerRole server_role,
                                        const size_t render_mem_bytes,
                                        const size_t render_cache_limit,
                                        const bool compositor_use_last_gpu,
@@ -80,7 +81,8 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                                           cuda_mgr,
                                                           render_mem_bytes,
                                                           compositor_use_last_gpu,
-                                                          num_samples);
+                                                          num_samples,
+                                                          server_role);
   poly_cache_mgr_ =
       std::make_unique<PolyMgr>(*global_context_, *command_queue_, cuda_mgr);
   line_cache_mgr_ = std::make_unique<LineMgr>(

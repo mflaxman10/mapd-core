@@ -30,8 +30,14 @@ class QueryRendererTestBase : public GTEST_BASE {
         GfxDriverTests::GfxContextFactory<DRIVER_TYPE, SHADER_LIBRARY>::create();
     ASSERT_NE(nullptr, gfx_context_) << "Failed to create GfxContext";
 
-    global_ctx_ = std::make_unique<GlobalRenderContext>(
-        *gfx_context_, nullptr, cuda_mgr_.get(), 100000000, false, 4);
+    global_ctx_ =
+        std::make_unique<GlobalRenderContext>(*gfx_context_,
+                                              nullptr,
+                                              cuda_mgr_.get(),
+                                              100000000,
+                                              false,
+                                              4,
+                                              QueryRenderer::ServerRole::kSingle);
     ASSERT_NE(nullptr, global_ctx_) << "Failed to create GlobalRenderContext";
 
     auto const& driver = gfx_context_->getPrimaryDriver();

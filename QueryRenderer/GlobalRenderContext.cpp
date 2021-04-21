@@ -45,7 +45,8 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
                                          CudaMgr_Namespace::CudaMgr* const cuda_mgr,
                                          const size_t render_mem_bytes,
                                          const bool use_last_gpu_for_compositor,
-                                         const uint32_t num_samples)
+                                         const uint32_t num_samples,
+                                         const ServerRole server_role)
     : gfx_context_{gfx_context}
     , data_mgr_{data_mgr}
     , cuda_mgr_{cuda_mgr}
@@ -53,6 +54,7 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
     , render_mem_bytes_{render_mem_bytes}
     , use_last_gpu_for_compositor_{use_last_gpu_for_compositor}
     , num_samples_{num_samples}
+    , server_role_{server_role}
     , render_target_width_{0}
     , render_target_height_{0}
     , accum_tx_array_depth_{0} {

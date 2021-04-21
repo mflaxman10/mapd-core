@@ -6,6 +6,7 @@
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/GfxContext.h"
+#include "QueryRenderer/Enums.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Renderer.h"
@@ -29,7 +30,8 @@ class GlobalRenderContext : private boost::noncopyable {
                       CudaMgr_Namespace::CudaMgr* const cuda_mgr,
                       const size_t render_mem_bytes,
                       const bool use_last_gpu_for_compositor,
-                      const uint32_t num_samples);
+                      const uint32_t num_samples,
+                      const ServerRole server_role);
   ~GlobalRenderContext();
 
   // Handle lazy initialization
@@ -108,6 +110,8 @@ class GlobalRenderContext : private boost::noncopyable {
 
   gfx::DriverType getDriverType() const;
 
+  ServerRole getServerRole() const { return server_role_; }
+
  private:
   const gfx::GfxContext& gfx_context_;
   Data_Namespace::DataMgr* const data_mgr_;
@@ -125,6 +129,7 @@ class GlobalRenderContext : private boost::noncopyable {
   const size_t render_mem_bytes_;
   const bool use_last_gpu_for_compositor_;
   const uint32_t num_samples_;
+  const ServerRole server_role_;
 
   // current size of framebuffers and dependent textures
   uint32_t render_target_width_;

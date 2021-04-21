@@ -5,6 +5,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerLeaf.h"
 #include "QueryEngine/ThriftSerializers.h"
+#include "QueryRenderer/Enums.h"
 #include "QueryRenderer/PendingRenderClosure.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/ThriftUtils.h"
@@ -100,9 +101,14 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
     , render_oom_retry_threshold_(render_oom_retry_threshold)
     , system_parameters_(system_parameters) {
   CHECK(db_handler_);
+  auto server_role = db_handler->leaf_aggregator_.leafCount() > 0
+                         ? QueryRenderer::ServerRole::kAggregator
+                         : (g_cluster ? QueryRenderer::ServerRole::kLeaf
+                                      : QueryRenderer::ServerRole::kSingle);
   render_manager_ = std::make_unique<::QueryRenderer::QueryRenderManager>(
       db_handler_->data_mgr_.get(),
       renderer_use_vulkan_driver,
+      server_role,
       render_mem_bytes,
       max_concurrent_render_sessions,
       compositor_use_last_gpu,

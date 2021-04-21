@@ -5,6 +5,7 @@
 #include "GfxDriver/GfxContext.h"
 #include "GfxInterop/InteropMappedBufferDescriptor.h"
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
+#include "QueryRenderer/Enums.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
@@ -38,6 +39,7 @@ class QueryRenderManager {
 
   QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                      const bool renderer_use_vulkan_driver,
+                     const ServerRole server_role,
                      const size_t render_mem_bytes = 500000,
                      const size_t render_cache_limit = 500,
                      const bool compositor_use_last_gpu = false,

@@ -34,17 +34,17 @@
 #include <iostream>
 #endif
 
-// When using X, the nvidia driver will only expose a single GPU in multi-GPU
-// systems. This is their sledgehammer approach to restricting swapchain creation,
-// even if the application doesn't use them.
-// To get around this, clear the DISPLAY environment variable before initializing
-// Vulkan, then restore it back after.
-#define DO_DISPLAY_HACK 1
-
 // mesa-vulkan-drivers use LLVM and will cause a static data startup conflict if
 // ICD discovery finds them. Since they are now a 'recommended' install when using
 // X, we need to allow-list drivers so the Vulkan loader ignores the mesa drivers.
-#define USE_VULKAN_ICD_ALLOWLIST 1
+#define USE_VULKAN_ICD_ALLOWLIST 0
+
+// Filter out Intel (and AMD) GPUs as they may be device 0 in a hybrid system
+// TODO: replace with a priority system where we try to pick the right
+// gpu, and add config option to control it
+// This will filter the ICD (if allowlist is enabled), along with the physical device
+// during enumeration
+#define ALLOW_ONLY_NVIDIA_GPUS 1
 
 namespace gfx {
 
@@ -90,6 +90,7 @@ static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_info
 //
 // Helper class for setting and automatically restoring process environment variables
 //
+#if USE_VULKAN_ICD_ALLOWLIST
 class EnvVarSetRestore {
  public:
   EnvVarSetRestore() = delete;
@@ -110,6 +111,7 @@ class EnvVarSetRestore {
   std::string restore_str_;
   std::string cur_value_;
 };
+#endif  // USE_VULKAN_ICD_ALLOWLIST
 
 //
 // VulkanPlatform
@@ -181,20 +183,18 @@ void VulkanPlatform::shutdownLoader() {
 void VulkanPlatform::createInstance() {
   CHECK(vk_instance_ == VK_NULL_HANDLE);
 
-#if DO_DISPLAY_HACK
-  EnvVarSetRestore display_env_set("DISPLAY", "");
-#endif
-
 #if USE_VULKAN_ICD_ALLOWLIST
   std::ostringstream icd_paths;
   icd_paths << "/etc/vulkan/icd.d/nvidia_icd.json"
             << ":/etc/vulkan/icd.d/nvidia_icd.x86_64.json"
             << ":/usr/share/vulkan/icd.d/nvidia_icd.json"
-            << ":/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json"
-            << ":/etc/vulkan/icd.d/intel_icd.x86_64.json"
+            << ":/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json";
+#if ALLOW_ONLY_NVIDIA_GPUS == 0
+  icd_paths << ":/etc/vulkan/icd.d/intel_icd.x86_64.json"
             << ":/usr/share/vulkan/icd.d/intel_icd.x86_64.json";
+#endif  // ALLOW_ONLY_NVIDIA_GPUS
   EnvVarSetRestore icd_names_env_set("VK_ICD_FILENAMES", icd_paths.str().c_str());
-#endif
+#endif  // USE_VULKAN_ICD_ALLOWLIST
 
   auto app_version =
       VK_MAKE_VERSION(MAPD_VERSION_MAJOR, MAPD_VERSION_MINOR, MAPD_VERSION_PATCH);
@@ -287,7 +287,7 @@ void VulkanPlatform::enumerateDevices() {
                  "Error getting Vulkan device count");
   RUNTIME_EX_ASSERT(device_count > 0, "No Vulkan compatible devices found");
 
-  LOG(INFO) << "Found " << device_count << " Vulkan compatible devices.\n";
+  LOG(INFO) << "Found " << device_count << " Vulkan compatible devices\n";
 
   std::vector<VkPhysicalDevice> vk_devices(device_count);
   CHECK_VKRESULT(
@@ -363,12 +363,20 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
       break;
     }
     case DeviceVendor::kIntel:
+      if (ALLOW_ONLY_NVIDIA_GPUS == 1) {
+        LOG(WARNING) << "Intel GPUs are currently not supported for Vulkan rendering";
+        return false;
+      }
       // TODO: check driver version
-      return false;
+      return true;
       break;
     case DeviceVendor::kAMD:
-      LOG(WARNING) << "AMD GPUs have not been tested";
-      return false;
+      if (ALLOW_ONLY_NVIDIA_GPUS == 1) {
+        LOG(WARNING) << "AMD GPUs are currently not supported for Vulkan rendering";
+        return false;
+      }
+      // TODO: check driver version
+      return true;
     case DeviceVendor::kOther:
       LOG(WARNING) << "Unknown Vulkan Device vendor ID for device:\n"
                    << device.buildLog(false, false).str();

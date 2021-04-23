@@ -838,7 +838,7 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
                             .plan_result;
   RelAlgExecutor ra_executor(executor.get(), catalog, query_ra);
   const auto& query_hints = ra_executor.getParsedQueryHints();
-  const bool cpu_mode_enabled = query_hints.isHintRegistered("cpu_mode");
+  const bool cpu_mode_enabled = query_hints.isHintRegistered(QueryHint::kCpuMode);
   CompilationOptions co = {cpu_mode_enabled ? ExecutorDeviceType::CPU : device_type,
                            true,
                            ExecutorOptLevel::LoopStrengthReduction,
@@ -919,7 +919,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   const auto& query_hints = ra_executor->getParsedQueryHints();
   CompilationOptions co =
       CompilationOptions::defaults(session_info.get_executor_device_type());
-  const bool cpu_mode_enabled = query_hints.isHintRegistered("cpu_mode");
+  const bool cpu_mode_enabled = query_hints.isHintRegistered(QueryHint::kCpuMode);
   if (cpu_mode_enabled || mapd_handler_->cpu_mode_only_) {
     co.device_type = ExecutorDeviceType::CPU;
   }

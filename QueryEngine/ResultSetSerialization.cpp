@@ -611,7 +611,6 @@ void ResultSet::create_active_buffer_set(
     for (size_t i = 0; i < query_mem_desc_.getEntryCount(); ++i) {
       const auto storage_lookup_result = StorageLookupResult{storage_.get(), i, 0};
       const auto storage = storage_lookup_result.storage_ptr;
-      const auto local_entry_idx = storage_lookup_result.fixedup_entry_idx;
 
       const auto buff = storage->buff_;
       CHECK(buff);

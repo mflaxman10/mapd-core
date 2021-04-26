@@ -616,9 +616,6 @@ void ResultSet::create_active_buffer_set(
       CHECK(buff);
 
       size_t agg_col_idx = 0;
-      int8_t* keys_ptr{nullptr};
-
-      keys_ptr = buff;
       auto crt_col_ptr = get_cols_ptr(buff, storage->query_mem_desc_);
 
       // gather offsets of count buffers from first row

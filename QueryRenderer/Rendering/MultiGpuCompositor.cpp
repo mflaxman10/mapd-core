@@ -139,11 +139,17 @@ void MultiGpuCompositor::initRenderPasses() {
                                                   gfx::ImageLayout::kAttachment,
                                                   {subpass_desc});
 
-  // kColor0 will already be in kAttachment, so ensure the layout transition for
-  // the ID attachments doesn't clear it
+  // In single node, mark Color0 will already contain accumulation color information and
+  // be in kAttachment, so its layout must be preserved (transition from kUndefined will
+  // trash contents). In distributed mode the accumulation color pass is skipped by
+  // compositePass, so transition all the attachments to kAttachment which is what the
+  // DistributedCompositor expects. We still only need IDs to be cleared so the
+  // SubpassDescriptor attachment set can still exclude Color0
   gfx::AttachmentToImageLayoutMap unused_attachment_layouts;
-  unused_attachment_layouts[gfx::Framebuffer::Attachment::kColor0] =
-      gfx::ImageLayout::kAttachment;
+  if (global_context_.getServerRole() != ServerRole::kLeaf) {
+    unused_attachment_layouts[gfx::Framebuffer::Attachment::kColor0] =
+        gfx::ImageLayout::kAttachment;
+  }
   render_pass_id_clear_ =
       resource_mgr.createRenderPass("MultiGpuCompositor_ID_Only_Clear",
                                     layout,
@@ -754,14 +760,15 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       material.setUniformAttribute("passIdx", pass_index);
 
       auto& cmd_list = comp_device_ctx_.getCommandList();
+      // clear on first pass, or always on a distributed leaf
       const bool should_clear = render_context.isLeafRender() || (pass_index == 0);
       if (scale_accum_render_state) {
-        // clear IDs on first pass
+        // clear/render IDs only
         auto& rp = should_clear ? *render_pass_id_clear_ : *render_pass_id_;
         cmd_list.beginRenderPass(rp, *id_only_pass_framebuffer_)
             .drawFullscreen(*compositor_id_pipeline_);
       } else {
-        // Clear entire framebuffer on first pass
+        // clear/render all
         auto& rp = should_clear ? *render_pass_clear_ : *render_pass_;
         cmd_list.beginRenderPass(rp, *framebuffer_->getFramebuffer())
             .drawFullscreen(*compositor_pipeline_);

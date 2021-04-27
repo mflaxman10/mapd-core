@@ -132,6 +132,22 @@ std::string PkiEncryptor::publicKeyEncrypt(const std::string& plain_text) {
     throw_encryption_exception("Failed to set RSA padding mode for encryption.");
   }
 
+  std::string serialized_cipher_text_segments;
+  for (size_t segment_start = 0; segment_start < plain_text.length();
+       segment_start += MAX_PLAIN_TEXT_SEGMENT_WIDTH) {
+    serialized_cipher_text_segments += publicKeyEncryptSegment(
+        ctx, plain_text.substr(segment_start, MAX_PLAIN_TEXT_SEGMENT_WIDTH));
+  }
+  return serialized_cipher_text_segments;
+}
+
+std::string PkiEncryptor::publicKeyEncryptSegment(
+    const std::unique_ptr<EVP_PKEY_CTX, std::function<void(EVP_PKEY_CTX*)>>& ctx,
+    const std::string& plain_text) {
+  CHECK(plain_text.length() <= PkiEncryptor::MAX_PLAIN_TEXT_SEGMENT_WIDTH)
+      << "Cannot encrypt plain text segments longer than "
+      << PkiEncryptor::MAX_PLAIN_TEXT_SEGMENT_WIDTH << " bytes.";
+
   size_t cipher_text_length;
   const unsigned char* plain_text_ptr =
       reinterpret_cast<const unsigned char*>(plain_text.c_str());
@@ -156,10 +172,15 @@ std::string PkiEncryptor::publicKeyEncrypt(const std::string& plain_text) {
                        plain_text.length()) <= 0) {
     throw_encryption_exception("Failed to encrypt plain text.");
   }
+
+  CHECK(cipher_text_length == PkiEncryptor::CIPHER_TEXT_SEGMENT_WIDTH)
+      << "Encrypting a plain text segment returned a cipher text segment of unexpected "
+         "length.";
   return std::string{cipher_text.get(), cipher_text_length};
 }
 
-std::string PkiEncryptor::privateKeyDecrypt(const std::string& cipher_text) {
+std::string PkiEncryptor::privateKeyDecrypt(
+    const std::string& serialized_cipher_text_segments) {
   const auto cert_file_path = getCertificatePath();
   CHECK(boost::filesystem::exists(cert_file_path));
   std::unique_ptr<BIO, std::function<void(BIO*)>> cert_file = {BIO_new(BIO_s_file()),
@@ -197,6 +218,21 @@ std::string PkiEncryptor::privateKeyDecrypt(const std::string& cipher_text) {
     throw_decryption_exception("Failed to set RSA padding mode for decryption.");
   }
 
+  std::string plain_text;
+  for (const auto& cipher_text :
+       deserializeEncryptedSegments(serialized_cipher_text_segments)) {
+    plain_text += privateKeyDecryptSegment(ctx, cipher_text);
+  }
+  return plain_text;
+}
+
+std::string PkiEncryptor::privateKeyDecryptSegment(
+    const std::unique_ptr<EVP_PKEY_CTX, std::function<void(EVP_PKEY_CTX*)>>& ctx,
+    const std::string& cipher_text) {
+  CHECK(cipher_text.length() == PkiEncryptor::CIPHER_TEXT_SEGMENT_WIDTH)
+      << "Cannot decrypt cipher text segments with length unequal to "
+      << PkiEncryptor::CIPHER_TEXT_SEGMENT_WIDTH << " bytes.";
+
   size_t plain_text_length;
   if (EVP_PKEY_decrypt(ctx.get(),
                        NULL,
@@ -223,6 +259,17 @@ std::string PkiEncryptor::privateKeyDecrypt(const std::string& cipher_text) {
   }
 
   return std::string{plain_text.get(), plain_text_length};
+}
+
+std::vector<std::string> PkiEncryptor::deserializeEncryptedSegments(
+    const std::string& serialized_cipher_text_segments) {
+  std::vector<std::string> segments;
+  for (size_t segment_start = 0; segment_start < serialized_cipher_text_segments.length();
+       segment_start += PkiEncryptor::CIPHER_TEXT_SEGMENT_WIDTH) {
+    segments.push_back(serialized_cipher_text_segments.substr(
+        segment_start, PkiEncryptor::CIPHER_TEXT_SEGMENT_WIDTH));
+  }
+  return segments;
 }
 
 std::string PkiEncryptor::getCertificatePath() {

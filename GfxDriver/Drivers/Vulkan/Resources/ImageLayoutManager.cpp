@@ -27,7 +27,7 @@ const ImageLayout ImageLayoutManager::getCurrentLayout(const VkImage image) {
 }
 
 namespace {
-static std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
+std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
     const ImageLayout texture_image_layout,
     const bool is_color_format) {
   VkAccessFlags access_mask{0};
@@ -75,13 +75,54 @@ static std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
   }
   return {access_mask, image_layout};
 }
+
+VkPipelineStageFlags get_stage_mask_for_layout(const ImageLayout layout) {
+  switch (layout) {
+    case ImageLayout::kAttachment:
+      return VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+    case ImageLayout::kShaderReadOnly:
+      return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    case ImageLayout::kTransferSrc:
+    case ImageLayout::kTransferDst:
+      return VK_PIPELINE_STAGE_TRANSFER_BIT;
+    case ImageLayout::kUndefined:
+    case ImageLayout::kGeneral:
+    case ImageLayout::kMapRead:
+    case ImageLayout::kMapWrite:
+      LOG(FATAL) << "unable to get pipeline stage for ImageLayout: " << layout;
+      break;
+  }
+  UNREACHABLE();
+  return VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+}
+
+VkPipelineStageFlags get_stage_mask_for_vk_layout(const VkImageLayout layout) {
+  switch (layout) {
+    case VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL:
+      return VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+             VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    case VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL:
+      return VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+             VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    case VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL:
+      return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+    case VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL:
+    case VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL:
+      return VK_PIPELINE_STAGE_TRANSFER_BIT;
+    default:
+      LOG(FATAL) << "unable to get pipeline stage for VkImageLayout: " << layout;
+  }
+  UNREACHABLE();
+  return VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+}
+
 }  // namespace
 
 void ImageLayoutManager::transitionToLayout(
     const VkImage image,
     const ImageLayout new_layout,
     VulkanCommandBuffer& cmd_buffer,
-    const VkPipelineStageFlags in_stage_mask,
+    const std::optional<VkPipelineStageFlags> in_stage_mask,
     const VkPipelineStageFlags out_stage_mask,
     const VkImageSubresourceRange& subresource_range) {
   auto itr = findMapEntry(image);
@@ -93,6 +134,9 @@ void ImageLayoutManager::transitionToLayout(
     auto [out_access_mask, out_vk_layout] =
         access_mask_and_image_layout(new_layout, is_color_format);
 
+    auto in_stage_mask_to_use =
+        in_stage_mask ? *in_stage_mask : get_stage_mask_for_layout(itr->second);
+
     VkImageMemoryBarrier barrier = {};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
     barrier.srcAccessMask = in_access_mask;
@@ -103,7 +147,7 @@ void ImageLayoutManager::transitionToLayout(
     barrier.subresourceRange = subresource_range;
 
     vkCmdPipelineBarrier(cmd_buffer.getHandle(),
-                         in_stage_mask,
+                         in_stage_mask_to_use,
                          out_stage_mask,
                          0,
                          0,
@@ -123,7 +167,7 @@ void ImageLayoutManager::transitionToLayout(
     const std::optional<ImageAndFormat> depth_image_and_format,
     const ImageLayout new_layout,
     VulkanCommandBuffer& cmd_buffer,
-    const VkPipelineStageFlags in_stage_mask,
+    const std::optional<VkPipelineStageFlags> in_stage_mask,
     const VkPipelineStageFlags out_stage_mask) {
   // Get the current layout and ensure all images are in the same layout
   std::vector<map_type::iterator> color_iterators;
@@ -138,6 +182,7 @@ void ImageLayoutManager::transitionToLayout(
 
   // Create VkImageMemoryBarriers for all the color images we need to transition
   std::vector<VkImageMemoryBarrier> barriers;
+  VkPipelineStageFlags in_stage_mask_to_use = in_stage_mask ? *in_stage_mask : 0u;
 
   VkImageSubresourceRange subresource_range{
       VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, num_color_layers};
@@ -148,6 +193,9 @@ void ImageLayoutManager::transitionToLayout(
     for (auto const& map_iterator : color_iterators) {
       auto [in_access_mask, in_vk_layout] =
           access_mask_and_image_layout(map_iterator->second, true);
+      if (!in_stage_mask) {
+        in_stage_mask_to_use |= get_stage_mask_for_vk_layout(in_vk_layout);
+      }
 
       VkImageMemoryBarrier barrier = {};
       barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -197,7 +245,7 @@ void ImageLayoutManager::transitionToLayout(
 
   if (!barriers.empty()) {
     vkCmdPipelineBarrier(cmd_buffer.getHandle(),
-                         in_stage_mask,
+                         in_stage_mask_to_use,
                          out_stage_mask,
                          0,
                          0,

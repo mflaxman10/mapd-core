@@ -25,7 +25,7 @@ class ImageLayoutManager : boost::noncopyable {
   void transitionToLayout(const VkImage image,
                           const ImageLayout layout,
                           VulkanCommandBuffer& cmd_buffer,
-                          const VkPipelineStageFlags in_stage_mask,
+                          const std::optional<VkPipelineStageFlags> in_stage_mask,
                           const VkPipelineStageFlags out_stage_mask,
                           const VkImageSubresourceRange& subresource_range);
 
@@ -34,7 +34,7 @@ class ImageLayoutManager : boost::noncopyable {
                           const std::optional<ImageAndFormat> depth_image_and_format,
                           const ImageLayout layout,
                           VulkanCommandBuffer& cmd_buffer,
-                          const VkPipelineStageFlags in_stage_mask,
+                          const std::optional<VkPipelineStageFlags> in_stage_mask,
                           const VkPipelineStageFlags out_stage_mask);
 
   void remove(const VkImage image);

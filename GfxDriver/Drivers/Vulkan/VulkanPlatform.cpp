@@ -46,6 +46,9 @@
 // during enumeration
 #define ALLOW_ONLY_NVIDIA_GPUS 1
 
+// Log image info (including Vulkan layout) on all contexts on Validation Error
+#define LOG_IMAGE_INFO_ON_VALIDATION_ERROR 0
+
 namespace gfx {
 
 //
@@ -237,6 +240,7 @@ void VulkanPlatform::destroyInstance() {
     CHECK(layers_.DestroyDebugReportCallbackEXT);
     layers_.DestroyDebugReportCallbackEXT(vk_instance_, layers_.callback, nullptr);
   }
+  all_device_contexts_.clear();
 
   physical_devices_.clear();
   vkDestroyInstance(vk_instance_, nullptr);
@@ -470,12 +474,24 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     renderdoc::set_vulkan_device(vk_instance_);
 #endif
 
+    // capture this DC for debug callback
+    all_device_contexts_.push_back(device.get());
+
     return device;
   } else {
     // TODO(scb): More detailed error message?
     THROW_RUNTIME_EX("Unable to find Vulkan device matching requested device UUID.");
     return nullptr;
   }
+}
+
+void VulkanPlatform::debugCallback() const {
+// invoke required failure behaviour
+#if LOG_IMAGE_INFO_ON_VALIDATION_ERROR
+  for (auto const* device_context : all_device_contexts_) {
+    device_context->getResourceManager().logImageResourceDetails();
+  }
+#endif
 }
 
 static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flags,
@@ -514,6 +530,11 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flag
 #if OUTPUT_VALIDATION_TO_STDERR == 1
   std::cerr << logstr << std::endl;
 #endif
+
+  // call platform debug callback
+  CHECK(userData);
+  auto const* platform = static_cast<VulkanPlatform*>(userData);
+  platform->debugCallback();
 
   return rtn;
 }

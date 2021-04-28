@@ -231,7 +231,8 @@ MaterialUqPtr VulkanResourceManager::cloneMaterial(
 }
 
 void VulkanResourceManager::logImageResourceDetails() {
-  std::cerr << "Vulkan Image Resources:" << std::endl;
+  std::cerr << "Vulkan Image Resources for GPU " << getDeviceContext().getGpuId() << ":"
+            << std::endl;
   for (auto const& resource : resources_) {
     if (resource.get()) {
       switch (resource->getResourceType()) {

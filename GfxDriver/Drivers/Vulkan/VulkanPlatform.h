@@ -39,6 +39,9 @@ class VulkanPlatform : boost::noncopyable {
   // for rendering (provided it is suitable)
   DeviceContextUqPtr createDeviceContext(const omnisci::UUID uuid, const DeviceId gpu_id);
 
+  // Debugging (public for access by callback)
+  void debugCallback() const;
+
  private:
   struct {
     void* handle;
@@ -76,6 +79,9 @@ class VulkanPlatform : boost::noncopyable {
 
   // Device groups
   void logDeviceGroups();
+
+  // Debugging
+  std::vector<VulkanDeviceContext*> all_device_contexts_;
 };
 
 }  // namespace gfx

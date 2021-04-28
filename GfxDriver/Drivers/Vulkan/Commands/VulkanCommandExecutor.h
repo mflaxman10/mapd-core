@@ -39,6 +39,8 @@ class VulkanCommandExecutor : public CommandExecutor {
   // Command pool
   void resetCommandPool() final;
 
+  VulkanCommandPool& getCommandPool() { return *command_pool_; }
+
   //
   // Commands
   //

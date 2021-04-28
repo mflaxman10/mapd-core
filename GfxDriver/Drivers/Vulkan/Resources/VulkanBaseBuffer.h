@@ -23,6 +23,9 @@ class VulkanBaseBuffer : public Buffer {
 
   void getData(void* data, const uint64_t num_bytes) final;
 
+  // temporary
+  VulkanAllocation* getMemoryAllocation() const { return vulkan_allocation_.get(); }
+
  protected:
   void cleanupResourceBase() override;
   void makeEmpty() override;

@@ -2,6 +2,7 @@
 
 #include <vulkan/vulkan.h>
 
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
@@ -14,9 +15,9 @@ namespace QueryRenderer {
 
 namespace {
 
-void init_cuda_vulkan_image(const GpuId gpu_id,
-                            gfx::VulkanAllocation* vk_alloc,
-                            CudaImportedImage& cuda_imported_image) {
+void init_cuda_imported_memory(const GpuId gpu_id,
+                               gfx::VulkanAllocation* vk_alloc,
+                               CudaImportedMemory& cuda_imported_memory) {
   // Export memory handle from Vulkan
   CHECK_EQ(static_cast<int>(vk_alloc->getAllocationType()),
            static_cast<int>(gfx::VulkanAllocation::AllocationType::kExportable));
@@ -42,46 +43,57 @@ void init_cuda_vulkan_image(const GpuId gpu_id,
   mem_handle_desc.size = vk_alloc->size();
   mem_handle_desc.type = CU_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD;
   CHECK_RENDER_CUDA_ERRORS(
-      cuImportExternalMemory(&cuda_imported_image.ext_memory, &mem_handle_desc), gpu_id);
+      cuImportExternalMemory(&cuda_imported_memory.ext_memory, &mem_handle_desc), gpu_id);
 
   // Get the Cuda deviceptr for the memory
   CUDA_EXTERNAL_MEMORY_BUFFER_DESC ext_buffer_desc = {};
   ext_buffer_desc.size = vk_alloc->size();
 
   CHECK_RENDER_CUDA_ERRORS(
-      cuExternalMemoryGetMappedBuffer(&cuda_imported_image.device_ptr,
-                                      cuda_imported_image.ext_memory,
+      cuExternalMemoryGetMappedBuffer(&cuda_imported_memory.device_ptr,
+                                      cuda_imported_memory.ext_memory,
                                       &ext_buffer_desc),
       gpu_id);
 
-  cuda_imported_image.memory_size = vk_alloc->size();
+  cuda_imported_memory.memory_size = vk_alloc->size();
 }
 }  // namespace
 
 void init_cuda_vulkan_image(const GpuId gpu_id,
                             const gfx::Texture2d& texture,
-                            CudaImportedImage& cuda_imported_image) {
+                            CudaImportedMemory& cuda_imported_memory) {
   auto const& vk_texture = static_cast<const gfx::VulkanTexture2d&>(texture);
-  init_cuda_vulkan_image(gpu_id, vk_texture.getMemoryAllocation(), cuda_imported_image);
+  init_cuda_imported_memory(
+      gpu_id, vk_texture.getMemoryAllocation(), cuda_imported_memory);
 }
 
 void init_cuda_vulkan_image(const GpuId gpu_id,
                             const gfx::Texture2dArray& texture_array,
-                            CudaImportedImage& cuda_imported_image) {
+                            CudaImportedMemory& cuda_imported_memory) {
   auto const& vk_texture_array =
       static_cast<const gfx::VulkanTexture2dArray&>(texture_array);
-  init_cuda_vulkan_image(
-      gpu_id, vk_texture_array.getMemoryAllocation(), cuda_imported_image);
+  init_cuda_imported_memory(
+      gpu_id, vk_texture_array.getMemoryAllocation(), cuda_imported_memory);
 }
 
-void destroy_cuda_vulkan_image(CudaImportedImage& cuda_imported_image,
-                               const GpuId gpu_id) {
-  if (cuda_imported_image.ext_memory) {
-    CHECK_RENDER_CUDA_ERRORS(cuDestroyExternalMemory(cuda_imported_image.ext_memory),
+void init_cuda_vulkan_buffer(const GpuId gpu_id,
+                             const gfx::Buffer& buffer,
+                             CudaImportedMemory& cuda_imported_memory) {
+  auto const& vk_base_buffer = static_cast<const gfx::VulkanBaseBuffer&>(buffer);
+  init_cuda_imported_memory(
+      gpu_id, vk_base_buffer.getMemoryAllocation(), cuda_imported_memory);
+}
+
+void destroy_cuda_imported_memory(CudaImportedMemory& cuda_imported_memory,
+                                  const GpuId gpu_id) {
+  if (cuda_imported_memory.ext_memory) {
+    CHECK_RENDER_CUDA_ERRORS(cuMemFree(cuda_imported_memory.device_ptr), gpu_id);
+    cuda_imported_memory.device_ptr = 0ULL;
+
+    CHECK_RENDER_CUDA_ERRORS(cuDestroyExternalMemory(cuda_imported_memory.ext_memory),
                              gpu_id);
-    cuda_imported_image.ext_memory = nullptr;
-    cuda_imported_image.device_ptr = 0ULL;
-    cuda_imported_image.memory_size = 0ULL;
+    cuda_imported_memory.ext_memory = nullptr;
+    cuda_imported_memory.memory_size = 0ULL;
   }
 }
 

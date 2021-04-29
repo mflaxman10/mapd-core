@@ -50,9 +50,7 @@ DeviceVendor get_device_vendor_from_gl_vendor_string() {
 //
 // EglPlatform
 //
-EglPlatform::EglPlatform(bool allow_egl_release_thread)
-    : allow_egl_release_thread_{allow_egl_release_thread} {
-  LOG_IF(WARNING, !allow_egl_release_thread_) << "Calls to eglReleaseThread disabled";
+EglPlatform::EglPlatform() {
   extension_funcs_.eglQueryDevicesEXT =
       (PFNEGLQUERYDEVICESEXTPROC)eglGetProcAddress("eglQueryDevicesEXT");
   extension_funcs_.eglGetPlatformDisplayEXT =
@@ -197,10 +195,6 @@ bool EglPlatform::createEglContext(EglDeviceInfo& info,
 }
 
 void EglPlatform::maybeReleaseEglThread() const {
-  if (!allow_egl_release_thread_) {
-    // docker hack
-    return;
-  }
   // If all EglDisplays have been destroyed, then release the thread locals
   for (auto const& info : device_infos_) {
     if (info.display != EGL_NO_DISPLAY) {

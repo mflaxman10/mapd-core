@@ -12,9 +12,7 @@ namespace gfx {
 
 class GfxContext : boost::noncopyable {
  public:
-  explicit GfxContext(DriverType primary_driver,
-                      LibraryUqPtr shader_library,
-                      bool allow_egl_release_thread = true);
+  explicit GfxContext(DriverType primary_driver, LibraryUqPtr shader_library);
   GfxContext() = delete;
   ~GfxContext();
 
@@ -34,7 +32,6 @@ class GfxContext : boost::noncopyable {
   ShaderManagerUqPtr shader_mgr_;
   DriverInstanceUqPtr drivers_[kNumDriverTypes];
   const DriverType primary_driver_;
-  bool allow_egl_release_thread_;
 };
 
 }  // namespace gfx

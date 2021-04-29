@@ -18,7 +18,7 @@ class EglPlatform;
  * */
 class OpenGLDriver : public BaseDriver {
  public:
-  OpenGLDriver(bool allow_egl_release_thread);
+  OpenGLDriver();
   ~OpenGLDriver() override;
 
   // from BaseDriver

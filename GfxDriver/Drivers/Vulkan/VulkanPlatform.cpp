@@ -21,15 +21,15 @@
 // When a validation layer reports an actual error, return true from the layer callback to
 // indicate that the Vulkan call being validated should abort. Calls that return a
 // VkResult will return VK_ERROR_VALIDATION_FAILED_EXT.
-#define FAIL_ON_VALIDATION_ERROR 0
+#define FAIL_ON_VALIDATION_ERROR 1
 
 // Any validation message will be treated as an error for both logging and abort
 // purposes (even INFO messages). This ensures all validation messages are seen
 // in stderr output (usually the terminal), and not just logged
-#define TREAT_VALIDATION_MESSAGES_AS_ERRORS 0
+#define TREAT_VALIDATION_MESSAGES_AS_ERRORS 1
 
-// Output all validation messages to std::err
-#define OUTPUT_VALIDATION_TO_STDERR 1
+// Output all validation messages to std::cerr
+#define OUTPUT_VALIDATION_TO_STDERR 0
 #if OUTPUT_VALIDATION_TO_STDERR == 1
 #include <iostream>
 #endif

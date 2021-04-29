@@ -848,10 +848,13 @@ void BaseMark::update() {
   updateProps(getUsedProps());
   // force flags somewhat speculative here...
   if (isVisible() || force_fill || force_stroke) {
+    added_gpus_.clear();
     updateShader();
     updatePrimitiveAssemblies(data, force_fill, force_stroke);
     updatePipelines();
     updateUniformProperties();
+  } else if (!added_gpus_.empty()) {
+    addNewGpus();
   }
 }
 
@@ -1069,7 +1072,6 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
   bool update =
       (num_gpus > 0 && (!per_gpu_data_.begin()->second.fill_materials.empty() ||
                         !per_gpu_data_.begin()->second.stroke_materials.empty()));
-  bool created_new_gpu_rsrc = false;
 
   std::set<GpuId> used_gpu_ids;
   auto unused_gpus = initUnusedGpus();
@@ -1086,20 +1088,7 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
 
       auto& gpu_data = per_gpu_itr->second;
       if (update) {
-        auto begin_itr = per_gpu_data_.begin();
-        if (begin_itr == per_gpu_itr) {
-          begin_itr++;
-        }
-        CHECK(begin_itr != per_gpu_data_.end());
-
-        // TODO(scb): This clone is wasted in cases where the shader is going to be
-        // dirtied by a render property, but we don't have the shader_dirty_ flag isn't
-        // updated until later when update is called.
-        begin_itr->second.cloneShaders(gpu_data);
-
-        // NOTE: we need to create the PrimitiveAssembly after the properties have
-        // been updated.
-        created_new_gpu_rsrc = true;
+        added_gpus_.push_back(gpu_data.getGpuId());
       }
     }
     unused_gpus.erase((*qrm_itr)->getGpuId());
@@ -1118,22 +1107,7 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
         CHECK(emplace_succeeded);
         auto& gpu_data = per_gpu_itr->second;
         if (update) {
-          auto begin_itr = per_gpu_data_.begin();
-          if (begin_itr == per_gpu_itr) {
-            begin_itr++;
-          }
-          CHECK(begin_itr != per_gpu_data_.end() &&
-                (!begin_itr->second.fill_materials.empty() ||
-                 !begin_itr->second.stroke_materials.empty()));
-
-          // TODO(scb): This clone is wasted in cases where the shader is going to be
-          // dirtied by a render property, but we don't have the shader_dirty_ flag isn't
-          // updated until later when update is called.
-          begin_itr->second.cloneShaders(gpu_data);
-
-          // NOTE: we need to create the PrimitiveAssembly after the properties have
-          // been updated.
-          created_new_gpu_rsrc = true;
+          added_gpus_.push_back(gpu_data.getGpuId());
         }
       }
 
@@ -1174,6 +1148,16 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
     setPropsDirty();
   }
 
+  // Temp safety net
+  // Ensure that we do not try and clone shaders between gpus. This does not occur in the
+  // render test suite even if we don't dirty the shader, but better be safe for this
+  // interim commit
+  if (!added_gpus_.empty()) {
+    setShaderDirty();
+    added_gpus_.clear();
+  }
+  // End temp safety net
+
   key_.initGpuResources(ctx, used_gpu_ids, unused_gpus);
 
   if (!initializing) {
@@ -1182,59 +1166,65 @@ void BaseMark::initGpuResources(const QueryRendererContext& ctx, bool initializi
     }
     updateRenderPropertyGpuResources(ctx, used_gpu_ids, unused_gpus);
   }
+}
 
-  if (created_new_gpu_rsrc) {
-    for (auto& itr : per_gpu_data_) {
-      auto& mark_gpu_data = itr.second;
-      // Ensure framebuffers are ready for any custom renderpasses
-      mark_gpu_data.getRootPerGpuData().prepareCommonFramebuffers(
-          getRequiredCommonRenderPassTypes());
+void BaseMark::addNewGpus() {
+  RENDER_LOG_SCOPE_P(added_gpus_);
 
-      auto const rebuild_fill_primitive_assemblies =
-          (mark_gpu_data.fill_materials.size() > 0 &&
-           mark_gpu_data.fill_primitive_assemblies.size() == 0) ||
-          (mark_gpu_data.fill_materials.size() == 0 &&
-           mark_gpu_data.fill_primitive_assemblies.size() > 0);
+  for (auto const& gpu_id : added_gpus_) {
+    auto itr = per_gpu_data_.find(gpu_id);
+    CHECK(itr != per_gpu_data_.end());
+    auto& mark_gpu_data = itr->second;
 
-      auto const rebuild_stroke_primitive_assemblies =
-          (mark_gpu_data.stroke_materials.size() > 0 &&
-           mark_gpu_data.stroke_primitive_assemblies.size() == 0) ||
-          (mark_gpu_data.stroke_materials.size() == 0 &&
-           mark_gpu_data.stroke_primitive_assemblies.size() > 0);
+    // Ensure framebuffers are ready for any custom renderpasses
+    mark_gpu_data.getRootPerGpuData().prepareCommonFramebuffers(
+        getRequiredCommonRenderPassTypes());
 
-      if (rebuild_fill_primitive_assemblies || rebuild_stroke_primitive_assemblies) {
-        auto const& device_ctx = mark_gpu_data.getDeviceContext();
-        gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
+    auto const rebuild_fill_primitive_assemblies =
+        (mark_gpu_data.fill_materials.size() > 0 &&
+         mark_gpu_data.fill_primitive_assemblies.size() == 0) ||
+        (mark_gpu_data.fill_materials.size() == 0 &&
+         mark_gpu_data.fill_primitive_assemblies.size() > 0);
 
-        // need to ensure the the props are updated before building any new VAOs.
-        // Fixes: https://jira.omnisci.com/browse/BE-3451
-        // NOTE: ultimately this is intended to work as a "clone" of any previously
-        // existing resources, and it would be much more intuitive if a clone function
-        // were called here to build any new VAOs similar to the shader cloning above.
-        // This would allow the "BaseMark::update" function that is called later on to
-        // handle all the updates required from dirty flags as intended. However, since
-        // VAOs are likely to be completely removed soon anyway, it doesn't make sense to
-        // put a lot of effort here.
-        if (props_dirty_) {
-          updateProps(getUsedProps());
-        }
+    auto const rebuild_stroke_primitive_assemblies =
+        (mark_gpu_data.stroke_materials.size() > 0 &&
+         mark_gpu_data.stroke_primitive_assemblies.size() == 0) ||
+        (mark_gpu_data.stroke_materials.size() == 0 &&
+         mark_gpu_data.stroke_primitive_assemblies.size() > 0);
 
-        if (!mark_gpu_data.fill_materials.empty()) {
-          buildFillPrimitiveAssemblies(mark_gpu_data);
-        } else {
-          mark_gpu_data.fill_primitive_assemblies.clear();
-        }
+    if (rebuild_fill_primitive_assemblies || rebuild_stroke_primitive_assemblies) {
+      auto const& device_ctx = mark_gpu_data.getDeviceContext();
+      gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
 
-        if (!mark_gpu_data.stroke_materials.empty()) {
-          buildStrokePrimitiveAssemblies(mark_gpu_data);
-        } else {
-          mark_gpu_data.stroke_primitive_assemblies.clear();
-        }
-
-        buildPipelines(mark_gpu_data);
+      // need to ensure the the props are updated before building any new VAOs.
+      // Fixes: https://jira.omnisci.com/browse/BE-3451
+      // NOTE: ultimately this is intended to work as a "clone" of any previously
+      // existing resources, and it would be much more intuitive if a clone function
+      // were called here to build any new VAOs similar to the shader cloning above.
+      // This would allow the "BaseMark::update" function that is called later on to
+      // handle all the updates required from dirty flags as intended. However, since
+      // VAOs are likely to be completely removed soon anyway, it doesn't make sense to
+      // put a lot of effort here.
+      if (props_dirty_) {
+        updateProps(getUsedProps());
       }
+
+      if (!mark_gpu_data.fill_materials.empty()) {
+        buildFillPrimitiveAssemblies(mark_gpu_data);
+      } else {
+        mark_gpu_data.fill_primitive_assemblies.clear();
+      }
+
+      if (!mark_gpu_data.stroke_materials.empty()) {
+        buildStrokePrimitiveAssemblies(mark_gpu_data);
+      } else {
+        mark_gpu_data.stroke_primitive_assemblies.clear();
+      }
+
+      buildPipelines(mark_gpu_data);
     }
   }
+  added_gpus_.clear();
 }
 
 CommonRenderPassTypeBits BaseMark::getRequiredCommonRenderPassTypes() const {

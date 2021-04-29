@@ -203,6 +203,8 @@ class BaseMark {
   rapidjson::Pointer transform_ptr_json_path_;
   rapidjson::Pointer json_path_;
 
+  std::vector<GpuId> added_gpus_;
+
   bool is_empty_;
   bool shader_dirty_;
   bool props_dirty_;
@@ -224,6 +226,7 @@ class BaseMark {
                                  const std::vector<CoordAttrInfo2d>& coord_props);
 
   void initGpuResources(const QueryRendererContext& ctx, bool initializing = true);
+  void addNewGpus();
   virtual CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const;
 
   virtual BaseRenderPropertyConstSet getUsedProps() const = 0;

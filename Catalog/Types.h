@@ -22,6 +22,7 @@
 #include <unordered_map>
 
 #include "Catalog/ColumnDescriptor.h"
+#include "Catalog/CustomExpression.h"
 #include "Catalog/DashboardDescriptor.h"
 #include "Catalog/DictDescriptor.h"
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
@@ -56,4 +57,5 @@ using UserMappingKey = std::tuple<int32_t, int32_t>;
 using UserMappingMap =
     std::map<UserMappingKey, std::unique_ptr<foreign_storage::UserMapping>>;
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+using CustomExpressionMapById = std::map<int, std::unique_ptr<CustomExpression>>;
 }  // namespace Catalog_Namespace

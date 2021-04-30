@@ -81,6 +81,18 @@ class HAHandler : public DBHandler {
   void get_status(std::vector<TServerStatus>& _return,
                   const TSessionId& session) override;
 
+  // custom expressions
+  int32_t create_custom_expression(const TSessionId& session,
+                                   const TCustomExpression& custom_expression);
+  void get_custom_expressions(std::vector<TCustomExpression>& _return,
+                              const TSessionId& session);
+  void update_custom_expression(const TSessionId& session,
+                                const int32_t id,
+                                const std::string& expression_json);
+  void delete_custom_expressions(const TSessionId& session,
+                                 const std::vector<int32_t>& custom_expression_ids,
+                                 const bool do_soft_delete);
+
   // dashboards
   void get_dashboard(TDashboard& _return,
                      const TSessionId& session,

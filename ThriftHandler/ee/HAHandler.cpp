@@ -474,3 +474,56 @@ void HAHandler::get_db_object_privs(std::vector<TDBObject>& TDBObjects,
         e.what());
   }
 }
+
+int32_t HAHandler::create_custom_expression(const TSessionId& session,
+                                            const TCustomExpression& custom_expression) {
+  try {
+    return getClient()->create_custom_expression(getMasterSession(session),
+                                                 custom_expression);
+  } catch (const std::exception& e) {
+    resetMasterSession(session);
+    THROW_MAPD_EXCEPTION(
+        std::string("Could not create_custom_expression from master node.  Issue was ") +
+        e.what());
+  }
+}
+
+void HAHandler::get_custom_expressions(std::vector<TCustomExpression>& _return,
+                                       const TSessionId& session) {
+  try {
+    getClient()->get_custom_expressions(_return, getMasterSession(session));
+  } catch (const std::exception& e) {
+    resetMasterSession(session);
+    THROW_MAPD_EXCEPTION(
+        std::string("Could not get_custom_expressions from master node.  Issue was ") +
+        e.what());
+  }
+}
+
+void HAHandler::update_custom_expression(const TSessionId& session,
+                                         const int32_t id,
+                                         const std::string& expression_json) {
+  try {
+    getClient()->update_custom_expression(getMasterSession(session), id, expression_json);
+  } catch (const std::exception& e) {
+    resetMasterSession(session);
+    THROW_MAPD_EXCEPTION(
+        std::string("Could not update_custom_expression from master node.  Issue was ") +
+        e.what());
+  }
+}
+
+void HAHandler::delete_custom_expressions(
+    const TSessionId& session,
+    const std::vector<int32_t>& custom_expression_ids,
+    const bool do_soft_delete) {
+  try {
+    getClient()->delete_custom_expressions(
+        getMasterSession(session), custom_expression_ids, do_soft_delete);
+  } catch (const std::exception& e) {
+    resetMasterSession(session);
+    THROW_MAPD_EXCEPTION(
+        std::string("Could not delete_custom_expressions from master node.  Issue was ") +
+        e.what());
+  }
+}

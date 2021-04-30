@@ -1284,6 +1284,7 @@ void SysCatalog::createDatabase(const string& name, int owner) {
       }
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     }
+    dbConn->query(Catalog::getCustomExpressionsSchema());
   } catch (const std::exception&) {
     dbConn->query("ROLLBACK TRANSACTION");
     boost::filesystem::remove(basePath_ + "/mapd_catalogs/" + name);

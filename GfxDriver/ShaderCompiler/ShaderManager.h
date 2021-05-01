@@ -243,6 +243,9 @@ class ShaderManager : boost::noncopyable {
   void saveArtifacts(const Builder& builder,
                      const std::string& sub_directory = std::string(),
                      ShaderArtifactTypeBits type = ShaderArtifactTypeBits::kAll) const;
+  void saveArtifacts(const ShaderCache& artifact_shader_cache,
+                     const std::string& sub_directory = std::string(),
+                     ShaderArtifactTypeBits type = ShaderArtifactTypeBits::kAll) const;
 
   // Deserialization (used by test fixtures).
   BuilderUqPtr deserializeBuilder(const std::string& serialized_json);

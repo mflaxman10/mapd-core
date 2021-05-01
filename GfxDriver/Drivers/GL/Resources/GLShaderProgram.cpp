@@ -3,7 +3,6 @@
 #include <glbinding/gl/functions.h>
 
 #include <spirv_cross/spirv_glsl.hpp>
-#include <spirv_cross/spirv_parser.hpp>
 
 #include <boost/algorithm/string/predicate.hpp>
 
@@ -143,18 +142,18 @@ void GLShaderProgram::initResource(std::string_view resource_tracking_string,
     }
   }
 
+  auto& shader_manager = getDeviceContext().getResourceManager().getShaderManager();
+
   // compile shaders
   for (auto const& cache : caches) {
     if (cache != nullptr) {
       auto compile_result = compileShader(*cache, use_spirv_to_glsl_compile_path);
       if (!compile_result.first) {
         cleanupResourceBase();
-        // TODO(matt.t): Disabled as we convert from builder to caches
-        //        if (shader_artifacts_enabled_in_build()) {
-        //          shader_mgr.saveArtifacts(*builder);
-        //        }
+        if (shader_artifacts_enabled_in_build() && cache != nullptr) {
+          shader_manager.saveArtifacts(*cache);
+        }
 
-        // TODO(scb): add shader stage name back in
         THROW_RUNTIME_EX("Error compiling shader: " + compile_result.second + "\n");
       }
     }
@@ -175,12 +174,11 @@ void GLShaderProgram::initResource(std::string_view resource_tracking_string,
   if (!link_result.first) {
 // clean out the shader references
 #ifndef NDEBUG
-    // TODO(matt.t): fix this to work with caches
-//      for (auto builder : caches) {
-//        if (builder != nullptr) {
-//          shader_mgr.saveArtifacts(*builder);
-//        }
-//      }
+    for (auto& cache : caches) {
+      if (cache != nullptr) {
+        shader_manager.saveArtifacts(*cache);
+      }
+    }
 #endif
     cleanupResourceBase();
     THROW_RUNTIME_EX("Error linking GL Program for '" +

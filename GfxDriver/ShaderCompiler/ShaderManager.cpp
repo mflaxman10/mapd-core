@@ -863,28 +863,62 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
       std::move(reflection),
       builder.shader_stage_,
       builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_),
-      use_spirv_to_glsl_compile_path);
+      use_spirv_to_glsl_compile_path,
+      library_item_to_filename(builder.library_item_));
 }
+
+namespace {
+// Creates any sub-directories for saving artifacts to, and returns the full path. Returns
+// an empty string if there is a problem creating the path.
+std::string create_artifact_basename_from_cache(const ShaderCache& artifact_shader_cache,
+                                                const std::string& sub_directory) {
+  auto basename = artifact_shader_cache.getLibraryItemFilename();
+
+  // Handle sub_directory
+  if (!sub_directory.empty()) {
+    if (create_artifact_subdir(sub_directory).empty()) {
+      return std::string();
+    }
+    basename = sub_directory + '/' + basename;
+  }
+  return basename;
+}
+}  // namespace
 
 void ShaderManager::saveArtifacts(const Builder& builder,
                                   const std::string& sub_directory,
                                   ShaderArtifactTypeBits type) const {
+  // Clone builder and make it a cache
   if (can_save_artifacts_) {
-    auto basename = library_item_to_filename(builder.library_item_);
+    auto artifact_shader_cache = createCache(cloneBuilder(builder));
+    auto const basename =
+        create_artifact_basename_from_cache(*artifact_shader_cache, sub_directory);
 
-    // Handle sub_directory
-    if (!sub_directory.empty()) {
-      if (create_artifact_subdir(sub_directory).empty()) {
-        return;
-      }
-      basename = sub_directory + '/' + basename;
+    if (!basename.empty()) {
+      serializeBuilder(builder, basename);
+      write_spirv_artifacts(artifact_shader_cache->getGlsl(),
+                            artifact_shader_cache->getSpirv(),
+                            spirv_t(),
+                            basename,
+                            type);
     }
+  }
+}
 
-    serializeBuilder(builder, basename);
+void ShaderManager::saveArtifacts(const ShaderCache& artifact_shader_cache,
+                                  const std::string& sub_directory,
+                                  ShaderArtifactTypeBits type) const {
+  if (can_save_artifacts_) {
+    auto const basename =
+        create_artifact_basename_from_cache(artifact_shader_cache, sub_directory);
 
-    // TODO(matt,t): Disabled as we move from builders to caches
-    //    write_spirv_artifacts(
-    //        builder.cache_.glsl, builder.cache_.spirv, spirv_t(), basename, type);
+    if (!basename.empty()) {
+      write_spirv_artifacts(artifact_shader_cache.getGlsl(),
+                            artifact_shader_cache.getSpirv(),
+                            spirv_t(),
+                            basename,
+                            type);
+    }
   }
 }
 

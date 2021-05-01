@@ -202,7 +202,8 @@ class CommandListBuilder {
                                                       ShaderReflection(),
                                                       ShaderStage::kVertex,
                                                       std::string(),
-                                                      false);
+                                                      false,
+                                                      "Cache Test");
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
     material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector);
   }

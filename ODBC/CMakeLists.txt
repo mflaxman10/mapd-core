@@ -7,8 +7,8 @@ if(MSVC)
   # If MSVC_CNAKE_BUILD_TPPE isn't set on windows then
   # unset CMAKE_BUILD_TYPE to keep the processing common
   # to linux and windows
-  if(DEFINED MSVC_CMAKE_BUILD_TYPE)
-    set(CMAKE_BUILD_TYPE ${MSVC_CMAKE_BUILD_TYPE)
+  if("${MSVC_CMAKE_BUILD_TYPE}" STREQUAL "Debug")
+    set(CMAKE_BUILD_TYPE ${MSVC_CMAKE_BUILD_TYPE})
   else()
     unset(CMAKE_BUILD_TYPE CACHE)
   endif()
@@ -20,6 +20,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set_property(CACHE CMAKE_BUILD_TYPE PROPERTY STRINGS "Debug" "Release" "MinSizeRel" "RelWithDebInfo")
 endif()
 string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
+
 # Policy CMP0074 is not set: find_package uses <PackageName>_ROOT variables.
 # we use _ROOT variables regularly
 #cmake_policy(SET CMP0074 OLD)
@@ -62,6 +63,9 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/../cmake/Modules")
 configure_file ("${PROJECT_SOURCE_DIR}/odbcversion.h.in" "${PROJECT_BINARY_DIR}/odbcversion.h")
 configure_file ("${PROJECT_SOURCE_DIR}/odbcversion.bat.in" "${PROJECT_BINARY_DIR}/odbcversion.bat")
 if(MSVC)
+  set(OMNISCI_RC_VERSION_RAW "${OMNISCI_VERSION_MAJOR},${OMNISCI_VERSION_MINOR},${OMNISCI_VERSION_PATCH}")
+  configure_file ("${PROJECT_SOURCE_DIR}/OmniSciVersion.rc.in" "${PROJECT_BINARY_DIR}/OmniSciVersion.rc")
+
   # RELEASE_TYPE used in FindSimba
   # to find the correct libraries to link with
   set(RELEASE_TYPE "${CMAKE_BUILD_TYPE_LOWER}")
@@ -185,7 +189,7 @@ if(MSVC)
       utilities/mgr_x509_store.cpp
       exports.def
       Resources/UltraLight.rc
-      Resources/UltraLightVersion.rc
+      ${PROJECT_BINARY_DIR}/OmniSciVersion.rc
       Main_Windows.cpp
       Core/ULConnectionDialog.cpp
       Setup/ConfigDSN.cpp

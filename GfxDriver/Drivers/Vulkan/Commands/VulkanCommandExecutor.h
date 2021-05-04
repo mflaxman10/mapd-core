@@ -19,7 +19,7 @@ namespace gfx {
 class VulkanCommandExecutor : public CommandExecutor {
  public:
   explicit VulkanCommandExecutor(VulkanDeviceContext& device, VulkanQueue& queue);
-  ~VulkanCommandExecutor();
+  ~VulkanCommandExecutor() final = default;
 
   const DeviceContext& getDeviceContext() const final;
 
@@ -35,11 +35,6 @@ class VulkanCommandExecutor : public CommandExecutor {
   void beginCommandSequence() final;
   void submitCommandSequence(CommandList::SubmitType submit_type) final;
   void waitForCompletion(bool is_profiling_run) final;
-
-  // Command pool
-  void resetCommandPool() final;
-
-  VulkanCommandPool& getCommandPool() { return *command_pool_; }
 
   //
   // Commands
@@ -130,7 +125,7 @@ class VulkanCommandExecutor : public CommandExecutor {
   VulkanDeviceContext& device_context_;
   VulkanQueue& queue_;
   const VulkanDeviceFunctions& device_funcs_;
-  std::unique_ptr<VulkanCommandPool> command_pool_;
+  VulkanCommandPool& command_pool_;
   ImageLayoutManager& image_layout_mgr_;
 
   VulkanCommandBuffer* active_buffer_;

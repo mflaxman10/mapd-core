@@ -66,14 +66,10 @@ class VulkanCommandBuffer : boost::noncopyable {
 //
 class VulkanCommandPool : boost::noncopyable {
  public:
-  explicit VulkanCommandPool(const VulkanDeviceContext& device_context);
+  explicit VulkanCommandPool(const VulkanDeviceContext& device_context,
+                             uint32_t queue_family_index);
   VulkanCommandPool() = delete;
-  ~VulkanCommandPool() = default;
-
-  void createPool(uint32_t queue_family);
-
-  // Destroying the pool automatically destroys all command buffers
-  void destroyPool();
+  ~VulkanCommandPool();
 
   // resetPool:
   // resets all buffers to kInitial, resets the pool itself, clearing storage on the

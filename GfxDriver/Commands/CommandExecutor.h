@@ -40,9 +40,6 @@ class CommandExecutor : boost::noncopyable {
   // Vulkan always waits on all pending fences
   virtual void waitForCompletion(bool is_profiling_run) = 0;
 
-  // Command pool
-  virtual void resetCommandPool() = 0;
-
   // Commands
   virtual void beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer) = 0;
   virtual void endRenderPass() = 0;

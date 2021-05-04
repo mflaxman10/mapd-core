@@ -39,8 +39,8 @@ class OpenGLContext : public DeviceContext {
   // DeviceContext
   //
   ResourceManager& getResourceManager() const override;
-
   DeviceCapabilityBits getCapabilityBits() const final;
+  void resetCommandPools() const final {}
 
   void clearAttachmentsToZero(RenderPass::ClearBits clear_bits) const;
 

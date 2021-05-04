@@ -144,13 +144,11 @@ void VulkanCommandBuffer::endRenderPass() {
 //
 // Command Pool
 //
-VulkanCommandPool::VulkanCommandPool(const VulkanDeviceContext& device_context)
+VulkanCommandPool::VulkanCommandPool(const VulkanDeviceContext& device_context,
+                                     uint32_t queue_family_index)
     : device_ctx_{device_context}
     , vk_command_pool_{VK_NULL_HANDLE}
-    , queue_family_index_{0} {}
-
-void VulkanCommandPool::createPool(uint32_t queue_family_index) {
-  // TODO: finish support for multiple command pools
+    , queue_family_index_{0} {  // TODO: finish support for multiple command pools
   VkCommandPoolCreateInfo pool_info = {};
   pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
   pool_info.queueFamilyIndex = queue_family_index;
@@ -160,6 +158,14 @@ void VulkanCommandPool::createPool(uint32_t queue_family_index) {
       device_ctx_.getHandle(), &pool_info, nullptr, &vk_command_pool_);
   CHECK_VKRESULT(result, "creating CommandPool");
   queue_family_index_ = queue_family_index;
+}
+
+VulkanCommandPool::~VulkanCommandPool() {
+  command_buffers_.clear();
+  if (vk_command_pool_ != VK_NULL_HANDLE) {
+    vkDestroyCommandPool(device_ctx_.getHandle(), vk_command_pool_, nullptr);
+    vk_command_pool_ = VK_NULL_HANDLE;
+  }
 }
 
 VulkanCommandBuffer* VulkanCommandPool::acquireBuffer(VulkanQueue& submit_queue) {
@@ -266,14 +272,6 @@ void VulkanCommandPool::resetPool() {
     throw OutOfGpuMemoryError("Out of device memory resetting vkCommandPool");
   }
   CHECK_VKRESULT(result, "resetting command pool");
-}
-
-void VulkanCommandPool::destroyPool() {
-  command_buffers_.clear();
-  if (vk_command_pool_ != VK_NULL_HANDLE) {
-    vkDestroyCommandPool(device_ctx_.getHandle(), vk_command_pool_, nullptr);
-    vk_command_pool_ = VK_NULL_HANDLE;
-  }
 }
 
 VulkanCommandBuffer* VulkanCommandPool::addBuffer() {

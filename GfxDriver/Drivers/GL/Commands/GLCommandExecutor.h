@@ -27,9 +27,6 @@ class GLCommandExecutor : public CommandExecutor {
   void submitCommandSequence(CommandList::SubmitType submit_type) final;
   void waitForCompletion(bool is_profiling_run) final;
 
-  // Command pool
-  void resetCommandPool() final {}
-
   // Commands
   void beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer) final;
   void endRenderPass() final;

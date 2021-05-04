@@ -27,7 +27,8 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     : device_context_{device_context}
     , queue_{queue}
     , device_funcs_{device_context.getFunctions()}
-    , command_pool_{std::make_unique<VulkanCommandPool>(device_context)}
+    , command_pool_{device_context.getCommandPool(
+          VulkanDeviceContext::CommandPoolSelector::kExecutor)}
     , image_layout_mgr_{static_cast<VulkanResourceManager&>(
                             device_context.getResourceManager())
                             .getImageLayoutManager()}
@@ -39,16 +40,7 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
     , bound_graphics_pipeline_{VK_NULL_HANDLE}
     , bound_compute_pipeline_{VK_NULL_HANDLE}
     , bound_vertex_buffers_{VK_NULL_HANDLE, VK_NULL_HANDLE}
-    , bound_index_buffer_{VK_NULL_HANDLE} {
-  command_pool_->createPool(queue.getFamilyIndex());
-}
-
-VulkanCommandExecutor::~VulkanCommandExecutor() {
-  if (command_pool_) {
-    command_pool_->destroyPool();
-    command_pool_ = nullptr;
-  }
-}
+    , bound_index_buffer_{VK_NULL_HANDLE} {}
 
 const DeviceContext& VulkanCommandExecutor::getDeviceContext() const {
   return device_context_;
@@ -68,14 +60,14 @@ void VulkanCommandExecutor::setRenderArea(uint32_t x,
 
 void VulkanCommandExecutor::beginCommandSequence() {
   CHECK(active_buffer_ == nullptr);
-  active_buffer_ = command_pool_->acquireBuffer(queue_);
+  active_buffer_ = command_pool_.acquireBuffer(queue_);
 }
 
 void VulkanCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {
   CHECK(active_buffer_);
-  command_pool_->submitBuffer(active_buffer_);
+  command_pool_.submitBuffer(active_buffer_);
   if (submit_type == CommandList::SubmitType::kWaitComplete) {
-    if (!command_pool_->waitForPendingBuffers(kCommandExecutorWaitTimeout)) {
+    if (!command_pool_.waitForPendingBuffers(kCommandExecutorWaitTimeout)) {
       resetState(false);
       THROW_RUNTIME_EX("Command buffer failed to complete");
     }
@@ -84,7 +76,7 @@ void VulkanCommandExecutor::submitCommandSequence(CommandList::SubmitType submit
 }
 
 void VulkanCommandExecutor::waitForCompletion(bool is_profiling_run) {
-  if (!command_pool_->waitForPendingBuffers(kCommandExecutorWaitTimeout)) {
+  if (!command_pool_.waitForPendingBuffers(kCommandExecutorWaitTimeout)) {
     resetState(false);
     THROW_RUNTIME_EX("Pending command buffer(s) failed to complete");
   }
@@ -92,7 +84,7 @@ void VulkanCommandExecutor::waitForCompletion(bool is_profiling_run) {
 
 void VulkanCommandExecutor::resetState(bool abort_on_exception) {
   try {
-    command_pool_->resetPool();
+    command_pool_.resetPool();
     clearBindings();
   } catch (...) {
     if (abort_on_exception) {
@@ -100,10 +92,6 @@ void VulkanCommandExecutor::resetState(bool abort_on_exception) {
           << "A fatal error occured attempting to reset VulkanCommandExecutor state";
     }
   }
-}
-
-void VulkanCommandExecutor::resetCommandPool() {
-  command_pool_->resetPool();
 }
 
 void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,

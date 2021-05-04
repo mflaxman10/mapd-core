@@ -12,6 +12,7 @@ namespace gfx {
 class VulkanMemoryMgr;
 class StagingContext;
 class FenceManager;
+class VulkanCommandPool;
 
 struct VulkanDeviceFunctions {
   explicit VulkanDeviceFunctions(const VkDevice vk_device,
@@ -90,6 +91,19 @@ class VulkanDeviceContext : public DeviceContext {
   VulkanQueue* getComputeQueue() const { return compute_queue_.get(); }
   VulkanQueue* getTransferQueue() const { return transfer_queue_.get(); }
 
+  //
+  // Command pools
+  //
+  enum class CommandPoolSelector {
+    kExecutor,
+    kStagingGraphics,
+    kStagingTransfer,
+    kMultiGpuTransfer,
+    kCOUNT
+  };
+  VulkanCommandPool& getCommandPool(CommandPoolSelector selector) const;
+  void resetCommandPools() const final;
+
   // Utility functions
   VkFormat pixelFormatToVkFormat(PixelFormat pixel_format) const;
 
@@ -115,6 +129,8 @@ class VulkanDeviceContext : public DeviceContext {
   std::unique_ptr<VulkanQueue> graphics_queue_;
   std::unique_ptr<VulkanQueue> compute_queue_;
   std::unique_ptr<VulkanQueue> transfer_queue_;
+
+  std::vector<std::unique_ptr<VulkanCommandPool>> command_pools_;
 
   std::array<VkFormat, static_cast<uint32_t>(PixelFormat::kCOUNT)>
       pixel_format_to_vk_format_cache_;

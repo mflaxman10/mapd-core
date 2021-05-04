@@ -169,10 +169,7 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
   }
 
   for (auto gpu_id : used_gpus) {
-    global_context_.getGpuData(gpu_id)
-        .getDeviceContext()
-        .getCommandExecutor()
-        .resetCommandPool();
+    global_context_.getGpuData(gpu_id).getDeviceContext().resetCommandPools();
   }
 }
 

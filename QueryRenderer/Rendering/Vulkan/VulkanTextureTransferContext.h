@@ -113,8 +113,8 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   };
   std::map<GpuId, SourceGpuData> source_gpu_data_;
 
-  // Command pool for Vulkan commands (TODO: move to DeviceContext)
-  std::unique_ptr<gfx::VulkanCommandPool> vk_cmd_pool_;
+  // Command pool for Vulkan commands
+  gfx::VulkanCommandPool& vk_cmd_pool_;
 
   // Cuda stream for issuing copies
   // TODO: This stream should probably be shared

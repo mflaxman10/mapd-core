@@ -56,8 +56,8 @@ class StagingContext : boost::noncopyable {
 
  private:
   VulkanDeviceContext& device_context_;
-  std::unique_ptr<VulkanCommandPool> graphics_command_pool_;
-  std::unique_ptr<VulkanCommandPool> transfer_command_pool_;
+  VulkanCommandPool& graphics_command_pool_;
+  VulkanCommandPool& transfer_command_pool_;
   VulkanQueue* graphics_queue_;
   VulkanQueue* transfer_queue_;
   resource_ptr<Buffer> staging_buffer_;

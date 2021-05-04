@@ -43,7 +43,8 @@ VulkanTextureTransferContext::VulkanTextureTransferContext(
     , use_buffer_peer_copying_{false}
     , peer_copy_dest_vk_image_{VK_NULL_HANDLE}
     , peer_copy_dest_vk_buffer_{VK_NULL_HANDLE}
-    , vk_cmd_pool_{std::make_unique<gfx::VulkanCommandPool>(dest_device_ctx_)}
+    , vk_cmd_pool_{dest_device_ctx_.getCommandPool(
+          gfx::VulkanDeviceContext::CommandPoolSelector::kMultiGpuTransfer)}
     , cuda_stream_{nullptr}
     , vk_vulkan_done_semaphore_{VK_NULL_HANDLE}
     , cu_vulkan_done_semaphore_{nullptr}
@@ -55,10 +56,6 @@ VulkanTextureTransferContext::VulkanTextureTransferContext(
 
   // use buffer copying for peer to peer on Kepler
   use_buffer_peer_copying_ = !cuda_mgr_->isArchMaxwellOrLaterForAll();
-
-  // Create local CommandPool
-  // TODO: These need to move into VulkanDeviceContext to allow sharing them
-  vk_cmd_pool_->createPool(dest_device_ctx_.getGraphicsQueue().getFamilyIndex());
 
   // Create an async cuda stream to run all commands
   CudaStateGuard cuda_state_guard(dest_cuda_ctx_, dest_gpu_id_);
@@ -82,11 +79,6 @@ VulkanTextureTransferContext::~VulkanTextureTransferContext() {
       dest_device_ctx_, vk_cuda_done_semaphore_, cu_cuda_done_semaphore_);
   if (cuda_stream_) {
     CHECK_RENDER_CUDA_ERRORS(cuStreamDestroy(cuda_stream_), dest_gpu_id_);
-  }
-
-  if (vk_cmd_pool_) {
-    vk_cmd_pool_->destroyPool();
-    vk_cmd_pool_ = nullptr;
   }
 }
 
@@ -229,15 +221,15 @@ void VulkanTextureTransferContext::registerSourceDevice(
 }
 
 void VulkanTextureTransferContext::waitComplete() {
-  vk_cmd_pool_->waitForPendingBuffers(kWaitTime);
+  vk_cmd_pool_.waitForPendingBuffers(kWaitTime);
 }
 
 void VulkanTextureTransferContext::transitionSrcTexture(SourceGpuData& src_gpu_data,
                                                         const uint32_t texture_index,
                                                         gfx::ImageLayout layout) {
-  auto& src_cmd_pool = static_cast<gfx::VulkanCommandExecutor&>(
-                           src_gpu_data.device_ctx.getCommandExecutor())
-                           .getCommandPool();
+  // Use source's executor pool to transition
+  auto& src_cmd_pool = src_gpu_data.device_ctx.getCommandPool(
+      gfx::VulkanDeviceContext::CommandPoolSelector::kExecutor);
   auto& src_layout_mgr = static_cast<gfx::VulkanResourceManager*>(
                              &src_gpu_data.device_ctx.getResourceManager())
                              ->getImageLayoutManager();
@@ -269,7 +261,7 @@ void VulkanTextureTransferContext::copyDstTextureToDstTextureArray(
   auto src_image = static_cast<gfx::VulkanTexture2d&>(src_texture).getImage();
   auto dest_image = static_cast<gfx::VulkanTexture2dArray&>(dst_texture_array).getImage();
 
-  auto* cmd_buffer = vk_cmd_pool_->acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
 
 #if SKIP_LAYOUT_TRANSITIONS == 0
   static constexpr VkImageSubresourceRange subresource_range{
@@ -314,10 +306,10 @@ void VulkanTextureTransferContext::copyDstTextureToDstTextureArray(
                                       subresource_range);
 #endif
 
-  vk_cmd_pool_->submitBuffer(cmd_buffer,
-                             {vk_cuda_done_semaphore_},
-                             {VK_PIPELINE_STAGE_TRANSFER_BIT},
-                             {vk_vulkan_done_semaphore_});
+  vk_cmd_pool_.submitBuffer(cmd_buffer,
+                            {vk_cuda_done_semaphore_},
+                            {VK_PIPELINE_STAGE_TRANSFER_BIT},
+                            {vk_vulkan_done_semaphore_});
 }
 
 void VulkanTextureTransferContext::copyDstBufferToDstTextureArray(
@@ -325,7 +317,7 @@ void VulkanTextureTransferContext::copyDstBufferToDstTextureArray(
     uint32_t dst_layer,
     VkImageLayout dst_layout) {
   auto dest_image = static_cast<gfx::VulkanTexture2dArray&>(dst_texture_array).getImage();
-  auto* cmd_buffer = vk_cmd_pool_->acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
 
   VkBufferImageCopy copy_region = {};
   copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -342,10 +334,10 @@ void VulkanTextureTransferContext::copyDstBufferToDstTextureArray(
                          1,
                          &copy_region);
 
-  vk_cmd_pool_->submitBuffer(cmd_buffer,
-                             {vk_cuda_done_semaphore_},
-                             {VK_PIPELINE_STAGE_TRANSFER_BIT},
-                             {vk_vulkan_done_semaphore_});
+  vk_cmd_pool_.submitBuffer(cmd_buffer,
+                            {vk_cuda_done_semaphore_},
+                            {VK_PIPELINE_STAGE_TRANSFER_BIT},
+                            {vk_vulkan_done_semaphore_});
 }
 
 // During and RGBA or ID composite, when the src gpu is the same as the compositor gpu,
@@ -359,7 +351,7 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
     vk_images.push_back(static_cast<const gfx::VulkanTexture2d*>(texture)->getImage());
   }
 
-  auto* cmd_buffer = vk_cmd_pool_->acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
 
 #if SKIP_LAYOUT_TRANSITIONS == 0
   auto& image_layout_mgr =
@@ -394,7 +386,7 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
                    1,
                    &copy_region);
   }
-  vk_cmd_pool_->submitBuffer(cmd_buffer);
+  vk_cmd_pool_.submitBuffer(cmd_buffer);
 }
 
 // RGBA or ID composite, src gpu is different from the compositor gpu
@@ -435,7 +427,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
   {
     // Transition compositor texture arrays to transfer dst so we can copy our texture
     // into them after peer copy
-    auto* cmd_buffer = vk_cmd_pool_->acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+    auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
     dest_layout_mgr.transitionToLayout(dest_vk_image_arrays_,
                                        dest_texture_arrays_[0]->getDepth(),
                                        std::nullopt,
@@ -443,7 +435,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
                                        *cmd_buffer,
                                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                                        VK_PIPELINE_STAGE_TRANSFER_BIT);
-    vk_cmd_pool_->submitBuffer(cmd_buffer, {}, {}, {vk_vulkan_done_semaphore_});
+    vk_cmd_pool_.submitBuffer(cmd_buffer, {}, {}, {vk_vulkan_done_semaphore_});
   }
 #endif
 
@@ -527,7 +519,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
 
 #if SKIP_LAYOUT_TRANSITIONS == 0
   {
-    auto* cmd_buffer = vk_cmd_pool_->acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+    auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
     dest_layout_mgr.transitionToLayout(dest_vk_image_arrays_,
                                        dest_texture_arrays_[0]->getDepth(),
                                        std::nullopt,
@@ -535,7 +527,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
                                        *cmd_buffer,
                                        VK_PIPELINE_STAGE_TRANSFER_BIT,
                                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-    vk_cmd_pool_->submitBuffer(cmd_buffer);
+    vk_cmd_pool_.submitBuffer(cmd_buffer);
   }
 #endif
 
@@ -672,9 +664,8 @@ void VulkanTextureTransferContext::copySrcImageToSrcBuffer(SourceGpuData& src_gp
   copy_region.imageExtent.height = height_;
   copy_region.imageExtent.depth = 1;
 
-  auto& src_cmd_pool = static_cast<gfx::VulkanCommandExecutor&>(
-                           src_gpu_data.device_ctx.getCommandExecutor())
-                           .getCommandPool();
+  auto& src_cmd_pool = src_gpu_data.device_ctx.getCommandPool(
+      gfx::VulkanDeviceContext::CommandPoolSelector::kExecutor);
   src_cmd_pool.waitForPendingBuffers(kWaitTime);
   auto* cmd_buffer =
       src_cmd_pool.acquireBuffer(src_gpu_data.device_ctx.getGraphicsQueue());

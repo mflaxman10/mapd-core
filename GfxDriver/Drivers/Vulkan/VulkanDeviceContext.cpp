@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/Commands/FenceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
@@ -126,6 +127,10 @@ void VulkanDeviceContext::createDevice(
   // create helper classes
   memory_mgr_ = std::make_unique<VulkanMemoryMgr>(*this);
   fence_mgr_ = std::make_unique<FenceManager>(*this);
+  for (uint32_t i = 0; i < static_cast<uint32_t>(CommandPoolSelector::kCOUNT); ++i) {
+    command_pools_.push_back(std::make_unique<VulkanCommandPool>(*this, qf.graphics));
+    // TODO(scb) support dedicated transfer and compute queue families
+  }
   staging_context_ = std::make_unique<StagingContext>(*this);
 
   // populate DeviceLimits
@@ -190,6 +195,7 @@ void VulkanDeviceContext::destroyDevice() {
   resource_manager_->cleanupResources();
   resource_manager_ = nullptr;
   staging_context_ = nullptr;
+  command_pools_.clear();
   fence_mgr_ = nullptr;
   memory_mgr_ = nullptr;
 
@@ -223,6 +229,19 @@ void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr)
 void VulkanDeviceContext::createCommandList() {
   command_executor_ = std::make_unique<VulkanCommandExecutor>(*this, *graphics_queue_);
   command_list_ = std::make_unique<CommandList>(*command_executor_);
+}
+
+VulkanCommandPool& VulkanDeviceContext::getCommandPool(
+    CommandPoolSelector selector) const {
+  CHECK(selector != CommandPoolSelector::kCOUNT);
+  return *command_pools_[static_cast<uint32_t>(selector)];
+}
+
+void VulkanDeviceContext::resetCommandPools() const {
+  for (auto& pool : command_pools_) {
+    pool->waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
+    pool->resetPool();
+  }
 }
 
 VulkanDeviceFunctions::VulkanDeviceFunctions(

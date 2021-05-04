@@ -19,30 +19,25 @@
 namespace gfx {
 
 StagingContext::StagingContext(VulkanDeviceContext& device_context)
-    : device_context_{device_context} {
-  graphics_command_pool_ = std::make_unique<VulkanCommandPool>(device_context_);
-  graphics_queue_ = &device_context.getGraphicsQueue();
-  graphics_command_pool_->createPool(graphics_queue_->getFamilyIndex());
-
-  transfer_command_pool_ = std::make_unique<VulkanCommandPool>(device_context_);
+    : device_context_{device_context}
+    , graphics_command_pool_{device_context_.getCommandPool(
+          VulkanDeviceContext::CommandPoolSelector::kStagingGraphics)}
+    , transfer_command_pool_{device_context_.getCommandPool(
+          VulkanDeviceContext::CommandPoolSelector::kStagingTransfer)} {
+  graphics_queue_ = &device_context_.getGraphicsQueue();
 #if USE_TRANSFER_QUEUE_IF_AVAILABLE
   auto* device_transfer_queue = device_context.getTransferQueue();
   transfer_queue_ = device_transfer_queue ? device_transfer_queue : graphics_queue_;
 #else
   transfer_queue_ = graphics_queue_;
 #endif
-  transfer_command_pool_->createPool(transfer_queue_->getFamilyIndex());
 }
 
 StagingContext::~StagingContext() {
   // Cleanup an dangling command buffers, generally from async ID readback in
   // VulkanPixelBuffer
-  graphics_command_pool_->waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
-  transfer_command_pool_->waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
-  graphics_command_pool_->destroyPool();
-  graphics_command_pool_ = nullptr;
-  transfer_command_pool_->destroyPool();
-  transfer_command_pool_ = nullptr;
+  graphics_command_pool_.waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
+  transfer_command_pool_.waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
   if (staging_buffer_) {
     device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
   }
@@ -444,10 +439,10 @@ VulkanCommandBuffer* StagingContext::beginCommandRecording(
   gfx::VulkanCommandBuffer* cmd_buffer = nullptr;
   switch (submit_queue) {
     case SubmitQueue::kGraphics:
-      cmd_buffer = graphics_command_pool_->acquireBuffer(*graphics_queue_);
+      cmd_buffer = graphics_command_pool_.acquireBuffer(*graphics_queue_);
       break;
     case SubmitQueue::kTransfer:
-      cmd_buffer = transfer_command_pool_->acquireBuffer(*transfer_queue_);
+      cmd_buffer = transfer_command_pool_.acquireBuffer(*transfer_queue_);
       break;
   }
   return cmd_buffer;
@@ -457,8 +452,8 @@ void StagingContext::submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
                                            const SubmitQueue submit_queue,
                                            const uint64_t timeout_in_ms) {
   VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
-                                       ? *graphics_command_pool_
-                                       : *transfer_command_pool_;
+                                       ? graphics_command_pool_
+                                       : transfer_command_pool_;
   pool_to_use.submitBuffer(cmd_buffer);
   if (timeout_in_ms) {
     bool result = pool_to_use.waitForPendingBuffers(timeout_in_ms);
@@ -470,16 +465,16 @@ void StagingContext::waitForCommandSequence(VulkanCommandBuffer* cmd_buffer,
                                             SubmitQueue submit_queue,
                                             const uint64_t timeout_in_ms) {
   VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
-                                       ? *graphics_command_pool_
-                                       : *transfer_command_pool_;
+                                       ? graphics_command_pool_
+                                       : transfer_command_pool_;
   bool result = pool_to_use.waitForPendingBuffers(timeout_in_ms);
   RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
 }
 
 void StagingContext::waitForCompletion() {
-  bool result = graphics_command_pool_->waitForPendingBuffers(kCommandSequenceTimeout);
+  bool result = graphics_command_pool_.waitForPendingBuffers(kCommandSequenceTimeout);
   result =
-      result && transfer_command_pool_->waitForPendingBuffers(kCommandSequenceTimeout);
+      result && transfer_command_pool_.waitForPendingBuffers(kCommandSequenceTimeout);
   RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
 }
 

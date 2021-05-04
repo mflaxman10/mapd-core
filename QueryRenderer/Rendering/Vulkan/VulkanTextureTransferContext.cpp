@@ -236,8 +236,7 @@ void VulkanTextureTransferContext::transitionSrcTexture(SourceGpuData& src_gpu_d
   static constexpr VkImageSubresourceRange subresource_range{
       VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 
-  auto* cmd_buffer =
-      src_cmd_pool.acquireBuffer(src_gpu_data.device_ctx.getGraphicsQueue());
+  auto* cmd_buffer = src_cmd_pool.acquireBuffer();
   src_layout_mgr.transitionToLayout(src_gpu_data.vk_images[texture_index],
                                     gfx::ImageLayout::kTransferSrc,
                                     *cmd_buffer,
@@ -261,7 +260,7 @@ void VulkanTextureTransferContext::copyDstTextureToDstTextureArray(
   auto src_image = static_cast<gfx::VulkanTexture2d&>(src_texture).getImage();
   auto dest_image = static_cast<gfx::VulkanTexture2dArray&>(dst_texture_array).getImage();
 
-  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
 
 #if SKIP_LAYOUT_TRANSITIONS == 0
   static constexpr VkImageSubresourceRange subresource_range{
@@ -317,7 +316,7 @@ void VulkanTextureTransferContext::copyDstBufferToDstTextureArray(
     uint32_t dst_layer,
     VkImageLayout dst_layout) {
   auto dest_image = static_cast<gfx::VulkanTexture2dArray&>(dst_texture_array).getImage();
-  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
 
   VkBufferImageCopy copy_region = {};
   copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -351,7 +350,7 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
     vk_images.push_back(static_cast<const gfx::VulkanTexture2d*>(texture)->getImage());
   }
 
-  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+  auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
 
 #if SKIP_LAYOUT_TRANSITIONS == 0
   auto& image_layout_mgr =
@@ -427,7 +426,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
   {
     // Transition compositor texture arrays to transfer dst so we can copy our texture
     // into them after peer copy
-    auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+    auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
     dest_layout_mgr.transitionToLayout(dest_vk_image_arrays_,
                                        dest_texture_arrays_[0]->getDepth(),
                                        std::nullopt,
@@ -519,7 +518,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
 
 #if SKIP_LAYOUT_TRANSITIONS == 0
   {
-    auto* cmd_buffer = vk_cmd_pool_.acquireBuffer(dest_device_ctx_.getGraphicsQueue());
+    auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
     dest_layout_mgr.transitionToLayout(dest_vk_image_arrays_,
                                        dest_texture_arrays_[0]->getDepth(),
                                        std::nullopt,
@@ -667,8 +666,7 @@ void VulkanTextureTransferContext::copySrcImageToSrcBuffer(SourceGpuData& src_gp
   auto& src_cmd_pool = src_gpu_data.device_ctx.getCommandPool(
       gfx::VulkanDeviceContext::CommandPoolSelector::kExecutor);
   src_cmd_pool.waitForPendingBuffers(kWaitTime);
-  auto* cmd_buffer =
-      src_cmd_pool.acquireBuffer(src_gpu_data.device_ctx.getGraphicsQueue());
+  auto* cmd_buffer = src_cmd_pool.acquireBuffer();
 
   vkCmdCopyImageToBuffer(cmd_buffer->getHandle(),
                          src_image,

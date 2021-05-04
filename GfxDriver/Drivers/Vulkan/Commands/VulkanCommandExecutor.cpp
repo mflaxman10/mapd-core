@@ -22,10 +22,8 @@ namespace gfx {
 // arbitrary timeout of 10 sec for a single command buffer
 static constexpr uint64_t kCommandExecutorWaitTimeout = 10000;
 
-VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context,
-                                             VulkanQueue& queue)
+VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context)
     : device_context_{device_context}
-    , queue_{queue}
     , device_funcs_{device_context.getFunctions()}
     , command_pool_{device_context.getCommandPool(
           VulkanDeviceContext::CommandPoolSelector::kExecutor)}
@@ -60,7 +58,7 @@ void VulkanCommandExecutor::setRenderArea(uint32_t x,
 
 void VulkanCommandExecutor::beginCommandSequence() {
   CHECK(active_buffer_ == nullptr);
-  active_buffer_ = command_pool_.acquireBuffer(queue_);
+  active_buffer_ = command_pool_.acquireBuffer();
 }
 
 void VulkanCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {

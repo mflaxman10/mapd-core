@@ -67,7 +67,7 @@ class VulkanCommandBuffer : boost::noncopyable {
 class VulkanCommandPool : boost::noncopyable {
  public:
   explicit VulkanCommandPool(const VulkanDeviceContext& device_context,
-                             uint32_t queue_family_index);
+                             VulkanQueue& queue);
   VulkanCommandPool() = delete;
   ~VulkanCommandPool();
 
@@ -81,7 +81,7 @@ class VulkanCommandPool : boost::noncopyable {
   // by allocating a new buffer
   // submit_queue family index must match the one used by createPool (e.g. graphics)
   // returned command buffer is set to kRecording state
-  VulkanCommandBuffer* acquireBuffer(VulkanQueue& submit_queue);
+  VulkanCommandBuffer* acquireBuffer();
 
   // Submit buffer to the queue specified by acquireBuffer. This will set the state to
   // kPending, making the buffer unusable until it completes and is reset
@@ -105,7 +105,7 @@ class VulkanCommandPool : boost::noncopyable {
  private:
   const VulkanDeviceContext& device_ctx_;
   VkCommandPool vk_command_pool_;
-  uint32_t queue_family_index_;
+  VulkanQueue& queue_;
 
   std::vector<std::unique_ptr<VulkanCommandBuffer>> command_buffers_;
   std::vector<uint32_t> pending_buffer_ids_;

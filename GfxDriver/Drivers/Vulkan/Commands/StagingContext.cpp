@@ -12,10 +12,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "Shared/scope.h"
 
-// use graphics queue for everything until we have inter-queue synchronization
-// @TODO (scb/se) implement inter-queue synchronization
-#define USE_TRANSFER_QUEUE_IF_AVAILABLE 0
-
 namespace gfx {
 
 StagingContext::StagingContext(VulkanDeviceContext& device_context)
@@ -23,15 +19,7 @@ StagingContext::StagingContext(VulkanDeviceContext& device_context)
     , graphics_command_pool_{device_context_.getCommandPool(
           VulkanDeviceContext::CommandPoolSelector::kStagingGraphics)}
     , transfer_command_pool_{device_context_.getCommandPool(
-          VulkanDeviceContext::CommandPoolSelector::kStagingTransfer)} {
-  graphics_queue_ = &device_context_.getGraphicsQueue();
-#if USE_TRANSFER_QUEUE_IF_AVAILABLE
-  auto* device_transfer_queue = device_context.getTransferQueue();
-  transfer_queue_ = device_transfer_queue ? device_transfer_queue : graphics_queue_;
-#else
-  transfer_queue_ = graphics_queue_;
-#endif
-}
+          VulkanDeviceContext::CommandPoolSelector::kStagingTransfer)} {}
 
 StagingContext::~StagingContext() {
   // Cleanup an dangling command buffers, generally from async ID readback in
@@ -439,10 +427,10 @@ VulkanCommandBuffer* StagingContext::beginCommandRecording(
   gfx::VulkanCommandBuffer* cmd_buffer = nullptr;
   switch (submit_queue) {
     case SubmitQueue::kGraphics:
-      cmd_buffer = graphics_command_pool_.acquireBuffer(*graphics_queue_);
+      cmd_buffer = graphics_command_pool_.acquireBuffer();
       break;
     case SubmitQueue::kTransfer:
-      cmd_buffer = transfer_command_pool_.acquireBuffer(*transfer_queue_);
+      cmd_buffer = transfer_command_pool_.acquireBuffer();
       break;
   }
   return cmd_buffer;

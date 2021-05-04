@@ -18,7 +18,7 @@ namespace gfx {
 
 class VulkanCommandExecutor : public CommandExecutor {
  public:
-  explicit VulkanCommandExecutor(VulkanDeviceContext& device, VulkanQueue& queue);
+  explicit VulkanCommandExecutor(VulkanDeviceContext& device);
   ~VulkanCommandExecutor() final = default;
 
   const DeviceContext& getDeviceContext() const final;
@@ -123,7 +123,6 @@ class VulkanCommandExecutor : public CommandExecutor {
 
  private:
   VulkanDeviceContext& device_context_;
-  VulkanQueue& queue_;
   const VulkanDeviceFunctions& device_funcs_;
   VulkanCommandPool& command_pool_;
   ImageLayoutManager& image_layout_mgr_;

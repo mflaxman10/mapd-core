@@ -145,19 +145,16 @@ void VulkanCommandBuffer::endRenderPass() {
 // Command Pool
 //
 VulkanCommandPool::VulkanCommandPool(const VulkanDeviceContext& device_context,
-                                     uint32_t queue_family_index)
-    : device_ctx_{device_context}
-    , vk_command_pool_{VK_NULL_HANDLE}
-    , queue_family_index_{0} {  // TODO: finish support for multiple command pools
+                                     VulkanQueue& queue)
+    : device_ctx_{device_context}, vk_command_pool_{VK_NULL_HANDLE}, queue_{queue} {
   VkCommandPoolCreateInfo pool_info = {};
   pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
-  pool_info.queueFamilyIndex = queue_family_index;
+  pool_info.queueFamilyIndex = queue.getFamilyIndex();
   pool_info.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
 
   VkResult result = vkCreateCommandPool(
       device_ctx_.getHandle(), &pool_info, nullptr, &vk_command_pool_);
   CHECK_VKRESULT(result, "creating CommandPool");
-  queue_family_index_ = queue_family_index;
 }
 
 VulkanCommandPool::~VulkanCommandPool() {
@@ -168,8 +165,7 @@ VulkanCommandPool::~VulkanCommandPool() {
   }
 }
 
-VulkanCommandBuffer* VulkanCommandPool::acquireBuffer(VulkanQueue& submit_queue) {
-  CHECK_EQ(submit_queue.getFamilyIndex(), queue_family_index_);
+VulkanCommandBuffer* VulkanCommandPool::acquireBuffer() {
   VulkanCommandBuffer* cmd_buffer = nullptr;
   if (free_buffer_ids_.size()) {
     cmd_buffer = command_buffers_[free_buffer_ids_.back()].get();
@@ -178,7 +174,7 @@ VulkanCommandBuffer* VulkanCommandPool::acquireBuffer(VulkanQueue& submit_queue)
     cmd_buffer = addBuffer();
   }
   CHECK(cmd_buffer);
-  cmd_buffer->setSubmitQueue(&submit_queue);
+  cmd_buffer->setSubmitQueue(&queue_);
   cmd_buffer->beginRecording();
   return cmd_buffer;
 }

@@ -128,8 +128,9 @@ void VulkanDeviceContext::createDevice(
   memory_mgr_ = std::make_unique<VulkanMemoryMgr>(*this);
   fence_mgr_ = std::make_unique<FenceManager>(*this);
   for (uint32_t i = 0; i < static_cast<uint32_t>(CommandPoolSelector::kCOUNT); ++i) {
-    command_pools_.push_back(std::make_unique<VulkanCommandPool>(*this, qf.graphics));
-    // TODO(scb) support dedicated transfer and compute queue families
+    command_pools_.push_back(
+        std::make_unique<VulkanCommandPool>(*this, *graphics_queue_));
+    // TODO(scb) support dedicated transfer and compute queues
   }
   staging_context_ = std::make_unique<StagingContext>(*this);
 
@@ -227,7 +228,7 @@ void VulkanDeviceContext::createResourceManager(const ShaderManager& shader_mgr)
 }
 
 void VulkanDeviceContext::createCommandList() {
-  command_executor_ = std::make_unique<VulkanCommandExecutor>(*this, *graphics_queue_);
+  command_executor_ = std::make_unique<VulkanCommandExecutor>(*this);
   command_list_ = std::make_unique<CommandList>(*command_executor_);
 }
 

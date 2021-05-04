@@ -18,7 +18,13 @@
 #include <aws/core/Aws.h>
 #include <aws/core/auth/AWSCredentialsProvider.h>
 #include <aws/s3/S3Client.h>
+#include <aws/sts/STSClient.h>
+#include <aws/sts/model/Credentials.h>
+#include <aws/sts/model/GetSessionTokenRequest.h>
 #include <gtest/gtest.h>
+
+#include "Catalog/ForeignServer.h"
+#include "DataMgr/ForeignStorage/ee/S3Utils.h"
 
 bool is_valid_aws_key(std::pair<std::string, std::string> key) {
   return (key.first.size() > 0) && (key.second.size() > 0);
@@ -40,4 +46,28 @@ std::pair<std::string, std::string> get_aws_keys_from_env() {
   }
 
   return {user_key, secret_key};
+}
+
+Aws::STS::Model::Credentials generate_sts_credentials(
+    const std::pair<std::string, std::string>& source_key,
+    const foreign_storage::ForeignServer* server_options,
+    const int duration_seconds = 900) {
+  const auto credentials =
+      Aws::Auth::SimpleAWSCredentialsProvider(source_key.first, source_key.second)
+          .GetAWSCredentials();
+  CHECK(!credentials.IsExpiredOrEmpty())
+      << "Failed to get AWSCredentials which are expired or empty";
+  CHECK(server_options) << "AWS STSClient requires a client configuration.";
+
+  /* Session Tokens created by IAM users range from 900s to 129,600s.
+   * Session Tokens created by AWS account owners range from 900s to 3,600s
+   * If the duration_seconds is > 3600s for an AWS account owner, then
+   * duration_seconds is defaulted to 3,600s */
+  Aws::STS::Model::GetSessionTokenRequest session_token_request;
+  session_token_request.SetDurationSeconds(
+      std::min(129600, std::max(900, duration_seconds)));
+  return Aws::STS::STSClient(credentials, foreign_storage::get_s3_config(server_options))
+      .GetSessionToken(session_token_request)
+      .GetResult()
+      .GetCredentials();
 }

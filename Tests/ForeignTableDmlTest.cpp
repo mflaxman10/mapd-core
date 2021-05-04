@@ -740,17 +740,34 @@ class S3QueryTest : public RecoverCacheQueryTest,
 
   void createUserMapping(const std::string& access_key,
                          const std::string& secret_key,
+                         const std::string& session_token = "",
                          const std::string& server = "s3_private_server") {
-    sql("CREATE USER MAPPING FOR PUBLIC SERVER " + server +
-        " WITH (s3_access_key = "
-        "'" +
-        access_key + "', s3_secret_key = '" + secret_key + "');");
+    auto query_string = "CREATE USER MAPPING FOR PUBLIC SERVER " + server +
+                        " WITH (s3_access_key = "
+                        "'" +
+                        access_key + "', s3_secret_key = '" + secret_key + "'";
+    if (!session_token.empty()) {
+      query_string += ", s3_session_token = '" + session_token + "'";
+    }
+    query_string += ");";
+    sql(query_string);
   }
 
   void createUserMappingFromEnv(const std::string& server = "s3_private_server") {
-    auto key = get_aws_keys_from_env();
-    createUserMapping(key.first, key.second, server);
+    const auto& env_key = get_aws_keys_from_env();
+    createUserMapping(env_key.first, env_key.second, "", server);
   }
+
+  void createSTSUserMappingFromEnv(const std::string& server = "s3_private_server") {
+    const auto& env_key = get_aws_keys_from_env();
+    const auto& server_options = getCatalog().getForeignServer(server);
+    const auto& sts_credentials = generate_sts_credentials(env_key, server_options);
+    createUserMapping(sts_credentials.GetAccessKeyId(),
+                      sts_credentials.GetSecretAccessKey(),
+                      sts_credentials.GetSessionToken(),
+                      server);
+  }
+
   std::string getFileType() {
     std::string data_wrapper_type = GetParam();
     if (data_wrapper_type == "csv_s3_select") {
@@ -967,6 +984,24 @@ TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_Directory) {
     GTEST_SKIP();
   }
   createUserMappingFromEnv();
+  createForeignTable("s3_private_server", getExample2DirectoryName());
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryTest, PrivateBucketWithAuthorizedSTSPublicUserMapping_SingleFile) {
+  if (insufficient_private_credentials()) {
+    GTEST_SKIP();
+  }
+  createSTSUserMappingFromEnv();
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryTest, PrivateBucketWithAuthorizedSTSPublicUserMapping_Directory) {
+  if (insufficient_private_credentials()) {
+    GTEST_SKIP();
+  }
+  createSTSUserMappingFromEnv();
   createForeignTable("s3_private_server", getExample2DirectoryName());
   queryAndAssertExample2Result();
 }

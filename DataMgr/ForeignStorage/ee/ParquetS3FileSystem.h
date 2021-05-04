@@ -39,9 +39,17 @@ class ParquetS3FileSystem {
       const auto options = user_mapping->getUnencryptedOptions();
       if (options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY) != options.end() &&
           options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY) != options.end()) {
-        s3_options = arrow::fs::S3Options::FromAccessKey(
-            options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
-            options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second);
+        if (options.find(AbstractFileStorageDataWrapper::S3_SESSION_TOKEN) !=
+            options.end()) {
+          s3_options = arrow::fs::S3Options::FromAccessKey(
+              options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
+              options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second,
+              options.find(AbstractFileStorageDataWrapper::S3_SESSION_TOKEN)->second);
+        } else {
+          s3_options = arrow::fs::S3Options::FromAccessKey(
+              options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
+              options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second);
+        }
       }
     }
     s3_options.region =

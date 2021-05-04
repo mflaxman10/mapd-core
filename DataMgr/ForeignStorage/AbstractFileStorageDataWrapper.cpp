@@ -218,7 +218,8 @@ const std::set<std::string_view>
 
 const std::set<std::string_view>
     AbstractFileStorageDataWrapper::supported_user_mapping_options_{S3_ACCESS_KEY,
-                                                                    S3_SECRET_KEY};
+                                                                    S3_SECRET_KEY,
+                                                                    S3_SESSION_TOKEN};
 #else
 const std::set<std::string_view>
     AbstractFileStorageDataWrapper::supported_server_options_{STORAGE_TYPE_KEY,

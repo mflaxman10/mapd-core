@@ -73,6 +73,13 @@ std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
     const auto options = user_mapping->getUnencryptedOptions();
     if (options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY) != options.end() &&
         options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY) != options.end()) {
+      if (options.find(AbstractFileStorageDataWrapper::S3_SESSION_TOKEN) !=
+          options.end()) {
+        return std::make_shared<Aws::Auth::SimpleAWSCredentialsProvider>(
+            options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
+            options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second,
+            options.find(AbstractFileStorageDataWrapper::S3_SESSION_TOKEN)->second);
+      }
       return std::make_shared<Aws::Auth::SimpleAWSCredentialsProvider>(
           options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
           options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second);

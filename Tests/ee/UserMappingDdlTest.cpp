@@ -228,7 +228,7 @@ TEST_F(CreateUserMappingTest, UnsupportedOption) {
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (unsupported_option = "
       "'value');",
       "Exception: Invalid user mapping option \"UNSUPPORTED_OPTION\". Option must be one "
-      "of the following: S3_ACCESS_KEY, S3_SECRET_KEY.");
+      "of the following: S3_ACCESS_KEY, S3_SECRET_KEY, S3_SESSION_TOKEN.");
 }
 
 TEST_F(CreateUserMappingTest, S3StorageMissingAccessKey) {

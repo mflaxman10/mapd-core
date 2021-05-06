@@ -136,6 +136,13 @@ class ForeignTableTest : public DBHandlerTestFixture {
     }
     return key;
   }
+
+  void queryAndAssertFileNotFoundException(
+      const std::string& file_path,
+      const std::string& query = "SELECT * FROM test_foreign_table;") {
+    queryAndAssertException(
+        query, "Exception: File or directory \"" + file_path + "\" does not exist.");
+  }
 };
 
 class SelectQueryTest : public ForeignTableTest {
@@ -805,10 +812,12 @@ class S3QueryTest : public RecoverCacheQueryTest,
       FAIL() << "An exception should have been thrown for this test case.";
     } catch (const TOmniSciException& e) {
       std::string error_message = e.error_msg;
-      std::string expected_prefix = "Exception: Unable to access s3 file: " + file_path;
+      std::string expected_prefix =
+          "Exception: Unable to access file \"" + file_path + "\".";
       ASSERT_EQ(expected_prefix, error_message.substr(0, expected_prefix.length()));
     }
   }
+
   // Have necessary credentials to access private buckets
   bool insufficient_private_credentials() {
     return !is_valid_aws_key(get_aws_keys_from_env());
@@ -894,6 +903,19 @@ TEST_P(S3QueryTest, Directory) {
   queryAndAssertExample2Result();
 }
 
+TEST_P(S3QueryTest, EmptyDirectory) {
+  if (insufficient_public_credentials()) {
+    GTEST_SKIP();
+  }
+  // TODO: Remove below skipping for Parquet when Arrow 4.0 is fully deployed
+  std::string data_wrapper_type = GetParam();
+  if (data_wrapper_type == "parquet") {
+    GTEST_SKIP();
+  }
+  createForeignTable("s3_public_server", "empty_dir");
+  sqlAndCompareResult("SELECT * FROM test_foreign_table;", {});
+}
+
 // TODO(Misiu): Enable this test (possibly with alterations) once we establish if
 // file_path is a mandatory field for S3 tables.
 TEST_P(S3QueryTest, DISABLED_DirectoryNoFilePath) {
@@ -934,7 +956,8 @@ TEST_P(S3QueryTest, FileMissing) {
   }
   std::string data_wrapper_type = GetParam();
   createForeignTable("s3_public_server", "missing_file");
-  queryAndAssertFileAccessException("omnisci-fsi-test-public/FsiDataFiles/missing_file");
+  queryAndAssertFileNotFoundException(
+      "omnisci-fsi-test-public/FsiDataFiles/missing_file");
 }
 
 TEST_P(S3QueryTest, InvalidBucket) {
@@ -943,8 +966,8 @@ TEST_P(S3QueryTest, InvalidBucket) {
   }
   std::string data_wrapper_type = GetParam();
   createForeignTable("s3_invalid_server", getExample2FileName());
-  queryAndAssertFileAccessException("invalid-bucket/FsiDataFiles/" +
-                                    getExample2FileName());
+  queryAndAssertFileNotFoundException("invalid-bucket/FsiDataFiles/" +
+                                      getExample2FileName());
 }
 
 TEST_P(S3QueryTest, PrivateBucketWithoutUserMapping) {
@@ -1944,6 +1967,34 @@ TEST_P(DataWrapperSelectQueryTest, ArrayWithNullValues) {
                        {i(2), Null, array({i(100)}), array({Null_i, Null_i})},
                        {i(3), array({i(100)}), array({i(200)}), array({Null_i, i(100)})}});
   // clang-format on
+}
+
+TEST_P(DataWrapperSelectQueryTest, MissingFileOnCreateTable) {
+  auto query = getCreateForeignTableQuery("(i INTEGER)", {}, "missing_file", GetParam());
+  queryAndAssertFileNotFoundException(getDataFilesPath() + "missing_file." + GetParam(),
+                                      query);
+}
+
+TEST_P(DataWrapperSelectQueryTest, MissingFileOnSelectQuery) {
+  auto file_path = boost::filesystem::absolute("missing_file");
+  boost::filesystem::copy_file(getDataFilesPath() + "0." + GetParam(), file_path);
+  std::string query{"CREATE FOREIGN TABLE test_foreign_table (i INTEGER) "s +
+                    "SERVER omnisci_local_" + GetParam() + " WITH (file_path = '" +
+                    file_path.string() + "');"};
+  sql(query);
+  boost::filesystem::remove_all(file_path);
+  queryAndAssertFileNotFoundException(file_path.string());
+}
+
+TEST_P(DataWrapperSelectQueryTest, EmptyDirectory) {
+  auto dir_path = boost::filesystem::absolute("empty_dir");
+  boost::filesystem::create_directory(dir_path);
+  std::string query{"CREATE FOREIGN TABLE test_foreign_table (i INTEGER) "s +
+                    "SERVER omnisci_local_" + GetParam() + " WITH (file_path = '" +
+                    dir_path.string() + "');"};
+  sql(query);
+  sqlAndCompareResult("SELECT * FROM test_foreign_table;", {});
+  boost::filesystem::remove_all(dir_path);
 }
 
 class CSVFileTypeTests

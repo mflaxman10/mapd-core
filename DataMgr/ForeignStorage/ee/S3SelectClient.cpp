@@ -22,6 +22,7 @@
 #include <aws/s3/model/SelectObjectContentRequest.h>
 
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
+#include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
 
@@ -104,11 +105,9 @@ std::string S3SelectClient::getSelectResult(
 
   auto outcome = s3_client_->SelectObjectContent(request);
   if (!outcome.IsSuccess()) {
-    throw std::runtime_error{
-        get_access_error_message(bucket_name_,
-                                 obj_key_,
-                                 outcome.GetError().GetExceptionName(),
-                                 outcome.GetError().GetMessage())};
+    throw_file_access_error(get_file_path(bucket_name_, obj_key_),
+                            get_error_message(outcome.GetError().GetExceptionName(),
+                                              outcome.GetError().GetMessage()));
   }
   return result;
 }
@@ -139,11 +138,9 @@ std::vector<std::string> S3SelectClient::getSelectResults(
   for (auto& outcome_callable : outcomes) {
     auto outcome = outcome_callable.get();
     if (!outcome.IsSuccess()) {
-      throw std::runtime_error{
-          get_access_error_message(bucket_name_,
-                                   obj_key_,
-                                   outcome.GetError().GetExceptionName(),
-                                   outcome.GetError().GetMessage())};
+      throw_file_access_error(get_file_path(bucket_name_, obj_key_),
+                              get_error_message(outcome.GetError().GetExceptionName(),
+                                                outcome.GetError().GetMessage()));
     }
   }
   return results;

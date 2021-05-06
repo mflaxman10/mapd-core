@@ -20,6 +20,8 @@
 #include "Catalog/ForeignServer.h"
 #include "Catalog/ee/UserMapping.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
+#include "DataMgr/ForeignStorage/ForeignStorageException.h"
+
 namespace foreign_storage {
 
 Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_options) {
@@ -99,8 +101,7 @@ std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_
   if (list_objects_outcome.IsSuccess()) {
     auto object_list = list_objects_outcome.GetResult().GetContents();
     if (0 == object_list.size()) {
-      throw std::runtime_error{get_access_error_message(
-          bucket_name, prefix_name, "Error", "No object was found at the given path.")};
+      throw_file_not_found_error(get_file_path(bucket_name, prefix_name));
     }
     // Instantiate CsvReaderS3 for each valid object
     for (auto const& obj : object_list) {
@@ -121,11 +122,15 @@ std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_
       file_info_set.insert(S3FileInfo(objkey, obj.GetSize()));
     }
   } else {
-    throw std::runtime_error{
-        get_access_error_message(bucket_name,
-                                 prefix_name,
-                                 list_objects_outcome.GetError().GetExceptionName(),
-                                 list_objects_outcome.GetError().GetMessage())};
+    if (list_objects_outcome.GetError().GetResponseCode() ==
+        Aws::Http::HttpResponseCode::NOT_FOUND) {
+      throw_file_not_found_error(get_file_path(bucket_name, prefix_name));
+    } else {
+      throw_file_access_error(
+          get_file_path(bucket_name, prefix_name),
+          get_error_message(list_objects_outcome.GetError().GetExceptionName(),
+                            list_objects_outcome.GetError().GetMessage()));
+    }
   }
   return file_info_set;
 }

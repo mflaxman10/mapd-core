@@ -21,6 +21,7 @@
 
 #include "Catalog/ForeignServer.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
+#include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/CsvReaderS3.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
@@ -84,11 +85,10 @@ size_t CsvReaderS3::read(void* buffer, size_t max_size) {
   auto get_object_outcome = s3_client_->GetObject(object_request);
 
   if (!get_object_outcome.IsSuccess()) {
-    throw std::runtime_error{
-        get_access_error_message(bucket_name_,
-                                 obj_key_,
-                                 get_object_outcome.GetError().GetExceptionName(),
-                                 get_object_outcome.GetError().GetMessage())};
+    throw_file_access_error(
+        get_file_path(bucket_name_, obj_key_),
+        get_error_message(get_object_outcome.GetError().GetExceptionName(),
+                          get_object_outcome.GetError().GetMessage()));
   }
   get_object_outcome.GetResult().GetBody().read(static_cast<char*>(buffer), max_size);
 
@@ -111,11 +111,10 @@ void CsvReaderS3::skipHeader() {
       auto get_object_outcome = s3_client_->GetObject(object_request);
 
       if (!get_object_outcome.IsSuccess()) {
-        throw std::runtime_error{
-            get_access_error_message(bucket_name_,
-                                     obj_key_,
-                                     get_object_outcome.GetError().GetExceptionName(),
-                                     get_object_outcome.GetError().GetMessage())};
+        throw_file_access_error(
+            get_file_path(bucket_name_, obj_key_),
+            get_error_message(get_object_outcome.GetError().GetExceptionName(),
+                              get_object_outcome.GetError().GetMessage()));
       }
 
       get_object_outcome.GetResult().GetBody().getline(

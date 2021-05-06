@@ -29,12 +29,15 @@ Aws::S3::Model::GetObjectRequest create_request(const std::string& bucket_name,
                                                 const std::string& obj_name,
                                                 size_t start = 0,
                                                 size_t end = 0);
-inline std::string get_access_error_message(const std::string& bucket,
-                                            const std::string& object_name,
-                                            const std::string& exception_name,
-                                            const std::string& message) {
-  return "Unable to access s3 file: " + bucket + "/" + object_name + ". " +
-         exception_name + ": " + message;
+
+inline std::string get_file_path(const std::string& bucket,
+                                 const std::string& object_name) {
+  return bucket + "/" + object_name;
+}
+
+inline std::string get_error_message(const std::string& exception_name,
+                                     const std::string& message) {
+  return exception_name + ": " + message;
 }
 
 std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(

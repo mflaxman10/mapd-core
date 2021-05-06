@@ -15,7 +15,6 @@
  */
 
 #include "ODBC/OdbcDataWrapper.h"
-#include "ForeignDataWrapperShared.h"
 #include "ForeignStorageException.h"
 #include "odbc_utils.h"
 

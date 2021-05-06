@@ -504,7 +504,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   RenderQueryRunner(std::shared_ptr<const RenderSession> render_session,
                     QueryRenderManager& render_manager)
       : render_manager_(render_manager)
-      , render_info_(std::move(render_session), std::nullopt, {false}) {}
+      , render_info_(std::move(render_session), std::nullopt, false) {}
 
   void notifyQueryExecutionComplete() const final {
     // no-op. Interop is handled above.

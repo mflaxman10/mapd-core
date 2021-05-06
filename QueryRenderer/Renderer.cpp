@@ -331,20 +331,15 @@ std::vector<std::byte> get_concatenated_color_sample_buffers(
 //
 auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
                                      QueryFramebuffer* antialiasing_fbo,
-                                     const DeviceContext* device_context,
                                      RawRenderData* raw_data_return,
                                      QueryFramebuffer* render_fbo,
                                      QueryFramebuffer** final_id_fbo) {
-  return [per_gpu_data,
-          antialiasing_fbo,
-          device_context,
-          raw_data_return,
-          render_fbo,
-          final_id_fbo](const std::set<GpuId>& render_used_gpus,
-                        const std::set<GpuId>& pass_used_gpus,
-                        const QueryRendererContext& render_context,
-                        int pass_count,
-                        ScaleAccumRenderState* scale_accum_render_state) mutable {
+  return [per_gpu_data, antialiasing_fbo, raw_data_return, render_fbo, final_id_fbo](
+             const std::set<GpuId>& render_used_gpus,
+             const std::set<GpuId>& pass_used_gpus,
+             const QueryRendererContext& render_context,
+             int pass_count,
+             ScaleAccumRenderState* scale_accum_render_state) mutable {
     auto width = render_context.getWidth();
     auto height = render_context.getHeight();
     if (pass_used_gpus.size()) {
@@ -571,8 +566,6 @@ RawRenderData Renderer::renderRawData(QueryRendererContext& ctx) const {
         // Setup everything and call renderPasses directly
         auto gpu_id = *used_gpus.begin();
         auto& gpu_data = global_context_.getGpuData(gpu_id);
-        auto const& device_context = gpu_data.getDeviceContext();
-
         auto* render_fbo = gpu_data.getRenderFramebuffer();
         auto* aa_fbo = gpu_data.getAntiAliasingFramebuffer();
 
@@ -583,15 +576,12 @@ RawRenderData Renderer::renderRawData(QueryRendererContext& ctx) const {
           ctx.hit_test_buffers_->createPbo(gpu_id);
         }
 
-        Renderer::renderPasses(ctx,
-                               {gpu_id},
-                               nullptr,  // no gpu callback
-                               render_raw_pass_complete_single(&gpu_data,
-                                                               aa_fbo,
-                                                               &device_context,
-                                                               &raw_data_rtn,
-                                                               render_fbo,
-                                                               &final_id_fbo));
+        Renderer::renderPasses(
+            ctx,
+            {gpu_id},
+            nullptr,  // no gpu callback
+            render_raw_pass_complete_single(
+                &gpu_data, aa_fbo, &raw_data_rtn, render_fbo, &final_id_fbo));
       } else {
         // multi-gpu, need to composite
         // Pass everything to the compositor, which will handle the call

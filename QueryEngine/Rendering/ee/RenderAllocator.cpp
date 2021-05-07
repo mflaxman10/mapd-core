@@ -90,10 +90,6 @@ void RenderAllocator::markChunkComplete() {
   crt_chunk_offset_bytes_ = crt_allocated_bytes_;
 }
 
-void RenderAllocator::freeCurrentChunk() {
-  crt_allocated_bytes_ -= getCurrentChunkSize();
-}
-
 size_t RenderAllocator::getCurrentChunkOffset() const {
   return crt_chunk_offset_bytes_;
 }

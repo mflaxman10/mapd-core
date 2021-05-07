@@ -1252,9 +1252,9 @@ class PolyResultBufferInfo {
 
   ~PolyResultBufferInfo() {
     if (render_allocator) {
-      // If we have a render allocator, it means we allocated something on it, so dealloc
-      // the chunk.
-      render_allocator->freeCurrentChunk();
+      // If we have a render allocator, it means we allocated something on it, so mark it
+      // complete.
+      render_allocator->markChunkComplete();
     }
   }
 
@@ -2550,7 +2550,7 @@ void RenderResultProcessor::renderGeoInSitu(
     const auto query_output_buffer_offset = ra->getCurrentChunkOffset();
     const size_t num_query_output_buffer_bytes = ra->getCurrentChunkSize();
     int8_t* query_output_buffer_base_ptr = ra->getBasePtr() + query_output_buffer_offset;
-    ScopeGuard chunk_finish = [ra] { ra->freeCurrentChunk(); };
+    ScopeGuard chunk_finish = [ra] { ra->markChunkComplete(); };
 
     if (!num_query_output_buffer_bytes) {
       // This means there was no data written to the buffer via the render allocator so

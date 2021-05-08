@@ -14,7 +14,11 @@ void handle_vulkan_error(VkResult result,
   std::stringstream ss;
   ss << msg << ": Vulkan Error: " << vulkan_result_to_string(result) << " - " << file
      << ":" << line;
-  THROW_RUNTIME_EX(ss.str());
+  if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+    throw OutOfGpuMemoryError(ss.str());
+  } else {
+    THROW_RUNTIME_EX(ss.str());
+  }
 }
 
 // clang-format off

@@ -137,10 +137,18 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
 
   std::string visitAggExpr(const Analyzer::AggExpr* expr) const final;
 
+  std::string visitGeoExpr(const Analyzer::GeoExpr* geo_expr) const final;
+
  protected:
   std::string aggregateResult(const std::string& aggregate,
                               const std::string& next_result) const final;
   std::string defaultResult() const final;
+
+ private:
+  std::string visitGeoConstant(const Analyzer::GeoConstant* geo_constant) const;
+  std::string visitGeoOperator(const Analyzer::GeoOperator* geo_operator) const;
+  std::string visitGeoFunctionOperator(
+      const Analyzer::GeoFunctionOperator* geo_func_operator) const;
 };
 
 }  // namespace QueryRenderer

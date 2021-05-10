@@ -27,7 +27,7 @@ class QuerySourceDataTable : public BaseQueryDataTable, public BaseQueryDataTabl
   QueryDataType getAttributeType(const std::string& attr_name) const final;
   gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
-  std::set<GpuId> getUsedGpuIds() const final;
+  std::vector<GpuId> getUsedGpuIds() const final;
 
   QueryDataTableShPtr getSourceDataRef() const { return data_; }
   std::string getSourceTableName() const;

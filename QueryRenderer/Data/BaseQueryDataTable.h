@@ -2,6 +2,7 @@
 
 #include <map>
 #include <set>
+#include <vector>
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
@@ -41,7 +42,7 @@ class BaseQueryDataTable {
   DataInputFormat getInputFormat() const { return input_format_; }
   DataOutputFormat getOutputFormat() const { return output_format_; }
 
-  virtual std::set<GpuId> getUsedGpuIds() const = 0;
+  virtual std::vector<GpuId> getUsedGpuIds() const = 0;
 
  protected:
   DataInputFormat input_format_;

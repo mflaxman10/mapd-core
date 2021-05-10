@@ -28,7 +28,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
 
   ~BaseQueryDataTableVBO() override {}
 
-  std::set<GpuId> getUsedGpuIds() const final;
+  std::vector<GpuId> getUsedGpuIds() const final;
 
  protected:
   class PerGpuData : public BasePerGpuData {
@@ -43,6 +43,10 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
       gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
     }
   };
+
+  // Using std::map ensures GpuIds are sorted when returning the vector from
+  // getUsedGpuIds. If this changes to an unordered container, the vector should be sorted
+  // to allow faster searches
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 
   mutable PerGpuDataMap per_gpu_data_;

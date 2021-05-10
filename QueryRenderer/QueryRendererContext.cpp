@@ -103,7 +103,7 @@ void QueryRendererContext::updateConfigGpuResources() {
   }
 
   for (auto& mark : mark_configs_) {
-    mark->initGpuResources(*this, false);
+    mark->initGpuResources();
   }
 }
 
@@ -316,23 +316,16 @@ void QueryRendererContext::buildMarkShaders(
   }
 
   auto caches = getShaderManager().createCacheVector(std::move(builders));
+  mark.buildMaterials(slot, resource_tracking_string, caches, mark.getUsedGpus());
 
-  for (auto& itr : mark.per_gpu_data_) {
-    auto& mark_per_gpu_data = itr.second;
-    auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
-    ctx_guard.activate(&root_per_gpu_data.getDeviceContext());
-    auto material = root_per_gpu_data.getResourceManager().createMaterial(
-        resource_tracking_string, caches);
-    switch (slot) {
-      case MarkGpuResourceSlot::kFill:
-        mark_per_gpu_data.fill_materials.push_back(std::move(material));
-        break;
-      case MarkGpuResourceSlot::kStroke:
-        mark_per_gpu_data.stroke_materials.push_back(std::move(material));
-        break;
-      default:
-        CHECK(false);
-    }
+  switch (slot) {
+    case MarkGpuResourceSlot::kFill:
+      mark.fill_shader_caches_.emplace_back(resource_tracking_string, std::move(caches));
+      break;
+    case MarkGpuResourceSlot::kStroke:
+      mark.stroke_shader_caches_.emplace_back(resource_tracking_string,
+                                              std::move(caches));
+      break;
   }
 }
 
@@ -345,6 +338,8 @@ void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
     mark_per_gpu_data.fill_materials.clear();
     mark_per_gpu_data.stroke_materials.clear();
   }
+  mark.fill_shader_caches_.clear();
+  mark.stroke_shader_caches_.clear();
 }
 
 bool QueryRendererContext::drawMark(const uint32_t mark_config_index,

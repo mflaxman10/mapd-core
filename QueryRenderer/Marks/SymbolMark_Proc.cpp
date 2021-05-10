@@ -129,7 +129,6 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
     , is_binned_heatmap_{false} {
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
-  initGpuResources(ctx_, true);
   json_path_ = obj_loc.getPathRef();
 }
 
@@ -142,6 +141,7 @@ BaseRenderPropertyConstSet SymbolMark_Proc::getUsedProps() const {
 void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                                 const bool data_changed,
                                                 const bool init) {
+  RENDER_LOG_SCOPE() << " data_changed: " << data_changed << "  init: " << init;
   auto const prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(prop_loc.isValid(),
                     RapidJSONUtils::createJsonParseError(
@@ -600,14 +600,7 @@ void SymbolMark_Proc::updateIsBinnedHeatmap() {
 }
 
 void SymbolMark_Proc::updateShader() {
-  RENDER_LOG_SCOPE();
-  if (!shader_dirty_ || !per_gpu_data_.size() || is_empty_ ||
-      !ctx_.isReadyForRender(*this)) {
-    // early out
-    RENDER_LOG() << "nothing to do";
-    return;
-  }
-  RENDER_LOG() << "building shaders";
+  RENDER_LOG_SCOPE() << "building glsl shaders";
 
   updateIsBinnedHeatmap();
 
@@ -868,11 +861,10 @@ void SymbolMark_Proc::setUniformAttributes(PerGpuData& mark_gpu_data) {
 }
 
 void SymbolMark_Proc::updateRenderPropertyGpuResources(
-    const QueryRendererContext& ctx,
-    const std::set<GpuId>& used_gpus,
-    const std::set<GpuId>& unused_gpus) {
+    const std::vector<GpuId>& add_gpus,
+    const std::vector<GpuId>& remove_gpus) {
   for (auto const& prop : used_props_) {
-    prop->initGpuResources(ctx, used_gpus, unused_gpus);
+    prop->initGpuResources(add_gpus, remove_gpus);
   }
 }
 

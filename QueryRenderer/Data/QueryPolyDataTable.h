@@ -28,7 +28,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       const GpuId gpu_id) const;
 
   bool isEmpty() const { return per_gpu_data_.empty(); }
-  std::set<GpuId> getUsedGpuIds() const override;
+  std::vector<GpuId> getUsedGpuIds() const override;
 
   PolyTableByteData getPolyBufferByteData(const GpuId gpu_id) const;
   PolyTableDataInfo getPolyBufferData(const GpuId gpu_id) const;
@@ -98,7 +98,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
   int numRows(const GpuId gpu_id) final;
-  std::set<GpuId> getUsedGpuIds() const final;
+  std::vector<GpuId> getUsedGpuIds() const final;
 
   bool jsonNeedsUpdating() const final { return true; }
 

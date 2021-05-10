@@ -75,7 +75,7 @@ BufferLayoutShPtr QuerySourceDataTable::getAttributeGLDataLayout(
   return xform_->getAttributeGLDataLayout(attr_name);
 }
 
-std::set<GpuId> QuerySourceDataTable::getUsedGpuIds() const {
+std::vector<GpuId> QuerySourceDataTable::getUsedGpuIds() const {
   CHECK(false) << "to be implemented";
   return {};
 }

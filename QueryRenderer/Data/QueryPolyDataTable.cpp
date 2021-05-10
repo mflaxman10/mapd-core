@@ -359,10 +359,10 @@ const RowsAndPolysPerRenderGroup& BaseQueryPolyDataTable::getRowsAndPolysPerRend
   return *gpu_data.rows_and_polys_per_render_group;
 }
 
-std::set<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
-  std::set<GpuId> rtn;
+std::vector<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
+  std::vector<GpuId> rtn;
   for (auto& itr : per_gpu_data_) {
-    rtn.insert(itr.first);
+    rtn.push_back(itr.first);
   }
   return rtn;
 }
@@ -653,10 +653,10 @@ int SqlQueryPolyDataTableJSON::numRows(const GpuId gpu_id) {
   return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->numItems() : 0);
 }
 
-std::set<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
-  std::set<GpuId> rtn;
+std::vector<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
+  std::vector<GpuId> rtn;
   for (auto& itr : per_gpu_data_) {
-    rtn.insert(itr.first);
+    rtn.push_back(itr.first);
   }
   return rtn;
 }

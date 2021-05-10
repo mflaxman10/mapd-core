@@ -48,9 +48,8 @@ class LineMark : public BaseMark {
 
   void buildSubroutineBindings(ShaderBuilder& builder);
 
-  void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                        const std::set<GpuId>& used_gpus,
-                                        const std::set<GpuId>& unused_gpus) final;
+  void updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
+                                        const std::vector<GpuId>& remove_gpus) final;
 
   static void buildPrimitiveAssemblyData(const GpuId& gpu_id,
                                          const BaseRenderPropertyConstSet& vbo_props,

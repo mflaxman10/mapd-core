@@ -61,7 +61,7 @@ gfx::BufferLayoutShPtr BaseXform::getAttributeGLDataLayout(const std::string& at
   return data_layout_->getBufferLayout();
 }
 
-std::set<GpuId> BaseXform::getUsedGpuIds() const {
+std::vector<GpuId> BaseXform::getUsedGpuIds() const {
   CHECK(false) << "To be implemented";
   return {};
 }

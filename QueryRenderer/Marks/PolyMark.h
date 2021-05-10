@@ -62,9 +62,8 @@ class PolyMark : public BaseMark {
                             const BaseRenderPropertyConstSet& props,
                             const bool is_stencil_pass);
 
-  void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                        const std::set<GpuId>& used_gpus,
-                                        const std::set<GpuId>& unused_gpus) final;
+  void updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
+                                        const std::vector<GpuId>& remove_gpus) final;
 
   CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const final;
 

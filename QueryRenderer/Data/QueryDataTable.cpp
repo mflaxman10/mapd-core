@@ -25,11 +25,11 @@ using ::gfx::ColorUnion;
 using ::gfx::InterleavedBufferLayout;
 using ::gfx::SequentialBufferLayout;
 
-std::set<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
-  std::set<GpuId> rtn;
+std::vector<GpuId> BaseQueryDataTableVBO::getUsedGpuIds() const {
+  std::vector<GpuId> rtn;
 
   for (auto& itr : per_gpu_data_) {
-    rtn.insert(itr.first);
+    rtn.push_back(itr.first);
   }
   RENDER_LOG_SCOPE_P(rtn);
 

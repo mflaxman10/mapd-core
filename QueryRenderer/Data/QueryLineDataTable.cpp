@@ -67,11 +67,11 @@ const gfx::IndirectDrawIndexBuffer* BaseQueryLineDataTable::getIndirectDrawIndex
   return (itr->second.ind_ibo ? itr->second.ind_ibo->unmapForDraw() : nullptr);
 }
 
-std::set<GpuId> BaseQueryLineDataTable::getUsedGpuIds() const {
-  std::set<GpuId> rtn;
+std::vector<GpuId> BaseQueryLineDataTable::getUsedGpuIds() const {
+  std::vector<GpuId> rtn;
 
   for (auto& itr : per_gpu_data_) {
-    rtn.insert(itr.first);
+    rtn.push_back(itr.first);
   }
 
   return rtn;
@@ -384,14 +384,14 @@ SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
 
 SqlQueryLineDataTableJSON::~SqlQueryLineDataTableJSON() {}
 
-std::set<GpuId> SqlQueryLineDataTableJSON::getUsedGpuIds() const {
-  std::set<GpuId> rtn;
+std::vector<GpuId> SqlQueryLineDataTableJSON::getUsedGpuIds() const {
+  std::vector<GpuId> rtn;
 
   const auto vbo_layout = getVboQueryDataLayout();
   CHECK(vbo_layout);
   for (auto& itr : per_gpu_data_) {
     if (itr.second.vbo && itr.second.vbo->numVertices(vbo_layout)) {
-      rtn.insert(itr.first);
+      rtn.push_back(itr.first);
     }
   }
 

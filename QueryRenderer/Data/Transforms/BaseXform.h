@@ -21,7 +21,7 @@ class BaseXform : public BaseQueryDataTable {
   QueryDataType getAttributeType(const std::string& attr_name) const final;
   gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
   gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
-  std::set<GpuId> getUsedGpuIds() const final;
+  std::vector<GpuId> getUsedGpuIds() const final;
 
   virtual XformType getXformType() const = 0;
   virtual bool hasOutput(const std::string& output) const = 0;

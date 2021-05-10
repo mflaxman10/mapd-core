@@ -51,7 +51,6 @@ LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   used_props_const_.insert(used_props_.begin(), used_props_.end());
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
-  initGpuResources(ctx_, true);
   json_path_ = obj_loc.getPathRef();
 }
 
@@ -64,6 +63,7 @@ BaseRenderPropertyConstSet LineMark::getUsedProps() const {
 void LineMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                          const bool data_changed,
                                          const bool init) {
+  RENDER_LOG_SCOPE() << " data_changed: " << data_changed << "  init: " << init;
   auto const prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(
       prop_loc.isValid(),
@@ -291,14 +291,7 @@ bool LineMark::doStroke() {
 }
 
 void LineMark::updateShader() {
-  RENDER_LOG_SCOPE();
-  if (!shader_dirty_ || !per_gpu_data_.size() || is_empty_ ||
-      !ctx_.isReadyForRender(*this)) {
-    // early out
-    RENDER_LOG() << "nothing to do";
-    return;
-  }
-  RENDER_LOG() << "building shaders";
+  RENDER_LOG_SCOPE() << "building glsl shaders";
 
   auto& shader_mgr = ctx_.getShaderManager();
   auto builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
@@ -502,11 +495,10 @@ void LineMark::setUniformAttributes(PerGpuData& gpu_data) {
   active_material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
 }
 
-void LineMark::updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                                const std::set<GpuId>& used_gpus,
-                                                const std::set<GpuId>& unused_gpus) {
+void LineMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
+                                                const std::vector<GpuId>& remove_gpus) {
   for (auto const& prop : used_props_) {
-    prop->initGpuResources(ctx, used_gpus, unused_gpus);
+    prop->initGpuResources(add_gpus, remove_gpus);
   }
 }
 

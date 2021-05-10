@@ -76,9 +76,8 @@ class SymbolMark_Proc : public BaseMark {
   void buildPipelineDescriptors() final;
   void buildPipelines(PerGpuData& gpu_data) final;
   void buildFillPrimitiveAssemblies(PerGpuData& gpu_data) final;
-  void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                        const std::set<GpuId>& used_gpus,
-                                        const std::set<GpuId>& unused_gpus) final;
+  void updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
+                                        const std::vector<GpuId>& remove_gpus) final;
 };
 
 }  // namespace QueryRenderer

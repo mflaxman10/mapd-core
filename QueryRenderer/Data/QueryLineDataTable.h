@@ -24,7 +24,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
   bool usesGpu(const GpuId gpu_id) const {
     return (per_gpu_data_.find(gpu_id) != per_gpu_data_.end());
   }
-  std::set<GpuId> getUsedGpuIds() const override;
+  std::vector<GpuId> getUsedGpuIds() const override;
 
   LineTableByteData getLineBufferByteData(const GpuId gpu_id) const;
   LineTableDataInfo getLineBufferData(const GpuId gpu_id) const;
@@ -122,7 +122,7 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
                             const JSONLocation& json_loc);
   ~SqlQueryLineDataTableJSON() override;
 
-  std::set<GpuId> getUsedGpuIds() const final;
+  std::vector<GpuId> getUsedGpuIds() const final;
 
   bool hasData() const final;
   bool hasAttribute(const std::string& attr_name) const final;

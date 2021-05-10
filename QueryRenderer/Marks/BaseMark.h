@@ -1,9 +1,10 @@
 #pragma once
 
-#include <boost/multi_index_container.hpp>
+#include <vector>
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
+#include <boost/multi_index_container.hpp>
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
@@ -48,8 +49,10 @@ class BaseMark {
   virtual ~BaseMark();
 
   GeomType getType() { return type_; }
-  size_t numGpus() const { return per_gpu_data_.size(); }
-  std::set<GpuId> getUsedGpus() const { return initUnusedGpus(); }
+
+  // NOTE: Mark PerGpuData is built lazily and is not guaranteed to exist for all gpus in
+  // the vector
+  std::vector<GpuId> getUsedGpus() const { return used_gpus_; }
 
   void setShaderDirty() { shader_dirty_ = true; }
   void setPropsDirty() { props_dirty_ = true; }
@@ -145,6 +148,20 @@ class BaseMark {
 
   QueryDataTableShPtr data_;
 
+  struct ShaderCacheInfo {
+    std::string tracking_string;
+    gfx::ShaderCacheShPtrVector caches;
+    ShaderCacheInfo(std::string tracking_string, gfx::ShaderCacheShPtrVector&& caches)
+        : tracking_string(std::move(tracking_string)), caches(std::move(caches)) {}
+    ShaderCacheInfo(ShaderCacheInfo&& other)
+        : tracking_string(std::move(other.tracking_string))
+        , caches(std::move(other.caches)) {}
+    ShaderCacheInfo& operator=(const ShaderCacheInfo& other) = default;
+  };
+
+  std::vector<ShaderCacheInfo> fill_shader_caches_;
+  std::vector<ShaderCacheInfo> stroke_shader_caches_;
+
   class PerGpuData : public BasePerGpuData {
    public:
     // Standard Mark components
@@ -185,8 +202,6 @@ class BaseMark {
       }
       pipelines.clear();
     }
-
-    void cloneShaders(PerGpuData& dest);
   };
 
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
@@ -203,7 +218,12 @@ class BaseMark {
   rapidjson::Pointer transform_ptr_json_path_;
   rapidjson::Pointer json_path_;
 
-  std::vector<GpuId> added_gpus_;
+  // Gpus used by input data
+  // Will not have valid PerGpuData until the Mark is visible and has been updated
+  std::vector<GpuId> used_gpus_;
+
+  // Pending PerGpuData additions
+  std::vector<GpuId> pending_gpu_data_additions_;
 
   bool is_empty_;
   bool shader_dirty_;
@@ -225,8 +245,7 @@ class BaseMark {
   void initTransformsFromJSONObj(const JSONLocation& obj_loc,
                                  const std::vector<CoordAttrInfo2d>& coord_props);
 
-  void initGpuResources(const QueryRendererContext& ctx, bool initializing = true);
-  void addNewGpus();
+  void initGpuResources();
   virtual CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const;
 
   virtual BaseRenderPropertyConstSet getUsedProps() const = 0;
@@ -263,6 +282,14 @@ class BaseMark {
                      gfx::Framebuffer& framebuffer) const;
 
  private:
+  // Create new PerGpuData struct for gpus in pending_gpu_data_additions_
+  void createPendingGpuData();
+
+  // Build Material, PrimitiveAssemblies, and Pipelines for gpus in
+  // pending_gpu_data_additions_ using ShaderCaches from ShaderCacheInfo
+  // Used to populate new gpus when the GLSL shader is still valid
+  void buildResourcesOnNewGpus();
+
   void updatePrimitiveAssemblies(const std::shared_ptr<SqlQueryDataTableJSON>& data,
                                  const bool force_fill,
                                  const bool force_stroke);
@@ -271,7 +298,17 @@ class BaseMark {
   virtual void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                          const bool data_changed,
                                          const bool init) = 0;
+
+  // Build GLSL shaders, generate ShaderCaches and Materials, and dirty props
+  // so that dependent resources are built / updated
   virtual void updateShader() = 0;
+
+  // Build Material resources in the fill or stroke slot
+  void buildMaterials(const MarkGpuResourceSlot slot,
+                      const std::string& resource_tracking_string,
+                      gfx::ShaderCacheShPtrVector& caches,
+                      const std::vector<GpuId>& gpus);
+
   virtual void setUniformAttributes(PerGpuData& gpu_data) = 0;
 
   virtual void updatePipelines();
@@ -281,11 +318,9 @@ class BaseMark {
   virtual void buildFillPrimitiveAssemblies(PerGpuData& gpu_data);
   virtual void buildStrokePrimitiveAssemblies(PerGpuData& gpu_data);
 
-  std::set<GpuId> initUnusedGpus() const;
-
-  virtual void updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                                const std::set<GpuId>& used_gpus,
-                                                const std::set<GpuId>& unused_gpus) = 0;
+  virtual void updateRenderPropertyGpuResources(
+      const std::vector<GpuId>& add_gpus,
+      const std::vector<GpuId>& remove_gpus) = 0;
 
   void unsubscribeFromProjectionEvent();
   void subscribeToProjectionEvent(const ProjectionShPtr& projection);

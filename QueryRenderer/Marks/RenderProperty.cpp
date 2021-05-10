@@ -379,16 +379,14 @@ void BaseRenderProperty::setDecimalScaleUniformAttribute(
   }
 }
 
-bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
-                                          const std::set<GpuId>& used_gpus,
-                                          const std::set<GpuId>& unused_gpus) {
-  auto& qrm_per_gpu_data = ctx.getGlobalContext().getRootPerGpuData();
-
+bool BaseRenderProperty::initGpuResources(const std::vector<GpuId>& add_gpus,
+                                          const std::vector<GpuId>& remove_gpus) {
   bool reset = false;
-  for (auto const& gpu_id : used_gpus) {
+  auto const& global_gpu_data_map = ctx_.getGlobalContext().getRootPerGpuData();
+  for (auto const& gpu_id : add_gpus) {
     if (per_gpu_data_.find(gpu_id) == per_gpu_data_.end()) {
-      auto qrm_itr = qrm_per_gpu_data.find(gpu_id);
-      CHECK(qrm_itr != qrm_per_gpu_data.end());
+      auto qrm_itr = global_gpu_data_map.find(gpu_id);
+      CHECK(qrm_itr != global_gpu_data_map.end());
       auto [per_gpu_itr, emplace_succeeded] =
           per_gpu_data_.try_emplace(gpu_id, **qrm_itr);
       CHECK(emplace_succeeded);
@@ -423,7 +421,7 @@ bool BaseRenderProperty::initGpuResources(const QueryRendererContext& ctx,
     }
   }
 
-  for (auto const& gpu_id : unused_gpus) {
+  for (auto const& gpu_id : remove_gpus) {
     per_gpu_data_.erase(gpu_id);
   }
 
@@ -457,37 +455,23 @@ std::string BaseRenderProperty::printInfo() const {
          std::string(ctx_.getRenderSession());
 }
 
-std::set<GpuId> BaseRenderProperty::initUnusedGpus(
-    const std::map<GpuId, QueryLayoutBufferWkPtr>& buffer_map) {
-  std::set<GpuId> used_gpus;
-  std::set<GpuId> unused_gpus;
-  for (auto const& kv : per_gpu_data_) {
-    if (buffer_map.find(kv.first) == buffer_map.end()) {
-      unused_gpus.insert(kv.first);
-    }
-  }
-  return unused_gpus;
-}
-
-std::set<GpuId> BaseRenderProperty::initUnusedGpus(const std::set<GpuId>& used_gpus) {
-  std::set<GpuId> unused_gpus;
-  for (auto const& kv : per_gpu_data_) {
-    if (used_gpus.find(kv.first) == used_gpus.end()) {
-      unused_gpus.insert(kv.first);
-    }
-  }
-  return unused_gpus;
-}
-
 bool BaseRenderProperty::initBuffers(
     const std::map<GpuId, QueryLayoutBufferWkPtr>& buffer_map) {
-  std::set<GpuId> used_gpus;
+  RENDER_LOG_SCOPE();
+  std::vector<GpuId> add_gpus;
   for (auto const& itr : buffer_map) {
-    used_gpus.insert(itr.first);
+    if (per_gpu_data_.find(itr.first) == per_gpu_data_.end()) {
+      add_gpus.push_back(itr.first);
+    }
   }
-  auto unused_gpus = initUnusedGpus(buffer_map);
+  std::vector<GpuId> remove_gpus;
+  for (auto const& kv : per_gpu_data_) {
+    if (buffer_map.find(kv.first) == buffer_map.end()) {
+      remove_gpus.push_back(kv.first);
+    }
+  }
 
-  auto rtn = initGpuResources(ctx_, used_gpus, unused_gpus);
+  auto rtn = initGpuResources(add_gpus, remove_gpus);
   if (!rtn) {
     return false;
   }

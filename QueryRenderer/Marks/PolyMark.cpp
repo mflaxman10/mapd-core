@@ -65,7 +65,6 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   used_stroke_props_const_.insert(used_stroke_props_.begin(), used_stroke_props_.end());
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
-  initGpuResources(ctx_, true);
   json_path_ = obj_loc.getPathRef();
 }
 
@@ -80,6 +79,7 @@ BaseRenderPropertyConstSet PolyMark::getUsedProps() const {
 void PolyMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                          const bool data_changed,
                                          const bool init) {
+  RENDER_LOG_SCOPE() << " data_changed: " << data_changed << "  init: " << init;
   const auto prop_loc = obj_loc.getMember(JSONSchema_v1::Marks::kPropertiesProp);
   RUNTIME_EX_ASSERT(
       prop_loc.isValid(),
@@ -351,14 +351,7 @@ bool PolyMark::doStroke() {
 }
 
 void PolyMark::updateShader() {
-  RENDER_LOG_SCOPE();
-  if (!shader_dirty_ || !per_gpu_data_.size() || is_empty_ ||
-      !ctx_.isReadyForRender(*this)) {
-    // early out
-    RENDER_LOG() << "nothing to do";
-    return;
-  }
-  RENDER_LOG() << "building shaders";
+  RENDER_LOG_SCOPE() << "building glsl shaders";
 
   ShaderBuilderVector poly_stencil_builders, poly_cover_builders, line_builders;
 
@@ -736,13 +729,12 @@ void PolyMark::setUniformAttributes(gfx::Material& active_material,
   }
 }
 
-void PolyMark::updateRenderPropertyGpuResources(const QueryRendererContext& ctx,
-                                                const std::set<GpuId>& used_gpus,
-                                                const std::set<GpuId>& unused_gpus) {
+void PolyMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
+                                                const std::vector<GpuId>& remove_gpus) {
   BaseRenderPropertySet props(used_fill_props_);
   props.insert(used_stroke_props_.begin(), used_stroke_props_.end());
   for (auto const& prop : props) {
-    prop->initGpuResources(ctx, used_gpus, unused_gpus);
+    prop->initGpuResources(add_gpus, remove_gpus);
   }
 }
 

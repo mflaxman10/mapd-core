@@ -9,6 +9,7 @@
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/Marks/Types.h"
+#include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Scales/BaseScale.h"
@@ -123,9 +124,8 @@ class BaseRenderProperty {
   const std::string& getDataColumnNameRef() const { return vbo_attr_name_; }
   const QueryDataTableShPtr& getDataTablePtr() const { return data_; }
 
-  bool initGpuResources(const QueryRendererContext& ctx,
-                        const std::set<GpuId>& used_gpus,
-                        const std::set<GpuId>& unused_gpus);
+  bool initGpuResources(const std::vector<GpuId>& add_gpus,
+                        const std::vector<GpuId>& remove_gpus);
 
   virtual QueryDataType getDataType() const = 0;
   virtual operator std::string() const = 0;
@@ -225,9 +225,6 @@ class BaseRenderProperty {
  private:
   const bool reset_on_empty_data_update_;
 
-  std::set<GpuId> initUnusedGpus(
-      const std::map<GpuId, QueryLayoutBufferWkPtr>& buffer_map);
-  std::set<GpuId> initUnusedGpus(const std::set<GpuId>& used_gpus);
   bool initBuffers(const std::map<GpuId, QueryLayoutBufferWkPtr>& buffer_map);
   bool internalInitFromData(const std::string& attr_name,
                             const QueryDataTableShPtr& data,

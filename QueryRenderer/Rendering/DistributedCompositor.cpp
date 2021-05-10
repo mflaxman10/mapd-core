@@ -148,10 +148,18 @@ void DistributedCompositor::destroyResources() {
   DeviceContext::ContextGuard ctx_guard(&device_context_, true);
   auto& resource_mgr = device_context_.getResourceManager();
 
-  resource_mgr.destroyTexture2dArray(std::move(rgba_texture_array_));
-  resource_mgr.destroyTexture2d(std::move(id1a_texture_));
-  resource_mgr.destroyTexture2d(std::move(id1b_texture_));
-  resource_mgr.destroyTexture2d(std::move(id2_texture_));
+  if (rgba_texture_array_) {
+    resource_mgr.destroyTexture2dArray(std::move(rgba_texture_array_));
+  }
+  if (id1a_texture_) {
+    resource_mgr.destroyTexture2d(std::move(id1a_texture_));
+  }
+  if (id1b_texture_) {
+    resource_mgr.destroyTexture2d(std::move(id1b_texture_));
+  }
+  if (id2_texture_) {
+    resource_mgr.destroyTexture2d(std::move(id2_texture_));
+  }
 
   if (accumulation_copy_texture_array_) {
     resource_mgr.destroyTexture2dArray(std::move(accumulation_copy_texture_array_));
@@ -163,8 +171,12 @@ void DistributedCompositor::destroyResources() {
   compositor_material_ = nullptr;
   accumulator_material_ = nullptr;
 
-  resource_mgr.destroyPipeline(std::move(compositor_pipeline_));
-  resource_mgr.destroyPipeline(std::move(accumulator_pipeline_));
+  if (compositor_pipeline_) {
+    resource_mgr.destroyPipeline(std::move(compositor_pipeline_));
+  }
+  if (accumulator_pipeline_) {
+    resource_mgr.destroyPipeline(std::move(accumulator_pipeline_));
+  }
   compositor_pipeline_descriptor_ = nullptr;
   accumulator_pipeline_ = nullptr;
 }

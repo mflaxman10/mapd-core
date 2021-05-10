@@ -17,7 +17,11 @@ class QueryIdMapPixelBuffer {
     _init(rsrcMgr, width, height);
   }
 
-  ~QueryIdMapPixelBuffer() { resource_manager_.destroyBuffer(std::move(pbo_)); }
+  ~QueryIdMapPixelBuffer() {
+    if (pbo_) {
+      resource_manager_.destroyBuffer(std::move(pbo_));
+    }
+  }
 
   uint32_t getWidth() const { return getPixelBuffer2d().getWidth(); }
 

@@ -35,7 +35,9 @@ void Material::shutdown() {
 
   // destroy local uniform buffers
   for (auto& local_uniform_buffer : local_uniform_buffers_) {
-    rsrc_mgr.destroyBuffer(std::move(local_uniform_buffer.second));
+    if (local_uniform_buffer.second) {
+      rsrc_mgr.destroyBuffer(std::move(local_uniform_buffer.second));
+    }
   }
   local_uniform_buffers_.clear();
 

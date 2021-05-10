@@ -138,7 +138,9 @@ void SeparateMultiSamplesPass::GpuData::destroyResources() {
   attachment_mgr_.clear();
 
   for (auto& tex : textures_) {
-    resource_mgr.destroyTexture2d(std::move(tex));
+    if (tex) {
+      resource_mgr.destroyTexture2d(std::move(tex));
+    }
   }
   textures_.clear();
 

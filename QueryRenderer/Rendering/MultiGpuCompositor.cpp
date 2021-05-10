@@ -551,10 +551,18 @@ void MultiGpuCompositor::initPipelines() {
 }
 
 void MultiGpuCompositor::destroyPipelines() {
-  comp_device_ctx_.getResourceManager().destroyPipeline(std::move(compositor_pipeline_));
-  comp_device_ctx_.getResourceManager().destroyPipeline(
-      std::move(compositor_id_pipeline_));
-  comp_device_ctx_.getResourceManager().destroyPipeline(std::move(accumulator_pipeline_));
+  if (compositor_pipeline_) {
+    comp_device_ctx_.getResourceManager().destroyPipeline(
+        std::move(compositor_pipeline_));
+  }
+  if (compositor_id_pipeline_) {
+    comp_device_ctx_.getResourceManager().destroyPipeline(
+        std::move(compositor_id_pipeline_));
+  }
+  if (accumulator_pipeline_) {
+    comp_device_ctx_.getResourceManager().destroyPipeline(
+        std::move(accumulator_pipeline_));
+  }
   compositor_pipeline_descriptor_ = nullptr;
   accumulator_pipeline_descriptor_ = nullptr;
 }

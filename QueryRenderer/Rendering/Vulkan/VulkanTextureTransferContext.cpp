@@ -2,6 +2,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
@@ -22,10 +23,6 @@
 #define SKIP_LAYOUT_TRANSITIONS 0
 
 namespace QueryRenderer {
-
-// Current wait time is arbitrary will change to the numeric max once device lost handling
-// is in place
-static constexpr uint64_t kWaitTime = 5000;
 
 VulkanTextureTransferContext::VulkanTextureTransferContext(
     const CudaMgr_Namespace::CudaMgr* cuda_mgr,
@@ -221,7 +218,7 @@ void VulkanTextureTransferContext::registerSourceDevice(
 }
 
 void VulkanTextureTransferContext::waitComplete() {
-  vk_cmd_pool_.waitForPendingBuffers(kWaitTime);
+  vk_cmd_pool_.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
 }
 
 void VulkanTextureTransferContext::transitionSrcTexture(SourceGpuData& src_gpu_data,
@@ -244,7 +241,7 @@ void VulkanTextureTransferContext::transitionSrcTexture(SourceGpuData& src_gpu_d
                                     VK_PIPELINE_STAGE_TRANSFER_BIT,
                                     subresource_range);
   src_cmd_pool.submitBuffer(cmd_buffer);
-  src_cmd_pool.waitForPendingBuffers(kWaitTime);
+  src_cmd_pool.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
 }
 
 // Copy a Texture2d into a specific layer of a Texture2dArray.
@@ -531,7 +528,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
 #endif
 
 #if PROFILE_TRANSFER
-  vk_cmd_pool_->waitForPendingBuffers(kWaitTime);
+  vk_cmd_pool_->waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
 
   std::cout << "[" << std::setw(4) << std::left << name_ << "] "
             << "Copying from gpu " << src_gpu_data.gpu_id << " to gpu " << dest_gpu_id_;
@@ -665,7 +662,7 @@ void VulkanTextureTransferContext::copySrcImageToSrcBuffer(SourceGpuData& src_gp
 
   auto& src_cmd_pool = src_gpu_data.device_ctx.getCommandPool(
       gfx::VulkanDeviceContext::CommandPoolSelector::kExecutor);
-  src_cmd_pool.waitForPendingBuffers(kWaitTime);
+  src_cmd_pool.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
   auto* cmd_buffer = src_cmd_pool.acquireBuffer();
 
   vkCmdCopyImageToBuffer(cmd_buffer->getHandle(),
@@ -676,7 +673,7 @@ void VulkanTextureTransferContext::copySrcImageToSrcBuffer(SourceGpuData& src_gp
                          &copy_region);
 
   src_cmd_pool.submitBuffer(cmd_buffer);
-  src_cmd_pool.waitForPendingBuffers(kWaitTime);
+  src_cmd_pool.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
 }
 
 void VulkanTextureTransferContext::copyTextureArrayFromDeviceViaBuffer(
@@ -741,7 +738,7 @@ void VulkanTextureTransferContext::copyTextureArrayFromDeviceViaBuffer(
   }
 
 #if PROFILE_TRANSFER
-  vk_cmd_pool_->waitForPendingBuffers(kWaitTime);
+  vk_cmd_pool_->waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
 
   std::cout << "[" << std::setw(4) << std::left << name_ << "] "
             << "Copying from gpu " << src_gpu_data.gpu_id << " to gpu " << dest_gpu_id_;

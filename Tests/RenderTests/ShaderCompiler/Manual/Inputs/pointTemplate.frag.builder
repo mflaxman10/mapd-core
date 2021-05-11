@@ -9,6 +9,12 @@
     },
     {
       "name": "kReplaceFirstTag",
+      "string1": "doDeviceLostTestLoop",
+      "string2": "0",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
       "string1": "inTfillColorType",
       "string2": "vec4",
       "required": false

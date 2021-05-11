@@ -4,9 +4,11 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+
 namespace gfx {
 
 VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
@@ -113,14 +115,14 @@ void VulkanDeviceContext::createDevice(
   device_funcs_ = std::make_unique<VulkanDeviceFunctions>(vk_device_, capability_bits);
 
   // create and init queue wrappers
-  graphics_queue_ = std::make_unique<VulkanQueue>();
+  graphics_queue_ = std::make_unique<VulkanQueue>(*this);
   graphics_queue_->init(vk_device_, qf.graphics, 0);
   if (qf.compute != QueueFamilyIndices::kUnitialized) {
-    compute_queue_ = std::make_unique<VulkanQueue>();
+    compute_queue_ = std::make_unique<VulkanQueue>(*this);
     compute_queue_->init(vk_device_, qf.compute, 0);
   }
   if (qf.transfer != QueueFamilyIndices::kUnitialized) {
-    transfer_queue_ = std::make_unique<VulkanQueue>();
+    transfer_queue_ = std::make_unique<VulkanQueue>(*this);
     transfer_queue_->init(vk_device_, qf.transfer, 0);
   }
 
@@ -208,7 +210,28 @@ void VulkanDeviceContext::destroyDevice() {
 
 void VulkanDeviceContext::waitIdle() {
   CHECK(vk_device_ != VK_NULL_HANDLE);
-  CHECK_VKRESULT(vkDeviceWaitIdle(vk_device_), "Error waiting for device idle.");
+  auto result = vkDeviceWaitIdle(vk_device_);
+  if (result == VK_ERROR_DEVICE_LOST) {
+    handleDeviceLost();
+  } else {
+    CHECK_VKRESULT(result, "Error waiting for device idle");
+  }
+}
+
+void VulkanDeviceContext::handleDeviceLost() {
+  try {
+    graphics_queue_->setDeviceLostState();
+    if (transfer_queue_) {
+      transfer_queue_->setDeviceLostState();
+    }
+    if (compute_queue_) {
+      compute_queue_->setDeviceLostState();
+    }
+    fence_mgr_->setDeviceLostState();
+  } catch (...) {
+  }
+  // do not place in ScopeGuard as it breaks exception catching in gtest
+  throw DeviceLostError("Vulkan device lost");
 }
 
 const VulkanPhysicalDevice& VulkanDeviceContext::getPhysicalDevice() const {
@@ -240,7 +263,7 @@ VulkanCommandPool& VulkanDeviceContext::getCommandPool(
 
 void VulkanDeviceContext::resetCommandPools() const {
   for (auto& pool : command_pools_) {
-    pool->waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
+    pool->waitForPendingBuffers(kMaxCommandTimeoutMS);
     pool->resetPool();
   }
 }

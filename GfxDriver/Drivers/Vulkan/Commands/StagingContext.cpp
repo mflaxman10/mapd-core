@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
@@ -30,8 +31,6 @@ StagingContext::~StagingContext() {
     device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
   }
 }
-
-constexpr static uint64_t kCommandSequenceTimeout = 1000;
 
 void StagingContext::getPixels(VkImage src_image,
                                const uint32_t width,
@@ -99,7 +98,7 @@ void StagingContext::getPixels(VkImage src_image,
                          &copy_region);
 
   // end recording, submit and wait
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
 
   if (invert_y) {
     // extract to a temp CPU buffer
@@ -205,7 +204,7 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,
   // Make it so!
   submitCommandSequence(cmd_buffer,
                         SubmitQueue::kGraphics,
-                        wait_for_completion ? kCommandSequenceTimeout : 0u);
+                        wait_for_completion ? kVulkanStagingCommandTimeout : 0u);
 }
 
 void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture2d& texture,
@@ -253,7 +252,7 @@ void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture2d& textur
                          &copy_region);
 
   // submit but do not wait
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
 
   // store the command buffer handle in the PBO
   auto& vk_pbo = static_cast<VulkanPixelBuffer2d&>(pbo);
@@ -266,7 +265,8 @@ void StagingContext::copyTextureToPixelBufferFinish(PixelBuffer2d& pbo) {
   auto* cmd_buffer = vk_pbo.releaseCommandBuffer();
   if (cmd_buffer) {
     // ensure the command sequence has completed
-    waitForCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
+    waitForCommandSequence(
+        cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
   }
 }
 
@@ -419,7 +419,7 @@ void StagingContext::releaseStagingBuffer(VkImage image,
                                       subresource_range);
 
   // submit and wait
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
 }
 
 VulkanCommandBuffer* StagingContext::beginCommandRecording(
@@ -460,9 +460,10 @@ void StagingContext::waitForCommandSequence(VulkanCommandBuffer* cmd_buffer,
 }
 
 void StagingContext::waitForCompletion() {
-  bool result = graphics_command_pool_.waitForPendingBuffers(kCommandSequenceTimeout);
-  result =
-      result && transfer_command_pool_.waitForPendingBuffers(kCommandSequenceTimeout);
+  bool result =
+      graphics_command_pool_.waitForPendingBuffers(kVulkanStagingCommandTimeout);
+  result = result &&
+           transfer_command_pool_.waitForPendingBuffers(kVulkanStagingCommandTimeout);
   RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
 }
 
@@ -481,7 +482,7 @@ void StagingContext::copyBuffer(VkBuffer src_buffer,
   // TODO(scb): memory barrier or semaphore instead of Fence?
   // TODO(scb): configurable timeout?
 
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kCommandSequenceTimeout);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
 }
 
 }  // namespace gfx

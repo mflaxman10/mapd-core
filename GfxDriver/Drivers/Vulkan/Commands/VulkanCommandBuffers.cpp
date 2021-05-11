@@ -2,6 +2,7 @@
 
 #include <numeric>
 
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 namespace gfx {
@@ -22,10 +23,10 @@ VulkanCommandBuffer::VulkanCommandBuffer(const VulkanDeviceContext& device_ctx,
     , fence_{device_ctx.getFenceManager().acquireFence()} {}
 
 VulkanCommandBuffer::~VulkanCommandBuffer() {
-  if (state_ == State::kPending) {
+  if (state_ == State::kPending && fence_->getStatus() != Fence::Status::kDeviceLost) {
     // Give buffer an opportunity to complete in case it's still
     // really valid
-    waitForCompletion(100);
+    waitForCompletion(kVulkanCommandBufferDestructorTimeout);
   }
   if (fence_) {
     device_ctx_.getFenceManager().releaseFence(fence_);
@@ -114,13 +115,17 @@ void VulkanCommandBuffer::waitForCompletion(uint64_t timeout_in_ms) {
 }
 
 VkResult VulkanCommandBuffer::reset() {
-  auto result = vkResetCommandBuffer(vk_command_buffer_,
-                                     VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT);
-  if (result == VK_SUCCESS) {
-    state_ = VulkanCommandBuffer::State::kInitial;
-    fence_->reset();
+  if (fence_->getStatus() != Fence::Status::kDeviceLost) {
+    auto result = vkResetCommandBuffer(vk_command_buffer_,
+                                       VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT);
+    if (result == VK_SUCCESS) {
+      state_ = VulkanCommandBuffer::State::kInitial;
+      fence_->reset();
+    }
+    return result;
+  } else {
+    return VK_ERROR_DEVICE_LOST;
   }
-  return result;
 }
 
 void VulkanCommandBuffer::setSubmitQueue(VulkanQueue* queue) {
@@ -144,7 +149,7 @@ void VulkanCommandBuffer::endRenderPass() {
 //
 // Command Pool
 //
-VulkanCommandPool::VulkanCommandPool(const VulkanDeviceContext& device_context,
+VulkanCommandPool::VulkanCommandPool(VulkanDeviceContext& device_context,
                                      VulkanQueue& queue)
     : device_ctx_{device_context}, vk_command_pool_{VK_NULL_HANDLE}, queue_{queue} {
   VkCommandPoolCreateInfo pool_info = {};
@@ -222,13 +227,18 @@ bool VulkanCommandPool::waitForPendingBuffers(uint64_t timeout_in_ms) {
     free_buffer_ids_.insert(
         free_buffer_ids_.end(), pending_buffer_ids_.begin(), pending_buffer_ids_.end());
     pending_buffer_ids_.clear();
+  } else if ((result == VK_ERROR_DEVICE_LOST) || (result == VK_TIMEOUT)) {
+    // We're dead. Call to DeviceContext handler which will throw out
+    LOG(ERROR) << "Command buffer failed to complete: "
+               << vulkan_result_to_string(result);
+    device_ctx_.handleDeviceLost();
+  } else if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
+    throw OutOfGpuMemoryError("Out of device memory waiting for VkFences");
   } else {
     // Not all fences completed, refresh the state of any pending buffers that did
     // complete and let the caller handle the timeout
-    // TODO(scb): We probably don't want to throw or check here, but this is likely an
-    // error condition and needs to be revisited after basic DEVICE_LOST handling and test
-    // lands
-    refreshFencesAndBufferIds();
+    // refreshFencesAndBufferIds();
+    LOG(FATAL) << "Vulkan error waiting for fences: " << vulkan_result_to_string(result);
   }
   return (result == VK_SUCCESS);
 }

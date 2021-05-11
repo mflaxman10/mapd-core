@@ -5,24 +5,29 @@
 
 namespace gfx {
 
+class VulkanDeviceContext;
+
 /**
  * Wrapper around VkQueue command queue objects, allowing for submit count tracking,
  * Fence management and synchronization.
  * */
 class VulkanQueue : boost::noncopyable {
  public:
-  VulkanQueue();
+  VulkanQueue(VulkanDeviceContext& device_ctx);
   ~VulkanQueue() = default;
 
   void init(VkDevice device, uint32_t family_index, uint32_t queue_index);
-  VkResult submit(uint32_t submit_count, VkSubmitInfo* submit_info, VkFence fence);
+  void submit(uint32_t submit_count, VkSubmitInfo* submit_info, VkFence fence);
   void waitIdle();
 
   uint32_t getFamilyIndex() const { return family_index_; }
+  void setDeviceLostState() { is_device_lost_ = true; }
 
  private:
+  VulkanDeviceContext& device_ctx_;
   VkQueue vk_queue_;
   uint32_t family_index_;
+  bool is_device_lost_;
 };
 
 }  // namespace gfx

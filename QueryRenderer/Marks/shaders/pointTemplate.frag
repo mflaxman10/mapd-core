@@ -1,6 +1,7 @@
 // FRAGMENT SHADER
 
 #define IS_MULTISAMPLING <isMultiSampling>
+#define DO_DEVICE_LOST_TEST_LOOP <doDeviceLostTestLoop>
 
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
@@ -13,6 +14,9 @@ layout(std140) uniform POINT_FRAG_UBO_TYPE {
   int uTableId;
   int uDataId;
   int uNodeIdx;
+#if DO_DEVICE_LOST_TEST_LOOP
+  int uTestLoopEnd;
+#endif
 };
 
 layout(location = 0) flat in uint64_t fPrimitiveId;
@@ -44,6 +48,21 @@ void main() {
 
   vec4 fragColor = getFragColor(fColor);
   fragColor.a *= alpha;
+
+#if DO_DEVICE_LOST_TEST_LOOP
+  int x = 1;
+  float y = 0.0;
+  // This loop should trigger device lost
+  while (x > uTestLoopEnd) {
+    y = float(x) * sqrt(y) + 4.0;
+    x++;
+  }
+  // Use the result to prevent dead code removal
+  if (uTestLoopEnd == 0) {
+    fragColor = fragColor * y;
+  }
+#endif
+
   color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
 
   // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported

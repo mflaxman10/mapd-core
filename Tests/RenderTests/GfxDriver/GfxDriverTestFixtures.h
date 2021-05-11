@@ -205,6 +205,7 @@ class DriverTest : public GTEST_BASE {
     device_contexts.clear();
     device_contexts.shrink_to_fit();
   }
+
   std::unique_ptr<GfxContext> gfx_context_;
   const DriverInstance* driver_ = nullptr;
   UUIDVector uuids_;
@@ -247,6 +248,12 @@ class DeviceContextTest : public DriverTest<GTEST_BASE, DRIVER_TYPE, SHADER_LIBR
 
     // Call base class to explicitly teardown the driver
     Base::TearDown();
+  }
+
+  void recreateDeviceContexts() {
+    ASSERT_NO_THROW(this->destroyDeviceContexts(this->device_contexts_));
+    ASSERT_NO_THROW(this->device_contexts_ =
+                        this->createDeviceContexts(this->uuids_, this->mock_cuda_ids_));
   }
 
   DeviceContextVector device_contexts_;

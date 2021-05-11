@@ -68,6 +68,10 @@ class RenderHandler::Impl : public boost::noncopyable {
                   << render_handler.render_oom_retry_threshold_ << "ms.";
       }
       std::rethrow_exception(std::current_exception());
+    } catch (gfx::DeviceLostError& e) {
+      LOG(INFO) << "Caught Vulkan device lost error. Restarting renderer";
+      render_handler.clear_gpu_memory_impl();
+      std::rethrow_exception(std::current_exception());
     }
   }
 

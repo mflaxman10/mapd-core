@@ -47,6 +47,12 @@ class OutOfGpuMemoryError : public RenderError {
       : RenderError("OutOfGpuMemoryError" + (details.length() ? ": " + details : "")) {}
 };
 
+class DeviceLostError : public RenderError {
+ public:
+  DeviceLostError(const std::string& details = "")
+      : RenderError("DeviceLostError" + (details.length() ? ": " + details : "")) {}
+};
+
 struct RenderErrorLogger {
   const bool logging_enabled = false;
   explicit RenderErrorLogger(const bool enable_logging)

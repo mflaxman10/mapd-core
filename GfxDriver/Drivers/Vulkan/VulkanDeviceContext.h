@@ -69,6 +69,9 @@ class VulkanDeviceContext : public DeviceContext {
   // Only valid after createDevice
   void waitIdle();
 
+  // Set device lost state for all Queues and Fences then throw
+  void handleDeviceLost();
+
   const VkDevice getHandle() const { return vk_device_; }
 
   const VulkanPhysicalDevice& getPhysicalDevice() const;

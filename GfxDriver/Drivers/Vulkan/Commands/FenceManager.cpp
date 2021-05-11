@@ -38,9 +38,11 @@ Fence::Fence(VkDevice vk_device, VkFence vk_fence, uint32_t index)
 
 Fence::Status Fence::wait(uint64_t timeout_in_ms) {
   static constexpr uint64_t max_timeout = std::numeric_limits<uint64_t>::max() / 1000000;
-  CHECK_LT(timeout_in_ms, max_timeout);
-  status_ = vk_result_to_fence_status(
-      vkWaitForFences(vk_device_, 1, &vk_fence_, VK_TRUE, timeout_in_ms * 1000000));
+  CHECK_LE(timeout_in_ms, max_timeout);
+  if (status_ != kDeviceLost) {
+    status_ = vk_result_to_fence_status(
+        vkWaitForFences(vk_device_, 1, &vk_fence_, VK_TRUE, timeout_in_ms * 1000000));
+  }
   return status_;
 }
 
@@ -49,13 +51,17 @@ Fence::Status Fence::getStatus() {
 }
 
 Fence::Status Fence::refreshStatus() {
-  status_ = vk_result_to_fence_status(vkGetFenceStatus(vk_device_, vk_fence_));
+  if (status_ != kDeviceLost) {
+    status_ = vk_result_to_fence_status(vkGetFenceStatus(vk_device_, vk_fence_));
+  }
   return status_;
 }
 
 void Fence::reset() {
-  CHECK_VKRESULT(vkResetFences(vk_device_, 1, &vk_fence_), "resetting Fence");
-  status_ = Status::kUnsignaled;
+  if (status_ != kDeviceLost) {
+    CHECK_VKRESULT(vkResetFences(vk_device_, 1, &vk_fence_), "resetting Fence");
+    status_ = Status::kUnsignaled;
+  }
 }
 
 //
@@ -101,6 +107,12 @@ void FenceManager::destroyFences() {
   }
   free_fences_.clear();
   fences_.clear();
+}
+
+void FenceManager::setDeviceLostState() {
+  for (auto& fence : fences_) {
+    fence->status_ = Fence::kDeviceLost;
+  }
 }
 
 }  // namespace gfx

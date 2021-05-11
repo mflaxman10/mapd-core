@@ -494,6 +494,21 @@ void VulkanPlatform::debugCallback() const {
 #endif
 }
 
+int VulkanPlatform::suppress_validation_count_ = 0;
+
+void VulkanPlatform::pushSuppressValidationMessages() {
+  suppress_validation_count_++;
+}
+
+void VulkanPlatform::popSuppressValidationMessages() {
+  CHECK_GT(suppress_validation_count_, 0);
+  suppress_validation_count_--;
+}
+
+bool VulkanPlatform::areValidationMessagesSuppressed() {
+  return suppress_validation_count_ > 0;
+}
+
 static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flags,
                                                       VkDebugReportObjectTypeEXT objType,
                                                       uint64_t obj,
@@ -502,6 +517,10 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flag
                                                       const char* layerPrefix,
                                                       const char* msg,
                                                       void* userData) {
+  if (VulkanPlatform::areValidationMessagesSuppressed()) {
+    return VK_FALSE;
+  }
+
   std::ostringstream logmsg;
   VkBool32 rtn = TREAT_VALIDATION_MESSAGES_AS_ERRORS ? VK_TRUE : VK_FALSE;
   if (flags & VK_DEBUG_REPORT_ERROR_BIT_EXT) {

@@ -43,6 +43,8 @@ class FenceManager : boost::noncopyable {
   Fence* acquireFence();
   void releaseFence(Fence* fence);
 
+  void setDeviceLostState();
+
  private:
   VulkanDeviceContext& device_ctx_;
   std::vector<std::unique_ptr<Fence>> fences_;

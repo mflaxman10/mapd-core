@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
 
+#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
@@ -18,9 +19,6 @@
 #include "GfxDriver/Resources/VertexBuffer.h"
 
 namespace gfx {
-
-// arbitrary timeout of 10 sec for a single command buffer
-static constexpr uint64_t kCommandExecutorWaitTimeout = 10000;
 
 VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context)
     : device_context_{device_context}
@@ -65,16 +63,13 @@ void VulkanCommandExecutor::submitCommandSequence(CommandList::SubmitType submit
   CHECK(active_buffer_);
   command_pool_.submitBuffer(active_buffer_);
   if (submit_type == CommandList::SubmitType::kWaitComplete) {
-    if (!command_pool_.waitForPendingBuffers(kCommandExecutorWaitTimeout)) {
-      resetState(false);
-      THROW_RUNTIME_EX("Command buffer failed to complete");
-    }
+    command_pool_.waitForPendingBuffers(kVulkanExecutorCommandTimeout);
   }
   clearBindings();
 }
 
 void VulkanCommandExecutor::waitForCompletion(bool is_profiling_run) {
-  if (!command_pool_.waitForPendingBuffers(kCommandExecutorWaitTimeout)) {
+  if (!command_pool_.waitForPendingBuffers(kVulkanExecutorCommandTimeout)) {
     resetState(false);
     THROW_RUNTIME_EX("Pending command buffer(s) failed to complete");
   }

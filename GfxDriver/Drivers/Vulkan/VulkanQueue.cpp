@@ -1,23 +1,42 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
 
+#include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 namespace gfx {
 
-VulkanQueue::VulkanQueue() : vk_queue_(VK_NULL_HANDLE), family_index_{0} {}
+VulkanQueue::VulkanQueue(VulkanDeviceContext& device_ctx)
+    : device_ctx_{device_ctx}
+    , vk_queue_{VK_NULL_HANDLE}
+    , family_index_{0}
+    , is_device_lost_{false} {}
 
-VkResult VulkanQueue::submit(uint32_t submit_count,
-                             VkSubmitInfo* submit_info,
-                             VkFence fence) {
+void VulkanQueue::submit(uint32_t submit_count,
+                         VkSubmitInfo* submit_info,
+                         VkFence fence) {
   CHECK(vk_queue_ != VK_NULL_HANDLE);
-  return vkQueueSubmit(vk_queue_, submit_count, submit_info, fence);
+  if (!is_device_lost_) {
+    auto result = vkQueueSubmit(vk_queue_, submit_count, submit_info, fence);
+    if (result == VK_ERROR_DEVICE_LOST) {
+      is_device_lost_ = true;
+      device_ctx_.handleDeviceLost();
+    } else {
+      CHECK_VKRESULT(result, "Error submitting command buffers");
+    }
+  }
 }
 
 void VulkanQueue::waitIdle() {
   CHECK(vk_queue_);
-  VkResult result = vkQueueWaitIdle(vk_queue_);
-  // TODO(scb): check for timeout explicitly?
-  CHECK_VKRESULT(result, "Error waiting for queue to idle");
+  if (!is_device_lost_) {
+    VkResult result = vkQueueWaitIdle(vk_queue_);
+    if (result == VK_ERROR_DEVICE_LOST) {
+      is_device_lost_ = true;
+      device_ctx_.handleDeviceLost();
+    } else {
+      CHECK_VKRESULT(result, "Error waiting for queue to idle");
+    }
+  }
 }
 
 void VulkanQueue::init(VkDevice device, uint32_t family_index, uint32_t queue_index) {

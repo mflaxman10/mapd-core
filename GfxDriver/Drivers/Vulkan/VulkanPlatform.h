@@ -42,6 +42,13 @@ class VulkanPlatform : boost::noncopyable {
   // Debugging (public for access by callback)
   void debugCallback() const;
 
+  // Validation message suppression
+  // Primarily useful for suppression validation message handling during tests which
+  // are known to create validation warning or error
+  static void pushSuppressValidationMessages();
+  static void popSuppressValidationMessages();
+  static bool areValidationMessagesSuppressed();
+
  private:
   struct {
     void* handle;
@@ -58,6 +65,7 @@ class VulkanPlatform : boost::noncopyable {
   const BaseDriver& driver_;
   VkInstance vk_instance_;
   std::map<omnisci::UUID, std::unique_ptr<VulkanPhysicalDevice>> physical_devices_;
+  static int32_t suppress_validation_count_;
 
   DeviceCapabilityBits capability_bits_;
   CStrVector enable_extensions_;

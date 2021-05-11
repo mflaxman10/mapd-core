@@ -92,7 +92,7 @@ using RenderTest = OpenGLRenderTest;
 #if USE_TYPED_TEST
 TYPED_TEST(TypedRenderTest, DrawFullscreenTriangle) {
 #else
-TEST_F(RenderTest, DrawFullscreenTriangle) {
+TEST_F(VulkanRenderTest, DrawFullscreenTriangle) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
@@ -1303,5 +1303,159 @@ TEST_F(VulkanRenderTest, ComputeTest) {
   material = nullptr;
 }
 #endif  // HAVE_VULKAN
+
+// DeviceLostTest
+// Uses a fragment shader with a non-terminating loop to test
+// detection and recovery from DEVICE_LOST error
+// This test is intentionally disabled due to its unpredictable impact on execution time
+// and other GPU usage. The test can take anywhere from a few seconds to a minute before
+// the driver finally gives up, and it will freeze a desktop while stuck
+#ifdef HAVE_VULKAN
+TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
+  // begin_renderdoc_vulkan_capture();
+  constexpr std::array<float, 2> dimensions{static_cast<float>(render_width),
+                                            static_cast<float>(render_height)};
+  PipelineDescriptor pipeline_desc;
+  {
+    auto& device = *this->device_contexts_[0];
+    DeviceContext::ContextGuard ctx_guard(&device, false);
+
+    // Generate spirv
+    auto timeout_caches =
+        this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+            {{"DriverTests/fullScreenTriangle.vert"},
+             {"RenderTests/deviceLostTest.frag"}});
+    ASSERT_NE(timeout_caches.size(), size_t{0});
+    ASSERT_NE(timeout_caches[0]->getSpirv().size(), size_t{0});
+    ASSERT_NE(timeout_caches[1]->getSpirv().size(), size_t{0});
+
+    auto& resource_mgr = device.getResourceManager();
+
+    // materials
+    auto timeout_material = resource_mgr.createMaterial("Test", timeout_caches);
+    ASSERT_NE(timeout_material, nullptr);
+    timeout_material->setUniformAttribute("imageSize", dimensions);
+    timeout_material->setUniformAttribute("invertY", 0);
+    timeout_material->setUniformAttribute("loopEnd", 0);
+    timeout_material->updateDescriptorSets();
+
+    // attachment manager and textures
+    auto [attachment_mgr, textures] =
+        build_attachments(resource_mgr,
+                          render_width,
+                          render_height,
+                          {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+
+    // renderpass and framebuffer
+    auto render_pass = resource_mgr.createRenderPass("Test",
+                                                     attachment_mgr.getLayout(),
+                                                     RenderPass::ClearBits::kAll,
+                                                     ImageLayout::kUndefined);
+    ASSERT_NE(render_pass, nullptr);
+    auto framebuffer = resource_mgr.createFramebuffer(
+        "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
+    ASSERT_NE(framebuffer, nullptr);
+
+    // pipelines
+    auto timeout_pipeline =
+        resource_mgr.createPipeline("Test", &pipeline_desc, timeout_material.get());
+    timeout_pipeline->create(*render_pass);
+
+    // render via command list
+    device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+    auto& cmd_list = device.getCommandList();
+    cmd_list.beginRenderPass(*render_pass, *framebuffer)
+        .drawFullscreen(*timeout_pipeline)
+        .endRenderPass();
+
+    // suppress validation messages which will result from the forced teardown
+    VulkanPlatform::pushSuppressValidationMessages();
+    EXPECT_THROW(cmd_list.flush(), gfx::DeviceLostError);
+
+    // Destroy resources
+    // These would normally result in validation errors since the VkDevice is
+    // no longer valid, but we need to cleanup our internals
+    resource_mgr.destroyPipeline(std::move(timeout_pipeline));
+    timeout_material = nullptr;
+    resource_mgr.destroyFramebuffer(std::move(framebuffer));
+    for (auto& texture : textures) {
+      resource_mgr.destroyTexture2d(std::move(texture));
+    }
+    resource_mgr.destroyRenderPass(std::move(render_pass));
+  }
+
+  // destroy and recreate DeviceContexts
+  this->recreateDeviceContexts();
+  // restore validation messages
+  VulkanPlatform::popSuppressValidationMessages();
+
+  //////////////////////////////////////////
+  // Verify that we reinitialized and can render successfully
+  {
+    auto& device = *this->device_contexts_[0];
+    DeviceContext::ContextGuard ctx_guard(&device, false);
+
+    auto render_caches =
+        this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+            {{"DriverTests/fullScreenTriangle.vert"},
+             {"RenderTests/drawFullScreenTest.frag"}});
+    ASSERT_NE(render_caches.size(), size_t{0});
+    ASSERT_NE(render_caches[0]->getSpirv().size(), size_t{0});
+    ASSERT_NE(render_caches[1]->getSpirv().size(), size_t{0});
+
+    auto& resource_mgr = device.getResourceManager();
+
+    // draw fullscreen material
+    auto render_material = resource_mgr.createMaterial("Test", render_caches);
+    ASSERT_NE(render_material, nullptr);
+    render_material->setUniformAttribute("imageSize", dimensions);
+    render_material->setUniformAttribute("invertY", 0);
+
+    render_material->updateDescriptorSets();
+
+    // attachment manager and textures
+    auto [attachment_mgr, textures] =
+        build_attachments(resource_mgr,
+                          render_width,
+                          render_height,
+                          {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+
+    // renderpass and framebuffer
+    auto render_pass = resource_mgr.createRenderPass("Test",
+                                                     attachment_mgr.getLayout(),
+                                                     RenderPass::ClearBits::kAll,
+                                                     ImageLayout::kUndefined);
+    ASSERT_NE(render_pass, nullptr);
+    auto framebuffer = resource_mgr.createFramebuffer(
+        "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
+    ASSERT_NE(framebuffer, nullptr);
+
+    auto render_pipeline =
+        resource_mgr.createPipeline("Test", &pipeline_desc, render_material.get());
+    render_pipeline->create(*render_pass);
+
+    device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+    auto& cmd_list = device.getCommandList();
+    cmd_list.beginRenderPass(*render_pass, *framebuffer)
+        .drawFullscreen(*render_pipeline)
+        .endRenderPass()
+        .flush();
+
+    // Image operation (golden-image compare)
+    this->golden_image_->compare(
+        *framebuffer, Framebuffer::Attachment::kColor0, "device_lost_test");
+
+    // destroy resources
+    resource_mgr.destroyPipeline(std::move(render_pipeline));
+    render_material = nullptr;
+    resource_mgr.destroyFramebuffer(std::move(framebuffer));
+    for (auto& texture : textures) {
+      resource_mgr.destroyTexture2d(std::move(texture));
+    }
+    resource_mgr.destroyRenderPass(std::move(render_pass));
+  }
+}
+
+#endif
 
 }  // namespace GfxDriverTests

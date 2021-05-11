@@ -15,6 +15,9 @@
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "Shared/scope.h"
 
+// NOTE: Validation layers must be disabled or set to non-fatal to test device lost
+#define DO_DEVICE_LOST_TEST 0
+
 namespace QueryRenderer {
 
 using ::gfx::ShaderStage;
@@ -207,6 +210,9 @@ void PointMark::updateShader() {
   builders[1]->replaceFirstTag("isMultiSampling",
                                std::to_string(needsMultisampleEnabled()));
 
+  builders[1]->replaceFirstTag("doDeviceLostTestLoop",
+                               std::to_string(DO_DEVICE_LOST_TEST));
+
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     auto const& scale_ref = prop->getScaleReference();
     if (scale_ref != nullptr) {
@@ -340,6 +346,16 @@ void PointMark::setUniformAttributes(PerGpuData& gpu_data) {
   if (hasProjection()) {
     material.setViewportAttributes(0, 0, ctx_.getWidth(), ctx_.getHeight());
   }
+
+#if DO_DEVICE_LOST_TEST
+  static bool do_device_lost_loop = true;
+  if (do_device_lost_loop) {
+    do_device_lost_loop = false;
+    material.setUniformAttribute("uTestLoopEnd", 0);
+  } else {
+    material.setUniformAttribute("uTestLoopEnd", 1);
+  }
+#endif
 }
 
 void PointMark::updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,

@@ -14,11 +14,65 @@
  * limitations under the License.
  */
 
-#include "ODBC/OdbcDataWrapper.h"
+#include "OdbcDataWrapper.h"
 #include "ForeignStorageException.h"
-#include "odbc_utils.h"
-
 #include "Shared/misc.h"
+
+namespace {
+
+/*
+ * Text data returned from the odbc layer is a block of fixed length strings, though
+ * the strings themselves are null terminated.
+ * For dictionary and non dictionary processing the data needs to be presented as a
+ * vector of strings.
+ * Note the 'accumulation' param strings does not need to be empty.
+ */
+void convert_block_to_vector_string(size_t num_of_strings,
+                                    size_t str_size,
+                                    const std::unique_ptr<int8_t[]>& data_buffer_ptr,
+                                    std::vector<std::string>& strings) {
+  size_t original_string_size = strings.size();
+  strings.reserve(original_string_size + num_of_strings);
+  // use a tmp variable to make subsequent commands simpler
+  const char* text_block = reinterpret_cast<const char*>(data_buffer_ptr.get());
+
+  for (size_t i = original_string_size; i < num_of_strings; i++) {
+    strings.emplace_back(text_block + i * str_size, strlen(text_block + i * str_size));
+  }
+}
+
+/*
+ * Takes a vector of strings and if encoded runs them
+ * through the dictionary process and add the results (numbers) to the chunk
+ * or simply adds the strings themselves.
+ */
+void load_strings_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
+                             size_t num_elements,
+                             size_t data_size,
+                             bool is_dictionary_encoded,
+                             const DictDescriptor* dict_descriptor,
+                             Chunk_NS::Chunk& chunk) {
+  std::vector<std::string> strings;
+  convert_block_to_vector_string(num_elements, data_size, data_buffer_ptr, strings);
+  // Note - DataBlockPtr will contain a raw ptr
+  // to either the data in dest_ids or strings; when its
+  // used in chunk append the relevant memory allocation
+  // must still be in scope.
+  DataBlockPtr data_block;
+  std::vector<int32_t> dest_ids;
+  if (is_dictionary_encoded) {
+    // Encode strings and append encoded integers to chunk
+    StringDictionary* string_dictionary = dict_descriptor->stringDict.get();
+    dest_ids.resize(strings.size());
+    string_dictionary->getOrAddBulk(strings, &dest_ids[0]);
+    data_block.numbersPtr = reinterpret_cast<int8_t*>(&dest_ids[0]);
+  } else {
+    // Append string vector to chunk
+    data_block.stringsPtr = const_cast<std::vector<std::string>*>(&strings);
+  }
+  chunk.appendData(data_block, strings.size(), 0);
+}
+}  // namespace
 
 namespace foreign_storage {
 
@@ -87,9 +141,8 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   CHECK(db_select) << "Error base foreign  select string not supplied. Required for "
                       "remote ODBC connection";
 
-  odbc_connection->getRemoteColumnNamesValidateRemoteMetaData(
-      db_select.value(), columns, remote_column_names_);
-
+  odbc_connection->getRemoteColumnDetailsValidateRemoteMetaData(
+      db_select.value(), columns, remote_column_details_);
   auto rec_cnt = odbc_connection->getRecordCnt(db_select.value());
 
   int number_fragments = (rec_cnt / foreign_table_->maxFragRows);
@@ -114,38 +167,30 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       auto metadata = empty_buffer.getEncoder()->getMetadata(column->columnType);
 
       metadata->numElements = num_elements_this_fragment;
-      metadata->numBytes = metadata->numElements * column->columnType.get_size();
-
+      metadata->numBytes = column->columnType.is_varlen_indeed()
+                               ? 0
+                               : metadata->numElements * column->columnType.get_size();
       chunk_metadata_vector.emplace_back(chunk_key, metadata);
       chunk_metadata_map_[chunk_key] = metadata;
     }
   }
 }
 
-void OdbcDataWrapper::reserveIndexBuffer(
-    const ChunkKey& data_chunk_key,
-    const ColumnDescriptor* column,
-    int fragment_id,
-    const std::map<ChunkKey, AbstractBuffer*>& buffers,
-    std::shared_ptr<ChunkMetadata> metadata) {
-  // TODO finish with varlen PR
-  throw ForeignStorageException("OdbcDataWrapper::seserve_index_buffer not completed");
-  return;
-}
-
 std::unique_ptr<int8_t[]> OdbcDataWrapper::readRemoteDataSource(
+    const ChunkKey& key,
     const std::string& column_name,
     int64_t remote_starting_row,
     int32_t num_rows,
-    int64_t num_bytes,
     SQLTypes sql_type) {
   /*
-   * Having done all preparetory work, now conenct to the remote db
+   * Having done all preparatory work, now connect to the remote db
    * and read a chunk of data from a column.
    *
    * TODO change to allow for a raw ptr to provided if the Abstractbuffer
    * used in the calling program supports direct writes.
    */
+  auto remote_column_detail = remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1];
+
   auto db_connection_str = getDbConnectionStr();
   CHECK(db_connection_str) << "Error db connection string not supplied.  Required for "
                               "remote ODBC connection";
@@ -154,12 +199,13 @@ std::unique_ptr<int8_t[]> OdbcDataWrapper::readRemoteDataSource(
       OdbcConnection::create(db_connection_str.value());
   auto db_select = getDbSelect();
 
-  auto data_buffer_ptr = std::make_unique<int8_t[]>(num_bytes);
+  auto data_buffer_ptr =
+      std::make_unique<int8_t[]>(remote_column_detail.data_size * num_rows);
   odbc_connection->runSelectCmd(remote_starting_row,
                                 num_rows,
                                 db_select.value(),
-                                sql_type,
-                                column_name,  // chunk ids start at one.
+                                remote_column_detail.omnisci_type,
+                                remote_column_detail.column_name,
                                 data_buffer_ptr.get());
   return data_buffer_ptr;
 }
@@ -168,17 +214,7 @@ void OdbcDataWrapper::processChunkbuffer(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
     const ColumnDescriptor* column_descriptor,
     const ChunkKey& key) {
-  /*
-   * Process each buffer supplied in the required_buffers map.
-   * Ideally would take the individual AbstractBuffer* as a param, but
-   * in the case of a varlen data type, the method needs tp look back in to
-   * the required_buffers to find the matching index entry
-   */
-  if (is_varlen_index_key(key)) {
-    // index keys will be processed when their data key is found.
-    // TODO implimented with var len code.
-    return;
-  }
+  CHECK(!is_varlen_index_key(key));
   auto data_buffer = required_buffers.at(key);
   CHECK_EQ(data_buffer->size(), 0U);
   CHECK_GE(key.size(), size_t(4))
@@ -190,10 +226,9 @@ void OdbcDataWrapper::processChunkbuffer(
   AbstractBuffer* index_buffer = nullptr;
 
   if (is_varlen_data_key(key)) {
-    // TODO finish code for var len - next PR
-    throw ForeignStorageException("OdbcDataWrapper - varlen no implement");
+    // make sure there is an empty index buffer in the required buffer map
     ChunkKey index_key = key;
-    index_key.push_back(2);
+    index_key[CHUNK_KEY_FRAGMENT_IDX + 1] = 2;
     auto itr = required_buffers.find(index_key);
     CHECK(itr != required_buffers.end())
         << "Variable data block (key " << show_chunk(key)
@@ -207,12 +242,9 @@ void OdbcDataWrapper::processChunkbuffer(
   CHECK(chunk_metadata_map_.end() != metadata_itr)
       << "Metadata key [" << show_chunk(key) << "] not found in meta data map";
 
-  /*
-   * Create a chunk, allocate its buffers and set encoder
-   */
+  /* Create a chunk, allocate its buffers and set encoder */
   auto chunk = Chunk_NS::Chunk{column_descriptor};
-
-  // data_buffer - from required_buffer vector
+  // if type is columnType.is_varlen_indeed() numBytes will be zero.
   data_buffer->reserve(metadata_itr->second->numBytes);
   chunk.setBuffer(data_buffer);
 
@@ -224,18 +256,43 @@ void OdbcDataWrapper::processChunkbuffer(
   // Depending on the buffer type it might not be possible to write directly
   // to its raw ptr. Instead the append method (see below) must be used.
   // TODO detect buffer type and write directly to it when possible.
-  auto data_buffer_ptr = readRemoteDataSource(
-      remote_column_names_[key[CHUNK_KEY_COLUMN_IDX] - 1],  // column_name,
-      fragment_remote_db_rownumber_start_
-          [key[CHUNK_KEY_FRAGMENT_IDX]],          // remote_starting_row,
-      metadata_itr->second->numElements,          // num_rows,
-      metadata_itr->second->numBytes,             // num_bytes,
-      column_descriptor->columnType.get_type());  // sql_type)
+  std::string column_name =
+      remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1].column_name;
 
-  data_buffer->append(data_buffer_ptr.get(), metadata_itr->second->numBytes);
+  auto data_buffer_ptr = readRemoteDataSource(
+      key,
+      column_name,
+      fragment_remote_db_rownumber_start_[key[CHUNK_KEY_FRAGMENT_IDX]],
+      metadata_itr->second->numElements,
+      column_descriptor->columnType.get_type());
+
+  auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
+
+  if (column_descriptor->columnType.is_string()) {
+    // TODO Validate use of DictUnlocked method
+    load_strings_into_chunk(
+        data_buffer_ptr,
+        metadata_itr->second->numElements,
+        remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1].data_size,
+        column_descriptor->columnType.is_dict_encoded_string(),
+        catalog->getMetadataForDictUnlocked(
+            column_descriptor->columnType.get_comp_param(), true),
+        chunk);
+  } else {
+    // Append raw data to chunk
+    DataBlockPtr data_block;
+    data_block.numbersPtr = data_buffer_ptr.get();
+    chunk.appendData(data_block, metadata_itr->second->numElements, 0);
+  }
+  // Update cached metadata and fragmenter
+  auto cached_metadata = chunk_metadata_map_[key];
+  cached_metadata->numBytes = data_buffer->size();
+  auto chunk_metadata =
+      chunk.getBuffer()->getEncoder()->getMetadata(column_descriptor->columnType);
+  cached_metadata->chunkStats.max = chunk_metadata->chunkStats.max;
+  cached_metadata->chunkStats.min = chunk_metadata->chunkStats.min;
+  cached_metadata->chunkStats.has_nulls = chunk_metadata->chunkStats.has_nulls;
   if (foreign_table_->fragmenter) {
-    auto cached_metadata = chunk_metadata_map_[key];
-    cached_metadata->numBytes = data_buffer->size();
     foreign_table_->fragmenter->updateColumnChunkMetadata(
         column_descriptor, key[CHUNK_KEY_FRAGMENT_IDX], cached_metadata);
   }
@@ -244,11 +301,8 @@ void OdbcDataWrapper::processChunkbuffer(
 void OdbcDataWrapper::populateChunkBuffers(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
     const std::map<ChunkKey, AbstractBuffer*>& optional_buffers) {
-  // TODO complete this method when is_varlen
-
   // Individual calls to populateChunkBuffer need only have
   // an entry for a single chunk,
-
   // If multiple entries are supplied they must all be for the same fragment.
 
   // TODO add code to update the metadata information min/max during populate.
@@ -256,7 +310,7 @@ void OdbcDataWrapper::populateChunkBuffers(
   CHECK(!required_buffers.empty());
   if (0 != optional_buffers.size()) {
     throw ForeignStorageException(
-        "OdbcDataWrapper - optinal buffers not yet implemented");
+        "OdbcDataWrapper - optional buffers not yet implemented");
   }
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
@@ -266,7 +320,10 @@ void OdbcDataWrapper::populateChunkBuffers(
         key[CHUNK_KEY_TABLE_IDX], key[CHUNK_KEY_COLUMN_IDX]);
     CHECK(column_descriptor) << "Null column descriptor returned for chunk key ["
                              << show_chunk(key) << "]";
-    processChunkbuffer(required_buffers, column_descriptor, key);
+    if (!is_varlen_index_key(key)) {
+      // index chunks are processed at the same time as the data chunk.
+      processChunkbuffer(required_buffers, column_descriptor, key);
+    }
   }
 }
 

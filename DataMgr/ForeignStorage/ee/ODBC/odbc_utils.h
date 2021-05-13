@@ -21,14 +21,30 @@
 
 namespace foreign_storage {
 
+// struct to describe remote db columns
+// in terms of omnisci sql types
+// Means the ODBC sql types are not
+// exposed out of odbc_utils.cpp
+struct RemoteColumnDescription {
+  SQLTypes omnisci_type;
+  size_t decimal_digits;
+  size_t data_size;
+  std::string_view omnisci_type_name;
+  std::string column_name;
+  inline bool isEquivalent(const SQLTypeInfo& omnisci_typeinfo) {
+    return omnisci_typeinfo.get_type() == omnisci_type;
+  }
+};
+
 class OdbcConnection {
  public:
   static std::unique_ptr<OdbcConnection> create(const std::string& name);
   virtual size_t getRecordCnt(const std::string& sql_select) = 0;
-  virtual void getRemoteColumnNamesValidateRemoteMetaData(
+  virtual void getRemoteColumnDetailsValidateRemoteMetaData(
       std::string sql_command,
       std::list<ColumnDescriptor const*>& catalog_sqltypes,
-      std::vector<std::string>& remote_column_names) = 0;
+      std::vector<foreign_storage::RemoteColumnDescription>& remote_column_details) = 0;
+
   virtual ~OdbcConnection() = 0;
   virtual void runSelectCmd(int64_t table_row_offset,
                             uint32_t num_rows_to_select,

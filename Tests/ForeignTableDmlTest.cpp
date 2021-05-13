@@ -546,6 +546,35 @@ TEST_P(FDbTest, SelectInvalidColumnName) {
   }
 }
 
+TEST_P(FDbTest, SelectText) {
+  auto sql_command = "select mtxt from db_txt order by mtxt"s;
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query = "CREATE FOREIGN TABLE " + table_name + "(mtxt TEXT)" + "SERVER " +
+                      server_name + " WITH (sql_select = '" + sql_command + "');";
+  sql(query);
+
+  TQueryResult result;
+
+  sql(result, "SELECT * FROM test_db_foreign_table;");
+  assertResultSetEqual({{"test"}, {"test2"}}, result);
+}
+
+TEST_P(FDbTest, SelectTextEncodingNone) {
+  auto sql_command = "select mtxt from db_txt order by mtxt"s;
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query = "CREATE FOREIGN TABLE " + table_name + "(mtxt TEXT ENCODING NONE)" +
+                      "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
+                      "');";
+  sql(query);
+
+  TQueryResult result;
+
+  sql(result, "SELECT * FROM test_db_foreign_table;");
+  assertResultSetEqual({{"test"}, {"test2"}}, result);
+}
+
 TEST_P(FDbTest, SelectBigInt) {
   auto sql_command = "select mbigint from fb3 order by mbigint"s;
   auto table_name = "test_db_foreign_table"s;

@@ -23,6 +23,7 @@
 #include "Catalog/ForeignTable.h"
 #include "DataMgr/Chunk/Chunk.h"
 #include "DataMgr/ForeignStorage/ForeignDataWrapper.h"
+#include "odbc_utils.h"
 
 namespace foreign_storage {
 
@@ -61,16 +62,10 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   static const std::set<std::string_view> supported_server_options_;
   static const std::set<std::string_view> supported_user_mapping_options_;
 
-  void reserveIndexBuffer(const ChunkKey& chunk_key,
-                          const ColumnDescriptor* columnm,
-                          int fragment_id,
-                          const std::map<ChunkKey, AbstractBuffer*>& buffers,
-                          std::shared_ptr<ChunkMetadata> md);
-
-  std::unique_ptr<int8_t[]> readRemoteDataSource(const std::string& column_name,
+  std::unique_ptr<int8_t[]> readRemoteDataSource(const ChunkKey& key,
+                                                 const std::string& column_name,
                                                  int64_t remote_starting_row,
                                                  int32_t num_rows,
-                                                 int64_t num_bytes,
                                                  SQLTypes sql_type);
 
   void processChunkbuffer(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
@@ -90,8 +85,6 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   // against the remote db. The key is the fragment id
   std::map<int, int64_t> fragment_remote_db_rownumber_start_;
 
-  // Ordered vector of the columns in the remote db table.
-  // Used to construct the remote db select statment.
-  std::vector<std::string> remote_column_names_;
+  std::vector<foreign_storage::RemoteColumnDescription> remote_column_details_;
 };
 }  // namespace foreign_storage

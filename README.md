@@ -227,7 +227,7 @@ OmniSciDB has the following dependencies:
 | [CUDA](http://nvidia.com/cuda) | 11.0 | yes, if compiling with GPU support |
 | [gperftools](https://github.com/gperftools/gperftools) | | yes |
 | [gdal](http://gdal.org/) | 2.4.2 | yes |
-| [Arrow](https://arrow.apache.org/) | 1.0.0 | yes |
+| [Arrow](https://arrow.apache.org/) | 3.0.0 | yes |
 
 Dependencies for `omnisci_web_server` and other Go utils are in [`ThirdParty/go`](ThirdParty/go). See [`ThirdParty/go/src/mapd/vendor/README.md`](ThirdParty/go/src/mapd/vendor/README.md) for instructions on how to add new deps.
 

@@ -27,6 +27,7 @@ class GLTexture2dArray : public Texture2dArray {
   GLTexture2dArray() = delete;
 
   ResourceHandle getResourceHandle() const final { return texture_array_id_; }
+  uint64_t getGpuAllocationSize() const final;
 
   gl::GLenum getTarget() const;
 

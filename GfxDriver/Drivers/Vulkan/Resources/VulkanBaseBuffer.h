@@ -23,6 +23,8 @@ class VulkanBaseBuffer : public Buffer {
 
   void getData(void* data, const uint64_t num_bytes) final;
 
+  uint64_t getGpuAllocationSize() const final;
+
   // temporary
   VulkanAllocation* getMemoryAllocation() const { return vulkan_allocation_.get(); }
 

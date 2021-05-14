@@ -21,6 +21,11 @@
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 
+#define LOG_MEMORY_SUMMARY 0
+#if LOG_MEMORY_SUMMARY
+#include <iostream>
+#endif
+
 namespace QueryRenderer {
 
 QueryRendererContext::DataTableTypeKey::result_type
@@ -974,6 +979,11 @@ void QueryRendererContext::updateSceneGraph() {
   for (auto data_table : data_table_map_) {
     data_table->postSceneGraphUpdate();
   }
+
+#if LOG_MEMORY_SUMMARY
+  global_context_.logMemorySummary(std::cout);
+  std::cout.flush();
+#endif
 }
 
 }  // namespace QueryRenderer

@@ -26,6 +26,8 @@ class Texture2dArray : public Resource {
   uint32_t getNumSamples() const;
   const TextureSamplerState& getSamplerState() const;
 
+  virtual uint64_t getGpuAllocationSize() const = 0;
+
   virtual void resize(const uint32_t depth) = 0;
   virtual void resize(const uint32_t width, const uint32_t height) = 0;
   virtual void resize(const uint32_t width,

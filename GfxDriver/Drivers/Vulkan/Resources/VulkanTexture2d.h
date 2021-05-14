@@ -30,6 +30,8 @@ class VulkanTexture2d : public Texture2d {
   VulkanAllocation* getMemoryAllocation() const { return vk_memory_allocation_.get(); }
   ImageUsageBits getUsageBits() const { return usage_bits_; }
 
+  uint64_t getGpuAllocationSize() const final;
+
   void clearPixels() final;
 
   void resize(const uint32_t width, const uint32_t height) final;

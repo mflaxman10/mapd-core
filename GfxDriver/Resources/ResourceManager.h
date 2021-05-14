@@ -206,6 +206,7 @@ class ResourceManager {
 
   virtual bool hasResources() const;
   virtual const Stats getStats() const;
+  virtual void logMemorySummary(std::ostream& os) const;
 
   virtual void logImageResourceDetails() = 0;
 

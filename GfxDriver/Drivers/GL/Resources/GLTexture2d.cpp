@@ -149,6 +149,11 @@ void GLTexture2d::initResource(const GLvoid* pixel_data) {
   setUsable();
 }
 
+uint64_t GLTexture2d::getGpuAllocationSize() const {
+  // This is the minimum. Alignment and other requirements may grow it in the driver
+  return width_ * height_ * pixelFormatDataSize(pixel_format_);
+}
+
 void GLTexture2d::cleanupResourceBase() {
   if (texture_id_) {
     CHECK_GL_ERROR(glDeleteTextures(1, &texture_id_));

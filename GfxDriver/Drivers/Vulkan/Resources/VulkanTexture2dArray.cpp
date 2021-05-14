@@ -212,6 +212,11 @@ void VulkanTexture2dArray::cleanupResourceBase() {
   makeEmpty();
 }
 
+uint64_t VulkanTexture2dArray::getGpuAllocationSize() const {
+  // Images are currently always device local
+  return vk_memory_allocation_ ? vk_memory_allocation_->size() : 0ULL;
+}
+
 void VulkanTexture2dArray::makeEmpty() {
   width_ = 0;
   height_ = 0;

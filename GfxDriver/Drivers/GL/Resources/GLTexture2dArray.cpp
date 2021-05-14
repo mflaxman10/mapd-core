@@ -138,6 +138,12 @@ void GLTexture2dArray::initResource() {
   setUsable();
 }
 
+uint64_t GLTexture2dArray::getGpuAllocationSize() const {
+  // This is the minimum. Alignment and other requirements may grow it in the driver,
+  // especially padding between layers which can be substantial
+  return width_ * height_ * depth_ * pixelFormatDataSize(pixel_format_);
+}
+
 void GLTexture2dArray::cleanupResourceBase() {
   if (texture_array_id_) {
     CHECK_GL_ERROR(glDeleteTextures(1, &texture_array_id_));

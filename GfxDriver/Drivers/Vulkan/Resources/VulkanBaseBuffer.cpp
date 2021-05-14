@@ -122,6 +122,10 @@ void VulkanBaseBuffer::makeEmpty() {
   setSize(0ull);
 }
 
+uint64_t VulkanBaseBuffer::getGpuAllocationSize() const {
+  return vulkan_allocation_ ? vulkan_allocation_->size() : 0ULL;
+}
+
 void VulkanBaseBuffer::create(const void* data, uint64_t num_bytes) {
   createInternal(data, num_bytes);
 }

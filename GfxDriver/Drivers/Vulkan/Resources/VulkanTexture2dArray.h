@@ -33,6 +33,8 @@ class VulkanTexture2dArray : public Texture2dArray {
   VulkanAllocation* getMemoryAllocation() const { return vk_memory_allocation_.get(); }
   ImageUsageBits getUsageBits() const { return usage_bits_; }
 
+  uint64_t getGpuAllocationSize() const final;
+
   uint32_t getWidth() const { return width_; }
   uint32_t getHeight() const { return height_; }
   uint32_t getDepth() const { return depth_; }

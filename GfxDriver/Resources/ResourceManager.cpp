@@ -1,5 +1,7 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 
+#include <iomanip>
+
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
@@ -250,6 +252,53 @@ Resource* ResourceManager::addResource(ResourceUqPtr&& resource,
   resources_[rsrc_id]->setTrackingData({std::string(resource_tracking_string), ""});
 #endif
   return raw_resource;
+}
+
+void ResourceManager::logMemorySummary(std::ostream& os) const {
+  std::vector<Resource*> buffers;
+  std::vector<Resource*> textures;
+  size_t max_name_len = 0ULL;
+  for (auto const& r : resources_) {
+    if (r) {
+      auto type = r->getResourceType();
+      max_name_len = std::max(max_name_len, r->getTrackingData().origin.length());
+      if ((type == ResourceType::kTexture2d) || (type == ResourceType::kTexture2dArray) ||
+          (type == ResourceType::kPixelBuffer)) {
+        textures.push_back(r.get());
+      } else {
+        buffers.push_back(r.get());
+      }
+    }
+  }
+  os << "Resource allocations on gpu " << device_ctx_.getGpuId() << "\n\n";
+
+  static constexpr int kValueWidth = 11;
+  auto log_item = [&](const std::string& name, uint64_t value) {
+    os << std::left << std::setw(max_name_len) << name << std::right
+       << std::setw(kValueWidth) << value << "\n";
+  };
+
+  auto log_vector = [&](const std::vector<Resource*>& resources) -> uint64_t {
+    uint64_t total = 0ULL;
+    for (auto const& r : resources) {
+      auto size = r->getGpuAllocationSize();
+      if (size > 0ULL) {
+        total += size;
+        log_item(r->getTrackingData().origin, size);
+      }
+    }
+    return total;
+  };
+
+  os << "-- Buffers --\n";
+  auto buffer_total = log_vector(buffers);
+  os << "\n-- Textures --\n";
+  auto texture_total = log_vector(textures);
+  os << "\n-- Gpu " << device_ctx_.getGpuId() << " summary --\n";
+
+  log_item("Buffers", buffer_total);
+  log_item("Textures", texture_total);
+  log_item("Total", buffer_total + texture_total);
 }
 
 void ResourceManager::removeResource(Resource* resource, ResourceType resourceType) {

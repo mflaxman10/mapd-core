@@ -153,6 +153,7 @@ class Texture2dMock : public Texture2d {
   ~Texture2dMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }
+  uint64_t getGpuAllocationSize() const override { return 0ull; }
 
   void resize(const uint32_t width, const uint32_t height) override {}
   void clearPixels() override {}

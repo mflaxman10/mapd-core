@@ -32,7 +32,7 @@ using namespace gl;  // note, we need to do this before importing from cudaGL.h
 
 namespace QueryRenderer {
 
-using ::GfxDriver::DeviceContext;
+using ::gfx::DeviceContext;
 
 std::pair<uint32_t, uint32_t> get_render_target_size_from_render_size(
     uint32_t render_width,
@@ -65,24 +65,24 @@ GlobalRenderContext::~GlobalRenderContext() {
   clearGpuMemory();
 }
 
-void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
+void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
   if (areCachesAndResourcesComplete()) {
     return;
   }
 
 #ifdef HAVE_CUDA
   auto const& device_group =
-      cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfxDriver.getDeviceGroup();
+      cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
   for (auto const& device_info : device_group) {
     DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
     gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
-        gfxDriver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
+        gfx_driver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
   }
 
   if (cuda_mgr_ && getDriverType() == gfx::DriverType::kOpenGL) {
     unsigned int cuda_device_count;
-    std::vector<CUdevice> cuda_devices(GfxDriver::g_max_num_render_devices);
+    std::vector<CUdevice> cuda_devices(gfx::g_max_num_render_devices);
     for (auto& gpu_data : gpu_data_map_) {
       DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
@@ -93,7 +93,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
       // TODO(scb): Has this ever happened and how do we trigger it?
       auto cu_result = cuGLGetDevices(&cuda_device_count,
                                       cuda_devices.data(),
-                                      GfxDriver::g_max_num_render_devices,
+                                      gfx::g_max_num_render_devices,
                                       CU_GL_DEVICE_LIST_ALL);
       CHECK(cuda_device_count == 1)
           << "Expected 1 compatible cuda device for each OpenGL context but found "
@@ -113,7 +113,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
 
   // NOTE: device_group in this context is a vector copy because we're going to modify it.
   auto const& global_device_group =
-      cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfxDriver.getDeviceGroup();
+      cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
   CHECK_GT(global_device_group.size(), size_t(0));
   omnisci::DeviceGroup device_group = {global_device_group[0]};
 
@@ -127,7 +127,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfxDriver) {
     DeviceContext::ContextGuard ctx_guard(nullptr, true);
     const auto inserted =
         gpu_data_map_
-            .insert(std::make_unique<RootPerGpuData>(gfxDriver.createDeviceContext(
+            .insert(std::make_unique<RootPerGpuData>(gfx_driver.createDeviceContext(
                 primary_device_info.uuid, primary_device_info.gpu_id)))
             .second;
 
@@ -644,7 +644,7 @@ GpuId GlobalRenderContext::getCompositorGpuId() const {
   return multi_gpu_compositor_->getDeviceContext().getGpuId();
 }
 
-const GfxDriver::GfxContext& GlobalRenderContext::getGfxContext() const {
+const gfx::GfxContext& GlobalRenderContext::getGfxContext() const {
   return gfx_context_;
 }
 
@@ -662,6 +662,18 @@ const CudaMgr_Namespace::CudaMgr* GlobalRenderContext::getCudaMgr() const {
 
 gfx::DriverType GlobalRenderContext::getDriverType() const {
   return gfx_context_.getPrimaryDriver().getType();
+}
+
+void GlobalRenderContext::logMemorySummary(std::ostream& os) const {
+  os << "========================\n";
+  os << "Renderer memory summary\n\n";
+  for (auto const& gpu_data : gpu_data_map_) {
+    if (gpu_data.get() != gpu_data_map_.begin()->get()) {
+      os << "\n------\n\n";
+    }
+    gpu_data->device_ctx_->getResourceManager().logMemorySummary(os);
+  }
+  os << "========================\n";
 }
 
 }  // namespace QueryRenderer

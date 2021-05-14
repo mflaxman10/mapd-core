@@ -109,8 +109,9 @@ class GlobalRenderContext : private boost::noncopyable {
   }
 
   gfx::DriverType getDriverType() const;
-
   ServerRole getServerRole() const { return server_role_; }
+
+  void logMemorySummary(std::ostream& os) const;
 
  private:
   const gfx::GfxContext& gfx_context_;

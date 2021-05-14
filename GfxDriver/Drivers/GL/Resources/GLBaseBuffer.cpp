@@ -94,6 +94,11 @@ void GLBaseBuffer::makeEmpty() {
   setSize(0ull);
 }
 
+uint64_t GLBaseBuffer::getGpuAllocationSize() const {
+  // This is the minimum. Alignment and other requirements may grow it in the driver
+  return getNumBytes();
+}
+
 void GLBaseBuffer::rebuild(const void* data, uint64_t num_bytes) {
   gl::GLint bound_buffer;
   CHECK_GL_ERROR(gl::glGetIntegerv(binding_from_buffer_type(getType()), &bound_buffer));

@@ -27,6 +27,7 @@ class GLTexture2d : public Texture2d {
   gl::GLenum getTarget() const;
 
   ResourceHandle getResourceHandle() const final { return texture_id_; }
+  uint64_t getGpuAllocationSize() const final;
 
   void clearPixels() final;
 

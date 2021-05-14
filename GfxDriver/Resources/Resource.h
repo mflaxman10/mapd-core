@@ -21,6 +21,7 @@ class Resource : boost::noncopyable {
   UniqueResourceId getUniqueResourceId() const;
 
   virtual ResourceHandle getResourceHandle() const = 0;
+  virtual uint64_t getGpuAllocationSize() const { return 0ULL; }
 
   bool isUsable() const;
   void isUsable(const char* filename, int lineno) const;

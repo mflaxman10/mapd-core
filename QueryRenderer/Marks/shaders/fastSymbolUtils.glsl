@@ -32,7 +32,7 @@ void getShapeData(in uint shape_type,
       break;
 
     case CROSS:
-      flags = FLAG_XY_SYMMETRY;
+      flags = FLAG_XY_SYMMETRY | FLAG_ROBUST_INOUT_TEST;
       segment_count = 4;
       verts[0] = vec2(0.0, scale.y);
       verts[1] = vec2(0.3333 * scale.x, scale.y);

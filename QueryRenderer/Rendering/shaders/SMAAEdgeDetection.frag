@@ -25,7 +25,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
- 
+
 /**
  * Edge Detection Fragment Shader
  */
@@ -65,10 +65,26 @@ layout(std140) uniform SMAA_EDGE_DETECTION_FRAG_UBO_TYPE {
   vec4 FULL_SMAA_RT_METRICS;
 };
 
-layout(location = 0) out vec4 color;
+/**
+ * Input textures
+ */
+#define numSamples <numSamples>
 
-uniform sampler2D colorTex;
+#if IS_OPENGL_DRIVER == 1
+layout(std140) uniform SMAA_EDGE_DETECT_PUSH_CONSTANTS {
+#else // IS_OPENGL_DRIVER
+layout(push_constant) uniform SMAA_EDGE_DETECT_PUSH_CONSTANTS {
+#endif // IS_OPENGL_DRIVER
+  uint32_t colorTexIndex;
+} pushConstants;
+
+uniform sampler2D colorTex[numSamples];
 layout(location = 0) in vec2 fTexCoord;
+
+/**
+ * output
+ */
+layout(location = 0) out vec4 color;
 
 void SMAAEdgeDetectionCalcOffsets(vec2 texcoord,
                                   out vec4 offset[3]) {
@@ -155,15 +171,17 @@ void SMAALumaEdgeDetection() {
     vec2 threshold = vec2(SMAA_THRESHOLD, SMAA_THRESHOLD);
     #endif
 
+    uint32_t texIndex = pushConstants.colorTexIndex;
+
     // Calculate lumas:
     vec3 weights = vec3(0.2126, 0.7152, 0.0722);
-    vec4 C = texelFetch(colorTex, ivec2(gl_FragCoord.xy), 0);
+    vec4 C = texelFetch(colorTex[texIndex], ivec2(gl_FragCoord.xy), 0);
     float L = dot(C.rgb, weights);
 
-    vec4 Cleft = texelFetch(colorTex, ivec2(offset[0].xy), 0);
+    vec4 Cleft = texelFetch(colorTex[texIndex], ivec2(offset[0].xy), 0);
     float Lleft = dot(Cleft.rgb, weights);
 
-    vec4 Ctop = texelFetch(colorTex, ivec2(offset[0].zw), 0);
+    vec4 Ctop = texelFetch(colorTex[texIndex], ivec2(offset[0].zw), 0);
     float Ltop  = dot(Ctop.rgb, weights);
 
     // We do the usual threshold:
@@ -189,16 +207,16 @@ void SMAALumaEdgeDetection() {
     }
 
     // Calculate right and bottom deltas:
-    float Lright = dot(texelFetch(colorTex, ivec2(offset[1].xy), 0).rgb, weights);
-    float Lbottom  = dot(texelFetch(colorTex, ivec2(offset[1].zw), 0).rgb, weights);
+    float Lright = dot(texelFetch(colorTex[texIndex], ivec2(offset[1].xy), 0).rgb, weights);
+    float Lbottom  = dot(texelFetch(colorTex[texIndex], ivec2(offset[1].zw), 0).rgb, weights);
     delta.zw = abs(L - vec2(Lright, Lbottom));
 
     // Calculate the maximum delta in the direct neighborhood:
     vec2 maxDelta = max(delta.xy, delta.zw);
 
     // Calculate left-left and top-top deltas:
-    float Lleftleft = dot(texelFetch(colorTex, ivec2(offset[2].xy), 0).rgb, weights);
-    float Ltoptop = dot(texelFetch(colorTex, ivec2(offset[2].zw), 0).rgb, weights);
+    float Lleftleft = dot(texelFetch(colorTex[texIndex], ivec2(offset[2].xy), 0).rgb, weights);
+    float Ltoptop = dot(texelFetch(colorTex[texIndex], ivec2(offset[2].zw), 0).rgb, weights);
     delta.zw = abs(vec2(Lleft, Ltop) - vec2(Lleftleft, Ltoptop));
 
     // Calculate the final maximum delta:
@@ -228,19 +246,21 @@ void SMAAColorEdgeDetection() {
     vec2 threshold = vec2(SMAA_THRESHOLD, SMAA_THRESHOLD);
     #endif
 
+    uint32_t texIndex = pushConstants.colorTexIndex;
+
     // Calculate color deltas:
     vec4 delta;
-    vec4 C = texelFetch(colorTex, ivec2(gl_FragCoord.xy), 0);
+    vec4 C = texelFetch(colorTex[texIndex], ivec2(gl_FragCoord.xy), 0);
     // an edge is only detected using alpha when
     // we go from some alpha to no alpha -- so do a step
     // on the alpha channel    C.a = step(1e-5, C.a);
 
-    vec4 Cleft = texelFetch(colorTex, ivec2(offset[0].xy), 0);
+    vec4 Cleft = texelFetch(colorTex[texIndex], ivec2(offset[0].xy), 0);
     Cleft.a = step(1e-5, Cleft.a);
     vec4 t = abs(C - Cleft);
     delta.x = max(max(t.r, t.g), max(t.b, t.a));
 
-    vec4 Ctop  = texelFetch(colorTex, ivec2(offset[0].zw), 0);
+    vec4 Ctop  = texelFetch(colorTex[texIndex], ivec2(offset[0].zw), 0);
     Ctop.a = step(1e-5, Ctop.a);
     t = abs(C - Ctop);
     delta.y = max(max(t.r, t.g), max(t.b, t.a));
@@ -253,12 +273,12 @@ void SMAAColorEdgeDetection() {
         discard;
 
     // Calculate right and bottom deltas:
-    vec4 Cright = texelFetch(colorTex, ivec2(offset[1].xy), 0);
+    vec4 Cright = texelFetch(colorTex[texIndex], ivec2(offset[1].xy), 0);
     Cright.a = step(1e-5, Cright.a);
     t = abs(C - Cright);
     delta.z = max(max(t.r, t.g), max(t.b, t.a));
 
-    vec4 Cbottom  = texelFetch(colorTex, ivec2(offset[1].zw), 0);
+    vec4 Cbottom  = texelFetch(colorTex[texIndex], ivec2(offset[1].zw), 0);
     Cbottom.a = step(1e-5, Cbottom.a);
     t = abs(C - Cbottom);
     delta.w = max(max(t.r, t.g), max(t.b, t.a));
@@ -267,12 +287,12 @@ void SMAAColorEdgeDetection() {
     vec2 maxDelta = max(delta.xy, delta.zw);
 
     // Calculate left-left and top-top deltas:
-    vec4 Cleftleft  = texelFetch(colorTex, ivec2(offset[2].xy), 0);
+    vec4 Cleftleft  = texelFetch(colorTex[texIndex], ivec2(offset[2].xy), 0);
     Cleftleft.a = step(1e-5, Cleftleft.a);
     t = abs(C - Cleftleft);
     delta.z = max(max(t.r, t.g), max(t.b, t.a));
 
-    vec4 Ctoptop = texelFetch(colorTex, ivec2(offset[2].zw), 0);
+    vec4 Ctoptop = texelFetch(colorTex[texIndex], ivec2(offset[2].zw), 0);
     Ctoptop.a = step(1e-5, Ctoptop.a);
     t = abs(C - Ctoptop);
     delta.w = max(max(t.r, t.g), max(t.b, t.a));
@@ -303,7 +323,7 @@ void SMAADepthEdgeDetection() {
     vec4 offset[3];
     SMAAEdgeDetectionCalcOffsets(fTexCoord, offset);
 
-    vec3 neighbours = SMAAGatherNeighbours(fTexCoord, offset, colorTex);
+    vec3 neighbours = SMAAGatherNeighbours(fTexCoord, offset, colorTex[pushConstants.colorTexIndex]);
     vec2 delta = abs(neighbours.xx - vec2(neighbours.y, neighbours.z));
     vec2 edges = step(SMAA_DEPTH_THRESHOLD, delta);
 

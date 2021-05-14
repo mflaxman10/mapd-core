@@ -110,6 +110,9 @@ class MaterialMock : public Material {
                            const Texture2dArray& texture_array) override {}
   void setSamplerArrayAttribute(
       std::string_view attr_name,
+      const std::vector<resource_ptr<Texture2d>>& textures) override {}
+  void setSamplerArrayAttribute(
+      std::string_view attr_name,
       const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) override {}
   void setImageLoadStoreAttribute(std::string_view attr_name,
                                   const Texture2d& texture) override {}

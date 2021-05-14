@@ -26,13 +26,16 @@ namespace GL {
 struct GLMaterial::BindingCache {
   using Texture2dMap = std::map<std::string, const Texture2d*>;
   using Texture2dArrayMap = std::map<std::string, const Texture2dArray*>;
+  using Texture2dVectorMap =
+      std::map<std::string, const std::vector<resource_ptr<Texture2d>>*>;
   using Texture2dArrayVectorMap =
       std::map<std::string, const std::vector<resource_ptr<Texture2dArray>>*>;
   using SSBOStorageToBlockBinding = std::pair<uint32_t, const ShaderStorageBuffer*>;
 
   Texture2dMap sampler_2d_map;
   Texture2dArrayMap sampler_2da_map;
-  Texture2dArrayVectorMap sampler_vec_map;
+  Texture2dVectorMap sampler_2d_vec_map;
+  Texture2dArrayVectorMap sampler_2da_vec_map;
   Texture2dMap load_store_2d_map;
   Texture2dArrayMap load_store_2da_map;
   std::map<std::string, SSBOStorageToBlockBinding> ssbo_storage_map;
@@ -40,7 +43,8 @@ struct GLMaterial::BindingCache {
   void clear() {
     sampler_2d_map.clear();
     sampler_2da_map.clear();
-    sampler_vec_map.clear();
+    sampler_2d_vec_map.clear();
+    sampler_2da_vec_map.clear();
     load_store_2d_map.clear();
     load_store_2da_map.clear();
     ssbo_storage_map.clear();
@@ -91,7 +95,20 @@ void GLMaterial::bindResources() const {
   }
 
   // Sampler bindings Texture2d vector
-  for (auto const& sampler_vec : binding_cache_->sampler_vec_map) {
+  for (auto const& sampler_vec : binding_cache_->sampler_2d_vec_map) {
+    int first_texture_unit, array_size;
+    std::tie(first_texture_unit, array_size) =
+        getSamplerBindingAndArraySize(sampler_vec.first);
+    CHECK_EQ(array_size, static_cast<int>(sampler_vec.second->size()));
+    std::vector<gl::GLuint> ids;
+    for (auto const& texture_array : *sampler_vec.second) {
+      ids.push_back(texture_array->getResourceHandle());
+    }
+    CHECK_GL_ERROR(gl::glBindTextures(first_texture_unit, ids.size(), ids.data()));
+  }
+
+  // Sampler bindings Texture2dArray vector
+  for (auto const& sampler_vec : binding_cache_->sampler_2da_vec_map) {
     int first_texture_unit, array_size;
     std::tie(first_texture_unit, array_size) =
         getSamplerBindingAndArraySize(sampler_vec.first);
@@ -187,8 +204,19 @@ void GLMaterial::setSamplerAttribute(std::string_view attr_name,
 
 void GLMaterial::setSamplerArrayAttribute(
     std::string_view attr_name,
+    const std::vector<resource_ptr<Texture2d>>& textures) {
+  auto [itr, inserted] =
+      binding_cache_->sampler_2d_vec_map.try_emplace(std::string(attr_name), &textures);
+  if (!inserted) {
+    DEBUG_CHECK(inserted) << "Failed to add Texture2dVector binding";
+    itr->second = &textures;
+  }
+}
+
+void GLMaterial::setSamplerArrayAttribute(
+    std::string_view attr_name,
     const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) {
-  auto [itr, inserted] = binding_cache_->sampler_vec_map.try_emplace(
+  auto [itr, inserted] = binding_cache_->sampler_2da_vec_map.try_emplace(
       std::string(attr_name), &texture_arrays);
   if (!inserted) {
     DEBUG_CHECK(inserted) << "Failed to add Texture2dArrayVector binding";

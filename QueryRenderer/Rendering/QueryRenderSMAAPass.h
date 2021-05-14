@@ -24,14 +24,12 @@ class QueryRenderSMAAPass : boost::noncopyable {
   ~QueryRenderSMAAPass();
 
   void prepareRenderTargets(uint32_t width, uint32_t height);
+  void postPrepareRenderTargets();
 
   void runPass(uint32_t viewport_width,
                uint32_t viewport_height,
-               GpuId gpu_id,
-               gfx::CommandList& command_list,
-               gfx::Framebuffer* input_fbo,
-               gfx::Framebuffer* output_fbo,
-               const bool clear_output_fbo = true);
+               const gfx::DeviceContext& device_ctx,
+               gfx::Framebuffer* input_fbo);
 
  private:
   class GpuData {
@@ -48,29 +46,26 @@ class QueryRenderSMAAPass : boost::noncopyable {
    private:
     const gfx::DeviceContext& device_ctx_;
 
-    // gfx::resource_ptr<gfx::RenderPass> edge_and_weight_render_pass_;
     gfx::resource_ptr<gfx::RenderPass> edge_detect_render_pass_;
     gfx::resource_ptr<gfx::RenderPass> blending_weight_render_pass_;
     gfx::resource_ptr<gfx::RenderPass> neighborhood_blend_first_render_pass_;
     gfx::resource_ptr<gfx::RenderPass> neighborhood_blend_other_render_pass_;
 
     gfx::resource_ptr<gfx::Framebuffer> edge_detect_fbo_;
-    gfx::AttachmentManager edge_detect_attachment_mgr_;
     gfx::resource_ptr<gfx::Framebuffer> blending_weight_fbo_;
-    gfx::AttachmentManager blending_weight_attachment_mgr_;
     gfx::resource_ptr<gfx::Framebuffer> neighborhood_blend_fbo_;
+    gfx::AttachmentManager edge_detect_attachment_mgr_;
+    gfx::AttachmentManager blending_weight_attachment_mgr_;
     gfx::AttachmentManager neighborhood_blend_attachment_mgr_;
-
-    gfx::resource_ptr<gfx::Texture2d> edge_detection_texture_;
-    gfx::MaterialUqPtr edge_detection_material_;
-
-    gfx::resource_ptr<gfx::Texture2d> blending_weight_texture_;
-    gfx::MaterialUqPtr blending_weight_material_;
-
-    gfx::MaterialUqPtr neighborhood_blend_material_;
 
     gfx::resource_ptr<gfx::Texture2d> area_texture_;
     gfx::resource_ptr<gfx::Texture2d> search_texture_;
+    gfx::resource_ptr<gfx::Texture2d> edge_detection_texture_;
+    gfx::resource_ptr<gfx::Texture2d> blending_weight_texture_;
+
+    gfx::MaterialUqPtr edge_detection_material_;
+    gfx::MaterialUqPtr blending_weight_material_;
+    gfx::MaterialUqPtr neighborhood_blend_material_;
 
     gfx::resource_ptr<gfx::Pipeline> edge_detection_pipeline_;
     gfx::resource_ptr<gfx::Pipeline> blending_weight_pipeline_;

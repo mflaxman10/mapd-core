@@ -157,7 +157,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
 
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
   this->global_ctx_->getSMAAPass().runPass(
-      render_width, render_height, 0, cmd_list, ms_framebuffer, aa_framebuffer);
+      render_width, render_height, device, ms_framebuffer);
 
   // Image operation (golden-image compare)
   EXPECT_TRUE(this->golden_image_->compare(

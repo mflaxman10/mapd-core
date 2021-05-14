@@ -264,12 +264,8 @@ QueryFramebuffer* Renderer::runAntialiasingPass(const QueryRendererContext& ctx,
   // TODO(scb): just pass width/height into here?
   auto const width = ctx.getWidth();
   auto const height = ctx.getHeight();
-  global_context_.getSMAAPass().runPass(width,
-                                        height,
-                                        gpu_data.getGpuId(),
-                                        gpu_data.getCommandList(),
-                                        source_fbo.getFramebuffer(),
-                                        output_fbo->getFramebuffer());
+  global_context_.getSMAAPass().runPass(
+      width, height, gpu_data.getDeviceContext(), source_fbo.getFramebuffer());
 
   // If multi-sampling (color), blit the single sample ID buffers into the target
   if (source_fbo.getNumSamples() > 1) {

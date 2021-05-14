@@ -124,9 +124,17 @@ void SMAANeighborhoodBlendingOffset(vec2 texcoord,
     offset = fma(FULL_SMAA_RT_METRICS.xyxy, vec4( 1.0, 0.0, 0.0, -1.0), texcoord.xyxy);
 }
 
-layout(location = 0) out vec4 color;
+#define numSamples <numSamples>
 
-uniform sampler2D colorTex;
+#if IS_OPENGL_DRIVER == 1
+layout(std140) uniform SMAA_NEIGHBORHOOD_BLENDING_PUSH_CONSTANTS {
+#else // IS_OPENGL_DRIVER
+layout(push_constant) uniform SMAA_NEIGHBORHOOD_BLENDING_PUSH_CONSTANTS {
+#endif // IS_OPENGL_DRIVER
+  uint32_t colorTexIndex;
+} pushConstants;
+
+uniform sampler2D colorTex[numSamples];
 uniform sampler2D blendTex;
 
 #ifdef SMAA_REPROJECTION
@@ -135,6 +143,8 @@ uniform sampler2D velocityTex;
 
 layout(location = 0) in vec2 fTexCoord;
 
+layout(location = 0) out vec4 color;
+
 void main(void)
 {
     vec4 offset = vec4(0.0, 0.0, 0.0, 0.0);
@@ -142,7 +152,7 @@ void main(void)
 
     color = SMAANeighborhoodBlending(fTexCoord,
                                      offset,
-                                     colorTex,
+                                     colorTex[pushConstants.colorTexIndex],
                                      blendTex
                                      #ifdef SMAA_REPROJECTION
                                      , velocityTex

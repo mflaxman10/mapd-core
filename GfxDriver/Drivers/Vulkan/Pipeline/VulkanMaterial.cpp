@@ -252,6 +252,15 @@ void VulkanMaterial::setSamplerAttribute(std::string_view attr_name,
 
 void VulkanMaterial::setSamplerArrayAttribute(
     std::string_view attr_name,
+    const std::vector<resource_ptr<Texture2d>>& textures) {
+  auto const [binding, array_size] = getSamplerBindingAndArraySize(attr_name);
+  CHECK_GE(binding, 0);
+  CHECK_EQ(array_size, static_cast<int>(textures.size()));
+  addDescriptorSetWriteForTexture2dVector(textures, binding, false);
+}
+
+void VulkanMaterial::setSamplerArrayAttribute(
+    std::string_view attr_name,
     const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) {
   auto const [binding, array_size] = getSamplerBindingAndArraySize(attr_name);
   CHECK_GE(binding, 0);
@@ -416,6 +425,36 @@ void VulkanMaterial::addDescriptorSetWriteForImage(VkImageView image_view,
   writer.descriptorCount = 1;  // one write per image_info
   writer.pBufferInfo = nullptr;
   writer.pImageInfo = &descriptor_set_writer_image_infos_.back();
+  writer.pTexelBufferView = nullptr;
+
+  descriptor_set_writers_.push_back(writer);
+}
+
+void VulkanMaterial::addDescriptorSetWriteForTexture2dVector(
+    const std::vector<resource_ptr<Texture2d>>& textures,
+    uint32_t binding,
+    bool as_storage_image) {
+  auto first_image_info_index = descriptor_set_writer_image_infos_.size();
+  for (auto const& texture : textures) {
+    auto const& vulkan_texture = static_cast<const VulkanTexture2d&>(*texture);
+    VkDescriptorImageInfo image_info = {};
+    image_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    image_info.imageView = vulkan_texture.getImageView();
+    image_info.sampler = as_storage_image ? VK_NULL_HANDLE : vulkan_texture.getSampler();
+    descriptor_set_writer_image_infos_.push_back(image_info);
+  }
+
+  VkWriteDescriptorSet writer = {};
+  writer.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+  writer.dstSet = descriptor_set_;
+  writer.dstBinding = binding;
+  writer.dstArrayElement = 0;  // always zero because we only have one set
+  writer.descriptorType = as_storage_image ? VK_DESCRIPTOR_TYPE_STORAGE_IMAGE
+                                           : VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+
+  writer.descriptorCount = textures.size();
+  writer.pBufferInfo = nullptr;
+  writer.pImageInfo = &descriptor_set_writer_image_infos_[first_image_info_index];
   writer.pTexelBufferView = nullptr;
 
   descriptor_set_writers_.push_back(writer);

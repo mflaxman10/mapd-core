@@ -27,6 +27,9 @@ class GLMaterial : public Material {
                            const Texture2dArray& texture_array) final;
   void setSamplerArrayAttribute(
       std::string_view attr_name,
+      const std::vector<resource_ptr<Texture2d>>& textures) final;
+  void setSamplerArrayAttribute(
+      std::string_view attr_name,
       const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) final;
   void setImageLoadStoreAttribute(std::string_view attr_name,
                                   const Texture2d& texture) final;

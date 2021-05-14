@@ -80,8 +80,25 @@
 layout(std140) uniform SMAA_BLENDING_WEIGHT_CALCULATION_FRAG_UBO_TYPE {
   vec4 SMAA_RT_METRICS;
   vec4 FULL_SMAA_RT_METRICS;
-  vec4 subsampleIndices;
 };
+
+#if IS_OPENGL_DRIVER == 1
+layout(std140) uniform SMAA_EDGE_DETECT_PUSH_CONSTANTS {
+#else // IS_OPENGL_DRIVER
+layout(push_constant) uniform SMAA_EDGE_DETECT_PUSH_CONSTANTS {
+#endif // IS_OPENGL_DRIVER
+  uint32_t subsampleIndicesIndex;
+} pushConstants;
+
+#define numSamples <numSamples>
+
+#if numSamples == 1
+const vec4 subsampleIndicesIndex[1] = {vec4(0,0,0,0)}
+#elif numSamples == 2
+const vec4 subsampleIndices[2] = {vec4(1,1,1,0), vec4(2,2,2,0)};
+#elif numSamples == 4
+const vec4 subsampleIndices[4] = {vec4(1,1,1,0), vec4(2,1,1,0), vec4(1,2,2,0), vec4(2,2,2,0)};
+#endif
 
 /**
  * Conditional move:
@@ -554,5 +571,5 @@ void main(void)
                                    edgeTex,
                                    areaTex,
                                    searchTex,
-                                   subsampleIndices); // Just pass zero for SMAA 1x, see @SUBSAMPLE_INDICES.
+                                   subsampleIndices[pushConstants.subsampleIndicesIndex]); // Just pass zero for SMAA 1x, see @SUBSAMPLE_INDICES.
 }

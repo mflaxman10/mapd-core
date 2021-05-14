@@ -452,10 +452,11 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
                                                   render_target_height_);
   }
 
-  // cache separateMS bindings
+  // update descriptors / bindings
   if (separate_multisamples_pass_ != nullptr) {
     separate_multisamples_pass_->postPrepareRenderTargets();
   }
+  smaa_pass_->postPrepareRenderTargets();
 }
 
 void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {

@@ -56,6 +56,9 @@ class Material {
                                    const Texture2dArray& texture_array) = 0;
   virtual void setSamplerArrayAttribute(
       std::string_view attr_name,
+      const std::vector<resource_ptr<Texture2d>>& textures) = 0;
+  virtual void setSamplerArrayAttribute(
+      std::string_view attr_name,
       const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) = 0;
   virtual void setImageLoadStoreAttribute(std::string_view attr_name,
                                           const Texture2d& texture) = 0;

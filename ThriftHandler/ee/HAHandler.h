@@ -157,7 +157,7 @@ class HAHandler : public DBHandler {
   static constexpr int const& RETRY_SECONDS = 5;
 
   // TODO MAT unify this structure out of LeafAggregator to make it available through
-  // shered
+  // shared
   struct Credentials {
     Credentials(const std::string user,
                 const std::string passwd,

@@ -144,9 +144,14 @@ mapd::shared_ptr<HAHandler::Credentials> HAHandler::getSessionCredentials(
     const TSessionId& session) {
   mapd_shared_lock<mapd_shared_mutex> read_lock(master_session_map_mutex_);
   auto session_it = master_session_credentials_map_.find(session);
-  CHECK(session_it != master_session_credentials_map_
-                          .end());  // should be impossible not to have credentials
-  return session_it->second;
+  if (session_it != master_session_credentials_map_
+                        .end()) {  // should be impossible not to have credentials
+    return session_it->second;
+  } else {
+    THROW_MAPD_EXCEPTION(
+        std::string("Could not find credentials for session, should not be possible, is "
+                    "load balancing being used without sticky sessions"));
+  }
 }
 
 void HAHandler::connectToMaster(const TSessionId& session,
@@ -198,8 +203,12 @@ const TSessionId& HAHandler::getMasterSession(const TSessionId& session) {
   // if we get to here we didnt get exception so check the map for session
   mapd_shared_lock<mapd_shared_mutex> read_lock(master_session_map_mutex_);
   auto it = master_session_map_.find(session);
-  CHECK(it != master_session_map_.end());
-  return it->second;
+  if (it != master_session_map_.end()) {
+    return it->second;
+  } else {
+    THROW_MAPD_EXCEPTION(
+        std::string("Could not connect to master node. No session in map"));
+  }
 }
 
 void HAHandler::connect(TSessionId& session,
@@ -230,8 +239,9 @@ void HAHandler::disconnect(const TSessionId& session) {
   ScopeGuard session_guard = [&] {
     mapd_unique_lock<mapd_shared_mutex> write_lock(master_session_map_mutex_);
     auto credential_it = master_session_credentials_map_.find(session);
-    CHECK(credential_it != master_session_credentials_map_.end());
-    master_session_credentials_map_.erase(credential_it);
+    if (credential_it != master_session_credentials_map_.end()) {
+      master_session_credentials_map_.erase(credential_it);
+    }
 
     auto connect_it = master_session_map_.find(session);
     if (connect_it != master_session_map_.end()) {
@@ -275,6 +285,8 @@ void HAHandler::sql_execute(TQueryResult& _return,
 }
 
 void HAHandler::get_server_status(TServerStatus& _return, const TSessionId& session) {
+  auto stdlog = STDLOG(get_session_ptr(session, false));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->get_server_status(_return, getMasterSession(session));
   } catch (const std::exception& e) {
@@ -287,6 +299,8 @@ void HAHandler::get_server_status(TServerStatus& _return, const TSessionId& sess
 
 void HAHandler::get_status(std::vector<TServerStatus>& _return,
                            const TSessionId& session) {
+  auto stdlog = STDLOG(get_session_ptr(session, false));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->get_status(_return, getMasterSession(session));
   } catch (const std::exception& e) {
@@ -299,6 +313,8 @@ void HAHandler::get_status(std::vector<TServerStatus>& _return,
 void HAHandler::get_dashboard(TDashboard& _return,
                               const TSessionId& session,
                               const int32_t dashboard_id) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->get_dashboard(_return, getMasterSession(session), dashboard_id);
   } catch (const std::exception& e) {
@@ -307,8 +323,11 @@ void HAHandler::get_dashboard(TDashboard& _return,
         std::string("Could not get_dashboard from master node.  Issue was ") + e.what());
   }
 }
+
 void HAHandler::get_dashboards(std::vector<TDashboard>& _return,
                                const TSessionId& session) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->get_dashboards(_return, getMasterSession(session));
   } catch (const std::exception& e) {
@@ -323,6 +342,8 @@ int32_t HAHandler::create_dashboard(const TSessionId& session,
                                     const std::string& dashboard_state,
                                     const std::string& image_hash,
                                     const std::string& dashboard_metadata) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     return getClient()->create_dashboard(getMasterSession(session),
                                          dashboard_name,
@@ -343,6 +364,8 @@ void HAHandler::replace_dashboard(const TSessionId& session,
                                   const std::string& dashboard_state,
                                   const std::string& image_hash,
                                   const std::string& dashboard_metadata) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->replace_dashboard(getMasterSession(session),
                                    dashboard_id,
@@ -358,7 +381,10 @@ void HAHandler::replace_dashboard(const TSessionId& session,
         e.what());
   }
 }
+
 void HAHandler::delete_dashboard(const TSessionId& session, const int32_t dashboard_id) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->delete_dashboard(getMasterSession(session), dashboard_id);
   } catch (const std::exception& e) {
@@ -373,6 +399,8 @@ void HAHandler::share_dashboards(const TSessionId& session,
                                  const std::vector<int32_t>& dashboard_ids,
                                  const std::vector<std::string>& groups,
                                  const TDashboardPermissions& permissions) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->share_dashboards(
         getMasterSession(session), dashboard_ids, groups, permissions);
@@ -386,6 +414,8 @@ void HAHandler::share_dashboards(const TSessionId& session,
 
 void HAHandler::delete_dashboards(const TSessionId& session,
                                   const std::vector<int32_t>& dashboard_ids) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->delete_dashboards(getMasterSession(session), dashboard_ids);
   } catch (const std::exception& e) {
@@ -402,6 +432,8 @@ void HAHandler::share_dashboard(const TSessionId& session,
                                 const std::vector<std::string>& objects,
                                 const TDashboardPermissions& permissions,
                                 const bool grant_role) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->share_dashboard(getMasterSession(session),
                                  dashboard_id,
@@ -421,6 +453,8 @@ void HAHandler::unshare_dashboards(const TSessionId& session,
                                    const std::vector<int32_t>& dashboard_ids,
                                    const std::vector<std::string>& groups,
                                    const TDashboardPermissions& permissions) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->unshare_dashboards(
         getMasterSession(session), dashboard_ids, groups, permissions);
@@ -431,11 +465,14 @@ void HAHandler::unshare_dashboards(const TSessionId& session,
         e.what());
   }
 }
+
 void HAHandler::unshare_dashboard(const TSessionId& session,
                                   const int32_t dashboard_id,
                                   const std::vector<std::string>& groups,
                                   const std::vector<std::string>& objects,
                                   const TDashboardPermissions& permissions) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->unshare_dashboard(
         getMasterSession(session), dashboard_id, groups, objects, permissions);
@@ -450,6 +487,8 @@ void HAHandler::unshare_dashboard(const TSessionId& session,
 void HAHandler::get_dashboard_grantees(std::vector<TDashboardGrantees>& _return,
                                        const TSessionId& session,
                                        const int32_t dashboard_id) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->get_dashboard_grantees(_return, getMasterSession(session), dashboard_id);
   } catch (const std::exception& e) {
@@ -464,6 +503,8 @@ void HAHandler::get_db_object_privs(std::vector<TDBObject>& TDBObjects,
                                     const TSessionId& sessionId,
                                     const std::string& objectName,
                                     const TDBObjectType::type type) {
+  auto stdlog = STDLOG(get_session_ptr(sessionId));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->get_db_object_privs(
         TDBObjects, getMasterSession(sessionId), objectName, type);
@@ -477,6 +518,8 @@ void HAHandler::get_db_object_privs(std::vector<TDBObject>& TDBObjects,
 
 int32_t HAHandler::create_custom_expression(const TSessionId& session,
                                             const TCustomExpression& custom_expression) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     return getClient()->create_custom_expression(getMasterSession(session),
                                                  custom_expression);
@@ -490,6 +533,8 @@ int32_t HAHandler::create_custom_expression(const TSessionId& session,
 
 void HAHandler::get_custom_expressions(std::vector<TCustomExpression>& _return,
                                        const TSessionId& session) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->get_custom_expressions(_return, getMasterSession(session));
   } catch (const std::exception& e) {
@@ -503,6 +548,8 @@ void HAHandler::get_custom_expressions(std::vector<TCustomExpression>& _return,
 void HAHandler::update_custom_expression(const TSessionId& session,
                                          const int32_t id,
                                          const std::string& expression_json) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->update_custom_expression(getMasterSession(session), id, expression_json);
   } catch (const std::exception& e) {
@@ -517,6 +564,8 @@ void HAHandler::delete_custom_expressions(
     const TSessionId& session,
     const std::vector<int32_t>& custom_expression_ids,
     const bool do_soft_delete) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   try {
     getClient()->delete_custom_expressions(
         getMasterSession(session), custom_expression_ids, do_soft_delete);

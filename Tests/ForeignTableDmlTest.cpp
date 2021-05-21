@@ -437,11 +437,12 @@ class RecoverCacheQueryTest : public ForeignTableTest {
 };
 //#define EE_FSI_ODBC
 #ifdef EE_FSI_ODBC
-class FDbTest : public ForeignTableTest,
+class FDbTest : public RecoverCacheQueryTest,
                 public ::testing::WithParamInterface<
                     std::tuple<std::string, std::string, std::string>> {
  protected:
   void SetUp() override {
+    RecoverCacheQueryTest::SetUp();
     auto [server_name, data_wrapper, fdb_connection_str] = GetParam();
     dropServer(server_name);
     createServer(server_name, data_wrapper, fdb_connection_str);
@@ -684,6 +685,35 @@ TEST_P(FDbTest, SelectInvalidForeignTable) {
     ASSERT_TRUE(result);
   }
 }
+
+// Check that csv datawrapper metadata is generated and restored correctly for S3 bucket
+TEST_P(FDbTest, WrapperOnDisk) {
+  auto sql_command = "select mtxt from db_txt order by mtxt"s;
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query = "CREATE FOREIGN TABLE " + table_name + "(mtxt TEXT)" + "SERVER " +
+                      server_name + " WITH (sql_select = '" + sql_command + "');";
+  sql(query);
+
+  // Query for # of rows to populate metadata but not actual data
+  TQueryResult result_count;
+  sql(result_count, "SELECT COUNT(*) FROM " + table_name + ";");
+  assertResultSetEqual({{i(2)}}, result_count);
+
+  auto cat = &getCatalog();
+  auto td = cat->getMetadataForTable(table_name, false);
+  ChunkKey table_key{cat->getCurrentDB().dbId, td->tableId};
+
+  ASSERT_TRUE(isTableDatawrapperDataOnDisk(table_name));
+  // Reset cache and clear memory representations.
+  resetStorageManagerAndClearTableMemory(table_key);
+
+  TQueryResult result_select;
+  sql(result_select, "SELECT * FROM " + table_name + ";");
+  assertResultSetEqual({{"test"}, {"test2"}}, result_select);
+  ASSERT_TRUE(isTableDatawrapperRestored(table_name));
+}
+
 INSTANTIATE_TEST_SUITE_P(
     FDbSelectQuerySqlite,
     FDbTest,

@@ -451,15 +451,15 @@ class OdbcSingleRecordSelectHandle final : public OdbcSelectHandle {
 
 static std::map<SQLSMALLINT, foreign_storage::RemoteColumnDescription>
     odbc_to_omnisci_reference_map__{
-        {{SQL_LONGVARCHAR, {SQLTypes::kTEXT, 0, 4, "kTEXT"sv, ""}},
-         {SQL_VARCHAR, {SQLTypes::kTEXT, 0, 4, "kTEXT"sv, ""}},
-         //{SQL_TYPE_DATE, {SQLTypes::kDATE, 0, 4, "kDATE"sv}},
-         {SQL_BIGINT, {SQLTypes::kBIGINT, 0, 8, "kBIGINT"sv, ""}},
-         {SQL_SMALLINT, {SQLTypes::kSMALLINT, 0, 2, "kSMALLINT"sv, ""}},
-         {SQL_INTEGER, {SQLTypes::kINT, 0, 4, "kINT"sv, ""}},
-         {SQL_TINYINT, {SQLTypes::kTINYINT, 0, 4, "kTINYINT"sv, ""}},
-         {SQL_DOUBLE, {SQLTypes::kDOUBLE, 0, 8, "kDOUBLE"sv, ""}},
-         {SQL_FLOAT, {SQLTypes::kFLOAT, 0, 4, "kFLOAT"sv, ""}}}};
+        {{SQL_LONGVARCHAR, {SQLTypes::kTEXT, 0, 4, "kTEXT", ""}},
+         {SQL_VARCHAR, {SQLTypes::kTEXT, 0, 4, "kTEXT", ""}},
+         //{SQL_TYPE_DATE, {SQLTypes::kDATE, 0, 4, "kDATE"}},
+         {SQL_BIGINT, {SQLTypes::kBIGINT, 0, 8, "kBIGINT", ""}},
+         {SQL_SMALLINT, {SQLTypes::kSMALLINT, 0, 2, "kSMALLINT", ""}},
+         {SQL_INTEGER, {SQLTypes::kINT, 0, 4, "kINT", ""}},
+         {SQL_TINYINT, {SQLTypes::kTINYINT, 0, 4, "kTINYINT", ""}},
+         {SQL_DOUBLE, {SQLTypes::kDOUBLE, 0, 8, "kDOUBLE", ""}},
+         {SQL_FLOAT, {SQLTypes::kFLOAT, 0, 4, "kFLOAT", ""}}}};
 
 }  // namespace
 

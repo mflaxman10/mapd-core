@@ -29,7 +29,7 @@ struct RemoteColumnDescription {
   SQLTypes omnisci_type;
   size_t decimal_digits;
   size_t data_size;
-  std::string_view omnisci_type_name;
+  std::string omnisci_type_name;
   std::string column_name;
   inline bool isEquivalent(const SQLTypeInfo& omnisci_typeinfo) {
     return omnisci_typeinfo.get_type() == omnisci_type;

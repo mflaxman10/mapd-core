@@ -86,5 +86,6 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   std::map<int, int64_t> fragment_remote_db_rownumber_start_;
 
   std::vector<foreign_storage::RemoteColumnDescription> remote_column_details_;
+  bool is_restored_{false};
 };
 }  // namespace foreign_storage

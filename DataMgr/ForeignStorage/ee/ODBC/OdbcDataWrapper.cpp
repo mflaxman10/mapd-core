@@ -18,6 +18,8 @@
 #include "ForeignStorageException.h"
 #include "Shared/misc.h"
 
+#include <rapidjson/document.h>
+#include "FsiJsonUtils.h"
 namespace {
 
 /*
@@ -72,6 +74,40 @@ void load_strings_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
   }
   chunk.appendData(data_block, strings.size(), 0);
 }
+void json_extract_column_descriptions(
+    const rapidjson::Value& column_values,
+    std::vector<foreign_storage::RemoteColumnDescription>& remote_column_detail) {
+  auto array = column_values.GetArray();
+  for (auto& cd : array) {
+    foreign_storage::RemoteColumnDescription rcd;
+    rcd.column_name = cd.FindMember("column_name")->value.GetString();
+    rcd.data_size = cd.FindMember("data_size")->value.GetInt64();
+    rcd.decimal_digits = cd.FindMember("decimal_digits")->value.GetInt64();
+    rcd.omnisci_type = (SQLTypes)cd.FindMember("omnisci_type")->value.GetInt();
+    rcd.omnisci_type_name = cd.FindMember("omnisci_type_name")->value.GetString();
+    remote_column_detail.push_back(rcd);
+  }
+}
+
+void json_add_column_descriptions(
+    rapidjson::Document& document,
+    const std::vector<foreign_storage::RemoteColumnDescription>& remote_column_detail) {
+  // Add an array of column descriptions
+  rapidjson::Value column_values(rapidjson::kArrayType);
+  for (auto cd : remote_column_detail) {
+    rapidjson::Value column_value(rapidjson::kObjectType);
+    column_value.AddMember("column_name", cd.column_name, document.GetAllocator());
+    column_value.AddMember("data_size", cd.data_size, document.GetAllocator());
+    column_value.AddMember("decimal_digits", cd.decimal_digits, document.GetAllocator());
+    column_value.AddMember("omnisci_type", cd.omnisci_type, document.GetAllocator());
+    column_value.AddMember(
+        "omnisci_type_name", cd.omnisci_type_name, document.GetAllocator());
+    column_values.PushBack(column_value, document.GetAllocator());
+  }
+  document.AddMember("column_values", column_values, document.GetAllocator());
+  return;
+}
+
 }  // namespace
 
 namespace foreign_storage {
@@ -228,7 +264,7 @@ void OdbcDataWrapper::processChunkbuffer(
   if (is_varlen_data_key(key)) {
     // make sure there is an empty index buffer in the required buffer map
     ChunkKey index_key = key;
-    index_key[CHUNK_KEY_FRAGMENT_IDX + 1] = 2;
+    index_key[CHUNK_KEY_VARLEN_IDX] = 2;
     auto itr = required_buffers.find(index_key);
     CHECK(itr != required_buffers.end())
         << "Variable data block (key " << show_chunk(key)
@@ -328,18 +364,44 @@ void OdbcDataWrapper::populateChunkBuffers(
 }
 
 void OdbcDataWrapper::serializeDataWrapperInternals(const std::string& file_path) const {
-  // TODO Doing nothing in this method allows the current test to complete.  Should really
-  // be a not implement throw.
+  auto cached_metadata = chunk_metadata_map_;
+  rapidjson::Document document;
+  document.SetObject();
+  json_utils::add_value_to_object(document,
+                                  fragment_remote_db_rownumber_start_,
+                                  "fragment_remote_db_rownumber_start_",
+                                  document.GetAllocator());
+  json_add_column_descriptions(document, remote_column_details_);
+  LOG(INFO) << json_utils::convert_to_string(document);
+  json_utils::write_to_file(document, file_path);
 }
+
 void OdbcDataWrapper::restoreDataWrapperInternals(
     const std::string& file_path,
     const ChunkMetadataVector& chunk_metadata) {
-  throw ForeignStorageException{
-      "OdbcDataWrapper::restoreDataWrapperInternal not implement"};
+  auto document = json_utils::read_from_file(file_path);
+  CHECK(document.IsObject());
+  json_utils::get_value_from_object(document,
+                                    fragment_remote_db_rownumber_start_,
+                                    "fragment_remote_db_rownumber_start_");
+  auto cds = document.FindMember("column_values");
+  CHECK(cds != document.MemberEnd()) << "restoreDataWrapperInternals error in json "
+                                        "format. 'column_values' key not found";
+  CHECK(cds->value.IsArray()) << "Error in json format. 'column_values' wrong type "
+                              << foreign_storage::json_utils::get_type_as_string(
+                                     cds->value)
+                              << " [" << cds->value.GetType() << "] found.";
+  json_extract_column_descriptions(cds->value.GetArray(), remote_column_details_);
+
+  std::copy(chunk_metadata.begin(),
+            chunk_metadata.end(),
+            std::inserter(chunk_metadata_map_, chunk_metadata_map_.begin()));
+
+  is_restored_ = true;
 }
+
 bool OdbcDataWrapper::isRestored() const {
-  throw ForeignStorageException("OdbcDataWrapper::isRetored not implement");
-  return false;
+  return is_restored_;
 }
 
 std::optional<std::string> OdbcDataWrapper::getDbConnectionStr() const {

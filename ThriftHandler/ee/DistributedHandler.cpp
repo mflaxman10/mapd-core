@@ -367,7 +367,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
   ParserWrapper pw{query_str};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
-  if (pw.isCalcitePathPermissable()) {
+
+  if (pw.isCalcitePathPermissable() && !pw.is_itas) {
     if (pw.isCalciteExplain()) {
       const auto query_ra =
           mapd_handler_
@@ -398,7 +399,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       auto execution_details =
           DdlCommandExecutor(query_ra, session_ptr).getDistributedExecutionDetails();
       std::map<size_t, TQueryResult> results;
-
       if (execution_details.execution_location == ExecutionLocation::ALL_NODES) {
         // need to guarantee order here so commands dont get interspersed at leaves
         mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
@@ -748,7 +748,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                    at_most_n);
             return ret;
           })};
-      if (LeafAggregator::queryShouldRunOnLeaves(query_str)) {
+      if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str)) {
         auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
         all_results.insert({-1, aggregator_future.get()});
         _return = aggregate_execution_times(all_results);
@@ -757,15 +757,38 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       }
     }
 
+    // the step above created the target table on all nodes
+    // now the table needs data population
     if (pw.is_ctas || pw.is_itas) {
-      // the step above created the target table on all nodes
-      // now the table needs data population
-      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-      DBHandler::parser_with_error_handler(query_str, parse_trees);
-      auto stmt = parse_trees.front().get();
-      Parser::InsertIntoTableAsSelectStmt* itas =
-          dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(stmt);
-      CHECK(itas);
+      rapidjson::Document ddl_query;
+      std::unique_ptr<Parser::InsertIntoTableAsSelectStmt> tas =
+          NULL;  // used by both ctas and itas
+      if (pw.is_itas) {
+        const auto query_ra =
+            mapd_handler_
+                ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
+                .first.plan_result;
+
+        ddl_query.Parse(query_ra);
+        CHECK(ddl_query.HasMember("payload"));
+        CHECK(ddl_query["payload"].IsObject());
+        rapidjson::Value fred = ddl_query["payload"].GetObject();
+        tas = std::make_unique<Parser::InsertIntoTableAsSelectStmt>(
+            Parser::InsertIntoTableAsSelectStmt(fred));
+
+      } else {
+        std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
+        DBHandler::parser_with_error_handler(query_str, parse_trees);
+        std::unique_ptr<Parser::Stmt> stmt = std::move(parse_trees.front());
+
+        const auto itas_stmt =
+            dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(stmt.get());
+        CHECK(itas_stmt);
+        tas = std::unique_ptr<Parser::InsertIntoTableAsSelectStmt>(
+            dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(itas_stmt));
+        stmt.release();
+      }
+      CHECK(tas);
 
       try {
         // Previously we lock the leaf_flow at the outside of this try-catch clause
@@ -775,18 +798,18 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         // using thrift distributed leafs connector
         ThriftDistributedItasLeafConnector connector(mapd_handler_,
                                                      execute_calcite_permissable_query);
-        itas->set_leaf_aggregator(&leaf_aggregator);
-        itas->leafs_connector_ = &connector;
+        tas->set_leaf_aggregator(&leaf_aggregator);
+        tas->leafs_connector_ = &connector;
         const auto clock_begin = timer_start();
-        itas->execute(*session_ptr);
+        tas->execute(*session_ptr);
         _return.total_time_ms += timer_stop(clock_begin);
         _return.execution_time_ms = _return.total_time_ms;
       } catch (...) {
         try {
           // drop the created table in case of an error...
           if (pw.is_ctas) {
-            VLOG(1) << "CTAS Failed, drop the table (" << itas->get_table() << ")";
-            std::string drop_stmt = "DROP TABLE " + itas->get_table() + ";";
+            VLOG(1) << "CTAS Failed, drop the table (" << tas->get_table() << ")";
+            std::string drop_stmt = "DROP TABLE " + tas->get_table() + ";";
             TQueryResult drop_result;
             cluster_execute(drop_result,
                             query_state_proxy,

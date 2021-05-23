@@ -39,7 +39,15 @@ LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
   }
 }
 
-bool LeafAggregator::queryShouldRunOnLeaves(const std::string& query_str) {
+bool LeafAggregator::queryShouldRunOnLeaves(const ParserWrapper& pw,
+                                            const std::string& query_str) {
+  if (pw.is_itas) {
+    return false;
+  }
+  // Enable when CTAS is complete
+  // if (pw.is_ctas) {
+  //   return true;
+  // }
   SQLParser parser;
   std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
   std::string last_parsed;
@@ -50,8 +58,8 @@ bool LeafAggregator::queryShouldRunOnLeaves(const std::string& query_str) {
   if (parse_trees.size() != 1) {
     throw std::runtime_error("Can only parse a single query at a time.");
   }
-  Parser::Stmt* stmt = parse_trees.front().get();
 
+  Parser::Stmt* stmt = parse_trees.front().get();
   if (auto grant_stmt = dynamic_cast<Parser::GrantPrivilegesStmt*>(stmt)) {
     if (grant_stmt->get_object_type() == "DASHBOARD") {
       return false;
@@ -65,6 +73,7 @@ bool LeafAggregator::queryShouldRunOnLeaves(const std::string& query_str) {
   if (dynamic_cast<Parser::ShowCreateTableStmt*>(stmt)) {
     return false;
   }
+
   return true;
 }
 

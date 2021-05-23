@@ -30,6 +30,7 @@ class OmniSciClient;
 class ResultSet;
 class Executor;
 class RenderInfo;
+class ParserWrapper;
 
 namespace QueryRenderer {
 class QueryRenderManager;
@@ -53,7 +54,8 @@ class LeafAggregator {
                            RenderInfo* render_info = nullptr,
                            std::vector<std::vector<size_t>> outer_fragment_indices = {});
 
-  static bool queryShouldRunOnLeaves(const std::string& query_str);
+  static bool queryShouldRunOnLeaves(const ParserWrapper& pw,
+                                     const std::string& query_str);
 
 #ifdef HAVE_RENDERING
   QueryRenderer::RenderRequestInfo render(

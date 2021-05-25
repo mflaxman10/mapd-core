@@ -30,6 +30,8 @@
 
 using apache::thrift::TException;
 
+#define INVALID_SESSION_ID ""
+
 LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
   for (const auto& leaf : leaves) {
     leaves_.emplace_back(new PersistentLeafClient(leaf, true));
@@ -1623,8 +1625,14 @@ void LeafAggregator::invalidate_cur_session(const TSessionId parent_session,
 }
 
 std::vector<TServerStatus> LeafAggregator::getLeafStatus(TSessionId session) {
-  const auto leaf_session_ids = getClientSessionIds(session);
-  CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  // tolerate invalid session ID
+  std::vector<TSessionId> leaf_session_ids;
+  if (session != INVALID_SESSION_ID) {
+    leaf_session_ids = getClientSessionIds(session);
+    CHECK_EQ(leaves_.size(), leaf_session_ids.size());
+  } else {
+    leaf_session_ids.resize(leaves_.size(), INVALID_SESSION_ID);
+  }
   std::vector<std::future<std::vector<TServerStatus>>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(

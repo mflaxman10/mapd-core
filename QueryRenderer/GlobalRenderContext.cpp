@@ -66,7 +66,7 @@ GlobalRenderContext::~GlobalRenderContext() {
 }
 
 void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
-  if (areCachesAndResourcesComplete()) {
+  if (areCachesAndResourcesComplete(false)) {
     return;
   }
 
@@ -136,7 +136,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
 #endif  // HAVE_CUDA
 
   ScopeGuard completeness_check = [this] {
-    if (!areCachesAndResourcesComplete()) {
+    if (!areCachesAndResourcesComplete(true)) {
       // Log error and clean up partial initialization. Repeated requests will still fail
       // if memory is already exhausted.
       // TODO(scb) - many things, this is a stop gap
@@ -354,7 +354,7 @@ void GlobalRenderContext::initCachesAndResources(
   accum_renderer_ = std::make_unique<AccumRenderer>(*this);
 }
 
-bool GlobalRenderContext::areCachesAndResourcesComplete() const {
+bool GlobalRenderContext::areCachesAndResourcesComplete(const bool log_incomplete) const {
   // TODO(scb): Consider pushing this down into RootPerGpuData as an isComplete()
   // function. Leaving here for now since the GlobalRenderContext is doing the creation
   // of required bits (it has the knowledge of what completeness means)
@@ -363,16 +363,60 @@ bool GlobalRenderContext::areCachesAndResourcesComplete() const {
     return false;
   } else {
     for (auto const& data : gpu_data_map_) {
-      bool result = true;
-      result = result && data->ms_framebuffer_;
-      result = result && data->pbo_pool_uint_;
-      result = result && data->pbo_pool_int_;
-      result = result && data->vbo_buffer_pool_;
-      result = result && data->ibo_buffer_pool_;
-      result = result && data->ssbo_buffer_pool_;
-      result = result && data->indibo_buffer_pool_;
-      result = result && data->indvbo_buffer_pool_;
-      if (!result) {
+      auto const gpu_id = data->getGpuId();
+      auto complete = [gpu_id, log_incomplete](const auto& ptr,
+                                               const std::string& name) -> bool {
+        auto const is_complete = (ptr != nullptr);
+        LOG_IF(ERROR, log_incomplete && !is_complete)
+            << "GPU " << gpu_id << " has incomplete " << name;
+        return is_complete;
+      };
+      bool res = true;
+      // check all components of RootPerGpuData except for the following
+      // which are null until first accum render
+      //   accum_tx_array_
+      //   accum_id_pass_resources_->framebuffer
+      res = res && complete(data->ms_framebuffer_, "MS Framebuffer");
+      res = res && complete(data->aa_framebuffer_, "AA Framebuffer");
+      res = res && complete(data->pbo_pool_uint_, "PBO uint Pool");
+      res = res && complete(data->pbo_pool_int_, "PBO int Pool");
+      res = res && complete(data->empty_renderpass_, "Empty RenderPass");
+      res = res && complete(data->empty_framebuffer_, "Empty Framebuffer");
+      for (auto const& crp : data->common_render_passes_) {
+        auto crp_name = crp ? crp->getTrackingData().origin : "";
+        res = res && complete(crp, "Common Render Pass " + crp_name);
+      }
+      res = res && complete(data->vbo_buffer_pool_, "VBO Pool");
+      res = res && complete(data->ibo_buffer_pool_, "IBO Pool");
+      res = res && complete(data->ssbo_buffer_pool_, "SSBO Pool");
+      res = res && complete(data->indibo_buffer_pool_, "IndIBO Pool");
+      res = res && complete(data->indvbo_buffer_pool_, "IndVBO Pool");
+      res = res && complete(data->accum_extents_buffer_, "Accum Ext Buffer");
+      res = res && complete(data->accum_extents_pipelines_, "Accum Ext Pipelines");
+      res = res && complete(data->accum_extents_pipelines_->extents_material,
+                            "Accum Ext Pipelines Extents Material");
+      res = res && complete(data->accum_extents_pipelines_->std_dev_material,
+                            "Accum Ext Pipelines Std Dev Material");
+      res = res && complete(data->accum_extents_pipelines_->extents_pipeline_desc,
+                            "Accum Ext Pipelines Extents PipelineDesc");
+      res = res && complete(data->accum_extents_pipelines_->std_dev_pipeline,
+                            "Accum Ext Pipelines Std Dev PipelineDesc");
+      res = res && complete(data->accum_extents_pipelines_->extents_pipelines[0],
+                            "Accum Ext Pipelines Extents Pipelines[0]");
+      res = res && complete(data->accum_extents_pipelines_->extents_pipelines[1],
+                            "Accum Ext Pipelines Extents Pipelines[1]");
+      res = res && complete(data->accum_extents_pipelines_->std_dev_pipeline,
+                            "Accum Ext Pipelines Std Dev Pipeline");
+      res = res && complete(data->accum_id_pass_resources_, "Accum ID Pass Resources");
+      res = res &&
+            complete(data->accum_id_pass_resources_->material, "Accum ID Pass Material");
+      res = res && complete(data->accum_id_pass_resources_->pipeline_desc,
+                            "Accum ID Pass PipelineDesc");
+      res = res &&
+            complete(data->accum_id_pass_resources_->pipeline, "Accum ID Pass Pipeline");
+      res = res && complete(data->accum_id_pass_resources_->renderpass,
+                            "Accum ID Pass RenderPass");
+      if (!res) {
         return false;
       }
     }

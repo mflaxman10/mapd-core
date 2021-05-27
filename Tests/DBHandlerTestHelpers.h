@@ -208,7 +208,8 @@ class DBHandlerTestFixture : public testing::Test {
 
   static void TearDownTestSuite() {}
 
-  static void createDBHandler(DiskCacheLevel cache_level = DiskCacheLevel::fsi) {
+  static void createDBHandler(
+      File_Namespace::DiskCacheLevel cache_level = File_Namespace::DiskCacheLevel::fsi) {
     if (!db_handler_) {
       setupSignalHandler();
 
@@ -272,8 +273,8 @@ class DBHandlerTestFixture : public testing::Test {
         g_cluster = true;
       }
 
-      DiskCacheConfig disk_cache_config{std::string(BASE_PATH) + "/omnisci_disk_cache",
-                                        cache_level};
+      File_Namespace::DiskCacheConfig disk_cache_config{
+          std::string(BASE_PATH) + "/omnisci_disk_cache", cache_level};
       db_handler_ = std::make_unique<DBHandler>(db_leaves_,
                                                 string_leaves_,
                                                 BASE_PATH,

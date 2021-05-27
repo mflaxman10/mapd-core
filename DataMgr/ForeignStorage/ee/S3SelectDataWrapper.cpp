@@ -480,8 +480,7 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
   }
 }
 
-void S3SelectDataWrapper::serializeDataWrapperInternals(
-    const std::string& file_path) const {
+std::string S3SelectDataWrapper::getSerializedDataWrapper() const {
   rapidjson::Document d;
   d.SetObject();
 
@@ -495,8 +494,7 @@ void S3SelectDataWrapper::serializeDataWrapperInternals(
       d, processed_file_infos_, "processed_file_infos", d.GetAllocator());
   json_utils::add_value_to_object(
       d, fragment_row_counts_, "fragment_row_counts", d.GetAllocator());
-
-  json_utils::write_to_file(d, file_path);
+  return json_utils::write_to_string(d);
 }
 
 void S3SelectDataWrapper::restoreDataWrapperInternals(

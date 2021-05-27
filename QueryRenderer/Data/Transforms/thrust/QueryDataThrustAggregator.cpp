@@ -6,6 +6,7 @@
 #include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 #include "QueryRenderer/Utils/TypeUtils.h"
+#include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
 #ifdef HAVE_CUDA
 #include "GfxInterop/Utils/CudaErrorCheck.h"
@@ -96,6 +97,35 @@ AggDataList BaseThrustOpEvaluator::createSingularValueFromType(
 
 ThrustOpEvaluator::ThrustOpEvaluator(const XformOp* parent_xform_op)
     : BaseThrustOpEvaluator(parent_xform_op) {}
+
+void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
+                              InteropBufferInfo interop_buffer_info,
+                              const LayoutAttrInfo& input_info) {
+  CHECK(op_evaluator);
+  auto const dataType = LayoutAttrInfo::getTypeFromLayoutAttr(input_info);
+
+  auto* layout_buffer = interop_buffer_info.layout_buffer;
+  auto offset =
+      layout_buffer->getLayoutManager().getOffsetBytes(input_info.buffer_layout);
+  interop_buffer_info.mapped_buffer_descriptor.handle += offset;
+  interop_buffer_info.mapped_buffer_descriptor.num_bytes =
+      layout_buffer->getLayoutManager().getNumUsedBytes(input_info.buffer_layout);
+
+  std::shared_ptr<ThrustBufferColumn<int64_t>> key_col;
+  if (input_info.buffer_layout->hasAttribute("key") &&
+      input_info.buffer_layout->getAttributeType("key") == gfx::BufferAttrType::kInt64) {
+    key_col = createThrustBufferColumn<int64_t>(
+        interop_buffer_info.mapped_buffer_descriptor, "key", input_info.buffer_layout);
+  }
+
+  try {
+    op_evaluator->runOp(interop_buffer_info, input_info, dataType, key_col);
+  } catch (std::bad_alloc& err) {
+    throw gfx::OutOfGpuMemoryError(err.what());
+  } catch (::thrust::system_error& err) {
+    throw std::runtime_error(err.what());
+  }
+}
 
 void ThrustOpEvaluator::runOp(
     const InteropBufferInfo& interop_buffer_info,

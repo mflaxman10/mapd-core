@@ -50,6 +50,19 @@ set(QUERY_RENDERER_SOURCES
 
 set(RENDER_COMPUTE_LIBS "")
 
+set (AGG_OPS
+  Data/Transforms/thrust/Ops/AggCountOp.cu
+  Data/Transforms/thrust/Ops/AggValidOp.cu
+  Data/Transforms/thrust/Ops/AggMissingOp.cu
+  Data/Transforms/thrust/Ops/AggMinOp.cu
+  Data/Transforms/thrust/Ops/AggMaxOp.cu
+  Data/Transforms/thrust/Ops/AggSumOp.cu
+  Data/Transforms/thrust/Ops/AggSqDiffSumOp.cu
+  Data/Transforms/thrust/Ops/AggDistinctOp.cu
+  Data/Transforms/thrust/Ops/AggDistinctHistogramOp.cu
+  Data/Transforms/thrust/Ops/AggQuantileOp.cu
+  Data/Transforms/thrust/Ops/AggTopBottomKOp.cu)
+
 if(ENABLE_CUDA)
   message(DEBUG "QueryRenderer CUDA_COMPILATION_ARCH: ${CUDA_COMPILATION_ARCH}")
 
@@ -74,43 +87,56 @@ if(ENABLE_CUDA)
     list(APPEND MAPD_DEFINITIONS "-DSUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS")
   endif()
 
-  add_custom_command(
-      DEPENDS Data/Transforms/thrust/QueryDataThrustAggregator.cu
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o
-      COMMAND nvcc
-      ARGS
-        -I ${CMAKE_SOURCE_DIR}
-        -I ${glbinding_INCLUDE_DIR}
-        -I ${CMAKE_SOURCE_DIR}/ThirdParty/rapidjson
-        ${MAPD_HOST_COMPILER_FLAG}
-        -Xcompiler -fPIC
-        -D_FORCE_INLINES
-        ${MAPD_DEFINITIONS}
-        ${CUDA_COMPILATION_ARCH}
-        -std=c++14
-        -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
-        ${NVCC_BUILD_TYPE_ARGS}
-        -c ${CMAKE_CURRENT_SOURCE_DIR}/Data/Transforms/thrust/QueryDataThrustAggregator.cu
-      )
+  function (add_nvcc_targets filenames)
+    foreach (filename IN ITEMS ${filenames})
+      get_filename_component(output_name ${filename} NAME_WE)
+      string(APPEND output_name ".o")
 
+      # TODO: use cmake_path when we bump up to cmake v3.20:
+      # https://cmake.org/cmake/help/latest/command/cmake_path.html#command:cmake_path
+      string(PREPEND output_name "${CMAKE_CURRENT_BINARY_DIR}/")
+
+      add_custom_command(
+        DEPENDS ${filename}
+        OUTPUT ${output_name}
+        COMMAND nvcc
+        ARGS
+          -I ${CMAKE_SOURCE_DIR}
+          -I ${glbinding_INCLUDE_DIR}
+          -I ${CMAKE_SOURCE_DIR}/ThirdParty/rapidjson
+          ${MAPD_HOST_COMPILER_FLAG}
+          -Xcompiler -fPIC
+          -D_FORCE_INLINES
+          ${MAPD_DEFINITIONS}
+          ${CUDA_COMPILATION_ARCH}
+          -std=c++14
+          -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
+          ${NVCC_BUILD_TYPE_ARGS}
+          -c ${CMAKE_CURRENT_SOURCE_DIR}/${filename}
+        )
+
+      list(APPEND NVCC_TARGETS ${output_name})
+    endforeach()
+    set(NVCC_TARGETS ${NVCC_TARGETS} PARENT_SCOPE)
+  endfunction()
+
+  # NVCC_TARGETS will be filled in by the later add_nvcc_targets call
+  set (NVCC_TARGETS)
+  add_nvcc_targets("${AGG_OPS}")
 
   # indicates to cmake that these files can be generated concurrently with other tasks
-  add_custom_target(QueryDataThrustTargets
-    DEPENDS
-      ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o
-    )
+  add_custom_target(QueryDataThrustTargets DEPENDS ${NVCC_TARGETS})
 
-  list(APPEND RENDER_COMPUTE_LIBS ${CMAKE_CURRENT_BINARY_DIR}/QueryDataThrustAggregator.o)
+  list(APPEND RENDER_COMPUTE_LIBS ${NVCC_TARGETS})
 else()
   find_package(TBB REQUIRED)
   find_package(Thrust REQUIRED)
 
-  list(APPEND QUERY_RENDERER_SOURCES
-    Data/Transforms/thrust/QueryDataThrustAggregator.cu)
+  list(APPEND QUERY_RENDERER_SOURCES ${AGG_OPS})
 
   # need to tell the compiler to recognize the .cu files as cpp files.
   set_source_files_properties(
-    Data/Transforms/thrust/QueryDataThrustAggregator.cu
+    ${AGG_OPS}
     PROPERTIES LANGUAGE CXX COMPILE_FLAGS "-x c++"
   )
 

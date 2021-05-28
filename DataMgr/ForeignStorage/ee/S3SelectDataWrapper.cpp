@@ -30,6 +30,8 @@
 
 extern size_t g_max_import_threads;
 
+extern bool g_allow_s3_server_privileges;
+
 namespace foreign_storage {
 S3SelectDataWrapper::S3SelectDataWrapper() : db_id_(-1), foreign_table_(nullptr) {}
 
@@ -46,11 +48,9 @@ void S3SelectDataWrapper::initializeClient(
     const foreign_storage::UserMapping* user_mapping) {
   const auto copy_params = Csv::validate_and_get_copy_params(foreign_table_);
 
-  if (user_mapping == nullptr) {
-    // S3 select requires a valid user mapping
+  if (user_mapping == nullptr && !g_allow_s3_server_privileges) {
     throw ForeignStorageException{"S3_SELECT access requires a valid User Mapping."};
   }
-
   select_client_ = std::make_unique<S3SelectClient>(getS3FileKey(foreign_table_),
                                                     foreign_table_->foreign_server,
                                                     get_credentials(user_mapping),

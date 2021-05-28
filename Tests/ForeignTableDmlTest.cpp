@@ -29,9 +29,9 @@
 #include "ImportExport/DelimitedParserUtils.h"
 #include "ThriftHandler/ForeignTableRefreshScheduler.h"
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#include "AwsHelpers.h"
 #include "DataMgr/OmniSciAwsSdk.h"
 #include "Shared/ee/Encryption.h"
-#include "ee/AwsHelpers.h"
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "Geospatial/Types.h"
 #include "TestHelpers.h"
@@ -43,6 +43,7 @@
 extern bool g_enable_fsi;
 extern bool g_enable_s3_fsi;
 extern bool g_enable_seconds_refresh;
+extern bool g_allow_s3_server_privileges;
 
 std::string test_binary_file_path;
 
@@ -882,17 +883,17 @@ class S3QueryTest : public RecoverCacheQueryTest,
   }
 
   // Have necessary credentials to access private buckets
-  bool insufficient_private_credentials() {
+  bool insufficientPrivateCredentials() const {
     return !is_valid_aws_key(get_aws_keys_from_env());
   }
   // Have necessary credentials to access public buckets
-  bool insufficient_public_credentials() {
+  bool insufficientPublicCredentials() const {
     return (GetParam() == "csv_s3_select") && !is_valid_aws_key(get_aws_keys_from_env());
   }
 };
 
 TEST_P(S3QueryTest, SingleFile) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", getExample2FileName());
@@ -901,7 +902,7 @@ TEST_P(S3QueryTest, SingleFile) {
 
 TEST_P(S3QueryTest, CSVFieldDelim) {
   std::string data_wrapper_type = GetParam();
-  if (insufficient_public_credentials() || data_wrapper_type == "parquet") {
+  if (insufficientPublicCredentials() || data_wrapper_type == "parquet") {
     GTEST_SKIP();
   }
   createForeignTable(
@@ -911,7 +912,7 @@ TEST_P(S3QueryTest, CSVFieldDelim) {
 
 TEST_P(S3QueryTest, CSVLineDelim) {
   std::string data_wrapper_type = GetParam();
-  if (insufficient_public_credentials() || data_wrapper_type == "parquet") {
+  if (insufficientPublicCredentials() || data_wrapper_type == "parquet") {
     GTEST_SKIP();
   }
   createForeignTable(
@@ -921,7 +922,7 @@ TEST_P(S3QueryTest, CSVLineDelim) {
 
 TEST_P(S3QueryTest, CSVQuote) {
   std::string data_wrapper_type = GetParam();
-  if (insufficient_public_credentials() || data_wrapper_type == "parquet") {
+  if (insufficientPublicCredentials() || data_wrapper_type == "parquet") {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", "example_2_quote.csv", {{"quote", "~"}});
@@ -930,7 +931,7 @@ TEST_P(S3QueryTest, CSVQuote) {
 
 TEST_P(S3QueryTest, CSVQuoteEscape) {
   std::string data_wrapper_type = GetParam();
-  if (insufficient_public_credentials() || data_wrapper_type == "parquet") {
+  if (insufficientPublicCredentials() || data_wrapper_type == "parquet") {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server",
@@ -941,7 +942,7 @@ TEST_P(S3QueryTest, CSVQuoteEscape) {
 }
 
 TEST_P(S3QueryTest, SingleFile_1col) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", getExample2FileName());
@@ -949,7 +950,7 @@ TEST_P(S3QueryTest, SingleFile_1col) {
 }
 
 TEST_P(S3QueryTest, SingleFileBasePath) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   sql("DROP SERVER IF EXISTS s3_public_server;");
@@ -959,7 +960,7 @@ TEST_P(S3QueryTest, SingleFileBasePath) {
 }
 
 TEST_P(S3QueryTest, Directory) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", getExample2DirectoryName());
@@ -967,7 +968,7 @@ TEST_P(S3QueryTest, Directory) {
 }
 
 TEST_P(S3QueryTest, EmptyDirectory) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   // TODO: Remove below skipping for Parquet when Arrow 4.0 is fully deployed
@@ -991,7 +992,7 @@ TEST_P(S3QueryTest, DISABLED_DirectoryNoFilePath) {
 }
 
 TEST_P(S3QueryTest, DirectoryAppendNothing) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server",
@@ -1003,7 +1004,7 @@ TEST_P(S3QueryTest, DirectoryAppendNothing) {
 }
 
 TEST_P(S3QueryTest, DirectoryRefreshAll) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable(
@@ -1014,7 +1015,7 @@ TEST_P(S3QueryTest, DirectoryRefreshAll) {
 }
 
 TEST_P(S3QueryTest, FileMissing) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   std::string data_wrapper_type = GetParam();
@@ -1024,7 +1025,7 @@ TEST_P(S3QueryTest, FileMissing) {
 }
 
 TEST_P(S3QueryTest, InvalidBucket) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   std::string data_wrapper_type = GetParam();
@@ -1034,7 +1035,7 @@ TEST_P(S3QueryTest, InvalidBucket) {
 }
 
 TEST_P(S3QueryTest, PrivateBucketWithoutUserMapping) {
-  if (insufficient_private_credentials()) {
+  if (insufficientPrivateCredentials()) {
     GTEST_SKIP();
   }
   std::string data_wrapper_type = GetParam();
@@ -1056,7 +1057,7 @@ TEST_P(S3QueryTest, PrivateBucketWithUnauthorizedPublicUserMapping) {
 }
 
 TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_SingleFile) {
-  if (insufficient_private_credentials()) {
+  if (insufficientPrivateCredentials()) {
     GTEST_SKIP();
   }
   createUserMappingFromEnv();
@@ -1066,7 +1067,7 @@ TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_SingleFile) {
 }
 
 TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_Directory) {
-  if (insufficient_private_credentials()) {
+  if (insufficientPrivateCredentials()) {
     GTEST_SKIP();
   }
   createUserMappingFromEnv();
@@ -1075,7 +1076,7 @@ TEST_P(S3QueryTest, PrivateBucketWithAuthorizedPublicUserMapping_Directory) {
 }
 
 TEST_P(S3QueryTest, PrivateBucketWithAuthorizedSTSPublicUserMapping_SingleFile) {
-  if (insufficient_private_credentials()) {
+  if (insufficientPrivateCredentials()) {
     GTEST_SKIP();
   }
   createSTSUserMappingFromEnv();
@@ -1084,7 +1085,7 @@ TEST_P(S3QueryTest, PrivateBucketWithAuthorizedSTSPublicUserMapping_SingleFile) 
 }
 
 TEST_P(S3QueryTest, PrivateBucketWithAuthorizedSTSPublicUserMapping_Directory) {
-  if (insufficient_private_credentials()) {
+  if (insufficientPrivateCredentials()) {
     GTEST_SKIP();
   }
   createSTSUserMappingFromEnv();
@@ -1097,7 +1098,7 @@ TEST_P(S3QueryTest, WrapperOnDisk) {
   ASSERT_EQ(cache_->getNumCachedChunks(), 0U);
   ASSERT_EQ(cache_->getNumCachedMetadata(), 0U);
   std::string data_wrapper_type = GetParam();
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", getExample2DirectoryName());
@@ -1132,7 +1133,7 @@ TEST_P(S3QueryTest, FsiS3Disabled) {
 
 // Test record counting for S3 select wrapper, requires user mapping
 TEST_P(S3QueryTest, SelectCount) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createUserMappingFromEnv();
@@ -1150,7 +1151,7 @@ TEST_P(S3QueryTest, SelectCount) {
 TEST_P(S3QueryTest, SelectCount_Split) {
   std::string data_wrapper_type = GetParam();
   if (data_wrapper_type == "parquet" || data_wrapper_type == "csv_s3_select" ||
-      insufficient_public_credentials()) {
+      insufficientPublicCredentials()) {
     // Fragment size is too small for row group size
     GTEST_SKIP();
   }
@@ -1166,7 +1167,7 @@ TEST_P(S3QueryTest, SelectCount_Split) {
 
 TEST_P(S3QueryTest, ColumnsMismatch) {
   std::string data_wrapper_type = GetParam();
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server", "0." + getFileType());
@@ -1181,7 +1182,7 @@ TEST_P(S3QueryTest, ColumnsMismatch) {
 TEST_P(S3QueryTest, ParseError) {
   std::string data_wrapper_type = GetParam();
   // Only valid for CSV
-  if (data_wrapper_type == "parquet" || insufficient_public_credentials()) {
+  if (data_wrapper_type == "parquet" || insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   // Force fragment to be parsed in multiple requests
@@ -1198,7 +1199,7 @@ TEST_P(S3QueryTest, ParseError) {
 }
 
 TEST_P(S3QueryTest, ScalarTypes) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server",
@@ -1233,7 +1234,7 @@ TEST_P(S3QueryTest, ScalarTypes) {
 TEST_P(S3QueryTest, ScalarNulls1Col) {
   std::string data_wrapper_type = GetParam();
   // Only valid for CSV
-  if (data_wrapper_type == "parquet" || insufficient_public_credentials()) {
+  if (data_wrapper_type == "parquet" || insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server",
@@ -1251,7 +1252,7 @@ TEST_P(S3QueryTest, ScalarNulls1Col) {
 }
 
 TEST_P(S3QueryTest, AggregateAndGroupByNull) {
-  if (insufficient_public_credentials()) {
+  if (insufficientPublicCredentials()) {
     GTEST_SKIP();
   }
   createForeignTable("s3_public_server",
@@ -1273,6 +1274,174 @@ TEST_P(S3QueryTest, AggregateAndGroupByNull) {
 
 INSTANTIATE_TEST_SUITE_P(S3QueryTest,
                          S3QueryTest,
+                         ::testing::Values("csv", "parquet", "csv_s3_select"),
+                         [](const auto& param_info) { return param_info.param; });
+
+class S3QueryServerPrivilegeTest : public S3QueryTest {
+ protected:
+  inline const static std::string AWS_DUMMY_CREDENTIALS_DIR =
+      to_string(BASE_PATH) + "/aws";
+  inline static std::map<std::string, std::string> aws_environment_;
+
+  static void SetUpTestSuite() {
+    S3QueryTest::SetUpTestSuite();
+    g_allow_s3_server_privileges = true;
+    aws_environment_ = unset_aws_env();
+    create_stub_aws_profile(AWS_DUMMY_CREDENTIALS_DIR);
+  }
+
+  static void TearDownTestSuite() {
+    S3QueryTest::TearDownTestSuite();
+    g_allow_s3_server_privileges = false;
+    restore_aws_env(aws_environment_);
+    boost::filesystem::remove_all(AWS_DUMMY_CREDENTIALS_DIR);
+  }
+
+  bool insufficientPrivateCredentials() const {
+    return !is_valid_aws_key(aws_environment_);
+  }
+
+  bool insufficientPublicCredentials() const {
+    return (GetParam() == "csv_s3_select") && insufficientPrivateCredentials();
+  }
+
+  // Have necessary role credentials to access private buckets
+  bool instanceHasIAMRole() const { return is_valid_aws_role(); }
+};
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PublicBucketWithoutUserMappingAndWithoutDefaultCredentialsProvider) {
+  if (insufficientPublicCredentials() || instanceHasIAMRole()) {
+    GTEST_SKIP();
+  }
+  if (GetParam() == "csv_s3_select") {
+    // keys required for csv s3 select
+    restore_aws_keys(aws_environment_);
+  }
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
+
+  createForeignTable("s3_public_server", getExample2DirectoryName());
+  queryAndAssertExample2Result();
+  if (GetParam() == "csv_s3_select") {
+    unset_aws_keys();
+  }
+}
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PrivateBucketWithoutUserMappingAndWithoutDefaultCredentialsProvider) {
+  if (instanceHasIAMRole()) {
+    GTEST_SKIP();
+  }
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
+
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
+                                    getExample2FileName());
+}
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PrivateBucketWithUserMappingAndWithoutDefaultCredentialsProvider) {
+  if (insufficientPrivateCredentials() || instanceHasIAMRole()) {
+    GTEST_SKIP();
+  }
+  std::string aws_access_key_id("");
+  std::string aws_secret_access_key("");
+  if (aws_environment_.find("AWS_ACCESS_KEY_ID") != aws_environment_.end()) {
+    aws_access_key_id = aws_environment_.find("AWS_ACCESS_KEY_ID")->second;
+  }
+  if (aws_environment_.find("AWS_SECRET_ACCESS_KEY") != aws_environment_.end()) {
+    aws_secret_access_key = aws_environment_.find("AWS_SECRET_ACCESS_KEY")->second;
+  }
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
+  createUserMapping(aws_access_key_id, aws_secret_access_key);
+
+  createForeignTable("s3_private_server", getExample2DirectoryName());
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PrivateBucketWithoutUserMappingAndWithAuthorizedEnvironment) {
+  // AWS credentials will be drawn from environment values
+  if (insufficientPrivateCredentials()) {
+    GTEST_SKIP();
+  }
+  restore_aws_keys(aws_environment_);
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
+
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertExample2Result();
+
+  unset_aws_keys();
+}
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PrivateBucketWithUnauthorizedPublicUserMappingAndWithAuthorizedEnvironment) {
+  if (insufficientPrivateCredentials()) {
+    GTEST_SKIP();
+  }
+  restore_aws_keys(aws_environment_);
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
+  createUserMapping("invalid_access_key", "invalid_secret_key");
+
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
+                                    getExample2FileName());
+
+  unset_aws_keys();
+}
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PrivateBucketWithoutUserMappingAndWithAuthorizedProfile) {
+  // AWS credentials will be drawn from profile keys
+  if (insufficientPrivateCredentials()) {
+    GTEST_SKIP();
+  }
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, true, aws_environment_);
+
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PrivateBucketWithUnauthorizedPublicUserMappingAndWithAuthorizedProfile) {
+  if (insufficientPrivateCredentials()) {
+    GTEST_SKIP();
+  }
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, true, aws_environment_);
+  createUserMapping("invalid_access_key", "invalid_secret_key");
+
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
+                                    getExample2FileName());
+}
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PrivateBucketWithoutUserMappingAndWithAuthorizedInstanceRole) {
+  // AWS credentials will be drawn from instance metadata
+  if (!instanceHasIAMRole()) {
+    GTEST_SKIP();
+  }
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
+
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryServerPrivilegeTest,
+       PrivateBucketWithUnauthorizedPublicUserMappingAndWithAuthorizedInstanceRole) {
+  if (instanceHasIAMRole()) {
+    GTEST_SKIP();
+  }
+  set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
+  createUserMapping("invalid_access_key", "invalid_secret_key");
+
+  createForeignTable("s3_private_server", getExample2FileName());
+  queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
+                                    getExample2FileName());
+}
+
+INSTANTIATE_TEST_SUITE_P(S3QueryServerPrivilegeTest,
+                         S3QueryServerPrivilegeTest,
                          ::testing::Values("csv", "parquet", "csv_s3_select"),
                          [](const auto& param_info) { return param_info.param; });
 

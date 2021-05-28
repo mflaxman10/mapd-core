@@ -15,12 +15,15 @@
  */
 
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
+#include <aws/core/auth/AWSCredentialsProviderChain.h>
 #include <aws/s3/model/ListObjectsV2Request.h>
 #include <boost/filesystem.hpp>
 #include "Catalog/ForeignServer.h"
 #include "Catalog/ee/UserMapping.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
+
+extern bool g_allow_s3_server_privileges;
 
 namespace foreign_storage {
 
@@ -86,6 +89,8 @@ std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
           options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
           options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second);
     }
+  } else if (g_allow_s3_server_privileges) {
+    return std::make_shared<Aws::Auth::DefaultAWSCredentialsProviderChain>();
   }
   return std::make_shared<Aws::Auth::AnonymousAWSCredentialsProvider>();
 }

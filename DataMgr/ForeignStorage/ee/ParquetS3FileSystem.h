@@ -24,9 +24,12 @@
 #include <arrow/result.h>
 #include <arrow/status.h>
 #include <aws/core/Globals.h>
+#include <aws/core/auth/AWSCredentialsProviderChain.h>
 
 #include "Catalog/ForeignServer.h"
 #include "Catalog/ee/UserMapping.h"
+
+extern bool g_allow_s3_server_privileges;
 
 namespace foreign_storage {
 class ParquetS3FileSystem {
@@ -49,6 +52,21 @@ class ParquetS3FileSystem {
           s3_options = arrow::fs::S3Options::FromAccessKey(
               options.find(AbstractFileStorageDataWrapper::S3_ACCESS_KEY)->second,
               options.find(AbstractFileStorageDataWrapper::S3_SECRET_KEY)->second);
+        }
+      }
+    } else if (g_allow_s3_server_privileges) {
+      Aws::Auth::DefaultAWSCredentialsProviderChain default_provider;
+      if ((default_provider.GetAWSCredentials().GetAWSAccessKeyId().size() > 0) &&
+          (default_provider.GetAWSCredentials().GetAWSSecretKey().size() > 0)) {
+        if (default_provider.GetAWSCredentials().GetSessionToken().size() > 0) {
+          s3_options = arrow::fs::S3Options::FromAccessKey(
+              default_provider.GetAWSCredentials().GetAWSAccessKeyId(),
+              default_provider.GetAWSCredentials().GetAWSSecretKey(),
+              default_provider.GetAWSCredentials().GetSessionToken());
+        } else {
+          s3_options = arrow::fs::S3Options::FromAccessKey(
+              default_provider.GetAWSCredentials().GetAWSAccessKeyId(),
+              default_provider.GetAWSCredentials().GetAWSSecretKey());
         }
       }
     }

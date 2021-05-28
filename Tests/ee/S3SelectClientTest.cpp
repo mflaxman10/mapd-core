@@ -25,12 +25,12 @@
 #include "Tests/TestHelpers.h"
 
 #include "Archive/S3Archive.h"
-#include "AwsHelpers.h"
 #include "Catalog/ForeignServer.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
 #include "DataMgr/OmniSciAwsSdk.h"
 #include "ImportExport/CopyParams.h"
+#include "Tests/AwsHelpers.h"
 
 extern bool g_enable_fsi;
 extern bool g_enable_s3_fsi;

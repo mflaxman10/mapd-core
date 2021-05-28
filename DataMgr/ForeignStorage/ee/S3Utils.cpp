@@ -15,13 +15,16 @@
  */
 
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
+
 #include <aws/core/auth/AWSCredentialsProviderChain.h>
 #include <aws/s3/model/ListObjectsV2Request.h>
 #include <boost/filesystem.hpp>
+
 #include "Catalog/ForeignServer.h"
 #include "Catalog/ee/UserMapping.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
+#include "DataMgr/OmniSciAwsSdk.h"
 
 extern bool g_allow_s3_server_privileges;
 
@@ -32,29 +35,9 @@ Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_optio
   s3_config.region =
       server_options->options.find(AbstractFileStorageDataWrapper::AWS_REGION_KEY)
           ->second;
-
-  // Find SSL certificate trust store to connect to S3
-  std::list<std::string> v_known_ca_paths({
-      "/etc/ssl/certs/ca-certificates.crt",
-      "/etc/pki/tls/certs/ca-bundle.crt",
-      "/usr/share/ssl/certs/ca-bundle.crt",
-      "/usr/local/share/certs/ca-root.crt",
-      "/etc/ssl/cert.pem",
-      "/etc/ssl/ca-bundle.pem",
-  });
-  char* env;
-  if (nullptr != (env = getenv("SSL_CERT_DIR"))) {
-    s3_config.caPath = env;
-  }
-  if (nullptr != (env = getenv("SSL_CERT_FILE"))) {
-    v_known_ca_paths.push_front(env);
-  }
-  for (const auto& known_ca_path : v_known_ca_paths) {
-    if (boost::filesystem::exists(known_ca_path)) {
-      s3_config.caFile = known_ca_path;
-      break;
-    }
-  }
+  auto ssl_config = omnisci_aws_sdk::get_ssl_config();
+  s3_config.caPath = ssl_config.ca_path;
+  s3_config.caFile = ssl_config.ca_file;
   return s3_config;
 }
 

@@ -479,7 +479,9 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       }
       // if we reach here, we have a chance to query execution on leaves, so try to
       // get "leafFlowMutex_" lock
-      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      // We should "only" a shared lock here as protection from DDL overlap is what
+      // we are checking for
+      mapd_shared_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
       acquire_spin_lock = true;
       if (allow_runtime_query_interrupt) {
         try {
@@ -693,12 +695,13 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       return;
     }
 
-    if (pw.is_copy || pw.is_validate) {
-      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
-      // dont stop on validate or else we will not see the issues
-      if (pw.is_copy) {
-        leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
-      }
+    auto local_execute_and_return = [this,
+                                     query_state_proxy,
+                                     &query_str,
+                                     column_format,
+                                     &session_ptr,
+                                     first_n,
+                                     at_most_n]() {
       ExecutionResult result;
       mapd_handler_->sql_execute_impl(result,
                                       query_state_proxy,
@@ -707,13 +710,27 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                       first_n,
                                       at_most_n,
                                       /*use_calcite=*/true);
-      DBHandler::convertData(_return,
-                             result,
-                             query_state_proxy,
-                             query_str,
-                             column_format,
-                             first_n,
-                             at_most_n);
+      TQueryResult ret;
+      DBHandler::convertData(
+          ret, result, query_state_proxy, query_str, column_format, first_n, at_most_n);
+      return ret;
+    };
+
+    if (pw.is_copy) {
+      // dont stop on validate or else we will not see the issues
+      {
+        // we need the flow lock here to confirm we are consistency checking on
+        // a 'completed' system ie no indispersed DDL in flight
+        mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+        leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
+      }
+      _return = local_execute_and_return();
+      return;
+    }
+
+    if (pw.is_validate) {
+      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      _return = local_execute_and_return();
       return;
     }
 
@@ -721,33 +738,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       // lock is required to confirm the leaf and aggr executions all happen in same order
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
 
-      std::future<TQueryResult> aggregator_future{std::async(
-          std::launch::async,
-          [this,
-           query_state_proxy,
-           &query_str,
-           column_format,
-           &session_ptr,
-           first_n,
-           at_most_n] {
-            ExecutionResult result;
-            mapd_handler_->sql_execute_impl(result,
-                                            query_state_proxy,
-                                            column_format,
-                                            session_ptr->get_executor_device_type(),
-                                            first_n,
-                                            at_most_n,
-                                            /*use_calcite=*/true);
-            TQueryResult ret;
-            DBHandler::convertData(ret,
-                                   result,
-                                   query_state_proxy,
-                                   query_str,
-                                   column_format,
-                                   first_n,
-                                   at_most_n);
-            return ret;
-          })};
+      std::future<TQueryResult> aggregator_future{
+          std::async(std::launch::async, local_execute_and_return)};
       if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str)) {
         auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
         all_results.insert({-1, aggregator_future.get()});

@@ -36,7 +36,7 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   void populateChunkBuffers(const ChunkToBufferMap& required_buffers,
                             const ChunkToBufferMap& optional_buffers) override;
 
-  void serializeDataWrapperInternals(const std::string& file_path) const override;
+  std::string getSerializedDataWrapper() const override;
   void restoreDataWrapperInternals(const std::string& file_path,
                                    const ChunkMetadataVector& chunk_metadata) override;
   bool isRestored() const override;

@@ -363,7 +363,7 @@ void OdbcDataWrapper::populateChunkBuffers(
   }
 }
 
-void OdbcDataWrapper::serializeDataWrapperInternals(const std::string& file_path) const {
+std::string OdbcDataWrapper::getSerializedDataWrapper() const {
   auto cached_metadata = chunk_metadata_map_;
   rapidjson::Document document;
   document.SetObject();
@@ -372,8 +372,9 @@ void OdbcDataWrapper::serializeDataWrapperInternals(const std::string& file_path
                                   "fragment_remote_db_rownumber_start_",
                                   document.GetAllocator());
   json_add_column_descriptions(document, remote_column_details_);
-  LOG(INFO) << json_utils::convert_to_string(document);
-  json_utils::write_to_file(document, file_path);
+  auto string_doc = json_utils::write_to_string(document);
+  LOG(INFO) << string_doc;
+  return string_doc;
 }
 
 void OdbcDataWrapper::restoreDataWrapperInternals(

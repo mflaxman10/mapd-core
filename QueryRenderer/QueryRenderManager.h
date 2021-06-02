@@ -144,6 +144,8 @@ class QueryRenderManager {
   void clearGpuMemory();
   void clearCpuMemory();
 
+  std::string getRendererStatusJSON() const;
+
  private:
   std::unique_ptr<RenderCmdQueue> command_queue_;
   std::unique_ptr<gfx::GfxContext> gfx_context_;

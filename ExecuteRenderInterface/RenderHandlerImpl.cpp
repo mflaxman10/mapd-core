@@ -830,8 +830,9 @@ void RenderHandler::Impl::clear_cpu_memory() {
   render_manager_->clearCpuMemory();
 }
 
-::QueryRenderer::QueryRenderManager* RenderHandler::Impl::get_render_manager() {
-  return render_manager_.get();
+std::string RenderHandler::Impl::get_renderer_status_json() const {
+  CHECK(render_manager_);
+  return render_manager_->getRendererStatusJSON();
 }
 
 void RenderHandler::Impl::shutdown() {

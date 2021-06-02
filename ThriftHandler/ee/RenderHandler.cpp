@@ -124,12 +124,12 @@ void RenderHandler::clear_cpu_memory() {
 #endif  // HAVE_RENDERING
 }
 
-QueryRenderer::QueryRenderManager* RenderHandler::get_render_manager() {
+std::string RenderHandler::get_renderer_status_json() const {
 #ifdef HAVE_RENDERING
-  return impl_->get_render_manager();
+  return impl_->get_renderer_status_json();
 #else
   throw_render_disabled();
-  return nullptr;
+  return std::string();
 #endif  // HAVE_RENDERING
 }
 

@@ -156,7 +156,7 @@ class RenderHandler::Impl : public boost::noncopyable {
   void clear_gpu_memory_impl();
   void clear_cpu_memory();
 
-  QueryRenderer::QueryRenderManager* get_render_manager();
+  std::string get_renderer_status_json() const;
 
   void shutdown();
 

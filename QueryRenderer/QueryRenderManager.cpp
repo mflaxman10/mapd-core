@@ -19,6 +19,7 @@
 #include "QueryRenderer/Renderer.h"
 #include "QueryRenderer/Utils/TimeUtils.h"
 #include "QueryRenderer/VegaParser.h"
+#include "Shared/json.h"
 #include "Shared/measure.h"
 
 #ifndef HOTLOAD_SHADER_TEMPLATE_FILES
@@ -632,6 +633,14 @@ void QueryRenderManager::clearCpuMemory() {
     render_session_mgr_->clear();
     global_context_->clearCpuMemory();
   });
+}
+
+std::string QueryRenderManager::getRendererStatusJSON() const {
+  // @TODO(se) define a proper schema
+  JSON status;
+  status["enabled"] = true;
+  status["driver_type"] = std::string(gfx_context_->getPrimaryDriver().getName());
+  return status.str();
 }
 
 }  // namespace QueryRenderer

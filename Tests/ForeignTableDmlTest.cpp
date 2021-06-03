@@ -33,6 +33,7 @@
 #include "DataMgr/OmniSciAwsSdk.h"
 #include "Shared/ee/Encryption.h"
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#include "DataMgrTestHelpers.h"
 #include "Geospatial/Types.h"
 #include "TestHelpers.h"
 

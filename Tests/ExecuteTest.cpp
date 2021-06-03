@@ -21354,7 +21354,13 @@ void setup_session_50(boost::program_options::variables_map& vm,
       }
     };
 
-    QR::init(BASE_PATH, string_servers, leaf_servers);
+    File_Namespace::DiskCacheConfig disk_cache_config{};
+    if (vm.count("use-disk-cache")) {
+      disk_cache_config = File_Namespace::DiskCacheConfig{
+          File_Namespace::DiskCacheConfig::getDefaultPath(std::string(BASE_PATH)),
+          File_Namespace::DiskCacheLevel::all};
+    }
+    QR::init(&disk_cache_config, BASE_PATH, string_servers, leaf_servers);
 
     g_num_leafs = leaf_servers.size();
     g_aggregator = true;
@@ -21420,6 +21426,8 @@ int main(int argc, char** argv) {
                          ->default_value(g_use_tbb_pool)
                          ->implicit_value(true),
                      "Use TBB thread pool implementation for query dispatch.");
+  desc.add_options()("use-disk-cache",
+                     "Use the disk cache for all tables with minimum size settings.");
 
 #ifdef MAPD_EDITION_EE
   desc.add_options()("cluster",
@@ -21469,6 +21477,13 @@ int main(int argc, char** argv) {
   g_enable_window_functions = true;
   g_enable_interop = false;
 
+  File_Namespace::DiskCacheConfig disk_cache_config{};
+  if (vm.count("use-disk-cache")) {
+    disk_cache_config = File_Namespace::DiskCacheConfig{
+        File_Namespace::DiskCacheConfig::getDefaultPath(std::string(BASE_PATH)),
+        File_Namespace::DiskCacheLevel::all};
+  }
+
 #ifdef MAPD_EDITION_EE
 
 #if defined(HAVE_DISTRIBUTED_5_0)
@@ -21501,12 +21516,13 @@ int main(int argc, char** argv) {
       g_cluster = true;
     }
 
-    QR::init(BASE_PATH,
+    QR::init(&disk_cache_config,
+             BASE_PATH,
              to_leaf_host_info(string_servers, NodeRole::String),
              to_leaf_host_info(leaf_servers, NodeRole::DbLeaf));
   };
 #else
-  QR::init(BASE_PATH);
+  QR::init(&disk_cache_config, BASE_PATH);
 #endif
   if (vm.count("with-sharding")) {
     g_shard_count = choose_shard_count();

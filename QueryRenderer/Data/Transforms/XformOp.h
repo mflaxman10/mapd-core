@@ -5,7 +5,9 @@
 
 #include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
+#include "QueryRenderer/Data/Transforms/OpEvaluator.h"
 #include "QueryRenderer/Data/Transforms/Types.h"
+#include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interop/InteropBufferMgr.h"
 #include "QueryRenderer/Interop/Types.h"
@@ -14,6 +16,13 @@
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
+
+// This needs a specialization for every bottom-level derived op that inherits from
+// XformOp
+template <OpType opType>
+struct OpSelector {
+  using type = void;
+};
 
 class XformOp {
  public:

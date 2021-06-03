@@ -1,8 +1,8 @@
-#include "QueryRenderer/Data/Transforms/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
 
 #include "CudaMgr/CudaMgr.h"
 #include "DataMgr/DataMgr.h"
-#include "QueryRenderer/Data/Transforms/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
 #include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 #include "QueryRenderer/Utils/TypeUtils.h"

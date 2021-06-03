@@ -40,28 +40,28 @@ set(QUERY_RENDERER_SOURCES
   Data/Transforms/Enums.cpp
   Data/Transforms/Utils.cpp
   Data/Transforms/BaseXform.cpp
-  Data/Transforms/AggXform.cpp
-  Data/Transforms/AggXformOp.cpp
-  Data/Transforms/FormulaXform.cpp
-  Data/Transforms/FormulaXformOp.cpp
   Data/Transforms/XformOp.cpp
-  Data/Transforms/Types.cpp
-  Data/Transforms/thrust/QueryDataThrustAggregator.cpp)
+  Data/Transforms/OpEvaluator.cpp
+  Data/Transforms/Aggregate/AggXform.cpp
+  Data/Transforms/Aggregate/AggXformOp.cpp
+  Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.cpp
+  Data/Transforms/Formula/FormulaXform.cpp
+  Data/Transforms/Formula/FormulaXformOp.cpp)
 
 set(RENDER_COMPUTE_LIBS "")
 
 set (AGG_OPS
-  Data/Transforms/thrust/Ops/AggCountOp.cu
-  Data/Transforms/thrust/Ops/AggValidOp.cu
-  Data/Transforms/thrust/Ops/AggMissingOp.cu
-  Data/Transforms/thrust/Ops/AggMinOp.cu
-  Data/Transforms/thrust/Ops/AggMaxOp.cu
-  Data/Transforms/thrust/Ops/AggSumOp.cu
-  Data/Transforms/thrust/Ops/AggSqDiffSumOp.cu
-  Data/Transforms/thrust/Ops/AggDistinctOp.cu
-  Data/Transforms/thrust/Ops/AggDistinctHistogramOp.cu
-  Data/Transforms/thrust/Ops/AggQuantileOp.cu
-  Data/Transforms/thrust/Ops/AggTopBottomKOp.cu)
+  Data/Transforms/Aggregate/thrust/Ops/AggCountOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggValidOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggMissingOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggMinOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggMaxOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggSumOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggSqDiffSumOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggDistinctOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggDistinctHistogramOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggQuantileOp.cu
+  Data/Transforms/Aggregate/thrust/Ops/AggTopBottomKOp.cu)
 
 if(ENABLE_CUDA)
   message(DEBUG "QueryRenderer CUDA_COMPILATION_ARCH: ${CUDA_COMPILATION_ARCH}")
@@ -236,9 +236,9 @@ else()
   #  from /usr/local/mapd-deps/lib/../include/thrust/execution_policy.h:30,
   #  from /home/chris/src/MapD/mapd-core-internal/DataMgr/Allocators/thrust/DataMgrAllocationPolicy.h:19,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Utils/thrust/ThrustExecutionContext.h:5,
-  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/thrust/QueryDataThrustAggregator.h:10,
-  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/AggXformOp.h:5,
-  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/AggXform.h:10,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h:10,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/AggXformOp.h:5,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/AggXform.h:10,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/QuerySourceDataTable.h:5,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/ScaleDomainRangeData.h:10,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/ScaleRef.h:7,

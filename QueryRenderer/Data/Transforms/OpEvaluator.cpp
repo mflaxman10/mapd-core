@@ -1,6 +1,6 @@
-#include "QueryRenderer/Data/Transforms/Types.h"
+#include "QueryRenderer/Data/Transforms/OpEvaluator.h"
 
-#include "QueryRenderer/Data/Transforms/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
 #include "QueryRenderer/ThriftUtils.h"
 
 namespace QueryRenderer {

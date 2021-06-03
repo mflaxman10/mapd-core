@@ -1,8 +1,8 @@
 #pragma once
 
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
-#include "QueryRenderer/Data/Transforms/AggXform.h"
-#include "QueryRenderer/Data/Transforms/FormulaXform.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXform.h"
+#include "QueryRenderer/Data/Transforms/Formula/FormulaXform.h"
 #include "QueryRenderer/Data/Transforms/Types.h"
 #include "QueryRenderer/Data/Types.h"
 

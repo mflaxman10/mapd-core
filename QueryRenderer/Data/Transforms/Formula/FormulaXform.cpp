@@ -1,8 +1,8 @@
-#include "QueryRenderer/Data/Transforms/FormulaXform.h"
+#include "QueryRenderer/Data/Transforms/Formula/FormulaXform.h"
 
 #include <muparserx/mpParser.h>
 
-#include "QueryRenderer/Data/Transforms/FormulaXformOp.h"
+#include "QueryRenderer/Data/Transforms/Formula/FormulaXformOp.h"
 #include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/StringUtils.h"

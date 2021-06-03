@@ -2,9 +2,9 @@
 
 #include <boost/algorithm/string/join.hpp>
 
-#include "QueryRenderer/Data/Transforms/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
-#include "QueryRenderer/Data/Transforms/FormulaXformOp.h"
+#include "QueryRenderer/Data/Transforms/Formula/FormulaXformOp.h"
 #include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"

@@ -1,7 +1,7 @@
 #pragma once
 
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
 #include "QueryRenderer/Data/Transforms/XformOp.h"
-#include "QueryRenderer/Data/Transforms/thrust/QueryDataThrustAggregator.h"
 
 namespace QueryRenderer {
 

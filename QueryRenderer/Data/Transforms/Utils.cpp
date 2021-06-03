@@ -1,8 +1,8 @@
 #include "QueryRenderer/Data/Transforms/Utils.h"
 
-#include "QueryRenderer/Data/Transforms/AggXform.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXform.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
-#include "QueryRenderer/Data/Transforms/FormulaXform.h"
+#include "QueryRenderer/Data/Transforms/Formula/FormulaXform.h"
 #include "QueryRenderer/QueryRendererContext.h"
 
 namespace QueryRenderer {

@@ -1,10 +1,10 @@
-#include "QueryRenderer/Data/Transforms/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
 
-#include "QueryRenderer/Data/Transforms/thrust/Ops/Utils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 

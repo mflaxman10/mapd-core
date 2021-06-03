@@ -6,7 +6,7 @@
 #include <boost/multi_index_container.hpp>
 
 #include "GfxDriver/Resources/LayoutBuffer.h"
-#include "QueryRenderer/Data/Transforms/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 #include "QueryRenderer/QueryRendererContext.h"
 

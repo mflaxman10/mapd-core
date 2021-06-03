@@ -1,6 +1,6 @@
 #include "QueryRenderer/ThriftUtils.h"
 
-#include "QueryRenderer/Data/Transforms/Types.h"
+#include "QueryRenderer/Data/Transforms/OpEvaluator.h"
 #include "QueryRenderer/Utils/AnyDataType.h"
 #include "Shared/Compressor.h"
 

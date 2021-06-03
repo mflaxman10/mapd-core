@@ -3,7 +3,7 @@
 #include <thrust/system/system_error.h>
 
 #include "GfxDriver/Resources/Types.h"
-#include "QueryRenderer/Data/Transforms/Types.h"
+#include "QueryRenderer/Data/Transforms/OpEvaluator.h"
 #include "QueryRenderer/Interop/InteropBufferInfo.h"
 #include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"

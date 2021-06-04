@@ -24,7 +24,10 @@
 #include <gtest/gtest.h>
 
 #include "Catalog/ForeignServer.h"
+
+#ifdef MAPD_EDITION_EE
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
+#endif  // MAPD_EDITION_EE
 
 bool is_valid_aws_key(std::pair<std::string, std::string> key) {
   return (key.first.size() > 0) && (key.second.size() > 0);
@@ -63,6 +66,7 @@ std::pair<std::string, std::string> get_aws_keys_from_env() {
   return {user_key, secret_key};
 }
 
+#ifdef MAPD_EDITION_EE
 Aws::STS::Model::Credentials generate_sts_credentials(
     const std::pair<std::string, std::string>& source_key,
     const foreign_storage::ForeignServer* server_options,
@@ -87,6 +91,7 @@ Aws::STS::Model::Credentials generate_sts_credentials(
       .GetCredentials();
 }
 
+#endif  // MAPD_EDITION_EE
 namespace {
 const std::set<std::string> AWS_ENV_KEYS_AND_PROFILE = {"AWS_ACCESS_KEY_ID",
                                                         "AWS_SECRET_ACCESS_KEY",

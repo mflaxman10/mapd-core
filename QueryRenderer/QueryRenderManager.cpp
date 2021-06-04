@@ -637,10 +637,10 @@ void QueryRenderManager::clearCpuMemory() {
 
 std::string QueryRenderManager::getRendererStatusJSON() const {
   // @TODO(se) define a proper schema
-  JSON status;
+  omnisci::JSON status;
   status["enabled"] = true;
   status["driver_type"] = std::string(gfx_context_->getPrimaryDriver().getName());
-  return status.str();
+  return status.stringify();
 }
 
 }  // namespace QueryRenderer

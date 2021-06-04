@@ -25,7 +25,6 @@ class Buffer : public Resource {
   }
 
   uint64_t getNumBytes() const { return state_.size; }
-  virtual uint64_t getGpuAllocationSize() const = 0;
 
   virtual void create(const void* data, uint64_t num_bytes) = 0;
   virtual void rebuild(const void* data, uint64_t num_bytes) = 0;

@@ -441,7 +441,7 @@ class RecoverCacheQueryTest : public ForeignTableTest {
   static void SetUpTestSuite() {}
   static void TearDownTestSuite() {}
 };
-//#define EE_FSI_ODBC
+
 #ifdef EE_FSI_ODBC
 class FDbTest : public RecoverCacheQueryTest,
                 public ::testing::WithParamInterface<
@@ -679,20 +679,90 @@ TEST_P(FDbTest, SelectInvalidForeignTable) {
   } catch (const TOmniSciException& e) {
     std::string expected_errSqlite{
         "TException - service has thrown: TOmniSciException(error_msg=Exception: Error. "
-        "Remote db column [i], type [int] , type code [4] does not map to omnisci column "
-        "[i], type [TEXT], omnisci type code [13])"};
+        "Remote db type or configuration mismatch.  Remote column Column name [i], "
+        "dimension [0], type [4][int] does not match Omnisci Catalog: column name [i], "
+        "type [TEXT], type code [13], dimension [0])"};
     std::string expected_errPostgres{
         "TException - service has thrown: TOmniSciException(error_msg=Exception: Error. "
-        "Remote db column [i], type [int4] , type code [4] does not map to omnisci "
-        "column "
-        "[i], type [TEXT], omnisci type code [13])"};
+        "Remote db type or configuration mismatch.  Remote column Column name [i], "
+        "dimension [0], type [4][int4] does not match Omnisci Catalog: column name [i], "
+        "type [TEXT], type code [13], dimension [0])"};
     std::string msg{e.what()};
     bool result = (msg == expected_errPostgres || msg == expected_errSqlite);
     ASSERT_TRUE(result);
   }
 }
 
-// Check that csv datawrapper metadata is generated and restored correctly for S3 bucket
+TEST_P(FDbTest, DateTime) {
+  /*
+   * Note - Postgres timestamps can have precision 0 through 6 while omnisci has precision
+   * 0,3,6 and 9. The test tables have timestamps with precision 0, 4, 5, and 6.  For the
+   * column with precision 5 the target omnisci column is precision 6 (which the time
+   * conversion code can deal with).
+   *
+   * The 'top' limit for Omnisc timestamps with precision 0 through 6 is 12/31/2900
+   * 23:59:59.999999 for timestamp 9 the limit is 11/04/2262 23:47:16.854775807; howver
+   * for the moment as postgres is the primary target (and postgres only goes to precision
+   * 6) this isn't tested.
+   *
+   * The lower Omnisci limit is 01 Jan 1000 00:00:00.  However the boost library that is
+   * used for the conversions has a lower limit 01 Jan 1400 (based on the introduction of
+   * the Gregorian Date System). see
+   * https://www.boost.org/doc/libs/1_62_0/doc/html/date_time/gregorian.html
+   *
+   * Temporal values prior to 1400 will throw an error in the date conversion routines.
+   */
+  auto sql_command =
+      "select mdate, mtime, mtimestamp, mtimestamp3, mtimestamp5, mtimestamp6 from db_date order by mdate"s;
+
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query =
+      "CREATE FOREIGN TABLE " + table_name +
+      "(mdate DATE , mtime TIME, mtimestamp TIMESTAMP,  mtimestamp3 TIMESTAMP(3), "
+      "mtimestamp5 TIMESTAMP(6), mtimestamp6 TIMESTAMP(6)) SERVER " +
+      server_name + " WITH (sql_select = '" + sql_command + "');";
+  sql(query);
+
+  TQueryResult result_select;
+  sql(result_select, "SELECT * FROM " + table_name + ";");
+
+  assertResultSetEqual(
+      {
+          {"1000-01-01",
+           "23:00:00",
+           "1000-01-01T01:00:00",
+           "1000-01-01T01:00:00.1",
+           "1000-01-01T01:00:00.00001",
+           "1000-01-01T01:00:00.123456"},
+          {"1969-12-31",
+           "23:59:59",
+           "1969-01-01T23:00:00",
+           "1969-01-01T23:59:59.1",
+           "1969-01-01T23:59:59.00001",
+           "1969-01-01T23:59:59.123456"},
+          {"1970-01-01",
+           "01:00:00",
+           "1970-01-01T01:00:00",
+           "1970-01-01T01:00:00.003",
+           "1970-01-01T01:00:00.00001",
+           "1970-01-01T01:00:00.123456"},
+          {"2000-12-31",
+           "23:00:00",
+           "2000-02-27T01:00:00",
+           "2000-02-27T01:00:00.1",
+           "2000-02-29T01:00:00.00001",
+           "2000-02-29T01:00:00.123456"},
+          {"2900-12-31",
+           "01:00:00",
+           "2900-12-30T23:00:00",
+           "2900-12-30T23:59:00.003",
+           "2900-12-30T23:59:59.00001",
+           "2900-12-30T23:59:59.123456"},
+      },
+      result_select);
+}
+
 TEST_P(FDbTest, WrapperOnDisk) {
   auto sql_command = "select mtxt from db_txt order by mtxt"s;
   auto table_name = "test_db_foreign_table"s;

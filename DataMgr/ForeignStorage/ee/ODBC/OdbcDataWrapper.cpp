@@ -18,7 +18,6 @@
 #include "ForeignStorageException.h"
 #include "Shared/misc.h"
 
-#include <rapidjson/document.h>
 #include "FsiJsonUtils.h"
 namespace {
 
@@ -74,6 +73,25 @@ void load_strings_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
   }
   chunk.appendData(data_block, strings.size(), 0);
 }
+
+void load_temporal_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
+                              size_t num_elements,
+                              size_t data_size,
+                              const SQLTypeInfo& sql_type_info,
+                              Chunk_NS::Chunk& chunk) {
+  std::vector<int64_t> ts;
+  auto dptr = data_buffer_ptr.get();
+  for (size_t i = 0; i < num_elements; i++) {
+    size_t offset = i * data_size;
+    int64_t epoch =
+        foreign_storage::temporal_conversion_utility(dptr + offset, sql_type_info);
+    ts.push_back(epoch);
+  }
+  DataBlockPtr ptr;
+  ptr.numbersPtr = reinterpret_cast<int8_t*>(&ts[0]);
+  chunk.appendData(ptr, ts.size(), 0);
+}
+
 void json_extract_column_descriptions(
     const rapidjson::Value& column_values,
     std::vector<foreign_storage::RemoteColumnDescription>& remote_column_detail) {
@@ -214,7 +232,6 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
 
 std::unique_ptr<int8_t[]> OdbcDataWrapper::readRemoteDataSource(
     const ChunkKey& key,
-    const std::string& column_name,
     int64_t remote_starting_row,
     int32_t num_rows,
     SQLTypes sql_type) {
@@ -240,8 +257,7 @@ std::unique_ptr<int8_t[]> OdbcDataWrapper::readRemoteDataSource(
   odbc_connection->runSelectCmd(remote_starting_row,
                                 num_rows,
                                 db_select.value(),
-                                remote_column_detail.omnisci_type,
-                                remote_column_detail.column_name,
+                                remote_column_detail,
                                 data_buffer_ptr.get());
   return data_buffer_ptr;
 }
@@ -289,22 +305,24 @@ void OdbcDataWrapper::processChunkbuffer(
   // earlier.
   chunk.initEncoder();
 
-  // Depending on the buffer type it might not be possible to write directly
-  // to its raw ptr. Instead the append method (see below) must be used.
-  // TODO detect buffer type and write directly to it when possible.
-  std::string column_name =
-      remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1].column_name;
-
   auto data_buffer_ptr = readRemoteDataSource(
       key,
-      column_name,
       fragment_remote_db_rownumber_start_[key[CHUNK_KEY_FRAGMENT_IDX]],
       metadata_itr->second->numElements,
       column_descriptor->columnType.get_type());
 
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
 
-  if (column_descriptor->columnType.is_string()) {
+  if (column_descriptor->columnType.is_timestamp() ||
+      column_descriptor->columnType.is_time() ||
+      column_descriptor->columnType.is_date()) {
+    load_temporal_into_chunk(
+        data_buffer_ptr,
+        metadata_itr->second->numElements,
+        remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1].data_size,
+        column_descriptor->columnType,
+        chunk);
+  } else if (column_descriptor->columnType.is_string()) {
     // TODO Validate use of DictUnlocked method
     load_strings_into_chunk(
         data_buffer_ptr,

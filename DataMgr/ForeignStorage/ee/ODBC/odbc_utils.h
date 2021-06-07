@@ -25,16 +25,29 @@ namespace foreign_storage {
 // in terms of omnisci sql types
 // Means the ODBC sql types are not
 // exposed out of odbc_utils.cpp
+
 struct RemoteColumnDescription {
   SQLTypes omnisci_type;
-  size_t decimal_digits;
-  size_t data_size;
+  int32_t decimal_digits;
+  int32_t data_size;
   std::string omnisci_type_name;
   std::string column_name;
-  inline bool isEquivalent(const SQLTypeInfo& omnisci_typeinfo) {
-    return omnisci_typeinfo.get_type() == omnisci_type;
+  inline bool isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo) {
+    if (omnisci_typeinfo.get_type() != omnisci_type) {
+      return false;
+    }
+    if (decimal_digits > omnisci_typeinfo.get_dimension()) {
+      // For timestamps if the possible number of decimal places
+      // is less in the remote db, the conversion to omnisci still
+      // works.  TODO need to validate this approch for DECIMALS
+      return false;
+    }
+    return true;
   }
 };
+
+int64_t temporal_conversion_utility(int8_t const* data_buffer_ptr,
+                                    const SQLTypeInfo& sql_type_info);
 
 class OdbcConnection {
  public:
@@ -48,9 +61,8 @@ class OdbcConnection {
   virtual ~OdbcConnection() = 0;
   virtual void runSelectCmd(int64_t table_row_offset,
                             uint32_t num_rows_to_select,
-                            std::string selectCommand,
-                            SQLTypes omnsci_column_type,
-                            std::string remote_column_name,
+                            std::string select_command,
+                            const RemoteColumnDescription& remote_column_descriptor,
                             int8_t* results) = 0;
 };
 

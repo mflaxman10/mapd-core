@@ -63,7 +63,6 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   static const std::set<std::string_view> supported_user_mapping_options_;
 
   std::unique_ptr<int8_t[]> readRemoteDataSource(const ChunkKey& key,
-                                                 const std::string& column_name,
                                                  int64_t remote_starting_row,
                                                  int32_t num_rows,
                                                  SQLTypes sql_type);

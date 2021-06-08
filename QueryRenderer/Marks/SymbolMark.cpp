@@ -84,7 +84,35 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
 
          0.0,    0.5,  0.0, 0.0,   0.2,   0.05,  0.0, 0.0,   0.075, 0.05,  0.0, 0.0,   0.075, -0.5,  0.0, 0.0,
         -0.075, -0.5,  0.0, 0.0,  -0.075, 0.05,  0.0, 0.0,  -0.2,   0.05,  0.0, 0.0,
-         0.0,    0.5,  0.0, 0.0,   0.2,   0.05,  0.0, 0.0,   0.075, 0.05,  0.0, 0.0 // arrow
+         0.0,    0.5,  0.0, 0.0,   0.2,   0.05,  0.0, 0.0,   0.075, 0.05,  0.0, 0.0, // arrow
+
+        // Airplane [begin]
+         0.0,   0.5,   0.0, 0.0,
+         0.03,  0.48,  0.0, 0.0,
+         0.04,  0.45,  0.0, 0.0,
+         0.05,  0.4,   0.0, 0.0,
+         0.05,  0.1,   0.0, 0.0,
+         0.5,  -0.1,   0.0, 0.0, // right wing tip
+         0.5,  -0.18,  0.0, 0.0,
+         0.05, -0.1,   0.0, 0.0,
+         0.05, -0.35,  0.0, 0.0,
+         0.2,  -0.45,  0.0, 0.0, // right stabilizer
+         0.19, -0.49,  0.0, 0.0,
+         0.0,  -0.46,  0.0, 0.0, // bottom point (12)
+        -0.19, -0.49,  0.0, 0.0,
+        -0.2,  -0.45,  0.0, 0.0,
+        -0.05, -0.35,  0.0, 0.0,
+        -0.05, -0.1,   0.0, 0.0,
+        -0.5,  -0.18,  0.0, 0.0,
+        -0.5,  -0.1,   0.0, 0.0,
+        -0.05,  0.1,   0.0, 0.0,
+        -0.05,  0.4,   0.0, 0.0,
+        -0.04,  0.45,  0.0, 0.0,
+        -0.03,  0.48,  0.0, 0.0,
+         0.0,   0.5,   0.0, 0.0, // repeat first 3 for stroke
+         0.03,  0.48,  0.0, 0.0,
+         0.04,  0.45,  0.0, 0.0
+        // Airplane [end]
     });
 
     // Triangle indices for fill
@@ -100,7 +128,16 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
         57, 58, 59, 57, 59, 60, 57, 60, 62, 62, 60, 61,                          // hexagon-horiz
         71, 66, 70, 66, 69, 70, 66, 67, 69, 67, 68, 69,                          // hexagon-vert
         75, 76, 77,                                                              // wedge
-        81, 82, 83, 81, 83, 86, 81, 86, 87, 83, 84, 85, 83, 85, 86               // arrow
+        81, 82, 83, 81, 83, 86, 81, 86, 87, 83, 84, 85, 83, 85, 86,              // arrow
+        // Airplane [begin]
+        91, 112, 92, 92, 112, 111, 92, 111, 93, 93, 111, 110, 93, 110, 94, 94, 110, 109, 94, 109, 95, // plane body fore of wings start
+        95, 109, 106, 95, 106, 98, 98, 106, 105, 98, 105, 99, // plane body aft of wing start
+        99, 105, 102, // plane body tail triangle
+        95, 98, 96, 96, 98, 97, // right wing
+        109, 108, 106, 106, 108, 107, // left wing
+        99, 102, 100, 100, 102, 101, // right stabilizer
+        105, 104, 102, 102, 104, 103 // left stabilizer
+        // Airplane [end]
     });
     // clang-format on
 
@@ -117,7 +154,8 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
                         {12, 48},   // hexagon-horiz
                         {12, 60},   // hexagon-vert
                         {3, 72},    // wedge
-                        {15, 75}};  // arrow
+                        {15, 75},   // arrow
+                        {60, 90}};  // airplane
 
       // Num vertices and start vertex for stroke lines
       geom_stroke_data = {{4, 0},     // circle
@@ -131,7 +169,8 @@ void buildInstancedGeomData(gfx::ResourceManager& rsrc_mgr,
                           {9, 57},    // hexgon-horiz
                           {9, 66},    // hexagon-vert
                           {6, 75},    // wedge
-                          {10, 81}};  // arrow
+                          {10, 81},   // arrow
+                          {25, 91}};  // airplane
     }
 
     auto rect_layout = std::make_shared<InterleavedBufferLayout>();

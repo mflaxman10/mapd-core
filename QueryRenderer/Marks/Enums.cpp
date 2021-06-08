@@ -62,6 +62,8 @@ std::string to_string(const SymbolShapeType value) {
       return "WEDGE";
     case SymbolShapeType::kArrow:
       return "ARROW";
+    case SymbolShapeType::kAirplane:
+      return "AIRPLANE";
     case SymbolShapeType::kCOUNT:
       CHECK(false);
   }
@@ -96,6 +98,8 @@ int convertStringToSymbolShapeEnum(const std::string& val) {
     return static_cast<int>(SymbolShapeType::kWedge);
   } else if (upper_case == to_string(SymbolShapeType::kArrow)) {
     return static_cast<int>(SymbolShapeType::kArrow);
+  } else if (upper_case == to_string(SymbolShapeType::kAirplane)) {
+    return static_cast<int>(SymbolShapeType::kAirplane);
   }
 
   return -1;

@@ -215,6 +215,9 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
           (curr_shape == circle_val || pre_shape == circle_val)) {
         setShaderDirty();
       }
+      RUNTIME_EX_ASSERT(curr_shape != static_cast<int>(SymbolShapeType::kAirplane),
+                        "The 'airplane' shape type is unsupport by standard symbol "
+                        "marks. Use legacysymbol mark instead.");
     }
 
     init_prop_func(

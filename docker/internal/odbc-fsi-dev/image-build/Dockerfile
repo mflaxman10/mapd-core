@@ -1,0 +1,30 @@
+FROM docker-internal.mapd.com/mapd/core-build-ubuntu1804-cuda11.0
+
+RUN apt-get update && \
+    apt-get install -y \
+      libsqliteodbc \
+      odbc-postgresql \
+      sqlite3 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p /usr/lib/odbc-drivers
+
+RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so /usr/lib/odbc-drivers/libsqliteodbc.so
+
+RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/psqlodbca.so /usr/lib/odbc-drivers/libpgodbc.so
+
+# TODO: Uncomment below COPY and update setup documentation with instructions
+# on how to download OmniSci ODBC driver when the ODBC driver issue is fixed
+# COPY ./libOmniSciODBC.so /usr/lib/odbc-drivers/
+
+COPY ./odbc.ini /root/.odbc.ini
+
+RUN mkdir -p /var/lib/odbc-fsi-dev/
+
+RUN sqlite3 /var/lib/odbc-fsi-dev/test_db.sqlite
+
+RUN echo "source /usr/local/mapd-deps/mapd-deps.sh" >> /root/.bashrc
+
+RUN echo "LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH" >> /root/.bashrc
+
+WORKDIR /odbc-fsi-src

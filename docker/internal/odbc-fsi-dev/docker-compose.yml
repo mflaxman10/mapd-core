@@ -1,0 +1,41 @@
+services:
+  odbc-fsi-dev:
+    build: ./image-build
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              capabilities: [gpu]
+    volumes:
+      - type: bind
+        source: ~/odbc-fsi-src
+        target: /odbc-fsi-src
+    ports:
+      - 6273:6273
+      - 6274:6274
+      - 6278:6278
+    command: tail -f /dev/null # Prevents the container from exiting immediately
+    depends_on:
+      - postgis
+      - omnisci
+
+  postgis:
+    image: postgis/postgis
+    environment:
+      - POSTGRES_USER=admin
+      - POSTGRES_PASSWORD=HyperInteractive
+      - POSTGRES_DB=postgis
+    ports:
+      - 33333:5432
+
+  omnisci:
+    image: docker-internal.mapd.com/mapd/mapd-render
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              capabilities: [gpu]
+    ports:
+      - 33334:6274

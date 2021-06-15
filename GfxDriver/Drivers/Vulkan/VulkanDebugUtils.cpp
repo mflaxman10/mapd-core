@@ -1,0 +1,162 @@
+#include "GfxDriver/Drivers/Vulkan/VulkanDebugUtils.h"
+
+#include <string>
+
+#include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+
+// these become env vars when resolved with BE-6022
+#define TREAT_VALIDATION_MESSAGES_AS_ERRORS true
+#define FAIL_ON_VALIDATION_ERROR true
+
+// Output all validation messages to std::cerr
+// @TODO(se) should this be an env var too?
+#define OUTPUT_VALIDATION_TO_STDERR 0
+#if OUTPUT_VALIDATION_TO_STDERR == 1
+#include <iostream>
+#endif
+
+// Log image info (including layout) on all contexts on Validation Error
+// @TODO(se) still unconvinced of the usefulness of this
+// image layouts are often changed even by operations which fail,
+// meaning that the previous layout still cannot be determined
+#define LOG_IMAGE_INFO_ON_VALIDATION_ERROR 0
+
+namespace gfx {
+
+VulkanDebugUtils::VulkanDebugUtils(const VulkanPlatform& platform, VkInstance vk_instance)
+    : platform_{platform}
+    , vk_instance_{vk_instance}
+    , debug_utils_messenger_{VK_NULL_HANDLE}
+    , vkCreateDebugUtilsMessengerEXT_{nullptr}
+    , vkDestroyDebugUtilsMessengerEXT_{nullptr} {
+  init();
+}
+
+VulkanDebugUtils::~VulkanDebugUtils() {
+  shutdown();
+}
+
+static VKAPI_ATTR VkBool32 VKAPI_CALL debug_utils_messenger_callback_fn(
+    VkDebugUtilsMessageSeverityFlagBitsEXT message_severity,
+    VkDebugUtilsMessageTypeFlagsEXT message_type,
+    const VkDebugUtilsMessengerCallbackDataEXT* callback_data,
+    void* user_data) {
+  CHECK(callback_data)
+      << "Vulkan Debug Utils Messenger Callback has invalid callback_data";
+  CHECK(user_data) << "Vulkan Debug Utils Messenger Callback has invalid user_data";
+
+  // ignore messages if suppressed
+  if (VulkanPlatform::areValidationMessagesSuppressed()) {
+    return VK_FALSE;
+  }
+
+  // evaluate severity
+  VkBool32 rtn = TREAT_VALIDATION_MESSAGES_AS_ERRORS ? VK_TRUE : VK_FALSE;
+  std::string severity;
+  if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) {
+    severity = "ERROR";
+    if (FAIL_ON_VALIDATION_ERROR) {
+      rtn = VK_TRUE;
+    }
+  } else if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) {
+    severity = "WARNING";
+  } else if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT) {
+    severity = "INFO";
+  } else if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT) {
+    severity = "DEBUG";
+  }
+
+  // build message
+  std::stringstream ss;
+  ss << "Vulkan Debug Utils Message:" << std::endl;
+  ss << "  Severity  : " << severity << std::endl;
+  ss << "  ID Name   : "
+     << (callback_data->pMessageIdName ? callback_data->pMessageIdName : "NULL")
+     << std::endl;
+  ss << "  ID Number : " << std::hex << callback_data->messageIdNumber << std::endl;
+  ss << "  Message   : " << (callback_data->pMessage ? callback_data->pMessage : "NULL")
+     << std::endl;
+  ss << "  Queues    : " << callback_data->queueLabelCount << std::endl;
+  for (int i = 0; i < static_cast<int>(callback_data->queueLabelCount); i++) {
+    auto const* n = callback_data->pQueueLabels[i].pLabelName;
+    ss << "              " << (n ? n : "NULL") << std::endl;
+  }
+  ss << "  CmdBufs   : " << callback_data->cmdBufLabelCount << std::endl;
+  for (int i = 0; i < static_cast<int>(callback_data->cmdBufLabelCount); i++) {
+    auto const* n = callback_data->pCmdBufLabels[i].pLabelName;
+    ss << "              " << (n ? n : "NULL") << std::endl;
+  }
+  ss << "  Objects   : " << callback_data->objectCount << std::endl;
+  for (int i = 0; i < static_cast<int>(callback_data->objectCount); i++) {
+    auto const h = callback_data->pObjects[i].objectHandle;
+    auto const t = vulkan_object_type_to_str(callback_data->pObjects[i].objectType);
+    auto const* n = callback_data->pObjects[i].pObjectName;
+    ss << "              0x" << std::hex << h << std::dec << " " << t << " '"
+       << (n ? n : "NULL") << "'" << std::endl;
+  }
+  auto message = ss.str();
+
+  // output message
+  if (rtn) {
+    LOG(ERROR) << message;
+  } else {
+    LOG(WARNING) << message;
+  }
+#if OUTPUT_VALIDATION_TO_STDERR == 1
+  std::cerr << message;
+#endif
+
+  // call platform debug callback
+  auto const* platform = static_cast<const VulkanPlatform*>(user_data);
+  platform->debugCallback();
+
+  return rtn;
+}
+
+void VulkanDebugUtils::init() {
+  //
+  // get instance function pointers
+  //
+
+  vkCreateDebugUtilsMessengerEXT_ =
+      (PFN_vkCreateDebugUtilsMessengerEXT)vkGetInstanceProcAddr(
+          vk_instance_, "vkCreateDebugUtilsMessengerEXT");
+  CHECK(vkCreateDebugUtilsMessengerEXT_);
+
+  vkDestroyDebugUtilsMessengerEXT_ =
+      (PFN_vkDestroyDebugUtilsMessengerEXT)vkGetInstanceProcAddr(
+          vk_instance_, "vkDestroyDebugUtilsMessengerEXT");
+  CHECK(vkDestroyDebugUtilsMessengerEXT_);
+
+  //
+  // create messenger
+  //
+
+  VkDebugUtilsMessengerCreateInfoEXT create_info = {};
+  create_info.sType = VK_STRUCTURE_TYPE_DEBUG_UTILS_MESSENGER_CREATE_INFO_EXT;
+  create_info.messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT |
+                                VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT;
+  create_info.messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT |
+                            VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT;
+  create_info.pfnUserCallback = debug_utils_messenger_callback_fn;
+  create_info.pUserData = const_cast<void*>(static_cast<const void*>(&platform_));
+
+  CHECK_VKRESULT(vkCreateDebugUtilsMessengerEXT_(
+                     vk_instance_, &create_info, nullptr, &debug_utils_messenger_),
+                 "Failed to create VkDebugUtilsMessengerEXT");
+}
+
+void VulkanDebugUtils::shutdown() {
+  //
+  // destroy messenger
+  //
+
+  if (debug_utils_messenger_ != VK_NULL_HANDLE) {
+    CHECK(vkDestroyDebugUtilsMessengerEXT_);
+    vkDestroyDebugUtilsMessengerEXT_(vk_instance_, debug_utils_messenger_, nullptr);
+    debug_utils_messenger_ = VK_NULL_HANDLE;
+  }
+}
+
+}  // namespace gfx

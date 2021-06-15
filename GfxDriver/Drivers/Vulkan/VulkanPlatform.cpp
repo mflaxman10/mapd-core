@@ -17,21 +17,6 @@
 #else
 #define USE_VALIDATION_LAYERS 1
 #endif
-// When a validation layer reports an actual error, return true from the layer callback to
-// indicate that the Vulkan call being validated should abort. Calls that return a
-// VkResult will return VK_ERROR_VALIDATION_FAILED_EXT.
-#define FAIL_ON_VALIDATION_ERROR 1
-
-// Any validation message will be treated as an error for both logging and abort
-// purposes (even INFO messages). This ensures all validation messages are seen
-// in stderr output (usually the terminal), and not just logged
-#define TREAT_VALIDATION_MESSAGES_AS_ERRORS 1
-
-// Output all validation messages to std::cerr
-#define OUTPUT_VALIDATION_TO_STDERR 0
-#if OUTPUT_VALIDATION_TO_STDERR == 1
-#include <iostream>
-#endif
 
 // mesa-vulkan-drivers use LLVM and will cause a static data startup conflict if
 // ICD discovery finds them. Since they are now a 'recommended' install when using
@@ -45,15 +30,12 @@
 // during enumeration
 #define ALLOW_ONLY_NVIDIA_GPUS 1
 
-// Log image info (including Vulkan layout) on all contexts on Validation Error
-#define LOG_IMAGE_INFO_ON_VALIDATION_ERROR 0
-
 namespace gfx {
 
 //
 // Instance extensions
 //
-static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_REPORT_EXTENSION_NAME};
+static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
 #if USE_VALIDATION_LAYERS
 static const CStrVector g_validation_layers = {"VK_LAYER_KHRONOS_validation"};
 #endif
@@ -119,16 +101,14 @@ class EnvVarSetRestore {
 // VulkanPlatform
 //
 VulkanPlatform::VulkanPlatform(const BaseDriver& driver)
-    : loader_{}
-    , layers_{}
-    , driver_{driver}
-    , vk_instance_{VK_NULL_HANDLE}
-    , capability_bits_{0} {
+    : loader_{}, driver_{driver}, vk_instance_{VK_NULL_HANDLE}, capability_bits_{0} {
   initLoader();
   createInstance();
+  createDebugUtils();
 }
 
 VulkanPlatform::~VulkanPlatform() {
+  destroyDebugUtils();
   destroyInstance();
   shutdownLoader();
 }
@@ -227,23 +207,21 @@ void VulkanPlatform::createInstance() {
                  "Error creating Vulkan instance");
 
   enumerateDevices();
-
-  // Initialize the layer message callback. We always register this in case layers
-  // are externally enabled via environment variable or emitted by the loader/driver since
-  // we still want to trap and log those messages.
-  initLayerDebugCallback();
 }
 
 void VulkanPlatform::destroyInstance() {
-  if (layers_.callback != nullptr) {
-    CHECK(layers_.DestroyDebugReportCallbackEXT);
-    layers_.DestroyDebugReportCallbackEXT(vk_instance_, layers_.callback, nullptr);
-  }
   all_device_contexts_.clear();
-
   physical_devices_.clear();
   vkDestroyInstance(vk_instance_, nullptr);
   vk_instance_ = VK_NULL_HANDLE;
+}
+
+void VulkanPlatform::createDebugUtils() {
+  debug_utils_ = std::make_unique<VulkanDebugUtils>(*this, vk_instance_);
+}
+
+void VulkanPlatform::destroyDebugUtils() {
+  debug_utils_ = nullptr;
 }
 
 uint32_t VulkanPlatform::getNumGpus() const {
@@ -508,77 +486,9 @@ bool VulkanPlatform::areValidationMessagesSuppressed() {
   return suppress_validation_count_ > 0;
 }
 
-static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallbackFn(VkDebugReportFlagsEXT flags,
-                                                      VkDebugReportObjectTypeEXT objType,
-                                                      uint64_t obj,
-                                                      size_t location,
-                                                      int32_t code,
-                                                      const char* layerPrefix,
-                                                      const char* msg,
-                                                      void* userData) {
-  if (VulkanPlatform::areValidationMessagesSuppressed()) {
-    return VK_FALSE;
-  }
-
-  std::ostringstream logmsg;
-  VkBool32 rtn = TREAT_VALIDATION_MESSAGES_AS_ERRORS ? VK_TRUE : VK_FALSE;
-  if (flags & VK_DEBUG_REPORT_ERROR_BIT_EXT) {
-    logmsg << "ERROR: ";
-    if (FAIL_ON_VALIDATION_ERROR) {
-      rtn = VK_TRUE;
-    }
-  } else if (flags & VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT) {
-    logmsg << "PERF WARNING: ";
-  } else if (flags & VK_DEBUG_REPORT_INFORMATION_BIT_EXT) {
-    logmsg << "INFO: ";
-  } else if (flags & VK_DEBUG_REPORT_DEBUG_BIT_EXT) {
-    logmsg << "DEBUG: ";
-  }
-  logmsg << "[" << layerPrefix << "] Code " << code << " : " << msg;
-
-  auto logstr = logmsg.str();
-  if (rtn == VK_TRUE) {
-    LOG(ERROR) << "Vulkan validation layer:";
-    LOG(ERROR) << logstr;
-  } else {
-    LOG(WARNING) << "Vulkan validation layer:";
-    LOG(WARNING) << logstr;
-  }
-
-#if OUTPUT_VALIDATION_TO_STDERR == 1
-  std::cerr << logstr << std::endl;
-#endif
-
-  // call platform debug callback
-  CHECK(userData);
-  auto const* platform = static_cast<VulkanPlatform*>(userData);
-  platform->debugCallback();
-
-  return rtn;
-}
-
-void VulkanPlatform::initLayerDebugCallback() {
-  CHECK(vk_instance_ != VK_NULL_HANDLE);
-
-  layers_.CreateDebugReportCallbackEXT =
-      (PFN_vkCreateDebugReportCallbackEXT)vkGetInstanceProcAddr(
-          vk_instance_, "vkCreateDebugReportCallbackEXT");
-  CHECK(layers_.CreateDebugReportCallbackEXT);
-
-  layers_.DestroyDebugReportCallbackEXT =
-      (PFN_vkDestroyDebugReportCallbackEXT)vkGetInstanceProcAddr(
-          vk_instance_, "vkDestroyDebugReportCallbackEXT");
-  CHECK(layers_.DestroyDebugReportCallbackEXT);
-
-  VkDebugReportCallbackCreateInfoEXT createInfo = {};
-  createInfo.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CALLBACK_CREATE_INFO_EXT;
-  createInfo.flags = VK_DEBUG_REPORT_ERROR_BIT_EXT | VK_DEBUG_REPORT_WARNING_BIT_EXT;
-  createInfo.pUserData = this;
-  createInfo.pfnCallback = debugCallbackFn;
-
-  CHECK_VKRESULT(layers_.CreateDebugReportCallbackEXT(
-                     vk_instance_, &createInfo, nullptr, &layers_.callback),
-                 "Failed to create VkDebugReportCallbackEXT");
+VulkanDebugUtils& VulkanPlatform::getDebugUtils() const {
+  CHECK(debug_utils_);
+  return *debug_utils_;
 }
 
 }  // namespace gfx

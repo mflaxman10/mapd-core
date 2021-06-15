@@ -93,6 +93,7 @@ if(ENABLE_VULKAN)
   add_compile_definitions(VK_INSTANCE_APP_VERS_PATCH=${MAPD_VERSION_PATCH})
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/VulkanDriver.cpp
+    Drivers/Vulkan/VulkanDebugUtils.cpp
     Drivers/Vulkan/VulkanPlatform.cpp
     Drivers/Vulkan/VulkanPlatformUtils.cpp
     Drivers/Vulkan/VulkanResult.cpp

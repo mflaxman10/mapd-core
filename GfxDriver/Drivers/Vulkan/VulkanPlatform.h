@@ -6,6 +6,7 @@
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/Drivers/Vulkan/VulkanDebugUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
@@ -49,18 +50,14 @@ class VulkanPlatform : boost::noncopyable {
   static void popSuppressValidationMessages();
   static bool areValidationMessagesSuppressed();
 
+  VulkanDebugUtils& getDebugUtils() const;
+
  private:
   struct {
     void* handle;
     PFN_vkEnumerateInstanceExtensionProperties EnumerateInstanceExtensionProperties;
     PFN_vkGetInstanceProcAddr GetInstanceProcAddr;
   } loader_;
-
-  struct {
-    VkDebugReportCallbackEXT callback;
-    PFN_vkCreateDebugReportCallbackEXT CreateDebugReportCallbackEXT;
-    PFN_vkDestroyDebugReportCallbackEXT DestroyDebugReportCallbackEXT;
-  } layers_;
 
   const BaseDriver& driver_;
   VkInstance vk_instance_;
@@ -70,6 +67,9 @@ class VulkanPlatform : boost::noncopyable {
   DeviceCapabilityBits capability_bits_;
   CStrVector enable_extensions_;
 
+  std::unique_ptr<VulkanDebugUtils> debug_utils_;
+  std::vector<VulkanDeviceContext*> all_device_contexts_;
+
   // Vulkan loader
   void initLoader();
   void shutdownLoader();
@@ -78,8 +78,9 @@ class VulkanPlatform : boost::noncopyable {
   void createInstance();
   void destroyInstance();
 
-  // Validation layers
-  void initLayerDebugCallback();
+  // Debugging
+  void createDebugUtils();
+  void destroyDebugUtils();
 
   // Physical device management
   void enumerateDevices();
@@ -87,9 +88,6 @@ class VulkanPlatform : boost::noncopyable {
 
   // Device groups
   void logDeviceGroups();
-
-  // Debugging
-  std::vector<VulkanDeviceContext*> all_device_contexts_;
 };
 
 }  // namespace gfx

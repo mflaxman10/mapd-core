@@ -10,7 +10,7 @@
 namespace gfx {
 
 std::string_view vulkan_result_to_string(VkResult result);
-std::string_view vulkan_debug_report_object_Type_to_str(VkDebugReportObjectTypeEXT type);
+std::string_view vulkan_object_type_to_str(VkObjectType type);
 void handle_vulkan_error(VkResult result,
                          std::string_view msg,
                          const char* file,

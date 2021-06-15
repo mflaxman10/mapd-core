@@ -7,6 +7,7 @@
 #include <boost/filesystem.hpp>
 
 #include "Logger/Logger.h"
+#include "Shared/nvtx_helpers.h"
 
 namespace render_logger {
 
@@ -24,16 +25,17 @@ std::string filename(char const* path) {
 
 void newline() {
   switch (g_sink) {
+    case Sink::kNull:
+      break;
     case Sink::kStdOut:
       std::cout << std::endl;
       break;
     case Sink::kStdErr:
       std::cerr << std::endl;
+      break;
     case Sink::kLogInfo:
       LOG(INFO) << std::endl;
       break;
-    default:
-      CHECK(false);
   }
 }
 
@@ -43,6 +45,8 @@ void flush(std::ostringstream& os) {
   }
   os << std::endl;
   switch (g_sink) {
+    case Sink::kNull:
+      break;
     case Sink::kStdOut:
       std::cout << os.str();
       break;
@@ -52,8 +56,6 @@ void flush(std::ostringstream& os) {
     case Sink::kLogInfo:
       LOG(INFO) << os.str();
       break;
-    default:
-      CHECK(false);
   }
   os.str("");
   os.clear();
@@ -68,6 +70,7 @@ Closure::~Closure() {
     // add an extra newline when exiting root scope
     newline();
   }
+  nvtx_helpers::omnisci_range_pop();
 }
 
 Logger::Logger() : os_{std::make_unique<std::ostringstream>()} {
@@ -88,6 +91,7 @@ Logger::Logger(const char* file, int line, const char* name, ClosureUqPtr& closu
         std::make_unique<logger::DebugTimer>(logger::INFO, file, line, name);
   }
   g_scope_depth++;
+  nvtx_helpers::omnisci_range_push(nvtx_helpers::Category::kRenderLogger, name, file);
 }
 
 Logger::Logger(const char* file,

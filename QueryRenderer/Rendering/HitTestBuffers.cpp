@@ -1,5 +1,6 @@
 #include "HitTestBuffers.h"
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
@@ -215,6 +216,7 @@ void HitTestBuffers::updateFromFramebuffer(QueryFramebuffer& fbo) {
  * gpu id argument.
  */
 void HitTestBuffers::createPbo(const GpuId final_render_gpu_id, int width, int height) {
+  RENDER_LOG_SCOPE();
   if (pbo_gpu_ != final_render_gpu_id) {
     releasePbo();
   }

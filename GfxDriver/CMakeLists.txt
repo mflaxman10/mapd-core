@@ -1,8 +1,7 @@
 set(GFXDRIVER_TYPE "OpenGL" CACHE STRING "GfxDriver type")
 set_property(CACHE GFXDRIVER_TYPE PROPERTY STRINGS "OpenGL" "Vulkan")
 
-string(TOLOWER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_LOWER)
-if(ENABLE_RENDER_LOGGER AND "${CMAKE_BUILD_TYPE_LOWER}" STREQUAL "debug")
+if(ENABLE_RENDER_LOGGER)
   message(STATUS "Render logging enabled for GfxDriver")
   add_compile_definitions("ENABLE_RENDER_LOGGER")
 endif()

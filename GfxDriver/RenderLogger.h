@@ -65,7 +65,7 @@
 
 namespace render_logger {
 
-enum class Sink { kStdOut, kStdErr, kLogInfo };
+enum class Sink { kNull, kStdOut, kStdErr, kLogInfo };
 
 // Closure object is created by SCOPE macros
 // Lifetime is current scope

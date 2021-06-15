@@ -18,6 +18,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderError.h"
+#include "Shared/nvtx_helpers.h"
 #include "Shared/scope.h"
 
 namespace QueryRenderer {
@@ -126,6 +127,7 @@ void RenderCmdQueue::setStopped() {
 }
 
 void RenderCmdQueue::start() {
+  nvtx_helpers::name_current_thread("RenderCmdQueue");
   ScopeGuard thread_exit = [this] {
     if (alive_) {
       CHECK(false) << "Render thread exited abnormally";

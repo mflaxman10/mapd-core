@@ -9,6 +9,7 @@
 #include <png.h>
 
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/RenderLogger.h"
 
 namespace QueryRenderer {
 
@@ -32,6 +33,7 @@ void PngData::validateCompressionLevel(int compression_level) {
 PngData::PngData(int width, int height) {
   std::vector<std::byte> empty_image{static_cast<size_t>(width * height * 4),
                                      static_cast<std::byte>(0)};
+  RENDER_LOG_SCOPE() << "w: " << width << "  h: " << height;
   create(width, height, empty_image, -1);
 }
 
@@ -39,6 +41,7 @@ PngData::PngData(int width,
                  int height,
                  const std::vector<std::byte>& pixels,
                  int compression_level) {
+  RENDER_LOG_SCOPE() << "w: " << width << "  h: " << height;
   create(width, height, pixels, compression_level);
 }
 

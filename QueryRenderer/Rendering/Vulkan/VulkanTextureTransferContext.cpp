@@ -12,6 +12,7 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "QueryRenderer/Rendering/Vulkan/VulkanTextureTransferContextCudaUtils.h"
+#include "Shared/nvtx_helpers.h"
 #include "Shared/scope.h"
 
 #define PROFILE_TRANSFER 0
@@ -58,6 +59,8 @@ VulkanTextureTransferContext::VulkanTextureTransferContext(
   CudaStateGuard cuda_state_guard(dest_cuda_ctx_, dest_gpu_id_);
   CHECK_RENDER_CUDA_ERRORS(cuStreamCreate(&cuda_stream_, CU_STREAM_NON_BLOCKING),
                            dest_gpu_id_);
+  nvtx_helpers::name_cuda_stream(
+      cuda_stream_, (std::string("Compositor ") + std::string(name)).c_str());
 
   // Create semaphores to allow syncing in both directions: vulkan->cuda, cuda->vulkan
   init_cuda_vulkan_semaphore(
@@ -613,6 +616,7 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
   // on both devices at the same time
   CHECK_RENDER_CUDA_ERRORS(cuEventCreate(&end_cuda_event, CU_EVENT_BLOCKING_SYNC),
                            dest_gpu_id_);
+  nvtx_helpers::name_cuda_event(end_cuda_event, "Vulkan Compositor Copy Complete Event");
 
   // Log error if source size < dest size. Since the compositor currently always resizes
   // its accum texture array (dest) to be as small possible, it should never be larger

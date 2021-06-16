@@ -50,6 +50,10 @@ class VulkanPlatform : boost::noncopyable {
   static void popSuppressValidationMessages();
   static bool areValidationMessagesSuppressed();
 
+  // Validation control
+  enum class ValidationMode { kDisable, kReport, kFailIfError, kFailAlways };
+  static ValidationMode getValidationMode();
+
   VulkanDebugUtils& getDebugUtils() const;
 
  private:
@@ -63,6 +67,7 @@ class VulkanPlatform : boost::noncopyable {
   VkInstance vk_instance_;
   std::map<omnisci::UUID, std::unique_ptr<VulkanPhysicalDevice>> physical_devices_;
   static int32_t suppress_validation_count_;
+  static ValidationMode validation_mode_;
 
   DeviceCapabilityBits capability_bits_;
   CStrVector enable_extensions_;

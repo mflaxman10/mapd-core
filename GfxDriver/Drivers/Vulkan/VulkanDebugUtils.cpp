@@ -52,19 +52,24 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debug_utils_messenger_callback_fn(
   }
 
   // evaluate severity
-  VkBool32 rtn = TREAT_VALIDATION_MESSAGES_AS_ERRORS ? VK_TRUE : VK_FALSE;
+  auto const fail_always =
+      VulkanPlatform::getValidationMode() == VulkanPlatform::ValidationMode::kFailAlways;
+  auto const fail_if_error =
+      VulkanPlatform::getValidationMode() == VulkanPlatform::ValidationMode::kFailIfError;
   std::string severity;
+  bool fail{false};
   if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) {
     severity = "ERROR";
-    if (FAIL_ON_VALIDATION_ERROR) {
-      rtn = VK_TRUE;
-    }
+    fail = fail_if_error || fail_always;
   } else if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) {
     severity = "WARNING";
+    fail = fail_always;
   } else if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_INFO_BIT_EXT) {
     severity = "INFO";
+    fail = fail_always;
   } else if (message_severity >= VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT) {
     severity = "DEBUG";
+    fail = fail_always;
   }
 
   // build message
@@ -98,7 +103,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debug_utils_messenger_callback_fn(
   auto message = ss.str();
 
   // output message
-  if (rtn) {
+  if (fail) {
     LOG(ERROR) << message;
   } else {
     LOG(WARNING) << message;
@@ -111,7 +116,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debug_utils_messenger_callback_fn(
   auto const* platform = static_cast<const VulkanPlatform*>(user_data);
   platform->debugCallback();
 
-  return rtn;
+  return fail ? VK_TRUE : VK_FALSE;
 }
 
 void VulkanDebugUtils::init() {

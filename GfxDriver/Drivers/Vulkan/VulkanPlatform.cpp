@@ -11,12 +11,24 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/RenderError.h"
+#include "Shared/StringTransform.h"
 
-#ifdef NDEBUG
-#define USE_VALIDATION_LAYERS 0
-#else
-#define USE_VALIDATION_LAYERS 1
-#endif
+//
+// Validation behavior for release builds is now controlled by the
+// environment variable
+//
+// OMNISCI_VULKAN_VALIDATION_MODE
+//
+// Values can be as follows (case-insensitive):
+//   "disable" (or unset) - validation layers disabled, no reporting
+//   "report" - layers active, reports all validation messages as warnings
+//   "failiferror" - layers active, fails on error, warns for lesser severity
+//   "failalways" - layers active, fails on ANY validation message
+//
+// Behavior for debug builds is controlled by the #define below
+//
+
+#define DEBUG_BUILD_VALIDATION_MODE ValidationMode::kFailAlways
 
 // mesa-vulkan-drivers use LLVM and will cause a static data startup conflict if
 // ICD discovery finds them. Since they are now a 'recommended' install when using
@@ -36,9 +48,7 @@ namespace gfx {
 // Instance extensions
 //
 static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
-#if USE_VALIDATION_LAYERS
-static const CStrVector g_validation_layers = {"VK_LAYER_KHRONOS_validation"};
-#endif
+static const CStrVector g_req_validation_layers = {"VK_LAYER_KHRONOS_validation"};
 
 //
 // Device extensions
@@ -162,6 +172,37 @@ void VulkanPlatform::shutdownLoader() {
   }
 }
 
+namespace {
+
+bool validation_layers_available(const CStrVector& layer_names) {
+  // how many layers are available?
+  uint32_t layer_count;
+  vkEnumerateInstanceLayerProperties(&layer_count, nullptr);
+  if (layer_count == 0) {
+    return false;
+  }
+  // which layers are available?
+  std::vector<VkLayerProperties> available_layer_props(layer_count);
+  vkEnumerateInstanceLayerProperties(&layer_count, available_layer_props.data());
+  // check that all the ones being requested are available
+  for (auto const& layer_name : layer_names) {
+    bool layer_available = false;
+    for (auto const& layer_props : available_layer_props) {
+      if (strcmp(layer_name, layer_props.layerName) == 0) {
+        layer_available = true;
+        break;
+      }
+    }
+    if (!layer_available) {
+      return false;
+    }
+  }
+  // we have all the requested layers
+  return true;
+}
+
+}  // namespace
+
 void VulkanPlatform::createInstance() {
   CHECK(vk_instance_ == VK_NULL_HANDLE);
 
@@ -198,10 +239,44 @@ void VulkanPlatform::createInstance() {
       static_cast<uint32_t>(g_req_instance_extensions.size());
   create_info.ppEnabledExtensionNames = g_req_instance_extensions.data();
 
-#if USE_VALIDATION_LAYERS
-  create_info.enabledLayerCount = static_cast<uint32_t>(g_validation_layers.size());
-  create_info.ppEnabledLayerNames = g_validation_layers.data();
+#if NDEBUG
+  // validation mode defaults to disabled, override with env var
+  validation_mode_ = ValidationMode::kDisable;
+  if (auto* validation_mode_cstr = getenv("OMNISCI_VULKAN_VALIDATION_MODE")) {
+    // parse mode
+    auto validation_mode_str = to_lower(validation_mode_cstr);
+    if (validation_mode_str == "report") {
+      validation_mode_ = ValidationMode::kReport;
+    } else if (validation_mode_str == "failiferror") {
+      validation_mode_ = ValidationMode::kFailIfError;
+    } else if (validation_mode_str == "failalways") {
+      validation_mode_ = ValidationMode::kFailAlways;
+    } else if (validation_mode_str != "" && validation_mode_str != "disable") {
+      LOG(WARNING) << "Invalid OMNISCI_VULKAN_VALIDATION_MODE value ('"
+                   << validation_mode_str << "'), defaulting to 'report'...";
+      validation_mode_ = ValidationMode::kReport;
+    }
+  }
+#else
+  // validation mode set at compile time
+  validation_mode_ = DEBUG_BUILD_VALIDATION_MODE;
 #endif
+
+  // enable validation?
+  if (validation_mode_ != ValidationMode::kDisable) {
+    // @TODO(se)
+    // get requested layer names from the env-var/config?
+    if (validation_layers_available(g_req_validation_layers)) {
+      for (auto const& layer_name : g_req_validation_layers) {
+        LOG(INFO) << "Enabling Vulkan Validation Layer: " << layer_name;
+      }
+      create_info.enabledLayerCount =
+          static_cast<uint32_t>(g_req_validation_layers.size());
+      create_info.ppEnabledLayerNames = g_req_validation_layers.data();
+    } else {
+      LOG(FATAL) << "Requested Vulkan Validation Layers unavailable!";
+    }
+  }
 
   CHECK_VKRESULT(vkCreateInstance(&create_info, nullptr, &vk_instance_),
                  "Error creating Vulkan instance");
@@ -472,6 +547,8 @@ void VulkanPlatform::debugCallback() const {
 }
 
 int VulkanPlatform::suppress_validation_count_ = 0;
+VulkanPlatform::ValidationMode VulkanPlatform::validation_mode_ =
+    VulkanPlatform::ValidationMode::kDisable;
 
 void VulkanPlatform::pushSuppressValidationMessages() {
   suppress_validation_count_++;
@@ -484,6 +561,10 @@ void VulkanPlatform::popSuppressValidationMessages() {
 
 bool VulkanPlatform::areValidationMessagesSuppressed() {
   return suppress_validation_count_ > 0;
+}
+
+VulkanPlatform::ValidationMode VulkanPlatform::getValidationMode() {
+  return validation_mode_;
 }
 
 VulkanDebugUtils& VulkanPlatform::getDebugUtils() const {

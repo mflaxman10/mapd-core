@@ -113,6 +113,16 @@ class CreateForeignServerTest : public DBHandlerTestFixture {
     ASSERT_EQ(data_wrapper_type, foreign_server->data_wrapper_type);
   }
 
+  void assertExpectedForeignServerOption(std::string server_name,
+                                         std::string option_name,
+                                         std::string option_value) {
+    auto& catalog = getCatalog();
+    auto foreign_server = catalog.getForeignServerFromStorage(server_name);
+    ASSERT_TRUE(foreign_server->options.find(option_name) !=
+                foreign_server->options.end());
+    ASSERT_EQ(option_value, foreign_server->options.find(option_name)->second);
+  }
+
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   void assertExpectedS3ForeignServer() {
     auto& catalog = getCatalog();
@@ -278,29 +288,56 @@ TEST_F(CreateForeignServerTest, S3StorageTypeWithS3FsiDisabled) {
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 #ifdef EE_FSI_ODBC
-TEST_F(CreateForeignServerTest, OdbcAllValidParameters) {
+TEST_F(CreateForeignServerTest, OdbcDSNParameter) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
-      "WITH (odbc_dsn = 'dsn_name');");
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   assertExpectedForeignServer(foreign_storage::DataWrapperType::ODBC, "test_server");
+  assertExpectedForeignServerOption("test_server", "DATA_SOURCE_NAME", "dsn_name");
+}
+TEST_F(CreateForeignServerTest, OdbcConnectionString) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (CONNECTION_STRING = 'connection_string');");
+  assertExpectedForeignServer(foreign_storage::DataWrapperType::ODBC, "test_server");
+  assertExpectedForeignServerOption(
+      "test_server", "CONNECTION_STRING", "connection_string");
+}
+
+TEST_F(CreateForeignServerTest, OdbcNoOption) {
+  std::string query{"CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc;"};
+  queryAndAssertException(
+      query,
+      "Exception: Foreign server options must contain a value for either "
+      "\"DATA_SOURCE_NAME\" or \"CONNECTION_STRING\".");
 }
 
 TEST_F(CreateForeignServerTest, OdbcWrapperWithFileOption) {
   std::string query{
       "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
       "WITH (base_path = 'test_path');"};
+  queryAndAssertException(
+      query,
+      "Exception: Invalid foreign server option \"BASE_PATH\". "
+      "Option must be one of the following: CONNECTION_STRING, DATA_SOURCE_NAME.");
+}
+
+TEST_F(CreateForeignServerTest, OdbcConnectionStringAndDSN) {
+  std::string query{
+      "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name', CONNECTION_STRING = 'connection_string');"};
   queryAndAssertException(query,
-                          "Exception: Invalid foreign server option \"BASE_PATH\". "
-                          "Option must be one of the following: ODBC_DSN.");
+                          "Exception: Foreign server options must contain only one of "
+                          "\"DATA_SOURCE_NAME\" or \"CONNECTION_STRING\".");
 }
 
 TEST_F(CreateForeignServerTest, FileWrapperWithOdbcOption) {
   std::string query{
       "CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
-      "WITH (storage_type = 'LOCAL_FILE', odbc_dsn = 'dsn_name');"};
-  queryAndAssertException(query,
-                          "Exception: Invalid foreign server option \"ODBC_DSN\". Option "
-                          "must be one of the following: " +
-                              get_file_server_options());
+      "WITH (storage_type = 'LOCAL_FILE', DATA_SOURCE_NAME = 'dsn_name');"};
+  queryAndAssertException(
+      query,
+      "Exception: Invalid foreign server option \"DATA_SOURCE_NAME\". Option "
+      "must be one of the following: " +
+          get_file_server_options());
 }
 
 TEST_F(CreateForeignServerTest, FileWrapperWithOdbcStorageType) {
@@ -1310,29 +1347,47 @@ TEST_F(AlterForeignServerTest, InvalidDataWrapper) {
 }
 
 #ifdef EE_FSI_ODBC
-TEST_F(AlterForeignServerTest, OdbcAllValidParameters) {
+TEST_F(AlterForeignServerTest, OdbcAlterDSN) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
-      "WITH (odbc_dsn = 'dsn_name');");
-  sql("ALTER SERVER test_server SET (odbc_dsn = 'dsn_name_2');");
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  sql("ALTER SERVER test_server SET (DATA_SOURCE_NAME = 'dsn_name_2');");
   assertExpectedForeignServer(createExpectedForeignServer(
-      "test_server", "omnisci_odbc", {{"odbc_dsn", "dsn_name_2"}}));
+      "test_server", "omnisci_odbc", {{"DATA_SOURCE_NAME", "dsn_name_2"}}));
+}
+
+TEST_F(AlterForeignServerTest, OdbcAlterConnectionString) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (CONNECTION_STRING = 'string1');");
+  sql("ALTER SERVER test_server SET (CONNECTION_STRING = 'string2');");
+  assertExpectedForeignServer(createExpectedForeignServer(
+      "test_server", "omnisci_odbc", {{"CONNECTION_STRING", "string2"}}));
+}
+
+TEST_F(AlterForeignServerTest, OdbcWrapperAddOption) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  queryAndAssertException("ALTER SERVER test_server SET (CONNECTION_STRING = 'string1');",
+                          "Exception: Foreign server options must contain only one of "
+                          "\"DATA_SOURCE_NAME\" or \"CONNECTION_STRING\".");
 }
 
 TEST_F(AlterForeignServerTest, OdbcWrapperWithFileOption) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
-      "WITH (odbc_dsn = 'dsn_name');");
-  queryAndAssertException("ALTER SERVER test_server SET (base_path = 'test_path');",
-                          "Exception: Invalid foreign server option \"BASE_PATH\". "
-                          "Option must be one of the following: ODBC_DSN.");
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  queryAndAssertException(
+      "ALTER SERVER test_server SET (base_path = 'test_path');",
+      "Exception: Invalid foreign server option \"BASE_PATH\". "
+      "Option must be one of the following: CONNECTION_STRING, DATA_SOURCE_NAME.");
 }
 
 TEST_F(AlterForeignServerTest, FileWrapperWithOdbcOption) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_parquet "
       "WITH (storage_type = 'LOCAL_FILE', base_path = 'test_path');");
-  queryAndAssertException("ALTER SERVER test_server SET (odbc_dsn = 'dsn_name');",
-                          "Exception: Invalid foreign server option \"ODBC_DSN\". Option "
-                          "must be one of the following: " +
-                              get_file_server_options());
+  queryAndAssertException(
+      "ALTER SERVER test_server SET (DATA_SOURCE_NAME = 'dsn_name');",
+      "Exception: Invalid foreign server option \"DATA_SOURCE_NAME\". Option "
+      "must be one of the following: " +
+          get_file_server_options());
 }
 
 TEST_F(AlterForeignServerTest, FileWrapperWithOdbcStorageType) {

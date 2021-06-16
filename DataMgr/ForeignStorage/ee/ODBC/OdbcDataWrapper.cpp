@@ -144,10 +144,19 @@ void OdbcDataWrapper::validateServerOptions(const ForeignServer* foreign_server)
                                     join(supported_server_options_, ", ") + "."};
     }
   }
+  if ((options.find(ODBC_DSN_KEY) == options.end()) &&
+      (options.find(ODBC_CONNECTION_KEY) == options.end())) {
+    throw ForeignStorageException{
+        "Foreign server options must contain a value for either \"" +
+        std::string(ODBC_DSN_KEY) + "\" or \"" + std::string(ODBC_CONNECTION_KEY) +
+        "\"."};
+  }
 
-  if (options.find(ODBC_DSN_KEY) == options.end()) {
-    throw ForeignStorageException{"Foreign server options must contain a value for \"" +
-                                  std::string(ODBC_DSN_KEY) + "\"."};
+  if ((options.find(ODBC_DSN_KEY) != options.end()) &&
+      (options.find(ODBC_CONNECTION_KEY) != options.end())) {
+    throw ForeignStorageException{"Foreign server options must contain only one of \"" +
+                                  std::string(ODBC_DSN_KEY) + "\" or \"" +
+                                  std::string(ODBC_CONNECTION_KEY) + "\"."};
   }
 }
 
@@ -184,12 +193,8 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       catalog->getAllColumnMetadataForTableUnlocked(
           foreign_table_->tableId, false, false, true);
 
-  auto db_connection = getDbConnectionStr();
-  CHECK(db_connection)
-      << "Error db connection string not supplied.  Required for remote ODBC connection";
-
   std::unique_ptr<OdbcConnection> odbc_connection =
-      OdbcConnection::create(db_connection.value());
+      OdbcConnection::create(getDbConnectionInfo());
 
   auto db_select = getDbSelect();
   CHECK(db_select) << "Error base foreign  select string not supplied. Required for "
@@ -244,12 +249,8 @@ std::unique_ptr<int8_t[]> OdbcDataWrapper::readRemoteDataSource(
    */
   auto remote_column_detail = remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1];
 
-  auto db_connection_str = getDbConnectionStr();
-  CHECK(db_connection_str) << "Error db connection string not supplied.  Required for "
-                              "remote ODBC connection";
-
   std::unique_ptr<OdbcConnection> odbc_connection =
-      OdbcConnection::create(db_connection_str.value());
+      OdbcConnection::create(getDbConnectionInfo());
   auto db_select = getDbSelect();
 
   auto data_buffer_ptr =
@@ -423,13 +424,17 @@ bool OdbcDataWrapper::isRestored() const {
   return is_restored_;
 }
 
-std::optional<std::string> OdbcDataWrapper::getDbConnectionStr() const {
+OdbcConnectionInfo OdbcDataWrapper::getDbConnectionInfo() const {
   auto& server_options = foreign_table_->foreign_server->options;
-  auto entry = server_options.find(ODBC_DSN_KEY);
-  if (entry == server_options.end()) {
-    return {};
+  if (auto entry = server_options.find(ODBC_DSN_KEY); entry != server_options.end()) {
+    return {entry->second, std::nullopt};
+  } else {
+    entry = server_options.find(ODBC_CONNECTION_KEY);
+    CHECK(entry != server_options.end())
+        << "Error db connection string not supplied.  Required for "
+           "remote ODBC connection";
+    return {std::nullopt, entry->second};
   }
-  return {entry->second};
 }
 
 std::optional<std::string> OdbcDataWrapper::getDbSelect() const {
@@ -448,6 +453,8 @@ std::optional<std::string> OdbcDataWrapper::getDbSelect() const {
 
 const std::set<std::string_view> OdbcDataWrapper::supported_table_options_{
     ODBC_SELECT_KEY};
-const std::set<std::string_view> OdbcDataWrapper::supported_server_options_{ODBC_DSN_KEY};
+const std::set<std::string_view> OdbcDataWrapper::supported_server_options_{
+    ODBC_DSN_KEY,
+    ODBC_CONNECTION_KEY};
 const std::set<std::string_view> OdbcDataWrapper::supported_user_mapping_options_{};
 }  // namespace foreign_storage

@@ -622,7 +622,7 @@ namespace foreign_storage {
 
 class OdbcConnectionImpl : public OdbcConnection {
  public:
-  OdbcConnectionImpl(std::string dsn_name);
+  OdbcConnectionImpl(OdbcConnectionInfo connection_info);
   size_t getRecordCnt(const std::string& sql_select) override;
 
   void getRemoteColumnDetailsValidateRemoteMetaData(
@@ -650,16 +650,29 @@ class OdbcConnectionImpl : public OdbcConnection {
   std::string dbms_type_name_{};  // will be set to something like SQLite, PostgreSQL
 };
 
-OdbcConnectionImpl::OdbcConnectionImpl(std::string dsn_name)
+OdbcConnectionImpl::OdbcConnectionImpl(OdbcConnectionInfo connection_info)
     : db_connectionHandle_{environment_handle_} {
-  THROW_STATUS(db_connectionHandle_.sqlCallValidation(
-      SQLConnect(db_connectionHandle_.getRawHandle(),
-                 reinterpret_cast<SQLCHAR*>(&dsn_name[0]),
-                 dsn_name.length(),
-                 nullptr,
-                 0,
-                 nullptr,
-                 0)));
+  if (connection_info.data_source_name != std::nullopt) {
+    THROW_STATUS(db_connectionHandle_.sqlCallValidation(SQLConnect(
+        db_connectionHandle_.getRawHandle(),
+        reinterpret_cast<SQLCHAR*>(&connection_info.data_source_name.value()[0]),
+        connection_info.data_source_name.value().length(),
+        nullptr,
+        0,
+        nullptr,
+        0)));
+  } else {
+    CHECK(connection_info.connection_string != std::nullopt);
+    THROW_STATUS(db_connectionHandle_.sqlCallValidation(SQLDriverConnect(
+        db_connectionHandle_.getRawHandle(),
+        nullptr,
+        reinterpret_cast<SQLCHAR*>(&connection_info.connection_string.value()[0]),
+        connection_info.connection_string.value().length(),
+        nullptr,
+        0,
+        nullptr,
+        SQL_DRIVER_NOPROMPT)));
+  }
   dbms_type_name_ = db_connectionHandle_.getDBMSType();
 }
 
@@ -802,8 +815,9 @@ void OdbcConnectionImpl::runSelectCmd(
 /*
  *  Static entry point.
  */
-std::unique_ptr<OdbcConnection> OdbcConnection::create(const std::string& name) {
-  return std::make_unique<OdbcConnectionImpl>(name);
+std::unique_ptr<OdbcConnection> OdbcConnection::create(
+    const OdbcConnectionInfo& connection_info) {
+  return std::make_unique<OdbcConnectionImpl>(connection_info);
 }
 OdbcConnection::~OdbcConnection() {}
 }  // namespace foreign_storage

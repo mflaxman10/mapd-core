@@ -49,9 +49,15 @@ struct RemoteColumnDescription {
 int64_t temporal_conversion_utility(int8_t const* data_buffer_ptr,
                                     const SQLTypeInfo& sql_type_info);
 
+struct OdbcConnectionInfo {
+  std::optional<std::string> data_source_name;
+  std::optional<std::string> connection_string;
+};
+
 class OdbcConnection {
  public:
-  static std::unique_ptr<OdbcConnection> create(const std::string& name);
+  static std::unique_ptr<OdbcConnection> create(
+      const OdbcConnectionInfo& connection_info);
   virtual size_t getRecordCnt(const std::string& sql_select) = 0;
   virtual void getRemoteColumnDetailsValidateRemoteMetaData(
       std::string sql_command,

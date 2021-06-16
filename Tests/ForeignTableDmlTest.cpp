@@ -468,12 +468,13 @@ class FDbTest : public RecoverCacheQueryTest,
     sql(query);
   }
 
- private:
   void createServer(const std::string& server_name,
                     const std::string data_wrapper,
-                    const std::string& dsn_name) {
+                    const std::string& connection_option,
+                    const bool use_dsn = true) {
     sql("CREATE SERVER " + server_name + " FOREIGN DATA WRAPPER " + data_wrapper +
-        " WITH (odbc_dsn = '" + dsn_name + "');");
+        " WITH (" + (use_dsn ? "DATA_SOURCE_NAME" : "CONNECTION_STRING") + " = '" +
+        connection_option + "');");
   }
   void dropServer(const std::string& server_name) {
     sql("DROP SERVER IF EXISTS " + server_name + ";");
@@ -501,6 +502,25 @@ TEST_P(FDbTest, SelectInt) {
   assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}, {i(6)}, {i(8)}, {i(9)}},
                        result);
 }
+
+TEST_P(FDbTest, SelectWithConnectionString) {
+  auto [server_name, data_wrapper, dsn_name] = GetParam();
+  // drop server and recreate using connection string
+  dropServer(server_name);
+  std::string connection_string = "DSN=" + dsn_name + ";";
+  createServer(server_name, data_wrapper, connection_string, false);
+
+  auto sql_command = "select mint from fb1 order by mint"s;
+  auto table_name = "test_db_foreign_table"s;
+  createValidTable(table_name, sql_command);
+
+  TQueryResult result;
+
+  sql(result, "SELECT * FROM test_db_foreign_table;");
+  assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}, {i(6)}, {i(8)}, {i(9)}},
+                       result);
+}
+
 TEST_P(FDbTest, SelectIntWithConditionGreaterThan) {
   auto sql_command = "select mint from fb1 order by mint"s;
   auto table_name = "test_db_foreign_table"s;

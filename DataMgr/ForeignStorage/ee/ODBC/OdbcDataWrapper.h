@@ -40,7 +40,8 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   void restoreDataWrapperInternals(const std::string& file_path,
                                    const ChunkMetadataVector& chunk_metadata) override;
   bool isRestored() const override;
-  std::optional<std::string> getDbConnectionStr() const;
+
+  OdbcConnectionInfo getDbConnectionInfo() const;
   std::optional<std::string> getDbSelect() const;
 
   void validateServerOptions(const ForeignServer* foreign_server) const override;
@@ -54,7 +55,8 @@ class OdbcDataWrapper : public ForeignDataWrapper {
 
   const std::set<std::string_view>& getSupportedUserMappingOptions() const override;
 
-  inline static const std::string ODBC_DSN_KEY = "ODBC_DSN";
+  inline static const std::string ODBC_DSN_KEY = "DATA_SOURCE_NAME";
+  inline static const std::string ODBC_CONNECTION_KEY = "CONNECTION_STRING";
   inline static const std::string ODBC_SELECT_KEY = "SQL_SELECT";
 
  private:

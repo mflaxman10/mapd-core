@@ -40,7 +40,8 @@ void destroy_cuda_imported_memory(CudaImportedMemory& cuda_imported_memory,
 // timeline semaphores)
 void init_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
                                 VkSemaphore& vk_semaphore,
-                                CUexternalSemaphore& cu_semaphore);
+                                CUexternalSemaphore& cu_semaphore,
+                                const std::string& vk_semaphore_name);
 
 void destroy_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
                                    VkSemaphore vk_semaphore,

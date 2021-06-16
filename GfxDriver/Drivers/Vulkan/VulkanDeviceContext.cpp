@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 namespace gfx {
@@ -111,27 +112,30 @@ void VulkanDeviceContext::createDevice(
       vkCreateDevice(physical_device_.getHandle(), &create_info, nullptr, &vk_device_),
       "Error creating VkDevice.");
 
+  // name the device
+  nameVulkanObject(VK_OBJECT_TYPE_DEVICE, vk_device_, "Device");
+
   // Load device dispatch function table
   device_funcs_ = std::make_unique<VulkanDeviceFunctions>(vk_device_, capability_bits);
 
   // create and init queue wrappers
   graphics_queue_ = std::make_unique<VulkanQueue>(*this);
-  graphics_queue_->init(vk_device_, qf.graphics, 0);
+  graphics_queue_->init(vk_device_, qf.graphics, 0, "Graphics Queue");
   if (qf.compute != QueueFamilyIndices::kUnitialized) {
     compute_queue_ = std::make_unique<VulkanQueue>(*this);
-    compute_queue_->init(vk_device_, qf.compute, 0);
+    compute_queue_->init(vk_device_, qf.compute, 0, "Compute Queue");
   }
   if (qf.transfer != QueueFamilyIndices::kUnitialized) {
     transfer_queue_ = std::make_unique<VulkanQueue>(*this);
-    transfer_queue_->init(vk_device_, qf.transfer, 0);
+    transfer_queue_->init(vk_device_, qf.transfer, 0, "Transfer Queue");
   }
 
   // create helper classes
   memory_mgr_ = std::make_unique<VulkanMemoryMgr>(*this);
   fence_mgr_ = std::make_unique<FenceManager>(*this);
   for (uint32_t i = 0; i < static_cast<uint32_t>(CommandPoolSelector::kCOUNT); ++i) {
-    command_pools_.push_back(
-        std::make_unique<VulkanCommandPool>(*this, *graphics_queue_));
+    command_pools_.push_back(std::make_unique<VulkanCommandPool>(
+        *this, *graphics_queue_, static_cast<CommandPoolSelector>(i)));
     // TODO(scb) support dedicated transfer and compute queues
   }
   staging_context_ = std::make_unique<StagingContext>(*this);
@@ -290,6 +294,30 @@ VulkanDeviceFunctions::VulkanDeviceFunctions(
     CHECK(vkCmdDrawMeshTasksIndirectCountNV);
   }
   // clang-format on
+}
+
+void VulkanDeviceContext::nameVulkanObject(const VkObjectType object_type,
+                                           const void* object_handle,
+                                           const std::string& object_name) const {
+  auto const& vulkan_driver = static_cast<const VulkanDriver&>(driver_);
+  vulkan_driver.getDebugUtils().nameVulkanObject(
+      vk_device_, getGpuId(), object_type, object_handle, object_name);
+}
+
+std::string to_string(const VulkanDeviceContext::CommandPoolSelector value) {
+  switch (value) {
+    case VulkanDeviceContext::CommandPoolSelector::kExecutor:
+      return "Executor";
+    case VulkanDeviceContext::CommandPoolSelector::kStagingGraphics:
+      return "Staging Graphics";
+    case VulkanDeviceContext::CommandPoolSelector::kStagingTransfer:
+      return "Staging Transfer";
+    case VulkanDeviceContext::CommandPoolSelector::kMultiGpuTransfer:
+      return "Multi-GPU Transfer";
+    case VulkanDeviceContext::CommandPoolSelector::kCOUNT:
+      CHECK(false);
+  }
+  return "";
 }
 
 }  // namespace gfx

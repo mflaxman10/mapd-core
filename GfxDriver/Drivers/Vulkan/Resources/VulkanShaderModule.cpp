@@ -30,6 +30,10 @@ void VulkanShaderModule::initResource(std::string_view resource_tracking_string,
       vk_device.getHandle(), &shader_module_ci, nullptr, &shader_module_);
   CHECK_VKRESULT(result, "creating shader module from SPIR-V");
 
+  // name it
+  vk_device.nameVulkanObject(
+      VK_OBJECT_TYPE_SHADER_MODULE, shader_module_, getTrackingData().origin);
+
   setUsable();
 }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
@@ -16,7 +18,10 @@ class VulkanQueue : boost::noncopyable {
   VulkanQueue(VulkanDeviceContext& device_ctx);
   ~VulkanQueue() = default;
 
-  void init(VkDevice device, uint32_t family_index, uint32_t queue_index);
+  void init(VkDevice device,
+            uint32_t family_index,
+            uint32_t queue_index,
+            const std::string& queue_name);
   void submit(uint32_t submit_count, VkSubmitInfo* submit_info, VkFence fence);
   void waitIdle();
 

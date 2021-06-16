@@ -150,7 +150,8 @@ void VulkanCommandBuffer::endRenderPass() {
 // Command Pool
 //
 VulkanCommandPool::VulkanCommandPool(VulkanDeviceContext& device_context,
-                                     VulkanQueue& queue)
+                                     VulkanQueue& queue,
+                                     VulkanDeviceContext::CommandPoolSelector selector)
     : device_ctx_{device_context}, vk_command_pool_{VK_NULL_HANDLE}, queue_{queue} {
   VkCommandPoolCreateInfo pool_info = {};
   pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -160,6 +161,10 @@ VulkanCommandPool::VulkanCommandPool(VulkanDeviceContext& device_context,
   VkResult result = vkCreateCommandPool(
       device_ctx_.getHandle(), &pool_info, nullptr, &vk_command_pool_);
   CHECK_VKRESULT(result, "creating CommandPool");
+
+  device_ctx_.nameVulkanObject(VK_OBJECT_TYPE_COMMAND_POOL,
+                               vk_command_pool_,
+                               "Command Pool (" + to_string(selector) + ")");
 }
 
 VulkanCommandPool::~VulkanCommandPool() {

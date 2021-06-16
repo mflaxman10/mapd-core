@@ -287,6 +287,10 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
       vk_device.getHandle(), &pipeline_layout_ci, nullptr, &pipeline_layout_);
   CHECK_VKRESULT(result, "creating PipelineLayout");
 
+  // name it
+  vk_device.nameVulkanObject(
+      VK_OBJECT_TYPE_PIPELINE_LAYOUT, pipeline_layout_, getTrackingData().origin);
+
   //
   // pipeline dynamic state
   //
@@ -352,6 +356,10 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
     pipeline_layout_ = VK_NULL_HANDLE;
     CHECK_VKRESULT(result, "creating Graphics Pipeline");
   }
+
+  // name it
+  vk_device.nameVulkanObject(
+      VK_OBJECT_TYPE_PIPELINE, pipeline_, getTrackingData().origin);
 
   //
   // done!

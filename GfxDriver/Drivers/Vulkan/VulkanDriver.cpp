@@ -49,4 +49,8 @@ DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(const omnisci::UUID
   return platform_->createDeviceContext(uuid, gpu_id);
 }
 
+VulkanDebugUtils& VulkanDriver::getDebugUtils() const {
+  return platform_->getDebugUtils();
+}
+
 }  // namespace gfx

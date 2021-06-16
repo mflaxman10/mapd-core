@@ -134,6 +134,10 @@ void VulkanDebugUtils::init() {
           vk_instance_, "vkDestroyDebugUtilsMessengerEXT");
   CHECK(vkDestroyDebugUtilsMessengerEXT_);
 
+  vkSetDebugUtilsObjectNameEXT_ = (PFN_vkSetDebugUtilsObjectNameEXT)vkGetInstanceProcAddr(
+      vk_instance_, "vkSetDebugUtilsObjectNameEXT");
+  CHECK(vkSetDebugUtilsObjectNameEXT_);
+
   //
   // create messenger
   //
@@ -162,6 +166,24 @@ void VulkanDebugUtils::shutdown() {
     vkDestroyDebugUtilsMessengerEXT_(vk_instance_, debug_utils_messenger_, nullptr);
     debug_utils_messenger_ = VK_NULL_HANDLE;
   }
+}
+
+void VulkanDebugUtils::nameVulkanObject(const VkDevice vk_device,
+                                        const uint32_t gpu_id,
+                                        const VkObjectType object_type,
+                                        const void* object_handle,
+                                        const std::string& object_name) {
+  CHECK(vkSetDebugUtilsObjectNameEXT_);
+  auto object_name_with_gpu_id = object_name + " (GPU " + std::to_string(gpu_id) + ")";
+  VkDebugUtilsObjectNameInfoEXT object_name_info{
+      VK_STRUCTURE_TYPE_DEBUG_UTILS_OBJECT_NAME_INFO_EXT,
+      nullptr,
+      object_type,
+      reinterpret_cast<uint64_t>(object_handle),
+      object_name_with_gpu_id.c_str()};
+  auto error_msg =
+      "Error naming Vulkan Object '" + std::string(object_name_with_gpu_id) + "'";
+  CHECK_VKRESULT(vkSetDebugUtilsObjectNameEXT_(vk_device, &object_name_info), error_msg);
 }
 
 }  // namespace gfx

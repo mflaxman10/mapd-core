@@ -108,6 +108,12 @@ void VulkanComputePipeline::create() {
     CHECK_VKRESULT(result, "creating Compute Pipeline");
   }
 
+  // name them
+  vk_device.nameVulkanObject(
+      VK_OBJECT_TYPE_PIPELINE_LAYOUT, pipeline_layout_, getTrackingData().origin);
+  vk_device.nameVulkanObject(
+      VK_OBJECT_TYPE_PIPELINE, pipeline_, getTrackingData().origin);
+
   // done
   setUsable();
 }

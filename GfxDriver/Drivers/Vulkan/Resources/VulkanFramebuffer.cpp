@@ -59,7 +59,11 @@ void VulkanFramebuffer::initResource() {
 
   auto result = vkCreateFramebuffer(
       vk_device_.getHandle(), &framebuffer_ci, nullptr, &vk_framebuffer_);
-  CHECK_VKRESULT(result, "creating Frambuffer");
+  CHECK_VKRESULT(result, "creating Framebuffer");
+
+  // name it
+  vk_device_.nameVulkanObject(
+      VK_OBJECT_TYPE_FRAMEBUFFER, vk_framebuffer_, getTrackingData().origin);
 }
 
 void VulkanFramebuffer::destroyResource() {

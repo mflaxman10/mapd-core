@@ -39,9 +39,13 @@ void VulkanQueue::waitIdle() {
   }
 }
 
-void VulkanQueue::init(VkDevice device, uint32_t family_index, uint32_t queue_index) {
+void VulkanQueue::init(VkDevice device,
+                       uint32_t family_index,
+                       uint32_t queue_index,
+                       const std::string& queue_name) {
   vkGetDeviceQueue(device, family_index, queue_index, &vk_queue_);
   family_index_ = family_index;
+  device_ctx_.nameVulkanObject(VK_OBJECT_TYPE_QUEUE, vk_queue_, queue_name);
 }
 
 }  // namespace gfx

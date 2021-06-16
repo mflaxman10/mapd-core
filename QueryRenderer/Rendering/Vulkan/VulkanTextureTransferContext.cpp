@@ -63,10 +63,14 @@ VulkanTextureTransferContext::VulkanTextureTransferContext(
       cuda_stream_, (std::string("Compositor ") + std::string(name)).c_str());
 
   // Create semaphores to allow syncing in both directions: vulkan->cuda, cuda->vulkan
-  init_cuda_vulkan_semaphore(
-      dest_device_ctx_, vk_vulkan_done_semaphore_, cu_vulkan_done_semaphore_);
-  init_cuda_vulkan_semaphore(
-      dest_device_ctx_, vk_cuda_done_semaphore_, cu_cuda_done_semaphore_);
+  init_cuda_vulkan_semaphore(dest_device_ctx_,
+                             vk_vulkan_done_semaphore_,
+                             cu_vulkan_done_semaphore_,
+                             std::string(name) + ", Vulkan Done");
+  init_cuda_vulkan_semaphore(dest_device_ctx_,
+                             vk_cuda_done_semaphore_,
+                             cu_cuda_done_semaphore_,
+                             std::string(name) + ", CUDA Done");
 }
 
 VulkanTextureTransferContext::~VulkanTextureTransferContext() {

@@ -110,6 +110,10 @@ class VulkanDeviceContext : public DeviceContext {
   // Utility functions
   VkFormat pixelFormatToVkFormat(PixelFormat pixel_format) const;
 
+  void nameVulkanObject(const VkObjectType object_type,
+                        const void* object_handle,
+                        const std::string& object_name) const;
+
  protected:
   // DeviceContext methods to support GL context switching
   void makeActiveOnCurrentThreadImpl() final {}
@@ -138,5 +142,7 @@ class VulkanDeviceContext : public DeviceContext {
   std::array<VkFormat, static_cast<uint32_t>(PixelFormat::kCOUNT)>
       pixel_format_to_vk_format_cache_;
 };
+
+std::string to_string(const VulkanDeviceContext::CommandPoolSelector value);
 
 }  // namespace gfx

@@ -410,6 +410,10 @@ VulkanRenderPass::VulkanRenderPass(
   auto result = vkCreateRenderPass(
       vk_device.getHandle(), &render_pass_ci, nullptr, &vk_render_pass_);
   CHECK_VKRESULT(result, "Failed to create VkRenderPass");
+
+  // name it
+  vk_device.nameVulkanObject(
+      VK_OBJECT_TYPE_RENDER_PASS, vk_render_pass_, getTrackingData().origin);
 }
 
 VulkanRenderPass::~VulkanRenderPass() {

@@ -96,6 +96,11 @@ Fence* FenceManager::addFence() {
   VkFence vk_fence;
   CHECK_VKRESULT(vkCreateFence(device_ctx_.getHandle(), &fence_info, nullptr, &vk_fence),
                  "Error creating fence");
+
+  // don't name fences yet
+  // @TODO(scb) name fences along with command annotations
+  // device_ctx_.nameVulkanObject(VK_OBJECT_TYPE_FENCE, vk_fence, "Fence");
+
   uint32_t index = fences_.size();
   fences_.emplace_back(std::make_unique<Fence>(device_ctx_.getHandle(), vk_fence, index));
   return fences_.back().get();

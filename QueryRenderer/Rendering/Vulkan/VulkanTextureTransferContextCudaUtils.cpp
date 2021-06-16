@@ -99,7 +99,8 @@ void destroy_cuda_imported_memory(CudaImportedMemory& cuda_imported_memory,
 
 void init_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
                                 VkSemaphore& vk_semaphore,
-                                CUexternalSemaphore& cu_semaphore) {
+                                CUexternalSemaphore& cu_semaphore,
+                                const std::string& vk_semaphore_name) {
   // Check that the correct cuda context is active
   GpuId gpu_id = device_ctx.getGpuId();
   CUdevice cuda_device;
@@ -127,6 +128,10 @@ void init_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
   CHECK_VKRESULT(
       vkCreateSemaphore(device_ctx.getHandle(), &semaphore_ci, nullptr, &vk_semaphore),
       "Creating copy complete semaphore");
+
+  device_ctx.nameVulkanObject(VK_OBJECT_TYPE_SEMAPHORE,
+                              vk_semaphore,
+                              "Semaphore (" + std::string(vk_semaphore_name) + ")");
 
   // Export handle
   int fd;

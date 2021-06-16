@@ -170,6 +170,11 @@ void VulkanMaterial::createDescriptorResources() {
       vk_device.getHandle(), &layout_ci, nullptr, &descriptor_set_layout_);
   CHECK_VKRESULT(result, "creating descriptor set layout");
 
+  // name it
+  vk_device.nameVulkanObject(VK_OBJECT_TYPE_DESCRIPTOR_SET_LAYOUT,
+                             descriptor_set_layout_,
+                             resource_tracking_string_);
+
   //
   // descriptor pool
   //
@@ -190,6 +195,10 @@ void VulkanMaterial::createDescriptorResources() {
     result = vkCreateDescriptorPool(
         vk_device.getHandle(), &pool_ci, nullptr, &descriptor_pool_);
     CHECK_VKRESULT(result, "creating descriptor pool");
+
+    // name it
+    vk_device.nameVulkanObject(
+        VK_OBJECT_TYPE_DESCRIPTOR_POOL, descriptor_pool_, resource_tracking_string_);
 
     //
     // descriptor set

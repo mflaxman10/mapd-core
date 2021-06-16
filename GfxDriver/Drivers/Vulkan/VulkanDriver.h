@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GfxDriver/DriverInstance.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanDebugUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 
 namespace gfx {
@@ -19,6 +20,8 @@ class VulkanDriver : public BaseDriver {
 
   uint32_t getNumGpus() const final;
   bool queryCapability(const DriverCapability capability) const final;
+
+  VulkanDebugUtils& getDebugUtils() const;
 
  private:
   // From BaseDriver

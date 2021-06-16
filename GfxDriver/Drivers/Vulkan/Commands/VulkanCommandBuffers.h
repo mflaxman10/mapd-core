@@ -66,7 +66,9 @@ class VulkanCommandBuffer : boost::noncopyable {
 //
 class VulkanCommandPool : boost::noncopyable {
  public:
-  explicit VulkanCommandPool(VulkanDeviceContext& device_context, VulkanQueue& queue);
+  explicit VulkanCommandPool(VulkanDeviceContext& device_context,
+                             VulkanQueue& queue,
+                             VulkanDeviceContext::CommandPoolSelector selector);
   VulkanCommandPool() = delete;
   ~VulkanCommandPool();
 

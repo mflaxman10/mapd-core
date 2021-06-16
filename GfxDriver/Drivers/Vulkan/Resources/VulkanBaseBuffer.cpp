@@ -173,6 +173,10 @@ void VulkanBaseBuffer::createInternal(const void* data, uint64_t num_bytes) {
                                    reinterpret_cast<VkBuffer*>(&resource_handle_));
   CHECK_VKRESULT(result, "creating buffer")
 
+  // name it
+  VkBuffer vk_buffer = reinterpret_cast<VkBuffer>(resource_handle_);
+  vk_device.nameVulkanObject(VK_OBJECT_TYPE_BUFFER, vk_buffer, getTrackingData().origin);
+
   // memory requirements
   vk_memory_requirements_ = {};
   vkGetBufferMemoryRequirements(vk_device.getHandle(),

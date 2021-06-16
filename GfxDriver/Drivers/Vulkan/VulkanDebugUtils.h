@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include <vulkan/vulkan.h>
 
 namespace gfx {
@@ -12,6 +14,12 @@ class VulkanDebugUtils {
   ~VulkanDebugUtils();
   VulkanDebugUtils() = delete;
 
+  void nameVulkanObject(const VkDevice vk_device,
+                        const uint32_t gpu_id,
+                        const VkObjectType object_type,
+                        const void* object_handle,
+                        const std::string& object_name);
+
  private:
   const VulkanPlatform& platform_;
   VkInstance vk_instance_;
@@ -20,6 +28,7 @@ class VulkanDebugUtils {
 
   PFN_vkCreateDebugUtilsMessengerEXT vkCreateDebugUtilsMessengerEXT_;
   PFN_vkDestroyDebugUtilsMessengerEXT vkDestroyDebugUtilsMessengerEXT_;
+  PFN_vkSetDebugUtilsObjectNameEXT vkSetDebugUtilsObjectNameEXT_;
 
   void init();
   void shutdown();

@@ -93,6 +93,9 @@ void VulkanTexture2dArray::initResource() {
       vkCreateImage(vk_device.getHandle(), &image_info, nullptr, &vk_image_);
   CHECK_VKRESULT(result, "creating image");
 
+  // name it
+  vk_device.nameVulkanObject(VK_OBJECT_TYPE_IMAGE, vk_image_, getTrackingData().origin);
+
   // memory requirements
   vk_memory_requirements_ = {};
   vkGetImageMemoryRequirements(
@@ -130,6 +133,10 @@ void VulkanTexture2dArray::initResource() {
 
   result = vkCreateImageView(vk_device.getHandle(), &view_info, nullptr, &vk_image_view_);
   CHECK_VKRESULT(result, "creating image view");
+
+  // name it
+  vk_device.nameVulkanObject(
+      VK_OBJECT_TYPE_IMAGE_VIEW, vk_image_view_, getTrackingData().origin);
 
   //
   // create sampler?
@@ -176,6 +183,10 @@ void VulkanTexture2dArray::initResource() {
 
     result = vkCreateSampler(vk_device.getHandle(), &sampler_info, nullptr, &vk_sampler_);
     CHECK_VKRESULT(result, "creating sampler");
+
+    // name it
+    vk_device.nameVulkanObject(
+        VK_OBJECT_TYPE_SAMPLER, vk_sampler_, getTrackingData().origin);
   }
 
   setUsable();

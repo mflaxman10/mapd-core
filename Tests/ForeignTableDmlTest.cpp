@@ -800,7 +800,7 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "postgres")));
 
 #endif
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if 0
 class S3QueryTest : public RecoverCacheQueryTest,
                     public ::testing::WithParamInterface<std::string> {
  protected:

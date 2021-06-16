@@ -635,12 +635,55 @@ void QueryRenderManager::clearCpuMemory() {
   });
 }
 
+//
+// @TODO(se) define a proper schema for the status blob
+//
+
+struct QueryRenderManager::RendererStatusJSONWriter {
+  static omnisci::JSON getRendererStatusJSON(const QueryRenderManager& render_manager) {
+    omnisci::JSON status;
+    // always true
+    status["enabled"] = true;
+    // Vulkan or OpenGL
+    status["driver_type"] =
+        std::string(render_manager.gfx_context_->getPrimaryDriver().getName());
+    return status;
+  }
+};
+
 std::string QueryRenderManager::getRendererStatusJSON() const {
-  // @TODO(se) define a proper schema
-  omnisci::JSON status;
-  status["enabled"] = true;
-  status["driver_type"] = std::string(gfx_context_->getPrimaryDriver().getName());
-  return status.stringify();
+  return RendererStatusJSONWriter::getRendererStatusJSON(*this).stringify();
+}
+
+bool QueryRenderManager::validateRendererStatusJSON(
+    const std::string& other_renderer_status_json) const {
+  std::string this_status_json{"INVALID"};
+  try {
+    // elements to compare for compatibility
+    // in the future, this may not necessarily be all of them
+    static const std::vector<std::string> elements_to_compare{"enabled", "driver_type"};
+    // get JSON doc for this node (may throw)
+    auto const this_status_doc = RendererStatusJSONWriter::getRendererStatusJSON(*this);
+    this_status_json = this_status_doc.stringify();
+    // parse JSON doc from the incoming blob (may throw)
+    omnisci::JSON other_status_doc(other_renderer_status_json);
+    // compare elements (may throw)
+    for (auto const& element : elements_to_compare) {
+      if (this_status_doc[element] != other_status_doc[element]) {
+        LOG(ERROR) << "Renderer Status mis-match: "
+                   << this_status_doc[element].stringify()
+                   << " != " << other_status_doc[element].stringify();
+        throw std::runtime_error("see above");
+      }
+    }
+    // all good
+    return true;
+  } catch (std::runtime_error& e) {
+    LOG(ERROR) << "Failed to validate Renderer Status (" << e.what() << ")";
+    LOG(ERROR) << "This Renderer Status: " << this_status_json;
+    LOG(ERROR) << "Other Renderer Status: " << other_renderer_status_json;
+  }
+  return false;
 }
 
 }  // namespace QueryRenderer

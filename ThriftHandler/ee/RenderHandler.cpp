@@ -133,6 +133,16 @@ std::string RenderHandler::get_renderer_status_json() const {
 #endif  // HAVE_RENDERING
 }
 
+bool RenderHandler::validate_renderer_status_json(
+    const std::string& other_renderer_status_json) const {
+#ifdef HAVE_RENDERING
+  return impl_->validate_renderer_status_json(other_renderer_status_json);
+#else
+  throw_render_disabled();
+  return false;
+#endif  // HAVE_RENDERING
+}
+
 void RenderHandler::shutdown() {
 #ifdef HAVE_RENDERING
   impl_->shutdown();

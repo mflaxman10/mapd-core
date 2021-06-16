@@ -145,6 +145,7 @@ class QueryRenderManager {
   void clearCpuMemory();
 
   std::string getRendererStatusJSON() const;
+  bool validateRendererStatusJSON(const std::string& other_renderer_status_json) const;
 
  private:
   std::unique_ptr<RenderCmdQueue> command_queue_;
@@ -205,6 +206,8 @@ class QueryRenderManager {
   void validateRenderTargetSize();
 
   static void atExitHandler();
+
+  struct RendererStatusJSONWriter;
 
   friend class PendingRenderClosure;
   friend class ::LeafAggregator;

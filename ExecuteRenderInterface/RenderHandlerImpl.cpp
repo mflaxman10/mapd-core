@@ -835,6 +835,12 @@ std::string RenderHandler::Impl::get_renderer_status_json() const {
   return render_manager_->getRendererStatusJSON();
 }
 
+bool RenderHandler::Impl::validate_renderer_status_json(
+    const std::string& other_renderer_status_json) const {
+  CHECK(render_manager_);
+  return render_manager_->validateRendererStatusJSON(other_renderer_status_json);
+}
+
 void RenderHandler::Impl::shutdown() {
   render_manager_.reset();
 }

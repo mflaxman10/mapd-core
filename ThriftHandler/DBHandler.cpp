@@ -537,6 +537,92 @@ void DBHandler::initialize(const bool is_new_db) {
     LOG(INFO) << "Overriding default geos library with '" + *g_libgeos_so_filename + "'";
   }
 #endif
+
+  if (leaf_aggregator_.leafCount() > 0) {
+    LOG(INFO) << "Validating Distributed Cluster configuration...";
+
+    // derive max connection attempts from leaf connection time-out
+    CHECK_GE(db_leaves_.size(), 1u);
+    auto max_attempts = db_leaves_.front().getConnectTimeout() / 2000;
+
+    // call get_status() in session-less mode (invalid session ID, super-user)
+    // if it fails, because the leaves aren't up yet, try again every 2s until
+    // the leaf connection time-out
+    std::vector<TServerStatus> stati;
+    {
+      ScopeGuard reset_super_user_rights = [&]() { super_user_rights_ = false; };
+      super_user_rights_ = true;
+      auto attempts = 0u;
+      while (true) {
+        auto retry = [&](const std::string& what) {
+          sleep(2);
+          attempts++;
+          if (attempts >= max_attempts) {
+            LOG(FATAL) << "Distributed Cluster validation timed out!";
+          } else if (attempts > 2) {
+            // may fail a couple of times due to normal leaf start-up delay,
+            // which is not worth reporting; just retry silently
+            LOG(WARNING) << "get_status failed (" << what << "), retrying (" << attempts
+                         << "/" << max_attempts << ")";
+          }
+        };
+        try {
+          get_status(stati, getInvalidSessionId());
+          break;
+        } catch (std::exception& e) {
+          retry(e.what());
+        } catch (...) {
+          retry("unknown");
+        }
+      }
+    }
+    CHECK_GE(stati.size(), 1u) << "Failed to extract Distributed Cluster configurations";
+
+    // ignore the first status, which is of ourself (the aggregator)
+    stati.erase(stati.begin());
+
+    // validate the remaining nodes
+    bool cluster_config_valid{true};
+    for (uint32_t node_index = 0u; node_index < stati.size(); node_index++) {
+      auto const& status = stati[node_index];
+      LOG(INFO) << "Validating Node " << node_index << "...";
+      bool node_config_valid{true};
+      // validate software version matches
+      if (status.version != MAPD_RELEASE) {
+        LOG(ERROR) << "Node has conflicting software version! (" << status.version << ")";
+        cluster_config_valid = node_config_valid = false;
+      }
+      // validate node role
+      if (status.role == TRole::SERVER) {
+        LOG(ERROR) << "Node is configured as single-node!";
+        cluster_config_valid = node_config_valid = false;
+      } else if (status.role == TRole::STRING_DICTIONARY) {
+        LOG(INFO) << "Found valid STRING_DICTIONARY";
+        continue;
+      }
+      // validate renderer status (aggregator or leaf only)
+      if (is_rendering_enabled) {
+        if (!render_handler_->validate_renderer_status_json(
+                status.renderer_status_json)) {
+          // render handler will have logged detailed issues
+          LOG(ERROR) << "Node renderer status mismatch!";
+          cluster_config_valid = node_config_valid = false;
+        }
+      } else if (status.renderer_status_json.size()) {
+        LOG(ERROR) << "Node is configured for rendering but Aggregator is not!";
+        cluster_config_valid = node_config_valid = false;
+      }
+      if (node_config_valid) {
+        LOG(INFO) << "Found valid " << to_string(status.role);
+      } else {
+        LOG(WARNING) << "Found invalid " << to_string(status.role);
+      }
+    }
+    if (!cluster_config_valid) {
+      LOG(FATAL) << "Distributed Cluster has invalid configuration. Aborting...";
+    }
+    LOG(INFO) << "Distributed Cluster configuration validated";
+  }
 }
 
 #ifdef HAVE_LICENSING
@@ -932,6 +1018,16 @@ void DBHandler::interrupt(const TSessionId& query_session,
   }
 }
 
+TRole::type DBHandler::getServerRole() const {
+  if (g_cluster) {
+    if (leaf_aggregator_.leafCount() > 0) {
+      return TRole::type::AGGREGATOR;
+    }
+    return TRole::type::LEAF;
+  }
+  return TRole::type::SERVER;
+}
+
 void DBHandler::get_server_status(TServerStatus& _return, const TSessionId& session) {
   auto stdlog = STDLOG(get_session_ptr(session, false));
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
@@ -939,10 +1035,11 @@ void DBHandler::get_server_status(TServerStatus& _return, const TSessionId& sess
   _return.read_only = read_only_;
   _return.version = MAPD_RELEASE;
   _return.rendering_enabled = rendering_enabled;
-  _return.poly_rendering_enabled = rendering_enabled;
   _return.start_time = start_time_;
   _return.edition = MAPD_EDITION;
   _return.host_name = omnisci::get_hostname();
+  _return.poly_rendering_enabled = rendering_enabled;
+  _return.role = getServerRole();
   _return.renderer_status_json =
       render_handler_ ? render_handler_->get_renderer_status_json() : "";
 }
@@ -950,11 +1047,11 @@ void DBHandler::get_server_status(TServerStatus& _return, const TSessionId& sess
 void DBHandler::get_status(std::vector<TServerStatus>& _return,
                            const TSessionId& session) {
   //
-  // get_status() will soon be called locally at startup on the aggregator
+  // get_status() is now called locally at startup on the aggregator
   // in order to validate that all nodes of a cluster are running the
-  // same software version and configured to use the same renderer driver.
+  // same software version and the same renderer status
   //
-  // In that context, it will be called with the InvalidSessionID, and
+  // In that context, it is called with the InvalidSessionID, and
   // with the local super-user flag set.
   //
   // Hence, we allow this session-less mode only in distributed mode, and
@@ -972,21 +1069,13 @@ void DBHandler::get_status(std::vector<TServerStatus>& _return,
   ret.read_only = read_only_;
   ret.version = MAPD_RELEASE;
   ret.rendering_enabled = rendering_enabled;
-  ret.poly_rendering_enabled = rendering_enabled;
   ret.start_time = start_time_;
   ret.edition = MAPD_EDITION;
   ret.host_name = omnisci::get_hostname();
+  ret.poly_rendering_enabled = rendering_enabled;
+  ret.role = getServerRole();
   ret.renderer_status_json =
       render_handler_ ? render_handler_->get_renderer_status_json() : "";
-
-  // TSercivePort tcp_port{}
-
-  if (g_cluster) {
-    ret.role =
-        (leaf_aggregator_.leafCount() > 0) ? TRole::type::AGGREGATOR : TRole::type::LEAF;
-  } else {
-    ret.role = TRole::type::SERVER;
-  }
 
   _return.push_back(ret);
   if (leaf_aggregator_.leafCount() > 0) {

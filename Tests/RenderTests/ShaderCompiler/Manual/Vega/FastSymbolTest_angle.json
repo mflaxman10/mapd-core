@@ -1,9 +1,14 @@
 {
+  "usermeta":
+    {
+      "shortName": "ShaderCompilerTest-FastSymbolTest_angle",
+      "shaderArtifacts": ["builder"]
+    },
   "width": 1278,
   "height": 1296,
   "data": [
     {
-      "name": "fec_contributions_oct",
+      "name": "contributions",
       "sql": "SELECT conv_4326_900913_x(lon) as x, conv_4326_900913_y(lat) as y, recipient_party as dim0, amount as val, rowid FROM contributions WHERE conv_4326_900913_x(lon) between -13150614.275513332 and -8556686.426153343 and conv_4326_900913_y(lat) between 2511525.2344935155 and 7170156.2929968005 LIMIT 2000000"
     }
   ],
@@ -49,7 +54,7 @@
   "marks": [
     {
       "type": "symbol",
-      "from": {"data": "fec_contributions_oct"},
+      "from": {"data": "contributions"},
       "properties": {
         "width": {"scale": "symbol_size","field": "dim0"},
         "height": {"scale": "symbol_size","field": "dim0"},

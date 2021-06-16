@@ -27,21 +27,27 @@ layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE {
   int uNodeIdx;
 };
 
+layout(std140) uniform SYMBOL_DEF_UBO_TYPE {
+  uint uSymbolFlags[NUM_SYMBOL_TYPES];
+  uint uVertCounts[NUM_SYMBOL_TYPES];
+  uint uVertOffsets[NUM_SYMBOL_TYPES];
+  vec2 uSymbolVerts[<numSymbolVerts>];
+};
+
 layout(location = 0) flat in uint64_t fId;
 // location 1 reserved for accumIdx injection
 // symbol inputs
 #if USING_GEOM_SHADER == 1
 layout(location = 2) in vec2 fUV;
 #endif
-layout(location = 3) flat in int fSegmentCount;
-layout(location = 4) flat in int fSymbolFlags;
+layout(location = 3) flat in uint fShapeType;
+layout(location = 4) flat in vec4 fSymbolScale;
 layout(location = 5) flat in float fPointSize;
 
 layout(location = 6) flat in vec4 fFillColor;
 layout(location = 7) flat in vec4 fStrokeColor;
 layout(location = 8) flat in float fStrokeWidth;
 layout(location = 9) flat in float fApproxMaxCoverage;
-layout(location = 10) flat in vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 
 // Stub for color mapping function (dynamically bound)
 vec4 mapDistanceToColor(in float, in bool) {return vec4(0);}
@@ -78,13 +84,13 @@ float pdot(vec2 a, vec2 b, vec2 c) {
   return (a.x - c.x) * (b.y - c.y) - (b.x - c.x) * (a.y - c.y);
 }
 
-bool isOutsideTriangle(vec2 p) {
+bool isOutsideTriangle(vec2 p, int offset) {
   // handles CW and CCW winding
   // TODO(scb): early outs are possible at each step if winding
   // order is non-variable
-  bool b1 = (pdot(p, fSymbolVerts[0], fSymbolVerts[1]) < 0.0);
-  bool b2 = (pdot(p, fSymbolVerts[1], fSymbolVerts[2]) < 0.0);
-  bool b3 = (pdot(p, fSymbolVerts[2], fSymbolVerts[0]) < 0.0);
+  bool b1 = (pdot(p, uSymbolVerts[offset] * fSymbolScale.xy, uSymbolVerts[offset+1] * fSymbolScale.xy) < 0.0);
+  bool b2 = (pdot(p, uSymbolVerts[offset+1] * fSymbolScale.xy, uSymbolVerts[offset+2] * fSymbolScale.xy) < 0.0);
+  bool b3 = (pdot(p, uSymbolVerts[offset+2] * fSymbolScale.xy, uSymbolVerts[offset] * fSymbolScale.xy) < 0.0);
 
   return !((b1 == b2) && (b2 == b3));
 }
@@ -147,6 +153,8 @@ vec4 getFragColor(in vec4 tempColor) {
 }
 
 void main(void) {
+  uint symbolFlags = uSymbolFlags[fShapeType];
+
 #if USING_GEOM_SHADER == 1
   vec2 p = fUV;
 #else
@@ -169,30 +177,35 @@ void main(void) {
   // inside/outside determination into the distance calculation. For now
   // performance is sufficient but this is worth exploring in the future
   float dpix;
-  if ((fSymbolFlags & FLAG_CIRCLE) == FLAG_CIRCLE) {
-    float d = length(p * fSymbolVerts[0]);
-    if (d > 1.0)
+  if (fShapeType == CIRCLE) {
+    float d = length(p * fSymbolScale.xy);
+    if (d > 1.0) {
       isOutside = true;
-    else
+    } else {
       isOutside = false;
+    }
 
     vec2 strokeCenter;
-    if (abs(fSymbolVerts[1].x - fSymbolVerts[1].y) > 0.01) {
-      strokeCenter = ellipsePoint(p, fSymbolVerts[1].x, fSymbolVerts[1].y);
+    if (abs(fSymbolScale.z - fSymbolScale.w) > 0.01) {
+      strokeCenter = ellipsePoint(p, fSymbolScale.z, fSymbolScale.w);
     } else {
-      strokeCenter = normalize(p) * fSymbolVerts[1];
+      strokeCenter = normalize(p) * fSymbolScale.zw;
     }
     dpix = distance(p, strokeCenter) * fPointSize;
   } else {
+    int segmentCount = int(uVertCounts[fShapeType]);
+    int vertStart = int(uVertOffsets[fShapeType]);
+    int vertEnd = vertStart + segmentCount;
+
     float dist = 2.0;
-    if ((fSymbolFlags & FLAG_XY_SYMMETRY) == FLAG_XY_SYMMETRY) {
+    if ((symbolFlags & FLAG_XY_SYMMETRY) == FLAG_XY_SYMMETRY) {
       p = abs(p);
     }
-    else if ((fSymbolFlags & FLAG_X_SYMMETRY) == FLAG_X_SYMMETRY) {
+    else if ((symbolFlags & FLAG_X_SYMMETRY) == FLAG_X_SYMMETRY) {
       p.x = abs(p.x);
     }
 
-    if ((fSymbolFlags & FLAG_ROBUST_INOUT_TEST) == FLAG_ROBUST_INOUT_TEST) {
+    if ((symbolFlags & FLAG_ROBUST_INOUT_TEST) == FLAG_ROBUST_INOUT_TEST) {
       // Find the closest segment regardless of where on the segment (interior
       // or endpoint)for stroke, and the next closest segment where the closest
       // point is on the interior of the line segment (not the endpoint)
@@ -202,9 +215,9 @@ void main(void) {
       // outside the acceptable line segment candidate(s)
       int segId[2] = {-1, -1};   // initialize to -1 to indicate not interior to line segment
       float segDist[2] = {2, 2}; // Ensure min segment distances start outside the billboard
-      for (int i = 0; i < fSegmentCount; i++) {
+      for (int i = vertStart; i < vertEnd; i++) {
         bool isSegInterior = false;
-        float d = squaredDistPtToLine(p, fSymbolVerts[i], fSymbolVerts[i + 1], isSegInterior);
+        float d = squaredDistPtToLine(p, uSymbolVerts[i] * fSymbolScale.xy, uSymbolVerts[i + 1] * fSymbolScale.xy, isSegInterior);
         if (d < segDist[0]) {
           segDist[0] = d;
           if (isSegInterior) {
@@ -219,26 +232,26 @@ void main(void) {
       closestSegment = segId[0];
       isOutside = true;
       if (segId[0] != -1) {
-        isOutside = isOutsideLine(p, fSymbolVerts[segId[0]], fSymbolVerts[segId[0] + 1]);
+        isOutside = isOutsideLine(p, uSymbolVerts[segId[0]] * fSymbolScale.xy, uSymbolVerts[segId[0] + 1] * fSymbolScale.xy);
       }
       if (segId[1] != -1) {
-        isOutside = isOutside || isOutsideLine(p, fSymbolVerts[segId[1]], fSymbolVerts[segId[1] + 1]);
+        isOutside = isOutside || isOutsideLine(p, uSymbolVerts[segId[1]] * fSymbolScale.xy, uSymbolVerts[segId[1] + 1] * fSymbolScale.xy);
       }
     } else {
       // Find the closest line segment, and check which side we're on to determine inside / outside
       // regardless of whether the closest point on the line is interior or an end point
-      for (int i = 0; i < fSegmentCount; i++) {
+      for (int i = vertStart; i < vertEnd; i++) {
         bool isSegInterior = false; // unused in this branch
-        float segDist = squaredDistPtToLine(p, fSymbolVerts[i], fSymbolVerts[i + 1], isSegInterior);
+        float segDist = squaredDistPtToLine(p, uSymbolVerts[i] * fSymbolScale.xy, uSymbolVerts[i + 1] * fSymbolScale.xy, isSegInterior);
         if (segDist < dist) {
           dist = segDist;
           closestSegment = i;
         }
       }
-      if ((fSymbolFlags & FLAG_TRIANGLE) == FLAG_TRIANGLE) {
-        isOutside = isOutsideTriangle(p);
+      if ((symbolFlags & FLAG_TRIANGLE) == FLAG_TRIANGLE) {
+        isOutside = isOutsideTriangle(p, vertStart);
       } else {
-        isOutside = isOutsideLine(p, fSymbolVerts[closestSegment], fSymbolVerts[closestSegment + 1]);
+        isOutside = isOutsideLine(p, uSymbolVerts[closestSegment] * fSymbolScale.xy, uSymbolVerts[closestSegment + 1] * fSymbolScale.xy);
       }
     }
     dpix = sqrt(max(0.0, dist)) * fPointSize;

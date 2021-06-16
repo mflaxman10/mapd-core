@@ -2,7 +2,7 @@
 #defines for the procedural symbol rendering
 */
 #define NUM_PAD_PIXELS 2.0
-#define MAX_SYMBOL_VERTS 5
+#define CULL_SIZE 0.1
 
 #define FLAG_XY_SYMMETRY (1 << 0)
 #define FLAG_X_SYMMETRY (1 << 1)
@@ -22,5 +22,6 @@
 #define HEX_VERT 9
 #define WEDGE 10
 #define ARROW 11
+#define AIRPLANE 12
 
-#define NUM_SYMBOL_TYPES 12
+#define NUM_SYMBOL_TYPES 13

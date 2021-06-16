@@ -1,7 +1,5 @@
 // GEOMETRY SHADER
 #include <Marks/fastSymbolDefines.glsl>
-// do not reorder includes
-#include <Marks/fastSymbolUtils.glsl>
 
 layout(points) in;
 layout(triangle_strip, max_vertices = 4) out;
@@ -40,14 +38,14 @@ layout(location = 0) flat out uint64_t fId;
 layout(location = 1) flat out int accumIdx;
 #endif
 layout(location = 2) out vec2 fUV;
-layout(location = 3) flat out int fSegmentCount;
-layout(location = 4) flat out int fSymbolFlags;
+
+layout(location = 3) flat out uint fShapeType;
+layout(location = 4) flat out vec4 fSymbolScale;
 layout(location = 5) flat out float fPointSize;
 layout(location = 6) flat out vec4 fFillColor;
 layout(location = 7) flat out vec4 fStrokeColor;
 layout(location = 8) flat out float fStrokeWidth;
 layout(location = 9) flat out float fApproxMaxCoverage;
-layout(location = 10) flat out vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 
 void processVertex() {
   vec2 point_size = gPointSize[0];
@@ -59,6 +57,11 @@ void processVertex() {
 #endif // doHeatmapEdgePad
 
   float max_size = max(point_size.x, point_size.y);
+
+  // Don't emit for small points
+  if (max_size < CULL_SIZE) {
+    return;
+  }
   float out_stroke_width = gStrokeWidth[0];
 
   // determine the approximate maximum pixel coverage for the symbol. This is needed
@@ -84,23 +87,21 @@ void processVertex() {
   vec2 pos = vec2((uVPmatrix[0][0] * raw_pos.x) + uVPmatrix[2][0],
                   (uVPmatrix[1][1] * raw_pos.y) + uVPmatrix[2][1]);
 
-  // pivot for wedge is offset 30%, however we need to adjust this back 1/4 of the billboard pixel
-  // pad (2 pixels total = 1 pixel per edge, but pivot_y get multiplied by 2 in the next step so 0.5)
-  float pivot_y = gShapeType[0] == WEDGE ? uPivoty + (0.3333 - (NUM_PAD_PIXELS * 0.25 / out_point_size)) : uPivoty;
-  vec2 pivot = vec2((uPivotx * 2.0) * point_size.x, (pivot_y * 2.0) * point_size.y);
+  // pivot for wedge is offset 30%
+  // The pad multiplier of 0.3333 was determined via empirical testing because my brain hurted
+  float pivot_y = gShapeType[0] == WEDGE ? uPivoty + (0.3333 - (NUM_PAD_PIXELS * 0.3333 / out_point_size)) : uPivoty;
+  vec2 pivot = vec2((uPivotx * 2.0) * (point_size.x + NUM_PAD_PIXELS), (pivot_y * 2.0) * (point_size.y + NUM_PAD_PIXELS));
 
-  vec2 scale = point_size / (out_point_size + NUM_PAD_PIXELS);
+  float point_size_padded = out_point_size + NUM_PAD_PIXELS;
 
-  vec2 out_symbol_verts[MAX_SYMBOL_VERTS];
-  int out_segment_count;
-  int out_symbol_flags;
-  getShapeData(gShapeType[0],
-               scale,
-               out_point_size,
-               point_size,
-               out_symbol_verts,
-               out_segment_count,
-               out_symbol_flags);
+  vec4 symbol_scale;
+  if (gShapeType[0] == CIRCLE) {
+    symbol_scale = vec4(point_size_padded / point_size.x, point_size_padded / point_size.y,
+                        point_size.x / point_size_padded, point_size.y / point_size_padded);
+  } else {
+    float d = 1.0 / point_size_padded;
+    symbol_scale = vec4(d * point_size.x, d * point_size.y, 0.0, 0.0);
+  }
 
 #if doAccumIndex == 1
 #define EMIT_ACCUM_INDEX accumIdx = gAccumIdx[0]
@@ -110,40 +111,35 @@ void processVertex() {
 #define EMIT_UNIFORM_OUTPUTS                    \
   fId = gId[0];                                 \
   EMIT_ACCUM_INDEX;                             \
-  fSegmentCount = out_segment_count;            \
-  fSymbolFlags = out_symbol_flags;              \
+  fShapeType = gShapeType[0];                   \
+  fSymbolScale = symbol_scale;                  \
   fPointSize = out_point_size;                  \
   fFillColor = gFillColor[0];                   \
   fStrokeColor = gStrokeColor[0];               \
   fStrokeWidth = out_stroke_width;              \
   fApproxMaxCoverage = out_approx_max_coverage; \
-  fSymbolVerts[0] = out_symbol_verts[0];        \
-  fSymbolVerts[1] = out_symbol_verts[1];        \
-  fSymbolVerts[2] = out_symbol_verts[2];        \
-  fSymbolVerts[3] = out_symbol_verts[3];        \
-  fSymbolVerts[4] = out_symbol_verts[4];
 
   // VERTEX 0
   fUV = vec2(0.0, 0.0);
-  gl_Position = vec4((vec2(-out_point_size, -out_point_size) + pivot) * rot_tm + pos, 0.0, 1.0);
+  gl_Position = vec4((vec2(-point_size_padded, -point_size_padded) + pivot) * rot_tm + pos, 0.0, 1.0);
   EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
   // VERTEX 1
   fUV = vec2(1.0, 0.0);
-  gl_Position = vec4((vec2(out_point_size, -out_point_size) + pivot) * rot_tm + pos, 0.0, 1.0);
+  gl_Position = vec4((vec2(point_size_padded, -point_size_padded) + pivot) * rot_tm + pos, 0.0, 1.0);
   EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
   // VERTEX 2
   fUV = vec2(0.0, 1.0);
-  gl_Position = vec4((vec2(-out_point_size, out_point_size) + pivot) * rot_tm + pos, 0.0, 1.0);
+  gl_Position = vec4((vec2(-point_size_padded, point_size_padded) + pivot) * rot_tm + pos, 0.0, 1.0);
   EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 
   // VERTEX 3
   fUV = vec2(1.0, 1.0);
-  gl_Position = vec4((vec2(out_point_size, out_point_size) + pivot) * rot_tm + pos, 0.0, 1.0);
+  gl_Position = vec4((vec2(point_size_padded, point_size_padded) + pivot) * rot_tm + pos, 0.0, 1.0);
   EMIT_UNIFORM_OUTPUTS;
   EmitVertex();
 }

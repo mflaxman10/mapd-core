@@ -3,6 +3,12 @@
   "operators": [
     {
       "name": "kReplaceFirstTag",
+      "string1": "numSymbolVerts",
+      "string2": "41",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
       "string1": "isMultiSampling",
       "string2": "1",
       "required": false

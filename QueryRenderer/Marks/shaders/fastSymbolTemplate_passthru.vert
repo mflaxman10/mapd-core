@@ -3,8 +3,6 @@
 #include <Marks/colorConvertSubroutines.glsl>
 
 #include <Marks/fastSymbolDefines.glsl>
-// do not reorder includes
-#include <Marks/fastSymbolUtils.glsl>
 
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
@@ -533,15 +531,21 @@ void processVertex() {
 #endif  // computeY
 
 #if computeWidth == 0
-  gPointSize.x = float(getwidth(width)) + NUM_PAD_PIXELS;
+  gPointSize.x = float(getwidth(width));
 #else
-  gPointSize.x = float(getx2(projectx2(x2))) - finalxPos + NUM_PAD_PIXELS;
+  gPointSize.x = float(getx2(projectx2(x2))) - finalxPos;
 #endif  // computeWidth
 #if computeHeight == 0
-  gPointSize.y = float(getheight(height)) + NUM_PAD_PIXELS;
+  gPointSize.y = float(getheight(height));
 #else
-  gPointSize.y = float(gety2(projecty2(y2))) - finalyPos + NUM_PAD_PIXELS;
+  gPointSize.y = float(gety2(projecty2(y2))) - finalyPos;
 #endif  // computeHeight
+
+  // Skip adding the pad and return if the point is too small to render
+  // The geometry shader will check the point size and bail
+  if (max(gPointSize.x, gPointSize.y) < 0.1) {
+    return;
+  }
 
   gl_Position = vec4(finalxPos, finalyPos, 0.0, 1.0);
 

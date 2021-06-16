@@ -3,8 +3,6 @@
 #include <Marks/colorConvertSubroutines.glsl>
 
 #include <Marks/fastSymbolDefines.glsl>
-// do not reorder includes
-#include <Marks/fastSymbolUtils.glsl>
 
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
@@ -465,25 +463,23 @@ inTyc projectyc(in inTyc y) {
 layout(location = 0) flat out uint64_t fId;
 // location 1 reserved for accumIdx injection
 // location 2 reserved for UV when using angle and geometry shader
-layout(location = 3) flat out int fSegmentCount;
-layout(location = 4) flat out int fSymbolFlags;
+layout(location = 3) flat out uint fShapeType;
+layout(location = 4) flat out vec4 fSymbolScale;
 layout(location = 5) flat out float fPointSize;
 
 layout(location = 6) flat out vec4 fFillColor;
 layout(location = 7) flat out vec4 fStrokeColor;
 layout(location = 8) flat out float fStrokeWidth;
 layout(location = 9) flat out float fApproxMaxCoverage;
-layout(location = 10) flat out vec2 fSymbolVerts[MAX_SYMBOL_VERTS];
 
 void processEmptyVertex() {
   gl_Position = vec4(-10, -10, -10, 0);
-  fSegmentCount = 0;
-  fSymbolFlags = 0;
+  fShapeType = 0;
   fPointSize = 0.0;
 }
 
 void processVertex() {
-  uint shapeType = uint(getshape(shape));
+  fShapeType = uint(getshape(shape));
 
 #if computeX == 0
   float finalxPos = float(getx(projectx(x)));
@@ -512,6 +508,12 @@ void processVertex() {
   size.y = float(gety2(projecty2(y2))) - finalyPos;
 #endif  // computeHeight
 
+  // Cull if too small. This will catch NULLS
+  if (max(size.x, size.y) < CULL_SIZE) {
+    processEmptyVertex();
+    return;
+  }
+
   // Grow the point slightly in order to guarantee there are no subpixel gaps between the
   // points when rendering binned heatmaps
 #if doHeatmapEdgePad == 1
@@ -531,23 +533,20 @@ void processVertex() {
   fPointSize = maxSize + ceil(useStrokeWidth);
 
   // TODO: uPivotx/y can be premultiplied
-  float pivot_y = shapeType == WEDGE ? uPivoty + 0.3333 : uPivoty;
+  float pivot_y = fShapeType == WEDGE ? uPivoty + 0.3333 : uPivoty;
   gl_Position = vec4(uPivotx * uVPmatrix[0][0] * size.x + uVPmatrix[0][0] * finalxPos + uVPmatrix[2][0],
                      pivot_y * uVPmatrix[1][1] * size.y + uVPmatrix[1][1] * finalyPos + uVPmatrix[2][1],
                      0.0, 1.0);
 
-  float d = 1.0 / (fPointSize + NUM_PAD_PIXELS);
-  vec2 scale = size * d;
-
-  getShapeData(shapeType,
-               scale,
-               fPointSize,
-               size,
-               fSymbolVerts,
-               fSegmentCount,
-               fSymbolFlags);
-
-  gl_PointSize = fPointSize + NUM_PAD_PIXELS;
+  float point_size_padded = fPointSize + NUM_PAD_PIXELS;
+  if (fShapeType == CIRCLE) {
+    fSymbolScale = vec4(point_size_padded / size.x, point_size_padded / size.y,
+                        size.x / point_size_padded, size.y / point_size_padded);
+  } else {
+    float d = 1.0 / point_size_padded;
+    fSymbolScale = vec4(d * size.x, d * size.y, 0.0, 0.0);
+  }
+  gl_PointSize = point_size_padded;
 
   fStrokeWidth = useStrokeWidth;
   fFillColor = transformfillColorToRGB(getfillColor(fillColor));

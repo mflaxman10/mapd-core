@@ -368,7 +368,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   ParserWrapper pw{query_str};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
 
-  if (pw.isCalcitePathPermissable() && !pw.is_itas) {
+  if (pw.isCalcitePathPermissable() && !pw.is_itas && !pw.is_ctas) {
     if (pw.isCalciteExplain()) {
       const auto query_ra =
           mapd_handler_
@@ -517,7 +517,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                            column_format,
                            first_n,
                            at_most_n);
-  } else if (pw.is_update_dml && !pw.is_itas) {
+  } else if (pw.is_update_dml && !pw.is_itas && !pw.is_ctas) {
     {
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
       leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
@@ -752,33 +752,36 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     // the step above created the target table on all nodes
     // now the table needs data population
     if (pw.is_ctas || pw.is_itas) {
-      rapidjson::Document ddl_query;
-      std::unique_ptr<Parser::InsertIntoTableAsSelectStmt> tas =
-          NULL;  // used by both ctas and itas
+      // tas used by both ctas and itas
+      std::unique_ptr<Parser::InsertIntoTableAsSelectStmt> tas = NULL;
+
       if (pw.is_itas) {
         const auto query_ra =
             mapd_handler_
                 ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
                 .first.plan_result;
 
+        rapidjson::Document ddl_query;
         ddl_query.Parse(query_ra);
         CHECK(ddl_query.HasMember("payload"));
         CHECK(ddl_query["payload"].IsObject());
-        rapidjson::Value fred = ddl_query["payload"].GetObject();
+        rapidjson::Value payload = ddl_query["payload"].GetObject();
         tas = std::make_unique<Parser::InsertIntoTableAsSelectStmt>(
-            Parser::InsertIntoTableAsSelectStmt(fred));
+            Parser::InsertIntoTableAsSelectStmt(payload));
 
-      } else {
-        std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-        DBHandler::parser_with_error_handler(query_str, parse_trees);
-        std::unique_ptr<Parser::Stmt> stmt = std::move(parse_trees.front());
+      } else if (pw.is_ctas) {
+        const auto query_ra =
+            mapd_handler_
+                ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
+                .first.plan_result;
 
-        const auto itas_stmt =
-            dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(stmt.get());
-        CHECK(itas_stmt);
-        tas = std::unique_ptr<Parser::InsertIntoTableAsSelectStmt>(
-            dynamic_cast<Parser::InsertIntoTableAsSelectStmt*>(itas_stmt));
-        stmt.release();
+        rapidjson::Document ddl_query;
+        ddl_query.Parse(query_ra);
+        CHECK(ddl_query.HasMember("payload"));
+        CHECK(ddl_query["payload"].IsObject());
+        rapidjson::Value payload = ddl_query["payload"].GetObject();
+        tas = std::make_unique<Parser::CreateTableAsSelectStmt>(
+            Parser::CreateTableAsSelectStmt(payload));
       }
       CHECK(tas);
 

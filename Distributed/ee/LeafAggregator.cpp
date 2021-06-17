@@ -44,12 +44,11 @@ LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
 bool LeafAggregator::queryShouldRunOnLeaves(const ParserWrapper& pw,
                                             const std::string& query_str) {
   if (pw.is_itas) {
-    return false;
+    return true;
   }
-  // Enable when CTAS is complete
-  // if (pw.is_ctas) {
-  //   return true;
-  // }
+  if (pw.is_ctas) {
+    return true;
+  }
   SQLParser parser;
   std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
   std::string last_parsed;

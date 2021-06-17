@@ -70,6 +70,7 @@ class OdbcConnection {
                             std::string select_command,
                             const RemoteColumnDescription& remote_column_descriptor,
                             int8_t* results) = 0;
+  virtual void runSql(const std::string& sql) = 0;
 };
 
 }  // namespace foreign_storage

@@ -517,7 +517,7 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
     CHECK_STATUS(sqlCallValidation(SQLSetStmtAttr(
         getRawHandle(), SQL_ATTR_PARAM_BIND_TYPE, SQL_PARAM_BIND_BY_COLUMN, 0)));
     // Note set the number of rows to fetch to numRowsRequested_
-    CHECK_STATUS(
+    THROW_STATUS(
         sqlCallValidation(SQLSetStmtAttr(getRawHandle(),
                                          SQL_ATTR_ROW_ARRAY_SIZE,
                                          reinterpret_cast<SQLPOINTER>(numRowsRequested_),
@@ -636,6 +636,9 @@ class OdbcConnectionImpl : public OdbcConnection {
                     std::string select_command,
                     const RemoteColumnDescription& remote_column_descriptor,
                     int8_t* results) override;
+
+  // Used for testing to run arbitraty sql commands.
+  void runSql(const std::string& sql) override;
 
   ~OdbcConnectionImpl() {}
 
@@ -767,6 +770,11 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
     remote_column_details.emplace_back(remote_column_definition_omnisci_types);
   }
   return;
+}
+
+void OdbcConnectionImpl::runSql(const std::string& sql) {
+  OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
+  query_statement_handle.execDirectSql(sql);
 }
 
 void OdbcConnectionImpl::runSelectCmd(

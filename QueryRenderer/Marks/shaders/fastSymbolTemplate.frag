@@ -11,7 +11,7 @@
 #endif
 
 #define DO_SMOOTHING 0
-#define USE_SEGMENT_DEBUG_COLORS 0
+#define USE_CROSSINGS_TEST 0 // Use crossings instead of winding number
 
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
@@ -52,39 +52,11 @@ layout(location = 9) flat in float fApproxMaxCoverage;
 // Stub for color mapping function (dynamically bound)
 vec4 mapDistanceToColor(in float, in bool) {return vec4(0);}
 
-#if USE_SEGMENT_DEBUG_COLORS
-const vec3 debug_colors[4] = {vec3(1,0,0), vec3(0,1,0), vec3(0,0,1), vec3(1,0,1)};
-#endif
-
-float squaredDistPtToLine(vec2 p, vec2 a, vec2 b, out bool isSegInterior) {
-  vec2 d = b - a;
-  vec2 pma = p - a;
-  float t = dot(d, pma);
-
-  if (t <= 0.0) {
-    // a is closer to p
-    isSegInterior = false;
-    return dot(pma, pma);
-  }
-
-  float dd = dot(d, d);
-  if (t >= dd) {
-    // b is closest to P
-    isSegInterior = false;
-    vec2 pmb = p - b;
-    return dot(pmb, pmb);
-  }
-
-  // closest point is interior to segment
-  isSegInterior = true;
-  return dot(pma, pma) - t * t / dd;
-}
-
-float pdot(vec2 a, vec2 b, vec2 c) {
+float pdot(in vec2 a, in vec2 b, in vec2 c) {
   return (a.x - c.x) * (b.y - c.y) - (b.x - c.x) * (a.y - c.y);
 }
 
-bool isOutsideTriangle(vec2 p, int offset) {
+bool is_outside_triangle(in vec2 p, in int offset) {
   // handles CW and CCW winding
   // TODO(scb): early outs are possible at each step if winding
   // order is non-variable
@@ -95,13 +67,76 @@ bool isOutsideTriangle(vec2 p, int offset) {
   return !((b1 == b2) && (b2 == b3));
 }
 
-bool isOutsideLine(vec2 p, vec2 a, vec2 b) {
-  // TODO(scb): this could be merged with squaredDistPtToLine to save some
-  // flops, but the current separation provides a bit more clarity. Would need
-  // implementation and measuring to make sure it's a net win
-  float s = sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
-  return (s > 0.0) ? true : false;
+float is_left_of_segment(in vec2 p, in vec2 a, in vec2 b) {
+  return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
 }
+
+// branch free distance to line segment (squared)
+// based on Inigo Quilez equation derived here https://www.youtube.com/watch?v=PMltMdi1Wzg
+float squared_dist_to_segment(in vec2 p, in vec2 a, in vec2 b) {
+  float h = min(1.0,
+            max(0.0,
+                dot(p-a, b-a) /
+                dot(b-a, b-a)));
+  vec2 v = p-a-(b-a)*h;
+  return dot(v,v); // distance squared
+}
+
+#if USE_CROSSINGS_TEST == 0
+// Get the winding number for p
+// returns 0 if point is outside shape
+// squared distance is returned in dist_squared
+float get_winding_number(in vec2 p, in int first_vert, in int last_vert, out float dist_squared) {
+  float wn = 0.0;
+  dist_squared = 2.0; // max computed distance is ~1.0 so this guarantees min is less
+  vec2 b = uSymbolVerts[first_vert] * fSymbolScale.xy;
+  for(int i=first_vert; i<last_vert; i++) {
+    vec2 a = b;
+    b = uSymbolVerts[i+1] * fSymbolScale.xy;
+    if (a.y <= p.y) {
+      if (b.y > p.y) {
+        // if (is_left_of_segment(p, a, b) > 0.0) { wn += 1.0; }
+        wn += max(sign(is_left_of_segment(p, a, b)), 0.0);
+      }
+    }
+    else {
+      if (b.y <= p.y) {
+        // if (is_left_of_segment(p, a, b) < 0.0) { wn -= 1.0; }
+        wn += min(sign(is_left_of_segment(p, a, b)), 0.0);
+      }
+    }
+    // find the minimum distance to the shape
+    dist_squared = min(dist_squared, squared_dist_to_segment(p, a, b));
+  }
+  return wn;
+}
+
+#else // USE_CROSSINGS_TEST
+// Get the crossing number for p
+// point is outside if the return is an even number
+// squared distance is returned in dist_squared
+float get_crossing_number(in vec2 p, in int first_vert, in int last_vert, out float dist_squared)
+{
+  float cn = 0.0;
+  dist_squared = 2.0; // max computed distance is ~1.0 so this guarantees min is less
+  vec2 b = uSymbolVerts[first_vert] * fSymbolScale.xy;
+  for(int i=first_vert; i<last_vert; i++) {
+    vec2 a = b;
+    b = uSymbolVerts[i+1] * fSymbolScale.xy;
+    // check if we're within the line segment in y
+    if (((a.y <= p.y) && (b.y > p.y)) || ((a.y > p.y) && (b.y <= p.y))) {
+      // compute x intersection
+      float vt = (p.y - a.y) / (b.y - a.y);
+      if (p.x < a.x + vt * (b.x - a.x)) {
+        cn += 1.0;
+      }
+    }
+    // find the minimum distance to the shape
+    dist_squared = min(dist_squared, squared_dist_to_segment(p, a, b));
+  }
+  return cn;
+}
+#endif // USE_CROSSINGS_TEST
 
 // 2015-09     Original Paper          by Luc. Maisonobe   https://www.spaceroots.org/documents/distance/distance-to-ellipse.pdf
 // 2017-08-27  Python Code             by Carl Chatfield   https://wet-robots.ghost.io/simple-method-for-distance-to-ellipse/
@@ -109,7 +144,7 @@ bool isOutsideLine(vec2 p, vec2 a, vec2 b) {
 // 2018-07-12  C# Code for Unity3D     by Johannes Peter   https://gist.github.com/JohannesMP/777bdc8e84df6ddfeaa4f0ddb1c7adb3
 
 // Finds closest point on an ellipse centered at the origin
-vec2 ellipsePoint(in vec2 p, float semiMajor, float semiMinor) {
+vec2 ellipse_point(in vec2 p, in float semiMajor, in float semiMinor) {
   float px = abs(p.x);
   float py = abs(p.y);
 
@@ -169,7 +204,6 @@ void main(void) {
 #endif
 
   bool isOutside = true;
-  int closestSegment = 0;
 
   // TODO(scb): This is still too branchy. We really have 3 classes
   // of shapes: circle, symmetric line segments with no acute angles, and
@@ -179,15 +213,13 @@ void main(void) {
   float dpix;
   if (fShapeType == CIRCLE) {
     float d = length(p * fSymbolScale.xy);
-    if (d > 1.0) {
-      isOutside = true;
-    } else {
+    if (d <= 1.0) {
       isOutside = false;
     }
 
     vec2 strokeCenter;
     if (abs(fSymbolScale.z - fSymbolScale.w) > 0.01) {
-      strokeCenter = ellipsePoint(p, fSymbolScale.z, fSymbolScale.w);
+      strokeCenter = ellipse_point(p, fSymbolScale.z, fSymbolScale.w);
     } else {
       strokeCenter = normalize(p) * fSymbolScale.zw;
     }
@@ -205,53 +237,38 @@ void main(void) {
       p.x = abs(p.x);
     }
 
-    if ((symbolFlags & FLAG_ROBUST_INOUT_TEST) == FLAG_ROBUST_INOUT_TEST) {
-      // Find the closest segment regardless of where on the segment (interior
-      // or endpoint)for stroke, and the next closest segment where the closest
-      // point is on the interior of the line segment (not the endpoint)
-      // To determine inside or outside, only consider either line segment if the
-      // closest point on the line was an interior point. If neither line segment
-      // qualifies, we're outside the shape, otherwise we're outside only if we're
-      // outside the acceptable line segment candidate(s)
-      int segId[2] = {-1, -1};   // initialize to -1 to indicate not interior to line segment
-      float segDist[2] = {2, 2}; // Ensure min segment distances start outside the billboard
-      for (int i = vertStart; i < vertEnd; i++) {
-        bool isSegInterior = false;
-        float d = squaredDistPtToLine(p, uSymbolVerts[i] * fSymbolScale.xy, uSymbolVerts[i + 1] * fSymbolScale.xy, isSegInterior);
-        if (d < segDist[0]) {
-          segDist[0] = d;
-          if (isSegInterior) {
-            segId[0] = i;
-          }
-        } else if (isSegInterior && (d < segDist[1])) {
-          segDist[1] = d;
-          segId[1] = i;
-        }
+    if ((symbolFlags & FLAG_USE_WINDING_NUMBER_TEST) == FLAG_USE_WINDING_NUMBER_TEST) {
+#if USE_CROSSINGS_TEST == 0
+      float wn = get_winding_number(p, vertStart, vertEnd, dist);
+      if (abs(wn) > 0.1) {
+        isOutside = false;
       }
-      dist = segDist[0];
-      closestSegment = segId[0];
-      isOutside = true;
-      if (segId[0] != -1) {
-        isOutside = isOutsideLine(p, uSymbolVerts[segId[0]] * fSymbolScale.xy, uSymbolVerts[segId[0] + 1] * fSymbolScale.xy);
+#else // USE_CROSSINGS_TEST
+      float cn = get_crossing_number(p, vertStart, vertEnd, dist);
+      if (mod(cn, 2.0) > 0.5) {
+        isOutside = false;
       }
-      if (segId[1] != -1) {
-        isOutside = isOutside || isOutsideLine(p, uSymbolVerts[segId[1]] * fSymbolScale.xy, uSymbolVerts[segId[1] + 1] * fSymbolScale.xy);
-      }
+#endif // USE_CROSSINGS_TEST
     } else {
       // Find the closest line segment, and check which side we're on to determine inside / outside
       // regardless of whether the closest point on the line is interior or an end point
+      vec2 b = uSymbolVerts[vertStart] * fSymbolScale.xy;
+      int closestSegment = 0;
       for (int i = vertStart; i < vertEnd; i++) {
-        bool isSegInterior = false; // unused in this branch
-        float segDist = squaredDistPtToLine(p, uSymbolVerts[i] * fSymbolScale.xy, uSymbolVerts[i + 1] * fSymbolScale.xy, isSegInterior);
+        vec2 a = b;
+        b = uSymbolVerts[i + 1] * fSymbolScale.xy;
+        float segDist = squared_dist_to_segment(p, a, b);
         if (segDist < dist) {
           dist = segDist;
           closestSegment = i;
         }
       }
       if ((symbolFlags & FLAG_TRIANGLE) == FLAG_TRIANGLE) {
-        isOutside = isOutsideTriangle(p, vertStart);
+        isOutside = is_outside_triangle(p, vertStart);
       } else {
-        isOutside = isOutsideLine(p, uSymbolVerts[closestSegment] * fSymbolScale.xy, uSymbolVerts[closestSegment + 1] * fSymbolScale.xy);
+        isOutside = sign(is_left_of_segment(p,
+                                            uSymbolVerts[closestSegment] * fSymbolScale.xy,
+                                            uSymbolVerts[closestSegment + 1] * fSymbolScale.xy)) > 0.0 ? true : false;
       }
     }
     dpix = sqrt(max(0.0, dist)) * fPointSize;
@@ -259,9 +276,6 @@ void main(void) {
 
   // TODO(scb): switch to using squared distances
   vec4 tempColor = mapDistanceToColor(dpix, isOutside);
-  #if USE_SEGMENT_DEBUG_COLORS
-  color = vec4(debug_colors[closestSegment], 1.0);
-  #endif
   color = getFragColor(tempColor);
 
   // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported
@@ -316,9 +330,7 @@ vec4 mapDistanceToColorFill(in float dpix, in bool isOutside) {
     if (dpix > DISCARD_SAFETY_PAD) {
       discard;
     }
-    if (dpix > 0.0) {
-      return transparent;
-    }
+    return transparent;
   }
   return fFillColor * fApproxMaxCoverage;
 #endif

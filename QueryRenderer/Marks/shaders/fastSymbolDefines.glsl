@@ -8,7 +8,7 @@
 #define FLAG_X_SYMMETRY (1 << 1)
 #define FLAG_CIRCLE (1 << 2)
 #define FLAG_TRIANGLE (1 << 3)
-#define FLAG_ROBUST_INOUT_TEST (1 << 4)
+#define FLAG_USE_WINDING_NUMBER_TEST (1 << 4)
 
 #define CIRCLE 0
 #define SQUARE 1

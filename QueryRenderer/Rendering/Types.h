@@ -43,7 +43,7 @@ using AccumRendererUqPtr = std::unique_ptr<AccumRenderer>;
 
 class DistributedCompositor;
 
-using PerPassGpuCBFunc = std::function<void(const ::GfxDriver::DeviceContext&,
+using PerPassGpuCBFunc = std::function<void(const gfx::DeviceContext&,
                                             QueryFramebuffer&,
                                             const QueryRendererContext&,
                                             const int,  // pass index

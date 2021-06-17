@@ -58,8 +58,8 @@ class HitTestBuffers {
   QueryIdMapPixelBufferIntShPtr pbo_2_;
   QueryIdMapPixelBufferIntWkPtr pbo_2_wk_;
 
-  using Array2dui = ::GfxDriver::Objects::Array2d<uint32_t>;
-  using Array2di = ::GfxDriver::Objects::Array2d<int32_t>;
+  using Array2dui = ::gfx::Objects::Array2d<uint32_t>;
+  using Array2di = ::gfx::Objects::Array2d<int32_t>;
 
   bool id_pixels_dirty_;
 

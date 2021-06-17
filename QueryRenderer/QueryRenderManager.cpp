@@ -57,7 +57,7 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const size_t num_samples)
     : command_queue_(std::make_unique<RenderCmdQueue>())
     , render_session_mgr_(std::make_unique<RenderSessionMgr>(render_cache_limit)) {
-  auto shader_library = std::make_unique<GfxDriver::Library>();
+  auto shader_library = std::make_unique<gfx::Library>();
 
 #ifdef HOTLOAD_SHADER_TEMPLATE_FILES
   shader_library->addFromManifestFile("ShaderManifest.json",

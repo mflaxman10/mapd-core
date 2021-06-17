@@ -126,13 +126,13 @@ void VegaParser::parseInternal(const std::string& json_str) {
         const auto artifacts = meta_loc.getMember(
             JSONSchema_v1::kShaderArtifactsProp, JSONValueType::kArray, false);
         if (artifacts.isValid()) {
-          int bits = GfxDriver::ShaderArtifactTypeBits::kNone;
+          int bits = gfx::ShaderArtifactTypeBits::kNone;
           for (size_t i = 0; i < artifacts.size(); ++i) {
-            bits |= GfxDriver::string_to_shader_artifact_type(
+            bits |= gfx::string_to_shader_artifact_type(
                 artifacts.getArrayMember(i, JSONValueType::kString).getString());
           }
           metadata->shader_artifacts_to_save =
-              static_cast<GfxDriver::ShaderArtifactTypeBits>(bits);
+              static_cast<gfx::ShaderArtifactTypeBits>(bits);
         }
 
         const auto clear_caches_json = meta_loc.getMember(

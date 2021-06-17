@@ -2,12 +2,12 @@
 #include <GfxDriver/Enums.h>
 
 using namespace gl;
-using ::GfxDriver::PixelFormat;
+using ::gfx::PixelFormat;
 
 namespace QueryRenderer {
 
 template <>
-void QueryIdMapPixelBuffer<unsigned int>::_init(::GfxDriver::ResourceManager& rsrcMgr,
+void QueryIdMapPixelBuffer<unsigned int>::_init(gfx::ResourceManager& rsrcMgr,
                                                 uint32_t width,
                                                 uint32_t height) {
   pbo_ = rsrcMgr.createPixelBuffer("ID1A/B PBO", width, height, PixelFormat::kR32UI);
@@ -21,7 +21,7 @@ void QueryIdMapPixelBuffer<uint32_t>::readIdBuffer(uint32_t width,
 }
 
 template <>
-void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::ResourceManager& rsrcMgr,
+void QueryIdMapPixelBuffer<int32_t>::_init(gfx::ResourceManager& rsrcMgr,
                                            uint32_t width,
                                            uint32_t height) {
   pbo_ = rsrcMgr.createPixelBuffer("ID2 PBO", width, height, PixelFormat::kR32I);

@@ -10,8 +10,7 @@ template <typename T = unsigned int>
 class QueryIdMapPboPool
     : public BaseQueryRsrcPool<QueryIdMapPixelBuffer<T>, 300000, size_t, size_t> {
  public:
-  QueryIdMapPboPool(GfxDriver::ResourceManager& resource_mgr)
-      : resource_mgr_(resource_mgr) {}
+  QueryIdMapPboPool(gfx::ResourceManager& resource_mgr) : resource_mgr_(resource_mgr) {}
   ~QueryIdMapPboPool() override {}
 
  private:

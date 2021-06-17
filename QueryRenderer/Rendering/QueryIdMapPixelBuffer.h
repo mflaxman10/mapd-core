@@ -10,9 +10,7 @@ namespace QueryRenderer {
 template <typename T>
 class QueryIdMapPixelBuffer {
  public:
-  QueryIdMapPixelBuffer(::GfxDriver::ResourceManager& rsrcMgr,
-                        uint32_t width,
-                        uint32_t height)
+  QueryIdMapPixelBuffer(gfx::ResourceManager& rsrcMgr, uint32_t width, uint32_t height)
       : resource_manager_(rsrcMgr) {
     _init(rsrcMgr, width, height);
   }
@@ -33,20 +31,20 @@ class QueryIdMapPixelBuffer {
 
   void readIdBuffer(uint32_t width, uint32_t height, T* idBuffer);
 
-  inline GfxDriver::PixelBuffer2d& getPixelBuffer2d() const {
+  inline gfx::PixelBuffer2d& getPixelBuffer2d() const {
     CHECK(pbo_);
-    return *static_cast<GfxDriver::PixelBuffer2d*>(pbo_.get());
+    return *static_cast<gfx::PixelBuffer2d*>(pbo_.get());
   }
 
  private:
-  void _init(::GfxDriver::ResourceManager& rsrcMgr, uint32_t width, uint32_t height);
+  void _init(::gfx::ResourceManager& rsrcMgr, uint32_t width, uint32_t height);
 
-  GfxDriver::BufferWrapperUqPtr pbo_;
-  GfxDriver::ResourceManager& resource_manager_;
+  gfx::BufferWrapperUqPtr pbo_;
+  gfx::ResourceManager& resource_manager_;
 };
 
 template <>
-void QueryIdMapPixelBuffer<uint32_t>::_init(::GfxDriver::ResourceManager& rsrcMgr,
+void QueryIdMapPixelBuffer<uint32_t>::_init(gfx::ResourceManager& rsrcMgr,
                                             uint32_t width,
                                             uint32_t height);
 
@@ -56,7 +54,7 @@ void QueryIdMapPixelBuffer<uint32_t>::readIdBuffer(uint32_t width,
                                                    uint32_t* idBuffer);
 
 template <>
-void QueryIdMapPixelBuffer<int32_t>::_init(::GfxDriver::ResourceManager& rsrcMgr,
+void QueryIdMapPixelBuffer<int32_t>::_init(gfx::ResourceManager& rsrcMgr,
                                            uint32_t width,
                                            uint32_t height);
 

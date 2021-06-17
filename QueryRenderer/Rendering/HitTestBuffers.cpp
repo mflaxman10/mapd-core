@@ -10,8 +10,8 @@
 namespace QueryRenderer {
 
 namespace {
-using ::GfxDriver::DeviceContext;
-using Array2df = ::GfxDriver::Objects::Array2d<float>;
+using ::gfx::DeviceContext;
+using Array2df = ::gfx::Objects::Array2d<float>;
 
 static Array2df create_gaussian_kernel(int kernelSize, float stddev = 1.0) {
   // NOTE: it is reasonable to create the gaussian kernel as a 2D
@@ -54,7 +54,7 @@ static bool id_counter_compare(const std::pair<unsigned int, float>& a,
 }
 
 HitTestBuffers::HitTestBuffers(const QueryRendererContext& ctx)
-    : ctx_(ctx), pbo_gpu_(GfxDriver::NullDeviceId), id_pixels_dirty_(false) {}
+    : ctx_(ctx), pbo_gpu_(gfx::NullDeviceId), id_pixels_dirty_(false) {}
 HitTestBuffers::~HitTestBuffers() {
   releasePbo();
 }
@@ -259,7 +259,7 @@ void HitTestBuffers::releasePbo() {
       gpu_data.setTableIdMapPboInactive(pbo_2_wk_);
     }
 
-    pbo_gpu_ = GfxDriver::NullDeviceId;
+    pbo_gpu_ = gfx::NullDeviceId;
   }
 }
 
@@ -271,7 +271,7 @@ bool HitTestBuffers::updateCpuCache() {
       CHECK(id_1a_pixels_->getWidth() == width && id_1a_pixels_->getHeight() == height &&
             id_2_pixels_->getWidth() == width && id_2_pixels_->getHeight() == height);
 
-      if (pbo_gpu_ != GfxDriver::NullDeviceId) {
+      if (pbo_gpu_ != gfx::NullDeviceId) {
         unsigned int* raw_ids_1a = id_1a_pixels_->getDataPtr();
         int* raw_ids_2 = id_2_pixels_->getDataPtr();
         auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);

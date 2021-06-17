@@ -36,6 +36,3 @@ using TypeGLSLUqPtr = std::unique_ptr<BaseTypeGLSL>;
 using TypeGLSLShPtr = std::shared_ptr<BaseTypeGLSL>;
 
 }  // namespace gfx
-
-// Temporary namespace alias
-namespace GfxDriver = gfx;

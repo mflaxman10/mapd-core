@@ -8,12 +8,12 @@
 
 namespace QueryRenderer {
 
-using GfxDriver::BufferAttrType;
-using GfxDriver::BufferLayoutShPtr;
-using GfxDriver::InterleavedBufferLayout;
-using GfxDriver::SequentialBufferLayout;
-using GfxDriver::ShaderBlockLayout;
-using GfxDriver::ShaderBlockLayoutShPtr;
+using gfx::BufferAttrType;
+using gfx::BufferLayoutShPtr;
+using gfx::InterleavedBufferLayout;
+using gfx::SequentialBufferLayout;
+using gfx::ShaderBlockLayout;
+using gfx::ShaderBlockLayoutShPtr;
 
 const std::string QueryDataLayout::dummyPrefix = "_dummy";
 
@@ -301,9 +301,8 @@ BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
 
 ShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
   if (!_convertedLayout) {
-    _convertedLayout =
-        std::make_shared<ShaderBlockLayout>(GfxDriver::BufferType::kShaderStorageBuffer,
-                                            GfxDriver::ShaderBlockLayoutType::kStd430);
+    _convertedLayout = std::make_shared<ShaderBlockLayout>(
+        gfx::BufferType::kShaderStorageBuffer, gfx::ShaderBlockLayoutType::kStd430);
     ShaderBlockLayout* layout = dynamic_cast<ShaderBlockLayout*>(_convertedLayout.get());
 
     layout->beginAddingAttrs();

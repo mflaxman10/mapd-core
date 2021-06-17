@@ -200,13 +200,6 @@ class CommandList : boost::noncopyable {
                                      uint32_t value);
 
   //
-  // TEMP commands
-  //
-  // setIntUniformAttribute - Used by SymbolMark. Replace with push constant
-  CommandList& setIntUniformAttribute(Material& material,
-                                      std::string_view name,
-                                      int value);
-  //
   // Compute
   //
   CommandList& dispatchCompute(Pipeline& pipeline,

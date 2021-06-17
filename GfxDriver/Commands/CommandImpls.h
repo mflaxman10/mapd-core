@@ -255,15 +255,6 @@ struct CmdSetPushConstantUInt32 final : public Command<CmdSetPushConstantUInt32>
   void executeImpl(CommandExecutor& executor);
 };
 
-struct CmdSetIntUniformAttribute final : public Command<CmdSetIntUniformAttribute> {
-  Material& material;
-  std::string_view name;
-  int value;
-  CmdSetIntUniformAttribute(Material& material, std::string_view name, int value)
-      : material{material}, name{name}, value{value} {}
-  void executeImpl(CommandExecutor& executor);
-};
-
 struct CmdDispatchCompute final : public Command<CmdDispatchCompute> {
   Pipeline& pipeline;
   uint32_t group_count_x;

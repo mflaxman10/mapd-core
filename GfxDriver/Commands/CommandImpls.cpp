@@ -104,10 +104,6 @@ void CmdSetPushConstantUInt32::executeImpl(CommandExecutor& executor) {
   executor.setPushConstantUInt32(pipeline, name, shader_stage, value);
 }
 
-void CmdSetIntUniformAttribute::executeImpl(CommandExecutor& executor) {
-  executor.setIntUniformAttribute(material, name, value);
-}
-
 void CmdDispatchCompute::executeImpl(CommandExecutor& executor) {
   executor.dispatchCompute(pipeline, group_count_x, group_count_y, group_count_z);
 }

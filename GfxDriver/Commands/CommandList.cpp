@@ -301,13 +301,6 @@ CommandList& CommandList::setPushConstantUInt32(Pipeline& pipeline,
   return *this;
 }
 
-CommandList& CommandList::setIntUniformAttribute(Material& material,
-                                                 std::string_view name,
-                                                 int value) {
-  addCommand<CmdSetIntUniformAttribute>(material, name, value);
-  return *this;
-}
-
 CommandList& CommandList::dispatchCompute(Pipeline& pipeline,
                                           uint32_t group_count_x,
                                           uint32_t group_count_y,

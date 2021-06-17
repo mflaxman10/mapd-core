@@ -612,13 +612,6 @@ void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
                      &value);
 }
 
-void VulkanCommandExecutor::setIntUniformAttribute(Material& material,
-                                                   std::string_view name,
-                                                   int value) {
-  LOG(WARNING) << "Replace with push constant [BE-5366]";
-  material.setUniformAttribute(name, value);
-}
-
 void VulkanCommandExecutor::dispatchCompute(Pipeline& pipeline,
                                             uint32_t group_count_x,
                                             uint32_t group_count_y,

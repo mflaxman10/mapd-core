@@ -378,12 +378,6 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
-  void setIntUniformAttribute(Material& material,
-                              std::string_view name,
-                              int value) override {
-    maybe_throw();
-  }
-
   void dispatchCompute(Pipeline& pipeline,
                        uint32_t group_count_x,
                        uint32_t group_count_y,

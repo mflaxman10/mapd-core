@@ -114,8 +114,6 @@ class VulkanCommandExecutor : public CommandExecutor {
                              ShaderStage shader_stage,
                              uint32_t value) final;
 
-  void setIntUniformAttribute(Material& material, std::string_view name, int value) final;
-
   void dispatchCompute(Pipeline& pipeline,
                        uint32_t group_count_x,
                        uint32_t group_count_y,

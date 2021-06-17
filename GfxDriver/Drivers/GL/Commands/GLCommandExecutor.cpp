@@ -274,12 +274,6 @@ void GLCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
   const_cast<Material*>(pipeline.getMaterial())->setUniformAttribute(name, value);
 }
 
-void GLCommandExecutor::setIntUniformAttribute(Material& material,
-                                               std::string_view name,
-                                               int value) {
-  material.setUniformAttribute(name, value);
-}
-
 void GLCommandExecutor::dispatchCompute(Pipeline& pipeline,
                                         uint32_t group_count_x,
                                         uint32_t group_count_y,

@@ -16,6 +16,9 @@
 
 #include "OdbcDataWrapper.h"
 #include "ForeignStorageException.h"
+#include "ForeignTableSchema.h"
+#include "Interval.h"
+#include "OdbcGeospatialEncoder.h"
 #include "Shared/misc.h"
 
 #include "FsiJsonUtils.h"
@@ -40,6 +43,53 @@ void convert_block_to_vector_string(size_t num_of_strings,
   for (size_t i = original_string_size; i < num_of_strings; i++) {
     strings.emplace_back(text_block + i * str_size, strlen(text_block + i * str_size));
   }
+}
+
+/**
+ * Similar function to the one above, but incorporates nulls into the output
+ * `strings` via `std::optional`. Also, slightly more efficient as it is not
+ * reliant on the `strlen` function to determine string length.
+ */
+void convert_block_to_vector_string(
+    size_t num_of_strings,
+    size_t str_size,
+    const std::unique_ptr<int8_t[]>& data_buffer_ptr,
+    const std::vector<std::optional<size_t>>& null_or_strlen,
+    std::vector<std::optional<std::string>>& strings) {
+  strings.reserve(strings.size() + num_of_strings);
+  const char* text_block = reinterpret_cast<const char*>(data_buffer_ptr.get());
+
+  CHECK(null_or_strlen.size() == num_of_strings);
+  for (size_t i = 0; i < num_of_strings; i++) {
+    auto null_or_strlen_value = null_or_strlen[i];
+    if (null_or_strlen_value) {
+      CHECK(*null_or_strlen_value <= str_size)
+          << "string exceeds ODBC buffer size resulting in truncation";
+      strings.emplace_back(std::string{text_block + i * str_size, *null_or_strlen_value});
+    } else {
+      strings.push_back({});
+    }
+  }
+}
+
+std::list<std::unique_ptr<ChunkMetadata>> load_geometry_into_chunks(
+    const std::unique_ptr<int8_t[]>& data_buffer_ptr,
+    const std::vector<std::optional<size_t>>& null_or_strlen,
+    size_t num_elements,
+    size_t data_size,
+    std::list<Chunk_NS::Chunk>& chunks) {
+  std::vector<std::optional<std::string>> strings;
+  convert_block_to_vector_string(
+      num_elements, data_size, data_buffer_ptr, null_or_strlen, strings);
+  std::list<std::unique_ptr<ChunkMetadata>> chunk_metadata;
+  for (auto chunks_iter = chunks.begin(); chunks_iter != chunks.end(); ++chunks_iter) {
+    chunk_metadata.emplace_back(std::make_unique<ChunkMetadata>());
+    auto& chunk_metadata_ptr = chunk_metadata.back();
+    chunk_metadata_ptr->sqlType = chunks_iter->getColumnDesc()->columnType;
+  }
+  foreign_storage::OdbcGeospatialEncoder encoder(chunks, chunk_metadata);
+  encoder.appendData(strings);
+  return chunk_metadata;
 }
 
 /*
@@ -94,7 +144,7 @@ void load_temporal_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
 
 void json_extract_column_descriptions(
     const rapidjson::Value& column_values,
-    std::vector<foreign_storage::RemoteColumnDescription>& remote_column_detail) {
+    std::map<int, foreign_storage::RemoteColumnDescription>& remote_column_detail) {
   auto array = column_values.GetArray();
   for (auto& cd : array) {
     foreign_storage::RemoteColumnDescription rcd;
@@ -103,21 +153,24 @@ void json_extract_column_descriptions(
     rcd.decimal_digits = cd.FindMember("decimal_digits")->value.GetInt64();
     rcd.omnisci_type = (SQLTypes)cd.FindMember("omnisci_type")->value.GetInt();
     rcd.omnisci_type_name = cd.FindMember("omnisci_type_name")->value.GetString();
-    remote_column_detail.push_back(rcd);
+    rcd.omnisci_column_id = cd.FindMember("omnisci_column_id")->value.GetInt();
+    remote_column_detail.insert({rcd.omnisci_column_id, rcd});
   }
 }
 
 void json_add_column_descriptions(
     rapidjson::Document& document,
-    const std::vector<foreign_storage::RemoteColumnDescription>& remote_column_detail) {
+    const std::map<int, foreign_storage::RemoteColumnDescription>& remote_column_detail) {
   // Add an array of column descriptions
   rapidjson::Value column_values(rapidjson::kArrayType);
-  for (auto cd : remote_column_detail) {
+  for (auto& [_, cd] : remote_column_detail) {
     rapidjson::Value column_value(rapidjson::kObjectType);
     column_value.AddMember("column_name", cd.column_name, document.GetAllocator());
     column_value.AddMember("data_size", cd.data_size, document.GetAllocator());
     column_value.AddMember("decimal_digits", cd.decimal_digits, document.GetAllocator());
     column_value.AddMember("omnisci_type", cd.omnisci_type, document.GetAllocator());
+    column_value.AddMember(
+        "omnisci_column_id", cd.omnisci_column_id, document.GetAllocator());
     column_value.AddMember(
         "omnisci_type_name", cd.omnisci_type_name, document.GetAllocator());
     column_values.PushBack(column_value, document.GetAllocator());
@@ -189,7 +242,11 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
 
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
 
-  std::list<ColumnDescriptor const*> columns =
+  std::list<ColumnDescriptor const*> logical_columns =
+      catalog->getAllColumnMetadataForTableUnlocked(
+          foreign_table_->tableId, false, false, false);
+
+  std::list<ColumnDescriptor const*> logical_and_physical_columns =
       catalog->getAllColumnMetadataForTableUnlocked(
           foreign_table_->tableId, false, false, true);
 
@@ -200,8 +257,14 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   CHECK(db_select) << "Error base foreign  select string not supplied. Required for "
                       "remote ODBC connection";
 
+  std::vector<foreign_storage::RemoteColumnDescription> remote_column_details;
   odbc_connection->getRemoteColumnDetailsValidateRemoteMetaData(
-      db_select.value(), columns, remote_column_details_);
+      db_select.value(), logical_columns, remote_column_details);
+  for (const auto& remote_column_detail : remote_column_details) {
+    remote_column_details_.insert(
+        {remote_column_detail.omnisci_column_id, remote_column_detail});
+  }
+
   auto rec_cnt = odbc_connection->getRecordCnt(db_select.value());
 
   int number_fragments = (rec_cnt / foreign_table_->maxFragRows);
@@ -216,7 +279,7 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
     fragment_remote_db_rownumber_start_[frag_num] =
         frag_num * foreign_table_->maxFragRows;
 
-    for (auto column : columns) {
+    for (auto column : logical_and_physical_columns) {
       ChunkKey chunk_key{db_id_, foreign_table_->tableId, column->columnId, frag_num};
       if (column->columnType.is_varlen_indeed()) {
         chunk_key.emplace_back(1);
@@ -235,7 +298,7 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   }
 }
 
-std::unique_ptr<int8_t[]> OdbcDataWrapper::readRemoteDataSource(
+OdbcDataWrapper::RemoteData OdbcDataWrapper::readRemoteDataSource(
     const ChunkKey& key,
     int64_t remote_starting_row,
     int32_t num_rows,
@@ -247,7 +310,8 @@ std::unique_ptr<int8_t[]> OdbcDataWrapper::readRemoteDataSource(
    * TODO change to allow for a raw ptr to provided if the Abstractbuffer
    * used in the calling program supports direct writes.
    */
-  auto remote_column_detail = remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1];
+  auto remote_column_detail =
+      shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]);
 
   std::unique_ptr<OdbcConnection> odbc_connection =
       OdbcConnection::create(getDbConnectionInfo());
@@ -255,12 +319,129 @@ std::unique_ptr<int8_t[]> OdbcDataWrapper::readRemoteDataSource(
 
   auto data_buffer_ptr =
       std::make_unique<int8_t[]>(remote_column_detail.data_size * num_rows);
+
+  RemoteData remote_data;
   odbc_connection->runSelectCmd(remote_starting_row,
                                 num_rows,
                                 db_select.value(),
                                 remote_column_detail,
-                                data_buffer_ptr.get());
-  return data_buffer_ptr;
+                                data_buffer_ptr.get(),
+                                remote_data.null_or_strlen);
+  remote_data.data_ptr = std::move(data_buffer_ptr);
+  return remote_data;
+}
+
+namespace {
+bool is_geometry_column(const ColumnDescriptor* column_descriptor) {
+  return column_descriptor->columnType.is_geometry();
+}
+}  // namespace
+
+std::list<Chunk_NS::Chunk> OdbcDataWrapper::initializeGeoChunks(
+    const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
+    const std::list<const ColumnDescriptor*>& column_descriptors,
+    const int fragment_id) {
+  std::list<Chunk_NS::Chunk> chunks;  // list of chunks to load for geo-type
+  for (const auto& column_descriptor : column_descriptors) {
+    const int column_id = column_descriptor->columnId;
+    Chunk_NS::Chunk chunk{column_descriptor};
+    if (column_descriptor->columnType.is_varlen_indeed()) {
+      ChunkKey data_chunk_key = {
+          db_id_, foreign_table_->tableId, column_id, fragment_id, 1};
+      auto buffer = shared::get_from_map(required_buffers, data_chunk_key);
+      chunk.setBuffer(buffer);
+      CHECK_EQ(buffer->size(), 0U);
+      ChunkKey index_chunk_key = {
+          db_id_, foreign_table_->tableId, column_id, fragment_id, 2};
+      auto index_buffer = shared::get_from_map(required_buffers, index_chunk_key);
+      CHECK_EQ(index_buffer->size(), 0U);
+      chunk.setIndexBuffer(index_buffer);
+    } else {
+      ChunkKey chunk_key = {db_id_, foreign_table_->tableId, column_id, fragment_id};
+      auto buffer = shared::get_from_map(required_buffers, chunk_key);
+      chunk.setBuffer(buffer);
+      CHECK_EQ(buffer->size(), 0U);
+    }
+    chunks.emplace_back(chunk);
+  }
+  return chunks;
+}
+
+void OdbcDataWrapper::updateGeoChunkMetadata(
+    const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
+    const std::list<Chunk_NS::Chunk>& chunks,
+    const int fragment_id,
+    std::list<std::unique_ptr<ChunkMetadata>>& chunk_metadata) {
+  auto fragmenter = foreign_table_->fragmenter;
+  CHECK(chunks.size() == chunk_metadata.size());
+  auto metada_iter = chunk_metadata.begin();
+  auto chunk_iter = chunks.begin();
+  for (; chunk_iter != chunks.end(); ++chunk_iter, ++metada_iter) {
+    auto& chunk = *chunk_iter;
+    auto& loaded_metadata = *metada_iter;
+    auto column = chunk.getColumnDesc();
+    auto column_id = column->columnId;
+    ChunkKey data_chunk_key = {db_id_, foreign_table_->tableId, column_id, fragment_id};
+    if (column->columnType.is_varlen_indeed()) {
+      data_chunk_key.emplace_back(1);
+    }
+
+    // Allocate new shared_ptr for metadata so we dont modify old one which may be used by
+    // executor
+    auto cached_metadata_previous =
+        shared::get_from_map(chunk_metadata_map_, data_chunk_key);
+    shared::get_from_map(chunk_metadata_map_, data_chunk_key) =
+        std::make_shared<ChunkMetadata>();
+    auto cached_metadata = shared::get_from_map(chunk_metadata_map_, data_chunk_key);
+    *cached_metadata = *cached_metadata_previous;
+
+    CHECK(required_buffers.find(data_chunk_key) != required_buffers.end());
+    auto required_buffer = shared::get_from_map(required_buffers, data_chunk_key);
+    cached_metadata->numBytes = required_buffer->size();
+
+    cached_metadata->chunkStats.max = loaded_metadata->chunkStats.max;
+    cached_metadata->chunkStats.min = loaded_metadata->chunkStats.min;
+    cached_metadata->chunkStats.has_nulls = loaded_metadata->chunkStats.has_nulls;
+
+    // Update stats on buffer so it is saved in cache
+    required_buffer->getEncoder()->resetChunkStats(cached_metadata->chunkStats);
+
+    if (fragmenter) {
+      fragmenter->updateColumnChunkMetadata(column, fragment_id, cached_metadata);
+    }
+  }
+}
+
+void OdbcDataWrapper::processGeoBuffer(
+    const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
+    const std::list<const ColumnDescriptor*>& column_descriptors,
+    const ChunkKey& key) {
+  auto logical_column_descriptor = *column_descriptors.begin();
+
+  CHECK(is_geometry_column(logical_column_descriptor));
+  CHECK_GE(key.size(), size_t(4))
+      << "Invalid chunk key supplied [" << show_chunk(key) << "]";
+  auto metadata_itr = chunk_metadata_map_.find(key);
+  CHECK(chunk_metadata_map_.end() != metadata_itr)
+      << "Metadata key [" << show_chunk(key) << "] not found in meta data map";
+
+  const int fragment_id = key[CHUNK_KEY_FRAGMENT_IDX];
+  auto chunks = initializeGeoChunks(required_buffers, column_descriptors, fragment_id);
+
+  auto remote_data =
+      readRemoteDataSource(key,
+                           fragment_remote_db_rownumber_start_[fragment_id],
+                           metadata_itr->second->numElements,
+                           logical_column_descriptor->columnType.get_type());
+
+  auto chunk_metadata = load_geometry_into_chunks(
+      remote_data.data_ptr,
+      remote_data.null_or_strlen,
+      metadata_itr->second->numElements,
+      shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
+      chunks);
+
+  updateGeoChunkMetadata(required_buffers, chunks, fragment_id, chunk_metadata);
 }
 
 void OdbcDataWrapper::processChunkbuffer(
@@ -268,7 +449,7 @@ void OdbcDataWrapper::processChunkbuffer(
     const ColumnDescriptor* column_descriptor,
     const ChunkKey& key) {
   CHECK(!is_varlen_index_key(key));
-  auto data_buffer = required_buffers.at(key);
+  auto data_buffer = shared::get_from_map(required_buffers, key);
   CHECK_EQ(data_buffer->size(), 0U);
   CHECK_GE(key.size(), size_t(4))
       << "Invalid chunk key supplied [" << show_chunk(key) << "]";
@@ -306,7 +487,7 @@ void OdbcDataWrapper::processChunkbuffer(
   // earlier.
   chunk.initEncoder();
 
-  auto data_buffer_ptr = readRemoteDataSource(
+  auto remote_data = readRemoteDataSource(
       key,
       fragment_remote_db_rownumber_start_[key[CHUNK_KEY_FRAGMENT_IDX]],
       metadata_itr->second->numElements,
@@ -318,17 +499,17 @@ void OdbcDataWrapper::processChunkbuffer(
       column_descriptor->columnType.is_time() ||
       column_descriptor->columnType.is_date()) {
     load_temporal_into_chunk(
-        data_buffer_ptr,
+        remote_data.data_ptr,
         metadata_itr->second->numElements,
-        remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1].data_size,
+        shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
         column_descriptor->columnType,
         chunk);
   } else if (column_descriptor->columnType.is_string()) {
     // TODO Validate use of DictUnlocked method
     load_strings_into_chunk(
-        data_buffer_ptr,
+        remote_data.data_ptr,
         metadata_itr->second->numElements,
-        remote_column_details_[key[CHUNK_KEY_COLUMN_IDX] - 1].data_size,
+        shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
         column_descriptor->columnType.is_dict_encoded_string(),
         catalog->getMetadataForDictUnlocked(
             column_descriptor->columnType.get_comp_param(), true),
@@ -336,7 +517,7 @@ void OdbcDataWrapper::processChunkbuffer(
   } else {
     // Append raw data to chunk
     DataBlockPtr data_block;
-    data_block.numbersPtr = data_buffer_ptr.get();
+    data_block.numbersPtr = remote_data.data_ptr.get();
     chunk.appendData(data_block, metadata_itr->second->numElements, 0);
   }
   // Update cached metadata and fragmenter
@@ -352,6 +533,33 @@ void OdbcDataWrapper::processChunkbuffer(
         column_descriptor, key[CHUNK_KEY_FRAGMENT_IDX], cached_metadata);
   }
 }
+
+namespace {
+
+std::list<const ColumnDescriptor*> get_column_descriptors_for_geo_column(
+    const foreign_storage::ForeignTableSchema& schema,
+    const ChunkKey& key,
+    const Catalog_Namespace::Catalog& catalog) {
+  int column_id = key[CHUNK_KEY_COLUMN_IDX];
+  auto logical_column = schema.getLogicalColumn(column_id);
+  int logical_column_id = logical_column->columnId;
+  CHECK(is_geometry_column(logical_column));
+
+  const Interval<ColumnType> column_interval = {
+      logical_column_id,
+      logical_column_id + logical_column->columnType.get_physical_cols()};
+
+  std::list<const ColumnDescriptor*> column_descriptors;
+  std::list<ChunkKey> keys;
+  for (int column_id = column_interval.start; column_id <= column_interval.end;
+       ++column_id) {
+    auto column_descriptor = schema.getColumnDescriptor(column_id);
+    column_descriptors.emplace_back(column_descriptor);
+  }
+
+  return column_descriptors;
+}
+};  // namespace
 
 void OdbcDataWrapper::populateChunkBuffers(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
@@ -370,12 +578,26 @@ void OdbcDataWrapper::populateChunkBuffers(
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
 
+  foreign_storage::ForeignTableSchema schema(catalog->getDatabaseId(), foreign_table_);
+  std::set<std::pair<int, int>> chunks_to_load;
   for (auto [key, data_buffer] : required_buffers) {
-    const ColumnDescriptor* column_descriptor = catalog->getMetadataForColumnUnlocked(
-        key[CHUNK_KEY_TABLE_IDX], key[CHUNK_KEY_COLUMN_IDX]);
+    chunks_to_load.insert({schema.getLogicalColumn(key[CHUNK_KEY_COLUMN_IDX])->columnId,
+                           key[CHUNK_KEY_FRAGMENT_IDX]});
+  }
+
+  for (const auto& [column_id, fragment_id] : chunks_to_load) {
+    const ColumnDescriptor* column_descriptor = schema.getColumnDescriptor(column_id);
+    ChunkKey key = {db_id_, foreign_table_->tableId, column_id, fragment_id};
+    if (column_descriptor->columnType.is_varlen_indeed()) {
+      key.push_back(1);
+    }
     CHECK(column_descriptor) << "Null column descriptor returned for chunk key ["
                              << show_chunk(key) << "]";
-    if (!is_varlen_index_key(key)) {
+    if (is_geometry_column(column_descriptor)) {
+      processGeoBuffer(required_buffers,
+                       get_column_descriptors_for_geo_column(schema, key, *catalog),
+                       key);
+    } else {
       // index chunks are processed at the same time as the data chunk.
       processChunkbuffer(required_buffers, column_descriptor, key);
     }

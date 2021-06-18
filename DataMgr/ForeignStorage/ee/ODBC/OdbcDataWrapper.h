@@ -64,10 +64,29 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   static const std::set<std::string_view> supported_server_options_;
   static const std::set<std::string_view> supported_user_mapping_options_;
 
-  std::unique_ptr<int8_t[]> readRemoteDataSource(const ChunkKey& key,
-                                                 int64_t remote_starting_row,
-                                                 int32_t num_rows,
-                                                 SQLTypes sql_type);
+  struct RemoteData {
+    std::unique_ptr<int8_t[]> data_ptr;
+    std::vector<std::optional<size_t>> null_or_strlen;
+  };
+
+  RemoteData readRemoteDataSource(const ChunkKey& key,
+                                  int64_t remote_starting_row,
+                                  int32_t num_rows,
+                                  SQLTypes sql_type);
+
+  std::list<Chunk_NS::Chunk> initializeGeoChunks(
+      const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
+      const std::list<const ColumnDescriptor*>& column_descriptors,
+      const int fragment_id);
+
+  void updateGeoChunkMetadata(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
+                              const std::list<Chunk_NS::Chunk>& chunks,
+                              const int fragment_id,
+                              std::list<std::unique_ptr<ChunkMetadata>>& chunk_metadata);
+
+  void processGeoBuffer(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
+                        const std::list<const ColumnDescriptor*>& column_descriptors,
+                        const ChunkKey& key);
 
   void processChunkbuffer(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
                           const ColumnDescriptor* column_descriptor,
@@ -86,7 +105,7 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   // against the remote db. The key is the fragment id
   std::map<int, int64_t> fragment_remote_db_rownumber_start_;
 
-  std::vector<foreign_storage::RemoteColumnDescription> remote_column_details_;
+  std::map<int, foreign_storage::RemoteColumnDescription> remote_column_details_;
   bool is_restored_{false};
 };
 }  // namespace foreign_storage

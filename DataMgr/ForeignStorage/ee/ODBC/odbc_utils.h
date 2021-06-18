@@ -32,6 +32,8 @@ struct RemoteColumnDescription {
   int32_t data_size;
   std::string omnisci_type_name;
   std::string column_name;
+  int omnisci_column_id;
+
   inline bool isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo) {
     if (omnisci_typeinfo.get_type() != omnisci_type) {
       return false;
@@ -69,7 +71,8 @@ class OdbcConnection {
                             uint32_t num_rows_to_select,
                             std::string select_command,
                             const RemoteColumnDescription& remote_column_descriptor,
-                            int8_t* results) = 0;
+                            int8_t* results,
+                            std::vector<std::optional<size_t>>& null_or_strlen) = 0;
   virtual void runSql(const std::string& sql) = 0;
 };
 

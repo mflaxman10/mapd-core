@@ -607,6 +607,7 @@ class FDbTest : public RecoverCacheQueryTest,
   void SetUp() override {
     RecoverCacheQueryTest::SetUp();
     auto [server_name, data_wrapper, fdb_connection_str] = GetParam();
+    sql("DROP FOREIGN TABLE IF EXISTS test_db_foreign_table;");
     dropServer(server_name);
     createServer(server_name, data_wrapper, fdb_connection_str);
   }
@@ -850,23 +851,142 @@ TEST_P(FDbTest, SelectInvalidForeignTable) {
                       "');";
   sql(query);
 
-  try {
-    sql("SELECT * FROM test_db_foreign_table;");
-  } catch (const TOmniSciException& e) {
-    std::string expected_errSqlite{
-        "TException - service has thrown: TOmniSciException(error_msg=Exception: Error. "
-        "Remote db type or configuration mismatch.  Remote column Column name [i], "
-        "dimension [0], type [4][int] does not match Omnisci Catalog: column name [i], "
-        "type [TEXT], type code [13], dimension [0])"};
-    std::string expected_errPostgres{
-        "TException - service has thrown: TOmniSciException(error_msg=Exception: Error. "
-        "Remote db type or configuration mismatch.  Remote column Column name [i], "
-        "dimension [0], type [4][int4] does not match Omnisci Catalog: column name [i], "
-        "type [TEXT], type code [13], dimension [0])"};
-    std::string msg{e.what()};
-    bool result = (msg == expected_errPostgres || msg == expected_errSqlite);
-    ASSERT_TRUE(result);
+  std::string exception_message =
+      "Exception: Remote database column 'i' mapped onto OmniSci column 'i' not "
+      "currently supported by ODBC foreign storage interface. Remote column type = "
+      "[Column name [i], dimension [0], type [4]] OmniSci column type = [Omnisci "
+      "Catalog: column name [i], type [TEXT], type code [13], dimension [0]]";
+
+  queryAndAssertException("SELECT * FROM test_db_foreign_table;", exception_message);
+}
+
+TEST_P(FDbTest, GeometryAsString) {
+  auto sql_command =
+      "select id, p, l, poly, multipoly from db_geom_as_string order by id"s;
+
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query =
+      "CREATE FOREIGN TABLE " + table_name +
+      "(id INT, pt POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON) SERVER " +
+      server_name + " WITH (sql_select = '" + sql_command + "');";
+  sql(query);
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM " + table_name + " ORDER BY id;");
+
+  // clang-format off
+  assertResultSetEqual({
+    {
+      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
+    },
+    {
+      i(2), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    },
+    {
+      i(3), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
+      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    }},
+    result);
+  // clang-format on
+}
+
+TEST_P(FDbTest, GeometryNulls) {
+  auto sql_command =
+      "select p, l, poly, multipoly from db_geom_nulls_as_string order by p"s;
+
+  auto table_name = "test_db_foreign_table"s;
+  auto [server_name, data_wrapper_name, dummy1] = GetParam();
+  std::string query =
+      "CREATE FOREIGN TABLE " + table_name +
+      "(pt POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON) SERVER " + server_name +
+      " WITH (sql_select = '" + sql_command + "');";
+  sql(query);
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM " + table_name + ";");
+
+  assertResultSetEqual({{Null, Null, Null, Null}}, result);
+}
+
+TEST_P(FDbTest, GeometryFromPostGisAsText) {
+  // this test is intended to run from a POSTGIS enabled database, assumes the database in
+  // use has POSTGIS enabled
+  auto [server_name, data_wrapper_name, database_type] = GetParam();
+  if (database_type != "postgres") {
+    GTEST_SKIP();  // upsupported
   }
+  auto sql_command =
+      "select id, ST_AsText(p) as p, ST_AsText(l) as l, ST_AsText(poly) as poly, ST_AsText(multipoly) as multipoly from db_geom order by id"s;
+
+  auto table_name = "test_db_foreign_table"s;
+  std::string query =
+      "CREATE FOREIGN TABLE " + table_name +
+      "(id INT, pt POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON) SERVER " +
+      server_name + " WITH (sql_select = '" + sql_command + "');";
+  sql(query);
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM " + table_name + " ORDER BY id;");
+
+  // clang-format off
+  assertResultSetEqual({
+    {
+      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
+    },
+    {
+      i(2), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    },
+    {
+      i(3), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
+      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    }},
+    result);
+  // clang-format on
+}
+
+TEST_P(FDbTest, DISABLED_GeometryFromPostGis) {
+  // FIXME: this test will work once long data import via ODBC are supported, currently
+  // thie test fails with "Fetched item was truncated."
+
+  // this test is intended to run from a POSTGIS enabled database, assumes the database in
+  // use has POSTGIS enabled
+  auto [server_name, data_wrapper_name, database_type] = GetParam();
+  if (database_type != "postgres") {
+    GTEST_SKIP();  // upsupported
+  }
+  auto sql_command = "select id, p, l, poly, multipoly from db_geom order by id"s;
+
+  auto table_name = "test_db_foreign_table"s;
+  std::string query =
+      "CREATE FOREIGN TABLE " + table_name +
+      "(id INT, pt POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON) SERVER " +
+      server_name + " WITH (sql_select = '" + sql_command + "');";
+  sql(query);
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM " + table_name + " ORDER BY id;");
+
+  // clang-format off
+  assertResultSetEqual({
+    {
+      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
+    },
+    {
+      i(2), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    },
+    {
+      i(3), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
+      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    }},
+    result);
+  // clang-format on
 }
 
 TEST_P(FDbTest, DateTime) {
@@ -4336,7 +4456,7 @@ TEST_F(SelectQueryTest, ParquetMalformedGeoPoint) {
   TQueryResult result;
   queryAndAssertException(
       "SELECT * FROM test_foreign_table;",
-      "Exception: Failed to extract valid geometry in row 0 of OmniSci column 'p'. Row "
+      "Exception: Failed to extract valid geometry in OmniSci column 'p'. Row "
       "group: 0, Parquet column: 'point', Parquet file: '" +
           getDataFilesPath() + "geo_point_malformed.parquet'");
 }

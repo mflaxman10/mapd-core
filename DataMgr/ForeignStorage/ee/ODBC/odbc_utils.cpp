@@ -395,12 +395,15 @@ template <SQLSMALLINT TARGET_DATA_TYPE>
 RETCODE data_binder(int8_t* datablock,
                     SQLPOINTER handle,
                     SQLSMALLINT column_index,
-                    size_t column_size) {
-  return SQLBindCol(handle, column_index, TARGET_DATA_TYPE, datablock, column_size, 0);
+                    size_t column_size,
+                    SQLLEN* strlen_or_indptr) {
+  return SQLBindCol(
+      handle, column_index, TARGET_DATA_TYPE, datablock, column_size, strlen_or_indptr);
 }
 
-static const std::map<SQLTypes,
-                      std::function<RETCODE(int8_t*, SQLPOINTER, SQLSMALLINT, size_t)>>
+static const std::map<
+    SQLTypes,
+    std::function<RETCODE(int8_t*, SQLPOINTER, SQLSMALLINT, size_t, SQLLEN*)>>
     data_binding_function_map = {
         {SQLTypes::kDATE, &data_binder<SQL_C_TYPE_DATE>},
         {SQLTypes::kTIME, &data_binder<SQL_C_TYPE_TIME>},
@@ -411,6 +414,10 @@ static const std::map<SQLTypes,
         {SQLTypes::kBIGINT, &data_binder<SQL_C_SBIGINT>},
         {SQLTypes::kDOUBLE, &data_binder<SQL_DOUBLE>},
         {SQLTypes::kTEXT, &data_binder<SQL_C_CHAR>},
+        {SQLTypes::kPOINT, &data_binder<SQL_C_CHAR>},
+        {SQLTypes::kLINESTRING, &data_binder<SQL_C_CHAR>},
+        {SQLTypes::kPOLYGON, &data_binder<SQL_C_CHAR>},
+        {SQLTypes::kMULTIPOLYGON, &data_binder<SQL_C_CHAR>},
         {SQLTypes::kFLOAT, data_binder<SQL_REAL>}};
 
 /*
@@ -432,11 +439,12 @@ class OdbcSelectHandle : public OdbcBaseHandle {
   void bindColumnData(SQLTypes omnisci_column_type,
                       int8_t* datablock,
                       SQLSMALLINT column_index,
-                      size_t bind_size) {
+                      size_t bind_size,
+                      SQLLEN* strlen_or_indptr) {
     auto function_itr = data_binding_function_map.find(omnisci_column_type);
     CHECK(function_itr != data_binding_function_map.end());
-    CHECK_STATUS(sqlCallValidation(
-        function_itr->second(datablock, getRawHandle(), column_index, bind_size)));
+    CHECK_STATUS(sqlCallValidation(function_itr->second(
+        datablock, getRawHandle(), column_index, bind_size, strlen_or_indptr)));
   }
 
   void prepare(const std::string& sql_command) {
@@ -528,6 +536,14 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
         getRawHandle(), SQL_ATTR_ROWS_FETCHED_PTR, (SQLPOINTER)&numRowsFetched_, 0)));
   }
 
+  void execDirectSqlAndFetchRecords(const std::string& sql_command) {
+    execDirectSql(sql_command);
+    fetchRecordNextBlock();
+    CHECK(numRowsFetched_ == numRowsRequested_);
+
+    validateIndividualRowReturnCodes();
+  }
+
   SQLUINTEGER getNumRowsFetched() { return (numRowsFetched_); }
 
   void setStmtAttrRowStatusPtr(int64_t num_rows_to_select) {
@@ -581,7 +597,7 @@ class OdbcSingleRecordSelectHandle final : public OdbcSelectHandle {
  * End of Odbc handle classes.
  */
 
-static std::map<SQLSMALLINT, foreign_storage::RemoteColumnDescription>
+static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription>>
     /* Note the byte size values listed in the reference map below come from
      * https://docs.microsoft.com/en-us/sql/odbc/reference/appendixes/transfer-octet-length?view=sql-server-ver15
      *
@@ -597,18 +613,32 @@ static std::map<SQLSMALLINT, foreign_storage::RemoteColumnDescription>
      */
 
     odbc_to_omnisci_reference_map__{
-        {{SQL_LONGVARCHAR, {SQLTypes::kTEXT, 0, 0, "kTEXT", ""}},
-         {SQL_NUMERIC, {SQLTypes::kDECIMAL, 0, 0, "kDECIMAL", ""}},
-         {SQL_VARCHAR, {SQLTypes::kTEXT, 0, 0, "kTEXT", ""}},
-         {SQL_TYPE_DATE, {SQLTypes::kDATE, 0, 6, "kDATE", ""}},
-         {SQL_TYPE_TIME, {SQLTypes::kTIME, 0, 6, "kTIME", ""}},
-         {SQL_TYPE_TIMESTAMP, {SQLTypes::kTIMESTAMP, 0, 16, "kTIMESTAMP", ""}},
-         {SQL_BIGINT, {SQLTypes::kBIGINT, 0, 8, "kBIGINT", ""}},
-         {SQL_SMALLINT, {SQLTypes::kSMALLINT, 0, 2, "kSMALLINT", ""}},
-         {SQL_INTEGER, {SQLTypes::kINT, 0, 4, "kINT", ""}},
-         {SQL_TINYINT, {SQLTypes::kTINYINT, 0, 1, "kTINYINT", ""}},
-         {SQL_DOUBLE, {SQLTypes::kDOUBLE, 0, 8, "kDOUBLE", ""}},
-         {SQL_FLOAT, {SQLTypes::kFLOAT, 0, 8, "kFLOAT", ""}}}};
+        {{{SQL_LONGVARCHAR},
+          {
+              {SQLTypes::kTEXT, 0, 0, "kTEXT", ""},
+              {SQLTypes::kPOINT, 0, 0, "kPOINT", ""},
+              {SQLTypes::kLINESTRING, 0, 0, "kLINESTRING", ""},
+              {SQLTypes::kPOLYGON, 0, 0, "kPOLYGON", ""},
+              {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON", ""},
+          }},
+         {{SQL_VARCHAR},
+          {
+              {SQLTypes::kTEXT, 0, 0, "kTEXT", ""},
+              {SQLTypes::kPOINT, 0, 0, "kPOINT", ""},
+              {SQLTypes::kLINESTRING, 0, 0, "kLINESTRING", ""},
+              {SQLTypes::kPOLYGON, 0, 0, "kPOLYGON", ""},
+              {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON", ""},
+          }},
+         {{SQL_NUMERIC}, {{SQLTypes::kDECIMAL, 0, 0, "kDECIMAL", ""}}},
+         {{SQL_TYPE_DATE}, {{SQLTypes::kDATE, 0, 6, "kDATE", ""}}},
+         {{SQL_TYPE_TIME}, {{SQLTypes::kTIME, 0, 6, "kTIME", ""}}},
+         {{SQL_TYPE_TIMESTAMP}, {{SQLTypes::kTIMESTAMP, 0, 16, "kTIMESTAMP", ""}}},
+         {{SQL_BIGINT}, {{SQLTypes::kBIGINT, 0, 8, "kBIGINT", ""}}},
+         {{SQL_SMALLINT}, {{SQLTypes::kSMALLINT, 0, 2, "kSMALLINT", ""}}},
+         {{SQL_INTEGER}, {{SQLTypes::kINT, 0, 4, "kINT", ""}}},
+         {{SQL_TINYINT}, {{SQLTypes::kTINYINT, 0, 1, "kTINYINT", ""}}},
+         {{SQL_DOUBLE}, {{SQLTypes::kDOUBLE, 0, 8, "kDOUBLE", ""}}},
+         {{SQL_FLOAT}, {{SQLTypes::kFLOAT, 0, 8, "kFLOAT", ""}}}}};
 
 }  // namespace
 
@@ -635,7 +665,8 @@ class OdbcConnectionImpl : public OdbcConnection {
                     uint32_t num_rows_to_select,
                     std::string select_command,
                     const RemoteColumnDescription& remote_column_descriptor,
-                    int8_t* results) override;
+                    int8_t* results,
+                    std::vector<std::optional<size_t>>& null_or_strlen) override;
 
   // Used for testing to run arbitraty sql commands.
   void runSql(const std::string& sql) override;
@@ -697,7 +728,7 @@ size_t OdbcConnectionImpl::getRecordCnt(const std::string& sql_select) {
   OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
   size_t num_rows = 0;
   query_statement_handle.bindColumnData(
-      SQLTypes::kINT, reinterpret_cast<int8_t*>(&num_rows), 1, sizeof(size_t));
+      SQLTypes::kINT, reinterpret_cast<int8_t*>(&num_rows), 1, sizeof(size_t), nullptr);
   query_statement_handle.execDirectSql(sql_counter);
 
   query_statement_handle.fetchRecord();
@@ -717,17 +748,22 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
   THROW_STATUS(query_statement_handle.sqlCallValidation(
       SQLNumResultCols(query_statement_handle.getRawHandle(), &num_columns)));
 
-  if (num_columns != boost::numeric_cast<SQLSMALLINT>(cat_columns.size())) {
+  int num_logical_columns = cat_columns.size();
+
+  if (num_columns != boost::numeric_cast<SQLSMALLINT>(num_logical_columns)) {
     throw ForeignStorageException{"Error.  Number of columns [" +
                                   std::to_string(num_columns) +
                                   "] returned for remote db query [" + sql_command +
                                   "] does not match OmniSci catalog column size of " +
-                                  std::to_string(cat_columns.size())};
+                                  std::to_string(num_logical_columns)};
   }
 
   for (auto desc : cat_columns | boost::adaptors::indexed(0)) {
     // column_definition_in_odbc_types holds the column details in terms of ODBC types
     // which are are only 'understood' at this layer.
+
+    const ColumnDescriptor* catalog_column_descriptor = desc.value();
+    CHECK(!catalog_column_descriptor->isGeoPhyCol);
 
     OdbcColumnDesc column_definition_in_odbc_types =
         query_statement_handle.describeCol(desc.index() + 1);
@@ -735,24 +771,50 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
     auto omnisci_ref_type =
         odbc_to_omnisci_reference_map__.find(column_definition_in_odbc_types.col_type);
 
+    auto mapping_found = omnisci_ref_type != odbc_to_omnisci_reference_map__.end();
+    const foreign_storage::RemoteColumnDescription*
+        remote_column_definition_omnisci_types_ptr = nullptr;
+    if (mapping_found) {
+      const auto& omnisci_ref_type_list = omnisci_ref_type->second;
+      auto iter = std::find_if(
+          omnisci_ref_type_list.begin(),
+          omnisci_ref_type_list.end(),
+          [&catalog_column_descriptor](
+              const foreign_storage::RemoteColumnDescription& remote_column_descriptor) {
+            return remote_column_descriptor.omnisci_type ==
+                   catalog_column_descriptor->columnType.get_type();
+          });
+      if (iter != omnisci_ref_type_list.end()) {
+        mapping_found = true;
+        remote_column_definition_omnisci_types_ptr = &(*iter);
+      } else {
+        mapping_found = false;
+      }
+    }
+
     // TODO rather than throwing on the first error would be better to check all columns
     // accumulating errors and then throw (if any).
-    if (omnisci_ref_type == odbc_to_omnisci_reference_map__.end()) {
+    if (!mapping_found) {
       throw ForeignStorageException(
-          "Remote database type for column " + column_definition_in_odbc_types.col_name +
-          " not currently supported by ODBC foreign storage "
+          "Remote database column '" + column_definition_in_odbc_types.col_name +
+          "' mapped onto OmniSci column '" + catalog_column_descriptor->columnName +
+          "' not currently supported by ODBC foreign storage "
           "interface. Remote column type = [" +
-          std::to_string(column_definition_in_odbc_types.col_type) + "]");
+          static_cast<std::string>(column_definition_in_odbc_types) + "]" +
+          " OmniSci column type = [" + stringifyCatDescriptor(catalog_column_descriptor) +
+          "]");
     }
 
     // Create a remote column description using omnisci types
     // and populate it with the data returned in odbc types
+    CHECK(remote_column_definition_omnisci_types_ptr);
     foreign_storage::RemoteColumnDescription remote_column_definition_omnisci_types =
-        omnisci_ref_type->second;
+        *remote_column_definition_omnisci_types_ptr;
     column_definition_in_odbc_types.updateRemoteColumnDetails(
         remote_column_definition_omnisci_types);
+    // track the OmniSci column id for lookup purposes later
+    remote_column_definition_omnisci_types.omnisci_column_id = desc.value()->columnId;
 
-    const ColumnDescriptor* catalog_column_descriptor = desc.value();
     // validate that the details returned from the remote db match the omnisci column
     // definitions.
     if (!remote_column_definition_omnisci_types.isMappingAllowed(
@@ -782,14 +844,17 @@ void OdbcConnectionImpl::runSelectCmd(
     uint32_t num_rows_to_select,
     std::string select_command,
     const RemoteColumnDescription& remote_column_descriptor,
-    int8_t* results) {
+    int8_t* results,
+    std::vector<std::optional<size_t>>& null_or_strlen) {
   OdbcMultipleRecordSelectHandle query_statement_handle(db_connectionHandle_,
                                                         num_rows_to_select);
 
+  auto strlen_or_indptr = std::make_unique<SQLLEN[]>(num_rows_to_select);
   query_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
                                         results,
                                         1,
-                                        remote_column_descriptor.data_size);
+                                        remote_column_descriptor.data_size,
+                                        strlen_or_indptr.get());
 
   // We need to be able to make multiple selects (for multiple chunks) and assume we'll
   // get back consistent record sets as in records 0 - 32k, 32k to 64k etc, which is why
@@ -798,27 +863,20 @@ void OdbcConnectionImpl::runSelectCmd(
   auto augmented_select_cmd = augmentSelectCmd(
       table_row_offset, num_rows_to_select, remote_column_descriptor, select_command);
 
-  query_statement_handle.execDirectSql(augmented_select_cmd);
+  query_statement_handle.setStmtAttrRowStatusPtr(num_rows_to_select);
+  query_statement_handle.execDirectSqlAndFetchRecords(augmented_select_cmd);
 
-  while (true) {
-    query_statement_handle.fetchRecordNextBlock();
-
-    SQLUSMALLINT num_rows_fetched = query_statement_handle.getNumRowsFetched();
-    if (num_rows_fetched == num_rows_to_select) {
-      query_statement_handle.validateIndividualRowReturnCodes();
-      break;
-    } else if (num_rows_fetched < num_rows_to_select) {
-      // TODO copy data buffer and repeat.
-      LOG(FATAL) << "Subset read not implemented yet. Number of records returned "
-                    "returned from remote db [" +
-                        std::to_string(num_rows_fetched) + "] . Expected [" +
-                        std::to_string(num_rows_to_select) + "]";
-    } else {
-      LOG(FATAL) << "Inconsistend number of rows [" + std::to_string(num_rows_fetched) +
-                        "] returned from remote db. Expected [" +
-                        std::to_string(num_rows_to_select) + "]";
-    }
-  }
+  null_or_strlen.resize(num_rows_to_select);
+  std::transform(strlen_or_indptr.get(),
+                 strlen_or_indptr.get() + num_rows_to_select,
+                 null_or_strlen.data(),
+                 [](const SQLLEN size) -> std::optional<size_t> {
+                   if (size == SQL_NULL_DATA) {
+                     return {};
+                   }
+                   CHECK(size >= 0);
+                   return size;
+                 });
 }
 /*
  *  Static entry point.

@@ -1418,7 +1418,27 @@ TEST_F(CreateForeignTableTest, TableDirectoryIsNotCreated) {
   sql("SELECT * FROM test_foreign_table;");
   ASSERT_FALSE(boost::filesystem::exists(getTableDirPath()));
 }
+#ifdef EE_FSI_ODBC
+TEST_F(CreateForeignTableTest, ODBCAppend) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  queryAndAssertException(
+      "CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
+      "(sql_select = 'SELECT * from bar;', REFRESH_UPDATE_TYPE = 'APPEND');",
+      "Exception: \"APPEND\" option for \"REFRESH_UPDATE_TYPE\" is not currently "
+      "supported "
+      "for ODBC Foreign Tables.");
+}
 
+TEST_F(CreateForeignTableTest, ODBCNoSql) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  queryAndAssertException(
+      "CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server;",
+      "Exception: Foreign table options must contain a value for \"SQL_SELECT\".");
+}
+
+#endif
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
 class CreateS3ForeignTableTest : public CreateForeignTableTest {

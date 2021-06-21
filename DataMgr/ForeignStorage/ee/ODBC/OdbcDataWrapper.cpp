@@ -219,6 +219,12 @@ void OdbcDataWrapper::validateTableOptions(const ForeignTable* foreign_table) co
     throw ForeignStorageException{"Foreign table options must contain a value for \"" +
                                   std::string(ODBC_SELECT_KEY) + "\"."};
   }
+  if (foreign_table->isAppendMode()) {
+    throw ForeignStorageException{
+        "\"APPEND\" option for \"REFRESH_UPDATE_TYPE\" is not currently supported for "
+        "ODBC "
+        "Foreign Tables."};
+  }
 }
 
 const std::set<std::string_view>& OdbcDataWrapper::getSupportedTableOptions() const {

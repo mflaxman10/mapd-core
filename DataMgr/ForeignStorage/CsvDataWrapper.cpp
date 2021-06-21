@@ -33,6 +33,7 @@
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "CsvShared.h"
 #include "FsiJsonUtils.h"
+#include "Shared/misc.h"
 
 namespace foreign_storage {
 CsvDataWrapper::CsvDataWrapper() : db_id_(-1), foreign_table_(nullptr) {}

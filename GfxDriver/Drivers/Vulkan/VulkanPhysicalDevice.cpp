@@ -60,23 +60,24 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
 
   // General properties
   VkPhysicalDeviceProperties2 props2;
-  VkStructChainBuilder chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &props2);
+  VkStructChainBuilder props_chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+                                   &props2);
 
   // deviceUUID, driverUUID, and deviceLUID (LUID is Windows only)
-  chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES, &properties_.id_props);
+  props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES, &properties_.id_props);
 
   // Max memory allocation size
   if (supportsExtension(VK_KHR_MAINTENANCE3_EXTENSION_NAME)) {
-    chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES,
-              &properties_.maintenance3);
+    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES,
+                    &properties_.maintenance3);
   }
 
   // Vulkan 1.1 extensions (1.2 core)
 
   // Driver information
   if (supportsExtension(VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
-    chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR,
-              &properties_.driver_properties);
+    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR,
+                    &properties_.driver_properties);
   }
 
   // Mesh and Task shaders (NVidia)
@@ -85,8 +86,8 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     // which in turn requires shader float controls. All 3 need to be enabled but
     // we only need to check for mesh shader support
     capability_bits_ |= DeviceCapabilityBits::kMeshShaders;
-    chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_NV,
-              &properties_.mesh_shader_props_nv);
+    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_PROPERTIES_NV,
+                    &properties_.mesh_shader_props_nv);
 
     // Nvidia driver < 460 crashes with Task shaders
     if (properties_.vendor == DeviceVendor::kNvidia) {
@@ -96,17 +97,38 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     }
   }
 
-  // Get everything
+  // populate props chain
   vkGetPhysicalDeviceProperties2(device, &props2);
 
-  // Now check feature flags
-  vkGetPhysicalDeviceFeatures(device, &properties_.device_features_);
+  //
+  // features
+  //
+
+  VkStructChainBuilder features_chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+                                      &properties_.device_features_2_);
+  features_chain.add(
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES,
+      &properties_.device_uniform_buffer_standard_layout_features_);
+
+  vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2_);
 
   uuid_ = omnisci::UUID(properties_.id_props.deviceUUID);
   driver_uuid_ = omnisci::UUID(properties_.id_props.driverUUID);
 
   queryExternalObjectSupport();
   findQueueFamilies();
+}
+
+const void* VulkanPhysicalDevice::getExtensionFeatures(
+    const VkStructureType sType) const {
+  switch (sType) {
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES:
+      return &properties_.device_uniform_buffer_standard_layout_features_;
+    default:
+      break;
+  }
+  UNREACHABLE() << "Unsupported physical device extension features query";
+  return nullptr;
 }
 
 void VulkanPhysicalDevice::queryExternalObjectSupport() {

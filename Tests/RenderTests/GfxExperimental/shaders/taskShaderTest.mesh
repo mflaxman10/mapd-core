@@ -17,7 +17,7 @@ layout (location = 0) out PerVertexData {
   vec4 color;
 } v_out[];
 
-layout(std140) uniform MESH_SHADER_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform MESH_SHADER_UBO_TYPE {
   uvec2 imageSizeM;
 };
 

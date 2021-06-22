@@ -226,11 +226,11 @@ layout(push_constant) uniform PUSH_CONSTANTS {
   uint32_t currShapeType;
 } pushConstants;
 
-layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std140) uniform SYMBOL_VERT_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform SYMBOL_VERT_UBO_TYPE {
   uint totalNumInstances;
   mat3x2 uViewProjMatrix;
   float uPivotx;

@@ -6,7 +6,7 @@
 #define numDomains_<name> <numDomains>
 #define numRanges_<name> <numRanges>
 
-layout(std140) uniform ORDINAL_SCALE_UBO_TYPE_<name> {
+layout(<uniformBufferMemoryLayout>) uniform ORDINAL_SCALE_UBO_TYPE_<name> {
   domainType_<name> uDomains_<name>[numDomains_<name>];
   domainType_<name> nullDomainVal_<name>;
   rangeType_<name> uRanges_<name>[numRanges_<name>];

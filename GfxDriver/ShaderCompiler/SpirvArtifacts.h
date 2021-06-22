@@ -17,7 +17,8 @@ void write_spirv_artifacts(const std::string& glsl_string,
                            const spirv_t& spv,
                            const spirv_t& opt_spv,
                            const std::string& base_name,
-                           ShaderArtifactTypeBits artifacts);
+                           ShaderArtifactTypeBits artifacts,
+                           bool use_vulkan_rules);
 
 ShaderArtifactTypeBits is_always_save_artifacts_enabled();
 ShaderArtifactTypeBits string_to_shader_artifact_type(std::string s);

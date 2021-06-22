@@ -13,7 +13,7 @@ layout(location = 3) out int finalTableId;
 #define usePerVertOpacity <usePerVertOpacity>
 #define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 
-layout(std140) uniform LINE_FRAG_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform LINE_FRAG_UBO_TYPE {
   int uTableId;
   int uDataId;
   int uNodeIdx;

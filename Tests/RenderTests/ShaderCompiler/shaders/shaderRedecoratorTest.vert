@@ -1,7 +1,7 @@
-layout(std140, binding = 0) uniform SHARED_UBO {
+layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_UBO {
   mat4 viewTM;
 };
-layout(std140) uniform VERT_UBO {
+layout(<uniformBufferMemoryLayout>) uniform VERT_UBO {
   float vert_x;
   int vert_y;
 };

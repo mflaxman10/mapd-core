@@ -7,7 +7,7 @@ layout(location = 3) out int tableId;
 
 #define numid <numid>
 
-layout(std140) uniform POLY_FRAG_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform POLY_FRAG_UBO_TYPE {
   int uTableId;
   int uDataId;
   int uNodeIdx;

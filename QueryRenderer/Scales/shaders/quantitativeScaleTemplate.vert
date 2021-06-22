@@ -9,7 +9,7 @@
 #define numRanges_<name> <numRanges>
 #define useClamp_<name> <useClamp>
 
-layout(std140) uniform QUANTITATIVE_SCALE_UBO_TYPE_<name> {
+layout(<uniformBufferMemoryLayout>) uniform QUANTITATIVE_SCALE_UBO_TYPE_<name> {
   domainType_<name> uDomains_<name>[numDomains_<name>];
   domainType_<name> nullDomainVal_<name>;
   rangeType_<name> uRanges_<name>[numRanges_<name>];

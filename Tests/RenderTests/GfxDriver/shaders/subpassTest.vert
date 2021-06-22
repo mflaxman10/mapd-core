@@ -2,12 +2,12 @@
 
 in vec3 in_position;
 
-layout(std140) uniform SUBPASS_TEST_CONSTANT_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform SUBPASS_TEST_CONSTANT_UBO_TYPE {
   mat4 viewTM;
   float scale;
 };
 
-layout(std140) uniform SUBPASS_TEST_PER_OBJECT_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform SUBPASS_TEST_PER_OBJECT_UBO_TYPE {
   vec4 objPositions[NUM_OBJECTS];
 };
 

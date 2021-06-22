@@ -5,7 +5,7 @@
 #define rangeType_<name> <rangeType>
 #define rangeTypeEnum_<name> <rangeTypeEnum>
 
-layout(std140) uniform ACCUMULATOR_SCALE_PCT_1ST_PASS_UBO_TYPE_<name> {
+layout(<uniformBufferMemoryLayout>) uniform ACCUMULATOR_SCALE_PCT_1ST_PASS_UBO_TYPE_<name> {
   domainType_<name> uPctVal_<name>;
   domainType_<name> uPctMargin_<name>;
 };

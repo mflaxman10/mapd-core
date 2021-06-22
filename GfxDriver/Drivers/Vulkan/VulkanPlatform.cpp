@@ -47,7 +47,10 @@ namespace gfx {
 //
 // Instance extensions
 //
-static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
+static const CStrVector g_req_instance_extensions = {
+    VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
+    VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME,
+};
 static const CStrVector g_req_validation_layers = {"VK_LAYER_KHRONOS_validation"};
 
 //
@@ -61,7 +64,8 @@ static const CStrVector g_required_device_extensions = {
     VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
     VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
     VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME,
-    VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME};
+    VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME,
+    VK_KHR_UNIFORM_BUFFER_STANDARD_LAYOUT_EXTENSION_NAME};
 
 // Struct to pair DeviceCapabilityBit with extensions required to support it
 // These are used to enable a capability after support has been detected
@@ -462,7 +466,6 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
 
   // Check required features
   {
-    auto const& features = device.getFeatures();
     bool all_supported = true;
 
     auto check_feature = [&](VkBool32 value, std::string_view name) {
@@ -472,14 +475,24 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
       }
     };
 
-    check_feature(features.geometryShader, "geometryShader");
-    check_feature(features.multiDrawIndirect, "multiDrawIndirect");
-    check_feature(features.largePoints, "largePoints");
-    check_feature(features.fragmentStoresAndAtomics, "fragmentStoresAndAtomics");
-    check_feature(features.shaderFloat64, "shaderFloat64");
-    check_feature(features.shaderInt64, "shaderInt64");
-    check_feature(features.independentBlend, "independentBlend");
-    check_feature(features.sampleRateShading, "sampleRateShading");
+    // base
+    auto const& base_features = device.getBaseFeatures();
+    check_feature(base_features.geometryShader, "geometryShader");
+    check_feature(base_features.multiDrawIndirect, "multiDrawIndirect");
+    check_feature(base_features.largePoints, "largePoints");
+    check_feature(base_features.fragmentStoresAndAtomics, "fragmentStoresAndAtomics");
+    check_feature(base_features.shaderFloat64, "shaderFloat64");
+    check_feature(base_features.shaderInt64, "shaderInt64");
+    check_feature(base_features.independentBlend, "independentBlend");
+    check_feature(base_features.sampleRateShading, "sampleRateShading");
+
+    // extension
+    auto const* uniform_buffer_standard_layout_features = static_cast<
+        const VkPhysicalDeviceUniformBufferStandardLayoutFeatures*>(
+        device.getExtensionFeatures(
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES));
+    check_feature(uniform_buffer_standard_layout_features->uniformBufferStandardLayout,
+                  "uniformBufferStandardLayout");
 
     if (!all_supported) {
       return false;
@@ -504,19 +517,46 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     auto device = std::make_unique<VulkanDeviceContext>(driver_, gpu_id, physical_device);
 
     // Required features - support must be checked in isDeviceSuitable
-    VkPhysicalDeviceFeatures enable_features = {};
-    enable_features.geometryShader = VK_TRUE;
-    enable_features.multiDrawIndirect = VK_TRUE;
-    enable_features.largePoints = VK_TRUE;
-    enable_features.fragmentStoresAndAtomics = VK_TRUE;
-    enable_features.shaderFloat64 = VK_TRUE;
-    enable_features.shaderInt64 = VK_TRUE;
-    enable_features.independentBlend = VK_TRUE;
-    enable_features.sampleRateShading = VK_TRUE;
+    VkPhysicalDeviceFeatures2 enable_features = {};
+    VkStructChainBuilder features_chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+                                        &enable_features);
 
-    // Optional features
-    if (physical_device.getFeatures().pipelineStatisticsQuery) {
-      enable_features.pipelineStatisticsQuery = VK_TRUE;
+    //
+    // base
+    //
+
+    enable_features.features.geometryShader = VK_TRUE;
+    enable_features.features.multiDrawIndirect = VK_TRUE;
+    enable_features.features.largePoints = VK_TRUE;
+    enable_features.features.fragmentStoresAndAtomics = VK_TRUE;
+    enable_features.features.shaderFloat64 = VK_TRUE;
+    enable_features.features.shaderInt64 = VK_TRUE;
+    enable_features.features.independentBlend = VK_TRUE;
+    enable_features.features.sampleRateShading = VK_TRUE;
+
+    // optional base features
+    if (physical_device.getBaseFeatures().pipelineStatisticsQuery) {
+      enable_features.features.pipelineStatisticsQuery = VK_TRUE;
+    }
+
+    //
+    // extension
+    //
+
+    VkPhysicalDeviceUniformBufferStandardLayoutFeatures
+        uniform_buffer_standard_layout_features = {};
+    features_chain.add(
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES,
+        &uniform_buffer_standard_layout_features);
+    uniform_buffer_standard_layout_features.uniformBufferStandardLayout = VK_TRUE;
+
+    auto const& capability_bits = physical_device.getCapabilityBits();
+    VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
+    if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
+      features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV,
+                         &mesh_shader_features_nv);
+      mesh_shader_features_nv.meshShader = VK_TRUE;
+      mesh_shader_features_nv.taskShader = VK_TRUE;
     }
 
     // Create the VkDevice

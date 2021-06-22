@@ -61,7 +61,7 @@ class VulkanDeviceContext : public DeviceContext {
 
   // Create the logical device and get queue handles
   void createDevice(const CStrVector& required_extensions,
-                    const VkPhysicalDeviceFeatures& required_features);
+                    const VkPhysicalDeviceFeatures2& required_features);
 
   // Destroy the logical device and clean up
   void destroyDevice();

@@ -107,11 +107,11 @@ layout(push_constant) uniform LINE_VERT_PUSH_CONSTANTS {
   uint totalNumItems;
 } pushConstants;
 
-layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(std140) uniform LINE_VERT_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform LINE_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 
 #if numid > 1

@@ -13,7 +13,7 @@ struct Viewport
   int height;
 };
 
-layout(std140, binding = 0) uniform SHARED_VIEWPORT_UBO {
+layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 

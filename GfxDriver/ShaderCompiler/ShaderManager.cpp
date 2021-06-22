@@ -527,6 +527,7 @@ constexpr char spirv_shader_header_vulkan[] = R"(#version 450 core
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_ARB_gpu_shader_int64 : require
 #extension GL_EXT_shader_atomic_int64 : require
+#extension GL_EXT_scalar_block_layout : require
 
 #define IS_OPENGL_DRIVER 0
 
@@ -835,7 +836,8 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
         serializeBuilder(builder, basename);
       }
 
-      write_spirv_artifacts(glsl, spirv, opt_spirv, basename, artifacts_to_save);
+      write_spirv_artifacts(
+          glsl, spirv, opt_spirv, basename, artifacts_to_save, use_vulkan_rules_);
     }
   }
 
@@ -900,7 +902,8 @@ void ShaderManager::saveArtifacts(const Builder& builder,
                             artifact_shader_cache->getSpirv(),
                             spirv_t(),
                             basename,
-                            type);
+                            type,
+                            use_vulkan_rules_);
     }
   }
 }
@@ -917,7 +920,8 @@ void ShaderManager::saveArtifacts(const ShaderCache& artifact_shader_cache,
                             artifact_shader_cache.getSpirv(),
                             spirv_t(),
                             basename,
-                            type);
+                            type,
+                            use_vulkan_rules_);
     }
   }
 }
@@ -942,6 +946,11 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& bui
   ShaderCacheShPtrVector caches;
 
   for (auto& builder : builders) {
+    // final step is replace all the uniform buffer memory layout tags
+    builder->replaceAllTags("uniformBufferMemoryLayout",
+                            use_vulkan_rules_ ? "std430" : "std140");
+
+    // now compile from a builder to a cache
     caches.push_back(
         buildSpirv(*builder, &shader_redecorator, use_vulkan_rules_, save_artifacts));
 
@@ -980,6 +989,11 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& bui
 
 ShaderCacheShPtr ShaderManager::createCache(BuilderUqPtr&& builder,
                                             bool save_artifacts) const {
+  // final step is replace all the uniform buffer memory layout tags
+  builder->replaceAllTags("uniformBufferMemoryLayout",
+                          use_vulkan_rules_ ? "std430" : "std140");
+
+  // now compile from a builder to a cache
   return buildSpirv(*builder, nullptr, use_vulkan_rules_, save_artifacts);
 }
 

@@ -5,7 +5,7 @@
 
 #define numRanges_<name> <numRanges>
 
-layout(std140) uniform QUANTIZE_SCALE_UBO_TYPE_<name> {
+layout(<uniformBufferMemoryLayout>) uniform QUANTIZE_SCALE_UBO_TYPE_<name> {
   domainType_<name> uDomains_<name>[2];
   domainType_<name> nullDomainVal_<name>;
   rangeType_<name> uRanges_<name>[numRanges_<name>];

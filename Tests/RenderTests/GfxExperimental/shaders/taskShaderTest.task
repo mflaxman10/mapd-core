@@ -2,7 +2,7 @@
 
 #define NUM_QUADS <numQuads>
 
-layout(std140) uniform TASK_SHADER_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform TASK_SHADER_UBO_TYPE {
   uvec2 imageSize;
 };
 

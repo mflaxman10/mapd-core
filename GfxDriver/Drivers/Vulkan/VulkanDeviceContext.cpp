@@ -58,7 +58,7 @@ std::vector<VkFormat> pixel_format_to_preferred_vk_formats(PixelFormat pixel_for
 
 void VulkanDeviceContext::createDevice(
     const CStrVector& required_extensions,
-    const VkPhysicalDeviceFeatures& required_features) {
+    const VkPhysicalDeviceFeatures2& required_features) {
   //
   // Init queue create infos
   //
@@ -84,25 +84,13 @@ void VulkanDeviceContext::createDevice(
     queue_create_infos.push_back(queue_create_info);
   }
 
-  //
   // Create the device
-  //
+  // required_features is expected to be complete by this point
   VkDeviceCreateInfo create_info = {};
   create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+  create_info.pNext = &required_features;
   create_info.queueCreateInfoCount = static_cast<uint32_t>(queue_create_infos.size());
   create_info.pQueueCreateInfos = queue_create_infos.data();
-  create_info.pEnabledFeatures = &required_features;
-
-  // Enable optional features
-  auto const& capability_bits = physical_device_.getCapabilityBits();
-  VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
-  if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
-    mesh_shader_features_nv.sType =
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV;
-    mesh_shader_features_nv.meshShader = VK_TRUE;
-    mesh_shader_features_nv.taskShader = VK_TRUE;
-    create_info.pNext = &mesh_shader_features_nv;
-  }
 
   // Enable device extensions
   create_info.enabledExtensionCount = static_cast<uint32_t>(required_extensions.size());
@@ -116,7 +104,8 @@ void VulkanDeviceContext::createDevice(
   nameVulkanObject(VK_OBJECT_TYPE_DEVICE, vk_device_, "Device");
 
   // Load device dispatch function table
-  device_funcs_ = std::make_unique<VulkanDeviceFunctions>(vk_device_, capability_bits);
+  device_funcs_ = std::make_unique<VulkanDeviceFunctions>(
+      vk_device_, physical_device_.getCapabilityBits());
 
   // create and init queue wrappers
   graphics_queue_ = std::make_unique<VulkanQueue>(*this);

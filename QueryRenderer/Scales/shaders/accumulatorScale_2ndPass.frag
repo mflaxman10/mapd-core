@@ -9,7 +9,7 @@
 
 layout(location = 0) out vec4 color;
 
-layout(std140) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
+layout(<uniformBufferMemoryLayout>) uniform ACCUMULATOR_SCALE_2ND_PASS_UBO_TYPE_<name> {
   vec4 inColors[numAccumColors_<name>];
   uint minDensity;
   uint maxDensity;

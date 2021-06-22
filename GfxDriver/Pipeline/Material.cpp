@@ -132,20 +132,25 @@ template <>
 void Material::setUniformAttribute<float, 6>(std::string_view attr_name,
                                              const std::array<float, 6>& attr_value) {
   auto const& ai = getUniformBufferAttrInfo(attr_name);
-  // re-express mat3x2 provided as float[6] in std140 layout form
-  std::array<float, 12> unpacked_attr_value = {attr_value[0],
-                                               attr_value[1],
-                                               0.0f,
-                                               0.0f,
-                                               attr_value[2],
-                                               attr_value[3],
-                                               0.0f,
-                                               0.0f,
-                                               attr_value[4],
-                                               attr_value[5],
-                                               0.0f,
-                                               0.0f};
-  setUniformBufferAttribute(ai, (void*)&unpacked_attr_value[0], sizeof(float) * 12);
+  if (device_ctx_.getDriverType() == gfx::DriverType::kVulkan) {
+    // std430, use packed values directly
+    setUniformBufferAttribute(ai, (void*)&attr_value[0], sizeof(float) * 6);
+  } else {
+    // std140, expand values to the required layout
+    std::array<float, 12> unpacked_attr_value = {attr_value[0],
+                                                 attr_value[1],
+                                                 0.0f,
+                                                 0.0f,
+                                                 attr_value[2],
+                                                 attr_value[3],
+                                                 0.0f,
+                                                 0.0f,
+                                                 attr_value[4],
+                                                 attr_value[5],
+                                                 0.0f,
+                                                 0.0f};
+    setUniformBufferAttribute(ai, (void*)&unpacked_attr_value[0], sizeof(float) * 12);
+  }
 }
 
 void Material::setUniformBufferAttribute(const ShaderReflection::ItemInfo& ai,
@@ -158,9 +163,15 @@ void Material::setUniformBufferAttribute(const ShaderReflection::ItemInfo& ai,
   auto const& pubo = it->second;
 
   // compute any vector element offset (0 for non-vectors)
-  // stride has to be a multiple of 16 (per std140 rules)
-  uint32_t minimum_stride = (attr_size + 15) & ~0xF;
-  uint32_t vector_element_offset = (vector_index * minimum_stride);
+  uint32_t vector_element_offset{};
+  if (device_ctx_.getDriverType() == gfx::DriverType::kVulkan) {
+    // std430, stride is just the element size
+    vector_element_offset = vector_index * attr_size;
+  } else {
+    // std140, stride has to be a multiple of 16
+    uint32_t minimum_stride = (attr_size + 15) & ~0xF;
+    vector_element_offset = vector_index * minimum_stride;
+  }
 
   // validate offset and size within attr
   CHECK_LE(vector_element_offset + attr_size,

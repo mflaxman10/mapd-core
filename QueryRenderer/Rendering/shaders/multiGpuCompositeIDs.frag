@@ -14,7 +14,7 @@ uniform usampler2DArray id1AArraySampler;
 uniform usampler2DArray id1BArraySampler;
 uniform isampler2DArray id2ArraySampler;
 
-layout(std140) uniform EGL_MULTI_GPU_COMPOSITE_FRAG_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform EGL_MULTI_GPU_COMPOSITE_FRAG_UBO_TYPE {
   int usedIndexRangeStart;
   int usedIndexRangeEnd;
   uint usedIndexBitmap;

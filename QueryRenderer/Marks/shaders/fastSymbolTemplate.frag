@@ -21,13 +21,13 @@ layout(location = 3) out int tableId;
 #define numid <numid>
 
 // table data
-layout(std140) uniform FAST_SYMBOL_FRAG_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform FAST_SYMBOL_FRAG_UBO_TYPE {
   int uTableId;
   int uDataId;
   int uNodeIdx;
 };
 
-layout(std140) uniform SYMBOL_DEF_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform SYMBOL_DEF_UBO_TYPE {
   uint uSymbolFlags[NUM_SYMBOL_TYPES];
   uint uVertCounts[NUM_SYMBOL_TYPES];
   uint uVertOffsets[NUM_SYMBOL_TYPES];

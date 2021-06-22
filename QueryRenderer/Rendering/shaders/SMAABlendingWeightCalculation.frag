@@ -77,7 +77,7 @@
 //-----------------------------------------------------------------------------
 // Global Uniforms
 
-layout(std140) uniform SMAA_BLENDING_WEIGHT_CALCULATION_FRAG_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform SMAA_BLENDING_WEIGHT_CALCULATION_FRAG_UBO_TYPE {
   vec4 SMAA_RT_METRICS;
   vec4 FULL_SMAA_RT_METRICS;
 };

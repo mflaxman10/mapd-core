@@ -2,7 +2,7 @@ layout(location = 0) out vec4 color;
 
 layout(location = 0) in float fPointSize;
 
-layout(std140) uniform POINTS_SHADER_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform POINTS_SHADER_UBO_TYPE {
   vec2 imageSize;
 };
 

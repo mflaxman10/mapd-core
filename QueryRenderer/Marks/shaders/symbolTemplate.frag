@@ -10,7 +10,7 @@ layout(location = 3) out int tableId;
 
 #define numid <numid>
 
-layout(std140) uniform SYMBOL_FRAG_UBO_TYPE {
+layout(<uniformBufferMemoryLayout>) uniform SYMBOL_FRAG_UBO_TYPE {
   int uTableId;
   int uDataId;
   int uNodeIdx;

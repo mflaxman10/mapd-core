@@ -326,16 +326,20 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   }
 
   auto rec_cnt = odbc_connection->getRecordCnt(db_select.value());
-
-  int number_fragments = (rec_cnt / foreign_table_->maxFragRows);
-  int rows_remaining = rec_cnt - (foreign_table_->maxFragRows * number_fragments);
+  int number_fragments =
+      (rec_cnt + foreign_table_->maxFragRows - 1) / foreign_table_->maxFragRows;
+  int rows_remaining = (rec_cnt % foreign_table_->maxFragRows);
+  int last_fragment_row_count =
+      (rows_remaining == 0 ? foreign_table_->maxFragRows : rows_remaining);
 
   // chunk_metadata_map keeps a copy of the metadata for use in populateChunkBuffers
   chunk_metadata_map_.clear();
 
-  for (int frag_num = 0; frag_num <= number_fragments; frag_num++) {
-    int num_elements_this_fragment =
-        (frag_num == number_fragments) ? rows_remaining : foreign_table_->maxFragRows;
+  for (int frag_num = 0; frag_num < number_fragments; frag_num++) {
+    int num_elements_this_fragment = (frag_num == number_fragments - 1)
+                                         ? last_fragment_row_count
+                                         : foreign_table_->maxFragRows;
+    CHECK_GT(num_elements_this_fragment, 0);
     fragment_remote_db_rownumber_start_[frag_num] =
         frag_num * foreign_table_->maxFragRows;
 

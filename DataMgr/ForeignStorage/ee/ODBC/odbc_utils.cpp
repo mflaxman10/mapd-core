@@ -530,6 +530,7 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
                                  int64_t num_rows_to_select)
       : OdbcSelectHandle(parent_environment_handle)
       , numRowsRequested_(num_rows_to_select) {
+    CHECK_GT(numRowsRequested_, 0);
     CHECK_STATUS(sqlCallValidation(SQLSetStmtAttr(
         getRawHandle(), SQL_ATTR_PARAM_BIND_TYPE, SQL_PARAM_BIND_BY_COLUMN, 0)));
     // Note set the number of rows to fetch to numRowsRequested_

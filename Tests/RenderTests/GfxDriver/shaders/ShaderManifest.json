@@ -43,6 +43,34 @@
       "class": "fragment"
     },
     {
+      "filename": "externalUniformBufferTest1.vert",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "externalUniformBufferTest1.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "externalUniformBufferTest2.vert",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "externalUniformBufferTest2.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "drawAAQuadTest.vert",
       "file_path": ".",
       "internal_path": "RenderTests/",

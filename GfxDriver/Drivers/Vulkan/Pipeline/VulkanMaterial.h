@@ -47,6 +47,8 @@ class VulkanMaterial : public Material {
                                   const Texture2dArray& texture_array) final;
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const ShaderStorageBuffer* ssbo) final;
+  void bindExternalUniformBufferToBlock(std::string_view block_name,
+                                        const UniformBuffer* ubo) final;
 
   //
   // VulkanMaterial
@@ -78,6 +80,9 @@ class VulkanMaterial : public Material {
   std::vector<VkWriteDescriptorSet> descriptor_set_writers_;
   std::deque<VkDescriptorBufferInfo> descriptor_set_writer_buffer_infos_;
   std::deque<VkDescriptorImageInfo> descriptor_set_writer_image_infos_;
+#ifndef NDEBUG
+  std::set<std::string_view> external_uniform_buffers_bound_;
+#endif
 
   void createShaderModules();
   void destroyShaderModules();

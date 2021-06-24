@@ -5,6 +5,7 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
+#include "Shared/misc.h"
 
 namespace gfx {
 
@@ -21,7 +22,8 @@ Material::Material(const DeviceContext& device_ctx,
 Material::Material(const DeviceContext& device_ctx, const Material& material_to_clone)
     : device_ctx_{device_ctx}
     , resource_tracking_string_{material_to_clone.resource_tracking_string_}
-    , shader_caches_{material_to_clone.shader_caches_} {
+    , shader_caches_{material_to_clone.shader_caches_}
+    , external_uniform_buffer_names_{material_to_clone.external_uniform_buffer_names_} {
   createLocalUniformBuffers();
 }
 
@@ -40,6 +42,7 @@ void Material::shutdown() {
     }
   }
   local_uniform_buffers_.clear();
+  external_uniform_buffer_names_.clear();
 
   // forget caches
   shader_caches_.clear();
@@ -89,7 +92,16 @@ void Material::createLocalUniformBuffers() {
     auto const& reflection = cache->getReflection();
     // get the UBO names in this reflection
     auto const uniform_buffer_names = reflection.getAllUniformBufferNames();
+    auto external_uniform_buffer_names_that_must_exist =
+        cache->getExternalUniformBufferNames();
     for (auto const& uniform_buffer_name : uniform_buffer_names) {
+      // skip if external
+      if (external_uniform_buffer_names_that_must_exist.find(uniform_buffer_name) !=
+          external_uniform_buffer_names_that_must_exist.end()) {
+        external_uniform_buffer_names_that_must_exist.erase(uniform_buffer_name);
+        external_uniform_buffer_names_.insert(uniform_buffer_name);
+        continue;
+      }
       // get binding and size for this UBO by name and validate
       auto binding = reflection.getUniformBufferBinding(uniform_buffer_name);
       auto block_size = reflection.getUniformBufferBlockSize(uniform_buffer_name);
@@ -124,6 +136,12 @@ void Material::createLocalUniformBuffers() {
                              .access_freq = BufferAccessFreq::kDynamic});
       }
     }
+    // ensure we found all the expected external uniform buffers
+    CHECK_EQ(external_uniform_buffer_names_that_must_exist.size(), 0u)
+        << "Failed to find the following external uniform buffers in shader cache(s) for "
+           "material '"
+        << resource_tracking_string_
+        << "': " << shared::printContainer(external_uniform_buffer_names_that_must_exist);
   }
 }
 

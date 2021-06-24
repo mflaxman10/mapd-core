@@ -120,6 +120,8 @@ class MaterialMock : public Material {
                                   const Texture2dArray& texture_array) override {}
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const ShaderStorageBuffer* ssbo) override {}
+  void bindExternalUniformBufferToBlock(std::string_view block_name,
+                                        const UniformBuffer* ubo) override {}
 };
 
 //
@@ -207,7 +209,8 @@ class CommandListBuilder {
                                                       ShaderStage::kVertex,
                                                       std::string(),
                                                       false,
-                                                      "Cache Test");
+                                                      "Cache Test",
+                                                      std::set<std::string_view>());
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
     material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector);
   }

@@ -66,6 +66,8 @@ class Material {
                                           const Texture2dArray& texture_array) = 0;
   virtual void bindShaderStorageBufferToBlock(std::string_view block_name,
                                               const ShaderStorageBuffer* ssbo) = 0;
+  virtual void bindExternalUniformBufferToBlock(std::string_view block_name,
+                                                const UniformBuffer* ubo) = 0;
 
   bool hasUniformAttribute(std::string_view attr_name) const;
   bool hasVertexAttribute(std::string_view attr_name) const;
@@ -77,8 +79,8 @@ class Material {
   const DeviceContext& device_ctx_;
   std::string resource_tracking_string_;
   std::unordered_map<int, BufferWrapperUqPtr> local_uniform_buffers_;
-
   ShaderCacheShPtrVector shader_caches_;
+  std::set<std::string_view> external_uniform_buffer_names_;
 
   void setUniformBufferAttribute(const ShaderReflection::ItemInfo& ai,
                                  void* attr_value_bytes,

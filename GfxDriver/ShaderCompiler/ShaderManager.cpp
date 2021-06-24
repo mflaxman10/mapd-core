@@ -470,6 +470,12 @@ void ShaderManager::Builder::addSubroutineBinding(std::string call,
                                                   bool is_required) {
   subroutine_map_[call] = {target, is_required};
 }
+
+void ShaderManager::Builder::setExternalUniformBuffers(
+    std::set<std::string_view>&& external_uniform_buffer_names) {
+  external_uniform_buffer_names_ = std::move(external_uniform_buffer_names);
+}
+
 namespace {
 
 using str_itr = std::string::iterator;
@@ -796,7 +802,15 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
 
   // populate reflection here?
   if (shader_redecorator && !compile_result.first.empty()) {
+    // build reflection
     shader_redecorator->redecorate(compile_result.first, reflection);
+
+    // validate presence of specified external uniform buffers
+    for (auto const& name : builder.external_uniform_buffer_names_) {
+      CHECK(reflection.getUniformBufferBinding(name) >= 0)
+          << "Shader '" << builder.getTemplateName()
+          << "' does not contain specified external uniform buffer '" << name << "'";
+    }
   }
 
   spirv_t opt_spirv;
@@ -866,7 +880,8 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
       builder.shader_stage_,
       builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_),
       use_spirv_to_glsl_compile_path,
-      library_item_to_filename(builder.library_item_));
+      library_item_to_filename(builder.library_item_),
+      std::move(builder.external_uniform_buffer_names_));
 }
 
 namespace {
@@ -1029,6 +1044,7 @@ ShaderManager::BuilderUqPtr ShaderManager::cloneBuilder(const Builder& src) cons
     clone->is_processed_ = src.is_processed_;
     clone->processed_code_ = src.processed_code_;
   }
+  clone->external_uniform_buffer_names_ = src.external_uniform_buffer_names_;
 
   return clone;
 }

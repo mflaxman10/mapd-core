@@ -11,6 +11,7 @@
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -271,6 +272,181 @@ TEST_F(RenderTest, DrawOneTriangle) {
     resource_mgr.destroyTexture2d(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
+  // end_renderdoc_vulkan_capture();
+}
+
+//
+// External Uniform Buffer
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, ExternalUniformBuffer) {
+#else
+TEST_F(RenderTest, ExternalUniformBuffer) {
+#endif
+  // begin_renderdoc_vulkan_capture();
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // Generate spirv
+  auto builders1 = this->gfx_context_->getShaderManager().createBuilderVector(
+      {{"RenderTests/externalUniformBufferTest1.vert"},
+       {"RenderTests/externalUniformBufferTest1.frag"}});
+  ASSERT_NE(builders1.size(), size_t{0});
+  builders1[0]->setExternalUniformBuffers({"EXTERNAL_UBO"});
+  builders1[1]->setExternalUniformBuffers({"EXTERNAL_UBO"});
+  auto caches1 =
+      this->gfx_context_->getShaderManager().createCacheVector(std::move(builders1));
+  ASSERT_NE(caches1.size(), size_t{0});
+  ASSERT_NE(caches1[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches1[1]->getSpirv().size(), size_t{0});
+  auto builders2 = this->gfx_context_->getShaderManager().createBuilderVector(
+      {{"RenderTests/externalUniformBufferTest2.vert"},
+       {"RenderTests/externalUniformBufferTest2.frag"}});
+  ASSERT_NE(builders2.size(), size_t{0});
+  builders2[0]->setExternalUniformBuffers({"EXTERNAL_UBO"});
+  builders2[1]->setExternalUniformBuffers({"EXTERNAL_UBO"});
+  auto caches2 =
+      this->gfx_context_->getShaderManager().createCacheVector(std::move(builders2));
+  ASSERT_NE(caches2.size(), size_t{0});
+  ASSERT_NE(caches2[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches2[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // external uniform buffer
+  struct ExternalUniformBuffer {
+    float vert_value;
+    float frag_value;
+  };
+  auto external_uniform_buffer_wrapper =
+      resource_mgr.createBuffer("External Uniform Buffer",
+                                {BufferType::kUniformBuffer,
+                                 8,
+                                 BufferUsageBits::kNone,
+                                 BufferAccessType::kHostVisible,
+                                 BufferAccessFreq::kDynamic});
+
+  // material
+  auto material1 = resource_mgr.createMaterial("Test1", caches1);
+  ASSERT_NE(material1, nullptr);
+  auto material2 = resource_mgr.createMaterial("Test2", caches2);
+  ASSERT_NE(material2, nullptr);
+
+  // attachment manager and textures
+  auto [attachment_mgr, textures] =
+      build_attachments(resource_mgr,
+                        render_width,
+                        render_height,
+                        {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0}});
+
+  // renderpass and framebuffer
+  auto render_pass1 = resource_mgr.createRenderPass("Test 1",
+                                                    attachment_mgr.getLayout(),
+                                                    gfx::RenderPass::ClearBits::kAll,
+                                                    ImageLayout::kUndefined,
+                                                    ImageLayout::kAttachment);
+  ASSERT_NE(render_pass1, nullptr);
+  auto render_pass2 = resource_mgr.createRenderPass("Test 2",
+                                                    attachment_mgr.getLayout(),
+                                                    gfx::RenderPass::ClearBits::kNone,
+                                                    ImageLayout::kAttachment,
+                                                    ImageLayout::kAttachment);
+  ASSERT_NE(render_pass2, nullptr);
+  auto framebuffer = resource_mgr.createFramebuffer(
+      "Test", *render_pass1, attachment_mgr, render_width, render_height, 1u);
+  ASSERT_NE(framebuffer, nullptr);
+
+  // vertex buffer, layout, and attr map
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer("Test",
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 // because we'll be using the createWithLayout() method,
+                                 // we need usage set to TransferDestBit.
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
+  ASSERT_NE(vertex_buffer_wrapper, nullptr);
+
+  auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  ASSERT_NE(buffer_layout, nullptr);
+  buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
+  buffer_layout->addAttribute("in_color", BufferAttrType::kVec3f);
+
+  // clang-format off
+  std::array<float, 15> vertex_data{-0.5f,  0.5f,  1.0f, 0.0f, 0.0f,
+                                     0.0f, -0.5f,  0.0f, 1.0f, 0.0f,
+                                     0.5f,  0.5f,  0.0f, 0.0f, 1.0f};
+  // clang-format on
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->createWithLayout(
+      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+
+  PrimitiveAssemblyAttrInfo attr_info{
+      {vertex_buffer, buffer_layout},
+      {{"in_position", "in_position"}, {"in_color", "in_color"}}};
+
+  // pipeline
+  auto primitive_assembly1 = resource_mgr.createPrimitiveAssembly(
+      "Test1", PrimitiveTopology::kTriangleList, *material1, attr_info);
+  auto primitive_assembly2 = resource_mgr.createPrimitiveAssembly(
+      "Test2", PrimitiveTopology::kTriangleList, *material2, attr_info);
+  PipelineDescriptor pipeline_desc;
+  auto pipeline1 = resource_mgr.createPipeline(
+      "Test1", &pipeline_desc, material1.get(), primitive_assembly1.get());
+  pipeline1->create(*render_pass1);
+  auto pipeline2 = resource_mgr.createPipeline(
+      "Test2", &pipeline_desc, material2.get(), primitive_assembly2.get());
+  pipeline2->create(*render_pass2);
+
+  // bind external uniform buffer
+  auto* external_uniform_buffer =
+      static_cast<UniformBuffer*>(external_uniform_buffer_wrapper.get());
+  material1->bindExternalUniformBufferToBlock("EXTERNAL_UBO", external_uniform_buffer);
+  material2->bindExternalUniformBufferToBlock("EXTERNAL_UBO", external_uniform_buffer);
+
+  // set values in external uniform buffer
+  ExternalUniformBuffer eub;
+  eub.vert_value = 0.2;
+  eub.frag_value = 0.5;
+  external_uniform_buffer_wrapper->updateSubData(&eub, sizeof(eub), 0);
+
+  // update materials
+  material1->updateDescriptorSets();
+  material2->updateDescriptorSets();
+
+  // render via command list
+  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  auto& cmd_list = device.getCommandList();
+  cmd_list.beginRenderPass(*render_pass1, *framebuffer)
+      .drawVertices(*pipeline1, *vertex_buffer, 3)
+      .endRenderPass()
+      .flush();
+  cmd_list.beginRenderPass(*render_pass2, *framebuffer)
+      .drawVertices(*pipeline2, *vertex_buffer, 3)
+      .endRenderPass()
+      .flush();
+
+  // Compare to golden image
+  EXPECT_TRUE(this->golden_image_->compare(
+      *framebuffer, Framebuffer::Attachment::kColor0, "external_uniform_buffer_test"));
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline1));
+  resource_mgr.destroyPipeline(std::move(pipeline2));
+  material1 = nullptr;
+  material2 = nullptr;
+  primitive_assembly1 = nullptr;
+  primitive_assembly2 = nullptr;
+  resource_mgr.destroyBuffer(std::move(external_uniform_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture2d(std::move(texture));
+  }
+  resource_mgr.destroyRenderPass(std::move(render_pass1));
+  resource_mgr.destroyRenderPass(std::move(render_pass2));
   // end_renderdoc_vulkan_capture();
 }
 

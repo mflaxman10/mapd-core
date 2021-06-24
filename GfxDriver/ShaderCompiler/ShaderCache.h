@@ -16,7 +16,8 @@ class ShaderCache : boost::noncopyable {
                        const ShaderStage shader_stage,
                        std::string&& entry_point,
                        const bool use_spirv_to_glsl_compile_path,
-                       std::string library_item_filename);
+                       std::string library_item_filename,
+                       std::set<std::string_view>&& external_uniform_buffer_names);
 
   const spirv_t& getSpirv() const;
   const std::string& getGlsl() const;
@@ -25,6 +26,7 @@ class ShaderCache : boost::noncopyable {
   const ShaderStage getShaderStage() const;
   const bool getUseSpirvToGlslCompilePath() const;
   const std::string& getLibraryItemFilename() const;
+  const std::set<std::string_view>& getExternalUniformBufferNames() const;
 
  private:
   spirv_t spirv_;
@@ -35,5 +37,6 @@ class ShaderCache : boost::noncopyable {
   const bool use_spirv_to_glsl_compile_path_;
   // Used for debugging (when writing out artifacts). Should be derived from library name.
   const std::string library_item_filename_;
+  const std::set<std::string_view> external_uniform_buffer_names_;
 };
 }  // namespace gfx

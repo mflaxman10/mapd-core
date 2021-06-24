@@ -213,6 +213,9 @@ void VulkanMaterial::createDescriptorResources() {
     result =
         vkAllocateDescriptorSets(vk_device.getHandle(), &alloc_info, &descriptor_set_);
     CHECK_VKRESULT(result, "creating descriptor set");
+
+    vk_device.nameVulkanObject(
+        VK_OBJECT_TYPE_DESCRIPTOR_SET, descriptor_set_, resource_tracking_string_);
   }
 }
 
@@ -310,8 +313,29 @@ void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
       return;
     }
   }
-  THROW_RUNTIME_EX("Shader Storage Block '" + std::string(block_name) +
-                   "' does not exist in shader. Cannot get binding.");
+  CHECK(false) << "Shader Storage Block '" << block_name << "' does not exist in shader '"
+               << resource_tracking_string_ << "'.";
+}
+
+void VulkanMaterial::bindExternalUniformBufferToBlock(std::string_view block_name,
+                                                      const UniformBuffer* ubo) {
+  for (auto const& cache : shader_caches_) {
+    auto const& external_uniform_buffer_names = cache->getExternalUniformBufferNames();
+    if (external_uniform_buffer_names.find(block_name) !=
+        external_uniform_buffer_names.end()) {
+      auto const& reflection = cache->getReflection();
+      auto binding = reflection.getUniformBufferBinding(block_name);
+      if (binding >= 0) {
+        addDescriptorSetWriteForBuffer(ubo, binding);
+#ifndef NDEBUG
+        external_uniform_buffers_bound_.insert(block_name);
+#endif
+        return;
+      }
+    }
+  }
+  CHECK(false) << "Uniform Block '" << block_name << "' does not exist in shader '"
+               << resource_tracking_string_ << "' or is not declared as external.";
 }
 
 VkShaderModule VulkanMaterial::getShaderModule(ShaderStage shader_stage) const {
@@ -352,6 +376,14 @@ const std::vector<VkWriteDescriptorSet>& VulkanMaterial::getDescriptorSetWriters
 }
 
 void VulkanMaterial::updateDescriptorSets() {
+#ifndef NDEBUG
+  for (auto const& name : external_uniform_buffer_names_) {
+    CHECK(external_uniform_buffers_bound_.find(name) !=
+          external_uniform_buffers_bound_.end())
+        << "External uniform buffer '" << name << "' is not bound for material '"
+        << resource_tracking_string_ << "'";
+  }
+#endif
   bindLocalUniformBuffers();
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
@@ -366,6 +398,9 @@ void VulkanMaterial::clearDescriptorSetWriters() {
   descriptor_set_writers_.clear();
   descriptor_set_writer_buffer_infos_.clear();
   descriptor_set_writer_image_infos_.clear();
+#ifndef NDEBUG
+  external_uniform_buffers_bound_.clear();
+#endif
 }
 
 VkDescriptorSet VulkanMaterial::getDescriptorSet() const {

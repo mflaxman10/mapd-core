@@ -9,6 +9,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
+#include "Shared/misc.h"
 
 namespace gfx {
 namespace GL {
@@ -31,6 +32,7 @@ struct GLMaterial::BindingCache {
   using Texture2dArrayVectorMap =
       std::map<std::string, const std::vector<resource_ptr<Texture2dArray>>*>;
   using SSBOStorageToBlockBinding = std::pair<uint32_t, const ShaderStorageBuffer*>;
+  using UBOStorageToBlockBinding = std::pair<uint32_t, const UniformBuffer*>;
 
   Texture2dMap sampler_2d_map;
   Texture2dArrayMap sampler_2da_map;
@@ -39,6 +41,7 @@ struct GLMaterial::BindingCache {
   Texture2dMap load_store_2d_map;
   Texture2dArrayMap load_store_2da_map;
   std::map<std::string, SSBOStorageToBlockBinding> ssbo_storage_map;
+  std::map<std::string, UBOStorageToBlockBinding> ubo_storage_map;
 
   void clear() {
     sampler_2d_map.clear();
@@ -48,6 +51,7 @@ struct GLMaterial::BindingCache {
     load_store_2d_map.clear();
     load_store_2da_map.clear();
     ssbo_storage_map.clear();
+    ubo_storage_map.clear();
   }
 };
 
@@ -140,14 +144,35 @@ void GLMaterial::bindResources() const {
     CHECK_GL_ERROR(gl::glBindImageTextures(first_image_unit, 1, &id));
   }
 
+  auto* gl_context = OpenGLContext::getGLFromDevice(getDeviceContext());
+
   // SSBOs
-  auto gl_context = OpenGLContext::getGLFromDevice(getDeviceContext());
   for (auto const& ssbo_binding_itr : binding_cache_->ssbo_storage_map) {
     auto const& binding = ssbo_binding_itr.second;
     gl_context->bindShaderStorageBuffer(binding.first, binding.second);
   }
 
-  // Uniform buffers
+  // External UBOs
+#ifdef NDEBUG
+  for (auto const& ubo_binding_itr : binding_cache_->ubo_storage_map) {
+    auto const& binding = ubo_binding_itr.second;
+    gl_context->bindUniformBuffer(binding.first, binding.second);
+  }
+#else
+  auto ubos_that_must_be_bound = external_uniform_buffer_names_;
+  for (auto const& ubo_binding_itr : binding_cache_->ubo_storage_map) {
+    auto const& ubo_name = ubo_binding_itr.first;
+    ubos_that_must_be_bound.erase(ubo_name);
+    auto const& binding = ubo_binding_itr.second;
+    gl_context->bindUniformBuffer(binding.first, binding.second);
+  }
+  CHECK(ubos_that_must_be_bound.size() == 0u)
+      << "Failed to bind external uniform buffers "
+      << shared::printContainer(ubos_that_must_be_bound) << " for material '"
+      << resource_tracking_string_ << "'";
+#endif
+
+  // Local UBOs
   for (auto const& binding_and_ubo : local_uniform_buffers_) {
     gl_context->bindUniformBuffer(
         binding_and_ubo.first,
@@ -156,14 +181,21 @@ void GLMaterial::bindResources() const {
 }
 
 void GLMaterial::unbindResources() const {
+  auto* gl_context = OpenGLContext::getGLFromDevice(getDeviceContext());
+
   // SSBOs
-  auto gl_context = OpenGLContext::getGLFromDevice(getDeviceContext());
   for (auto const& ssbo_binding_itr : binding_cache_->ssbo_storage_map) {
     auto const& binding = ssbo_binding_itr.second;
     gl_context->bindShaderStorageBuffer(binding.first, nullptr);
   }
 
-  // Uniform buffers
+  // External UBOs
+  for (auto const& ubo_binding_itr : binding_cache_->ubo_storage_map) {
+    auto const& binding = ubo_binding_itr.second;
+    gl_context->bindUniformBuffer(binding.first, nullptr);
+  }
+
+  // Local UBOs
   for (auto const& binding_and_ubo : local_uniform_buffers_) {
     gl_context->bindUniformBuffer(binding_and_ubo.first, nullptr);
   }
@@ -261,8 +293,34 @@ void GLMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
       return;
     }
   }
-  THROW_RUNTIME_EX("Shader Storage Block '" + std::string(block_name) +
-                   "' does not exist in shader. Cannot get binding.");
+  CHECK(false) << "Shader Storage Block '" << block_name << "' does not exist in shader '"
+               << resource_tracking_string_ << "'.";
+}
+
+void GLMaterial::bindExternalUniformBufferToBlock(std::string_view block_name,
+                                                  const UniformBuffer* ubo) {
+  RENDER_LOG_SCOPE();
+  for (auto const& shader_cache : shader_caches_) {
+    auto const& external_uniform_buffer_names =
+        shader_cache->getExternalUniformBufferNames();
+    if (external_uniform_buffer_names.find(block_name) !=
+        external_uniform_buffer_names.end()) {
+      auto const& reflection = shader_cache->getReflection();
+      auto buffer_binding = reflection.getUniformBufferBinding(block_name);
+      if (buffer_binding >= 0) {
+        auto bind_pair = std::make_pair(buffer_binding, ubo);
+        auto [itr, inserted] = binding_cache_->ubo_storage_map.try_emplace(
+            std::string(block_name), bind_pair);
+        if (!inserted) {
+          DEBUG_CHECK(inserted) << "Failed to add UniformBuffer binding";
+          itr->second = bind_pair;
+        }
+        return;
+      }
+    }
+  }
+  CHECK(false) << "Uniform Block '" << block_name << "' does not exist in shader '"
+               << resource_tracking_string_ << "' or is not declared as external.";
 }
 
 }  // namespace GL

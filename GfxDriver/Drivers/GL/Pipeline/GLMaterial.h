@@ -37,6 +37,8 @@ class GLMaterial : public Material {
                                   const Texture2dArray& texture_array) final;
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const ShaderStorageBuffer* ssbo) final;
+  void bindExternalUniformBufferToBlock(std::string_view block_name,
+                                        const UniformBuffer* ubo) final;
 
   //
   // GLMaterial

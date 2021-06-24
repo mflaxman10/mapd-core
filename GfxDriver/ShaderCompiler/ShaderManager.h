@@ -177,12 +177,20 @@ class ShaderManager : boost::noncopyable {
     // call graph in the parse tree).
     void addSubroutineBinding(std::string call, std::string target, bool is_required);
 
+    // Set external uniform buffers
+    // The set of names will be stored in the Builder and passed through to the
+    // Material which will then assume that uniform buffers of those names are
+    // "external", the same as SSBOs, and not to be created and managed locally.
+    void setExternalUniformBuffers(
+        std::set<std::string_view>&& external_uniform_buffer_names);
+
    private:
     // Be sure to update ShaderManager::clone() when adding stashes here
     const Library::Item library_item_;
     ShaderStage shader_stage_;
     Requires requires_;
     std::string entry_point_;
+    std::set<std::string_view> external_uniform_buffer_names_;
     // Cached GLSL code after processing operators
     ShaderManager::ProcessResult processed_code_;
     // Is processed_code_ valid?

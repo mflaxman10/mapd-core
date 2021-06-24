@@ -30,11 +30,14 @@ namespace {
  * For dictionary and non dictionary processing the data needs to be presented as a
  * vector of strings.
  * Note the 'accumulation' param strings does not need to be empty.
+ * TODO Doesn't properly deal with null values in the remote data source
+ * Look at replacing with convert_block_to_vector_string
  */
-void convert_block_to_vector_string(size_t num_of_strings,
-                                    size_t str_size,
-                                    const std::unique_ptr<int8_t[]>& data_buffer_ptr,
-                                    std::vector<std::string>& strings) {
+void convert_block_to_vector_string_no_nulls(
+    size_t num_of_strings,
+    size_t str_size,
+    const std::unique_ptr<int8_t[]>& data_buffer_ptr,
+    std::vector<std::string>& strings) {
   size_t original_string_size = strings.size();
   strings.reserve(original_string_size + num_of_strings);
   // use a tmp variable to make subsequent commands simpler
@@ -72,6 +75,27 @@ void convert_block_to_vector_string(
   }
 }
 
+void load_decimals_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
+                              size_t num_elements,
+                              size_t data_size,
+                              const ColumnDescriptor* column_descriptor,
+                              Chunk_NS::Chunk& chunk) {
+  std::vector<std::string> strings;
+  convert_block_to_vector_string_no_nulls(
+      num_elements, data_size, data_buffer_ptr, strings);
+  //  Simply a place holder for the add_value method
+  // not used in the kDECIMAL part of TypedImportBuffer code.
+  import_export::CopyParams place_holder_copy_params;
+  import_export::TypedImportBuffer typed_import_buffer(column_descriptor, nullptr);
+  for (auto& string : strings) {
+    typed_import_buffer.add_value(
+        column_descriptor, string, false, place_holder_copy_params);
+  }
+  DataBlockPtr data_block_ptr;
+  data_block_ptr.numbersPtr = typed_import_buffer.getAsBytes();
+  chunk.appendData(data_block_ptr, strings.size(), 0);
+}
+
 std::list<std::unique_ptr<ChunkMetadata>> load_geometry_into_chunks(
     const std::unique_ptr<int8_t[]>& data_buffer_ptr,
     const std::vector<std::optional<size_t>>& null_or_strlen,
@@ -104,7 +128,8 @@ void load_strings_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
                              const DictDescriptor* dict_descriptor,
                              Chunk_NS::Chunk& chunk) {
   std::vector<std::string> strings;
-  convert_block_to_vector_string(num_elements, data_size, data_buffer_ptr, strings);
+  convert_block_to_vector_string_no_nulls(
+      num_elements, data_size, data_buffer_ptr, strings);
   // Note - DataBlockPtr will contain a raw ptr
   // to either the data in dest_ids or strings; when its
   // used in chunk append the relevant memory allocation
@@ -520,6 +545,12 @@ void OdbcDataWrapper::processChunkbuffer(
         catalog->getMetadataForDictUnlocked(
             column_descriptor->columnType.get_comp_param(), true),
         chunk);
+  } else if (column_descriptor->columnType.is_decimal()) {
+    load_decimals_into_chunk(remote_data.data_ptr,
+                             metadata_itr->second->numElements,
+                             remote_column_details_[key[CHUNK_KEY_COLUMN_IDX]].data_size,
+                             column_descriptor,
+                             chunk);
   } else {
     // Append raw data to chunk
     DataBlockPtr data_block;

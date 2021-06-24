@@ -156,8 +156,14 @@ struct OdbcColumnDesc {
 
   void updateRemoteColumnDetails(foreign_storage::RemoteColumnDescription& rcd) {
     rcd.column_name = col_name;
+    // If a predefined size wasn't provided.
     if (rcd.data_size == 0) {
       rcd.data_size = data_size;
+      // For type DECIMAL the length returned  will not have room
+      // for the decimal place and a null terminator; hence the add 2 to size.
+      if (rcd.omnisci_type == SQLTypes::kDECIMAL) {
+        rcd.data_size += 2;
+      }
     }
     rcd.decimal_digits = decimal_digits;
   }
@@ -405,6 +411,7 @@ static const std::map<
     SQLTypes,
     std::function<RETCODE(int8_t*, SQLPOINTER, SQLSMALLINT, size_t, SQLLEN*)>>
     data_binding_function_map = {
+        {SQLTypes::kDECIMAL, &data_binder<SQL_C_CHAR>},
         {SQLTypes::kDATE, &data_binder<SQL_C_TYPE_DATE>},
         {SQLTypes::kTIME, &data_binder<SQL_C_TYPE_TIME>},
         {SQLTypes::kTIMESTAMP, &data_binder<SQL_C_TYPE_TIMESTAMP>},
@@ -601,15 +608,15 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
     /* Note the byte size values listed in the reference map below come from
      * https://docs.microsoft.com/en-us/sql/odbc/reference/appendixes/transfer-octet-length?view=sql-server-ver15
      *
-     * The size should also be availiable by querying the remote db using SQLColAttribute
+     * The size should also be available by querying the remote db using SQLColAttribute
      * with SQL_DESC_OCTET_LENGTH as the FieldIdentifier parameter.
      *
-     * Unfortunatatley while the SQLColAttribute approach works with postgres the current
+     * Unfortunately while the SQLColAttribute approach works with postgres the current
      * sqlite odbc driver returns an incorrect value (the display size rather than the
      * byte size).
      *
-     * TODO ensure this works any new ODBC connections and perhaps look at making it a
-     * configuration option based on the db type.
+     * TODO ensure this works with any new ODBC connections and perhaps look at making it
+     * a configuration option based on the db type.
      */
 
     odbc_to_omnisci_reference_map__{
@@ -630,6 +637,7 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
               {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON", ""},
           }},
          {{SQL_NUMERIC}, {{SQLTypes::kDECIMAL, 0, 0, "kDECIMAL", ""}}},
+         {{SQL_DECIMAL}, {{SQLTypes::kDECIMAL, 0, 0, "kDECIMAL", ""}}},
          {{SQL_TYPE_DATE}, {{SQLTypes::kDATE, 0, 6, "kDATE", ""}}},
          {{SQL_TYPE_TIME}, {{SQLTypes::kTIME, 0, 6, "kTIME", ""}}},
          {{SQL_TYPE_TIMESTAMP}, {{SQLTypes::kTIMESTAMP, 0, 16, "kTIMESTAMP", ""}}},
@@ -638,8 +646,8 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
          {{SQL_INTEGER}, {{SQLTypes::kINT, 0, 4, "kINT", ""}}},
          {{SQL_TINYINT}, {{SQLTypes::kTINYINT, 0, 1, "kTINYINT", ""}}},
          {{SQL_DOUBLE}, {{SQLTypes::kDOUBLE, 0, 8, "kDOUBLE", ""}}},
+         {{SQL_REAL}, {{SQLTypes::kFLOAT, 0, 4, "kFLOAT", ""}}},
          {{SQL_FLOAT}, {{SQLTypes::kFLOAT, 0, 8, "kFLOAT", ""}}}}};
-
 }  // namespace
 
 namespace foreign_storage {

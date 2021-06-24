@@ -78,7 +78,12 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
     RENDER_LOG() << "Drawing mark " << i
                  << (active_accum_render_state ? " with accum" : "");
 
+    // use AA FBO if this mark is accumulating
+    // otherwise regular MS FBO
+    // active_accum_render_state is set or cleared per mark
+    auto const use_ss_framebuffer = active_accum_render_state ? true : false;
     gpu_index = 0;
+    // First call draw on all gpus
     for (auto gpu_id : used_gpus) {
       auto& gpu_data = global_context_.getGpuData(gpu_id);
       auto const& device_context = gpu_data.getDeviceContext();
@@ -88,18 +93,9 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
         gpu_data.getAccumTextureArray()->clearPixels();
       }
 
-      // use AA FBO if this mark is accumulating
-      // otherwise regular MS FBO
-      // active_accum_render_state is set or cleared per mark
-      auto const use_ss_framebuffer = active_accum_render_state ? true : false;
-      auto* ss_framebuffer = gpu_data.getAntiAliasingFramebuffer();
       auto* ms_framebuffer = gpu_data.getRenderFramebuffer();
-      auto* framebuffer = use_ss_framebuffer ? ss_framebuffer : ms_framebuffer;
-
-      //
-      // @TODO(se) TIDY ALL THIS UP!!!
-      // probably wait until framebuffer->bind() has gone away!
-      //
+      auto* framebuffer =
+          use_ss_framebuffer ? gpu_data.getAntiAliasingFramebuffer() : ms_framebuffer;
 
       RUNTIME_EX_ASSERT(framebuffer != nullptr,
                         "QueryRenderer " + std::string(ctx.getRenderSession()) +
@@ -135,19 +131,43 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
       if (ctx.drawMark(
               i, device_context, *framebuffer->getFramebuffer(), accumulator_index)) {
         pass_gpus.insert(gpu_id);
-
-        if (per_pass_gpu_callback) {
-          per_pass_gpu_callback(gpu_data.getDeviceContext(),
-                                *framebuffer,
-                                ctx,
-                                gpu_index++,
-                                active_accum_render_state,
-                                accumulator_index);
-        }
       }
       // Ensure all commands have been flushed
       if (cmd_list.hasCommands()) {
-        cmd_list.flush();
+        cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
+      }
+    }
+
+    // Loop over all used gpus
+    // If we have a per_pass_gpu_callback from the compositor let it finalize things
+    // otherwise call the pass (mark) complete callback if we have one
+    if (per_pass_gpu_callback) {
+      gpu_index = 0;
+      for (auto gpu_id : pass_gpus) {
+        auto& gpu_data = global_context_.getGpuData(gpu_id);
+        auto const& device_context = gpu_data.getDeviceContext();
+        DeviceContext::ContextGuard ctx_guard(&device_context, false);
+        per_pass_gpu_callback(device_context,
+                              use_ss_framebuffer ? *gpu_data.getAntiAliasingFramebuffer()
+                                                 : *gpu_data.getRenderFramebuffer(),
+                              ctx,
+                              gpu_index++,
+                              active_accum_render_state,
+                              accumulator_index);
+        // Ensure all commands have been flushed
+        auto& cmd_list = device_context.getCommandList();
+        if (cmd_list.hasCommands()) {
+          cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
+        }
+      }
+    } else {
+      // Ensure all draw calls are complete
+      // TODO(scb): this can be replaced with a memory barrier or semaphore
+      for (auto gpu_id : pass_gpus) {
+        auto& gpu_data = global_context_.getGpuData(gpu_id);
+        auto& executor = gpu_data.getDeviceContext().getCommandExecutor();
+        executor.submitCommandBatch();      // call glFlush
+        executor.waitForCompletion(false);  // wait for vkFences
       }
     }
 

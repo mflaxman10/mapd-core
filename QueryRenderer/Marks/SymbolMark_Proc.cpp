@@ -1041,7 +1041,7 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
                     primitive_assembly->numVertices(),
                     primitive_assembly->getVertexBufferOffsetBytes())
       .endRenderPass()
-      .flush();
+      .flush(gfx::CommandList::SubmitType::kImmediateReturn);
 
   return true;
 }

@@ -875,10 +875,12 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
   }
 
   // Ensure all commands have been submitted
-  cmd_list.flush();
+  cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
 
-  // Vulkan always waits, but OpenGL only calls glFinish when profiling
+// Vulkan always waits, but OpenGL only calls glFinish when profiling
+#if PROFILE_DRAW_LOOP
   device_ctx.getCommandExecutor().waitForCompletion(PROFILE_DRAW_LOOP);
+#endif
 
   // now draw outlines
 #if PROFILE_DRAW_LOOP == 0
@@ -904,7 +906,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[kOutline], *vbo, *indvbo_lines, num_items)
         .endRenderPass()
-        .flush();
+        .flush(gfx::CommandList::SubmitType::kImmediateReturn);
   }
 #endif  // PROFILE_DRAW_LOOP
 

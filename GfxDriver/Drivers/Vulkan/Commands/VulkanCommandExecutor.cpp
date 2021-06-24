@@ -68,6 +68,8 @@ void VulkanCommandExecutor::submitCommandSequence(CommandList::SubmitType submit
   clearBindings();
 }
 
+void VulkanCommandExecutor::submitCommandBatch() {}
+
 void VulkanCommandExecutor::waitForCompletion(bool is_profiling_run) {
   if (!command_pool_.waitForPendingBuffers(kVulkanExecutorCommandTimeout)) {
     resetState(false);

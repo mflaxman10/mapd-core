@@ -61,6 +61,10 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
 
 void GLCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {}
 
+void GLCommandExecutor::submitCommandBatch() {
+  gl_context_.flush();
+}
+
 void GLCommandExecutor::waitForCompletion(bool is_profiling_run) {
   if (is_profiling_run) {
     gl_context_.finish();

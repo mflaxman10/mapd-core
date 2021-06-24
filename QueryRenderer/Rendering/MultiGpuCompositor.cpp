@@ -614,6 +614,9 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
 #endif
   };
 
+  // Ensure source gpu is done drawing
+  src_device_ctx.getCommandExecutor().waitForCompletion(false);
+
   if (scale_accum_render_state) {
     RENDER_LOG() << "compositing accumulation";
 

@@ -1430,7 +1430,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                              num_instances);
       }
     }
-    cmd_list.endRenderPass().flush();
+    cmd_list.endRenderPass().flush(gfx::CommandList::SubmitType::kImmediateReturn);
   }
 
   // now draw outlines
@@ -1508,7 +1508,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       }
     }
 
-    cmd_list.endRenderPass().flush();
+    cmd_list.endRenderPass().flush(gfx::CommandList::SubmitType::kImmediateReturn);
   }
 
   return true;

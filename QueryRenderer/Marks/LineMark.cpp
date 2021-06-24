@@ -543,7 +543,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirectIndexed(*mark_gpu_data.pipelines[0], *vbo, *ibo, *indibo, num_items)
         .endRenderPass()
-        .flush();
+        .flush(gfx::CommandList::SubmitType::kImmediateReturn);
   } else {
     auto const* indvbo = line_table->getIndirectDrawVertexBuffer(gpu_id);
     CHECK(indvbo);
@@ -555,7 +555,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[0], *vbo, *indvbo, num_items)
         .endRenderPass()
-        .flush();
+        .flush(gfx::CommandList::SubmitType::kImmediateReturn);
   }
 
   return true;

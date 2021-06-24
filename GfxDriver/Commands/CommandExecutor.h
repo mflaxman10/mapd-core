@@ -34,6 +34,10 @@ class CommandExecutor : boost::noncopyable {
   virtual void beginCommandSequence() = 0;
   virtual void submitCommandSequence(CommandList::SubmitType submit_type) = 0;
 
+  // Batched commands
+  // (Currently just calls glFlush. Does nothing in Vulkan)
+  virtual void submitCommandBatch() = 0;
+
   // Wait for all pending commands
   // OpenGL ignores this unless is_profiling_run == true, which will
   // cause a glFinish to be issued

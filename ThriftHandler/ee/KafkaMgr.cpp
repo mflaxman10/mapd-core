@@ -38,8 +38,8 @@ static int64_t msg_bytes = 0;
 template <typename K>
 inline K deserializeThrift(const char* cstr, size_t len, K obj) {
   auto buffer =
-      mapd::make_shared<apache::thrift::transport::TMemoryBuffer>((uint8_t*)cstr, len);
-  auto proto = mapd::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
+      std::make_shared<apache::thrift::transport::TMemoryBuffer>((uint8_t*)cstr, len);
+  auto proto = std::make_shared<apache::thrift::protocol::TBinaryProtocol>(buffer);
   K t;
   t.read(proto.get());
   return t;
@@ -48,7 +48,7 @@ inline K deserializeThrift(const char* cstr, size_t len, K obj) {
 KafkaMgr::KafkaMgr(std::string topic,
                    std::string group_id,
                    std::string broker,
-                   mapd::shared_ptr<DBHandler>& mapd_handler)
+                   std::shared_ptr<DBHandler>& mapd_handler)
     : topic_(topic), group_id_(group_id), brokers_(broker), mapd_handler_(mapd_handler) {
   create_producer();
 };

@@ -1,7 +1,6 @@
 #include "StringDictionaryClient.h"
 #include "Logger/Logger.h"
 #include "Shared/ThriftClient.h"
-#include "Shared/mapd_shared_ptr.h"
 
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
@@ -343,6 +342,6 @@ void StringDictionaryClient::setupClient() {
                                      ", port " + std::to_string(server_host_.getPort()));
   }
 
-  const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
+  const auto protocol = std::make_shared<TBinaryProtocol>(transport);
   client_.reset(new RemoteStringDictionaryClient(protocol));
 }

@@ -116,7 +116,7 @@ std::unique_ptr<OmniSciClient> HAHandler::getClient() {
                                          master_host_->getHost() + ", port " +
                                          std::to_string(master_host_->getPort()));
       }
-      const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
+      const auto protocol = std::make_shared<TBinaryProtocol>(transport);
       return std::make_unique<OmniSciClient>(protocol);
     } catch (const std::exception& e) {
       // If we get an error trying to establish a connection for a client we can assume
@@ -140,7 +140,7 @@ std::unique_ptr<OmniSciClient> HAHandler::getClient() {
   return nullptr;  // not possible to get here
 }
 
-mapd::shared_ptr<HAHandler::Credentials> HAHandler::getSessionCredentials(
+std::shared_ptr<HAHandler::Credentials> HAHandler::getSessionCredentials(
     const TSessionId& session) {
   mapd_shared_lock<mapd_shared_mutex> read_lock(master_session_map_mutex_);
   auto session_it = master_session_credentials_map_.find(session);

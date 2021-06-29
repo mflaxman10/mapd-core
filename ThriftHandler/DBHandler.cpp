@@ -646,7 +646,9 @@ void DBHandler::update_dynamic_restrictions() {
 }
 #endif
 
-DBHandler::~DBHandler() {}
+DBHandler::~DBHandler() {
+  shutdown();
+}
 
 void DBHandler::parser_with_error_handler(
     const std::string& query_str,

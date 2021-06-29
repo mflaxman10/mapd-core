@@ -11,7 +11,6 @@
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
 #include "Shared/ThriftClient.h"
-#include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "gen-cpp/OmniSci.h"
 
@@ -244,7 +243,7 @@ std::unique_ptr<OmniSciClient> PersistentLeafClient::getClient() {
                                      leaf_host_.getHost() + ", port " +
                                      std::to_string(leaf_host_.getPort()));
   }
-  const auto protocol = mapd::make_shared<TBinaryProtocol>(transport);
+  const auto protocol = std::make_shared<TBinaryProtocol>(transport);
   return std::make_unique<OmniSciClient>(protocol);
 }
 

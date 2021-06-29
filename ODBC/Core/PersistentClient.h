@@ -1,6 +1,5 @@
 #ifndef _PERSISTENT_CLIENT_H_
 #define _PERSISTENT_CLIENT_H_
-#include "Shared/mapd_shared_ptr.h"
 #include "UltraLight.h"
 #include "gen-cpp/OmniSci.h"
 #include "utilities/ODBCThriftClient.h"

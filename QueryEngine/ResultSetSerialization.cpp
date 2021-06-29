@@ -20,7 +20,6 @@
 #include "ResultSet.h"
 #include "Shared/Compressor.h"
 #include "Shared/likely.h"
-#include "Shared/mapd_shared_ptr.h"
 #include "Shared/scope.h"
 #include "ThriftSerializers.h"
 #include "gen-cpp/serialized_result_set_types.h"

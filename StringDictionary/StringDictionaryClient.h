@@ -22,7 +22,6 @@
 #include "LeafHostInfo.h"
 #include "LruCache.hpp"
 #include "Shared/ThriftClient.h"
-#include "Shared/mapd_shared_ptr.h"
 #include "StringDictionary.h"
 #include "StringDictionary/gen-cpp/RemoteStringDictionary.h"
 #include "StringDictionary/gen-cpp/string_dictionary_types.h"
@@ -105,7 +104,7 @@ class StringDictionaryClient {
   const DictRef dict_ref_;
   const bool with_timeout_;
 
-  mapd::shared_ptr<ThriftClientConnection> connMgr_;
+  std::shared_ptr<ThriftClientConnection> connMgr_;
   std::unique_ptr<RemoteStringDictionaryClient> client_;
   std::mutex client_mutex_;
 };

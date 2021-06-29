@@ -98,12 +98,6 @@ else()
   find_package(Thrift REQUIRED)
 endif()
 
-if("${Thrift_VERSION}" VERSION_LESS "0.11.0")
-  add_definitions("-DHAVE_THRIFT_BOOST_SHAREDPTR")
-else()
-  add_definitions("-DHAVE_THRIFT_STD_SHAREDPTR")
-endif()
-
 add_custom_command(
     DEPENDS ${CMAKE_SOURCE_DIR}/../omnisci.thrift
     DEPENDS ${CMAKE_SOURCE_DIR}/../QueryEngine/serialized_result_set.thrift

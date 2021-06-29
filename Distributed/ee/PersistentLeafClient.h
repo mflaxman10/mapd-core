@@ -23,7 +23,6 @@
 #include "QueryEngine/TargetMetaInfo.h"
 #include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_mutex.h"
-#include "Shared/mapd_shared_ptr.h"
 #include "gen-cpp/OmniSci.h"
 
 #include <cstdint>
@@ -147,7 +146,7 @@ class PersistentLeafClient {
  private:
   std::unique_ptr<OmniSciClient> getClient();
 
-  mapd::shared_ptr<ThriftClientConnection> connMgr_;
+  std::shared_ptr<ThriftClientConnection> connMgr_;
 
   LeafHostInfo leaf_host_;
   const bool with_timeout_;

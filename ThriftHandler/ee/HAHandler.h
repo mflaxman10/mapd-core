@@ -18,7 +18,6 @@
 
 #include "KafkaMgr.h"
 #include "Shared/SystemParameters.h"
-#include "Shared/mapd_shared_ptr.h"
 #include "ThriftHandler/DBHandler.h"
 #include "gen-cpp/OmniSci.h"
 
@@ -170,7 +169,7 @@ class HAHandler : public DBHandler {
 
   std::unique_ptr<OmniSciClient> getClient();
   const TSessionId& getMasterSession(const TSessionId& session);
-  mapd::shared_ptr<HAHandler::Credentials> getSessionCredentials(
+  std::shared_ptr<HAHandler::Credentials> getSessionCredentials(
       const TSessionId& session);
   void connectToMaster(const TSessionId& session,
                        const std::string& username,
@@ -178,11 +177,11 @@ class HAHandler : public DBHandler {
                        const std::string& dbname);
   void resetMasterSession(const TSessionId& session);
 
-  mapd::shared_ptr<ThriftClientConnection> connMgr_;
-  mapd::shared_ptr<LeafHostInfo> master_host_;
+  std::shared_ptr<ThriftClientConnection> connMgr_;
+  std::shared_ptr<LeafHostInfo> master_host_;
   std::unordered_map<TSessionId, TSessionId> master_session_map_;
   mapd_shared_mutex master_session_map_mutex_;
-  std::unordered_map<TSessionId, mapd::shared_ptr<Credentials>>
+  std::unordered_map<TSessionId, std::shared_ptr<Credentials>>
       master_session_credentials_map_;
 };
 

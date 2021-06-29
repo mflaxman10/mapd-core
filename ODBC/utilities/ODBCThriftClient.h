@@ -23,7 +23,6 @@
 #include <thrift/transport/TSSLSocket.h>
 #include <thrift/transport/TSocket.h>
 #include <string>
-#include "Shared/mapd_shared_ptr.h"
 
 using namespace ::apache::thrift::transport;
 using namespace ::apache::thrift::protocol;

@@ -1,7 +1,6 @@
 #include "Shared/File.h"
 
 #include "OSDependent/omnisci_hostname.h"
-#include "Shared/mapd_shared_ptr.h"
 #include "StringDictionary.h"
 #include "gen-cpp/RemoteStringDictionary.h"
 
@@ -277,9 +276,9 @@ void start_string_dictionary_server(const std::string& base_path,
                                     int port,
                                     const std::string& ssl_cert_file,
                                     const std::string& ssl_key_file) {
-  auto handler = mapd::make_shared<RemoteStringDictionary>(base_path);
+  auto handler = std::make_shared<RemoteStringDictionary>(base_path);
 
-  auto processor = mapd::make_shared<RemoteStringDictionaryProcessor>(handler);
+  auto processor = std::make_shared<RemoteStringDictionaryProcessor>(handler);
 
   // start background thread to clean up _DELETE_ME files
   std::atomic<bool> running{true};
@@ -294,12 +293,12 @@ void start_string_dictionary_server(const std::string& base_path,
   using namespace ::apache::thrift::server;
   using namespace ::apache::thrift::transport;
 
-  auto server_socket = mapd::make_shared<TServerSocket>(port);
-  auto transport_factory = mapd::make_shared<TBufferedTransportFactory>();
-  auto protocol_factory = mapd::make_shared<TBinaryProtocolFactory>();
+  auto server_socket = std::make_shared<TServerSocket>(port);
+  auto transport_factory = std::make_shared<TBufferedTransportFactory>();
+  auto protocol_factory = std::make_shared<TBinaryProtocolFactory>();
 
-  mapd::shared_ptr<TSSLSocketFactory> sslSocketFactory =
-      mapd::shared_ptr<TSSLSocketFactory>(
+  std::shared_ptr<TSSLSocketFactory> sslSocketFactory =
+      std::shared_ptr<TSSLSocketFactory>(
           new TSSLSocketFactory(apache::thrift::transport::SSLProtocol::SSLTLS));
 
   if (!ssl_cert_file.empty() && !ssl_key_file.empty()) {
@@ -309,7 +308,7 @@ void start_string_dictionary_server(const std::string& base_path,
     sslSocketFactory->ciphers("ALL:!ADH:!LOW:!EXP:!MD5:@STRENGTH");
 
     server_socket =
-        mapd::shared_ptr<TServerSocket>(new TSSLServerSocket(port, sslSocketFactory));
+        std::shared_ptr<TServerSocket>(new TSSLServerSocket(port, sslSocketFactory));
     LOG(INFO)
         << " OmniSci string dictionary server is using encrypted connection. Cert file ["
         << ssl_cert_file << "], key file [" << ssl_key_file << "]";

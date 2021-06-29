@@ -407,7 +407,7 @@ class Catalog final {
    */
   void dropForeignServer(const std::string& server_name);
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
   /**
    * Gets the DDL statement used to create a user mapping schema.
    *
@@ -481,7 +481,7 @@ class Catalog final {
    * @param user_id - id of mapped user
    */
   void dropAllUserMappingsForUser(const int32_t user_id);
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE)
 
   /**
    * Performs a query on all foreign servers accessible to user with optional filter,
@@ -702,9 +702,9 @@ class Catalog final {
   LinkDescriptorMapById linkDescriptorMapById_;
   ForeignServerMap foreignServerMap_;
   ForeignServerMapById foreignServerMapById_;
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
   UserMappingMap userMappingMap_;
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE)
   CustomExpressionMapById custom_expr_map_by_id_;
 
   SqliteConnector sqliteConnector_;
@@ -741,10 +741,10 @@ class Catalog final {
                               const std::vector<std::string>& target_paths,
                               const std::string& name_prefix) const;
   void buildForeignServerMap();
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
   void buildUserMappingMap();
   void dropAllUserMappingsForServer(const int32_t foreign_server_id);
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE)
   void addForeignTableDetails();
 
   void setForeignServerProperty(const std::string& server_name,

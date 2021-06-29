@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
+#include "OdbcDataWrapper.h"
 #include "Shared/DateTimeParser.h"
 #include "odbc_utils.h"
 
@@ -660,7 +661,7 @@ namespace foreign_storage {
 
 class OdbcConnectionImpl : public OdbcConnection {
  public:
-  OdbcConnectionImpl(OdbcConnectionInfo connection_info);
+  OdbcConnectionImpl(OdbcConnectionInfo connection_info, const UserMapping* user_mapping);
   size_t getRecordCnt(const std::string& sql_select) override;
 
   void getRemoteColumnDetailsValidateRemoteMetaData(
@@ -692,28 +693,61 @@ class OdbcConnectionImpl : public OdbcConnection {
   std::string dbms_type_name_{};  // will be set to something like SQLite, PostgreSQL
 };
 
-OdbcConnectionImpl::OdbcConnectionImpl(OdbcConnectionInfo connection_info)
+namespace {
+std::string get_option(const UserMapping* user_mapping, const std::string& attribute) {
+  if (user_mapping != nullptr) {
+    auto options = user_mapping->getUnencryptedOptions();
+    if (auto it = options.find(attribute); it != options.end()) {
+      return it->second;
+    }
+  }
+  return "";
+}
+
+char* get_ptr_if_not_empty(const std::string& str) {
+  if (!str.empty()) {
+    return const_cast<char*>(&str[0]);
+  }
+  return nullptr;
+}
+
+}  // namespace
+
+OdbcConnectionImpl::OdbcConnectionImpl(OdbcConnectionInfo connection_info,
+                                       const UserMapping* user_mapping)
     : db_connectionHandle_{environment_handle_} {
   if (connection_info.data_source_name != std::nullopt) {
+    // Username and password must be returned as a std::string and not a raw char* pointer
+    // here, otherwise code optimization results in unintelligble strings being passed
+    // into SQLConnect.
+    const auto& username =
+        get_option(user_mapping, foreign_storage::OdbcDataWrapper::ODBC_USERNAME);
+    const auto& password =
+        get_option(user_mapping, foreign_storage::OdbcDataWrapper::ODBC_PASSWORD);
+
     THROW_STATUS(db_connectionHandle_.sqlCallValidation(SQLConnect(
         db_connectionHandle_.getRawHandle(),
         reinterpret_cast<SQLCHAR*>(&connection_info.data_source_name.value()[0]),
         connection_info.data_source_name.value().length(),
-        nullptr,
-        0,
-        nullptr,
-        0)));
+        reinterpret_cast<SQLCHAR*>(get_ptr_if_not_empty(username)),
+        username.length(),
+        reinterpret_cast<SQLCHAR*>(get_ptr_if_not_empty(password)),
+        password.length())));
   } else {
     CHECK(connection_info.connection_string != std::nullopt);
-    THROW_STATUS(db_connectionHandle_.sqlCallValidation(SQLDriverConnect(
-        db_connectionHandle_.getRawHandle(),
-        nullptr,
-        reinterpret_cast<SQLCHAR*>(&connection_info.connection_string.value()[0]),
-        connection_info.connection_string.value().length(),
-        nullptr,
-        0,
-        nullptr,
-        SQL_DRIVER_NOPROMPT)));
+    auto& full_connection_string = connection_info.connection_string.value();
+    full_connection_string +=
+        ((full_connection_string.back() != ';') ? ";" : "") +
+        get_option(user_mapping, foreign_storage::OdbcDataWrapper::ODBC_CREDENTIAL);
+    THROW_STATUS(db_connectionHandle_.sqlCallValidation(
+        SQLDriverConnect(db_connectionHandle_.getRawHandle(),
+                         nullptr,
+                         reinterpret_cast<SQLCHAR*>(&full_connection_string[0]),
+                         full_connection_string.length(),
+                         nullptr,
+                         0,
+                         nullptr,
+                         SQL_DRIVER_NOPROMPT)));
   }
   dbms_type_name_ = db_connectionHandle_.getDBMSType();
 }
@@ -890,8 +924,9 @@ void OdbcConnectionImpl::runSelectCmd(
  *  Static entry point.
  */
 std::unique_ptr<OdbcConnection> OdbcConnection::create(
-    const OdbcConnectionInfo& connection_info) {
-  return std::make_unique<OdbcConnectionImpl>(connection_info);
+    const OdbcConnectionInfo& connection_info,
+    const UserMapping* user_mapping) {
+  return std::make_unique<OdbcConnectionImpl>(connection_info, user_mapping);
 }
 OdbcConnection::~OdbcConnection() {}
 }  // namespace foreign_storage

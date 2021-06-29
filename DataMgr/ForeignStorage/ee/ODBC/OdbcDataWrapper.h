@@ -59,6 +59,12 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   inline static const std::string ODBC_CONNECTION_KEY = "CONNECTION_STRING";
   inline static const std::string ODBC_SELECT_KEY = "SQL_SELECT";
 
+  // user mappings for DATA_SOURCE_NAME option
+  inline static const std::string ODBC_USERNAME = "USERNAME";
+  inline static const std::string ODBC_PASSWORD = "PASSWORD";
+  // user mappings for CONNECTION_STRING option
+  inline static const std::string ODBC_CREDENTIAL = "CREDENTIAL_STRING";
+
  private:
   static const std::set<std::string_view> supported_table_options_;
   static const std::set<std::string_view> supported_server_options_;

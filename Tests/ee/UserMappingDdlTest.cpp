@@ -27,16 +27,72 @@
 #include "Shared/ee/Encryption.h"
 #include "Tests/DBHandlerTestHelpers.h"
 #include "Tests/TestHelpers.h"
+#ifdef EE_FSI_ODBC
+#include "DataMgr/ForeignStorage/ee/ODBC/OdbcDataWrapper.h"
+#endif  // EE_FSI_ODBC
 
 #ifndef BASE_PATH
 #define BASE_PATH "./tmp"
 #endif
 
+#ifdef HAVE_AWS_S3
 extern bool g_enable_fsi;
 extern bool g_enable_s3_fsi;
+#endif
 
 class UserMappingTest : public DBHandlerTestFixture {
+ protected:
+  void assertExpectedPublicUserMapping(
+      const int server_id,
+      const std::map<std::string, std::string>& expected_mapping) {
+    auto& catalog = getCatalog();
+    auto user_mapping = catalog.getUserMapping(OMNISCI_ROOT_USER_ID, server_id);
+    assertExpectedPublicUserMappingAttributes(user_mapping, server_id, expected_mapping);
+    auto user_mapping_from_storage =
+        catalog.getUserMappingFromStorage(OMNISCI_ROOT_USER_ID, server_id);
+    assertExpectedPublicUserMappingAttributes(
+        user_mapping_from_storage.get(), server_id, expected_mapping);
+  }
+
+  void assertExpectedPublicUserMappingAttributes(
+      const foreign_storage::UserMapping* user_mapping,
+      const int server_id,
+      const std::map<std::string, std::string>& expected_mapping) {
+    ASSERT_NE(nullptr, user_mapping);
+    ASSERT_GT(user_mapping->id, 0);
+    ASSERT_EQ(OMNISCI_ROOT_USER_ID, user_mapping->user_id);
+    ASSERT_EQ(server_id, user_mapping->foreign_server_id);
+    ASSERT_EQ(foreign_storage::UserMappingType::PUBLIC, user_mapping->type);
+    assertEncryptedOptions(user_mapping->options, expected_mapping);
+  }
+
+  void assertEncryptedOptions(const std::string& encrypted_options,
+                              std::map<std::string, std::string> expected_mapping) {
+    ASSERT_FALSE(encrypted_options.empty());
+    for (auto const& [attr, val] : expected_mapping) {
+      ASSERT_TRUE(encrypted_options.find(attr) == std::string::npos);
+      ASSERT_TRUE(encrypted_options.find(val) == std::string::npos);
+    }
+
+    const auto& plain_text = PkiEncryptor::privateKeyDecrypt(encrypted_options);
+    foreign_storage::OptionsContainer options_container{};
+    options_container.populateOptionsMap(plain_text);
+
+    const auto& options = options_container.options;
+    for (auto const& [attr, val] : expected_mapping) {
+      ASSERT_FALSE(options.find(attr) == options.end());
+      ASSERT_EQ(val, options.find(attr)->second);
+    }
+  }
+};
+
+#ifdef HAVE_AWS_S3
+class S3UserMappingTest : public UserMappingTest {
  public:
+  inline static const std::map<std::string, std::string> S3_EXPECTED_MAP_ = {
+      {"S3_ACCESS_KEY", "test_value_1"},
+      {"S3_SECRET_KEY", "test_value_2"}};
+
   static void SetUpTestSuite() {
     createDBHandler();
     test_user_1_id = createTestUser("test_user_1", "test_pass");
@@ -107,44 +163,6 @@ class UserMappingTest : public DBHandlerTestFixture {
     return getCatalog().getForeignServer(server_name)->id;
   }
 
-  void assertExpectedPublicUserMapping(const int server_id) {
-    auto& catalog = getCatalog();
-    auto user_mapping = catalog.getUserMapping(OMNISCI_ROOT_USER_ID, server_id);
-    assertExpectedPublicUserMappingAttributes(user_mapping, server_id);
-    auto user_mapping_from_storage =
-        catalog.getUserMappingFromStorage(OMNISCI_ROOT_USER_ID, server_id);
-    assertExpectedPublicUserMappingAttributes(user_mapping_from_storage.get(), server_id);
-  }
-
-  void assertExpectedPublicUserMappingAttributes(
-      const foreign_storage::UserMapping* user_mapping,
-      const int server_id) {
-    ASSERT_NE(nullptr, user_mapping);
-    ASSERT_GT(user_mapping->id, 0);
-    ASSERT_EQ(OMNISCI_ROOT_USER_ID, user_mapping->user_id);
-    ASSERT_EQ(server_id, user_mapping->foreign_server_id);
-    ASSERT_EQ(foreign_storage::UserMappingType::PUBLIC, user_mapping->type);
-    assertEncryptedOptions(user_mapping->options);
-  }
-
-  void assertEncryptedOptions(const std::string& encrypted_options) {
-    ASSERT_FALSE(encrypted_options.empty());
-    ASSERT_TRUE(encrypted_options.find("S3_ACCESS_KEY") == std::string::npos);
-    ASSERT_TRUE(encrypted_options.find("test_value_1") == std::string::npos);
-    ASSERT_TRUE(encrypted_options.find("S3_SECRET_KEY") == std::string::npos);
-    ASSERT_TRUE(encrypted_options.find("test_value_2") == std::string::npos);
-
-    const auto& plain_text = PkiEncryptor::privateKeyDecrypt(encrypted_options);
-    foreign_storage::OptionsContainer options_container{};
-    options_container.populateOptionsMap(plain_text);
-
-    const auto& options = options_container.options;
-    ASSERT_FALSE(options.find("S3_ACCESS_KEY") == options.end());
-    ASSERT_EQ("test_value_1", options.find("S3_ACCESS_KEY")->second);
-    ASSERT_FALSE(options.find("S3_SECRET_KEY") == options.end());
-    ASSERT_EQ("test_value_2", options.find("S3_SECRET_KEY")->second);
-  }
-
   inline static int32_t test_user_1_id;
   inline static int32_t test_user_2_id;
   inline static int test_server_id;
@@ -152,14 +170,14 @@ class UserMappingTest : public DBHandlerTestFixture {
   inline static int test_server_id_user;
 };
 
-class CreateUserMappingTest : public UserMappingTest {
+class CreateS3UserMappingTest : public S3UserMappingTest {
  protected:
-  static void SetUpTestSuite() { UserMappingTest::SetUpTestSuite(); }
+  static void SetUpTestSuite() { S3UserMappingTest::SetUpTestSuite(); }
 
-  static void TearDownTestSuite() { UserMappingTest::TearDownTestSuite(); }
+  static void TearDownTestSuite() { S3UserMappingTest::TearDownTestSuite(); }
 };
 
-TEST_F(CreateUserMappingTest, NotPublic) {
+TEST_F(CreateS3UserMappingTest, NotPublic) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR test_user_2 SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
@@ -167,13 +185,13 @@ TEST_F(CreateUserMappingTest, NotPublic) {
       "command. Only PUBLIC user mappings are supported.");
 }
 
-TEST_F(CreateUserMappingTest, WithPublicUser) {
+TEST_F(CreateS3UserMappingTest, WithPublicUser) {
   sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedPublicUserMapping(test_server_id);
+  assertExpectedPublicUserMapping(test_server_id, S3_EXPECTED_MAP_);
 }
 
-TEST_F(CreateUserMappingTest, WithPublicUserAndNonSuperUser) {
+TEST_F(CreateS3UserMappingTest, WithPublicUserAndNonSuperUser) {
   login("test_user_1", "test_pass");
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
@@ -183,22 +201,22 @@ TEST_F(CreateUserMappingTest, WithPublicUserAndNonSuperUser) {
       "server.");
 }
 
-TEST_F(CreateUserMappingTest, WithPublicUserAndNonSuperUserOwner) {
+TEST_F(CreateS3UserMappingTest, WithPublicUserAndNonSuperUserOwner) {
   login("test_user_1", "test_pass");
   sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_user_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedPublicUserMapping(test_server_id_user);
+  assertExpectedPublicUserMapping(test_server_id_user, S3_EXPECTED_MAP_);
 }
 
-TEST_F(CreateUserMappingTest, ExistingUserMappingWithIfNotExists) {
+TEST_F(CreateS3UserMappingTest, ExistingUserMappingWithIfNotExists) {
   sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
   sql("CREATE USER MAPPING IF NOT EXISTS FOR PUBLIC SERVER test_s3_server WITH "
       "(S3_ACCESS_KEY = 'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedPublicUserMapping(test_server_id);
+  assertExpectedPublicUserMapping(test_server_id, S3_EXPECTED_MAP_);
 }
 
-TEST_F(CreateUserMappingTest, ExistingUserMappingWithoutIfNotExists) {
+TEST_F(CreateS3UserMappingTest, ExistingUserMappingWithoutIfNotExists) {
   std::string query{
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');"};
@@ -207,7 +225,7 @@ TEST_F(CreateUserMappingTest, ExistingUserMappingWithoutIfNotExists) {
       query, "Exception: A user mapping already exists for user and foreign server.");
 }
 
-TEST_F(CreateUserMappingTest, NonExistentServer) {
+TEST_F(CreateS3UserMappingTest, NonExistentServer) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER non_existent_server WITH "
       "(S3_ACCESS_KEY = "
@@ -215,7 +233,7 @@ TEST_F(CreateUserMappingTest, NonExistentServer) {
       "Exception: Foreign server with name \"non_existent_server\" does not exist.");
 }
 
-TEST_F(CreateUserMappingTest, FsiDisabled) {
+TEST_F(CreateS3UserMappingTest, FsiDisabled) {
   g_enable_fsi = false;
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
@@ -223,7 +241,7 @@ TEST_F(CreateUserMappingTest, FsiDisabled) {
       "Exception: Syntax error at: FOR");
 }
 
-TEST_F(CreateUserMappingTest, UnsupportedOption) {
+TEST_F(CreateS3UserMappingTest, UnsupportedOption) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (unsupported_option = "
       "'value');",
@@ -231,21 +249,21 @@ TEST_F(CreateUserMappingTest, UnsupportedOption) {
       "of the following: S3_ACCESS_KEY, S3_SECRET_KEY, S3_SESSION_TOKEN.");
 }
 
-TEST_F(CreateUserMappingTest, S3StorageMissingAccessKey) {
+TEST_F(CreateS3UserMappingTest, S3StorageMissingAccessKey) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_SECRET_KEY = "
       "'test_value_2');",
       "Exception: User mapping options must contain \"S3_ACCESS_KEY\".");
 }
 
-TEST_F(CreateUserMappingTest, S3StorageMissingSecretKey) {
+TEST_F(CreateS3UserMappingTest, S3StorageMissingSecretKey) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1');",
       "Exception: User mapping options must contain \"S3_SECRET_KEY\".");
 }
 
-TEST_F(CreateUserMappingTest, LocalFileStorage) {
+TEST_F(CreateS3UserMappingTest, LocalFileStorage) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_local_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
@@ -254,14 +272,14 @@ TEST_F(CreateUserMappingTest, LocalFileStorage) {
       "AWS S3 backed foreign servers.");
 }
 
-class DropUserMappingTest : public UserMappingTest {
+class DropS3UserMappingTest : public S3UserMappingTest {
  protected:
-  static void SetUpTestSuite() { UserMappingTest::SetUpTestSuite(); }
+  static void SetUpTestSuite() { S3UserMappingTest::SetUpTestSuite(); }
 
-  static void TearDownTestSuite() { UserMappingTest::TearDownTestSuite(); }
+  static void TearDownTestSuite() { S3UserMappingTest::TearDownTestSuite(); }
 
   void SetUp() override {
-    UserMappingTest::SetUp();
+    S3UserMappingTest::SetUp();
     sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_user_server WITH (S3_ACCESS_KEY "
         "= "
         "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
@@ -276,19 +294,19 @@ class DropUserMappingTest : public UserMappingTest {
   }
 };
 
-TEST_F(DropUserMappingTest, NotPublic) {
+TEST_F(DropS3UserMappingTest, NotPublic) {
   queryAndAssertException(
       "DROP USER MAPPING FOR test_user_1 SERVER test_s3_server;",
       "Exception: Invalid user 'test_user_1' specified for CREATE or DROP USER MAPPING "
       "command. Only PUBLIC user mappings are supported.");
 }
 
-TEST_F(DropUserMappingTest, WithPublicUser) {
+TEST_F(DropS3UserMappingTest, WithPublicUser) {
   sql("DROP USER MAPPING FOR PUBLIC SERVER test_s3_user_server;");
   assertNullPublicUserMapping(test_server_id_user);
 }
 
-TEST_F(DropUserMappingTest, WithPublicUserAndNonSuperUser) {
+TEST_F(DropS3UserMappingTest, WithPublicUserAndNonSuperUser) {
   login("test_user_1", "test_pass");
   queryAndAssertException(
       "DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
@@ -297,19 +315,19 @@ TEST_F(DropUserMappingTest, WithPublicUserAndNonSuperUser) {
       "server.");
 }
 
-TEST_F(DropUserMappingTest, WithPublicUserAndNonSuperUserOwner) {
+TEST_F(DropS3UserMappingTest, WithPublicUserAndNonSuperUserOwner) {
   login("test_user_1", "test_pass");
   sql("DROP USER MAPPING FOR PUBLIC SERVER test_s3_user_server;");
   assertNullPublicUserMapping(test_server_id_user);
 }
 
-TEST_F(DropUserMappingTest, NonExistentUserMappingWithIfExists) {
+TEST_F(DropS3UserMappingTest, NonExistentUserMappingWithIfExists) {
   createTestS3Server("test_s3_server_1");
   sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER test_s3_server_1;");
   sql("DROP SERVER test_s3_server_1;");
 }
 
-TEST_F(DropUserMappingTest, NonExistentUserMappingWithoutIfExists) {
+TEST_F(DropS3UserMappingTest, NonExistentUserMappingWithoutIfExists) {
   createTestS3Server("test_s3_server_1");
   queryAndAssertException(
       "DROP USER MAPPING FOR PUBLIC SERVER test_s3_server_1;",
@@ -317,27 +335,28 @@ TEST_F(DropUserMappingTest, NonExistentUserMappingWithoutIfExists) {
   sql("DROP SERVER test_s3_server_1;");
 }
 
-TEST_F(DropUserMappingTest, NonExistentServer) {
+TEST_F(DropS3UserMappingTest, NonExistentServer) {
   queryAndAssertException(
       "DROP USER MAPPING FOR PUBLIC SERVER non_existent_server;",
       "Exception: Foreign server with name \"non_existent_server\" does not exist.");
 }
 
-TEST_F(DropUserMappingTest, DropServer) {
+TEST_F(DropS3UserMappingTest, DropServer) {
   auto server_id = createTestS3Server("test_s3_server_1");
   sql("CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server_1 WITH (S3_ACCESS_KEY "
       "= "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');");
-  assertExpectedPublicUserMapping(server_id);
+  assertExpectedPublicUserMapping(server_id, S3_EXPECTED_MAP_);
   sql("DROP SERVER test_s3_server_1;");
   assertNullPublicUserMapping(server_id);
 }
 
-TEST_F(DropUserMappingTest, FsiDisabled) {
+TEST_F(DropS3UserMappingTest, FsiDisabled) {
   g_enable_fsi = false;
   queryAndAssertException("DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
                           "Exception: Syntax error at: FOR");
 }
+#endif
 
 class UserMappingOptionObfuscationTest : public testing::TestWithParam<std::string> {
  public:
@@ -369,6 +388,92 @@ INSTANTIATE_TEST_SUITE_P(
     UserMappingOptionObfuscationTest,
     testing::ValuesIn(UserMappingOptionObfuscationTest::getAllUserMappingOptions()),
     [](const auto& param_info) { return param_info.param; });
+
+#ifdef EE_FSI_ODBC
+class OdbcUserMappingTests : public UserMappingTest,
+                             public ::testing::WithParamInterface<std::string> {
+ public:
+  inline static const std::map<std::string, std::string> ODBC_DSN_EXPECTED_MAP_ = {
+      {"USERNAME", "odbc_user"},
+      {"PASSWORD", "odbc_password"}};
+  inline static const std::map<std::string, std::string> ODBC_CNSTR_EXPECTED_MAP_ = {
+      {"CREDENTIAL_STRING", "odbc_credential_string"}};
+
+  inline static const std::string DATA_SOURCE_NAME_ = "data_source_name";
+  inline static const std::string CONNECTION_STRING_ = "connection_string";
+
+  static void SetUpTestSuite() { createDBHandler(); }
+
+  void TearDown() { sql("DROP SERVER IF EXISTS odbc_mapping_test_server"); }
+
+ protected:
+  static int createOdbcServer(const std::string& data_source_name = "",
+                              const std::string& connection_string = "") {
+    CHECK(data_source_name.size() || connection_string.size())
+        << "\"data_source_name\" or \"connection_string\" is required for creating an "
+           "ODBC server";
+    CHECK(!(data_source_name.size() && connection_string.size()))
+        << "\"data_source_name\" and \"connection_string\" cannot both be specified when "
+           "creating an ODBC server";
+    auto queryString =
+        "CREATE SERVER odbc_mapping_test_server FOREIGN DATA WRAPPER omnisci_odbc WITH ("s;
+    if (data_source_name.size()) {
+      queryString += "DATA_SOURCE_NAME='" + data_source_name + "');";
+    } else if (connection_string.size()) {
+      queryString += "CONNECTION_STRING='" + connection_string + "');";
+    }
+    sql(queryString);
+    return getCatalog().getForeignServer("odbc_mapping_test_server")->id;
+  }
+
+  static int createOdbcDsnServer(const std::string& data_source_name) {
+    return createOdbcServer(data_source_name);
+  }
+
+  static int createOdbcCnstrServer(const std::string& connection_string) {
+    return createOdbcServer("", connection_string);
+  }
+};
+
+TEST_P(OdbcUserMappingTests, DataSourceNameValidOptions) {
+  const auto server_id = createOdbcDsnServer(GetParam());
+  std::string queryStmt =
+      "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
+      "(username='odbc_user', password='odbc_password');";
+  sql(queryStmt);
+  assertExpectedPublicUserMapping(server_id, ODBC_DSN_EXPECTED_MAP_);
+}
+TEST_P(OdbcUserMappingTests, DataSourceNameInvalidOptions) {
+  createOdbcDsnServer(GetParam());
+  std::string queryStmt =
+      "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
+      "(credential_string='odbc_credential_str');";
+  queryAndAssertException(queryStmt,
+                          "Exception: \"CREDENTIAL_STRING\" is not a supported user "
+                          "option for the server option \"DATA_SOURCE_NAME\"");
+}
+TEST_P(OdbcUserMappingTests, ConnectionStringValidOptions) {
+  const auto server_id = createOdbcCnstrServer(GetParam());
+  std::string queryStmt =
+      "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
+      "(credential_string='odbc_credential_string');";
+  sql(queryStmt);
+  assertExpectedPublicUserMapping(server_id, ODBC_CNSTR_EXPECTED_MAP_);
+}
+TEST_P(OdbcUserMappingTests, ConnectionStringInvalidOptions) {
+  createOdbcCnstrServer(GetParam());
+  std::string queryStmt =
+      "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
+      "(username='odbc_user', password='odbc_password');";
+  queryAndAssertException(queryStmt,
+                          "Exception: \"USERNAME\" is not a supported user "
+                          "option for the server option \"CONNECTION_STRING\"");
+}
+
+INSTANTIATE_TEST_SUITE_P(OdbcUserMappingTests,
+                         OdbcUserMappingTests,
+                         testing::Values("sqlite", "postgres"));
+#endif  // EE_FSI_ODBC
 
 int main(int argc, char** argv) {
   TestHelpers::init_logger_stderr_only(argc, argv);

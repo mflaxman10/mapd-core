@@ -27,14 +27,17 @@
 #include "DataMgr/ForeignStorage/ForeignStorageCache.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
+#include "DataMgrTestHelpers.h"
 #include "ImportExport/DelimitedParserUtils.h"
 #include "ThriftHandler/ForeignTableRefreshScheduler.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
+#include "Shared/ee/Encryption.h"
+#if defined(HAVE_AWS_S3)
 #include "AwsHelpers.h"
 #include "DataMgr/OmniSciAwsSdk.h"
 #include "Shared/ee/Encryption.h"
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-#include "DataMgrTestHelpers.h"
+#endif  // defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE)
 #include "Geospatial/Types.h"
 #include "TestHelpers.h"
 #ifdef EE_FSI_ODBC
@@ -636,6 +639,11 @@ class RecoverCacheQueryTest : public ForeignTableTest {
 class FDbTest : public RecoverCacheQueryTest,
                 public ::testing::WithParamInterface<
                     std::tuple<std::string, std::string, std::string>> {
+ public:
+  static void SetUpTestSuite() {
+    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+  }
+
  protected:
   void SetUp() override {
     RecoverCacheQueryTest::SetUp();
@@ -1129,6 +1137,258 @@ INSTANTIATE_TEST_SUITE_P(
     FDbTest,
     ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "postgres")),
     [](const auto& info) { return std::get<2>(info.param); });
+
+class OdbcAuthenticationTest
+    : public RecoverCacheQueryTest,
+      public ::testing::WithParamInterface<std::tuple<std::string, bool>> {
+ protected:
+  inline static const std::string UNAUTHORIZED_USER_ = "odbc_auth_test_unauthorized_user";
+  inline static const std::string AUTHORIZED_USER_ = "odbc_auth_test_authorized_user";
+  inline static const std::string USER_PASSWORD_ = "odbc_auth_test_user_password";
+
+  inline static const std::string SERVER_NAME_ = "odbc_server";
+  inline static const std::string DATA_WRAPPER_NAME_ = "omnisci_odbc";
+
+  static void SetUpTestSuite() {
+    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+    // clang-format off
+    /*
+    Test tables and test users in (Postgres, ...) required by this test suite are
+    automatically setup. This setup stage has a number of pre-requisites such as
+    privileges & configurations to function properly. The setup varies depending on the
+    db.
+
+    Postgres:
+      Overall Requirements:
+        -A database where test tables can be created.
+        -A user which has 'Create role' attribute as well as connect/select privilege on tables in the database.
+        -'.odbc.ini' file which points to the afformentioned database and user.
+        -'pg_hba.conf' without peer authentication method (this allows postges to be used
+          with users other than your current unix user).
+
+      example ~/.odbc.ini:
+        [postgres]                 # or postgis
+        Driver=/.../psqlodbca.so
+        host=localhost             # not required
+        port=5432
+        Database={$db_name}        # set to a db which exists
+        Username={$user_name}      # set to a psql user which has 'Create role' attribute
+        Password={%user_password}  # if required
+
+      example /etc/postgresql/13/main/pg_hba.conf:
+        local   all             postgres                                trust       # default: 'peer'
+        local   all             all                                     trust       # default: 'peer'
+        host    all             all             127.0.0.1/32            md5
+        host    all             all             ::1/128                 md5
+        local   replication     all                                     trust       # default: 'peer'
+        host    replication     all             127.0.0.1/32            md5
+        host    replication     all             ::1/128                 md5
+      NOTE: run 'sudo service postgresql restart` in order to reload configuration changes.
+    */
+    // clang-format on
+    dropUsers();
+    dropTables();
+    createTables();
+    createUsers();
+  }
+
+  static void TearDownTestSuite() {
+    dropUsers();
+    dropTables();
+  }
+
+  static void runSqlNoException(
+      const std::unique_ptr<foreign_storage::OdbcConnection>& pg_connection,
+      const std::string& sql) {
+    try {
+      pg_connection->runSql(sql);
+    } catch (...) {
+      // Do nothing when a direct sql query fails to execute.
+    }
+  }
+
+  static void dropUsers() {
+    auto pg_connection =
+        foreign_storage::OdbcConnection::create({"postgres", std::nullopt});
+    runSqlNoException(pg_connection, "DROP OWNED BY " + UNAUTHORIZED_USER_ + ";");
+    runSqlNoException(pg_connection, "DROP OWNED BY " + AUTHORIZED_USER_ + ";");
+
+    runSqlNoException(pg_connection, "DROP USER IF EXISTS " + UNAUTHORIZED_USER_ + ";");
+    runSqlNoException(pg_connection, "DROP USER IF EXISTS " + AUTHORIZED_USER_ + ";");
+  }
+  static void createUsers() {
+    auto pg_connection =
+        foreign_storage::OdbcConnection::create({"postgres", std::nullopt});
+    pg_connection->runSql("CREATE USER " + UNAUTHORIZED_USER_ + ";");
+    pg_connection->runSql("CREATE USER " + AUTHORIZED_USER_ + " WITH PASSWORD '" +
+                          USER_PASSWORD_ + "';");
+    pg_connection->runSql(
+        "do $$ begin execute format('grant create, connect on database %I to %I', "
+        "current_database(), '" +
+        AUTHORIZED_USER_ + "'); end; $$;");
+    pg_connection->runSql("GRANT USAGE ON SCHEMA public TO " + AUTHORIZED_USER_ + ";");
+    pg_connection->runSql("GRANT SELECT ON selectable_table TO " + AUTHORIZED_USER_ +
+                          ";");
+  }
+  static void dropTables() {
+    auto pg_connection =
+        foreign_storage::OdbcConnection::create({"postgres", std::nullopt});
+    runSqlNoException(pg_connection, "DROP TABLE IF EXISTS selectable_table;"s);
+  }
+  static void createTables() {
+    auto pg_connection =
+        foreign_storage::OdbcConnection::create({"postgres", std::nullopt});
+    pg_connection->runSql("CREATE TABLE selectable_table(i int);");
+    pg_connection->runSql("INSERT INTO selectable_table VALUES(1);");
+    pg_connection->runSql("INSERT INTO selectable_table VALUES(2);");
+    pg_connection->runSql("INSERT INTO selectable_table VALUES(3);");
+    pg_connection->runSql("INSERT INTO selectable_table VALUES(4);");
+  }
+
+  void SetUp() override {
+    RecoverCacheQueryTest::SetUp();
+    auto [dsn_name, use_dsn] = GetParam();
+    sql("DROP SERVER IF EXISTS " + SERVER_NAME_ + ";");
+    sql("CREATE SERVER " + SERVER_NAME_ + " FOREIGN DATA WRAPPER " + DATA_WRAPPER_NAME_ +
+        " WITH (" + (use_dsn ? "DATA_SOURCE_NAME='" : "CONNECTION_STRING='DSN=") +
+        dsn_name + "');");
+    sql("CREATE FOREIGN TABLE foreign_selectable_table(i INTEGER) SERVER " +
+        SERVER_NAME_ + " WITH (sql_select = 'select * from selectable_table');");
+  }
+  void TearDown() override {
+    sql("DROP FOREIGN TABLE IF EXISTS foreign_selectable_table;");
+    sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER " + SERVER_NAME_ + ";");
+    sql("DROP SERVER IF EXISTS " + SERVER_NAME_ + ";");
+  }
+
+  void createUserMapping(const std::map<std::string, std::string>& key_val_pairs,
+                         const std::string& SERVER_NAME_,
+                         bool use_dsn,
+                         const std::string& connection_string_suffix = "") {
+    if (key_val_pairs.size() == 0) {
+      return;
+    }
+    auto query_stmt = "CREATE USER MAPPING FOR PUBLIC SERVER " + SERVER_NAME_ + " WITH (";
+    if (use_dsn) {
+      for (auto const& [key, val] : key_val_pairs) {
+        query_stmt += key + "='" + val + "',";
+      }
+      query_stmt.pop_back();
+    } else {
+      // use connection string
+      query_stmt += "CREDENTIAL_STRING='";
+      for (auto const& [key, val] : key_val_pairs) {
+        query_stmt += key + "=" + val + ";";
+      }
+      query_stmt.pop_back();
+      query_stmt += connection_string_suffix;  // used for testing trailing semi-colon and
+                                               // whitespace
+      query_stmt += "'";
+    }
+    query_stmt += ");";
+    sql(query_stmt);
+  }
+
+  void sqlSelectAndAssertSuccess() {
+    TQueryResult result;
+    sql(result, "SELECT * FROM foreign_selectable_table;");
+    assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}, {i(4)}}, result);
+  }
+
+  void sqlSelectAndAssertPermissionDeniedFailure(const std::string& username) {
+    try {
+      sql("SELECT * FROM foreign_selectable_table;");
+    } catch (const TOmniSciException& e) {
+      std::string expected_errPostgres{
+          "TException - service has thrown: TOmniSciException(error_msg=Exception: "
+          "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+          "SQLSTATE = [42501]. Native Error Code = [1]. Details:\"ERROR: permission "
+          "denied for table selectable_table;\nError while executing the query\"] .Extra "
+          "details [select count(1) from (select * from selectable_table) as "
+          "alias_name])"};
+      std::string msg{e.what()};
+      ASSERT_EQ(msg, expected_errPostgres);
+    }
+  }
+};
+
+TEST_P(OdbcAuthenticationTest, ConnectionStringValidSuffix1) {
+  if (std::get<1>(GetParam())) {
+    GTEST_SKIP() << "ConnectionString only test";
+  }
+  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
+                    SERVER_NAME_,
+                    false,
+                    "");
+  sqlSelectAndAssertSuccess();
+}
+TEST_P(OdbcAuthenticationTest, ConnectionStringValidSuffix2) {
+  if (std::get<1>(GetParam())) {
+    GTEST_SKIP() << "ConnectionString only test";
+  }
+  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
+                    SERVER_NAME_,
+                    false,
+                    ";");
+  sqlSelectAndAssertSuccess();
+}
+TEST_P(OdbcAuthenticationTest, ConnectionStringValidSuffix3) {
+  if (std::get<1>(GetParam())) {
+    GTEST_SKIP() << "ConnectionString only test";
+  }
+  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
+                    SERVER_NAME_,
+                    false,
+                    ";    ");
+  sqlSelectAndAssertSuccess();
+}
+
+TEST_P(OdbcAuthenticationTest, WithoutUserMapping) {
+  // Uses postgres user specified in ~/.odbc.ini which should have access to the table.
+  sqlSelectAndAssertSuccess();
+}
+TEST_P(OdbcAuthenticationTest, UnauthorizedUserWithoutPassword) {
+  const auto use_dsn = std::get<1>(GetParam());
+  createUserMapping({{"USERNAME", UNAUTHORIZED_USER_}}, SERVER_NAME_, use_dsn);
+  sqlSelectAndAssertPermissionDeniedFailure(UNAUTHORIZED_USER_);
+}
+TEST_P(OdbcAuthenticationTest, UnauthorizedUserWithPassword) {
+  const auto use_dsn = std::get<1>(GetParam());
+  createUserMapping({{"USERNAME", UNAUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
+                    SERVER_NAME_,
+                    use_dsn);
+  sqlSelectAndAssertPermissionDeniedFailure(UNAUTHORIZED_USER_);
+}
+TEST_P(OdbcAuthenticationTest, AuthorizedUserWithoutPassword) {
+  const auto use_dsn = std::get<1>(GetParam());
+  createUserMapping({{"USERNAME", AUTHORIZED_USER_}}, SERVER_NAME_, use_dsn);
+  sqlSelectAndAssertPermissionDeniedFailure(AUTHORIZED_USER_);
+}
+TEST_P(OdbcAuthenticationTest, AuthorizedUserWithInvalidPassword) {
+  const auto use_dsn = std::get<1>(GetParam());
+  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", "invalid-password"}},
+                    SERVER_NAME_,
+                    use_dsn);
+  sqlSelectAndAssertPermissionDeniedFailure(AUTHORIZED_USER_);
+}
+TEST_P(OdbcAuthenticationTest, AuthorizedUserWithPassword) {
+  const auto use_dsn = std::get<1>(GetParam());
+  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
+                    SERVER_NAME_,
+                    use_dsn);
+  sqlSelectAndAssertSuccess();
+}
+TEST_P(OdbcAuthenticationTest, NoUserWithPassword) {
+  const auto use_dsn = std::get<1>(GetParam());
+  createUserMapping({{"PASSWORD", "invalid-password"}}, SERVER_NAME_, use_dsn);
+  sqlSelectAndAssertPermissionDeniedFailure("unknown");
+}
+
+// '/Tests/FsiDataFiles/sqlite.db' does not support authentication
+INSTANTIATE_TEST_SUITE_P(OdbcAuthenticationPostgresTest,
+                         OdbcAuthenticationTest,
+                         ::testing::Combine(::testing::Values("postgres"),
+                                            ::testing::Values(true, false)));
 
 #endif
 #if 0

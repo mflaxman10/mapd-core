@@ -652,11 +652,11 @@ void Catalog::updateFsiSchemas() {
   try {
     sqliteConnector_.query(getForeignServerSchema(true));
     sqliteConnector_.query(getForeignTableSchema(true));
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    if (g_enable_s3_fsi) {
+#if defined(MAPD_EDITION_EE)
+    if (g_enable_fsi) {
       sqliteConnector_.query(getUserMappingSchema(true));
     }
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  //  defined(MAPD_EDITION_EE)
   } catch (std::exception& e) {
     sqliteConnector_.query("ROLLBACK TRANSACTION");
     throw;
@@ -1026,11 +1026,11 @@ void Catalog::buildMaps() {
   if (g_enable_fsi) {
     buildForeignServerMap();
     createDefaultServersIfNotExists();
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    if (g_enable_s3_fsi) {
+#if defined(MAPD_EDITION_EE)
+    if (g_enable_fsi) {
       buildUserMappingMap();
     }
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  //  defined(MAPD_EDITION_EE)
     addForeignTableDetails();
   }
 
@@ -2748,11 +2748,11 @@ void Catalog::dropForeignServer(const std::string& server_name) {
     }
     sqliteConnector_.query("BEGIN TRANSACTION");
     try {
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-      if (g_enable_s3_fsi) {
+#if defined(MAPD_EDITION_EE)
+      if (g_enable_fsi) {
         dropAllUserMappingsForServer(server_id);
       }
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE)
       sqliteConnector_.query_with_text_params(
           "DELETE FROM omnisci_foreign_servers WHERE name = ?",
           std::vector<std::string>{server_name});
@@ -2857,7 +2857,7 @@ void Catalog::getForeignServersForUser(
   }
 }
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
 const std::string Catalog::getUserMappingSchema(bool if_not_exists) {
   return "CREATE TABLE " + (if_not_exists ? std::string{"IF NOT EXISTS "} : "") +
          "omnisci_user_mappings(id integer primary key, user_id integer, " +
@@ -3008,7 +3008,7 @@ void Catalog::dropAllUserMappingsForServer(const int32_t foreign_server_id) {
     }
   }
 }
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE)
 
 // returns the table epoch or -1 if there is something wrong with the shared epoch
 int32_t Catalog::getTableEpoch(const int32_t db_id, const int32_t table_id) const {
@@ -4515,7 +4515,7 @@ void Catalog::buildForeignServerMap() {
   }
 }
 
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
 void Catalog::buildUserMappingMap() {
   sqliteConnector_.query(
       "SELECT id, user_id, foreign_server_id, type, options FROM "
@@ -4533,7 +4533,7 @@ void Catalog::buildUserMappingMap() {
         std::move(user_mapping);
   }
 }
-#endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  // defined(MAPD_EDITION_EE)
 
 void Catalog::addForeignTableDetails() {
   sqliteConnector_.query(

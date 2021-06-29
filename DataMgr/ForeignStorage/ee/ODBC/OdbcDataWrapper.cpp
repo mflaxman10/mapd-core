@@ -256,9 +256,36 @@ const std::set<std::string_view>& OdbcDataWrapper::getSupportedTableOptions() co
   return supported_table_options_;
 }
 
+namespace {
+void user_server_option_mismatch(const std::string& user_option,
+                                 const std::string& server_option) {
+  throw ForeignStorageException{
+      "\"" + user_option + "\" is not a supported user option for the server option \"" +
+      server_option + "\""};
+}
+}  // namespace
+
 void OdbcDataWrapper::validateUserMappingOptions(
     const UserMapping* user_mapping,
-    const ForeignServer* foreign_server) const {};
+    const ForeignServer* foreign_server) const {
+  const auto user_options = user_mapping->getUnencryptedOptions();
+  const auto server_options = foreign_server->options;
+
+  if (server_options.find(ODBC_DSN_KEY) != server_options.end()) {
+    if (user_options.find(ODBC_CREDENTIAL) != user_options.end()) {
+      user_server_option_mismatch(ODBC_CREDENTIAL, ODBC_DSN_KEY);
+    }
+    return;
+  } else if (server_options.find(ODBC_CONNECTION_KEY) != server_options.end()) {
+    if (user_options.find(ODBC_USERNAME) != user_options.end()) {
+      user_server_option_mismatch(ODBC_USERNAME, ODBC_CONNECTION_KEY);
+    } else if (user_options.find(ODBC_PASSWORD) != user_options.end()) {
+      user_server_option_mismatch(ODBC_PASSWORD, ODBC_CONNECTION_KEY);
+    }
+    return;
+  }
+  UNREACHABLE() << "Either 'DATA_SOURCE_NAME' or 'CONNECTION_STRING' must be specified";
+};
 
 const std::set<std::string_view>& OdbcDataWrapper::getSupportedUserMappingOptions()
     const {
@@ -272,6 +299,8 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   // TODO examine error handling implications when implementing refresh
 
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
+  const auto user_mapping =
+      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
 
   std::list<ColumnDescriptor const*> logical_columns =
       catalog->getAllColumnMetadataForTableUnlocked(
@@ -282,7 +311,7 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
           foreign_table_->tableId, false, false, true);
 
   std::unique_ptr<OdbcConnection> odbc_connection =
-      OdbcConnection::create(getDbConnectionInfo());
+      OdbcConnection::create(getDbConnectionInfo(), user_mapping);
 
   auto db_select = getDbSelect();
   CHECK(db_select) << "Error base foreign  select string not supplied. Required for "
@@ -343,9 +372,12 @@ OdbcDataWrapper::RemoteData OdbcDataWrapper::readRemoteDataSource(
    */
   auto remote_column_detail =
       shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]);
+  auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
+  const auto user_mapping =
+      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
 
   std::unique_ptr<OdbcConnection> odbc_connection =
-      OdbcConnection::create(getDbConnectionInfo());
+      OdbcConnection::create(getDbConnectionInfo(), user_mapping);
   auto db_select = getDbSelect();
 
   auto data_buffer_ptr =
@@ -715,5 +747,8 @@ const std::set<std::string_view> OdbcDataWrapper::supported_table_options_{
 const std::set<std::string_view> OdbcDataWrapper::supported_server_options_{
     ODBC_DSN_KEY,
     ODBC_CONNECTION_KEY};
-const std::set<std::string_view> OdbcDataWrapper::supported_user_mapping_options_{};
+const std::set<std::string_view> OdbcDataWrapper::supported_user_mapping_options_{
+    ODBC_USERNAME,
+    ODBC_PASSWORD,
+    ODBC_CREDENTIAL};
 }  // namespace foreign_storage

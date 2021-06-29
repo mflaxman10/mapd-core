@@ -17,6 +17,7 @@
 #pragma once
 #include <list>
 #include "Catalog/ColumnDescriptor.h"
+#include "Catalog/ee/UserMapping.h"
 #include "Shared/sqltypes.h"
 
 namespace foreign_storage {
@@ -59,7 +60,8 @@ struct OdbcConnectionInfo {
 class OdbcConnection {
  public:
   static std::unique_ptr<OdbcConnection> create(
-      const OdbcConnectionInfo& connection_info);
+      const OdbcConnectionInfo& connection_info,
+      const UserMapping* user_mapping = nullptr);
   virtual size_t getRecordCnt(const std::string& sql_select) = 0;
   virtual void getRemoteColumnDetailsValidateRemoteMetaData(
       std::string sql_command,

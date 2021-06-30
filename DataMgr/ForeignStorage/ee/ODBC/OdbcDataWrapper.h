@@ -58,6 +58,10 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   inline static const std::string ODBC_DSN_KEY = "DATA_SOURCE_NAME";
   inline static const std::string ODBC_CONNECTION_KEY = "CONNECTION_STRING";
   inline static const std::string ODBC_SELECT_KEY = "SQL_SELECT";
+  struct RemoteData {
+    std::unique_ptr<int8_t[]> data_ptr;
+    std::vector<std::optional<size_t>> null_or_strlen;
+  };
 
   // user mappings for DATA_SOURCE_NAME option
   inline static const std::string ODBC_USERNAME = "USERNAME";
@@ -69,11 +73,6 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   static const std::set<std::string_view> supported_table_options_;
   static const std::set<std::string_view> supported_server_options_;
   static const std::set<std::string_view> supported_user_mapping_options_;
-
-  struct RemoteData {
-    std::unique_ptr<int8_t[]> data_ptr;
-    std::vector<std::optional<size_t>> null_or_strlen;
-  };
 
   RemoteData readRemoteDataSource(const ChunkKey& key,
                                   int64_t remote_starting_row,

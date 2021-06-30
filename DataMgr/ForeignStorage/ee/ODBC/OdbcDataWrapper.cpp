@@ -22,6 +22,8 @@
 #include "Shared/misc.h"
 
 #include "FsiJsonUtils.h"
+#include "SharedMetadataValidator.h"
+
 namespace {
 
 /*
@@ -30,66 +32,47 @@ namespace {
  * For dictionary and non dictionary processing the data needs to be presented as a
  * vector of strings.
  * Note the 'accumulation' param strings does not need to be empty.
- * TODO Doesn't properly deal with null values in the remote data source
- * Look at replacing with convert_block_to_vector_string
+ * NULL values are returned as empty strings
  */
-void convert_block_to_vector_string_no_nulls(
+std::vector<std::string> convert_block_to_vector_string(
     size_t num_of_strings,
     size_t str_size,
-    const std::unique_ptr<int8_t[]>& data_buffer_ptr,
-    std::vector<std::string>& strings) {
-  size_t original_string_size = strings.size();
-  strings.reserve(original_string_size + num_of_strings);
-  // use a tmp variable to make subsequent commands simpler
-  const char* text_block = reinterpret_cast<const char*>(data_buffer_ptr.get());
-
-  for (size_t i = original_string_size; i < num_of_strings; i++) {
-    strings.emplace_back(text_block + i * str_size, strlen(text_block + i * str_size));
-  }
-}
-
-/**
- * Similar function to the one above, but incorporates nulls into the output
- * `strings` via `std::optional`. Also, slightly more efficient as it is not
- * reliant on the `strlen` function to determine string length.
- */
-void convert_block_to_vector_string(
-    size_t num_of_strings,
-    size_t str_size,
-    const std::unique_ptr<int8_t[]>& data_buffer_ptr,
-    const std::vector<std::optional<size_t>>& null_or_strlen,
-    std::vector<std::optional<std::string>>& strings) {
+    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data) {
+  std::vector<std::string> strings;
   strings.reserve(strings.size() + num_of_strings);
-  const char* text_block = reinterpret_cast<const char*>(data_buffer_ptr.get());
+  const char* text_block = reinterpret_cast<const char*>(remote_data.data_ptr.get());
 
-  CHECK(null_or_strlen.size() == num_of_strings);
+  CHECK(remote_data.null_or_strlen.size() == num_of_strings);
   for (size_t i = 0; i < num_of_strings; i++) {
-    auto null_or_strlen_value = null_or_strlen[i];
+    auto null_or_strlen_value = remote_data.null_or_strlen[i];
     if (null_or_strlen_value) {
       CHECK(*null_or_strlen_value <= str_size)
           << "string exceeds ODBC buffer size resulting in truncation";
       strings.emplace_back(std::string{text_block + i * str_size, *null_or_strlen_value});
     } else {
-      strings.push_back({});
+      strings.push_back("");
     }
   }
+  return strings;
 }
 
-void load_decimals_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
-                              size_t num_elements,
-                              size_t data_size,
-                              const ColumnDescriptor* column_descriptor,
-                              Chunk_NS::Chunk& chunk) {
-  std::vector<std::string> strings;
-  convert_block_to_vector_string_no_nulls(
-      num_elements, data_size, data_buffer_ptr, strings);
+void load_decimals_into_chunk(
+    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data,
+    size_t num_elements,
+    size_t data_size,
+    const ColumnDescriptor* column_descriptor,
+    Chunk_NS::Chunk& chunk) {
+  auto strings = convert_block_to_vector_string(num_elements, data_size, remote_data);
   //  Simply a place holder for the add_value method
   // not used in the kDECIMAL part of TypedImportBuffer code.
   import_export::CopyParams place_holder_copy_params;
   import_export::TypedImportBuffer typed_import_buffer(column_descriptor, nullptr);
-  for (auto& string : strings) {
-    typed_import_buffer.add_value(
-        column_descriptor, string, false, place_holder_copy_params);
+  CHECK_EQ(strings.size(), num_elements);
+  for (size_t i = 0; i < num_elements; i++) {
+    typed_import_buffer.add_value(column_descriptor,
+                                  strings[i],
+                                  !remote_data.null_or_strlen[i].has_value(),
+                                  place_holder_copy_params);
   }
   DataBlockPtr data_block_ptr;
   data_block_ptr.numbersPtr = typed_import_buffer.getAsBytes();
@@ -97,14 +80,11 @@ void load_decimals_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
 }
 
 std::list<std::unique_ptr<ChunkMetadata>> load_geometry_into_chunks(
-    const std::unique_ptr<int8_t[]>& data_buffer_ptr,
-    const std::vector<std::optional<size_t>>& null_or_strlen,
+    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data,
     size_t num_elements,
     size_t data_size,
     std::list<Chunk_NS::Chunk>& chunks) {
-  std::vector<std::optional<std::string>> strings;
-  convert_block_to_vector_string(
-      num_elements, data_size, data_buffer_ptr, null_or_strlen, strings);
+  auto strings = convert_block_to_vector_string(num_elements, data_size, remote_data);
   std::list<std::unique_ptr<ChunkMetadata>> chunk_metadata;
   for (auto chunks_iter = chunks.begin(); chunks_iter != chunks.end(); ++chunks_iter) {
     chunk_metadata.emplace_back(std::make_unique<ChunkMetadata>());
@@ -121,15 +101,14 @@ std::list<std::unique_ptr<ChunkMetadata>> load_geometry_into_chunks(
  * through the dictionary process and add the results (numbers) to the chunk
  * or simply adds the strings themselves.
  */
-void load_strings_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
-                             size_t num_elements,
-                             size_t data_size,
-                             bool is_dictionary_encoded,
-                             const DictDescriptor* dict_descriptor,
-                             Chunk_NS::Chunk& chunk) {
-  std::vector<std::string> strings;
-  convert_block_to_vector_string_no_nulls(
-      num_elements, data_size, data_buffer_ptr, strings);
+void load_strings_into_chunk(
+    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data,
+    size_t num_elements,
+    size_t data_size,
+    bool is_dictionary_encoded,
+    const DictDescriptor* dict_descriptor,
+    Chunk_NS::Chunk& chunk) {
+  auto strings = convert_block_to_vector_string(num_elements, data_size, remote_data);
   // Note - DataBlockPtr will contain a raw ptr
   // to either the data in dest_ids or strings; when its
   // used in chunk append the relevant memory allocation
@@ -149,18 +128,24 @@ void load_strings_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
   chunk.appendData(data_block, strings.size(), 0);
 }
 
-void load_temporal_into_chunk(const std::unique_ptr<int8_t[]>& data_buffer_ptr,
-                              size_t num_elements,
-                              size_t data_size,
-                              const SQLTypeInfo& sql_type_info,
-                              Chunk_NS::Chunk& chunk) {
+void load_temporal_into_chunk(
+    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data,
+    size_t num_elements,
+    size_t data_size,
+    const SQLTypeInfo& sql_type_info,
+    Chunk_NS::Chunk& chunk) {
   std::vector<int64_t> ts;
-  auto dptr = data_buffer_ptr.get();
+  auto dptr = remote_data.data_ptr.get();
   for (size_t i = 0; i < num_elements; i++) {
-    size_t offset = i * data_size;
-    int64_t epoch =
-        foreign_storage::temporal_conversion_utility(dptr + offset, sql_type_info);
-    ts.push_back(epoch);
+    if (!remote_data.null_or_strlen[i].has_value()) {
+      // is null
+      ts.push_back(inline_fixed_encoding_null_val(sql_type_info));
+    } else {
+      size_t offset = i * data_size;
+      int64_t epoch =
+          foreign_storage::temporal_conversion_utility(dptr + offset, sql_type_info);
+      ts.push_back(epoch);
+    }
   }
   DataBlockPtr ptr;
   ptr.numbersPtr = reinterpret_cast<int8_t*>(&ts[0]);
@@ -502,14 +487,80 @@ void OdbcDataWrapper::processGeoBuffer(
                            logical_column_descriptor->columnType.get_type());
 
   auto chunk_metadata = load_geometry_into_chunks(
-      remote_data.data_ptr,
-      remote_data.null_or_strlen,
+      remote_data,
       metadata_itr->second->numElements,
       shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
       chunks);
 
   updateGeoChunkMetadata(required_buffers, chunks, fragment_id, chunk_metadata);
 }
+
+namespace {
+// Encode NULL values into data array, also check if reserved NULL value is present in
+// data array and throw exception
+template <typename T>
+void encode_null_values(OdbcDataWrapper::RemoteData& remote_data,
+                        const SQLTypeInfo& type_info) {
+  T* data = reinterpret_cast<T*>(remote_data.data_ptr.get());
+  T null_value = get_null_value<T>();
+  for (size_t i = 0; i < remote_data.null_or_strlen.size(); i++) {
+    if (!remote_data.null_or_strlen[i].has_value()) {
+      // is null, encode null_value into data array
+      data[i] = null_value;
+    } else if (data[i] == null_value) {
+      auto [min_value, max_value] = get_min_max_bounds<T>();
+      std::stringstream error_message;
+      error_message << "ODBC column contains values that are outside the range of the "
+                       "OmniSci column type " +
+                           type_info.get_type_name() + ". Min allowed value: "
+                    << min_value << ". Max allowed value: " << max_value
+                    << ". Encountered value: " << data[i] << ".";
+      throw ForeignStorageException(error_message.str());
+    }
+  }
+}
+
+void encode_nulls_for_numeric_types(OdbcDataWrapper::RemoteData& remote_data,
+                                    const SQLTypeInfo& type_info) {
+  if (type_info.is_integer()) {
+    switch (type_info.get_size()) {
+      case 1: {
+        encode_null_values<int8_t>(remote_data, type_info);
+        break;
+      }
+      case 2: {
+        encode_null_values<int16_t>(remote_data, type_info);
+        break;
+      }
+      case 4: {
+        encode_null_values<int32_t>(remote_data, type_info);
+        break;
+      }
+      case 8: {
+        encode_null_values<int64_t>(remote_data, type_info);
+        break;
+      }
+      default:
+        CHECK(false) << "Unhandled type: " << type_info.get_type_name();
+    }
+  } else if (type_info.is_fp()) {
+    switch (type_info.get_size()) {
+      case 4: {
+        encode_null_values<float_t>(remote_data, type_info);
+        break;
+      }
+      case 8: {
+        encode_null_values<double_t>(remote_data, type_info);
+        break;
+      }
+      default:
+        CHECK(false) << "Unhandled type: " << type_info.get_type_name();
+    }
+  } else {
+    CHECK(false) << "Unhandled type: " << type_info.get_type_name();
+  }
+}
+}  // namespace
 
 void OdbcDataWrapper::processChunkbuffer(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
@@ -566,7 +617,7 @@ void OdbcDataWrapper::processChunkbuffer(
       column_descriptor->columnType.is_time() ||
       column_descriptor->columnType.is_date()) {
     load_temporal_into_chunk(
-        remote_data.data_ptr,
+        remote_data,
         metadata_itr->second->numElements,
         shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
         column_descriptor->columnType,
@@ -574,7 +625,7 @@ void OdbcDataWrapper::processChunkbuffer(
   } else if (column_descriptor->columnType.is_string()) {
     // TODO Validate use of DictUnlocked method
     load_strings_into_chunk(
-        remote_data.data_ptr,
+        remote_data,
         metadata_itr->second->numElements,
         shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
         column_descriptor->columnType.is_dict_encoded_string(),
@@ -582,13 +633,13 @@ void OdbcDataWrapper::processChunkbuffer(
             column_descriptor->columnType.get_comp_param(), true),
         chunk);
   } else if (column_descriptor->columnType.is_decimal()) {
-    load_decimals_into_chunk(remote_data.data_ptr,
+    load_decimals_into_chunk(remote_data,
                              metadata_itr->second->numElements,
                              remote_column_details_[key[CHUNK_KEY_COLUMN_IDX]].data_size,
                              column_descriptor,
                              chunk);
   } else {
-    // Append raw data to chunk
+    encode_nulls_for_numeric_types(remote_data, column_descriptor->columnType);
     DataBlockPtr data_block;
     data_block.numbersPtr = remote_data.data_ptr.get();
     chunk.appendData(data_block, metadata_itr->second->numElements, 0);

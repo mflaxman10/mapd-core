@@ -44,7 +44,7 @@ class ODBCThriftClientConnection {
                              bool skip_host_verify,
                              std::unique_ptr<TSSLSocketFactory>& factory);
 
-  mapd::shared_ptr<TProtocol> get_protocol();
+  std::shared_ptr<TProtocol> get_protocol();
   virtual ~ODBCThriftClientConnection();
 
   void set_timeout(int connection_timeout, int recv_timeout = 0, int send_timeout = 0);
@@ -61,8 +61,8 @@ class ODBCThriftClientConnection {
   int connection_timeout_ = 0;
   int recv_timeout_ = 0;
   int send_timeout_ = 0;
-  void set_timeout_on_socket(mapd::shared_ptr<TSocket> t_sock);
-  mapd::shared_ptr<TTransport> open_buffered_client_transport();
+  void set_timeout_on_socket(std::shared_ptr<TSocket> t_sock);
+  std::shared_ptr<TTransport> open_buffered_client_transport();
 
-  mapd::shared_ptr<TTransport> open_http_client_transport();
+  std::shared_ptr<TTransport> open_http_client_transport();
 };

@@ -24,7 +24,7 @@ class PseudoTSSLSocketFactory : public TSSLSocketFactory {
   /*
    * TSSLSocketFactory allows loading of certs via files.  To load
    * from an X509_STORE requires access to the its protect member
-   * ctx_ (mapd::shared_ptr<SSLContext>).  Make ctx_ protect seem to
+   * ctx_ (std::shared_ptr<SSLContext>).  Make ctx_ protect seem to
    * indicate that this is a valid thing to do.  Note TSSLSocketFactory's
    * destructor is virtual
    */
@@ -75,7 +75,7 @@ PersistentClient::PersistentClient(const std::string& server,
   std::unique_ptr<TSSLSocketFactory> pfactory =
       std::make_unique<PseudoTSSLSocketFactory>(SSLProtocol::SSLTLS, x509_store);
 
-  m_thrift_client_connection = mapd::make_shared<ODBCThriftClientConnection>(
+  m_thrift_client_connection = std::make_shared<ODBCThriftClientConnection>(
       server, port, protocol_type, allow_anonymous_server, pfactory);
   m_thrift_client_connection->set_timeout(connection_timeout);
   set_connection();
@@ -93,7 +93,7 @@ PersistentClient::PersistentClient(const std::string& server,
     , m_ca_name(ca_name)
     , m_protocol_type(protocol_type)
     , m_log(logger) {
-  m_thrift_client_connection = mapd::make_shared<ODBCThriftClientConnection>(
+  m_thrift_client_connection = std::make_shared<ODBCThriftClientConnection>(
       server, port, protocol_type, allow_anonymous_server, ca_name);
   m_thrift_client_connection->set_timeout(connection_timeout);
   set_connection();
@@ -151,8 +151,8 @@ void PersistentClient::connect() {
 void PersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
-    mapd::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
-    m_mapd_client = mapd::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
+    std::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
+    m_mapd_client = std::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
   } catch (TOmniSciException& e) {
     e_stream << " Reason(" << e.what() << ")";
     ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", w_converter(e_stream.str()));

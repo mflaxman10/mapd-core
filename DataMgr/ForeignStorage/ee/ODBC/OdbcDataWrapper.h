@@ -58,10 +58,8 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   inline static const std::string ODBC_DSN_KEY = "DATA_SOURCE_NAME";
   inline static const std::string ODBC_CONNECTION_KEY = "CONNECTION_STRING";
   inline static const std::string ODBC_SELECT_KEY = "SQL_SELECT";
-  struct RemoteData {
-    std::unique_ptr<int8_t[]> data_ptr;
-    std::vector<std::optional<size_t>> null_or_strlen;
-  };
+  inline static const std::string ODBC_BUFFER_SIZE_KEY = "BUFFER_SIZE";
+  constexpr static size_t DEFAULT_BUFFER_SIZE = 8 * 1024 * 1024;
 
   // user mappings for DATA_SOURCE_NAME option
   inline static const std::string ODBC_USERNAME = "USERNAME";
@@ -74,10 +72,12 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   static const std::set<std::string_view> supported_server_options_;
   static const std::set<std::string_view> supported_user_mapping_options_;
 
-  RemoteData readRemoteDataSource(const ChunkKey& key,
-                                  int64_t remote_starting_row,
-                                  int32_t num_rows,
-                                  SQLTypes sql_type);
+  void processRemoteDataSource(const ChunkKey& key,
+                               int64_t remote_starting_row,
+                               int32_t num_rows,
+                               const ColumnDescriptor* column_descriptor,
+                               const int64_t buffer_byte_size,
+                               ResultSetProcessor result_set_processor);
 
   std::list<Chunk_NS::Chunk> initializeGeoChunks(
       const std::map<ChunkKey, AbstractBuffer*>& required_buffers,

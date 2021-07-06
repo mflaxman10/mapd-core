@@ -553,10 +553,46 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
     validateIndividualRowReturnCodes();
   }
 
+  size_t execDirectSqlAndFetchRecordsInBatches(
+      const std::string& sql_command,
+      foreign_storage::ResultSetProcessor result_set_processor,
+      int8_t* results,
+      SQLLEN* null_or_strlen_ptr) {
+    execDirectSql(sql_command);
+
+    size_t total_num_rows_fetched = 0;
+
+    foreign_storage::RemoteData remote_data;
+    remote_data.data_ptr = results;
+    RETCODE ret;
+    while ((ret = SQLFetchScroll(getRawHandle(), SQL_FETCH_NEXT, 0)) != SQL_NO_DATA) {
+      THROW_STATUS(sqlCallValidation(ret));  // check return code
+
+      remote_data.null_or_strlen.resize(numRowsFetched_);
+      std::transform(null_or_strlen_ptr,
+                     null_or_strlen_ptr + numRowsFetched_,
+                     remote_data.null_or_strlen.data(),
+                     [](const SQLLEN size) -> std::optional<size_t> {
+                       if (size == SQL_NULL_DATA) {
+                         return {};
+                       }
+                       CHECK(size >= 0);
+                       return size;
+                     });
+
+      validateIndividualRowReturnCodes();
+
+      // process batch
+      result_set_processor(numRowsFetched_, remote_data);
+      total_num_rows_fetched += numRowsFetched_;
+    }
+    return total_num_rows_fetched;
+  }
+
   SQLUINTEGER getNumRowsFetched() { return (numRowsFetched_); }
 
-  void setStmtAttrRowStatusPtr(int64_t num_rows_to_select) {
-    rowValidationReturnCode_.resize(num_rows_to_select);
+  void setStmtAttrRowStatusPtr(int64_t num_rows) {
+    rowValidationReturnCode_.resize(num_rows);
     CHECK_STATUS(sqlCallValidation(
         SQLSetStmtAttr(getRawHandle(),
                        SQL_ATTR_ROW_STATUS_PTR,
@@ -577,9 +613,9 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
       return;
     }
     auto itr = std::find_if(rowValidationReturnCode_.begin(),
-                            rowValidationReturnCode_.end(),
+                            rowValidationReturnCode_.begin() + numRowsFetched_,
                             [](auto return_code) { return !SQL_SUCCEEDED(return_code); });
-    CHECK(itr == rowValidationReturnCode_.end())
+    CHECK(itr == rowValidationReturnCode_.begin() + numRowsFetched_)
         << "Invalid row at index [" << (itr - rowValidationReturnCode_.begin())
         << "] returned.";
   }
@@ -675,8 +711,8 @@ class OdbcConnectionImpl : public OdbcConnection {
                     uint32_t num_rows_to_select,
                     std::string select_command,
                     const RemoteColumnDescription& remote_column_descriptor,
-                    int8_t* results,
-                    std::vector<std::optional<size_t>>& null_or_strlen) override;
+                    const int64_t batch_size,
+                    ResultSetProcessor result_set_processor) override;
 
   // Used for testing to run arbitraty sql commands.
   void runSql(const std::string& sql) override;
@@ -887,14 +923,15 @@ void OdbcConnectionImpl::runSelectCmd(
     uint32_t num_rows_to_select,
     std::string select_command,
     const RemoteColumnDescription& remote_column_descriptor,
-    int8_t* results,
-    std::vector<std::optional<size_t>>& null_or_strlen) {
-  OdbcMultipleRecordSelectHandle query_statement_handle(db_connectionHandle_,
-                                                        num_rows_to_select);
+    const int64_t batch_size,
+    ResultSetProcessor result_set_processor) {
+  OdbcMultipleRecordSelectHandle query_statement_handle(db_connectionHandle_, batch_size);
 
-  auto strlen_or_indptr = std::make_unique<SQLLEN[]>(num_rows_to_select);
+  auto data_buffer_ptr =
+      std::make_unique<int8_t[]>(remote_column_descriptor.data_size * batch_size);
+  auto strlen_or_indptr = std::make_unique<SQLLEN[]>(batch_size);
   query_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
-                                        results,
+                                        data_buffer_ptr.get(),
                                         1,
                                         remote_column_descriptor.data_size,
                                         strlen_or_indptr.get());
@@ -906,20 +943,15 @@ void OdbcConnectionImpl::runSelectCmd(
   auto augmented_select_cmd = augmentSelectCmd(
       table_row_offset, num_rows_to_select, remote_column_descriptor, select_command);
 
-  query_statement_handle.setStmtAttrRowStatusPtr(num_rows_to_select);
-  query_statement_handle.execDirectSqlAndFetchRecords(augmented_select_cmd);
+  query_statement_handle.setStmtAttrRowStatusPtr(batch_size);
+  auto total_num_rows_fetched =
+      query_statement_handle.execDirectSqlAndFetchRecordsInBatches(
+          augmented_select_cmd,
+          result_set_processor,
+          data_buffer_ptr.get(),
+          strlen_or_indptr.get());
 
-  null_or_strlen.resize(num_rows_to_select);
-  std::transform(strlen_or_indptr.get(),
-                 strlen_or_indptr.get() + num_rows_to_select,
-                 null_or_strlen.data(),
-                 [](const SQLLEN size) -> std::optional<size_t> {
-                   if (size == SQL_NULL_DATA) {
-                     return {};
-                   }
-                   CHECK(size >= 0);
-                   return size;
-                 });
+  CHECK_EQ(total_num_rows_fetched, num_rows_to_select);
 }
 /*
  *  Static entry point.

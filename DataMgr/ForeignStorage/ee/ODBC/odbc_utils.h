@@ -22,6 +22,13 @@
 
 namespace foreign_storage {
 
+struct RemoteData {
+  int8_t* data_ptr;
+  std::vector<std::optional<size_t>> null_or_strlen;
+};
+
+using ResultSetProcessor = std::function<void(size_t, RemoteData&)>;
+
 // struct to describe remote db columns
 // in terms of omnisci sql types
 // Means the ODBC sql types are not
@@ -73,8 +80,8 @@ class OdbcConnection {
                             uint32_t num_rows_to_select,
                             std::string select_command,
                             const RemoteColumnDescription& remote_column_descriptor,
-                            int8_t* results,
-                            std::vector<std::optional<size_t>>& null_or_strlen) = 0;
+                            const int64_t batch_size,
+                            ResultSetProcessor result_set_processor) = 0;
   virtual void runSql(const std::string& sql) = 0;
 };
 

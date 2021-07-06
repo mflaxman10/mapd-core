@@ -1395,6 +1395,52 @@ INSTANTIATE_TEST_SUITE_P(OdbcAuthenticationPostgresTest,
                          ::testing::Combine(::testing::Values("postgres"),
                                             ::testing::Values(true, false)));
 
+class OdbcSelectTest : public SelectQueryTest,
+                       public ::testing::WithParamInterface<std::string> {
+  void SetUp() override {
+    SelectQueryTest::SetUp();
+    setupOdbcIfEnabled(GetParam());
+  }
+
+  void TearDown() override {
+    SelectQueryTest::TearDown();
+    dropLocalODBCServerIfExists();
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(OdbcSelect,
+                         OdbcSelectTest,
+                         ::testing::Values("sqlite", "postgres"),
+                         [](const auto& info) { return info.param; });
+
+TEST_P(OdbcSelectTest, WithBufferSizeOption) {
+  sql(createForeignTableQuery({{"i", "INT"}},
+                              getDataFilesPath() + "two_row_1_2.csv",
+                              GetParam(),
+                              {{"buffer_size", "4"}}));
+
+  TQueryResult result;
+  sql(result, "SELECT i FROM test_foreign_table order by i;");
+
+  // clang-format off
+  assertResultSetEqual({{i(1)},
+                        {i(2)}},
+                       result);
+  // clang-format on
+}
+
+TEST_P(OdbcSelectTest, WithBufferSizeLessThanRowSize) {
+  sql(createForeignTableQuery({{"i", "INT"}},
+                              getDataFilesPath() + "two_row_1_2.csv",
+                              GetParam(),
+                              {{"buffer_size", "1"}}));
+
+  queryAndAssertException(
+      "SELECT i FROM test_foreign_table order by i;",
+      "Exception: `BUFFER_SIZE` specified is too small to fetch at "
+      "least one element of required size 4 bytes in OmniSci column 'i', please specify "
+      "larger `BUFFER_SIZE` currently it is 1 bytes");
+}
 #endif
 #if 0
 class S3QueryTest : public RecoverCacheQueryTest,
@@ -6224,6 +6270,10 @@ class AlterForeignTableTest : public ScheduledRefreshTest {
     }
     query += ");";
     sql(query);
+    populateForeignTable();
+  }
+
+  void populateForeignTable() {
     cat_ = &getCatalog();
     auto table = getCatalog().getMetadataForTable("test_foreign_table", false);
     CHECK(table);
@@ -6407,6 +6457,15 @@ TEST_F(AlterForeignTableTest, RefreshStartDateTimeScheduledInPastError) {
   assertOptionNotEquals("REFRESH_START_DATE_TIME", start_time);
 }
 
+TEST_F(AlterForeignTableTest, CsvBufferSizeOption) {
+  sql("CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER omnisci_local_csv WITH "
+      "(file_path='" +
+      getDataFilesPath() + "/1.csv');");
+  populateForeignTable();
+  sql("ALTER FOREIGN TABLE test_foreign_table SET (BUFFER_SIZE = '4');");
+  assertOptionEquals("BUFFER_SIZE", "4");
+}
+
 #ifdef EE_FSI_ODBC
 TEST_F(AlterForeignTableTest, ODBCAppend) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
@@ -6418,6 +6477,28 @@ TEST_F(AlterForeignTableTest, ODBCAppend) {
       "Exception: \"APPEND\" option for \"REFRESH_UPDATE_TYPE\" is not currently "
       "supported "
       "for ODBC Foreign Tables.");
+}
+
+TEST_F(AlterForeignTableTest, ODBCBufferSizeOption) {
+  sql("DROP SERVER IF EXISTS test_server");
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  sql("CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
+      "(sql_select = 'SELECT * from bar;');");
+  populateForeignTable();
+  sql("ALTER FOREIGN TABLE test_foreign_table SET (BUFFER_SIZE = '4');");
+  assertOptionEquals("BUFFER_SIZE", "4");
+}
+
+TEST_F(AlterForeignTableTest, ODBCInvalidBufferSizeOption) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  sql("CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
+      "(sql_select = 'SELECT * from bar;');");
+  queryAndAssertException(
+      "ALTER FOREIGN TABLE test_foreign_table SET (BUFFER_SIZE = '-1');",
+      "Exception: Can not parse string '-1' into a positive integer while validating "
+      "option 'BUFFER_SIZE'");
 }
 #endif
 

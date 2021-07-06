@@ -1195,6 +1195,36 @@ class CreateForeignTableTest : public CreateAndDropTableDdlTest {
     dropTestUser();
     CreateAndDropTableDdlTest::TearDown();
   }
+
+  void assertOptionEquals(const foreign_storage::ForeignTable* table,
+                          const std::string& key,
+                          const std::string& value) {
+    if (const auto& opt_it = table->options.find(key); opt_it != table->options.end()) {
+      ASSERT_EQ(opt_it->second, value);
+    } else {
+      FAIL() << "Expected value for option " << key;
+    }
+  }
+
+  const foreign_storage::ForeignTable* getForeignTable(
+      const std::string& filename) const {
+    auto table = getCatalog().getMetadataForTable(filename, false);
+    CHECK(table);
+    auto foreign_table = dynamic_cast<const foreign_storage::ForeignTable*>(table);
+    return foreign_table;
+  }
+
+  std::unique_ptr<const foreign_storage::ForeignTable> getForeignTableFromStorage(
+      const std::string& filename) const {
+    return getCatalog().getForeignTableFromStorage(getForeignTable(filename)->tableId);
+  }
+
+  // Asserts option is as expected for in-memory table then again in catalog storage.
+  void assertOptionEquals(const std::string& key, const std::string& value) {
+    assertOptionEquals(getForeignTable("test_foreign_table"), key, value);
+    assertOptionEquals(
+        getForeignTableFromStorage("test_foreign_table").get(), key, value);
+  }
 };
 
 TEST_F(CreateForeignTableTest, NonExistentServer) {
@@ -1436,6 +1466,24 @@ TEST_F(CreateForeignTableTest, ODBCNoSql) {
   queryAndAssertException(
       "CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server;",
       "Exception: Foreign table options must contain a value for \"SQL_SELECT\".");
+}
+
+TEST_F(CreateForeignTableTest, ODBCWithBufferSizeOption) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  sql("CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
+      "(sql_select = 'SELECT * from bar', buffer_size = '4');");
+  assertOptionEquals("BUFFER_SIZE", "4");
+}
+
+TEST_F(CreateForeignTableTest, ODBCWithInvalidBufferSizeOption) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  queryAndAssertException(
+      "CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
+      "(sql_select = 'SELECT * from bar', buffer_size = '-1');",
+      "Exception: Can not parse string '-1' into a positive integer while validating "
+      "option 'BUFFER_SIZE'");
 }
 
 #endif

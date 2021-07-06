@@ -37,10 +37,10 @@ namespace {
 std::vector<std::string> convert_block_to_vector_string(
     size_t num_of_strings,
     size_t str_size,
-    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data) {
+    const foreign_storage::RemoteData& remote_data) {
   std::vector<std::string> strings;
   strings.reserve(strings.size() + num_of_strings);
-  const char* text_block = reinterpret_cast<const char*>(remote_data.data_ptr.get());
+  const char* text_block = reinterpret_cast<const char*>(remote_data.data_ptr);
 
   CHECK(remote_data.null_or_strlen.size() == num_of_strings);
   for (size_t i = 0; i < num_of_strings; i++) {
@@ -56,12 +56,11 @@ std::vector<std::string> convert_block_to_vector_string(
   return strings;
 }
 
-void load_decimals_into_chunk(
-    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data,
-    size_t num_elements,
-    size_t data_size,
-    const ColumnDescriptor* column_descriptor,
-    Chunk_NS::Chunk& chunk) {
+void load_decimals_into_chunk(const foreign_storage::RemoteData& remote_data,
+                              size_t num_elements,
+                              size_t data_size,
+                              const ColumnDescriptor* column_descriptor,
+                              Chunk_NS::Chunk& chunk) {
   auto strings = convert_block_to_vector_string(num_elements, data_size, remote_data);
   //  Simply a place holder for the add_value method
   // not used in the kDECIMAL part of TypedImportBuffer code.
@@ -79,21 +78,64 @@ void load_decimals_into_chunk(
   chunk.appendData(data_block_ptr, strings.size(), 0);
 }
 
-std::list<std::unique_ptr<ChunkMetadata>> load_geometry_into_chunks(
-    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data,
-    size_t num_elements,
-    size_t data_size,
+int64_t convert_positive_integer(const std::string& s) {
+  auto l = std::stol(s);
+  if (l <= 0) {
+    throw foreign_storage::ForeignStorageException("Can not parse string '" + s +
+                                                   "' into a positive integer");
+  }
+  return l;
+}
+
+size_t validate_and_get_odbc_buffer_byte_size(
+    const foreign_storage::OptionsMap& options_map) {
+  size_t buffer_byte_size;
+  if (auto it = options_map.find("BUFFER_SIZE"); it != options_map.end()) {
+    try {
+      buffer_byte_size = convert_positive_integer(it->second);
+    } catch (const std::exception& e) {
+      throw foreign_storage::ForeignStorageException(
+          std::string(e.what()) + " while validating option 'BUFFER_SIZE'");
+    }
+  } else {
+    buffer_byte_size =
+        foreign_storage::OdbcDataWrapper::DEFAULT_BUFFER_SIZE;  // default to 8MB
+  }
+  return buffer_byte_size;
+}
+
+void validate_odbc_buffer_byte_size(const foreign_storage::OptionsMap& options_map) {
+  validate_and_get_odbc_buffer_byte_size(options_map);
+}
+
+size_t get_odbc_buffer_byte_size(const foreign_storage::OptionsMap& options_map) {
+  size_t buffer_byte_size;
+  try {
+    buffer_byte_size = validate_and_get_odbc_buffer_byte_size(options_map);
+  } catch (const std::exception& except) {
+    UNREACHABLE() << "no exception is expected post validation";
+  }
+  return buffer_byte_size;
+}
+
+std::list<std::unique_ptr<ChunkMetadata>> create_geometry_chunk_metadata(
     std::list<Chunk_NS::Chunk>& chunks) {
-  auto strings = convert_block_to_vector_string(num_elements, data_size, remote_data);
   std::list<std::unique_ptr<ChunkMetadata>> chunk_metadata;
   for (auto chunks_iter = chunks.begin(); chunks_iter != chunks.end(); ++chunks_iter) {
     chunk_metadata.emplace_back(std::make_unique<ChunkMetadata>());
     auto& chunk_metadata_ptr = chunk_metadata.back();
     chunk_metadata_ptr->sqlType = chunks_iter->getColumnDesc()->columnType;
   }
-  foreign_storage::OdbcGeospatialEncoder encoder(chunks, chunk_metadata);
-  encoder.appendData(strings);
   return chunk_metadata;
+}
+
+void load_geometry_into_chunks_using_encoder(
+    const foreign_storage::RemoteData& remote_data,
+    size_t num_elements,
+    size_t data_size,
+    foreign_storage::OdbcGeospatialEncoder& encoder) {
+  encoder.appendData(
+      convert_block_to_vector_string(num_elements, data_size, remote_data));
 }
 
 /*
@@ -101,13 +143,12 @@ std::list<std::unique_ptr<ChunkMetadata>> load_geometry_into_chunks(
  * through the dictionary process and add the results (numbers) to the chunk
  * or simply adds the strings themselves.
  */
-void load_strings_into_chunk(
-    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data,
-    size_t num_elements,
-    size_t data_size,
-    bool is_dictionary_encoded,
-    const DictDescriptor* dict_descriptor,
-    Chunk_NS::Chunk& chunk) {
+void load_strings_into_chunk(const foreign_storage::RemoteData& remote_data,
+                             size_t num_elements,
+                             size_t data_size,
+                             bool is_dictionary_encoded,
+                             const DictDescriptor* dict_descriptor,
+                             Chunk_NS::Chunk& chunk) {
   auto strings = convert_block_to_vector_string(num_elements, data_size, remote_data);
   // Note - DataBlockPtr will contain a raw ptr
   // to either the data in dest_ids or strings; when its
@@ -128,14 +169,13 @@ void load_strings_into_chunk(
   chunk.appendData(data_block, strings.size(), 0);
 }
 
-void load_temporal_into_chunk(
-    const foreign_storage::OdbcDataWrapper::RemoteData& remote_data,
-    size_t num_elements,
-    size_t data_size,
-    const SQLTypeInfo& sql_type_info,
-    Chunk_NS::Chunk& chunk) {
+void load_temporal_into_chunk(const foreign_storage::RemoteData& remote_data,
+                              size_t num_elements,
+                              size_t data_size,
+                              const SQLTypeInfo& sql_type_info,
+                              Chunk_NS::Chunk& chunk) {
   std::vector<int64_t> ts;
-  auto dptr = remote_data.data_ptr.get();
+  auto dptr = remote_data.data_ptr;
   for (size_t i = 0; i < num_elements; i++) {
     if (!remote_data.null_or_strlen[i].has_value()) {
       // is null
@@ -235,6 +275,7 @@ void OdbcDataWrapper::validateTableOptions(const ForeignTable* foreign_table) co
         "ODBC "
         "Foreign Tables."};
   }
+  validate_odbc_buffer_byte_size(foreign_table->options);
 }
 
 const std::set<std::string_view>& OdbcDataWrapper::getSupportedTableOptions() const {
@@ -347,11 +388,12 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   }
 }
 
-OdbcDataWrapper::RemoteData OdbcDataWrapper::readRemoteDataSource(
-    const ChunkKey& key,
-    int64_t remote_starting_row,
-    int32_t num_rows,
-    SQLTypes sql_type) {
+void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
+                                              int64_t remote_starting_row,
+                                              int32_t num_rows,
+                                              const ColumnDescriptor* column_descriptor,
+                                              const int64_t buffer_byte_size,
+                                              ResultSetProcessor result_set_processor) {
   /*
    * Having done all preparatory work, now connect to the remote db
    * and read a chunk of data from a column.
@@ -369,18 +411,24 @@ OdbcDataWrapper::RemoteData OdbcDataWrapper::readRemoteDataSource(
       OdbcConnection::create(getDbConnectionInfo(), user_mapping);
   auto db_select = getDbSelect();
 
-  auto data_buffer_ptr =
-      std::make_unique<int8_t[]>(remote_column_detail.data_size * num_rows);
+  CHECK_GT(remote_column_detail.data_size, 0);
+  const int batch_size = buffer_byte_size / remote_column_detail.data_size;
+  if (batch_size < 1) {
+    throw ForeignStorageException(
+        "`BUFFER_SIZE` specified is too small to fetch at least one element of required "
+        "size " +
+        std::to_string(remote_column_detail.data_size) + " bytes in OmniSci column '" +
+        column_descriptor->columnName +
+        "', please specify larger `BUFFER_SIZE` currently it is " +
+        std::to_string(buffer_byte_size) + " bytes");
+  }
 
-  RemoteData remote_data;
   odbc_connection->runSelectCmd(remote_starting_row,
                                 num_rows,
                                 db_select.value(),
                                 remote_column_detail,
-                                data_buffer_ptr.get(),
-                                remote_data.null_or_strlen);
-  remote_data.data_ptr = std::move(data_buffer_ptr);
-  return remote_data;
+                                batch_size,
+                                result_set_processor);
 }
 
 namespace {
@@ -468,8 +516,9 @@ void OdbcDataWrapper::processGeoBuffer(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
     const std::list<const ColumnDescriptor*>& column_descriptors,
     const ChunkKey& key) {
-  auto logical_column_descriptor = *column_descriptors.begin();
+  auto buffer_byte_size = get_odbc_buffer_byte_size(foreign_table_->options);
 
+  auto logical_column_descriptor = *column_descriptors.begin();
   CHECK(is_geometry_column(logical_column_descriptor));
   CHECK_GE(key.size(), size_t(4))
       << "Invalid chunk key supplied [" << show_chunk(key) << "]";
@@ -480,17 +529,24 @@ void OdbcDataWrapper::processGeoBuffer(
   const int fragment_id = key[CHUNK_KEY_FRAGMENT_IDX];
   auto chunks = initializeGeoChunks(required_buffers, column_descriptors, fragment_id);
 
-  auto remote_data =
-      readRemoteDataSource(key,
-                           fragment_remote_db_rownumber_start_[fragment_id],
-                           metadata_itr->second->numElements,
-                           logical_column_descriptor->columnType.get_type());
+  auto chunk_metadata = create_geometry_chunk_metadata(chunks);
+  auto encoder =
+      std::make_unique<foreign_storage::OdbcGeospatialEncoder>(chunks, chunk_metadata);
 
-  auto chunk_metadata = load_geometry_into_chunks(
-      remote_data,
-      metadata_itr->second->numElements,
-      shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
-      chunks);
+  auto result_set_processor = [&](size_t num_rows, RemoteData& remote_data) {
+    load_geometry_into_chunks_using_encoder(
+        remote_data,
+        num_rows,
+        shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
+        *encoder);
+  };
+
+  processRemoteDataSource(key,
+                          fragment_remote_db_rownumber_start_[fragment_id],
+                          metadata_itr->second->numElements,
+                          logical_column_descriptor,
+                          buffer_byte_size,
+                          result_set_processor);
 
   updateGeoChunkMetadata(required_buffers, chunks, fragment_id, chunk_metadata);
 }
@@ -499,9 +555,8 @@ namespace {
 // Encode NULL values into data array, also check if reserved NULL value is present in
 // data array and throw exception
 template <typename T>
-void encode_null_values(OdbcDataWrapper::RemoteData& remote_data,
-                        const SQLTypeInfo& type_info) {
-  T* data = reinterpret_cast<T*>(remote_data.data_ptr.get());
+void encode_null_values(RemoteData& remote_data, const SQLTypeInfo& type_info) {
+  T* data = reinterpret_cast<T*>(remote_data.data_ptr);
   T null_value = get_null_value<T>();
   for (size_t i = 0; i < remote_data.null_or_strlen.size(); i++) {
     if (!remote_data.null_or_strlen[i].has_value()) {
@@ -520,7 +575,7 @@ void encode_null_values(OdbcDataWrapper::RemoteData& remote_data,
   }
 }
 
-void encode_nulls_for_numeric_types(OdbcDataWrapper::RemoteData& remote_data,
+void encode_nulls_for_numeric_types(RemoteData& remote_data,
                                     const SQLTypeInfo& type_info) {
   if (type_info.is_integer()) {
     switch (type_info.get_size()) {
@@ -566,6 +621,7 @@ void OdbcDataWrapper::processChunkbuffer(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
     const ColumnDescriptor* column_descriptor,
     const ChunkKey& key) {
+  auto buffer_byte_size = get_odbc_buffer_byte_size(foreign_table_->options);
   CHECK(!is_varlen_index_key(key));
   auto data_buffer = shared::get_from_map(required_buffers, key);
   CHECK_EQ(data_buffer->size(), 0U);
@@ -605,45 +661,53 @@ void OdbcDataWrapper::processChunkbuffer(
   // earlier.
   chunk.initEncoder();
 
-  auto remote_data = readRemoteDataSource(
+  auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
+
+  auto result_set_processor = [&](size_t num_rows, RemoteData& remote_data) {
+    if (column_descriptor->columnType.is_timestamp() ||
+        column_descriptor->columnType.is_time() ||
+        column_descriptor->columnType.is_date()) {
+      load_temporal_into_chunk(
+          remote_data,
+          num_rows,
+          shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX])
+              .data_size,
+          column_descriptor->columnType,
+          chunk);
+    } else if (column_descriptor->columnType.is_string()) {
+      // TODO Validate use of DictUnlocked method
+      load_strings_into_chunk(
+          remote_data,
+          num_rows,
+          shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX])
+              .data_size,
+          column_descriptor->columnType.is_dict_encoded_string(),
+          catalog->getMetadataForDictUnlocked(
+              column_descriptor->columnType.get_comp_param(), true),
+          chunk);
+    } else if (column_descriptor->columnType.is_decimal()) {
+      load_decimals_into_chunk(
+          remote_data,
+          num_rows,
+          remote_column_details_[key[CHUNK_KEY_COLUMN_IDX]].data_size,
+          column_descriptor,
+          chunk);
+    } else {
+      encode_nulls_for_numeric_types(remote_data, column_descriptor->columnType);
+      DataBlockPtr data_block;
+      data_block.numbersPtr = remote_data.data_ptr;
+      chunk.appendData(data_block, num_rows, 0);
+    }
+  };
+
+  processRemoteDataSource(
       key,
       fragment_remote_db_rownumber_start_[key[CHUNK_KEY_FRAGMENT_IDX]],
       metadata_itr->second->numElements,
-      column_descriptor->columnType.get_type());
+      column_descriptor,
+      buffer_byte_size,
+      result_set_processor);
 
-  auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
-
-  if (column_descriptor->columnType.is_timestamp() ||
-      column_descriptor->columnType.is_time() ||
-      column_descriptor->columnType.is_date()) {
-    load_temporal_into_chunk(
-        remote_data,
-        metadata_itr->second->numElements,
-        shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
-        column_descriptor->columnType,
-        chunk);
-  } else if (column_descriptor->columnType.is_string()) {
-    // TODO Validate use of DictUnlocked method
-    load_strings_into_chunk(
-        remote_data,
-        metadata_itr->second->numElements,
-        shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
-        column_descriptor->columnType.is_dict_encoded_string(),
-        catalog->getMetadataForDictUnlocked(
-            column_descriptor->columnType.get_comp_param(), true),
-        chunk);
-  } else if (column_descriptor->columnType.is_decimal()) {
-    load_decimals_into_chunk(remote_data,
-                             metadata_itr->second->numElements,
-                             remote_column_details_[key[CHUNK_KEY_COLUMN_IDX]].data_size,
-                             column_descriptor,
-                             chunk);
-  } else {
-    encode_nulls_for_numeric_types(remote_data, column_descriptor->columnType);
-    DataBlockPtr data_block;
-    data_block.numbersPtr = remote_data.data_ptr.get();
-    chunk.appendData(data_block, metadata_itr->second->numElements, 0);
-  }
   // Update cached metadata and fragmenter
   auto cached_metadata = chunk_metadata_map_[key];
   cached_metadata->numBytes = data_buffer->size();
@@ -798,7 +862,8 @@ std::optional<std::string> OdbcDataWrapper::getDbSelect() const {
 }
 
 const std::set<std::string_view> OdbcDataWrapper::supported_table_options_{
-    ODBC_SELECT_KEY};
+    ODBC_SELECT_KEY,
+    ODBC_BUFFER_SIZE_KEY};
 const std::set<std::string_view> OdbcDataWrapper::supported_server_options_{
     ODBC_DSN_KEY,
     ODBC_CONNECTION_KEY};

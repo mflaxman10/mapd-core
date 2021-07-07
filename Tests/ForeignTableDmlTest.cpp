@@ -1442,7 +1442,7 @@ TEST_P(OdbcSelectTest, WithBufferSizeLessThanRowSize) {
       "larger `BUFFER_SIZE` currently it is 1 bytes");
 }
 #endif
-#if 0
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 class S3QueryTest : public RecoverCacheQueryTest,
                     public ::testing::WithParamInterface<std::string> {
  protected:

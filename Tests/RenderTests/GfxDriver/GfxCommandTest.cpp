@@ -70,7 +70,8 @@ class FramebufferMock : public Framebuffer {
                          const uint32_t dst_x,
                          const uint32_t dst_y,
                          const uint32_t dst_width,
-                         const uint32_t dst_height) override {}
+                         const uint32_t dst_height,
+                         const bool do_async_copy) override {}
 
   void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
                          const Attachment attachment,

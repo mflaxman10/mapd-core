@@ -59,23 +59,6 @@ void init_cuda_imported_memory(const GpuId gpu_id,
 }
 }  // namespace
 
-void init_cuda_vulkan_image(const GpuId gpu_id,
-                            const gfx::Texture2d& texture,
-                            CudaImportedMemory& cuda_imported_memory) {
-  auto const& vk_texture = static_cast<const gfx::VulkanTexture2d&>(texture);
-  init_cuda_imported_memory(
-      gpu_id, vk_texture.getMemoryAllocation(), cuda_imported_memory);
-}
-
-void init_cuda_vulkan_image(const GpuId gpu_id,
-                            const gfx::Texture2dArray& texture_array,
-                            CudaImportedMemory& cuda_imported_memory) {
-  auto const& vk_texture_array =
-      static_cast<const gfx::VulkanTexture2dArray&>(texture_array);
-  init_cuda_imported_memory(
-      gpu_id, vk_texture_array.getMemoryAllocation(), cuda_imported_memory);
-}
-
 void init_cuda_vulkan_buffer(const GpuId gpu_id,
                              const gfx::Buffer& buffer,
                              CudaImportedMemory& cuda_imported_memory) {

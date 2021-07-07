@@ -333,7 +333,8 @@ void GLFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
                                       const uint32_t dst_x,
                                       const uint32_t dst_y,
                                       const uint32_t dst_width,
-                                      const uint32_t dst_height) {
+                                      const uint32_t dst_height,
+                                      const bool do_async_copy) {
   RUNTIME_EX_ASSERT(
       src_width > 0 && src_height > 0 && dst_width > 0 && dst_height > 0,
       "Error trying to blit fbos: Invalid dimensions: " + std::to_string(src_width) +

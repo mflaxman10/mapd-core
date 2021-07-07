@@ -124,7 +124,8 @@ class Framebuffer : public Resource {
                                  const uint32_t dst_x,
                                  const uint32_t dst_y,
                                  const uint32_t dst_width,
-                                 const uint32_t dst_height) = 0;
+                                 const uint32_t dst_height,
+                                 const bool do_async_copy) = 0;
 
   virtual void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
                                  const Attachment attachment,

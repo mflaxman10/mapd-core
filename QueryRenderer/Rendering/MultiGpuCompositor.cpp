@@ -18,7 +18,7 @@
 #include "QueryRenderer/Scales/ScaleAccumState.h"
 #include "Shared/scope.h"
 
-#define PROFILE_GPU_CALLBACK 0
+#define PROFILE_GPU_CALLBACK false
 #if PROFILE_GPU_CALLBACK
 #include <iostream>
 #include "Shared/measure.h"
@@ -587,13 +587,11 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   auto viewport_width = render_context.getWidth();
   auto viewport_height = render_context.getHeight();
 
+#define DO_ASYNC_ID_BUFFERS 0
   ScopeGuard command_list_guard = [&]() {
-    // Ensure all pending command buffers have completed. This will force the render loop
-    // to serialize on GPU transfers even when any remaining waits are removed
-    // This will be improved in the future once all CommandPool cleanup can happen in
-    // Renderer and by altering the render loop to issue the Mark draw on all gpus first,
-    // then looping over gpus to execute the postPerGpuCallback so the draws can execute
-    // in parallel
+    // Ensure all pending command buffers have completed
+    // ID buffers are handled first, as these are the last to be transferred. This ensures
+    // all command are queued for all transfers before host blocking waits are triggered
     if (render_context.doHitTest()) {
       id_transfer_ctx_->waitComplete();
     }
@@ -601,12 +599,14 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
       accum_transfer_ctx_->waitComplete();
     } else {
       rgba_transfer_ctx_->waitComplete();
-      // Clear src executor command pool from SeparateMultiSamplesPass
-      src_gpu_data.getDeviceContext().getCommandExecutor().waitForCompletion(false);
     }
 
+    // Ensure any command buffers on the source gpu are cleaned up
+    src_gpu_data.getDeviceContext().getCommandExecutor().waitForCompletion(
+        PROFILE_GPU_CALLBACK);
+    comp_device_ctx_.getCommandExecutor().waitForCompletion(PROFILE_GPU_CALLBACK);
+
 #if PROFILE_GPU_CALLBACK
-    comp_device_ctx_.getCommandExecutor().waitForCompletion(true);
     auto const wall_time =
         timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
             clock_begin);
@@ -615,24 +615,35 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   };
 
   // Ensure source gpu is done drawing
+  // TODO(scb): This is not strictly necessary, as command submission provides some
+  // ordering guarantees. It appears to work correctly without this call, however it would
+  // be safer if there were draw semaphores that transfer context operations could wait
+  // on, so I'm leaving it for now out of paranoia. Cost is minimal
   src_device_ctx.getCommandExecutor().waitForCompletion(false);
+
+#if DO_ASYNC_ID_BUFFERS
+  if (render_context.doHitTest()) {
+    RENDER_LOG() << "blitting hit test buffers";
+    CHECK(id_transfer_ctx_);
+    auto ss_fbo = src_gpu_data.getAntiAliasingFramebuffer();
+    src_framebuffer.copyToFramebuffer(
+        *(ss_fbo), 0, 0, viewport_width, viewport_height, false, true, false, true);
+    // TODO: Scope guard to ensure staging command buffers are cleaned up in the event of
+    // an error later
+  }
+#endif
 
   if (scale_accum_render_state) {
     RENDER_LOG() << "compositing accumulation";
 
     auto const is_peer_gpu = src_gpu_id != comp_device_ctx_.getGpuId();
-
-    // Copy the source TextureArray into the local copy TextureArray
     auto const* src_texture_array = src_gpu_data.getAccumTextureArray();
-    if (is_peer_gpu) {
-      accum_transfer_ctx_->copyTextureArrayFromDevice(
-          src_gpu_id, src_texture_array, scale_accum_render_state->getNumTextures());
-    }
-
     gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
 
     // Update descriptors to use either the local accumulation texture array or the copy
     // from the transfer context
+    // TODO: use two materials, one for peer and one for local and move
+    // these descriptor updates out of here
     accumulator_material_->clearResourceBindingCache();
     if (is_peer_gpu) {
       accumulator_material_->setImageLoadStoreAttribute(
@@ -655,6 +666,12 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
       is_accum_texture_dirty_ = false;
     }
 
+    // Copy the source TextureArray into the local copy TextureArray
+    if (is_peer_gpu) {
+      accum_transfer_ctx_->copyTextureArrayFromDevice(
+          src_gpu_id, src_texture_array, scale_accum_render_state->getNumTextures());
+    }
+
     auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
     cmd_list.beginRenderPass(empty_renderpass, empty_fbo)
         .setPushConstantUInt32(*accumulator_pipeline_,
@@ -663,7 +680,7 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
                                scale_accum_render_state->getNumTextures())
         .drawFullscreen(*accumulator_pipeline_)
         .endRenderPass()
-        .flush();
+        .flush(gfx::CommandList::SubmitType::kImmediateReturn);
   } else {
     RENDER_LOG() << "gathering rgba textures";
     if (num_samples_ > 1) {
@@ -681,12 +698,14 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   if (render_context.doHitTest()) {
     RENDER_LOG() << "copying hit test data";
     CHECK(id_transfer_ctx_);
+#if DO_ASYNC_ID_BUFFERS == 0
     // Only blit if not accumulating
     if (!scale_accum_render_state) {
       auto aaFbo = src_gpu_data.getAntiAliasingFramebuffer();
       src_framebuffer.copyToFramebuffer(
           *(aaFbo), 0, 0, viewport_width, viewport_height, false, true, false);
     }
+#endif
     id_transfer_ctx_->copyTexturesFromDevice(src_gpu_id,
                                              TextureTransferContext::SyncType::kID);
   }

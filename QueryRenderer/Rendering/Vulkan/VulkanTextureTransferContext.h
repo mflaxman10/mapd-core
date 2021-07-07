@@ -68,22 +68,19 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   uint32_t height_;
   size_t element_size_;  // size in bytes of texture element
 
-  bool use_buffer_peer_copying_;
-
   // Texture arrays used in final RGBA/ID composite
   std::vector<gfx::Texture2dArray*> dest_texture_arrays_;
   std::vector<VkImage> dest_vk_image_arrays_;
 
-  // Single layer textures for peer copying into the above arrays
-  gfx::resource_ptr<gfx::Texture2d> peer_copy_dest_texture_;
-  VkImage peer_copy_dest_vk_image_;
-
-  // Destination buffer for peer copying on Kepler
+  // Destination buffer for peer copying
   gfx::resource_ptr<gfx::Buffer> peer_copy_dest_buffer_;
   VkBuffer peer_copy_dest_vk_buffer_;
 
-  // Imported memory resources for either buffer or texture depending on mode
-  CudaImportedMemory peer_copy_cuda_resources_{};
+  // Imported cuda memory resources for the buffer
+  CudaImportedMemory peer_copy_cuda_resources_;
+
+  // Cuda events
+  CUevent peer_copy_complete_event_;
 
   struct SourceGpuData {
     const gfx::VulkanDeviceContext& device_ctx;
@@ -92,14 +89,26 @@ class VulkanTextureTransferContext : public TextureTransferContext {
     uint32_t dest_texture_array_index{0};
     std::vector<gfx::Texture2d*> textures;
     std::vector<VkImage> vk_images;
-    std::vector<CudaImportedMemory> cuda_resources;
 
-    // Src buffers to hold src images for peer copying on Kepler
+    // Src buffer to hold src image data for peer copying
     gfx::resource_ptr<gfx::Buffer> peer_copy_buffer;
     VkBuffer peer_copy_vk_buffer{VK_NULL_HANDLE};
 
-    // Imported memory resources for either buffer or texture depending on mode
+    // Imported memory resources for buffer
     CudaImportedMemory peer_copy_cuda_resources{};
+
+    // Cuda stream on the source gpu to allow use of cuStreamWaitEvent
+    CUstream cuda_stream{nullptr};
+
+    // Vulkan semaphore to be signaled by stream when peer copy is complete
+    VkSemaphore vk_peer_copy_done_semaphore{VK_NULL_HANDLE};
+    CUexternalSemaphore cu_peer_copy_done_semaphore{nullptr};
+
+    // Vulkan semaphore to be signaled when src image to buffer copy complete
+    VkSemaphore vk_src_copy_done_semaphore{VK_NULL_HANDLE};
+    CUexternalSemaphore cu_src_copy_done_semaphore{nullptr};
+
+    CUevent src_copy_complete_event{nullptr};
 
     SourceGpuData() = delete;
     explicit SourceGpuData(const gfx::VulkanDeviceContext& device_ctx,
@@ -118,7 +127,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
 
   // Cuda stream for issuing copies
   // TODO: This stream should probably be shared
-  CUstream cuda_stream_;
+  CUstream dest_cuda_stream_;
 
   // Semaphores to allow synchronizing Cuda and Vulkan
   VkSemaphore vk_vulkan_done_semaphore_;  // Vulkan done
@@ -126,35 +135,28 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   VkSemaphore vk_cuda_done_semaphore_;  // Cuda done
   CUexternalSemaphore cu_cuda_done_semaphore_;
 
-  void copyDstTextureToDstTextureArray(gfx::Texture2d& texture,
-                                       gfx::Texture2dArray& texture_array,
-                                       uint32_t layer);
-
   void copyLocalTexturesToTextureArrays(
-      const std::vector<gfx::Texture2d*>& textures,
-      const std::vector<gfx::Texture2dArray*>& texture_arrays,
+      const SourceGpuData& src_gpu_data,
+      const std::vector<gfx::Texture2dArray*>& dest_texture_arrays,
       uint32_t array_layer);
 
   //
-  // Buffer copy support (Kepler)
+  // Buffer copy support
   //
   void copySrcImageToSrcBuffer(SourceGpuData& src_gpu_data,
                                VkImage src_image,
                                uint32_t layer_index,
-                               VkImageLayout src_layout);
+                               VkImageLayout src_layout,
+                               std::optional<VkSemaphore> wait_semaphore,
+                               VkSemaphore signal_semaphore);
 
-  void transitionSrcTexture(SourceGpuData& src_gpu_data,
-                            const uint32_t texture_index,
-                            gfx::ImageLayout layout);
+  void transitionSrcTextures(SourceGpuData& src_gpu_data,
+                             const uint32_t num_textures,
+                             gfx::ImageLayout layout);
 
-  void copyDstBufferToDstTextureArray(gfx::Texture2dArray& texture_array,
-                                      uint32_t dst_layer,
-                                      VkImageLayout dst_layout);
-
-  void copyTextureArrayFromDeviceViaBuffer(
-      SourceGpuData& src_data,
-      const gfx::Texture2dArray* source_texture_array,
-      uint32_t num_layers_to_copy);
+  void copyDstBufferToDstImage(VkImage image,
+                               uint32_t dst_layer,
+                               VkImageLayout dst_layout);
 };
 
 }  // namespace QueryRenderer

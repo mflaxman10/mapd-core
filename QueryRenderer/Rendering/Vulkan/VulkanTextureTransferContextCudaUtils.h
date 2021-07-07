@@ -17,15 +17,6 @@ class VulkanTextureTransferContext::CudaStateGuard {
   GpuId gpu_id_;
 };
 
-// Utilities to import Vulkan image memory into cuda and retrieve the Cuda deviceptr
-void init_cuda_vulkan_image(const GpuId gpu_id,
-                            const gfx::Texture2d& texture,
-                            CudaImportedMemory& cuda_imported_memory);
-
-void init_cuda_vulkan_image(const GpuId gpu_id,
-                            const gfx::Texture2dArray& texture_array,
-                            CudaImportedMemory& cuda_imported_memory);
-
 // Utility to import Vulkan buffer memory into cuda and retrieve the deviceptr
 void init_cuda_vulkan_buffer(const GpuId gpu_id,
                              const gfx::Buffer& buffer,

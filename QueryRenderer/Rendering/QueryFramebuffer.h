@@ -66,7 +66,8 @@ class QueryFramebuffer {
                          const uint32_t height,
                          const bool do_color = true,
                          const bool do_hit = true,
-                         const bool do_depth = true);
+                         const bool do_depth = true,
+                         const bool do_async_copy = false);
 
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
                             const bool least_significant_bits = true);

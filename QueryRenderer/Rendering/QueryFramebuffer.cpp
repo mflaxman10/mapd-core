@@ -572,7 +572,8 @@ void QueryFramebuffer::copyToFramebuffer(QueryFramebuffer& dst_fbo,
                                          const uint32_t height,
                                          const bool do_color,
                                          const bool do_hit,
-                                         const bool do_depth) {
+                                         const bool do_depth,
+                                         const bool do_async_copy) {
   CHECK(initialized_);
   CHECK(dst_fbo.getDeviceContext().getGpuId() == device_ctx_.getGpuId());
   uint32_t my_width = getWidth();
@@ -602,7 +603,8 @@ void QueryFramebuffer::copyToFramebuffer(QueryFramebuffer& dst_fbo,
                             start_x,
                             start_y,
                             width,
-                            height);
+                            height,
+                            do_async_copy);
   }
 }
 

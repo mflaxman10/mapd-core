@@ -59,7 +59,8 @@ class VulkanFramebuffer : public Framebuffer {
                          const uint32_t dst_x,
                          const uint32_t dst_y,
                          const uint32_t dst_width,
-                         const uint32_t dst_height) final;
+                         const uint32_t dst_height,
+                         const bool do_async_copy) final;
 
   void copyToPixelBuffer(PixelBuffer2d& dst_pbo,
                          const Attachment attachment,

@@ -601,6 +601,10 @@ void encode_nulls_for_numeric_types(RemoteData& remote_data,
       default:
         CHECK(false) << "Unhandled type: " << type_info.get_type_name();
     }
+  } else if (type_info.is_boolean()) {
+    // ensure encode_null_values<int8_t> encodes NULLs as NULL_BOOLEAN
+    static_assert(inline_int_null_value<int8_t>() == NULL_BOOLEAN);
+    encode_null_values<int8_t>(remote_data, type_info);
   } else {
     CHECK(false) << "Unhandled type: " << type_info.get_type_name();
   }

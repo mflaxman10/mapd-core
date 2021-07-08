@@ -430,6 +430,7 @@ static const std::map<
         {SQLTypes::kLINESTRING, &data_binder<SQL_C_CHAR>},
         {SQLTypes::kPOLYGON, &data_binder<SQL_C_CHAR>},
         {SQLTypes::kMULTIPOLYGON, &data_binder<SQL_C_CHAR>},
+        {SQLTypes::kBOOLEAN, &data_binder<SQL_C_BIT>},
         {SQLTypes::kFLOAT, data_binder<SQL_REAL>}};
 
 /*
@@ -689,7 +690,9 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
          {{SQL_TINYINT}, {{SQLTypes::kTINYINT, 0, 1, "kTINYINT", ""}}},
          {{SQL_DOUBLE}, {{SQLTypes::kDOUBLE, 0, 8, "kDOUBLE", ""}}},
          {{SQL_REAL}, {{SQLTypes::kFLOAT, 0, 4, "kFLOAT", ""}}},
-         {{SQL_FLOAT}, {{SQLTypes::kFLOAT, 0, 8, "kFLOAT", ""}}}}};
+         {{SQL_FLOAT}, {{SQLTypes::kFLOAT, 0, 8, "kFLOAT", ""}}},
+         {{SQL_C_BIT}, {{SQLTypes::kBOOLEAN, 0, 1, "kBOOLEAN", ""}}}}};
+
 }  // namespace
 
 namespace foreign_storage {

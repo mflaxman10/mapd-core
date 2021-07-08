@@ -17,6 +17,7 @@
 #include "OdbcDataWrapper.h"
 #include "ForeignStorageException.h"
 #include "ForeignTableSchema.h"
+#include "ImportExport/CopyParams.h"
 #include "Interval.h"
 #include "OdbcGeospatialEncoder.h"
 #include "Shared/misc.h"
@@ -401,7 +402,7 @@ void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
    * TODO change to allow for a raw ptr to provided if the Abstractbuffer
    * used in the calling program supports direct writes.
    */
-  auto remote_column_detail =
+  auto& remote_column_detail =
       shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]);
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   const auto user_mapping =
@@ -411,23 +412,12 @@ void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
       OdbcConnection::create(getDbConnectionInfo(), user_mapping);
   auto db_select = getDbSelect();
 
-  CHECK_GT(remote_column_detail.data_size, 0);
-  const int batch_size = buffer_byte_size / remote_column_detail.data_size;
-  if (batch_size < 1) {
-    throw ForeignStorageException(
-        "`BUFFER_SIZE` specified is too small to fetch at least one element of required "
-        "size " +
-        std::to_string(remote_column_detail.data_size) + " bytes in OmniSci column '" +
-        column_descriptor->columnName +
-        "', please specify larger `BUFFER_SIZE` currently it is " +
-        std::to_string(buffer_byte_size) + " bytes");
-  }
-
   odbc_connection->runSelectCmd(remote_starting_row,
                                 num_rows,
                                 db_select.value(),
                                 remote_column_detail,
-                                batch_size,
+                                column_descriptor,
+                                buffer_byte_size,
                                 result_set_processor);
 }
 

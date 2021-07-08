@@ -28,11 +28,15 @@
 #include <vector>
 
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
+#include "ImportExport/CopyParams.h"
 #include "OdbcDataWrapper.h"
 #include "Shared/DateTimeParser.h"
 #include "odbc_utils.h"
 
 namespace {
+bool has_variable_length_input(const SQLTypeInfo type_info) {
+  return type_info.is_string() || type_info.is_geometry();
+}
 
 std::ostream& operator<<(std::ostream& os, const SQL_DATE_STRUCT& date_struct) {
   os << "Year = [" << date_struct.year << "], month = [" << date_struct.month
@@ -707,11 +711,20 @@ class OdbcConnectionImpl : public OdbcConnection {
       std::vector<foreign_storage::RemoteColumnDescription>& remote_column_details)
       override;
 
+  size_t getColumnWidthAndBatchSize(int64_t remote_starting_row,
+                                    const int32_t num_rows,
+                                    const ColumnDescriptor* column_descriptor,
+                                    const int64_t buffer_byte_size,
+                                    const size_t max_buffer_size,
+                                    const std::string& db_select,
+                                    RemoteColumnDescription& remote_column_details);
+
   void runSelectCmd(int64_t table_row_offset,
                     uint32_t num_rows_to_select,
-                    std::string select_command,
-                    const RemoteColumnDescription& remote_column_descriptor,
-                    const int64_t batch_size,
+                    const std::string& select_command,
+                    RemoteColumnDescription& remote_column_descriptor,
+                    const ColumnDescriptor* column_descriptor,
+                    const size_t buffer_byte_size,
                     ResultSetProcessor result_set_processor) override;
 
   // Used for testing to run arbitraty sql commands.
@@ -719,12 +732,22 @@ class OdbcConnectionImpl : public OdbcConnection {
 
   ~OdbcConnectionImpl() {}
 
+  size_t getMaxStringLength(int64_t table_row_offset,
+                            uint32_t num_rows_to_select,
+                            const std::string& select_command,
+                            const RemoteColumnDescription& remote_column_descriptor);
+
  private:
   std::string augmentSelectCmd(
       int64_t table_row_offset,
       uint32_t num_rows_to_select,
       const foreign_storage::RemoteColumnDescription& remote_column_descriptor,
-      const std::string select_command);
+      const std::string& select_command);
+  std::string augmentSelectCmdForMaxLengthString(
+      int64_t table_row_offset,
+      uint32_t num_rows_to_select,
+      const foreign_storage::RemoteColumnDescription& remote_column_descriptor,
+      const std::string& select_command);
   OdbcEnvironmentHandle environment_handle_{};
   OdbcDatabaseHandle db_connectionHandle_;
   std::string dbms_type_name_{};  // will be set to something like SQLite, PostgreSQL
@@ -793,11 +816,51 @@ std::string OdbcConnectionImpl::augmentSelectCmd(
     int64_t table_row_offset,
     uint32_t num_rows_to_select,
     const foreign_storage::RemoteColumnDescription& remote_column_descriptor,
-    const std::string select_command) {
+    const std::string& select_command) {
   return std::string("select " + remote_column_descriptor.column_name + " from (" +
                      select_command + ") as alias_name limit " +
                      std::to_string(num_rows_to_select) + " offset " +
                      std::to_string(table_row_offset) + ";");
+}
+
+std::string OdbcConnectionImpl::augmentSelectCmdForMaxLengthString(
+    int64_t table_row_offset,
+    uint32_t num_rows_to_select,
+    const foreign_storage::RemoteColumnDescription& remote_column_descriptor,
+    const std::string& select_command) {
+  return std::string("select MAX(LENGTH(" + remote_column_descriptor.column_name +
+                     ")) from (" + select_command + " limit " +
+                     std::to_string(num_rows_to_select) + " offset " +
+                     std::to_string(table_row_offset) + ") as alias_name;");
+}
+
+size_t OdbcConnectionImpl::getMaxStringLength(
+    int64_t table_row_offset,
+    uint32_t num_rows_to_select,
+    const std::string& select_command,
+    const RemoteColumnDescription& remote_column_descriptor) {
+  OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
+  size_t max_length = 0;
+  SQLLEN null_or_strlen;
+  query_statement_handle.bindColumnData(SQLTypes::kINT,
+                                        reinterpret_cast<int8_t*>(&max_length),
+                                        1,
+                                        sizeof(size_t),
+                                        &null_or_strlen);
+
+  auto augmented_select_cmd = augmentSelectCmdForMaxLengthString(
+      table_row_offset, num_rows_to_select, remote_column_descriptor, select_command);
+  query_statement_handle.execDirectSql(augmented_select_cmd);
+
+  query_statement_handle.fetchRecord();
+
+  if (null_or_strlen == SQL_NULL_DATA) {
+    max_length = 0;
+  }
+
+  CHECK_GE(max_length, 0UL);
+
+  return max_length + 1;  // account for the null character
 }
 
 size_t OdbcConnectionImpl::getRecordCnt(const std::string& sql_select) {
@@ -918,13 +981,57 @@ void OdbcConnectionImpl::runSql(const std::string& sql) {
   query_statement_handle.execDirectSql(sql);
 }
 
-void OdbcConnectionImpl::runSelectCmd(
-    int64_t table_row_offset,
-    uint32_t num_rows_to_select,
-    std::string select_command,
-    const RemoteColumnDescription& remote_column_descriptor,
-    const int64_t batch_size,
-    ResultSetProcessor result_set_processor) {
+size_t OdbcConnectionImpl::getColumnWidthAndBatchSize(
+    int64_t remote_starting_row,
+    const int32_t num_rows,
+    const ColumnDescriptor* column_descriptor,
+    const int64_t buffer_byte_size,
+    const size_t max_buffer_size,
+    const std::string& db_select,
+    RemoteColumnDescription& remote_column_detail) {
+  CHECK_GT(remote_column_detail.data_size, 0);
+  if (has_variable_length_input(column_descriptor->columnType)) {
+    auto data_size = getMaxStringLength(
+        remote_starting_row, num_rows, db_select, remote_column_detail);
+    remote_column_detail.data_size = data_size;
+  }
+
+  size_t batch_size = buffer_byte_size / remote_column_detail.data_size;
+  // for columns with variable length inputs, attempt resizing buffer up to a limit
+  if (has_variable_length_input(column_descriptor->columnType) && batch_size < 1 &&
+      static_cast<size_t>(remote_column_detail.data_size) <= max_buffer_size) {
+    batch_size = 1;
+  }
+  if (batch_size < 1) {
+    throw ForeignStorageException(
+        "`BUFFER_SIZE` specified is too small to fetch at least one element of required "
+        "size " +
+        std::to_string(remote_column_detail.data_size) + " bytes in OmniSci column '" +
+        column_descriptor->columnName +
+        "', please specify larger `BUFFER_SIZE` currently it is " +
+        std::to_string(buffer_byte_size) + " bytes");
+  }
+
+  batch_size = std::min<size_t>(batch_size, num_rows);
+
+  return batch_size;
+}
+
+void OdbcConnectionImpl::runSelectCmd(int64_t table_row_offset,
+                                      uint32_t num_rows_to_select,
+                                      const std::string& select_command,
+                                      RemoteColumnDescription& remote_column_descriptor,
+                                      const ColumnDescriptor* column_descriptor,
+                                      const size_t buffer_byte_size,
+                                      ResultSetProcessor result_set_processor) {
+  auto batch_size = getColumnWidthAndBatchSize(table_row_offset,
+                                               num_rows_to_select,
+                                               column_descriptor,
+                                               buffer_byte_size,
+                                               OdbcConnection::max_buffer_resize_limit_,
+                                               select_command,
+                                               remote_column_descriptor);
+  CHECK_GT(batch_size, 0UL);
   OdbcMultipleRecordSelectHandle query_statement_handle(db_connectionHandle_, batch_size);
 
   auto data_buffer_ptr =
@@ -962,4 +1069,8 @@ std::unique_ptr<OdbcConnection> OdbcConnection::create(
   return std::make_unique<OdbcConnectionImpl>(connection_info, user_mapping);
 }
 OdbcConnection::~OdbcConnection() {}
+
+size_t OdbcConnection::max_buffer_resize_limit_ =
+    import_export::max_import_buffer_resize_byte_size;
+
 }  // namespace foreign_storage

@@ -78,11 +78,14 @@ class OdbcConnection {
   virtual ~OdbcConnection() = 0;
   virtual void runSelectCmd(int64_t table_row_offset,
                             uint32_t num_rows_to_select,
-                            std::string select_command,
-                            const RemoteColumnDescription& remote_column_descriptor,
-                            const int64_t batch_size,
+                            const std::string& select_command,
+                            RemoteColumnDescription& remote_column_descriptor,
+                            const ColumnDescriptor* column_descriptor,
+                            const size_t buffer_byte_size,
                             ResultSetProcessor result_set_processor) = 0;
   virtual void runSql(const std::string& sql) = 0;
+
+  static size_t max_buffer_resize_limit_;
 };
 
 }  // namespace foreign_storage

@@ -1441,6 +1441,55 @@ TEST_P(OdbcSelectTest, WithBufferSizeLessThanRowSize) {
       "least one element of required size 4 bytes in OmniSci column 'i', please specify "
       "larger `BUFFER_SIZE` currently it is 1 bytes");
 }
+
+TEST_P(OdbcSelectTest, WithBufferSizeOptionAndStringData) {
+  sql(createForeignTableQuery({{"txt", "TEXT"}, {"quoted_txt", "TEXT"}},
+                              getDataFilesPath() + "non_quoted.csv",
+                              GetParam(),
+                              {{"buffer_size", "100"}}));
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM test_foreign_table ORDER BY txt;");
+
+  // clang-format off
+  assertResultSetEqual({{"text_1","\"text_1\""},
+                        {"text_2","\"text_2\""},
+                        {"text_3","\"text_3\""}},
+                       result);
+  // clang-format on
+}
+
+TEST_P(OdbcSelectTest, WithBufferSizeOptionLessThanRowSizeAndStringData) {
+  sql(createForeignTableQuery({{"txt", "TEXT"}, {"quoted_txt", "TEXT"}},
+                              getDataFilesPath() + "non_quoted.csv",
+                              GetParam(),
+                              {{"buffer_size", "1"}}));
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM test_foreign_table ORDER BY txt;");
+
+  // clang-format off
+  assertResultSetEqual({{"text_1","\"text_1\""},
+                        {"text_2","\"text_2\""},
+                        {"text_3","\"text_3\""}},
+                       result);
+  // clang-format on
+}
+
+TEST_P(OdbcSelectTest, OdbcWithMaxBufferSizeOptionLessThanRowSizeAndStringData) {
+  foreign_storage::OdbcConnection::max_buffer_resize_limit_ = 4;
+  sql(createForeignTableQuery({{"txt", "TEXT"}, {"quoted_txt", "TEXT"}},
+                              getDataFilesPath() + "non_quoted.csv",
+                              GetParam(),
+                              {{"buffer_size", "1"}}));
+
+  queryAndAssertException("SELECT * FROM test_foreign_table ORDER BY txt;",
+                          "Exception: `BUFFER_SIZE` specified is too small to fetch at "
+                          "least one element of required size 9 bytes in OmniSci column "
+                          "'quoted_txt', please specify "
+                          "larger `BUFFER_SIZE` currently it is 1 bytes");
+}
+
 #endif
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 class S3QueryTest : public RecoverCacheQueryTest,

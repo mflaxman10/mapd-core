@@ -251,8 +251,7 @@ void HAHandler::disconnect(const TSessionId& session) {
       try {
         getClient()->disconnect(master_session);
       } catch (const std::exception& e) {
-        THROW_MAPD_EXCEPTION(
-            std::string("Could not disconnect from master node.  Issue was ") + e.what());
+        LOG(ERROR) << "Could not disconnect from master node.  Issue was " << e.what();
       }
     }
   };

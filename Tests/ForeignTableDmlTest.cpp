@@ -244,6 +244,9 @@ class ForeignTableTest : public DBHandlerTestFixture {
       }
     }
     odbc_connection->runSql("create table " + table_name + " " + table_schema + ";");
+    if (data_wrapper_type == "postgres") {
+      odbc_connection->runSql("SET datestyle TO \"SQL, MDY\";");
+    }
     std::ifstream csv_file(src_file);
     uint32_t line_num = 0;
     for (std::string line; std::getline(csv_file, line);) {

@@ -25,18 +25,20 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
-layout(location = 0) out vec4 colorSample0;
-layout(location = 1) out vec4 colorSample1;
-layout(location = 2) out vec4 colorSample2;
-layout(location = 3) out vec4 colorSample3;
+layout(location = 0) out vec4 colorSample;
+
+#if IS_OPENGL_DRIVER == 1
+layout(std140) uniform SEPARATE_MS_PASS_PUSH_CONSTANTS {
+#else // IS_OPENGL_DRIVER
+layout(push_constant) uniform SEPARATE_MS_PASS_PUSH_CONSTANTS {
+#endif // IS_OPENGL_DRIVER
+  uint32_t sampleIndex;
+} pushConstants;
 
 uniform sampler2DMS colorTex;
 
 void main(void)
 {
   ivec2 coord = ivec2(gl_FragCoord.xy);
-  colorSample0 = texelFetch(colorTex, coord, 0);
-  colorSample1 = texelFetch(colorTex, coord, 1);
-  colorSample2 = texelFetch(colorTex, coord, 2);
-  colorSample3 = texelFetch(colorTex, coord, 3);
+  colorSample = texelFetch(colorTex, coord, int(pushConstants.sampleIndex));
 }

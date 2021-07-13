@@ -51,9 +51,11 @@ class VulkanCommandBuffer : boost::noncopyable {
 
   void beginRecording();
   void endRecordingAndSubmit();
-  void endRecordingAndSubmit(const std::vector<VkSemaphore>& wait_semaphores,
-                             const std::vector<VkPipelineStageFlags>& wait_stage_flags,
-                             const std::vector<VkSemaphore>& signal_semaphores);
+  void endRecordingAndSubmit(uint32_t wait_semaphore_count,
+                             const VkSemaphore* wait_semaphores,
+                             const std::vector<VkPipelineStageFlags>& wait_stages,
+                             uint32_t signal_semaphore_count,
+                             const VkSemaphore* signal_semaphores);
 
   State refreshFenceState();
   void waitForCompletion(uint64_t timeout_in_ms);
@@ -88,14 +90,19 @@ class VulkanCommandPool : boost::noncopyable {
   // kPending, making the buffer unusable until it completes and is reset
   void submitBuffer(VulkanCommandBuffer* cmd_buffer);
 
-  // Submit buffer including optional vectors of wait and signal semaphores
-  // Pass empty vectors if wait and/or signal aren't needed
+  // Submit buffer including optional wait and signal semaphores
   // Commands will hold until all wait semaphores are completed before execution starts
   // All signal semaphores will be set to the signalled state after commands complete
-  void submitBuffer(VulkanCommandBuffer* cmd_buffer,
-                    const std::vector<VkSemaphore>& wait_semaphores,
-                    const std::vector<VkPipelineStageFlags>& wait_stages,
-                    const std::vector<VkSemaphore>& signal_semaphores);
+  // Raw pointers are used for semaphore vectors to allow casting a pointer from
+  // gfx::SemaphoreHandle to VkSemaphore
+  void submitBuffer(
+      VulkanCommandBuffer* cmd_buffer,
+      uint32_t wait_semaphore_count,
+      const VkSemaphore* wait_semaphores,  // array of length wait_semaphore_count
+      const std::vector<VkSampleCountFlags>& wait_stages,
+      uint32_t signal_semaphore_count,
+      const VkSemaphore* signal_semaphores  // array of length signal_semaphore_count
+  );
 
   // Wait for any pending buffers for timeout milliseconds
   // Returns true if all pending buffers completed

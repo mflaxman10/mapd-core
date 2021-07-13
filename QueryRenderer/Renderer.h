@@ -5,6 +5,8 @@
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Types.h"
 
+#include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
+
 namespace QueryRenderer {
 
 struct RawRenderData;
@@ -36,9 +38,11 @@ class Renderer {
   GlobalRenderContext& global_context_;
 
   void render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpus) const;
-  QueryFramebuffer* runAntialiasingPass(const QueryRendererContext& ctx,
-                                        RootPerGpuData& gpu_data,
-                                        QueryFramebuffer& render_fbo) const;
+  QueryFramebuffer* runAntialiasingPass(
+      const QueryRendererContext& ctx,
+      RootPerGpuData& gpu_data,
+      QueryFramebuffer& render_fbo,
+      SeparateMultiSamplesPass::SourceFramebuffer source) const;
 };
 
 };  // namespace QueryRenderer

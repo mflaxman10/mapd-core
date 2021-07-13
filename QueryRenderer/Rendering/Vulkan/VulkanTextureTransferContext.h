@@ -30,7 +30,8 @@ struct CudaImportedMemory {
  * */
 class VulkanTextureTransferContext : public TextureTransferContext {
  public:
-  explicit VulkanTextureTransferContext(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+  explicit VulkanTextureTransferContext(const GlobalRenderContext& global_ctx,
+                                        const CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                         const gfx::DeviceContext& device_ctx,
                                         std::string_view name);
   VulkanTextureTransferContext() = delete;
@@ -41,7 +42,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
       std::vector<gfx::Texture2dArray*>&& texture_arrays) final;
 
   void registerSourceDevice(RootPerGpuData& gpu_data,
-                            std::vector<gfx::Texture2d*>&& textures,
+                            std::vector<const gfx::Texture2d*>&& textures,
                             uint32_t dest_texture_array_index) final;
 
   void buildResources(uint32_t width, uint32_t height) final;
@@ -55,6 +56,8 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   void waitComplete() final;
 
  private:
+  const GlobalRenderContext& global_ctx_;
+
   class CudaStateGuard;
   const CudaMgr_Namespace::CudaMgr* cuda_mgr_;
 
@@ -87,7 +90,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
     CUcontext cuda_ctx{nullptr};
     GpuId gpu_id{0};
     uint32_t dest_texture_array_index{0};
-    std::vector<gfx::Texture2d*> textures;
+    std::vector<const gfx::Texture2d*> textures;
     std::vector<VkImage> vk_images;
 
     // Src buffer to hold src image data for peer copying
@@ -106,6 +109,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
 
     // Vulkan semaphore to be signaled when src image to buffer copy complete
     VkSemaphore vk_src_copy_done_semaphore{VK_NULL_HANDLE};
+    VkSemaphore vk_src_image_ready_semaphore{VK_NULL_HANDLE};
     CUexternalSemaphore cu_src_copy_done_semaphore{nullptr};
 
     CUevent src_copy_complete_event{nullptr};
@@ -136,6 +140,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   CUexternalSemaphore cu_cuda_done_semaphore_;
 
   void copyLocalTexturesToTextureArrays(
+      SyncType sync_type,
       const SourceGpuData& src_gpu_data,
       const std::vector<gfx::Texture2dArray*>& dest_texture_arrays,
       uint32_t array_layer);
@@ -148,11 +153,9 @@ class VulkanTextureTransferContext : public TextureTransferContext {
                                uint32_t layer_index,
                                VkImageLayout src_layout,
                                std::optional<VkSemaphore> wait_semaphore,
-                               VkSemaphore signal_semaphore);
+                               const std::vector<VkSemaphore>& signal_semaphores);
 
-  void transitionSrcTextures(SourceGpuData& src_gpu_data,
-                             const uint32_t num_textures,
-                             gfx::ImageLayout layout);
+  void transitionSrcTextures(SourceGpuData& src_gpu_data, gfx::ImageLayout layout);
 
   void copyDstBufferToDstImage(VkImage image,
                                uint32_t dst_layer,

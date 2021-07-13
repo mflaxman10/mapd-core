@@ -26,6 +26,10 @@ void init_cuda_vulkan_buffer(const GpuId gpu_id,
 void destroy_cuda_imported_memory(CudaImportedMemory& cuda_imported_memory,
                                   const GpuId gpu_id);
 
+// Create a vulkan semaphore object and name it
+VkSemaphore init_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
+                                  const std::string& name);
+
 // Utility to create and then import a Vulkan semaphore object into Cuda
 // Used for synchronizing the two APIs. Currently supports binary semaphores only (no
 // timeline semaphores)
@@ -35,7 +39,7 @@ void init_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
                                 const std::string& vk_semaphore_name);
 
 void destroy_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
-                                   VkSemaphore vk_semaphore,
-                                   CUexternalSemaphore cu_semaphore);
+                                   VkSemaphore& vk_semaphore,
+                                   CUexternalSemaphore& cu_semaphore);
 
 }  // namespace QueryRenderer

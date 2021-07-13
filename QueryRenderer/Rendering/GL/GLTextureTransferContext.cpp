@@ -3,7 +3,9 @@
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
+#include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Rendering/GL/GLTransferContextCudaUtils.h"
+#include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "Shared/scope.h"
 
 #include <cudaGL.h>  // do not reorder as this will break glbinding includes
@@ -20,10 +22,12 @@ using namespace gl;
 namespace QueryRenderer {
 
 GLTextureTransferContext::GLTextureTransferContext(
+    const GlobalRenderContext& global_ctx,
     const CudaMgr_Namespace::CudaMgr* cuda_mgr,
     const gfx::DeviceContext& device_ctx,
     std::string_view name)
     : TextureTransferContext(name)
+    , global_ctx_{global_ctx}
     , cuda_mgr_{cuda_mgr}
     , start_gpu_id_{static_cast<GpuId>(cuda_mgr->getStartGpu())}
     , dest_device_ctx_{device_ctx}
@@ -107,7 +111,7 @@ void GLTextureTransferContext::destroyResources() {
 
 void GLTextureTransferContext::registerSourceDevice(
     RootPerGpuData& gpu_data,
-    std::vector<gfx::Texture2d*>&& textures,
+    std::vector<const gfx::Texture2d*>&& textures,
     uint32_t dest_texture_array_index) {
   auto const& device_ctx = gpu_data.getDeviceContext();
   auto gpu_id = device_ctx.getGpuId();
@@ -128,8 +132,17 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
   auto src_data_itr = source_gpu_data_.find(gpu_id);
   CHECK(src_data_itr != source_gpu_data_.end());
   auto& src_gpu_data = src_data_itr->second;
-  auto num_textures = src_gpu_data.textures.size();
-  CHECK_LE(num_textures, dest_texture_arrays_.size());
+  uint32_t num_src_textures;
+  uint32_t num_dest_textures;
+  if (sync_type == SyncType::kRGBA) {
+    num_src_textures = 1;
+    num_dest_textures = global_ctx_.getNumSamples();
+  } else {
+    num_src_textures = num_dest_textures = 3;
+  }
+
+  CHECK_LE(num_src_textures, src_gpu_data.textures.size());
+  CHECK_LE(num_dest_textures, dest_texture_arrays_.size());
 
   auto texture_array_index = src_gpu_data.dest_texture_array_index;
 
@@ -137,9 +150,21 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
   if (src_gpu_data.gpu_id == dest_gpu_id_) {
     // Just copy into the arrays with glCopyImageSubdata
     gfx::DeviceContext::ContextGuard ctx_guard(&dest_device_ctx_, true);
-    for (size_t i = 0; i < num_textures; ++i) {
+    for (size_t i = 0; i < num_dest_textures; ++i) {
+      if (sync_type == SyncType::kRGBA) {
+        global_ctx_.getSeparateMultiSamplesPass()->runPass(
+            dest_gpu_id_,
+            dest_device_ctx_.getCommandList(),
+            SeparateMultiSamplesPass::SourceFramebuffer::kRender,
+            SeparateMultiSamplesPass::OutputUsage::kTransferSrc,
+            i,
+            {},
+            {});
+      }
+
+      uint32_t src_index = (sync_type == SyncType::kRGBA) ? 0 : i;
       CHECK_GL_ERROR(glCopyImageSubData(
-          static_cast<GLint>(src_gpu_data.textures[i]->getResourceHandle()),
+          static_cast<GLint>(src_gpu_data.textures[src_index]->getResourceHandle()),
           static_cast<gl::GLenum>(GL_TEXTURE_2D),
           0,
           0,
@@ -156,19 +181,21 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
           1));
     }
   } else {
-    // Use cuda for peer to peer
+// Use cuda for peer to peer
 #if PROFILE_TRANSFER
-    CUevent end_cuda_event;
-    cuEventCreate(&end_cuda_event, CU_EVENT_BLOCKING_SYNC);
+    CUevent profile_end_event;
+    cuEventCreate(&profile_end_event, CU_EVENT_BLOCKING_SYNC);
+    ScopeGuard event_cleanup = [&] { cuEventDestroy(profile_end_event); };
 #endif
+
     // Cuda array pointers for the copy
-    std::vector<CUarray> dest_cuda_array_ptrs(num_textures);
-    std::vector<CUarray> src_cuda_array_ptrs(num_textures);
+    std::vector<CUarray> dest_cuda_array_ptrs(num_dest_textures);
+    std::vector<CUarray> src_cuda_array_ptrs(num_src_textures);
 
     // Map source resources and get pointers
     gfx::DeviceContext::ContextGuard ctx_guard(&src_gpu_data.device_ctx, true);
     CudaGLStateGuard src_state_guard(src_gpu_data.device_ctx, src_gpu_data.cuda_ctx);
-    for (size_t i = 0; i < num_textures; ++i) {
+    for (size_t i = 0; i < num_src_textures; ++i) {
       src_state_guard.mapCudaResource(src_gpu_data.cuda_resources[i]);
       CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
           cuGraphicsSubResourceGetMappedArray(
@@ -180,7 +207,7 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
     // Map destination resources and get pointers
     ctx_guard.activate(&dest_device_ctx_);
     CudaGLStateGuard dest_state_guard(dest_device_ctx_, dest_cuda_ctx_);
-    for (size_t i = 0; i < num_textures; ++i) {
+    for (size_t i = 0; i < num_dest_textures; ++i) {
       CHECK_LT(texture_array_index, dest_texture_arrays_[i]->getDepth());
       dest_state_guard.mapCudaResource(dest_cuda_resources_[i]);
       CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
@@ -190,33 +217,83 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
           kErrAppendStr);
     }
 
-    // Source or dest context can be active for this call
-    for (size_t i = 0; i < num_textures; ++i) {
-      CUDA_MEMCPY3D_PEER copy_params = {};
-      copy_params.Depth = 1;
-      copy_params.Height = height_;
-      copy_params.WidthInBytes = width_ * element_size_;
-      copy_params.dstArray = dest_cuda_array_ptrs[i];
-      copy_params.dstContext = dest_cuda_ctx_;
-      copy_params.dstHeight = height_;
-      copy_params.dstMemoryType = CU_MEMORYTYPE_ARRAY;
-      copy_params.srcArray = src_cuda_array_ptrs[i];
-      copy_params.srcContext = src_gpu_data.cuda_ctx;
-      copy_params.srcHeight = height_;
-      copy_params.srcMemoryType = CU_MEMORYTYPE_ARRAY;
+    // Source or dest context can be active for the loop
+    if (sync_type == SyncType::kRGBA) {
+      // Event to block until cuMemcpy3DPeer is complete. Required to prevent
+      // the next loop iteration from overwriting the sample texture by call
+      // SeparateMultiSamplePass::runPass
+      CUevent copy_complete_event = nullptr;
+      ScopeGuard event_cleanup = [&] {
+        if (copy_complete_event) {
+          cuEventDestroy(copy_complete_event);
+        }
+      };
+      cuEventCreate(&copy_complete_event,
+                    CU_EVENT_BLOCKING_SYNC | CU_EVENT_DISABLE_TIMING);
 
-      CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-          cuMemcpy3DPeerAsync(&copy_params, 0), src_gpu_data.gpu_id, kErrAppendStr);
+      for (size_t i = 0; i < num_dest_textures; ++i) {
+        ctx_guard.activate(&src_gpu_data.device_ctx);
+        global_ctx_.getSeparateMultiSamplesPass()->runPass(
+            src_gpu_data.gpu_id,
+            src_gpu_data.device_ctx.getCommandList(),
+            SeparateMultiSamplesPass::SourceFramebuffer::kRender,
+            SeparateMultiSamplesPass::OutputUsage::kTransferSrc,
+            i,
+            {},
+            {});
+
+        // Wait for sample extraction to complete by forcing glFinish
+        src_gpu_data.device_ctx.getCommandExecutor().waitForCompletion(true);
+
+        CUDA_MEMCPY3D_PEER copy_params = {};
+        copy_params.Depth = 1;
+        copy_params.Height = height_;
+        copy_params.WidthInBytes = width_ * element_size_;
+        copy_params.dstArray = dest_cuda_array_ptrs[i];
+        copy_params.dstContext = dest_cuda_ctx_;
+        copy_params.dstHeight = height_;
+        copy_params.dstMemoryType = CU_MEMORYTYPE_ARRAY;
+        copy_params.srcArray = src_cuda_array_ptrs[0];
+        copy_params.srcContext = src_gpu_data.cuda_ctx;
+        copy_params.srcHeight = height_;
+        copy_params.srcMemoryType = CU_MEMORYTYPE_ARRAY;
+
+        CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+            cuMemcpy3DPeer(&copy_params), src_gpu_data.gpu_id, kErrAppendStr);
+
+        // Wait for copy to complete
+        cuEventRecord(copy_complete_event, 0);
+        cuEventSynchronize(copy_complete_event);
+      }
+    } else {  // SyncType == kID
+      for (size_t i = 0; i < num_dest_textures; ++i) {
+        CUDA_MEMCPY3D_PEER copy_params = {};
+        copy_params.Depth = 1;
+        copy_params.Height = height_;
+        copy_params.WidthInBytes = width_ * element_size_;
+        copy_params.dstArray = dest_cuda_array_ptrs[i];
+        copy_params.dstContext = dest_cuda_ctx_;
+        copy_params.dstHeight = height_;
+        copy_params.dstMemoryType = CU_MEMORYTYPE_ARRAY;
+        copy_params.srcArray = src_cuda_array_ptrs[i];
+        copy_params.srcContext = src_gpu_data.cuda_ctx;
+        copy_params.srcHeight = height_;
+        copy_params.srcMemoryType = CU_MEMORYTYPE_ARRAY;
+
+        CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
+            cuMemcpy3DPeerAsync(&copy_params, 0), src_gpu_data.gpu_id, kErrAppendStr);
+      }
     }
+
     // Unmap
     // Do this explicitly in the right order to avoid context switch
-    // destination first since those contexts are active
-    dest_state_guard.unmapAllCudaResources();
+    // source first since those contexts are active
     src_state_guard.unmapAllCudaResources();
+    dest_state_guard.unmapAllCudaResources();
+
 #if PROFILE_TRANSFER
-    cuEventRecord(end_cuda_event, 0);
-    cuEventSynchronize(end_cuda_event);
-    cuEventDestroy(end_cuda_event);
+    cuEventRecord(profile_end_event, 0);
+    cuEventSynchronize(profile_end_event);
 #endif
   }
 
@@ -228,7 +305,7 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
   auto const wall_time =
       timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
           clock_begin);
-  std::cout << " - Textures (" << num_textures << ") transfer time: " << wall_time
+  std::cout << " - Textures (" << num_dest_textures << ") transfer time: " << wall_time
             << std::endl;
 #endif
 }

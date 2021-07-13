@@ -37,55 +37,60 @@ SeparateMultiSamplesPass::GpuData::~GpuData() {
 
 void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
                                                              uint32_t height,
-                                                             uint32_t num_samples,
                                                              bool enable_api_export) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
 
   // Create or resize Framebuffer and RenderPass
-  if (num_samples > 1) {
-    if (fbo_ == nullptr) {
-      // Populate attachments
-      attachment_mgr_.clear();
-      ImageUsageBits usage_bits = ImageUsageBits::kColorAttachmentBit |
-                                  ImageUsageBits::kSampledBit |
-                                  ImageUsageBits::kTransferSrcBit;
-      if (enable_api_export) {
-        usage_bits |= ImageUsageBits::kExternalApi;
-      }
-      for (uint32_t i = 0; i < num_samples; ++i) {
-        auto ms_tex = resource_mgr.createTexture2d(
-            ResourceTrackingString(resource_tracking_name, i),
-            width,
-            height,
-            gfx::PixelFormat::kRGBA8,
-            1,
-            usage_bits,
-            gfx::TextureSamplerState(SamplerFilterMode::kLinear,
-                                     SamplerFilterMode::kLinear,
-                                     SamplerWrapMode::kClampEdge,
-                                     SamplerWrapMode::kClampEdge));
-        textures_.push_back(std::move(ms_tex));
-        auto attachment = static_cast<gfx::Framebuffer::Attachment>(
-            static_cast<int>(gfx::Framebuffer::Attachment::kColor0) + i);
-        attachment_mgr_.setAttachment(attachment, textures_.back().get());
-      }
-      if (render_pass_) {
-        resource_mgr.destroyRenderPass(std::move(render_pass_));
-      }
-      render_pass_ = resource_mgr.createRenderPass(resource_tracking_name,
-                                                   attachment_mgr_.getLayout(),
-                                                   gfx::RenderPass::ClearBits::kAll,
-                                                   gfx::ImageLayout::kUndefined,
-                                                   gfx::ImageLayout::kShaderReadOnly);
-      fbo_ = resource_mgr.createFramebuffer(
-          resource_tracking_name, *render_pass_, attachment_mgr_, width, height, 1);
-
-      resources_rndr_.pipeline->create(*render_pass_);
-      resources_comp_.pipeline->create(*render_pass_);
-    } else {
-      fbo_->resize(width, height);
+  if (fbo_ == nullptr) {
+    // Populate attachments
+    attachment_mgr_.clear();
+    ImageUsageBits usage_bits = ImageUsageBits::kColorAttachmentBit |
+                                ImageUsageBits::kSampledBit |
+                                ImageUsageBits::kTransferSrcBit;
+    if (enable_api_export) {
+      usage_bits |= ImageUsageBits::kExternalApi;
     }
+    texture_ = resource_mgr.createTexture2d(
+        ResourceTrackingString(resource_tracking_name),
+        width,
+        height,
+        gfx::PixelFormat::kRGBA8,
+        1,
+        usage_bits,
+        gfx::TextureSamplerState(SamplerFilterMode::kLinear,
+                                 SamplerFilterMode::kLinear,
+                                 SamplerWrapMode::kClampEdge,
+                                 SamplerWrapMode::kClampEdge));
+    attachment_mgr_.setAttachment(gfx::Framebuffer::Attachment::kColor0, texture_.get());
+    if (!render_pass_shader_read_) {
+      render_pass_shader_read_ =
+          resource_mgr.createRenderPass(resource_tracking_name,
+                                        attachment_mgr_.getLayout(),
+                                        gfx::RenderPass::ClearBits::kNone,
+                                        gfx::ImageLayout::kUndefined,
+                                        gfx::ImageLayout::kShaderReadOnly);
+    }
+    if (!render_pass_transfer_src_) {
+      render_pass_transfer_src_ =
+          resource_mgr.createRenderPass(resource_tracking_name,
+                                        attachment_mgr_.getLayout(),
+                                        gfx::RenderPass::ClearBits::kNone,
+                                        gfx::ImageLayout::kUndefined,
+                                        gfx::ImageLayout::kTransferSrc);
+    }
+
+    fbo_ = resource_mgr.createFramebuffer(resource_tracking_name,
+                                          *render_pass_shader_read_,
+                                          attachment_mgr_,
+                                          width,
+                                          height,
+                                          1);
+
+    resources_rndr_.pipeline->create(*render_pass_shader_read_);
+    resources_comp_.pipeline->create(*render_pass_shader_read_);
+  } else {
+    fbo_->resize(width, height);
   }
 }
 
@@ -127,8 +132,11 @@ void SeparateMultiSamplesPass::GpuData::postPrepareRenderTargets(
 void SeparateMultiSamplesPass::GpuData::destroyResources() {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
-  if (render_pass_) {
-    resource_mgr.destroyRenderPass(std::move(render_pass_));
+  if (render_pass_shader_read_) {
+    resource_mgr.destroyRenderPass(std::move(render_pass_shader_read_));
+  }
+  if (render_pass_transfer_src_) {
+    resource_mgr.destroyRenderPass(std::move(render_pass_transfer_src_));
   }
 
   if (fbo_) {
@@ -137,12 +145,9 @@ void SeparateMultiSamplesPass::GpuData::destroyResources() {
 
   attachment_mgr_.clear();
 
-  for (auto& tex : textures_) {
-    if (tex) {
-      resource_mgr.destroyTexture2d(std::move(tex));
-    }
+  if (texture_) {
+    resource_mgr.destroyTexture2d(std::move(texture_));
   }
-  textures_.clear();
 
   if (resources_rndr_.pipeline) {
     resource_mgr.destroyPipeline(std::move(resources_rndr_.pipeline));
@@ -160,14 +165,13 @@ void SeparateMultiSamplesPass::GpuData::destroyResources() {
 SeparateMultiSamplesPass::SeparateMultiSamplesPass(const GlobalRenderContext& global_ctx,
                                                    bool enable_api_export)
     : global_ctx_{global_ctx}
-    , num_samples_{global_ctx.getNumSamples()}
     , enable_api_export_{enable_api_export}
     , initialized_{false} {
-  CHECK((num_samples_ == 2) || (num_samples_ == 4))
-      << "SeparateMultiSamplesPass only supported for 2 or 4 samples";
-
   pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
   pipeline_descriptor_->setEnableBlend(false);
+  pipeline_descriptor_->clearPushConstantRanges();
+  pipeline_descriptor_->insertPushConstantRange(
+      gfx::ShaderStage::kFragment, 0, sizeof(uint32_t));
 }
 
 SeparateMultiSamplesPass::~SeparateMultiSamplesPass() {
@@ -238,8 +242,7 @@ void SeparateMultiSamplesPass::prepareRenderTargets(uint32_t width, uint32_t hei
     CHECK(initialized_);
   }
   for (auto& gpu_data_itr : gpu_data_map_) {
-    gpu_data_itr.second.prepareRenderTargets(
-        width, height, num_samples_, enable_api_export_);
+    gpu_data_itr.second.prepareRenderTargets(width, height, enable_api_export_);
   }
 }
 
@@ -249,34 +252,40 @@ void SeparateMultiSamplesPass::postPrepareRenderTargets() {
   }
 }
 
-const std::vector<gfx::resource_ptr<gfx::Texture2d>>&
-SeparateMultiSamplesPass::getTextures(GpuId gpu_id) const {
-  return gpu_data_map_.at(gpu_id).textures_;
+const gfx::Texture2d& SeparateMultiSamplesPass::getTexture(GpuId gpu_id) const {
+  return *gpu_data_map_.at(gpu_id).texture_;
 }
 
-void SeparateMultiSamplesPass::runPass(GpuId gpu_id,
-                                       gfx::CommandList& cmd_list,
-                                       gfx::Framebuffer* input_fbo) {
+void SeparateMultiSamplesPass::runPass(
+    GpuId gpu_id,
+    gfx::CommandList& cmd_list,
+    SourceFramebuffer source_fbo,
+    OutputUsage usage,
+    uint32_t sample_index,
+    const std::vector<gfx::SemaphoreHandle>& wait_semaphores,
+    const std::vector<gfx::SemaphoreHandle>& signal_semaphores) {
   CHECK(initialized_);
-  CHECK(input_fbo);
-  RENDER_LOG_SCOPE_P(gpu_id) << "input_fbo: " << input_fbo->getTrackingData().origin
-                             << "  id: " << input_fbo->getResourceHandle();
+  RENDER_LOG_SCOPE_P(gpu_id);
   auto& gpu_data = gpu_data_map_.at(gpu_id);
 
-  gfx::Pipeline* pipeline_to_use = nullptr;
-  if (input_fbo == gpu_data.resources_rndr_.framebuffer) {
-    pipeline_to_use = gpu_data.resources_rndr_.pipeline.get();
-  } else if (input_fbo == gpu_data.resources_comp_.framebuffer) {
-    pipeline_to_use = gpu_data.resources_comp_.pipeline.get();
-  } else {
-    CHECK(false) << "Unexpected input_fbo";
+  auto& resources = source_fbo == SourceFramebuffer::kRender ? gpu_data.resources_rndr_
+                                                             : gpu_data.resources_comp_;
+  if (sample_index == 0) {
+    cmd_list.transitionFramebufferLayout(*resources.framebuffer,
+                                         gfx::ImageLayout::kShaderReadOnly);
   }
-
-  cmd_list.transitionFramebufferLayout(*input_fbo, gfx::ImageLayout::kShaderReadOnly)
-      .beginRenderPass(*gpu_data.render_pass_, *gpu_data.fbo_)
-      .drawFullscreen(*pipeline_to_use)
+  cmd_list
+      .setPushConstantUInt32(
+          *resources.pipeline, "sampleIndex", gfx::ShaderStage::kFragment, sample_index)
+      .beginRenderPass(usage == OutputUsage::kShaderRead
+                           ? *gpu_data.render_pass_shader_read_
+                           : *gpu_data.render_pass_transfer_src_,
+                       *gpu_data.fbo_)
+      .drawFullscreen(*resources.pipeline)
       .endRenderPass()
-      .flush(gfx::CommandList::SubmitType::kImmediateReturn);
+      .flush(gfx::CommandList::SubmitType::kImmediateReturn,
+             wait_semaphores,
+             signal_semaphores);
 }
 
 }  // namespace QueryRenderer

@@ -60,11 +60,23 @@ void CommandList::flush(SubmitType submit_type) {
   RENDER_LOG_SCOPE();
   CHECK_NE(is_inside_renderpass_, true) << "beginRenderPass must be followed by "
                                            "endRenderPass before flushing command buffer";
-  execute(submit_type);
+  static std::vector<SemaphoreHandle> no_semaphores;
+  execute(submit_type, no_semaphores, no_semaphores);
   clear();
 }
 
-void CommandList::execute(SubmitType submit_type) {
+void CommandList::flush(SubmitType submit_type,
+                        const std::vector<SemaphoreHandle>& wait_semaphores,
+                        const std::vector<SemaphoreHandle>& signal_semaphores) {
+  RENDER_LOG_SCOPE();
+  CHECK_NE(is_inside_renderpass_, true) << "beginRenderPass must be followed by "
+                                           "endRenderPass before flushing command buffer";
+  execute(submit_type, wait_semaphores, signal_semaphores);
+}
+
+void CommandList::execute(SubmitType submit_type,
+                          const std::vector<SemaphoreHandle>& wait_semaphores,
+                          const std::vector<SemaphoreHandle>& signal_semaphores) {
   CommandListIterator itr(*this);
   executor_.beginCommandSequence();
   DeviceContext::ContextGuard ctx_guard(&executor_.getDeviceContext(), true);
@@ -73,7 +85,7 @@ void CommandList::execute(SubmitType submit_type) {
       auto* command = itr.getNextCommand();
       command->execute(executor_);
     }
-    executor_.submitCommandSequence(submit_type);
+    executor_.submitCommandSequence(submit_type, wait_semaphores, signal_semaphores);
   } catch (OutOfGpuMemoryError& e) {
     auto current_exception = std::current_exception();
     clear();

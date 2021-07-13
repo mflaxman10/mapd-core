@@ -32,7 +32,10 @@ class CommandExecutor : boost::noncopyable {
 
   // Command sequence
   virtual void beginCommandSequence() = 0;
-  virtual void submitCommandSequence(CommandList::SubmitType submit_type) = 0;
+  virtual void submitCommandSequence(
+      CommandList::SubmitType submit_type,
+      const std::vector<SemaphoreHandle>& wait_semaphores,
+      const std::vector<SemaphoreHandle>& signal_semaphores) = 0;
 
   // Batched commands
   // (Currently just calls glFlush. Does nothing in Vulkan)

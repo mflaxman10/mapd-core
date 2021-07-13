@@ -9,6 +9,7 @@
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
+#include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 
 namespace QueryRenderer {
 
@@ -29,7 +30,7 @@ class QueryRenderSMAAPass : boost::noncopyable {
   void runPass(uint32_t viewport_width,
                uint32_t viewport_height,
                const gfx::DeviceContext& device_ctx,
-               gfx::Framebuffer* input_fbo);
+               SeparateMultiSamplesPass::SourceFramebuffer source);
 
  private:
   class GpuData {

@@ -25,7 +25,8 @@ namespace QueryRenderer {
  * */
 class GLTextureTransferContext : public TextureTransferContext {
  public:
-  explicit GLTextureTransferContext(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
+  explicit GLTextureTransferContext(const GlobalRenderContext& global_ctx,
+                                    const CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                     const gfx::DeviceContext& device_ctx,
                                     std::string_view name);
   GLTextureTransferContext() = delete;
@@ -36,7 +37,7 @@ class GLTextureTransferContext : public TextureTransferContext {
       std::vector<gfx::Texture2dArray*>&& texture_arrays) final;
 
   void registerSourceDevice(RootPerGpuData& gpu_data,
-                            std::vector<gfx::Texture2d*>&& textures,
+                            std::vector<const gfx::Texture2d*>&& textures,
                             uint32_t dest_texture_array_index) final;
 
   void buildResources(uint32_t width, uint32_t height) final;
@@ -48,6 +49,8 @@ class GLTextureTransferContext : public TextureTransferContext {
                                   uint32_t num_layers_to_copy) final;
 
  private:
+  const GlobalRenderContext& global_ctx_;
+
   class CudaGLStateGuard;
   const CudaMgr_Namespace::CudaMgr* cuda_mgr_;
 
@@ -69,7 +72,7 @@ class GLTextureTransferContext : public TextureTransferContext {
     CUcontext cuda_ctx{nullptr};
     GpuId gpu_id{0};
     uint32_t dest_texture_array_index{0};
-    std::vector<gfx::Texture2d*> textures;
+    std::vector<const gfx::Texture2d*> textures;
     std::vector<CUgraphicsResource> cuda_resources;
 
     SourceGpuData() = delete;

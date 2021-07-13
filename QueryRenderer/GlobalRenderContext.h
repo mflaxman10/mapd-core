@@ -9,13 +9,13 @@
 #include "QueryRenderer/Enums.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/PerGpuData.h"
-#include "QueryRenderer/Renderer.h"
 #include "Shared/DeviceGroup.h"
 
 namespace QueryRenderer {
 
 class SqlPolyQueryCacheMap;
 class QueryResultCache;
+class Renderer;
 
 // Utility function to convert a requested render size to a render target size including
 // any necessary padding

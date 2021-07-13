@@ -33,7 +33,9 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   // Command sequence
   void beginCommandSequence() final;
-  void submitCommandSequence(CommandList::SubmitType submit_type) final;
+  void submitCommandSequence(CommandList::SubmitType submit_type,
+                             const std::vector<SemaphoreHandle>& wait_semaphores,
+                             const std::vector<SemaphoreHandle>& signal_semaphores) final;
   void submitCommandBatch() final;
   void waitForCompletion(bool is_profiling_run) final;
 

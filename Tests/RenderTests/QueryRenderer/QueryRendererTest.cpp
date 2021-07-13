@@ -167,7 +167,10 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
 
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
   this->global_ctx_->getSMAAPass().runPass(
-      render_width, render_height, device, ms_framebuffer);
+      render_width,
+      render_height,
+      device,
+      SeparateMultiSamplesPass::SourceFramebuffer::kRender);
 
   // Image operation (golden-image compare)
   EXPECT_TRUE(this->golden_image_->compare(
@@ -282,7 +285,10 @@ TEST_F(OpenGLQueryRendererTest, DrawAntialiasedQuadTest) {
 
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
   this->global_ctx_->getSMAAPass().runPass(
-      render_width, render_height, device, ms_framebuffer);
+      render_width,
+      render_height,
+      device,
+      SeparateMultiSamplesPass::SourceFramebuffer::kRender);
 
   // Image operation (golden-image compare)
   EXPECT_TRUE(this->golden_image_->compare(
@@ -340,7 +346,6 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
   // Without sample_offset above, the difference is ~5 pixels, with
   // some outlier runs. Combined with sample_offset it's many more pixels, multiplied
   // further with SMAA
-  // bool kDoSmoothStep = this->global_ctx_->getDriverType() == gfx::DriverType::kVulkan;
   static constexpr bool kDoSmoothStep = false;
 
   // When finally writing the color, use gl_PointCoord or solid white. The latter
@@ -363,15 +368,16 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
   const uint32_t kNumPoints = 1000;
   const float kPointSize = 20.0f;
 
-  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  auto& global_ctx = *this->global_ctx_;
+  auto qrc = std::make_unique<QueryRendererContext>(nullptr, global_ctx);
   ASSERT_NE(nullptr, qrc);
   qrc->setWidthHeight(render_width, render_height);
 
   static constexpr GpuId kGpuId{0};
   std::set<GpuId> used_gpus{kGpuId};
-  this->global_ctx_->prepareRenderTargets(*qrc, used_gpus);
+  global_ctx.prepareRenderTargets(*qrc, used_gpus);
 
-  auto& gpu_data = this->global_ctx_->getGpuData(kGpuId);
+  auto& gpu_data = global_ctx.getGpuData(kGpuId);
   auto const& device = gpu_data.getDeviceContext();
   DeviceContext::ContextGuard ctx_guard(&device, false);
 
@@ -490,14 +496,27 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
   // If multisampling - run the SMAA pass and optionally save out separate images for
   // each sample
   if (kDoMultiSampling) {
-    this->global_ctx_->getSMAAPass().runPass(
-        render_width, render_height, device, ms_framebuffer);
+    global_ctx.getSMAAPass().runPass(
+        render_width,
+        render_height,
+        device,
+        SeparateMultiSamplesPass::SourceFramebuffer::kRender);
 
     if (kDoSaveMultisampleImages) {
-      this->golden_image_->writeImageVector(
-          this->global_ctx_->getSeparateMultiSamplesPass()->getTextures(kGpuId),
-          filename,
-          true);
+      auto& texture = global_ctx.getSeparateMultiSamplesPass()->getTexture(kGpuId);
+      for (uint32_t i = 0; i < global_ctx.getNumSamples(); ++i) {
+        global_ctx.getSeparateMultiSamplesPass()->runPass(
+            kGpuId,
+            cmd_list,
+            SeparateMultiSamplesPass::SourceFramebuffer::kRender,
+            SeparateMultiSamplesPass::OutputUsage::kTransferSrc,
+            i,
+            {},
+            {});
+        cmd_list.flush(CommandList::SubmitType::kWaitComplete);
+        this->golden_image_->writeImage(
+            texture, filename + "_" + std::to_string(i), true);
+      }
     }
   }
 
@@ -624,7 +643,10 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedSpheresTest) {
 
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
   this->global_ctx_->getSMAAPass().runPass(
-      render_width, render_height, device, ms_framebuffer);
+      render_width,
+      render_height,
+      device,
+      SeparateMultiSamplesPass::SourceFramebuffer::kRender);
 
   // Image operation (golden-image compare)
   // OpenGL is non-deterministic in this test requiring large compare tolerances,
@@ -823,7 +845,10 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedLinesTest) {
   // SMAA
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
   this->global_ctx_->getSMAAPass().runPass(
-      render_width, render_height, device, ms_framebuffer);
+      render_width,
+      render_height,
+      device,
+      SeparateMultiSamplesPass::SourceFramebuffer::kRender);
 
   // compare image
   EXPECT_TRUE(this->golden_image_->compare(

@@ -274,7 +274,10 @@ class ExecutorMock : public CommandExecutor {
 
   // Command sequence
   void beginCommandSequence() override {}
-  void submitCommandSequence(CommandList::SubmitType submit_type) override {}
+  void submitCommandSequence(
+      CommandList::SubmitType submit_type,
+      const std::vector<SemaphoreHandle>& wait_semaphores,
+      const std::vector<SemaphoreHandle>& signal_semaphores) override {}
   void submitCommandBatch() override {}
   void waitForCompletion(bool is_profiling_run) override {}
 

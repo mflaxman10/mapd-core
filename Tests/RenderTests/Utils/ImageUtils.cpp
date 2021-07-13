@@ -361,6 +361,15 @@ testing::AssertionResult GoldenImage::compare(
   }
 }
 
+void GoldenImage::writeImage(const gfx::Texture2d& texture,
+                             const std::string& base_filename,
+                             const bool append_driver_suffix) const {
+  auto pixels = get_pixels_from_texture(texture);
+  auto png_filename =
+      build_png_filename(base_path_, base_filename, driver_suffix_, append_driver_suffix);
+  write_png_image(pixels, png_filename);
+}
+
 void GoldenImage::writeImageVector(
     const std::vector<gfx::resource_ptr<gfx::Texture2d>>& textures,
     const std::string& base_filename,

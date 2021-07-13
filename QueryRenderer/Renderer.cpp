@@ -241,7 +241,11 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
         renderPasses(ctx, {gpu_id}, nullptr, pass_complete_callback);
 
         // Antialias an copy hit buffers if needed
-        auto* aa_fbo = runAntialiasingPass(ctx, gpu_data, *render_fbo);
+        auto* aa_fbo =
+            runAntialiasingPass(ctx,
+                                gpu_data,
+                                *render_fbo,
+                                SeparateMultiSamplesPass::SourceFramebuffer::kRender);
         if (ctx.doHitTest()) {
           ctx.hit_test_buffers_->updateFromFramebuffer(is_multisampled ? *aa_fbo
                                                                        : *render_fbo);
@@ -255,7 +259,11 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
         auto* compositor = global_context_.getMultiGpuCompositor();
         compositor->render(ctx, used_gpus, nullptr);
         auto& comp_fbo = compositor->getFramebuffer();
-        auto* aa_fbo = runAntialiasingPass(ctx, comp_gpu_data, comp_fbo);
+        auto* aa_fbo =
+            runAntialiasingPass(ctx,
+                                comp_gpu_data,
+                                comp_fbo,
+                                SeparateMultiSamplesPass::SourceFramebuffer::kComp);
 
         if (ctx.doHitTest()) {
           ctx.hit_test_buffers_->updateFromFramebuffer(is_multisampled ? *aa_fbo
@@ -273,9 +281,11 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
   }
 }
 
-QueryFramebuffer* Renderer::runAntialiasingPass(const QueryRendererContext& ctx,
-                                                RootPerGpuData& gpu_data,
-                                                QueryFramebuffer& source_fbo) const {
+QueryFramebuffer* Renderer::runAntialiasingPass(
+    const QueryRendererContext& ctx,
+    RootPerGpuData& gpu_data,
+    QueryFramebuffer& source_fbo,
+    SeparateMultiSamplesPass::SourceFramebuffer source) const {
   RENDER_LOG_SCOPE_P(gpu_data.getGpuId());
 
   auto* output_fbo = gpu_data.getAntiAliasingFramebuffer();
@@ -285,7 +295,7 @@ QueryFramebuffer* Renderer::runAntialiasingPass(const QueryRendererContext& ctx,
   auto const width = ctx.getWidth();
   auto const height = ctx.getHeight();
   global_context_.getSMAAPass().runPass(
-      width, height, gpu_data.getDeviceContext(), source_fbo.getFramebuffer());
+      width, height, gpu_data.getDeviceContext(), source);
 
   // If multi-sampling (color), blit the single sample ID buffers into the target
   if (source_fbo.getNumSamples() > 1) {
@@ -310,29 +320,33 @@ std::vector<std::byte> get_concatenated_color_sample_buffers(
 
   CHECK_LE(width, render_fbo.getWidth());
   CHECK_LE(height, render_fbo.getHeight());
-  auto* gfx_framebuffer = render_fbo.getFramebuffer();
-  separate_multisamples_pass.runPass(gpu_id, gpu_data->getCommandList(), gfx_framebuffer);
 
-  // Ensure SeparateMSPass completed before initiating transfer. This can eventually be
-  // replaced with a semaphore and queue transfer barrier
-  gpu_data->getDeviceContext().getCommandExecutor().waitForCompletion(false);
-
-  auto& separate_ms_textures =
-      separate_multisamples_pass.getTextures(gpu_data->getGpuId());
-  CHECK_EQ(separate_ms_textures.size(), num_samples);
+  auto& separate_ms_texture = separate_multisamples_pass.getTexture(gpu_data->getGpuId());
+  // validate texture format
+  CHECK(separate_ms_texture.getPixelFormat() == PixelFormat::kRGBA8);
 
   std::vector<std::byte> concatenated_pixels(width * height * 4 * num_samples);
 
   // fetch textures and copy to output
   for (uint32_t i = 0; i < num_samples; i++) {
-    // validate texture format
-    CHECK(separate_ms_textures[i]->getPixelFormat() == PixelFormat::kRGBA8);
+    separate_multisamples_pass.runPass(
+        gpu_id,
+        gpu_data->getCommandList(),
+        SeparateMultiSamplesPass::SourceFramebuffer::kRender,
+        SeparateMultiSamplesPass::OutputUsage::kTransferSrc,
+        i,
+        {},
+        {});
+
+    // Ensure SeparateMSPass completed before initiating transfer. This can eventually be
+    // replaced with a semaphore and queue transfer barrier
+    gpu_data->getDeviceContext().getCommandExecutor().waitForCompletion(false);
 
     // fetch texture to its area in the buffer
     uint8_t* sample_pixels =
         reinterpret_cast<uint8_t*>(concatenated_pixels.data()) + (width * height * 4 * i);
     size_t buf_size = width * height * 4;
-    separate_ms_textures[i]->getPixels(
+    separate_ms_texture.getPixels(
         width, height, PixelFormat::kRGBA8, sample_pixels, buf_size);
   }
 
@@ -843,7 +857,8 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     dist_compositor->render(ctx, buffers, width, height);
 
     // do final SMAA and BLIT to single-sample target
-    auto* aa_fbo = runAntialiasingPass(ctx, gpu_data, *fbo);
+    auto* aa_fbo = runAntialiasingPass(
+        ctx, gpu_data, *fbo, SeparateMultiSamplesPass::SourceFramebuffer::kRender);
     if (fbo->getNumSamples() > 1) {
       fbo = aa_fbo;
     }

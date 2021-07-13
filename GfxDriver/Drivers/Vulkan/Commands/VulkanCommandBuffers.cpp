@@ -70,26 +70,28 @@ void VulkanCommandBuffer::endRecordingAndSubmit() {
 }
 
 void VulkanCommandBuffer::endRecordingAndSubmit(
-    const std::vector<VkSemaphore>& wait_semaphores,
-    const std::vector<VkPipelineStageFlags>& wait_stages,
-    const std::vector<VkSemaphore>& signal_semaphores) {
+    uint32_t wait_semaphore_count,
+    const VkSemaphore* wait_semaphores,
+    const std::vector<VkSampleCountFlags>& wait_stages,
+    uint32_t signal_semaphore_count,
+    const VkSemaphore* signal_semaphores) {
   CHECK(state_ == State::kRecording);
   // Finish recording command buffer and check for errors
   CHECK_VKRESULT(vkEndCommandBuffer(vk_command_buffer_),
                  "ending command buffer recording");
   state_ = State::kExecutable;
 
-  CHECK_EQ(wait_semaphores.size(), wait_stages.size());
+  CHECK_EQ(wait_semaphore_count, wait_stages.size());
 
   VkSubmitInfo submit_info = {};
   submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
   submit_info.commandBufferCount = 1;
   submit_info.pCommandBuffers = &vk_command_buffer_;
-  submit_info.pWaitSemaphores = wait_semaphores.data();
-  submit_info.waitSemaphoreCount = wait_semaphores.size();
+  submit_info.pWaitSemaphores = wait_semaphores;
+  submit_info.waitSemaphoreCount = wait_semaphore_count;
   submit_info.pWaitDstStageMask = wait_stages.data();
-  submit_info.pSignalSemaphores = signal_semaphores.data();
-  submit_info.signalSemaphoreCount = signal_semaphores.size();
+  submit_info.pSignalSemaphores = signal_semaphores;
+  submit_info.signalSemaphoreCount = signal_semaphore_count;
 
   auto vk_fence = fence_->getHandle();
   submit_queue_->submit(1, &submit_info, vk_fence);
@@ -197,12 +199,18 @@ void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer) {
 }
 
 void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer,
-                                     const std::vector<VkSemaphore>& wait_semaphores,
+                                     uint32_t wait_semaphore_count,
+                                     const VkSemaphore* wait_semaphores,
                                      const std::vector<VkPipelineStageFlags>& wait_stages,
-                                     const std::vector<VkSemaphore>& signal_semaphores) {
+                                     uint32_t signal_semaphore_count,
+                                     const VkSemaphore* signal_semaphores) {
   CHECK(cmd_buffer);
   CHECK_EQ(&cmd_buffer->getOwningPool(), this);
-  cmd_buffer->endRecordingAndSubmit(wait_semaphores, wait_stages, signal_semaphores);
+  cmd_buffer->endRecordingAndSubmit(wait_semaphore_count,
+                                    wait_semaphores,
+                                    wait_stages,
+                                    signal_semaphore_count,
+                                    signal_semaphores);
   pending_buffer_ids_.push_back(cmd_buffer->index_);
 }
 

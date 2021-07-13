@@ -10,6 +10,7 @@
 #include "Logger/Logger.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Renderer.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
@@ -276,8 +277,8 @@ void MultiGpuCompositor::initTransferContexts(
 
   // Set destination texture arrays
   if (init_rgba_context) {
-    rgba_transfer_ctx_ =
-        TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "RGBA");
+    rgba_transfer_ctx_ = TextureTransferContext::create(
+        global_context_, cuda_mgr_, comp_device_ctx_, "RGBA");
     std::vector<gfx::Texture2dArray*> dest_texture_arrays(num_samples_);
     for (size_t i = 0; i < dest_texture_arrays.size(); ++i) {
       dest_texture_arrays[i] = rgba_texture_arrays_[i].get();
@@ -286,14 +287,15 @@ void MultiGpuCompositor::initTransferContexts(
   }
 
   if (init_id_context) {
-    id_transfer_ctx_ = TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "ID");
+    id_transfer_ctx_ = TextureTransferContext::create(
+        global_context_, cuda_mgr_, comp_device_ctx_, "ID");
     id_transfer_ctx_->setDestinationTextureArrays(
         {id1A_texture_array_.get(), id1B_texture_array_.get(), id2_texture_array_.get()});
   }
 
   if (init_accum_context) {
-    accum_transfer_ctx_ =
-        TextureTransferContext::create(cuda_mgr_, comp_device_ctx_, "ACC");
+    accum_transfer_ctx_ = TextureTransferContext::create(
+        global_context_, cuda_mgr_, comp_device_ctx_, "ACC");
     accum_transfer_ctx_->setDestinationTextureArrays(
         {accumulation_copy_texture_array_.get()});
   }
@@ -306,17 +308,14 @@ void MultiGpuCompositor::initTransferContexts(
 
     auto& gpu_data = global_context_.getGpuData(gpu_id);
     if (init_rgba_context) {
-      auto const& multisample_textures = separate_multisamples_pass->getTextures(gpu_id);
-      std::vector<gfx::Texture2d*> src_textures;
-      for (auto const& texture : multisample_textures) {
-        src_textures.push_back(texture.get());
-      }
+      auto const& multisample_texture = separate_multisamples_pass->getTexture(gpu_id);
+      std::vector<const gfx::Texture2d*> src_textures{&multisample_texture};
       rgba_transfer_ctx_->registerSourceDevice(
           gpu_data, std::move(src_textures), texture_array_index);
     }
     if (init_id_context) {
       auto* src_framebuffer = gpu_data.getAntiAliasingFramebuffer();
-      std::vector<gfx::Texture2d*> src_textures(id_attachment_types.size());
+      std::vector<const gfx::Texture2d*> src_textures(id_attachment_types.size());
       for (size_t i = 0; i < id_attachment_types.size(); ++i) {
         src_textures[i] = src_framebuffer->getTexture2d(id_attachment_types[i]);
       }
@@ -684,9 +683,6 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   } else {
     RENDER_LOG() << "gathering rgba textures";
     if (num_samples_ > 1) {
-      global_context_.getSeparateMultiSamplesPass()->runPass(
-          src_gpu_id, src_gpu_data.getCommandList(), src_framebuffer.getFramebuffer());
-
       rgba_transfer_ctx_->copyTexturesFromDevice(src_gpu_id,
                                                  TextureTransferContext::SyncType::kRGBA);
     } else {

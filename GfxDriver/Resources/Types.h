@@ -60,6 +60,9 @@ struct ResourceTrackingData {
   std::string stackTrace;
 };
 
+// SemaphoreHandle
+using SemaphoreHandle = uint64_t;
+
 // Resource wrappers
 class PrimitiveAssembly;
 using PrimitiveAssemblyUqPtr = std::unique_ptr<PrimitiveAssembly>;

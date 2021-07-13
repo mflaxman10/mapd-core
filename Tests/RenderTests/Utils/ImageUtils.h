@@ -117,6 +117,10 @@ class GoldenImage {
       const uint32_t failed_pixel_count_tolerance = 0u,
       const uint8_t max_delta_per_channel_tolerance = 0u) const;
 
+  void writeImage(const gfx::Texture2d& texture,
+                  const std::string& base_filename,
+                  const bool append_driver_suffix = false) const;
+
   void writeImageVector(const std::vector<gfx::resource_ptr<gfx::Texture2d>>& textures,
                         const std::string& base_filename,
                         const bool append_driver_suffix = false) const;

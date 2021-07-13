@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
 
+#include <algorithm>
+
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
@@ -59,9 +61,33 @@ void VulkanCommandExecutor::beginCommandSequence() {
   active_buffer_ = command_pool_.acquireBuffer();
 }
 
-void VulkanCommandExecutor::submitCommandSequence(CommandList::SubmitType submit_type) {
+void VulkanCommandExecutor::submitCommandSequence(
+    CommandList::SubmitType submit_type,
+    const std::vector<SemaphoreHandle>& wait_semaphores,
+    const std::vector<SemaphoreHandle>& signal_semaphores) {
   CHECK(active_buffer_);
-  command_pool_.submitBuffer(active_buffer_);
+  if (wait_semaphores.size() || signal_semaphores.size()) {
+    // Wait stages should be passed via the API, but we don't have an abstraction yet.
+    // Current usage only deals with either FRAGMENT_SHADER or TRANSFER so we just set
+    // both stages. This vector is not cleared, it just grows until it's at the max size
+    // we ever need (typically 1 or 2)
+    static std::vector<VkPipelineStageFlags> vk_semaphore_wait_stages;
+    if (vk_semaphore_wait_stages.size() < wait_semaphores.size()) {
+      vk_semaphore_wait_stages.resize(wait_semaphores.size());
+      std::fill(vk_semaphore_wait_stages.begin(),
+                vk_semaphore_wait_stages.end(),
+                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT);
+    }
+    command_pool_.submitBuffer(
+        active_buffer_,
+        wait_semaphores.size(),
+        reinterpret_cast<const VkSemaphore*>(wait_semaphores.data()),
+        vk_semaphore_wait_stages,
+        signal_semaphores.size(),
+        reinterpret_cast<const VkSemaphore*>(signal_semaphores.data()));
+  } else {
+    command_pool_.submitBuffer(active_buffer_);
+  }
   if (submit_type == CommandList::SubmitType::kWaitComplete) {
     command_pool_.waitForPendingBuffers(kVulkanExecutorCommandTimeout);
   }

@@ -80,20 +80,8 @@ void destroy_cuda_imported_memory(CudaImportedMemory& cuda_imported_memory,
   }
 }
 
-void init_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
-                                VkSemaphore& vk_semaphore,
-                                CUexternalSemaphore& cu_semaphore,
-                                const std::string& vk_semaphore_name) {
-  // Check that the correct cuda context is active
-  GpuId gpu_id = device_ctx.getGpuId();
-  CUdevice cuda_device;
-  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&cuda_device), gpu_id);
-  RUNTIME_EX_ASSERT(cuda_device == static_cast<int>(gpu_id),
-                    "Invalid cuda context when registering a texture for Vulkan "
-                    "compositing. Vulkan resource gpu id: " +
-                        std::to_string(gpu_id) + " does not match Cuda device id: " +
-                        std::to_string(cuda_device) + ".");
-
+VkSemaphore init_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
+                                  const std::string& name) {
   // Create the Vulkan semaphore
   VkExportSemaphoreCreateInfo semaphore_export_ci = {};
   semaphore_export_ci.sType = VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO;
@@ -108,13 +96,32 @@ void init_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
   semaphore_ci.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
   semaphore_ci.pNext = &semaphore_type_ci;
 
+  VkSemaphore vk_semaphore{VK_NULL_HANDLE};
   CHECK_VKRESULT(
       vkCreateSemaphore(device_ctx.getHandle(), &semaphore_ci, nullptr, &vk_semaphore),
       "Creating copy complete semaphore");
 
-  device_ctx.nameVulkanObject(VK_OBJECT_TYPE_SEMAPHORE,
-                              vk_semaphore,
-                              "Semaphore (" + std::string(vk_semaphore_name) + ")");
+  device_ctx.nameVulkanObject(
+      VK_OBJECT_TYPE_SEMAPHORE, vk_semaphore, "Semaphore (" + std::string(name) + ")");
+
+  return vk_semaphore;
+}
+
+void init_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
+                                VkSemaphore& vk_semaphore,
+                                CUexternalSemaphore& cu_semaphore,
+                                const std::string& vk_semaphore_name) {
+  // Check that the correct cuda context is active
+  GpuId gpu_id = device_ctx.getGpuId();
+  CUdevice cuda_device;
+  CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&cuda_device), gpu_id);
+  RUNTIME_EX_ASSERT(cuda_device == static_cast<int>(gpu_id),
+                    "Invalid cuda context when registering a texture for Vulkan "
+                    "compositing. Vulkan resource gpu id: " +
+                        std::to_string(gpu_id) + " does not match Cuda device id: " +
+                        std::to_string(cuda_device) + ".");
+
+  vk_semaphore = init_vulkan_semaphore(device_ctx, vk_semaphore_name);
 
   // Export handle
   int fd;
@@ -137,14 +144,16 @@ void init_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
 }
 
 void destroy_cuda_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
-                                   VkSemaphore vk_semaphore,
-                                   CUexternalSemaphore cu_semaphore) {
+                                   VkSemaphore& vk_semaphore,
+                                   CUexternalSemaphore& cu_semaphore) {
   if (cu_semaphore) {
     CHECK_RENDER_CUDA_ERRORS(cuDestroyExternalSemaphore(cu_semaphore),
                              device_ctx.getGpuId());
+    cu_semaphore = nullptr;
   }
   if (vk_semaphore) {
     vkDestroySemaphore(device_ctx.getHandle(), vk_semaphore, nullptr);
+    vk_semaphore = VK_NULL_HANDLE;
   }
 }
 

@@ -34,6 +34,7 @@ class TextureTransferContext {
   // Factory function
   // Returns proper implementation based on DriverType
   static std::unique_ptr<TextureTransferContext> create(
+      const GlobalRenderContext& global_ctx,
       const CudaMgr_Namespace::CudaMgr* cuda_mgr,
       const gfx::DeviceContext& device_ctx,
       std::string_view name);
@@ -47,7 +48,7 @@ class TextureTransferContext {
       std::vector<gfx::Texture2dArray*>&& texture_arrays) = 0;
 
   virtual void registerSourceDevice(RootPerGpuData& gpu_data,
-                                    std::vector<gfx::Texture2d*>&& textures,
+                                    std::vector<const gfx::Texture2d*>&& textures,
                                     uint32_t dest_texture_array_index) = 0;
 
   virtual void buildResources(uint32_t width, uint32_t height) = 0;

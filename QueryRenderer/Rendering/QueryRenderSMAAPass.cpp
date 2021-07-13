@@ -250,9 +250,6 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
 
   edge_detection_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
   edge_detection_pipeline_descriptor_->setEnableBlend(false);
-  edge_detection_pipeline_descriptor_->clearPushConstantRanges();
-  edge_detection_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStage::kFragment, 0, sizeof(uint32_t));
 
   blending_weight_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
   blending_weight_pipeline_descriptor_->setEnableBlend(false);
@@ -263,18 +260,12 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
   neighborhood_blend_first_pipeline_descriptor_ =
       std::make_unique<gfx::PipelineDescriptor>();
   neighborhood_blend_first_pipeline_descriptor_->setEnableBlend(false);
-  neighborhood_blend_first_pipeline_descriptor_->clearPushConstantRanges();
-  neighborhood_blend_first_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStage::kFragment, 0, sizeof(uint32_t));
 
   neighborhood_blend_other_pipeline_descriptor_ =
       std::make_unique<gfx::PipelineDescriptor>();
   neighborhood_blend_other_pipeline_descriptor_->setEnableBlend(true);
   neighborhood_blend_other_pipeline_descriptor_->setBlendFunc(gfx::BlendFunc::kOne,
                                                               gfx::BlendFunc::kOne);
-  neighborhood_blend_other_pipeline_descriptor_->clearPushConstantRanges();
-  neighborhood_blend_other_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStage::kFragment, 0, sizeof(uint32_t));
 }
 
 QueryRenderSMAAPass::~QueryRenderSMAAPass() {
@@ -477,17 +468,17 @@ void QueryRenderSMAAPass::postPrepareRenderTargets() {
     auto& gpu_data = gpu_data_itr.second;
     gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.device_ctx_, false);
 
-    auto const& input_textures =
-        separate_multisample_pass->getTextures(gpu_data.device_ctx_.getGpuId());
+    auto const& input_texture =
+        separate_multisample_pass->getTexture(gpu_data.device_ctx_.getGpuId());
 
     gpu_data.edge_detection_material_->clearResourceBindingCache();
-    gpu_data.edge_detection_material_->setSamplerArrayAttribute(
-        smaa_attr_names::kColorTex, input_textures);
+    gpu_data.edge_detection_material_->setSamplerAttribute(smaa_attr_names::kColorTex,
+                                                           input_texture);
     gpu_data.edge_detection_material_->updateDescriptorSets();
 
     gpu_data.neighborhood_blend_material_->clearResourceBindingCache();
-    gpu_data.neighborhood_blend_material_->setSamplerArrayAttribute(
-        smaa_attr_names::kColorTex, input_textures);
+    gpu_data.neighborhood_blend_material_->setSamplerAttribute(smaa_attr_names::kColorTex,
+                                                               input_texture);
     gpu_data.neighborhood_blend_material_->setSamplerAttribute(
         smaa_attr_names::kBlendTex, *gpu_data.blending_weight_texture_);
     gpu_data.neighborhood_blend_material_->updateDescriptorSets();
@@ -530,9 +521,8 @@ void QueryRenderSMAAPass::updateViewportUniforms(uint32_t viewport_width,
 void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                                   uint32_t viewport_height,
                                   const gfx::DeviceContext& device_ctx,
-                                  gfx::Framebuffer* input_fbo) {
+                                  SeparateMultiSamplesPass::SourceFramebuffer source) {
   CHECK(initialized_);
-  CHECK(input_fbo);
 
   auto gpu_id = device_ctx.getGpuId();
   auto& gpu_data = gpu_data_map_.at(gpu_id);
@@ -544,7 +534,6 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
   // Single-sampling support will return once everything flows through the compositor
   auto* separate_multisample_pass = global_ctx_.getSeparateMultiSamplesPass();
   CHECK(separate_multisample_pass);
-  separate_multisample_pass->runPass(gpu_id, cmd_list, input_fbo);
 
   // Required to set uniforms
   // Do not restore original context
@@ -554,12 +543,17 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
   updateViewportUniforms(viewport_width, viewport_height, gpu_data);
 
   for (uint32_t i = 0; i < num_samples_; ++i) {
+    // Extract sample
+    separate_multisample_pass->runPass(gpu_id,
+                                       cmd_list,
+                                       source,
+                                       SeparateMultiSamplesPass::OutputUsage::kShaderRead,
+                                       i,
+                                       {},
+                                       {});
+
     // Edge detection
     cmd_list
-        .setPushConstantUInt32(*gpu_data.edge_detection_pipeline_,
-                               "colorTexIndex",
-                               gfx::ShaderStage::kFragment,
-                               i)
         .beginRenderPass(*gpu_data.edge_detect_render_pass_, *gpu_data.edge_detect_fbo_)
         .drawFullscreen(*gpu_data.edge_detection_pipeline_)
         .endRenderPass();
@@ -578,19 +572,11 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
     // Blend
     if (i == 0) {
       cmd_list
-          .setPushConstantUInt32(*gpu_data.neighborhood_blend_first_pipeline_,
-                                 "colorTexIndex",
-                                 gfx::ShaderStage::kFragment,
-                                 i)
           .beginRenderPass(*gpu_data.neighborhood_blend_first_render_pass_,
                            *gpu_data.neighborhood_blend_fbo_)
           .drawFullscreen(*gpu_data.neighborhood_blend_first_pipeline_);
     } else {
       cmd_list
-          .setPushConstantUInt32(*gpu_data.neighborhood_blend_other_pipeline_,
-                                 "colorTexIndex",
-                                 gfx::ShaderStage::kFragment,
-                                 i)
           .beginRenderPass(*gpu_data.neighborhood_blend_other_render_pass_,
                            *gpu_data.neighborhood_blend_fbo_)
           .drawFullscreen(*gpu_data.neighborhood_blend_other_pipeline_);

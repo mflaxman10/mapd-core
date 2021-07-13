@@ -139,6 +139,7 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
         col_ranges, string_dictionary_generations, table_generations);
   }
   const auto subqueries = ra_executor_->getSubqueries();
+  decltype(ra_executor_->left_deep_join_info_)().swap(ra_executor_->left_deep_join_info_);
   CHECK_LT(static_cast<int32_t>(subqueries.size()), std::numeric_limits<int32_t>::max());
 
   // check to see if we need to setup a new execution sequence (for a new subquery or the

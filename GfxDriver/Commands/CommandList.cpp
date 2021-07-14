@@ -72,6 +72,7 @@ void CommandList::flush(SubmitType submit_type,
   CHECK_NE(is_inside_renderpass_, true) << "beginRenderPass must be followed by "
                                            "endRenderPass before flushing command buffer";
   execute(submit_type, wait_semaphores, signal_semaphores);
+  clear();
 }
 
 void CommandList::execute(SubmitType submit_type,

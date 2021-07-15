@@ -14,10 +14,11 @@ class Pipeline : public Resource {
   enum DynamicStateBits { kNone = 0x00, kViewport = 0x01, kAll = 0xFFFF };
 
   explicit Pipeline(const DeviceContext& device_ctx,
+                    std::string_view resource_tracking_string,
                     const PipelineDescriptor* pipeline_descriptor,
                     const Material* material,
                     const PrimitiveAssembly* primitive_assembly)
-      : Resource(device_ctx, ResourceType::kPipeline)
+      : Resource(device_ctx, resource_tracking_string, ResourceType::kPipeline)
       , pipeline_descriptor_{pipeline_descriptor}
       , material_{material}
       , primitive_assembly_{primitive_assembly} {};

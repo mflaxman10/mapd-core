@@ -10,6 +10,7 @@ namespace gfx {
 class VulkanPipeline : public Pipeline {
  public:
   explicit VulkanPipeline(const DeviceContext& device_ctx,
+                          std::string_view resource_tracking_string,
                           const PipelineDescriptor* pipeline_descriptor,
                           const Material* material,
                           const PrimitiveAssembly* primitive_assembly);

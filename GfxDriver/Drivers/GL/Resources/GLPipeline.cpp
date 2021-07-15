@@ -56,10 +56,15 @@ std::array<gl::GLfloat, 4> getGLfloat4(const gl::GLenum pname) {
 }  // namespace
 
 GLPipeline::GLPipeline(const DeviceContext& device_ctx,
+                       std::string_view resource_tracking_string,
                        const PipelineDescriptor* pipeline_descriptor,
                        const Material* material,
                        const PrimitiveAssembly* primitive_assembly)
-    : Pipeline(device_ctx, pipeline_descriptor, material, primitive_assembly) {
+    : Pipeline(device_ctx,
+               resource_tracking_string,
+               pipeline_descriptor,
+               material,
+               primitive_assembly) {
   setUsable();
 }
 

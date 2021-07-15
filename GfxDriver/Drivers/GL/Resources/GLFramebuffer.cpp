@@ -33,12 +33,19 @@ gl::GLenum framebufferAttachmentToGLEnum(const Framebuffer::Attachment value) {
 }
 
 GLFramebuffer::GLFramebuffer(const DeviceContext& device_ctx,
+                             std::string_view resource_tracking_string,
                              const RenderPass& render_pass,
                              AttachmentManager& attachment_mgr,
                              uint32_t width,
                              uint32_t height,
                              uint32_t num_samples)
-    : Framebuffer(device_ctx, render_pass, attachment_mgr, width, height, num_samples)
+    : Framebuffer(device_ctx,
+                  resource_tracking_string,
+                  render_pass,
+                  attachment_mgr,
+                  width,
+                  height,
+                  num_samples)
     , fbo_(0) {
   initResource();
 }

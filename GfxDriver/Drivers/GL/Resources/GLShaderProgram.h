@@ -13,7 +13,8 @@ namespace GL {
 
 class GLShaderProgram : public Resource {
  public:
-  explicit GLShaderProgram(const DeviceContext& device_ctx);
+  explicit GLShaderProgram(const DeviceContext& device_ctx,
+                           std::string_view resource_tracking_string);
   ~GLShaderProgram() override;
 
   ResourceHandle getResourceHandle() const final { return ResourceHandle(program_id_); }
@@ -28,8 +29,7 @@ class GLShaderProgram : public Resource {
 
   CompileResult compileShader(ShaderCache& cache, bool use_spirv_to_glsl_compile_path);
   CompileResult linkProgram();
-  void initResource(std::string_view resource_tracking_string,
-                    const ShaderCacheShPtrVector& caches);
+  void initResource(const ShaderCacheShPtrVector& caches);
   void cloneTo(GLShaderProgram& dest) const;
   void cleanupResourceBase() final;
   void makeEmpty() final;

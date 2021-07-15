@@ -16,7 +16,6 @@
 #include "GfxDriver/Resources/VertexBuffer.h"
 
 #define DEBUG_LOG_RESOURCE_ADD_REMOVE 0
-#define STORE_STACK_TRACE 0
 
 namespace gfx {
 
@@ -218,8 +217,7 @@ bool ResourceManager::hasResources() const {
   return (resources_.size() - free_rsrc_ids_.size()) > 0U;
 }
 
-Resource* ResourceManager::addResource(ResourceUqPtr&& resource,
-                                       std::string_view resource_tracking_string) {
+Resource* ResourceManager::addResource(ResourceUqPtr&& resource) {
 #if DEBUG_LOG_RESOURCE_ADD_REMOVE
   LOG(INFO) << "ResourceManager " << device_ctx_.getGpuId() << " creating "
             << to_string(resource->getResourceType()) << " resource for "
@@ -244,13 +242,7 @@ Resource* ResourceManager::addResource(ResourceUqPtr&& resource,
   }
   // store the Resource ID
   resources_[rsrc_id]->setResourceId(rsrc_id);
-  // store the creation info
-#if STORE_STACK_TRACE
-  resources_[rsrc_id]->_setTrackingData(
-      {resource_tracking_string, getCurrentStackTrace()});
-#else
-  resources_[rsrc_id]->setTrackingData({std::string(resource_tracking_string), ""});
-#endif
+  // done
   return raw_resource;
 }
 

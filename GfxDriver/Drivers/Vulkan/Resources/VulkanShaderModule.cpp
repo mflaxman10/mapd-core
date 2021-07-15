@@ -5,14 +5,15 @@
 
 namespace gfx {
 
-VulkanShaderModule::VulkanShaderModule(const DeviceContext& device_ctx)
-    : Resource(device_ctx, ResourceType::kShaderModule), shader_module_{VK_NULL_HANDLE} {}
+VulkanShaderModule::VulkanShaderModule(const DeviceContext& device_ctx,
+                                       std::string_view resource_tracking_string)
+    : Resource(device_ctx, resource_tracking_string, ResourceType::kShaderModule)
+    , shader_module_{VK_NULL_HANDLE} {}
 
 VulkanShaderModule::~VulkanShaderModule() {
   cleanupResource();
 }
-void VulkanShaderModule::initResource(std::string_view resource_tracking_string,
-                                      const ShaderCacheShPtr& cache) {
+void VulkanShaderModule::initResource(const ShaderCacheShPtr& cache) {
   cache_ = cache;
 
   auto const& spirv = cache->getSpirv();
@@ -39,7 +40,7 @@ void VulkanShaderModule::initResource(std::string_view resource_tracking_string,
 
 void VulkanShaderModule::cloneTo(VulkanShaderModule& dest) const {
   DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
-  dest.initResource(getTrackingData().origin + " (clone)", cache_);
+  dest.initResource(cache_);
 }
 
 void VulkanShaderModule::cleanupResourceBase() {

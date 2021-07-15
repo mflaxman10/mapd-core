@@ -13,6 +13,7 @@
 namespace gfx {
 
 VulkanTexture2dArray::VulkanTexture2dArray(const DeviceContext& device_ctx,
+                                           std::string_view resource_tracking_string,
                                            uint32_t width,
                                            uint32_t height,
                                            uint32_t depth,
@@ -21,6 +22,7 @@ VulkanTexture2dArray::VulkanTexture2dArray(const DeviceContext& device_ctx,
                                            ImageUsageBits usage_bits,
                                            TextureSamplerState sampler_state)
     : Texture2dArray(device_ctx,
+                     resource_tracking_string,
                      width,
                      height,
                      depth,

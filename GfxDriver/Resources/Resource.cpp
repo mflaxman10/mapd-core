@@ -1,14 +1,25 @@
 #include "GfxDriver/Resources/Resource.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "Shared/StackTrace.h"
+
+#define STORE_STACK_TRACE 0
 
 namespace gfx {
 
-Resource::Resource(const DeviceContext& device_ctx, ResourceType resource_type)
-    : device_ctx_(device_ctx)
-    , resource_type_(resource_type)
-    , resource_id_(0)
-    , usable_(false) {}
+Resource::Resource(const DeviceContext& device_ctx,
+                   std::string_view resource_tracking_string,
+                   ResourceType resource_type)
+    : device_ctx_{device_ctx}
+    , resource_type_{resource_type}
+    , resource_id_{0}
+    , usable_{false} {
+#if STORE_STACK_TRACE
+  tracking_data_ = {std::string(resource_tracking_string), getCurrentStackTrace()};
+#else
+  tracking_data_ = {std::string(resource_tracking_string), ""};
+#endif
+}
 
 const DeviceContext& Resource::getDeviceContext() const {
   return device_ctx_;
@@ -47,6 +58,7 @@ void Resource::validateUsability(const char* filename,
 }
 
 const ResourceTrackingData& Resource::getTrackingData() const {
+  CHECK(tracking_data_.origin.size()) << "Tracking Data accessed but was never set!";
   return tracking_data_;
 }
 
@@ -75,10 +87,6 @@ void Resource::setUnusable() {
 
 void Resource::setResourceId(const ResourceId resource_id) {
   resource_id_ = resource_id;
-}
-
-void Resource::setTrackingData(ResourceTrackingData tracking_data) {
-  tracking_data_ = std::move(tracking_data);
 }
 
 }  // namespace gfx

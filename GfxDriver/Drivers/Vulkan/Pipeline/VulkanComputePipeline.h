@@ -10,6 +10,7 @@ namespace gfx {
 class VulkanComputePipeline : public Pipeline {
  public:
   explicit VulkanComputePipeline(const DeviceContext& device_ctx,
+                                 std::string_view resource_tracking_string,
                                  const Material* material);
   ~VulkanComputePipeline() override;
 

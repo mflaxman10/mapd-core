@@ -30,20 +30,19 @@ GLResourceManager::~GLResourceManager() {
 resource_ptr<GLShaderProgram> GLResourceManager::createShaderProgram(
     std::string_view resource_tracking_string,
     ShaderCacheShPtrVector& caches) {
-  auto r(std::make_unique<GLShaderProgram>(device_ctx_));
-  r->initResource(resource_tracking_string, caches);
-  return make_resource_ptr<GLShaderProgram>(
-      addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<GLShaderProgram>(device_ctx_, resource_tracking_string));
+  r->initResource(caches);
+  return make_resource_ptr<GLShaderProgram>(addResource(std::move(r)));
 }
 
 resource_ptr<GLShaderProgram> GLResourceManager::cloneShaderProgramFrom(
     const GLShaderProgram* src_shader_program) {
-  auto r(std::make_unique<GLShaderProgram>(device_ctx_));
   auto src_gl_shader_program = static_cast<const GLShaderProgram*>(src_shader_program);
+  auto r(std::make_unique<GLShaderProgram>(
+      device_ctx_, src_gl_shader_program->getTrackingData().origin));
   src_gl_shader_program->cloneTo(*r);
   auto resource_tracking_string = r->getTrackingData().origin;
-  return make_resource_ptr<GLShaderProgram>(
-      addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<GLShaderProgram>(addResource(std::move(r)));
 }
 
 void GLResourceManager::destroyShaderProgram(
@@ -62,14 +61,14 @@ resource_ptr<Texture2d> GLResourceManager::createTexture2d(
     TextureSamplerState sampler_state,
     const void* pixel_data) {
   auto r(std::make_unique<GLTexture2d>(device_ctx_,
+                                       resource_tracking_string,
                                        width,
                                        height,
                                        pixel_format,
                                        num_samples,
                                        std::move(sampler_state),
                                        pixel_data));
-  return make_resource_ptr<Texture2d>(
-      addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Texture2d>(addResource(std::move(r)));
 }
 
 resource_ptr<Texture2dArray> GLResourceManager::createTexture2dArray(
@@ -82,14 +81,14 @@ resource_ptr<Texture2dArray> GLResourceManager::createTexture2dArray(
     ImageUsageBits usage_bits,
     TextureSamplerState sampler_state) {
   auto r(std::make_unique<GLTexture2dArray>(device_ctx_,
+                                            resource_tracking_string,
                                             width,
                                             height,
                                             depth,
                                             pixel_format,
                                             num_samples,
                                             std::move(sampler_state)));
-  return make_resource_ptr<Texture2dArray>(
-      addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Texture2dArray>(addResource(std::move(r)));
 }
 
 resource_ptr<RenderPass> GLResourceManager::createRenderPass(
@@ -100,10 +99,12 @@ resource_ptr<RenderPass> GLResourceManager::createRenderPass(
     ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors,
     const AttachmentToImageLayoutMap& unused_attachment_layouts) {
-  auto r(std::make_unique<GLRenderPass>(
-      device_ctx_, framebuffer_layout, clear_bits, subpass_descriptors));
-  return make_resource_ptr<RenderPass>(
-      addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<GLRenderPass>(device_ctx_,
+                                        resource_tracking_string,
+                                        framebuffer_layout,
+                                        clear_bits,
+                                        subpass_descriptors));
+  return make_resource_ptr<RenderPass>(addResource(std::move(r)));
 }
 
 resource_ptr<Framebuffer> GLResourceManager::createFramebuffer(
@@ -113,10 +114,14 @@ resource_ptr<Framebuffer> GLResourceManager::createFramebuffer(
     uint32_t width,
     uint32_t height,
     uint32_t num_samples) {
-  auto r(std::make_unique<GLFramebuffer>(
-      device_ctx_, render_pass, attachment_mgr, width, height, num_samples));
-  return make_resource_ptr<Framebuffer>(
-      addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<GLFramebuffer>(device_ctx_,
+                                         resource_tracking_string,
+                                         render_pass,
+                                         attachment_mgr,
+                                         width,
+                                         height,
+                                         num_samples));
+  return make_resource_ptr<Framebuffer>(addResource(std::move(r)));
 }
 
 resource_ptr<GLVertexArray> GLResourceManager::createVertexArray(
@@ -124,9 +129,9 @@ resource_ptr<GLVertexArray> GLResourceManager::createVertexArray(
     const Material& material,
     const PrimitiveAssemblyAttrInfo& attr_info,
     const IndexBuffer* ibo) {
-  auto r(std::make_unique<GLVertexArray>(device_ctx_, material, attr_info, ibo));
-  return make_resource_ptr<GLVertexArray>(
-      addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<GLVertexArray>(
+      device_ctx_, resource_tracking_string, material, attr_info, ibo));
+  return make_resource_ptr<GLVertexArray>(addResource(std::move(r)));
 }
 
 resource_ptr<GLVertexArray> GLResourceManager::createInstancingVertexArray(
@@ -137,13 +142,13 @@ resource_ptr<GLVertexArray> GLResourceManager::createInstancingVertexArray(
     const uint32_t num_instances_per_attr,
     const IndexBuffer* instanced_ibo) {
   auto r(std::make_unique<GLVertexArray>(device_ctx_,
+                                         resource_tracking_string,
                                          material,
                                          instanced_attr_info,
                                          instances_attr_info,
                                          num_instances_per_attr,
                                          instanced_ibo));
-  return make_resource_ptr<GLVertexArray>(
-      addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<GLVertexArray>(addResource(std::move(r)));
 }
 
 BufferWrapperUqPtr GLResourceManager::createPixelBuffer(
@@ -206,8 +211,9 @@ void GLResourceManager::destroyVertexArray(resource_ptr<GLVertexArray> vao) {
 resource_ptr<Buffer> GLResourceManager::createBaseBuffer(
     std::string_view resource_tracking_string,
     const BufferCreateInfo& create_info) {
-  auto r = std::make_unique<GLBaseBuffer>(device_ctx_, create_info);
-  return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
+  auto r =
+      std::make_unique<GLBaseBuffer>(device_ctx_, resource_tracking_string, create_info);
+  return make_resource_ptr<Buffer>(addResource(std::move(r)));
 }
 
 HostVisibleBufferWrapperUqPtr GLResourceManager::convertToHostVisibleBufferImpl(
@@ -220,9 +226,12 @@ resource_ptr<Pipeline> GLResourceManager::createPipeline(
     const PipelineDescriptor* pipeline_descriptor,
     const Material* material,
     const PrimitiveAssembly* primitive_assembly) {
-  auto r(std::make_unique<GLPipeline>(
-      device_ctx_, pipeline_descriptor, material, primitive_assembly));
-  return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<GLPipeline>(device_ctx_,
+                                      resource_tracking_string,
+                                      pipeline_descriptor,
+                                      material,
+                                      primitive_assembly));
+  return make_resource_ptr<Pipeline>(addResource(std::move(r)));
 }
 
 resource_ptr<Pipeline> GLResourceManager::createComputePipeline(

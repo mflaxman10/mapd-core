@@ -92,6 +92,7 @@ static GLuint createTexture2dArray(GLenum& target,
 }
 
 GLTexture2dArray::GLTexture2dArray(const DeviceContext& device_ctx,
+                                   std::string_view resource_tracking_string,
                                    uint32_t width,
                                    uint32_t height,
                                    uint32_t depth,
@@ -99,6 +100,7 @@ GLTexture2dArray::GLTexture2dArray(const DeviceContext& device_ctx,
                                    uint32_t num_samples,
                                    TextureSamplerState sampler_state)
     : Texture2dArray(device_ctx,
+                     resource_tracking_string,
                      width,
                      height,
                      depth,

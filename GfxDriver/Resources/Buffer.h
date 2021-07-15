@@ -11,7 +11,9 @@ class Buffer : public Resource {
  public:
   using BufferState = BufferCreateInfo;
 
-  explicit Buffer(const DeviceContext& device_ctx, const BufferCreateInfo& create_info);
+  explicit Buffer(const DeviceContext& device_ctx,
+                  std::string_view resource_tracking_string,
+                  const BufferCreateInfo& create_info);
   Buffer() = delete;
   ~Buffer() override;
 

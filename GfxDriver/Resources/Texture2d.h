@@ -10,6 +10,7 @@ namespace gfx {
 class Texture2d : public Resource {
  public:
   explicit Texture2d(const DeviceContext& device_ctx,
+                     std::string_view resource_tracking_string,
                      uint32_t width,
                      uint32_t height,
                      PixelFormat pixel_format,

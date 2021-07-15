@@ -73,12 +73,13 @@ void Framebuffer::Layout::clear() {
 }
 
 Framebuffer::Framebuffer(const DeviceContext& device_context,
+                         std::string_view resource_tracking_string,
                          const RenderPass& render_pass,
                          AttachmentManager& attachment_mgr,
                          uint32_t width,
                          uint32_t height,
                          uint32_t num_samples)
-    : Resource(device_context, ResourceType::kFramebuffer)
+    : Resource(device_context, resource_tracking_string, ResourceType::kFramebuffer)
     , attachment_mgr_{attachment_mgr}
     , width_{width}
     , height_{height}

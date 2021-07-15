@@ -96,6 +96,7 @@ static void resizeTexture2d(GLenum target,
 }
 
 GLTexture2d::GLTexture2d(const DeviceContext& device_ctx,
+                         std::string_view resource_tracking_string,
                          uint32_t width,
                          uint32_t height,
                          PixelFormat pixel_format,
@@ -103,6 +104,7 @@ GLTexture2d::GLTexture2d(const DeviceContext& device_ctx,
                          TextureSamplerState sampler_state,
                          const void* pixel_data)
     : Texture2d(device_ctx,
+                resource_tracking_string,
                 width,
                 height,
                 pixel_format,

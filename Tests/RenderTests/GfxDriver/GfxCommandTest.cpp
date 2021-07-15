@@ -20,7 +20,8 @@ namespace GfxDriverTests {
 //
 class RenderPassMock : public RenderPass {
  public:
-  explicit RenderPassMock(const DeviceContext& device_ctx) : RenderPass(device_ctx) {}
+  explicit RenderPassMock(const DeviceContext& device_ctx)
+      : RenderPass(device_ctx, "Simple Mock RenderPass") {}
   uint32_t getNumSubpasses() const override { return 0u; }
   ResourceHandle getResourceHandle() const override { return 0u; }
 
@@ -37,7 +38,13 @@ class FramebufferMock : public Framebuffer {
   explicit FramebufferMock(const DeviceContext& device_ctx,
                            const RenderPass& render_pass,
                            AttachmentManager& attachment_mgr)
-      : Framebuffer(device_ctx, render_pass, attachment_mgr, 16, 16, 1) {}
+      : Framebuffer(device_ctx,
+                    "Simple Mock Framebuffer",
+                    render_pass,
+                    attachment_mgr,
+                    16,
+                    16,
+                    1) {}
   ResourceHandle getResourceHandle() const override { return 0u; }
 
   void readPixels(const Attachment attachment,
@@ -131,7 +138,7 @@ class MaterialMock : public Material {
 class PipelineMock : public Pipeline {
  public:
   explicit PipelineMock(const DeviceContext& device_ctx)
-      : Pipeline(device_ctx, nullptr, nullptr, nullptr) {}
+      : Pipeline(device_ctx, "Simple Mock Pipeline", nullptr, nullptr, nullptr) {}
   ~PipelineMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }
@@ -152,7 +159,7 @@ class PipelineMock : public Pipeline {
 class Texture2dMock : public Texture2d {
  public:
   explicit Texture2dMock(const DeviceContext& device_ctx)
-      : Texture2d(device_ctx, 16, 16, PixelFormat::kRGBA8, 1) {}
+      : Texture2d(device_ctx, "Simple Mock Texture", 16, 16, PixelFormat::kRGBA8, 1) {}
   ~Texture2dMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }

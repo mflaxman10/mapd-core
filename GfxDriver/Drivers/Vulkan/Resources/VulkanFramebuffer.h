@@ -11,6 +11,7 @@ namespace gfx {
 class VulkanFramebuffer : public Framebuffer {
  public:
   explicit VulkanFramebuffer(const VulkanDeviceContext& device_ctx,
+                             std::string_view resource_tracking_string,
                              const RenderPass& render_pass,
                              AttachmentManager& attachment_mgr,
                              uint32_t width,

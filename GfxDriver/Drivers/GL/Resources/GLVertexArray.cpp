@@ -14,8 +14,9 @@
 namespace gfx {
 namespace GL {
 
-GLVertexArray::GLVertexArray(const DeviceContext& device_ctx)
-    : Resource(device_ctx, ResourceType::kVertexArray)
+GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
+                             std::string_view resource_tracking_string)
+    : Resource(device_ctx, resource_tracking_string, ResourceType::kVertexArray)
     , vao_(0)
     , dirty_(false)
     , bound_ibo_(nullptr) {
@@ -23,10 +24,11 @@ GLVertexArray::GLVertexArray(const DeviceContext& device_ctx)
 }
 
 GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
+                             std::string_view resource_tracking_string,
                              const Material& material,
                              const PrimitiveAssemblyAttrInfo& attr_info,
                              const IndexBuffer* ibo)
-    : GLVertexArray(device_ctx) {
+    : GLVertexArray(device_ctx, resource_tracking_string) {
   auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
   setVboLayoutAttrs(material, attr_info);
   postInitialize(ibo, curr_vao, curr_vbo, curr_ibo);
@@ -34,12 +36,13 @@ GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
 }
 
 GLVertexArray::GLVertexArray(const DeviceContext& device_ctx,
+                             std::string_view resource_tracking_string,
                              const Material& material,
                              const PrimitiveAssemblyAttrInfo& instanced_attr_info,
                              const PrimitiveAssemblyAttrInfo& instances_attr_info,
                              const uint32_t num_instances_per_attr,
                              const IndexBuffer* instanced_ibo)
-    : GLVertexArray(device_ctx) {
+    : GLVertexArray(device_ctx, resource_tracking_string) {
   auto [curr_vao, curr_vbo, curr_ibo] = preInitialize();
   setVboLayoutAttrs(material, instanced_attr_info);
   setVboLayoutAttrs(material, instances_attr_info, num_instances_per_attr);

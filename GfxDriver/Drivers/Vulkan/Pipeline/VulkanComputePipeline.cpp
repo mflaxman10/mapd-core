@@ -10,8 +10,9 @@
 namespace gfx {
 
 VulkanComputePipeline::VulkanComputePipeline(const DeviceContext& device_ctx,
+                                             std::string_view resource_tracking_string,
                                              const Material* material)
-    : Pipeline(device_ctx, nullptr, material, nullptr)
+    : Pipeline(device_ctx, resource_tracking_string, nullptr, material, nullptr)
     , pipeline_{VK_NULL_HANDLE}
     , pipeline_layout_{VK_NULL_HANDLE} {}
 

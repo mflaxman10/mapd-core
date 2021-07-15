@@ -37,7 +37,8 @@ class RenderPass : public Resource {
     kAll = 0xffff
   };
 
-  explicit RenderPass(const DeviceContext& device_ctx);
+  explicit RenderPass(const DeviceContext& device_ctx,
+                      std::string_view resource_tracking_string);
   virtual ~RenderPass() = default;
 
   virtual uint32_t getNumSubpasses() const = 0;

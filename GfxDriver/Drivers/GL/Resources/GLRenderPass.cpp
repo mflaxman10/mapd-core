@@ -4,10 +4,11 @@ namespace gfx {
 namespace GL {
 
 GLRenderPass::GLRenderPass(const DeviceContext& device_ctx,
+                           std::string_view resource_tracking_string,
                            const Framebuffer::Layout& layout,
                            ClearBits clear_bits,
                            const std::vector<SubpassDescriptor>& subpass_descriptors)
-    : RenderPass{device_ctx}, clear_bits_{clear_bits} {
+    : RenderPass(device_ctx, resource_tracking_string), clear_bits_{clear_bits} {
   Framebuffer::AttachmentSet used_attachment_set;
   if (subpass_descriptors.empty()) {
     // An empty descriptor vector uses all attachments in the single implicit subpass

@@ -10,6 +10,7 @@ namespace GL {
 class GLBaseBuffer : public Buffer {
  public:
   explicit GLBaseBuffer(const DeviceContext& device_ctx,
+                        std::string_view resource_tracking_string,
                         const BufferCreateInfo& create_info);
   ~GLBaseBuffer() override;
 

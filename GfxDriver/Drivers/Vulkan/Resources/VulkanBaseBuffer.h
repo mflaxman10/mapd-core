@@ -12,6 +12,7 @@ VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_typ
 class VulkanBaseBuffer : public Buffer {
  public:
   explicit VulkanBaseBuffer(const DeviceContext& device_ctx,
+                            std::string_view resource_tracking_string,
                             const BufferCreateInfo& create_info);
   ~VulkanBaseBuffer() override;
 

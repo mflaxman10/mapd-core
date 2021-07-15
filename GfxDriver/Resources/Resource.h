@@ -13,7 +13,9 @@ namespace gfx {
 class Resource : boost::noncopyable {
  public:
   Resource() = delete;
-  explicit Resource(const DeviceContext& device_ctx, ResourceType type);
+  explicit Resource(const DeviceContext& device_ctx,
+                    std::string_view resource_tracking_string,
+                    ResourceType type);
   virtual ~Resource() = default;
 
   const DeviceContext& getDeviceContext() const;
@@ -38,7 +40,6 @@ class Resource : boost::noncopyable {
   void setUsable();
   void setUnusable();
   void setResourceId(const ResourceId resource_id);
-  void setTrackingData(ResourceTrackingData tracking_data);
 
  private:
   virtual void cleanupResourceBase() = 0;

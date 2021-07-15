@@ -33,8 +33,12 @@ ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
 
 }  // namespace
 
-Buffer::Buffer(const DeviceContext& device_ctx, const BufferCreateInfo& create_info)
-    : Resource(device_ctx, resource_type_from_buffer_type(create_info.buffer_type))
+Buffer::Buffer(const DeviceContext& device_ctx,
+               std::string_view resource_tracking_string,
+               const BufferCreateInfo& create_info)
+    : Resource(device_ctx,
+               resource_tracking_string,
+               resource_type_from_buffer_type(create_info.buffer_type))
     , resource_handle_{0}
     , state_{create_info} {
   // need to set the size to 0 here as nothing is actually allocated yet. If the

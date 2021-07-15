@@ -11,6 +11,7 @@ namespace gfx {
 class VulkanTexture2d : public Texture2d {
  public:
   explicit VulkanTexture2d(const DeviceContext& device_ctx,
+                           std::string_view resource_tracking_string,
                            uint32_t width,
                            uint32_t height,
                            PixelFormat pixel_format,

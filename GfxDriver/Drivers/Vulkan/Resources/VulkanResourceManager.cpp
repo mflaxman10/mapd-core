@@ -26,20 +26,18 @@ VulkanResourceManager::VulkanResourceManager(const DeviceContext& device_ctx,
 resource_ptr<VulkanShaderModule> VulkanResourceManager::createShaderModule(
     std::string_view resource_tracking_string,
     ShaderCacheShPtr& cache) {
-  auto r(std::make_unique<VulkanShaderModule>(device_ctx_));
-  r->initResource(resource_tracking_string, cache);
-  return make_resource_ptr<VulkanShaderModule>(
-      addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<VulkanShaderModule>(device_ctx_, resource_tracking_string));
+  r->initResource(cache);
+  return make_resource_ptr<VulkanShaderModule>(addResource(std::move(r)));
 }
 
 resource_ptr<VulkanShaderModule> VulkanResourceManager::cloneShaderModuleFrom(
     const VulkanShaderModule* src_shader_program) {
-  auto r(std::make_unique<VulkanShaderModule>(device_ctx_));
   auto src_vk_shader_module = static_cast<const VulkanShaderModule*>(src_shader_program);
+  auto r(std::make_unique<VulkanShaderModule>(
+      device_ctx_, src_vk_shader_module->getTrackingData().origin));
   src_vk_shader_module->cloneTo(*r);
-  auto resource_tracking_string = r->getTrackingData().origin;
-  return make_resource_ptr<VulkanShaderModule>(
-      addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<VulkanShaderModule>(addResource(std::move(r)));
 }
 
 void VulkanResourceManager::destroyShaderModule(
@@ -57,14 +55,14 @@ resource_ptr<RenderPass> VulkanResourceManager::createRenderPass(
     const std::vector<SubpassDescriptor>& subpass_descriptors,
     const AttachmentToImageLayoutMap& unused_attachment_layouts) {
   auto r(std::make_unique<VulkanRenderPass>(device_ctx_,
+                                            resource_tracking_string,
                                             framebuffer_layout,
                                             clear_bits,
                                             initial_layout,
                                             final_layout,
                                             subpass_descriptors,
                                             unused_attachment_layouts));
-  return make_resource_ptr<RenderPass>(
-      addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<RenderPass>(addResource(std::move(r)));
 }
 
 resource_ptr<Framebuffer> VulkanResourceManager::createFramebuffer(
@@ -74,10 +72,14 @@ resource_ptr<Framebuffer> VulkanResourceManager::createFramebuffer(
     uint32_t width,
     uint32_t height,
     uint32_t num_samples) {
-  auto r(std::make_unique<VulkanFramebuffer>(
-      vulkan_device_ctx_, render_pass, attachment_mgr, width, height, num_samples));
-  return make_resource_ptr<Framebuffer>(
-      addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<VulkanFramebuffer>(vulkan_device_ctx_,
+                                             resource_tracking_string,
+                                             render_pass,
+                                             attachment_mgr,
+                                             width,
+                                             height,
+                                             num_samples));
+  return make_resource_ptr<Framebuffer>(addResource(std::move(r)));
 }
 
 void VulkanResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) {
@@ -88,8 +90,9 @@ void VulkanResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebu
 resource_ptr<Buffer> VulkanResourceManager::createBaseBuffer(
     std::string_view resource_tracking_string,
     const BufferCreateInfo& create_info) {
-  auto r = std::make_unique<VulkanBaseBuffer>(device_ctx_, create_info);
-  return make_resource_ptr<Buffer>(addResource(std::move(r), resource_tracking_string));
+  auto r = std::make_unique<VulkanBaseBuffer>(
+      device_ctx_, resource_tracking_string, create_info);
+  return make_resource_ptr<Buffer>(addResource(std::move(r)));
 }
 
 BufferWrapperUqPtr VulkanResourceManager::createPixelBuffer(
@@ -142,6 +145,7 @@ resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(
     TextureSamplerState sampler_state,
     const void* pixel_data) {
   auto r(std::make_unique<VulkanTexture2d>(device_ctx_,
+                                           resource_tracking_string,
                                            width,
                                            height,
                                            pixel_format,
@@ -149,8 +153,7 @@ resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(
                                            usage_bits,
                                            std::move(sampler_state),
                                            pixel_data));
-  return make_resource_ptr<Texture2d>(
-      addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Texture2d>(addResource(std::move(r)));
 }
 
 resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
@@ -163,6 +166,7 @@ resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
     ImageUsageBits usage_bits,
     TextureSamplerState sampler_state) {
   auto r(std::make_unique<VulkanTexture2dArray>(device_ctx_,
+                                                resource_tracking_string,
                                                 width,
                                                 height,
                                                 depth,
@@ -170,8 +174,7 @@ resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
                                                 num_samples,
                                                 usage_bits,
                                                 std::move(sampler_state)));
-  return make_resource_ptr<Texture2dArray>(
-      addResource(std::move(r), resource_tracking_string));
+  return make_resource_ptr<Texture2dArray>(addResource(std::move(r)));
 }
 
 resource_ptr<Pipeline> VulkanResourceManager::createPipeline(
@@ -179,16 +182,20 @@ resource_ptr<Pipeline> VulkanResourceManager::createPipeline(
     const PipelineDescriptor* pipeline_descriptor,
     const Material* material,
     const PrimitiveAssembly* primitive_assembly) {
-  auto r(std::make_unique<VulkanPipeline>(
-      device_ctx_, pipeline_descriptor, material, primitive_assembly));
-  return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<VulkanPipeline>(device_ctx_,
+                                          resource_tracking_string,
+                                          pipeline_descriptor,
+                                          material,
+                                          primitive_assembly));
+  return make_resource_ptr<Pipeline>(addResource(std::move(r)));
 }
 
 resource_ptr<Pipeline> VulkanResourceManager::createComputePipeline(
     std::string_view resource_tracking_string,
     const Material* material) {
-  auto r(std::make_unique<VulkanComputePipeline>(device_ctx_, material));
-  return make_resource_ptr<Pipeline>(addResource(std::move(r), resource_tracking_string));
+  auto r(std::make_unique<VulkanComputePipeline>(
+      device_ctx_, resource_tracking_string, material));
+  return make_resource_ptr<Pipeline>(addResource(std::move(r)));
 }
 
 PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(

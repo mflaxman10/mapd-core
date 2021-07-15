@@ -17,6 +17,7 @@ namespace GL {
 class GLTexture2dArray : public Texture2dArray {
  public:
   explicit GLTexture2dArray(const DeviceContext& device_ctx,
+                            std::string_view resource_tracking_string,
                             uint32_t width,
                             uint32_t height,
                             uint32_t depth,

@@ -104,13 +104,14 @@ std::pair<VkAccessFlags, VkPipelineStageFlags> get_dependency_flags(
 
 VulkanRenderPass::VulkanRenderPass(
     const DeviceContext& device_ctx,
+    std::string_view resource_tracking_string,
     const Framebuffer::Layout& framebuffer_layout,
     ClearBits clear_bits,
     ImageLayout initial_layout,
     ImageLayout final_layout,
     const std::vector<SubpassDescriptor>& subpass_descriptors,
     const AttachmentToImageLayoutMap& unused_attachment_layouts)
-    : RenderPass(device_ctx)
+    : RenderPass(device_ctx, resource_tracking_string)
     , vk_render_pass_{VK_NULL_HANDLE}
     , final_layout_{final_layout}
     , num_subpasses_{0} {

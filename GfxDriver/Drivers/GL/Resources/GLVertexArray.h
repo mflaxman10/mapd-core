@@ -19,12 +19,15 @@ namespace GL {
 
 class GLVertexArray : public Resource {
  public:
-  explicit GLVertexArray(const DeviceContext& device_ctx);
   explicit GLVertexArray(const DeviceContext& device_ctx,
+                         std::string_view resource_tracking_string);
+  explicit GLVertexArray(const DeviceContext& device_ctx,
+                         std::string_view resource_tracking_string,
                          const Material& material,
                          const PrimitiveAssemblyAttrInfo& attr_info,
                          const IndexBuffer* ibo = nullptr);
   explicit GLVertexArray(const DeviceContext& device_ctx,
+                         std::string_view resource_tracking_string,
                          const Material& material,
                          const PrimitiveAssemblyAttrInfo& instanced_attr_info,
                          const PrimitiveAssemblyAttrInfo& instances_attr_info,

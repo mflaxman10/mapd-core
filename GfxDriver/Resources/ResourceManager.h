@@ -211,9 +211,7 @@ class ResourceManager {
   virtual void logImageResourceDetails() = 0;
 
  protected:
-  Resource* addResource(ResourceUqPtr&& resource,
-                        std::string_view resource_tracking_string);
-
+  Resource* addResource(ResourceUqPtr&& resource);
   void removeResource(Resource* resource, ResourceType resourceType);
 
   const DeviceContext& device_ctx_;

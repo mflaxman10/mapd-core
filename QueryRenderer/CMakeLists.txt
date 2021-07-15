@@ -108,7 +108,7 @@ if(ENABLE_CUDA)
           -D_FORCE_INLINES
           ${MAPD_DEFINITIONS}
           ${CUDA_COMPILATION_ARCH}
-          -std=c++14
+          -std=c++17
           -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
           ${NVCC_BUILD_TYPE_ARGS}
           -c ${CMAKE_CURRENT_SOURCE_DIR}/${filename}

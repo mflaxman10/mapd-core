@@ -37,8 +37,10 @@ GLShaderProgram::CompileResult GLShaderProgram::linkProgram() {
   return {linked, error_string};
 }
 
-GLShaderProgram::GLShaderProgram(const DeviceContext& device_ctx)
-    : Resource(device_ctx, ResourceType::kShaderProgram), program_id_{0} {
+GLShaderProgram::GLShaderProgram(const DeviceContext& device_ctx,
+                                 std::string_view resource_tracking_string)
+    : Resource(device_ctx, resource_tracking_string, ResourceType::kShaderProgram)
+    , program_id_{0} {
   shader_ids_.fill(0u);
 }
 
@@ -131,8 +133,7 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(
   return {compiled, error_string};
 }
 
-void GLShaderProgram::initResource(std::string_view resource_tracking_string,
-                                   const ShaderCacheShPtrVector& caches) {
+void GLShaderProgram::initResource(const ShaderCacheShPtrVector& caches) {
   // check compile requirements
   bool use_spirv_to_glsl_compile_path{false};
   for (auto const& cache : caches) {
@@ -181,8 +182,7 @@ void GLShaderProgram::initResource(std::string_view resource_tracking_string,
     }
 #endif
     cleanupResourceBase();
-    THROW_RUNTIME_EX("Error linking GL Program for '" +
-                     std::string(resource_tracking_string) + "' (" +
+    THROW_RUNTIME_EX("Error linking GL Program for '" + getTrackingData().origin + "' (" +
                      simple_sanitize(link_result.second) + ")");
   }
 
@@ -193,7 +193,7 @@ void GLShaderProgram::initResource(std::string_view resource_tracking_string,
 void GLShaderProgram::cloneTo(GLShaderProgram& dest) const {
   CHECK_GT(caches_.size(), 0u);
   DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
-  dest.initResource(getTrackingData().origin + " (clone)", caches_);
+  dest.initResource(caches_);
 }
 
 void GLShaderProgram::cleanupResourceBase() {

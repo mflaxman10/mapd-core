@@ -86,8 +86,10 @@ VkFlags buffer_access_type_to_memory_properties_bits(BufferAccessType access_typ
 }
 
 VulkanBaseBuffer::VulkanBaseBuffer(const DeviceContext& device_ctx,
+                                   std::string_view resource_tracking_string,
                                    const BufferCreateInfo& create_info)
-    : Buffer(device_ctx, create_info), vk_memory_requirements_({}) {
+    : Buffer(device_ctx, resource_tracking_string, create_info)
+    , vk_memory_requirements_({}) {
   if (create_info.size > 0) {
     createInternal(nullptr, create_info.size);
   }

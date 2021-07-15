@@ -8,6 +8,7 @@ namespace GL {
 class GLRenderPass : public RenderPass {
  public:
   explicit GLRenderPass(const DeviceContext& device_ctx,
+                        std::string_view resource_tracking_string,
                         const Framebuffer::Layout& layout,
                         ClearBits clear_bits,
                         const std::vector<SubpassDescriptor>& subpass_descriptors);

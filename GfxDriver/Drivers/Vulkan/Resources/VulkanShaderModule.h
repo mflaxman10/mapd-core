@@ -11,7 +11,8 @@ namespace gfx {
 
 class VulkanShaderModule : public Resource {
  public:
-  explicit VulkanShaderModule(const DeviceContext& device_ctx);
+  explicit VulkanShaderModule(const DeviceContext& device_ctx,
+                              std::string_view resource_tracking_string);
   ~VulkanShaderModule() override;
 
   ResourceHandle getResourceHandle() const final {
@@ -22,8 +23,7 @@ class VulkanShaderModule : public Resource {
   ShaderCacheShPtr cache_;
   VkShaderModule shader_module_;
 
-  void initResource(std::string_view resource_tracking_string,
-                    const ShaderCacheShPtr& cache);
+  void initResource(const ShaderCacheShPtr& cache);
   void cloneTo(VulkanShaderModule& dest) const;
   void cleanupResourceBase() final;
   void makeEmpty() final;

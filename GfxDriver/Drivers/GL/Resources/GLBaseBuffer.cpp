@@ -59,8 +59,9 @@ gl::GLenum binding_from_buffer_type(const BufferType type) {
 }  // namespace
 
 GLBaseBuffer::GLBaseBuffer(const DeviceContext& device_ctx,
+                           std::string_view resource_tracking_string,
                            const BufferCreateInfo& create_info)
-    : Buffer(device_ctx, create_info)
+    : Buffer(device_ctx, resource_tracking_string, create_info)
     , usage_(buildBufferStorageMask(create_info.access_type, create_info.access_freq)) {
   initResource();
   if (create_info.size > 0) {

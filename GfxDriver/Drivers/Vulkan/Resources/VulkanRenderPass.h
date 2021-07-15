@@ -13,6 +13,7 @@ namespace gfx {
 class VulkanRenderPass : public RenderPass {
  public:
   explicit VulkanRenderPass(const DeviceContext& device_ctx,
+                            std::string_view resource_tracking_string,
                             const Framebuffer::Layout& framebuffer_layout,
                             ClearBits clear_bits,
                             ImageLayout initial_layout,

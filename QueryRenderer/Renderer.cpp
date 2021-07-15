@@ -309,17 +309,14 @@ namespace {
 
 std::vector<std::byte> get_concatenated_color_sample_buffers(
     const RootPerGpuData* gpu_data,
-    QueryFramebuffer& render_fbo,
     SeparateMultiSamplesPass& separate_multisamples_pass,
+    SeparateMultiSamplesPass::SourceFramebuffer source_framebuffer,
     uint32_t width,
-    uint32_t height) {
+    uint32_t height,
+    uint32_t num_samples) {
   auto gpu_id = gpu_data->getGpuId();
   RENDER_LOG_SCOPE_P(gpu_id);
-  auto num_samples = render_fbo.getNumSamples();
   CHECK_GT(num_samples, 1u);
-
-  CHECK_LE(width, render_fbo.getWidth());
-  CHECK_LE(height, render_fbo.getHeight());
 
   auto& separate_ms_texture = separate_multisamples_pass.getTexture(gpu_data->getGpuId());
   // validate texture format
@@ -332,7 +329,7 @@ std::vector<std::byte> get_concatenated_color_sample_buffers(
     separate_multisamples_pass.runPass(
         gpu_id,
         gpu_data->getCommandList(),
-        SeparateMultiSamplesPass::SourceFramebuffer::kRender,
+        source_framebuffer,
         SeparateMultiSamplesPass::OutputUsage::kTransferSrc,
         i,
         {},
@@ -372,6 +369,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
              ScaleAccumRenderState* scale_accum_render_state) mutable {
     auto width = render_context.getWidth();
     auto height = render_context.getHeight();
+    auto num_samples = render_fbo->getNumSamples();
     if (pass_used_gpus.size()) {
       CHECK(pass_used_gpus.size() == 1);
 
@@ -401,7 +399,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
                                  sizeof(uint32_t) * num_pixels);
 
         if (do_hit_test) {
-          if (render_fbo->getNumSamples() > 1) {
+          if (num_samples > 1u) {
             // Id will already be in the single sample framebuffer
             id_buffers = antialiasing_fbo->readIdBuffers(width, height);
             *final_id_fbo = antialiasing_fbo;
@@ -419,7 +417,7 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
                                                    accum_texture_data,
                                                    id_buffers);
       } else {
-        if (render_fbo->getNumSamples() > 1) {
+        if (num_samples > 1u) {
           // Multi-sampling on
 
           if (do_hit_test) {
@@ -430,18 +428,14 @@ auto render_raw_pass_complete_single(RootPerGpuData* per_gpu_data,
           }
           auto pixels = get_concatenated_color_sample_buffers(
               per_gpu_data,
-              *render_fbo,
               *render_context.getGlobalContext().getSeparateMultiSamplesPass(),
+              SeparateMultiSamplesPass::SourceFramebuffer::kRender,
               width,
-              height);
+              height,
+              num_samples);
 
-          raw_data_return->addColorRenderPass(pass_count,
-                                              width,
-                                              height,
-                                              4,
-                                              render_fbo->getNumSamples(),
-                                              pixels,
-                                              id_buffers);
+          raw_data_return->addColorRenderPass(
+              pass_count, width, height, 4, num_samples, pixels, id_buffers);
         } else {
           // Multi-sampling off
 
@@ -479,6 +473,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
 
       auto width = render_context.getWidth();
       auto height = render_context.getHeight();
+      auto num_samples = comp_fbo.getNumSamples();
       auto do_hit_test = render_context.doHitTest();
 
       IdBufferTuple id_buffers;
@@ -500,7 +495,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
                              buffer_size);
 
         if (do_hit_test) {
-          if (comp_fbo.getNumSamples() > 1) {
+          if (num_samples > 1u) {
             // BLIT the IDs to the single-sample AA FBO
             comp_fbo.copyToFramebuffer(
                 *antialiasing_fbo, 0, 0, width, height, false, true, false);
@@ -521,7 +516,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
                                                    tex_array_data,
                                                    id_buffers);
       } else {
-        if (comp_fbo.getNumSamples() > 1) {
+        if (num_samples > 1u) {
           // Multi-sampling on
 
           if (do_hit_test) {
@@ -534,13 +529,14 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
 
           auto pixels = get_concatenated_color_sample_buffers(
               comp_gpu_data,
-              comp_fbo,
               *render_context.getGlobalContext().getSeparateMultiSamplesPass(),
+              SeparateMultiSamplesPass::SourceFramebuffer::kComp,
               width,
-              height);
+              height,
+              num_samples);
 
           raw_data_return->addColorRenderPass(
-              pass_index, width, height, 4, comp_fbo.getNumSamples(), pixels, id_buffers);
+              pass_index, width, height, 4, num_samples, pixels, id_buffers);
         } else {
           // Multi-sampling off
 

@@ -208,20 +208,11 @@ TEST_F(InteropTest, InteropBufferFactoryHostDeviceTest) {
       this->device_contexts_,
       InteropType::kHostDevice,
       [](auto const& device_context, auto const& mappable_buffer) {
-        if (device_context.getDriverType() == gfx::DriverType::kVulkan) {
-          // check that it's staged, i.e. source buffer is device local
-          // TODO(croot): add an enum for the underlying interop mapper type
-          EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessType(),
-                    gfx::BufferAccessType::kDeviceLocal);
-          EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessFreq(),
-                    gfx::BufferAccessFreq::kDynamic);
-        } else {
-          // check that it's unstaged, i.e. source buffer is kHostVisible
-          EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessType(),
-                    gfx::BufferAccessType::kHostVisible);
-          EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessFreq(),
-                    gfx::BufferAccessFreq::kDynamic);
-        }
+        // check that it's unstaged, i.e. source buffer is kHostVisible
+        EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessType(),
+                  gfx::BufferAccessType::kHostVisible);
+        EXPECT_EQ(mappable_buffer.getSourceBuffer().getAccessFreq(),
+                  gfx::BufferAccessFreq::kDynamic);
       });
 }
 

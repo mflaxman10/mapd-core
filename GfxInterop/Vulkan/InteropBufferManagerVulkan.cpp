@@ -21,8 +21,13 @@ InteropBufferManagerVulkan::createInteropMappableBufferImpl(
     case InteropType::kHostDevice: {
       // TODO(croot): need more introspection here. Staged host/device interop should
       // only be done with discrete cards. igpu should use unstaged.
-      return build_mappable_buffer_internals<StagedHostDeviceMapper>(
-          resource_mgr, resource_tracking_string, create_info);
+      // change to unstaged to support persistently-mapped buffers (QOB, poly/line Thrust)
+      // NOTE: resource_mgr being passed as an argument twice looks odd, but the
+      // second one is forwarded to the UnstagedHostDeviceMapper constructor. Not sure
+      // there's a great way to avert that other than making a
+      // build_mappable_buffer_internals specialization for UnstagedHostDeviceMapper
+      return build_mappable_buffer_internals<UnstagedHostDeviceMapper>(
+          resource_mgr, resource_tracking_string, create_info, resource_mgr);
     } break;
     case InteropType::kExternalProprietaryApi: {
       switch (device_ctx.getVendor()) {

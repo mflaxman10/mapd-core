@@ -238,7 +238,7 @@ TEST_F(CreateS3UserMappingTest, FsiDisabled) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: Syntax error at: FOR");
+      "Exception: Unsupported DDL command");
 }
 
 TEST_F(CreateS3UserMappingTest, UnsupportedOption) {
@@ -354,7 +354,7 @@ TEST_F(DropS3UserMappingTest, DropServer) {
 TEST_F(DropS3UserMappingTest, FsiDisabled) {
   g_enable_fsi = false;
   queryAndAssertException("DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
-                          "Exception: Syntax error at: FOR");
+                          "Exception: Unsupported DDL command");
 }
 #endif
 

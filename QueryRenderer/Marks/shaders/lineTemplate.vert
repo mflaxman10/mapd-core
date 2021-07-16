@@ -3,6 +3,7 @@
 
 #include <Marks/typeDefines.glsl>
 #include <Marks/colorConvertSubroutines.glsl>
+#include <Marks/coordConvertSubroutines.glsl>
 
 // Color conversion stubs
 vec4 transformstrokeColorToRGB(in vec4 c) { return c; }
@@ -155,31 +156,17 @@ layout(<uniformBufferMemoryLayout>) uniform LINE_VERT_UBO_TYPE {
 #endif
 };
 
-// TODO(croot): create general conversion utilities somewhere
-// that can be added via #include
-#define NULL_DECIMAL (int64_t(1) << 63)
-double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
-  double rtn = double(val);
-  if (val != NULL_DECIMAL) {
-    rtn /= double(scale);
-  }
-  return rtn;
-}
-
-outTx getx(in inTx x) {
-#if inTxEnum == outTxEnum
+double projectx(in double x) {
   return x;
-#else
-  return outTx(x);
-#endif
 }
-
-outTy gety(in inTy y) {
-#if inTyEnum == outTyEnum
+double projecty(in double y) {
   return y;
-#else
-  return outTy(y);
-#endif
+}
+double getx(in double x) {
+  return x;
+}
+double gety(in double y) {
+  return y;
 }
 
 outTstrokeColor getstrokeColor(in inTstrokeColor strokeColor) {
@@ -223,16 +210,6 @@ outTmiterLimit getmiterLimit(in inTmiterLimit miterLimit) {
 #else
   return outTmiterLimit(miterLimit);
 #endif
-}
-
-// Projection functions use the viewport data, so they need to be declared after the
-// viewport uniform
-inTx projectx(in inTx x) {
-  return x;
-}
-
-inTy projecty(in inTy y) {
-  return y;
 }
 
 vec2 NDCtoScreen(in float x, in float y) {

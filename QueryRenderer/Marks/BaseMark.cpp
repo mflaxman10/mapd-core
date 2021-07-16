@@ -1357,6 +1357,19 @@ class DecimalWriter : public GLSLAbstractPropWriter {
   }
 };
 
+class DecompressGeoCoordWriter : public GLSLAbstractPropWriter {
+ public:
+  DecompressGeoCoordWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
+      : GLSLAbstractPropWriter(std::move(prnt)) {}
+
+  std::string getTemplateStr() const final { return prnt_->getTemplateStr(); }
+
+  std::string getFinalStr() const final {
+    return "decompress_geo_coord_" + prop_->getName().substr(0, 1) + "(" +
+           prnt_->getFinalStr() + ")";
+  }
+};
+
 class PackedPixelCoordWriter : public GLSLAbstractPropWriter {
  public:
   PackedPixelCoordWriter(std::unique_ptr<GLSLAbstractPropWriter>&& prnt)
@@ -1660,7 +1673,21 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
       }
 
       if (projection_policy.isProjectionProp(prop)) {
-        // if a projection property, add "projectx" to the getter
+        // for geo (line or poly) renders...
+        if (getType() == GeomType::kLines || getType() == GeomType::kPolys) {
+          // first add a decompression, if needed
+          // type must be double or int32_t
+          auto const attr_type = prop->getInTypeGLSL()->attrType();
+          CHECK(attr_type == gfx::BufferAttrType::kInt ||
+                attr_type == gfx::BufferAttrType::kDouble);
+          // if int_32_t, we need a decompression
+          if (attr_type == gfx::BufferAttrType::kInt) {
+            prop_writer =
+                std::make_unique<DecompressGeoCoordWriter>(std::move(prop_writer));
+          }
+        }
+
+        // then add the projection
         prop_writer =
             std::make_unique<ProjectWriter>(std::move(prop_writer), hasProjection());
       }

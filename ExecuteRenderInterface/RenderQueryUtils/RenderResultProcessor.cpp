@@ -427,13 +427,20 @@ StringDictionaryProxy* getStringDictProxyForRendering(
   return sdp;
 }
 
-inline auto buildLinePolyVboLayout(const QueryDataLayout::LayoutType vertex_layout =
+inline auto buildLinePolyVboLayout(EncodingType coords_encoding,
+                                   const QueryDataLayout::LayoutType vertex_layout =
                                        QueryDataLayout::LayoutType::INTERLEAVED) {
+  // the actual data type for the coords in the VBO
+  // uncompressed = double
+  // compressed = int32_t
+  auto const sql_type =
+      (coords_encoding == kENCODING_GEOINT) ? SQLTypes::kINT : SQLTypes::kDOUBLE;
   return std::make_shared<QueryDataLayout>(
       std::vector<QueryDataLayout::AliasInfo>(
-          {QueryDataLayout::AliasInfo("x", SQLTypeInfo(kDOUBLE, true)),
-           QueryDataLayout::AliasInfo("y", SQLTypeInfo(kDOUBLE, true))}),
-      vertex_layout);
+          {QueryDataLayout::AliasInfo("x", SQLTypeInfo(sql_type, true)),
+           QueryDataLayout::AliasInfo("y", SQLTypeInfo(sql_type, true))}),
+      vertex_layout,
+      QueryDataLayout::sql_type_to_render_type);
 }
 
 }  // namespace
@@ -911,7 +918,7 @@ void RenderResultProcessor::renderLinesNonInSitu(
        row_count * sizeof(gfx::IndirectDrawVertexData),
        use_index_buffer ? row_count * sizeof(gfx::IndirectDrawIndexData) : 0});
 
-  auto vertLayout = buildLinePolyVboLayout(vertex_layout);
+  auto vertLayout = buildLinePolyVboLayout(kENCODING_NONE, vertex_layout);
 
   auto& line_mgr = render_manager.getLineMgr();
   line_mgr.bufferLineData(vega_data_table_name,
@@ -1925,9 +1932,6 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   auto pSSBOLayout = data_query_result.render_data_layout->convertToSSBOLayout();
   CHECK(pSSBOLayout);
 
-  // vertex data layout.
-  auto vertLayout = buildLinePolyVboLayout();
-
   // the simple data we need to pass to Stage 2 of the thrust process to describe the
   // SSBO We need the output ssbo index slot, the byte offset into the ssbo, and the
   // attr type.
@@ -2054,6 +2058,9 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   }
   const auto num_coord_bytes =
       coords_encoding == kENCODING_GEOINT ? coords_comp_param / 8 : sizeof(double);
+
+  // now that we know the coords encoding, get the vertex data layout
+  auto vertLayout = buildLinePolyVboLayout(coords_encoding);
 
   // per-thread callback for capturing a row from the result set
   const auto do_thread_state_capture_row_data =
@@ -2519,7 +2526,7 @@ void RenderResultProcessor::renderGeoInSitu(
   }
 
   // vertex data layout
-  auto vertLayout = buildLinePolyVboLayout();
+  auto vertLayout = buildLinePolyVboLayout(coords_encoding);
 
   auto data_mgr = render_manager.getDataMgr();
   CHECK(data_mgr);
@@ -2648,8 +2655,10 @@ void RenderResultProcessor::renderGeoInSitu(
           continue;
         }
 
-        // allocate cache buffers now that we know what size they need to be
-        PolyTableByteData polyByteData({vert_count * sizeof(double) * 2,
+        // allocate cache buffers now that we know what size they need to bex
+        auto const coord_value_size =
+            (coords_encoding == kENCODING_GEOINT) ? sizeof(int32_t) : sizeof(double);
+        PolyTableByteData polyByteData({vert_count * coord_value_size * 2,
                                         row_count * sizeof(gfx::IndirectDrawVertexData),
                                         poly_count * sizeof(gfx::IndirectDrawVertexData),
                                         row_count * sizeof(gfx::IndirectDrawVertexData),
@@ -2758,7 +2767,9 @@ void RenderResultProcessor::renderGeoInSitu(
         }
 
         // allocate cache buffers now that we know what size they need to be
-        LineTableByteData lineByteData({vert_count * sizeof(double) * 2,
+        auto const coord_value_size =
+            (coords_encoding == kENCODING_GEOINT) ? sizeof(int32_t) : sizeof(double);
+        LineTableByteData lineByteData({vert_count * coord_value_size * 2,
                                         0,
                                         row_count * data_query_result.align_bytes,
                                         row_count * sizeof(gfx::IndirectDrawVertexData),

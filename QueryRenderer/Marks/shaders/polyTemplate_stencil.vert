@@ -2,6 +2,7 @@
 #extension GL_ARB_shader_draw_parameters : require
 
 #include <Marks/typeDefines.glsl>
+#include <Marks/coordConvertSubroutines.glsl>
 
 #define inTx <inTxType>
 #define inTxEnum <inTxEnum>
@@ -32,28 +33,17 @@ layout(<uniformBufferMemoryLayout>) uniform POLY_STENCIL_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 };
 
-inTx projectx(in inTx x) {
+double projectx(in double x) {
   return x;
 }
-
-inTy projecty(in inTy y) {
+double projecty(in double y) {
   return y;
 }
-
-outTx getx(in inTx x) {
-#if inTxEnum == outTxEnum
+double getx(in double x) {
   return x;
-#else
-  return outTx(x);
-#endif
 }
-
-outTy gety(in inTy y) {
-#if inTyEnum == outTyEnum
+double gety(in double y) {
   return y;
-#else
-  return outTy(y);
-#endif
 }
 
 void main() {

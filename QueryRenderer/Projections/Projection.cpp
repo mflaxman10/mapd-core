@@ -152,18 +152,16 @@ void MercatorProjection::setUniformAttributes(gfx::Material& active_material) {
 void MercatorProjection::initShaderSource() {
   x_projection_shader_ = std::make_shared<ProjectionShader>("x");
   x_projection_shader_->addUniform("dmat3x2", "uProjectionViewProjMatrix");
-  x_projection_shader_->addFunctionArgument("<inTType>", "x");
+  x_projection_shader_->addFunctionArgument("double", "x_degrees");
 
   x_projection_shader_->setFunctionBody(R"glsl(
-    double x_degrees = double(x);
-    return <inTType>((x_degrees + uProjectionViewProjMatrix[2][0]) * uProjectionViewProjMatrix[0][0] * double(viewport.width));
+    return (x_degrees + uProjectionViewProjMatrix[2][0]) * uProjectionViewProjMatrix[0][0] * double(viewport.width);
 )glsl");
 
   y_projection_shader_ = std::make_shared<ProjectionShader>("y");
-  y_projection_shader_->addFunctionArgument("<inTType>", "y");
+  y_projection_shader_->addFunctionArgument("double", "y_degrees");
 
   y_projection_shader_->setFunctionBody(R"glsl(
-    double y_degrees = double(y);
     double y_degrees_squared = y_degrees * y_degrees;
     double u = 3.4610923509293134e-58;
     u = u * y_degrees_squared + -1.5769148644800835e-53;
@@ -182,7 +180,7 @@ void MercatorProjection::initShaderSource() {
     u = u * y_degrees_squared + 8.8621455747926686e-7;
     u = u * y_degrees_squared + 1.7453288065056974e-2;
     double log_tan = y_degrees * u;
-    return <inTType>((log_tan + uProjectionViewProjMatrix[2][1]) * uProjectionViewProjMatrix[1][1] * double(viewport.height));
+    return (log_tan + uProjectionViewProjMatrix[2][1]) * uProjectionViewProjMatrix[1][1] * double(viewport.height);
 )glsl");
 }
 

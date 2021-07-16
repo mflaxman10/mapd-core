@@ -36,7 +36,7 @@ if(ENABLE_CUDA)
           -D_FORCE_INLINES
           ${MAPD_DEFINITIONS}
           ${CUDA_COMPILATION_ARCH}
-          -std=c++14
+          -std=c++17
           -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
           ${NVCC_BUILD_TYPE_ARGS}
           -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustPolygons.cu
@@ -55,7 +55,7 @@ if(ENABLE_CUDA)
           -D_FORCE_INLINES
           ${MAPD_DEFINITIONS}
           ${CUDA_COMPILATION_ARCH}
-          -std=c++14
+          -std=c++17
           -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
           ${NVCC_BUILD_TYPE_ARGS}
           -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustLines.cu

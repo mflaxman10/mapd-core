@@ -2,6 +2,7 @@
 
 #include <Marks/typeDefines.glsl>
 #include <Marks/colorConvertSubroutines.glsl>
+#include <Marks/coordConvertSubroutines.glsl>
 
 #define IS_MULTISAMPLING <isMultiSampling>
 
@@ -147,17 +148,6 @@ layout(<uniformBufferMemoryLayout>) uniform POINT_VERT_UBO_TYPE {
   int64_t invalidKey;
 #endif
 };
-
-// TODO(croot): create general conversion utilities somewhere
-// that can be added via #include
-#define NULL_DECIMAL (int64_t(1) << 63)
-double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
-  double rtn = double(val);
-  if (val != NULL_DECIMAL) {
-    rtn /= double(scale);
-  }
-  return rtn;
-}
 
 inTx projectx(in inTx x) {
   return x;

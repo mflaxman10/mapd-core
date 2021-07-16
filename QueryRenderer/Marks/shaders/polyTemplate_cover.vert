@@ -3,6 +3,7 @@
 
 #include <Marks/typeDefines.glsl>
 #include <Marks/colorConvertSubroutines.glsl>
+#include <Marks/coordConvertSubroutines.glsl>
 
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
@@ -59,17 +60,6 @@ in inTfillOpacity fillOpacity;
 <polyData>
 #endif
 
-// TODO(croot): create general conversion utilities somewhere
-// that can be added via #include
-#define NULL_DECIMAL (int64_t(1) << 63)
-    double convertDecimalToDouble(in int64_t val, in uint64_t scale) {
-  double rtn = double(val);
-  if (val != NULL_DECIMAL) {
-    rtn /= double(scale);
-  }
-  return rtn;
-}
-
 // viewport data
 struct Viewport {
   int x;
@@ -119,28 +109,17 @@ layout(push_constant) uniform POLY_VERT_PUSH_CONSTANTS {
 } pushConstants;
 #endif // useSSBO
 
-inTx projectx(in inTx x) {
+double projectx(in double x) {
   return x;
 }
-
-inTy projecty(in inTy y) {
+double projecty(in double y) {
   return y;
 }
-
-outTx getx(in inTx x) {
-#if inTxEnum == outTxEnum
+double getx(in double x) {
   return x;
-#else
-  return outTx(x);
-#endif
 }
-
-outTy gety(in inTy y) {
-#if inTyEnum == outTyEnum
+double gety(in double y) {
   return y;
-#else
-  return outTy(y);
-#endif
 }
 
 outTfillColor getfillColor(in inTfillColor fillColor) {

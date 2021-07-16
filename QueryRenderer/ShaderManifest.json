@@ -113,6 +113,13 @@
       "class": "glsl"
     },
     {
+      "filename": "coordConvertSubroutines.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
       "filename": "accumulatorScale_1stPass.frag",
       "file_path": "./Scales/shaders",
       "internal_path": "Scales/",

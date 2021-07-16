@@ -17,6 +17,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustPolygons.h"
 
 #include <limits>
+#include <type_traits>
 
 #include <thrust/binary_search.h>
 #include <thrust/copy.h>
@@ -50,19 +51,17 @@ using Data_Namespace::TypedThrustAllocator;
 
 namespace {
 
-constexpr double kRingSeparatorSentinelValue = -std::numeric_limits<double>::max();
-
 struct GetRenderGroupFunctor {
-  int8_t* _query_output_buffer_base_ptr;
-  uint32_t _query_output_buffer_stride;
-  uint32_t _render_group_idx;
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+  uint32_t render_group_idx_;
 
   GetRenderGroupFunctor(int8_t* query_output_buffer_base_ptr,
                         uint32_t query_output_buffer_stride,
                         uint32_t render_group_idx)
-      : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
-      , _query_output_buffer_stride(query_output_buffer_stride)
-      , _render_group_idx(render_group_idx) {}
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride}
+      , render_group_idx_{render_group_idx} {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -71,7 +70,7 @@ struct GetRenderGroupFunctor {
 
     // row base
     int8_t* p_row_bytes =
-        _query_output_buffer_base_ptr + (row_index * _query_output_buffer_stride);
+        query_output_buffer_base_ptr_ + (row_index * query_output_buffer_stride_);
     int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
 
     // key (first value)
@@ -89,7 +88,7 @@ struct GetRenderGroupFunctor {
     uint32_t render_group;
     if (key != EMPTY_KEY_64) {
       // pull from the render_group column
-      int64_t v = p_row_values[_render_group_idx];
+      int64_t v = p_row_values[render_group_idx_];
       if (v < 0) {
         // invalid render group, sort to the end
         render_group = UINT32_MAX;
@@ -109,50 +108,50 @@ struct GetRenderGroupFunctor {
 
 template <typename T, bool IsInSitu>
 struct PolyBufferAccessor {
-  int8_t* _buffer_ptr;
-  uint32_t _buffer_ptr_idx;
+  int8_t* buffer_ptr_;
+  uint32_t buffer_ptr_idx_;
 };
 
 template <typename T>
 struct PolyBufferAccessor<T, true> {
-  int8_t* _buffer_ptr;
-  uint32_t _buffer_ptr_idx;
+  int8_t* buffer_ptr_;
+  uint32_t buffer_ptr_idx_;
 
   explicit PolyBufferAccessor(uint32_t buffer_ptr_idx)
-      : _buffer_ptr(nullptr), _buffer_ptr_idx(buffer_ptr_idx) {}
+      : buffer_ptr_{nullptr}, buffer_ptr_idx_{buffer_ptr_idx} {}
 
   inline __host__ __device__ T* operator()(const int64_t* p_row_values) {
-    return reinterpret_cast<T*>(p_row_values[_buffer_ptr_idx]);
+    return reinterpret_cast<T*>(p_row_values[buffer_ptr_idx_]);
   }
 };
 
 template <typename T>
 struct PolyBufferAccessor<T, false> {
-  int8_t* _buffer_ptr;
-  uint32_t _buffer_ptr_idx;
+  int8_t* buffer_ptr_;
+  uint32_t buffer_ptr_idx_;
 
   explicit PolyBufferAccessor(int8_t* buffer_ptr, uint32_t buffer_ptr_idx)
-      : _buffer_ptr(buffer_ptr), _buffer_ptr_idx(buffer_ptr_idx) {}
+      : buffer_ptr_{buffer_ptr}, buffer_ptr_idx_{buffer_ptr_idx} {}
 
   inline __host__ __device__ T* operator()(const int64_t* p_row_values) {
-    return reinterpret_cast<T*>(_buffer_ptr + p_row_values[_buffer_ptr_idx]);
+    return reinterpret_cast<T*>(buffer_ptr_ + p_row_values[buffer_ptr_idx_]);
   }
 };
 
 template <bool IsInSitu>
 struct GetNumVertsAndPolysFunctor {
-  int8_t* _query_output_buffer_base_ptr;
-  uint32_t _query_output_buffer_stride;
-  PolyBufferAccessor<int32_t, IsInSitu> _ring_sizes_accessor;
-  uint32_t _ring_sizes_num_idx;
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+  PolyBufferAccessor<int32_t, IsInSitu> ring_sizes_accessor_;
+  uint32_t ring_sizes_num_idx_;
 
   GetNumVertsAndPolysFunctor(int8_t* query_output_buffer_base_ptr,
                              uint32_t query_output_buffer_stride,
                              PolyBufferAccessor<int32_t, IsInSitu> ring_sizes_accessor)
-      : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
-      , _query_output_buffer_stride(query_output_buffer_stride)
-      , _ring_sizes_accessor(std::move(ring_sizes_accessor))
-      , _ring_sizes_num_idx(_ring_sizes_accessor._buffer_ptr_idx + 1) {}
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride}
+      , ring_sizes_accessor_{std::move(ring_sizes_accessor)}
+      , ring_sizes_num_idx_{ring_sizes_accessor_.buffer_ptr_idx_ + 1} {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -164,17 +163,17 @@ struct GetNumVertsAndPolysFunctor {
 
     // row base
     int8_t* p_row_bytes =
-        _query_output_buffer_base_ptr + (sorted_row_index * _query_output_buffer_stride);
+        query_output_buffer_base_ptr_ + (sorted_row_index * query_output_buffer_stride_);
     int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
 
     // ring sizes ptr
     // buffer 64-bit value is the ptr
     // source values are int32_t so cast the ptr to that
-    int32_t* p_ring_sizes = _ring_sizes_accessor(p_row_values);
+    int32_t* p_ring_sizes = ring_sizes_accessor_(p_row_values);
 
     // ring sizes num
     // buffer 64-bit value can be cast down to uint32_t
-    uint32_t num_ring_sizes = (uint32_t)p_row_values[_ring_sizes_num_idx];
+    uint32_t num_ring_sizes = (uint32_t)p_row_values[ring_sizes_num_idx_];
 
     // verts per ring
     for (uint32_t i = 0; i < num_ring_sizes; i++) {
@@ -194,33 +193,33 @@ struct GetNumVertsAndPolysFunctor {
   }
 };
 
-template <bool IsInSitu, bool BoundsIsInSitu = IsInSitu>
+template <typename CoordT, bool IsInSitu, bool BoundsIsInSitu = IsInSitu>
 struct CopyVertexAndBoundsDataFunctor {
-  int8_t* _query_output_buffer_base_ptr;
-  uint32_t _query_output_buffer_stride;
-  PolyBufferAccessor<double, IsInSitu> _coords_accessor;
-  PolyBufferAccessor<int32_t, IsInSitu> _rings_accessor;
-  uint32_t _ring_sizes_num_idx;
-  PolyBufferAccessor<double, BoundsIsInSitu> _bounds_accessor;
-  EncodingType _coords_encoding;
-  double* _pd_vertex_data;
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+  PolyBufferAccessor<CoordT, IsInSitu> coords_accessor_;
+  PolyBufferAccessor<int32_t, IsInSitu> rings_accessor_;
+  uint32_t ring_sizes_num_idx_;
+  PolyBufferAccessor<double, BoundsIsInSitu> bounds_accessor_;
+  CoordT* pd_vertex_data_;
+  CoordT separator_value_;
 
   CopyVertexAndBoundsDataFunctor(
       int8_t* query_output_buffer_base_ptr,
       uint32_t query_output_buffer_stride,
-      PolyBufferAccessor<double, IsInSitu> coords_accessor,
+      PolyBufferAccessor<CoordT, IsInSitu> coords_accessor,
       PolyBufferAccessor<int32_t, IsInSitu> rings_accessor,
       PolyBufferAccessor<double, BoundsIsInSitu> bounds_accessor,
-      double* pd_vertex_data,
-      EncodingType coords_encoding)
-      : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
-      , _query_output_buffer_stride(query_output_buffer_stride)
-      , _coords_accessor(std::move(coords_accessor))
-      , _rings_accessor(std::move(rings_accessor))
-      , _ring_sizes_num_idx(_rings_accessor._buffer_ptr_idx + 1)
-      , _bounds_accessor(std::move(bounds_accessor))
-      , _coords_encoding(coords_encoding)
-      , _pd_vertex_data(pd_vertex_data) {}
+      CoordT* pd_vertex_data,
+      CoordT separator_value)
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride}
+      , coords_accessor_{std::move(coords_accessor)}
+      , rings_accessor_{std::move(rings_accessor)}
+      , ring_sizes_num_idx_{rings_accessor_.buffer_ptr_idx_ + 1}
+      , bounds_accessor_{std::move(bounds_accessor)}
+      , pd_vertex_data_{pd_vertex_data}
+      , separator_value_{separator_value} {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -230,28 +229,27 @@ struct CopyVertexAndBoundsDataFunctor {
 
     // row base
     int8_t* p_row_bytes =
-        _query_output_buffer_base_ptr + (sorted_row_index * _query_output_buffer_stride);
+        query_output_buffer_base_ptr_ + (sorted_row_index * query_output_buffer_stride_);
     int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
 
     // coords ptr
     // buffer 64-bit value is the ptr
-    // source values are double/int32_t so cast the ptr to that
-    double* p_coords_uncompressed = _coords_accessor(p_row_values);
-    auto p_coords_compressed = reinterpret_cast<int32_t*>(p_coords_uncompressed);
+    // cast that ptr to the coord data type
+    CoordT* p_coords = coords_accessor_(p_row_values);
 
     // bounds ptr
     // buffer 64-bit value is the ptr
-    // source values are double so cast the ptr to that
-    double* p_bounds = _bounds_accessor(p_row_values);
+    // cast that ptr to double (bounds are always double)
+    double* p_bounds = bounds_accessor_(p_row_values);
 
     // ring sizes ptr
     // buffer 64-bit value is the ptr
     // source values are int32_t so cast the ptr to that
-    int32_t* p_ring_sizes = _rings_accessor(p_row_values);
+    int32_t* p_ring_sizes = rings_accessor_(p_row_values);
 
     // ring sizes num
     // buffer 64-bit value can be cast down to uint32_t
-    uint32_t num_ring_sizes = (uint32_t)p_row_values[_ring_sizes_num_idx];
+    uint32_t num_ring_sizes = (uint32_t)p_row_values[ring_sizes_num_idx_];
 
     // empty?
     if (num_ring_sizes == 0) {
@@ -263,87 +261,64 @@ struct CopyVertexAndBoundsDataFunctor {
     uint32_t coords_ring_start = 0;
     uint32_t coords_ring_idx = 0;
 
-    auto copy_vert_compressed =
-        [this, p_coords_compressed, &coords_ring_idx, &vertex_data_idx]() {
-          int32_t xc = p_coords_compressed[coords_ring_idx++];
-          int32_t yc = p_coords_compressed[coords_ring_idx++];
-          double x = (180.0 / double(INT32_MAX)) * double(xc);
-          double y = (90.0 / double(INT32_MAX)) * double(yc);
-          _pd_vertex_data[vertex_data_idx++] = x;
-          _pd_vertex_data[vertex_data_idx++] = y;
-        };
-
-    auto copy_vert_uncompressed =
-        [this, p_coords_uncompressed, &coords_ring_idx, &vertex_data_idx]() {
-          double x = p_coords_uncompressed[coords_ring_idx++];
-          double y = p_coords_uncompressed[coords_ring_idx++];
-          _pd_vertex_data[vertex_data_idx++] = x;
-          _pd_vertex_data[vertex_data_idx++] = y;
-        };
-
-    auto copy_rings = [this,
-                       p_ring_sizes,
-                       num_ring_sizes,
-                       &coords_ring_idx,
-                       &coords_ring_start,
-                       &vertex_data_idx](auto copy_vert_functor) {
-      uint32_t last_ring = num_ring_sizes - 1;
-      for (uint32_t i = 0; i < num_ring_sizes; i++) {
-        // ring vertices
-        coords_ring_idx = coords_ring_start;
-        for (int32_t j = 0; j < p_ring_sizes[i]; j++) {
-          copy_vert_functor();
-        }
-
-        // repeats
-        coords_ring_idx = coords_ring_start;
-        for (uint32_t j = 0; j < 3; j++) {
-          copy_vert_functor();
-        }
-
-        // separator (between rings only)
-        if (i < last_ring) {
-          _pd_vertex_data[vertex_data_idx++] = kRingSeparatorSentinelValue;
-          _pd_vertex_data[vertex_data_idx++] = kRingSeparatorSentinelValue;
-        }
-
-        // next ring
-        coords_ring_start += p_ring_sizes[i] * 2;
-      }
-    };
-
     // copy rings
-    if (_coords_encoding == kENCODING_GEOINT) {
-      copy_rings(copy_vert_compressed);
-    } else {
-      copy_rings(copy_vert_uncompressed);
+    uint32_t last_ring = num_ring_sizes - 1;
+    for (uint32_t i = 0; i < num_ring_sizes; i++) {
+      // ring vertices
+      coords_ring_idx = coords_ring_start;
+      for (int32_t j = 0; j < p_ring_sizes[i] * 2; j++) {
+        pd_vertex_data_[vertex_data_idx++] = p_coords[coords_ring_idx++];
+      }
+
+      // repeats
+      coords_ring_idx = coords_ring_start;
+      for (uint32_t j = 0; j < 6; j++) {
+        pd_vertex_data_[vertex_data_idx++] = p_coords[coords_ring_idx++];
+      }
+
+      // separator (between rings only)
+      if (i < last_ring) {
+        pd_vertex_data_[vertex_data_idx++] = separator_value_;
+        pd_vertex_data_[vertex_data_idx++] = separator_value_;
+      }
+
+      // next ring
+      coords_ring_start += p_ring_sizes[i] * 2;
     }
 
-    // bounds (uncompressed)
-    double min_x = p_bounds[0];
-    double min_y = p_bounds[1];
-    double max_x = p_bounds[2];
-    double max_y = p_bounds[3];
-    _pd_vertex_data[vertex_data_idx++] = min_x;  // LL
-    _pd_vertex_data[vertex_data_idx++] = min_y;
-    _pd_vertex_data[vertex_data_idx++] = min_x;  // UL
-    _pd_vertex_data[vertex_data_idx++] = max_y;
-    _pd_vertex_data[vertex_data_idx++] = max_x;  // UR
-    _pd_vertex_data[vertex_data_idx++] = max_y;
-    _pd_vertex_data[vertex_data_idx++] = max_x;  // LR
-    _pd_vertex_data[vertex_data_idx++] = min_y;
+    // copy bounds
+    CoordT min_x, min_y, max_x, max_y;
+    if constexpr (std::is_same_v<CoordT, int32_t>) {
+      min_x = static_cast<int32_t>(p_bounds[0] * double(0x7FFFFFFF) / 180.0);
+      min_y = static_cast<int32_t>(p_bounds[1] * double(0x7FFFFFFF) / 90.0);
+      max_x = static_cast<int32_t>(p_bounds[2] * double(0x7FFFFFFF) / 180.0);
+      max_y = static_cast<int32_t>(p_bounds[3] * double(0x7FFFFFFF) / 90.0);
+    } else {
+      min_x = p_bounds[0];
+      min_y = p_bounds[1];
+      max_x = p_bounds[2];
+      max_y = p_bounds[3];
+    }
+    pd_vertex_data_[vertex_data_idx++] = min_x;  // LL
+    pd_vertex_data_[vertex_data_idx++] = min_y;
+    pd_vertex_data_[vertex_data_idx++] = min_x;  // UL
+    pd_vertex_data_[vertex_data_idx++] = max_y;
+    pd_vertex_data_[vertex_data_idx++] = max_x;  // UR
+    pd_vertex_data_[vertex_data_idx++] = max_y;
+    pd_vertex_data_[vertex_data_idx++] = max_x;  // LR
+    pd_vertex_data_[vertex_data_idx++] = min_y;
   }
 };
 
 template <bool IsInSitu>
 struct BuildDrawDataFunctor {
-  int8_t* _query_output_buffer_base_ptr;
-  uint32_t _query_output_buffer_stride;
-  PolyBufferAccessor<int32_t, IsInSitu> _rings_accessor;
-  uint32_t _ring_sizes_num_idx;
-  uint32_t* _pd_line_draw_data;
-  uint32_t* _pd_poly_draw_data;
-  uint32_t* _pd_bounds_draw_data;
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+  PolyBufferAccessor<int32_t, IsInSitu> rings_accessor_;
+  uint32_t ring_sizes_num_idx_;
+  uint32_t* pd_line_draw_data_;
+  uint32_t* pd_poly_draw_data_;
+  uint32_t* pd_bounds_draw_data_;
 
   BuildDrawDataFunctor(int8_t* query_output_buffer_base_ptr,
                        uint32_t query_output_buffer_stride,
@@ -351,13 +326,13 @@ struct BuildDrawDataFunctor {
                        uint32_t* pd_line_draw_data,
                        uint32_t* pd_poly_draw_data,
                        uint32_t* pd_bounds_draw_data)
-      : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
-      , _query_output_buffer_stride(query_output_buffer_stride)
-      , _rings_accessor(std::move(rings_accessor))
-      , _ring_sizes_num_idx(_rings_accessor._buffer_ptr_idx + 1)
-      , _pd_line_draw_data(pd_line_draw_data)
-      , _pd_poly_draw_data(pd_poly_draw_data)
-      , _pd_bounds_draw_data(pd_bounds_draw_data) {}
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride}
+      , rings_accessor_{std::move(rings_accessor)}
+      , ring_sizes_num_idx_{rings_accessor_.buffer_ptr_idx_ + 1}
+      , pd_line_draw_data_{pd_line_draw_data}
+      , pd_poly_draw_data_{pd_poly_draw_data}
+      , pd_bounds_draw_data_{pd_bounds_draw_data} {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -370,17 +345,17 @@ struct BuildDrawDataFunctor {
 
     // row base
     int8_t* p_row_bytes =
-        _query_output_buffer_base_ptr + (sorted_row_index * _query_output_buffer_stride);
+        query_output_buffer_base_ptr_ + (sorted_row_index * query_output_buffer_stride_);
     int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
 
     // ring sizes ptr
     // buffer 64-bit value is the ptr
     // source values are int32_t so cast the ptr to that
-    int32_t* p_ring_sizes = _rings_accessor(p_row_values);
+    int32_t* p_ring_sizes = rings_accessor_(p_row_values);
 
     // ring sizes num
     // buffer 64-bit value can be cast down to uint32_t
-    uint32_t num_ring_sizes = (uint32_t)p_row_values[_ring_sizes_num_idx];
+    uint32_t num_ring_sizes = (uint32_t)p_row_values[ring_sizes_num_idx_];
 
     // indirect draw struct start indices
     uint32_t line_index = output_index * 4;
@@ -396,51 +371,51 @@ struct BuildDrawDataFunctor {
 
     if (num_ring_sizes > 0) {
       // line draw data (all but the last four verts, including repeats and separators)
-      _pd_line_draw_data[line_index++] = this_num_verts_per_row - 4;
-      _pd_line_draw_data[line_index++] = 1;
-      _pd_line_draw_data[line_index++] = this_first_vert_per_row;
-      _pd_line_draw_data[line_index++] = 0;
+      pd_line_draw_data_[line_index++] = this_num_verts_per_row - 4;
+      pd_line_draw_data_[line_index++] = 1;
+      pd_line_draw_data_[line_index++] = this_first_vert_per_row;
+      pd_line_draw_data_[line_index++] = 0;
 
       // bounds draw data (the last four verts)
-      _pd_bounds_draw_data[bounds_index++] = 4;
-      _pd_bounds_draw_data[bounds_index++] = 1;
-      _pd_bounds_draw_data[bounds_index++] =
+      pd_bounds_draw_data_[bounds_index++] = 4;
+      pd_bounds_draw_data_[bounds_index++] = 1;
+      pd_bounds_draw_data_[bounds_index++] =
           this_first_vert_per_row + this_num_verts_per_row - 4;
-      _pd_bounds_draw_data[bounds_index++] = 0;
+      pd_bounds_draw_data_[bounds_index++] = 0;
     } else {
       // empty line draw data
-      _pd_line_draw_data[line_index++] = 0;
-      _pd_line_draw_data[line_index++] = 0;
-      _pd_line_draw_data[line_index++] = 0;
-      _pd_line_draw_data[line_index++] = 0;
+      pd_line_draw_data_[line_index++] = 0;
+      pd_line_draw_data_[line_index++] = 0;
+      pd_line_draw_data_[line_index++] = 0;
+      pd_line_draw_data_[line_index++] = 0;
 
       // empty bounds draw data
-      _pd_bounds_draw_data[bounds_index++] = 0;
-      _pd_bounds_draw_data[bounds_index++] = 0;
-      _pd_bounds_draw_data[bounds_index++] = 0;
-      _pd_bounds_draw_data[bounds_index++] = 0;
+      pd_bounds_draw_data_[bounds_index++] = 0;
+      pd_bounds_draw_data_[bounds_index++] = 0;
+      pd_bounds_draw_data_[bounds_index++] = 0;
+      pd_bounds_draw_data_[bounds_index++] = 0;
     }
 
     // poly draw data (all verts for each ring, skipping repeats and separators)
     for (uint32_t i = 0; i < num_ring_sizes; i++) {
-      _pd_poly_draw_data[poly_index++] = p_ring_sizes[i];
-      _pd_poly_draw_data[poly_index++] = 1;
-      _pd_poly_draw_data[poly_index++] = this_first_vert_per_row;
-      _pd_poly_draw_data[poly_index++] = 0;
+      pd_poly_draw_data_[poly_index++] = p_ring_sizes[i];
+      pd_poly_draw_data_[poly_index++] = 1;
+      pd_poly_draw_data_[poly_index++] = this_first_vert_per_row;
+      pd_poly_draw_data_[poly_index++] = 0;
       this_first_vert_per_row += (p_ring_sizes[i] + 4);
     }
   }
 };
 
 struct BuildPerRowDataFunctor {
-  int8_t* _query_output_buffer_base_ptr;
-  uint32_t _query_output_buffer_stride;
-  int8_t* _pd_per_row_data;
-  uint32_t _per_row_buffer_stride;
-  uint32_t _per_row_buffer_num_cols;
-  uint32_t* _pd_per_row_buffer_col_idxs;
-  uint32_t* _pd_per_row_buffer_col_offsets;
-  uint32_t* _pd_per_row_buffer_col_types;
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+  int8_t* pd_per_row_data_;
+  uint32_t per_row_buffer_stride_;
+  uint32_t per_row_buffer_num_cols_;
+  uint32_t* pd_per_row_buffer_col_idxs_;
+  uint32_t* pd_per_row_buffer_col_offsets_;
+  uint32_t* pd_per_row_buffer_col_types_;
 
   BuildPerRowDataFunctor(int8_t* query_output_buffer_base_ptr,
                          uint32_t query_output_buffer_stride,
@@ -450,14 +425,14 @@ struct BuildPerRowDataFunctor {
                          uint32_t* pd_per_row_buffer_col_idxs,
                          uint32_t* pd_per_row_buffer_col_offsets,
                          uint32_t* pd_per_row_buffer_col_types)
-      : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
-      , _query_output_buffer_stride(query_output_buffer_stride)
-      , _pd_per_row_data(pd_per_row_data)
-      , _per_row_buffer_stride(per_row_buffer_stride)
-      , _per_row_buffer_num_cols(per_row_buffer_num_cols)
-      , _pd_per_row_buffer_col_idxs(pd_per_row_buffer_col_idxs)
-      , _pd_per_row_buffer_col_offsets(pd_per_row_buffer_col_offsets)
-      , _pd_per_row_buffer_col_types(pd_per_row_buffer_col_types) {}
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride}
+      , pd_per_row_data_{pd_per_row_data}
+      , per_row_buffer_stride_{per_row_buffer_stride}
+      , per_row_buffer_num_cols_{per_row_buffer_num_cols}
+      , pd_per_row_buffer_col_idxs_{pd_per_row_buffer_col_idxs}
+      , pd_per_row_buffer_col_offsets_{pd_per_row_buffer_col_offsets}
+      , pd_per_row_buffer_col_types_{pd_per_row_buffer_col_types} {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -467,67 +442,67 @@ struct BuildPerRowDataFunctor {
 
     // row base
     int8_t* p_row_bytes =
-        _query_output_buffer_base_ptr + (row_index * _query_output_buffer_stride);
+        query_output_buffer_base_ptr_ + (row_index * query_output_buffer_stride_);
     int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
 
     // output base
-    int8_t* p_output_bytes = _pd_per_row_data + (output_index * _per_row_buffer_stride);
+    int8_t* p_output_bytes = pd_per_row_data_ + (output_index * per_row_buffer_stride_);
 
     // outputs
     // @TODO simon.eves
     // is there a more efficient implementation?
     // also need to implement the rowid/projection-query logic... how?
-    for (uint32_t i = 0; i < _per_row_buffer_num_cols; i++) {
-      switch (_pd_per_row_buffer_col_types[i]) {
+    for (uint32_t i = 0; i < per_row_buffer_num_cols_; i++) {
+      switch (pd_per_row_buffer_col_types_[i]) {
         case (uint32_t)::gfx::BufferAttrType::kInt: {
           // cast to int32
-          int64_t* p_row_value_int64 = p_row_values + _pd_per_row_buffer_col_idxs[i];
+          int64_t* p_row_value_int64 = p_row_values + pd_per_row_buffer_col_idxs_[i];
           int32_t* p_output_int32 = reinterpret_cast<int32_t*>(
-              p_output_bytes + _pd_per_row_buffer_col_offsets[i]);
+              p_output_bytes + pd_per_row_buffer_col_offsets_[i]);
           *p_output_int32 = (int32_t)(*p_row_value_int64);
           break;
         }
         case (uint32_t)::gfx::BufferAttrType::kUint: {
           // cast to uint32
           uint64_t* p_row_value_uint64 =
-              reinterpret_cast<uint64_t*>(p_row_values + _pd_per_row_buffer_col_idxs[i]);
+              reinterpret_cast<uint64_t*>(p_row_values + pd_per_row_buffer_col_idxs_[i]);
           uint32_t* p_output_uint32 = reinterpret_cast<uint32_t*>(
-              p_output_bytes + _pd_per_row_buffer_col_offsets[i]);
+              p_output_bytes + pd_per_row_buffer_col_offsets_[i]);
           *p_output_uint32 = (uint32_t)(*p_row_value_uint64);
           break;
         }
         case (uint32_t)::gfx::BufferAttrType::kInt64: {
           // copy int64
-          int64_t* p_row_value_int64 = p_row_values + _pd_per_row_buffer_col_idxs[i];
+          int64_t* p_row_value_int64 = p_row_values + pd_per_row_buffer_col_idxs_[i];
           int64_t* p_output_int64 = reinterpret_cast<int64_t*>(
-              p_output_bytes + _pd_per_row_buffer_col_offsets[i]);
+              p_output_bytes + pd_per_row_buffer_col_offsets_[i]);
           *p_output_int64 = *p_row_value_int64;
           break;
         }
         case (uint32_t)::gfx::BufferAttrType::kUint64: {
           // copy uint64
           uint64_t* p_row_value_uint64 =
-              reinterpret_cast<uint64_t*>(p_row_values + _pd_per_row_buffer_col_idxs[i]);
+              reinterpret_cast<uint64_t*>(p_row_values + pd_per_row_buffer_col_idxs_[i]);
           uint64_t* p_output_uint64 = reinterpret_cast<uint64_t*>(
-              p_output_bytes + _pd_per_row_buffer_col_offsets[i]);
+              p_output_bytes + pd_per_row_buffer_col_offsets_[i]);
           *p_output_uint64 = *p_row_value_uint64;
           break;
         }
         case (uint32_t)::gfx::BufferAttrType::kFloat: {
           // cast double to float
           double* p_row_value_double =
-              reinterpret_cast<double*>(p_row_values + _pd_per_row_buffer_col_idxs[i]);
+              reinterpret_cast<double*>(p_row_values + pd_per_row_buffer_col_idxs_[i]);
           float* p_output_float = reinterpret_cast<float*>(
-              p_output_bytes + _pd_per_row_buffer_col_offsets[i]);
+              p_output_bytes + pd_per_row_buffer_col_offsets_[i]);
           *p_output_float = (float)(*p_row_value_double);
           break;
         }
         case (uint32_t)::gfx::BufferAttrType::kDouble: {
           // copy double
           double* p_row_value_double =
-              reinterpret_cast<double*>(p_row_values + _pd_per_row_buffer_col_idxs[i]);
+              reinterpret_cast<double*>(p_row_values + pd_per_row_buffer_col_idxs_[i]);
           double* p_output_double = reinterpret_cast<double*>(
-              p_output_bytes + _pd_per_row_buffer_col_offsets[i]);
+              p_output_bytes + pd_per_row_buffer_col_offsets_[i]);
           *p_output_double = *p_row_value_double;
           break;
         }
@@ -833,15 +808,13 @@ void PolygonDataConverter::ConvertStage2(
   // GET RAW BUFFER POINTERS FROM CUDA HANDLES
   //
 
-  ::thrust::device_ptr<double> pd_vertex_data = ::thrust::device_pointer_cast(
-      reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
-  ::thrust::device_ptr<uint32_t> pd_line_draw_data = ::thrust::device_pointer_cast(
+  auto pd_line_draw_data = ::thrust::device_pointer_cast(
       reinterpret_cast<uint32_t*>(cuda_handles.line_indirect_vbo_handle.handle));
-  ::thrust::device_ptr<uint32_t> pd_poly_draw_data = ::thrust::device_pointer_cast(
+  auto pd_poly_draw_data = ::thrust::device_pointer_cast(
       reinterpret_cast<uint32_t*>(cuda_handles.poly_indirect_vbo_handle.handle));
-  ::thrust::device_ptr<uint32_t> pd_bounds_draw_data = ::thrust::device_pointer_cast(
+  auto pd_bounds_draw_data = ::thrust::device_pointer_cast(
       reinterpret_cast<uint32_t*>(cuda_handles.bounds_indirect_vbo_handle.handle));
-  ::thrust::device_ptr<int8_t> pd_per_row_data = ::thrust::device_pointer_cast(
+  auto pd_per_row_data = ::thrust::device_pointer_cast(
       reinterpret_cast<int8_t*>(cuda_handles.ssbo_handle.handle));
 
   //
@@ -852,60 +825,110 @@ void PolygonDataConverter::ConvertStage2(
   // now that we know the total num verts
   // then run a functor to copy in the vertex and bounds data
 
-  auto copy_and_transform_vertex_data = [&] {
+  auto copy_vertex_and_bounds_data = [&] {
     auto start_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
         state_->d_sorted_row_index.begin(), state_->d_first_vert_per_row.begin()));
     auto end_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
         state_->d_sorted_row_index.end(), state_->d_first_vert_per_row.end()));
-    if (coords_buffer_base_ptr) {
-      ::thrust::for_each(thrust_context_.device_policy,
-                         start_copy_itr,
-                         end_copy_itr,
-                         CopyVertexAndBoundsDataFunctor<false>(
-                             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                             query_output_buffer_stride,
-                             PolyBufferAccessor<double, false>(coords_buffer_base_ptr,
-                                                               coords_ptr_buffer_col_idx),
-                             PolyBufferAccessor<int32_t, false>(
-                                 rings_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
-                             PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
-                                                               bounds_ptr_buffer_col_idx),
-                             ::thrust::raw_pointer_cast(pd_vertex_data),
-                             coords_encoding));
-    } else if (bounds_buffer_base_ptr) {
-      ::thrust::for_each(
-          thrust_context_.device_policy,
-          start_copy_itr,
-          end_copy_itr,
-          CopyVertexAndBoundsDataFunctor<true, false>(
-              ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-              query_output_buffer_stride,
-              PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
-              PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
-              PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
-                                                bounds_ptr_buffer_col_idx),
-              ::thrust::raw_pointer_cast(pd_vertex_data),
-              coords_encoding));
+    if (coords_encoding == kENCODING_GEOINT) {
+      auto pd_vertex_data = ::thrust::device_pointer_cast(
+          reinterpret_cast<int32_t*>(cuda_handles.vbo_handle.handle));
+      auto const separator_value = -std::numeric_limits<int32_t>::max();
+      if (coords_buffer_base_ptr) {
+        ::thrust::for_each(thrust_context_.device_policy,
+                           start_copy_itr,
+                           end_copy_itr,
+                           CopyVertexAndBoundsDataFunctor<int32_t, false>(
+                               ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                               query_output_buffer_stride,
+                               PolyBufferAccessor<int32_t, false>(
+                                   coords_buffer_base_ptr, coords_ptr_buffer_col_idx),
+                               PolyBufferAccessor<int32_t, false>(
+                                   rings_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
+                               PolyBufferAccessor<double, false>(
+                                   bounds_buffer_base_ptr, bounds_ptr_buffer_col_idx),
+                               ::thrust::raw_pointer_cast(pd_vertex_data),
+                               separator_value));
+      } else if (bounds_buffer_base_ptr) {
+        ::thrust::for_each(
+            thrust_context_.device_policy,
+            start_copy_itr,
+            end_copy_itr,
+            CopyVertexAndBoundsDataFunctor<int32_t, true, false>(
+                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                query_output_buffer_stride,
+                PolyBufferAccessor<int32_t, true>(coords_ptr_buffer_col_idx),
+                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
+                                                  bounds_ptr_buffer_col_idx),
+                ::thrust::raw_pointer_cast(pd_vertex_data),
+                separator_value));
+      } else {
+        ::thrust::for_each(
+            thrust_context_.device_policy,
+            start_copy_itr,
+            end_copy_itr,
+            CopyVertexAndBoundsDataFunctor<int32_t, true>(
+                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                query_output_buffer_stride,
+                PolyBufferAccessor<int32_t, true>(coords_ptr_buffer_col_idx),
+                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                PolyBufferAccessor<double, true>(bounds_ptr_buffer_col_idx),
+                ::thrust::raw_pointer_cast(pd_vertex_data),
+                separator_value));
+      }
     } else {
-      ::thrust::for_each(
-          thrust_context_.device_policy,
-          start_copy_itr,
-          end_copy_itr,
-          CopyVertexAndBoundsDataFunctor<true>(
-              ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-              query_output_buffer_stride,
-              PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
-              PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
-              PolyBufferAccessor<double, true>(bounds_ptr_buffer_col_idx),
-              ::thrust::raw_pointer_cast(pd_vertex_data),
-              coords_encoding));
+      auto pd_vertex_data = ::thrust::device_pointer_cast(
+          reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
+      auto const separator_value = -std::numeric_limits<double>::max();
+      if (coords_buffer_base_ptr) {
+        ::thrust::for_each(thrust_context_.device_policy,
+                           start_copy_itr,
+                           end_copy_itr,
+                           CopyVertexAndBoundsDataFunctor<double, false>(
+                               ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                               query_output_buffer_stride,
+                               PolyBufferAccessor<double, false>(
+                                   coords_buffer_base_ptr, coords_ptr_buffer_col_idx),
+                               PolyBufferAccessor<int32_t, false>(
+                                   rings_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
+                               PolyBufferAccessor<double, false>(
+                                   bounds_buffer_base_ptr, bounds_ptr_buffer_col_idx),
+                               ::thrust::raw_pointer_cast(pd_vertex_data),
+                               separator_value));
+      } else if (bounds_buffer_base_ptr) {
+        ::thrust::for_each(
+            thrust_context_.device_policy,
+            start_copy_itr,
+            end_copy_itr,
+            CopyVertexAndBoundsDataFunctor<double, true, false>(
+                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                query_output_buffer_stride,
+                PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
+                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
+                                                  bounds_ptr_buffer_col_idx),
+                ::thrust::raw_pointer_cast(pd_vertex_data),
+                separator_value));
+      } else {
+        ::thrust::for_each(
+            thrust_context_.device_policy,
+            start_copy_itr,
+            end_copy_itr,
+            CopyVertexAndBoundsDataFunctor<double, true>(
+                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                query_output_buffer_stride,
+                PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
+                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                PolyBufferAccessor<double, true>(bounds_ptr_buffer_col_idx),
+                ::thrust::raw_pointer_cast(pd_vertex_data),
+                separator_value));
+      }
     }
   };
 
-  run_thrust_stage_checked("copy and transform vertex data",
-                           copy_and_transform_vertex_data,
-                           nullptr,
-                           row_count);
+  run_thrust_stage_checked(
+      "copy and transform vertex data", copy_vertex_and_bounds_data, nullptr, row_count);
 
   //
   // TOTAL NUM RENDER GROUPS

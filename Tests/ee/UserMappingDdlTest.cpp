@@ -181,7 +181,7 @@ TEST_F(CreateS3UserMappingTest, NotPublic) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR test_user_2 SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: Invalid user 'test_user_2' specified for CREATE or DROP USER MAPPING "
+      "Invalid user 'test_user_2' specified for CREATE or DROP USER MAPPING "
       "command. Only PUBLIC user mappings are supported.");
 }
 
@@ -196,7 +196,7 @@ TEST_F(CreateS3UserMappingTest, WithPublicUserAndNonSuperUser) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: Public user mappings can only be created or dropped by super user or "
+      "Public user mappings can only be created or dropped by super user or "
       "owner of the "
       "server.");
 }
@@ -221,8 +221,8 @@ TEST_F(CreateS3UserMappingTest, ExistingUserMappingWithoutIfNotExists) {
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');"};
   sql(query);
-  queryAndAssertException(
-      query, "Exception: A user mapping already exists for user and foreign server.");
+  queryAndAssertException(query,
+                          "A user mapping already exists for user and foreign server.");
 }
 
 TEST_F(CreateS3UserMappingTest, NonExistentServer) {
@@ -230,7 +230,7 @@ TEST_F(CreateS3UserMappingTest, NonExistentServer) {
       "CREATE USER MAPPING FOR PUBLIC SERVER non_existent_server WITH "
       "(S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: Foreign server with name \"non_existent_server\" does not exist.");
+      "Foreign server with name \"non_existent_server\" does not exist.");
 }
 
 TEST_F(CreateS3UserMappingTest, FsiDisabled) {
@@ -238,14 +238,14 @@ TEST_F(CreateS3UserMappingTest, FsiDisabled) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: Unsupported DDL command");
+      "Unsupported DDL command");
 }
 
 TEST_F(CreateS3UserMappingTest, UnsupportedOption) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (unsupported_option = "
       "'value');",
-      "Exception: Invalid user mapping option \"UNSUPPORTED_OPTION\". Option must be one "
+      "Invalid user mapping option \"UNSUPPORTED_OPTION\". Option must be one "
       "of the following: S3_ACCESS_KEY, S3_SECRET_KEY, S3_SESSION_TOKEN.");
 }
 
@@ -253,21 +253,21 @@ TEST_F(CreateS3UserMappingTest, S3StorageMissingAccessKey) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_SECRET_KEY = "
       "'test_value_2');",
-      "Exception: User mapping options must contain \"S3_ACCESS_KEY\".");
+      "User mapping options must contain \"S3_ACCESS_KEY\".");
 }
 
 TEST_F(CreateS3UserMappingTest, S3StorageMissingSecretKey) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1');",
-      "Exception: User mapping options must contain \"S3_SECRET_KEY\".");
+      "User mapping options must contain \"S3_SECRET_KEY\".");
 }
 
 TEST_F(CreateS3UserMappingTest, LocalFileStorage) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_local_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Exception: User mapping for the \"OMNISCI_CSV\" data wrapper can only be created "
+      "User mapping for the \"OMNISCI_CSV\" data wrapper can only be created "
       "for "
       "AWS S3 backed foreign servers.");
 }
@@ -297,7 +297,7 @@ class DropS3UserMappingTest : public S3UserMappingTest {
 TEST_F(DropS3UserMappingTest, NotPublic) {
   queryAndAssertException(
       "DROP USER MAPPING FOR test_user_1 SERVER test_s3_server;",
-      "Exception: Invalid user 'test_user_1' specified for CREATE or DROP USER MAPPING "
+      "Invalid user 'test_user_1' specified for CREATE or DROP USER MAPPING "
       "command. Only PUBLIC user mappings are supported.");
 }
 
@@ -310,7 +310,7 @@ TEST_F(DropS3UserMappingTest, WithPublicUserAndNonSuperUser) {
   login("test_user_1", "test_pass");
   queryAndAssertException(
       "DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
-      "Exception: Public user mappings can only be created or dropped by super user or "
+      "Public user mappings can only be created or dropped by super user or "
       "owner of the "
       "server.");
 }
@@ -329,16 +329,15 @@ TEST_F(DropS3UserMappingTest, NonExistentUserMappingWithIfExists) {
 
 TEST_F(DropS3UserMappingTest, NonExistentUserMappingWithoutIfExists) {
   createTestS3Server("test_s3_server_1");
-  queryAndAssertException(
-      "DROP USER MAPPING FOR PUBLIC SERVER test_s3_server_1;",
-      "Exception: A user mapping does not exist for user and foreign server.");
+  queryAndAssertException("DROP USER MAPPING FOR PUBLIC SERVER test_s3_server_1;",
+                          "A user mapping does not exist for user and foreign server.");
   sql("DROP SERVER test_s3_server_1;");
 }
 
 TEST_F(DropS3UserMappingTest, NonExistentServer) {
   queryAndAssertException(
       "DROP USER MAPPING FOR PUBLIC SERVER non_existent_server;",
-      "Exception: Foreign server with name \"non_existent_server\" does not exist.");
+      "Foreign server with name \"non_existent_server\" does not exist.");
 }
 
 TEST_F(DropS3UserMappingTest, DropServer) {
@@ -354,7 +353,7 @@ TEST_F(DropS3UserMappingTest, DropServer) {
 TEST_F(DropS3UserMappingTest, FsiDisabled) {
   g_enable_fsi = false;
   queryAndAssertException("DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
-                          "Exception: Unsupported DDL command");
+                          "Unsupported DDL command");
 }
 #endif
 
@@ -449,7 +448,7 @@ TEST_P(OdbcUserMappingTests, DataSourceNameInvalidOptions) {
       "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
       "(credential_string='odbc_credential_str');";
   queryAndAssertException(queryStmt,
-                          "Exception: \"CREDENTIAL_STRING\" is not a supported user "
+                          "\"CREDENTIAL_STRING\" is not a supported user "
                           "option for the server option \"DATA_SOURCE_NAME\"");
 }
 TEST_P(OdbcUserMappingTests, ConnectionStringValidOptions) {
@@ -466,7 +465,7 @@ TEST_P(OdbcUserMappingTests, ConnectionStringInvalidOptions) {
       "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
       "(username='odbc_user', password='odbc_password');";
   queryAndAssertException(queryStmt,
-                          "Exception: \"USERNAME\" is not a supported user "
+                          "\"USERNAME\" is not a supported user "
                           "option for the server option \"CONNECTION_STRING\"");
 }
 

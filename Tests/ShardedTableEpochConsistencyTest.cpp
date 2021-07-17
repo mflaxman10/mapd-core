@@ -311,7 +311,7 @@ class EpochRollbackTest : public EpochConsistencyTest,
       mock_client_ptr->throwOnSqlExecute(true);
 
       queryAndAssertException("insert into test_table values (1, 110, 'test_110');",
-                              "Exception: Mock sql_execute exception");
+                              "Mock sql_execute exception");
 
       mock_client_ptr->throwOnSqlExecute(false);
     } else {
@@ -361,7 +361,7 @@ class EpochRollbackTest : public EpochConsistencyTest,
 
   void queryAndAssertCheckpointError(const std::string& query) {
     initializeCheckpointFailureMock();
-    queryAndAssertException(query, "Exception: Mock checkpoint exception");
+    queryAndAssertException(query, "Mock checkpoint exception");
     resetCheckpointFailureMock();
   }
 
@@ -1023,7 +1023,7 @@ TEST_F(EpochValidationTest, DISABLED_NegativeAndInconsistentEpochs) {
 
 TEST_F(EpochValidationTest, WrongValidationType) {
   queryAndAssertException(getWrongValidateStatement(),
-                          "Exception: Unexpected validation type specified. Only the \"" +
+                          "Unexpected validation type specified. Only the \"" +
                               getValidateStatement() +
                               "\" command is currently supported.");
 }

@@ -414,8 +414,8 @@ class ForeignTableTest : public DBHandlerTestFixture {
                                            const std::string& query = "SELECT * FROM " +
                                                                       default_table_name +
                                                                       ";") {
-    queryAndAssertException(
-        query, "Exception: File or directory \"" + file_path + "\" does not exist.");
+    queryAndAssertException(query,
+                            "File or directory \"" + file_path + "\" does not exist.");
   }
 };
 
@@ -806,8 +806,7 @@ TEST_P(FDbTest, SelectInvalidColumnName) {
       ASSERT_NE(pos, std::string::npos);
     } else {
       std::string expected_err{
-          "TException - service has thrown: TOmniSciException(error_msg=Exception: "
-          "Error: "
+          "TException - service has thrown: Error: "
           "recieved code [-1]. Expected [0] or [1]\n"
           ":Type[SQL_ERROR] [Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. "
           "Details:\"no such column: wrong_field (1)\"] .Extra details [select "
@@ -941,7 +940,7 @@ TEST_P(FDbTest, SelectInvalidForeignTable) {
   sql(query);
 
   std::string exception_message =
-      "Exception: Remote database column 'i' mapped onto OmniSci column 'i' not "
+      "Remote database column 'i' mapped onto OmniSci column 'i' not "
       "currently supported by ODBC foreign storage interface. Remote column type = "
       "[Column name [i], dimension [0], type [4]] OmniSci column type = [Omnisci "
       "Catalog: column name [i], type [TEXT], type code [13], dimension [0]]";
@@ -1348,7 +1347,7 @@ class OdbcAuthenticationTest
       sql("SELECT * FROM foreign_selectable_table;");
     } catch (const TOmniSciException& e) {
       std::string expected_errPostgres{
-          "TException - service has thrown: TOmniSciException(error_msg=Exception: "
+          "TException - service has thrown: TOmniSciException(error_msg="
           "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
           "SQLSTATE = [42501]. Native Error Code = [1]. Details:\"ERROR: permission "
           "denied for table selectable_table;\nError while executing the query\"] .Extra "
@@ -1475,7 +1474,7 @@ TEST_P(OdbcSelectTest, WithBufferSizeLessThanRowSize) {
 
   queryAndAssertException(
       "SELECT i FROM " + default_table_name + " order by i;",
-      "Exception: `BUFFER_SIZE` specified is too small to fetch at "
+      "`BUFFER_SIZE` specified is too small to fetch at "
       "least one element of required size 4 bytes in OmniSci column 'i', please specify "
       "larger `BUFFER_SIZE` currently it is 1 bytes");
 }
@@ -1522,7 +1521,7 @@ TEST_P(OdbcSelectTest, OdbcWithMaxBufferSizeOptionLessThanRowSizeAndStringData) 
                               {{"buffer_size", "1"}}));
 
   queryAndAssertException("SELECT * FROM test_foreign_table ORDER BY txt;",
-                          "Exception: `BUFFER_SIZE` specified is too small to fetch at "
+                          "`BUFFER_SIZE` specified is too small to fetch at "
                           "least one element of required size 9 bytes in OmniSci column "
                           "'quoted_txt', please specify "
                           "larger `BUFFER_SIZE` currently it is 1 bytes");
@@ -1677,8 +1676,7 @@ class S3QueryTest : public RecoverCacheQueryTest,
       FAIL() << "An exception should have been thrown for this test case.";
     } catch (const TOmniSciException& e) {
       std::string error_message = e.error_msg;
-      std::string expected_prefix =
-          "Exception: Unable to access file \"" + file_path + "\".";
+      std::string expected_prefix = "Unable to access file \"" + file_path + "\".";
       ASSERT_EQ(expected_prefix, error_message.substr(0, expected_prefix.length()));
     }
   }
@@ -1835,7 +1833,7 @@ TEST_P(S3WithPrivateCredentialsTest, NoUserMapping) {
   createForeignTable("s3_private_server", getExample2FileName());
   if (wrapper_type_ == "csv_s3_select") {
     queryAndAssertException(default_select,
-                            "Exception: S3_SELECT access requires a valid User Mapping.");
+                            "S3_SELECT access requires a valid User Mapping.");
   } else {
     queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
                                       getExample2FileName());
@@ -1904,7 +1902,7 @@ TEST_P(S3QueryTest, FsiS3Disabled) {
 
   g_enable_s3_fsi = false;
   queryAndAssertException(default_select,
-                          "Exception: Query cannot be executed for S3 backed foreign "
+                          "Query cannot be executed for S3 backed foreign "
                           "table because FSI S3 support is currently disabled.");
 }
 
@@ -1942,7 +1940,7 @@ TEST_P(S3WithPublicCredentialsTest, ColumnsMismatch) {
 
   queryAndAssertException(
       default_select,
-      "Exception: Mismatched number of logical columns: (expected 3 columns, has 1): "
+      "Mismatched number of logical columns: (expected 3 columns, has 1): "
       "in file 'omnisci-fsi-test-public/FsiDataFiles/0." +
           getFileType() + "'");
 }
@@ -1956,7 +1954,7 @@ TEST_P(S3CsvWithPublicCredentialsTest, ParseError) {
                      "i INT");
   queryAndAssertException(
       default_select,
-      "Exception: Parsing failure \""
+      "Parsing failure \""
       "Unable to parse -a to INTEGER"
       "\" in row \"-a\" in file \"omnisci-fsi-test-public/FsiDataFiles/1badint.csv\"");
 }
@@ -2693,7 +2691,7 @@ TEST_F(SelectQueryTest, DirectoryWithDifferentSchema_SameNumberOfColumns) {
                       getDataFilesPath() + "/different_parquet_schemas_1');";
   sql(query);
   queryAndAssertException(default_select,
-                          "Exception: Parquet file \"" + getDataFilesPath() +
+                          "Parquet file \"" + getDataFilesPath() +
                               "different_parquet_schemas_1/timestamp_millis.parquet\" "
                               "has a different schema. Please ensure that all Parquet "
                               "files use the same schema. Reference Parquet file: " +
@@ -2712,7 +2710,7 @@ TEST_F(SelectQueryTest, DirectoryWithDifferentSchema_DifferentNumberOfColumns) {
   sql(query);
   queryAndAssertException(
       default_select,
-      "Exception: Parquet file \"" + getDataFilesPath() +
+      "Parquet file \"" + getDataFilesPath() +
           "different_parquet_schemas_2/two_col_1_2.parquet\" has a different schema. "
           "Please ensure that all Parquet files use the same schema. Reference Parquet "
           "file: \"" +
@@ -2730,7 +2728,7 @@ TEST_F(SelectQueryTest, SchemaMismatch_CSV_Multithreaded) {
       "csv");
   sql(query);
   queryAndAssertException("SELECT * FROM " + default_table_name + " ORDER BY i;",
-                          "Exception: Mismatched number of logical columns: (expected 5 "
+                          "Mismatched number of logical columns: (expected 5 "
                           "columns, has 4): in file '" +
                               getDataFilesPath() + "0_255.csv'");
 }
@@ -2739,7 +2737,7 @@ TEST_F(SelectQueryTest, ParseError) {
       "(i INTEGER)", {{"buffer_size", "25"}}, "1badint", "csv");
   sql(query);
   queryAndAssertException(default_select,
-                          "Exception: Parsing failure \""
+                          "Parsing failure \""
                           "Unable to parse -a to INTEGER"
                           "\" in row \"-a\" in file \"" +
                               getDataFilesPath() + "1badint.csv\"");
@@ -2752,7 +2750,7 @@ TEST_F(SelectQueryTest, ExistingTableWithFsiDisabled) {
   sql(query);
   g_enable_fsi = false;
   queryAndAssertException(default_select,
-                          "Exception: Query cannot be executed for foreign table because "
+                          "Query cannot be executed for foreign table because "
                           "FSI is currently disabled.");
 }
 
@@ -2884,10 +2882,9 @@ TEST_P(DataWrapperSelectQueryTest, Update) {
   sql(createForeignTableQuery({{"t", "TEXT"}, {"i", "BIGINT"}, {"f", "DOUBLE"}},
                               getDataFilesPath() + "example_2" + wrapper_ext(GetParam()),
                               GetParam()));
-  queryAndAssertException(
-      "UPDATE " + default_table_name + " SET t = 'abc';",
-      "Exception: DELETE, INSERT, TRUNCATE, OR UPDATE commands are not "
-      "supported for foreign tables.");
+  queryAndAssertException("UPDATE " + default_table_name + " SET t = 'abc';",
+                          "DELETE, INSERT, TRUNCATE, OR UPDATE commands are not "
+                          "supported for foreign tables.");
 }
 
 TEST_P(DataWrapperSelectQueryTest, Insert) {
@@ -2896,7 +2893,7 @@ TEST_P(DataWrapperSelectQueryTest, Insert) {
                               GetParam()));
   queryAndAssertException(
       "INSERT INTO " + default_table_name + " VALUES('abc', null, null);",
-      "Exception: DELETE, INSERT, TRUNCATE, OR UPDATE commands are not "
+      "DELETE, INSERT, TRUNCATE, OR UPDATE commands are not "
       "supported for foreign tables.");
 }
 
@@ -2906,7 +2903,7 @@ TEST_P(DataWrapperSelectQueryTest, InsertIntoSelect) {
                               GetParam()));
   queryAndAssertException(
       "INSERT INTO " + default_table_name + " SELECT * FROM " + default_table_name + ";",
-      "Exception: DELETE, INSERT, TRUNCATE, OR UPDATE commands are not supported for "
+      "DELETE, INSERT, TRUNCATE, OR UPDATE commands are not supported for "
       "foreign "
       "tables.");
 }
@@ -2915,10 +2912,9 @@ TEST_P(DataWrapperSelectQueryTest, Delete) {
   sql(createForeignTableQuery({{"t", "TEXT"}, {"i", "BIGINT"}, {"f", "DOUBLE"}},
                               getDataFilesPath() + "example_2" + wrapper_ext(GetParam()),
                               GetParam()));
-  queryAndAssertException(
-      "DELETE FROM " + default_table_name + " WHERE t = 'a';",
-      "Exception: DELETE, INSERT, TRUNCATE, OR UPDATE commands are not "
-      "supported for foreign tables.");
+  queryAndAssertException("DELETE FROM " + default_table_name + " WHERE t = 'a';",
+                          "DELETE, INSERT, TRUNCATE, OR UPDATE commands are not "
+                          "supported for foreign tables.");
 }
 
 TEST_P(DataWrapperSelectQueryTest, AggregateAndGroupByNull) {
@@ -3002,13 +2998,13 @@ TEST_P(DataWrapperSelectQueryTest, OutOfRange) {
   if (GetParam() == "csv") {
     queryAndAssertException(
         "SELECT * FROM "s + default_table_name,
-        "Exception: Parsing failure \"Integer -2147483648 exceeds minimum value for "
+        "Parsing failure \"Integer -2147483648 exceeds minimum value for "
         "nullable INTEGER(32)\" in row \"0,-2147483648\" in file \"" +
             getDataFilesPath() + "out_of_range_int.csv\"");
   } else if (GetParam() == "parquet") {
     queryAndAssertException(
         "SELECT * FROM "s + default_table_name,
-        "Exception: Parquet column contains values that are outside the range of the "
+        "Parquet column contains values that are outside the range of the "
         "OmniSci column type. Consider using a wider column type. Min allowed value: "
         "-2147483647. Max allowed value: 2147483647. Encountered value: -2147483648. "
         "Error validating statistics of Parquet column 'numeric' in row group 0 of "
@@ -3018,7 +3014,7 @@ TEST_P(DataWrapperSelectQueryTest, OutOfRange) {
     // Assuming ODBC for now
     queryAndAssertException(
         "SELECT * FROM "s + default_table_name,
-        "Exception: ODBC column contains values that are outside the range of the "
+        "ODBC column contains values that are outside the range of the "
         "OmniSci "
         "column type INTEGER. Min allowed value: -2147483647. Max allowed value: "
         "2147483647. Encountered value: -2147483648.");
@@ -3147,8 +3143,7 @@ TEST_P(CacheControllingSelectQueryTest, CsvDirectoryBadFileExt) {
                       getDataFilesPath() + "/" + "example_1_dir_bad_ext/" + "');";
   sql(query);
   queryAndAssertException("SELECT * FROM " + default_table_name + "  ORDER BY t;",
-                          "Exception: Invalid extention for file \"" +
-                              getDataFilesPath() +
+                          "Invalid extention for file \"" + getDataFilesPath() +
                               "example_1_dir_bad_ext/example_1c.tmp\".");
 }
 
@@ -3159,7 +3154,7 @@ TEST_P(CacheControllingSelectQueryTest, CsvArchiveInvalidFile) {
                       getDataFilesPath() + "/" + "example_1_invalid_file.zip" + "');";
   sql(query);
   queryAndAssertException("SELECT * FROM " + default_table_name + "  ORDER BY t;",
-                          "Exception: Mismatched number of logical columns: (expected 2 "
+                          "Mismatched number of logical columns: (expected 2 "
                           "columns, has 1): in file '" +
                               getDataFilesPath() + "example_1_invalid_file.zip'");
 }
@@ -3257,7 +3252,7 @@ TEST_P(CacheControllingSelectQueryTest, WithMaxBufferResizeLessThanRowSize) {
 
   queryAndAssertException(
       "SELECT * FROM " + default_table_name + " ORDER BY t;",
-      "Exception: Unable to find an end of line character after reading 14 characters. "
+      "Unable to find an end of line character after reading 14 characters. "
       "Please ensure that the correct \"line_delimiter\" option is specified or update "
       "the \"buffer_size\" option appropriately. Row number: 2. "
       "First few characters in row: aa,{'NA', 2, 2");
@@ -3283,7 +3278,7 @@ TEST_F(SelectQueryTest, UnsupportedColumnMapping) {
       "(t TEXT, i BIGINT, f INTEGER)", {}, "example_2", "parquet");
   sql(query);
   queryAndAssertException(default_select,
-                          "Exception: Conversion from Parquet type "
+                          "Conversion from Parquet type "
                           "\"DOUBLE\" to OmniSci type \"INTEGER\" is "
                           "not allowed. Please use an appropriate column type. Parquet "
                           "column: double, OmniSci column: f, Parquet file: " +
@@ -3296,7 +3291,7 @@ TEST_F(SelectQueryTest, NoStatistics) {
   sql(query);
   queryAndAssertException(
       default_select,
-      "Exception: Statistics metadata is required for all row groups. Metadata is "
+      "Statistics metadata is required for all row groups. Metadata is "
       "missing for row group index: 0, column index: 0, file path: " +
           getDataFilesPath() + "no_stats.parquet");
 }
@@ -3309,7 +3304,7 @@ TEST_F(SelectQueryTest, RowGroupSizeLargerThanFragmentSize) {
   sql(query);
   queryAndAssertException(
       default_select,
-      "Exception: Parquet file has a row group size that is larger than the fragment "
+      "Parquet file has a row group size that is larger than the fragment "
       "size. Please set the table fragment size to a number that is larger than the row "
       "group size. Row group index: 0, row group size: 2, fragment size: 1, file path: " +
           getDataFilesPath() + "row_group_size_2.parquet");
@@ -3543,10 +3538,9 @@ TEST_F(RefreshTests, InvalidRefreshMode) {
                       "SERVER omnisci_local_csv WITH (file_path = '" +
                       getDataFilesPath() + "append_before/" + filename +
                       "', fragment_size = '1' " + ", REFRESH_UPDATE_TYPE = 'INVALID');";
-  queryAndAssertException(
-      query,
-      "Exception: Invalid value \"INVALID\" for REFRESH_UPDATE_TYPE option. "
-      "Value must be \"APPEND\" or \"ALL\".");
+  queryAndAssertException(query,
+                          "Invalid value \"INVALID\" for REFRESH_UPDATE_TYPE option. "
+                          "Value must be \"APPEND\" or \"ALL\".");
 }
 
 class RefreshMetadataTypeTest : public SelectQueryTest {};
@@ -4017,7 +4011,7 @@ TEST_F(RefreshSyntaxErrorTests, InvalidEvictValue) {
   std::string query{"REFRESH FOREIGN TABLES " + table_names_[0] +
                     " WITH (evict = 'invalid');"};
   queryAndAssertException(query,
-                          "Exception: Invalid value \"invalid\" provided for EVICT "
+                          "Invalid value \"invalid\" provided for EVICT "
                           "option. Value must be either \"true\" or \"false\".");
 }
 
@@ -4026,7 +4020,7 @@ TEST_F(RefreshSyntaxErrorTests, InvalidOption) {
   std::string query{"REFRESH FOREIGN TABLES " + table_names_[0] +
                     " WITH (invalid_key = false);"};
   queryAndAssertException(query,
-                          "Exception: Invalid option \"INVALID_KEY\" provided for "
+                          "Invalid option \"INVALID_KEY\" provided for "
                           "refresh command. Only \"EVICT\" option is supported.");
 }
 
@@ -4065,7 +4059,7 @@ TEST_F(AppendRefreshTestCSV, MissingFileArchive) {
   // Refresh command
   queryAndAssertException(
       "REFRESH FOREIGN TABLES " + default_table_name + ";",
-      "Exception: Foreign table refreshed with APPEND mode missing archive entry "
+      "Foreign table refreshed with APPEND mode missing archive entry "
       "\"single_file_delete_rows.csv\" from file \"archive_delete_file.zip\".");
 }
 
@@ -4414,7 +4408,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingRows) {
   // Refresh command
   queryAndAssertException(
       "REFRESH FOREIGN TABLES " + table_name_ + ";",
-      "Exception: Refresh of foreign table created with \"APPEND\" update type failed as "
+      "Refresh of foreign table created with \"APPEND\" update type failed as "
       "file reduced in size: " +
           TEMP_DIR + file_name_);
 }
@@ -4438,7 +4432,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingFile) {
   overwriteSourceDir(createSchemaString({{"i", "BIGINT"}}));
   queryAndAssertException(
       "REFRESH FOREIGN TABLES " + table_name_ + ";",
-      "Exception: Refresh of foreign table created with \"APPEND\" update type failed as "
+      "Refresh of foreign table created with \"APPEND\" update type failed as "
       "file \"" +
           TEMP_DIR + file_name_ + "/one_row_2." + wrapper_type_ + "\" was removed.");
 }
@@ -4591,7 +4585,7 @@ TEST_F(SelectQueryTest, ParquetArrayInt8EmptyWithFixedLengthArray) {
   queryAndAssertException(
       default_select,
 
-      "Exception: Detected an empty array being loaded into OmniSci column "
+      "Detected an empty array being loaded into OmniSci column "
       "'tinyint_arr_empty' which has a fixed length array type, expecting 1 elements. "
       "Row group: 0, Parquet column: 'tinyint_arr_empty.list.item', Parquet file: '" +
           getDataFilesPath() + "int8_empty_array.parquet'");
@@ -4658,7 +4652,7 @@ TEST_F(SelectQueryTest, ParquetFixedLengthArrayMalformed) {
   TQueryResult result;
   queryAndAssertException(
       default_select,
-      "Exception: Detected a row with 2 elements being loaded into OmniSci column "
+      "Detected a row with 2 elements being loaded into OmniSci column "
       "'bigint_array' which has a fixed length array type, expecting 3 elements. Row "
       "group: 2, Parquet column: 'i64.list.item', Parquet file: '" +
           getDataFilesPath() + "array_fixed_len_malformed.parquet'");
@@ -4671,7 +4665,7 @@ TEST_F(SelectQueryTest, ParquetFixedLengthStringArrayWithNullArray) {
   TQueryResult result;
   queryAndAssertException(
       default_select,
-      "Exception: Detected a null array being imported into OmniSci 'text_array' "
+      "Detected a null array being imported into OmniSci 'text_array' "
       "column which has a fixed length array type of dictionary encoded text. Currently "
       "null arrays for this type of column are not allowed. Row group: 0, Parquet "
       "column: "
@@ -4869,11 +4863,10 @@ TEST_F(SelectQueryTest, ParquetMalformedGeoPoint) {
   sql(query);
 
   TQueryResult result;
-  queryAndAssertException(
-      default_select,
-      "Exception: Failed to extract valid geometry in OmniSci column 'p'. Row "
-      "group: 0, Parquet column: 'point', Parquet file: '" +
-          getDataFilesPath() + "geo_point_malformed.parquet'");
+  queryAndAssertException(default_select,
+                          "Failed to extract valid geometry in OmniSci column 'p'. Row "
+                          "group: 0, Parquet column: 'point', Parquet file: '" +
+                              getDataFilesPath() + "geo_point_malformed.parquet'");
 }
 
 TEST_F(SelectQueryTest, ParquetWrongGeoType) {
@@ -4884,7 +4877,7 @@ TEST_F(SelectQueryTest, ParquetWrongGeoType) {
   TQueryResult result;
   queryAndAssertException(
       default_select,
-      "Exception: Imported geometry doesn't match the geospatial type of OmniSci column "
+      "Imported geometry doesn't match the geospatial type of OmniSci column "
       "'p'. Row group: 0, Parquet column: 'point', Parquet file: '" +
           getDataFilesPath() + "geo_point.parquet'");
 }
@@ -5824,8 +5817,7 @@ TEST_F(ScheduledRefreshTest, DISABLED_OnlyStartDateTime) {
 TEST_F(ScheduledRefreshTest, StartDateTimeInThePast) {
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("1S", "all", -60);
-  queryAndAssertException(
-      query, "Exception: REFRESH_START_DATE_TIME cannot be a past date time.");
+  queryAndAssertException(query, "REFRESH_START_DATE_TIME cannot be a past date time.");
 }
 
 TEST_F(ScheduledRefreshTest, DISABLED_SecondsInterval) {
@@ -5888,15 +5880,15 @@ TEST_F(ScheduledRefreshTest, DISABLED_DaysInterval) {
 TEST_F(ScheduledRefreshTest, InvalidInterval) {
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("10A");
-  queryAndAssertException(
-      query, "Exception: Invalid value provided for the REFRESH_INTERVAL option.");
+  queryAndAssertException(query,
+                          "Invalid value provided for the REFRESH_INTERVAL option.");
 }
 
 TEST_F(ScheduledRefreshTest, InvalidRefreshTimingType) {
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("1S", "all", 1, "invalid");
   queryAndAssertException(query,
-                          "Exception: Invalid value provided for the REFRESH_TIMING_TYPE "
+                          "Invalid value provided for the REFRESH_TIMING_TYPE "
                           "option. Value must be \"MANUAL\" or \"SCHEDULED\".");
 }
 
@@ -5910,7 +5902,7 @@ TEST_F(ScheduledRefreshTest, MissingStartDateTime) {
                       "', "
                       "refresh_timing_type = 'scheduled');";
   queryAndAssertException(query,
-                          "Exception: REFRESH_START_DATE_TIME option must be provided "
+                          "REFRESH_START_DATE_TIME option must be provided "
                           "for scheduled refreshes.");
 }
 
@@ -5924,8 +5916,7 @@ TEST_F(ScheduledRefreshTest, InvalidStartDateTime) {
                       "', "
                       "refresh_timing_type = 'scheduled', refresh_start_date_time = "
                       "'invalid_date_time');";
-  queryAndAssertException(query,
-                          "Exception: Invalid TIMESTAMP string (INVALID_DATE_TIME)");
+  queryAndAssertException(query, "Invalid TIMESTAMP string (INVALID_DATE_TIME)");
 }
 
 TEST_F(ScheduledRefreshTest, DISABLED_SchedulerStop) {
@@ -6003,8 +5994,8 @@ TEST_F(ScheduledRefreshTest, SecondsIntervalDisabled) {
   g_enable_seconds_refresh = false;
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("10S");
-  queryAndAssertException(
-      query, "Exception: Invalid value provided for the REFRESH_INTERVAL option.");
+  queryAndAssertException(query,
+                          "Invalid value provided for the REFRESH_INTERVAL option.");
 }
 
 class QueryEngineCacheInvalidationTest
@@ -6153,7 +6144,7 @@ TEST_P(SchemaMismatchTest, FileHasTooManyColumns_Create) {
   sql(createForeignTableQuery(
       {{"i", "BIGINT"}}, getDataFilesPath() + "two_col_1_2" + ext_, wrapper_type_));
   queryAndAssertException("SELECT COUNT(*) FROM " + default_table_name + ";",
-                          "Exception: Mismatched number of logical columns: (expected 1 "
+                          "Mismatched number of logical columns: (expected 1 "
                           "columns, has 2): in file '" +
                               getDataFilesPath() + "two_col_1_2" + ext_ + "'");
 }
@@ -6163,7 +6154,7 @@ TEST_P(SchemaMismatchTest, FileHasTooFewColumns_Create) {
                               getDataFilesPath() + "0" + ext_,
                               wrapper_type_));
   queryAndAssertException("SELECT COUNT(*) FROM " + default_table_name + ";",
-                          "Exception: Mismatched number of logical columns: (expected 2 "
+                          "Mismatched number of logical columns: (expected 2 "
                           "columns, has 1): in file '" +
                               getDataFilesPath() + "0" + ext_ + "'");
 }
@@ -6175,7 +6166,7 @@ TEST_P(SchemaMismatchTest, FileHasTooManyColumns_Refresh) {
   sql("SELECT COUNT(*) FROM " + default_table_name + ";");
   setTestFile("two_col_1_2", ext_, createSchemaString({{"i", "BIGINT"}}));
   queryAndAssertException("REFRESH FOREIGN TABLES " + default_table_name + ";",
-                          "Exception: Mismatched number of logical columns: (expected 1 "
+                          "Mismatched number of logical columns: (expected 1 "
                           "columns, has 2): in file '" +
                               TEMP_DIR + TEMP_FILE + ext_ + "'");
 }
@@ -6188,7 +6179,7 @@ TEST_P(SchemaMismatchTest, FileHasTooFewColumns_Refresh) {
   sql("SELECT COUNT(*) FROM " + default_table_name + ";");
   setTestFile("0", ext_, createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
   queryAndAssertException("REFRESH FOREIGN TABLES " + default_table_name + ";",
-                          "Exception: Mismatched number of logical columns: (expected 2 "
+                          "Mismatched number of logical columns: (expected 2 "
                           "columns, has 1): in file '" +
                               TEMP_DIR + TEMP_FILE + ext_ + "'");
 }
@@ -6234,7 +6225,7 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
       default_table_name + "');");
   queryAndAssertException(
       "SELECT * FROM "s + default_table_name,
-      "Exception: Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+      "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
       "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
       "column: i2 (1)\"] .Extra details [select i, i2 from " +
           default_table_name + "]");
@@ -6265,7 +6256,7 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
       default_table_name + "');");
   queryAndAssertException(
       "SELECT * FROM "s + default_table_name,
-      "Exception: Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+      "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
       "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
       "column: i2 (1)\"] .Extra details [select i, i2 from " +
           default_table_name + "]");
@@ -6402,7 +6393,7 @@ TEST_F(AlterForeignTableTest, RefreshIntervalDaysToSecondsWithIntervalDisabled) 
   assertOptionEquals("REFRESH_INTERVAL", "1D");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " SET (REFRESH_INTERVAL = '1S');",
-      "Exception: Invalid value provided for the REFRESH_INTERVAL option.");
+      "Invalid value provided for the REFRESH_INTERVAL option.");
 }
 
 TEST_F(AlterForeignTableTest, RefreshIntervalSecondsToDaysLowerCase) {
@@ -6414,10 +6405,9 @@ TEST_F(AlterForeignTableTest, RefreshIntervalSecondsToDaysLowerCase) {
 TEST_F(AlterForeignTableTest, RefreshIntervalSecondsToInvalid) {
   createScheduledTable("scheduled", "1S", "all", 60);
   assertOptionEquals("REFRESH_INTERVAL", "1S");
-  queryAndAssertException(
-      "ALTER FOREIGN TABLE " + default_table_name +
-          " SET (REFRESH_INTERVAL = 'SCHEDULED');",
-      "Exception: Invalid value provided for the REFRESH_INTERVAL option.");
+  queryAndAssertException("ALTER FOREIGN TABLE " + default_table_name +
+                              " SET (REFRESH_INTERVAL = 'SCHEDULED');",
+                          "Invalid value provided for the REFRESH_INTERVAL option.");
   assertOptionEquals("REFRESH_INTERVAL", "1S");
 }
 
@@ -6426,7 +6416,7 @@ TEST_F(AlterForeignTableTest, RefreshTimingTypeManualToScheduledNoStartDateError
   assertOptionEquals("REFRESH_TIMING_TYPE", "MANUAL");
   queryAndAssertException("ALTER FOREIGN TABLE " + default_table_name +
                               " SET (REFRESH_TIMING_TYPE = 'SCHEDULED')",
-                          "Exception: REFRESH_START_DATE_TIME option must be provided "
+                          "REFRESH_START_DATE_TIME option must be provided "
                           "for scheduled refreshes.");
   assertOptionEquals("REFRESH_TIMING_TYPE", "MANUAL");
 }
@@ -6459,7 +6449,7 @@ TEST_F(AlterForeignTableTest, RefreshTimingTypeScheduledToInvalid) {
   assertOptionEquals("REFRESH_TIMING_TYPE", "SCHEDULED");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " SET (REFRESH_TIMING_TYPE = '2D');",
-      "Exception: Invalid value provided for the REFRESH_TIMING_TYPE "
+      "Invalid value provided for the REFRESH_TIMING_TYPE "
       "option. Value must be \"MANUAL\" or \"SCHEDULED\".");
   assertOptionEquals("REFRESH_TIMING_TYPE", "SCHEDULED");
 }
@@ -6480,10 +6470,9 @@ TEST_F(AlterForeignTableTest, RefreshStartDateTimeLowerCase) {
 TEST_F(AlterForeignTableTest, RefreshStartDateTimeScheduledInPastError) {
   createScheduledTable("scheduled", "1S", "all", 60);
   auto start_time = getCurrentTimeString(-10);
-  queryAndAssertException(
-      "ALTER FOREIGN TABLE " + default_table_name + " SET (REFRESH_START_DATE_TIME = '" +
-          start_time + "');",
-      "Exception: REFRESH_START_DATE_TIME cannot be a past date time.");
+  queryAndAssertException("ALTER FOREIGN TABLE " + default_table_name +
+                              " SET (REFRESH_START_DATE_TIME = '" + start_time + "');",
+                          "REFRESH_START_DATE_TIME cannot be a past date time.");
   assertOptionNotEquals("REFRESH_START_DATE_TIME", start_time);
 }
 
@@ -6505,9 +6494,8 @@ TEST_F(AlterForeignTableTest, ODBCAppend) {
       " (i INTEGER) SERVER test_server WITH "
       "(sql_select = 'SELECT * from bar;');");
   queryAndAssertException(
-      "ALTER FOREIGN TABLE " + default_table_name +
-          " SET (REFRESH_UPDATE_TYPE = 'APPEND');",
-      "Exception: \"APPEND\" option for \"REFRESH_UPDATE_TYPE\" is not currently "
+      "ALTER FOREIGN TABLE test_foreign_table SET (REFRESH_UPDATE_TYPE = 'APPEND');",
+      "\"APPEND\" option for \"REFRESH_UPDATE_TYPE\" is not currently "
       "supported "
       "for ODBC Foreign Tables.");
 }
@@ -6532,7 +6520,7 @@ TEST_F(AlterForeignTableTest, ODBCInvalidBufferSizeOption) {
       "(sql_select = 'SELECT * from bar;');");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " SET (BUFFER_SIZE = '-1');",
-      "Exception: Can not parse string '-1' into a positive integer while validating "
+      "Can not parse string '-1' into a positive integer while validating "
       "option 'BUFFER_SIZE'");
 }
 #endif
@@ -6542,7 +6530,7 @@ TEST_F(AlterForeignTableTest, FilePath) {
   createScheduledTable("manual");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " SET (file_path = '/');",
-      "Exception: Altering foreign table option \"FILE_PATH\" is not currently "
+      "Altering foreign table option \"FILE_PATH\" is not currently "
       "supported.");
 }
 
@@ -6550,7 +6538,7 @@ TEST_F(AlterForeignTableTest, FragmentSize) {
   createScheduledTable("manual");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " SET (fragment_size = 10);",
-      "Exception: Altering foreign table option \"FRAGMENT_SIZE\" is not currently "
+      "Altering foreign table option \"FRAGMENT_SIZE\" is not currently "
       "supported.");
 }
 
@@ -6558,22 +6546,20 @@ TEST_F(AlterForeignTableTest, DataWrapperOption) {
   createScheduledTable("manual");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " SET (base_path = '/');",
-      "Exception: Invalid foreign table option \"BASE_PATH\".");
+      "Invalid foreign table option \"BASE_PATH\".");
 }
 
 TEST_F(AlterForeignTableTest, NonExistantOption) {
   createScheduledTable("manual");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " SET (foo = '/');",
-      "Exception: Invalid foreign table option \"FOO\".");
+      "Invalid foreign table option \"FOO\".");
 }
 
 TEST_F(AlterForeignTableTest, TableDoesNotExist) {
   queryAndAssertException(
-      "ALTER FOREIGN TABLE " + default_table_name + " RENAME TO renamed_table;",
-      "Exception: Table/View " + default_table_name +
-          " for catalog omnisci does not exist, "
-          "could not generate chunk key");
+      "ALTER FOREIGN TABLE test_foreign_table RENAME TO renamed_table;",
+      "Table/View test_foreign_table for catalog omnisci does not exist");
 }
 
 TEST_F(AlterForeignTableTest, Table) {
@@ -6589,7 +6575,7 @@ TEST_F(AlterForeignTableTest, TableAlreadyExists) {
   sqlCreateForeignTable("(i INTEGER)", "0", "csv", {}, 0, "renamed_table");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " RENAME TO renamed_table;",
-      "Exception: Foreign table with name \"" + default_table_name +
+      "Foreign table with name \"" + default_table_name +
           "\" can not be renamed to "
           "\"renamed_table\". A different table with name \"renamed_table\" already "
           "exists.");
@@ -6606,7 +6592,7 @@ TEST_F(AlterForeignTableTest, ColumnDoesNotExist) {
   createScheduledTable("manual");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " RENAME COLUMN b TO renamed_column;",
-      "Exception: Column with name \"b\" can not be renamed to \"renamed_column\". "
+      "Column with name \"b\" can not be renamed to \"renamed_column\". "
       "Column with name \"b\" does not exist.");
 }
 
@@ -6624,7 +6610,7 @@ TEST_F(AlterForeignTableTest, ColumnAlreadyExists) {
       "(t TEXT, i INTEGER[])", "example_1", "csv", {}, 0, "" + default_table_name + "");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " RENAME COLUMN i TO t;",
-      "Exception: Column with name \"i\" can not be renamed to \"t\". "
+      "Column with name \"i\" can not be renamed to \"t\". "
       "A column with name \"t\" already exists.");
 }
 
@@ -6714,7 +6700,7 @@ TEST_F(AlterForeignTableTest, RenameRegularTable) {
   createScheduledTable("manual");
   queryAndAssertException(
       "ALTER TABLE " + default_table_name + " RENAME to renamed_table;",
-      "Exception: " + default_table_name +
+      default_table_name +
           " is a foreign table. Use "
           "ALTER FOREIGN TABLE.");
 }
@@ -6722,7 +6708,7 @@ TEST_F(AlterForeignTableTest, RenameRegularTable) {
 TEST_F(AlterForeignTableTest, RenameRegularTableColumn) {
   createScheduledTable("manual");
   queryAndAssertException("ALTER TABLE " + default_table_name + " RENAME COLUMN i to a;",
-                          "Exception: " + default_table_name +
+                          default_table_name +
                               " is a foreign table. Use "
                               "ALTER FOREIGN TABLE.");
 }
@@ -6730,7 +6716,7 @@ TEST_F(AlterForeignTableTest, RenameRegularTableColumn) {
 TEST_F(AlterForeignTableTest, AddColumnRegularTable) {
   createScheduledTable("manual");
   queryAndAssertException("ALTER TABLE " + default_table_name + " ADD COLUMN t TEXT;",
-                          "Exception: " + default_table_name +
+                          default_table_name +
                               " is a foreign table. Use "
                               "ALTER FOREIGN TABLE.");
 }
@@ -6738,7 +6724,7 @@ TEST_F(AlterForeignTableTest, AddColumnRegularTable) {
 TEST_F(AlterForeignTableTest, DropColumnRegularTable) {
   createScheduledTable("manual");
   queryAndAssertException("ALTER TABLE " + default_table_name + " DROP COLUMN t;",
-                          "Exception: " + default_table_name +
+                          default_table_name +
                               " is a foreign table. Use "
                               "ALTER FOREIGN TABLE.");
 }
@@ -6760,7 +6746,7 @@ class AlterForeignTableRegularTableTest : public DBHandlerTestFixture {
 TEST_F(AlterForeignTableRegularTableTest, RenameRegularTable) {
   sql("CREATE TABLE test_table (i INTEGER);");
   queryAndAssertException("ALTER FOREIGN TABLE test_table RENAME to renamed_table;",
-                          "Exception: test_table is a table. Use ALTER TABLE.");
+                          "test_table is a table. Use ALTER TABLE.");
 }
 
 class AlterForeignTablePermissionTest : public AlterForeignTableTest {
@@ -6793,7 +6779,7 @@ TEST_F(AlterForeignTablePermissionTest, NoPermission) {
       "ALTER FOREIGN TABLE " + default_table_name +
           " SET (REFRESH_TIMING_TYPE = "
           "'SCHEDULED')",
-      "Exception: Current user does not have the privilege to alter foreign table: "
+      "Current user does not have the privilege to alter foreign table: "
       "" + default_table_name +
           "");
 }
@@ -6812,7 +6798,7 @@ class ParquetCoercionTest : public SelectQueryTest {
                                    const std::string& encountered_value,
                                    const std::string& base_file_name) {
     const std::string file_name = getDataFilesPath() + base_file_name + ".parquet";
-    return "Exception: Parquet column contains values that are outside the range of the "
+    return "Parquet column contains values that are outside the range of the "
            "OmniSci "
            "column type. Consider using a wider column type. Min allowed value: " +
            min_allowed_value +
@@ -7430,7 +7416,7 @@ TEST_F(SelectQueryTest, ParquetNotNullWithoutNullOutOfRange) {
   sql(query);
   queryAndAssertException(
       "SELECT * FROM " + default_table_name,
-      "Exception: Parquet column contains values that are outside the range of the "
+      "Parquet column contains values that are outside the range of the "
       "OmniSci "
       "column type. Consider using a wider column type. Min allowed value: -127"
       ". Max allowed "
@@ -7456,7 +7442,7 @@ TEST_F(SelectQueryTest, ParquetNotNullWithNull) {
   sql(query);
   queryAndAssertException(
       default_select,
-      "Exception: A null value was detected in Parquet column 'tinyint' but OmniSci "
+      "A null value was detected in Parquet column 'tinyint' but OmniSci "
       "column is set to not null in row group 1 of Parquet file '" +
           file_name + "'.");
 }

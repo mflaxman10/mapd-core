@@ -44,7 +44,6 @@ VulkanTextureTransferContext::VulkanTextureTransferContext(
     , dest_cuda_ctx_{nullptr}
     , width_{0u}
     , height_{0u}
-    , element_size_{0ull}
     , peer_copy_dest_vk_buffer_{VK_NULL_HANDLE}
     , peer_copy_cuda_resources_{nullptr}
     , peer_copy_complete_event_{nullptr}
@@ -90,21 +89,6 @@ VulkanTextureTransferContext::~VulkanTextureTransferContext() {
   }
 }
 
-void VulkanTextureTransferContext::setDestinationTextureArrays(
-    std::vector<gfx::Texture2dArray*>&& texture_arrays) {
-  dest_texture_arrays_ = std::move(texture_arrays);
-  dest_vk_image_arrays_.clear();
-  CHECK_GT(dest_texture_arrays_.size(), 0ULL);
-
-  // Get size in bytes of each pixel and verify all textures have the same size
-  element_size_ = gfx::pixelFormatDataSize(dest_texture_arrays_[0]->getPixelFormat());
-  for (auto const* texture : dest_texture_arrays_) {
-    CHECK_EQ(gfx::pixelFormatDataSize(texture->getPixelFormat()), element_size_);
-    dest_vk_image_arrays_.push_back(
-        static_cast<const gfx::VulkanTexture2dArray*>(texture)->getImage());
-  }
-}
-
 void VulkanTextureTransferContext::buildResources(uint32_t width, uint32_t height) {
   width_ = width;
   height_ = height;
@@ -112,15 +96,13 @@ void VulkanTextureTransferContext::buildResources(uint32_t width, uint32_t heigh
   destroyResources();
 
   // Destination / target resources
-  auto pixel_format = dest_texture_arrays_[0]->getPixelFormat();
-
   CudaStateGuard cuda_state_guard(dest_cuda_ctx_, dest_device_ctx_.getGpuId());
   gfx::BufferCreateInfo buffer_ci = {};
 
   buffer_ci.access_type = gfx::BufferAccessType::kExternalApi;
   buffer_ci.usage =
       gfx::BufferUsageBits::kTransferSrcBit | gfx::BufferUsageBits::kTransferDestBit;
-  buffer_ci.size = width_ * height_ * gfx::pixelFormatDataSize(pixel_format);
+  buffer_ci.size = width_ * height_ * 4;  // All sources are 4 bytes per pixel
   peer_copy_dest_buffer_ = dest_device_ctx_.getResourceManager().createBaseBuffer(
       "TransferContext peer copy dest", buffer_ci);
   peer_copy_dest_vk_buffer_ =
@@ -147,13 +129,12 @@ void VulkanTextureTransferContext::buildResources(uint32_t width, uint32_t heigh
           gpu_data.gpu_id, *gpu_data.peer_copy_buffer, gpu_data.peer_copy_cuda_resources);
 
       // base name for source resources
-      const std::string base_name("comp src " + std::string(name_) + " " +
-                                  std::to_string(gpu_data.gpu_id));
+      const std::string base_name("comp src " + std::to_string(gpu_data.gpu_id));
 
       // Create semaphore to signal src image ready for copy to buffer
       // e.g. SeparateMultiSamplesPass is finished extracting the sample
-      gpu_data.vk_src_image_ready_semaphore =
-          init_vulkan_semaphore(gpu_data.device_ctx, base_name + " src image ready");
+      gpu_data.vk_src_get_next_sample_semaphore =
+          init_vulkan_semaphore(gpu_data.device_ctx, base_name + " src get next sample");
 
       // Cuda stream and Vulkan semaphore for synchronizing commands on the source gpu
       CHECK_RENDER_CUDA_ERRORS(
@@ -164,16 +145,16 @@ void VulkanTextureTransferContext::buildResources(uint32_t width, uint32_t heigh
       init_cuda_vulkan_semaphore(gpu_data.device_ctx,
                                  gpu_data.vk_peer_copy_done_semaphore,
                                  gpu_data.cu_peer_copy_done_semaphore,
-                                 base_name + " copy done");
+                                 base_name + " peer copy done");
 
       // Semaphore to signal when src image to buffer copy done
       init_cuda_vulkan_semaphore(gpu_data.device_ctx,
-                                 gpu_data.vk_src_copy_done_semaphore,
-                                 gpu_data.cu_src_copy_done_semaphore,
-                                 base_name + " src copy done");
+                                 gpu_data.vk_src_begin_peer_copy_semaphore,
+                                 gpu_data.cu_src_begin_peer_copy_semaphore,
+                                 base_name + " begin peer copy");
 
       CHECK_RENDER_CUDA_ERRORS(
-          cuEventCreate(&gpu_data.src_copy_complete_event, CU_EVENT_DISABLE_TIMING),
+          cuEventCreate(&gpu_data.src_begin_peer_copy_event, CU_EVENT_DISABLE_TIMING),
           gpu_data.gpu_id);
     }
   }
@@ -205,11 +186,11 @@ void VulkanTextureTransferContext::destroyResources() {
           std::move(gpu_data.peer_copy_buffer));
     }
 
-    if (gpu_data.vk_src_image_ready_semaphore) {
+    if (gpu_data.vk_src_get_next_sample_semaphore) {
       vkDestroySemaphore(gpu_data.device_ctx.getHandle(),
-                         gpu_data.vk_src_image_ready_semaphore,
+                         gpu_data.vk_src_get_next_sample_semaphore,
                          nullptr);
-      gpu_data.vk_src_image_ready_semaphore = VK_NULL_HANDLE;
+      gpu_data.vk_src_get_next_sample_semaphore = VK_NULL_HANDLE;
     }
 
     if (gpu_data.cuda_stream) {
@@ -221,34 +202,40 @@ void VulkanTextureTransferContext::destroyResources() {
                                   gpu_data.vk_peer_copy_done_semaphore,
                                   gpu_data.cu_peer_copy_done_semaphore);
     destroy_cuda_vulkan_semaphore(gpu_data.device_ctx,
-                                  gpu_data.vk_src_copy_done_semaphore,
-                                  gpu_data.cu_src_copy_done_semaphore);
-    if (gpu_data.src_copy_complete_event) {
-      CHECK_RENDER_CUDA_ERRORS(cuEventDestroy(gpu_data.src_copy_complete_event),
+                                  gpu_data.vk_src_begin_peer_copy_semaphore,
+                                  gpu_data.cu_src_begin_peer_copy_semaphore);
+    if (gpu_data.src_begin_peer_copy_event) {
+      CHECK_RENDER_CUDA_ERRORS(cuEventDestroy(gpu_data.src_begin_peer_copy_event),
                                gpu_data.gpu_id);
     }
   }
 }
 
 void VulkanTextureTransferContext::registerSourceDevice(
-    RootPerGpuData& gpu_data,
-    std::vector<const gfx::Texture2d*>&& textures,
-    uint32_t dest_texture_array_index) {
+    const RootPerGpuData& gpu_data,
+    const std::vector<const gfx::Texture2d*>& src_id_textures,
+    uint32_t texture_array_index) {
   auto const& device_ctx =
       static_cast<const gfx::VulkanDeviceContext&>(gpu_data.getDeviceContext());
   auto gpu_id = device_ctx.getGpuId();
   auto cuda_ctx = cuda_mgr_->getDeviceContexts().at(gpu_id - start_gpu_id_);
   CHECK(cuda_ctx);
 
-  auto [new_data_itr, did_emplace] = source_gpu_data_.try_emplace(
-      gpu_id, device_ctx, cuda_ctx, gpu_id, dest_texture_array_index);
+  auto [new_data_itr, did_emplace] =
+      source_gpu_data_.try_emplace(gpu_id, device_ctx, cuda_ctx, texture_array_index);
   CHECK(did_emplace) << "Failed to register source gpu";
   auto& new_data = new_data_itr->second;
 
-  new_data.textures = std::move(textures);
-  for (auto const* tex : new_data.textures) {
-    new_data.vk_images.push_back(
-        static_cast<const gfx::VulkanTexture2d*>(tex)->getImage());
+  new_data.dst_texture_array_index = texture_array_index;
+
+  // Get SeparateMultiSamplesPass image
+  auto const& rgba_tex = global_ctx_.getSeparateMultiSamplesPass()->getTexture(gpu_id);
+  new_data.rgba_vk_image = reinterpret_cast<VkImage>(rgba_tex.getResourceHandle());
+
+  // ID images
+  new_data.id_vk_images.reserve(src_id_textures.size());
+  for (auto const& tex : src_id_textures) {
+    new_data.id_vk_images.push_back(reinterpret_cast<VkImage>(tex->getResourceHandle()));
   }
 }
 
@@ -261,12 +248,9 @@ void VulkanTextureTransferContext::waitComplete() {
 void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
     SyncType sync_type,
     const SourceGpuData& src_gpu_data,
-    const std::vector<gfx::Texture2dArray*>& dst_texture_arrays,
+    const std::vector<VkImage>& dst_images,
     uint32_t array_layer) {
   RENDER_LOG_SCOPE();
-
-  CHECK_LE(src_gpu_data.vk_images.size(), dest_vk_image_arrays_.size());
-  CHECK_LT(array_layer, dst_texture_arrays[0]->getDepth());
 
   uint32_t num_textures = 0;
 #if SKIP_LAYOUT_TRANSITIONS == 0
@@ -276,7 +260,7 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
             ->getImageLayoutManager();
 
     auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
-    image_layout_mgr.transitionToLayout(src_gpu_data.vk_images,
+    image_layout_mgr.transitionToLayout(src_gpu_data.id_vk_images,
                                         1,
                                         std::nullopt,
                                         gfx::ImageLayout::kTransferSrc,
@@ -285,11 +269,12 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
                                         VK_PIPELINE_STAGE_TRANSFER_BIT);
 
     vk_cmd_pool_.submitBuffer(cmd_buffer);
-    num_textures = src_gpu_data.vk_images.size();
+    num_textures = src_gpu_data.id_vk_images.size();
   } else {
     num_textures = global_ctx_.getNumSamples();
   }
 #endif
+  CHECK_LE(num_textures, dst_images.size());
 
   VkImageCopy copy_region{};
   copy_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
@@ -303,7 +288,8 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
 
   for (uint32_t i = 0; i < num_textures; ++i) {
     auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
-    auto vk_image = src_gpu_data.vk_images[sync_type == SyncType::kRGBA ? 0 : i];
+    auto vk_image = (sync_type == SyncType::kRGBA) ? src_gpu_data.rgba_vk_image
+                                                   : src_gpu_data.id_vk_images[i];
     if (sync_type == SyncType::kRGBA) {
       global_ctx_.getSeparateMultiSamplesPass()->runPass(
           src_gpu_data.gpu_id,
@@ -318,7 +304,7 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
     vkCmdCopyImage(cmd_buffer->getHandle(),
                    vk_image,
                    VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                   dest_vk_image_arrays_[i],
+                   dst_images[i],
                    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                    1,
                    &copy_region);
@@ -327,8 +313,10 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
   }
 }
 
-void VulkanTextureTransferContext::transitionSrcTextures(SourceGpuData& src_gpu_data,
-                                                         gfx::ImageLayout layout) {
+void VulkanTextureTransferContext::transitionSrcTextures(
+    SourceGpuData& src_gpu_data,
+    const std::vector<VkImage>& src_images,
+    gfx::ImageLayout layout) {
   // Use source's executor command pool to transition
   auto& src_cmd_pool = src_gpu_data.device_ctx.getCommandPool(
       gfx::VulkanDeviceContext::CommandPoolSelector::kExecutor);
@@ -337,7 +325,7 @@ void VulkanTextureTransferContext::transitionSrcTextures(SourceGpuData& src_gpu_
                              ->getImageLayoutManager();
 
   auto* cmd_buffer = src_cmd_pool.acquireBuffer();
-  src_layout_mgr.transitionToLayout(src_gpu_data.vk_images,
+  src_layout_mgr.transitionToLayout(src_images,
                                     1,
                                     std::nullopt,
                                     gfx::ImageLayout::kTransferSrc,
@@ -421,6 +409,15 @@ void VulkanTextureTransferContext::copyDstBufferToDstImage(VkImage dst_image,
                             &vk_vulkan_done_semaphore_);
 }
 
+std::vector<VkImage> get_images_from_textures(
+    const std::vector<gfx::resource_ptr<gfx::Texture2dArray>>& textures) {
+  std::vector<VkImage> images;
+  for (auto const& texture : textures) {
+    images.push_back(reinterpret_cast<VkImage>(texture->getResourceHandle()));
+  }
+  return images;
+}
+
 // Param structs for Cuda external semaphore calls
 // We don't need to set any values, just zero them out, so statics
 // are fine
@@ -433,12 +430,17 @@ static CUDA_EXTERNAL_SEMAPHORE_SIGNAL_PARAMS cuda_signal_params = {};
 // - use vulkan to copy image to buffer on source
 // - use cuda to memcpy the buffer to an equivalent buffer on the dest (comp) gpu
 // - use vulkan to copy buffer to image for compositing
-void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
-                                                          SyncType sync_type) {
+void VulkanTextureTransferContext::copyTexturesFromDevice(
+    GpuId source_gpu_id,
+    SyncType sync_type,
+    const std::vector<gfx::resource_ptr<gfx::Texture2dArray>>& dst_texture_arrays) {
   RENDER_LOG_SCOPE();
-  auto src_data_itr = source_gpu_data_.find(gpu_id);
+  auto src_data_itr = source_gpu_data_.find(source_gpu_id);
   CHECK(src_data_itr != source_gpu_data_.end());
   auto& src_gpu_data = src_data_itr->second;
+
+  auto dst_vk_images = get_images_from_textures(dst_texture_arrays);
+  auto dst_array_depth = dst_texture_arrays[0]->getDepth();
 
   // Wait on source gpu to finish
   // TODO: These need to be replaced with semaphores or barriers (or both)
@@ -448,17 +450,20 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
     // should return immediately)
     auto& staging = src_gpu_data.device_ctx.getStagingContext();
     staging.waitForCompletion();
+
+    // Wait for RGBA / Accumulation transfers to complete
+    vk_cmd_pool_.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
   }
 
 #if PROFILE_TRANSFER
   auto clock_begin = timer_start();
 #endif  // PROFILE_TRANSFER
 
-  auto num_textures = sync_type == SyncType::kID ? src_gpu_data.textures.size()
+  // Copy all ID textures or extract all image samples for RGBA
+  auto num_textures = sync_type == SyncType::kID ? src_gpu_data.id_vk_images.size()
                                                  : global_ctx_.getNumSamples();
-  CHECK_LE(num_textures, dest_texture_arrays_.size());
+  CHECK_LE(num_textures, dst_texture_arrays.size());
 
-  auto texture_array_index = src_gpu_data.dest_texture_array_index;
   CudaStateGuard state_guard(dest_cuda_ctx_, dest_gpu_id_);
 
 #if SKIP_LAYOUT_TRANSITIONS == 0
@@ -468,8 +473,8 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
   {
     // Transition compositor texture arrays to transfer dst
     auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
-    dest_layout_mgr.transitionToLayout(dest_vk_image_arrays_,
-                                       dest_texture_arrays_[0]->getDepth(),
+    dest_layout_mgr.transitionToLayout(dst_vk_images,
+                                       dst_array_depth,
                                        std::nullopt,
                                        gfx::ImageLayout::kTransferDst,
                                        *cmd_buffer,
@@ -489,13 +494,14 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
   // Source or dest context can be active for this call
   if (src_gpu_data.gpu_id == dest_gpu_id_) {
     copyLocalTexturesToTextureArrays(
-        sync_type, src_gpu_data, dest_texture_arrays_, texture_array_index);
+        sync_type, src_gpu_data, dst_vk_images, src_gpu_data.dst_texture_array_index);
   } else {
 #if SKIP_LAYOUT_TRANSITIONS == 0
     if (sync_type == SyncType::kID) {
       // transition the ID buffers
       // For RGBA SeparateMultiSamplesPass will handle this in the RenderPass
-      transitionSrcTextures(src_gpu_data, gfx::ImageLayout::kTransferSrc);
+      transitionSrcTextures(
+          src_gpu_data, src_gpu_data.id_vk_images, gfx::ImageLayout::kTransferSrc);
     }
 #endif
 
@@ -504,7 +510,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
     static std::vector<gfx::SemaphoreHandle> no_semaphores;
     std::vector<gfx::SemaphoreHandle> extract_wait_semaphore{
         reinterpret_cast<gfx::SemaphoreHandle>(
-            src_gpu_data.vk_src_image_ready_semaphore)};
+            src_gpu_data.vk_src_get_next_sample_semaphore)};
     for (size_t i = 0; i < num_textures; ++i) {
       // wait for previous copy to complete before starting src image to buffer copy
       if (i > 0) {
@@ -525,10 +531,11 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
       // Copy the src texture to its intermediate buffer
       // Wait on previous peer-to-peer copy if not first loop iteration
       // Signal cuda when done so it can set the event on the source gpu
-      std::vector<VkSemaphore> signal_semaphores{src_gpu_data.vk_src_copy_done_semaphore};
-      uint32_t src_image_index;
+      std::vector<VkSemaphore> signal_semaphores{
+          src_gpu_data.vk_src_begin_peer_copy_semaphore};
+      VkImage src_vk_image{VK_NULL_HANDLE};
       if (sync_type == SyncType::kRGBA) {
-        src_image_index = 0;
+        src_vk_image = src_gpu_data.rgba_vk_image;
         global_ctx_.getSeparateMultiSamplesPass()->runPass(
             src_gpu_data.gpu_id,
             src_gpu_data.device_ctx.getCommandList(),
@@ -538,16 +545,16 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
             i > 0 ? extract_wait_semaphore : no_semaphores,
             no_semaphores);
 
+        // signal SeparateMultiSamplesPass to start next sample extraction
         if (i < (num_textures - 1)) {
-          signal_semaphores.push_back(src_gpu_data.vk_src_image_ready_semaphore);
+          signal_semaphores.push_back(src_gpu_data.vk_src_get_next_sample_semaphore);
         }
       } else {
-        src_image_index = i;
+        src_vk_image = src_gpu_data.id_vk_images[i];
       }
       copySrcImageToSrcBuffer(
           src_gpu_data,
-          reinterpret_cast<VkImage>(
-              src_gpu_data.textures[src_image_index]->getResourceHandle()),
+          src_vk_image,
           0,
           VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
           (i > 0) ? std::optional<VkSemaphore>(src_gpu_data.vk_peer_copy_done_semaphore)
@@ -556,7 +563,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
 
       // Wait for src image to copy to the buffer
       CHECK_RENDER_CUDA_ERRORS(
-          cuWaitExternalSemaphoresAsync(&src_gpu_data.cu_src_copy_done_semaphore,
+          cuWaitExternalSemaphoresAsync(&src_gpu_data.cu_src_begin_peer_copy_semaphore,
                                         &cuda_wait_params,
                                         1,
                                         src_gpu_data.cuda_stream),
@@ -564,14 +571,14 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
 
       // Signal that the source image to buffer is complete so peer-to-peer can begin
       CHECK_RENDER_CUDA_ERRORS(
-          cuEventRecord(src_gpu_data.src_copy_complete_event, src_gpu_data.cuda_stream),
+          cuEventRecord(src_gpu_data.src_begin_peer_copy_event, src_gpu_data.cuda_stream),
           src_gpu_data.gpu_id);
 
       // --- Destination GPU ---
       // Wait for source gpu image to buffer copy to complete on the destination stream
       CHECK_RENDER_CUDA_ERRORS(
           cuStreamWaitEvent(dest_cuda_stream_,
-                            src_gpu_data.src_copy_complete_event,
+                            src_gpu_data.src_begin_peer_copy_event,
                             0u),  // use CU_EVENT_WAIT_DEFAULT in cuda 11.1+
           dest_gpu_id_);
 
@@ -607,18 +614,17 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
 
       // Copy the Buffer or Texture2d into the destination Texture2dArray
       // Signals Cuda when done
-      copyDstBufferToDstImage(
-          reinterpret_cast<VkImage>(dest_texture_arrays_[i]->getResourceHandle()),
-          texture_array_index,
-          VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+      copyDstBufferToDstImage(dst_vk_images[i],
+                              src_gpu_data.dst_texture_array_index,
+                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     }
   }
 
 #if SKIP_LAYOUT_TRANSITIONS == 0
   {
     auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
-    dest_layout_mgr.transitionToLayout(dest_vk_image_arrays_,
-                                       dest_texture_arrays_[0]->getDepth(),
+    dest_layout_mgr.transitionToLayout(dst_vk_images,
+                                       dst_texture_arrays[0]->getDepth(),
                                        std::nullopt,
                                        gfx::ImageLayout::kShaderReadOnly,
                                        *cmd_buffer,
@@ -650,17 +656,16 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id,
 // - use vulkan to copy buffer to image layer for compositing into main accum image
 void VulkanTextureTransferContext::copyTextureArrayFromDevice(
     GpuId src_gpu_id,
-    const gfx::Texture2dArray* src_texture_array,
+    const gfx::Texture2dArray& src_texture_array,
+    const gfx::Texture2dArray& dst_texture_array,
     uint32_t num_layers_to_copy) {
   RENDER_LOG_SCOPE();
 
-  CHECK_GT(dest_texture_arrays_.size(), size_t{0});
-  CHECK_LE(src_texture_array->getWidth(), width_);
-  CHECK_LE(src_texture_array->getHeight(), height_);
-  CHECK_LE(num_layers_to_copy, src_texture_array->getDepth());
-  CHECK_LE(num_layers_to_copy, dest_texture_arrays_[0]->getDepth());
-  CHECK_EQ(src_texture_array->getPixelFormat(),
-           dest_texture_arrays_[0]->getPixelFormat());
+  CHECK_LE(src_texture_array.getWidth(), width_);
+  CHECK_LE(src_texture_array.getHeight(), height_);
+  CHECK_LE(num_layers_to_copy, src_texture_array.getDepth());
+  CHECK_LE(num_layers_to_copy, dst_texture_array.getDepth());
+  CHECK_EQ(src_texture_array.getPixelFormat(), dst_texture_array.getPixelFormat());
 
   // Get source gpu data
   auto src_data_itr = source_gpu_data_.find(src_gpu_id);
@@ -679,9 +684,8 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
   auto const& dst_memory = peer_copy_cuda_resources_;
   auto const& src_memory = src_gpu_data.peer_copy_cuda_resources;
 
-  auto src_image = reinterpret_cast<VkImage>(src_texture_array->getResourceHandle());
-  auto dst_image =
-      reinterpret_cast<VkImage>(dest_texture_arrays_[0]->getResourceHandle());
+  auto src_image = reinterpret_cast<VkImage>(src_texture_array.getResourceHandle());
+  auto dst_image = reinterpret_cast<VkImage>(dst_texture_array.getResourceHandle());
 
   CudaStateGuard state_guard(dest_cuda_ctx_, dest_gpu_id_);
 
@@ -720,11 +724,11 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
         VK_IMAGE_LAYOUT_GENERAL,
         (i > 0) ? std::optional<VkSemaphore>(src_gpu_data.vk_peer_copy_done_semaphore)
                 : std::nullopt,
-        {src_gpu_data.vk_src_copy_done_semaphore});
+        {src_gpu_data.vk_src_begin_peer_copy_semaphore});
 
     // Wait for src image to copy to the buffer
     CHECK_RENDER_CUDA_ERRORS(
-        cuWaitExternalSemaphoresAsync(&src_gpu_data.cu_src_copy_done_semaphore,
+        cuWaitExternalSemaphoresAsync(&src_gpu_data.cu_src_begin_peer_copy_semaphore,
                                       &cuda_wait_params,
                                       1,
                                       src_gpu_data.cuda_stream),
@@ -732,14 +736,14 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
 
     // Signal that the source image to buffer is complete so peer-to-peer can begin
     CHECK_RENDER_CUDA_ERRORS(
-        cuEventRecord(src_gpu_data.src_copy_complete_event, src_gpu_data.cuda_stream),
+        cuEventRecord(src_gpu_data.src_begin_peer_copy_event, src_gpu_data.cuda_stream),
         src_gpu_data.gpu_id);
 
     // --- Destination GPU ---
     // Wait for source gpu image to buffer copy to complete on the destination stream
     CHECK_RENDER_CUDA_ERRORS(
         cuStreamWaitEvent(dest_cuda_stream_,
-                          src_gpu_data.src_copy_complete_event,
+                          src_gpu_data.src_begin_peer_copy_event,
                           0u),  // use CU_EVENT_WAIT_DEFAULT in cuda 11.1+
         dest_gpu_id_);
 
@@ -764,7 +768,7 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
     CHECK_RENDER_CUDA_ERRORS(cuEventRecord(peer_copy_complete_event_, dest_cuda_stream_),
                              dest_gpu_id_);
 
-    // Signal Vulkan on the destination when peer-to-peer is done so it acn copy to the
+    // Signal Vulkan on the destination when peer-to-peer is done so it can copy to the
     // final image
     CHECK_RENDER_CUDA_ERRORS(
         cuSignalExternalSemaphoresAsync(

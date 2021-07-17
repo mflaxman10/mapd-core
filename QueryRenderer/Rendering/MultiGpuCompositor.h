@@ -109,9 +109,11 @@ class MultiGpuCompositor {
   gfx::Framebuffer* id_only_pass_framebuffer_;
 
   // Transfer contexts
-  std::unique_ptr<TextureTransferContext> rgba_transfer_ctx_;
-  std::unique_ptr<TextureTransferContext> id_transfer_ctx_;
-  std::unique_ptr<TextureTransferContext> accum_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> transfer_ctx_;
+
+  std::unique_ptr<TextureTransferContext> gl_rgba_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> gl_id_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> gl_accum_transfer_ctx_;
 
   //
   // Compositing texture arrays
@@ -125,9 +127,8 @@ class MultiGpuCompositor {
 
   // ID textures for hit testing
   // TextureArray index = gpu index
-  Texture2dArrayResource id1A_texture_array_;
-  Texture2dArrayResource id1B_texture_array_;
-  Texture2dArrayResource id2_texture_array_;
+  enum IDIndex { k1A, k1B, k2, kCount };
+  std::vector<Texture2dArrayResource> id_texture_arrays_;
 
   // Accumulation
   // Texture array index = accumulation texture index

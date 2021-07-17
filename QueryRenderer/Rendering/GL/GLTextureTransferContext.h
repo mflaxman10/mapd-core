@@ -36,7 +36,7 @@ class GLTextureTransferContext : public TextureTransferContext {
   void setDestinationTextureArrays(
       std::vector<gfx::Texture2dArray*>&& texture_arrays) final;
 
-  void registerSourceDevice(RootPerGpuData& gpu_data,
+  void registerSourceDevice(const RootPerGpuData& gpu_data,
                             std::vector<const gfx::Texture2d*>&& textures,
                             uint32_t dest_texture_array_index) final;
 

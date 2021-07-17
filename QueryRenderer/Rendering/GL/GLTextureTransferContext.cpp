@@ -110,7 +110,7 @@ void GLTextureTransferContext::destroyResources() {
 }
 
 void GLTextureTransferContext::registerSourceDevice(
-    RootPerGpuData& gpu_data,
+    const RootPerGpuData& gpu_data,
     std::vector<const gfx::Texture2d*>&& textures,
     uint32_t dest_texture_array_index) {
   auto const& device_ctx = gpu_data.getDeviceContext();

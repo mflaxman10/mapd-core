@@ -597,7 +597,7 @@ AggregatedResult LeafAggregator::execute(
       {});
   ScopeGuard row_set_holder = [&ra_executor] { ra_executor.cleanupPostExecution(); };
 
-  executor->catalog_ = &cat;
+  executor->setCatalog(&cat);
   executor->table_generations_ = ra_executor.computeTableGenerations();
 
   const auto subqueries = ra_executor.getSubqueries();

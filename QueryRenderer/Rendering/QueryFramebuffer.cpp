@@ -647,7 +647,7 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo,
                           PixelFormat::kR32UI);
 }
 
-void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo) {
+void QueryFramebuffer::copyResultCacheIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "Pbo is empty. Cannot copy pixels to an undefined pbo.");

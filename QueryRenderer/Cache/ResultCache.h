@@ -6,6 +6,7 @@
 
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Interface/RenderQueryInterfaceDeclarations.h"
+#include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
 #include "QueryRenderer/Types.h"
 #include "QueryRenderer/Utils/TimeUtils.h"
@@ -15,7 +16,7 @@ namespace QueryRenderer {
 struct RowIdHitTestOffsetData;
 
 struct QueryResultCacheItem {
-  TableId table_id;
+  ResultCacheId cache_id;
   std::string sql_str;
   size_t cached_bytes;
   std::shared_ptr<ResultSet> results;
@@ -30,7 +31,7 @@ struct QueryResultCacheItem {
   std::chrono::milliseconds last_used_time;
 
   explicit QueryResultCacheItem(
-      const TableId table_id,
+      const ResultCacheId cache_id,
       const std::string& sql_str,
       const size_t num_bytes,
       const std::shared_ptr<ResultSet>& results,
@@ -44,9 +45,9 @@ struct QueryResultCacheItem {
 
 class QueryResultCache {
  public:
-  static const TableId empty_table_id;
+  static constexpr ResultCacheId kEmptyCacheId = 0u;
 
-  QueryResultCache() : total_cached_bytes_{0u}, next_table_id_{1u} {}
+  QueryResultCache() : total_cached_bytes_{0u}, next_cache_id_{kEmptyCacheId + 1} {}
 
   QueryResultCacheItemShPtr addQueryResultToCache(
       const std::string& sql_str,
@@ -68,7 +69,7 @@ class QueryResultCache {
 
   HitTestCacheResults getQueryCacheResults(
       const Catalog_Namespace::Catalog& cat,
-      const TableId table_id,
+      const ResultCacheId cache_id,
       const int64_t rowid_to_unpack/*,
       const ResultSet::GeoReturnType geoReturnType*/) const;
 
@@ -77,7 +78,7 @@ class QueryResultCache {
 
   size_t total_cached_bytes_;
 
-  struct TableIdTag {};
+  struct ResultCacheIdTag {};
   struct SqlStrTag {};
   struct QueryResultItemPtrTag {};
 
@@ -105,9 +106,10 @@ class QueryResultCache {
       QueryResultCacheItemShPtr,
       ::boost::multi_index::indexed_by<
           ::boost::multi_index::ordered_unique<
-              ::boost::multi_index::tag<TableIdTag>,
-              ::boost::multi_index::
-                  member<QueryResultCacheItem, TableId, &QueryResultCacheItem::table_id>>,
+              ::boost::multi_index::tag<ResultCacheIdTag>,
+              ::boost::multi_index::member<QueryResultCacheItem,
+                                           ResultCacheId,
+                                           &QueryResultCacheItem::cache_id>>,
           ::boost::multi_index::hashed_unique<
               ::boost::multi_index::tag<SqlStrTag>,
               ::boost::multi_index::member<QueryResultCacheItem,
@@ -121,10 +123,10 @@ class QueryResultCache {
   using QueryResultMap_by_Pointer = QueryResultMap::index<QueryResultItemPtrTag>::type;
 
   mutable QueryResultMap query_result_map_;
-  std::vector<uint32_t> table_id_free_list_;
-  uint32_t next_table_id_;
+  std::vector<uint32_t> cache_id_free_list_;
+  uint32_t next_cache_id_;
 
-  TableId getNextUnusedTableId();
+  ResultCacheId getNextUnusedCacheId();
   void purgeUnusedCaches();
 };
 

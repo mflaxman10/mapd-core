@@ -1,11 +1,11 @@
-#ifndef QUERYRENDERER_HIT_TEST_BUFFERS_H_
-#define QUERYRENDERER_HIT_TEST_BUFFERS_H_
+#pragma once
 
 #include <set>
+
 #include "GfxDriver/Objects/Array2d.h"
-#include "QueryRenderer/Interface/TableTypes.h"
+#include "QueryRenderer/Interface/ResultCacheTypes.h"
+#include "QueryRenderer/Rendering/Types.h"
 #include "QueryRenderer/Types.h"
-#include "Types.h"
 
 namespace QueryRenderer {
 
@@ -13,10 +13,10 @@ class QueryRendererContext;
 class QueryFramebuffer;
 
 struct HitInfo {
-  TableId tableId = 0;
-  uint64_t rowId = 0;
-  uint8_t vegaDataId = 0;
-  int16_t nodeIdx = 0;  // stores the node index in a distributed server setup
+  ResultCacheId result_cache_id = 0u;
+  uint64_t row_id = 0u;
+  uint8_t vega_data_id = 0u;
+  int16_t node_index = 0;  // stores the node index in a distributed server setup
 };
 
 class HitTestBuffers {
@@ -25,7 +25,7 @@ class HitTestBuffers {
   ~HitTestBuffers();
 
   void updateFromFramebuffer(QueryFramebuffer& fbo);
-  HitInfo getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius);
+  HitInfo getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius);
 
   // PBO management
   void createPbo(const GpuId final_render_gpu_id, int width = -1, int height = -1);
@@ -54,7 +54,7 @@ class HitTestBuffers {
   QueryIdMapPixelBufferWkPtr pbo_1a_wk_;
   QueryIdMapPixelBufferShPtr pbo_1b_;
   QueryIdMapPixelBufferWkPtr pbo_1b_wk_;
-  // Table id buffers
+  // ResultCacheId buffers
   QueryIdMapPixelBufferShPtr pbo_2_;
   QueryIdMapPixelBufferWkPtr pbo_2_wk_;
 
@@ -70,5 +70,3 @@ class HitTestBuffers {
 using HitTestBuffersUqPtr = std::unique_ptr<HitTestBuffers>;
 
 }  // namespace QueryRenderer
-
-#endif  // QUERYRENDERER_HIT_TEST_BUFFERS_H_

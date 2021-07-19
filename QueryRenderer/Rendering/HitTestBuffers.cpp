@@ -1,6 +1,7 @@
 #include "HitTestBuffers.h"
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
+#include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
@@ -59,13 +60,13 @@ HitTestBuffers::~HitTestBuffers() {
   releasePbo();
 }
 
-HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
+HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius) {
   RUNTIME_EX_ASSERT(ctx_.doHitTest(),
                     "QueryRenderer " + std::string(ctx_.getRenderSession()) +
                         " was not initialized for hit-testing.");
 
-  uint64_t id = 0;
-  uint32_t table_id = 0;
+  uint64_t id{0u};
+  uint32_t result_cache_id{QueryResultCache::kEmptyCacheId};
 
   if (id_1a_pixels_ && id_2_pixels_) {
     size_t width = ctx_.getWidth();
@@ -74,22 +75,22 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
       // make sure we have fully updated our cached ids first before accessing
       updateCpuCache();
 
-      if (pixelRadius == 0) {
+      if (pixel_radius == 0) {
         id = static_cast<uint64_t>(id_1a_pixels_->get(x, y));
         if (id_1b_pixels_) {
           id |= (static_cast<uint64_t>(id_1b_pixels_->get(x, y)) << 32);
         }
-        table_id = id_2_pixels_->get(x, y);
+        result_cache_id = id_2_pixels_->get(x, y);
       } else {
         using KernelMap = std::unordered_map<size_t, Array2df>;
-        static KernelMap gaussKernels;
+        static KernelMap gauss_kernels;
 
-        size_t pixel_radius_2x_plus_1 = pixelRadius * 2 + 1;
-        auto itr = gaussKernels.find(pixelRadius);
-        if (itr == gaussKernels.end()) {
-          itr = gaussKernels.insert(
+        size_t pixel_radius_2x_plus_1 = pixel_radius * 2 + 1;
+        auto itr = gauss_kernels.find(pixel_radius);
+        if (itr == gauss_kernels.end()) {
+          itr = gauss_kernels.insert(
               itr,
-              std::make_pair(pixelRadius,
+              std::make_pair(pixel_radius,
                              create_gaussian_kernel(pixel_radius_2x_plus_1, 0.75)));
         }
 
@@ -104,40 +105,41 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
         // What we should do (at minimum), is pass the kernal to the id buffer
         // and do the lookup directly. The buffers should also be interleaved.
         // This is not the place for generic containers like this.
-        ids_1a.copyFromPixelCenter(*id_1a_pixels_, x, y, pixelRadius);
+        ids_1a.copyFromPixelCenter(*id_1a_pixels_, x, y, pixel_radius);
 
         if (id_1b_pixels_) {
-          ids_1b.copyFromPixelCenter(*id_1b_pixels_, x, y, pixelRadius);
+          ids_1b.copyFromPixelCenter(*id_1b_pixels_, x, y, pixel_radius);
         }
 
-        ids_2.copyFromPixelCenter(*id_2_pixels_, x, y, pixelRadius);
+        ids_2.copyFromPixelCenter(*id_2_pixels_, x, y, pixel_radius);
 
         // build up the counter
         std::unordered_map<unsigned int, std::unordered_map<uint64_t, float>>
             id_counter_map;
-        decltype(id_counter_map)::iterator table_id_itr;
+        decltype(id_counter_map)::iterator result_cache_id_itr;
         std::unordered_map<uint64_t, float>::iterator id_itr;
         for (size_t i = 0; i < pixel_radius_2x_plus_1; ++i) {
           for (size_t j = 0; j < pixel_radius_2x_plus_1; ++j) {
             id = static_cast<uint64_t>(ids_1a[i][j]);
             id |= (static_cast<uint64_t>(ids_1b[i][j]) << 32);
-            table_id = ids_2[i][j];
+            result_cache_id = ids_2[i][j];
 
             // TODO(croot): what about cases where there's no table id defined?
             if (id > 0 &&
                 kernel[i][j] >
                     0) {  // don't include empty pixels or gaussian distro outliers
-              if ((table_id_itr = id_counter_map.find(table_id)) ==
+              if ((result_cache_id_itr = id_counter_map.find(result_cache_id)) ==
                   id_counter_map.end()) {
-                table_id_itr = id_counter_map.insert(
-                    table_id_itr,
-                    std::make_pair(table_id,
+                result_cache_id_itr = id_counter_map.insert(
+                    result_cache_id_itr,
+                    std::make_pair(result_cache_id,
                                    std::unordered_map<uint64_t, float>({{id, 0.0}})));
               }
 
-              if ((id_itr = table_id_itr->second.find(id)) ==
-                  table_id_itr->second.end()) {
-                id_itr = table_id_itr->second.insert(id_itr, std::make_pair(id, 0.0));
+              if ((id_itr = result_cache_id_itr->second.find(id)) ==
+                  result_cache_id_itr->second.end()) {
+                id_itr =
+                    result_cache_id_itr->second.insert(id_itr, std::make_pair(id, 0.0));
               }
               id_itr->second += kernel[i][j];
             }
@@ -146,18 +148,18 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
 
         if (id_counter_map.size() == 0) {
           id = 0;
-          table_id = 0;
+          result_cache_id = 0;
         } else if (id_counter_map.size() == 1) {
-          table_id_itr = id_counter_map.begin();
-          if (table_id_itr->second.size() == 1) {
-            id = table_id_itr->second.begin()->first;
+          result_cache_id_itr = id_counter_map.begin();
+          if (result_cache_id_itr->second.size() == 1) {
+            id = result_cache_id_itr->second.begin()->first;
           } else {
-            id_itr = std::max_element(table_id_itr->second.begin(),
-                                      table_id_itr->second.end(),
+            id_itr = std::max_element(result_cache_id_itr->second.begin(),
+                                      result_cache_id_itr->second.end(),
                                       id_counter_compare);
             id = id_itr->first;
           }
-          table_id = table_id_itr->first;
+          result_cache_id = result_cache_id_itr->first;
         } else {
           std::vector<std::tuple<unsigned int, uint64_t, float>> flattened(
               id_counter_map.size());
@@ -177,16 +179,16 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
                 return std::get<2>(item) < std::get<2>(item2);
               });
           id = std::get<1>(*itr);
-          table_id = std::get<0>(*itr);
+          result_cache_id = std::get<0>(*itr);
         }
       }
     }
   }
 
-  auto rtnTableId = static_cast<TableId>(table_id >> 17);
-  auto dataId = static_cast<uint8_t>((table_id >> 12) & 31);
-  auto nodeIdx = static_cast<int16_t>(table_id & 4095);
-  return {rtnTableId, id, dataId, nodeIdx};
+  auto rtn_cache_id = static_cast<ResultCacheId>(result_cache_id >> 17);
+  auto data_id = static_cast<uint8_t>((result_cache_id >> 12) & 31);
+  auto node_index = static_cast<int16_t>(result_cache_id & 4095);
+  return {rtn_cache_id, id, data_id, node_index};
 }
 
 void HitTestBuffers::updateFromFramebuffer(QueryFramebuffer& fbo) {
@@ -201,7 +203,7 @@ void HitTestBuffers::updateFromFramebuffer(QueryFramebuffer& fbo) {
   if (id_1b_pixels_ && pbo_1b_) {
     fbo.copyRowIdBufferToPbo(pbo_1b_, false);
   }
-  fbo.copyTableIdBufferToPbo(pbo_2_);
+  fbo.copyResultCacheIdBufferToPbo(pbo_2_);
 
   id_pixels_dirty_ = true;
 }

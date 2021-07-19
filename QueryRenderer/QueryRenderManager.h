@@ -11,6 +11,7 @@
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
 #include "QueryRenderer/Interface/RenderSession.h"
+#include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/PngData.h"
 #include "QueryRenderer/Types.h"
@@ -127,14 +128,14 @@ class QueryRenderManager {
                                                              size_t y,
                                                              size_t pixelRadius = 0);
 
-  bool isPolyQueryCache(const TableId table_id) const;
+  bool isPolyQueryCache(const ResultCacheId cache_id) const;
 
   // NOTE(scb): removed GeoReturnType since we are always passed WktString and it was
   // forcing inclusion of the massive ResultSet.h just to get the enum declaration! In the
   // future if we need this enum it needs to be handled differently.
   HitTestCacheResults getQueryCacheResults(
       const Catalog_Namespace::Catalog& cat,
-      const TableId table_id,
+      const ResultCacheId cache_id,
       const int64_t rowid_to_unpack/*,
       const ResultSet::GeoReturnType geo_return_type*/) const;
 

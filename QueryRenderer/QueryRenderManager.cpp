@@ -555,36 +555,37 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixel_radius) {
                     "getIdAt(): There is no active render_session. Must set an active "
                     "render_session before requesting pixel data.");
 
-  HitInfo hitInfo;
+  HitInfo hit_info;
   auto& render_context = *active_session_info->render_context;
-  command_queue_->submit([&] { hitInfo = render_context.getIdAt(x, y, pixel_radius); });
+  command_queue_->submit([&] { hit_info = render_context.getIdAt(x, y, pixel_radius); });
 
   // since ids go from 0 to numitems-1 and we're storing the ids as uints, we set a 0 in
   // the id buffers for pixels without hit-test data, and all other rowids are offset by 1
   // in the shaders, so we account for that offset here.
-  int32_t rtnTableId = hitInfo.tableId;
-  auto rtnRowId = static_cast<int64_t>(hitInfo.rowId) - 1;
-  auto idx = static_cast<int8_t>(hitInfo.vegaDataId) - 1;
-  auto node_index = hitInfo.nodeIdx - 1;
-  auto vega_table_name = render_context.getVegaDataNameFromIndex(idx);
+  int32_t result_cache_id = hit_info.result_cache_id;
+  auto row_id = static_cast<int64_t>(hit_info.row_id) - 1;
+  auto data_id = static_cast<int8_t>(hit_info.vega_data_id) - 1;
+  auto node_index = hit_info.node_index - 1;
+  auto vega_table_name = render_context.getVegaDataNameFromIndex(data_id);
   render_session_mgr_->updateActiveLastRenderTime();
 
-  return std::make_tuple(rtnTableId, rtnRowId, vega_table_name, node_index);
+  return std::make_tuple(result_cache_id, row_id, vega_table_name, node_index);
 }
 
-bool QueryRenderManager::isPolyQueryCache(const TableId table_id) const {
+bool QueryRenderManager::isPolyQueryCache(const ResultCacheId cache_id) const {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   auto active_session_info = render_session_mgr_->getActiveSession();
-  RUNTIME_EX_ASSERT(active_session_info,
-                    "getIdAt(): There is no active render_session. Must set an active "
-                    "render_session before requesting table info.");
-  return active_session_info->render_context->getVegaDataOutputFormatForTableId(
-             table_id) == DataOutputFormat::kPolys;
+  RUNTIME_EX_ASSERT(
+      active_session_info,
+      "isPolyQueryCache(): There is no active render_session. Must set an active "
+      "render_session before requesting table info.");
+  return active_session_info->render_context->getVegaDataOutputFormatForResultCache(
+             cache_id) == DataOutputFormat::kPolys;
 }
 
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(
     const Catalog_Namespace::Catalog& cat,
-    const TableId table_id,
+    const ResultCacheId cache_id,
     const int64_t rowid_to_unpack/*,
     const ResultSet::GeoReturnType geo_return_type*/) const {
   // Since ids go from 0 to numitems-1 and we store the ids as uints, we set a 0 in
@@ -600,7 +601,7 @@ HitTestCacheResults QueryRenderManager::getQueryCacheResults(
   // manages the current per-user rendered id state. This offsetting logic can all be
   // handled there. See: https://jira.omnisci.com/browse/BE-3260
   auto rtn = global_context_->getRenderQueryCacheMap().getQueryCacheResults(
-      cat, table_id, rowid_to_unpack + 1 /*, geo_return_type*/);
+      cat, cache_id, rowid_to_unpack + 1 /*, geo_return_type*/);
 
   // Reapply the -1 offset now.
   OffsetAllRowIds rowid_offsetter{-1};

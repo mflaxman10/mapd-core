@@ -71,7 +71,7 @@ class QueryFramebuffer {
 
   void copyRowIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo,
                             const bool least_significant_bits = true);
-  void copyTableIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo);
+  void copyResultCacheIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo);
 
   uint32_t getWidth() const;
   uint32_t getHeight() const;

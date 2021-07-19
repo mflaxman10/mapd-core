@@ -382,10 +382,11 @@ std::string QueryRendererContext::getVegaDataNameFromIndex(const int8_t data_id)
   return data_table_map_[data_id]->getName();
 }
 
-DataOutputFormat QueryRendererContext::getVegaDataOutputFormatForTableId(
-    const TableId table_id) const {
-  RUNTIME_EX_ASSERT(table_id != QueryResultCache::empty_table_id,
-                    "TableId " + std::to_string(table_id) + " is not a valid table id.");
+DataOutputFormat QueryRendererContext::getVegaDataOutputFormatForResultCache(
+    const ResultCacheId cache_id) const {
+  RUNTIME_EX_ASSERT(
+      cache_id != QueryResultCache::kEmptyCacheId,
+      "cache_id " + std::to_string(cache_id) + " is not a valid result cache id.");
 
   // TODO(croot): improve the performance here with a different data structure
   // for the data objects that is query-able by table id?
@@ -395,7 +396,7 @@ DataOutputFormat QueryRendererContext::getVegaDataOutputFormatForTableId(
   std::for_each(
       data_table_map_.begin(), data_table_map_.end(), [&](const auto& data_table) {
         auto sql_table = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_table);
-        if (sql_table && sql_table->getPrimaryTableId() == table_id) {
+        if (sql_table && sql_table->getResultCacheId() == cache_id) {
           auto base_table = std::dynamic_pointer_cast<BaseQueryDataTable>(data_table);
           CHECK(base_table);
           if (output_format == DataOutputFormat::kUnsupported) {
@@ -407,14 +408,14 @@ DataOutputFormat QueryRendererContext::getVegaDataOutputFormatForTableId(
                                   "same table id, but the tables have "
                                   "differing table types. Cannot distinguish the table "
                                   "type for table id " +
-                                  std::to_string(table_id));
+                                  std::to_string(cache_id));
           }
         }
       });
 
   RUNTIME_EX_ASSERT(output_format != DataOutputFormat::kUnsupported,
-                    std::string(*render_session_) + ": The table id " +
-                        std::to_string(table_id) +
+                    std::string(*render_session_) + ": The cache id " +
+                        std::to_string(cache_id) +
                         " is not used by any of the vega tables.");
 
   return output_format;

@@ -30,12 +30,9 @@ bool BaseQueryDataTableJSON::updateFromJSONObj(const JSONLocation& json_loc,
   return true;
 }
 
-int32_t BaseQueryDataTableSQL::getPrimaryTableId() const {
+ResultCacheId BaseQueryDataTableSQL::getResultCacheId() const {
   CHECK(all_table_info_);
-  return (query_cache_ ? query_cache_->table_id
-                       : (all_table_info_->phys_tables.size()
-                              ? all_table_info_->phys_tables[0].table_id
-                              : QueryResultCache::empty_table_id));
+  return query_cache_ ? query_cache_->cache_id : QueryResultCache::kEmptyCacheId;
 }
 
 const RowIdHitTestOffsetData* BaseQueryDataTableSQL::getRowIdOffsetData() const {
@@ -115,7 +112,7 @@ void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& js
     // TODO(croot): should we throw a deprecation warning? Also, remove support for this
     // very old poly structure
     all_table_info_->phys_tables.emplace_back(
-        QueryResultCache::empty_table_id, db_table_loc.getString(), 0);
+        QueryResultCache::kEmptyCacheId, db_table_loc.getString(), 0);
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 

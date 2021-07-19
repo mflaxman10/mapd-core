@@ -24,17 +24,15 @@ inline size_t numBytesFromResults(const std::shared_ptr<ResultSet>& results) {
 }
 }  // namespace
 
-const TableId QueryResultCache::empty_table_id = 0;
-
 QueryResultCacheItem::QueryResultCacheItem(
-    const TableId table_id,
+    const ResultCacheId cache_id,
     const std::string& sql_str,
     const size_t num_bytes,
     const std::shared_ptr<ResultSet>& results,
     TargetEntries&& in_result_targets,
     const std::shared_ptr<SQLSelectedTableContainer>& used_tables_in_query,
     const bool could_run_in_situ)
-    : table_id{table_id}
+    : cache_id{cache_id}
     , sql_str{sql_str}
     , cached_bytes{num_bytes}
     , results{results}
@@ -107,13 +105,13 @@ void QueryResultCache::UpdateCacheGeoReturnType::operator()(
   }
 }
 
-TableId QueryResultCache::getNextUnusedTableId() {
+ResultCacheId QueryResultCache::getNextUnusedCacheId() {
   uint32_t id{0u};
-  if (table_id_free_list_.size()) {
-    id = table_id_free_list_.back();
-    table_id_free_list_.pop_back();
+  if (cache_id_free_list_.size()) {
+    id = cache_id_free_list_.back();
+    cache_id_free_list_.pop_back();
   } else {
-    id = next_table_id_++;
+    id = next_cache_id_++;
   }
   return id;
 }
@@ -127,11 +125,11 @@ void QueryResultCache::purgeUnusedCaches() {
       // no one else is referencing the cache, so it can be removed
       cnt++;
       VLOG(1) << "QueryResultCache: purging results for query \"" << (*itr)->sql_str
-              << "\". Cache id: " << (*itr)->table_id << ". Freeing up "
+              << "\". Cache id: " << (*itr)->cache_id << ". Freeing up "
               << (*itr)->cached_bytes
               << " bytes. Remaining use_count: " << (*itr)->results.use_count();
       removed_bytes += (*itr)->cached_bytes;
-      table_id_free_list_.push_back((*itr)->table_id);
+      cache_id_free_list_.push_back((*itr)->cache_id);
       itr = query_result_map_.erase(itr);
     } else {
       itr++;
@@ -159,12 +157,12 @@ QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
                         "\" already exists in the cache. If there are new results, call "
                         "updateQueryResultsInCache()");
 
-  auto table_id = getNextUnusedTableId();
-  CHECK(query_result_map_.find(table_id) == query_result_map_.end())
-      << " table_id=" << table_id;
+  auto cache_id = getNextUnusedCacheId();
+  CHECK(query_result_map_.find(cache_id) == query_result_map_.end())
+      << " cache_id=" << cache_id;
 
   auto rtnpair = query_result_map_.emplace(
-      std::make_shared<QueryResultCacheItem>(table_id,
+      std::make_shared<QueryResultCacheItem>(cache_id,
                                              sql_str,
                                              num_bytes,
                                              results,
@@ -176,7 +174,7 @@ QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
   total_cached_bytes_ += num_bytes;
 
   VLOG(1) << "Caching query \"" << sql_str
-          << "\" for hit testing with id: " << (*rtnpair.first)->table_id
+          << "\" for hit testing with id: " << (*rtnpair.first)->cache_id
           << ". Num bytes in cache: " << num_bytes
           << ". Total used bytes in cache: " << total_cached_bytes_;
 
@@ -222,10 +220,10 @@ void QueryResultCache::removeQueryResultsFromCache(
   const auto bytes = (*itr)->cached_bytes;
   if (itr->use_count() <= 2) {
     VLOG(1) << "QueryResultCache: removing results for query \"" << (*itr)->sql_str
-            << "\". Cache id: " << (*itr)->table_id << ". Freeing up "
+            << "\". Cache id: " << (*itr)->cache_id << ". Freeing up "
             << (*itr)->cached_bytes
             << " bytes. Remaining use_count: " << (*itr)->results.use_count();
-    table_id_free_list_.push_back((*itr)->table_id);
+    cache_id_free_list_.push_back((*itr)->cache_id);
     cache_map_by_ptr.erase(itr);
     total_cached_bytes_ -= bytes;
   } else {
@@ -234,14 +232,14 @@ void QueryResultCache::removeQueryResultsFromCache(
                "count: "
             << (itr->use_count() - 1)
             << " results use count: " << (*itr)->results.use_count()
-            << ", cache id: " << (*itr)->table_id << ", cached bytes: " << bytes << ".";
+            << ", cache id: " << (*itr)->cache_id << ", cached bytes: " << bytes << ".";
   }
 }
 
 void QueryResultCache::clear() {
   query_result_map_.clear();
-  table_id_free_list_.clear();
-  next_table_id_ = 1u;
+  cache_id_free_list_.clear();
+  next_cache_id_ = kEmptyCacheId + 1;
   total_cached_bytes_ = 0;
 }
 
@@ -253,13 +251,13 @@ bool QueryResultCache::hasQueryCache(const std::string& sql_str) {
 
 HitTestCacheResults QueryResultCache::getQueryCacheResults(
     const Catalog_Namespace::Catalog& catalog,
-    const TableId table_id,
+    const ResultCacheId cache_id,
     const int64_t rowid_to_unpack/*,
     const ResultSet::GeoReturnType geo_return_type*/) const {
-  auto itr = query_result_map_.find(table_id);
+  auto itr = query_result_map_.find(cache_id);
   RUNTIME_EX_ASSERT(itr != query_result_map_.end(),
                     "A render query result cache for table id " +
-                        std::to_string(table_id) + " does not exist.");
+                        std::to_string(cache_id) + " does not exist.");
   query_result_map_.modify(
       itr,
       UpdateCacheGeoReturnType(/*geo_return_type*/ ResultSet::GeoReturnType::WktString));

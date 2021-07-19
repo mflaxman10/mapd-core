@@ -10,10 +10,10 @@
 #include "GfxDriver/Math/Matrix2d.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/Transforms/Enums.h"
-#include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
+#include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Marks/Types.h"
 #include "QueryRenderer/Projections/Types.h"
@@ -98,7 +98,8 @@ class QueryRendererContext : boost::noncopyable {
 
   HitInfo getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius);
   std::string getVegaDataNameFromIndex(const int8_t data_id) const;
-  DataOutputFormat getVegaDataOutputFormatForTableId(const TableId table_id) const;
+  DataOutputFormat getVegaDataOutputFormatForResultCache(
+      const ResultCacheId cache_id) const;
 
   //
   // QueryEngine / Executor

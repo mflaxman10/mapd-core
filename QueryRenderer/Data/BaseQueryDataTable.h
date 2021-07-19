@@ -10,6 +10,7 @@
 #include "GfxDriver/Resources/Types.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
+#include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/JSONRefObject.h"
@@ -92,7 +93,8 @@ class BaseQueryDataTableSQL {
 
   virtual ~BaseQueryDataTableSQL() {}
 
-  int32_t getPrimaryTableId() const;
+  ResultCacheId getResultCacheId() const;
+
   std::string getPrimaryTableName() const {
     CHECK(all_table_info_);
     return (all_table_info_->phys_tables.size()

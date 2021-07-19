@@ -6,6 +6,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerLeaf.h"
 #include "QueryEngine/ThriftSerializers.h"
 #include "QueryRenderer/Enums.h"
+#include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/PendingRenderClosure.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/ThriftUtils.h"
@@ -309,16 +310,16 @@ void RenderHandler::Impl::get_result_row_for_pixel(
     const TPixel& pixel,
     const VegaTableColNamesMap& table_col_names,
     const bool column_format,
-    const int32_t pixelRadius,
+    const int32_t pixel_radius,
     const std::string& nonce) {
-  auto stdlog = STDLOG(session_info, "pixelRadius", pixelRadius, "nonce", nonce);
+  auto stdlog = STDLOG(session_info, "pixel_radius", pixel_radius, "nonce", nonce);
   _return.nonce = nonce;
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
 
   LOG(INFO) << "get_result_row_for_pixel :" << *session_info << ":widget_id:" << widget_id
             << ":pixel.x:" << pixel.x << ":pixel.y:" << pixel.y
-            << ":column_format:" << column_format << ":pixel_radius:" << pixelRadius
+            << ":column_format:" << column_format << ":pixel_radius:" << pixel_radius
             << ":table_col_names" << dump_table_col_names(table_col_names)
             << ":nonce:" << nonce;
 
@@ -345,25 +346,24 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 
     render_manager_->setActiveRenderSession(*render_session);
 
-    int32_t table_id;
+    QueryRenderer::ResultCacheId cache_id;
     int64_t row_id;
     std::string vega_table_name;
     int16_t node_idx;
-    std::tie(table_id, row_id, vega_table_name, node_idx) =
-        render_manager_->getIdAt(pixel.x, pixel.y, pixelRadius);
+    std::tie(cache_id, row_id, vega_table_name, node_idx) =
+        render_manager_->getIdAt(pixel.x, pixel.y, pixel_radius);
 
     _return.vega_table_name = vega_table_name;
-    _return.table_id = {table_id};
+    _return.table_id = {cache_id};
     _return.row_id = {row_id};
 
-    // NOTE: 0 for table_id or -1 for row_id indicates nothing was hit
-    // table_id is really the ResultCache ID
-    if (table_id != 0 && row_id >= 0) {
+    // NOTE: 0 for cache_id or -1 for row_id indicates nothing was hit
+    if (cache_id != 0 && row_id >= 0) {
       TQueryResult ret;
       ret.row_set.is_columnar = column_format;
 
       auto& leaf_aggregator = db_handler_->leaf_aggregator_;
-      CHECK_GT(table_id, 0);  // must be valid ResultSetCache table_id
+      CHECK_GT(cache_id, 0u);  // must be valid ResultSetCache cache_id
 
       if (leaf_aggregator.leafCount() > 0 &&
           node_idx != ::QueryRenderer::QueryRenderManager::kAggregatorNodeIndex) {
@@ -374,7 +374,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                                                              pixel,
                                                              table_col_names,
                                                              column_format,
-                                                             pixelRadius,
+                                                             pixel_radius,
                                                              nonce,
                                                              node_idx);
 #else
@@ -415,7 +415,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         // to get the enum declaration! In the future if we need this enum it needs to
         // be handled differently.
         auto hittest_cache_results = render_manager_->getQueryCacheResults(
-            cat, table_id, row_id /*, ResultSet::GeoReturnType::WktString*/);
+            cat, cache_id, row_id /*, ResultSet::GeoReturnType::WktString*/);
 
         // TODO(croot): use c++17 structured bindings to flatten this
         auto& query_str = hittest_cache_results.query_str;
@@ -465,7 +465,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         // with the primary table name. If that rowid column came from the
         // same primary table, we can do a back-reference lookup to get the geom.
         // Again, if geo is in the column, we wouldn't need to do this.
-        bool isPolyCache = render_manager_->isPolyQueryCache(table_id);
+        bool is_poly_cache = render_manager_->isPolyQueryCache(cache_id);
 
         // iterate through the columns requested by the user, and look for
         // it in the generated results (results are either cached or generated
@@ -568,7 +568,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
               }
               trow.cols[idx] = db_handler_->value_to_thrift(crt_row[i], type_info);
             }
-          } else if (is_projection_query || isPolyCache) {
+          } else if (is_projection_query || is_poly_cache) {
             // TODO(croot): handle custom projections of existing columns. For
             // example, if the original SQL was something like this: "SELECT lon as x,
             // lat as y
@@ -639,7 +639,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         // Run a final query to generate results of the columns that weren't found
         // in the original render query.
         // Requires a rowid column of a reference-able table for backreferencing.
-        if (is_projection_query || isPolyCache) {
+        if (is_projection_query || is_poly_cache) {
           auto rowidRegex = HitTestTypes::get_rowid_regex();
           std::smatch rowidMatch;
 
@@ -676,7 +676,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                 auto owning_col_name = hittest_table_info.table_info.getOwningColName(
                     cat, *rowid_item.first);
 
-                if (!owning_col_name && isPolyCache && rowid_targets.size() == 1 &&
+                if (!owning_col_name && is_poly_cache && rowid_targets.size() == 1 &&
                     unused_projected_cols.size() == 1 &&
                     hittest_table_info.col_rowid_map.size() == 1 &&
                     rowid_item.first->get_resname() ==

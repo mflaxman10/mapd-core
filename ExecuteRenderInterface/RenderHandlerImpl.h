@@ -149,7 +149,7 @@ class RenderHandler::Impl : public boost::noncopyable {
       const TPixel& pixel,
       const VegaTableColNamesMap& table_col_names,
       const bool column_format,
-      const int32_t pixelRadius,
+      const int32_t pixel_radius,
       const std::string& nonce);
 
   void clear_gpu_memory();

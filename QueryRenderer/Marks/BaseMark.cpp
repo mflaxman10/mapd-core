@@ -947,7 +947,7 @@ void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
     auto sql_data = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
     auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
     if (sql_data && json_data) {
-      auto table_id = sql_data->getPrimaryTableId();
+      auto table_id = static_cast<int32_t>(sql_data->getResultCacheId());
       auto idx = ctx_.getDataIndex(json_data->getNameRef());
       CHECK(idx >= 0 && idx < 31);
       active_material.setUniformAttribute("uTableId", static_cast<int32_t>(table_id));

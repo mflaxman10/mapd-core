@@ -285,10 +285,12 @@ const std::set<std::string_view>& OdbcDataWrapper::getSupportedTableOptions() co
 
 namespace {
 void user_server_option_mismatch(const std::string& user_option,
-                                 const std::string& server_option) {
+                                 const std::string& server_option,
+                                 const std::string& server_name) {
   throw ForeignStorageException{
-      "\"" + user_option + "\" is not a supported user option for the server option \"" +
-      server_option + "\""};
+      "\"" + user_option +
+      "\" is not a valid user mapping option for the foreign server \"" + server_name +
+      "\" which sets the server option \"" + server_option + "\""};
 }
 }  // namespace
 
@@ -300,14 +302,16 @@ void OdbcDataWrapper::validateUserMappingOptions(
 
   if (server_options.find(ODBC_DSN_KEY) != server_options.end()) {
     if (user_options.find(ODBC_CREDENTIAL) != user_options.end()) {
-      user_server_option_mismatch(ODBC_CREDENTIAL, ODBC_DSN_KEY);
+      user_server_option_mismatch(ODBC_CREDENTIAL, ODBC_DSN_KEY, foreign_server->name);
     }
     return;
   } else if (server_options.find(ODBC_CONNECTION_KEY) != server_options.end()) {
     if (user_options.find(ODBC_USERNAME) != user_options.end()) {
-      user_server_option_mismatch(ODBC_USERNAME, ODBC_CONNECTION_KEY);
+      user_server_option_mismatch(
+          ODBC_USERNAME, ODBC_CONNECTION_KEY, foreign_server->name);
     } else if (user_options.find(ODBC_PASSWORD) != user_options.end()) {
-      user_server_option_mismatch(ODBC_PASSWORD, ODBC_CONNECTION_KEY);
+      user_server_option_mismatch(
+          ODBC_PASSWORD, ODBC_CONNECTION_KEY, foreign_server->name);
     }
     return;
   }

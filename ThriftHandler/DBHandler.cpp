@@ -1471,7 +1471,7 @@ void DBHandler::sql_execute(TQueryResult& _return,
   const bool use_calcite = !boost::starts_with(query_str, exec_ra_prefix);
   auto actual_query =
       use_calcite ? query_str : boost::trim_copy(query_str.substr(exec_ra_prefix.size()));
-  auto session_ptr = get_session_ptr(session);
+  auto session_ptr = get_session_ptr(session, false);
   auto query_state = create_query_state(session_ptr, actual_query);
   auto stdlog = STDLOG(session_ptr, query_state);
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
@@ -2996,10 +2996,10 @@ void DBHandler::get_databases(std::vector<TDBInfo>& dbinfos, const TSessionId& s
 
 void DBHandler::set_execution_mode(const TSessionId& session,
                                    const TExecuteMode::type mode) {
-  auto stdlog = STDLOG(get_session_ptr(session));
+  auto stdlog = STDLOG(get_session_ptr(session, false));
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   mapd_unique_lock<mapd_shared_mutex> write_lock(sessions_mutex_);
-  auto session_it = get_session_it_unsafe(session, write_lock, true);
+  auto session_it = get_session_it_unsafe(session, write_lock, false);
   if (leaf_aggregator_.leafCount() > 0) {
     leaf_aggregator_.set_execution_mode(session, mode);
     try {
@@ -4034,7 +4034,7 @@ void DBHandler::detect_column_types(TDetectResult& _return,
                                     const TSessionId& session,
                                     const std::string& file_name_in,
                                     const TCopyParams& cp) {
-  auto stdlog = STDLOG(get_session_ptr(session));
+  auto stdlog = STDLOG(get_session_ptr(session, false));
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   check_read_only("detect_column_types");
 
@@ -4988,7 +4988,7 @@ void DBHandler::import_geo_table(const TSessionId& session,
                                  const TCopyParams& cp,
                                  const TRowDescriptor& row_desc,
                                  const TCreateParams& create_params) {
-  auto stdlog = STDLOG(get_session_ptr(session), "table_name", table_name);
+  auto stdlog = STDLOG(get_session_ptr(session, false), "table_name", table_name);
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
   auto session_ptr = stdlog.getConstSessionInfo();
   check_read_only("import_table");

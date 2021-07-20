@@ -132,8 +132,8 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
       if (!is_varlen_index_key(chunk_key)) {
         ChunkKey base_key =
             ChunkKey(chunk_key.begin(), chunk_key.begin() + CHUNK_KEY_FRAGMENT_IDX + 1);
-        chunks[chunk_key] =
-            Csv::make_chunk_for_column(base_key, chunk_metadata_map_, buffers);
+        Csv::init_chunk_for_column(
+            base_key, chunk_metadata_map_, buffers, chunks[chunk_key]);
         columns_to_parse.emplace(chunk_key[CHUNK_KEY_COLUMN_IDX]);
       }
     }

@@ -5,7 +5,7 @@
 layout(location = 0) out vec4 finalColor;
 layout(location = 1) out uint finalIdA;
 layout(location = 2) out uint finalIdB;
-layout(location = 3) out uint finalTableId;
+layout(location = 3) out uint finalResultCacheId;
 
 #define useSSBO <useSSBO>
 
@@ -14,9 +14,7 @@ layout(location = 3) out uint finalTableId;
 #define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
 
 layout(<uniformBufferMemoryLayout>) uniform LINE_FRAG_UBO_TYPE {
-  int uTableId;
-  int uDataId;
-  int uNodeIdx;
+  uint uResultCacheId;
 };
 
 // start input data
@@ -63,6 +61,5 @@ void main() {
   // finalIdB = vals[1];
   finalIdA = uint32_t(fPrimitiveId);
   finalIdB = uint32_t(uint64_t(fPrimitiveId) >> uint64_t(32));
-
-  finalTableId = (uTableId << 17) | (uDataId << 12) | uNodeIdx;
+  finalResultCacheId = uResultCacheId;
 }

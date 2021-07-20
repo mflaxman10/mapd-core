@@ -947,16 +947,15 @@ void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
     auto sql_data = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_);
     auto json_data = std::dynamic_pointer_cast<BaseQueryDataTableJSON>(data_);
     if (sql_data && json_data) {
-      auto table_id = static_cast<int32_t>(sql_data->getResultCacheId());
-      auto idx = ctx_.getDataIndex(json_data->getNameRef());
-      CHECK(idx >= 0 && idx < 31);
-      active_material.setUniformAttribute("uTableId", static_cast<int32_t>(table_id));
-      // Data id can be -1 if not found so offset + 1 here and counter in QRM::getIdAt
-      active_material.setUniformAttribute("uDataId", static_cast<int32_t>(idx) + 1);
-      // getNodeIdx = -1 for single node renders. This will be offset back - 1 in
-      // QueryRenderManager::getIdAt
-      active_material.setUniformAttribute("uNodeIdx",
-                                          static_cast<int32_t>(ctx_.getNodeIdx() + 1));
+      auto result_cache_id = sql_data->getResultCacheId();
+      // Offset +1 to handle case where data index not found (-1), which will CHECK
+      auto vega_data_id = ctx_.getDataIndex(json_data->getNameRef());
+      CHECK(vega_data_id >= 0 && vega_data_id < 32)
+          << "Invalid vega data index: " << vega_data_id;
+      auto node_id = static_cast<uint32_t>(ctx_.getNodeIdx() + 1);
+      result_cache_id =
+          (result_cache_id << 17) | (static_cast<uint32_t>(vega_data_id) << 12) | node_id;
+      active_material.setUniformAttribute("uResultCacheId", result_cache_id);
       if (ids_.size() > 1) {
         auto* rowid_offsets = sql_data->getRowIdOffsetData();
         CHECK(rowid_offsets);

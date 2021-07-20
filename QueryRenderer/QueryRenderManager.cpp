@@ -562,9 +562,9 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixel_radius) {
   // since ids go from 0 to numitems-1 and we're storing the ids as uints, we set a 0 in
   // the id buffers for pixels without hit-test data, and all other rowids are offset by 1
   // in the shaders, so we account for that offset here.
-  int32_t result_cache_id = hit_info.result_cache_id;
+  ResultCacheId result_cache_id = hit_info.result_cache_id;
   auto row_id = static_cast<int64_t>(hit_info.row_id) - 1;
-  auto data_id = static_cast<int8_t>(hit_info.vega_data_id) - 1;
+  auto data_id = static_cast<int8_t>(hit_info.vega_data_id);
   auto node_index = hit_info.node_index - 1;
   auto vega_table_name = render_context.getVegaDataNameFromIndex(data_id);
   render_session_mgr_->updateActiveLastRenderTime();

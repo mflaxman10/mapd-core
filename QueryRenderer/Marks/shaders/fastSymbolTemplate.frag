@@ -16,15 +16,13 @@
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
-layout(location = 3) out uint tableId;
+layout(location = 3) out uint resultCacheId;
 
 #define numid <numid>
 
 // table data
 layout(<uniformBufferMemoryLayout>) uniform FAST_SYMBOL_FRAG_UBO_TYPE {
-  int uTableId;
-  int uDataId;
-  int uNodeIdx;
+  uint uResultCacheId;
 };
 
 layout(<uniformBufferMemoryLayout>) uniform SYMBOL_DEF_UBO_TYPE {
@@ -285,7 +283,7 @@ void main(void) {
   // idB = vals[1];
   idA = uint32_t(fId);
   idB = uint32_t(uint64_t(fId) >> uint64_t(32));
-  tableId = (uTableId << 17) | (uDataId << 12) | uNodeIdx;
+  resultCacheId = uResultCacheId;
 }
 
 //

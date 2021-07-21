@@ -5,7 +5,7 @@
 layout(location = 0) out vec4 finalColor;
 layout(location = 1) out uint finalIdA;
 layout(location = 2) out uint finalIdB;
-layout(location = 3) out int finalTableId;
+layout(location = 3) out uint finalTableId;
 
 #define useSSBO <useSSBO>
 
@@ -50,6 +50,12 @@ void main() {
     discard;
   }
 
+  vec4 fragColor = getFragColor(fColor);
+  finalColor = vec4(fragColor.rgb, fragColor.a * fOpacity * fStrokeOpacity);
+
+  // make sure the output color is premultiplied
+  finalColor.rgb *= finalColor.a;
+
   // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported
   // and the generated Spir-V looks reasonable. Bug? See [BE-3514].
   // uvec2 vals = unpackUint2x32(fPrimitiveId);
@@ -58,11 +64,5 @@ void main() {
   finalIdA = uint32_t(fPrimitiveId);
   finalIdB = uint32_t(uint64_t(fPrimitiveId) >> uint64_t(32));
 
-  vec4 fragColor = getFragColor(fColor);
-  finalColor = vec4(fragColor.rgb, fragColor.a * fOpacity * fStrokeOpacity);
-
-  // make sure the output color is premultiplied
-  finalColor.rgb *= finalColor.a;
-  finalTableId = sign(uTableId) *
-                 ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
+  finalTableId = (uTableId << 17) | (uDataId << 12) | uNodeIdx;
 }

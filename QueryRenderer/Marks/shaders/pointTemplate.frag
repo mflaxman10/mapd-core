@@ -6,7 +6,7 @@
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
-layout(location = 3) out int tableId;
+layout(location = 3) out uint tableId;
 
 #define numid <numid>
 
@@ -73,5 +73,5 @@ void main() {
   idA = uint32_t(fPrimitiveId);
   idB = uint32_t(uint64_t(fPrimitiveId) >> uint64_t(32));
 
-  tableId = sign(uTableId) * ((abs(uTableId + 1) << 17) | ((uDataId + 1) << 12) | (uNodeIdx + 1));
+  tableId = (uTableId << 17) | (uDataId << 12) | uNodeIdx;
 }

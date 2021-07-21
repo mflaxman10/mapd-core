@@ -421,10 +421,10 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         render_target_width_,
         render_target_height_,
         num_gpus,
-        PixelFormat::kR32I,
+        PixelFormat::kR32UI,
         1,
         usage_bits,
-        gfx::get_default_sampler_state_for_format(PixelFormat::kR32I));
+        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
   }
 }
 

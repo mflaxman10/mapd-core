@@ -562,7 +562,7 @@ QueryRenderManager::getIdAt(size_t x, size_t y, size_t pixel_radius) {
   // since ids go from 0 to numitems-1 and we're storing the ids as uints, we set a 0 in
   // the id buffers for pixels without hit-test data, and all other rowids are offset by 1
   // in the shaders, so we account for that offset here.
-  int32_t rtnTableId = hitInfo.tableId - 1;
+  int32_t rtnTableId = hitInfo.tableId;
   auto rtnRowId = static_cast<int64_t>(hitInfo.rowId) - 1;
   auto idx = static_cast<int8_t>(hitInfo.vegaDataId) - 1;
   auto node_index = hitInfo.nodeIdx - 1;

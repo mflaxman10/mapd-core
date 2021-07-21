@@ -196,15 +196,15 @@ void RootPerGpuData::setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo)
   pbo_pool_uint_->setRsrcInactive(pbo);
 }
 
-QueryIdMapPixelBufferIntWkPtr RootPerGpuData::getInactiveTableIdMapPbo(uint32_t width,
-                                                                       uint32_t height) {
-  CHECK(pbo_pool_int_);
-  return pbo_pool_int_->getInactiveRsrc(width, height);
+QueryIdMapPixelBufferUIntWkPtr RootPerGpuData::getInactiveTableIdMapPbo(uint32_t width,
+                                                                        uint32_t height) {
+  CHECK(pbo_pool_uint_);
+  return pbo_pool_uint_->getInactiveRsrc(width, height);
 }
 
-void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo) {
-  CHECK(pbo_pool_int_);
-  pbo_pool_int_->setRsrcInactive(pbo);
+void RootPerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo) {
+  CHECK(pbo_pool_uint_);
+  pbo_pool_uint_->setRsrcInactive(pbo);
 }
 
 TmpLineBufferWkPtrs* RootPerGpuData::getTmpLineBuffersForDataTable(
@@ -383,12 +383,12 @@ void BasePerGpuData::setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo)
   root_per_gpu_data_.setRowIdMapPboInactive(pbo);
 }
 
-QueryIdMapPixelBufferIntWkPtr BasePerGpuData::getInactiveTableIdMapPbo(uint32_t width,
-                                                                       uint32_t height) {
+QueryIdMapPixelBufferUIntWkPtr BasePerGpuData::getInactiveTableIdMapPbo(uint32_t width,
+                                                                        uint32_t height) {
   return root_per_gpu_data_.getInactiveTableIdMapPbo(width, height);
 }
 
-void BasePerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo) {
+void BasePerGpuData::setTableIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo) {
   root_per_gpu_data_.setTableIdMapPboInactive(pbo);
 }
 

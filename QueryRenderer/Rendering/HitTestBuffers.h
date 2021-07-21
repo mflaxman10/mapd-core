@@ -55,17 +55,16 @@ class HitTestBuffers {
   QueryIdMapPixelBufferUIntShPtr pbo_1b_;
   QueryIdMapPixelBufferUIntWkPtr pbo_1b_wk_;
   // Table id buffers
-  QueryIdMapPixelBufferIntShPtr pbo_2_;
-  QueryIdMapPixelBufferIntWkPtr pbo_2_wk_;
+  QueryIdMapPixelBufferUIntShPtr pbo_2_;
+  QueryIdMapPixelBufferUIntWkPtr pbo_2_wk_;
 
   using Array2dui = ::gfx::Objects::Array2d<uint32_t>;
-  using Array2di = ::gfx::Objects::Array2d<int32_t>;
 
   bool id_pixels_dirty_;
 
   std::unique_ptr<Array2dui> id_1a_pixels_;
   std::unique_ptr<Array2dui> id_1b_pixels_;
-  std::unique_ptr<Array2di> id_2_pixels_;
+  std::unique_ptr<Array2dui> id_2_pixels_;
 };
 
 using HitTestBuffersUqPtr = std::unique_ptr<HitTestBuffers>;

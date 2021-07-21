@@ -46,7 +46,7 @@ class QueryResultCache {
  public:
   static const TableId empty_table_id;
 
-  QueryResultCache() : total_cached_bytes_(0) {}
+  QueryResultCache() : total_cached_bytes_{0u}, next_table_id_{1u} {}
 
   QueryResultCacheItemShPtr addQueryResultToCache(
       const std::string& sql_str,
@@ -121,6 +121,8 @@ class QueryResultCache {
   using QueryResultMap_by_Pointer = QueryResultMap::index<QueryResultItemPtrTag>::type;
 
   mutable QueryResultMap query_result_map_;
+  std::vector<uint32_t> table_id_free_list_;
+  uint32_t next_table_id_;
 
   TableId getNextUnusedTableId();
   void purgeUnusedCaches();

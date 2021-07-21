@@ -65,7 +65,7 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
                         " was not initialized for hit-testing.");
 
   uint64_t id = 0;
-  int table_id = 0;
+  uint32_t table_id = 0;
 
   if (id_1a_pixels_ && id_2_pixels_) {
     size_t width = ctx_.getWidth();
@@ -96,7 +96,7 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
         const Array2df& kernel = itr->second;
         Array2dui ids_1a(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
         Array2dui ids_1b(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
-        Array2di ids_2(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
+        Array2dui ids_2(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
 
         // TODO(scb): Rewrite all this. We currently incur the cost of allocating
         // local arrays, copying the data for the filter to the local 2d array,
@@ -183,10 +183,9 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixelRadius) {
     }
   }
 
-  auto rtnTableId = static_cast<TableId>((std::abs(table_id) >> 17) *
-                                         (std::signbit(table_id) ? -1 : 1));
-  auto dataId = static_cast<uint8_t>((std::abs(table_id) >> 12) & 31);
-  auto nodeIdx = static_cast<int16_t>(std::abs(table_id) & 4095);
+  auto rtnTableId = static_cast<TableId>(table_id >> 17);
+  auto dataId = static_cast<uint8_t>((table_id >> 12) & 31);
+  auto nodeIdx = static_cast<int16_t>(table_id & 4095);
   return {rtnTableId, id, dataId, nodeIdx};
 }
 
@@ -272,8 +271,8 @@ bool HitTestBuffers::updateCpuCache() {
             id_2_pixels_->getWidth() == width && id_2_pixels_->getHeight() == height);
 
       if (pbo_gpu_ != gfx::NullDeviceId) {
-        unsigned int* raw_ids_1a = id_1a_pixels_->getDataPtr();
-        int* raw_ids_2 = id_2_pixels_->getDataPtr();
+        uint32_t* raw_ids_1a = id_1a_pixels_->getDataPtr();
+        uint32_t* raw_ids_2 = id_2_pixels_->getDataPtr();
         auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
         DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
         pbo_1a_->readIdBuffer(width, height, raw_ids_1a);
@@ -309,7 +308,7 @@ void HitTestBuffers::resize(uint32_t width, uint32_t height) {
   }
 
   if (!id_2_pixels_) {
-    id_2_pixels_ = std::make_unique<Array2di>(width, height);
+    id_2_pixels_ = std::make_unique<Array2dui>(width, height);
   } else {
     id_2_pixels_->resize(width, height);
   }

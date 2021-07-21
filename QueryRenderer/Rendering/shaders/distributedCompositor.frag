@@ -2,12 +2,12 @@
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
-layout(location = 3) out int tableId;
+layout(location = 3) out uint tableId;
 
 uniform sampler2DArray rgbaSamplerArray;
 uniform usampler2D id1ASampler;
 uniform usampler2D id1BSampler;
-uniform isampler2D id2Sampler;
+uniform usampler2D id2Sampler;
 
 #define COMP_FUNC_COLOR 0
 #define COMP_FUNC_ID 1
@@ -39,7 +39,7 @@ void compositeAccumulatorIds() {
   if (useIdBSampler != 0) {
     primitiveIdB = texelFetch(id1BSampler, coord, 0).r;
   }
-  int primitiveTableId = texelFetch(id2Sampler, coord, 0).r;
+  uint primitiveTableId = texelFetch(id2Sampler, coord, 0).r;
   if (primitiveIdA == 0 && primitiveIdB == 0 && primitiveTableId == 0) {
     discard;
   }

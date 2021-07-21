@@ -24,7 +24,7 @@ inline size_t numBytesFromResults(const std::shared_ptr<ResultSet>& results) {
 }
 }  // namespace
 
-const TableId QueryResultCache::empty_table_id = -1;
+const TableId QueryResultCache::empty_table_id = 0;
 
 QueryResultCacheItem::QueryResultCacheItem(
     const TableId table_id,
@@ -108,14 +108,14 @@ void QueryResultCache::UpdateCacheGeoReturnType::operator()(
 }
 
 TableId QueryResultCache::getNextUnusedTableId() {
-  // NOTE(scb): WHY?!
-  auto start_id = empty_table_id - 1;  // start at id -2
-  auto itr = query_result_map_.rbegin();
-  while (itr != query_result_map_.rend() && start_id == (*itr)->table_id) {
-    start_id = (*itr)->table_id - 1;
-    itr++;
+  uint32_t id{0u};
+  if (table_id_free_list_.size()) {
+    id = table_id_free_list_.back();
+    table_id_free_list_.pop_back();
+  } else {
+    id = next_table_id_++;
   }
-  return start_id;
+  return id;
 }
 
 void QueryResultCache::purgeUnusedCaches() {
@@ -131,6 +131,7 @@ void QueryResultCache::purgeUnusedCaches() {
               << (*itr)->cached_bytes
               << " bytes. Remaining use_count: " << (*itr)->results.use_count();
       removed_bytes += (*itr)->cached_bytes;
+      table_id_free_list_.push_back((*itr)->table_id);
       itr = query_result_map_.erase(itr);
     } else {
       itr++;
@@ -159,7 +160,8 @@ QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
                         "updateQueryResultsInCache()");
 
   auto table_id = getNextUnusedTableId();
-  CHECK(query_result_map_.find(table_id) == query_result_map_.end());
+  CHECK(query_result_map_.find(table_id) == query_result_map_.end())
+      << " table_id=" << table_id;
 
   auto rtnpair = query_result_map_.emplace(
       std::make_shared<QueryResultCacheItem>(table_id,
@@ -223,6 +225,7 @@ void QueryResultCache::removeQueryResultsFromCache(
             << "\". Cache id: " << (*itr)->table_id << ". Freeing up "
             << (*itr)->cached_bytes
             << " bytes. Remaining use_count: " << (*itr)->results.use_count();
+    table_id_free_list_.push_back((*itr)->table_id);
     cache_map_by_ptr.erase(itr);
     total_cached_bytes_ -= bytes;
   } else {
@@ -237,6 +240,8 @@ void QueryResultCache::removeQueryResultsFromCache(
 
 void QueryResultCache::clear() {
   query_result_map_.clear();
+  table_id_free_list_.clear();
+  next_table_id_ = 1u;
   total_cached_bytes_ = 0;
 }
 

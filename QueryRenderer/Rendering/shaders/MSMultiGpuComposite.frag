@@ -1,7 +1,7 @@
 layout(location = 0) out vec4 color;
 layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
-layout(location = 3) out int tableId;
+layout(location = 3) out uint tableId;
 
 #define doMultiSample <doMultiSample>
 #define numSamples <numSamples>
@@ -13,7 +13,7 @@ uniform sampler2DArray rgbaArraySampler;
 #endif
 uniform usampler2DArray id1AArraySampler;
 uniform usampler2DArray id1BArraySampler;
-uniform isampler2DArray id2ArraySampler;
+uniform usampler2DArray id2ArraySampler;
 
 layout(<uniformBufferMemoryLayout>) uniform EGL_MULTI_GPU_COMPOSITE_FRAG_UBO_TYPE {
   int usedIndexRangeStart;
@@ -30,7 +30,7 @@ void main() {
 
   uint primitiveId1A = 0;
   uint primitiveId1B = 0;
-  int primitiveTableId = 0;
+  uint primitiveTableId = 0;
   int i = usedIndexRangeEnd;
   int idIdx = -1;
 

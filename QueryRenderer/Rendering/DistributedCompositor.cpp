@@ -448,7 +448,7 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
             auto table_id_data = itr->second.getUncompressedTableIds(width, height);
             CHECK(table_id_data.size());
             id2_texture_->setPixels(
-                width, height, PixelFormat::kR32I, table_id_data.data());
+                width, height, PixelFormat::kR32UI, table_id_data.data());
           }
 
           compositor_material_->updateDescriptorSets();

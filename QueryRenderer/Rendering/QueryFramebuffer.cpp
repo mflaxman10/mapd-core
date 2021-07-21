@@ -82,7 +82,7 @@ QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
   if (do_support_hit_test) {
     layout_builder.addAttachment(Framebuffer::Attachment::kColor1, PixelFormat::kR32UI)
         .addAttachment(Framebuffer::Attachment::kColor2, PixelFormat::kR32UI)
-        .addAttachment(Framebuffer::Attachment::kColor3, PixelFormat::kR32I);
+        .addAttachment(Framebuffer::Attachment::kColor3, PixelFormat::kR32UI);
   }
   if (do_support_depth_test) {
     if (do_support_stencil) {
@@ -495,7 +495,7 @@ TableIdVector QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
                      start_y,
                      width_to_use,
                      height_to_use,
-                     PixelFormat::kR32I,
+                     PixelFormat::kR32UI,
                      raw_pixels);
   }
 
@@ -647,7 +647,7 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
                           PixelFormat::kR32UI);
 }
 
-void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferIntShPtr& pbo) {
+void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "Pbo is empty. Cannot copy pixels to an undefined pbo.");
@@ -700,13 +700,10 @@ gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
       break;
     case FboAttachment::ID1A:
     case FboAttachment::ID1B:
-      pixel_format = PixelFormat::kR32UI;
-      attachment_usage_bit = ImageUsageBits::kColorAttachmentBit;
-      break;
     case FboAttachment::ID2:
       // The ID2_BUFFER is used to store the table-id of the id stored in ID_BUFFER.
       // We need the table id hit-testing in multi-layer rendering.
-      pixel_format = PixelFormat::kR32I;
+      pixel_format = PixelFormat::kR32UI;
       attachment_usage_bit = ImageUsageBits::kColorAttachmentBit;
       break;
     case FboAttachment::Depth:

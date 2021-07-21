@@ -137,9 +137,10 @@ class RootPerGpuData : private boost::noncopyable {
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
-  QueryIdMapPboPoolInt* getTableIdMapPboPool() { return pbo_pool_int_.get(); }
-  QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(uint32_t width, uint32_t height);
-  void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
+  QueryIdMapPboPoolUInt* getTableIdMapPboPool() { return pbo_pool_uint_.get(); }
+  QueryIdMapPixelBufferUIntWkPtr getInactiveTableIdMapPbo(uint32_t width,
+                                                          uint32_t height);
+  void setTableIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
   QueryBufferPool<QueryVertexBuffer>& getVboBufferPool() {
     CHECK(vbo_buffer_pool_);
@@ -282,8 +283,9 @@ class BasePerGpuData {
   QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
   void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
-  QueryIdMapPixelBufferIntWkPtr getInactiveTableIdMapPbo(uint32_t width, uint32_t height);
-  void setTableIdMapPboInactive(QueryIdMapPixelBufferIntWkPtr& pbo);
+  QueryIdMapPixelBufferUIntWkPtr getInactiveTableIdMapPbo(uint32_t width,
+                                                          uint32_t height);
+  void setTableIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
 
  private:
   RootPerGpuData& root_per_gpu_data_;

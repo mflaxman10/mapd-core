@@ -5,7 +5,7 @@
 namespace QueryRenderer {
 
 using RowIdVector = std::vector<uint32_t>;
-using TableIdVector = std::vector<int32_t>;
+using TableIdVector = std::vector<uint32_t>;
 using AccumDataVector = std::vector<uint32_t>;
 using IdBufferTuple = std::tuple<RowIdVector, RowIdVector, TableIdVector>;
 

@@ -951,10 +951,12 @@ void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
       auto idx = ctx_.getDataIndex(json_data->getNameRef());
       CHECK(idx >= 0 && idx < 31);
       active_material.setUniformAttribute("uTableId", static_cast<int32_t>(table_id));
-      active_material.setUniformAttribute("uDataId", static_cast<int32_t>(idx));
+      // Data id can be -1 if not found so offset + 1 here and counter in QRM::getIdAt
+      active_material.setUniformAttribute("uDataId", static_cast<int32_t>(idx) + 1);
+      // getNodeIdx = -1 for single node renders. This will be offset back - 1 in
+      // QueryRenderManager::getIdAt
       active_material.setUniformAttribute("uNodeIdx",
-                                          static_cast<int32_t>(ctx_.getNodeIdx()));
-
+                                          static_cast<int32_t>(ctx_.getNodeIdx() + 1));
       if (ids_.size() > 1) {
         auto* rowid_offsets = sql_data->getRowIdOffsetData();
         CHECK(rowid_offsets);

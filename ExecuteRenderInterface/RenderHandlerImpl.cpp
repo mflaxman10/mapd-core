@@ -356,16 +356,14 @@ void RenderHandler::Impl::get_result_row_for_pixel(
     _return.table_id = {table_id};
     _return.row_id = {row_id};
 
-    // NOTE: -1 for table_id or row_id indicates nothing was hit
-    // Table ids < -1 are for cached non-projection queries.
-    // Table ids >= 0 are for projection queries and actually
-    // reference database table ids.
-    if (table_id != -1 && row_id >= 0) {
+    // NOTE: 0 for table_id or -1 for row_id indicates nothing was hit
+    // table_id is really the ResultCache ID
+    if (table_id != 0 && row_id >= 0) {
       TQueryResult ret;
       ret.row_set.is_columnar = column_format;
 
       auto& leaf_aggregator = db_handler_->leaf_aggregator_;
-      CHECK_LT(table_id, -1);
+      CHECK_GT(table_id, 0);  // must be valid ResultSetCache table_id
 
       if (leaf_aggregator.leafCount() > 0 &&
           node_idx != ::QueryRenderer::QueryRenderManager::kAggregatorNodeIndex) {

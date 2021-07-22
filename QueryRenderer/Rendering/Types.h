@@ -17,18 +17,13 @@ using QueryFramebufferShPtr = std::shared_ptr<QueryFramebuffer>;
 template <typename T>
 class QueryIdMapPixelBuffer;
 
-using QueryIdMapPixelBufferUIntShPtr =
-    std::shared_ptr<QueryIdMapPixelBuffer<unsigned int>>;
-using QueryIdMapPixelBufferUIntWkPtr = std::weak_ptr<QueryIdMapPixelBuffer<unsigned int>>;
-using QueryIdMapPixelBufferIntShPtr = std::shared_ptr<QueryIdMapPixelBuffer<int>>;
-using QueryIdMapPixelBufferIntWkPtr = std::weak_ptr<QueryIdMapPixelBuffer<int>>;
+using QueryIdMapPixelBufferShPtr = std::shared_ptr<QueryIdMapPixelBuffer<uint32_t>>;
+using QueryIdMapPixelBufferWkPtr = std::weak_ptr<QueryIdMapPixelBuffer<uint32_t>>;
 
 template <typename T>
-class QueryIdMapPboPool;
-using QueryIdMapPboPoolUInt = QueryIdMapPboPool<uint32_t>;
-using QueryIdMapPboPoolInt = QueryIdMapPboPool<int32_t>;
-using QueryIdMapPboPoolUIntUqPtr = std::unique_ptr<QueryIdMapPboPoolUInt>;
-using QueryIdMapPboPoolIntUqPtr = std::unique_ptr<QueryIdMapPboPoolInt>;
+class QueryIdMapPboPoolT;
+using QueryIdMapPboPool = QueryIdMapPboPoolT<uint32_t>;
+using QueryIdMapPboPoolUqPtr = std::unique_ptr<QueryIdMapPboPool>;
 
 class MultiGpuCompositor;
 

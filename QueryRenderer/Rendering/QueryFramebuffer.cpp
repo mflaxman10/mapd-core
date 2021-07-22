@@ -608,7 +608,7 @@ void QueryFramebuffer::copyToFramebuffer(QueryFramebuffer& dst_fbo,
   }
 }
 
-void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
+void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo,
                                             const bool least_significant_bits) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(pbo != nullptr,
@@ -647,7 +647,7 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo,
                           PixelFormat::kR32UI);
 }
 
-void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferUIntShPtr& pbo) {
+void QueryFramebuffer::copyTableIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo) {
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "Pbo is empty. Cannot copy pixels to an undefined pbo.");

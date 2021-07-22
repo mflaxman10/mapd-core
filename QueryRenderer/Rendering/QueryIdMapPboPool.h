@@ -6,12 +6,12 @@
 
 namespace QueryRenderer {
 
-template <typename T = unsigned int>
-class QueryIdMapPboPool
+template <typename T = uint32_t>
+class QueryIdMapPboPoolT
     : public BaseQueryRsrcPool<QueryIdMapPixelBuffer<T>, 300000, size_t, size_t> {
  public:
-  QueryIdMapPboPool(gfx::ResourceManager& resource_mgr) : resource_mgr_(resource_mgr) {}
-  ~QueryIdMapPboPool() override {}
+  QueryIdMapPboPoolT(gfx::ResourceManager& resource_mgr) : resource_mgr_(resource_mgr) {}
+  ~QueryIdMapPboPoolT() override {}
 
  private:
   std::shared_ptr<QueryIdMapPixelBuffer<T>> initializeRsrc(size_t width,

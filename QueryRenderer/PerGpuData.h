@@ -133,14 +133,9 @@ class RootPerGpuData : private boost::noncopyable {
   const gfx::RenderPass& getEmptyRenderPass() const;
   std::pair<gfx::RenderPass&, gfx::Framebuffer&> getEmptyRenderPassAndFramebuffer() const;
 
-  QueryIdMapPboPoolUInt* getRowIdMapPboPool() { return pbo_pool_uint_.get(); }
-  QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
-  void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
-
-  QueryIdMapPboPoolUInt* getTableIdMapPboPool() { return pbo_pool_uint_.get(); }
-  QueryIdMapPixelBufferUIntWkPtr getInactiveTableIdMapPbo(uint32_t width,
-                                                          uint32_t height);
-  void setTableIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
+  QueryIdMapPboPool* getIdMapPboPool() { return id_pbo_pool_.get(); }
+  QueryIdMapPixelBufferWkPtr getInactiveIdMapPbo(uint32_t width, uint32_t height);
+  void setIdMapPboInactive(QueryIdMapPixelBufferWkPtr& pbo);
 
   QueryBufferPool<QueryVertexBuffer>& getVboBufferPool() {
     CHECK(vbo_buffer_pool_);
@@ -210,8 +205,7 @@ class RootPerGpuData : private boost::noncopyable {
   // may be serialized, but the render part could run asynchronously.)
   QueryFramebufferUqPtr ms_framebuffer_;
   QueryFramebufferUqPtr aa_framebuffer_;
-  QueryIdMapPboPoolUIntUqPtr pbo_pool_uint_;
-  QueryIdMapPboPoolIntUqPtr pbo_pool_int_;
+  QueryIdMapPboPoolUqPtr id_pbo_pool_;
 
   std::array<gfx::resource_ptr<gfx::RenderPass>,
              static_cast<int>(CommonRenderPassType::kCount) * 2>
@@ -280,12 +274,8 @@ class BasePerGpuData {
   const gfx::DeviceContext& getDeviceContext() const;
   gfx::ResourceManager& getResourceManager() const;
 
-  QueryIdMapPixelBufferUIntWkPtr getInactiveRowIdMapPbo(uint32_t width, uint32_t height);
-  void setRowIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
-
-  QueryIdMapPixelBufferUIntWkPtr getInactiveTableIdMapPbo(uint32_t width,
-                                                          uint32_t height);
-  void setTableIdMapPboInactive(QueryIdMapPixelBufferUIntWkPtr& pbo);
+  QueryIdMapPixelBufferWkPtr getInactiveIdMapPbo(uint32_t width, uint32_t height);
+  void setIdMapPboInactive(QueryIdMapPixelBufferWkPtr& pbo);
 
  private:
   RootPerGpuData& root_per_gpu_data_;

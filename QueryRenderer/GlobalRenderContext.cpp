@@ -228,9 +228,7 @@ void GlobalRenderContext::initCachesAndResources(
              ? std::make_shared<QueryVertexBuffer>(interop_buffer_mgr, render_mem_bytes_)
              : nullptr);
 
-    gpu_data->pbo_pool_uint_ =
-        std::make_unique<QueryIdMapPboPool<unsigned int>>(rsrc_mgr);
-    gpu_data->pbo_pool_int_ = std::make_unique<QueryIdMapPboPool<int>>(rsrc_mgr);
+    gpu_data->id_pbo_pool_ = std::make_unique<QueryIdMapPboPool>(rsrc_mgr);
 
     gpu_data->vbo_buffer_pool_ =
         std::make_unique<QueryBufferPool<QueryVertexBuffer>>(interop_buffer_mgr);
@@ -378,8 +376,7 @@ bool GlobalRenderContext::areCachesAndResourcesComplete(const bool log_incomplet
       //   accum_id_pass_resources_->framebuffer
       res = res && complete(data->ms_framebuffer_, "MS Framebuffer");
       res = res && complete(data->aa_framebuffer_, "AA Framebuffer");
-      res = res && complete(data->pbo_pool_uint_, "PBO uint Pool");
-      res = res && complete(data->pbo_pool_int_, "PBO int Pool");
+      res = res && complete(data->id_pbo_pool_, "ID PBO Pool");
       res = res && complete(data->empty_renderpass_, "Empty RenderPass");
       res = res && complete(data->empty_framebuffer_, "Empty Framebuffer");
       for (auto const& crp : data->common_render_passes_) {

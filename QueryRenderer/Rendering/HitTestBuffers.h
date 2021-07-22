@@ -50,13 +50,13 @@ class HitTestBuffers {
   // Id buffers for hit-testing for this render session
   GpuId pbo_gpu_;
   // The row id is a 64-bit int, so its packed into 2 32-bit textures
-  QueryIdMapPixelBufferUIntShPtr pbo_1a_;
-  QueryIdMapPixelBufferUIntWkPtr pbo_1a_wk_;
-  QueryIdMapPixelBufferUIntShPtr pbo_1b_;
-  QueryIdMapPixelBufferUIntWkPtr pbo_1b_wk_;
+  QueryIdMapPixelBufferShPtr pbo_1a_;
+  QueryIdMapPixelBufferWkPtr pbo_1a_wk_;
+  QueryIdMapPixelBufferShPtr pbo_1b_;
+  QueryIdMapPixelBufferWkPtr pbo_1b_wk_;
   // Table id buffers
-  QueryIdMapPixelBufferUIntShPtr pbo_2_;
-  QueryIdMapPixelBufferUIntWkPtr pbo_2_wk_;
+  QueryIdMapPixelBufferShPtr pbo_2_;
+  QueryIdMapPixelBufferWkPtr pbo_2_wk_;
 
   using Array2dui = ::gfx::Objects::Array2d<uint32_t>;
 

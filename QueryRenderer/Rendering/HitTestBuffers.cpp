@@ -227,11 +227,11 @@ void HitTestBuffers::createPbo(const GpuId final_render_gpu_id, int width, int h
 
     auto width_to_use = (width < 0 ? ctx_.getWidth() : width);
     auto height_to_use = (height < 0 ? ctx_.getHeight() : height);
-    pbo_1a_wk_ = gpu_data.getInactiveRowIdMapPbo(width_to_use, height_to_use);
+    pbo_1a_wk_ = gpu_data.getInactiveIdMapPbo(width_to_use, height_to_use);
     pbo_1a_ = pbo_1a_wk_.lock();
-    pbo_1b_wk_ = gpu_data.getInactiveRowIdMapPbo(width_to_use, height_to_use);
+    pbo_1b_wk_ = gpu_data.getInactiveIdMapPbo(width_to_use, height_to_use);
     pbo_1b_ = pbo_1b_wk_.lock();
-    pbo_2_wk_ = gpu_data.getInactiveTableIdMapPbo(width_to_use, height_to_use);
+    pbo_2_wk_ = gpu_data.getInactiveIdMapPbo(width_to_use, height_to_use);
     pbo_2_ = pbo_2_wk_.lock();
 
     pbo_gpu_ = gpu_data.getGpuId();
@@ -245,17 +245,17 @@ void HitTestBuffers::releasePbo() {
 
     if (pbo_1a_) {
       pbo_1a_ = nullptr;
-      gpu_data.setRowIdMapPboInactive(pbo_1a_wk_);
+      gpu_data.setIdMapPboInactive(pbo_1a_wk_);
     }
 
     if (pbo_1b_) {
       pbo_1b_ = nullptr;
-      gpu_data.setRowIdMapPboInactive(pbo_1b_wk_);
+      gpu_data.setIdMapPboInactive(pbo_1b_wk_);
     }
 
     if (pbo_2_) {
       pbo_2_ = nullptr;
-      gpu_data.setTableIdMapPboInactive(pbo_2_wk_);
+      gpu_data.setIdMapPboInactive(pbo_2_wk_);
     }
 
     pbo_gpu_ = gfx::NullDeviceId;

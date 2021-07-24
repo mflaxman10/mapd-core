@@ -1840,6 +1840,20 @@ inline void multithread_container(InputIt first, InputIt last, UnaryFunction f) 
 }
 
 /**
+ * @brief Runs a single-threaded operation over a container.
+ * @param first Container iterator to start iteration from.
+ * @param last Container iterator to end iteration at.
+ * @param f Unary function to apply to every element in the container between first and
+ *          last.
+ */
+template <class InputIt, class UnaryFunction>
+inline void singlethread_container(InputIt first, InputIt last, UnaryFunction f) {
+  for (; first != last; ++first) {
+    f(&(*first));
+  }
+}
+
+/**
  * @brief Builds polygon render buffers from a non-insitu query.
  * Builds polygon render buffers from a non-insitu query result set.
  * @param render_manager Render manager singleton.
@@ -2542,27 +2556,51 @@ void RenderResultProcessor::renderGeoInSitu(
   // per GPU from here on?
   //
 
-  uint32_t total_query_output_buffer_row_count = 0;
-  uint32_t total_row_count = 0;
-  uint32_t total_vert_count = 0;
-  uint32_t total_item_count = 0;
+  struct InSituThrustResults {
+    uint32_t in_row_count = 0;    // number of rows from query
+    uint32_t out_row_count = 0;   // number of non-empty rows
+    uint32_t out_vert_count = 0;  // total number of verts across all non-empty rows
+    uint32_t out_item_count = 0;  // total number of polys/rings all non-empty rows
+    InSituThrustResults& operator+=(const InSituThrustResults& rhs) {
+      in_row_count += rhs.in_row_count;
+      out_row_count += rhs.out_row_count;
+      out_vert_count += rhs.out_vert_count;
+      out_item_count += rhs.out_item_count;
+      return *this;
+    }
+  };
 
-  // GPU loop
+  struct InSituThrustState {
+    int gpu_id;
+    InSituThrustResults results;
+    std::unique_ptr<LineDataConverter> line_data_converter;
+    std::unique_ptr<PolygonDataConverter> poly_data_converter;
+    int8_t* query_output_buffer_base_ptr{nullptr};
+    LineBufferPtrs line_buffer_ptrs;
+    PolyBufferPtrs poly_buffer_ptrs;
+    LineInteropBufferHandles line_interop_buffer_handles;
+    PolyInteropBufferHandles poly_interop_buffer_handles;
+  };
 
-  for (int gpuId = 0; gpuId < numGpus; gpuId++) {
+  //
+  // thrust stage 1 task
+  //
+
+  auto execute_thrust_stage_1 = [&](InSituThrustState* state) {
     // get the actual query output buffer size and pointer
     CHECK(render_info.render_allocator_map_ptr);
-    RenderAllocator* ra = render_info.render_allocator_map_ptr->getRenderAllocator(gpuId);
+    RenderAllocator* ra =
+        render_info.render_allocator_map_ptr->getRenderAllocator(state->gpu_id);
     CHECK(ra);
     const auto query_output_buffer_offset = ra->getCurrentChunkOffset();
     const size_t num_query_output_buffer_bytes = ra->getCurrentChunkSize();
-    int8_t* query_output_buffer_base_ptr = ra->getBasePtr() + query_output_buffer_offset;
+    state->query_output_buffer_base_ptr = ra->getBasePtr() + query_output_buffer_offset;
     ScopeGuard chunk_finish = [ra] { ra->markChunkComplete(); };
 
     if (!num_query_output_buffer_bytes) {
       // This means there was no data written to the buffer via the render allocator so
       // skip
-      continue;
+      return;
     }
 
     // now we can deduce the number of rows
@@ -2573,253 +2611,270 @@ void RenderResultProcessor::renderGeoInSitu(
     CHECK_EQ(num_query_output_buffer_bytes % query_output_buffer_stride, 0u)
         << "NQOBB=" << num_query_output_buffer_bytes
         << ", QOBS=" << query_output_buffer_stride;
-    uint32_t query_output_buffer_row_count =
+    state->results.in_row_count =
         num_query_output_buffer_bytes / query_output_buffer_stride;
 
-#ifndef NDEBUG
-    {
-      std::stringstream ss;
-      ss << "{ ";
-      bool comma = false;
-      for (auto it : other_buffer_col_idx_to_name) {
-        if (comma) {
-          ss << ", ";
-        }
-        ss << it.first << " : '" << it.second << "'";
-        comma = true;
-      }
-      ss << " }";
-      LOG(INFO) << "DEBUG: BasePtr " << (void*)query_output_buffer_base_ptr
-                << " AllocatedSize " << num_query_output_buffer_bytes << " Stride "
-                << query_output_buffer_stride << " RowCount "
-                << query_output_buffer_row_count << " OBCI " << ss.str();
-    }
-#endif
-
-    total_query_output_buffer_row_count += query_output_buffer_row_count;
-
     // no query output rows from this GPU?
-    if (query_output_buffer_row_count == 0) {
-      continue;
+    if (state->results.in_row_count == 0) {
+      return;
     }
 
 #ifdef HAVE_CUDA
     // set the context for this GPU
-    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaDeviceContexts[gpuId]), gpuId);
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaDeviceContexts[state->gpu_id]),
+                             state->gpu_id);
 #endif  // HAVE_CUDA
-    DataMgrThrustContext thrust_context(ThrustAllocator(data_mgr, gpuId));
 
-    // now completely diverge based on render type
+    // create a ThrustContext to pass to the data converter
+    DataMgrThrustContext thrust_context(ThrustAllocator(data_mgr, state->gpu_id));
+
     switch (in_situ_geo_render_type) {
-      case InSituGeoRenderType::kPOLYGONS: {
-        // make a PolygonDataConverter
-        PolygonDataConverter pdc(std::move(thrust_context));
-
-        // outputs of stage 1
-        uint32_t row_count = 0;   // number of non-empty rows
-        uint32_t vert_count = 0;  // total number of verts across all non-empty rows
-        uint32_t poly_count =
-            0;  // total number of polys (rings) across all non-empty rows
-
-        START_RENDERER_TIMER(thrust_stage1_timer);
+      case InSituGeoRenderType::kLINES:
+        // make a line data converter
+        state->line_data_converter =
+            std::make_unique<LineDataConverter>(std::move(thrust_context));
 
         // run stage 1
-        pdc.ConvertStage1(query_output_buffer_row_count,
-                          query_output_buffer_base_ptr,
-                          query_output_buffer_stride,
-                          ring_sizes_ptr_buffer_col_idx,
-                          render_group_buffer_col_idx,
-                          row_count,
-                          vert_count,
-                          poly_count);
-
+        START_RENDERER_TIMER(thrust_stage1_timer);
+        state->line_data_converter->ConvertStage1(state->results.in_row_count,
+                                                  state->query_output_buffer_base_ptr,
+                                                  query_output_buffer_stride,
+                                                  coords_ptr_buffer_col_idx,
+                                                  coords_encoding,
+                                                  state->results.out_row_count,
+                                                  state->results.out_vert_count,
+                                                  state->results.out_item_count);
         STOP_RENDERER_TIMER(thrust_stage1_timer, nullptr, INFO, " Thrust Stage 1");
+        break;
+      case InSituGeoRenderType::kPOLYGONS:
+        // make a poly data converter
+        state->poly_data_converter =
+            std::make_unique<PolygonDataConverter>(std::move(thrust_context));
+
+        // run stage 1
+        START_RENDERER_TIMER(thrust_stage1_timer);
+        state->poly_data_converter->ConvertStage1(state->results.in_row_count,
+                                                  state->query_output_buffer_base_ptr,
+                                                  query_output_buffer_stride,
+                                                  ring_sizes_ptr_buffer_col_idx,
+                                                  render_group_buffer_col_idx,
+                                                  state->results.out_row_count,
+                                                  state->results.out_vert_count,
+                                                  state->results.out_item_count);
+        STOP_RENDERER_TIMER(thrust_stage1_timer, nullptr, INFO, " Thrust Stage 1");
+        break;
+    }
 
 #ifndef NDEBUG
-        LOG(INFO) << "DEBUG: query: " << query_output_buffer_row_count
-                  << " rows, output: " << row_count << " rows, " << vert_count
-                  << " verts, " << poly_count << " polys";
+    LOG(INFO) << "DEBUG: GPU " << state->gpu_id
+              << ", query: " << state->results.in_row_count
+              << " rows, output: " << state->results.out_row_count << " rows, "
+              << state->results.out_vert_count << " verts, "
+              << state->results.out_item_count << " items";
 #endif
+  };
 
-        total_row_count += row_count;
-        total_vert_count += vert_count;
-        total_item_count += poly_count;
+  //
+  // create buffers task
+  //
 
-        // no non-empty rows from this GPU?
-        if (row_count == 0) {
-          continue;
-        }
+  auto execute_create_buffers = [&](InSituThrustState* state) {
+    // anything to do?
+    if (state->results.out_row_count == 0) {
+      return;
+    }
 
-        // anything to render from this GPU?
-        if (vert_count == 0 || poly_count == 0) {
-          continue;
-        }
+    switch (in_situ_geo_render_type) {
+      case InSituGeoRenderType::kLINES: {
+        // allocate cache buffers now that we know what size they need to be
+        auto const coord_value_size =
+            (coords_encoding == kENCODING_GEOINT) ? sizeof(int32_t) : sizeof(double);
+        LineTableByteData lineByteData(
+            {state->results.out_vert_count * coord_value_size * 2,
+             0,
+             state->results.out_row_count * data_query_result.align_bytes,
+             state->results.out_row_count * sizeof(gfx::IndirectDrawVertexData),
+             0});
 
+        auto& line_mgr = render_manager.getLineMgr();
+        // create the in-situ buffers
+        state->line_buffer_ptrs = line_mgr.createLineTableInSituBuffers(
+            vega_data_table_name, state->gpu_id, lineByteData);
+
+        // switch the buffers we just created to CUDA mode and get their handles
+        state->line_interop_buffer_handles =
+            line_mgr.getLineTableInSituBuffersCudaHandles(state->line_buffer_ptrs,
+                                                          state->gpu_id);
+      } break;
+      case InSituGeoRenderType::kPOLYGONS: {
         // allocate cache buffers now that we know what size they need to bex
         auto const coord_value_size =
             (coords_encoding == kENCODING_GEOINT) ? sizeof(int32_t) : sizeof(double);
-        PolyTableByteData polyByteData({vert_count * coord_value_size * 2,
-                                        row_count * sizeof(gfx::IndirectDrawVertexData),
-                                        poly_count * sizeof(gfx::IndirectDrawVertexData),
-                                        row_count * sizeof(gfx::IndirectDrawVertexData),
-                                        data_query_result.align_bytes * row_count});
+        PolyTableByteData polyByteData(
+            {state->results.out_vert_count * coord_value_size * 2,
+             state->results.out_row_count * sizeof(gfx::IndirectDrawVertexData),
+             state->results.out_item_count * sizeof(gfx::IndirectDrawVertexData),
+             state->results.out_row_count * sizeof(gfx::IndirectDrawVertexData),
+             data_query_result.align_bytes * state->results.out_row_count});
 
         // create the in-situ buffers
         auto& poly_mgr = render_manager.getPolyMgr();
-        PolyBufferPtrs bufferPtrs = poly_mgr.createPolyTableInSituBuffers(
-            vega_data_table_name, gpuId, polyByteData);
-
-        ScopeGuard releaseBuffers = [&] {
-          // map buffers back to GL for rendering, but also be sure they're released on
-          // errors as well
-          poly_mgr.releasePolyTableInSituBuffersForRendering(
-              bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
-        };
+        state->poly_buffer_ptrs = poly_mgr.createPolyTableInSituBuffers(
+            vega_data_table_name, state->gpu_id, polyByteData);
 
         // switch the buffers we just created to CUDA mode and get their handles
-        PolyInteropBufferHandles cudaHandles =
-            poly_mgr.getPolyTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
+        state->poly_interop_buffer_handles =
+            poly_mgr.getPolyTableInSituBuffersCudaHandles(state->poly_buffer_ptrs,
+                                                          state->gpu_id);
+      } break;
+    }
+  };
 
+  //
+  // thrust stage 2 task
+  //
+
+  auto execute_thrust_stage_2 = [&](InSituThrustState* state) {
+    // anything to do?
+    if (state->results.out_row_count == 0) {
+      return;
+    }
+
+#ifdef HAVE_CUDA
+    // set the context for this GPU
+    CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cudaDeviceContexts[state->gpu_id]),
+                             state->gpu_id);
+#endif  // HAVE_CUDA
+
+    switch (in_situ_geo_render_type) {
+      case InSituGeoRenderType::kLINES: {
+        // run stage 2
+        CHECK(state->line_data_converter);
+        START_RENDERER_TIMER(thrust_stage2_timer);
+        state->line_data_converter->ConvertStage2(state->query_output_buffer_base_ptr,
+                                                  query_output_buffer_stride,
+                                                  coords_ptr_buffer_col_idx,
+                                                  coords_encoding,
+                                                  per_row_data_buffer_col_idxs,
+                                                  per_row_data_ssbo_offsets,
+                                                  per_row_data_buffer_col_types,
+                                                  data_query_result.align_bytes,
+                                                  state->line_interop_buffer_handles);
+        STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
+      } break;
+      case InSituGeoRenderType::kPOLYGONS: {
         // outputs of stage 2
         std::vector<uint32_t> active_render_groups;
         std::vector<uint32_t> num_rows_per_active_render_group;
         std::vector<uint32_t> num_polys_per_active_render_group;
 
-        START_RENDERER_TIMER(thrust_stage2_timer);
-
         // run stage 2
+        CHECK(state->poly_data_converter);
+        START_RENDERER_TIMER(thrust_stage2_timer);
         // @TODO simplify argument list with structs
-        pdc.ConvertStage2(row_count,
-                          query_output_buffer_base_ptr,
-                          query_output_buffer_stride,
-                          coords_ptr_buffer_col_idx,
-                          ring_sizes_ptr_buffer_col_idx,
-                          bounds_ptr_buffer_col_idx,
-                          coords_encoding,
-                          per_row_data_buffer_col_idxs,
-                          per_row_data_ssbo_offsets,
-                          per_row_data_buffer_col_types,
-                          data_query_result.align_bytes,
-                          cudaHandles,
-                          active_render_groups,
-                          num_rows_per_active_render_group,
-                          num_polys_per_active_render_group);
-
+        state->poly_data_converter->ConvertStage2(state->results.out_row_count,
+                                                  state->query_output_buffer_base_ptr,
+                                                  query_output_buffer_stride,
+                                                  coords_ptr_buffer_col_idx,
+                                                  ring_sizes_ptr_buffer_col_idx,
+                                                  bounds_ptr_buffer_col_idx,
+                                                  coords_encoding,
+                                                  per_row_data_buffer_col_idxs,
+                                                  per_row_data_ssbo_offsets,
+                                                  per_row_data_buffer_col_types,
+                                                  data_query_result.align_bytes,
+                                                  state->poly_interop_buffer_handles,
+                                                  active_render_groups,
+                                                  num_rows_per_active_render_group,
+                                                  num_polys_per_active_render_group);
         STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
 
         // build map of rows and polys per render group
         // PolyMark::draw needs this to break up the draw sequence
-        auto rowsAndPolysPerRenderGroup = std::make_unique<RowsAndPolysPerRenderGroup>();
+        auto rows_and_polys_per_render_group =
+            std::make_unique<RowsAndPolysPerRenderGroup>();
         for (size_t i = 0; i < active_render_groups.size(); i++) {
           uint32_t rg = active_render_groups[i];
           uint32_t nr = num_rows_per_active_render_group[i];
           uint32_t np = num_polys_per_active_render_group[i];
           CHECK(nr > 0 && np > 0);
-          (*rowsAndPolysPerRenderGroup)[rg] = std::make_pair(nr, np);
+          (*rows_and_polys_per_render_group)[rg] = std::make_pair(nr, np);
         }
 
         // attach this also
+        auto& poly_mgr = render_manager.getPolyMgr();
         poly_mgr.setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
-            vega_data_table_name, gpuId, std::move(rowsAndPolysPerRenderGroup));
-        break;
-      }
+            vega_data_table_name,
+            state->gpu_id,
+            std::move(rows_and_polys_per_render_group));
+      } break;
+    }
+  };
+
+  //
+  // release buffers task
+  //
+
+  auto execute_release_buffers = [&](InSituThrustState* state) {
+    switch (in_situ_geo_render_type) {
       case InSituGeoRenderType::kLINES: {
-        // make a LineDataConverter
-        LineDataConverter ldc(std::move(thrust_context));
+        auto& line_mgr = render_manager.getLineMgr();
+        line_mgr.releaseLineTableInSituBuffersForRendering(
+            state->line_buffer_ptrs,
+            state->gpu_id,
+            vertLayout,
+            data_query_result.render_data_layout);
+      } break;
+      case InSituGeoRenderType::kPOLYGONS: {
+        auto& poly_mgr = render_manager.getPolyMgr();
+        poly_mgr.releasePolyTableInSituBuffersForRendering(
+            state->poly_buffer_ptrs,
+            state->gpu_id,
+            vertLayout,
+            data_query_result.render_data_layout);
+      } break;
+    }
+  };
 
-        // outputs of stage 1
-        uint32_t row_count = 0;   // number of non-empty rows
-        uint32_t vert_count = 0;  // total number of verts across all non-empty rows
-        uint32_t line_count = 0;  // total number of lines across all non-empty rows
+  //
+  // Run Thrust tasks on one thread per GPU
+  // Buffer create/release cannot be threaded
+  //
 
-        START_RENDERER_TIMER(thrust_stage1_timer);
-
-        // run stage 1
-        ldc.ConvertStage1(query_output_buffer_row_count,
-                          query_output_buffer_base_ptr,
-                          query_output_buffer_stride,
-                          coords_ptr_buffer_col_idx,
-                          coords_encoding,
-                          row_count,
-                          vert_count,
-                          line_count);
-
-        STOP_RENDERER_TIMER(thrust_stage1_timer, nullptr, INFO, " Thrust Stage 1");
+  std::vector<InSituThrustState> states(numGpus);
+  int gpu_id = 0;
+  for (auto& state : states) {
+    state.gpu_id = gpu_id++;
+  }
 
 #ifndef NDEBUG
-        LOG(INFO) << "DEBUG: query: " << query_output_buffer_row_count
-                  << " rows, output: " << row_count << " rows, " << vert_count
-                  << " verts, " << line_count << " lines";
+  InSituThrustResults total_results;
 #endif
 
-        total_row_count += row_count;
-        total_vert_count += vert_count;
-        total_item_count += line_count;
-
-        // no non-empty rows from this GPU?
-        if (row_count == 0) {
-          continue;
-        }
-
-        // anything to render from this GPU?
-        if (vert_count == 0 || line_count == 0) {
-          continue;
-        }
-
-        // allocate cache buffers now that we know what size they need to be
-        auto const coord_value_size =
-            (coords_encoding == kENCODING_GEOINT) ? sizeof(int32_t) : sizeof(double);
-        LineTableByteData lineByteData({vert_count * coord_value_size * 2,
-                                        0,
-                                        row_count * data_query_result.align_bytes,
-                                        row_count * sizeof(gfx::IndirectDrawVertexData),
-                                        0});
-
-        auto& line_mgr = render_manager.getLineMgr();
-        // create the in-situ buffers
-        LineBufferPtrs bufferPtrs = line_mgr.createLineTableInSituBuffers(
-            vega_data_table_name, gpuId, lineByteData);
-
-        ScopeGuard releaseBuffers = [&] {
-          // map buffers back to GL for rendering, but also be sure they're released on
-          // errors as well
-          line_mgr.releaseLineTableInSituBuffersForRendering(
-              bufferPtrs, gpuId, vertLayout, data_query_result.render_data_layout);
-        };
-
-        // switch the buffers we just created to CUDA mode and get their handles
-        LineInteropBufferHandles cudaHandles =
-            line_mgr.getLineTableInSituBuffersCudaHandles(bufferPtrs, gpuId);
-
-        START_RENDERER_TIMER(thrust_stage2_timer);
-
-        // run stage 2
-        ldc.ConvertStage2(query_output_buffer_base_ptr,
-                          query_output_buffer_stride,
-                          coords_ptr_buffer_col_idx,
-                          coords_encoding,
-                          per_row_data_buffer_col_idxs,
-                          per_row_data_ssbo_offsets,
-                          per_row_data_buffer_col_types,
-                          data_query_result.align_bytes,
-                          cudaHandles);
-
-        STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
-        break;
-      }
-      default:
-        break;
-    }
-  }  // end of gpu loop
+  // run tasks
+  {
+    ScopeGuard always_release_buffers = [&]() {
+      // even if thrust_stage_2 throws
+      singlethread_container(states.begin(), states.end(), execute_release_buffers);
+    };
+    multithread_container(states.begin(), states.end(), execute_thrust_stage_1);
+    singlethread_container(states.begin(), states.end(), execute_create_buffers);
+    multithread_container(states.begin(), states.end(), execute_thrust_stage_2);
+  }
 
 #ifndef NDEBUG
-  if (total_query_output_buffer_row_count == 0) {
+  // sum results
+  for (int gpu_id = 0; gpu_id < numGpus; gpu_id++) {
+    total_results += states[gpu_id].results;
+  }
+
+  if (total_results.in_row_count == 0) {
     LOG(INFO) << "renderGeo: Query returned no result rows on any GPU";
   }
-  if (total_row_count == 0) {
+  if (total_results.out_row_count == 0) {
     LOG(INFO) << "renderGeo: Query returned no non-empty rows";
   }
-  if (total_vert_count == 0 || total_item_count == 0) {
+  if (total_results.out_vert_count == 0 || total_results.out_item_count == 0) {
     LOG(INFO) << "renderGeo: Query returned no renderable geometry";
   }
 #endif

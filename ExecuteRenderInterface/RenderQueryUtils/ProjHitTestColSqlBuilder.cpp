@@ -480,12 +480,6 @@ std::string ProjHitTestColSqlBuilder::visitAggExpr(const Analyzer::AggExpr* expr
 
 std::string ProjHitTestColSqlBuilder::visitGeoExpr(
     const Analyzer::GeoExpr* geo_expr) const {
-  const auto geo_func_operator =
-      dynamic_cast<const Analyzer::GeoFunctionOperator*>(geo_expr);
-  if (geo_func_operator) {
-    return visitGeoFunctionOperator(geo_func_operator);
-  }
-
   const auto geo_operator = dynamic_cast<const Analyzer::GeoOperator*>(geo_expr);
   if (geo_operator) {
     return visitGeoOperator(geo_operator);
@@ -519,27 +513,6 @@ std::string ProjHitTestColSqlBuilder::visitGeoOperator(
       THROW_VISITOR_ERROR(geo_operator,
                           "Invalid argument " + std::to_string(i) + " in \"" +
                               geo_operator->toString() + "\". Error: " + err.what());
-    }
-  }
-  rtn += ")";
-  return rtn;
-}
-
-std::string ProjHitTestColSqlBuilder::visitGeoFunctionOperator(
-    const Analyzer::GeoFunctionOperator* geo_func_operator) const {
-  auto const arity = geo_func_operator->size();
-  std::string rtn = geo_func_operator->getName() + "(";
-  if (arity) {
-    size_t i = 0;
-    try {
-      rtn += visit(geo_func_operator->getArg(i++));
-      for (; i < arity; ++i) {
-        rtn += ", " + visit(geo_func_operator->getArg(i));
-      }
-    } catch (std::exception& err) {
-      THROW_VISITOR_ERROR(geo_func_operator,
-                          "Invalid argument " + std::to_string(i) + " in \"" +
-                              geo_func_operator->toString() + "\". Error: " + err.what());
     }
   }
   rtn += ")";

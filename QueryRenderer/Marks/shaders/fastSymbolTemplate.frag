@@ -1,4 +1,5 @@
 // FRAGMENT SHADER
+#include <Outputs/output_ID.glsl>
 #include <Marks/fastSymbolDefines.glsl>
 
 #define USING_GEOM_SHADER <usingGeomShader>
@@ -14,16 +15,6 @@
 #define USE_CROSSINGS_TEST 0 // Use crossings instead of winding number
 
 layout(location = 0) out vec4 color;
-layout(location = 1) out uint idA;
-layout(location = 2) out uint idB;
-layout(location = 3) out uint resultCacheId;
-
-#define numid <numid>
-
-// table data
-layout(<uniformBufferMemoryLayout>) uniform FAST_SYMBOL_FRAG_UBO_TYPE {
-  uint uResultCacheId;
-};
 
 layout(<uniformBufferMemoryLayout>) uniform SYMBOL_DEF_UBO_TYPE {
   uint uSymbolFlags[NUM_SYMBOL_TYPES];
@@ -276,14 +267,7 @@ void main(void) {
   vec4 tempColor = mapDistanceToColor(dpix, isOutside);
   color = getFragColor(tempColor);
 
-  // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported
-  // and the generated Spir-V looks reasonable. Bug? See [BE-3514].
-  // uvec2 vals = unpackUint2x32(fId);
-  // idA = vals[0];
-  // idB = vals[1];
-  idA = uint32_t(fId);
-  idB = uint32_t(uint64_t(fId) >> uint64_t(32));
-  resultCacheId = uResultCacheId;
+  writeOutput_ID(fId);
 }
 
 //

@@ -258,6 +258,13 @@
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "output_ID.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Outputs/",
+      "language": "glsl",
+      "class": "glsl"
     }
   ]
 }

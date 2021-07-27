@@ -1,21 +1,15 @@
 // FRAGMENT SHADER
-
 #extension GL_ARB_shader_draw_parameters : require
 
+#include <Outputs/output_ID.glsl>
+
 layout(location = 0) out vec4 finalColor;
-layout(location = 1) out uint finalIdA;
-layout(location = 2) out uint finalIdB;
-layout(location = 3) out uint finalResultCacheId;
 
 #define useSSBO <useSSBO>
 
 #define usePerVertColor <usePerVertColor>
 #define usePerVertOpacity <usePerVertOpacity>
 #define usePerVertStrokeOpacity <usePerVertStrokeOpacity>
-
-layout(<uniformBufferMemoryLayout>) uniform LINE_FRAG_UBO_TYPE {
-  uint uResultCacheId;
-};
 
 // start input data
 layout(location = 0) flat in uint64_t fPrimitiveId;
@@ -54,12 +48,5 @@ void main() {
   // make sure the output color is premultiplied
   finalColor.rgb *= finalColor.a;
 
-  // TODO(scb): unpackUint2x32 does not seem to work with the Spir-v toolchain, though it is supported
-  // and the generated Spir-V looks reasonable. Bug? See [BE-3514].
-  // uvec2 vals = unpackUint2x32(fPrimitiveId);
-  // finalIdA = vals[0];
-  // finalIdB = vals[1];
-  finalIdA = uint32_t(fPrimitiveId);
-  finalIdB = uint32_t(uint64_t(fPrimitiveId) >> uint64_t(32));
-  finalResultCacheId = uResultCacheId;
+  writeOutput_ID(fPrimitiveId);
 }

@@ -141,6 +141,8 @@ class VulkanDeviceContext : public DeviceContext {
 
   std::array<VkFormat, static_cast<uint32_t>(PixelFormat::kCOUNT)>
       pixel_format_to_vk_format_cache_;
+
+  static bool is_device_lost_;
 };
 
 std::string to_string(const VulkanDeviceContext::CommandPoolSelector value);

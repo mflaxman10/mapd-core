@@ -151,10 +151,13 @@ void VulkanCommandBuffer::endRenderPass() {
 //
 // Command Pool
 //
+bool VulkanCommandPool::is_device_lost_ = false;
+
 VulkanCommandPool::VulkanCommandPool(VulkanDeviceContext& device_context,
                                      VulkanQueue& queue,
                                      VulkanDeviceContext::CommandPoolSelector selector)
     : device_ctx_{device_context}, vk_command_pool_{VK_NULL_HANDLE}, queue_{queue} {
+  is_device_lost_ = false;
   VkCommandPoolCreateInfo pool_info = {};
   pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
   pool_info.queueFamilyIndex = queue.getFamilyIndex();
@@ -215,7 +218,7 @@ void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer,
 }
 
 bool VulkanCommandPool::waitForPendingBuffers(uint64_t timeout_in_ms) {
-  if (pending_buffer_ids_.empty()) {
+  if (pending_buffer_ids_.empty() || is_device_lost_) {
     return true;
   }
 
@@ -241,6 +244,7 @@ bool VulkanCommandPool::waitForPendingBuffers(uint64_t timeout_in_ms) {
         free_buffer_ids_.end(), pending_buffer_ids_.begin(), pending_buffer_ids_.end());
     pending_buffer_ids_.clear();
   } else if ((result == VK_ERROR_DEVICE_LOST) || (result == VK_TIMEOUT)) {
+    is_device_lost_ = true;
     // We're dead. Call to DeviceContext handler which will throw out
     LOG(ERROR) << "Command buffer failed to complete: "
                << vulkan_result_to_string(result);

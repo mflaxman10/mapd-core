@@ -119,6 +119,8 @@ class VulkanCommandPool : boost::noncopyable {
   std::vector<uint32_t> pending_buffer_ids_;
   std::vector<uint32_t> free_buffer_ids_;
 
+  static bool is_device_lost_;
+
   VulkanCommandBuffer* addBuffer();
   void refreshFencesAndBufferIds();
 };

@@ -12,10 +12,15 @@
 
 namespace gfx {
 
+bool VulkanDeviceContext::is_device_lost_ = false;
+
 VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
                                          const DeviceId gpu_id,
                                          const VulkanPhysicalDevice& physical_device)
-    : DeviceContext{driver}, gpu_id_{gpu_id}, physical_device_{physical_device} {}
+    : DeviceContext{driver}, gpu_id_{gpu_id}, physical_device_{physical_device} {
+  // reset global device_lost_ flag
+  is_device_lost_ = false;
+}
 
 VulkanDeviceContext::~VulkanDeviceContext() {
   destructBase();
@@ -212,19 +217,24 @@ void VulkanDeviceContext::waitIdle() {
 }
 
 void VulkanDeviceContext::handleDeviceLost() {
-  try {
-    graphics_queue_->setDeviceLostState();
-    if (transfer_queue_) {
-      transfer_queue_->setDeviceLostState();
+  // Check if we're already in a bad state
+  if (!is_device_lost_) {
+    // Set device_lost_ global flag to prevent any further throws from happening
+    is_device_lost_ = true;
+    try {
+      graphics_queue_->setDeviceLostState();
+      if (transfer_queue_) {
+        transfer_queue_->setDeviceLostState();
+      }
+      if (compute_queue_) {
+        compute_queue_->setDeviceLostState();
+      }
+      fence_mgr_->setDeviceLostState();
+    } catch (...) {
     }
-    if (compute_queue_) {
-      compute_queue_->setDeviceLostState();
-    }
-    fence_mgr_->setDeviceLostState();
-  } catch (...) {
+    // do not place in ScopeGuard as it breaks exception catching in gtest
+    throw DeviceLostError("Vulkan device lost");
   }
-  // do not place in ScopeGuard as it breaks exception catching in gtest
-  throw DeviceLostError("Vulkan device lost");
 }
 
 const VulkanPhysicalDevice& VulkanDeviceContext::getPhysicalDevice() const {

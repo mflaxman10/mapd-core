@@ -224,7 +224,15 @@ const float kMultiSamplingSizePad = 2.0;
 
 void main() {
 #if useKey == 1
-  if (key != invalidKey) {
+  if (key == invalidKey) {
+    gl_Position = vec4(-10, -10, -10, 0);
+    fPointSize = 0.0;
+    gl_PointSize = 0.0;
+    fColor = vec4(0, 0, 0, 0);
+    fPrimitiveId = 0;
+  } else
+#endif // useKey == 1
+  {
     gl_Position =
         vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
              float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
@@ -239,40 +247,22 @@ void main() {
     gl_PointSize = sz;
 
     fColor = transformfillColorToRGB(getfillColor(fillColor));
-  } else {
-    gl_Position = vec4(-10, -10, -10, 0);
-    fPointSize = 0.0;
-    gl_PointSize = 0.0;
-    fColor = vec4(0, 0, 0, 0);
-  }
-#else
-  gl_Position =
-      vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],
-           float(gety(projecty(y))) * uViewProjMatrix[1][1] + uViewProjMatrix[2][1],
-           0.5,
-           1.0);
-  float sz = float(getsize(size)) + kSizePad;
-  fPointSize = sz;
-  gl_PointSize = sz;
-
-  fColor = transformfillColorToRGB(getfillColor(fillColor));
-#endif
-
-  fColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
+    fColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
 
   // ids from queries go from 0 to numrows-1, but since we're storing
   // the ids as unsigned ints, and there isn't a way to specify the
   // clear value for secondary buffers, we need to account for that
   // offset here
 #if numid >= 1
-  fPrimitiveId = uint64_t(id + 1);
+    fPrimitiveId = uint64_t(id + 1);
 #endif
 #if numid >= 2
-  int total_bitshift = id_offsets[0];
-  fPrimitiveId = (uint64_t(id1 + 1) << total_bitshift) | fPrimitiveId;
+    int total_bitshift = id_offsets[0];
+    fPrimitiveId = (uint64_t(id1 + 1) << total_bitshift) | fPrimitiveId;
 #endif
 #if numid >= 3
-  total_bitshift += id_offsets[1];
-  fPrimitiveId = (uint64_t(id2 + 1) << total_bitshift) | fPrimitiveId;
+    total_bitshift += id_offsets[1];
+    fPrimitiveId = (uint64_t(id2 + 1) << total_bitshift) | fPrimitiveId;
 #endif
+  }
 }

@@ -36,7 +36,7 @@ class GLMaterial : public Material {
   void setImageLoadStoreAttribute(std::string_view attr_name,
                                   const Texture2dArray& texture_array) final;
   void bindShaderStorageBufferToBlock(std::string_view block_name,
-                                      const ShaderStorageBuffer* ssbo) final;
+                                      const LayoutBuffer* ssbo) final;
   void bindExternalUniformBufferToBlock(std::string_view block_name,
                                         const UniformBuffer* ubo) final;
 

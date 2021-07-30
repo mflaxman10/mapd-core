@@ -15,6 +15,7 @@
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
+#include "Shared/measure.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/ImageUtils.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
@@ -1410,10 +1411,13 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
 }
 
 //
-// Compute Test (Vulkan only)
+// Compute Test
 //
-#ifdef HAVE_VULKAN
-TEST_F(VulkanRenderTest, ComputeTest) {
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, ComputeTest) {
+#else
+TEST_F(OpenGLRenderTest, ComputeTest) {
+#endif
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
 
@@ -1478,7 +1482,118 @@ TEST_F(VulkanRenderTest, ComputeTest) {
   resource_mgr.destroyHostVisibleBuffer(std::move(ssbo));
   material = nullptr;
 }
-#endif  // HAVE_VULKAN
+
+//
+// Init Render Buffer Test
+//
+#define TIME_INIT_RENDER_BUFFER 0
+#define TEST_INIT_RENDER_BUFFER 0
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, InitRenderBufferTest) {
+#else
+TEST_F(OpenGLRenderTest, InitRenderBufferTest) {
+#endif
+  auto& device = *this->device_contexts_[0];
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  // shader
+  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+      {{"RenderTests/initRenderBufferTest.comp"}});
+  ASSERT_NE(caches.size(), size_t{0});
+  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // material
+  auto material = resource_mgr.createMaterial("Test", caches);
+  ASSERT_NE(material, nullptr);
+
+  // pipeline
+  auto pipeline = resource_mgr.createComputePipeline("Test", material.get());
+  pipeline->create();
+
+  // 2GB render buffer
+  constexpr uint64_t kNumBytes = 2000000000ul;
+
+  // workgroup math
+  constexpr uint32_t kWorkgroupSize = 32u;
+  constexpr uint32_t kNumValues = kNumBytes / sizeof(int64_t);
+  constexpr uint32_t kNumValuesRoundedUp =
+      (kNumValues + (kWorkgroupSize - 1)) & ~(kWorkgroupSize - 1);
+  constexpr uint32_t kNumWorkgroups = kNumValuesRoundedUp / kWorkgroupSize;
+
+#if TEST_INIT_RENDER_BUFFER
+  // create a host-visible shader storage buffer
+  auto buffer_wrapper = resource_mgr.createHostVisibleBuffer(
+      "Test", {BufferType::kShaderStorageBuffer, kNumBytes});
+  ASSERT_NE(buffer_wrapper, nullptr);
+  auto const& query_output_buffer =
+      static_cast<const ShaderStorageBuffer&>(buffer_wrapper->getSourceBufferWrapper());
+
+  // bind it to the material
+  material->bindShaderStorageBufferToBlock("query_output_buffer", &query_output_buffer);
+#else
+  // create a device-only vertex buffer (tagged to allow binding as SSBO)
+  auto buffer_wrapper = resource_mgr.createBuffer(
+      "Test", {BufferType::kVertexBuffer, kNumBytes, BufferUsageBits::kStorageBufferBit});
+  ASSERT_NE(buffer_wrapper, nullptr);
+  auto const* query_output_buffer =
+      static_cast<const VertexBuffer*>(buffer_wrapper.get());
+
+  // bind it to the material
+  material->bindShaderStorageBufferToBlock("query_output_buffer", query_output_buffer);
+#endif
+
+  // set other material uniforms and finalize
+  material->setUniformAttribute("num_values", kNumValues);
+  material->updateDescriptorSets();
+
+#if TIME_INIT_RENDER_BUFFER
+  // prepare to time
+  device.getCommandExecutor().waitForCompletion(true);
+  auto timer = timer_start();
+#endif
+
+  // run
+  device.getCommandList()
+      .dispatchCompute(*pipeline, kNumWorkgroups, 1u, 1u)
+      .flush(gfx::CommandList::SubmitType::kWaitComplete);
+
+#if TIME_INIT_RENDER_BUFFER
+  // time
+  auto const wall_time =
+      timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(timer);
+  std::cout << "Init Render Buffer took " << float(wall_time) / 1000.0f << "ms"
+            << std::endl;
+#endif
+
+#if TEST_INIT_RENDER_BUFFER
+  // read back and check values
+#if TIME_INIT_RENDER_BUFFER
+  auto timer2 = timer_start();
+#endif
+  int64_t* values{nullptr};
+  buffer_wrapper->map((void**)&values);
+  EXPECT_NE(nullptr, values);
+  for (uint32_t i = 0; i < kNumValuesRoundedUp; i++) {
+    CHECK_EQ(values[i], i) << "Failed at " << i;
+  }
+  buffer_wrapper->unmap();
+#if TIME_INIT_RENDER_BUFFER
+  auto const wall_time2 = timer_stop(timer2);
+  std::cout << "Validate values took " << wall_time2 << "ms" << std::endl;
+#endif
+#endif
+
+  // destroy resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
+#if TEST_INIT_RENDER_BUFFER
+  resource_mgr.destroyHostVisibleBuffer(std::move(buffer_wrapper));
+#else
+  resource_mgr.destroyBuffer(std::move(buffer_wrapper));
+#endif
+  material = nullptr;
+}
 
 // DeviceLostTest
 // Uses a fragment shader with a non-terminating loop to test

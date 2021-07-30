@@ -251,24 +251,8 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
 
 void RenderQueryRunner::initRenderAllocator() {
   if (!render_info_.render_allocator_map_ptr) {
-#ifdef HAVE_CUDA
-    CHECK(executor_);
-    if (!executor_->getCatalog()) {
-      // the catalog needs to be set on the executor for the blockSize()/gridSize()
-      // methods below to work.
-      // This doesn't disrupt later attempts to setCatalog as that will just overwrite
-      // this temp setting, and it appears 99.99% of the time the catalog will be the
-      // same anyway.
-      const auto& catalog = render_info_.getSessionInfo().getCatalog();
-      executor_->setCatalog(&catalog);
-    }
-
-    render_info_.render_allocator_map_ptr = std::make_unique<RenderAllocatorMap>(
-        &render_manager_, executor_->blockSize(), executor_->gridSize());
-#else   // !HAVE_CUDA
     render_info_.render_allocator_map_ptr =
-        std::make_unique<RenderAllocatorMap>(&render_manager_, 0, 0);
-#endif  // HAVE_CUDA
+        std::make_unique<RenderAllocatorMap>(&render_manager_);
   }
 }
 

@@ -169,6 +169,9 @@ void GlobalRenderContext::initCachesAndResources(
   auto accum_id_pass_caches = shader_mgr.createCacheVectorFromTemplate(
       {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/accumulatorIDPass.frag"}});
 
+  auto clear_query_output_buffer_cache = shader_mgr.createCacheVectorFromTemplate(
+      {{"Rendering/clearQueryOutputBuffer.comp"}});
+
   //
   // Build global gpu resources
   //
@@ -328,6 +331,17 @@ void GlobalRenderContext::initCachesAndResources(
     gpu_data->accum_extents_buffer_ = rsrc_mgr.createHostVisibleBuffer(
         "Accum Extents",
         {gfx::BufferType::kShaderStorageBuffer, sizeof(AccumRenderer::Extents)});
+
+    // clear query output buffer
+    gpu_data->clear_query_output_buffer_resources_ =
+        std::make_unique<ClearQueryOutputBufferResources>();
+    gpu_data->clear_query_output_buffer_resources_->material = rsrc_mgr.createMaterial(
+        "Clear Query Output Buffer", clear_query_output_buffer_cache);
+    gpu_data->clear_query_output_buffer_resources_->pipeline =
+        rsrc_mgr.createComputePipeline(
+            "Clear Query Output Buffer",
+            gpu_data->clear_query_output_buffer_resources_->material.get());
+    gpu_data->clear_query_output_buffer_resources_->pipeline->create();
   }
 
   // Renderer and support components

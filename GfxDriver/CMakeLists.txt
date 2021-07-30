@@ -149,6 +149,8 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Commands/GLCommandExecutor.cpp)
 
   list(APPEND GFXDRIVER_SOURCES
+    Drivers/GL/Pipeline/GLPipeline.cpp
+    Drivers/GL/Pipeline/GLComputePipeline.cpp
     Drivers/GL/Pipeline/GLPrimitiveAssembly.cpp
     Drivers/GL/Pipeline/GLMaterial.cpp)
 
@@ -157,7 +159,6 @@ if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
     Drivers/GL/Resources/Utils.cpp
     Drivers/GL/Resources/GLBaseBuffer.cpp
     Drivers/GL/Resources/GLFramebuffer.cpp
-    Drivers/GL/Resources/GLPipeline.cpp
     Drivers/GL/Resources/GLHostVisibleBufferWrapper.cpp
     Drivers/GL/Resources/GLPixelBuffer2d.cpp
     Drivers/GL/Resources/GLRenderPass.cpp

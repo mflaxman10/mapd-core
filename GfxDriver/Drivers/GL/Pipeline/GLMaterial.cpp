@@ -31,7 +31,7 @@ struct GLMaterial::BindingCache {
       std::map<std::string, const std::vector<resource_ptr<Texture2d>>*>;
   using Texture2dArrayVectorMap =
       std::map<std::string, const std::vector<resource_ptr<Texture2dArray>>*>;
-  using SSBOStorageToBlockBinding = std::pair<uint32_t, const ShaderStorageBuffer*>;
+  using SSBOStorageToBlockBinding = std::pair<uint32_t, const LayoutBuffer*>;
   using UBOStorageToBlockBinding = std::pair<uint32_t, const UniformBuffer*>;
 
   Texture2dMap sampler_2d_map;
@@ -277,7 +277,8 @@ void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 }
 
 void GLMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
-                                                const ShaderStorageBuffer* ssbo) {
+                                                const LayoutBuffer* ssbo) {
+  CHECK_NE(ssbo->getType(), BufferType::kUniformBuffer);
   RENDER_LOG_SCOPE();
   for (auto const& shader_cache : shader_caches_) {
     auto const& reflection = shader_cache->getReflection();

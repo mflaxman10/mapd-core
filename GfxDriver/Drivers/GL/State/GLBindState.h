@@ -19,7 +19,7 @@ class GLBindState {
   const IndirectDrawVertexBuffer* bound_indirect_vertex_buffer_;
   const IndirectDrawIndexBuffer* bound_indirect_index_buffer_;
   std::unordered_map<uint32_t, const UniformBuffer*> bound_ubos_;
-  std::unordered_map<uint32_t, const ShaderStorageBuffer*> bound_ssbos_;
+  std::unordered_map<uint32_t, const LayoutBuffer*> bound_ssbos_;
 
   ~GLBindState() = default;
 
@@ -30,7 +30,7 @@ class GLBindState {
   void bindIndirectDrawVertexBuffer(const IndirectDrawVertexBuffer* indirect_buffer);
   void bindIndirectDrawIndexBuffer(const IndirectDrawIndexBuffer* indirect_buffer);
   void bindUniformBuffer(const uint32_t binding, const UniformBuffer* ubo);
-  void bindShaderStorageBuffer(const uint32_t binding, const ShaderStorageBuffer* ssbo);
+  void bindShaderStorageBuffer(const uint32_t binding, const LayoutBuffer* ssbo);
 
   const Framebuffer* getBoundFramebuffer() const;
   const GLShaderProgram* getBoundShaderProgram() const;

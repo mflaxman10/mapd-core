@@ -19,6 +19,10 @@ void apply_usage_bits_to_flags(VkFlags& flags, const BufferUsageBits usage) {
   if ((usage & BufferUsageBits::kTransferSrcBit) != BufferUsageBits::kNone) {
     flags |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
   }
+
+  if ((usage & BufferUsageBits::kStorageBufferBit) != BufferUsageBits::kNone) {
+    flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+  }
 }
 
 VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {

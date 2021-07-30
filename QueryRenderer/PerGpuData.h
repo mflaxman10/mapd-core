@@ -83,6 +83,13 @@ struct AccumIdPassResources {
   void destroyResources(gfx::ResourceManager& resource_mgr);
 };
 
+struct ClearQueryOutputBufferResources {
+  gfx::MaterialUqPtr material;
+  gfx::resource_ptr<gfx::Pipeline> pipeline;
+
+  void destroyResources(gfx::ResourceManager& resource_mgr);
+};
+
 // CommonRenderPassType
 // Single subpass except kDepthStencilThenColor which is 2 subpasses:
 //  subpass 0 = DepthStencil only
@@ -193,6 +200,8 @@ class RootPerGpuData : private boost::noncopyable {
       const std::string& data_table_name);
   void releaseLineAndPolyBuffers();
 
+  void clearQueryOutputBuffer();
+
  private:
   gfx::DeviceContextUqPtr device_ctx_;
   std::unique_ptr<gfx::InteropBufferManager> interop_buffer_mgr_;
@@ -233,6 +242,8 @@ class RootPerGpuData : private boost::noncopyable {
   TmpPolyBufferWkPtrMap tmp_poly_buffer_wk_ptr_map_;
   TmpLineBufferWkPtrMap tmp_line_buffer_wk_ptr_map_;
   TmpRowsAndPolysPerRenderGroupMap tmp_rows_and_polys_per_render_group_map_;
+
+  std::unique_ptr<ClearQueryOutputBufferResources> clear_query_output_buffer_resources_;
 
   void clearResources();
   friend class GlobalRenderContext;

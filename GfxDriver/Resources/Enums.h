@@ -130,7 +130,8 @@ constexpr bool is_layout_compatible_buffer(const BufferType buffer_type) {
 enum class BufferUsageBits {
   kNone = 0,
   kTransferSrcBit = 1 << 0,
-  kTransferDestBit = 1 << 1
+  kTransferDestBit = 1 << 1,
+  kStorageBufferBit = 1 << 2
 };
 
 enum class BufferAttrType : uint8_t {

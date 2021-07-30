@@ -218,6 +218,13 @@
       "class": "compute"
     },
     {
+      "filename": "initRenderBufferTest.comp",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
       "filename": "deviceLostTest.frag",
       "file_path": ".",
       "internal_path": "RenderTests/",

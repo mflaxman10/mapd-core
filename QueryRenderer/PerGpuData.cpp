@@ -8,6 +8,12 @@
 #include "Rendering/QueryIdMapPboPool.h"
 #include "Rendering/QueryRenderSMAAPass.h"
 
+#define PROFILE_CLEAR_QUERY_OUTPUT_BUFFER 0
+
+#if PROFILE_CLEAR_QUERY_OUTPUT_BUFFER
+#include "Shared/measure.h"
+#endif
+
 namespace QueryRenderer {
 
 void AccumExtentsPipelines::destroyPipelines(gfx::ResourceManager& resource_mgr) {
@@ -31,6 +37,14 @@ void AccumIdPassResources::destroyResources(gfx::ResourceManager& resource_mgr) 
   }
   if (renderpass) {
     resource_mgr.destroyRenderPass(std::move(renderpass));
+  }
+}
+
+void ClearQueryOutputBufferResources::destroyResources(
+    gfx::ResourceManager& resource_mgr) {
+  material = nullptr;
+  if (pipeline) {
+    resource_mgr.destroyPipeline(std::move(pipeline));
   }
 }
 
@@ -343,11 +357,57 @@ void RootPerGpuData::clearResources() {
       resource_mgr.destroyRenderPass(std::move(render_pass));
     }
   }
+
+  if (clear_query_output_buffer_resources_) {
+    clear_query_output_buffer_resources_->destroyResources(resource_mgr);
+  }
 }
 
 gfx::InteropBufferManager& RootPerGpuData::getInteropBufferMgr() const {
   CHECK(interop_buffer_mgr_);
   return *interop_buffer_mgr_;
+}
+
+void RootPerGpuData::clearQueryOutputBuffer() {
+  CHECK(query_result_buffer_);
+
+  constexpr uint32_t kWorkgroupSize = 32u;
+
+  // we need enough workgroups to cover the buffer size, even if not a multiple of 32
+  const uint64_t num_bytes = query_result_buffer_->getNumBytes();
+  const uint32_t num_values = num_bytes / sizeof(int64_t);
+  const uint32_t num_values_rounded_up =
+      (num_values + (kWorkgroupSize - 1)) & ~(kWorkgroupSize - 1);
+  const uint32_t num_workgroups = num_values_rounded_up / kWorkgroupSize;
+
+  auto const* query_output_buffer =
+      static_cast<const gfx::VertexBuffer*>(query_result_buffer_->getBufferWrapper());
+  CHECK(query_output_buffer);
+
+  clear_query_output_buffer_resources_->material->clearResourceBindingCache();
+  clear_query_output_buffer_resources_->material->bindShaderStorageBufferToBlock(
+      "query_output_buffer", query_output_buffer);
+  clear_query_output_buffer_resources_->material->setUniformAttribute("num_values",
+                                                                      num_values);
+  clear_query_output_buffer_resources_->material->updateDescriptorSets();
+
+#if PROFILE_CLEAR_QUERY_OUTPUT_BUFFER
+  getDeviceContext().getCommandExecutor().waitForCompletion(true);
+  auto timer = timer_start();
+#endif
+
+  getDeviceContext()
+      .getCommandList()
+      .dispatchCompute(
+          *clear_query_output_buffer_resources_->pipeline, num_workgroups, 1u, 1u)
+      .flush(gfx::CommandList::SubmitType::kWaitComplete);
+
+#if PROFILE_CLEAR_QUERY_OUTPUT_BUFFER
+  getDeviceContext().getCommandExecutor().waitForCompletion(true);
+  auto const us =
+      timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(timer);
+  LOG(INFO) << "GPU " << getGpuId() << ": Clear QOB took " << us << "us";
+#endif
 }
 
 GpuId BasePerGpuData::getGpuId() const {

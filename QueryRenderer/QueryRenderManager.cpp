@@ -219,6 +219,7 @@ gfx::InteropMappedBufferDescriptor QueryRenderManager::getQueryOutputBufferDescr
       setCudaContext(gpu_index);
       DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
       query_result_buffer->reset();
+      gpu_data.clearQueryOutputBuffer();
       rtn = query_result_buffer->getHandleForInteropUse();
     });
   }

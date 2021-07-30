@@ -60,7 +60,7 @@ class OpenGLContext : public DeviceContext {
   void bindIndirectDrawVertexBuffer(const IndirectDrawVertexBuffer* indirect);
   void bindIndirectDrawIndexBuffer(const IndirectDrawIndexBuffer* indirect);
   void bindUniformBuffer(const uint32_t binding, const UniformBuffer* ubo);
-  void bindShaderStorageBuffer(const uint32_t binding, const ShaderStorageBuffer* ssbo);
+  void bindShaderStorageBuffer(const uint32_t binding, const LayoutBuffer* ssbo);
 
   void bindMaterial(const Material* material);
 
@@ -100,6 +100,10 @@ class OpenGLContext : public DeviceContext {
   void drawFullscreenQuad();
 
   void memoryBarrier(ImageMemoryBarrierType barrier_type);
+
+  void dispatchCompute(const uint32_t group_count_x,
+                       const uint32_t group_count_y,
+                       const uint32_t group_count_z);
 
   // flush pending command buffers to make sure they're on the gpu
   void flush();

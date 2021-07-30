@@ -2,11 +2,12 @@
 
 #include <exception>
 
+#include "GfxDriver/Drivers/GL/Pipeline/GLComputePipeline.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLPipeline.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
 #include "GfxDriver/Drivers/GL/Resources/GLHostVisibleBufferWrapper.h"
-#include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
 #include "GfxDriver/Drivers/GL/Resources/GLPixelBuffer2d.h"
 #include "GfxDriver/Drivers/GL/Resources/GLRenderPass.h"
 
@@ -237,8 +238,9 @@ resource_ptr<Pipeline> GLResourceManager::createPipeline(
 resource_ptr<Pipeline> GLResourceManager::createComputePipeline(
     std::string_view resource_tracking_string,
     const Material* material) {
-  LOG(FATAL) << "Compute not implemented on GL";
-  return nullptr;
+  auto r(std::make_unique<GLComputePipeline>(
+      device_ctx_, resource_tracking_string, material));
+  return make_resource_ptr<Pipeline>(addResource(std::move(r)));
 }
 
 PrimitiveAssemblyUqPtr GLResourceManager::createPrimitiveAssembly(

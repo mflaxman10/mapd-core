@@ -12,9 +12,10 @@
 #include "GfxDriver/Drivers/GL/Commands/GLCommandExecutor.h"
 #include "GfxDriver/Drivers/GL/GLProfiler.h"
 #include "GfxDriver/Drivers/GL/GLResourceManager.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLComputePipeline.h"
 #include "GfxDriver/Drivers/GL/Pipeline/GLMaterial.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLPipeline.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
-#include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
 #include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
@@ -88,7 +89,11 @@ void OpenGLContext::clearAttachmentsToZero(RenderPass::ClearBits clear_bits) con
 }
 
 void OpenGLContext::bindPipeline(const Pipeline& pipeline) {
-  static_cast<const GLPipeline*>(&pipeline)->bind();
+  if (pipeline.getType() == Pipeline::kCompute) {
+    static_cast<const GLComputePipeline*>(&pipeline)->bind();
+  } else {
+    static_cast<const GLPipeline*>(&pipeline)->bind();
+  }
 }
 
 void OpenGLContext::comparePipeline(const Pipeline& pipeline) {
@@ -135,7 +140,7 @@ void OpenGLContext::bindUniformBuffer(const uint32_t binding, const UniformBuffe
 }
 
 void OpenGLContext::bindShaderStorageBuffer(const uint32_t binding,
-                                            const ShaderStorageBuffer* ssbo) {
+                                            const LayoutBuffer* ssbo) {
   bind_state_.bindShaderStorageBuffer(binding, ssbo);
 }
 
@@ -375,6 +380,12 @@ void OpenGLContext::memoryBarrier(ImageMemoryBarrierType barrier_type) {
       glMemoryBarrierByRegion(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
       break;
   }
+}
+
+void OpenGLContext::dispatchCompute(const uint32_t group_count_x,
+                                    const uint32_t group_count_y,
+                                    const uint32_t group_count_z) {
+  glDispatchCompute(group_count_x, group_count_y, group_count_z);
 }
 
 void OpenGLContext::flush() {

@@ -16,7 +16,6 @@
 
 #include "QueryEngine/Rendering/RenderAllocator.h"
 #include "Logger/Logger.h"
-#include "QueryEngine/GpuInitGroups.h"
 #include "Shared/checked_alloc.h"
 
 #ifdef HAVE_RENDERING
@@ -39,30 +38,13 @@ OutOfRenderMemory::OutOfRenderMemory(const size_t device_id,
 
 RenderAllocator::RenderAllocator(int8_t* preallocated_ptr,
                                  const size_t preallocated_size,
-                                 const size_t device_id,
-                                 const unsigned block_size_x,
-                                 const unsigned grid_size_x,
-                                 const RAExecutionPolicy execution_policy)
-    : preallocated_ptr_(preallocated_ptr)
-    , preallocated_size_(preallocated_size)
-    , device_id_(device_id)
-    , crt_chunk_offset_bytes_(0)
-    , crt_allocated_bytes_(0)
-    , alloc_mtx_ptr_(new std::mutex())
-    , execution_policy_(execution_policy) {
-  if (execution_policy == RAExecutionPolicy::Device) {
-#ifdef HAVE_CUDA
-    if (preallocated_ptr_) {
-      init_render_buffer_on_device(reinterpret_cast<int64_t*>(preallocated_ptr_),
-                                   preallocated_size_ / 8,
-                                   block_size_x,
-                                   grid_size_x);
-    }
-#else   // !HAVE_CUDA
-    CHECK(false);
-#endif  // HAVE_CUDA
-  }
-}
+                                 const size_t device_id)
+    : preallocated_ptr_{preallocated_ptr}
+    , preallocated_size_{preallocated_size}
+    , device_id_{device_id}
+    , crt_chunk_offset_bytes_{0}
+    , crt_allocated_bytes_{0}
+    , alloc_mtx_ptr_{new std::mutex()} {}
 
 int8_t* RenderAllocator::alloc(const size_t bytes) {
   CHECK(alloc_mtx_ptr_);
@@ -106,33 +88,17 @@ int8_t* RenderAllocator::getBasePtr() const {
   return preallocated_ptr_;
 }
 
-RAExecutionPolicy RenderAllocator::getExecutionPolicy() const {
-  return execution_policy_;
-}
-
 RenderAllocatorMap::RenderAllocatorMap(
-    ::QueryRenderer::QueryRenderManager* render_manager,
-    const unsigned block_size_x,
-    const unsigned grid_size_x)
-    : render_manager_(render_manager) {
+    ::QueryRenderer::QueryRenderManager* render_manager)
+    : render_manager_{render_manager} {
   CHECK(render_manager_);
 
 #ifdef HAVE_RENDERING
   auto num_devices = static_cast<int>(render_manager_->getNumGpus());
   for (int i = 0; i < num_devices; ++i) {
     auto qob_descriptor = render_manager_->getQueryOutputBufferDescriptor(i);
-    render_allocator_map_.emplace_back(qob_descriptor.handle,
-                                       qob_descriptor.num_bytes,
-                                       i,
-                                       block_size_x,
-                                       grid_size_x,
-    // TODO(croot): the HAVE_CUDA directive should instead be determined from the interop
-    // handle returned above
-#ifdef HAVE_CUDA
-                                       RAExecutionPolicy::Device);
-#else
-                                       RAExecutionPolicy::Host);
-#endif
+    render_allocator_map_.emplace_back(
+        qob_descriptor.handle, qob_descriptor.num_bytes, i);
   }
 #endif  // HAVE_RENDERING
 }

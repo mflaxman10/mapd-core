@@ -285,7 +285,8 @@ void GLCommandExecutor::dispatchCompute(Pipeline& pipeline,
                                         uint32_t group_count_x,
                                         uint32_t group_count_y,
                                         uint32_t group_count_z) {
-  LOG(FATAL) << "Compute not supported for GL";
+  bindPipelineAndGetPrimitiveMode(pipeline);
+  gl_context_.dispatchCompute(group_count_x, group_count_y, group_count_z);
 }
 
 }  // namespace GL

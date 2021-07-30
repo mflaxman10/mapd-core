@@ -304,7 +304,8 @@ void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
 }
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
-                                                    const ShaderStorageBuffer* ssbo) {
+                                                    const LayoutBuffer* ssbo) {
+  CHECK_NE(ssbo->getType(), BufferType::kUniformBuffer);
   for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
     auto binding = reflection.getShaderStorageBufferBinding(block_name);
@@ -431,6 +432,7 @@ void VulkanMaterial::addDescriptorSetWriteForBuffer(const BufferWrapper* buffer,
   writer.dstArrayElement = 0;  // always zero because we only have one set
   switch (buffer->getType()) {
     case BufferType::kShaderStorageBuffer:
+    case BufferType::kVertexBuffer:
       writer.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
       break;
     case BufferType::kUniformBuffer:

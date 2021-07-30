@@ -1,4 +1,4 @@
-#include "GfxDriver/Drivers/GL/Resources/GLPipeline.h"
+#include "GfxDriver/Drivers/GL/Pipeline/GLPipeline.h"
 
 #include <glbinding/gl/functions.h>
 

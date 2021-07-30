@@ -265,6 +265,13 @@
       "internal_path": "Outputs/",
       "language": "glsl",
       "class": "glsl"
+    },
+    {
+      "filename": "clearQueryOutputBuffer.comp",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "compute"
     }
   ]
 }

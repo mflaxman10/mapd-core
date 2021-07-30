@@ -139,7 +139,7 @@ void GLBindState::bindUniformBuffer(const uint32_t binding, const UniformBuffer*
 }
 
 void GLBindState::bindShaderStorageBuffer(const uint32_t binding,
-                                          const ShaderStorageBuffer* ssbo) {
+                                          const LayoutBuffer* ssbo) {
   auto itr = bound_ssbos_.find(binding);
   if (ssbo) {
     CHECK(itr == bound_ssbos_.end()) << "Failed to unbind previous SSBO";

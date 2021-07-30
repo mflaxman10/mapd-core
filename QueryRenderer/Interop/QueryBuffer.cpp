@@ -24,7 +24,16 @@ QueryBuffer::QueryBuffer(gfx::InteropBufferManager& interop_buffer_mgr,
     : interop_buffer_mgr_{interop_buffer_mgr}
     , mappable_buffer_(interop_buffer_mgr.createInteropMappableBuffer(
           "QueryBuffer (" + to_string(buffer_type) + ")",
-          {get_interop_type(), buffer_type, num_bytes})) {
+          {get_interop_type(),
+           buffer_type,
+           num_bytes,
+           // cause QueryVertexBuffer (only) to be enabled for SSBO
+           // binding to enable compute-shader QOB init
+           // @TODO(se/scb) allow this to be specified more elegantly
+           // from QueryVertexBuffer (requires a bigger API change)
+           buffer_type == gfx::BufferType::kVertexBuffer
+               ? gfx::BufferUsageBits::kStorageBufferBit
+               : gfx::BufferUsageBits::kNone})) {
   CHECK(mappable_buffer_);
 }
 

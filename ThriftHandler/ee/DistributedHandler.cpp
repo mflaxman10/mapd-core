@@ -284,7 +284,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   auto query_start_time_str = query_state_proxy.getQueryState().getQuerySubmittedTime();
   bool allow_runtime_query_interrupt =
       g_enable_runtime_query_interrupt && !query_session.empty();
-  bool acquire_spin_lock = false;
   auto execute_calcite_permissable_query =
       [this,
        &query_state_proxy,
@@ -330,26 +329,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                g_pending_query_interrupt_freq};
         const auto clock_begin = timer_start();
         auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
-
-        if (allow_runtime_query_interrupt) {
-          // In the clean-up phase of the query execution for collecting aggregated result
-          // of SELECT query, we remove its query session info, so we need to enroll the
-          // session info again
-          executor->enrollQuerySession(query_session,
-                                       query_str,
-                                       query_start_time_str,
-                                       Executor::UNITARY_EXECUTOR_ID,
-                                       QuerySessionStatus::QueryStatus::RUNNING);
-        }
-
-        ScopeGuard clearRuntimeInterruptStatus = [executor,
-                                                  &allow_runtime_query_interrupt,
-                                                  &query_session,
-                                                  &query_start_time_str] {
-          if (allow_runtime_query_interrupt) {
-            executor->clearQuerySessionStatus(query_session, query_start_time_str, false);
-          }
-        };
 
         const auto result = leaf_aggregator.execute(executor.get(),
                                                     *session_ptr,
@@ -426,20 +405,10 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     ScopeGuard clearRuntimeInterruptStatus = [&executor,
                                               &query_session,
                                               &query_start_time_str,
-                                              &acquire_spin_lock,
                                               &allow_runtime_query_interrupt] {
       if (allow_runtime_query_interrupt) {
         // reset the runtime query interrupt status
-        executor->clearQuerySessionStatus(query_session, query_start_time_str, false);
-        // in agg node, we explicitly control spinlock since we use UNITARY_EXECUTOR
-        // to manage query session and locking the executor with internal spinlock
-        // may incur UB, so we use 'execute_spin_lock_' instead
-        // (we force the param 'acquire_spin_lock' in the above
-        // `clearQuerySessionStatus` function be false to explicitly control the
-        // spinlock as we want)
-        if (acquire_spin_lock) {
-          execute_spin_lock_.clear(std::memory_order_release);
-        }
+        executor->clearQuerySessionStatus(query_session, query_start_time_str);
       }
     };
 
@@ -476,13 +445,34 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           std::this_thread::sleep_for(
               std::chrono::milliseconds(g_pending_query_interrupt_freq));
         }
+        // if we reach here, we now ready to run the query, so update the session status
+        executor->updateQuerySessionStatus(
+            query_session,
+            query_start_time_str,
+            QuerySessionStatus::QueryStatus::RUNNING_QUERY_KERNEL);
+        // in distributed execution mode, the query is actually executed in leaves
+        // so the agg node does not need to attach a query session to
+        // the specific executor (by calling 'updateQuerySessionExecutorAssignment')
+        // And also does not need to know the exact executor info for each leave
+        // that runs this query
+        // but the reason of why we care this with spin_lock is to support
+        // runtime query interruption for pending queries
       }
+      // now this thread acquires the spin_lock...
+      // so it should do cleanup the "acquired" spin_lock after finishing its execution
+      ScopeGuard clearSpinLock = [&allow_runtime_query_interrupt] {
+        // reset the runtime query interrupt status after the end of query execution
+        if (allow_runtime_query_interrupt) {
+          execute_spin_lock_.clear(std::memory_order_release);
+        }
+      };
+
       // if we reach here, we have a chance to query execution on leaves, so try to
       // get "leafFlowMutex_" lock
       // We should "only" a shared lock here as protection from DDL overlap is what
       // we are checking for
+      // todo (yoonmin): this should be unique_lock? (due to spin_lock)
       mapd_shared_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
-      acquire_spin_lock = true;
       if (allow_runtime_query_interrupt) {
         try {
           executor->checkPendingQueryStatus(query_session);
@@ -495,15 +485,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         } catch (...) {
           throw std::runtime_error("Checking pending query status failed: unknown error");
         }
-        // if we reach here, we now ready to run the query, so update the session status
-        executor->updateQuerySessionStatus(query_session,
-                                           query_start_time_str,
-                                           QuerySessionStatus::QueryStatus::RUNNING);
-        // in distributed execution mode, the query is actually executed in leaves
-        // so the agg node does not need to attach a query session to
-        // the specific executor (by calling 'updateQuerySessionExecutorAssignment')
-        // And also does not need to know the exact executor info for each leave
-        // that runs this query
       }
 
       result = std::make_unique<AggregatedResult>(execute_calcite_permissable_query(
@@ -998,21 +979,21 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
                                  query_str,
                                  start_time_str,
                                  Executor::UNITARY_EXECUTOR_ID,
-                                 QuerySessionStatus::QueryStatus::RUNNING);
+                                 QuerySessionStatus::QueryStatus::RUNNING_QUERY_KERNEL);
   }
 
-  ScopeGuard clearRuntimeInterruptStatus = [&] {
+  ScopeGuard clearRuntimeInterruptStatus = [&executor, &pending_query, &start_time_str] {
     // reset the runtime query interrupt status
     if (g_enable_runtime_query_interrupt) {
       // in dist mode, agg node controls queued query request so each leaf does not need
       // to consider spin_lock (in other words, the agg node manages the spin lock)
-      executor->clearQuerySessionStatus(
-          pending_query.parent_session_id, start_time_str, false);
+      executor->clearQuerySessionStatus(pending_query.parent_session_id, start_time_str);
       // reset the interrupt status here since only agg_node uses spin_lock so each leaf
       // node has no chance to reset the interrupt status
       executor->resetInterrupt();
     }
   };
+
   const auto first_step_result = PendingExecutionClosure::executeQueryStep(
       pending_query.id,
       subquery_id,

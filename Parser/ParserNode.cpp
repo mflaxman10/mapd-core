@@ -4829,7 +4829,10 @@ void CopyTableStmt::execute(const Catalog_Namespace::SessionInfo& session,
           CHECK(dist_loader);
           LeafAggregator* aggregator = dist_loader->getLeafAggregator();
           CHECK(aggregator);
-          aggregator->set_cur_session(query_session, start_time, query_str);
+          // session info for this aggregate node is registered via the above
+          // enrollQuerySession method but we also need to register import task
+          // info for each leaf node
+          aggregator->set_cur_session(query_session, start_time, query_str, false);
         }
       }
 
@@ -4845,7 +4848,11 @@ void CopyTableStmt::execute(const Catalog_Namespace::SessionInfo& session,
               CHECK(dist_loader);
               LeafAggregator* aggregator = dist_loader->getLeafAggregator();
               CHECK(aggregator);
-              aggregator->invalidate_cur_session(query_session, start_time, query_str);
+              // session info for this aggregate node is unregistered via the above
+              // clearQuerySessionStatus method but we also need to unregister import task
+              // info for each leaf node
+              aggregator->invalidate_cur_session(
+                  query_session, start_time, query_str, false);
             }
           };
       import_export::ImportStatus import_result;

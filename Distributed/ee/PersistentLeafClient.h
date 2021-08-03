@@ -131,12 +131,14 @@ class PersistentLeafClient {
   void set_cur_session(const TSessionId parent_session,
                        const TSessionId leaf_session,
                        const std::string& start_time_str,
-                       const std::string& label);
+                       const std::string& label,
+                       bool for_running_query_kernel);
 
   void invalidate_cur_session(const TSessionId parent_session,
                               const TSessionId leaf_session,
                               const std::string& start_time_str,
-                              const std::string& label);
+                              const std::string& label,
+                              bool for_running_query_kernel);
 
   TLicenseInfo set_license_key(const std::string& key, const std::string& nonce);
 

@@ -161,11 +161,13 @@ class LeafAggregator {
 
   void set_cur_session(const TSessionId parent_session,
                        const std::string& start_time_str,
-                       const std::string& label);
+                       const std::string& label,
+                       bool for_running_query_kernel);
 
   void invalidate_cur_session(const TSessionId parent_session,
                               const std::string& start_time_str,
-                              const std::string& label);
+                              const std::string& label,
+                              bool for_running_query_kernel);
 
   std::vector<size_t> query_get_outer_fragment_counts(
       const Catalog_Namespace::SessionInfo& parent_session_info,

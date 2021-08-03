@@ -1601,25 +1601,38 @@ void LeafAggregator::clear_leaf_gpu_memory(const TSessionId session) {
 
 void LeafAggregator::set_cur_session(const TSessionId parent_session,
                                      const std::string& start_time_str,
-                                     const std::string& label) {
+                                     const std::string& label,
+                                     bool for_running_query_kernel) {
+  // we currently use this for register session info for distributed import task
+  // for regular SELECT query, we use 'execute_query_step' code path
+  // where it registers the query step as "RUNNING_QUERY_KERNEL"
+  // but for the future usage, we pass a param that indicates
+  // whether this request is for SELECT query or IMPORT task
   const auto leaf_session_ids = getClientSessionIds(parent_session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
-    leaf->set_cur_session(
-        parent_session, leaf_session_ids[leaf_idx], start_time_str, label);
+    leaf->set_cur_session(parent_session,
+                          leaf_session_ids[leaf_idx],
+                          start_time_str,
+                          label,
+                          for_running_query_kernel);
   }
 }
 
 void LeafAggregator::invalidate_cur_session(const TSessionId parent_session,
                                             const std::string& start_time_str,
-                                            const std::string& label) {
+                                            const std::string& label,
+                                            bool for_running_query_kernel) {
   const auto leaf_session_ids = getClientSessionIds(parent_session);
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     const auto& leaf = leaves_[leaf_idx];
-    leaf->invalidate_cur_session(
-        parent_session, leaf_session_ids[leaf_idx], start_time_str, label);
+    leaf->invalidate_cur_session(parent_session,
+                                 leaf_session_ids[leaf_idx],
+                                 start_time_str,
+                                 label,
+                                 for_running_query_kernel);
   }
 }
 

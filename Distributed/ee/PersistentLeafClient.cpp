@@ -316,17 +316,21 @@ void PersistentLeafClient::clear_gpu_memory(const TSessionId session) {
 void PersistentLeafClient::set_cur_session(const TSessionId parent_session,
                                            const TSessionId leaf_session,
                                            const std::string& start_time_str,
-                                           const std::string& label) {
+                                           const std::string& label,
+                                           bool for_running_query_kernel) {
   auto client = getClient();
-  client->set_cur_session(parent_session, leaf_session, start_time_str, label);
+  client->set_cur_session(
+      parent_session, leaf_session, start_time_str, label, for_running_query_kernel);
 }
 
 void PersistentLeafClient::invalidate_cur_session(const TSessionId parent_session,
                                                   const TSessionId leaf_session,
                                                   const std::string& start_time_str,
-                                                  const std::string& label) {
+                                                  const std::string& label,
+                                                  bool for_running_query_kernel) {
   auto client = getClient();
-  client->invalidate_cur_session(parent_session, leaf_session, start_time_str, label);
+  client->invalidate_cur_session(
+      parent_session, leaf_session, start_time_str, label, for_running_query_kernel);
 }
 
 TLicenseInfo PersistentLeafClient::set_license_key(const std::string& key,

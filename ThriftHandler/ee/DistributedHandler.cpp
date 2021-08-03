@@ -402,16 +402,6 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
     std::unique_ptr<AggregatedResult> result{nullptr};
     auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
-    ScopeGuard clearRuntimeInterruptStatus = [&executor,
-                                              &query_session,
-                                              &query_start_time_str,
-                                              &allow_runtime_query_interrupt] {
-      if (allow_runtime_query_interrupt) {
-        // reset the runtime query interrupt status
-        executor->clearQuerySessionStatus(query_session, query_start_time_str);
-      }
-    };
-
     {
       // TODO(adb): Use database locking to ensure atomicity across concurrent distributed
       // operations
@@ -432,12 +422,14 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           try {
             executor->checkPendingQueryStatus(query_session);
           } catch (QueryExecutionError& e) {
+            executor->clearQuerySessionStatus(query_session, query_start_time_str);
             if (e.getErrorCode() == Executor::ERR_INTERRUPTED) {
               throw std::runtime_error(
                   "Query execution has been interrupted (pending query)");
             }
             throw e;
           } catch (...) {
+            executor->clearQuerySessionStatus(query_session, query_start_time_str);
             throw std::runtime_error(
                 "Checking pending query status failed: unknown error");
           }
@@ -460,9 +452,15 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       }
       // now this thread acquires the spin_lock...
       // so it should do cleanup the "acquired" spin_lock after finishing its execution
-      ScopeGuard clearSpinLock = [&allow_runtime_query_interrupt] {
-        // reset the runtime query interrupt status after the end of query execution
+      ScopeGuard clearRuntimeInterruptStatus = [&executor,
+                                                &query_session,
+                                                &query_start_time_str,
+                                                &allow_runtime_query_interrupt] {
         if (allow_runtime_query_interrupt) {
+          // cleanup running session's info first
+          executor->clearQuerySessionStatus(query_session, query_start_time_str);
+          // unlock the spinlock, now the pending query can get the spin_lock
+          // and register its session as running query session safely
           execute_spin_lock_.clear(std::memory_order_release);
         }
       };
@@ -974,6 +972,9 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
 #ifdef MAPD_EDITION_EE
   auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
   if (g_enable_runtime_query_interrupt) {
+    // currently this code path is used for SELECT query
+    // and for importer task we use `set_cur_session` method
+    // to register the session info (see DBHandler.cpp::2916)
     auto query_str = "STEP-" + std::to_string(pending_query.id);
     executor->enrollQuerySession(pending_query.parent_session_id,
                                  query_str,

@@ -124,8 +124,16 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                                  false,
                                                  true);
       if (pw.isCalciteDdl()) {
+        // TODO:  which would be better
+        //    (Parser::execute_calcite_ddl() or DdlCommandExecutor::execute()) ?
         Parser::execute_calcite_ddl(query_ra.plan_result, session_info_);
-        leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
+        DdlCommandExecutor executor =
+            DdlCommandExecutor(query_ra.plan_result, session_info_);
+        auto execution_details = executor.getDistributedExecutionDetails();
+        if (execution_details.execution_location == ExecutionLocation::ALL_NODES ||
+            execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
+          leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
+        }
       } else {
         ExecutionOptions eo = {g_enable_columnar_output,
                                true,

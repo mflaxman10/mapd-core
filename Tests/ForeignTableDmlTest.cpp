@@ -1942,6 +1942,22 @@ TEST_P(S3WithPublicCredentialsTest, ColumnsMismatch) {
           getFileType() + "'");
 }
 
+TEST_P(S3WithPublicCredentialsTest, ColumnsMismatchAppendRepeat) {
+  createForeignTable(
+      "s3_public_server", "0." + getFileType(), {{"REFRESH_UPDATE_TYPE", "APPEND"}});
+
+  queryAndAssertException(
+      default_select,
+      "Mismatched number of logical columns: (expected 3 columns, has 1): "
+      "in file 'omnisci-fsi-test-public/FsiDataFiles/0." +
+          getFileType() + "'");
+  queryAndAssertException(
+      default_select,
+      "Mismatched number of logical columns: (expected 3 columns, has 1): "
+      "in file 'omnisci-fsi-test-public/FsiDataFiles/0." +
+          getFileType() + "'");
+}
+
 TEST_P(S3CsvWithPublicCredentialsTest, ParseError) {
   // Force fragment to be parsed in multiple requests
   createForeignTable("s3_public_server",
@@ -6150,6 +6166,21 @@ TEST_P(SchemaMismatchTest, FileHasTooFewColumns_Create) {
   sql(createForeignTableQuery({{"i", "BIGINT"}, {"i2", "BIGINT"}},
                               getDataFilesPath() + "0" + ext_,
                               wrapper_type_));
+  queryAndAssertException("SELECT COUNT(*) FROM " + default_table_name + ";",
+                          "Mismatched number of logical columns: (expected 2 "
+                          "columns, has 1): in file '" +
+                              getDataFilesPath() + "0" + ext_ + "'");
+}
+
+TEST_P(SchemaMismatchTest, FileHasTooFewColumns_Repeat) {
+  sql(createForeignTableQuery({{"i", "BIGINT"}, {"i2", "BIGINT"}},
+                              getDataFilesPath() + "0" + ext_,
+                              wrapper_type_,
+                              {{"REFRESH_UPDATE_TYPE", "APPEND"}}));
+  queryAndAssertException("SELECT COUNT(*) FROM " + default_table_name + ";",
+                          "Mismatched number of logical columns: (expected 2 "
+                          "columns, has 1): in file '" +
+                              getDataFilesPath() + "0" + ext_ + "'");
   queryAndAssertException("SELECT COUNT(*) FROM " + default_table_name + ";",
                           "Mismatched number of logical columns: (expected 2 "
                           "columns, has 1): in file '" +

@@ -1759,6 +1759,11 @@ TEST_P(S3CsvWithPublicCredentialsTest, QuoteEscape) {
   queryAndAssertExample2Result();
 }
 
+TEST_P(S3CsvWithPublicCredentialsTest, CarriageReturn) {
+  createForeignTable("s3_public_server", "example_2_crlf.csv");
+  queryAndAssertExample2Result();
+}
+
 TEST_P(S3WithPublicCredentialsTest, SingleFile_1col) {
   createForeignTable("s3_public_server", getExample2FileName());
   queryAndAssertExample2SingleColumn();
@@ -3446,6 +3451,13 @@ TEST_F(CsvDelimiterTest, CSVLineDelim) {
 TEST_F(CsvDelimiterTest, CSVQuote) {
   const auto& query = getCreateForeignTableQuery(
       "(t TEXT, i BIGINT, f DOUBLE)", {{"quote", "~"}}, "example_2_quote", "csv");
+  sql(query);
+  queryAndAssertExample2Result();
+}
+
+TEST_F(CsvDelimiterTest, CSVCarriageReturn) {
+  const auto& query = getCreateForeignTableQuery(
+      "(t TEXT, i BIGINT, f DOUBLE)", {}, "example_2_crlf", "csv");
   sql(query);
   queryAndAssertExample2Result();
 }

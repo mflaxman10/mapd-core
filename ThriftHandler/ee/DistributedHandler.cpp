@@ -920,7 +920,12 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   if (cpu_mode_enabled || mapd_handler_->cpu_mode_only_) {
     co.device_type = ExecutorDeviceType::CPU;
   }
-
+  auto output_layout_hint_enabled =
+      query_hints.isHintRegistered(QueryHint::kColumnarOutput) ||
+      query_hints.isHintRegistered(QueryHint::kRowwiseOutput);
+  if (output_layout_hint_enabled) {
+    VLOG(1) << "Unfortunately, we do not support query result layout hint in dist mode";
+  }
   co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
   ExecutionOptions eo = {false,
                          mapd_handler_->allow_multifrag_,

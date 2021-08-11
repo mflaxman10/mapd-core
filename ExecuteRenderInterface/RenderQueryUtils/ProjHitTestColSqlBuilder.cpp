@@ -495,7 +495,8 @@ std::string ProjHitTestColSqlBuilder::visitGeoExpr(
 
 std::string ProjHitTestColSqlBuilder::visitGeoConstant(
     const Analyzer::GeoConstant* geo_constant) const {
-  THROW_UNSUPPORTED_VISITOR_ERROR(geo_constant);
+  return "ST_GeomFromText('" + geo_constant->getWKTString() + "', " +
+         std::to_string(geo_constant->get_type_info().get_input_srid()) + ")";
 }
 
 std::string ProjHitTestColSqlBuilder::visitGeoOperator(

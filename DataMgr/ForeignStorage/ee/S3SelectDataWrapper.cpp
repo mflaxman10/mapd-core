@@ -21,9 +21,10 @@
 #include <boost/filesystem.hpp>
 
 #include "DataMgr/ForeignStorage/CsvFileBufferParser.h"
-#include "DataMgr/ForeignStorage/CsvShared.h"
+#include "DataMgr/ForeignStorage/FileRegions.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/ForeignTableSchema.h"
+#include "DataMgr/ForeignStorage/FsiChunkUtils.h"
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
 #include "ImportExport/CopyParams.h"
@@ -40,13 +41,13 @@ S3SelectDataWrapper::S3SelectDataWrapper(const int db_id,
     : db_id_(db_id), foreign_table_(foreign_table), is_restored_(false) {}
 
 void S3SelectDataWrapper::validateTableOptions(const ForeignTable* foreign_table) const {
-  AbstractFileStorageDataWrapper::validateTableOptions(foreign_table);
-  foreign_storage::Csv::validate_options(foreign_table);
+  CsvDataWrapper{}.validateTableOptions(foreign_table);
 }
 
 void S3SelectDataWrapper::initializeClient(
     const foreign_storage::UserMapping* user_mapping) {
-  const auto copy_params = Csv::validate_and_get_copy_params(foreign_table_);
+  const auto copy_params =
+      csv_file_buffer_parser_.validateAndGetCopyParams(foreign_table_);
 
   if (user_mapping == nullptr && !g_allow_s3_server_privileges) {
     throw ForeignStorageException{"S3_SELECT access requires a valid User Mapping."};
@@ -74,12 +75,13 @@ void S3SelectDataWrapper::validateSchema(
 
 namespace {
 // Fetch requested columns using S3 select and convert to import buffers
-foreign_storage::csv_file_buffer_parser::ParseBufferResult fetch_and_import(
+foreign_storage::ParseBufferResult fetch_and_import(
     const std::unique_ptr<foreign_storage::S3SelectClient>& s3_client,
     const ForeignTable* foreign_table,
     const foreign_storage::FileRegion& region,
-    csv_file_buffer_parser::ParseBufferRequest& request,
-    const std::set<int>& columns_to_parse) {
+    ParseBufferRequest& request,
+    const std::set<int>& columns_to_parse,
+    const CsvFileBufferParser& parser) {
   auto range = S3ScanRange(region.filename,
                            region.first_row_file_offset,
                            region.first_row_file_offset + region.region_size -
@@ -100,14 +102,15 @@ foreign_storage::csv_file_buffer_parser::ParseBufferResult fetch_and_import(
   request.first_row_index = region.first_row_index;
   request.file_offset = region.first_row_file_offset;
   request.process_row_count = region.row_count;
-  return csv_file_buffer_parser::parse_buffer(request, true, true);
+  return parser.parseBuffer(request, true, true);
 }
 
 // s3 select will reformat output so change copy params to reflect this
 // other parameters such as 'null_str' are still valid
 import_export::CopyParams get_copy_params_for_s3_output(
-    const ForeignTable* foreign_table) {
-  auto copy_params = Csv::validate_and_get_copy_params(foreign_table);
+    const ForeignTable* foreign_table,
+    const CsvFileBufferParser& parser) {
+  auto copy_params = parser.validateAndGetCopyParams(foreign_table);
   copy_params.delimiter = ',';
   copy_params.quote = '"';
   copy_params.line_delim = '\n';
@@ -132,16 +135,15 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
       if (!is_varlen_index_key(chunk_key)) {
         ChunkKey base_key =
             ChunkKey(chunk_key.begin(), chunk_key.begin() + CHUNK_KEY_FRAGMENT_IDX + 1);
-        Csv::init_chunk_for_column(
-            base_key, chunk_metadata_map_, buffers, chunks[chunk_key]);
+        init_chunk_for_column(base_key, chunk_metadata_map_, buffers, chunks[chunk_key]);
         columns_to_parse.emplace(chunk_key[CHUNK_KEY_COLUMN_IDX]);
       }
     }
   }
 
   // Requests need to exist until data_blocks are added to chunks
-  std::vector<csv_file_buffer_parser::ParseBufferRequest> requests;
-  std::vector<std::future<csv_file_buffer_parser::ParseBufferResult>> futures{};
+  std::vector<ParseBufferRequest> requests;
+  std::vector<std::future<ParseBufferResult>> futures{};
   auto num_regions = fragment_id_to_file_regions_map_[fragment_id].size();
   requests.reserve(num_regions);
   futures.reserve(num_regions);
@@ -152,7 +154,8 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
   size_t next_import_region = 0;
   auto end = fragment_id_to_file_regions_map_[fragment_id].end();
   // S3 Select will reformat with standard delimiters
-  const auto copy_params = get_copy_params_for_s3_output(foreign_table_);
+  const auto copy_params =
+      get_copy_params_for_s3_output(foreign_table_, csv_file_buffer_parser_);
 
   for (auto iter = fragment_id_to_file_regions_map_[fragment_id].begin(); iter != end;
        iter++) {
@@ -170,7 +173,8 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
                                     foreign_table_,
                                     std::ref(*iter),
                                     std::ref(requests.back()),
-                                    std::ref(columns_to_parse)));
+                                    std::ref(columns_to_parse),
+                                    std::ref(csv_file_buffer_parser_)));
 
     // Cap max outstanding threads
     // Finish all outstanding threads
@@ -260,7 +264,7 @@ void add_placeholder_metadata(
        fragment_id++) {
     size_t num_elements = fragment_sizes[fragment_id];
     chunk_key[CHUNK_KEY_FRAGMENT_IDX] = fragment_id;
-    chunk_metadata_map[chunk_key] = Csv::get_placeholder_metadata(column, num_elements);
+    chunk_metadata_map[chunk_key] = get_placeholder_metadata(column, num_elements);
   }
 }
 
@@ -306,7 +310,8 @@ void S3SelectDataWrapper::populateChunkMetadata(
     ChunkMetadataVector& chunk_metadata_vector) {
   auto timer = DEBUG_TIMER(__func__);
 
-  const auto copy_params = Csv::validate_and_get_copy_params(foreign_table_);
+  const auto copy_params =
+      csv_file_buffer_parser_.validateAndGetCopyParams(foreign_table_);
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
 
@@ -333,11 +338,12 @@ void S3SelectDataWrapper::validateColumnCounts(
 
   // Verify columns count for each row
   // S3 Select will reformat with standard delimiters
-  const auto copy_params = get_copy_params_for_s3_output(foreign_table_);
+  const auto copy_params =
+      get_copy_params_for_s3_output(foreign_table_, csv_file_buffer_parser_);
   int num_columns = ForeignTableSchema(db_id_, foreign_table_).numLogicalColumns();
   CHECK(sample_rows.size() == first_line_ranges.size());
   for (size_t i = 0; i < sample_rows.size(); i++) {
-    csv_file_buffer_parser::parse_and_validate_expected_column_count(
+    csv_file_buffer_parser_.validateExpectedColumnCount(
         sample_rows[i],
         copy_params,
         num_columns,
@@ -525,4 +531,5 @@ bool S3SelectDataWrapper::isRestored() const {
   return is_restored_;
 }
 
+const CsvFileBufferParser S3SelectDataWrapper::csv_file_buffer_parser_{};
 }  // namespace foreign_storage

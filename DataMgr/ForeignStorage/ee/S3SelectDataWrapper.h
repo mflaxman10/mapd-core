@@ -23,6 +23,7 @@
 #include "Catalog/ForeignTable.h"
 #include "DataMgr/Chunk/Chunk.h"
 #include "DataMgr/ForeignStorage/CsvDataWrapper.h"
+#include "DataMgr/ForeignStorage/CsvFileBufferParser.h"
 #include "DataMgr/ForeignStorage/ForeignDataWrapper.h"
 #include "ImportExport/Importer.h"
 #include "S3SelectClient.h"
@@ -78,5 +79,7 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
   std::map<std::string, size_t> processed_file_infos_;
   // Number of rows per fragment
   std::vector<size_t> fragment_row_counts_;
+
+  static const CsvFileBufferParser csv_file_buffer_parser_;
 };
 }  // namespace foreign_storage

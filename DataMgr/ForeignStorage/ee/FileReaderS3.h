@@ -22,7 +22,7 @@
 
 #include "Catalog/ForeignServer.h"
 #include "Catalog/ee/UserMapping.h"
-#include "DataMgr/ForeignStorage/CsvReader.h"
+#include "DataMgr/ForeignStorage/FileReader.h"
 namespace foreign_storage {
 
 // Single S3  file or directory with multiple files
@@ -54,19 +54,19 @@ class MultiS3Reader : public MultiFileReader {
   std::string bucket_name_;
 };
 
-class CsvReaderS3 : public CsvReader {
+class FileReaderS3 : public FileReader {
  public:
-  CsvReaderS3(const std::string& obj_key,
-              size_t file_size,
-              const import_export::CopyParams& copy_params,
-              const ForeignServer* server_options,
-              const UserMapping* user_mapping);
+  FileReaderS3(const std::string& obj_key,
+               size_t file_size,
+               const import_export::CopyParams& copy_params,
+               const ForeignServer* server_options,
+               const UserMapping* user_mapping);
 
-  CsvReaderS3(const std::string& obj_key,
-              const import_export::CopyParams& copy_params,
-              const ForeignServer* server_options,
-              const UserMapping* user_mapping,
-              const rapidjson::Value& value);
+  FileReaderS3(const std::string& obj_key,
+               const import_export::CopyParams& copy_params,
+               const ForeignServer* server_options,
+               const UserMapping* user_mapping,
+               const rapidjson::Value& value);
 
   size_t read(void* buffer, size_t max_size) override;
   size_t readRegion(void* buffer, size_t offset, size_t size) override {

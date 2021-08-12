@@ -91,7 +91,7 @@ std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_
     if (0 == object_list.size()) {
       throw_file_not_found_error(get_file_path(bucket_name, prefix_name));
     }
-    // Instantiate CsvReaderS3 for each valid object
+    // Instantiate FileReaderS3 for each valid object
     for (auto const& obj : object_list) {
       std::string objkey = obj.GetKey().c_str();
 

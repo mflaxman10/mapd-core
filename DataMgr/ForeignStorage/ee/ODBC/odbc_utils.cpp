@@ -690,9 +690,10 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
          {{SQL_TINYINT}, {{SQLTypes::kTINYINT, 0, 1, "kTINYINT", ""}}},
          {{SQL_DOUBLE}, {{SQLTypes::kDOUBLE, 0, 8, "kDOUBLE", ""}}},
          {{SQL_REAL}, {{SQLTypes::kFLOAT, 0, 4, "kFLOAT", ""}}},
-         {{SQL_FLOAT}, {{SQLTypes::kFLOAT, 0, 8, "kFLOAT", ""}}},
+         {{SQL_FLOAT},
+          {{SQLTypes::kFLOAT, 0, 8, "kFLOAT", ""},
+           {SQLTypes::kDOUBLE, 0, 8, "kDOUBLE", ""}}},
          {{SQL_C_BIT}, {{SQLTypes::kBOOLEAN, 0, 1, "kBOOLEAN", ""}}}}};
-
 }  // namespace
 
 namespace foreign_storage {

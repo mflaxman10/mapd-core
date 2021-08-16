@@ -298,7 +298,8 @@ class ForeignTableTest : public DBHandlerTestFixture {
   static void createODBCSourceTable(const std::string table_name,
                                     const std::string& table_schema,
                                     const std::string& src_file,
-                                    const std::string& data_wrapper_type) {
+                                    const std::string& data_wrapper_type,
+                                    const bool is_odbc_geo = false) {
 #ifdef EE_FSI_ODBC
     // Import a csv file into an odbc table.
     auto odbc_connection =
@@ -324,12 +325,18 @@ class ForeignTableTest : public DBHandlerTestFixture {
         // skip header
         continue;
       }
-      // Wrap all elements in quotes.
-      boost::replace_all(line, ",", "','");
-      line = "'" + line + "'";
+      if (is_odbc_geo) {
+        boost::replace_all(line, "\"", "'");
+      } else {
+        // Wrap all elements in quotes.
+        boost::replace_all(line, ",", "','");
+        line = "'" + line + "'";
+      }
+      if (is_odbc(data_wrapper_type)) {
+        boost::replace_all(line, "\\N", "NULL");
+      }
       if (data_wrapper_type == "postgres") {
-        // Replace empty values with NULL
-        boost::replace_all(line, "''", "Null");
+        boost::replace_all(line, "''", "NULL");
       }
       odbc_connection->runSql("insert into " + table_name + " values (" + line + ");");
     }
@@ -345,21 +352,27 @@ class ForeignTableTest : public DBHandlerTestFixture {
       const std::string& src_path,
       const std::string& data_wrapper_type,
       const std::map<std::string, std::string> options = {},
-      const std::string& table_name = default_table_name) {
+      const std::string& table_name = default_table_name,
+      const std::vector<NameTypePair>& db_specific_column_pairs = {},
+      const bool is_odbc_geo = false) {
     std::stringstream ss;
     ss << "CREATE FOREIGN TABLE " << table_name << " ";
     std::string schema = createSchemaString(column_pairs);
     ss << schema;
 
     if (is_odbc(data_wrapper_type)) {
+      const auto& stored_column_pairs =
+          (db_specific_column_pairs.empty()) ? column_pairs : db_specific_column_pairs;
       std::string db_specific_schema =
-          createSchemaString(column_pairs, data_wrapper_type);
+          createSchemaString(stored_column_pairs, data_wrapper_type);
       ss << "SERVER temp_odbc WITH (sql_select = 'select ";
       size_t i = 0;
-      for (auto [name, type] : column_pairs) {
-        ss << name << ((++i < column_pairs.size()) ? ", " : " from " + table_name + "'");
+      for (auto [name, type] : stored_column_pairs) {
+        ss << name
+           << ((++i < stored_column_pairs.size()) ? ", " : " from " + table_name + "'");
       }
-      createODBCSourceTable(table_name, db_specific_schema, src_path, data_wrapper_type);
+      createODBCSourceTable(
+          table_name, db_specific_schema, src_path, data_wrapper_type, is_odbc_geo);
     } else {
       ss << "SERVER omnisci_local_" + data_wrapper_type;
       ss << " WITH (file_path = '";
@@ -683,507 +696,6 @@ class RecoverCacheQueryTest : public ForeignTableTest {
 };
 
 #ifdef EE_FSI_ODBC
-class FDbTest : public RecoverCacheQueryTest,
-                public ::testing::WithParamInterface<
-                    std::tuple<std::string, std::string, std::string>> {
- public:
-  static void SetUpTestSuite() {
-    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
-  }
-
- protected:
-  void SetUp() override {
-    RecoverCacheQueryTest::SetUp();
-    auto [server_name, data_wrapper, fdb_connection_str] = GetParam();
-    sql("DROP FOREIGN TABLE IF EXISTS test_db_foreign_table;");
-    dropServer(server_name);
-    createServer(server_name, data_wrapper, fdb_connection_str);
-  }
-
-  void TearDown() override {
-    sql("DROP FOREIGN TABLE IF EXISTS test_db_foreign_table;");
-    auto [server_name, dummy1, dummy2] = GetParam();
-    dropServer(server_name);
-  }
-
-  void createValidTable(const std::string& table_name, const std::string& sql_command) {
-    auto [server_name, data_wrapper_name, dummy1] = GetParam();
-    std::string query = "CREATE FOREIGN TABLE " + table_name + "(i INTEGER) " +
-                        "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
-                        "', fragment_size = 2);";
-    sql(query);
-  }
-
-  void createServer(const std::string& server_name,
-                    const std::string data_wrapper,
-                    const std::string& connection_option,
-                    const bool use_dsn = true) {
-    sql("CREATE SERVER " + server_name + " FOREIGN DATA WRAPPER " + data_wrapper +
-        " WITH (" + (use_dsn ? "DATA_SOURCE_NAME" : "CONNECTION_STRING") + " = '" +
-        connection_option + "');");
-  }
-  void dropServer(const std::string& server_name) {
-    sql("DROP SERVER IF EXISTS " + server_name + ";");
-  }
-};
-
-TEST_P(FDbTest, CreateDropTable) {
-  auto sql_command = "select * from foreign_table"s;
-  auto table_name = "test_db_foreign_table"s;
-
-  createValidTable(table_name, sql_command);
-  std::string query = "DROP FOREIGN TABLE " + table_name + ";";
-  sql(query);
-}
-
-TEST_P(FDbTest, SelectInt) {
-  auto sql_command = "select mint from fb1 order by mint"s;
-  auto table_name = "test_db_foreign_table"s;
-  createValidTable(table_name, sql_command);
-
-  TQueryResult result;
-
-  sql(result, "SELECT * FROM test_db_foreign_table;");
-  assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}, {i(6)}, {i(8)}, {i(9)}},
-                       result);
-}
-
-TEST_P(FDbTest, SelectWithConnectionString) {
-  auto [server_name, data_wrapper, dsn_name] = GetParam();
-  // drop server and recreate using connection string
-  dropServer(server_name);
-  std::string connection_string = "DSN=" + dsn_name + ";";
-  createServer(server_name, data_wrapper, connection_string, false);
-
-  auto sql_command = "select mint from fb1 order by mint"s;
-  auto table_name = "test_db_foreign_table"s;
-  createValidTable(table_name, sql_command);
-
-  TQueryResult result;
-
-  sql(result, "SELECT * FROM test_db_foreign_table;");
-  assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}, {i(4)}, {i(5)}, {i(6)}, {i(8)}, {i(9)}},
-                       result);
-}
-
-TEST_P(FDbTest, SelectIntWithConditionGreaterThan) {
-  auto sql_command = "select mint from fb1 order by mint"s;
-  auto table_name = "test_db_foreign_table"s;
-  createValidTable(table_name, sql_command);
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM test_db_foreign_table where i > 4 order by i;");
-  assertResultSetEqual({{i(5)}, {i(6)}, {i(8)}, {i(9)}}, result);
-}
-
-TEST_P(FDbTest, SelectIntWithConditionLessThan) {
-  auto sql_command = "select mint from fb1 order by mint"s;
-  auto table_name = "test_db_foreign_table"s;
-  createValidTable(table_name, sql_command);
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM test_db_foreign_table where i < 4 order by i;");
-  assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}}, result);
-}
-
-TEST_P(FDbTest, SelectInvalidColumnName) {
-  auto [dummy1, dummy2, fdb_connection_str] = GetParam();
-  auto sql_command = "select wrong_field from fb1 order by mint"s;
-  auto table_name = "test_db_foreign_table"s;
-  createValidTable(table_name, sql_command);
-
-  TQueryResult result;
-  try {
-    sql("SELECT * FROM test_db_foreign_table;");
-    ASSERT_TRUE(false);
-  } catch (const TOmniSciException& e) {
-    if (fdb_connection_str == "postgres") {
-      std::string err{e.what()};
-      auto pos = err.find(
-          "Native Error Code = [1]. Details:\"ERROR: column \"wrong_field\" does not "
-          "exist");
-      ASSERT_NE(pos, std::string::npos);
-    } else {
-      std::string expected_err{
-          "TException - service has thrown: Error: "
-          "recieved code [-1]. Expected [0] or [1]\n"
-          ":Type[SQL_ERROR] [Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. "
-          "Details:\"no such column: wrong_field (1)\"] .Extra details [select "
-          "wrong_field "
-          "from fb1 order by mint])"};
-      std::string err{e.what()};
-      ASSERT_EQ(err, expected_err);
-    }
-  }
-}
-
-TEST_P(FDbTest, SelectText) {
-  auto sql_command = "select mtxt from db_txt order by mtxt"s;
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query = "CREATE FOREIGN TABLE " + table_name + "(mtxt TEXT)" + "SERVER " +
-                      server_name + " WITH (sql_select = '" + sql_command + "');";
-  sql(query);
-
-  TQueryResult result;
-
-  sql(result, "SELECT * FROM test_db_foreign_table;");
-  assertResultSetEqual({{"test"}, {"test2"}}, result);
-}
-
-TEST_P(FDbTest, SelectTextEncodingNone) {
-  auto sql_command = "select mtxt from db_txt order by mtxt"s;
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query = "CREATE FOREIGN TABLE " + table_name + "(mtxt TEXT ENCODING NONE)" +
-                      "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
-                      "');";
-  sql(query);
-
-  TQueryResult result;
-
-  sql(result, "SELECT * FROM test_db_foreign_table;");
-  assertResultSetEqual({{"test"}, {"test2"}}, result);
-}
-
-TEST_P(FDbTest, SelectBigInt) {
-  auto sql_command = "select mbigint from fb3 order by mbigint"s;
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query = "CREATE FOREIGN TABLE " + table_name + "(mbigint bigint)" +
-                      "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
-                      "', fragment_size = 2);";
-  sql(query);
-
-  TQueryResult result;
-
-  sql(result, "SELECT * FROM test_db_foreign_table;");
-  assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}}, result);
-}
-
-TEST_P(FDbTest, SelectMulitpleNumeric) {
-  auto [server_name, data_wrapper_name, fdb_connection_str] = GetParam();
-  /* Postgres and sqlite have a number of difference, for example postgres
-   * reports floats as floats but doesn't have a TINYINT type or double.
-   * Postgres does habe doube precision, but it reports this a float.
-   *
-   * sqlite has a TINYINT type but reports floats as doubles.
-   * For the moment to be able to run this test with out changing code I'ves
-   * added the switch on connection string.  TODO going forward we'll need
-   * to improve the db flavour detection.
-   *
-   * TODO review and add per DB flavour for type mapping
-   */
-  auto table_name = "test_db_foreign_table"s;
-  std::string base_sql_command;
-  std::string omnisci_table_creation_sql;
-  std::vector<std::vector<NullableTargetValue>> expected_result_set;
-  // Note the following sql_command have trailing ';' to test there removal.
-  if (fdb_connection_str == "postgres") {
-    // Note the odbc postgres driver can support select field from (select * from
-    // tablename) while for sqliteodbc the fields have to enumerated in the sub query.
-    // Postgres doesn't ha
-    base_sql_command = "select * from fb2 order by mint ; "s;
-    omnisci_table_creation_sql = "CREATE FOREIGN TABLE " + table_name +
-                                 "(mint integer, msmall smallint, mfloat float)" +
-                                 "SERVER " + server_name + " WITH (sql_select = '" +
-                                 base_sql_command + "', fragment_size = 2);";
-    expected_result_set = {{i(1), i(1), 1.0},
-                           {i(2), i(2), 2.0},
-                           {
-                               i(3),
-                               i(3),
-                               3.0,
-                           }};
-  } else {
-    base_sql_command =
-        "select mint, msmall, mtiny, mdouble, mfloat from fb2 order by mint ; "s;
-    // SQLite float reports as a double via odbc column query - hence mreal double.
-    omnisci_table_creation_sql =
-        "CREATE FOREIGN TABLE " + table_name +
-        "(mint integer, msmall smallint, mtiny tinyint, mdouble double, mfloat double)" +
-        "SERVER " + server_name + " WITH (sql_select = '" + base_sql_command +
-        "', fragment_size = 2);";
-    expected_result_set = {{i(1), i(1), i(1), 1.0, 1.0},
-                           {i(2), i(2), i(2), 2.0, 2.0},
-                           {i(3), i(3), i(3), 3.0, 3.0}};
-  }
-
-  sql(omnisci_table_creation_sql);
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM test_db_foreign_table;");
-  assertResultSetEqual(expected_result_set, result);
-}
-
-TEST_P(FDbTest, SelectCount) {
-  auto sql_command = "select * from fb1"s;
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query = "CREATE FOREIGN TABLE " + table_name + "(i INTEGER) " + "SERVER " +
-                      server_name + " WITH (sql_select = '" + sql_command + "');";
-
-  sql(query);
-  TQueryResult result;
-  sql(result, "SELECT count(*) FROM test_db_foreign_table;");
-  assertResultSetEqual({{i(8)}}, result);
-}
-
-TEST_P(FDbTest, SelectInvalidForeignTable) {
-  auto sql_command = "select * from foreign_table"s;
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query = "CREATE FOREIGN TABLE " + table_name + "(i TEXT, f float) " +
-                      "SERVER " + server_name + " WITH (sql_select = '" + sql_command +
-                      "');";
-  sql(query);
-
-  std::string exception_message =
-      "Remote database column 'i' mapped onto OmniSci column 'i' not "
-      "currently supported by ODBC foreign storage interface. Remote column type = "
-      "[Column name [i], dimension [0], type [4]] OmniSci column type = [Omnisci "
-      "Catalog: column name [i], type [TEXT], type code [13], dimension [0]]";
-
-  queryAndAssertException("SELECT * FROM test_db_foreign_table;", exception_message);
-}
-
-TEST_P(FDbTest, GeometryAsString) {
-  auto sql_command =
-      "select id, p, l, poly, multipoly from db_geom_as_string order by id"s;
-
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query =
-      "CREATE FOREIGN TABLE " + table_name +
-      "(id INT, pt POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON) SERVER " +
-      server_name + " WITH (sql_select = '" + sql_command + "');";
-  sql(query);
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM " + table_name + " ORDER BY id;");
-
-  // clang-format off
-  assertResultSetEqual({
-    {
-      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
-    },
-    {
-      i(2), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
-    },
-    {
-      i(3), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
-      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
-    }},
-    result);
-  // clang-format on
-}
-
-TEST_P(FDbTest, GeometryNulls) {
-  auto sql_command =
-      "select p, l, poly, multipoly from db_geom_nulls_as_string order by p"s;
-
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query =
-      "CREATE FOREIGN TABLE " + table_name +
-      "(pt POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON) SERVER " + server_name +
-      " WITH (sql_select = '" + sql_command + "');";
-  sql(query);
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM " + table_name + ";");
-
-  assertResultSetEqual({{Null, Null, Null, Null}}, result);
-}
-
-TEST_P(FDbTest, GeometryFromPostGisAsText) {
-  // this test is intended to run from a POSTGIS enabled database, assumes the database in
-  // use has POSTGIS enabled
-  auto [server_name, data_wrapper_name, database_type] = GetParam();
-  if (database_type != "postgres") {
-    GTEST_SKIP();  // upsupported
-  }
-  auto sql_command =
-      "select id, ST_AsText(p) as p, ST_AsText(l) as l, ST_AsText(poly) as poly, ST_AsText(multipoly) as multipoly from db_geom order by id"s;
-
-  auto table_name = "test_db_foreign_table"s;
-  std::string query =
-      "CREATE FOREIGN TABLE " + table_name +
-      "(id INT, pt POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON) SERVER " +
-      server_name + " WITH (sql_select = '" + sql_command + "');";
-  sql(query);
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM " + table_name + " ORDER BY id;");
-
-  // clang-format off
-  assertResultSetEqual({
-    {
-      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
-    },
-    {
-      i(2), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
-    },
-    {
-      i(3), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
-      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
-    }},
-    result);
-  // clang-format on
-}
-
-TEST_P(FDbTest, DISABLED_GeometryFromPostGis) {
-  // FIXME: this test will work once long data import via ODBC are supported, currently
-  // thie test fails with "Fetched item was truncated."
-
-  // this test is intended to run from a POSTGIS enabled database, assumes the database in
-  // use has POSTGIS enabled
-  auto [server_name, data_wrapper_name, database_type] = GetParam();
-  if (database_type != "postgres") {
-    GTEST_SKIP();  // upsupported
-  }
-  auto sql_command = "select id, p, l, poly, multipoly from db_geom order by id"s;
-
-  auto table_name = "test_db_foreign_table"s;
-  std::string query =
-      "CREATE FOREIGN TABLE " + table_name +
-      "(id INT, pt POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON) SERVER " +
-      server_name + " WITH (sql_select = '" + sql_command + "');";
-  sql(query);
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM " + table_name + " ORDER BY id;");
-
-  // clang-format off
-  assertResultSetEqual({
-    {
-      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
-    },
-    {
-      i(2), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
-    },
-    {
-      i(3), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
-      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
-    }},
-    result);
-  // clang-format on
-}
-
-TEST_P(FDbTest, DateTime) {
-  /*
-   * Note - Postgres timestamps can have precision 0 through 6 while omnisci has precision
-   * 0,3,6 and 9. The test tables have timestamps with precision 0, 4, 5, and 6.  For the
-   * column with precision 5 the target omnisci column is precision 6 (which the time
-   * conversion code can deal with).
-   *
-   * The 'top' limit for Omnisc timestamps with precision 0 through 6 is 12/31/2900
-   * 23:59:59.999999 for timestamp 9 the limit is 11/04/2262 23:47:16.854775807; howver
-   * for the moment as postgres is the primary target (and postgres only goes to precision
-   * 6) this isn't tested.
-   *
-   * The lower Omnisci limit is 01 Jan 1000 00:00:00.  However the boost library that is
-   * used for the conversions has a lower limit 01 Jan 1400 (based on the introduction of
-   * the Gregorian Date System). see
-   * https://www.boost.org/doc/libs/1_62_0/doc/html/date_time/gregorian.html
-   *
-   * Temporal values prior to 1400 will throw an error in the date conversion routines.
-   */
-  auto sql_command =
-      "select mdate, mtime, mtimestamp, mtimestamp3, mtimestamp5, mtimestamp6 from db_date order by mdate"s;
-
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query =
-      "CREATE FOREIGN TABLE " + table_name +
-      "(mdate DATE , mtime TIME, mtimestamp TIMESTAMP,  mtimestamp3 TIMESTAMP(3), "
-      "mtimestamp5 TIMESTAMP(6), mtimestamp6 TIMESTAMP(6)) SERVER " +
-      server_name + " WITH (sql_select = '" + sql_command + "');";
-  sql(query);
-
-  TQueryResult result_select;
-  sql(result_select, "SELECT * FROM " + table_name + ";");
-
-  assertResultSetEqual(
-      {
-          {"1000-01-01",
-           "23:00:00",
-           "1000-01-01T01:00:00",
-           "1000-01-01T01:00:00.1",
-           "1000-01-01T01:00:00.00001",
-           "1000-01-01T01:00:00.123456"},
-          {"1969-12-31",
-           "23:59:59",
-           "1969-01-01T23:00:00",
-           "1969-01-01T23:59:59.1",
-           "1969-01-01T23:59:59.00001",
-           "1969-01-01T23:59:59.123456"},
-          {"1970-01-01",
-           "01:00:00",
-           "1970-01-01T01:00:00",
-           "1970-01-01T01:00:00.003",
-           "1970-01-01T01:00:00.00001",
-           "1970-01-01T01:00:00.123456"},
-          {"2000-12-31",
-           "23:00:00",
-           "2000-02-27T01:00:00",
-           "2000-02-27T01:00:00.1",
-           "2000-02-29T01:00:00.00001",
-           "2000-02-29T01:00:00.123456"},
-          {"2900-12-31",
-           "01:00:00",
-           "2900-12-30T23:00:00",
-           "2900-12-30T23:59:00.003",
-           "2900-12-30T23:59:59.00001",
-           "2900-12-30T23:59:59.123456"},
-      },
-      result_select);
-}
-
-TEST_P(FDbTest, WrapperOnDisk) {
-  auto sql_command = "select mtxt from db_txt order by mtxt"s;
-  auto table_name = "test_db_foreign_table"s;
-  auto [server_name, data_wrapper_name, dummy1] = GetParam();
-  std::string query = "CREATE FOREIGN TABLE " + table_name + "(mtxt TEXT)" + "SERVER " +
-                      server_name + " WITH (sql_select = '" + sql_command + "');";
-  sql(query);
-
-  // Query for # of rows to populate metadata but not actual data
-  TQueryResult result_count;
-  sql(result_count, "SELECT COUNT(*) FROM " + table_name + ";");
-  assertResultSetEqual({{i(2)}}, result_count);
-
-  auto cat = &getCatalog();
-  auto td = cat->getMetadataForTable(table_name, false);
-  ChunkKey table_key{cat->getCurrentDB().dbId, td->tableId};
-
-  ASSERT_TRUE(isTableDatawrapperDataOnDisk(table_name));
-  // Reset cache and clear memory representations.
-  resetStorageManagerAndClearTableMemory(table_key);
-
-  TQueryResult result_select;
-  sql(result_select, "SELECT * FROM " + table_name + ";");
-  assertResultSetEqual({{"test"}, {"test2"}}, result_select);
-  ASSERT_TRUE(isTableDatawrapperRestored(table_name));
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    FDbSelectQuerySqlite,
-    FDbTest,
-    ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "sqlite")),
-    [](const auto& info) { return std::get<2>(info.param); });
-INSTANTIATE_TEST_SUITE_P(
-    FDbSelectQueryPostgres,
-    FDbTest,
-    ::testing::Values(std::make_tuple("odbc_server", "omnisci_odbc", "postgres")),
-    [](const auto& info) { return std::get<2>(info.param); });
-
 class OdbcConnectTest : public RecoverCacheQueryTest {
  protected:
   inline static const std::string UNAUTHORIZED_USER_ = "odbc_auth_test_unauthorized_user";
@@ -1482,7 +994,7 @@ TEST_P(OdbcSelectTest, WithBufferSizeOptionAndStringData) {
                               {{"buffer_size", "100"}}));
 
   TQueryResult result;
-  sql(result, "SELECT * FROM test_foreign_table ORDER BY txt;");
+  sql(result, "SELECT * FROM " + default_table_name + " ORDER BY txt;");
 
   // clang-format off
   assertResultSetEqual({{"text_1","\"text_1\""},
@@ -1499,7 +1011,7 @@ TEST_P(OdbcSelectTest, WithBufferSizeOptionLessThanRowSizeAndStringData) {
                               {{"buffer_size", "1"}}));
 
   TQueryResult result;
-  sql(result, "SELECT * FROM test_foreign_table ORDER BY txt;");
+  sql(result, "SELECT * FROM " + default_table_name + " ORDER BY txt;");
 
   // clang-format off
   assertResultSetEqual({{"text_1","\"text_1\""},
@@ -1516,11 +1028,58 @@ TEST_P(OdbcSelectTest, OdbcWithMaxBufferSizeOptionLessThanRowSizeAndStringData) 
                               GetParam(),
                               {{"buffer_size", "1"}}));
 
-  queryAndAssertException("SELECT * FROM test_foreign_table ORDER BY txt;",
+  queryAndAssertException("SELECT * FROM " + default_table_name + " ORDER BY txt;",
                           "`BUFFER_SIZE` specified is too small to fetch at "
                           "least one element of required size 9 bytes in OmniSci column "
                           "'quoted_txt', please specify "
                           "larger `BUFFER_SIZE` currently it is 1 bytes");
+}
+
+TEST_P(OdbcSelectTest, OdbcColumnTypeMismatch) {
+  sql(createForeignTableQuery({{"i", "INT"}},
+                              getDataFilesPath() + "1" + wrapper_ext(GetParam()),
+                              GetParam(),
+                              {},
+                              default_table_name,
+                              {{"txt", "TEXT"}}));
+
+  std::string exception_message =
+      "Remote database column 'txt' mapped onto OmniSci column 'i' not "
+      "currently supported by ODBC foreign storage interface. Remote column type = "
+      "[Column name [txt], dimension [0], type [-1]] OmniSci column type = [Omnisci "
+      "Catalog: column name [i], type [INTEGER], type code [INT], dimension "
+      "[0]]";
+  queryAndAssertException("SELECT * FROM " + default_table_name + ";", exception_message);
+}
+
+TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
+  const std::string& table_name = default_table_name;
+  sql(createForeignTableQuery(
+      {{"t", "TEXT"}, {"i", "BIGINT"}, {"f", "DOUBLE"}},
+      getDataFilesPath() + "example_2" + wrapper_ext(GetParam()),
+      GetParam(),
+      {{"sql_select", "select invalid_column from " + table_name + ";"}},
+      table_name));
+
+  std::string error_msg;
+  if (GetParam() == "sqlite") {
+    error_msg =
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+        "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
+        "column: invalid_column (1)\"] .Extra details [select invalid_column from "
+        "test_foreign_table]";
+  } else if (GetParam() == "postgres") {
+    error_msg =
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+        "[Odbc error SQLSTATE = [42703]. Native Error Code = [1]. Details:\"ERROR: "
+        "column \"invalid_column\" does not exist;\nNo query has been executed with that "
+        "handle\"]";
+  } else {
+    FAIL() << "Error message not specified for the odbc data wrapper \"" + GetParam() +
+                  "\".";
+  }
+
+  queryAndAssertException("SELECT * FROM " + table_name + ";", error_msg);
 }
 
 #endif
@@ -2800,6 +2359,16 @@ INSTANTIATE_TEST_SUITE_P(DataWrapperParameterizedTests,
                          ::testing::ValuesIn(local_wrappers),
                          [](const auto& info) { return info.param; });
 
+TEST_P(DataWrapperSelectQueryTest, SelectCount) {
+  sql(createForeignTableQuery({{"t", "TEXT"}, {"i", "INT"}, {"d", "DOUBLE"}},
+                              getDataFilesPath() + "example_2" + wrapper_ext(GetParam()),
+                              GetParam()));
+
+  TQueryResult result;
+  sql(result, "SELECT COUNT(*) FROM " + default_table_name + ";");
+  assertResultSetEqual({{i(6)}}, result);
+}
+
 TEST_P(DataWrapperSelectQueryTest, Int8EmptyAndNullArrayPermutations) {
   auto wrapper_type = GetParam();
   if (is_odbc(wrapper_type)) {
@@ -2880,7 +2449,7 @@ TEST_P(DataWrapperSelectQueryTest, AggregateAndGroupBy) {
   // clang-format on
 }
 
-TEST_P(DataWrapperSelectQueryTest, Filter) {
+TEST_P(DataWrapperSelectQueryTest, FilterGreater) {
   sql(createForeignTableQuery({{"t", "TEXT"}, {"i", "BIGINT"}, {"f", "DOUBLE"}},
                               getDataFilesPath() + "example_2" + wrapper_ext(GetParam()),
                               GetParam()));
@@ -2891,6 +2460,23 @@ TEST_P(DataWrapperSelectQueryTest, Filter) {
   assertResultSetEqual({{"aa", i(2), 2.2},
                         {"aaa", i(2), 2.2},
                         {"aaa", i(3), 3.3}},
+                       result);
+  // clang-format on
+}
+
+TEST_P(DataWrapperSelectQueryTest, FilterLesser) {
+  sql(createForeignTableQuery({{"t", "TEXT"}, {"i", "BIGINT"}, {"f", "DOUBLE"}},
+                              getDataFilesPath() + "example_2" + wrapper_ext(GetParam()),
+                              GetParam()));
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM " + default_table_name + " WHERE i <= 2;");
+  // clang-format off
+  assertResultSetEqual({{"a", i(1), 1.1},
+                        {"aa", i(1), 1.1},
+                        {"aa", i(2), 2.2},
+                        {"aaa", i(1), 1.1},
+                        {"aaa", i(2), 2.2}},
                        result);
   // clang-format on
 }
@@ -4641,13 +4227,13 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ScalarTypes_subset) {
   // clang-format off
   assertResultSetEqual({
     {
-      True,i(100), i(30000), i(2000000000), i(9000000000000000000),10.1f,  100.1234, "00:00:10", "1/1/2000 00:00:59", "1/1/2000", "text_1", "\"quoted text\""
+      True,i(100), i(30000), i(2000000000), i(9000000000000000000),10.1f,  100.1234, "00:00:00", "1/1/1000 00:00:00", "1/1/1000", "text_1", "\"quoted text\""
     },
     {
       False,i(110), i(30500), i(2000500000), i(9000000050000000000), 100.12f,  2.1234, "00:10:00", "6/15/2020 00:59:59", "6/15/2020", "text_2", "\"quoted text 2\""
     },
     {
-      True,i(120), i(31000), i(2100000000), i(9100000000000000000), 1000.123f, 100.1, "10:00:00", "12/31/2500 23:59:59", "12/31/2500", "text_3", "\"quoted text 3\""
+      True,i(120), i(31000), i(2100000000), i(9100000000000000000), 1000.123f, 100.1, "23:59:59", "12/31/2900 23:59:59", "12/31/2900", "text_3", "\"quoted text 3\""
     },
     { wrapper_type_ == "sqlite" ?  False : NULL_BOOLEAN, // sqlite ODBC driver does not return null Booleans correctly
       wrapper_type_ == "postgres" ? i(NULL_SMALLINT) : i(NULL_TINYINT), // TINYINT
@@ -4874,7 +4460,7 @@ TEST_F(SelectQueryTest, ParquetNullCompressedGeoTypes) {
       "GEOMETRY(LINESTRING,4326) ENCODING COMPRESSED(32), poly GEOMETRY(POLYGON,4326) "
       "ENCODING COMPRESSED(32), mpoly GEOMETRY(MULTIPOLYGON,4326) ENCODING "
       "COMPRESSED(32) )",
-      "geo_types_with_nulls",
+      "geo_types",
       "parquet");
   sql(query);
 
@@ -4928,7 +4514,7 @@ TEST_F(SelectQueryTest, ParquetNullCompressedGeoTypes) {
 TEST_F(SelectQueryTest, ParquetNullGeoTypes) {
   const auto& query = getCreateForeignTableQuery(
       "( index INT, p POINT, l LINESTRING, poly POLYGON, mpoly MULTIPOLYGON )",
-      "geo_types_with_nulls",
+      "geo_types",
       "parquet");
   sql(query);
 
@@ -4970,29 +4556,27 @@ TEST_F(SelectQueryTest, ParquetGeoTypesMetadata) {
   sql(result, "SELECT * FROM " + default_table_name + " ORDER BY index;");
 
   std::map<std::pair<int, int>, std::unique_ptr<ChunkMetadata>> test_chunk_metadata_map;
-  test_chunk_metadata_map[{0, 1}] = createChunkMetadata<int32_t>(1, 12, 3, 1, 3, false);
-  test_chunk_metadata_map[{0, 2}] = createChunkMetadata(2, 0, 3, false);
-  test_chunk_metadata_map[{0, 3}] = createChunkMetadata<int8_t>(3, 48, 3, -16, 64, false);
-  test_chunk_metadata_map[{0, 4}] = createChunkMetadata(4, 0, 3, false);
-  test_chunk_metadata_map[{0, 5}] =
-      createChunkMetadata<int8_t>(5, 112, 3, -16, 64, false);
+  test_chunk_metadata_map[{0, 1}] = createChunkMetadata<int32_t>(1, 20, 5, 1, 5, false);
+  test_chunk_metadata_map[{0, 2}] = createChunkMetadata(2, 0, 5, true);
+  test_chunk_metadata_map[{0, 3}] = createChunkMetadata<int8_t>(3, 80, 5, -16, 64, true);
+  test_chunk_metadata_map[{0, 4}] = createChunkMetadata(4, 0, 5, true);
+  test_chunk_metadata_map[{0, 5}] = createChunkMetadata<int8_t>(5, 112, 5, -16, 64, true);
   test_chunk_metadata_map[{0, 6}] =
-      createChunkMetadata<double>(6, 96, 3, 0.000000, 3.000000, false);
-  test_chunk_metadata_map[{0, 7}] = createChunkMetadata(7, 0, 3, false);
-  test_chunk_metadata_map[{0, 8}] =
-      createChunkMetadata<int8_t>(8, 160, 3, -16, 64, false);
-  test_chunk_metadata_map[{0, 9}] = createChunkMetadata<int32_t>(9, 12, 3, 3, 4, false);
+      createChunkMetadata<double>(6, 160, 5, 0.000000, 3.000000, true);
+  test_chunk_metadata_map[{0, 7}] = createChunkMetadata(7, 0, 5, true);
+  test_chunk_metadata_map[{0, 8}] = createChunkMetadata<int8_t>(8, 160, 5, -16, 64, true);
+  test_chunk_metadata_map[{0, 9}] = createChunkMetadata<int32_t>(9, 12, 5, 3, 4, true);
   test_chunk_metadata_map[{0, 10}] =
-      createChunkMetadata<double>(10, 96, 3, 0.000000, 7.000000, false);
-  test_chunk_metadata_map[{0, 11}] = createChunkMetadata<int32_t>(11, 12, 3, 0, 0, false);
-  test_chunk_metadata_map[{0, 12}] = createChunkMetadata(12, 0, 3, false);
+      createChunkMetadata<double>(10, 160, 5, 0.000000, 7.000000, true);
+  test_chunk_metadata_map[{0, 11}] = createChunkMetadata<int32_t>(11, 20, 5, 0, 0, true);
+  test_chunk_metadata_map[{0, 12}] = createChunkMetadata(12, 0, 5, true);
   test_chunk_metadata_map[{0, 13}] =
-      createChunkMetadata<int8_t>(13, 288, 3, -16, 64, false);
-  test_chunk_metadata_map[{0, 14}] = createChunkMetadata<int32_t>(14, 24, 3, 3, 3, false);
-  test_chunk_metadata_map[{0, 15}] = createChunkMetadata<int32_t>(15, 24, 3, 1, 1, false);
+      createChunkMetadata<int8_t>(13, 288, 5, -16, 64, true);
+  test_chunk_metadata_map[{0, 14}] = createChunkMetadata<int32_t>(14, 24, 5, 3, 3, true);
+  test_chunk_metadata_map[{0, 15}] = createChunkMetadata<int32_t>(15, 24, 5, 1, 1, true);
   test_chunk_metadata_map[{0, 16}] =
-      createChunkMetadata<double>(16, 96, 3, 0.000000, 3.000000, false);
-  test_chunk_metadata_map[{0, 17}] = createChunkMetadata<int32_t>(17, 12, 3, 0, 0, false);
+      createChunkMetadata<double>(16, 160, 5, 0.000000, 3.000000, true);
+  test_chunk_metadata_map[{0, 17}] = createChunkMetadata<int32_t>(17, 20, 5, 0, 0, true);
   assertExpectedChunkMetadata(test_chunk_metadata_map);
 }
 
@@ -5183,23 +4767,31 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, FixedLengthArrayTypes) {
     result);
 }
 
-
 TEST_P(DataTypeFragmentSizeAndDataWrapperTest, GeoTypes) {
   auto [fragment_size, data_wrapper_type, extension] = GetParam();
-  if (is_odbc(data_wrapper_type)) {
-    GTEST_SKIP() <<"UNIMPLEMENTED: no geotype support for odbc yet";
+  // geotypes in odbc data wrappers are currently only supported by text data types
+  std::vector<NameTypePair> odbc_columns{};
+  if(is_odbc(data_wrapper_type)) {
+    odbc_columns ={{"id", "INT"},
+                  {"p", "TEXT"},
+                  {"l", "TEXT"},
+                  {"poly", "TEXT"},
+                  {"multipoly", "TEXT"}}; 
   }
-  sql(createForeignTableQuery({{"index", "INT"},
+  sql(createForeignTableQuery({{"id", "INT"},
                                {"p", "POINT"},
                                {"l", "LINESTRING"},
                                {"poly", "POLYGON"},
                                {"multipoly", "MULTIPOLYGON"}},
                               getDataFilesPath() + "geo_types" + extension,
                               data_wrapper_type,
-                              {{"FRAGMENT_SIZE", std::to_string(fragment_size)}}));
+                              {{"FRAGMENT_SIZE", fragmentSizeStr()}},
+                              default_table_name,
+                              odbc_columns,
+                              is_odbc(data_wrapper_type) ? true : false));
 
   TQueryResult result;
-  sql(result, "SELECT * FROM " + default_table_name + " ORDER BY index;");
+  sql(result, "SELECT * FROM " + default_table_name + " ORDER BY id;");
   // clang-format off
   assertResultSetEqual({
     {
@@ -5207,12 +4799,75 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, GeoTypes) {
       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
     },
     {
-      i(2), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
+      i(2), Null, Null, Null, Null
+    },
+    {
+      i(3), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
     },
     {
-      i(3), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
+      i(4), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
       "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    },
+    {
+      i(5), Null, Null, Null, Null
+    }},
+    result);
+  // clang-format on
+}
+
+class PostGisSelectQueryTest : public SelectQueryTest {
+  // These test is intended to run from a POSTGIS enabled database, assumes the database
+  // in use has POSTGIS enabled.
+ public:
+  void SetUp() override {
+    wrapper_type_ = "postgres";
+    SelectQueryTest::SetUp();
+  }
+};
+
+TEST_F(PostGisSelectQueryTest, GeometryFromPostGisAsText) {
+  sql(createForeignTableQuery(
+      {{"id", "INT"},
+       {"p", "POINT"},
+       {"l", "LINESTRING"},
+       {"poly", "POLYGON"},
+       {"multipoly", "MULTIPOLYGON"}},
+      getDataFilesPath() + "geo_types.csv",
+      "postgres",
+      {{"sql_select",
+        "select id, ST_AsText(p) as p, ST_AsText(l) as l, ST_AsText(poly) as poly, "
+        "ST_AsText(multipoly) as multipoly from "s +
+            default_table_name}},
+      default_table_name,
+      {{"id", "INT"},
+       {"p", "TEXT"},
+       {"l", "TEXT"},
+       {"poly", "TEXT"},
+       {"multipoly", "TEXT"}},
+      true));
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM " + default_table_name + " ORDER BY id;");
+  // clang-format off
+  assertResultSetEqual({
+    {
+      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
+    },
+    {
+      i(2), Null, Null, Null, Null
+    },
+    {
+      i(3), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
+      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    },
+    {
+      i(4), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
+      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+    },
+    {
+      i(5), Null, Null, Null, Null
     }},
     result);
   // clang-format on
@@ -6377,12 +6032,17 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
       "(i BIGINT, i2 BIGINT) SERVER temp_odbc WITH (sql_select "
       "= 'select i, i2 from " +
       default_table_name + "');");
-  queryAndAssertException(
-      "SELECT * FROM "s + default_table_name,
-      "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
-      "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
-      "column: i2 (1)\"] .Extra details [select i, i2 from " +
-          default_table_name + "]");
+  std::string error_msg{
+      (GetParam() == "postgres")
+          ? "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+            "[Odbc error SQLSTATE = [42703]. Native Error Code = [1]. Details:\"ERROR: "
+            "column \"i2\" does not exist;\nNo query has been executed with that "
+            "handle\"]"
+          : "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+            "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
+            "column: i2 (1)\"] .Extra details [select i, i2 from " +
+                default_table_name + "]"};
+  queryAndAssertException("SELECT * FROM "s + default_table_name, error_msg);
 }
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Refresh) {
@@ -6408,12 +6068,17 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
       "(i BIGINT, i2 BIGINT) SERVER temp_odbc WITH (sql_select "
       "= 'select i, i2 from " +
       default_table_name + "');");
-  queryAndAssertException(
-      "SELECT * FROM "s + default_table_name,
-      "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
-      "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
-      "column: i2 (1)\"] .Extra details [select i, i2 from " +
-          default_table_name + "]");
+  std::string error_msg{
+      (GetParam() == "postgres")
+          ? "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+            "[Odbc error SQLSTATE = [42703]. Native Error Code = [1]. Details:\"ERROR: "
+            "column \"i2\" does not exist;\nNo query has been executed with that "
+            "handle\"]"
+          : "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+            "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
+            "column: i2 (1)\"] .Extra details [select i, i2 from " +
+                default_table_name + "]"};
+  queryAndAssertException("SELECT * FROM "s + default_table_name, error_msg);
 }
 
 class AlterForeignTableTest : public ScheduledRefreshTest {
@@ -6648,7 +6313,8 @@ TEST_F(AlterForeignTableTest, ODBCAppend) {
       " (i INTEGER) SERVER test_server WITH "
       "(sql_select = 'SELECT * from bar;');");
   queryAndAssertException(
-      "ALTER FOREIGN TABLE test_foreign_table SET (REFRESH_UPDATE_TYPE = 'APPEND');",
+      "ALTER FOREIGN TABLE " + default_table_name +
+          " SET (REFRESH_UPDATE_TYPE = 'APPEND');",
       "\"APPEND\" option for \"REFRESH_UPDATE_TYPE\" is not currently "
       "supported "
       "for ODBC Foreign Tables.");
@@ -6712,8 +6378,8 @@ TEST_F(AlterForeignTableTest, NonExistantOption) {
 
 TEST_F(AlterForeignTableTest, TableDoesNotExist) {
   queryAndAssertException(
-      "ALTER FOREIGN TABLE test_foreign_table RENAME TO renamed_table;",
-      "Table/View test_foreign_table for catalog omnisci does not exist");
+      "ALTER FOREIGN TABLE " + default_table_name + " RENAME TO renamed_table;",
+      "Table/View " + default_table_name + " for catalog omnisci does not exist");
 }
 
 TEST_F(AlterForeignTableTest, Table) {

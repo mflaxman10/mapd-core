@@ -31,7 +31,8 @@ class MultiS3Reader : public MultiFileReader {
   MultiS3Reader(const std::string& file_path,
                 const import_export::CopyParams& copy_params,
                 const ForeignServer* server_options,
-                const UserMapping* user_mapping);
+                const UserMapping* user_mapping,
+                const std::optional<std::string>& regex_pattern);
 
   MultiS3Reader(const std::string& file_path,
                 const import_export::CopyParams& copy_params,

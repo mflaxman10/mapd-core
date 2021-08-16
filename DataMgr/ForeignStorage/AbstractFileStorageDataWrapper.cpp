@@ -208,7 +208,8 @@ void AbstractFileStorageDataWrapper::validateFilePathOptionKey(
 }
 
 const std::set<std::string_view> AbstractFileStorageDataWrapper::supported_table_options_{
-    FILE_PATH_KEY};
+    FILE_PATH_KEY,
+    REGEX_PATH_FILTER_KEY};
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 const std::set<std::string_view>

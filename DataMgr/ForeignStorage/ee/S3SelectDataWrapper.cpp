@@ -367,7 +367,8 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
   std::vector<S3ScanRange> ranges;
   // Scan range of each new file to check first line for # of rows
   std::vector<S3ScanRange> first_line_ranges;
-  auto new_file_infos = select_client_->getFileInfos();
+  auto new_file_infos =
+      select_client_->getFileInfos(foreign_table_->getOption(REGEX_PATH_FILTER_KEY));
   if (foreign_table_->isAppendMode() && !processed_file_infos_.empty()) {
     // Check we are in a legal state
     if (processed_file_infos_.size() == 1 && new_file_infos.size() == 1) {

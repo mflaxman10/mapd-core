@@ -25,6 +25,7 @@
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/FileReaderS3.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
+#include "Shared/file_glob.h"
 
 namespace foreign_storage {
 
@@ -149,7 +150,8 @@ void FileReaderS3::increaseFileSize(size_t new_size) {
 MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
                              const import_export::CopyParams& copy_params,
                              const ForeignServer* foreign_server,
-                             const UserMapping* user_mapping)
+                             const UserMapping* user_mapping,
+                             const std::optional<std::string>& regex_pattern)
     : MultiFileReader(prefix_name, copy_params) {
   auto credentials = get_credentials(user_mapping);
   auto config = get_s3_config(foreign_server);
@@ -157,6 +159,9 @@ MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
   bucket_name_ =
       foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
   auto file_info_set = list_files_s3(s3_client_, prefix_name, bucket_name_);
+  if (regex_pattern.has_value()) {
+    file_info_set = shared::regex_file_filter(regex_pattern.value(), file_info_set);
+  }
   for (const auto& file_info : file_info_set) {
     files_.emplace_back(std::make_unique<FileReaderS3>(
         file_info.first, file_info.second, copy_params, foreign_server, user_mapping));

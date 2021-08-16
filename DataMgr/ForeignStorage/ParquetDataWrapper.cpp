@@ -27,7 +27,7 @@
 #include "FsiJsonUtils.h"
 #include "LazyParquetChunkLoader.h"
 #include "ParquetShared.h"
-#include "Shared/glob_local_recursive_files.h"
+#include "Shared/file_glob.h"
 #include "Shared/misc.h"
 #include "Utils/DdlUtils.h"
 
@@ -295,10 +295,12 @@ std::set<std::string> ParquetDataWrapper::getAllFilePaths() {
   auto timer = DEBUG_TIMER(__func__);
   std::set<std::string> found_file_paths;
   auto file_path = getFullFilePath(foreign_table_);
+  const auto& regex_pattern = foreign_table_->getOption(REGEX_PATH_FILTER_KEY);
 
   auto& server_options = foreign_table_->foreign_server->options;
   if (server_options.find(STORAGE_TYPE_KEY)->second == LOCAL_FILE_STORAGE_TYPE) {
-    found_file_paths = shared::glob_local_recursive_files(file_path);
+    found_file_paths =
+        shared::glob_recursive_and_filter_local_files(file_path, regex_pattern);
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
     auto file_info_result = file_system_->GetFileInfo(file_path);
@@ -327,6 +329,10 @@ std::set<std::string> ParquetDataWrapper::getAllFilePaths() {
           }
         }
       }
+    }
+    if (regex_pattern.has_value()) {
+      found_file_paths =
+          shared::regex_file_filter(regex_pattern.value(), found_file_paths);
     }
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else {

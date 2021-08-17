@@ -43,6 +43,7 @@ InteropBufferManagerVulkan::createInteropMappableBufferImpl(
         } break;
         case DeviceVendor::kIntel:
         case DeviceVendor::kAMD:
+        case DeviceVendor::kMesa:
         case DeviceVendor::kOther: {
           return build_mappable_buffer_internals<UnsupportedMapperImpl>(
               resource_mgr, resource_tracking_string, create_info);

@@ -425,6 +425,7 @@ TEST_F(InteropTest, DrawOneExternalApiInteropTriangle) {
           } break;
           case gfx::DeviceVendor::kAMD:
           case gfx::DeviceVendor::kIntel:
+          case gfx::DeviceVendor::kMesa:
           case gfx::DeviceVendor::kOther:
             LOG(FATAL) << "Not supported yet.";
         }

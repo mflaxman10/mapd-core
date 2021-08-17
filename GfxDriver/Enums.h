@@ -14,7 +14,7 @@ namespace gfx {
 enum class DriverType { kOpenGL, kVulkan };
 constexpr int32_t kNumDriverTypes = 2;
 
-enum class DeviceVendor { kNvidia, kAMD, kIntel, kOther };
+enum class DeviceVendor { kNvidia, kAMD, kIntel, kMesa, kOther };
 
 /**
  * Optional capability flags that can be retrieved via queryCapability. These

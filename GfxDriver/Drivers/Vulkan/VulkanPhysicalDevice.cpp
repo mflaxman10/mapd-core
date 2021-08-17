@@ -23,6 +23,7 @@ static std::array<std::string_view, 5> g_device_type_to_string = {"Other",
 #define VENDOR_ID_AMD 0x1002
 #define VENDOR_ID_NVIDIA 0x10DE
 #define VENDOR_ID_INTEL 0x8086
+#define VENDOR_ID_MESA 0x10005
 
 }  // namespace
 
@@ -33,12 +34,6 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     , properties_{} {
   vkGetPhysicalDeviceProperties(device, &properties_.base);
   queryExtensionSupport();
-
-  // Require Vulkan 1.1 API support as a minimum
-  bool is_vk_1_1 = (VK_VERSION_MAJOR(properties_.base.apiVersion) > 1 ||
-                    VK_VERSION_MINOR(properties_.base.apiVersion) > 0);
-
-  RUNTIME_EX_ASSERT(is_vk_1_1, "Vulkan version 1.1 or greater is required");
 
   // extract the vendor
   switch (properties_.base.vendorID) {
@@ -51,9 +46,21 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     case VENDOR_ID_AMD:
       properties_.vendor = DeviceVendor::kAMD;
       break;
+    case VENDOR_ID_MESA:
+      properties_.vendor = DeviceVendor::kMesa;
+      break;
     default:
       properties_.vendor = DeviceVendor::kOther;
       break;
+  }
+
+  // Require Vulkan 1.1 API support as a minimum
+  bool is_vk_1_1 = (VK_VERSION_MAJOR(properties_.base.apiVersion) > 1 ||
+                    VK_VERSION_MINOR(properties_.base.apiVersion) > 0);
+
+  if (!is_vk_1_1) {
+    LOG(INFO) << "Skipping unsupported device: " << properties_.base.deviceName;
+    return;
   }
 
   // Vulkan 1.1 Core
@@ -417,6 +424,10 @@ std::stringstream VulkanPhysicalDevice::buildLog(bool do_log_queue_families,
           break;
         case DeviceVendor::kAMD:
           stream << " Vendor: AMD";
+          stream << " Driver Version: " << p.driverVersion << '\n';
+          break;
+        case DeviceVendor::kMesa:
+          stream << " Vendor: Mesa";
           stream << " Driver Version: " << p.driverVersion << '\n';
           break;
         case DeviceVendor::kOther:

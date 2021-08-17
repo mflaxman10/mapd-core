@@ -437,6 +437,9 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
       }
       // TODO: check driver version
       return true;
+    case DeviceVendor::kMesa:
+      LOG(WARNING) << "Mesa software rendering is not supported for Vulkan rendering";
+      return false;
     case DeviceVendor::kOther:
       LOG(WARNING) << "Unknown Vulkan Device vendor ID for device:\n"
                    << device.buildLog(false, false).str();

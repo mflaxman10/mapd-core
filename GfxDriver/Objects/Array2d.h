@@ -66,6 +66,14 @@ class Array2d {
     return rows_[y][x];
   }
 
+  T getOrZero(int32_t x, int32_t y) {
+    if (x < 0 || x >= static_cast<int32_t>(width_) || y < 0 ||
+        y >= static_cast<int32_t>(height_)) {
+      return static_cast<T>(0);
+    }
+    return rows_[static_cast<uint32_t>(y)][static_cast<uint32_t>(x)];
+  }
+
   T* operator[](uint32_t row) {
     RUNTIME_EX_ASSERT(row < height_,
                       "Invalid height index: " + std::to_string(row) +

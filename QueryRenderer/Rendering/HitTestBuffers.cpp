@@ -10,10 +10,10 @@
 
 namespace QueryRenderer {
 
-namespace {
 using ::gfx::DeviceContext;
 using Array2df = ::gfx::Objects::Array2d<float>;
 
+namespace {
 static Array2df create_gaussian_kernel(int kernelSize, float stddev = 1.0) {
   // NOTE: it is reasonable to create the gaussian kernel as a 2D
   // array for getIdAt() since we are only using the gaussian values
@@ -49,11 +49,6 @@ static Array2df create_gaussian_kernel(int kernelSize, float stddev = 1.0) {
 }
 }  // namespace
 
-static bool id_counter_compare(const std::pair<unsigned int, float>& a,
-                               const std::pair<unsigned int, float>& b) {
-  return (a.second < b.second);
-}
-
 HitTestBuffers::HitTestBuffers(const QueryRendererContext& ctx)
     : ctx_(ctx), pbo_gpu_(gfx::NullDeviceId), id_pixels_dirty_(false) {}
 HitTestBuffers::~HitTestBuffers() {
@@ -68,118 +63,66 @@ HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius) {
   uint64_t id{0u};
   uint32_t result_cache_id{QueryResultCache::kEmptyCacheId};
 
-  if (id_1a_pixels_ && id_2_pixels_) {
-    size_t width = ctx_.getWidth();
-    size_t height = ctx_.getHeight();
+  if (id_1a_pixels_ && id_1b_pixels_ && id_2_pixels_) {
+    auto const width = ctx_.getWidth();
+    auto const height = ctx_.getHeight();
     if (x < width && y < height) {
       // make sure we have fully updated our cached ids first before accessing
       updateCpuCache();
 
       if (pixel_radius == 0) {
-        id = static_cast<uint64_t>(id_1a_pixels_->get(x, y));
-        if (id_1b_pixels_) {
-          id |= (static_cast<uint64_t>(id_1b_pixels_->get(x, y)) << 32);
-        }
+        id = static_cast<uint64_t>(id_1a_pixels_->get(x, y)) |
+             (static_cast<uint64_t>(id_1b_pixels_->get(x, y)) << 32);
         result_cache_id = id_2_pixels_->get(x, y);
       } else {
-        using KernelMap = std::unordered_map<size_t, Array2df>;
+        using KernelMap = std::unordered_map<uint32_t, Array2df>;
         static KernelMap gauss_kernels;
 
-        size_t pixel_radius_2x_plus_1 = pixel_radius * 2 + 1;
-        auto itr = gauss_kernels.find(pixel_radius);
-        if (itr == gauss_kernels.end()) {
-          itr = gauss_kernels.insert(
-              itr,
-              std::make_pair(pixel_radius,
-                             create_gaussian_kernel(pixel_radius_2x_plus_1, 0.75)));
+        auto const pixel_radius_2x_plus_1 = pixel_radius * 2 + 1;
+        auto kernel_itr = gauss_kernels.find(pixel_radius);
+        if (kernel_itr == gauss_kernels.end()) {
+          kernel_itr = gauss_kernels
+                           .emplace(pixel_radius,
+                                    create_gaussian_kernel(pixel_radius_2x_plus_1, 0.75))
+                           .first;
         }
+        auto const& kernel = kernel_itr->second;
 
-        const Array2df& kernel = itr->second;
-        Array2dui ids_1a(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
-        Array2dui ids_1b(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
-        Array2dui ids_2(pixel_radius_2x_plus_1, pixel_radius_2x_plus_1);
+        using WeightMap = std::map<std::pair<uint32_t, uint64_t>, float>;
+        WeightMap weight_map;
 
-        // TODO(scb): Rewrite all this. We currently incur the cost of allocating
-        // local arrays, copying the data for the filter to the local 2d array,
-        // then do gaussian weighted gathers on those 3 small buffers.
-        // What we should do (at minimum), is pass the kernal to the id buffer
-        // and do the lookup directly. The buffers should also be interleaved.
-        // This is not the place for generic containers like this.
-        ids_1a.copyFromPixelCenter(*id_1a_pixels_, x, y, pixel_radius);
+        // build the weight map
+        auto const s_pixel_radius = static_cast<int32_t>(pixel_radius);
+        for (uint32_t i = 0u; i < pixel_radius_2x_plus_1; ++i) {
+          auto const id_y = static_cast<int32_t>(y + i) - s_pixel_radius;
+          for (uint32_t j = 0u; j < pixel_radius_2x_plus_1; ++j) {
+            auto const id_x = static_cast<int32_t>(x + j) - s_pixel_radius;
 
-        if (id_1b_pixels_) {
-          ids_1b.copyFromPixelCenter(*id_1b_pixels_, x, y, pixel_radius);
-        }
+            // fetch IDs directly (zero if OOB)
+            auto const this_id =
+                static_cast<uint64_t>(id_1a_pixels_->getOrZero(id_x, id_y)) |
+                (static_cast<uint64_t>(id_1b_pixels_->getOrZero(id_x, id_y)) << 32);
+            auto const this_result_cache_id = id_2_pixels_->getOrZero(id_x, id_y);
 
-        ids_2.copyFromPixelCenter(*id_2_pixels_, x, y, pixel_radius);
-
-        // build up the counter
-        std::unordered_map<unsigned int, std::unordered_map<uint64_t, float>>
-            id_counter_map;
-        decltype(id_counter_map)::iterator result_cache_id_itr;
-        std::unordered_map<uint64_t, float>::iterator id_itr;
-        for (size_t i = 0; i < pixel_radius_2x_plus_1; ++i) {
-          for (size_t j = 0; j < pixel_radius_2x_plus_1; ++j) {
-            id = static_cast<uint64_t>(ids_1a[i][j]);
-            id |= (static_cast<uint64_t>(ids_1b[i][j]) << 32);
-            result_cache_id = ids_2[i][j];
-
-            // TODO(croot): what about cases where there's no table id defined?
-            if (id > 0 &&
-                kernel[i][j] >
-                    0) {  // don't include empty pixels or gaussian distro outliers
-              if ((result_cache_id_itr = id_counter_map.find(result_cache_id)) ==
-                  id_counter_map.end()) {
-                result_cache_id_itr = id_counter_map.insert(
-                    result_cache_id_itr,
-                    std::make_pair(result_cache_id,
-                                   std::unordered_map<uint64_t, float>({{id, 0.0}})));
-              }
-
-              if ((id_itr = result_cache_id_itr->second.find(id)) ==
-                  result_cache_id_itr->second.end()) {
-                id_itr =
-                    result_cache_id_itr->second.insert(id_itr, std::make_pair(id, 0.0));
-              }
-              id_itr->second += kernel[i][j];
+            // don't include empty pixels or gaussian distro outliers
+            if (this_id > 0 && kernel[i][j] > 0.0f) {
+              auto weight_itr =
+                  weight_map
+                      .try_emplace(std::make_pair(this_result_cache_id, this_id), 0.0f)
+                      .first;
+              weight_itr->second += kernel[i][j];
             }
           }
         }
 
-        if (id_counter_map.size() == 0) {
-          id = 0;
-          result_cache_id = 0;
-        } else if (id_counter_map.size() == 1) {
-          result_cache_id_itr = id_counter_map.begin();
-          if (result_cache_id_itr->second.size() == 1) {
-            id = result_cache_id_itr->second.begin()->first;
-          } else {
-            id_itr = std::max_element(result_cache_id_itr->second.begin(),
-                                      result_cache_id_itr->second.end(),
-                                      id_counter_compare);
-            id = id_itr->first;
-          }
-          result_cache_id = result_cache_id_itr->first;
-        } else {
-          std::vector<std::tuple<unsigned int, uint64_t, float>> flattened(
-              id_counter_map.size());
-
-          size_t idx = 0;
-          std::for_each(id_counter_map.begin(),
-                        id_counter_map.end(),
-                        [&flattened, &idx](auto& item) {
-                          auto itr = std::max_element(
-                              item.second.begin(), item.second.end(), id_counter_compare);
-                          flattened[idx++] =
-                              std::make_tuple(item.first, itr->first, itr->second);
-                        });
-
-          auto itr = std::max_element(
-              flattened.begin(), flattened.end(), [](auto& item, auto& item2) {
-                return std::get<2>(item) < std::get<2>(item2);
-              });
-          id = std::get<1>(*itr);
-          result_cache_id = std::get<0>(*itr);
+        // extract pixel with highest weight, if any
+        auto const max_itr = std::max_element(
+            weight_map.begin(), weight_map.end(), [](auto const& l, auto const& r) {
+              return l.second < r.second;
+            });
+        if (max_itr != weight_map.end()) {
+          result_cache_id = max_itr->first.first;
+          id = max_itr->first.second;
         }
       }
     }

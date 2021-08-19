@@ -171,7 +171,7 @@ class RootPerGpuData : private boost::noncopyable {
     CHECK(accum_extents_pipelines_);
     return *accum_extents_pipelines_;
   }
-  gfx::Texture2dArray* getAccumTextureArray() const {
+  gfx::Texture* getAccumTextureArray() const {
     CHECK(accum_tx_array_);
     return accum_tx_array_.get();
   }
@@ -232,7 +232,7 @@ class RootPerGpuData : private boost::noncopyable {
   std::unique_ptr<QueryBufferPool<QueryIndirectVbo>> indvbo_buffer_pool_;
   std::unique_ptr<QueryBufferPool<QueryIndirectIbo>> indibo_buffer_pool_;
 
-  gfx::resource_ptr<gfx::Texture2dArray> accum_tx_array_;
+  gfx::resource_ptr<gfx::Texture> accum_tx_array_;
   gfx::HostVisibleBufferWrapperUqPtr accum_extents_buffer_;
   std::unique_ptr<AccumExtentsPipelines> accum_extents_pipelines_;
   std::unique_ptr<AccumIdPassResources> accum_id_pass_resources_;

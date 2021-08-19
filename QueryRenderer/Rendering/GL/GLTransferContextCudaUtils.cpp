@@ -42,18 +42,12 @@ CUgraphicsResource init_cuda_graphics_resource(
 }
 
 CUgraphicsResource init_cuda_graphics_resource(const GpuId gpu_id,
-                                               const gfx::Texture2d* texture) {
+                                               const gfx::Texture* texture) {
   auto gl_texture_id = texture->getResourceHandle();
-  auto gl_target = static_cast<const gfx::GL::GLTexture2d*>(texture)->getTarget();
-  return init_cuda_graphics_resource(
-      gpu_id, gl_texture_id, gl_target, CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
-}
-
-CUgraphicsResource init_cuda_graphics_resource(const GpuId gpu_id,
-                                               const gfx::Texture2dArray* texture_array) {
-  auto gl_texture_id = texture_array->getResourceHandle();
   auto gl_target =
-      static_cast<const gfx::GL::GLTexture2dArray*>(texture_array)->getTarget();
+      texture->isArrayTexture()
+          ? static_cast<const gfx::GL::GLTexture2dArray*>(texture)->getTarget()
+          : static_cast<const gfx::GL::GLTexture2d*>(texture)->getTarget();
   return init_cuda_graphics_resource(
       gpu_id, gl_texture_id, gl_target, CU_GRAPHICS_REGISTER_FLAGS_WRITE_DISCARD);
 }

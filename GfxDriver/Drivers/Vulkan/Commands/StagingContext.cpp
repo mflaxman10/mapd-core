@@ -6,7 +6,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPhysicalDevice.h"
@@ -123,8 +123,8 @@ void StagingContext::getPixels(VkImage src_image,
   }
 }
 
-void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,
-                                         const VulkanTexture2d& dst_texture,
+void StagingContext::copyOrResolvePixels(const VulkanTexture& src_texture,
+                                         const VulkanTexture& dst_texture,
                                          const uint32_t width,
                                          const uint32_t height,
                                          const PixelFormat pixel_format,
@@ -207,7 +207,7 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture2d& src_texture,
                         wait_for_completion ? kVulkanStagingCommandTimeout : 0u);
 }
 
-void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture2d& texture,
+void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture& texture,
                                                    PixelBuffer2d& pbo,
                                                    const uint32_t width,
                                                    const uint32_t height) {
@@ -306,7 +306,7 @@ void StagingContext::releaseStagingBuffer(Buffer* dest_buffer) {
   }
 }
 
-void StagingContext::releaseStagingBuffer(Texture2d* dest_texture) {
+void StagingContext::releaseStagingBuffer(Texture* dest_texture) {
   ScopeGuard destroy_staging_buffer = [&] {
     device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
   };
@@ -315,6 +315,7 @@ void StagingContext::releaseStagingBuffer(Texture2d* dest_texture) {
     // Ensure image and buffer sizes match
     auto src_size = staging_buffer_->getNumBytes();
     size_t dest_size = dest_texture->getWidth() * dest_texture->getHeight() *
+                       dest_texture->getDepth() *
                        pixelFormatDataSize(dest_texture->getPixelFormat());
     // Ensure target buffer is large enough
     RUNTIME_EX_ASSERT(dest_size >= src_size,
@@ -322,7 +323,7 @@ void StagingContext::releaseStagingBuffer(Texture2d* dest_texture) {
                           " bytes to device buffer, target buffer is only " +
                           std::to_string(dest_size) + " bytes");
 
-    auto const* vk_dest_texture = static_cast<VulkanTexture2d*>(dest_texture);
+    auto const* vk_dest_texture = static_cast<VulkanTexture*>(dest_texture);
 
     auto const final_layout =
         image_usage_bits_to_final_layout(vk_dest_texture->getUsageBits());
@@ -330,38 +331,7 @@ void StagingContext::releaseStagingBuffer(Texture2d* dest_texture) {
     releaseStagingBuffer(vk_dest_texture->getImage(),
                          dest_texture->getWidth(),
                          dest_texture->getHeight(),
-                         1,
-                         final_layout);
-  }
-}
-
-void StagingContext::releaseStagingBuffer(Texture2dArray* dest_texture_array) {
-  ScopeGuard destroy_staging_buffer = [&] {
-    device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
-  };
-
-  if (dest_texture_array != nullptr) {
-    // Ensure image and buffer sizes match
-    auto src_size = staging_buffer_->getNumBytes();
-    size_t dest_size = dest_texture_array->getWidth() * dest_texture_array->getHeight() *
-                       dest_texture_array->getDepth() *
-                       pixelFormatDataSize(dest_texture_array->getPixelFormat());
-    // Ensure target buffer is large enough
-    RUNTIME_EX_ASSERT(dest_size >= src_size,
-                      "Unable to copy staging buffer of " + std::to_string(src_size) +
-                          " bytes to device buffer, target buffer is only " +
-                          std::to_string(dest_size) + " bytes");
-
-    auto const* vk_dest_texture_array =
-        static_cast<VulkanTexture2dArray*>(dest_texture_array);
-
-    auto const final_layout =
-        image_usage_bits_to_final_layout(vk_dest_texture_array->getUsageBits());
-
-    releaseStagingBuffer(vk_dest_texture_array->getImage(),
-                         dest_texture_array->getWidth(),
-                         dest_texture_array->getHeight(),
-                         dest_texture_array->getDepth(),
+                         dest_texture->getDepth(),
                          final_layout);
   }
 }

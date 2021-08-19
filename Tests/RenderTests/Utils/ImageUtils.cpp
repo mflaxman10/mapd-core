@@ -7,7 +7,7 @@
 #include <vector>
 
 #include "GfxDriver/Resources/AttachmentManager.h"
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "Tests/RenderTests/ThirdParty/stb/stb_image_write.h"
@@ -102,14 +102,14 @@ GetPixelsResult get_pixels_from_framebuffer(Framebuffer& framebuffer,
 //
 // get_pixels_from_texture
 //
-GetPixelsResult get_pixels_from_texture(const Texture2d& texture) {
+GetPixelsResult get_pixels_from_texture(const Texture& texture) {
   auto width = texture.getWidth();
   auto height = texture.getHeight();
   auto pixel_format = texture.getPixelFormat();
   auto data_size = pixelFormatDataSize(pixel_format);
 
   std::vector<uint8_t> pixels(width * height * data_size, 0);
-  texture.getPixels(width, height, pixel_format, pixels.data(), pixels.size());
+  texture.getPixels(width, height, 1, pixel_format, pixels.data(), pixels.size());
 
   // remap format to 32-bit RGBA
   if (!is_color_pixel_format(pixel_format)) {
@@ -361,7 +361,7 @@ testing::AssertionResult GoldenImage::compare(
   }
 }
 
-void GoldenImage::writeImage(const gfx::Texture2d& texture,
+void GoldenImage::writeImage(const gfx::Texture& texture,
                              const std::string& base_filename,
                              const bool append_driver_suffix) const {
   auto pixels = get_pixels_from_texture(texture);
@@ -371,7 +371,7 @@ void GoldenImage::writeImage(const gfx::Texture2d& texture,
 }
 
 void GoldenImage::writeImageVector(
-    const std::vector<gfx::resource_ptr<gfx::Texture2d>>& textures,
+    const std::vector<gfx::resource_ptr<gfx::Texture>>& textures,
     const std::string& base_filename,
     const bool append_driver_suffix) const {
   for (size_t i = 0; i < textures.size(); ++i) {

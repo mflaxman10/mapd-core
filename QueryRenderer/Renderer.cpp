@@ -2,8 +2,7 @@
 
 #include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Texture2d.h"
-#include "GfxDriver/Resources/Texture2dArray.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -344,7 +343,7 @@ std::vector<std::byte> get_concatenated_color_sample_buffers(
         reinterpret_cast<uint8_t*>(concatenated_pixels.data()) + (width * height * 4 * i);
     size_t buf_size = width * height * 4;
     separate_ms_texture.getPixels(
-        width, height, PixelFormat::kRGBA8, sample_pixels, buf_size);
+        width, height, 1, PixelFormat::kRGBA8, sample_pixels, buf_size);
   }
 
   // this contains all the sample images, one after the other

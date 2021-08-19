@@ -32,24 +32,16 @@ class GLResourceManager : public ResourceManager {
 
   void destroyShaderProgram(resource_ptr<GLShaderProgram> shader_program);
 
-  resource_ptr<Texture2d> createTexture2d(std::string_view resource_tracking_string,
-                                          uint32_t width,
-                                          uint32_t height,
-                                          PixelFormat pixel_format,
-                                          uint32_t num_samples,
-                                          ImageUsageBits usage_bits,
-                                          TextureSamplerState sampler_state,
-                                          const void* pixel_data = nullptr) final;
-
-  resource_ptr<Texture2dArray> createTexture2dArray(
-      std::string_view resource_tracking_string,
-      uint32_t width,
-      uint32_t height,
-      uint32_t depth,
-      PixelFormat pixel_format,
-      uint32_t num_samples,
-      ImageUsageBits usage_bits,
-      TextureSamplerState sampler_state) final;
+  resource_ptr<Texture> createTexture(std::string_view resource_tracking_string,
+                                      uint32_t width,
+                                      uint32_t height,
+                                      uint32_t depth,
+                                      PixelFormat pixel_format,
+                                      uint32_t num_samples,
+                                      bool is_array_texture,
+                                      ImageUsageBits usage_bits,
+                                      TextureSamplerState sampler_state,
+                                      const void* pixel_data) final;
 
   resource_ptr<RenderPass> createRenderPass(
       std::string_view resource_tracking_string,

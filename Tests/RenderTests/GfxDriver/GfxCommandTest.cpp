@@ -6,7 +6,7 @@
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 
 namespace GfxDriverTests {
@@ -112,20 +112,12 @@ class MaterialMock : public Material {
 
   void clearResourceBindingCache() override {}
 
-  void setSamplerAttribute(std::string_view attr_name,
-                           const Texture2d& texture) override {}
-  void setSamplerAttribute(std::string_view attr_name,
-                           const Texture2dArray& texture_array) override {}
+  void setSamplerAttribute(std::string_view attr_name, const Texture& texture) override {}
   void setSamplerArrayAttribute(
       std::string_view attr_name,
-      const std::vector<resource_ptr<Texture2d>>& textures) override {}
-  void setSamplerArrayAttribute(
-      std::string_view attr_name,
-      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) override {}
+      const std::vector<resource_ptr<Texture>>& textures) override {}
   void setImageLoadStoreAttribute(std::string_view attr_name,
-                                  const Texture2d& texture) override {}
-  void setImageLoadStoreAttribute(std::string_view attr_name,
-                                  const Texture2dArray& texture_array) override {}
+                                  const Texture& texture) override {}
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const LayoutBuffer* ssbo) override {}
   void bindExternalUniformBufferToBlock(std::string_view block_name,
@@ -154,25 +146,34 @@ class PipelineMock : public Pipeline {
 };
 
 //
-// Texture2d
+// Texture
 //
-class Texture2dMock : public Texture2d {
+class TextureMock : public Texture {
  public:
-  explicit Texture2dMock(const DeviceContext& device_ctx)
-      : Texture2d(device_ctx, "Simple Mock Texture", 16, 16, PixelFormat::kRGBA8, 1) {}
-  ~Texture2dMock() override {}
+  explicit TextureMock(const DeviceContext& device_ctx)
+      : Texture(device_ctx,
+                "Simple Mock Texture",
+                16,
+                16,
+                1,
+                PixelFormat::kRGBA8,
+                1,
+                false) {}
+  ~TextureMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }
   uint64_t getGpuAllocationSize() const override { return 0ull; }
 
-  void resize(const uint32_t width, const uint32_t height) override {}
+  void resize(const uint32_t width, const uint32_t height, uint32_t depth) override {}
   void clearPixels() override {}
   void setPixels(const uint32_t width,
                  const uint32_t height,
+                 const uint32_t depth,
                  const PixelFormat pixel_format,
                  const void* pixel_data) override {}
   void getPixels(const uint32_t width,
                  const uint32_t height,
+                 const uint32_t depth,
                  const PixelFormat pixel_format,
                  void* pixel_data,
                  const uint64_t buffer_size) const override {}
@@ -209,7 +210,7 @@ class CommandListBuilder {
                                                        *render_pass_,
                                                        attachment_mgr_)}
       , pipeline_{std::make_unique<PipelineMock>(device_ctx)}
-      , texture_{std::make_unique<Texture2dMock>(device_ctx)}
+      , texture_{std::make_unique<TextureMock>(device_ctx)}
       , buffer_{std::make_unique<BufferWrapperMock>()} {
     auto shader_cache = std::make_shared<ShaderCache>(spirv_t(),
                                                       std::string(),
@@ -243,7 +244,7 @@ class CommandListBuilder {
   std::unique_ptr<FramebufferMock> framebuffer_;
   std::unique_ptr<MaterialMock> material_;
   std::unique_ptr<PipelineMock> pipeline_;
-  std::unique_ptr<Texture2dMock> texture_;
+  std::unique_ptr<TextureMock> texture_;
   std::unique_ptr<BufferWrapperMock> buffer_;
 };
 
@@ -372,15 +373,9 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
-  void clearPixels(Texture2d& texture) override { maybe_throw(); }
-  void clearPixels(Texture2dArray& texture_array) override { maybe_throw(); }
+  void clearTexture(Texture& texture) override { maybe_throw(); }
 
-  void imageMemoryBarrier(Texture2d& texture,
-                          ImageMemoryBarrierType barrier_type,
-                          std::optional<ImageLayout> to_layout) override {
-    maybe_throw();
-  }
-  void imageMemoryBarrier(Texture2dArray& texture_array,
+  void imageMemoryBarrier(Texture& texture,
                           ImageMemoryBarrierType barrier_type,
                           std::optional<ImageLayout> to_layout) override {
     maybe_throw();

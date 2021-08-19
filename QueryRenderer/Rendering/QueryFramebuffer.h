@@ -83,7 +83,7 @@ class QueryFramebuffer {
   const gfx::DeviceContext& getDeviceContext() const;
 
   gfx::Framebuffer* getFramebuffer() const { return fbo_.get(); }
-  gfx::Texture2d* getTexture2d(FboAttachment texture_type) const;
+  gfx::Texture* getTexture(FboAttachment attachment) const;
   gfx::AttachmentManager& getAttachmentManager() { return attachment_mgr_; }
   const gfx::Framebuffer::Layout& getFramebufferLayout() const {
     return framebuffer_layout_;
@@ -95,7 +95,7 @@ class QueryFramebuffer {
   // kColorAttachment, and kDepthStencilAttachment usage bits will be handled
   // automatically. Other bits like kTransferDest and kSampled should be passed in
   // extra_usage_bits if required
-  static gfx::resource_ptr<gfx::Texture2d> createFboTexture2d(
+  static gfx::resource_ptr<gfx::Texture> createFboTexture(
       const std::string& resource_tracking_string,
       gfx::ResourceManager& resource_mgr,
       FboAttachment texture_type,
@@ -112,11 +112,11 @@ class QueryFramebuffer {
   bool enable_api_export_;
   bool initialized_;
 
-  gfx::resource_ptr<gfx::Texture2d> rgba_texture_;
-  gfx::resource_ptr<gfx::Texture2d> id1A_texture_;
-  gfx::resource_ptr<gfx::Texture2d> id1B_texture_;
-  gfx::resource_ptr<gfx::Texture2d> id2_texture_;
-  gfx::resource_ptr<gfx::Texture2d> depth_texture_;  // depth or depth+stencil
+  gfx::resource_ptr<gfx::Texture> rgba_texture_;
+  gfx::resource_ptr<gfx::Texture> id1A_texture_;
+  gfx::resource_ptr<gfx::Texture> id1B_texture_;
+  gfx::resource_ptr<gfx::Texture> id2_texture_;
+  gfx::resource_ptr<gfx::Texture> depth_texture_;  // depth or depth+stencil
   gfx::resource_ptr<gfx::Framebuffer> fbo_;
   gfx::resource_ptr<gfx::RenderPass> render_pass_;
   gfx::Framebuffer::Layout framebuffer_layout_;

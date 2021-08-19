@@ -32,19 +32,11 @@ class VulkanMaterial : public Material {
   void clearResourceBindingCache() final;
   void updateDescriptorSets() final;
 
-  void setSamplerAttribute(std::string_view attr_name, const Texture2d& texture) final;
-  void setSamplerAttribute(std::string_view attr_name,
-                           const Texture2dArray& texture_array) final;
-  void setSamplerArrayAttribute(
-      std::string_view attr_name,
-      const std::vector<resource_ptr<Texture2d>>& textures) final;
-  void setSamplerArrayAttribute(
-      std::string_view attr_name,
-      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) final;
+  void setSamplerAttribute(std::string_view attr_name, const Texture& texture) final;
+  void setSamplerArrayAttribute(std::string_view attr_name,
+                                const std::vector<resource_ptr<Texture>>& textures) final;
   void setImageLoadStoreAttribute(std::string_view attr_name,
-                                  const Texture2d& texture) final;
-  void setImageLoadStoreAttribute(std::string_view attr_name,
-                                  const Texture2dArray& texture_array) final;
+                                  const Texture& texture) final;
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const LayoutBuffer* ssbo) final;
   void bindExternalUniformBufferToBlock(std::string_view block_name,
@@ -96,12 +88,8 @@ class VulkanMaterial : public Material {
                                      VkSampler sampler,
                                      uint32_t binding,
                                      bool as_storage_image);
-  void addDescriptorSetWriteForTexture2dVector(
-      const std::vector<resource_ptr<Texture2d>>& textures,
-      uint32_t binding,
-      bool as_storage_image);
-  void addDescriptorSetWriteForTexture2dArrayVector(
-      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays,
+  void addDescriptorSetWriteForTextureVector(
+      const std::vector<resource_ptr<Texture>>& textures,
       uint32_t binding,
       bool as_storage_image);
 };

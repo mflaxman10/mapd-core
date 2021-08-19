@@ -102,13 +102,9 @@ class VulkanCommandExecutor : public CommandExecutor {
   void clearFramebufferAttachment(Framebuffer& framebuffer,
                                   Framebuffer::Attachment attachment) final;
 
-  void clearPixels(Texture2d& texture) final;
-  void clearPixels(Texture2dArray& texture_array) final;
+  void clearTexture(Texture& texture) final;
 
-  void imageMemoryBarrier(Texture2d& texture,
-                          ImageMemoryBarrierType barrier_type,
-                          std::optional<ImageLayout> to_layout) final;
-  void imageMemoryBarrier(Texture2dArray& texture_array,
+  void imageMemoryBarrier(Texture& texture,
                           ImageMemoryBarrierType barrier_type,
                           std::optional<ImageLayout> to_layout) final;
 

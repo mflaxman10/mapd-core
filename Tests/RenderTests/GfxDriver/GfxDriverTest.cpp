@@ -7,7 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #endif
@@ -456,7 +456,7 @@ ImageUsageBits pixel_format_to_image_usage_bits(PixelFormat format) {
   return ImageUsageBits::kNone;
 }
 
-// Test create / destroy of Texture2d and Texture2dArray with all required formats. Should
+// Test create / destroy of textures and texture arrays with all required formats. Should
 // be expanded in the future for more API coverage (SamplerState etc)
 TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
   static constexpr std::array<PixelFormat, static_cast<size_t>(PixelFormat::kCOUNT)>
@@ -503,16 +503,18 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         usage_bits = usage_bits | ImageUsageBits::kExternalApi;
       }
 
-      // Texture2d
+      // texture (single layer)
       {
-        resource_ptr<Texture2d> texture;
+        resource_ptr<Texture> texture;
         std::string tracking_string("CanCreateTextureTest_" + to_string(pixel_format));
-        EXPECT_NO_THROW(texture = resource_mgr.createTexture2d(
+        EXPECT_NO_THROW(texture = resource_mgr.createTexture(
                             tracking_string,
                             width,
                             height,
+                            1,
                             pixel_format,
                             1,
+                            false,
                             usage_bits,
                             get_default_sampler_state_for_format(pixel_format)));
         ASSERT_NE(nullptr, texture);
@@ -522,7 +524,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture->getHeight(), height);
 #ifdef HAVE_VULKAN
         if (should_export) {
-          auto* vk_texture = static_cast<VulkanTexture2d*>(texture.get());
+          auto* vk_texture = static_cast<VulkanTexture*>(texture.get());
           auto* vk_alloc = vk_texture->getMemoryAllocation();
           ASSERT_EQ(vk_alloc->getAllocationType(),
                     VulkanAllocation::AllocationType::kExportable);
@@ -534,23 +536,24 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
           }
         }
 #endif  // HAVE_VULKAN
-        EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
+        EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture)));
         EXPECT_EQ(nullptr, texture);
       }
 
-      // Texture2dArray
+      // texture array
       {
         constexpr uint32_t array_depth = 4;
-        resource_ptr<Texture2dArray> texture_array;
+        resource_ptr<Texture> texture_array;
         std::string tracking_string("CanCreateTextureArrayTest_" +
                                     to_string(pixel_format));
-        EXPECT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(
+        EXPECT_NO_THROW(texture_array = resource_mgr.createTexture(
                             tracking_string,
                             width,
                             height,
                             array_depth,
                             pixel_format,
                             1,
+                            true,
                             usage_bits,
                             get_default_sampler_state_for_format(pixel_format)));
         ASSERT_NE(nullptr, texture_array);
@@ -561,8 +564,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture_array->getDepth(), array_depth);
 #ifdef HAVE_VULKAN
         if (should_export) {
-          auto* vk_texture_array =
-              static_cast<VulkanTexture2dArray*>(texture_array.get());
+          auto* vk_texture_array = static_cast<VulkanTexture*>(texture_array.get());
           auto* vk_alloc = vk_texture_array->getMemoryAllocation();
           ASSERT_EQ(vk_alloc->getAllocationType(),
                     VulkanAllocation::AllocationType::kExportable);
@@ -574,7 +576,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
           }
         }
 #endif  // HAVE_VULKAN
-        EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));
+        EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture_array)));
         EXPECT_EQ(nullptr, texture_array);
       }
     }
@@ -641,7 +643,7 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
       }
       for (auto& texture : attachments.textures) {
         if (texture) {
-          resource_mgr.destroyTexture2d(std::move(texture));
+          resource_mgr.destroyTexture(std::move(texture));
         }
       }
     };
@@ -671,7 +673,7 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
     // Fill attachment textures
     for (auto& texture : attachments.textures) {
       ASSERT_NO_THROW(
-          texture->setPixels(kWidth, kHeight, kColorFormat, ramp_pixels.data()));
+          texture->setPixels(kWidth, kHeight, 1, kColorFormat, ramp_pixels.data()));
     }
 
     // Clear attachment kColor0
@@ -686,23 +688,23 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
 
     // read the pixels back and ensure color0 is still ramp and color1 is black
     ASSERT_NO_THROW(attachments.textures[0]->getPixels(
-        kWidth, kHeight, kColorFormat, read_pixels.data(), read_pixels.size()));
+        kWidth, kHeight, 1, kColorFormat, read_pixels.data(), read_pixels.size()));
     EXPECT_TRUE(read_pixels == ramp_pixels);
 
     ASSERT_NO_THROW(attachments.textures[1]->getPixels(
-        kWidth, kHeight, kColorFormat, read_pixels.data(), read_pixels.size()));
+        kWidth, kHeight, 1, kColorFormat, read_pixels.data(), read_pixels.size()));
     EXPECT_TRUE(read_pixels == black_pixels);
 
     // destroy everything
     EXPECT_NO_THROW(resource_mgr.destroyFramebuffer(std::move(framebuffer)));
     EXPECT_NO_THROW(resource_mgr.destroyRenderPass(std::move(render_pass)));
     for (auto& texture : attachments.textures) {
-      EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
+      EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture)));
     }
   }
 }
 
-TYPED_TEST(TypedDeviceContextTest, Texture2dSetGetAndClear) {
+TYPED_TEST(TypedDeviceContextTest, TextureSetGetAndClear) {
   static constexpr uint32_t kFullWidth = 512;
   static constexpr uint32_t kFullHeight = 512;
   static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
@@ -713,19 +715,21 @@ TYPED_TEST(TypedDeviceContextTest, Texture2dSetGetAndClear) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
 
-    resource_ptr<Texture2d> texture;
-    ASSERT_NO_THROW(texture = resource_mgr.createTexture2d("Test Texture2dSetGetAndClear",
-                                                           kFullWidth,
-                                                           kFullHeight,
-                                                           kPixelFormat,
-                                                           1,
-                                                           kUsageBits,
-                                                           TextureSamplerState(),
-                                                           nullptr));
+    resource_ptr<Texture> texture;
+    ASSERT_NO_THROW(texture = resource_mgr.createTexture("Test TextureSetGetAndClear",
+                                                         kFullWidth,
+                                                         kFullHeight,
+                                                         1,
+                                                         kPixelFormat,
+                                                         1,
+                                                         false,
+                                                         kUsageBits,
+                                                         TextureSamplerState(),
+                                                         nullptr));
 
     ScopeGuard assert_cleanup = [&]() {
       if (texture) {
-        resource_mgr.destroyTexture2d(std::move(texture));
+        resource_mgr.destroyTexture(std::move(texture));
       }
     };
 
@@ -734,28 +738,36 @@ TYPED_TEST(TypedDeviceContextTest, Texture2dSetGetAndClear) {
 
     // Test setPixels and getPixels
     ASSERT_NO_THROW(
-        texture->setPixels(kFullWidth, kFullHeight, kPixelFormat, ramp_pixels.data()));
+        texture->setPixels(kFullWidth, kFullHeight, 1, kPixelFormat, ramp_pixels.data()));
 
     std::vector<uint8_t> read_pixels(kFullWidth * kFullHeight *
                                      pixelFormatDataSize(kPixelFormat));
-    ASSERT_NO_THROW(texture->getPixels(
-        kFullWidth, kFullHeight, kPixelFormat, read_pixels.data(), read_pixels.size()));
+    ASSERT_NO_THROW(texture->getPixels(kFullWidth,
+                                       kFullHeight,
+                                       1,
+                                       kPixelFormat,
+                                       read_pixels.data(),
+                                       read_pixels.size()));
 
     // Must pass or clear test is meaningless
     ASSERT_TRUE(read_pixels == ramp_pixels);
 
     // Test clearPixels and getPixels
     ASSERT_NO_THROW(texture->clearPixels());
-    ASSERT_NO_THROW(texture->getPixels(
-        kFullWidth, kFullHeight, kPixelFormat, read_pixels.data(), read_pixels.size()));
+    ASSERT_NO_THROW(texture->getPixels(kFullWidth,
+                                       kFullHeight,
+                                       1,
+                                       kPixelFormat,
+                                       read_pixels.data(),
+                                       read_pixels.size()));
 
     EXPECT_TRUE(read_pixels == black_pixels);
 
-    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture)));
   }
 }
 
-TYPED_TEST(TypedDeviceContextTest, Texture2dArraySetGetAndClear) {
+TYPED_TEST(TypedDeviceContextTest, TextureArraySetGetAndClear) {
   static constexpr uint32_t kFullWidth = 512;
   static constexpr uint32_t kFullHeight = 512;
   static constexpr uint32_t kLayerCount = 4;
@@ -767,20 +779,21 @@ TYPED_TEST(TypedDeviceContextTest, Texture2dArraySetGetAndClear) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
 
-    resource_ptr<Texture2dArray> texture_array;
-    ASSERT_NO_THROW(texture_array = resource_mgr.createTexture2dArray(
-                        "Test Texture2dArraySetGetAndClear",
+    resource_ptr<Texture> texture_array;
+    ASSERT_NO_THROW(texture_array = resource_mgr.createTexture(
+                        "Test TextureArraySetGetAndClear",
                         kFullWidth,
                         kFullHeight,
                         kLayerCount,
                         kPixelFormat,
                         1,
+                        true,
                         kUsageBits,
                         get_default_sampler_state_for_format(kPixelFormat)));
 
     ScopeGuard assert_cleanup = [&]() {
       if (texture_array) {
-        resource_mgr.destroyTexture2dArray(std::move(texture_array));
+        resource_mgr.destroyTexture(std::move(texture_array));
       }
     };
 
@@ -815,7 +828,7 @@ TYPED_TEST(TypedDeviceContextTest, Texture2dArraySetGetAndClear) {
 
     EXPECT_TRUE(read_pixels == black_pixels);
 
-    EXPECT_NO_THROW(resource_mgr.destroyTexture2dArray(std::move(texture_array)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture_array)));
   }
 }
 
@@ -831,7 +844,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
     auto initial_resource_stats = resource_mgr.getStats();
     AttachmentManager attachment_mgr;
 
-    resource_ptr<Texture2d> texture;
+    resource_ptr<Texture> texture;
     resource_ptr<RenderPass> render_pass;
     resource_ptr<Framebuffer> framebuffer;
     ScopeGuard assert_cleanup = [&]() {
@@ -842,17 +855,19 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
         resource_mgr.destroyFramebuffer(std::move(framebuffer));
       }
       if (texture) {
-        resource_mgr.destroyTexture2d(std::move(texture));
+        resource_mgr.destroyTexture(std::move(texture));
       }
     };
 
     // Attachment texture
-    ASSERT_NO_THROW(texture = resource_mgr.createTexture2d(
+    ASSERT_NO_THROW(texture = resource_mgr.createTexture(
                         "Test Framebuffer Attachment",
                         size_1,
                         size_1,
+                        1,
                         PixelFormat::kRGBA8,
                         1,
+                        false,
                         ImageUsageBits::kColorAttachmentBit |
                             ImageUsageBits::kTransferSrcBit |
                             ImageUsageBits::kTransferDestBit,
@@ -879,7 +894,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
     EXPECT_NO_THROW(resource_mgr.destroyRenderPass(std::move(render_pass)));
     EXPECT_NO_THROW(resource_mgr.destroyFramebuffer(std::move(framebuffer)));
     attachment_mgr.clear();
-    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(texture)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture)));
     EXPECT_EQ(resource_mgr.getStats(), initial_resource_stats);
   }
 }
@@ -1016,45 +1031,50 @@ TEST_F(VulkanMaterialTest, CanUpdateDescriptors) {
     static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
     static ImageUsageBits kUsageBits = ImageUsageBits::kSampledBit;
 
-    resource_ptr<Texture2d> texture;
-    resource_ptr<Texture2dArray> texture_array;
-    std::vector<resource_ptr<Texture2dArray>> array_of_texture_arrays(kVectorSize);
+    resource_ptr<Texture> texture;
+    resource_ptr<Texture> texture_array;
+    std::vector<resource_ptr<Texture>> array_of_texture_arrays(kVectorSize);
     std::unique_ptr<Material> material;
 
     ScopeGuard resource_cleanup = [&]() {
       material = nullptr;
       if (texture) {
-        vk_resource_mgr.destroyTexture2d(std::move(texture));
+        vk_resource_mgr.destroyTexture(std::move(texture));
       }
       if (texture_array) {
-        vk_resource_mgr.destroyTexture2dArray(std::move(texture_array));
+        vk_resource_mgr.destroyTexture(std::move(texture_array));
       }
       for (auto& texture_array : array_of_texture_arrays) {
         if (texture_array) {
-          vk_resource_mgr.destroyTexture2dArray(std::move(texture_array));
+          vk_resource_mgr.destroyTexture(std::move(texture_array));
         }
       }
     };
 
-    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture2d(
+    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture(
                         "Test CanUpdateDescriptors",
                         kTextureWidth,
                         kTextureHeight,
+                        1,
                         kPixelFormat,
                         1,
+                        false,
                         kUsageBits,
-                        get_default_sampler_state_for_format(kPixelFormat)));
+                        get_default_sampler_state_for_format(kPixelFormat),
+                        nullptr));
 
-    auto create_texture_array = [&]() -> resource_ptr<Texture2dArray> {
-      return vk_resource_mgr.createTexture2dArray(
+    auto create_texture_array = [&]() -> resource_ptr<Texture> {
+      return vk_resource_mgr.createTexture(
           "Test CanUpdateDescriptors",
           kTextureWidth,
           kTextureHeight,
           kTextureArrayDepth,
           kPixelFormat,
           1,
+          true,
           kUsageBits,
-          get_default_sampler_state_for_format(kPixelFormat));
+          get_default_sampler_state_for_format(kPixelFormat),
+          nullptr);
     };
 
     ASSERT_NO_THROW(texture_array = create_texture_array());
@@ -1082,8 +1102,7 @@ TEST_F(VulkanMaterialTest, CanUpdateDescriptors) {
 namespace {
 
 void set_pixels(StagingContext& staging_context,
-                Texture2d* texture_or_null,
-                Texture2dArray* texture_array_or_null,
+                Texture* texture,
                 const std::vector<uint8_t>& pixels,
                 const uint64_t full_image_size_bytes,
                 const uint32_t layer_count,
@@ -1091,21 +1110,14 @@ void set_pixels(StagingContext& staging_context,
                 const uint32_t set_height,
                 const uint32_t full_width,
                 const uint32_t full_height) {
+  CHECK(texture);
   auto* staging_buffer = static_cast<VulkanBaseBuffer*>(
       staging_context.acquireStagingBuffer(full_image_size_bytes));
   CHECK(staging_buffer);
   void* buffer_data{nullptr};
   VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
   CHECK(buffer_data);
-  ScopeGuard release_staging = [&] {
-    if (texture_or_null) {
-      staging_context.releaseStagingBuffer(texture_or_null);
-    } else if (texture_array_or_null) {
-      staging_context.releaseStagingBuffer(texture_array_or_null);
-    } else {
-      CHECK(false);
-    }
-  };
+  ScopeGuard release_staging = [&] { staging_context.releaseStagingBuffer(texture); };
   auto const src_line_bytes = set_width * 4;
   auto const dst_line_bytes = full_width * 4;
   auto const src_layer_bytes = set_width * set_height * 4;
@@ -1152,23 +1164,24 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
     std::vector<uint8_t> region_get_pixels(region_image_size_bytes);
 
     // create an empty texture (usage: sampled + transfer source + transfer dest)
-    resource_ptr<Texture2d> texture;
-    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture2d(
+    resource_ptr<Texture> texture;
+    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture(
                         "simple texture",
                         kFullWidth,
                         kFullHeight,
+                        1,
                         PixelFormat::kRGBA8,
                         1,
+                        false,
                         ImageUsageBits::kSampledBit | ImageUsageBits::kTransferSrcBit |
                             ImageUsageBits::kTransferDestBit,
                         TextureSamplerState(),
                         nullptr));
-    auto& vk_texture = static_cast<gfx::VulkanTexture2d&>(*texture);
+    auto& vk_texture = static_cast<gfx::VulkanTexture&>(*texture);
 
     // set pixels (undefined to shader-read)
     EXPECT_NO_THROW(set_pixels(staging,
                                texture.get(),
-                               nullptr,
                                ramp_pixels,
                                full_image_size_bytes,
                                1,
@@ -1193,7 +1206,6 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
     // set pixels with ramp again
     EXPECT_NO_THROW(set_pixels(staging,
                                texture.get(),
-                               nullptr,
                                ramp_pixels,
                                full_image_size_bytes,
                                1,
@@ -1218,7 +1230,6 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
     // set sub-region
     EXPECT_NO_THROW(set_pixels(staging,
                                texture.get(),
-                               nullptr,
                                region_ramp_pixels,
                                full_image_size_bytes,
                                1,
@@ -1241,7 +1252,7 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
     EXPECT_EQ(region_ramp_pixels, region_get_pixels);
 
     // done
-    EXPECT_NO_THROW(vk_resource_mgr.destroyTexture2d(std::move(texture)));
+    EXPECT_NO_THROW(vk_resource_mgr.destroyTexture(std::move(texture)));
   }
 }
 
@@ -1272,22 +1283,23 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
     std::vector<uint8_t> region_get_pixels(region_image_size_bytes);
 
     // create an empty texture (usage: sampled + transfer source + transfer dest)
-    resource_ptr<Texture2dArray> texture_array;
-    EXPECT_NO_THROW(texture_array = vk_resource_mgr.createTexture2dArray(
+    resource_ptr<Texture> texture_array;
+    EXPECT_NO_THROW(texture_array = vk_resource_mgr.createTexture(
                         "simple texture array",
                         kFullWidth,
                         kFullHeight,
                         kLayerCount,
                         PixelFormat::kRGBA8,
                         1,
+                        true,
                         ImageUsageBits::kSampledBit | ImageUsageBits::kTransferSrcBit |
                             ImageUsageBits::kTransferDestBit,
-                        get_default_sampler_state_for_format(PixelFormat::kRGBA8)));
-    auto& vk_texture_array = static_cast<gfx::VulkanTexture2dArray&>(*texture_array);
+                        get_default_sampler_state_for_format(PixelFormat::kRGBA8),
+                        nullptr));
+    auto& vk_texture_array = static_cast<gfx::VulkanTexture&>(*texture_array);
 
     // set pixels (undefined to shader-read)
     EXPECT_NO_THROW(set_pixels(staging,
-                               nullptr,
                                texture_array.get(),
                                ramp_pixels,
                                full_image_size_bytes,
@@ -1312,7 +1324,6 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
 
     // set pixels with ramp again
     EXPECT_NO_THROW(set_pixels(staging,
-                               nullptr,
                                texture_array.get(),
                                ramp_pixels,
                                full_image_size_bytes,
@@ -1337,7 +1348,6 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
 
     // set sub-region
     EXPECT_NO_THROW(set_pixels(staging,
-                               nullptr,
                                texture_array.get(),
                                region_ramp_pixels,
                                full_image_size_bytes,
@@ -1361,7 +1371,7 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
     EXPECT_EQ(region_ramp_pixels, region_get_pixels);
 
     // done
-    EXPECT_NO_THROW(vk_resource_mgr.destroyTexture2dArray(std::move(texture_array)));
+    EXPECT_NO_THROW(vk_resource_mgr.destroyTexture(std::move(texture_array)));
   }
 }
 
@@ -1374,11 +1384,11 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
   for (auto& device : this->device_contexts_) {
     auto& resource_mgr = device->getResourceManager();
 
-    resource_ptr<Texture2d> rgba_tex;
-    resource_ptr<Texture2d> id1a_tex;
-    resource_ptr<Texture2d> id1b_tex;
-    resource_ptr<Texture2d> id2_tex;
-    resource_ptr<Texture2d> depth_tex;
+    resource_ptr<Texture> rgba_tex;
+    resource_ptr<Texture> id1a_tex;
+    resource_ptr<Texture> id1b_tex;
+    resource_ptr<Texture> id2_tex;
+    resource_ptr<Texture> depth_tex;
     resource_ptr<RenderPass> render_pass;
 
     ScopeGuard assert_cleanup = [&]() {
@@ -1386,32 +1396,33 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
         resource_mgr.destroyRenderPass(std::move(render_pass));
       }
       if (rgba_tex) {
-        resource_mgr.destroyTexture2d(std::move(rgba_tex));
+        resource_mgr.destroyTexture(std::move(rgba_tex));
       }
       if (id1a_tex) {
-        resource_mgr.destroyTexture2d(std::move(id1a_tex));
+        resource_mgr.destroyTexture(std::move(id1a_tex));
       }
       if (id1b_tex) {
-        resource_mgr.destroyTexture2d(std::move(id1b_tex));
+        resource_mgr.destroyTexture(std::move(id1b_tex));
       }
       if (id2_tex) {
-        resource_mgr.destroyTexture2d(std::move(id2_tex));
+        resource_mgr.destroyTexture(std::move(id2_tex));
       }
       if (depth_tex) {
-        resource_mgr.destroyTexture2d(std::move(depth_tex));
+        resource_mgr.destroyTexture(std::move(depth_tex));
       }
     };
 
     // Create textures to use as attachments
-    auto create_texture =
-        [&](const PixelFormat pixel_format,
-            const ImageUsageBits usage_bits) -> resource_ptr<Texture2d> {
-      return resource_mgr.createTexture2d(
+    auto create_texture = [&](const PixelFormat pixel_format,
+                              const ImageUsageBits usage_bits) -> resource_ptr<Texture> {
+      return resource_mgr.createTexture(
           "CanCreateVulkanRenderPassWithSubpasses Test",
           tex_size,
           tex_size,
+          1,
           pixel_format,
           samples,
+          false,
           usage_bits,
           get_default_sampler_state_for_format(pixel_format));
     };
@@ -1466,11 +1477,11 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
     ASSERT_EQ(render_pass, nullptr);
 
     // Destroy textures
-    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(rgba_tex)));
-    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(id1a_tex)));
-    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(id1b_tex)));
-    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(id2_tex)));
-    EXPECT_NO_THROW(resource_mgr.destroyTexture2d(std::move(depth_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(rgba_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(id1a_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(id1b_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(id2_tex)));
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(depth_tex)));
   }
 }
 

@@ -29,8 +29,7 @@ list(APPEND GFXDRIVER_SOURCES
   Resources/Resource.cpp
   Resources/ResourceManager.cpp
   Resources/ShaderBlockLayout.cpp
-  Resources/Texture2d.cpp
-  Resources/Texture2dArray.cpp
+  Resources/Texture.cpp
   Resources/Types.cpp
   Resources/VertexBuffer.cpp)
 
@@ -111,8 +110,7 @@ if(ENABLE_VULKAN)
     Drivers/Vulkan/Resources/VulkanRenderPass.cpp
     Drivers/Vulkan/Resources/VulkanResourceManager.cpp
     Drivers/Vulkan/Resources/VulkanShaderModule.cpp
-    Drivers/Vulkan/Resources/VulkanTexture2d.cpp
-    Drivers/Vulkan/Resources/VulkanTexture2dArray.cpp
+    Drivers/Vulkan/Resources/VulkanTexture.cpp
     Drivers/Vulkan/Resources/VulkanFramebuffer.cpp)
 
   list(APPEND GFXDRIVER_SOURCES

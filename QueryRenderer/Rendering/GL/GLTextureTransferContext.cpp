@@ -45,7 +45,7 @@ GLTextureTransferContext::~GLTextureTransferContext() {
 }
 
 void GLTextureTransferContext::setDestinationTextureArrays(
-    std::vector<gfx::Texture2dArray*>&& texture_arrays) {
+    std::vector<gfx::Texture*>&& texture_arrays) {
   dest_texture_arrays_ = std::move(texture_arrays);
   CHECK_GT(dest_texture_arrays_.size(), size_t(0));
 
@@ -111,7 +111,7 @@ void GLTextureTransferContext::destroyResources() {
 
 void GLTextureTransferContext::registerSourceDevice(
     const RootPerGpuData& gpu_data,
-    std::vector<const gfx::Texture2d*>&& textures,
+    std::vector<const gfx::Texture*>&& textures,
     uint32_t dest_texture_array_index) {
   auto const& device_ctx = gpu_data.getDeviceContext();
   auto gpu_id = device_ctx.getGpuId();
@@ -312,7 +312,7 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
 
 void GLTextureTransferContext::copyTextureArrayFromDevice(
     GpuId gpu_id,
-    const gfx::Texture2dArray* texture_array,
+    const gfx::Texture* texture_array,
     uint32_t num_layers_to_copy) {
   static const std::string kErrAppendStr = "GL compositing";
 

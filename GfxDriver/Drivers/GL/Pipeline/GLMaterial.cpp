@@ -25,31 +25,23 @@ namespace GL {
 #endif
 
 struct GLMaterial::BindingCache {
-  using Texture2dMap = std::map<std::string, const Texture2d*>;
-  using Texture2dArrayMap = std::map<std::string, const Texture2dArray*>;
-  using Texture2dVectorMap =
-      std::map<std::string, const std::vector<resource_ptr<Texture2d>>*>;
-  using Texture2dArrayVectorMap =
-      std::map<std::string, const std::vector<resource_ptr<Texture2dArray>>*>;
+  using TextureMap = std::map<std::string, const Texture*>;
+  using TextureVectorMap =
+      std::map<std::string, const std::vector<resource_ptr<Texture>>*>;
   using SSBOStorageToBlockBinding = std::pair<uint32_t, const LayoutBuffer*>;
   using UBOStorageToBlockBinding = std::pair<uint32_t, const UniformBuffer*>;
 
-  Texture2dMap sampler_2d_map;
-  Texture2dArrayMap sampler_2da_map;
-  Texture2dVectorMap sampler_2d_vec_map;
-  Texture2dArrayVectorMap sampler_2da_vec_map;
-  Texture2dMap load_store_2d_map;
-  Texture2dArrayMap load_store_2da_map;
+  TextureMap sampler_map;
+  TextureVectorMap sampler_vec_map;
+  TextureMap load_store_map;
+
   std::map<std::string, SSBOStorageToBlockBinding> ssbo_storage_map;
   std::map<std::string, UBOStorageToBlockBinding> ubo_storage_map;
 
   void clear() {
-    sampler_2d_map.clear();
-    sampler_2da_map.clear();
-    sampler_2d_vec_map.clear();
-    sampler_2da_vec_map.clear();
-    load_store_2d_map.clear();
-    load_store_2da_map.clear();
+    sampler_map.clear();
+    sampler_vec_map.clear();
+    load_store_map.clear();
     ssbo_storage_map.clear();
     ubo_storage_map.clear();
   }
@@ -78,18 +70,8 @@ void GLMaterial::clearResourceBindingCache() {
 }
 
 void GLMaterial::bindResources() const {
-  // Sampler bindings Texture2d
-  for (auto const& sampler_binding : binding_cache_->sampler_2d_map) {
-    int texture_unit, array_size;
-    std::tie(texture_unit, array_size) =
-        getSamplerBindingAndArraySize(sampler_binding.first);
-    CHECK_EQ(array_size, 1);
-    const gl::GLuint id = sampler_binding.second->getResourceHandle();
-    CHECK_GL_ERROR(gl::glBindTextures(texture_unit, 1, &id));
-  }
-
-  // Sampler bindings Texture2dArray
-  for (auto const& sampler_binding : binding_cache_->sampler_2da_map) {
+  // Sampler bindings Texture
+  for (auto const& sampler_binding : binding_cache_->sampler_map) {
     int first_texture_unit, array_size;
     std::tie(first_texture_unit, array_size) =
         getSamplerBindingAndArraySize(sampler_binding.first);
@@ -98,8 +80,8 @@ void GLMaterial::bindResources() const {
     CHECK_GL_ERROR(gl::glBindTextures(first_texture_unit, 1, &id));
   }
 
-  // Sampler bindings Texture2d vector
-  for (auto const& sampler_vec : binding_cache_->sampler_2d_vec_map) {
+  // Sampler bindings Texture vector
+  for (auto const& sampler_vec : binding_cache_->sampler_vec_map) {
     int first_texture_unit, array_size;
     std::tie(first_texture_unit, array_size) =
         getSamplerBindingAndArraySize(sampler_vec.first);
@@ -111,31 +93,8 @@ void GLMaterial::bindResources() const {
     CHECK_GL_ERROR(gl::glBindTextures(first_texture_unit, ids.size(), ids.data()));
   }
 
-  // Sampler bindings Texture2dArray vector
-  for (auto const& sampler_vec : binding_cache_->sampler_2da_vec_map) {
-    int first_texture_unit, array_size;
-    std::tie(first_texture_unit, array_size) =
-        getSamplerBindingAndArraySize(sampler_vec.first);
-    CHECK_EQ(array_size, static_cast<int>(sampler_vec.second->size()));
-    std::vector<gl::GLuint> ids;
-    for (auto const& texture_array : *sampler_vec.second) {
-      ids.push_back(texture_array->getResourceHandle());
-    }
-    CHECK_GL_ERROR(gl::glBindTextures(first_texture_unit, ids.size(), ids.data()));
-  }
-
-  // Image load/store bindings Texture2d
-  for (auto const& load_store_binding : binding_cache_->load_store_2d_map) {
-    int image_unit, array_size;
-    std::tie(image_unit, array_size) =
-        getStorageImageBindingAndArraySize(load_store_binding.first);
-    CHECK_EQ(array_size, 1);
-    const gl::GLuint id = load_store_binding.second->getResourceHandle();
-    CHECK_GL_ERROR(gl::glBindImageTextures(image_unit, 1, &id));
-  }
-
-  // Image load/store bindings Texture2dArray
-  for (auto const& load_store_binding : binding_cache_->load_store_2da_map) {
+  // Image load/store bindings Texture
+  for (auto const& load_store_binding : binding_cache_->load_store_map) {
     int first_image_unit, array_size;
     std::tie(first_image_unit, array_size) =
         getStorageImageBindingAndArraySize(load_store_binding.first);
@@ -214,65 +173,33 @@ void GLMaterial::destroyShaderProgram() {
   gl_rsrc_mgr.destroyShaderProgram(std::move(shader_program_));
 }
 
-void GLMaterial::setSamplerAttribute(std::string_view attr_name,
-                                     const Texture2d& texture) {
+void GLMaterial::setSamplerAttribute(std::string_view attr_name, const Texture& texture) {
   auto [itr, inserted] =
-      binding_cache_->sampler_2d_map.try_emplace(std::string(attr_name), &texture);
+      binding_cache_->sampler_map.try_emplace(std::string(attr_name), &texture);
   if (!inserted) {
-    DEBUG_CHECK(inserted) << "Failed to add Texture2d binding";
+    DEBUG_CHECK(inserted) << "Failed to add Texture binding";
     itr->second = &texture;
-  }
-}
-
-void GLMaterial::setSamplerAttribute(std::string_view attr_name,
-                                     const Texture2dArray& texture_array) {
-  auto [itr, inserted] =
-      binding_cache_->sampler_2da_map.try_emplace(std::string(attr_name), &texture_array);
-  if (!inserted) {
-    DEBUG_CHECK(inserted) << "Failed to add Texture2dArray binding";
-    itr->second = &texture_array;
   }
 }
 
 void GLMaterial::setSamplerArrayAttribute(
     std::string_view attr_name,
-    const std::vector<resource_ptr<Texture2d>>& textures) {
+    const std::vector<resource_ptr<Texture>>& textures) {
   auto [itr, inserted] =
-      binding_cache_->sampler_2d_vec_map.try_emplace(std::string(attr_name), &textures);
+      binding_cache_->sampler_vec_map.try_emplace(std::string(attr_name), &textures);
   if (!inserted) {
-    DEBUG_CHECK(inserted) << "Failed to add Texture2dVector binding";
+    DEBUG_CHECK(inserted) << "Failed to add TextureVector binding";
     itr->second = &textures;
   }
 }
 
-void GLMaterial::setSamplerArrayAttribute(
-    std::string_view attr_name,
-    const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) {
-  auto [itr, inserted] = binding_cache_->sampler_2da_vec_map.try_emplace(
-      std::string(attr_name), &texture_arrays);
-  if (!inserted) {
-    DEBUG_CHECK(inserted) << "Failed to add Texture2dArrayVector binding";
-    itr->second = &texture_arrays;
-  }
-}
-
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
-                                            const Texture2d& texture) {
+                                            const Texture& texture) {
   auto [itr, inserted] =
-      binding_cache_->load_store_2d_map.try_emplace(std::string(attr_name), &texture);
+      binding_cache_->load_store_map.try_emplace(std::string(attr_name), &texture);
   if (!inserted) {
-    DEBUG_CHECK(inserted) << "Failed to add ImageLoadStore2d binding";
+    DEBUG_CHECK(inserted) << "Failed to add ImageLoadStore binding";
     itr->second = &texture;
-  }
-}
-
-void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
-                                            const Texture2dArray& texture_array) {
-  auto [itr, inserted] = binding_cache_->load_store_2da_map.try_emplace(
-      std::string(attr_name), &texture_array);
-  if (!inserted) {
-    DEBUG_CHECK(inserted) << "Failed to add ImageLoadStore2dArray binding";
-    itr->second = &texture_array;
   }
 }
 

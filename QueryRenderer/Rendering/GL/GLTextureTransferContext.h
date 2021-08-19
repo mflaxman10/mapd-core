@@ -9,8 +9,7 @@
 
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/Resources/Texture2d.h"
-#include "GfxDriver/Resources/Texture2dArray.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Rendering/TextureTransferContext.h"
 #include "QueryRenderer/Scales/Types.h"
@@ -20,7 +19,7 @@ namespace QueryRenderer {
 /**
  * GLTextureTransferContext
  *
- * Copies 1 or more OpenGL based Texture2d into one or more Texture2dArrays
+ * Copies 1 or more OpenGL based GLTexture2d into one or more GLTexture2dArrays
  *
  * */
 class GLTextureTransferContext : public TextureTransferContext {
@@ -33,11 +32,10 @@ class GLTextureTransferContext : public TextureTransferContext {
 
   ~GLTextureTransferContext();
 
-  void setDestinationTextureArrays(
-      std::vector<gfx::Texture2dArray*>&& texture_arrays) final;
+  void setDestinationTextureArrays(std::vector<gfx::Texture*>&& texture_arrays) final;
 
   void registerSourceDevice(const RootPerGpuData& gpu_data,
-                            std::vector<const gfx::Texture2d*>&& textures,
+                            std::vector<const gfx::Texture*>&& textures,
                             uint32_t dest_texture_array_index) final;
 
   void buildResources(uint32_t width, uint32_t height) final;
@@ -45,7 +43,7 @@ class GLTextureTransferContext : public TextureTransferContext {
 
   void copyTexturesFromDevice(GpuId source_gpu_id, SyncType sync_type) final;
   void copyTextureArrayFromDevice(GpuId source_gpu_id,
-                                  const gfx::Texture2dArray* source_texture_array,
+                                  const gfx::Texture* source_texture_array,
                                   uint32_t num_layers_to_copy) final;
 
  private:
@@ -64,7 +62,7 @@ class GLTextureTransferContext : public TextureTransferContext {
   uint32_t height_;
   size_t element_size_;  // size in bytes of texture element
 
-  std::vector<gfx::Texture2dArray*> dest_texture_arrays_;
+  std::vector<gfx::Texture*> dest_texture_arrays_;
   std::vector<CUgraphicsResource> dest_cuda_resources_;
 
   struct SourceGpuData {
@@ -72,7 +70,7 @@ class GLTextureTransferContext : public TextureTransferContext {
     CUcontext cuda_ctx{nullptr};
     GpuId gpu_id{0};
     uint32_t dest_texture_array_index{0};
-    std::vector<const gfx::Texture2d*> textures;
+    std::vector<const gfx::Texture*> textures;
     std::vector<CUgraphicsResource> cuda_resources;
 
     SourceGpuData() = delete;

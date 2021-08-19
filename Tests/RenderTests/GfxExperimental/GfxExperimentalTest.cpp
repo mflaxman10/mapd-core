@@ -163,7 +163,7 @@ TEST_F(VulkanExperimentalTest, MeshShaderDrawTriangleTest) {
   material = nullptr;
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
 }
@@ -265,7 +265,7 @@ TEST_F(VulkanExperimentalTest, MeshShaderWorkgroupIDTest) {
   material = nullptr;
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
 }
@@ -368,7 +368,7 @@ TEST_F(VulkanExperimentalTest, TaskShaderTest) {
   material = nullptr;
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
 }

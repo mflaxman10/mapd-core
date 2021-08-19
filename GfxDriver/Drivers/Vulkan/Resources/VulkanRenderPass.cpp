@@ -5,7 +5,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
@@ -428,9 +428,9 @@ void VulkanRenderPass::updateImageLayouts(Framebuffer& framebuffer) const {
   auto& attachment_mgr = framebuffer.getAttachmentManager();
   auto const& attachments = attachment_mgr.getLayout().getAttachmentDescs();
   for (auto const& item : attachments) {
-    auto vk_image = static_cast<VulkanTexture2d*>(
-                        attachment_mgr.getAttachmentTexture(item.bind_point))
-                        ->getImage();
+    auto vk_image =
+        static_cast<VulkanTexture*>(attachment_mgr.getAttachmentTexture(item.bind_point))
+            ->getImage();
     if (AttachmentManager::isColorAttachment(item.bind_point)) {
       image_layout_mgr.addOrSetLayout(vk_image, final_layout_);
     } else {

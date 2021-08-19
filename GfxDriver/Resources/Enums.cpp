@@ -13,10 +13,8 @@ std::string to_string(const ResourceType value) {
       return "ShaderModule";
     case ResourceType::kFramebuffer:
       return "Framebuffer";
-    case ResourceType::kTexture2d:
-      return "Texture2d";
-    case ResourceType::kTexture2dArray:
-      return "Texture2dArray";
+    case ResourceType::kTexture:
+      return "Texture";
     case ResourceType::kBaseBuffer:
       return "BaseBuffer";
     case ResourceType::kVertexBuffer:

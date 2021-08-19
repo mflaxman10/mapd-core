@@ -51,19 +51,12 @@ class Material {
   // note specialization for <float, 6> below
 
   virtual void setSamplerAttribute(std::string_view attr_name,
-                                   const Texture2d& texture) = 0;
-  virtual void setSamplerAttribute(std::string_view attr_name,
-                                   const Texture2dArray& texture_array) = 0;
+                                   const Texture& texture) = 0;
   virtual void setSamplerArrayAttribute(
       std::string_view attr_name,
-      const std::vector<resource_ptr<Texture2d>>& textures) = 0;
-  virtual void setSamplerArrayAttribute(
-      std::string_view attr_name,
-      const std::vector<resource_ptr<Texture2dArray>>& texture_arrays) = 0;
+      const std::vector<resource_ptr<Texture>>& texture_arrays) = 0;
   virtual void setImageLoadStoreAttribute(std::string_view attr_name,
-                                          const Texture2d& texture) = 0;
-  virtual void setImageLoadStoreAttribute(std::string_view attr_name,
-                                          const Texture2dArray& texture_array) = 0;
+                                          const Texture& texture) = 0;
   virtual void bindShaderStorageBufferToBlock(std::string_view block_name,
                                               const LayoutBuffer* ssbo) = 0;
   virtual void bindExternalUniformBufferToBlock(std::string_view block_name,

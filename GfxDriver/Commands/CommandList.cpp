@@ -278,31 +278,17 @@ CommandList& CommandList::clearFramebufferAttachment(Framebuffer& framebuffer,
   return *this;
 }
 
-CommandList& CommandList::clearPixels(Texture2d& texture) {
+CommandList& CommandList::clearTexture(Texture& texture) {
   CHECK_EQ(is_inside_renderpass_, false)
-      << "clearPixels command must not be recording inside a render pass";
-  addCommand<CmdClearPixelsTexture2d>(texture);
+      << "clearTexture command must not be recording inside a render pass";
+  addCommand<CmdClearTexture>(texture);
   return *this;
 }
 
-CommandList& CommandList::clearPixels(Texture2dArray& texture_array) {
-  CHECK_EQ(is_inside_renderpass_, false)
-      << "clearPixels command must not be recording inside a render pass";
-  addCommand<CmdClearPixelsTexture2dArray>(texture_array);
-  return *this;
-}
-
-CommandList& CommandList::imageMemoryBarrier(Texture2d& texture,
+CommandList& CommandList::imageMemoryBarrier(Texture& texture,
                                              ImageMemoryBarrierType barrier_type,
                                              std::optional<ImageLayout> to_layout) {
-  addCommand<CmdImageMemoryBarrierTexture2d>(texture, barrier_type, to_layout);
-  return *this;
-}
-
-CommandList& CommandList::imageMemoryBarrier(Texture2dArray& texture_array,
-                                             ImageMemoryBarrierType barrier_type,
-                                             std::optional<ImageLayout> to_layout) {
-  addCommand<CmdImageMemoryBarrierTexture2dArray>(texture_array, barrier_type, to_layout);
+  addCommand<CmdImageMemoryBarrier>(texture, barrier_type, to_layout);
   return *this;
 }
 

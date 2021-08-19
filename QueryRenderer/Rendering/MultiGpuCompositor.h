@@ -22,7 +22,7 @@ namespace QueryRenderer {
  *   single gpu output. This is implemented as a special pass that reads the samples from
  *   a multi-sample texture attachment and writes them out as individual vec4 colors.
  *
- *   RGBA samples are stored in a vector of Texture2dArray objects, with one texture array
+ *   RGBA samples are stored in a vector of texture array objects, with one texture array
  *   for each sample (num samples of 4 = vector of size 4). Texture array indexing is
  *   controlled by gpu id
  *   (tex array index = gpu index, vector index = sample index)
@@ -41,8 +41,8 @@ namespace QueryRenderer {
  *   textures and sum them in the compositor.
  *
  * Data transfer is handled by 3 separate TextureTransferContext instances. Each
- * instance is responsible for copying N Texture2d resources from source gpus into
- * Texture2dArray resources on the compositing gpu (even if the source and comp gpu are
+ * instance is responsible for copying N Texture resources from source gpus into
+ * texture array resources on the compositing gpu (even if the source and comp gpu are
  * the same). Since OpenGL does not provide peer-to-peer copying, Cuda is used to handle
  * copying resources between devices.
  */
@@ -78,7 +78,7 @@ class MultiGpuCompositor {
 
   // Get a pointer to the composited accumulation textures. There is one texture
   // layer for each accumulation texture
-  gfx::Texture2dArray* getAccumulationTextureArrayPtr();
+  gfx::Texture* getAccumulationTextureArrayPtr();
 
  private:
   const GlobalRenderContext& global_context_;
@@ -119,21 +119,21 @@ class MultiGpuCompositor {
   // Compositing texture arrays
   // These are the targets for the transfer contexts
   //
-  using Texture2dArrayResource = gfx::resource_ptr<gfx::Texture2dArray>;
+  using TextureResource = gfx::resource_ptr<gfx::Texture>;
 
   // TextureArray index = gpu index
   // RGBA vector index = sample index
-  std::vector<Texture2dArrayResource> rgba_texture_arrays_;
+  std::vector<TextureResource> rgba_texture_arrays_;
 
   // ID textures for hit testing
   // TextureArray index = gpu index
   enum IDIndex { k1A, k1B, k2, kCount };
-  std::vector<Texture2dArrayResource> id_texture_arrays_;
+  std::vector<TextureResource> id_texture_arrays_;
 
   // Accumulation
   // Texture array index = accumulation texture index
-  Texture2dArrayResource accumulation_texture_array_;       // Summed textures
-  Texture2dArrayResource accumulation_copy_texture_array_;  // copy of textures from src
+  TextureResource accumulation_texture_array_;       // Summed textures
+  TextureResource accumulation_copy_texture_array_;  // copy of textures from src
 
   //
   // Compositing materials for fullscreen passes

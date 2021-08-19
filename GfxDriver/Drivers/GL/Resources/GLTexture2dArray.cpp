@@ -99,18 +99,20 @@ GLTexture2dArray::GLTexture2dArray(const DeviceContext& device_ctx,
                                    PixelFormat pixel_format,
                                    uint32_t num_samples,
                                    TextureSamplerState sampler_state)
-    : Texture2dArray(device_ctx,
-                     resource_tracking_string,
-                     width,
-                     height,
-                     depth,
-                     pixel_format,
-                     num_samples,
-                     std::move(sampler_state))
+    : Texture(device_ctx,
+              resource_tracking_string,
+              width,
+              height,
+              depth,
+              pixel_format,
+              num_samples,
+              true,
+              std::move(sampler_state),
+              nullptr)
     , texture_array_id_(0) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0 && depth > 0,
                     "Invalid dimensions for the texture array. Dimensions must be > 0");
-  initResource();
+  initResource(nullptr);
 }
 
 GLTexture2dArray::~GLTexture2dArray() {
@@ -124,7 +126,8 @@ GLenum GLTexture2dArray::getTarget() const {
   return GL_TEXTURE_2D_ARRAY;
 }
 
-void GLTexture2dArray::initResource() {
+void GLTexture2dArray::initResource(const void* pixel_data) {
+  CHECK(pixel_data == nullptr) << "Can't set pixel data on GLTexture2dArray";
   RUNTIME_EX_ASSERT(num_samples_ > 0,
                     "Invalid number of samples " + std::to_string(num_samples_));
 
@@ -173,14 +176,6 @@ void GLTexture2dArray::rebuild(uint32_t width, uint32_t height, uint32_t depth) 
     height_ = height;
     depth_ = depth;
   }
-}
-
-void GLTexture2dArray::resize(uint32_t depth) {
-  rebuild(width_, height_, depth);
-}
-
-void GLTexture2dArray::resize(uint32_t width, uint32_t height) {
-  rebuild(width, height, depth_);
 }
 
 void GLTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t depth) {

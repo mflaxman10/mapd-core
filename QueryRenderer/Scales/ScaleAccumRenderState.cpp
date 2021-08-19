@@ -8,9 +8,6 @@
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Scales/ScaleAccumState.h"
 
-// for clearPixels, unless we can do that elsewhere?
-#include "GfxDriver/Resources/Texture2dArray.h"
-
 namespace QueryRenderer {
 
 using ::gfx::DeviceContext;

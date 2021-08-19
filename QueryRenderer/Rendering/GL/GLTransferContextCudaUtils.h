@@ -28,10 +28,7 @@ class GLTextureTransferContext::CudaGLStateGuard {
 };
 
 CUgraphicsResource init_cuda_graphics_resource(const GpuId gpu_id,
-                                               const gfx::Texture2d* texture);
-
-CUgraphicsResource init_cuda_graphics_resource(const GpuId gpu_id,
-                                               const gfx::Texture2dArray* texture_array);
+                                               const gfx::Texture* texture);
 
 void destroy_cuda_graphics_resources(const GpuId gpu_id,
                                      CUgraphicsResource& cuda_resource);

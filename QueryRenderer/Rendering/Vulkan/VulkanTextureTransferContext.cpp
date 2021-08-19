@@ -8,8 +8,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -213,7 +212,7 @@ void VulkanTextureTransferContext::destroyResources() {
 
 void VulkanTextureTransferContext::registerSourceDevice(
     const RootPerGpuData& gpu_data,
-    const std::vector<const gfx::Texture2d*>& src_id_textures,
+    const std::vector<const gfx::Texture*>& src_id_textures,
     uint32_t texture_array_index) {
   auto const& device_ctx =
       static_cast<const gfx::VulkanDeviceContext&>(gpu_data.getDeviceContext());
@@ -244,7 +243,7 @@ void VulkanTextureTransferContext::waitComplete() {
 }
 
 // During and RGBA or ID composite, when the src gpu is the same as the compositor gpu,
-// skip Cuda and just copy the Texture2ds into the Texture2dArray
+// skip Cuda and just copy the textures into the texture array
 void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
     SyncType sync_type,
     const SourceGpuData& src_gpu_data,
@@ -410,7 +409,7 @@ void VulkanTextureTransferContext::copyDstBufferToDstImage(VkImage dst_image,
 }
 
 std::vector<VkImage> get_images_from_textures(
-    const std::vector<gfx::resource_ptr<gfx::Texture2dArray>>& textures) {
+    const std::vector<gfx::resource_ptr<gfx::Texture>>& textures) {
   std::vector<VkImage> images;
   for (auto const& texture : textures) {
     images.push_back(reinterpret_cast<VkImage>(texture->getResourceHandle()));
@@ -433,7 +432,7 @@ static CUDA_EXTERNAL_SEMAPHORE_SIGNAL_PARAMS cuda_signal_params = {};
 void VulkanTextureTransferContext::copyTexturesFromDevice(
     GpuId source_gpu_id,
     SyncType sync_type,
-    const std::vector<gfx::resource_ptr<gfx::Texture2dArray>>& dst_texture_arrays) {
+    const std::vector<gfx::resource_ptr<gfx::Texture>>& dst_texture_arrays) {
   RENDER_LOG_SCOPE();
   auto src_data_itr = source_gpu_data_.find(source_gpu_id);
   CHECK(src_data_itr != source_gpu_data_.end());
@@ -612,7 +611,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
               &cu_cuda_done_semaphore_, &cuda_signal_params, 1, dest_cuda_stream_),
           dest_gpu_id_);
 
-      // Copy the Buffer or Texture2d into the destination Texture2dArray
+      // Copy the buffer or texture into the destination texture array
       // Signals Cuda when done
       copyDstBufferToDstImage(dst_vk_images[i],
                               src_gpu_data.dst_texture_array_index,
@@ -656,8 +655,8 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
 // - use vulkan to copy buffer to image layer for compositing into main accum image
 void VulkanTextureTransferContext::copyTextureArrayFromDevice(
     GpuId src_gpu_id,
-    const gfx::Texture2dArray& src_texture_array,
-    const gfx::Texture2dArray& dst_texture_array,
+    const gfx::Texture& src_texture_array,
+    const gfx::Texture& dst_texture_array,
     uint32_t num_layers_to_copy) {
   RENDER_LOG_SCOPE();
 
@@ -775,7 +774,7 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
             &cu_cuda_done_semaphore_, &cuda_signal_params, 1, dest_cuda_stream_),
         dest_gpu_id_);
 
-    // Copy the Buffer or Texture2d into the destination Texture2dArray
+    // Copy the buffer or texture into the destination texture array
     // Signals Cuda when done
     copyDstBufferToDstImage(dst_image, i, VK_IMAGE_LAYOUT_GENERAL);
   }

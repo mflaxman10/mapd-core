@@ -183,8 +183,7 @@ class CommandList : boost::noncopyable {
   CommandList& clearFramebufferAttachment(Framebuffer& framebuffer,
                                           Framebuffer::Attachment attachment);
 
-  CommandList& clearPixels(Texture2d& texture);
-  CommandList& clearPixels(Texture2dArray& texture_array);
+  CommandList& clearTexture(Texture& texture);
 
   //
   // Pipeline barriers
@@ -192,10 +191,7 @@ class CommandList : boost::noncopyable {
 
   // For image barriers, passing to_layout is required for kLayoutTransition barrier type,
   // but is optional for other barriers
-  CommandList& imageMemoryBarrier(Texture2d& texture,
-                                  ImageMemoryBarrierType barrier_type,
-                                  std::optional<ImageLayout> to_layout = std::nullopt);
-  CommandList& imageMemoryBarrier(Texture2dArray& texture_array,
+  CommandList& imageMemoryBarrier(Texture& texture,
                                   ImageMemoryBarrierType barrier_type,
                                   std::optional<ImageLayout> to_layout = std::nullopt);
 

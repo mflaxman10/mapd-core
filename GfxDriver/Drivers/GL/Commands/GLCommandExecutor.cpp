@@ -254,21 +254,11 @@ void GLCommandExecutor::clearFramebufferAttachment(Framebuffer& framebuffer,
   texture->clearPixels();
 }
 
-void GLCommandExecutor::clearPixels(Texture2d& texture) {
+void GLCommandExecutor::clearTexture(Texture& texture) {
   texture.clearPixels();
 }
 
-void GLCommandExecutor::clearPixels(Texture2dArray& texture_array) {
-  texture_array.clearPixels();
-}
-
-void GLCommandExecutor::imageMemoryBarrier(Texture2d& texture,
-                                           ImageMemoryBarrierType barrier_type,
-                                           std::optional<ImageLayout> to_layout) {
-  gl_context_.memoryBarrier(barrier_type);
-}
-
-void GLCommandExecutor::imageMemoryBarrier(Texture2dArray& texture_array,
+void GLCommandExecutor::imageMemoryBarrier(Texture& texture,
                                            ImageMemoryBarrierType barrier_type,
                                            std::optional<ImageLayout> to_layout) {
   gl_context_.memoryBarrier(barrier_type);

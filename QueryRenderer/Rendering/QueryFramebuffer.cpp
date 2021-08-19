@@ -21,7 +21,7 @@ using ::gfx::PixelFormat;
 using ::gfx::ResourceManager;
 using ::gfx::SamplerFilterMode;
 using ::gfx::SamplerWrapMode;
-using ::gfx::Texture2d;
+using ::gfx::Texture;
 using ::gfx::GL::OpenGLContext;
 
 static bool clampWidthAndHeightToSrc(uint32_t start_x,
@@ -127,63 +127,63 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
     extra_usage_bits |= ImageUsageBits::kExternalApi;
   }
 
-  rgba_texture_ = createFboTexture2d(ResourceTrackingString("QFB " + name_ + " RGBA"),
+  rgba_texture_ = createFboTexture(ResourceTrackingString("QFB " + name_ + " RGBA"),
+                                   resource_mgr,
+                                   FboAttachment::Color,
+                                   width,
+                                   height,
+                                   num_samples_,
+                                   extra_usage_bits);
+  attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor0, rgba_texture_.get());
+
+  if (supports_hit_test_) {
+    id1A_texture_ = createFboTexture(ResourceTrackingString("QFB " + name_ + " ID1A"),
                                      resource_mgr,
-                                     FboAttachment::Color,
+                                     FboAttachment::ID1A,
                                      width,
                                      height,
                                      num_samples_,
                                      extra_usage_bits);
-  attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor0, rgba_texture_.get());
-
-  if (supports_hit_test_) {
-    id1A_texture_ = createFboTexture2d(ResourceTrackingString("QFB " + name_ + " ID1A"),
-                                       resource_mgr,
-                                       FboAttachment::ID1A,
-                                       width,
-                                       height,
-                                       num_samples_,
-                                       extra_usage_bits);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor1, id1A_texture_.get());
 
-    id1B_texture_ = createFboTexture2d(ResourceTrackingString("QFB " + name_ + " ID1B"),
-                                       resource_mgr,
-                                       FboAttachment::ID1B,
-                                       width,
-                                       height,
-                                       num_samples_,
-                                       extra_usage_bits);
+    id1B_texture_ = createFboTexture(ResourceTrackingString("QFB " + name_ + " ID1B"),
+                                     resource_mgr,
+                                     FboAttachment::ID1B,
+                                     width,
+                                     height,
+                                     num_samples_,
+                                     extra_usage_bits);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor2, id1B_texture_.get());
 
-    id2_texture_ = createFboTexture2d(ResourceTrackingString("QFB " + name_ + " ID2"),
-                                      resource_mgr,
-                                      FboAttachment::ID2,
-                                      width,
-                                      height,
-                                      num_samples_,
-                                      extra_usage_bits);
+    id2_texture_ = createFboTexture(ResourceTrackingString("QFB " + name_ + " ID2"),
+                                    resource_mgr,
+                                    FboAttachment::ID2,
+                                    width,
+                                    height,
+                                    num_samples_,
+                                    extra_usage_bits);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor3, id2_texture_.get());
   }
 
   if (supports_depth_test_ && supports_stencil_) {
     depth_texture_ =
-        createFboTexture2d(ResourceTrackingString("QFB " + name_ + " Depth/Stencil"),
-                           resource_mgr,
-                           FboAttachment::Depth_And_Stencil,
-                           width,
-                           height,
-                           num_samples_,
-                           ImageUsageBits::kTransferDestBit);
+        createFboTexture(ResourceTrackingString("QFB " + name_ + " Depth/Stencil"),
+                         resource_mgr,
+                         FboAttachment::Depth_And_Stencil,
+                         width,
+                         height,
+                         num_samples_,
+                         ImageUsageBits::kTransferDestBit);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepthStencil,
                                   depth_texture_.get());
   } else if (supports_depth_test_) {
-    depth_texture_ = createFboTexture2d(ResourceTrackingString("QFB " + name_ + " Depth"),
-                                        resource_mgr,
-                                        FboAttachment::Depth,
-                                        width,
-                                        height,
-                                        num_samples_,
-                                        ImageUsageBits::kTransferDestBit);
+    depth_texture_ = createFboTexture(ResourceTrackingString("QFB " + name_ + " Depth"),
+                                      resource_mgr,
+                                      FboAttachment::Depth,
+                                      width,
+                                      height,
+                                      num_samples_,
+                                      ImageUsageBits::kTransferDestBit);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
   }
 
@@ -262,21 +262,21 @@ void QueryFramebuffer::destroy() {
 
   // destroy mandatory FBO textures
   if (rgba_texture_) {
-    resource_mgr.destroyTexture2d(std::move(rgba_texture_));
+    resource_mgr.destroyTexture(std::move(rgba_texture_));
   }
 
   // destroy optional FBO textures
   if (id1A_texture_) {
-    resource_mgr.destroyTexture2d(std::move(id1A_texture_));
+    resource_mgr.destroyTexture(std::move(id1A_texture_));
   }
   if (id1B_texture_) {
-    resource_mgr.destroyTexture2d(std::move(id1B_texture_));
+    resource_mgr.destroyTexture(std::move(id1B_texture_));
   }
   if (id2_texture_) {
-    resource_mgr.destroyTexture2d(std::move(id2_texture_));
+    resource_mgr.destroyTexture(std::move(id2_texture_));
   }
   if (depth_texture_) {
-    resource_mgr.destroyTexture2d(std::move(depth_texture_));
+    resource_mgr.destroyTexture(std::move(depth_texture_));
   }
 
   initialized_ = false;
@@ -321,9 +321,9 @@ const DeviceContext& QueryFramebuffer::getDeviceContext() const {
   return device_ctx_;
 }
 
-Texture2d* QueryFramebuffer::getTexture2d(FboAttachment texType) const {
+Texture* QueryFramebuffer::getTexture(FboAttachment attachment) const {
   CHECK(initialized_);
-  switch (texType) {
+  switch (attachment) {
     case FboAttachment::Color:
       return rgba_texture_.get();
     case FboAttachment::ID1A:
@@ -683,7 +683,7 @@ void QueryFramebuffer::copyResultCacheIdBufferToPbo(QueryIdMapPixelBufferShPtr& 
                           PixelFormat::kR32I);
 }
 
-gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
+gfx::resource_ptr<Texture> QueryFramebuffer::createFboTexture(
     const std::string& resource_tracking_string,
     ResourceManager& resource_mgr,
     FboAttachment texture_type,
@@ -719,12 +719,14 @@ gfx::resource_ptr<Texture2d> QueryFramebuffer::createFboTexture2d(
   CHECK(pixel_format != PixelFormat::kCOUNT);
   CHECK(attachment_usage_bit != gfx::ImageUsageBits::kNone);
 
-  return resource_mgr.createTexture2d(
+  return resource_mgr.createTexture(
       resource_tracking_string,
       width,
       height,
+      1,
       pixel_format,
       num_samples,
+      false,
       attachment_usage_bit | extra_usage_bits,
       gfx::get_default_sampler_state_for_format(pixel_format));
 }

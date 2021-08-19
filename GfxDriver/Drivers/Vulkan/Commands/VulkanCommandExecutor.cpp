@@ -10,8 +10,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -505,36 +504,19 @@ void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
   }
 }
 
-void VulkanCommandExecutor::clearPixels(Texture2d& texture) {
+void VulkanCommandExecutor::clearTexture(Texture& texture) {
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
 
-  auto const& vulkan_texture = static_cast<const VulkanTexture2d&>(texture);
+  auto const& vulkan_texture = static_cast<const VulkanTexture&>(texture);
 
   auto const final_layout_if_undefined =
       image_usage_bits_to_final_layout(vulkan_texture.getUsageBits());
 
   clearImage(active_buffer_->getHandle(),
-             vulkan_texture.getImage(),
+             static_cast<const VulkanTexture&>(texture).getImage(),
              pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat()),
-             1,
-             final_layout_if_undefined);
-}
-
-void VulkanCommandExecutor::clearPixels(Texture2dArray& texture_array) {
-  CHECK(active_buffer_);
-  CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
-
-  auto const& vulkan_texture_array =
-      static_cast<const VulkanTexture2dArray&>(texture_array);
-
-  auto const final_layout_if_undefined =
-      image_usage_bits_to_final_layout(vulkan_texture_array.getUsageBits());
-
-  clearImage(active_buffer_->getHandle(),
-             static_cast<const VulkanTexture2dArray&>(texture_array).getImage(),
-             pixel_format_to_vk_image_aspect_flags(texture_array.getPixelFormat()),
-             texture_array.getDepth(),
+             texture.getDepth(),
              final_layout_if_undefined);
 }
 
@@ -606,22 +588,12 @@ void VulkanCommandExecutor::imageMemoryBarrier(VkImage vk_image,
   }
 }
 
-void VulkanCommandExecutor::imageMemoryBarrier(Texture2d& texture,
+void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
                                                ImageMemoryBarrierType barrier_type,
                                                std::optional<ImageLayout> to_layout) {
   imageMemoryBarrier(reinterpret_cast<VkImage>(texture.getResourceHandle()),
                      texture.getPixelFormat(),
-                     1,
-                     barrier_type,
-                     to_layout);
-}
-
-void VulkanCommandExecutor::imageMemoryBarrier(Texture2dArray& texture_array,
-                                               ImageMemoryBarrierType barrier_type,
-                                               std::optional<ImageLayout> to_layout) {
-  imageMemoryBarrier(reinterpret_cast<VkImage>(texture_array.getResourceHandle()),
-                     texture_array.getPixelFormat(),
-                     texture_array.getDepth(),
+                     texture.getDepth(),
                      barrier_type,
                      to_layout);
 }

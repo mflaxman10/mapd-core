@@ -365,7 +365,7 @@ struct DrawOneInteropTriangleExecutor {
       interop_buffer_mgr->destroyInteropMappableBuffer(std::move(interop_vbo));
       resource_mgr.destroyFramebuffer(std::move(framebuffer));
       for (auto& texture : textures) {
-        resource_mgr.destroyTexture2d(std::move(texture));
+        resource_mgr.destroyTexture(std::move(texture));
       }
       resource_mgr.destroyRenderPass(std::move(render_pass));
       // end_renderdoc_vulkan_capture();

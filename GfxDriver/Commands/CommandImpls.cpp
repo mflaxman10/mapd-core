@@ -84,20 +84,12 @@ void CmdClearFramebufferAttachment::executeImpl(CommandExecutor& executor) {
   executor.clearFramebufferAttachment(framebuffer, attachment);
 }
 
-void CmdClearPixelsTexture2d::executeImpl(CommandExecutor& executor) {
-  executor.clearPixels(texture);
+void CmdClearTexture::executeImpl(CommandExecutor& executor) {
+  executor.clearTexture(texture);
 }
 
-void CmdClearPixelsTexture2dArray::executeImpl(CommandExecutor& executor) {
-  executor.clearPixels(texture_array);
-}
-
-void CmdImageMemoryBarrierTexture2d::executeImpl(CommandExecutor& executor) {
+void CmdImageMemoryBarrier::executeImpl(CommandExecutor& executor) {
   executor.imageMemoryBarrier(texture, barrier_type, to_layout);
-}
-
-void CmdImageMemoryBarrierTexture2dArray::executeImpl(CommandExecutor& executor) {
-  executor.imageMemoryBarrier(texture_array, barrier_type, to_layout);
 }
 
 void CmdSetPushConstantUInt32::executeImpl(CommandExecutor& executor) {

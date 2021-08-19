@@ -36,14 +36,14 @@ class DistributedCompositor {
 
   gfx::MaterialUqPtr compositor_material_;
 
-  gfx::resource_ptr<gfx::Texture2dArray> rgba_texture_array_;
-  gfx::resource_ptr<gfx::Texture2d> id1a_texture_;
-  gfx::resource_ptr<gfx::Texture2d> id1b_texture_;
-  gfx::resource_ptr<gfx::Texture2d> id2_texture_;
+  gfx::resource_ptr<gfx::Texture> rgba_texture_array_;
+  gfx::resource_ptr<gfx::Texture> id1a_texture_;
+  gfx::resource_ptr<gfx::Texture> id1b_texture_;
+  gfx::resource_ptr<gfx::Texture> id2_texture_;
 
   gfx::MaterialUqPtr accumulator_material_;
-  gfx::resource_ptr<gfx::Texture2dArray> accumulation_copy_texture_array_;
-  gfx::resource_ptr<gfx::Texture2dArray> accumulation_texture_array_;
+  gfx::resource_ptr<gfx::Texture> accumulation_copy_texture_array_;
+  gfx::resource_ptr<gfx::Texture> accumulation_texture_array_;
 
   gfx::PipelineDescriptorUqPtr compositor_pipeline_descriptor_;
   gfx::PipelineDescriptorUqPtr accumulator_pipeline_descriptor_;

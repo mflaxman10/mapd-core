@@ -3,8 +3,6 @@
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"

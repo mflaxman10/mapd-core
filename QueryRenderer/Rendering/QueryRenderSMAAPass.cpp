@@ -11,7 +11,7 @@
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
@@ -48,12 +48,14 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
 
   // Edge and weight RenderPass and Framebuffer
   if (edge_detect_fbo_ == nullptr) {
-    edge_detection_texture_ = resource_mgr.createTexture2d(
+    edge_detection_texture_ = resource_mgr.createTexture(
         ResourceTrackingString("SMAA Edge Detection"),
         width,
         height,
+        1,
         PixelFormat::kRGBA8,
         1,
+        false,
         ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
         TextureSamplerState(SamplerFilterMode::kLinear,
                             SamplerFilterMode::kLinear,
@@ -85,12 +87,14 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
   }
 
   if (blending_weight_fbo_ == nullptr) {
-    blending_weight_texture_ = resource_mgr.createTexture2d(
+    blending_weight_texture_ = resource_mgr.createTexture(
         ResourceTrackingString("SMAA Blending Weight"),
         width,
         height,
+        1,
         PixelFormat::kRGBA8,
         1,
+        false,
         ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
         TextureSamplerState(SamplerFilterMode::kLinear,
                             SamplerFilterMode::kLinear,
@@ -183,10 +187,10 @@ void QueryRenderSMAAPass::GpuData::destroyResources() {
 
   // destroy standalone textures
   if (area_texture_) {
-    resource_mgr.destroyTexture2d(std::move(area_texture_));
+    resource_mgr.destroyTexture(std::move(area_texture_));
   }
   if (search_texture_) {
-    resource_mgr.destroyTexture2d(std::move(search_texture_));
+    resource_mgr.destroyTexture(std::move(search_texture_));
   }
 
   // destroy FBOs
@@ -207,10 +211,10 @@ void QueryRenderSMAAPass::GpuData::destroyResources() {
 
   // destroy FBO textures
   if (edge_detection_texture_) {
-    resource_mgr.destroyTexture2d(std::move(edge_detection_texture_));
+    resource_mgr.destroyTexture(std::move(edge_detection_texture_));
   }
   if (blending_weight_texture_) {
-    resource_mgr.destroyTexture2d(std::move(blending_weight_texture_));
+    resource_mgr.destroyTexture(std::move(blending_weight_texture_));
   }
 
   // destroy materials
@@ -353,12 +357,14 @@ void QueryRenderSMAAPass::initBaseResources() {
     gpu_data.neighborhood_blend_material_ =
         resource_mgr.createMaterial("SMAA Neighborhood Blend", blend_caches);
 
-    gpu_data.area_texture_ = resource_mgr.createTexture2d(
+    gpu_data.area_texture_ = resource_mgr.createTexture(
         ResourceTrackingString("SMAA Area"),
         AREATEX_WIDTH,
         AREATEX_HEIGHT,
+        1,
         PixelFormat::kRG8,
         1,
+        false,
         ImageUsageBits::kTransferDestBit | ImageUsageBits::kSampledBit,
         TextureSamplerState(SamplerFilterMode::kLinear,
                             SamplerFilterMode::kLinear,
@@ -366,12 +372,14 @@ void QueryRenderSMAAPass::initBaseResources() {
                             SamplerWrapMode::kClampEdge),
         areaTexBytes);
 
-    gpu_data.search_texture_ = resource_mgr.createTexture2d(
+    gpu_data.search_texture_ = resource_mgr.createTexture(
         ResourceTrackingString("SMAA Search"),
         SEARCHTEX_WIDTH,
         SEARCHTEX_HEIGHT,
+        1,
         PixelFormat::kR8,
         1,
+        false,
         ImageUsageBits::kTransferDestBit | ImageUsageBits::kSampledBit,
         TextureSamplerState(SamplerFilterMode::kLinear,
                             SamplerFilterMode::kLinear,

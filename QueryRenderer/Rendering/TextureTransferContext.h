@@ -5,7 +5,7 @@
 
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "QueryRenderer/PerGpuData.h"
 
 namespace QueryRenderer {
@@ -13,8 +13,8 @@ namespace QueryRenderer {
 /**
  * TextureTransferContext
  *
- * Copies 1 or more Texture2ds into one or more Texture2dArrays.
- * Also able to copy a single Texture2dArray into a destination TextureArray
+ * Copies 1 or more textures into one or more texture arrays.
+ * Also able to copy a single texture array into a destination texture array
  *
  * Implementations use Cuda to perform the peer-to-peer copying
  *
@@ -51,7 +51,7 @@ class TextureTransferContext {
   //
   virtual void registerSourceDevice(
       const RootPerGpuData& gpu_data,
-      const std::vector<const gfx::Texture2d*>& src_id_textures,
+      const std::vector<const gfx::Texture*>& src_id_textures,
       uint32_t dst_texture_array_index) {
     LOG(FATAL) << "Not implemented for this driver";
   }
@@ -64,15 +64,15 @@ class TextureTransferContext {
   virtual void copyTexturesFromDevice(
       GpuId source_gpu_id,
       SyncType sync_type,
-      const std::vector<gfx::resource_ptr<gfx::Texture2dArray>>& dst_texture_arrays) {
+      const std::vector<gfx::resource_ptr<gfx::Texture>>& dst_texture_arrays) {
     LOG(FATAL) << "Not implemented for this driver";
   }
 
   // Copy source texture array from source GPU to destination texture array, which will
   // be a different GPU from source
   virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
-                                          const gfx::Texture2dArray& src_texture_array,
-                                          const gfx::Texture2dArray& dst_texture_array,
+                                          const gfx::Texture& src_texture_array,
+                                          const gfx::Texture& dst_texture_array,
                                           uint32_t num_layers_to_copy) {
     LOG(FATAL) << "Not implemented for this driver";
   }
@@ -82,13 +82,12 @@ class TextureTransferContext {
   //
   // Triplet API (OpenGL)
   //
-  virtual void setDestinationTextureArrays(
-      std::vector<gfx::Texture2dArray*>&& texture_arrays) {
+  virtual void setDestinationTextureArrays(std::vector<gfx::Texture*>&& texture_arrays) {
     LOG(FATAL) << "Not implemented for this driver";
   }
 
   virtual void registerSourceDevice(const RootPerGpuData& gpu_data,
-                                    std::vector<const gfx::Texture2d*>&& textures,
+                                    std::vector<const gfx::Texture*>&& textures,
                                     uint32_t dest_texture_array_index) {
     LOG(FATAL) << "Not implemented for this driver";
   }
@@ -107,7 +106,7 @@ class TextureTransferContext {
   // resources are created and destroyed within this call. This is used to
   // composite accumulation textures
   virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
-                                          const gfx::Texture2dArray* source_texture_array,
+                                          const gfx::Texture* source_texture_array,
                                           uint32_t num_layers_to_copy) {
     LOG(FATAL) << "Not implemented for this driver";
   }

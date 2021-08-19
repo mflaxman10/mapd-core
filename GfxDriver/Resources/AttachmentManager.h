@@ -17,7 +17,7 @@ class AttachmentManager {
   ~AttachmentManager() = default;
 
   bool hasAttachment(const Framebuffer::Attachment attachment) const;
-  void setAttachment(const Framebuffer::Attachment attachment, Texture2d* texturePtr);
+  void setAttachment(const Framebuffer::Attachment attachment, Texture* texturePtr);
 
   static bool isColorAttachment(const Framebuffer::Attachment attachment);
 
@@ -31,7 +31,7 @@ class AttachmentManager {
   Framebuffer::AttachmentVector getEnabledAttachments() const;
   Framebuffer::AttachmentVector getEnabledColorAttachments() const;
 
-  Texture2d* getAttachmentTexture(const Framebuffer::Attachment attachment) const;
+  Texture* getAttachmentTexture(const Framebuffer::Attachment attachment) const;
 
   const Framebuffer::Layout& getLayout();
   void freezeLayout();
@@ -41,8 +41,8 @@ class AttachmentManager {
 
  private:
   struct AttachmentData {
-    AttachmentData(Texture2d* texture, bool active) : texture{texture}, active{active} {}
-    Texture2d* texture = nullptr;
+    AttachmentData(Texture* texture, bool active) : texture{texture}, active{active} {}
+    Texture* texture = nullptr;
     bool active = false;
   };
 

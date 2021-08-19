@@ -18,7 +18,7 @@ class AccumRenderer : boost::noncopyable {
 
   void render(const gfx::DeviceContext& device_context,
               ScaleAccumRenderState& scale_accum_render_state,
-              gfx::Texture2dArray& accum_texture_array,
+              gfx::Texture& accum_texture_array,
               QueryFramebuffer& framebuffer,
               const bool do_clear_framebuffer,
               const bool do_id_pass);
@@ -35,7 +35,7 @@ class AccumRenderer : boost::noncopyable {
   // extents buffer (may be null), do_std_dev
   std::pair<gfx::HostVisibleBufferWrapper*, bool> updateMaterials(
       ScaleAccumRenderState& scale_accum_render_state,
-      const gfx::Texture2dArray& accum_texture_array,
+      const gfx::Texture& accum_texture_array,
       const RootPerGpuData& gpu_data);
 
   GlobalRenderContext& global_ctx_;

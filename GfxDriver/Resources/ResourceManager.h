@@ -36,28 +36,18 @@ class ResourceManager {
   // textures (to be renamed images)
   //
 
-  virtual resource_ptr<Texture2d> createTexture2d(
-      std::string_view resource_tracking_string,
-      uint32_t width,
-      uint32_t height,
-      PixelFormat pixel_format,
-      uint32_t num_samples,
-      ImageUsageBits usage_bits,
-      TextureSamplerState sampler_state,
-      const void* pixel_data = nullptr) = 0;
+  virtual resource_ptr<Texture> createTexture(std::string_view resource_tracking_string,
+                                              uint32_t width,
+                                              uint32_t height,
+                                              uint32_t depth,
+                                              PixelFormat pixel_format,
+                                              uint32_t num_samples,
+                                              bool is_array_texture,
+                                              ImageUsageBits usage_bits,
+                                              TextureSamplerState sampler_state,
+                                              const void* pixel_data = nullptr) = 0;
 
-  virtual resource_ptr<Texture2dArray> createTexture2dArray(
-      std::string_view resource_tracking_string,
-      uint32_t width,
-      uint32_t height,
-      uint32_t depth,
-      PixelFormat pixel_format,
-      uint32_t num_samples,
-      ImageUsageBits usage_bits,
-      TextureSamplerState sampler_state) = 0;
-
-  virtual void destroyTexture2d(resource_ptr<Texture2d> tex);
-  virtual void destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array);
+  virtual void destroyTexture(resource_ptr<Texture> tex);
 
   //
   // renderpass

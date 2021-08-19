@@ -23,7 +23,7 @@ GetPixelsResult get_pixels_from_framebuffer(
 //
 // returns width, height, PixelFormat, and vector of pixels
 //
-GetPixelsResult get_pixels_from_texture(const gfx::Texture2d& texture);
+GetPixelsResult get_pixels_from_texture(const gfx::Texture& texture);
 
 //
 // write_png_image
@@ -117,11 +117,11 @@ class GoldenImage {
       const uint32_t failed_pixel_count_tolerance = 0u,
       const uint8_t max_delta_per_channel_tolerance = 0u) const;
 
-  void writeImage(const gfx::Texture2d& texture,
+  void writeImage(const gfx::Texture& texture,
                   const std::string& base_filename,
                   const bool append_driver_suffix = false) const;
 
-  void writeImageVector(const std::vector<gfx::resource_ptr<gfx::Texture2d>>& textures,
+  void writeImageVector(const std::vector<gfx::resource_ptr<gfx::Texture>>& textures,
                         const std::string& base_filename,
                         const bool append_driver_suffix = false) const;
 

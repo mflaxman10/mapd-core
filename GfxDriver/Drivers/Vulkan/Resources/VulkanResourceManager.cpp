@@ -13,8 +13,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 
 namespace gfx {
 
@@ -135,46 +134,29 @@ HostVisibleBufferWrapperUqPtr VulkanResourceManager::convertToHostVisibleBufferI
   return std::make_unique<VulkanHostVisibleBufferWrapper>(std::move(source_buffer));
 }
 
-resource_ptr<Texture2d> VulkanResourceManager::createTexture2d(
-    std::string_view resource_tracking_string,
-    uint32_t width,
-    uint32_t height,
-    PixelFormat pixel_format,
-    uint32_t num_samples,
-    ImageUsageBits usage_bits,
-    TextureSamplerState sampler_state,
-    const void* pixel_data) {
-  auto r(std::make_unique<VulkanTexture2d>(device_ctx_,
-                                           resource_tracking_string,
-                                           width,
-                                           height,
-                                           pixel_format,
-                                           num_samples,
-                                           usage_bits,
-                                           std::move(sampler_state),
-                                           pixel_data));
-  return make_resource_ptr<Texture2d>(addResource(std::move(r)));
-}
-
-resource_ptr<Texture2dArray> VulkanResourceManager::createTexture2dArray(
+resource_ptr<Texture> VulkanResourceManager::createTexture(
     std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
     uint32_t depth,
     PixelFormat pixel_format,
     uint32_t num_samples,
+    bool is_array_texture,
     ImageUsageBits usage_bits,
-    TextureSamplerState sampler_state) {
-  auto r(std::make_unique<VulkanTexture2dArray>(device_ctx_,
-                                                resource_tracking_string,
-                                                width,
-                                                height,
-                                                depth,
-                                                pixel_format,
-                                                num_samples,
-                                                usage_bits,
-                                                std::move(sampler_state)));
-  return make_resource_ptr<Texture2dArray>(addResource(std::move(r)));
+    TextureSamplerState sampler_state,
+    const void* pixel_data) {
+  auto r(std::make_unique<VulkanTexture>(device_ctx_,
+                                         resource_tracking_string,
+                                         width,
+                                         height,
+                                         depth,
+                                         pixel_format,
+                                         num_samples,
+                                         is_array_texture,
+                                         usage_bits,
+                                         std::move(sampler_state),
+                                         pixel_data));
+  return make_resource_ptr<Texture>(addResource(std::move(r)));
 }
 
 resource_ptr<Pipeline> VulkanResourceManager::createPipeline(
@@ -241,31 +223,15 @@ void VulkanResourceManager::logImageResourceDetails() {
   std::cerr << "Vulkan Image Resources for GPU " << getDeviceContext().getGpuId() << ":"
             << std::endl;
   for (auto const& resource : resources_) {
-    if (resource.get()) {
-      switch (resource->getResourceType()) {
-        case ResourceType::kTexture2d: {
-          auto const* texture = static_cast<VulkanTexture2d*>(resource.get());
-          auto const vk_image = texture->getImage();
-          auto layout = getImageLayoutManager().getCurrentLayout(vk_image);
-          std::cerr << "  VkImage " << std::hex << vk_image << std::dec << ", '"
-                    << texture->getTrackingData().origin << "' (single), format "
-                    << texture->getPixelFormat() << ", size " << texture->getWidth()
-                    << "x" << texture->getHeight() << ", layout " << layout << std::endl;
-        } break;
-        case ResourceType::kTexture2dArray: {
-          auto const* texture_array = static_cast<VulkanTexture2dArray*>(resource.get());
-          auto const vk_image = texture_array->getImage();
-          auto layout = getImageLayoutManager().getCurrentLayout(vk_image);
-          std::cerr << "  VkImage " << std::hex << vk_image << std::dec << ", '"
-                    << texture_array->getTrackingData().origin << "' (array), format "
-                    << texture_array->getPixelFormat() << ", size "
-                    << texture_array->getWidth() << "x" << texture_array->getHeight()
-                    << "x" << texture_array->getDepth() << ", layout " << layout
-                    << std::endl;
-        } break;
-        default:
-          break;
-      }
+    if (resource.get() && resource->getResourceType() == ResourceType::kTexture) {
+      auto const* texture_array = static_cast<VulkanTexture*>(resource.get());
+      auto const vk_image = texture_array->getImage();
+      auto layout = getImageLayoutManager().getCurrentLayout(vk_image);
+      std::cerr << "  VkImage " << std::hex << vk_image << std::dec << ", '"
+                << texture_array->getTrackingData().origin << "' (array), format "
+                << texture_array->getPixelFormat() << ", size "
+                << texture_array->getWidth() << "x" << texture_array->getHeight() << "x"
+                << texture_array->getDepth() << ", layout " << layout << std::endl;
     }
   }
 }

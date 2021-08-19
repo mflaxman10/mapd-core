@@ -1876,7 +1876,7 @@ void BaseMark::doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,
                          framebuffer)
         .endRenderPass();
   } else {
-    cmd_list.clearPixels(*framebuffer.getAttachmentManager().getAttachmentTexture(
+    cmd_list.clearTexture(*framebuffer.getAttachmentManager().getAttachmentTexture(
         gfx::Framebuffer::Attachment::kDepthStencil));
   }
 }

@@ -2,7 +2,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Texture2dArray.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "Rendering/DistributedCompositor.h"
 #include "Rendering/QueryFramebuffer.h"
 #include "Rendering/QueryIdMapPboPool.h"
@@ -100,13 +100,14 @@ void RootPerGpuData::prepareAccumTextureArray(uint32_t width,
   if (accum_tx_array_) {
     accum_tx_array_->resize(width, height, depth);
   } else {
-    accum_tx_array_ = getResourceManager().createTexture2dArray(
+    accum_tx_array_ = getResourceManager().createTexture(
         "Accum Texture Array",
         width,
         height,
         depth,
         gfx::PixelFormat::kR32UI,
         1,
+        true,
         gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kTransferDestBit |
             gfx::ImageUsageBits::kTransferSrcBit | gfx::ImageUsageBits::kExternalApi,
         gfx::TextureSamplerState(gfx::SamplerFilterMode::kNearest,
@@ -120,7 +121,7 @@ void RootPerGpuData::destroyAccumTextureArray() {
   RENDER_LOG_SCOPE_P(getGpuId());
   gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
   if (accum_tx_array_) {
-    getResourceManager().destroyTexture2dArray(std::move(accum_tx_array_));
+    getResourceManager().destroyTexture(std::move(accum_tx_array_));
   }
 }
 
@@ -337,7 +338,7 @@ void RootPerGpuData::clearResources() {
     accum_extents_pipelines_ = nullptr;
   }
   if (accum_tx_array_) {
-    resource_mgr.destroyTexture2dArray(std::move(accum_tx_array_));
+    resource_mgr.destroyTexture(std::move(accum_tx_array_));
   }
   if (accum_extents_buffer_) {
     resource_mgr.destroyHostVisibleBuffer(std::move(accum_extents_buffer_));

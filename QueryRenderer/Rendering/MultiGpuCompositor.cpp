@@ -5,7 +5,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
-#include "GfxDriver/Resources/Texture2dArray.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Logger/Logger.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -90,13 +90,13 @@ void MultiGpuCompositor::destroyBaseTextureArrays() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   for (auto& rgba_texture_array : rgba_texture_arrays_) {
-    resource_mgr.destroyTexture2dArray(std::move(rgba_texture_array));
+    resource_mgr.destroyTexture(std::move(rgba_texture_array));
   }
   rgba_texture_arrays_.resize(0);
 
   for (auto& tex : id_texture_arrays_) {
     if (tex) {
-      resource_mgr.destroyTexture2dArray(std::move(tex));
+      resource_mgr.destroyTexture(std::move(tex));
     }
   }
 }
@@ -107,10 +107,10 @@ void MultiGpuCompositor::destroyAccumTextureArrays() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   if (accumulation_texture_array_) {
-    resource_mgr.destroyTexture2dArray(std::move(accumulation_texture_array_));
+    resource_mgr.destroyTexture(std::move(accumulation_texture_array_));
   }
   if (accumulation_copy_texture_array_) {
-    resource_mgr.destroyTexture2dArray(std::move(accumulation_copy_texture_array_));
+    resource_mgr.destroyTexture(std::move(accumulation_copy_texture_array_));
   }
 }
 
@@ -276,14 +276,14 @@ void MultiGpuCompositor::initTransferContexts(
       transfer_ctx_ = TextureTransferContext::create(
           global_context_, cuda_mgr_, comp_device_ctx_, "Vulkan");
       uint32_t texture_array_index = 0;
-      std::vector<const gfx::Texture2d*> src_textures(id_attachment_types.size());
+      std::vector<const gfx::Texture*> src_textures(id_attachment_types.size());
       for (auto gpu_id : registered_gpus_) {
         gpu_id_to_texture_array_index_map_[gpu_id] = texture_array_index;
 
         auto const& gpu_data = global_context_.getGpuData(gpu_id);
         auto* src_framebuffer = gpu_data.getAntiAliasingFramebuffer();
         for (size_t i = 0; i < id_attachment_types.size(); ++i) {
-          src_textures[i] = src_framebuffer->getTexture2d(id_attachment_types[i]);
+          src_textures[i] = src_framebuffer->getTexture(id_attachment_types[i]);
         }
 
         transfer_ctx_->registerSourceDevice(gpu_data, src_textures, texture_array_index);
@@ -304,7 +304,7 @@ void MultiGpuCompositor::initTransferContexts(
     if (init_rgba_context) {
       gl_rgba_transfer_ctx_ = TextureTransferContext::create(
           global_context_, cuda_mgr_, comp_device_ctx_, "RGBA");
-      std::vector<gfx::Texture2dArray*> dest_texture_arrays(num_samples_);
+      std::vector<gfx::Texture*> dest_texture_arrays(num_samples_);
       for (size_t i = 0; i < dest_texture_arrays.size(); ++i) {
         dest_texture_arrays[i] = rgba_texture_arrays_[i].get();
       }
@@ -314,7 +314,7 @@ void MultiGpuCompositor::initTransferContexts(
     if (init_id_context) {
       gl_id_transfer_ctx_ = TextureTransferContext::create(
           global_context_, cuda_mgr_, comp_device_ctx_, "ID");
-      std::vector<gfx::Texture2dArray*> textures;
+      std::vector<gfx::Texture*> textures;
       for (auto const& id_resource : id_texture_arrays_) {
         textures.push_back(id_resource.get());
       }
@@ -337,15 +337,15 @@ void MultiGpuCompositor::initTransferContexts(
       auto& gpu_data = global_context_.getGpuData(gpu_id);
       if (init_rgba_context) {
         auto const& multisample_texture = separate_multisamples_pass->getTexture(gpu_id);
-        std::vector<const gfx::Texture2d*> src_textures{&multisample_texture};
+        std::vector<const gfx::Texture*> src_textures{&multisample_texture};
         gl_rgba_transfer_ctx_->registerSourceDevice(
             gpu_data, std::move(src_textures), texture_array_index);
       }
       if (init_id_context) {
         auto* src_framebuffer = gpu_data.getAntiAliasingFramebuffer();
-        std::vector<const gfx::Texture2d*> src_textures(id_attachment_types.size());
+        std::vector<const gfx::Texture*> src_textures(id_attachment_types.size());
         for (size_t i = 0; i < id_attachment_types.size(); ++i) {
-          src_textures[i] = src_framebuffer->getTexture2d(id_attachment_types[i]);
+          src_textures[i] = src_framebuffer->getTexture(id_attachment_types[i]);
         }
         gl_id_transfer_ctx_->registerSourceDevice(
             gpu_data, std::move(src_textures), texture_array_index);
@@ -370,7 +370,7 @@ void MultiGpuCompositor::initTransferContexts(
   }
 }
 
-gfx::Texture2dArray* MultiGpuCompositor::getAccumulationTextureArrayPtr() {
+gfx::Texture* MultiGpuCompositor::getAccumulationTextureArrayPtr() {
   return accumulation_texture_array_.get();
 }
 
@@ -384,45 +384,49 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
                                    ImageUsageBits::kTransferDestBit |
                                    ImageUsageBits::kExternalApi;
   for (uint32_t i = 0; i < num_samples_; ++i) {
-    rgba_texture_arrays_[i] = resource_mgr.createTexture2dArray(
+    rgba_texture_arrays_[i] = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor RGBA", i),
         render_target_width_,
         render_target_height_,
         num_gpus,
         PixelFormat::kRGBA8,
         1,
+        true,
         usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kRGBA8));
   }
   if (framebuffer_->supportsHitTest()) {
     id_texture_arrays_.resize(IDIndex::kCount);
-    id_texture_arrays_[IDIndex::k1A] = resource_mgr.createTexture2dArray(
+    id_texture_arrays_[IDIndex::k1A] = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor ID1A"),
         render_target_width_,
         render_target_height_,
         num_gpus,
         PixelFormat::kR32UI,
         1,
+        true,
         usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
 
-    id_texture_arrays_[IDIndex::k1B] = resource_mgr.createTexture2dArray(
+    id_texture_arrays_[IDIndex::k1B] = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor ID1B"),
         render_target_width_,
         render_target_height_,
         num_gpus,
         PixelFormat::kR32UI,
         1,
+        true,
         usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
 
-    id_texture_arrays_[IDIndex::k2] = resource_mgr.createTexture2dArray(
+    id_texture_arrays_[IDIndex::k2] = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor ID2"),
         render_target_width_,
         render_target_height_,
         num_gpus,
         PixelFormat::kR32UI,
         1,
+        true,
         usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
   }
@@ -433,23 +437,25 @@ void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   if (num_accum_textures > 0) {
-    accumulation_texture_array_ = resource_mgr.createTexture2dArray(
+    accumulation_texture_array_ = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor Accum"),
         render_target_width_,
         render_target_height_,
         num_accum_textures,
         PixelFormat::kR32UI,
         1,
+        true,
         ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
             ImageUsageBits::kTransferDestBit,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
-    accumulation_copy_texture_array_ = resource_mgr.createTexture2dArray(
+    accumulation_copy_texture_array_ = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor Accum Cp"),
         render_target_width_,
         render_target_height_,
         num_accum_textures,
         PixelFormat::kR32UI,
         1,
+        true,
         ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit |
             ImageUsageBits::kExternalApi,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));

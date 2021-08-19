@@ -5,7 +5,7 @@
 using RenderTargetDesc = std::pair<gfx::PixelFormat, gfx::Framebuffer::Attachment>;
 struct RenderTargetReturn {
   gfx::AttachmentManager attachment_mgr;
-  std::vector<gfx::resource_ptr<gfx::Texture2d>> textures;
+  std::vector<gfx::resource_ptr<gfx::Texture>> textures;
 };
 
 /**

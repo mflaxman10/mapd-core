@@ -1,4 +1,4 @@
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
@@ -7,28 +7,32 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "Shared/scope.h"
 
 namespace gfx {
 
-VulkanTexture2dArray::VulkanTexture2dArray(const DeviceContext& device_ctx,
-                                           std::string_view resource_tracking_string,
-                                           uint32_t width,
-                                           uint32_t height,
-                                           uint32_t depth,
-                                           PixelFormat pixel_format,
-                                           uint32_t num_samples,
-                                           ImageUsageBits usage_bits,
-                                           TextureSamplerState sampler_state)
-    : Texture2dArray(device_ctx,
-                     resource_tracking_string,
-                     width,
-                     height,
-                     depth,
-                     pixel_format,
-                     num_samples,
-                     std::move(sampler_state))
+VulkanTexture::VulkanTexture(const DeviceContext& device_ctx,
+                             std::string_view resource_tracking_string,
+                             uint32_t width,
+                             uint32_t height,
+                             uint32_t depth,
+                             PixelFormat pixel_format,
+                             uint32_t num_samples,
+                             bool is_array_texture,
+                             ImageUsageBits usage_bits,
+                             TextureSamplerState sampler_state,
+                             const void* pixel_data)
+    : Texture(device_ctx,
+              resource_tracking_string,
+              width,
+              height,
+              depth,
+              pixel_format,
+              num_samples,
+              is_array_texture,
+              std::move(sampler_state),
+              pixel_data)
     , vk_image_{VK_NULL_HANDLE}
     , vk_image_view_{VK_NULL_HANDLE}
     , vk_sampler_{VK_NULL_HANDLE}
@@ -37,14 +41,14 @@ VulkanTexture2dArray::VulkanTexture2dArray(const DeviceContext& device_ctx,
     , vk_memory_requirements_({}) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0 && depth > 0,
                     "Invalid dimensions for the texture array. Dimensions must be > 0");
-  initResource();
+  initResource(pixel_data);
 }
 
-VulkanTexture2dArray::~VulkanTexture2dArray() {
+VulkanTexture::~VulkanTexture() {
   cleanupResource();
 }
 
-void VulkanTexture2dArray::initResource() {
+void VulkanTexture::initResource(const void* pixel_data) {
   RUNTIME_EX_ASSERT(num_samples_ > 0,
                     "Invalid number of samples " + std::to_string(num_samples_));
 
@@ -124,7 +128,8 @@ void VulkanTexture2dArray::initResource() {
   VkImageViewCreateInfo view_info = {};
   view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
   view_info.image = vk_image_;
-  view_info.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+  view_info.viewType =
+      is_array_texture_ ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
   view_info.format = vk_device.pixelFormatToVkFormat(pixel_format_);
   view_info.subresourceRange.aspectMask =
       pixel_format_to_vk_image_aspect_flags(pixel_format_);
@@ -191,10 +196,14 @@ void VulkanTexture2dArray::initResource() {
         VK_OBJECT_TYPE_SAMPLER, vk_sampler_, getTrackingData().origin);
   }
 
+  if (pixel_data) {
+    setPixelsInternal(width_, height_, pixel_data, true);
+  }
+
   setUsable();
 }
 
-void VulkanTexture2dArray::cleanupResourceBase() {
+void VulkanTexture::cleanupResourceBase() {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
 
@@ -225,18 +234,18 @@ void VulkanTexture2dArray::cleanupResourceBase() {
   makeEmpty();
 }
 
-uint64_t VulkanTexture2dArray::getGpuAllocationSize() const {
+uint64_t VulkanTexture::getGpuAllocationSize() const {
   // Images are currently always device local
   return vk_memory_allocation_ ? vk_memory_allocation_->size() : 0ULL;
 }
 
-void VulkanTexture2dArray::makeEmpty() {
+void VulkanTexture::makeEmpty() {
   width_ = 0;
   height_ = 0;
   depth_ = 0;
 }
 
-void VulkanTexture2dArray::rebuild(uint32_t width, uint32_t height, uint32_t depth) {
+void VulkanTexture::resize(uint32_t width, uint32_t height, uint32_t depth) {
   if (width != width_ || height != height_ || depth != depth_) {
     validateUsability(__FILE__, __LINE__);
 
@@ -244,27 +253,15 @@ void VulkanTexture2dArray::rebuild(uint32_t width, uint32_t height, uint32_t dep
     width_ = width;
     height_ = height;
     depth_ = depth;
-    initResource();
+    initResource(nullptr);
   }
 }
 
-void VulkanTexture2dArray::resize(uint32_t depth) {
-  rebuild(width_, height_, depth);
-}
-
-void VulkanTexture2dArray::resize(uint32_t width, uint32_t height) {
-  rebuild(width, height, depth_);
-}
-
-void VulkanTexture2dArray::resize(uint32_t width, uint32_t height, uint32_t depth) {
-  rebuild(width, height, depth);
-}
-
-void VulkanTexture2dArray::setPixels(const uint32_t width,
-                                     const uint32_t height,
-                                     const uint32_t depth,
-                                     const PixelFormat pixel_format,
-                                     const void* pixel_data) {
+void VulkanTexture::setPixels(const uint32_t width,
+                              const uint32_t height,
+                              const uint32_t depth,
+                              const PixelFormat pixel_format,
+                              const void* pixel_data) {
   CHECK_EQ(pixel_format, pixel_format_);
   CHECK_EQ(num_samples_, 1U);
 
@@ -307,12 +304,12 @@ void VulkanTexture2dArray::setPixels(const uint32_t width,
   }
 }
 
-void VulkanTexture2dArray::getPixels(const uint32_t width,
-                                     const uint32_t height,
-                                     const uint32_t depth,
-                                     const PixelFormat pixel_format,
-                                     void* pixel_data,
-                                     const uint64_t buffer_size) const {
+void VulkanTexture::getPixels(const uint32_t width,
+                              const uint32_t height,
+                              const uint32_t depth,
+                              const PixelFormat pixel_format,
+                              void* pixel_data,
+                              const uint64_t buffer_size) const {
   CHECK_EQ(pixel_format, pixel_format_);
   CHECK_EQ(num_samples_, 1U);
 
@@ -336,9 +333,42 @@ void VulkanTexture2dArray::getPixels(const uint32_t width,
                     buffer_size);
 }
 
-void VulkanTexture2dArray::clearPixels() {
+void VulkanTexture::setPixelsInternal(const uint32_t width,
+                                      const uint32_t height,
+                                      const void* pixel_data,
+                                      const bool from_init_resource) {
+  auto const pixel_size = pixelFormatDataSize(pixel_format_);
+  const uint64_t num_bytes = width_ * height_ * pixel_size;
+
+  auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  auto& staging = vk_device.getStagingContext();
+
+  auto* staging_buffer =
+      static_cast<VulkanBaseBuffer*>(staging.acquireStagingBuffer(num_bytes));
+  CHECK(staging_buffer);
+
+  void* buffer_data{nullptr};
+  VulkanHostVisibleBufferWrapper::mapImpl(*staging_buffer, &buffer_data);
+  CHECK(buffer_data);
+
+  ScopeGuard release_staging = [&] {
+    vk_device.getStagingContext().releaseStagingBuffer(this);
+  };
+
+  auto const src_line_bytes = width * pixel_size;
+  auto const dst_line_bytes = width_ * pixel_size;
+  auto const* src_line = reinterpret_cast<const unsigned char*>(pixel_data);
+  auto* dst_line = reinterpret_cast<unsigned char*>(buffer_data);
+  for (uint32_t y = 0; y < height; y++) {
+    std::memcpy(dst_line, src_line, src_line_bytes);
+    src_line += src_line_bytes;
+    dst_line += dst_line_bytes;
+  }
+}
+
+void VulkanTexture::clearPixels() {
   auto& cmd_list = getDeviceContext().getCommandList();
-  cmd_list.clearPixels(*this).flush();
+  cmd_list.clearTexture(*this).flush();
 }
 
 }  // namespace gfx

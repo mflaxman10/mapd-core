@@ -1,6 +1,6 @@
 #include "GfxDriver/Resources/AttachmentManager.h"
 
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 
 namespace gfx {
 
@@ -19,7 +19,7 @@ bool AttachmentManager::hasAttachment(const Framebuffer::Attachment attachment) 
 }
 
 void AttachmentManager::setAttachment(const Framebuffer::Attachment attachment,
-                                      Texture2d* texture) {
+                                      Texture* texture) {
   CHECK(texture) << "Must be passed a texture!";
   if (is_layout_frozen_) {
     // find in the map
@@ -98,7 +98,7 @@ Framebuffer::AttachmentVector AttachmentManager::getEnabledColorAttachments() co
   return rtn;
 }
 
-Texture2d* AttachmentManager::getAttachmentTexture(
+Texture* AttachmentManager::getAttachmentTexture(
     const Framebuffer::Attachment attachment) const {
   CHECK(is_layout_frozen_);
   auto itr = attachment_map_.find(attachment);

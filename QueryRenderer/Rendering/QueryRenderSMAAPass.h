@@ -59,10 +59,10 @@ class QueryRenderSMAAPass : boost::noncopyable {
     gfx::AttachmentManager blending_weight_attachment_mgr_;
     gfx::AttachmentManager neighborhood_blend_attachment_mgr_;
 
-    gfx::resource_ptr<gfx::Texture2d> area_texture_;
-    gfx::resource_ptr<gfx::Texture2d> search_texture_;
-    gfx::resource_ptr<gfx::Texture2d> edge_detection_texture_;
-    gfx::resource_ptr<gfx::Texture2d> blending_weight_texture_;
+    gfx::resource_ptr<gfx::Texture> area_texture_;
+    gfx::resource_ptr<gfx::Texture> search_texture_;
+    gfx::resource_ptr<gfx::Texture> edge_detection_texture_;
+    gfx::resource_ptr<gfx::Texture> blending_weight_texture_;
 
     gfx::MaterialUqPtr edge_detection_material_;
     gfx::MaterialUqPtr blending_weight_material_;

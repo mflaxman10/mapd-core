@@ -14,8 +14,7 @@ class Resource;
 using ResourceUqPtr = std::unique_ptr<Resource>;
 
 // resource interface classes
-class Texture2d;
-class Texture2dArray;
+class Texture;
 class Framebuffer;
 class Buffer;
 class Pipeline;

@@ -10,7 +10,7 @@
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Rendering/MultiGpuCompositor.h"
@@ -51,17 +51,19 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
     if (enable_api_export) {
       usage_bits |= ImageUsageBits::kExternalApi;
     }
-    texture_ = resource_mgr.createTexture2d(
-        ResourceTrackingString(resource_tracking_name),
-        width,
-        height,
-        gfx::PixelFormat::kRGBA8,
-        1,
-        usage_bits,
-        gfx::TextureSamplerState(SamplerFilterMode::kLinear,
-                                 SamplerFilterMode::kLinear,
-                                 SamplerWrapMode::kClampEdge,
-                                 SamplerWrapMode::kClampEdge));
+    texture_ =
+        resource_mgr.createTexture(ResourceTrackingString(resource_tracking_name),
+                                   width,
+                                   height,
+                                   1,
+                                   gfx::PixelFormat::kRGBA8,
+                                   1,
+                                   false,
+                                   usage_bits,
+                                   gfx::TextureSamplerState(SamplerFilterMode::kLinear,
+                                                            SamplerFilterMode::kLinear,
+                                                            SamplerWrapMode::kClampEdge,
+                                                            SamplerWrapMode::kClampEdge));
     attachment_mgr_.setAttachment(gfx::Framebuffer::Attachment::kColor0, texture_.get());
     if (!render_pass_shader_read_) {
       render_pass_shader_read_ =
@@ -146,7 +148,7 @@ void SeparateMultiSamplesPass::GpuData::destroyResources() {
   attachment_mgr_.clear();
 
   if (texture_) {
-    resource_mgr.destroyTexture2d(std::move(texture_));
+    resource_mgr.destroyTexture(std::move(texture_));
   }
 
   if (resources_rndr_.pipeline) {
@@ -252,7 +254,7 @@ void SeparateMultiSamplesPass::postPrepareRenderTargets() {
   }
 }
 
-const gfx::Texture2d& SeparateMultiSamplesPass::getTexture(GpuId gpu_id) const {
+const gfx::Texture& SeparateMultiSamplesPass::getTexture(GpuId gpu_id) const {
   return *gpu_data_map_.at(gpu_id).texture_;
 }
 

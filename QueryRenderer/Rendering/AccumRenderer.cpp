@@ -43,12 +43,12 @@ using ::gfx::HostVisibleBufferWrapper;
 using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
 using ::gfx::ShaderStorageBuffer;
-using ::gfx::Texture2dArray;
+using ::gfx::Texture;
 using ::gfx::TypeGLSLShPtr;
 
 std::pair<HostVisibleBufferWrapper*, bool> AccumRenderer::updateMaterials(
     ScaleAccumRenderState& scale_accum_render_state,
-    const gfx::Texture2dArray& accum_texture_array,
+    const gfx::Texture& accum_texture_array,
     const RootPerGpuData& gpu_data) {
   bool do_extents = scale_accum_render_state.getDoFindExtents();
   bool do_find_std_dev = scale_accum_render_state.getDoFindStdDev();
@@ -147,7 +147,7 @@ std::pair<HostVisibleBufferWrapper*, bool> AccumRenderer::updateMaterials(
 
 void AccumRenderer::render(const gfx::DeviceContext& device_context,
                            ScaleAccumRenderState& scale_accum_render_state,
-                           Texture2dArray& accum_texture_array,
+                           Texture& accum_texture_array,
                            QueryFramebuffer& framebuffer,
                            const bool do_clear_framebuffer,
                            const bool do_id_pass) {

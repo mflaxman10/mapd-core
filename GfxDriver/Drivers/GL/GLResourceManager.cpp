@@ -52,44 +52,38 @@ void GLResourceManager::destroyShaderProgram(
   removeResource(unlockResourcePtr(shader_program), ResourceType::kShaderProgram);
 }
 
-resource_ptr<Texture2d> GLResourceManager::createTexture2d(
-    std::string_view resource_tracking_string,
-    uint32_t width,
-    uint32_t height,
-    PixelFormat pixel_format,
-    uint32_t num_samples,
-    ImageUsageBits usage_bits,
-    TextureSamplerState sampler_state,
-    const void* pixel_data) {
-  auto r(std::make_unique<GLTexture2d>(device_ctx_,
-                                       resource_tracking_string,
-                                       width,
-                                       height,
-                                       pixel_format,
-                                       num_samples,
-                                       std::move(sampler_state),
-                                       pixel_data));
-  return make_resource_ptr<Texture2d>(addResource(std::move(r)));
-}
-
-resource_ptr<Texture2dArray> GLResourceManager::createTexture2dArray(
+resource_ptr<Texture> GLResourceManager::createTexture(
     std::string_view resource_tracking_string,
     uint32_t width,
     uint32_t height,
     uint32_t depth,
     PixelFormat pixel_format,
     uint32_t num_samples,
+    bool is_array_texture,
     ImageUsageBits usage_bits,
-    TextureSamplerState sampler_state) {
-  auto r(std::make_unique<GLTexture2dArray>(device_ctx_,
-                                            resource_tracking_string,
-                                            width,
-                                            height,
-                                            depth,
-                                            pixel_format,
-                                            num_samples,
-                                            std::move(sampler_state)));
-  return make_resource_ptr<Texture2dArray>(addResource(std::move(r)));
+    TextureSamplerState sampler_state,
+    const void* pixel_data) {
+  if (is_array_texture) {
+    auto r(std::make_unique<GLTexture2dArray>(device_ctx_,
+                                              resource_tracking_string,
+                                              width,
+                                              height,
+                                              depth,
+                                              pixel_format,
+                                              num_samples,
+                                              std::move(sampler_state)));
+    return make_resource_ptr<Texture>(addResource(std::move(r)));
+  } else {
+    auto r(std::make_unique<GLTexture2d>(device_ctx_,
+                                         resource_tracking_string,
+                                         width,
+                                         height,
+                                         pixel_format,
+                                         num_samples,
+                                         std::move(sampler_state),
+                                         pixel_data));
+    return make_resource_ptr<Texture>(addResource(std::move(r)));
+  }
 }
 
 resource_ptr<RenderPass> GLResourceManager::createRenderPass(

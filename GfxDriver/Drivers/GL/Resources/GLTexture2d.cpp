@@ -103,13 +103,16 @@ GLTexture2d::GLTexture2d(const DeviceContext& device_ctx,
                          uint32_t num_samples,
                          TextureSamplerState sampler_state,
                          const void* pixel_data)
-    : Texture2d(device_ctx,
-                resource_tracking_string,
-                width,
-                height,
-                pixel_format,
-                num_samples,
-                std::move(sampler_state))
+    : Texture(device_ctx,
+              resource_tracking_string,
+              width,
+              height,
+              1,
+              pixel_format,
+              num_samples,
+              false,
+              std::move(sampler_state),
+              pixel_data)
     , texture_id_(0) {
   RUNTIME_EX_ASSERT(width > 0 && height > 0,
                     "Invalid dimensions for the texture. Dimensions must be > 0");
@@ -177,12 +180,15 @@ void GLTexture2d::clearPixels() {
       texture_id_, 0, gl_pixel_format.pixel_format, gl_pixel_format.pixel_type, nullptr));
 }
 
-void GLTexture2d::resize(uint32_t width, uint32_t height) {
+void GLTexture2d::resize(uint32_t width, uint32_t height, uint32_t depth) {
   if (width != width_ || height != height_) {
     RUNTIME_EX_ASSERT(width > 0 && height > 0,
                       "Invalid dimensions " + std::to_string(width) + "x" +
                           std::to_string(height) +
                           " for the texture. Dimensions must be > 0");
+
+    RUNTIME_EX_ASSERT(depth == 1,
+                      "Invalid texture depth in GLTexture2d: " + std::to_string(depth));
 
     Resource::validateUsability(__FILE__, __LINE__);
 
@@ -204,6 +210,7 @@ void GLTexture2d::resize(uint32_t width, uint32_t height) {
 
 void GLTexture2d::setPixels(const uint32_t width,
                             const uint32_t height,
+                            const uint32_t depth,
                             const PixelFormat pixel_format,
                             const void* pixel_data) {
   CHECK(pixel_format_ == pixel_format_);
@@ -220,8 +227,11 @@ void GLTexture2d::setPixels(const uint32_t width,
           " extends beyond the bounds of the textures in the GLTexture2d: " +
           std::to_string(my_width) + "x" + std::to_string(my_height) + ".");
 
-  // TODO(croot): do something to verify that the pixel format uploaded matches that of
-  // the internal texture?
+  RUNTIME_EX_ASSERT(depth == 1,
+                    "Invalid texture depth in GLTexture2d: " + std::to_string(depth));
+
+  // TODO(croot): do something to verify that the pixel format uploaded matches that
+  // of the internal texture?
 
   // TODO(croot): support mipmaps
   // TODO(croot): support byte offset into pbo data?
@@ -251,6 +261,7 @@ void GLTexture2d::setPixels(const uint32_t width,
 
 void GLTexture2d::getPixels(const uint32_t width,
                             const uint32_t height,
+                            const uint32_t depth,
                             const PixelFormat pixel_format,
                             void* pixel_data,
                             const uint64_t buffer_size) const {
@@ -261,6 +272,7 @@ void GLTexture2d::getPixels(const uint32_t width,
   // check dimensions
   CHECK_LE(width, getWidth());
   CHECK_LE(height, getHeight());
+  CHECK_EQ(depth, getDepth());
 
   // check buffer size
   auto expected_buffer_size = width * height * pixelFormatDataSize(pixel_format);

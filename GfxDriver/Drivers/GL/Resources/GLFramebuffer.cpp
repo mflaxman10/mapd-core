@@ -520,7 +520,7 @@ void GLFramebuffer::resize(uint32_t width, uint32_t height) {
   } else {
     auto const& all_attachments = attachment_mgr_.getAllAttachments();
     for (auto const& attachment : all_attachments) {
-      attachment_mgr_.getAttachmentTexture(attachment)->resize(width, height);
+      attachment_mgr_.getAttachmentTexture(attachment)->resize(width, height, 1);
     }
   }
 }

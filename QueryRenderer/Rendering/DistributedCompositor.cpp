@@ -4,8 +4,7 @@
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
-#include "GfxDriver/Resources/Texture2d.h"
-#include "GfxDriver/Resources/Texture2dArray.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
@@ -75,16 +74,17 @@ void DistributedCompositor::initResources() {
 
   ImageUsageBits usage_bits =
       ImageUsageBits::kTransferDestBit | ImageUsageBits::kSampledBit;
-  rgba_texture_array_ = resource_mgr.createTexture2dArray(
+  rgba_texture_array_ = resource_mgr.createTexture(
       ResourceTrackingString("DistributedCompositor RGBA"),
       width,
       height,
       num_samples_,
       PixelFormat::kRGBA8,
       1,
+      true,
       usage_bits,
       gfx::get_default_sampler_state_for_format(PixelFormat::kRGBA8));
-  id1a_texture_ = QueryFramebuffer::createFboTexture2d(
+  id1a_texture_ = QueryFramebuffer::createFboTexture(
       ResourceTrackingString("DistributedCompositor ID1A"),
       resource_mgr,
       FboAttachment::ID1A,
@@ -92,7 +92,7 @@ void DistributedCompositor::initResources() {
       height,
       1,
       usage_bits);
-  id1b_texture_ = QueryFramebuffer::createFboTexture2d(
+  id1b_texture_ = QueryFramebuffer::createFboTexture(
       ResourceTrackingString("DistributedCompositor ID1B"),
       resource_mgr,
       FboAttachment::ID1B,
@@ -100,7 +100,7 @@ void DistributedCompositor::initResources() {
       height,
       1,
       usage_bits);
-  id2_texture_ = QueryFramebuffer::createFboTexture2d(
+  id2_texture_ = QueryFramebuffer::createFboTexture(
       ResourceTrackingString("DistributedCompositor ID2"),
       resource_mgr,
       FboAttachment::ID2,
@@ -149,23 +149,23 @@ void DistributedCompositor::destroyResources() {
   auto& resource_mgr = device_context_.getResourceManager();
 
   if (rgba_texture_array_) {
-    resource_mgr.destroyTexture2dArray(std::move(rgba_texture_array_));
+    resource_mgr.destroyTexture(std::move(rgba_texture_array_));
   }
   if (id1a_texture_) {
-    resource_mgr.destroyTexture2d(std::move(id1a_texture_));
+    resource_mgr.destroyTexture(std::move(id1a_texture_));
   }
   if (id1b_texture_) {
-    resource_mgr.destroyTexture2d(std::move(id1b_texture_));
+    resource_mgr.destroyTexture(std::move(id1b_texture_));
   }
   if (id2_texture_) {
-    resource_mgr.destroyTexture2d(std::move(id2_texture_));
+    resource_mgr.destroyTexture(std::move(id2_texture_));
   }
 
   if (accumulation_copy_texture_array_) {
-    resource_mgr.destroyTexture2dArray(std::move(accumulation_copy_texture_array_));
+    resource_mgr.destroyTexture(std::move(accumulation_copy_texture_array_));
   }
   if (accumulation_texture_array_) {
-    resource_mgr.destroyTexture2dArray(std::move(accumulation_texture_array_));
+    resource_mgr.destroyTexture(std::move(accumulation_texture_array_));
   }
 
   compositor_material_ = nullptr;
@@ -196,14 +196,14 @@ uint32_t DistributedCompositor::getHeight() const {
 void DistributedCompositor::prepareRenderTargets(const uint32_t width,
                                                  const uint32_t height) {
   if ((width != getWidth()) || (height != getHeight())) {
-    rgba_texture_array_->resize(width, height);
-    id1a_texture_->resize(width, height);
+    rgba_texture_array_->resize(width, height, num_samples_);
+    id1a_texture_->resize(width, height, 1);
 
     if (id1b_texture_) {
-      id1b_texture_->resize(width, height);
+      id1b_texture_->resize(width, height, 1);
     }
 
-    id2_texture_->resize(width, height);
+    id2_texture_->resize(width, height, 1);
 
     initBaseCompositorMaterialBindingCache();
   }
@@ -261,22 +261,24 @@ void DistributedCompositor::combineAccumulationLayers(
   if (!accumulation_copy_texture_array_) {
     auto& resource_mgr = device_context_.getResourceManager();
 
-    accumulation_copy_texture_array_ = resource_mgr.createTexture2dArray(
+    accumulation_copy_texture_array_ = resource_mgr.createTexture(
         ResourceTrackingString("DistributedCompositor AccumCp"),
         width,
         height,
         max_depth,
         PixelFormat::kR32UI,
         1,
+        true,
         ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
-    accumulation_texture_array_ = resource_mgr.createTexture2dArray(
+    accumulation_texture_array_ = resource_mgr.createTexture(
         ResourceTrackingString("DistributedCompositor Accum"),
         width,
         height,
         max_depth,
         PixelFormat::kR32UI,
         1,
+        true,
         ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
     initAccumMaterialBindingCache();
@@ -294,7 +296,7 @@ void DistributedCompositor::combineAccumulationLayers(
   auto& cmd_list = device_context_.getCommandList();
   auto& gpu_data = global_context_.getGpuData(device_context_.getGpuId());
 
-  cmd_list.clearPixels(*accumulation_texture_array_);
+  cmd_list.clearTexture(*accumulation_texture_array_);
 
   device_context_.getCommandExecutor().setRenderArea(0, 0, width, height);
   auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
@@ -433,12 +435,12 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
             auto row_ids1a_data = itr->second.getUncompressedRowIdsA(width, height);
             CHECK(row_ids1a_data.size());
             id1a_texture_->setPixels(
-                width, height, PixelFormat::kR32UI, row_ids1a_data.data());
+                width, height, 1, PixelFormat::kR32UI, row_ids1a_data.data());
             if (id1b_texture_) {
               auto row_ids1b_data = itr->second.getUncompressedRowIdsB(width, height);
               CHECK(row_ids1b_data.size());
               id1b_texture_->setPixels(
-                  width, height, PixelFormat::kR32UI, row_ids1b_data.data());
+                  width, height, 1, PixelFormat::kR32UI, row_ids1b_data.data());
               compositor_material_->setUniformAttribute("useIdBSampler",
                                                         static_cast<int32_t>(1));
             } else {
@@ -448,7 +450,7 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
             auto table_id_data = itr->second.getUncompressedTableIds(width, height);
             CHECK(table_id_data.size());
             id2_texture_->setPixels(
-                width, height, PixelFormat::kR32UI, table_id_data.data());
+                width, height, 1, PixelFormat::kR32UI, table_id_data.data());
           }
 
           compositor_material_->updateDescriptorSets();

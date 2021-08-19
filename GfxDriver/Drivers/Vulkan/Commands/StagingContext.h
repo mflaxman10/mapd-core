@@ -5,8 +5,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2dArray.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/Types.h"
@@ -28,14 +27,14 @@ class StagingContext : boost::noncopyable {
                  const uint64_t pixel_data_size,
                  const bool invert_y = false);
 
-  void copyOrResolvePixels(const VulkanTexture2d& src_texture,
-                           const VulkanTexture2d& dst_texture,
+  void copyOrResolvePixels(const VulkanTexture& src_texture,
+                           const VulkanTexture& dst_texture,
                            const uint32_t width,
                            const uint32_t height,
                            const PixelFormat pixel_format,
                            const bool wait_for_completion);
 
-  void copyTextureToPixelBufferStart(const VulkanTexture2d& texture,
+  void copyTextureToPixelBufferStart(const VulkanTexture& texture,
                                      PixelBuffer2d& pbo,
                                      const uint32_t width,
                                      const uint32_t height);
@@ -49,8 +48,7 @@ class StagingContext : boost::noncopyable {
   // the destination buffer/image, which must be device local
   // pass nullptr to skip copy
   void releaseStagingBuffer(Buffer* dest_buffer);
-  void releaseStagingBuffer(Texture2d* dest_texture);
-  void releaseStagingBuffer(Texture2dArray* dest_texture_array);
+  void releaseStagingBuffer(Texture* dest_texture);
 
   void waitForCompletion();
 

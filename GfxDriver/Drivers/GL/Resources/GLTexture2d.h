@@ -6,13 +6,13 @@
 #include "GfxDriver/Drivers/GL/Resources/GLResource.h"
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/Drivers/GL/Types.h"
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Types.h"
 
 namespace gfx {
 namespace GL {
 
-class GLTexture2d : public Texture2d {
+class GLTexture2d : public Texture {
  public:
   explicit GLTexture2d(const DeviceContext& device_ctx,
                        std::string_view resource_tracking_string,
@@ -32,15 +32,17 @@ class GLTexture2d : public Texture2d {
 
   void clearPixels() final;
 
-  void resize(const uint32_t width, const uint32_t height) final;
+  void resize(const uint32_t width, const uint32_t height, const uint32_t depth) final;
 
   void setPixels(const uint32_t width,
                  const uint32_t height,
+                 const uint32_t depth,
                  const PixelFormat pixel_format,
                  const void* pixel_data) final;
 
   void getPixels(const uint32_t width,
                  const uint32_t height,
+                 const uint32_t depth,
                  const PixelFormat pixel_format,
                  void* pixel_data,
                  const uint64_t buffer_size) const override;

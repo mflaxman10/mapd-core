@@ -24,7 +24,7 @@ class SeparateMultiSamplesPass : boost::noncopyable {
   void prepareRenderTargets(uint32_t width, uint32_t height);
   void postPrepareRenderTargets();
 
-  const gfx::Texture2d& getTexture(GpuId gpu_id) const;
+  const gfx::Texture& getTexture(GpuId gpu_id) const;
 
   void runPass(GpuId gpu_id,
                gfx::CommandList& command_list,
@@ -53,7 +53,7 @@ class SeparateMultiSamplesPass : boost::noncopyable {
     gfx::resource_ptr<gfx::RenderPass> render_pass_transfer_src_;
     gfx::resource_ptr<gfx::Framebuffer> fbo_;
     gfx::AttachmentManager attachment_mgr_;
-    gfx::resource_ptr<gfx::Texture2d> texture_;
+    gfx::resource_ptr<gfx::Texture> texture_;
 
     struct Resources {
       gfx::MaterialUqPtr material;

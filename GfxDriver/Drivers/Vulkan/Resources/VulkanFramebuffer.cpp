@@ -4,7 +4,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
-#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture2d.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "Shared/scope.h"
@@ -43,7 +43,7 @@ void VulkanFramebuffer::initResource() {
   image_views.reserve(all_attachments.size());
   vk_color_images_.clear();
   for (auto const& attachment : all_attachments) {
-    auto* vk_texture = static_cast<const VulkanTexture2d*>(
+    auto* vk_texture = static_cast<const VulkanTexture*>(
         attachment_mgr_.getAttachmentTexture(attachment));
     image_views.push_back(vk_texture->getImageView());
     // Stash VkImage handles for batch transitions
@@ -89,7 +89,7 @@ void VulkanFramebuffer::resize(uint32_t width, uint32_t height) {
   height_ = height;
   auto const& all_attachments = attachment_mgr_.getAllAttachments();
   for (auto const& attachment : all_attachments) {
-    attachment_mgr_.getAttachmentTexture(attachment)->resize(width, height);
+    attachment_mgr_.getAttachmentTexture(attachment)->resize(width, height, 1);
   }
   initResource();
 }
@@ -164,7 +164,7 @@ void VulkanFramebuffer::readPixels(const Attachment attachment,
   CHECK_LE(width, texture->getWidth());
   CHECK_LE(height, texture->getHeight());
 
-  auto vk_image = static_cast<VulkanTexture2d*>(texture)->getImage();
+  auto vk_image = static_cast<VulkanTexture*>(texture)->getImage();
   staging.getPixels(vk_image,
                     width,
                     height,
@@ -210,8 +210,8 @@ void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
   CHECK_EQ(filter, SamplerFilterMode::kNearest);
 
   auto& staging = vk_device_.getStagingContext();
-  staging.copyOrResolvePixels(*static_cast<VulkanTexture2d*>(src_texture),
-                              *static_cast<VulkanTexture2d*>(dst_texture),
+  staging.copyOrResolvePixels(*static_cast<VulkanTexture*>(src_texture),
+                              *static_cast<VulkanTexture*>(dst_texture),
                               src_width,
                               src_height,
                               src_pixel_format,
@@ -257,8 +257,8 @@ void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
 
     CHECK_EQ(dst_texture->getNumSamples(), 1U);
 
-    staging.copyOrResolvePixels(*static_cast<VulkanTexture2d*>(src_texture),
-                                *static_cast<VulkanTexture2d*>(dst_texture),
+    staging.copyOrResolvePixels(*static_cast<VulkanTexture*>(src_texture),
+                                *static_cast<VulkanTexture*>(dst_texture),
                                 src_width,
                                 src_height,
                                 src_pixel_format,
@@ -288,7 +288,7 @@ void VulkanFramebuffer::copyToPixelBuffer(PixelBuffer2d& dst_pbo,
   // start the asynchronous image-to-buffer copy
   auto& staging = vk_device_.getStagingContext();
   staging.copyTextureToPixelBufferStart(
-      *static_cast<VulkanTexture2d*>(texture), dst_pbo, width, height);
+      *static_cast<VulkanTexture*>(texture), dst_pbo, width, height);
 }
 
 }  // namespace gfx

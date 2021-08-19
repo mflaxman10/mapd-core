@@ -10,7 +10,7 @@
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
-#include "GfxDriver/Resources/Texture2d.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
@@ -162,7 +162,7 @@ TEST_F(VulkanRenderTest, DrawFullscreenTriangle) {
   material = nullptr;
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
   // end_renderdoc_vulkan_capture();
@@ -270,7 +270,7 @@ TEST_F(RenderTest, DrawOneTriangle) {
   resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
   // end_renderdoc_vulkan_capture();
@@ -444,7 +444,7 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass1));
   resource_mgr.destroyRenderPass(std::move(render_pass2));
@@ -551,7 +551,7 @@ TEST_F(RenderTest, PushConstantTest) {
   resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
   // end_renderdoc_vulkan_capture();
@@ -702,7 +702,7 @@ TEST_F(RenderTest, DepthTest) {
   resource_mgr.destroyBuffer(std::move(index_buffer_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
   resource_mgr.destroyRenderPass(std::move(render_pass_initial));
@@ -897,8 +897,8 @@ TEST_F(RenderTest, SubpassTest) {
   // BUG: The flush is required, otherwise validation fails complaining that all the
   // images are still in undefined layout when the first renderpass begins
   cmd_list.transitionFramebufferLayout(*framebuffer_1pass, ImageLayout::kAttachment)
-      .clearPixels(*textures[0])
-      .clearPixels(*textures[1])
+      .clearTexture(*textures[0])
+      .clearTexture(*textures[1])
       .flush();
 
   //
@@ -980,7 +980,7 @@ TEST_F(RenderTest, SubpassTest) {
   resource_mgr.destroyFramebuffer(std::move(framebuffer_1pass));
   resource_mgr.destroyFramebuffer(std::move(framebuffer_2passes));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass_2passes));
   resource_mgr.destroyRenderPass(std::move(render_pass_1pass));
@@ -1013,12 +1013,14 @@ TEST_F(OpenGLRenderTest, CanUseEmptyRenderPassTest) {
   ASSERT_NE(material, nullptr);
 
   // storage texture
-  auto storage_image = resource_mgr.createTexture2d(
+  auto storage_image = resource_mgr.createTexture(
       "EmptyFramebufferTest",
       render_width,
       render_height,
+      1,
       PixelFormat::kR32UI,
       1,
+      false,
       ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
           ImageUsageBits::kTransferDestBit,
       get_default_sampler_state_for_format(PixelFormat::kR32UI));
@@ -1065,7 +1067,7 @@ TEST_F(OpenGLRenderTest, CanUseEmptyRenderPassTest) {
   uint32_t num_pixels = render_width * render_height;
   std::vector<uint32_t> pixels(num_pixels);
   storage_image->getPixels(
-      render_width, render_height, PixelFormat::kR32UI, pixels.data(), num_pixels * 4);
+      render_width, render_height, 1, PixelFormat::kR32UI, pixels.data(), num_pixels * 4);
   uint32_t failed_pixel_count = 0u;
   for (auto pixel : pixels) {
     if (pixel != 1u) {
@@ -1079,7 +1081,7 @@ TEST_F(OpenGLRenderTest, CanUseEmptyRenderPassTest) {
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   resource_mgr.destroyRenderPass(std::move(render_pass));
   material = nullptr;
-  resource_mgr.destroyTexture2d(std::move(storage_image));
+  resource_mgr.destroyTexture(std::move(storage_image));
 }
 
 //
@@ -1148,12 +1150,14 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
   ASSERT_NE(material_color_pass, nullptr);
 
   // pixel counter image
-  auto pixel_counter_image = resource_mgr.createTexture2d(
+  auto pixel_counter_image = resource_mgr.createTexture(
       "ImageLoadStoreTest",
       kRenderWidth,
       kRenderHeight,
+      1,
       PixelFormat::kR32UI,
       1,
+      false,
       ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
           ImageUsageBits::kTransferDestBit,
       get_default_sampler_state_for_format(PixelFormat::kR32UI));
@@ -1332,7 +1336,7 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
 
   for (int i = 0; i < kLoopCount; ++i) {
     // Initialize the storage image and initialize extents
-    cmd_list.clearPixels(*pixel_counter_image);
+    cmd_list.clearTexture(*pixel_counter_image);
 
     // Initialize image stats
     ImageStats* image_stats{};
@@ -1402,10 +1406,10 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
   resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
-    resource_mgr.destroyTexture2d(std::move(texture));
+    resource_mgr.destroyTexture(std::move(texture));
   }
   resource_mgr.destroyRenderPass(std::move(render_pass));
-  resource_mgr.destroyTexture2d(std::move(pixel_counter_image));
+  resource_mgr.destroyTexture(std::move(pixel_counter_image));
   resource_mgr.destroyHostVisibleBuffer(std::move(image_stats_ssbo_buffer));
   // end_renderdoc_vulkan_capture();
 }
@@ -1670,7 +1674,7 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
     timeout_material = nullptr;
     resource_mgr.destroyFramebuffer(std::move(framebuffer));
     for (auto& texture : textures) {
-      resource_mgr.destroyTexture2d(std::move(texture));
+      resource_mgr.destroyTexture(std::move(texture));
     }
     resource_mgr.destroyRenderPass(std::move(render_pass));
   }
@@ -1741,7 +1745,7 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
     render_material = nullptr;
     resource_mgr.destroyFramebuffer(std::move(framebuffer));
     for (auto& texture : textures) {
-      resource_mgr.destroyTexture2d(std::move(texture));
+      resource_mgr.destroyTexture(std::move(texture));
     }
     resource_mgr.destroyRenderPass(std::move(render_pass));
   }

@@ -10,8 +10,7 @@
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
-#include "GfxDriver/Resources/Texture2d.h"
-#include "GfxDriver/Resources/Texture2dArray.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 
@@ -116,14 +115,9 @@ HostVisibleBufferWrapperUqPtr ResourceManager::convertToHostVisibleBuffer(
   return convertToHostVisibleBufferImpl(std::move(source_buffer));
 }
 
-void ResourceManager::destroyTexture2d(resource_ptr<Texture2d> tex) {
+void ResourceManager::destroyTexture(resource_ptr<Texture> tex) {
   DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(unlockResourcePtr(tex), ResourceType::kTexture2d);
-}
-
-void ResourceManager::destroyTexture2dArray(resource_ptr<Texture2dArray> tex_array) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
-  removeResource(unlockResourcePtr(tex_array), ResourceType::kTexture2dArray);
+  removeResource(unlockResourcePtr(tex), ResourceType::kTexture);
 }
 
 void ResourceManager::destroyBaseBuffer(resource_ptr<Buffer> buffer) {
@@ -175,20 +169,17 @@ const ResourceManager::Stats ResourceManager::getStats() const {
         case ResourceType::kVertexArray:
           stats.num_primitive_assemblies++;
           break;
-        case ResourceType::kTexture2d: {
-          stats.num_textures++;
-          auto const texture = static_cast<Texture2d*>(resource.get());
+        case ResourceType::kTexture: {
+          auto const* texture = static_cast<Texture*>(resource.get());
+          if (texture->isArrayTexture()) {
+            stats.num_texture_arrays++;
+          } else {
+            stats.num_textures++;
+          }
           stats.bytes_used_textures += texture->getWidth() * texture->getHeight() *
-                                       texture->getNumSamples() *
+                                       texture->getDepth() * texture->getNumSamples() *
                                        pixelFormatDataSize(texture->getPixelFormat());
-        } break;
-        case ResourceType::kTexture2dArray: {
-          stats.num_texture_arrays++;
-          auto const texture_array = static_cast<Texture2dArray*>(resource.get());
-          stats.bytes_used_textures +=
-              texture_array->getWidth() * texture_array->getHeight() *
-              texture_array->getDepth() * texture_array->getNumSamples() *
-              pixelFormatDataSize(texture_array->getPixelFormat());
+
         } break;
         case ResourceType::kBaseBuffer:
         case ResourceType::kVertexBuffer:
@@ -254,8 +245,7 @@ void ResourceManager::logMemorySummary(std::ostream& os) const {
     if (r) {
       auto type = r->getResourceType();
       max_name_len = std::max(max_name_len, r->getTrackingData().origin.length());
-      if ((type == ResourceType::kTexture2d) || (type == ResourceType::kTexture2dArray) ||
-          (type == ResourceType::kPixelBuffer)) {
+      if ((type == ResourceType::kTexture) || (type == ResourceType::kPixelBuffer)) {
         textures.push_back(r.get());
       } else {
         buffers.push_back(r.get());

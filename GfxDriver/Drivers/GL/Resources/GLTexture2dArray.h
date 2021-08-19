@@ -3,18 +3,15 @@
 #include "GfxDriver/Drivers/GL/Resources/GLResource.h"
 #include "GfxDriver/Drivers/GL/Resources/Types.h"
 #include "GfxDriver/Drivers/GL/Types.h"
-#include "GfxDriver/Resources/Texture2dArray.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Types.h"
 
 #include <vector>
 
 namespace gfx {
-
-class Texture2d;
-
 namespace GL {
 
-class GLTexture2dArray : public Texture2dArray {
+class GLTexture2dArray : public Texture {
  public:
   explicit GLTexture2dArray(const DeviceContext& device_ctx,
                             std::string_view resource_tracking_string,
@@ -43,8 +40,6 @@ class GLTexture2dArray : public Texture2dArray {
   // See: https://www.opengl.org/wiki/GLAPI/glTexStorage3D#Description
   // So a resize will result in an entirely new object internally
   // and therefore invalidate anything currently being stored
-  void resize(const uint32_t depth) final;
-  void resize(const uint32_t width, const uint32_t height) final;
   void resize(const uint32_t width, const uint32_t height, const uint32_t depth) final;
 
   void clearPixels() final;
@@ -63,7 +58,7 @@ class GLTexture2dArray : public Texture2dArray {
                  const uint64_t buffer_size) const override;
 
  private:
-  void initResource() override;
+  void initResource(const void* pixel_data) override;
   void cleanupResourceBase() final;
   void makeEmpty() final;
   void rebuild(uint32_t width, uint32_t height, uint32_t depth);

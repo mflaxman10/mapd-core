@@ -3,27 +3,28 @@
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
-#include "GfxDriver/Resources/Texture2dArray.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Types.h"
 
 #include <vector>
 
 namespace gfx {
 
-class VulkanTexture2dArray : public Texture2dArray {
+class VulkanTexture : public Texture {
  public:
-  explicit VulkanTexture2dArray(
-      const DeviceContext& device_ctx,
-      std::string_view resource_tracking_string,
-      uint32_t width,
-      uint32_t height,
-      uint32_t depth,
-      PixelFormat pixel_format,
-      uint32_t num_samples,
-      ImageUsageBits usage_bits,
-      TextureSamplerState sampler_state = TextureSamplerState());
-  ~VulkanTexture2dArray() override;
-  VulkanTexture2dArray() = delete;
+  explicit VulkanTexture(const DeviceContext& device_ctx,
+                         std::string_view resource_tracking_string,
+                         uint32_t width,
+                         uint32_t height,
+                         uint32_t depth,
+                         PixelFormat pixel_format,
+                         uint32_t num_samples,
+                         bool is_array_texture,
+                         ImageUsageBits usage_bits,
+                         TextureSamplerState sampler_state = TextureSamplerState(),
+                         const void* pixel_data = nullptr);
+  ~VulkanTexture() override;
+  VulkanTexture() = delete;
 
   ResourceHandle getResourceHandle() const final {
     return reinterpret_cast<ResourceHandle>(vk_image_);
@@ -36,14 +37,6 @@ class VulkanTexture2dArray : public Texture2dArray {
 
   uint64_t getGpuAllocationSize() const final;
 
-  uint32_t getWidth() const { return width_; }
-  uint32_t getHeight() const { return height_; }
-  uint32_t getDepth() const { return depth_; }
-  PixelFormat getPixelFormat() const { return pixel_format_; }
-  uint32_t getNumSamples() const { return num_samples_; }
-
-  void resize(const uint32_t depth) final;
-  void resize(const uint32_t width, const uint32_t height) final;
   void resize(const uint32_t width, const uint32_t height, const uint32_t depth) final;
 
   void clearPixels() final;
@@ -62,7 +55,7 @@ class VulkanTexture2dArray : public Texture2dArray {
                  const uint64_t buffer_size) const override;
 
  private:
-  void initResource() override;
+  void initResource(const void* pixel_data) override;
   void cleanupResourceBase() final;
   void makeEmpty() final;
   void rebuild(uint32_t width, uint32_t height, uint32_t depth);
@@ -75,6 +68,11 @@ class VulkanTexture2dArray : public Texture2dArray {
 
   VulkanMemoryMgr::allocation_ptr vk_memory_allocation_;
   VkMemoryRequirements vk_memory_requirements_;
+
+  void setPixelsInternal(const uint32_t width,
+                         const uint32_t height,
+                         const void* pixel_data,
+                         const bool from_init_resource);
 };
 
 }  // namespace gfx

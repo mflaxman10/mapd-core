@@ -72,11 +72,13 @@ class ShaderManager : boost::noncopyable {
       kReplaceAllTags,
       kReplaceAll,
       kPrependTemplate,
+      kAppendTemplate,
       kReplaceTemplate,
       kInsertBeforeFunc,
       kReplaceFuncCall,
       kReplaceFuncDef,
-      kReplaceWithSubBuilder
+      kReplaceWithSubBuilder,
+      kAppendSubBuilder
     };
 
     explicit Builder(const Library::Item& library_item,
@@ -124,6 +126,9 @@ class ShaderManager : boost::noncopyable {
     // TODO(scb): Only used by AccumTx extents/stddev. Reorganize afer we drop GLSL
     void prependTemplate(std::string template_name);
 
+    // Append a secondary template to the as standalone string
+    void appendTemplate(std::string template_name);
+
     // Replace the given marker with the template. This is only used by the pure GLSL
     // path for color conversion code injection.
     // TODO(scb): Remove once we go full Spirv
@@ -169,6 +174,9 @@ class ShaderManager : boost::noncopyable {
                                        std::shared_ptr<Builder> sub_builder,
                                        bool is_required);
 
+    // Append a sub-builder to allow appending a dynamic template with internal operators
+    void appendSubBuilder(std::shared_ptr<Builder> sub_builder);
+
     // Add a subroutine binding.
     // Required bindings will trigger an error if the subroutine is not found in the
     // shader. Subroutine bindings are resolved after the operator list is processed and
@@ -204,7 +212,7 @@ class ShaderManager : boost::noncopyable {
     void addOperator(OpType type,
                      std::string str1 = std::string(),
                      std::string str2 = std::string(),
-                     std::shared_ptr<Builder> sub_builder = std::shared_ptr<Builder>(),
+                     std::shared_ptr<Builder> sub_builder = nullptr,
                      bool is_required = false);
 
     std::vector<Operator> op_list_;
@@ -213,7 +221,7 @@ class ShaderManager : boost::noncopyable {
     friend class ::gfx::ShaderManager;
   };
 
-  using BuilderUqPtr = std::unique_ptr<Builder>;
+  using BuilderUqPtr = std::unique_ptr<ShaderManager::Builder>;
   using BuilderUqPtrVector = std::vector<BuilderUqPtr>;
   using BuilderShPtr = std::shared_ptr<ShaderManager::Builder>;
 

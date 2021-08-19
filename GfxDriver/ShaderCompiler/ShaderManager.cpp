@@ -99,11 +99,13 @@ static std::unordered_map<std::string, OpType> string_to_operator_map = {
     {"kReplaceAllTags", OpType::kReplaceAllTags},
     {"kReplaceAll", OpType::kReplaceAll},
     {"kPrependTemplate", OpType::kPrependTemplate},
+    {"kAppendTemplate", OpType::kAppendTemplate},
     {"kReplaceTemplate", OpType::kReplaceTemplate},
     {"kInsertBeforeFunc", OpType::kInsertBeforeFunc},
     {"kReplaceFuncCall", OpType::kReplaceFuncCall},
     {"kReplaceFuncDef", OpType::kReplaceFuncDef},
-    {"kReplaceWithSubBuilder", OpType::kReplaceWithSubBuilder}};
+    {"kReplaceWithSubBuilder", OpType::kReplaceWithSubBuilder},
+    {"kAppendSubBuilder", OpType::kAppendSubBuilder}};
 
 std::string to_string(const ShaderManager::Builder::OpType op) {
   switch (op) {
@@ -117,6 +119,8 @@ std::string to_string(const ShaderManager::Builder::OpType op) {
       return "kReplaceAll";
     case OpType::kPrependTemplate:
       return "kPrependTemplate";
+    case OpType::kAppendTemplate:
+      return "kAppendTemplate";
     case OpType::kReplaceTemplate:
       return "kReplaceTemplate";
     case OpType::kInsertBeforeFunc:
@@ -127,6 +131,8 @@ std::string to_string(const ShaderManager::Builder::OpType op) {
       return "kReplaceFuncDef";
     case OpType::kReplaceWithSubBuilder:
       return "kReplaceWithSubBuilder";
+    case OpType::kAppendSubBuilder:
+      return "kAppendSubBuilder";
   }
   return "";
 }
@@ -189,7 +195,7 @@ struct ShaderManager::Serializer {
         op_json.AddMember("string1", std::get<Pos::kStr1>(op), allocator);
         op_json.AddMember("string2", std::get<Pos::kStr2>(op), allocator);
         // Recursively encode and add sub-builder object
-        if (std::get<Pos::kType>(op) == OpType::kReplaceWithSubBuilder) {
+        if (std::get<Pos::kSubBuilder>(op).get()) {
           rapidjson::Value sub_builder_json(rapidjson::kObjectType);
           serialize_builder_to_json(
               *std::get<Pos::kSubBuilder>(op), sub_builder_json, allocator);
@@ -263,6 +269,9 @@ struct ShaderManager::Serializer {
             case OpType::kPrependTemplate:
               builder->prependTemplate(str1);
               break;
+            case OpType::kAppendTemplate:
+              builder->appendTemplate(str1);
+              break;
             case OpType::kReplaceTemplate:
               builder->replaceTagWithTemplate(str1, str2);
               break;
@@ -275,12 +284,18 @@ struct ShaderManager::Serializer {
             case OpType::kReplaceFuncDef:
               builder->replaceFunctionDefinition(str1, str2, req);
               break;
-            case OpType::kReplaceWithSubBuilder:
+            case OpType::kReplaceWithSubBuilder: {
               Value& val_sub_builder = op["sub_builder"];
               BuilderShPtr sub_builder =
                   deserialize_builder_fragment(val_sub_builder, shader_mgr);
               builder->replaceFunctionWithSubBuilder(str1, sub_builder, req);
-              break;
+            } break;
+            case OpType::kAppendSubBuilder: {
+              Value& val_sub_builder = op["sub_builder"];
+              BuilderShPtr sub_builder =
+                  deserialize_builder_fragment(val_sub_builder, shader_mgr);
+              builder->appendSubBuilder(sub_builder);
+            } break;
           }
         }
       }
@@ -369,7 +384,7 @@ ShaderManager::Builder::~Builder() {}
 void ShaderManager::Builder::addOperator(OpType type,
                                          std::string str1,
                                          std::string str2,
-                                         std::shared_ptr<Builder> sub_builder,
+                                         BuilderShPtr sub_builder,
                                          bool is_required) {
   // TODO(is_required to std::optional)
   is_processed_ = false;
@@ -413,6 +428,10 @@ void ShaderManager::Builder::prependTemplate(std::string name_str) {
   addOperator(OpType::kPrependTemplate, std::move(name_str));
 }
 
+void ShaderManager::Builder::appendTemplate(std::string name_str) {
+  addOperator(OpType::kAppendTemplate, std::move(name_str));
+}
+
 void ShaderManager::Builder::replaceTagWithTemplate(std::string tag_str,
                                                     std::string template_name) {
   addOperator(OpType::kReplaceTemplate, std::move(tag_str), std::move(template_name));
@@ -447,22 +466,23 @@ void ShaderManager::Builder::replaceFunctionCall(std::string orig_sig,
 void ShaderManager::Builder::replaceFunctionDefinition(std::string name,
                                                        std::string body,
                                                        bool is_required) {
-  addOperator(OpType::kReplaceFuncDef,
-              std::move(name),
-              std::move(body),
-              std::shared_ptr<Builder>(),
-              is_required);
+  addOperator(
+      OpType::kReplaceFuncDef, std::move(name), std::move(body), nullptr, is_required);
 }
 
-void ShaderManager::Builder::replaceFunctionWithSubBuilder(
-    std::string name,
-    std::shared_ptr<Builder> sub_builder,
-    bool is_required) {
+void ShaderManager::Builder::replaceFunctionWithSubBuilder(std::string name,
+                                                           BuilderShPtr sub_builder,
+                                                           bool is_required) {
   addOperator(OpType::kReplaceWithSubBuilder,
               std::move(name),
               std::string(),
               std::move(sub_builder),
               is_required);
+}
+
+void ShaderManager::Builder::appendSubBuilder(BuilderShPtr sub_builder) {
+  addOperator(
+      OpType::kAppendSubBuilder, std::string(), std::string(), std::move(sub_builder));
 }
 
 void ShaderManager::Builder::addSubroutineBinding(std::string call,
@@ -696,6 +716,9 @@ ShaderManager::ProcessResult ShaderManager::processOperators(
       case OpType::kPrependTemplate:
         output.insert(0, getTemplate(std::get<Pos::kStr1>(op)));
         break;
+      case OpType::kAppendTemplate:
+        output.append(getTemplate(std::get<Pos::kStr1>(op)));
+        break;
       case OpType::kReplaceTemplate:
         boost::replace_first(output,
                              make_tag_string(std::get<Pos::kStr1>(op)),
@@ -755,8 +778,10 @@ ShaderManager::ProcessResult ShaderManager::processOperators(
               false,
               "Cannot find a properly defined \"" + name + "\" function in the shader.");
         }
-        break;
-      }
+      } break;
+      case OpType::kAppendSubBuilder: {
+        output.append(processOperators(*(std::get<Pos::kSubBuilder>(op)), nullptr).first);
+      } break;
     }
   }
 

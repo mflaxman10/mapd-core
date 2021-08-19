@@ -212,7 +212,7 @@ outTfillColor getfillColor(in inTfillColor fillColor) {
 /**
  * Non-interpolated shader outputs.
  */
-layout(location = 0) flat out uint64_t fPrimitiveId;  // the id of the primitive
+layout(location = 0) flat out uint64_t fRowId;     // the row id in the table
 // location 1 reserved for accumIdx injection
 layout(location = 2) flat out vec4 fColor;         // the output color of the primitive
 layout(location = 3) flat out float fPointSize;    // the point size of the vertex
@@ -229,7 +229,7 @@ void main() {
     fPointSize = 0.0;
     gl_PointSize = 0.0;
     fColor = vec4(0, 0, 0, 0);
-    fPrimitiveId = 0;
+    fRowId = 0;
   } else
 #endif // useKey == 1
   {
@@ -254,15 +254,15 @@ void main() {
   // clear value for secondary buffers, we need to account for that
   // offset here
 #if numid >= 1
-    fPrimitiveId = uint64_t(id + 1);
+    fRowId = uint64_t(id + 1);
 #endif
 #if numid >= 2
     int total_bitshift = id_offsets[0];
-    fPrimitiveId = (uint64_t(id1 + 1) << total_bitshift) | fPrimitiveId;
+    fRowId = (uint64_t(id1 + 1) << total_bitshift) | fRowId;
 #endif
 #if numid >= 3
     total_bitshift += id_offsets[1];
-    fPrimitiveId = (uint64_t(id2 + 1) << total_bitshift) | fPrimitiveId;
+    fRowId = (uint64_t(id2 + 1) << total_bitshift) | fRowId;
 #endif
   }
 }

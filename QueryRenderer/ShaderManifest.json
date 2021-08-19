@@ -120,13 +120,6 @@
       "class": "glsl"
     },
     {
-      "filename": "accumulatorScale_1stPass.frag",
-      "file_path": "./Scales/shaders",
-      "internal_path": "Scales/",
-      "language": "glsl",
-      "class": "fragment"
-    },
-    {
       "filename": "accumulatorScale_2ndPass.frag",
       "file_path": "./Scales/shaders",
       "internal_path": "Scales/",
@@ -263,6 +256,20 @@
       "filename": "output_ID.glsl",
       "file_path": "./Marks/shaders",
       "internal_path": "Outputs/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "mainTemplate_StdRaster.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "mainTemplate_Accumulation.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
       "language": "glsl",
       "class": "glsl"
     },

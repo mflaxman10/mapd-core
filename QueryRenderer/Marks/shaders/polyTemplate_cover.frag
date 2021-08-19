@@ -1,11 +1,7 @@
 // FRAGMENT SHADER
-#include <Outputs/output_ID.glsl>
-
-// outputs
-layout(location = 0) out vec4 color;
 
 // inputs
-layout(location = 0) flat in uint64_t fPrimitiveId;
+layout(location = 0) flat in uint64_t fRowId;
 
 #define usePerVertColor <usePerVertColor>
 #if usePerVertColor == 1
@@ -28,11 +24,8 @@ layout(location = 3) in float fFillOpacity;
 layout(location = 3) flat in float fFillOpacity;
 #endif
 
-void main() {
-    // TODO(croot): do some kind of temporary anti-aliasing?
-    color = vec4(fColor.rgb, fColor.a * fOpacity * fFillOpacity);
-    // make sure the color is premultipled
-    color.rgb *= color.a;
+void maybeDiscard() {}
 
-    writeOutput_ID(fPrimitiveId);
+vec4 getFragmentColorOrDiscard() {
+  return vec4(fColor.rgb, fColor.a * fOpacity * fFillOpacity);
 }

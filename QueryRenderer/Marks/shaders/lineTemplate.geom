@@ -32,7 +32,7 @@ layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
 #define NO_DIST_COORDS vec2(0.0)
 
 // start input data
-layout(location = 0) in uint64_t gId[];
+layout(location = 0) in uint64_t gRowId[];
 #if doStrokeAccum == 1
 layout(location = 1) in int gAccumIdx[];
 #endif
@@ -45,7 +45,7 @@ layout(location = 7) in float gMiterLimit[];
 // end input data
 
 // start output data
-layout(location = 0) flat out uint64_t fPrimitiveId;
+layout(location = 0) flat out uint64_t fRowId;
 #if doStrokeAccum == 1
 layout(location = 1) flat out int accumIdx;
 #endif
@@ -82,7 +82,7 @@ void emitVertex(
   in float opacity,
   in float stroke_opacity) {
   gl_Position = vec4(ScreentoNDC(pos), zw);
-  fPrimitiveId = id;
+  fRowId = id;
 #if doStrokeAccum == 1
   accumIdx = gAccumIdx[1];
 #endif
@@ -270,9 +270,9 @@ void main() {
       gl_in[2].gl_Position.xy,
       gl_in[1].gl_Position.zw,
       gl_in[2].gl_Position.zw,
-      gId[1],
+      gRowId[1],
 #if usePerVertId == 1
-      gId[2],
+      gRowId[2],
 #endif
       gColor[1],
 #if usePerVertColor == 1

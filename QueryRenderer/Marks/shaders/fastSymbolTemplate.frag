@@ -1,5 +1,4 @@
 // FRAGMENT SHADER
-#include <Outputs/output_ID.glsl>
 #include <Marks/fastSymbolDefines.glsl>
 
 #define USING_GEOM_SHADER <usingGeomShader>
@@ -14,8 +13,6 @@
 #define DO_SMOOTHING 0
 #define USE_CROSSINGS_TEST 0 // Use crossings instead of winding number
 
-layout(location = 0) out vec4 color;
-
 layout(<uniformBufferMemoryLayout>) uniform SYMBOL_DEF_UBO_TYPE {
   uint uSymbolFlags[NUM_SYMBOL_TYPES];
   uint uVertCounts[NUM_SYMBOL_TYPES];
@@ -23,7 +20,7 @@ layout(<uniformBufferMemoryLayout>) uniform SYMBOL_DEF_UBO_TYPE {
   vec2 uSymbolVerts[<numSymbolVerts>];
 };
 
-layout(location = 0) flat in uint64_t fId;
+layout(location = 0) flat in uint64_t fRowId;
 // location 1 reserved for accumIdx injection
 // symbol inputs
 #if USING_GEOM_SHADER == 1
@@ -176,7 +173,7 @@ vec4 getFragColor(in vec4 tempColor) {
   return tempColor;
 }
 
-void main(void) {
+void getEdgeDistanceInPixels(out float dpix, out bool isOutside) {
   uint symbolFlags = uSymbolFlags[fShapeType];
 
 #if USING_GEOM_SHADER == 1
@@ -192,14 +189,14 @@ void main(void) {
   p = p * 2.0 - vec2(1.0);
 #endif
 
-  bool isOutside = true;
+  isOutside = true;
 
   // TODO(scb): This is still too branchy. We really have 3 classes
   // of shapes: circle, symmetric line segments with no acute angles, and
   // triangles. We should be able to switch on that class and fold the
   // inside/outside determination into the distance calculation. For now
   // performance is sufficient but this is worth exploring in the future
-  float dpix;
+  dpix = 2.0;
   if (fShapeType == CIRCLE) {
     float d = length(p * fSymbolScale.xy);
     if (d <= 1.0) {
@@ -262,12 +259,6 @@ void main(void) {
     }
     dpix = sqrt(max(0.0, dist)) * fPointSize;
   }
-
-  // TODO(scb): switch to using squared distances
-  vec4 tempColor = mapDistanceToColor(dpix, isOutside);
-  color = getFragColor(tempColor);
-
-  writeOutput_ID(fId);
 }
 
 //
@@ -339,29 +330,45 @@ vec4 mapDistanceToColorStroke(in float dpix, in bool isOutside) {
 }
 
 //
-// accumulation mappers
+// maybeDiscard mappers
 //
-const vec4 white = vec4(1);
-// Fill and Stroke enabled
-vec4 mapDistanceToAccumFillAndStroke(in float dpix, in bool isOutside) {
+
+// Stub for maybe discard function (dynamically bound)
+void maybeDiscardFunc(in float dpix, in bool isOutside) {}
+
+void maybeDiscardFillAndStroke(in float dpix, in bool isOutside) {
   if (isOutside && (dpix > fStrokeWidth)) {
     discard;
   }
-  return white;
 }
 
 // Fill only
-vec4 mapDistanceToAccumFill(in float dpix, in bool isOutside) {
+void maybeDiscardFill(in float dpix, in bool isOutside) {
   if (isOutside) {
     discard;
   }
-  return white;
 }
 
 // Stroke only
-vec4 mapDistanceToAccumStroke(in float dpix, in bool isOutside) {
+void maybeDiscardStroke(in float dpix, in bool isOutside) {
   if (dpix > fStrokeWidth) {
     discard;
   }
-  return white;
+}
+
+//
+// Entry points for injected main() implementations
+//
+vec4 getFragmentColorOrDiscard() {
+  float dpix;
+  bool isOutside;
+  getEdgeDistanceInPixels(dpix, isOutside);
+  return mapDistanceToColor(dpix, isOutside);
+}
+
+void maybeDiscard() {
+  float dpix;
+  bool isOutside;
+  getEdgeDistanceInPixels(dpix, isOutside);
+  maybeDiscardFunc(dpix, isOutside);
 }

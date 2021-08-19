@@ -4,7 +4,7 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "numSymbolVerts",
-      "string2": "41",
+      "string2": "53",
       "required": false
     },
     {
@@ -923,6 +923,18 @@
       "name": "kReplaceAll",
       "string1": "projectyc(yc)",
       "string2": "yc",
+      "required": false
+    },
+    {
+      "name": "kAppendTemplate",
+      "string1": "Outputs/output_ID.glsl",
+      "string2": "",
+      "required": false
+    },
+    {
+      "name": "kAppendTemplate",
+      "string1": "Marks/mainTemplate_StdRaster.glsl",
+      "string2": "",
       "required": false
     }
   ],

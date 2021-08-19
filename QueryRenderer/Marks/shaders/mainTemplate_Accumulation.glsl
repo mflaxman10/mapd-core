@@ -1,5 +1,6 @@
-// BEGIN SCALE accumulatorScale_1stPass.frag
-
+//
+// main() implementation for accumulation (mainTemplate_Accumulation.glsl)
+//
 #define numAccumTextures_<name> <numAccumTextures>
 layout(r32ui) uniform coherent restrict uimage2DArray inTxArrayPixelCounter;
 layout(location = 1) flat in int accumIdx;
@@ -31,12 +32,8 @@ void densityAccumulate() {
     imageAtomicAdd(inTxArrayPixelCounter, ivec3(gl_FragCoord.xy, 0), 1);
 }
 
-vec4 getFragColor(in vec4 originalColor) {
-    // NOTE: originalColor allows implementing getFragColor as a passthrough for
-    // complex fragment shaders like the procedural symbols, after they perform
-    // color computation but before writing the final fragment color.
-    accumulate();
-    return vec4(0,0,0,0);
+void main(void) {
+  maybeDiscard();
+  accumulate();
+  writeOutput_ID(fRowId);
 }
-
-// END SCALE accumulatorScale_1stPass.frag

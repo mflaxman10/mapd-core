@@ -8,7 +8,7 @@ layout(triangle_strip, max_vertices = 4) out;
 #define useUangle <useUangle>
 #define doHeatmapEdgePad <doHeatmapEdgePad>
 
-layout(location = 0) flat in uint64_t gId[];
+layout(location = 0) flat in uint64_t gRowId[];
 #if doAccumIndex == 1
 layout(location = 1) in int gAccumIdx[];
 #endif
@@ -33,7 +33,7 @@ layout(<uniformBufferMemoryLayout>) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
 #endif // useUangle
 };
 
-layout(location = 0) flat out uint64_t fId;
+layout(location = 0) flat out uint64_t fRowId;
 #if doAccumIndex == 1
 layout(location = 1) flat out int accumIdx;
 #endif
@@ -109,7 +109,7 @@ void processVertex() {
 #define EMIT_ACCUM_INDEX
 #endif
 #define EMIT_UNIFORM_OUTPUTS                    \
-  fId = gId[0];                                 \
+  fRowId = gRowId[0];                           \
   EMIT_ACCUM_INDEX;                             \
   fShapeType = gShapeType[0];                   \
   fSymbolScale = symbol_scale;                  \

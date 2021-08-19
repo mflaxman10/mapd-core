@@ -1,11 +1,7 @@
 // FRAGMENT SHADER
-#include <Outputs/output_ID.glsl>
 
 #define IS_MULTISAMPLING <isMultiSampling>
 #define DO_DEVICE_LOST_TEST_LOOP <doDeviceLostTestLoop>
-
-// outputs
-layout(location = 0) out vec4 color;
 
 #if DO_DEVICE_LOST_TEST_LOOP
 layout(<uniformBufferMemoryLayout>) uniform POINT_FRAG_UBO_TYPE {
@@ -13,19 +9,14 @@ layout(<uniformBufferMemoryLayout>) uniform POINT_FRAG_UBO_TYPE {
 };
 #endif
 
-layout(location = 0) flat in uint64_t fPrimitiveId;
+layout(location = 0) flat in uint64_t fRowId;
 // location 1 reserved for accumIdx injection
 layout(location = 2) flat in vec4 fColor;
 layout(location = 3) flat in float fPointSize;
 
 const vec2 halfvec = vec2(0.5);
 
-vec4 getFragColor(in vec4 originalColor) {
-  return originalColor;
-}
-
-void main() {
-  float alpha = 1.0;
+void maybeDiscard() {
 #if IS_MULTISAMPLING
   float pixsize = 1.0 / fPointSize;
   vec2 coord = gl_PointCoord + ((gl_SamplePosition - halfvec) * pixsize);
@@ -39,24 +30,32 @@ void main() {
     discard;
   }
 #endif
-
-  vec4 fragColor = getFragColor(fColor);
-  fragColor.a *= alpha;
+}
 
 #if DO_DEVICE_LOST_TEST_LOOP
+vec4 triggerDeviceLost() {
+  vec4 rtnColor = fColor;
   int x = 1;
-  float y = 0.0;
+  float y = 1.0;
   // This loop should trigger device lost
   while (x > uTestLoopEnd) {
     y = float(x) * sqrt(y) + 4.0;
     x++;
+    if (x++ > 65535) {
+      x = 1;
+    }
   }
   // Use the result to prevent dead code removal
-  if (uTestLoopEnd == 0) {
-    fragColor = fragColor * y;
-  }
+  return rtnColor * y;
+}
 #endif
 
-  color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
-  writeOutput_ID(fPrimitiveId);
+vec4 getFragmentColorOrDiscard() {
+  maybeDiscard();
+
+#if DO_DEVICE_LOST_TEST_LOOP
+  return triggerDeviceLost();
+#else
+  return fColor;
+#endif
 }

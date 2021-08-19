@@ -358,6 +358,18 @@
       "string1": "gety(projecty(y))",
       "string2": "evalQuantitativeScale_y_y(y)",
       "required": false
+    },
+    {
+      "name": "kAppendTemplate",
+      "string1": "Outputs/output_ID.glsl",
+      "string2": "",
+      "required": false
+    },
+    {
+      "name": "kAppendTemplate",
+      "string1": "Marks/mainTemplate_StdRaster.glsl",
+      "string2": "",
+      "required": false
     }
   ]
 }

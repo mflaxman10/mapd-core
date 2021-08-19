@@ -153,7 +153,7 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 /**
  * Non-interpolated shader outputs.
  */
-layout(location = 0) flat out uint64_t fPrimitiveId;  // the id of the primitive
+layout(location = 0) flat out uint64_t fRowId;  // the id of the primitive
 
 // the output color of the primitive
 #if usePerVertColor == 1
@@ -220,15 +220,15 @@ void main() {
   // offset here
 #if useSSBO == 1
 #if numid >= 1
-  fPrimitiveId = polyData[iSSBOIndex].<id> + 1;
+  fRowId = polyData[iSSBOIndex].<id> + 1;
 #endif
 #if numid >= 2
   int total_bitshift = id_offsets[0];
-  fPrimitiveId = ((polyData[iSSBOIndex].<id1> + 1) << total_bitshift) | fPrimitiveId;
+  fRowId = ((polyData[iSSBOIndex].<id1> + 1) << total_bitshift) | fRowId;
 #endif
 #if numid >= 3
   total_bitshift += id_offsets[1];
-  fPrimitiveId = ((polyData[iSSBOIndex].<id2> + 1) << total_bitshift) | fPrimitiveId;
+  fRowId = ((polyData[iSSBOIndex].<id2> + 1) << total_bitshift) | fRowId;
 #endif
 #endif
 }

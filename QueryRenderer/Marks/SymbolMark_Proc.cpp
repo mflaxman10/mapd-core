@@ -836,21 +836,27 @@ void SymbolMark_Proc::updateShader() {
   bool do_fill = doFill();
   bool do_stroke = doStroke();
 
-  if (do_fill && do_stroke) {
-    builders[1]->addSubroutineBinding("mapDistanceToColor",
-                                      has_accumulator ? "mapDistanceToAccumFillAndStroke"
-                                                      : "mapDistanceToColorFillAndStroke",
-                                      true);
-  } else if (do_fill) {
-    builders[1]->addSubroutineBinding(
-        "mapDistanceToColor",
-        has_accumulator ? "mapDistanceToAccumFill" : "mapDistanceToColorFill",
-        true);
+  auto& frag_builder = *builders[1];
+  if (has_accumulator) {
+    if (do_fill && do_stroke) {
+      frag_builder.addSubroutineBinding(
+          "maybeDiscardFunc", "maybeDiscardFillAndStroke", true);
+    } else if (do_fill) {
+      frag_builder.addSubroutineBinding("maybeDiscardFunc", "maybeDiscardFill", true);
+    } else if (do_stroke) {
+      frag_builder.addSubroutineBinding("maybeDiscardFunc", "maybeDiscardStroke", true);
+    }
   } else {
-    builders[1]->addSubroutineBinding(
-        "mapDistanceToColor",
-        has_accumulator ? "mapDistanceToAccumStroke" : "mapDistanceToColorStroke",
-        true);
+    if (do_fill && do_stroke) {
+      frag_builder.addSubroutineBinding(
+          "mapDistanceToColor", "mapDistanceToColorFillAndStroke", true);
+    } else if (do_fill) {
+      frag_builder.addSubroutineBinding(
+          "mapDistanceToColor", "mapDistanceToColorFill", true);
+    } else if (do_stroke) {
+      frag_builder.addSubroutineBinding(
+          "mapDistanceToColor", "mapDistanceToColorStroke", true);
+    }
   }
 
   ctx_.clearMarkShaders(*this);

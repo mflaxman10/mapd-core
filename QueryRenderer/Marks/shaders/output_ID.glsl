@@ -3,14 +3,8 @@ layout(location = 1) out uint idA;
 layout(location = 2) out uint idB;
 layout(location = 3) out uint resultCacheId;
 
-#define numid <numid>
-
 // table data
-#if IS_OPENGL_DRIVER == 1
-layout(std140) uniform OUTPUT_ID_UBO_TYPE {
-#else
-layout(std430) uniform OUTPUT_ID_UBO_TYPE {
-#endif
+layout(<uniformBufferMemoryLayout>) uniform OUTPUT_ID_UBO_TYPE {
   uint uResultCacheId;
 };
 

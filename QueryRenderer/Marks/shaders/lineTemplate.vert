@@ -219,7 +219,7 @@ vec2 NDCtoScreen(in float x, in float y) {
 
 // TODO(scb): can I merge opacity and stroke opacity?
 
-layout(location = 0) out uint64_t gId;
+layout(location = 0) out uint64_t gRowId;
 // location 1 reserved for accumIdx injection
 layout(location = 2) out float gOpacity;
 layout(location = 3) out vec4 gColor;
@@ -248,27 +248,27 @@ void main() {
 
 #if useSSBO == 1 && usePerVertId == 0 && useUid == 0
 #if numid >= 1
-  gId = lineData[iSSBOIndex].<id> + 1;
+  gRowId = lineData[iSSBOIndex].<id> + 1;
 #endif
 #if numid >= 2
   int total_bitshift = id_offsets[0];
-  gId = ((lineData[iSSBOIndex].<id1> + 1) << total_bitshift) | gId;
+  gRowId = ((lineData[iSSBOIndex].<id1> + 1) << total_bitshift) | gRowId;
 #endif
 #if numid >= 3
   total_bitshift += id_offsets[1];
-  gId = ((lineData[iSSBOIndex].<id2> + 1) << total_bitshift) | gId;
+  gRowId = ((lineData[iSSBOIndex].<id2> + 1) << total_bitshift) | gRowId;
 #endif
 #else
 #if numid >= 1
-  gId = uint64_t(id + 1);
+  gRowId = uint64_t(id + 1);
 #endif
 #if numid >= 2
   int total_bitshift = id_offsets[0];
-  gId = (uint64_t(id1 + 1) << total_bitshift) | gId;
+  gRowId = (uint64_t(id1 + 1) << total_bitshift) | gRowId;
 #endif
 #if numid >= 3
   total_bitshift += id_offsets[1];
-  gId = (uint64_t(id2 + 1) << total_bitshift) | gId;
+  gRowId = (uint64_t(id2 + 1) << total_bitshift) | gRowId;
 #endif
 #endif
 

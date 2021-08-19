@@ -485,7 +485,7 @@ inTyc projectyc(in inTyc y) {
   return y;
 }
 
-layout(location = 0) flat out uint64_t gId;
+layout(location = 0) flat out uint64_t gRowId;
 // location 1 reserved for accumIdx
 layout(location = 2) flat out vec4 gFillColor;
 layout(location = 3) flat out vec4 gStrokeColor;
@@ -573,14 +573,14 @@ void main() {
   // clear value for secondary buffers, we need to account for that
   // offset here
 #if numid >= 1
-  gId = uint64_t(id + 1);
+  gRowId = uint64_t(id + 1);
 #endif
 #if numid >= 2
   int total_bitshift = id_offsets[0];
-  gId = (uint64_t(id1 + 1) << total_bitshift) | gId;
+  gRowId = (uint64_t(id1 + 1) << total_bitshift) | gRowId;
 #endif
 #if numid >= 3
   total_bitshift += id_offsets[1];
-  gId = (uint64_t(id2 + 1) << total_bitshift) | gId;
+  gRowId = (uint64_t(id2 + 1) << total_bitshift) | gRowId;
 #endif
 }

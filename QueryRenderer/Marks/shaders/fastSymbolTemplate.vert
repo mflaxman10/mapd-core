@@ -442,7 +442,7 @@ inTyc projectyc(in inTyc y) {
   return y;
 }
 
-layout(location = 0) flat out uint64_t fId;
+layout(location = 0) flat out uint64_t fRowId;
 // location 1 reserved for accumIdx injection
 // location 2 reserved for UV when using angle and geometry shader
 layout(location = 3) flat out uint fShapeType;
@@ -533,11 +533,9 @@ void processVertex() {
   fStrokeWidth = useStrokeWidth;
   fFillColor = transformfillColorToRGB(getfillColor(fillColor));
   fFillColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
-  fFillColor = vec4(fFillColor.rgb * fFillColor.a, fFillColor.a);
 
   fStrokeColor = transformstrokeColorToRGB(getstrokeColor(strokeColor));
   fStrokeColor.a *= float(getopacity(opacity)) * float(getstrokeOpacity(strokeOpacity));
-  fStrokeColor = vec4(fStrokeColor.rgb * fStrokeColor.a, fStrokeColor.a);
 }
 
 void main() {
@@ -556,14 +554,14 @@ void main() {
   // clear value for secondary buffers, we need to account for that
   // offset here
 #if numid >= 1
-  fId = uint64_t(id + 1);
+  fRowId = uint64_t(id + 1);
 #endif
 #if numid >= 2
   int total_bitshift = id_offsets[0];
-  fId = (uint64_t(id1 + 1) << total_bitshift) | fId;
+  fRowId = (uint64_t(id1 + 1) << total_bitshift) | fRowId;
 #endif
 #if numid >= 3
   total_bitshift += id_offsets[1];
-  fId = (uint64_t(id2 + 1) << total_bitshift) | fId;
+  fRowId = (uint64_t(id2 + 1) << total_bitshift) | fRowId;
 #endif
 }

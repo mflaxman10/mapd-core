@@ -916,13 +916,17 @@ std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
   return {{&x_, &y_}};
 }
 
-void BaseMark::insertAccumulationShaderCode(ShaderBuilder& frag_builder) {
+void BaseMark::insertFragShaderMain(ShaderBuilder& frag_builder) {
+  frag_builder.appendTemplate("Outputs/output_ID.glsl");
   if (hasAccumulator()) {
+    // insert accumulation main
     auto scale = ctx_.getScale(getAccumulatorScaleName());
     auto* accum_state = scale->getAccumState();
     CHECK(accum_state);
-    frag_builder.replaceFunctionWithSubBuilder(
-        "getFragColor", std::move(accum_state->get1stPassFragSubBuilder()), true);
+    frag_builder.appendSubBuilder(std::move(accum_state->get1stPassFragSubBuilder()));
+  } else {
+    // insert standard raster mode main
+    frag_builder.appendTemplate("Marks/mainTemplate_StdRaster.glsl");
   }
 }
 
@@ -1763,7 +1767,9 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
   }
 
   // Now inject any accumulation functionality into the shader
-  BaseMark::insertAccumulationShaderCode(*builders[1]);
+  if (builders[1]) {
+    insertFragShaderMain(*builders[1]);
+  }
 }
 
 void BaseMark::updateProjectionPtr(ProjectionShPtr projection) {

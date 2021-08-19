@@ -550,7 +550,7 @@ inTyc projectyc(in inTyc y) {
  * Non-interpolated shader outputs.
  */
 #if isFillPass == 1 || isCircle == 1
-layout(location = 0) flat out uint64_t fId;  // the id of the primitive
+layout(location = 0) flat out uint64_t fRowId;  // the id of the primitive
 // location 1 reserved for accumIdx injection
 layout(location = 2) flat out vec4 fColor;   // the output color of the primitive
 #if isCircle == 1
@@ -563,7 +563,7 @@ layout(location = 7) flat out float fStrokeWidth;
 #endif  // isFillPass == 0
 #endif  // isCircle == 1
 #else
-layout(location = 0) out uint64_t gId;
+layout(location = 0) out uint64_t gRowId;
 // location 1 reserved for accumIdx injection
 layout(location = 2) out float gOpacity;
 layout(location = 3) out vec4 gColor;
@@ -741,9 +741,9 @@ void main() {
   outId = (uint64_t(id2 + 1) << total_bitshift) | outId;
 #endif
 #if isFillPass == 1 || isCircle == 1
-  fId = outId;
+  fRowId = outId;
 #else
-  gId = outId;
+  gRowId = outId;
 #endif
 #endif
 }

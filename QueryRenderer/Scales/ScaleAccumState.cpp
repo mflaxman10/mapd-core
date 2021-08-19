@@ -503,7 +503,7 @@ uint32_t ScaleAccumState::getNumTextures() {
 
 gfx::ShaderManager::BuilderUqPtr ScaleAccumState::get1stPassFragSubBuilder() {
   auto sub_builder = render_context_.getShaderManager().createBuilder(
-      "Scales/accumulatorScale_1stPass.frag");
+      "Marks/mainTemplate_Accumulation.glsl");
   sub_builder->replaceAllTags("name", parent_scale_.getName());
   sub_builder->replaceAllTags("numAccumTextures", std::to_string(getNumTextures()));
   return sub_builder;

@@ -251,7 +251,7 @@ class BaseMark {
   virtual BaseRenderPropertyConstSet getUsedProps() const = 0;
 
   void updateProps(const BaseRenderPropertyConstSet& used_props);
-  void insertAccumulationShaderCode(ShaderBuilder& frag_builder);
+  void insertFragShaderMain(ShaderBuilder& frag_builder);
   void setKeyInShaderBuilder(ShaderBuilder& builder);
   void setColorConvertSubroutines(ShaderBuilder& builder,
                                   const ColorRenderProperty& color_prop);

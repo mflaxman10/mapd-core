@@ -1,14 +1,10 @@
 // FRAGMENT SHADER
-#include <Outputs/output_ID.glsl>
 
 #define isFillPass <isFillPass>
 #define isCircle <isCircle>
 
-// outputs
-layout(location = 0) out vec4 color;
-
 // start input data
-layout(location = 0) flat in uint64_t fId;
+layout(location = 0) flat in uint64_t fRowId;
 // location 1 reserved for accumIdx injection
 layout(location = 2) flat in vec4 fColor;
 #if isCircle == 1
@@ -23,11 +19,7 @@ const vec2 halfvec = vec2(0.5);
 #endif
 // end input data
 
-vec4 getFragColor(in vec4 origColor) {
-  return origColor;
-}
-
-void main() {
+float getAlphaOrDiscard() {
   float alpha = 1.0;
 #if isCircle == 1
 #if isFillPass == 1
@@ -57,9 +49,13 @@ void main() {
   }
 #endif
 #endif
-  vec4 fragColor = getFragColor(fColor);
-  fragColor.a *= alpha;
-  color = vec4(fragColor.rgb * fragColor.a, fragColor.a);
+  return alpha;
+}
 
-  writeOutput_ID(fId);
+void maybeDiscard() {
+  getAlphaOrDiscard();
+}
+
+vec4 getFragmentColorOrDiscard() {
+  return vec4(fColor.rgb, getAlphaOrDiscard());
 }

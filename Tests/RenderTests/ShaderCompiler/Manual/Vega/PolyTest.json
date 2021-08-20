@@ -1,4 +1,10 @@
 {
+  "usermeta": {
+    "shortName": "ShaderCompilerTest-PolyTest",
+    "shaderArtifacts": [
+      "builder"
+    ]
+  },
   "width" : 1024,
   "height" : 1024,
   "data": [

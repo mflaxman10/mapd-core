@@ -63,6 +63,9 @@ void VulkanTexture::initResource(const void* pixel_data) {
                        DeviceCapabilityBits::kImageMemoryExport));
   }
 
+  if (!is_array_texture_) {
+    CHECK_EQ(depth_, 1u);
+  }
   //
   // create image
   //
@@ -313,10 +316,10 @@ void VulkanTexture::getPixels(const uint32_t width,
   CHECK_EQ(pixel_format, pixel_format_);
   CHECK_EQ(num_samples_, 1U);
 
-  // does not need to support sub-region
-  CHECK_EQ(width, width_);
-  CHECK_EQ(height, height_);
-  CHECK_EQ(depth, depth_);
+  // must support sub-region
+  CHECK_LE(width, width_);
+  CHECK_LE(height, height_);
+  CHECK_LE(depth, depth_);
 
   uint64_t expected_buffer_size =
       width * height * depth * pixelFormatDataSize(pixel_format);
@@ -325,9 +328,9 @@ void VulkanTexture::getPixels(const uint32_t width,
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
   auto& staging = vk_device.getStagingContext();
   staging.getPixels(getImage(),
-                    width_,
-                    height_,
-                    depth_,
+                    width,
+                    height,
+                    depth,
                     pixel_format_,
                     static_cast<std::byte*>(pixel_data),
                     buffer_size);

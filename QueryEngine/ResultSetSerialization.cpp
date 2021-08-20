@@ -76,15 +76,6 @@ void unpackage_buffers(int8_t* storage_buff, const TSerializedRows& serialized_r
   }
 }
 
-bool checkInterrupt(Executor* executor) {
-  mapd_shared_lock<mapd_shared_mutex> session_read_lock(executor->getSessionLock());
-  const auto query_session = executor->getCurrentQuerySession(session_read_lock);
-  const auto isInterrupted =
-      executor->checkIsQuerySessionInterrupted(query_session, session_read_lock);
-  session_read_lock.unlock();
-  return isInterrupted;
-}
-
 }  // namespace
 
 void ResultSet::serialize(TSerializedRows& serialized_rows) const {
@@ -386,9 +377,14 @@ void ResultSet::serializeProjection(TSerializedRows& serialized_rows) const {
     row_ptr += one_row_size;
   };
   if (g_enable_non_kernel_time_query_interrupt) {
-    auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
+    auto executor = query_mem_desc_.getExecutor();
+    if (!executor) {
+      executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
+    }
+    CHECK(executor);
     while (!done) {
-      if (UNLIKELY((row_count & 0xFFFF) == 0 && checkInterrupt(executor))) {
+      if (UNLIKELY((row_count & 0xFFFF) == 0 &&
+                   executor->checkNonKernelTimeInterrupted())) {
         throw QueryExecutionError(Executor::ERR_INTERRUPTED);
       }
       do_work();

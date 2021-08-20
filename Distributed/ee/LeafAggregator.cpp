@@ -11,6 +11,7 @@
 #include "Catalog/Catalog.h"
 #include "Logger/Logger.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
+#include "QueryEngine/ErrorHandling.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
 #include "QueryEngine/ThriftSerializers.h"
@@ -565,7 +566,27 @@ AggregatedResult LeafAggregator::execute(
     std::vector<std::vector<size_t>> outer_fragment_indices) {
   CHECK(executor);
   const auto clock_begin = timer_start();
+  auto query_session = parent_session_info.get_session_id();
+  if (eo.allow_runtime_query_interrupt) {
+    // now this query waits the unlocking of execution_mutex
+    while (executor_locked_.load()) {
+      try {
+        executor->checkPendingQueryStatus(query_session);
+      } catch (QueryExecutionError& e) {
+        if (e.getErrorCode() == Executor::ERR_INTERRUPTED) {
+          throw std::runtime_error(
+              "Query execution has been interrupted (pending query)");
+        }
+        throw e;
+      } catch (...) {
+        throw std::runtime_error("Checking pending query status failed: unknown error");
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+  }
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
+  executor_locked_.store(true);
+  ScopeGuard unlock = [this] { executor_locked_.store(false); };
   const auto queue_time_ms = timer_stop(clock_begin);
   auto pending_queries = startQueryOnLeaves(parent_session_info,
                                             query_ra,
@@ -589,6 +610,12 @@ AggregatedResult LeafAggregator::execute(
 
   const auto& cat = parent_session_info.getCatalog();
   mapd_unique_lock<mapd_shared_mutex> executor_lock(executor->execute_mutex_);
+  if (eo.allow_runtime_query_interrupt) {
+    executor->updateQuerySessionStatus(
+        parent_session_info.get_session_id(),
+        query_start_time_str,
+        QuerySessionStatus::QueryStatus::RUNNING_QUERY_KERNEL);
+  }
   RelAlgExecutor ra_executor(executor, cat, query_ra);
   ra_executor.prepareLeafExecution(
       ThriftSerializers::column_ranges_from_thrift(column_ranges),

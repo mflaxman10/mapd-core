@@ -1,7 +1,6 @@
 #include "QueryRenderer/Scales/ScaleAccumState.h"
 
 #include <boost/algorithm/string/join.hpp>
-#include <boost/algorithm/string/replace.hpp>
 
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Scales/BaseScale.h"
@@ -502,16 +501,12 @@ uint32_t ScaleAccumState::getNumTextures() {
   return convertNumValsToNumTextures(num_values_, accumulator_type_);
 }
 
-std::string ScaleAccumState::get1stPassFragSource(ShaderManager::Builder& builder) {
-  // TODO(scb): make this work through the builder
-  std::string frag_source = render_context_.getShaderManager().getTemplate(
+gfx::ShaderManager::BuilderUqPtr ScaleAccumState::get1stPassFragSubBuilder() {
+  auto sub_builder = render_context_.getShaderManager().createBuilder(
       "Scales/accumulatorScale_1stPass.frag");
-
-  boost::replace_all(frag_source, builder.makeTag("name"), parent_scale_.getName());
-  boost::replace_all(
-      frag_source, builder.makeTag("numAccumTextures"), std::to_string(getNumTextures()));
-
-  return frag_source;
+  sub_builder->replaceAllTags("name", parent_scale_.getName());
+  sub_builder->replaceAllTags("numAccumTextures", std::to_string(getNumTextures()));
+  return sub_builder;
 }
 
 void ScaleAccumState::setAccumStats(RenderAccumStatsUqPtr&& accum_stats) {

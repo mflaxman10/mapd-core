@@ -54,7 +54,7 @@ class ScaleAccumState : boost::noncopyable {
   ScaleShaderUpdateFlags updateScaleShaderBuilder(
       const BaseScaleRef* scale_ref,
       gfx::ShaderManager::Builder& builder) const;
-  std::string get1stPassFragSource(gfx::ShaderManager::Builder& builder);
+  gfx::ShaderManager::BuilderUqPtr get1stPassFragSubBuilder();
 
   void bindScaleSubroutines(gfx::ShaderManager::Builder& builder);
 

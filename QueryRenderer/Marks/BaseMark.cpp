@@ -921,8 +921,8 @@ void BaseMark::insertAccumulationShaderCode(ShaderBuilder& frag_builder) {
     auto scale = ctx_.getScale(getAccumulatorScaleName());
     auto* accum_state = scale->getAccumState();
     CHECK(accum_state);
-    frag_builder.replaceFunctionDefinition(
-        "getFragColor", accum_state->get1stPassFragSource(frag_builder), true);
+    frag_builder.replaceFunctionWithSubBuilder(
+        "getFragColor", std::move(accum_state->get1stPassFragSubBuilder()), true);
   }
 }
 

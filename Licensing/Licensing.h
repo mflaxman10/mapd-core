@@ -52,6 +52,7 @@ class License {
  public:
   License(){};
   License(const std::string& license_path);
+  License(const Claims& claims) : claims_(claims){};
   Claims claims_;
   boost::filesystem::path license_path_;
   void setNewClaims(const std::string& token, const std::string& base_data_path);

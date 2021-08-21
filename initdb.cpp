@@ -42,7 +42,11 @@ bool g_enable_thrift_logs{false};
 static void loadGeo(std::string base_path) {
   TSessionId session_id{};
   SystemParameters system_parameters{};
-  Licensing::License license{};
+  // generate a valid license for +/- 1 day from now
+  Licensing::Claims claims;
+  claims.expires_at = static_cast<long int>(std::time(0)) + 86400;
+  claims.not_before = static_cast<long int>(std::time(0)) - 86400;
+  Licensing::License license(claims);
   AuthMetadata auth_metadata{};
   std::string udf_filename{};
   std::string udf_compiler_path{};
@@ -154,9 +158,10 @@ int main(int argc, char* argv[]) {
   desc.add_options()("help,h", "Print help messages ")(
       "data",
       po::value<std::string>(&base_path)->required(),
-      "Directory path to OmniSci catalogs")(
-      "force,f", "Force overwriting of existing OmniSci instance")(
-      "skip-geo", "Skip inserting sample geo data");
+      "Directory path to OmniSci catalogs")("force,f",
+                                            "Force overwriting of existing OmniSci "
+                                            "instance")("skip-geo",
+                                                        "Skip inserting sample geo data");
 
   desc.add_options()("enable-thrift-logs",
                      po::value<bool>(&g_enable_thrift_logs)

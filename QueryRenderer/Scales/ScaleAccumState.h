@@ -121,26 +121,6 @@ class ScaleAccumState : boost::noncopyable {
   std::unique_ptr<AnyDataType> pct_margin_val_;
   bool pct_accum_changed_;
 
-  // using this bool to determine whether the gpu resources for an accumulator
-  // scale were just built in the current render configuration update.
-  // initGpuResources() can be called from 2 locations, in BaseScaleRef and
-  // QueryRendererContext classes. The former builds the gpu resources because
-  // we know at that point whether a scale is used by a mark or not - we don't
-  // want to build the resources if the scale isn't used by a mark anywhere.
-  // QueryRendererContext updates the gpu resources (rebuilds shaders or
-  // resizes). just_built_ is a flag used solely for saying whether the
-  // resources were build in the same update loop to prevent possible
-  // duplication of effort.
-
-  // TODO(scb) - a better approach might be to have a list/set of things in QRC that
-  // needs to init/destroy gpu resources. This would simplify the call once problem
-  // while also creating a centralized point (the list iterator) to track down
-  // leakages and such. We can use std::function objects for the actual init/clear
-  // functions, but I would wrap these in a light interface class and store that
-  // instead of a tuple of function pointers (easier to add debugging, reflection,
-  // etc. stuff to an interface struct/class)
-  bool just_built_;
-
   std::string getSubroutineName() const;
 
   // Build the full-screen shader that will gather the results from the

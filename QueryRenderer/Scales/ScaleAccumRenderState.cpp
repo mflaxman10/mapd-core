@@ -140,6 +140,7 @@ uint32_t ScaleAccumRenderState::getNumSubpasses() const {
 
 void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_context,
                                              bool initializing) {
+  RENDER_LOG_SCOPE() << " initializing: " << initializing;
   // Get the number of texture to use per-gpu
   uint32_t texture_array_size = scale_accum_state_.getNumTextures();
 
@@ -163,6 +164,7 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
   }
 
   if (scale_accum_state_.is_shader_dirty_) {
+    RENDER_LOG() << "Building ScaleAccumRenderState gpu resources";
     auto builders = scale_accum_state_.get2ndPassShaderBuilders(texture_array_size);
     auto caches =
         render_context.getShaderManager().createCacheVector(std::move(builders));

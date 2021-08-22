@@ -113,8 +113,7 @@ ScaleAccumState::ScaleAccumState(BaseScale& parent_scale,
     , max_density_{0}
     , do_find_max_density_{false}
     , do_find_std_dev_{false}
-    , pct_accum_changed_{false}
-    , just_built_{false} {}
+    , pct_accum_changed_{false} {}
 
 bool ScaleAccumState::supportsDomainCoercion() const {
   return (accumulator_type_ != AccumulatorType::kDensity) &&

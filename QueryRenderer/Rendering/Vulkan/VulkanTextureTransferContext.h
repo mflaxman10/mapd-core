@@ -13,6 +13,8 @@
 #include "QueryRenderer/Rendering/TextureTransferContext.h"
 #include "QueryRenderer/Scales/Types.h"
 
+#define USE_DOUBLE_BUFFER 0
+
 namespace QueryRenderer {
 
 struct CudaImportedMemory {
@@ -58,6 +60,8 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   void waitComplete() final;
 
  private:
+  static constexpr uint32_t kNumBuffers = USE_DOUBLE_BUFFER ? 2 : 1;
+
   const GlobalRenderContext& global_ctx_;
 
   class CudaStateGuard;
@@ -72,36 +76,39 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   uint32_t width_;
   uint32_t height_;
 
-  // Destination buffer for peer copying
-  gfx::resource_ptr<gfx::Buffer> peer_copy_dest_buffer_;
-  VkBuffer peer_copy_dest_vk_buffer_;
+  struct DestResources {
+    // Destination buffer for peer copying
+    gfx::resource_ptr<gfx::Buffer> peer_copy_buffer;
+    VkBuffer peer_copy_vk_buffer{VK_NULL_HANDLE};
 
-  // Imported cuda memory resources for the buffer
-  CudaImportedMemory peer_copy_cuda_resources_;
+    // Imported cuda memory resources for the buffer
+    CudaImportedMemory peer_copy_cuda_resources{};
 
-  // Cuda events
-  CUevent peer_copy_complete_event_;
+    // Cuda events
+    CUevent peer_copy_complete_event{nullptr};
 
-  struct SourceGpuData {
-    const gfx::VulkanDeviceContext& device_ctx;
-    CUcontext cuda_ctx{nullptr};
-    GpuId gpu_id{0};
+    // Semaphores to allow synchronizing Cuda and Vulkan
+    VkSemaphore vk_vulkan_done_semaphore{VK_NULL_HANDLE};  // Vulkan done
+    CUexternalSemaphore cu_vulkan_done_semaphore{nullptr};
+    VkSemaphore vk_cuda_done_semaphore{VK_NULL_HANDLE};  // Cuda done
+    CUexternalSemaphore cu_cuda_done_semaphore{nullptr};
+  };
 
-    uint32_t dst_texture_array_index;
+  // Active buffer index
+  uint32_t active_buffer_index_;
 
-    // Src images
-    VkImage rgba_vk_image{VK_NULL_HANDLE};
-    std::vector<VkImage> id_vk_images;
+  std::array<DestResources, kNumBuffers> dst_resources_;
 
+  // Cuda stream for issuing copies
+  CUstream dst_cuda_stream_{nullptr};
+
+  struct SourceResources {
     // Src buffer to hold src image data for peer copying
     gfx::resource_ptr<gfx::Buffer> peer_copy_buffer;
     VkBuffer peer_copy_vk_buffer{VK_NULL_HANDLE};
 
     // Imported memory resources for buffer
     CudaImportedMemory peer_copy_cuda_resources{};
-
-    // Cuda stream on the source gpu to allow use of cuStreamWaitEvent
-    CUstream cuda_stream{nullptr};
 
     // Vulkan semaphore to be signaled by stream when peer copy is complete
     VkSemaphore vk_peer_copy_done_semaphore{VK_NULL_HANDLE};
@@ -110,13 +117,33 @@ class VulkanTextureTransferContext : public TextureTransferContext {
     // Vulkan semaphores and Cuda event to be signaled when src image to buffer copy
     // complete
 
-    // Signal image available for next RGBA sample extraction
-    VkSemaphore vk_src_get_next_sample_semaphore{VK_NULL_HANDLE};
     // Signal image->buffer copy complete and begin peer-to-peer copy
     VkSemaphore vk_src_begin_peer_copy_semaphore{VK_NULL_HANDLE};
     CUexternalSemaphore cu_src_begin_peer_copy_semaphore{nullptr};
-    // Event to signal so destination stream can proceed?
+    // Event to signal so destination stream can proceed. The destination
+    // stream will wait on the event before beginning transfer
     CUevent src_begin_peer_copy_event{nullptr};
+  };
+
+  struct SourceGpuData {
+    const gfx::VulkanDeviceContext& device_ctx;
+    CUcontext cuda_ctx{nullptr};
+    GpuId gpu_id{0u};
+
+    uint32_t dst_texture_array_index;
+
+    // Src images
+    VkImage rgba_vk_image{VK_NULL_HANDLE};
+    std::vector<VkImage> id_vk_images;
+
+    // Transfer resources
+    std::array<SourceResources, kNumBuffers> resources;
+
+    // Signal image available for next RGBA sample extraction
+    VkSemaphore vk_src_get_next_sample_semaphore{VK_NULL_HANDLE};
+
+    // Cuda stream on the source gpu to allow use of cuStreamWaitEvent
+    CUstream cuda_stream{nullptr};
 
     SourceGpuData() = delete;
     explicit SourceGpuData(const gfx::VulkanDeviceContext& device_ctx,
@@ -132,14 +159,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   // Command pool for Vulkan commands
   gfx::VulkanCommandPool& vk_cmd_pool_;
 
-  // Cuda stream for issuing copies
-  CUstream dest_cuda_stream_;
-
-  // Semaphores to allow synchronizing Cuda and Vulkan
-  VkSemaphore vk_vulkan_done_semaphore_;  // Vulkan done
-  CUexternalSemaphore cu_vulkan_done_semaphore_;
-  VkSemaphore vk_cuda_done_semaphore_;  // Cuda done
-  CUexternalSemaphore cu_cuda_done_semaphore_;
+  void swapBuffers();
 
   void copyLocalTexturesToTextureArrays(SyncType sync_type,
                                         const SourceGpuData& src_gpu_data,
@@ -153,6 +173,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
                                VkImage src_image,
                                uint32_t layer_index,
                                VkImageLayout src_layout,
+                               VkBuffer src_buffer,
                                VkSemaphore wait_semaphore,
                                const std::vector<VkSemaphore>& signal_semaphores);
 
@@ -162,7 +183,8 @@ class VulkanTextureTransferContext : public TextureTransferContext {
 
   void copyDstBufferToDstImage(VkImage image,
                                uint32_t dst_layer,
-                               VkImageLayout dst_layout);
+                               VkImageLayout dst_layout,
+                               const DestResources& dst_resources);
 };
 
 }  // namespace QueryRenderer

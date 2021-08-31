@@ -153,7 +153,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
                                VkImage src_image,
                                uint32_t layer_index,
                                VkImageLayout src_layout,
-                               std::optional<VkSemaphore> wait_semaphore,
+                               VkSemaphore wait_semaphore,
                                const std::vector<VkSemaphore>& signal_semaphores);
 
   void transitionSrcTextures(SourceGpuData& src_gpu_data,

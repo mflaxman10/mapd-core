@@ -40,6 +40,7 @@ LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
   for (const auto& leaf : leaves) {
     leaves_no_timeout_.emplace_back(new PersistentLeafClient(leaf, false));
   }
+  executor_locked_ = false;
 }
 
 bool LeafAggregator::queryShouldRunOnLeaves(const ParserWrapper& pw,
@@ -567,9 +568,28 @@ AggregatedResult LeafAggregator::execute(
   CHECK(executor);
   const auto clock_begin = timer_start();
   auto query_session = parent_session_info.get_session_id();
-  if (eo.allow_runtime_query_interrupt) {
+  bool allow_runtime_query_interrupt = eo.allow_runtime_query_interrupt;
+  if (allow_runtime_query_interrupt) {
     // now this query waits the unlocking of execution_mutex
-    while (executor_locked_.load()) {
+    // `executor_locked` is required to support interrupting pending query
+    // enable `executor_locked_`
+    //      grab `execution_lock`
+    //          kernel execution
+    //      release `execution_lock`
+    // disable`executor_locked_`
+    while (true) {
+      {
+        // wait until the executor_lock is released
+        // use a mutex here to prevent a possible race condition when accessing the
+        // executor_locked_
+        std::lock_guard<std::mutex> flag_lock(pending_query_mutex_);
+        if (!executor_locked_) {
+          // enable the flag before the execution_lock is acquired
+          // remaining threads are still waiting this flag
+          executor_locked_ = true;
+          break;
+        }
+      }
       try {
         executor->checkPendingQueryStatus(query_session);
       } catch (QueryExecutionError& e) {
@@ -585,8 +605,13 @@ AggregatedResult LeafAggregator::execute(
     }
   }
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
-  executor_locked_.store(true);
-  ScopeGuard unlock = [this] { executor_locked_.store(false); };
+  ScopeGuard unlock = [this, &allow_runtime_query_interrupt] {
+    if (allow_runtime_query_interrupt) {
+      std::lock_guard<std::mutex> flag_lock(pending_query_mutex_);
+      // disable the flag after the execution_lock is released
+      executor_locked_ = false;
+    }
+  };
   const auto queue_time_ms = timer_stop(clock_begin);
   auto pending_queries = startQueryOnLeaves(parent_session_info,
                                             query_ra,
@@ -610,7 +635,7 @@ AggregatedResult LeafAggregator::execute(
 
   const auto& cat = parent_session_info.getCatalog();
   mapd_unique_lock<mapd_shared_mutex> executor_lock(executor->execute_mutex_);
-  if (eo.allow_runtime_query_interrupt) {
+  if (allow_runtime_query_interrupt) {
     executor->updateQuerySessionStatus(
         parent_session_info.get_session_id(),
         query_start_time_str,

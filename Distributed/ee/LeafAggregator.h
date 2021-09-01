@@ -221,5 +221,6 @@ class LeafAggregator {
   std::unordered_map<TSessionId, Credentials> session_credentials_;
   mapd_shared_mutex leaf_sessions_mutex_;
   std::mutex execution_mutex_;
-  std::atomic<bool> executor_locked_;
+  std::mutex pending_query_mutex_;
+  bool executor_locked_;
 };

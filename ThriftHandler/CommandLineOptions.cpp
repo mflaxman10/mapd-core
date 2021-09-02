@@ -662,7 +662,7 @@ void CommandLineOptions::fillAdvancedOptions() {
 #ifdef HAVE_VULKAN
   developer_desc.add_options()("renderer-use-vulkan-driver",
                                po::value<bool>(&renderer_use_vulkan_driver)
-                                   ->default_value(false)
+                                   ->default_value(true)
                                    ->implicit_value(true),
                                "Renderer use Vulkan driver instead of OpenGL");
 #endif  // HAVE_VULKAN

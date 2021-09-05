@@ -323,6 +323,12 @@ const std::set<std::string_view>& OdbcDataWrapper::getSupportedUserMappingOption
   return supported_user_mapping_options_;
 }
 
+namespace {
+bool is_geometry_column(const ColumnDescriptor* column_descriptor) {
+  return column_descriptor->columnType.is_geometry();
+}
+}  // namespace
+
 void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) {
   // The ODBC data wrapper doesn't currently support refresh and therefore
   // populateChunkMetadata is only called prior to an initial load of any data.
@@ -366,6 +372,8 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   // chunk_metadata_map keeps a copy of the metadata for use in populateChunkBuffers
   chunk_metadata_map_.clear();
 
+  foreign_storage::ForeignTableSchema schema(catalog->getDatabaseId(), foreign_table_);
+
   for (int frag_num = 0; frag_num < number_fragments; frag_num++) {
     int num_elements_this_fragment = (frag_num == number_fragments - 1)
                                          ? last_fragment_row_count
@@ -387,6 +395,15 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       metadata->numBytes = column->columnType.is_varlen_indeed()
                                ? 0
                                : metadata->numElements * column->columnType.get_size();
+      if (!is_geometry_column(schema.getLogicalColumn(column->columnId))) {
+        odbc_connection->getChunkStats(fragment_remote_db_rownumber_start_[frag_num],
+                                       num_elements_this_fragment,
+                                       db_select.value(),
+                                       remote_column_details_[column->columnId],
+                                       column,
+                                       metadata->chunkStats);
+      }
+
       chunk_metadata_vector.emplace_back(chunk_key, metadata);
       chunk_metadata_map_[chunk_key] = metadata;
     }
@@ -424,12 +441,6 @@ void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
                                 buffer_byte_size,
                                 result_set_processor);
 }
-
-namespace {
-bool is_geometry_column(const ColumnDescriptor* column_descriptor) {
-  return column_descriptor->columnType.is_geometry();
-}
-}  // namespace
 
 std::list<Chunk_NS::Chunk> OdbcDataWrapper::initializeGeoChunks(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,

@@ -741,6 +741,13 @@ class OdbcConnectionImpl : public OdbcConnection {
                             const std::string& select_command,
                             const RemoteColumnDescription& remote_column_descriptor);
 
+  void getChunkStats(int64_t table_row_offset,
+                     uint32_t num_rows_to_select,
+                     const std::string& select_command,
+                     const RemoteColumnDescription& remote_column_descriptor,
+                     const ColumnDescriptor* column,
+                     ChunkStats& stats) override;
+
  private:
   std::string augmentSelectCmd(
       int64_t table_row_offset,
@@ -837,6 +844,138 @@ std::string OdbcConnectionImpl::augmentSelectCmdForMaxLengthString(
                      std::to_string(num_rows_to_select) + " offset " +
                      std::to_string(table_row_offset) + ") as alias_name;");
 }
+
+void OdbcConnectionImpl::getChunkStats(
+    int64_t table_row_offset,
+    uint32_t num_rows_to_select,
+    const std::string& select_command,
+    const RemoteColumnDescription& remote_column_descriptor,
+    const ColumnDescriptor* column,
+    ChunkStats& stats) {
+  // Do an initial count to determine the number of NULLs and if there are any valid
+  // entries
+  OdbcSingleRecordSelectHandle count_statement_handle(db_connectionHandle_);
+
+  auto count_command = std::string(
+      "select COUNT(" + remote_column_descriptor.column_name + ")  from (" +
+      select_command + " limit " + std::to_string(num_rows_to_select) + " offset " +
+      std::to_string(table_row_offset) + ") as alias_name WHERE " +
+      remote_column_descriptor.column_name + " IS NOT NULL ;");
+  size_t num_non_null_rows = 0;
+  SQLLEN null_or_strlen;
+  count_statement_handle.bindColumnData(SQLTypes::kINT,
+                                        reinterpret_cast<int8_t*>(&num_non_null_rows),
+                                        1,
+                                        sizeof(size_t),
+                                        &null_or_strlen);
+  count_statement_handle.execDirectSql(count_command);
+  count_statement_handle.fetchRecord();
+
+  stats.has_nulls = num_rows_to_select > num_non_null_rows;
+  // Only calculate max/min if there are valid entries
+  if (num_non_null_rows > 0) {
+    std::string min_max_command = "select MAX(" + remote_column_descriptor.column_name +
+                                  "),  MIN(" + remote_column_descriptor.column_name +
+                                  ")  from (" + select_command + " limit " +
+                                  std::to_string(num_rows_to_select) + " offset " +
+                                  std::to_string(table_row_offset) + ") as alias_name;";
+
+    OdbcSingleRecordSelectHandle minmax_statement_handle(db_connectionHandle_);
+    if (remote_column_descriptor.omnisci_type == kDECIMAL ||
+        remote_column_descriptor.omnisci_type == kNUMERIC) {
+      auto min_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
+      auto max_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
+      SQLLEN max_strlen;
+      SQLLEN min_strlen;
+
+      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
+                                             max_data.get(),
+                                             1,
+                                             remote_column_descriptor.data_size,
+                                             &max_strlen);
+      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
+                                             min_data.get(),
+                                             2,
+                                             remote_column_descriptor.data_size,
+                                             &min_strlen);
+      minmax_statement_handle.execDirectSql(min_max_command);
+      minmax_statement_handle.fetchRecord();
+
+      {
+        SQLTypeInfo ti(kNUMERIC, 0, 0, false);
+        Datum d = StringToDatum(std::string{reinterpret_cast<const char*>(max_data.get()),
+                                            static_cast<size_t>(max_strlen)},
+                                ti);
+        stats.max.bigintval =
+            convert_decimal_value_to_scale(d.bigintval, ti, column->columnType);
+      }
+
+      {
+        SQLTypeInfo ti(kNUMERIC, 0, 0, false);
+        Datum d = StringToDatum(std::string{reinterpret_cast<const char*>(min_data.get()),
+                                            static_cast<size_t>(min_strlen)},
+                                ti);
+        stats.min.bigintval =
+            convert_decimal_value_to_scale(d.bigintval, ti, column->columnType);
+      }
+
+    } else if (IS_NUMBER(remote_column_descriptor.omnisci_type)) {
+      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
+                                             reinterpret_cast<int8_t*>(&stats.max),
+                                             1,
+                                             remote_column_descriptor.data_size,
+                                             &null_or_strlen);
+      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
+                                             reinterpret_cast<int8_t*>(&stats.min),
+                                             2,
+                                             remote_column_descriptor.data_size,
+                                             &null_or_strlen);
+
+      minmax_statement_handle.execDirectSql(min_max_command);
+      minmax_statement_handle.fetchRecord();
+    } else if (remote_column_descriptor.omnisci_type == kBOOLEAN) {
+      // Some DBMS do not support MAX/MIN for boolean types so cast to int
+      min_max_command = "select MAX(CAST(" + remote_column_descriptor.column_name +
+                        " AS INT)),  MIN(CAST(" + remote_column_descriptor.column_name +
+                        " AS INT))  from (" + select_command + " limit " +
+                        std::to_string(num_rows_to_select) + " offset " +
+                        std::to_string(table_row_offset) + ") as alias_name;";
+      int32_t min = 0, max = 0;
+      minmax_statement_handle.bindColumnData(
+          SQLTypes::kINT, reinterpret_cast<int8_t*>(&max), 1, 4, &null_or_strlen);
+      minmax_statement_handle.bindColumnData(
+          SQLTypes::kINT, reinterpret_cast<int8_t*>(&min), 2, 4, &null_or_strlen);
+
+      minmax_statement_handle.execDirectSql(min_max_command);
+      minmax_statement_handle.fetchRecord();
+      stats.min.boolval = min > 0;
+      stats.max.boolval = max > 0;
+
+    } else if (remote_column_descriptor.omnisci_type == kTIME ||
+               remote_column_descriptor.omnisci_type == kTIMESTAMP ||
+               remote_column_descriptor.omnisci_type == kDATE) {
+      auto min_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
+      auto max_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
+      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
+                                             max_data.get(),
+                                             1,
+                                             remote_column_descriptor.data_size,
+                                             &null_or_strlen);
+      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
+                                             min_data.get(),
+                                             2,
+                                             remote_column_descriptor.data_size,
+                                             &null_or_strlen);
+
+      minmax_statement_handle.execDirectSql(min_max_command);
+      minmax_statement_handle.fetchRecord();
+      stats.min.bigintval = temporal_conversion_utility(
+          min_data.get(), remote_column_descriptor.omnisci_type);
+      stats.max.bigintval = temporal_conversion_utility(
+          max_data.get(), remote_column_descriptor.omnisci_type);
+    }
+  }
+};
 
 size_t OdbcConnectionImpl::getMaxStringLength(
     int64_t table_row_offset,

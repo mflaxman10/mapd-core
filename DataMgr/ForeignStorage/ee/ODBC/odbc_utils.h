@@ -85,6 +85,14 @@ class OdbcConnection {
                             ResultSetProcessor result_set_processor) = 0;
   virtual void runSql(const std::string& sql) = 0;
 
+  // Set min, max and has_nulls on stats object if available, otherwise leave values as is
+  virtual void getChunkStats(int64_t table_row_offset,
+                             uint32_t num_rows_to_select,
+                             const std::string& select_command,
+                             const RemoteColumnDescription& remote_column_descriptor,
+                             const ColumnDescriptor* column,
+                             ChunkStats& stats) = 0;
+
   static size_t max_buffer_resize_limit_;
 };
 

@@ -97,9 +97,9 @@ class BaseQueryDataTableSQL {
 
   std::string getPrimaryTableName() const {
     CHECK(all_table_info_);
-    return (all_table_info_->phys_tables.size()
-                ? (*all_table_info_).phys_tables[0].table_name
-                : "");
+    return (all_table_info_->phys_tables.empty()
+                ? ""
+                : (*all_table_info_).phys_tables[0].table_name);
   }
   const SQLSelectedTableContainer& getAllTableInfoRef() const {
     CHECK(all_table_info_);
@@ -113,7 +113,7 @@ class BaseQueryDataTableSQL {
   QueryResultCacheItemShPtr query_cache_;
   std::shared_ptr<SQLSelectedTableContainer> all_table_info_;
   std::string sql_query_str_;
-  std::optional<RenderQueryOptions> query_opts_;
+  RenderQueryOptions query_opts_;
 };
 
 class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,

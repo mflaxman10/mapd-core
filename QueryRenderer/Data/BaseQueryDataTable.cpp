@@ -85,17 +85,28 @@ void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& js
     LOG(WARNING) << "Render Query SQL string has inconsistent quoting!";
   }
 
-  const auto hittest_loc = json_loc.getMember(
-      JSONSchema_v1::Data::kEnableHitTestingProp, JSONValueType::kBool, false);
-  if (hittest_loc.isValid()) {
-    auto const bool_val = hittest_loc.getBool();
-    if (!query_opts_.has_value()) {
-      query_opts_ = {bool_val};
+  bool is_hit_testing_enabled = false;
+  query_opts_.clearAllFlags();
+  if (ctx_.doHitTest()) {  // enabled in RenderSession
+    const auto hittest_loc = json_loc.getMember(
+        JSONSchema_v1::Data::kEnableHitTestingProp, JSONValueType::kBool, false);
+    // Check if "enableHitTesting" field is in the vega data block
+    if (hittest_loc.isValid()) {
+      is_hit_testing_enabled = hittest_loc.getBool();
+      if (is_hit_testing_enabled) {
+        // Inject rowid into RA if necessary
+        query_opts_.setFlags(RenderQueryOptions::FlagBits::kInjectRowId);
+      }
     } else {
-      query_opts_->inject_rowid = bool_val;
+      // No "enableHitTesting" set in data block. Use legacy hit test logic
+      // This will automatically add rowid to non-insitu queries
+      query_opts_.setFlags(RenderQueryOptions::FlagBits::kLegacyHitTestLogic);
+      is_hit_testing_enabled = true;  // attempt it
     }
-  } else {
-    query_opts_ = std::nullopt;
+  }
+  if (is_hit_testing_enabled) {
+    // All hit-testing requires physical tables to be present
+    query_opts_.setFlags(RenderQueryOptions::FlagBits::kRequiresPhysicalTables);
   }
 
   // TODO(croot) - for backwards compatibility, the dbTableName doesn't have to be present
@@ -224,7 +235,11 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
 
       CHECK(render_execute_info.result_rows);
       auto& table_info = render_execute_info.referenced_tables;
-      CHECK(table_info.phys_tables.size() > 0);
+      if (query_opts_.requiresPhysicalTables()) {
+        RUNTIME_EX_ASSERT(!table_info.phys_tables.empty(),
+                          "Physical table references are required by the renderer. "
+                          "Hit-testing must be disabled.");
+      }
       CHECK(all_table_info_);
       LOG_IF(WARNING,
              !all_table_info_->phys_tables.empty() &&

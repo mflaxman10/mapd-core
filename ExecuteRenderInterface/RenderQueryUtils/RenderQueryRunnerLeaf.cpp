@@ -24,7 +24,8 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     const std::string& query_ra,
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
-    const RenderQuerySpecialtyType render_query_type) {
+    const RenderQuerySpecialtyType render_query_type,
+    bool requires_physical_tables) {
   CHECK(executor_);
   if (RenderQueryRunnerAgg::isAggregateQuery(query_ra, render_info_.getSessionInfo())) {
     // NOTE: locks released upon leaving this scope

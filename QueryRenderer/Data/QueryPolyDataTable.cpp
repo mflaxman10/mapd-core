@@ -857,7 +857,10 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
           *render_timer, sql_str_to_use, &json_loc, query_opts_, render_query_type_);
 
       auto& table_info = render_parse_info.referenced_tables;
-      CHECK(table_info.phys_tables.size() > 0);
+      RUNTIME_EX_ASSERT(!table_info.phys_tables.empty(),
+                        "Physical table references are required to render polys. Logical "
+                        "poly tables are not supported.");
+
       CHECK(all_table_info_);
       LOG_IF(WARNING,
              !all_table_info_->phys_tables.empty() &&
@@ -884,7 +887,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
     runQueryAndInitResources(ctx_.getGlobalContext(), true, &json_loc, force_non_insitu);
   } else {
     LOG_IF(WARNING,
-           all_table_info_->phys_tables.size() &&
+           !all_table_info_->phys_tables.empty() &&
                all_table_info_->phys_tables != curr_table_info->phys_tables)
         << "The primary poly table to render \""
         << curr_table_info->phys_tables[0].table_name

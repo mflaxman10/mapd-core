@@ -284,17 +284,17 @@ void inject_rowid_into_RA(std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
  * projections)
  * @param nodes RA tree nodes in vector form. The last node of the vector is the root of
  *              the tree.
- * @param render_opts The render query options.
+ * @param render_info The render query info and options.
  */
 void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
                       const RenderInfo& render_info) {
 #ifdef HAVE_RENDERING
-  auto const* render_opts = render_info.getRenderQueryOptions();
-  if (!render_opts || !render_opts->shouldAlterRA()) {
+  auto const& render_opts = render_info.getRenderQueryOptions();
+  if (render_opts.useLegacyHitTestLogic() || !render_opts.shouldAlterRA()) {
     return;
   }
 
-  if (render_opts->inject_rowid) {
+  if (render_opts.injectRowId()) {
     inject_rowid_into_RA(nodes);
   }
 #else

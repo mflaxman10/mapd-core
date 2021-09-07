@@ -504,7 +504,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   RenderQueryRunner(std::shared_ptr<const RenderSession> render_session,
                     QueryRenderManager& render_manager)
       : render_manager_(render_manager)
-      , render_info_(std::move(render_session), std::nullopt, false) {}
+      , render_info_(std::move(render_session), RenderQueryOptions(), false) {}
 
   void notifyQueryExecutionComplete() const final {
     // no-op. Interop is handled above.
@@ -514,7 +514,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   RenderQueryParseData executeQueryParse(RenderQueryExecuteTimer&,
                                          const std::string&,
                                          const JSONLocation*,
-                                         const std::optional<RenderQueryOptions>&,
+                                         const RenderQueryOptions&,
                                          const RenderQuerySpecialtyType) final {
     // no-op for now.
     // TODO(croot): we should be careful that execution is not dependent on validation for
@@ -523,13 +523,12 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     return {{}, {{{}}, {{}}}, nullptr, nullptr};
   }
 
-  RenderQueryExecuteData executeQuery(
-      RenderQueryExecuteTimer& render_timer,
-      const std::string& query_str,
-      const JSONLocation* data_loc,
-      const std::optional<RenderQueryOptions>& render_query_opts,
-      const RenderQuerySpecialtyType render_query_type,
-      bool force_non_insitu) final {
+  RenderQueryExecuteData executeQuery(RenderQueryExecuteTimer& render_timer,
+                                      const std::string& query_str,
+                                      const JSONLocation* data_loc,
+                                      const RenderQueryOptions& render_query_opts,
+                                      const RenderQuerySpecialtyType render_query_type,
+                                      bool force_non_insitu) final {
     QueryDataLayoutShPtr vbolayout;
     QueryDataLayoutShPtr ubolayout;
     switch (render_query_type) {

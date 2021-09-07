@@ -73,7 +73,7 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
   auto& render_info = parent_render_query_runner.getRenderInfo();
   RenderInfo my_render_info(
       render_info.render_session,
-      render_info.getOptionalRenderQueryOptions(),
+      render_info.getRenderQueryOptions(),
       true);  // true = forces non insitu - needs to be true to validate sql
 
   // Resolves the view via a sql_validate

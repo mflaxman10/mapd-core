@@ -437,7 +437,7 @@ class ScaleRef : public BaseScaleRef {
             "\" is not an sql data table. Cannot numerically convert a string column");
 
     const auto& table_info = sql_data_table->getAllTableInfoRef();
-    RUNTIME_EX_ASSERT(table_info.phys_tables.size() > 0,
+    RUNTIME_EX_ASSERT(!table_info.phys_tables.empty(),
                       std::string(*this) +
                           "The sql data table referenced by render property \"" +
                           getRenderPropertyName() +

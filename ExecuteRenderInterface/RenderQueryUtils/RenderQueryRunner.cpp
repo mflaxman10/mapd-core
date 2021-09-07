@@ -55,7 +55,7 @@ RenderQueryRunner::RenderQueryRunner(
                                       db_handler.jit_debug_ ? "/tmp" : "",
                                       db_handler.jit_debug_ ? "mapdquery" : "",
                                       db_handler.system_parameters_))
-    , render_info_(std::move(render_session), std::nullopt)
+    , render_info_(std::move(render_session), RenderQueryOptions())
     , render_query_exec_opts_({db_handler.allow_multifrag_,
                                db_handler.allow_loop_joins_,
                                g_enable_watchdog,
@@ -74,7 +74,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_str,
     const JSONLocation*,
-    const std::optional<RenderQueryOptions>& query_opts,
+    const RenderQueryOptions& query_opts,
     const RenderQuerySpecialtyType render_query_type) {
   CHECK(render_query_type == RenderQuerySpecialtyType::POLYS)
       << "pre-parse of the render-queries are currently only supported for POLYS";
@@ -119,7 +119,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
     RenderQueryExecuteTimer& render_timer,
     const std::string& query_str,
     const JSONLocation* data_loc,
-    const std::optional<RenderQueryOptions>& query_opts,
+    const RenderQueryOptions& query_opts,
     const RenderQuerySpecialtyType render_query_type,
     bool force_non_in_situ_render) {
   // reset any layouts from prior executions
@@ -160,7 +160,8 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
                                 query_ra,
                                 std::move(query_lock_state),
                                 data_loc,
-                                render_query_type);
+                                render_query_type,
+                                query_opts.requiresPhysicalTables());
 }
 
 std::vector<int32_t> RenderQueryRunner::getStringIds(
@@ -236,7 +237,8 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
     const std::string& query_ra,
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
-    const RenderQuerySpecialtyType render_query_type) {
+    const RenderQuerySpecialtyType render_query_type,
+    bool requires_physical_tables) {
   // now run the query
   auto rtnData = executeRenderQuery(render_timer,
                                     query_str,
@@ -245,7 +247,9 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
                                     data_loc,
                                     render_query_type);
 
-  CHECK_GT(rtnData.referenced_tables.phys_tables.size(), 0u);
+  if (requires_physical_tables) {
+    CHECK(!rtnData.referenced_tables.phys_tables.empty());
+  }
   return rtnData;
 }
 
@@ -393,8 +397,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             session_info,
             1,
             data_loc,
-            render_info_,
-            referenced_tables.phys_tables[0].table_name);
+            render_info_);
         break;
       }
       case RenderQuerySpecialtyType::LINES: {
@@ -407,8 +410,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             session_info,
             1,
             data_loc,
-            render_info_,
-            referenced_tables.phys_tables[0].table_name);
+            render_info_);
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
@@ -424,16 +426,14 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     // non-in-situ data
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
-        RenderResultProcessor::renderPolygonsNonInSitu(
-            *executor_,
-            render_manager_,
-            query_str,
-            exe_result,
-            session_info,
-            1,
-            data_loc,
-            render_info_,
-            referenced_tables.phys_tables[0].table_name);
+        RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
+                                                       render_manager_,
+                                                       query_str,
+                                                       exe_result,
+                                                       session_info,
+                                                       1,
+                                                       data_loc,
+                                                       render_info_);
         break;
       }
       case RenderQuerySpecialtyType::LINES: {

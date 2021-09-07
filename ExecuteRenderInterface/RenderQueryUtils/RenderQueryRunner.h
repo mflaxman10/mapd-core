@@ -42,13 +42,13 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       RenderQueryExecuteTimer& render_timer,
       const std::string& query_str,
       const JSONLocation*,
-      const std::optional<RenderQueryOptions>& query_opts,
+      const RenderQueryOptions& query_opts,
       const RenderQuerySpecialtyType render_query_type) final;
 
   RenderQueryExecuteData executeQuery(RenderQueryExecuteTimer& render_timer,
                                       const std::string& query_str,
                                       const JSONLocation* data_loc,
-                                      const std::optional<RenderQueryOptions>& query_opts,
+                                      const RenderQueryOptions& query_opts,
                                       const RenderQuerySpecialtyType render_query_type,
                                       bool force_non_in_situ_render = false) final;
 
@@ -110,7 +110,8 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const std::string& query_ra,
       RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
-      const RenderQuerySpecialtyType render_query_type);
+      const RenderQuerySpecialtyType render_query_type,
+      bool requires_physical_tables);
 
   void initRenderAllocator();
 

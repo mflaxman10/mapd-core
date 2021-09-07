@@ -48,13 +48,11 @@ struct RowIdStatus {
       // here. This is checked with coundRunInsitu() below
       const bool is_insitu_query = render_info.couldRunInSitu();
       if (!is_insitu_query) {
-        auto const* render_query_options = render_info.getRenderQueryOptions();
-
+        auto const& render_query_options = render_info.getRenderQueryOptions();
         // legacy rowid injection means rowid is automatically added if an
         // `enableHitTesting` property is not defined in a vega data block
-        const bool is_legacy_rowid_injection = render_query_options == nullptr;
-        if (is_legacy_rowid_injection ||
-            render_info.getRenderQueryOptions()->inject_rowid) {
+        if (render_query_options.useLegacyHitTestLogic() ||
+            render_query_options.injectRowId()) {
           add_rowid = true;
         }
       }
@@ -2251,8 +2249,7 @@ void RenderResultProcessor::renderPolygonsNonInSitu(
     const Catalog_Namespace::SessionInfo& session,
     const int render_widget_id,
     const JSONLocation* data_loc,
-    RenderInfo& render_info,
-    const std::string& poly_table_name) {
+    RenderInfo& render_info) {
   CHECK(data_loc && data_loc->isValid());
 
   const auto& rows = results.getRows();
@@ -2300,8 +2297,7 @@ void RenderResultProcessor::renderGeoInSitu(
     const Catalog_Namespace::SessionInfo& session,
     const int render_widget_id,
     const JSONLocation* data_loc,
-    RenderInfo& render_info,
-    const std::string& geo_table_name) {
+    RenderInfo& render_info) {
   CHECK(render_info.hasInSituData());
   CHECK(data_loc && data_loc->isValid());
 
@@ -2373,12 +2369,10 @@ void RenderResultProcessor::renderGeoInSitu(
   // @TODO support more
   EncodingType coords_encoding = geo_column_type_info.get_compression();
   int coords_comp_param = geo_column_type_info.get_comp_param();
-  if (!(coords_encoding == kENCODING_NONE ||
-        (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))) {
-    throw std::runtime_error(
-        "Geo column '" + geo_column_name + "' in table '" + geo_table_name +
-        "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')");
-  }
+  CHECK(coords_encoding == kENCODING_NONE ||
+        (coords_encoding == kENCODING_GEOINT && coords_comp_param == 32))
+      << "Geo column '" << geo_column_name
+      << "' has unsupported compression type (must be 'NONE' or 'GEOINT(32)')";
 
   // @TODO (simon) combine these sets of indices into a struct to be passed around
 

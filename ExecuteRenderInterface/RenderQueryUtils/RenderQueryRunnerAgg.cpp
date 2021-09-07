@@ -45,7 +45,8 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
     const std::string& query_ra,
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
-    const RenderQuerySpecialtyType render_query_type) {
+    const RenderQuerySpecialtyType render_query_type,
+    bool requires_physical_tables) {
   if (!isAggregateQuery(query_ra, render_info_.getSessionInfo())) {
     // Locks needs to be acquired thru the getReferencedTablesPostQueryRun() method. Locks
     // will be released upon exist of this scope.
@@ -136,16 +137,14 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   CHECK(!render_info_.hasInSituData());
   switch (render_query_type) {
     case RenderQuerySpecialtyType::POLYS: {
-      RenderResultProcessor::renderPolygonsNonInSitu(
-          *executor_,
-          render_manager_,
-          query_str,
-          exe_result,
-          session_info,
-          1,
-          data_loc,
-          render_info_,
-          referenced_tables.phys_tables[0].table_name);
+      RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
+                                                     render_manager_,
+                                                     query_str,
+                                                     exe_result,
+                                                     session_info,
+                                                     1,
+                                                     data_loc,
+                                                     render_info_);
       break;
     }
     case RenderQuerySpecialtyType::LINES:

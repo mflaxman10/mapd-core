@@ -30,8 +30,7 @@ struct RenderResultProcessor {
                                       const Catalog_Namespace::SessionInfo& session,
                                       const int render_widget_id,
                                       const JSONLocation* data_loc,
-                                      RenderInfo& render_info,
-                                      const std::string& poly_table_name);
+                                      RenderInfo& render_info);
 
   static void renderLinesNonInSitu(const Executor& executor,
                                    QueryRenderManager& render_manager,
@@ -52,8 +51,7 @@ struct RenderResultProcessor {
                               const Catalog_Namespace::SessionInfo& session,
                               const int render_widget_id,
                               const JSONLocation* data_loc,
-                              RenderInfo& render_info,
-                              const std::string& line_table_name);
+                              RenderInfo& render_info);
 
   static std::vector<int32_t> getStringIds(const Executor& executor,
                                            const std::string& col_name,

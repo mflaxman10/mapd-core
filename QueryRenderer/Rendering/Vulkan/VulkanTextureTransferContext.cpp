@@ -452,9 +452,10 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
   auto dst_vk_images = get_images_from_textures(dst_texture_arrays);
   auto dst_array_depth = dst_texture_arrays[0]->getDepth();
 
-  // Wait on source gpu to finish
-  // TODO: These need to be replaced with semaphores or barriers (or both)
-  // when this changes revisit the first loop wait below
+// Rely on queue submission order guarantees. For safety we should wait on semaphores but
+// I'd prefer to save that for a timeline semaphore for simplicity
+// TODO(scb): remove this code in the tiling PR if everything remains reliable
+#if 0
   if (sync_type == SyncType::kID) {
     // Ensure staging buffer has completed ID blit (this starts before RGBA/accum so
     // should return immediately)
@@ -464,6 +465,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
     // Wait for RGBA / Accumulation transfers to complete
     vk_cmd_pool_.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
   }
+#endif
 
 #if PROFILE_TRANSFER
   auto clock_begin = timer_start();

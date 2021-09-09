@@ -464,6 +464,13 @@ std::string ProjHitTestColSqlBuilder::visitDateaddExpr(
   THROW_UNSUPPORTED_VISITOR_ERROR(expr);
 }
 
+std::string ProjHitTestColSqlBuilder::visitWidthBucket(
+    const Analyzer::WidthBucketExpr* expr) const {
+  return "width_bucket(" + visit(expr->get_target_value()) + ", " +
+         visit(expr->get_lower_bound()) + ", " + visit(expr->get_upper_bound()) + ", " +
+         visit(expr->get_partition_count()) + ")";
+}
+
 std::string ProjHitTestColSqlBuilder::visitLikelihood(
     const Analyzer::LikelihoodExpr* expr) const {
   THROW_UNSUPPORTED_VISITOR_ERROR(expr);

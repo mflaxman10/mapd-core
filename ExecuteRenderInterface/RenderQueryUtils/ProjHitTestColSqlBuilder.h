@@ -131,6 +131,8 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
 
   std::string visitDateaddExpr(const Analyzer::DateaddExpr* expr) const final;
 
+  std::string visitWidthBucket(const Analyzer::WidthBucketExpr* expr) const final;
+
   std::string visitLikelihood(const Analyzer::LikelihoodExpr* expr) const final;
 
   std::string visitOffsetInFragment(const Analyzer::OffsetInFragment* expr) const final;

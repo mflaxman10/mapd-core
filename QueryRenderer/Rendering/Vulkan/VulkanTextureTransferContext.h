@@ -8,12 +8,11 @@
 #include "CudaMgr/CudaMgr.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Rendering/TextureTransferContext.h"
 #include "QueryRenderer/Scales/Types.h"
-
-#define USE_DOUBLE_BUFFER 0
 
 namespace QueryRenderer {
 
@@ -42,6 +41,8 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   void buildResources(uint32_t width, uint32_t height) final;
   void destroyResources();
 
+  void updateTileQueue(uint32_t width, uint32_t height) final;
+
   // singleton API
   void registerSourceDevice(const RootPerGpuData& gpu_data,
                             const std::vector<const gfx::Texture*>& src_id_textures,
@@ -60,8 +61,6 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   void waitComplete() final;
 
  private:
-  static constexpr uint32_t kNumBuffers = USE_DOUBLE_BUFFER ? 2 : 1;
-
   const GlobalRenderContext& global_ctx_;
 
   class CudaStateGuard;
@@ -75,6 +74,16 @@ class VulkanTextureTransferContext : public TextureTransferContext {
 
   uint32_t width_;
   uint32_t height_;
+
+  // tiling
+  std::vector<gfx::Rect2D> tile_queue_;
+  uint32_t tile_queue_width_;
+  uint32_t tile_queue_height_;
+  uint64_t tile_buffer_mem_size_;
+
+  // single / double buffering
+  uint32_t num_buffers_;
+  uint32_t active_buffer_index_;
 
   struct DestResources {
     // Destination buffer for peer copying
@@ -94,10 +103,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
     CUexternalSemaphore cu_cuda_done_semaphore{nullptr};
   };
 
-  // Active buffer index
-  uint32_t active_buffer_index_;
-
-  std::array<DestResources, kNumBuffers> dst_resources_;
+  std::vector<DestResources> dst_resources_;
 
   // Cuda stream for issuing copies
   CUstream dst_cuda_stream_{nullptr};
@@ -137,7 +143,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
     std::vector<VkImage> id_vk_images;
 
     // Transfer resources
-    std::array<SourceResources, kNumBuffers> resources;
+    std::vector<SourceResources> resources;
 
     // Signal image available for next RGBA sample extraction
     VkSemaphore vk_src_get_next_sample_semaphore{VK_NULL_HANDLE};
@@ -172,6 +178,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   void copySrcImageToSrcBuffer(SourceGpuData& src_gpu_data,
                                VkImage src_image,
                                uint32_t layer_index,
+                               const gfx::Rect2D& region,
                                VkImageLayout src_layout,
                                VkBuffer src_buffer,
                                VkSemaphore wait_semaphore,
@@ -183,6 +190,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
 
   void copyDstBufferToDstImage(VkImage image,
                                uint32_t dst_layer,
+                               const gfx::Rect2D& region,
                                VkImageLayout dst_layout,
                                const DestResources& dst_resources);
 };

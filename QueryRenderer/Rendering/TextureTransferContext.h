@@ -45,6 +45,7 @@ class TextureTransferContext {
   const std::string& getName() const;
 
   virtual void buildResources(uint32_t width, uint32_t height) = 0;
+  virtual void updateTileQueue(uint32_t width, uint32_t height) = 0;
 
   //
   // Singleton API (Vulkan)

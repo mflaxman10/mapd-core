@@ -233,9 +233,16 @@ void MultiGpuCompositor::prepareRenderTargets(uint32_t width,
     createAccumTextureArrays(required_num_accum_textures);
   }
 
-  // fill bitmap
+  // init transfer context and fill bitmap
   if (num_gpus > 1) {
     initTransferContexts(render_context);
+    // tiling is Vulkan only
+    if (transfer_ctx_) {
+      // Adjust tiling to match the current render size to better optimize
+      // tiles given the current tile buffer size
+      transfer_ctx_->updateTileQueue(render_context.getWidth(),
+                                     render_context.getHeight());
+    }
 
     used_texture_array_bitmap_ = 0u;
     for (auto id : used_gpus) {

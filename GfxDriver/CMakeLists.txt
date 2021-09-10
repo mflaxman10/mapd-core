@@ -55,6 +55,9 @@ list(APPEND GFXDRIVER_SOURCES
   Colors/Types.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
+  Objects/TileBuilder.cpp)
+
+list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/JSONSchemas.cpp
   ShaderCompiler/Library.cpp
   ShaderCompiler/ShaderManager.cpp

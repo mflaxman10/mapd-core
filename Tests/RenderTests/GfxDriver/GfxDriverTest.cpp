@@ -15,6 +15,7 @@
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/GfxContext.h"
+#include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/AttachmentManager.h"
@@ -1580,6 +1581,39 @@ TEST_F(OpenGLContextDeathTest, CheckActiveGLContextDeathTest) {
 #endif
 
 #endif
+
+TEST(GfxHelpersTest, TestTileBuilder) {
+  std::vector<Rect2D> tiles;
+  std::vector<Rect2D> compare_tiles;
+
+  // Test image smaller than tile size generates 1 image size tile
+  {
+    build_tile_queue(tiles, 2, 3, 10, 10);
+    EXPECT_EQ(tiles.size(), 1u);
+    EXPECT_EQ(tiles[0], (Rect2D{0, 0, 2u, 3u}));
+  }
+
+  // Test image is exact multiple of tile size
+  {
+    build_tile_queue(tiles, 30, 20, 10, 10);
+    compare_tiles = {{0, 0, 10, 10},
+                     {10, 0, 10, 10},
+                     {20, 0, 10, 10},
+                     {0, 10, 10, 10},
+                     {10, 10, 10, 10},
+                     {20, 10, 10, 10}};
+    EXPECT_EQ(tiles.size(), compare_tiles.size());
+    EXPECT_EQ(tiles, compare_tiles);
+  }
+
+  // Test partial tiles
+  {
+    build_tile_queue(tiles, 15, 16, 12, 11);
+    compare_tiles = {{0, 0, 12, 11}, {12, 0, 3, 11}, {0, 11, 12, 5}, {12, 11, 3, 5}};
+    EXPECT_EQ(tiles.size(), compare_tiles.size());
+    EXPECT_EQ(tiles, compare_tiles);
+  }
+}
 
 }  // namespace GfxDriverTests
 

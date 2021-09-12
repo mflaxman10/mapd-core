@@ -129,6 +129,10 @@ class VulkanCommandPool : boost::noncopyable {
 
   VulkanCommandBuffer* addBuffer();
   void refreshFencesAndBufferIds();
+
+  // Iterate command_buffers_ logging any that are pending
+  // Order is not guaranteed to match submission order due to freelist usage
+  void logPendingBufferNames(logger::Severity severity) const;
 };
 
 }  // namespace gfx

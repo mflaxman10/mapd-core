@@ -256,6 +256,7 @@ bool VulkanCommandPool::waitForPendingBuffers(uint64_t timeout_in_ms) {
     // We're dead. Call to DeviceContext handler which will throw out
     LOG(ERROR) << "Command buffer failed to complete: "
                << vulkan_result_to_string(result);
+    logPendingBufferNames(logger::Severity::ERROR);
     device_ctx_.handleDeviceLost();
   } else if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
     throw OutOfGpuMemoryError("Out of device memory waiting for VkFences");
@@ -321,6 +322,15 @@ VulkanCommandBuffer* VulkanCommandPool::addBuffer() {
       std::make_unique<VulkanCommandBuffer>(device_ctx_, *this, buffer_handle, index));
 
   return command_buffers_.back().get();
+}
+
+void VulkanCommandPool::logPendingBufferNames(logger::Severity severity) const {
+  SLOG(severity) << "Pending command buffers:";
+  for (auto const& buffer : command_buffers_) {
+    if (buffer->getState() == VulkanCommandBuffer::State::kPending) {
+      SLOG(severity) << "  " << buffer->getName();
+    }
+  }
 }
 
 }  // namespace gfx

@@ -60,6 +60,7 @@ void GLCommandExecutor::resetState(bool abort_on_exception) {
 }
 
 void GLCommandExecutor::submitCommandSequence(
+    const std::string_view name,
     CommandList::SubmitType submit_type,
     const std::vector<SemaphoreHandle>& wait_semaphores,
     const std::vector<SemaphoreHandle>& signal_semaphores) {}

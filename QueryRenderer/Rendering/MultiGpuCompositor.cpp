@@ -710,7 +710,7 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
                                scale_accum_render_state->getNumTextures())
         .drawFullscreen(*accumulator_pipeline_)
         .endRenderPass()
-        .flush(gfx::CommandList::SubmitType::kImmediateReturn);
+        .flush("MultiGpuComp accum pass", gfx::CommandList::SubmitType::kImmediateReturn);
   } else {
     RENDER_LOG() << "gathering rgba textures";
     if (num_samples_ > 1u) {
@@ -854,7 +854,7 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
         cmd_list.beginRenderPass(rp, *framebuffer_->getFramebuffer())
             .drawFullscreen(*compositor_pipeline_);
       }
-      cmd_list.endRenderPass().flush();
+      cmd_list.endRenderPass().flush("MultiGpuComp comp pass");
     }
   }
 

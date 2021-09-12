@@ -287,7 +287,7 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
                                         std::nullopt,
                                         VK_PIPELINE_STAGE_TRANSFER_BIT);
 
-    vk_cmd_pool_.submitBuffer(cmd_buffer);
+    vk_cmd_pool_.submitBuffer(cmd_buffer, "TTC copy local - layout transition ID");
     num_textures = src_gpu_data.id_vk_images.size();
   } else {
     num_textures = global_ctx_.getNumSamples();
@@ -328,7 +328,7 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
                    1,
                    &copy_region);
 
-    vk_cmd_pool_.submitBuffer(cmd_buffer);
+    vk_cmd_pool_.submitBuffer(cmd_buffer, "TTC copy local - copy image");
   }
 }
 
@@ -351,7 +351,7 @@ void VulkanTextureTransferContext::transitionSrcTextures(
                                     *cmd_buffer,
                                     std::nullopt,
                                     VK_PIPELINE_STAGE_TRANSFER_BIT);
-  src_cmd_pool.submitBuffer(cmd_buffer);
+  src_cmd_pool.submitBuffer(cmd_buffer, "TTC src transition layout");
 }
 
 void VulkanTextureTransferContext::copySrcImageToSrcBuffer(
@@ -379,6 +379,7 @@ void VulkanTextureTransferContext::copySrcImageToSrcBuffer(
 
   static std::vector<VkPipelineStageFlags> wait_stages{VK_PIPELINE_STAGE_TRANSFER_BIT};
   src_cmd_pool.submitBuffer(cmd_buffer,
+                            "TTC src copy image to buffer",
                             1,
                             &wait_semaphore,
                             wait_stages,
@@ -412,6 +413,7 @@ void VulkanTextureTransferContext::copyDstBufferToDstImage(
   // buffer to image copy is done so the next peer to peer can begin
   static std::vector<VkPipelineStageFlags> wait_stages{VK_PIPELINE_STAGE_TRANSFER_BIT};
   vk_cmd_pool_.submitBuffer(cmd_buffer,
+                            "TTC dst copy buffer to image",
                             1,
                             &dst_resources.vk_cuda_done_semaphore,
                             wait_stages,
@@ -493,8 +495,9 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
                                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                                        VK_PIPELINE_STAGE_TRANSFER_BIT);
     // We only need to set the semaphore if copying from a different gpu
+    static std::string_view kFlushName{"TTC dst transition layout pre copy"};
     if (src_gpu_data.gpu_id == dest_gpu_id_) {
-      vk_cmd_pool_.submitBuffer(cmd_buffer);
+      vk_cmd_pool_.submitBuffer(cmd_buffer, kFlushName);
     } else {
       std::vector<VkSemaphore> semaphores;
       for (auto& r : dst_resources_) {
@@ -505,7 +508,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
       // harmless not to wait, since them semaphore is signalled at construction via Cuda,
       // which is invisible to validation (it won't throw a signalled twice with no wait)
       vk_cmd_pool_.submitBuffer(
-          cmd_buffer, 0, nullptr, {}, semaphores.size(), semaphores.data());
+          cmd_buffer, kFlushName, 0, nullptr, {}, semaphores.size(), semaphores.data());
     }
   }
 #endif
@@ -659,7 +662,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
                                        *cmd_buffer,
                                        VK_PIPELINE_STAGE_TRANSFER_BIT,
                                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-    vk_cmd_pool_.submitBuffer(cmd_buffer);
+    vk_cmd_pool_.submitBuffer(cmd_buffer, "TTC dst transition layout post copy");
   }
 #endif
 

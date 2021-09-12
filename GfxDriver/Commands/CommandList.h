@@ -3,6 +3,7 @@
 #include <boost/noncopyable.hpp>
 
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "GfxDriver/Commands/MemoryArena.h"
@@ -79,15 +80,17 @@ class CommandList : boost::noncopyable {
 
   // Iterate command list, executing and destructing the commands.
   // The list is cleared upon completion.
+  // name MUST remain valid until the resulting CommandBuffer has completed execution
   // SubmitType::kImmediateReturn will not wait for command completion
   // SubmitType::kWaitComplete will wait on completion of submission and
   // any other pending command buffers
-  void flush(SubmitType type = SubmitType::kWaitComplete);
+  void flush(const std::string_view name, SubmitType type = SubmitType::kWaitComplete);
 
   // Command submit with optional wait and signal semaphores
   // Submitted commands will not execute until all wait_semaphores are signaled
   // When complete, all signal_semaphores will be signaled
-  void flush(SubmitType type,
+  void flush(const std::string_view name,
+             SubmitType type,
              const std::vector<SemaphoreHandle>& wait_semaphores,
              const std::vector<SemaphoreHandle>& signal_semaphores);
 
@@ -227,7 +230,8 @@ class CommandList : boost::noncopyable {
 
   // Traverse the command list and execute and destruct them
   // Does not call clear on the memory arena
-  void execute(SubmitType submit_type,
+  void execute(const std::string_view name,
+               SubmitType submit_type,
                const std::vector<SemaphoreHandle>& wait_semaphores,
                const std::vector<SemaphoreHandle>& signal_semaphores);
 

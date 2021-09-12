@@ -41,6 +41,8 @@ static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
                                         "GfxExperimental/golden_images/");
 static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) +
                                   "GfxExperimental/shaders/");
+
+static std::string_view kFlushName{"GfxExperimentalTest"};
 }  // namespace
 
 //
@@ -152,7 +154,7 @@ TEST_F(VulkanExperimentalTest, MeshShaderDrawTriangleTest) {
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawMeshTasksNV(*pipeline, 1, 0)
       .endRenderPass()
-      .flush();
+      .flush(kFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
@@ -254,7 +256,7 @@ TEST_F(VulkanExperimentalTest, MeshShaderWorkgroupIDTest) {
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawMeshTasksNV(*pipeline, num_tasks, 0)
       .endRenderPass()
-      .flush();
+      .flush(kFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
@@ -357,7 +359,7 @@ TEST_F(VulkanExperimentalTest, TaskShaderTest) {
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawMeshTasksNV(*pipeline, task_count, 0)
       .endRenderPass()
-      .flush();
+      .flush(kFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(

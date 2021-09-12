@@ -283,6 +283,7 @@ class ExecutorMock : public CommandExecutor {
   // Command sequence
   void beginCommandSequence() override {}
   void submitCommandSequence(
+      std::string_view name,
       CommandList::SubmitType submit_type,
       const std::vector<SemaphoreHandle>& wait_semaphores,
       const std::vector<SemaphoreHandle>& signal_semaphores) override {}
@@ -454,7 +455,7 @@ TYPED_TEST(TypedDeviceContextTest, CommandListTest) {
   // Test exception
   cmd_builder.populateCommandList(cmd_list);
   executor.do_throw = true;
-  EXPECT_THROW(cmd_list.flush(), TestException);
+  EXPECT_THROW(cmd_list.flush("GfxCommandTest"), TestException);
   EXPECT_EQ(cmd_list.hasCommands(), false);
 }
 

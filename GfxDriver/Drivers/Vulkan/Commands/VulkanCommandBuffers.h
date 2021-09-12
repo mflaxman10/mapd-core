@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
@@ -36,6 +38,7 @@ class VulkanCommandBuffer : boost::noncopyable {
   const VkCommandBuffer getHandle() const { return vk_command_buffer_; }
   const VulkanCommandPool& getOwningPool() const { return owning_pool_; }
   const VulkanQueue& getSubmitQueue() const { return *submit_queue_; }
+  std::string_view getName() const { return name_; }
 
  private:
   const VulkanDeviceContext& device_ctx_;
@@ -45,13 +48,15 @@ class VulkanCommandBuffer : boost::noncopyable {
   uint32_t index_;
   State state_;
   Fence* fence_;
+  std::string_view name_;
 
   VkResult reset();
   void setSubmitQueue(VulkanQueue* submit_queue);
 
   void beginRecording();
-  void endRecordingAndSubmit();
-  void endRecordingAndSubmit(uint32_t wait_semaphore_count,
+  void endRecordingAndSubmit(const std::string_view name);
+  void endRecordingAndSubmit(const std::string_view name,
+                             uint32_t wait_semaphore_count,
                              const VkSemaphore* wait_semaphores,
                              const std::vector<VkPipelineStageFlags>& wait_stages,
                              uint32_t signal_semaphore_count,
@@ -88,7 +93,7 @@ class VulkanCommandPool : boost::noncopyable {
 
   // Submit buffer to the queue specified by acquireBuffer. This will set the state to
   // kPending, making the buffer unusable until it completes and is reset
-  void submitBuffer(VulkanCommandBuffer* cmd_buffer);
+  void submitBuffer(VulkanCommandBuffer* cmd_buffer, const std::string_view name);
 
   // Submit buffer including optional wait and signal semaphores
   // Commands will hold until all wait semaphores are completed before execution starts
@@ -97,6 +102,7 @@ class VulkanCommandPool : boost::noncopyable {
   // gfx::SemaphoreHandle to VkSemaphore
   void submitBuffer(
       VulkanCommandBuffer* cmd_buffer,
+      const std::string_view name,
       uint32_t wait_semaphore_count,
       const VkSemaphore* wait_semaphores,  // array of length wait_semaphore_count
       const std::vector<VkSampleCountFlags>& wait_stages,

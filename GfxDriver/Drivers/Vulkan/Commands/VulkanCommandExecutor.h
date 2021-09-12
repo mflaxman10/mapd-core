@@ -33,7 +33,8 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   // Command sequence
   void beginCommandSequence() final;
-  void submitCommandSequence(CommandList::SubmitType submit_type,
+  void submitCommandSequence(const std::string_view name,
+                             CommandList::SubmitType submit_type,
                              const std::vector<SemaphoreHandle>& wait_semaphores,
                              const std::vector<SemaphoreHandle>& signal_semaphores) final;
   void submitCommandBatch() final;

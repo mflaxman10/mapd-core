@@ -594,7 +594,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
     // Submit on each loop iteration for order guarantee
     // Moving to a single submit will require either semaphores or more explicit subpass
     // barriers
-    cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
+    cmd_list.flush("SMAA pass", gfx::CommandList::SubmitType::kImmediateReturn);
   }
 
   gpu_data.device_ctx_.getCommandExecutor().waitForCompletion(false);

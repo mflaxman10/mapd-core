@@ -31,6 +31,8 @@ using namespace gfx::GL;
 
 namespace GfxDriverTests {
 
+static std::string_view kTestFlushName{"GfxDriverTests"};
+
 /*
  * GfxContext tests
  *
@@ -684,7 +686,7 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
             .beginRenderPass(*render_pass, *framebuffer)
             .clearFramebufferAttachment(*framebuffer, Framebuffer::Attachment::kColor1)
             .endRenderPass()
-            .flush());
+            .flush(kTestFlushName));
 
     // read the pixels back and ensure color0 is still ramp and color1 is black
     ASSERT_NO_THROW(attachments.textures[0]->getPixels(

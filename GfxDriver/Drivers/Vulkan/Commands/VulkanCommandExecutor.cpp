@@ -61,6 +61,7 @@ void VulkanCommandExecutor::beginCommandSequence() {
 }
 
 void VulkanCommandExecutor::submitCommandSequence(
+    const std::string_view name,
     CommandList::SubmitType submit_type,
     const std::vector<SemaphoreHandle>& wait_semaphores,
     const std::vector<SemaphoreHandle>& signal_semaphores) {
@@ -79,13 +80,14 @@ void VulkanCommandExecutor::submitCommandSequence(
     }
     command_pool_.submitBuffer(
         active_buffer_,
+        name,
         wait_semaphores.size(),
         reinterpret_cast<const VkSemaphore*>(wait_semaphores.data()),
         vk_semaphore_wait_stages,
         signal_semaphores.size(),
         reinterpret_cast<const VkSemaphore*>(signal_semaphores.data()));
   } else {
-    command_pool_.submitBuffer(active_buffer_);
+    command_pool_.submitBuffer(active_buffer_, name);
   }
   if (submit_type == CommandList::SubmitType::kWaitComplete) {
     command_pool_.waitForPendingBuffers(kVulkanExecutorCommandTimeout);

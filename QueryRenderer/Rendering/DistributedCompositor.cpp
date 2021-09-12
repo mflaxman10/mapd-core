@@ -317,7 +317,7 @@ void DistributedCompositor::combineAccumulationLayers(
                                    gfx::ShaderStage::kFragment,
                                    accum_layer_ptr->accum_depth);
     cmd_list.drawFullscreen(*accumulator_pipeline_);
-    cmd_list.endRenderPass().flush();
+    cmd_list.endRenderPass().flush("DistComp combine accum");
   }
 }
 
@@ -354,12 +354,14 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
   auto& gpu_data = global_context_.getGpuData(device_context_.getGpuId());
 
   // clear
-  cmd_list
-      .beginRenderPass(
-          gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachmentsClear, true),
-          *framebuffer_.getFramebuffer())
-      .endRenderPass()
-      .flush();
+  {
+    cmd_list
+        .beginRenderPass(gpu_data.getCommonRenderPass(
+                             CommonRenderPassType::kAllAttachmentsClear, true),
+                         *framebuffer_.getFramebuffer())
+        .endRenderPass()
+        .flush("DistComp clear");
+  }
 
   auto& render_pass =
       gpu_data.getCommonRenderPass(CommonRenderPassType::kAllAttachments, true);
@@ -461,7 +463,7 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
           if (do_hit_test || !is_accum_pass) {
             cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer());
             cmd_list.drawFullscreen(*compositor_pipeline_);
-            cmd_list.endRenderPass().flush();
+            cmd_list.endRenderPass().flush("DistComp comp pass");
           }
         }
       }

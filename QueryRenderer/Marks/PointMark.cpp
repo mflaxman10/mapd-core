@@ -387,7 +387,7 @@ bool PointMark::draw(const gfx::DeviceContext& device_ctx,
                     primitive_assembly->numVertices(),
                     primitive_assembly->getVertexBufferOffsetBytes())
       .endRenderPass()
-      .flush(gfx::CommandList::SubmitType::kImmediateReturn);
+      .flush("PointMark draw", gfx::CommandList::SubmitType::kImmediateReturn);
 
   return true;
 }

@@ -207,7 +207,7 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
     }
 
     // do it!
-    cmd_list.flush();
+    cmd_list.flush("AccumRenderer 2nd pass");
 
 #if PROFILE_ACCUMULATION
     // Wait for draw commands to complete

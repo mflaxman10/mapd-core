@@ -98,7 +98,10 @@ void StagingContext::getPixels(VkImage src_image,
                          &copy_region);
 
   // end recording, submit and wait
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
+  submitCommandSequence(cmd_buffer,
+                        SubmitQueue::kTransfer,
+                        "Staging get pixels",
+                        kVulkanStagingCommandTimeout);
 
   if (invert_y) {
     // extract to a temp CPU buffer
@@ -204,6 +207,7 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture& src_texture,
   // Make it so!
   submitCommandSequence(cmd_buffer,
                         SubmitQueue::kGraphics,
+                        "Staging copy or resolve",
                         wait_for_completion ? kVulkanStagingCommandTimeout : 0u);
 }
 
@@ -252,7 +256,10 @@ void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture& texture,
                          &copy_region);
 
   // submit but do not wait
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
+  submitCommandSequence(cmd_buffer,
+                        SubmitQueue::kTransfer,
+                        "Staging copy to pbo",
+                        kVulkanStagingCommandTimeout);
 
   // store the command buffer handle in the PBO
   auto& vk_pbo = static_cast<VulkanPixelBuffer2d&>(pbo);
@@ -265,8 +272,7 @@ void StagingContext::copyTextureToPixelBufferFinish(PixelBuffer2d& pbo) {
   auto* cmd_buffer = vk_pbo.releaseCommandBuffer();
   if (cmd_buffer) {
     // ensure the command sequence has completed
-    waitForCommandSequence(
-        cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
+    waitForCommandSequence(SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
   }
 }
 
@@ -389,7 +395,10 @@ void StagingContext::releaseStagingBuffer(VkImage image,
                                       subresource_range);
 
   // submit and wait
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
+  submitCommandSequence(cmd_buffer,
+                        SubmitQueue::kTransfer,
+                        "Staging release buffer",
+                        kVulkanStagingCommandTimeout);
 }
 
 VulkanCommandBuffer* StagingContext::beginCommandRecording(
@@ -408,19 +417,19 @@ VulkanCommandBuffer* StagingContext::beginCommandRecording(
 
 void StagingContext::submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
                                            const SubmitQueue submit_queue,
+                                           std::string_view submit_name,
                                            const uint64_t timeout_in_ms) {
   VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
                                        ? graphics_command_pool_
                                        : transfer_command_pool_;
-  pool_to_use.submitBuffer(cmd_buffer);
+  pool_to_use.submitBuffer(cmd_buffer, submit_name);
   if (timeout_in_ms) {
     bool result = pool_to_use.waitForPendingBuffers(timeout_in_ms);
     RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
   }
 }
 
-void StagingContext::waitForCommandSequence(VulkanCommandBuffer* cmd_buffer,
-                                            SubmitQueue submit_queue,
+void StagingContext::waitForCommandSequence(SubmitQueue submit_queue,
                                             const uint64_t timeout_in_ms) {
   VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
                                        ? graphics_command_pool_
@@ -452,7 +461,10 @@ void StagingContext::copyBuffer(VkBuffer src_buffer,
   // TODO(scb): memory barrier or semaphore instead of Fence?
   // TODO(scb): configurable timeout?
 
-  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
+  submitCommandSequence(cmd_buffer,
+                        SubmitQueue::kTransfer,
+                        "Staging copy buffer",
+                        kVulkanStagingCommandTimeout);
 }
 
 }  // namespace gfx

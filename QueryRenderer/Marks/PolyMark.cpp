@@ -849,7 +849,8 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
             .endRenderPass();
 
         if (cmd_list.getCount() > gfx::CommandList::kMaxCommandsPerSubmit) {
-          cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
+          cmd_list.flush("PolyMark Fill interm",
+                         gfx::CommandList::SubmitType::kImmediateReturn);
         }
 
         poly_fan_start += num_poly_fans;
@@ -875,7 +876,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
   }
 
   // Ensure all commands have been submitted
-  cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
+  cmd_list.flush("PolyMark Fill final", gfx::CommandList::SubmitType::kImmediateReturn);
 
 // Vulkan always waits, but OpenGL only calls glFinish when profiling
 #if PROFILE_DRAW_LOOP
@@ -906,7 +907,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[kOutline], *vbo, *indvbo_lines, num_items)
         .endRenderPass()
-        .flush(gfx::CommandList::SubmitType::kImmediateReturn);
+        .flush("PolyMark stroke", gfx::CommandList::SubmitType::kImmediateReturn);
   }
 #endif  // PROFILE_DRAW_LOOP
 

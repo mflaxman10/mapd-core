@@ -50,6 +50,9 @@ static constexpr bool regenerate_golden_images = false;
 namespace {
 static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
                                         "GfxDriver/golden_images/");
+
+static std::string_view kTestFlushName{"GfxRenderTest"};
+
 }  // namespace
 
 //
@@ -151,7 +154,7 @@ TEST_F(VulkanRenderTest, DrawFullscreenTriangle) {
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawFullscreen(*pipeline)
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
@@ -258,7 +261,7 @@ TEST_F(RenderTest, DrawOneTriangle) {
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, 3)
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
@@ -423,11 +426,11 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   cmd_list.beginRenderPass(*render_pass1, *framebuffer)
       .drawVertices(*pipeline1, *vertex_buffer, 3)
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
   cmd_list.beginRenderPass(*render_pass2, *framebuffer)
       .drawVertices(*pipeline2, *vertex_buffer, 3)
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
@@ -539,7 +542,7 @@ TEST_F(RenderTest, PushConstantTest) {
     cmd_list.setPushConstantUInt32(*pipeline, "index", ShaderStage::kVertex, i);
     cmd_list.drawVertices(*pipeline, *vertex_buffer, 3);
   }
-  cmd_list.endRenderPass().flush();
+  cmd_list.endRenderPass().flush(kTestFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
@@ -667,7 +670,7 @@ TEST_F(RenderTest, DepthTest) {
     cmd_list
         .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0)
         .endRenderPass()
-        .flush();
+        .flush(kTestFlushName);
   };
 
   // Draw set of spheres, translated along x and z (front to back). This will only
@@ -899,7 +902,7 @@ TEST_F(RenderTest, SubpassTest) {
   cmd_list.transitionFramebufferLayout(*framebuffer_1pass, ImageLayout::kAttachment)
       .clearTexture(*textures[0])
       .clearTexture(*textures[1])
-      .flush();
+      .flush(kTestFlushName);
 
   //
   // Fill the sphere_positions uniform array
@@ -945,7 +948,7 @@ TEST_F(RenderTest, SubpassTest) {
       cmd_list.beginRenderPass(*render_pass_1pass, *framebuffer_1pass);
       draw_spheres(*pipeline_single_pass);
     }
-    cmd_list.endRenderPass().flush();
+    cmd_list.endRenderPass().flush(kTestFlushName);
   };
 
   //
@@ -1061,7 +1064,7 @@ TEST_F(OpenGLRenderTest, CanUseEmptyRenderPassTest) {
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawFullscreen(*pipeline)
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
 
   // Check that all pixels == 1
   uint32_t num_pixels = render_width * render_height;
@@ -1359,7 +1362,7 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
         .nextSubpass()
         .drawFullscreen(*pipeline_color_pass)
         .endRenderPass()
-        .flush();
+        .flush(kTestFlushName);
 
     // Compare to golden images
     EXPECT_TRUE(this->golden_image_->compare(*framebuffer,
@@ -1466,7 +1469,7 @@ TEST_F(OpenGLRenderTest, ComputeTest) {
   // run
   device.getCommandList()
       .dispatchCompute(*pipeline, kWidth / kWorkgroupSize, kHeight / kWorkgroupSize, 1u)
-      .flush();
+      .flush(kTestFlushName);
 
   // read back (converting from raw float[4] to RGBA8)
   float* float_image{nullptr};
@@ -1561,7 +1564,7 @@ TEST_F(OpenGLRenderTest, InitRenderBufferTest) {
   // run
   device.getCommandList()
       .dispatchCompute(*pipeline, kNumWorkgroups, 1u, 1u)
-      .flush(gfx::CommandList::SubmitType::kWaitComplete);
+      .flush(kTestFlushName, gfx::CommandList::SubmitType::kWaitComplete);
 
 #if TIME_INIT_RENDER_BUFFER
   // time
@@ -1665,7 +1668,7 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
 
     // suppress validation messages which will result from the forced teardown
     VulkanPlatform::pushSuppressValidationMessages();
-    EXPECT_THROW(cmd_list.flush(), gfx::DeviceLostError);
+    EXPECT_THROW(cmd_list.flush(kTestFlushName), gfx::DeviceLostError);
 
     // Destroy resources
     // These would normally result in validation errors since the VkDevice is
@@ -1734,7 +1737,7 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
     cmd_list.beginRenderPass(*render_pass, *framebuffer)
         .drawFullscreen(*render_pipeline)
         .endRenderPass()
-        .flush();
+        .flush(kTestFlushName);
 
     // Image operation (golden-image compare)
     this->golden_image_->compare(

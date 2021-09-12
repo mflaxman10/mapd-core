@@ -371,7 +371,7 @@ void VulkanTexture::setPixelsInternal(const uint32_t width,
 
 void VulkanTexture::clearPixels() {
   auto& cmd_list = getDeviceContext().getCommandList();
-  cmd_list.clearTexture(*this).flush();
+  cmd_list.clearTexture(*this).flush("Texture clear pixels");
 }
 
 }  // namespace gfx

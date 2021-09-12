@@ -29,6 +29,8 @@ namespace {
 static std::string g_golden_images_path(std::string(RENDER_TESTS_PATH) +
                                         "GfxInterop/golden_images/");
 static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxInterop/shaders/");
+
+static std::string_view kFlushName{"GfxInteropTest"};
 }  // namespace
 
 //
@@ -352,7 +354,7 @@ struct DrawOneInteropTriangleExecutor {
       cmd_list.beginRenderPass(*render_pass, *framebuffer)
           .drawVertices(*pipeline, *vertex_buffer, 3)
           .endRenderPass()
-          .flush();
+          .flush(kFlushName);
 
       // Image operation (golden-image compare)
       golden_image.compare(*framebuffer,

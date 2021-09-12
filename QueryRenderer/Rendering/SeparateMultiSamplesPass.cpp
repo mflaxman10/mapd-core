@@ -285,7 +285,8 @@ void SeparateMultiSamplesPass::runPass(
                        *gpu_data.fbo_)
       .drawFullscreen(*resources.pipeline)
       .endRenderPass()
-      .flush(gfx::CommandList::SubmitType::kImmediateReturn,
+      .flush("SeparateMS pass",
+             gfx::CommandList::SubmitType::kImmediateReturn,
              wait_semaphores,
              signal_semaphores);
 }

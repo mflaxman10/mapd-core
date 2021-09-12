@@ -7,6 +7,7 @@
 
 namespace gfx {
 
+static std::string_view kEmptyName{""};
 //
 // Command Buffer
 //
@@ -20,7 +21,8 @@ VulkanCommandBuffer::VulkanCommandBuffer(const VulkanDeviceContext& device_ctx,
     , vk_command_buffer_{handle}
     , index_{index}
     , state_{State::kInitial}
-    , fence_{device_ctx.getFenceManager().acquireFence()} {}
+    , fence_{device_ctx.getFenceManager().acquireFence()}
+    , name_{kEmptyName} {}
 
 VulkanCommandBuffer::~VulkanCommandBuffer() {
   if (state_ == State::kPending && fence_->getStatus() != Fence::Status::kDeviceLost) {
@@ -51,7 +53,7 @@ void VulkanCommandBuffer::beginRecording() {
   state_ = State::kRecording;
 }
 
-void VulkanCommandBuffer::endRecordingAndSubmit() {
+void VulkanCommandBuffer::endRecordingAndSubmit(const std::string_view name) {
   CHECK(state_ == State::kRecording);
   // Finish recording command buffer and check for errors
   CHECK_VKRESULT(vkEndCommandBuffer(vk_command_buffer_),
@@ -67,9 +69,11 @@ void VulkanCommandBuffer::endRecordingAndSubmit() {
   submit_queue_->submit(1, &submit_info, vk_fence);
 
   state_ = State::kPending;
+  name_ = name;
 }
 
 void VulkanCommandBuffer::endRecordingAndSubmit(
+    const std::string_view name,
     uint32_t wait_semaphore_count,
     const VkSemaphore* wait_semaphores,
     const std::vector<VkSampleCountFlags>& wait_stages,
@@ -97,6 +101,7 @@ void VulkanCommandBuffer::endRecordingAndSubmit(
   submit_queue_->submit(1, &submit_info, vk_fence);
 
   state_ = State::kPending;
+  name_ = name;
 }
 
 VulkanCommandBuffer::State VulkanCommandBuffer::refreshFenceState() {
@@ -194,14 +199,16 @@ VulkanCommandBuffer* VulkanCommandPool::acquireBuffer() {
   return cmd_buffer;
 }
 
-void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer) {
+void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer,
+                                     const std::string_view name) {
   CHECK(cmd_buffer);
   CHECK_EQ(&cmd_buffer->getOwningPool(), this);
-  cmd_buffer->endRecordingAndSubmit();
+  cmd_buffer->endRecordingAndSubmit(name);
   pending_buffer_ids_.push_back(cmd_buffer->index_);
 }
 
 void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer,
+                                     const std::string_view name,
                                      uint32_t wait_semaphore_count,
                                      const VkSemaphore* wait_semaphores,
                                      const std::vector<VkPipelineStageFlags>& wait_stages,
@@ -209,7 +216,8 @@ void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer,
                                      const VkSemaphore* signal_semaphores) {
   CHECK(cmd_buffer);
   CHECK_EQ(&cmd_buffer->getOwningPool(), this);
-  cmd_buffer->endRecordingAndSubmit(wait_semaphore_count,
+  cmd_buffer->endRecordingAndSubmit(name,
+                                    wait_semaphore_count,
                                     wait_semaphores,
                                     wait_stages,
                                     signal_semaphore_count,

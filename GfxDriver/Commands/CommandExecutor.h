@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/Commands/CommandList.h"
@@ -33,6 +35,7 @@ class CommandExecutor : boost::noncopyable {
   // Command sequence
   virtual void beginCommandSequence() = 0;
   virtual void submitCommandSequence(
+      const std::string_view name,
       CommandList::SubmitType submit_type,
       const std::vector<SemaphoreHandle>& wait_semaphores,
       const std::vector<SemaphoreHandle>& signal_semaphores) = 0;

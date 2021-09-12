@@ -401,7 +401,7 @@ void RootPerGpuData::clearQueryOutputBuffer() {
       .getCommandList()
       .dispatchCompute(
           *clear_query_output_buffer_resources_->pipeline, num_workgroups, 1u, 1u)
-      .flush(gfx::CommandList::SubmitType::kWaitComplete);
+      .flush("Clear query output buffer", gfx::CommandList::SubmitType::kWaitComplete);
 
 #if PROFILE_CLEAR_QUERY_OUTPUT_BUFFER
   getDeviceContext().getCommandExecutor().waitForCompletion(true);

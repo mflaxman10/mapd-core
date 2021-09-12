@@ -133,7 +133,8 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
       }
       // Ensure all commands have been flushed
       if (cmd_list.hasCommands()) {
-        cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
+        cmd_list.flush("renderPasses Mark draw",
+                       gfx::CommandList::SubmitType::kImmediateReturn);
       }
     }
 
@@ -156,7 +157,8 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
         // Ensure all commands have been flushed
         auto& cmd_list = device_context.getCommandList();
         if (cmd_list.hasCommands()) {
-          cmd_list.flush(gfx::CommandList::SubmitType::kImmediateReturn);
+          cmd_list.flush("QueryRendererContext gpu callback",
+                         gfx::CommandList::SubmitType::kImmediateReturn);
         }
       }
     } else {

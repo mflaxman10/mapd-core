@@ -31,6 +31,8 @@ static constexpr uint32_t render_width = 320;
 static constexpr uint32_t render_height = 240;
 
 static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
+
+static std::string_view kTestFlushName{"kQueryRendererTest"};
 }  // namespace
 
 #define USE_TYPED_TEST 1
@@ -163,7 +165,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, 3)
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
 
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
   this->global_ctx_->getSMAAPass().runPass(
@@ -281,7 +283,7 @@ TEST_F(OpenGLQueryRendererTest, DrawAntialiasedQuadTest) {
   cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
       .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, index_data.size())
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
 
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
   this->global_ctx_->getSMAAPass().runPass(
@@ -488,7 +490,7 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
       .beginRenderPass(render_pass, kDoMultiSampling ? *ms_framebuffer : *aa_framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, kNumPoints)
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
 
   std::string filename{kDoMultiSampling ? "draw_aa_points_test_ms"
                                         : "draw_aa_points_test_ss"};
@@ -513,7 +515,7 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
             i,
             {},
             {});
-        cmd_list.flush(CommandList::SubmitType::kWaitComplete);
+        cmd_list.flush(kTestFlushName, CommandList::SubmitType::kWaitComplete);
         this->golden_image_->writeImage(
             texture, filename + "_" + std::to_string(i), true);
       }
@@ -623,7 +625,7 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedSpheresTest) {
     cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
         .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0)
         .endRenderPass()
-        .flush(gfx::CommandList::SubmitType::kWaitComplete);
+        .flush(kTestFlushName, gfx::CommandList::SubmitType::kWaitComplete);
     // force OpenGL to glFinish to make draw order deterministic (doesn't help)
     device.getCommandExecutor().waitForCompletion(true);
   };
@@ -840,7 +842,7 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedLinesTest) {
                     *indirect_draw_buffer,
                     indirect_draw_buffer->numItems())
       .endRenderPass()
-      .flush();
+      .flush(kTestFlushName);
 
   // SMAA
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();

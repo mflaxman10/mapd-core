@@ -626,27 +626,14 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   auto viewport_width = render_context.getWidth();
   auto viewport_height = render_context.getHeight();
 
-#define DO_ASYNC_ID_BUFFERS 0
-  ScopeGuard command_list_guard = [&]() {
-    // Ensure all pending vulkan command buffers have completed
-    // ID buffers are handled first, as these are the last to be transferred. This ensures
-    // all command are queued for all transfers before host blocking waits are triggered
-    if (transfer_ctx_) {
-      transfer_ctx_->waitComplete();
-    }
-
-    // Ensure any command buffers on the source gpu are cleaned up
-    src_gpu_data.getDeviceContext().getCommandExecutor().waitForCompletion(
-        PROFILE_GPU_CALLBACK);
-    comp_device_ctx_.getCommandExecutor().waitForCompletion(PROFILE_GPU_CALLBACK);
-
 #if PROFILE_GPU_CALLBACK
+  ScopeGuard profile_guard = [&]() {
     auto const wall_time =
         timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
             clock_begin);
     std::cout << "GPU[" << src_gpu_id << "] callback time: " << wall_time << std::endl;
-#endif
   };
+#endif
 
   // Ensure source gpu is done drawing
   // TODO(scb): This is not strictly necessary, as command submission provides some
@@ -654,6 +641,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   // be safer if there were draw semaphores that transfer context operations could wait
   // on, so I'm leaving it for now out of paranoia. Cost is minimal
   src_device_ctx.getCommandExecutor().waitForCompletion(false);
+
+#define DO_ASYNC_ID_BUFFERS 0
 
 #if DO_ASYNC_ID_BUFFERS
   if (render_context.doHitTest()) {
@@ -757,6 +746,20 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
                                                   TextureTransferContext::SyncType::kID);
     }
   }
+
+  // Ensure all pending vulkan command buffers have completed
+  // ID buffers are handled first, as these are the last to be transferred. This ensures
+  // all command are queued for all transfers before host blocking waits are triggered
+  if (transfer_ctx_) {
+    transfer_ctx_->waitComplete();
+  }
+
+  // Ensure any command buffers on the source gpu are cleaned up
+  src_gpu_data.getDeviceContext().getCommandExecutor().waitForCompletion(
+      PROFILE_GPU_CALLBACK);
+
+  // Finally wait for the compositor commands
+  comp_device_ctx_.getCommandExecutor().waitForCompletion(PROFILE_GPU_CALLBACK);
 }
 
 void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,

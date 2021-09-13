@@ -116,14 +116,16 @@ void SamlServer::login(std::string& username,
                        Restriction& restriction) {
   auto& syscat = Catalog_Namespace::SysCatalog::instance();
   std::vector<std::string> saml_roles;
-  if (!authenticate_user(username, saml_response_base64, saml_roles, restriction)) {
+  std::string default_db;
+  if (!authenticate_user(
+          username, saml_response_base64, saml_roles, restriction, default_db)) {
     throw std::runtime_error("Invalid credentials.");
   }
   if (isRoleSyncInUse()) {
     // TODO(max): I'm not sure if there is any admin roles in SAML.
     // I suppose an administrator should manually create it as any other role
     // and manually grant everything on everything to this role.
-    syscat.syncUserWithRemoteProvider(username, saml_roles, nullptr);
+    syscat.syncUserWithRemoteProvider(username, saml_roles, nullptr, default_db);
   }
 }
 
@@ -192,10 +194,34 @@ static Restriction getRestriction(const saml2::Assertion* assertion) {
   return restriction;
 }
 
+static std::string getDefaultDB(const saml2::Assertion* assertion) {
+  std::string default_db;
+  std::unique_ptr<XMLCh, std::function<void(XMLCh*)>> attribute_name(
+      XMLString::transcode("Default_DB"), [](XMLCh* ptr) { XMLString::release(&ptr); });
+  for (const AttributeStatement* attr_stmt : assertion->getAttributeStatements()) {
+    for (const Attribute* attribute : attr_stmt->getAttributes()) {
+      LOG(DEBUG4) << "Saml found attribute '" << attribute->getName() << "'";
+      if (0 == XMLString::compareIString(attribute->getName(), attribute_name.get())) {
+        for (const XMLObject* attribute_value : attribute->getAttributeValues()) {
+          std::unique_ptr<char, std::function<void(char*)>> raw_value(
+              XMLString::transcode(attribute_value->getTextContent()),
+              [](char* ptr) { XMLString::release(&ptr); });
+          const std::string raw = raw_value.get();
+          default_db = raw;
+        }
+      }
+    }
+  }
+  if (!default_db.empty())
+    LOG(DEBUG1) << "Found Default_DB: " << default_db;
+  return default_db;
+}
+
 bool SamlServer::authenticate_user(std::string& user_name,
                                    const std::string& saml_response_base64,
                                    std::vector<std::string>& saml_roles,
-                                   Restriction& restriction) {
+                                   Restriction& restriction,
+                                   std::string& default_db) {
   // parse assertion from string
 
   std::string response_str = shared::decode_base64(saml_response_base64);
@@ -282,6 +308,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
     XMLString::release(&name);
     saml_roles = getGroups(assertion);
     restriction = getRestriction(assertion);
+    default_db = getDefaultDB(assertion);
   } catch (const std::exception& e) {
     LOG(WARNING) << "Error validating SAML response. " << e.what();
     return false;

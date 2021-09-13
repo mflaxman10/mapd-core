@@ -1505,7 +1505,9 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
     try {
       std::vector<std::string> saml_roles;
       Restriction restriction;
-      if (saml_server_->authenticate_user(name, passwd, saml_roles, restriction) &&
+      std::string default_db;  // unused here, but see also SamlServer::login()
+      if (saml_server_->authenticate_user(
+              name, passwd, saml_roles, restriction, default_db) &&
           getMetadataForUser(name, user)) {
         user.setRestriction(restriction);
         return true;
@@ -2776,7 +2778,8 @@ void SysCatalog::revokeDBObjectPrivilegesFromAllBatch(vector<DBObject>& objects,
 
 void SysCatalog::syncUserWithRemoteProvider(const std::string& user_name,
                                             std::vector<std::string> idp_roles,
-                                            bool* is_super) {
+                                            bool* is_super,
+                                            const std::string& default_db) {
   UserMetadata user_meta;
   bool is_super_user = is_super ? *is_super : false;
   // need to escalate to a write lock
@@ -2789,7 +2792,7 @@ void SysCatalog::syncUserWithRemoteProvider(const std::string& user_name,
     createUser(user_name,
                generate_random_string(72),
                is_super_user,
-               "",
+               default_db,
                /*can_login=*/true,
                /*is_temporary=*/enable_idp_temporary_users);
     LOG(INFO) << "User " << user_name << " has been created by remote identity provider"

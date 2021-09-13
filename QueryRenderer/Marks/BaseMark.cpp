@@ -923,7 +923,7 @@ void BaseMark::insertFragShaderMain(ShaderBuilder& frag_builder) {
     auto scale = ctx_.getScale(getAccumulatorScaleName());
     auto* accum_state = scale->getAccumState();
     CHECK(accum_state);
-    frag_builder.appendSubBuilder(std::move(accum_state->get1stPassFragSubBuilder()));
+    frag_builder.appendSubBuilder(accum_state->get1stPassFragSubBuilder());
   } else {
     // insert standard raster mode main
     frag_builder.appendTemplate("Marks/mainTemplate_StdRaster.glsl");

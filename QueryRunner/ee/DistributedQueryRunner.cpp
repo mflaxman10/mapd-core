@@ -124,9 +124,20 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                                  false,
                                                  true);
       if (pw.isCalciteDdl()) {
+        if (pw.is_copy) {
+          // COPY TABLE requires special execution handling via runImport()
+          std::unique_ptr<Parser::DDLStmt> stmt =
+              create_ddl_from_calcite(query_ra.plan_result);
+          const auto import_stmt = dynamic_cast<Parser::CopyTableStmt*>(stmt.get());
+          if (import_stmt) {
+            runImport(import_stmt);
+            return nullptr;
+          }
+        }
+
         // TODO:  which would be better
-        //    (Parser::execute_calcite_ddl() or DdlCommandExecutor::execute()) ?
-        Parser::execute_calcite_ddl(query_ra.plan_result, session_info_);
+        //    (Parser::execute_ddl_from_calcite() or DdlCommandExecutor::execute()) ?
+        Parser::execute_ddl_from_calcite(query_ra.plan_result, session_info_);
         DdlCommandExecutor executor =
             DdlCommandExecutor(query_ra.plan_result, session_info_);
         auto execution_details = executor.getDistributedExecutionDetails();

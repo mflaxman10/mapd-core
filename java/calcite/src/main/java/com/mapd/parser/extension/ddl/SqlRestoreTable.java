@@ -36,7 +36,6 @@ public class SqlRestoreTable extends SqlDdl implements JsonSerializableDdl {
     this.command = OPERATOR.getName();
     this.tableName = tableName;
     this.filePath = filePath.replaceAll("^(\'|\")*|(\'|\")*$", "");
-    ;
     this.options = withOptions;
   }
 

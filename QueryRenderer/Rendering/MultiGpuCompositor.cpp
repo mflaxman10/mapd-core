@@ -109,8 +109,8 @@ void MultiGpuCompositor::destroyAccumTextureArrays() {
   if (accumulation_texture_array_) {
     resource_mgr.destroyTexture(std::move(accumulation_texture_array_));
   }
-  if (accumulation_copy_texture_array_) {
-    resource_mgr.destroyTexture(std::move(accumulation_copy_texture_array_));
+  if (accumulation_copy_texture_) {
+    resource_mgr.destroyTexture(std::move(accumulation_copy_texture_));
   }
 }
 
@@ -332,7 +332,7 @@ void MultiGpuCompositor::initTransferContexts(
       gl_accum_transfer_ctx_ = TextureTransferContext::create(
           global_context_, cuda_mgr_, comp_device_ctx_, "ACC");
       gl_accum_transfer_ctx_->setDestinationTextureArrays(
-          {accumulation_copy_texture_array_.get()});
+          {accumulation_copy_texture_.get()});
     }
 
     // Register source devices and source textures
@@ -455,14 +455,14 @@ void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
         ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
             ImageUsageBits::kTransferDestBit,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
-    accumulation_copy_texture_array_ = resource_mgr.createTexture(
+    accumulation_copy_texture_ = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor Accum Cp"),
         render_target_width_,
         render_target_height_,
-        num_accum_textures,
+        1,
         PixelFormat::kR32UI,
         1,
-        true,
+        false,
         ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit |
             ImageUsageBits::kExternalApi,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
@@ -470,7 +470,7 @@ void MultiGpuCompositor::createAccumTextureArrays(uint32_t num_accum_textures) {
     // Call clearPixels on the copy array which will transition it to General layout
     // accumulation_texture_array_ is marked as dirty during in the ctor and will be
     // cleared later
-    accumulation_copy_texture_array_->clearPixels();
+    accumulation_copy_texture_->clearPixels();
   }
 }
 
@@ -503,13 +503,23 @@ void MultiGpuCompositor::initMaterialResources() {
   }
 
   {
-    // Create builders and material for accumulation compositing pass
+    // Create builders and material for local accumulation compositing pass
     auto accum_caches = shader_mgr.createCacheVectorFromTemplate(
         {{"Rendering/fullScreenTriangle.vert"},
          {"Rendering/accumulationComposite.frag"}});
 
     accumulator_material_ = comp_device_ctx_.getResourceManager().createMaterial(
-        "Multi GPU Comp Accum", accum_caches);
+        "Multi GPU Comp Local Accum", accum_caches);
+  }
+
+  {
+    // Create builders and material for peer accumulation compositing pass
+    auto accum_caches = shader_mgr.createCacheVectorFromTemplate(
+        {{"Rendering/fullScreenTriangle.vert"},
+         {"Rendering/accumulationCompositePeer.frag"}});
+
+    accumulator_peer_material_ = comp_device_ctx_.getResourceManager().createMaterial(
+        "Multi GPU Comp Peer Accum", accum_caches);
   }
 }
 
@@ -588,12 +598,18 @@ void MultiGpuCompositor::initPipelines() {
       accumulator_pipeline_descriptor_.get(),
       accumulator_material_.get());
 
+  accumulator_peer_pipeline_ = comp_device_ctx_.getResourceManager().createPipeline(
+      "GL multi-comp peer accumulation pass",
+      accumulator_pipeline_descriptor_.get(),
+      accumulator_peer_material_.get());
+
   compositor_pipeline_->create(*render_pass_);
   compositor_id_pipeline_->create(*render_pass_id_);
 
   auto& gpu_data = global_context_.getGpuData(comp_device_ctx_.getGpuId());
   auto const& empty_renderpass = gpu_data.getEmptyRenderPass();
   accumulator_pipeline_->create(empty_renderpass);
+  accumulator_peer_pipeline_->create(empty_renderpass);
 }
 
 void MultiGpuCompositor::destroyPipelines() {
@@ -609,8 +625,31 @@ void MultiGpuCompositor::destroyPipelines() {
     comp_device_ctx_.getResourceManager().destroyPipeline(
         std::move(accumulator_pipeline_));
   }
+  if (accumulator_peer_pipeline_) {
+    comp_device_ctx_.getResourceManager().destroyPipeline(
+        std::move(accumulator_peer_pipeline_));
+  }
   compositor_pipeline_descriptor_ = nullptr;
   accumulator_pipeline_descriptor_ = nullptr;
+}
+
+void MultiGpuCompositor::compAccumLayerCB(
+    uint32_t layer_index,
+    const std::vector<gfx::SemaphoreHandle>& signal_semaphores) {
+  auto const& gpu_data = global_context_.getGpuData(comp_device_ctx_.getGpuId());
+  auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
+  comp_device_ctx_.getCommandList()
+      .beginRenderPass(empty_renderpass, empty_fbo)
+      .setPushConstantUInt32(*accumulator_peer_pipeline_,
+                             "layerIndex",
+                             gfx::ShaderStage::kFragment,
+                             layer_index)
+      .drawFullscreen(*accumulator_peer_pipeline_)
+      .endRenderPass()
+      .flush("MultiGpuComp accum pass",
+             gfx::CommandList::SubmitType::kImmediateReturn,
+             {},
+             signal_semaphores);
 }
 
 void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
@@ -673,17 +712,21 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
     // from the transfer context
     // TODO: use two materials, one for peer and one for local and move
     // these descriptor updates out of here
-    accumulator_material_->clearResourceBindingCache();
     if (is_peer_gpu) {
-      accumulator_material_->setImageLoadStoreAttribute(
-          "srcAccumTxArray", *accumulation_copy_texture_array_);
+      accumulator_peer_material_->clearResourceBindingCache();
+      accumulator_peer_material_->setImageLoadStoreAttribute("srcAccumTx",
+                                                             *accumulation_copy_texture_);
+      accumulator_peer_material_->setImageLoadStoreAttribute(
+          "inTxArrayPixelCounter", *accumulation_texture_array_);
+      accumulator_peer_material_->updateDescriptorSets();
     } else {
+      accumulator_material_->clearResourceBindingCache();
       accumulator_material_->setImageLoadStoreAttribute("srcAccumTxArray",
                                                         *src_texture_array);
+      accumulator_material_->setImageLoadStoreAttribute("inTxArrayPixelCounter",
+                                                        *accumulation_texture_array_);
+      accumulator_material_->updateDescriptorSets();
     }
-    accumulator_material_->setImageLoadStoreAttribute("inTxArrayPixelCounter",
-                                                      *accumulation_texture_array_);
-    accumulator_material_->updateDescriptorSets();
 
     auto& cmd_list = comp_device_ctx_.getCommandList();
     comp_device_ctx_.getCommandExecutor().setRenderArea(
@@ -695,29 +738,46 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
       is_accum_texture_dirty_ = false;
     }
 
+    auto layer_cb = [this](auto&&... args) {
+      compAccumLayerCB(std::forward<decltype(args)>(args)...);
+    };
+
     // Copy the source TextureArray into the local copy TextureArray
     if (is_peer_gpu) {
+      // Copy accumulation texture layers from the source device. As each layer completes
+      // the transfer context will call compAccumLayerCB to add the layer to the
+      // compositor's texture array
       if (transfer_ctx_) {
         transfer_ctx_->copyTextureArrayFromDevice(
             src_gpu_id,
             *src_texture_array,
-            *accumulation_copy_texture_array_,
-            scale_accum_render_state->getNumTextures());
+            *accumulation_copy_texture_,
+            scale_accum_render_state->getNumTextures(),
+            layer_cb);
       } else {
         gl_accum_transfer_ctx_->copyTextureArrayFromDevice(
-            src_gpu_id, src_texture_array, scale_accum_render_state->getNumTextures());
+            src_gpu_id,
+            src_texture_array,
+            scale_accum_render_state->getNumTextures(),
+            layer_cb);
       }
+    } else {
+      // Running locally, so just add the local raster pass accumulation array layers
+      // directly to the compositor's array
+      // TODO(scb): just use the raster accum texture array for the compositor instead
+      // of the dedicated once, saving memory and skipping this block entirely here
+      auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
+      cmd_list.beginRenderPass(empty_renderpass, empty_fbo)
+          .setPushConstantUInt32(*accumulator_pipeline_,
+                                 "numAccumTextures",
+                                 gfx::ShaderStage::kFragment,
+                                 scale_accum_render_state->getNumTextures())
+          .drawFullscreen(*accumulator_pipeline_)
+          .endRenderPass()
+          .flush("MultiGpuComp accum pass",
+                 gfx::CommandList::SubmitType::kImmediateReturn);
     }
 
-    auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
-    cmd_list.beginRenderPass(empty_renderpass, empty_fbo)
-        .setPushConstantUInt32(*accumulator_pipeline_,
-                               "numAccumTextures",
-                               gfx::ShaderStage::kFragment,
-                               scale_accum_render_state->getNumTextures())
-        .drawFullscreen(*accumulator_pipeline_)
-        .endRenderPass()
-        .flush("MultiGpuComp accum pass", gfx::CommandList::SubmitType::kImmediateReturn);
   } else {
     RENDER_LOG() << "gathering rgba textures";
     if (num_samples_ > 1u) {

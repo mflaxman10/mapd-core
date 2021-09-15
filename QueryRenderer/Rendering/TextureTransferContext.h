@@ -10,6 +10,10 @@
 
 namespace QueryRenderer {
 
+using ArrayLayerTransferredCBFunc =
+    std::function<void(uint32_t,                                    // array layer index,
+                       const std::vector<gfx::SemaphoreHandle>&)>;  // signal semaphores
+
 /**
  * TextureTransferContext
  *
@@ -73,8 +77,9 @@ class TextureTransferContext {
   // be a different GPU from source
   virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
                                           const gfx::Texture& src_texture_array,
-                                          const gfx::Texture& dst_texture_array,
-                                          uint32_t num_layers_to_copy) {
+                                          const gfx::Texture& dst_texture,
+                                          uint32_t num_layers_to_copy,
+                                          ArrayLayerTransferredCBFunc layer_transfer_cb) {
     LOG(FATAL) << "Not implemented for this driver";
   }
 
@@ -108,7 +113,8 @@ class TextureTransferContext {
   // composite accumulation textures
   virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
                                           const gfx::Texture* source_texture_array,
-                                          uint32_t num_layers_to_copy) {
+                                          uint32_t num_layers_to_copy,
+                                          ArrayLayerTransferredCBFunc layer_transfer_cb) {
     LOG(FATAL) << "Not implemented for this driver";
   }
 

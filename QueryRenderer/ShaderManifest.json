@@ -183,6 +183,13 @@
       "class": "fragment"
     },
     {
+      "filename": "accumulationCompositePeer.frag",
+      "file_path": "./Rendering/shaders",
+      "internal_path": "Rendering/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "SMAABlendingWeightCalculation.frag",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",

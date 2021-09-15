@@ -463,7 +463,8 @@ void VulkanTextureTransferContext::copyDstBufferToDstImage(
     uint32_t dst_layer,
     const gfx::Rect2D& dst_region,
     VkImageLayout dst_layout,
-    const DestResources& dst_resources) {
+    const DestResources& dst_resources,
+    bool do_signal_cuda) {
   auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
 
   VkBufferImageCopy copy_region = {};
@@ -486,13 +487,14 @@ void VulkanTextureTransferContext::copyDstBufferToDstImage(
   // Wait for cuda to complete peer to peer copy, then signal when the local
   // buffer to image copy is done so the next peer to peer can begin
   static std::vector<VkPipelineStageFlags> wait_stages{VK_PIPELINE_STAGE_TRANSFER_BIT};
-  vk_cmd_pool_.submitBuffer(cmd_buffer,
-                            "TTC dst copy buffer to image",
-                            1,
-                            &dst_resources.vk_cuda_done_semaphore,
-                            wait_stages,
-                            1,
-                            &dst_resources.vk_vulkan_done_semaphore);
+  vk_cmd_pool_.submitBuffer(
+      cmd_buffer,
+      "TTC dst copy buffer to image",
+      1,
+      &dst_resources.vk_cuda_done_semaphore,
+      wait_stages,
+      do_signal_cuda ? 1 : 0,
+      do_signal_cuda ? &dst_resources.vk_vulkan_done_semaphore : nullptr);
 }
 
 std::vector<VkImage> get_images_from_textures(
@@ -730,7 +732,8 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
                                 src_gpu_data.dst_texture_array_index,
                                 tile,
                                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-                                dst_resources);
+                                dst_resources,
+                                true);
       }
     }
   }
@@ -772,15 +775,16 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
 void VulkanTextureTransferContext::copyTextureArrayFromDevice(
     GpuId src_gpu_id,
     const gfx::Texture& src_texture_array,
-    const gfx::Texture& dst_texture_array,
-    uint32_t num_layers_to_copy) {
+    const gfx::Texture& dst_texture,
+    uint32_t num_layers_to_copy,
+    ArrayLayerTransferredCBFunc layer_transfer_cb) {
   RENDER_LOG_SCOPE();
 
   CHECK_LE(src_texture_array.getWidth(), width_);
   CHECK_LE(src_texture_array.getHeight(), height_);
   CHECK_LE(num_layers_to_copy, src_texture_array.getDepth());
-  CHECK_LE(num_layers_to_copy, dst_texture_array.getDepth());
-  CHECK_EQ(src_texture_array.getPixelFormat(), dst_texture_array.getPixelFormat());
+  CHECK_EQ(src_texture_array.getPixelFormat(), dst_texture.getPixelFormat());
+  CHECK(layer_transfer_cb);
 
   // Get source gpu data
   auto src_data_itr = source_gpu_data_.find(src_gpu_id);
@@ -797,7 +801,7 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
 #endif  // PROFILE_TRANSFER
 
   auto src_image = reinterpret_cast<VkImage>(src_texture_array.getResourceHandle());
-  auto dst_image = reinterpret_cast<VkImage>(dst_texture_array.getResourceHandle());
+  auto dst_image = reinterpret_cast<VkImage>(dst_texture.getResourceHandle());
 
   CudaStateGuard state_guard(dest_cuda_ctx_, dest_gpu_id_);
 
@@ -805,8 +809,16 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
   // Copy the source layer into the source buffer using Vulkan
   // Copy the source buffer to the dest buffer using Cuda
   // Copy the dest buffer into the dest layer using Vulkan
+  std::vector<gfx::SemaphoreHandle> vulkan_done_handles;
+  for (auto& r : dst_resources_) {
+    vulkan_done_handles.push_back(
+        reinterpret_cast<gfx::SemaphoreHandle>(r.vk_vulkan_done_semaphore));
+  }
+
   for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
+    uint32_t num_tiles_remaining = tile_queue_.size();
     for (const auto& tile : tile_queue_) {
+      num_tiles_remaining--;
       swapBuffers();
 
       auto const& dst_resources = dst_resources_[active_buffer_index_];
@@ -900,10 +912,26 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
                                           dst_cuda_stream_),
           dest_gpu_id_);
 
-      // Copy the buffer or texture into the destination texture array
-      // Signals Cuda when done
-      copyDstBufferToDstImage(dst_image, i, tile, VK_IMAGE_LAYOUT_GENERAL, dst_resources);
+      // Copy the buffer or texture into the destination texture array. Signal the vulkan
+      // done semaphore on all but the final tile(s). Once the final 1 or 2 tiles finish
+      // the layer will be complete, and we need to call back to the compositor to comp
+      // in the layer. Once the compositor finishes it will signal the semaphores,
+      // allowing the next layer to begin copying.
+
+      // This blocks the next cuda copy from starting since the same semaphore
+      // (dst_vulkan_done) is serving dual purposes. Rather than adding ANOTHER semaphore
+      // we'll just have a tiny inefficiency until timeline semaphores, or the compositor
+      // works with tiles
+      copyDstBufferToDstImage(dst_image,
+                              0,
+                              tile,
+                              VK_IMAGE_LAYOUT_GENERAL,
+                              dst_resources,
+                              num_tiles_remaining >= num_buffers_);
     }
+    // Process the layer in the compositor
+    // Signals Cuda when done so the next layer can be transferred
+    layer_transfer_cb(i, vulkan_done_handles);
   }
 
 #if PROFILE_TRANSFER

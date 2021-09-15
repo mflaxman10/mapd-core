@@ -46,7 +46,8 @@ class GLTextureTransferContext : public TextureTransferContext {
   void copyTexturesFromDevice(GpuId source_gpu_id, SyncType sync_type) final;
   void copyTextureArrayFromDevice(GpuId source_gpu_id,
                                   const gfx::Texture* source_texture_array,
-                                  uint32_t num_layers_to_copy) final;
+                                  uint32_t num_layers_to_copy,
+                                  ArrayLayerTransferredCBFunc layer_transfer_cb) final;
 
  private:
   const GlobalRenderContext& global_ctx_;

@@ -132,8 +132,8 @@ class MultiGpuCompositor {
 
   // Accumulation
   // Texture array index = accumulation texture index
-  TextureResource accumulation_texture_array_;       // Summed textures
-  TextureResource accumulation_copy_texture_array_;  // copy of textures from src
+  TextureResource accumulation_texture_array_;  // Summed textures
+  TextureResource accumulation_copy_texture_;   // copy of texture layer from src
 
   //
   // Compositing materials for fullscreen passes
@@ -141,6 +141,7 @@ class MultiGpuCompositor {
   gfx::MaterialUqPtr compositor_material_;     // composite RGBA and ID texture arrays
   gfx::MaterialUqPtr compositor_id_material_;  // composite ID texture arrays only
   gfx::MaterialUqPtr accumulator_material_;    // add copy texture array to texture array
+  gfx::MaterialUqPtr accumulator_peer_material_;  // add copy texture to texture array
 
   // Pipeline Descriptors and Pipelines
   gfx::PipelineDescriptorUqPtr compositor_pipeline_descriptor_;
@@ -148,6 +149,7 @@ class MultiGpuCompositor {
   gfx::resource_ptr<gfx::Pipeline> compositor_pipeline_;
   gfx::resource_ptr<gfx::Pipeline> compositor_id_pipeline_;
   gfx::resource_ptr<gfx::Pipeline> accumulator_pipeline_;
+  gfx::resource_ptr<gfx::Pipeline> accumulator_peer_pipeline_;
 
   void createBaseTextureArrays(uint32_t num_gpus);
   void createAccumTextureArrays(uint32_t num_accum_textures);
@@ -164,6 +166,9 @@ class MultiGpuCompositor {
 
   void initPipelines();
   void destroyPipelines();
+
+  void compAccumLayerCB(uint32_t layer_index,
+                        const std::vector<gfx::SemaphoreHandle>& signal_semaphore);
 
   void postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
                         QueryFramebuffer& framebuffer,

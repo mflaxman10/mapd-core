@@ -313,7 +313,8 @@ void GLTextureTransferContext::copyTexturesFromDevice(GpuId gpu_id, SyncType syn
 void GLTextureTransferContext::copyTextureArrayFromDevice(
     GpuId gpu_id,
     const gfx::Texture* texture_array,
-    uint32_t num_layers_to_copy) {
+    uint32_t num_layers_to_copy,
+    ArrayLayerTransferredCBFunc layer_transfer_cb) {
   static const std::string kErrAppendStr = "GL compositing";
 
 #if PROFILE_TRANSFER
@@ -325,7 +326,6 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
   CHECK_LE(texture_array->getWidth(), width_);
   CHECK_LE(texture_array->getHeight(), height_);
   CHECK_LE(num_layers_to_copy, texture_array->getDepth());
-  CHECK_LE(num_layers_to_copy, dest_texture_arrays_[0]->getDepth());
   CHECK_EQ(texture_array->getPixelFormat(), dest_texture_arrays_[0]->getPixelFormat());
 
   // Get source gpu data
@@ -342,14 +342,11 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
 
   CudaGLStateGuard dest_state_guard(dest_device_ctx_, dest_cuda_ctx_);
   dest_state_guard.mapCudaResource(dest_cuda_resources_[0]);
-  std::vector<CUarray> dest_cuda_arrays(num_layers_to_copy);
-  for (uint32_t i = 0; i < num_layers_to_copy; ++i) {
-    CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuGraphicsSubResourceGetMappedArray(
-            &dest_cuda_arrays[i], dest_cuda_resources_[0], i, 0),
-        dest_gpu_id_,
-        kErrAppendStr);
-  }
+  CUarray dest_cuda_array;
+  CHECK_RENDER_CUDA_ERRORS_MEMCHECK(cuGraphicsSubResourceGetMappedArray(
+                                        &dest_cuda_array, dest_cuda_resources_[0], 0, 0),
+                                    dest_gpu_id_,
+                                    kErrAppendStr);
 
   // Map source resource
   ctx_guard.activate(&src_gpu_data.device_ctx);
@@ -382,21 +379,30 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
 #endif
 
   // Copy one layer at a time
-  // @TODO(se/scb) find out how to copy the entire array
+  CUevent layer_copied_cuda_event;
+  cuEventCreate(&layer_copied_cuda_event,
+                CU_EVENT_BLOCKING_SYNC | CU_EVENT_DISABLE_TIMING);
   for (size_t i = 0; i < num_layers_to_copy; ++i) {
     // Submit copy command
     CUDA_MEMCPY3D_PEER copy_params = {};
     copy_params.Depth = 1;
     copy_params.Height = texture_array->getHeight();
     copy_params.WidthInBytes = texture_array->getWidth() * element_size_;
-    copy_params.dstArray = dest_cuda_arrays[i];
+    copy_params.dstArray = dest_cuda_array;
     copy_params.dstMemoryType = CU_MEMORYTYPE_ARRAY;
     copy_params.srcArray = src_cuda_arrays[i];
     copy_params.srcMemoryType = CU_MEMORYTYPE_ARRAY;
 
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
-        cuMemcpy3DPeerAsync(&copy_params, 0), src_gpu_data.gpu_id, kErrAppendStr);
+        cuMemcpy3DPeer(&copy_params), src_gpu_data.gpu_id, kErrAppendStr);
+
+    cuEventRecord(layer_copied_cuda_event, 0);
+    // Wait for the transfer to complete before running the comp pass
+    // Unfortunately there is no equivalent to vulkan semaphores in GL
+    cuEventSynchronize(layer_copied_cuda_event);
+    layer_transfer_cb(i, {});
   }
+  cuEventDestroy(layer_copied_cuda_event);
 #if PROFILE_TRANSFER
   cuEventRecord(end_cuda_event, 0);
   cuEventSynchronize(end_cuda_event);

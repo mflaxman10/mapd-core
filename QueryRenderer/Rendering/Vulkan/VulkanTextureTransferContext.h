@@ -55,8 +55,9 @@ class VulkanTextureTransferContext : public TextureTransferContext {
 
   void copyTextureArrayFromDevice(GpuId source_gpu_id,
                                   const gfx::Texture& src_texture_array,
-                                  const gfx::Texture& dst_texture_array,
-                                  uint32_t num_layers_to_copy) final;
+                                  const gfx::Texture& dst_texture,
+                                  uint32_t num_layers_to_copy,
+                                  ArrayLayerTransferredCBFunc layer_transfer_cb) final;
 
   void waitComplete() final;
 
@@ -192,7 +193,8 @@ class VulkanTextureTransferContext : public TextureTransferContext {
                                uint32_t dst_layer,
                                const gfx::Rect2D& region,
                                VkImageLayout dst_layout,
-                               const DestResources& dst_resources);
+                               const DestResources& dst_resources,
+                               bool do_signal_cuda);
 };
 
 }  // namespace QueryRenderer

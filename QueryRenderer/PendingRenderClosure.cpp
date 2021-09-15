@@ -29,12 +29,9 @@ PendingRenderClosure::PendingRenderClosure(
   leaf_render_cleanup_.reset(new ScopeGuard(
       [this] { render_manager_->cleanupDistributedRender(*render_session_); }));
 
-  render_manager_->setDistributedExecutionParamsInternal(render_session_,
-                                                         std::move(render_query_runner),
-                                                         render_timer_,
-                                                         node_idx_,
-                                                         true,
-                                                         false);
+  // @TODO render session must be complete before this
+  render_manager_->setDistributedExecutionParamsInternal(
+      render_session_, std::move(render_query_runner), render_timer_, node_idx_);
 }
 
 int64_t PendingRenderClosure::getId() const {

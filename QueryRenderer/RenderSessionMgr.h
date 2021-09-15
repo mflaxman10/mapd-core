@@ -32,21 +32,19 @@ class RenderSessionMgr {
   RenderSessionMgr() = delete;
   explicit RenderSessionMgr(size_t render_cache_limit);
 
-  const RenderSessionInfo* getActiveSession() const;
-  const RenderSessionInfo* validateActiveRenderSession(
+  const RenderSessionInfo* getRenderSessionInfo(
       const RenderSession& render_session) const;
-  const RenderSessionInfo* setActiveRenderSession(
-      const RenderSession& render_session) const;
-  void updateActiveLastRenderTime() const;
+  void updateLastRenderTime(const RenderSession& render_session) const;
   void iterateRenderSessions(std::function<void(const RenderSessionInfo&)> callback);
 
-  bool hasSessionId(const SessionId& session_id) const;
   bool hasRenderSession(const RenderSession& render_session) const;
-  void addRenderSession(std::shared_ptr<const RenderSession> render_session,
+  void addRenderSession(std::shared_ptr<const RenderSession>&& render_session,
                         QueryRendererContextUqPtr context);
   void removeSessionId(const SessionId& session_id);
 
   void clear();
+
+  void purgeUnusedRenderSessions() const;
 
  private:
   struct SessionIdTag {};
@@ -82,16 +80,8 @@ class RenderSessionMgr {
   using RendererMap_by_LastRenderTime = RendererMap::index<LastRenderTimeTag>::type;
 
   mutable RendererMap renderer_map_;
-  mutable RendererMap::iterator active_session_itr_;
   const size_t render_cache_limit_;
   static const std::chrono::milliseconds max_widget_idle_time_;
-
-  void clearActiveRenderSession();
-  void purgeUnusedRenderSessionsInternal() const;
-
-  void addRenderSession(std::shared_ptr<const RenderSession> render_session,
-                        bool do_hit_test = false,
-                        bool do_depth_test = false);
 };
 
 }  // namespace QueryRenderer

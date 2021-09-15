@@ -147,11 +147,14 @@ void RenderHandler::Impl::render_vega(
 
   CHECK(session_info);
   auto& leaf_aggregator = db_handler_->leaf_aggregator_;
+
+  // get render session (creates if does not exist)
   auto render_session =
-      std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widget_id);
+      render_manager_->getOrCreateRenderSession(session_info, widget_id, true, false);
 
   auto render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
     if (leaf_aggregator.leafCount() > 0) {
+      // @TODO distributed broken!
 #ifdef MAPD_EDITION_EE
       return leaf_aggregator.render(
           vega_json,
@@ -171,8 +174,7 @@ void RenderHandler::Impl::render_vega(
           render_session,
           std::make_unique<QueryRenderer::RenderQueryRunner>(
               *db_handler_, *this, *render_manager_, render_session),
-          compression_level,
-          true);
+          compression_level);
     }
   });
 
@@ -196,13 +198,14 @@ void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
   throw std::runtime_error(
       "Backend rendering in Distributed CPU-only mode is currently unsupported.");
 #endif
-  // TODO(croot): do we need to lock the render_mutex_ here?
+
   const auto session_ptr = db_handler_->get_session_copy_ptr(session);
-  start_render_query_impl_(
-      _return,
-      std::make_shared<const ::QueryRenderer::RenderSession>(session_ptr, widget_id),
-      node_idx,
-      vega_json);
+
+  auto render_session =
+      render_manager_->getOrCreateRenderSession(session_ptr, widget_id, true, false);
+
+  // TODO(croot): do we need to lock the render_mutex_ here?
+  start_render_query_impl_(_return, render_session, node_idx, vega_json);
 #else
   throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
@@ -332,26 +335,25 @@ void RenderHandler::Impl::get_result_row_for_pixel(
   total_time = measure<>::execution([&]() {
     auto& cat = session_info->getCatalog();
     CHECK(render_manager_);
-    auto render_session =
-        std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widget_id);
+
+    // get render session (returns null if does not exist)
+    auto render_session = render_manager_->getRenderSession(session_info, widget_id);
 
     _return.pixel = pixel;
 
-    if (!render_manager_->hasRenderSession(*render_session)) {
+    if (!render_session) {
       _return.table_id = {-1};
       _return.row_id = {-1};
       _return.vega_table_name = "";
       return;
     }
 
-    render_manager_->setActiveRenderSession(*render_session);
-
     QueryRenderer::ResultCacheId cache_id;
     int64_t row_id;
     std::string vega_table_name;
     int16_t node_idx;
     std::tie(cache_id, row_id, vega_table_name, node_idx) =
-        render_manager_->getIdAt(pixel.x, pixel.y, pixel_radius);
+        render_manager_->getIdAt(*render_session, pixel.x, pixel.y, pixel_radius);
 
     _return.vega_table_name = vega_table_name;
     _return.table_id = {cache_id};
@@ -465,7 +467,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         // with the primary table name. If that rowid column came from the
         // same primary table, we can do a back-reference lookup to get the geom.
         // Again, if geo is in the column, we wouldn't need to do this.
-        bool is_poly_cache = render_manager_->isPolyQueryCache(cache_id);
+        bool is_poly_cache = render_manager_->isPolyQueryCache(*render_session, cache_id);
 
         // iterate through the columns requested by the user, and look for
         // it in the generated results (results are either cached or generated

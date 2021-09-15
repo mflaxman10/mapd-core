@@ -55,16 +55,25 @@ class QueryRenderManager {
   //
   // RenderSession API
   //
-  bool hasSessionId(const SessionId& session_id) const;
-  bool hasRenderSession(const RenderSession& render_session) const;
-  void setActiveRenderSession(const RenderSession& render_session);
-
   // Removes all widgets/sessions for a particular session id.
   void removeSessionId(const SessionId& session_id);
+
+  // get/create render session (will create if doesn't exist)
+  std::shared_ptr<const RenderSession> getOrCreateRenderSession(
+      std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
+      const int widget_id,
+      const bool do_hit_test,
+      const bool do_depth_test);
+
+  // get render session (will return null if doesn't exist)
+  std::shared_ptr<const RenderSession> getRenderSession(
+      std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
+      const int widget_id);
 
   //
   // GPU list
   //
+  // stay
   size_t getNumGpus() const;
   std::vector<GpuId> getAllGpuIds() const;
   GpuId getStartGpuId() const;
@@ -72,6 +81,7 @@ class QueryRenderManager {
   //
   // QueryEngine interop
   //
+  // stay
   gfx::InteropMappedBufferDescriptor getQueryOutputBufferDescriptor(size_t gpu_index);
   void releaseQueryOutputBufferDescriptor(size_t gpu_index,
                                           size_t num_used_bytes,
@@ -80,6 +90,7 @@ class QueryRenderManager {
   //
   // Cuda-disabled Rendering
   //
+  // stay
   size_t getRenderMemorySizeInBytes() const;
   void bufferVboData(int8_t* data,
                      const size_t num_data_bytes,
@@ -94,45 +105,44 @@ class QueryRenderManager {
   //
   // Polys
   //
+  // stay
   PolyMgr& getPolyMgr() const;
 
   //
   // Lines
   //
+  // stay
   LineMgr& getLineMgr() const;
 
   //
   // Render API
   //
-  RenderRequestInfo runCustomRenderRequest(
-      const std::string& json_str,
-      const std::shared_ptr<const RenderSession> render_session,
-      RenderQueryRunnerUqPtr render_query_runner,
-      QueryRenderCB query_render_func,
-      const bool do_hit_test = false,
-      const bool do_depth_test = false,
-      const int16_t node_index = kNonDistributedNodeIndex);
-
+  // move
   RenderRequestInfo runRenderRequest(
       const std::string& json_str,
       const std::shared_ptr<const RenderSession> render_session,
       RenderQueryRunnerUqPtr render_query_runner,
-      int compression_level = -1,
-      const bool do_hit_test = false,
-      const bool do_depth_test = false);
+      int compression_level = -1);
 
+  // move
   std::string serializeToVega(const RenderSession& render_session) const;
 
   // get the id at a specific pixel
-  std::tuple<int32_t, int64_t, std::string, int16_t> getIdAt(size_t x,
-                                                             size_t y,
-                                                             size_t pixelRadius = 0);
+  // move
+  std::tuple<int32_t, int64_t, std::string, int16_t> getIdAt(
+      const RenderSession& render_session,
+      size_t x,
+      size_t y,
+      size_t pixelRadius = 0);
 
-  bool isPolyQueryCache(const ResultCacheId cache_id) const;
+  // remove
+  bool isPolyQueryCache(const RenderSession& render_session,
+                        const ResultCacheId cache_id) const;
 
   // NOTE(scb): removed GeoReturnType since we are always passed WktString and it was
   // forcing inclusion of the massive ResultSet.h just to get the enum declaration! In the
   // future if we need this enum it needs to be handled differently.
+  // stay
   HitTestCacheResults getQueryCacheResults(
       const Catalog_Namespace::Catalog& cat,
       const ResultCacheId cache_id,
@@ -142,9 +152,11 @@ class QueryRenderManager {
   //
   // Clear gpu/cpu memory
   //
+  // stay
   void clearGpuMemory();
   void clearCpuMemory();
 
+  // stay
   std::string getRendererStatusJSON() const;
   bool validateRendererStatusJSON(const std::string& other_renderer_status_json) const;
 
@@ -161,12 +173,10 @@ class QueryRenderManager {
 
   void setCudaContext(const size_t gpu_index) const;
 
-  void addRenderSessionInternal(std::shared_ptr<const RenderSession> render_session,
-                                bool do_hit_test = false,
-                                bool do_depth_test = false);
-
-  void configureRenderInternal(const std::string& json_document_str);
+  void configureRenderInternal(const std::string& json_document_str,
+                               const RenderSession& render_session);
   void executeVegaParse(const std::string& json_str,
+                        const RenderSession& render_session,
                         std::shared_ptr<RenderQueryExecuteTimer>& render_timer);
 
   RenderRequestInfo executeRender(
@@ -179,9 +189,7 @@ class QueryRenderManager {
       const std::shared_ptr<const RenderSession> render_session,
       RenderQueryRunnerUqPtr render_query_runner,
       std::shared_ptr<RenderQueryExecuteTimer>& render_timer,
-      const int16_t node_index,
-      const bool do_hit_test,
-      const bool do_depth_test);
+      const int16_t node_index);
   void executeDistributedParseInternal(
       const RenderSession& render_session,
       const std::string& json_str,
@@ -207,6 +215,10 @@ class QueryRenderManager {
   void validateRenderTargetSize();
 
   static void atExitHandler();
+
+  std::shared_ptr<const RenderSession> getRenderSessionNoLock(
+      std::shared_ptr<Catalog_Namespace::SessionInfo>&& session_info,
+      const int widget_id);
 
   struct RendererStatusJSONWriter;
 

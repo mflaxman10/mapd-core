@@ -926,13 +926,12 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
 
   auto render_timer = std::make_shared<::QueryRenderer::RenderQueryExecuteTimer>();
 
+  // @TODO render session must be complete before this
   render_manager->setDistributedExecutionParamsInternal(
       render_session,
       std::move(render_query_runner),
       render_timer,
-      ::QueryRenderer::QueryRenderManager::kAggregatorNodeIndex,
-      true,
-      false);
+      ::QueryRenderer::QueryRenderManager::kAggregatorNodeIndex);
   render_manager->executeDistributedParseInternal(
       *render_session, vega_json, render_timer);
 

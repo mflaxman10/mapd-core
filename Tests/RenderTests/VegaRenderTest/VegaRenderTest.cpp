@@ -638,8 +638,9 @@ int main(int argc, char* argv[]) {
   const int widgetId = 1;
   auto session_info = std::make_shared<Catalog_Namespace::SessionInfo>(
       nullptr, Catalog_Namespace::UserMetadata(), ExecutorDeviceType::CPU, userId);
+
   auto render_session =
-      std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widgetId);
+      renderManager->getOrCreateRenderSession(session_info, widgetId, true, false);
 
   for (size_t i = 0; i < inputVegas.size(); ++i) {
     const auto& vega = inputVegas[i];
@@ -656,8 +657,7 @@ int main(int argc, char* argv[]) {
           configJSON,
           render_session,
           std::make_unique<RenderQueryRunner>(render_session, *renderManager),
-          5,
-          true);
+          5);
 
       auto image = boost::get<std::string>(renderInfo.renderData);
       std::ofstream pngFile(outputprefix + "_" + std::to_string(i) + ".png",

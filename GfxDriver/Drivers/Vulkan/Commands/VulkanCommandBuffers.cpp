@@ -85,7 +85,7 @@ void VulkanCommandBuffer::endRecordingAndSubmit(
                  "ending command buffer recording");
   state_ = State::kExecutable;
 
-  CHECK_EQ(wait_semaphore_count, wait_stages.size());
+  CHECK_LE(wait_semaphore_count, wait_stages.size());
 
   VkSubmitInfo submit_info = {};
   submit_info.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;

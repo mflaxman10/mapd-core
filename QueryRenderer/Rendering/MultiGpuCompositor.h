@@ -36,9 +36,9 @@ namespace QueryRenderer {
  *   When the final composite is performed, IDs are taken from the first layer that
  *   is not fully transparent.
  *
- * - Accumulation color requires a special accumulation pass in the compositor. If the
- *   current scale is targeting N accumulation textures, then we need to copy these N
- *   textures and sum them in the compositor.
+ * - Accumulation is handled by copying one layer at a time from each peer gpu, and
+ *   running a shader pass to accumulate the values into the RootPerGpuData texture array
+ *   on the compositor's gpu
  *
  * Data transfer is handled by 3 separate TextureTransferContext instances. Each
  * instance is responsible for copying N Texture resources from source gpus into
@@ -76,13 +76,10 @@ class MultiGpuCompositor {
               const std::set<GpuId>& used_gpus,
               PassCompleteCBFunc pass_complete_callback);
 
-  // Get a pointer to the composited accumulation textures. There is one texture
-  // layer for each accumulation texture
-  gfx::Texture* getAccumulationTextureArrayPtr();
-
  private:
   const GlobalRenderContext& global_context_;
   const CudaMgr_Namespace::CudaMgr* cuda_mgr_;
+  const RootPerGpuData& comp_gpu_data_;
   const gfx::DeviceContext& comp_device_ctx_;
   GpuId start_gpu_id_;
   uint32_t num_samples_;
@@ -92,7 +89,6 @@ class MultiGpuCompositor {
   uint32_t used_texture_array_bitmap_;
 
   bool are_resources_complete_;
-  bool is_accum_texture_dirty_;
 
   // render target dimensions
   uint32_t render_target_width_;
@@ -131,16 +127,13 @@ class MultiGpuCompositor {
   std::vector<TextureResource> id_texture_arrays_;
 
   // Accumulation
-  // Texture array index = accumulation texture index
-  TextureResource accumulation_texture_array_;  // Summed textures
-  TextureResource accumulation_copy_texture_;   // copy of texture layer from src
+  TextureResource accumulation_copy_texture_;  // copy of texture layer from src
 
   //
   // Compositing materials for fullscreen passes
   //
-  gfx::MaterialUqPtr compositor_material_;     // composite RGBA and ID texture arrays
-  gfx::MaterialUqPtr compositor_id_material_;  // composite ID texture arrays only
-  gfx::MaterialUqPtr accumulator_material_;    // add copy texture array to texture array
+  gfx::MaterialUqPtr compositor_material_;        // composite RGBA and ID texture arrays
+  gfx::MaterialUqPtr compositor_id_material_;     // composite ID texture arrays only
   gfx::MaterialUqPtr accumulator_peer_material_;  // add copy texture to texture array
 
   // Pipeline Descriptors and Pipelines
@@ -148,11 +141,10 @@ class MultiGpuCompositor {
   gfx::PipelineDescriptorUqPtr accumulator_pipeline_descriptor_;
   gfx::resource_ptr<gfx::Pipeline> compositor_pipeline_;
   gfx::resource_ptr<gfx::Pipeline> compositor_id_pipeline_;
-  gfx::resource_ptr<gfx::Pipeline> accumulator_pipeline_;
   gfx::resource_ptr<gfx::Pipeline> accumulator_peer_pipeline_;
 
   void createBaseTextureArrays(uint32_t num_gpus);
-  void createAccumTextureArrays(uint32_t num_accum_textures);
+  void createAccumTexture();
 
   void destroyBaseTextureArrays();
   void destroyAccumTextureArrays();

@@ -66,6 +66,11 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
         }
         pass_gpus.clear();
         accumulator_index = 0;
+        if (global_context_.getMultiGpuCompositor()) {
+          auto& comp_gpu_data =
+              global_context_.getGpuData(global_context_.getCompositorGpuId());
+          comp_gpu_data.getAccumTextureArray()->clearPixels();
+        }
       } else {
         accumulator_index++;
       }
@@ -480,7 +485,7 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
       IdBufferTuple id_buffers;
       if (scale_accum_render_state) {
         // copy accumulation buffers
-        auto tex_array = compositor->getAccumulationTextureArrayPtr();
+        auto* tex_array = comp_gpu_data->getAccumTextureArray();
         auto tx_width = tex_array->getWidth();
         auto tx_height = tex_array->getHeight();
         auto tx_depth = tex_array->getDepth();

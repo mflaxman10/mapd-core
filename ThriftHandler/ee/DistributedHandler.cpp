@@ -789,12 +789,8 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
                                       true)
                             .plan_result;
   RelAlgExecutor ra_executor(executor.get(), catalog, query_ra);
-  const auto& query_hints = ra_executor.getParsedQueryHints();
-  const bool cpu_mode_enabled = query_hints.isHintRegistered(QueryHint::kCpuMode);
-  CompilationOptions co = {cpu_mode_enabled ? ExecutorDeviceType::CPU : device_type,
-                           true,
-                           ExecutorOptLevel::LoopStrengthReduction,
-                           false};
+  CompilationOptions co = {
+      device_type, true, ExecutorOptLevel::LoopStrengthReduction, false};
   ExecutionOptions eo = {false,
                          true,
                          false,
@@ -868,19 +864,9 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                         mapd_handler_->system_parameters_);
   executor->setCatalog(&cat);
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
-  const auto& query_hints = ra_executor->getParsedQueryHints();
-  CompilationOptions co =
-      CompilationOptions::defaults(session_info.get_executor_device_type());
-  const bool cpu_mode_enabled = query_hints.isHintRegistered(QueryHint::kCpuMode);
-  if (cpu_mode_enabled || mapd_handler_->cpu_mode_only_) {
-    co.device_type = ExecutorDeviceType::CPU;
-  }
-  auto output_layout_hint_enabled =
-      query_hints.isHintRegistered(QueryHint::kColumnarOutput) ||
-      query_hints.isHintRegistered(QueryHint::kRowwiseOutput);
-  if (output_layout_hint_enabled) {
-    VLOG(1) << "Unfortunately, we do not support query result layout hint in dist mode";
-  }
+  CompilationOptions co = CompilationOptions::defaults(
+      mapd_handler_->cpu_mode_only_ ? ExecutorDeviceType::CPU
+                                    : session_info.get_executor_device_type());
   co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
   ExecutionOptions eo = {false,
                          mapd_handler_->allow_multifrag_,

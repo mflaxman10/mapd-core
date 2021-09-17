@@ -584,7 +584,7 @@ void BaseScale::setDRChangedFlags(ScaleDRChangedFlags flags) {
 }
 
 std::string BaseScale::printInfo() const {
-  return "(name: " + name_ + ") " + std::string(ctx_.getRenderSession());
+  return "(name: " + name_ + ") " + std::string(ctx_.getRenderSessionKey());
 }
 
 }  // namespace QueryRenderer

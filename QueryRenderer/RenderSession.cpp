@@ -1,0 +1,38 @@
+#include "QueryRenderer/RenderSession.h"
+
+#include <memory>
+
+#include "QueryRenderer/Interface/RenderSessionKey.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/TimeUtils.h"
+
+namespace QueryRenderer {
+
+RenderSession::RenderSession(std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
+                             const int widget_id)
+    : key_{RenderSessionKey(session_info, widget_id)}, render_context_{nullptr} {
+  last_render_time_ = getCurrentTimeMS();
+}
+
+const RenderSessionKey& RenderSession::getKey() const {
+  return key_;
+}
+
+SessionId RenderSession::getSessionId() const {
+  return key_.getSessionId();
+}
+
+WidgetId RenderSession::getWidgetId() const {
+  return key_.getWidgetId();
+}
+
+QueryRendererContext& RenderSession::getRenderContext() const {
+  CHECK(render_context_);
+  return *render_context_;
+}
+
+std::chrono::milliseconds RenderSession::getLastRenderTime() const {
+  return last_render_time_;
+}
+
+}  // namespace QueryRenderer

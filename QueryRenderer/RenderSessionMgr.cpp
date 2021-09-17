@@ -11,20 +11,20 @@ namespace QueryRenderer {
 const std::chrono::milliseconds RenderSessionMgr::max_widget_idle_time_ =
     std::chrono::milliseconds(300000);  // 5 minutes, in ms
 
-RenderSessionMgr::RenderSessionInfo::RenderSessionInfo(
-    std::shared_ptr<const RenderSession> render_session,
-    QueryRendererContextUqPtr new_context)
-    : render_session{render_session}, render_context{std::move(new_context)} {
-  last_render_time = getCurrentTimeMS();
-}
-
 RenderSessionMgr::ChangeLastRenderTime::ChangeLastRenderTime() {
   new_time_ = getCurrentTimeMS();
 }
 
-void RenderSessionMgr::ChangeLastRenderTime::operator()(
-    RenderSessionMgr::RenderSessionInfo& sd) {
-  sd.last_render_time = new_time_;
+void RenderSessionMgr::ChangeLastRenderTime::operator()(RenderSession& render_session) {
+  render_session.last_render_time_ = new_time_;
+}
+
+RenderSessionMgr::SetRendererContext::SetRendererContext(
+    QueryRendererContextUqPtr&& context)
+    : context_{std::move(context)} {}
+
+void RenderSessionMgr::SetRendererContext::operator()(RenderSession& render_session) {
+  render_session.render_context_ = std::move(context_);
 }
 
 RenderSessionMgr::RenderSessionMgr(size_t render_cache_limit)
@@ -33,17 +33,18 @@ RenderSessionMgr::RenderSessionMgr(size_t render_cache_limit)
                     "max concurrent render session limit must be > 0")
 }
 
-const RenderSessionMgr::RenderSessionInfo* RenderSessionMgr::getRenderSessionInfo(
-    const RenderSession& render_session) const {
-  auto itr = renderer_map_.find(render_session);
+const RenderSession& RenderSessionMgr::getRenderSession(
+    const RenderSessionKey& render_session_key) const {
+  auto itr = renderer_map_.find(render_session_key);
   CHECK(itr != renderer_map_.end());
   auto const* rsi = &(*itr);
-  CHECK(rsi->render_context);
-  return rsi;
+  CHECK(rsi->render_context_);
+  return *rsi;
 }
 
-void RenderSessionMgr::updateLastRenderTime(const RenderSession& render_session) const {
-  auto itr = renderer_map_.find(render_session);
+void RenderSessionMgr::updateLastRenderTime(
+    const RenderSessionKey& render_session_key) const {
+  auto itr = renderer_map_.find(render_session_key);
   CHECK(itr != renderer_map_.end());
 
   renderer_map_.modify(itr, ChangeLastRenderTime());
@@ -54,30 +55,39 @@ void RenderSessionMgr::updateLastRenderTime(const RenderSession& render_session)
   last_render_time_list.relocate(last_render_time_list.end(), last_render_time_itr);
 }
 
-bool RenderSessionMgr::hasRenderSession(const RenderSession& render_session) const {
-  return (renderer_map_.find(render_session) != renderer_map_.end());
+bool RenderSessionMgr::hasRenderSession(
+    const RenderSessionKey& render_session_key) const {
+  return (renderer_map_.find(render_session_key) != renderer_map_.end());
 }
 
-void RenderSessionMgr::addRenderSession(
-    std::shared_ptr<const RenderSession>&& render_session,
-    QueryRendererContextUqPtr context) {
-  CHECK(render_session);
-  CHECK(renderer_map_.find(*render_session) == renderer_map_.end())
-      << "RenderSession already exists";
+const RenderSession& RenderSessionMgr::addRenderSession(
+    std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
+    const int widget_id) {
+  RenderSessionKey key(session_info, widget_id);
+  CHECK(renderer_map_.find(key) == renderer_map_.end()) << "RenderSession already exists";
 
   // Check if the current num of connections is maxed out, NOTE: can only add 1 at a
   // time here
   if (renderer_map_.size() == render_cache_limit_) {
     auto& last_render_time_list = renderer_map_.get<LastRenderTimeTag>();
     auto itr = last_render_time_list.begin();
-    CHECK(itr->render_session);
     LOG(INFO) << "QueryRenderManager render session limit reached. Removing longest-idle "
                  "session "
-              << *itr->render_session;
+              << itr->key_;
     last_render_time_list.erase(itr);
   }
 
-  renderer_map_.emplace(std::move(render_session), std::move(context));
+  auto [itr, emplaced] = renderer_map_.emplace(session_info, widget_id);
+  CHECK(emplaced);
+
+  return *itr;
+}
+
+void RenderSessionMgr::setRenderSessionContext(const RenderSessionKey& render_session_key,
+                                               QueryRendererContextUqPtr&& context) {
+  auto itr = renderer_map_.find(render_session_key);
+  CHECK(itr != renderer_map_.end());
+  renderer_map_.modify(itr, SetRendererContext(std::move(context)));
 }
 
 void RenderSessionMgr::removeSessionId(const SessionId& session_id) {
@@ -96,7 +106,7 @@ void RenderSessionMgr::clear() {
 }
 
 void RenderSessionMgr::iterateRenderSessions(
-    std::function<void(const RenderSessionInfo&)> callback) {
+    std::function<void(const RenderSession&)> callback) {
   for (auto& session : renderer_map_) {
     callback(session);
   }
@@ -110,7 +120,7 @@ void RenderSessionMgr::purgeUnusedRenderSessions() const {
 
   int cnt = 0;
   auto itr = last_render_time_list.begin();
-  while (itr != last_render_time_list.end() && itr->last_render_time < cutoff_time) {
+  while (itr != last_render_time_list.end() && itr->last_render_time_ < cutoff_time) {
     cnt++;
     itr++;
   }

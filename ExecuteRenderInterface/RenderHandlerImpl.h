@@ -11,6 +11,7 @@
 
 namespace QueryRenderer {
 class RenderQueryRunner;
+class RenderSession;
 }  // namespace QueryRenderer
 
 class RenderHandler::Impl : public boost::noncopyable {
@@ -169,12 +170,11 @@ class RenderHandler::Impl : public boost::noncopyable {
 
   std::unique_ptr<QueryRenderer::QueryRenderManager> render_manager_;
 
-  void start_render_query_impl_(
-      TPendingRenderQuery& _return,
-      std::shared_ptr<const QueryRenderer::RenderSession> render_session,
-      const int16_t node_idx,
-      const std::string& vega_json,
-      const int64_t requested_render_id = -1);
+  void start_render_query_impl_(TPendingRenderQuery& _return,
+                                const QueryRenderer::RenderSession& render_session,
+                                const int16_t node_idx,
+                                const std::string& vega_json,
+                                const int64_t requested_render_id = -1);
 
   friend class RenderHandler;
   friend class QueryRenderer::RenderQueryRunner;

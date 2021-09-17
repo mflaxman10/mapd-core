@@ -24,7 +24,7 @@
 #ifdef HAVE_RENDERING
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
-#include "QueryRenderer/Interface/RenderSession.h"
+#include "QueryRenderer/Interface/RenderSessionKey.h"
 #endif
 
 class OmniSciClient;
@@ -35,6 +35,7 @@ class ParserWrapper;
 
 namespace QueryRenderer {
 class QueryRenderManager;
+class RenderSession;
 }  // namespace QueryRenderer
 
 struct ExecutionOptions;
@@ -63,14 +64,14 @@ class LeafAggregator {
       const std::string& vega_json,
       const std::string& nonce,
       QueryRenderer::QueryRenderManager* render_manager,
-      std::shared_ptr<const QueryRenderer::RenderSession> render_session,
+      const QueryRenderer::RenderSession& render_session,
       QueryRenderer::RenderQueryRunnerUqPtr render_query_runner,
       const int compress_level = -1,
       const bool do_hit_test = false,
       const bool do_depth_test = false);
 
   TPixelTableRowResult getResultRowForPixelOnLeaf(
-      const ::QueryRenderer::RenderSession& render_session,
+      const ::QueryRenderer::RenderSessionKey& render_session_key,
       const TPixel& pixel,
       const std::map<std::string, std::vector<std::string>>& table_col_names,
       const bool column_format,

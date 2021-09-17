@@ -501,10 +501,10 @@ std::pair<QueryDataLayoutShPtr, QueryDataLayoutShPtr> runCPUQuery(
 class RenderQueryRunner : public RenderQueryRunnerInterface {
  public:
   RenderQueryRunner() = delete;
-  RenderQueryRunner(std::shared_ptr<const RenderSession> render_session,
+  RenderQueryRunner(const RenderSessionKey& render_session_key,
                     QueryRenderManager& render_manager)
       : render_manager_(render_manager)
-      , render_info_(std::move(render_session), RenderQueryOptions(), false) {}
+      , render_info_(render_session_key, RenderQueryOptions(), false) {}
 
   void notifyQueryExecutionComplete() const final {
     // no-op. Interop is handled above.
@@ -639,7 +639,7 @@ int main(int argc, char* argv[]) {
   auto session_info = std::make_shared<Catalog_Namespace::SessionInfo>(
       nullptr, Catalog_Namespace::UserMetadata(), ExecutorDeviceType::CPU, userId);
 
-  auto render_session =
+  auto const& render_session =
       renderManager->getOrCreateRenderSession(session_info, widgetId, true, false);
 
   for (size_t i = 0; i < inputVegas.size(); ++i) {
@@ -656,7 +656,7 @@ int main(int argc, char* argv[]) {
       auto renderInfo = renderManager->runRenderRequest(
           configJSON,
           render_session,
-          std::make_unique<RenderQueryRunner>(render_session, *renderManager),
+          std::make_unique<RenderQueryRunner>(render_session.getKey(), *renderManager),
           5);
 
       auto image = boost::get<std::string>(renderInfo.renderData);

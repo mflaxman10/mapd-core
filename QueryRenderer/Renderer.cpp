@@ -102,7 +102,7 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
           use_ss_framebuffer ? gpu_data.getAntiAliasingFramebuffer() : ms_framebuffer;
 
       RUNTIME_EX_ASSERT(framebuffer != nullptr,
-                        "QueryRenderer " + std::string(ctx.getRenderSession()) +
+                        "QueryRenderer " + std::string(ctx.getRenderSessionKey()) +
                             ": The framebuffer is not initialized for gpu " +
                             std::to_string(gpu_id) + ". Cannot render.");
 

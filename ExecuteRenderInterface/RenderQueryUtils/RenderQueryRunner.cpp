@@ -44,18 +44,17 @@ bool is_poly_table(const decltype(TableDescriptor::tableId) table_id,
 
 }  // namespace
 
-RenderQueryRunner::RenderQueryRunner(
-    DBHandler& db_handler,
-    RenderHandler::Impl& render_handler,
-    QueryRenderManager& render_manager,
-    const std::shared_ptr<const RenderSession> render_session)
+RenderQueryRunner::RenderQueryRunner(DBHandler& db_handler,
+                                     RenderHandler::Impl& render_handler,
+                                     QueryRenderManager& render_manager,
+                                     const RenderSessionKey& render_session_key)
     : render_handler_(render_handler)
     , render_manager_(render_manager)
     , executor_(Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
                                       db_handler.jit_debug_ ? "/tmp" : "",
                                       db_handler.jit_debug_ ? "mapdquery" : "",
                                       db_handler.system_parameters_))
-    , render_info_(std::move(render_session), RenderQueryOptions())
+    , render_info_(render_session_key, RenderQueryOptions())
     , render_query_exec_opts_({db_handler.allow_multifrag_,
                                db_handler.allow_loop_joins_,
                                g_enable_watchdog,
@@ -269,8 +268,7 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
   // builds the list of tables/views and resolves views
   SQLSelectedTablesBuilder table_builder{*this, referenced_tables};
 
-  CHECK(render_info_.render_session);
-  const auto& cat = render_info_.render_session->getSessionInfo().getCatalog();
+  const auto& cat = render_info_.render_session_key.getSessionInfo().getCatalog();
   if (render_query_type == RenderQuerySpecialtyType::POLYS) {
     const TableDescriptor* poly_td = nullptr;
     for (const auto& table_name : render_info_.table_names) {

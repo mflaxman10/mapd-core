@@ -9,25 +9,23 @@
 
 namespace QueryRenderer {
 
-PendingRenderClosure::PendingRenderClosure(
-    const int64_t id,
-    const int64_t node_idx,
-    const std::shared_ptr<const RenderSession> render_session,
-    RenderQueryRunnerUqPtr render_query_runner,
-    QueryRenderManager* render_manager,
-    const std::string& vega_json)
+PendingRenderClosure::PendingRenderClosure(const int64_t id,
+                                           const int64_t node_idx,
+                                           const RenderSession& render_session,
+                                           RenderQueryRunnerUqPtr render_query_runner,
+                                           QueryRenderManager* render_manager,
+                                           const std::string& vega_json)
     : parsed_(false)
     , id_(id)
     , node_idx_(node_idx)
-    , render_session_(std::move(render_session))
+    , render_session_(render_session)
     , render_manager_(render_manager)
     , vega_json_(vega_json)
     , render_timer_(new RenderQueryExecuteTimer())
     , render_lock_(new std::lock_guard<std::mutex>(render_manager->render_mutex_)) {
   CHECK(render_manager_);
-  CHECK(render_session);
   leaf_render_cleanup_.reset(new ScopeGuard(
-      [this] { render_manager_->cleanupDistributedRender(*render_session_); }));
+      [this] { render_manager_->cleanupDistributedRender(render_session_); }));
 
   // @TODO render session must be complete before this
   render_manager_->setDistributedExecutionParamsInternal(
@@ -41,20 +39,20 @@ int64_t PendingRenderClosure::getId() const {
 ExecuteStepResult PendingRenderClosure::executeNextStep(const AggDataMap& merged_data) {
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
 
-  render_manager_->setDistributedMergeData(*render_session_, merged_data);
+  render_manager_->setDistributedMergeData(render_session_, merged_data);
   if (!parsed_) {
     render_manager_->executeDistributedParseInternal(
-        *render_session_, vega_json_, render_timer_);
+        render_session_, vega_json_, render_timer_);
     parsed_ = true;
   }
 
   CHECK(parsed_);
-  auto merge_data = render_manager_->getDistributedMergeData(*render_session_);
+  auto merge_data = render_manager_->getDistributedMergeData(render_session_);
   if (merge_data.size()) {
     return {std::move(merge_data), RenderRequestInfo()};
   }
   auto render_data =
-      render_manager_->executeDistributedRenderInternal(*render_session_, render_timer_);
+      render_manager_->executeDistributedRenderInternal(render_session_, render_timer_);
 
   return {AggDataMap(), std::move(render_data)};
 }
@@ -79,21 +77,14 @@ bool PendingRenderClosure::hasClosureById(const int64_t render_id) {
   return pending_renders_.find(render_id) != pending_renders_.end();
 }
 
-std::tuple<int64_t, std::shared_ptr<const RenderSession>, std::string>
-PendingRenderClosure::getClosureDetailsById(const int64_t render_id) {
-  std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);
-  auto itr = pending_renders_.find(render_id);
-  RUNTIME_EX_ASSERT(
-      itr != pending_renders_.end(),
-      "Cannot find pending render closure with id " + std::to_string(render_id));
-
-  return std::make_tuple(
-      itr->second->node_idx_, itr->second->render_session_, itr->second->vega_json_);
+const PendingRenderClosure& PendingRenderClosure::getClosureById(
+    const int64_t render_id) {
+  return *getClosurePtrById(render_id);
 }
 
 PendingRenderClosure* PendingRenderClosure::create(
     const int64_t node_idx,
-    const std::shared_ptr<const RenderSession> render_session,
+    const RenderSession& render_session,
     RenderQueryRunnerUqPtr render_query_runner,
     QueryRenderManager* render_manager,
     const std::string& vega_json,
@@ -118,7 +109,7 @@ PendingRenderClosure* PendingRenderClosure::create(
       std::unique_ptr<PendingRenderClosure>(
           new PendingRenderClosure(render_id_to_use,
                                    node_idx,
-                                   std::move(render_session),
+                                   render_session,
                                    std::move(render_query_runner),
                                    render_manager,
                                    vega_json)));
@@ -128,7 +119,7 @@ PendingRenderClosure* PendingRenderClosure::create(
 
 ExecuteStepResult PendingRenderClosure::executeNextStep(const int64_t render_id,
                                                         const AggDataMap& merged_data) {
-  auto closure = getClosureById(render_id);
+  auto* closure = getClosurePtrById(render_id);
   try {
     auto result = closure->executeNextStep(merged_data);
     if (result.finished()) {
@@ -144,7 +135,7 @@ ExecuteStepResult PendingRenderClosure::executeNextStep(const int64_t render_id,
   return {};
 }
 
-PendingRenderClosure* PendingRenderClosure::getClosureById(const int64_t render_id) {
+PendingRenderClosure* PendingRenderClosure::getClosurePtrById(const int64_t render_id) {
   PendingRenderClosure* closure{nullptr};
   {
     std::lock_guard<std::mutex> pending_renders_lock(pending_renders_mutex_);

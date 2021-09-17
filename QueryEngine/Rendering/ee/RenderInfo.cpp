@@ -17,14 +17,13 @@
 #include "../RenderInfo.h"
 #include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
-#include <QueryRenderer/Interface/RenderSession.h>
+#include <QueryRenderer/Interface/RenderSessionKey.h>
 #endif  // HAVE_RENDERING
 
-RenderInfo::RenderInfo(
-    const std::shared_ptr<const QueryRenderer::RenderSession> in_render_session,
-    const RenderQueryOptions& in_render_query_opts,
-    const bool force_non_in_situ_data)
-    : render_session(in_render_session)
+RenderInfo::RenderInfo(const QueryRenderer::RenderSessionKey& in_render_session_key,
+                       const RenderQueryOptions& in_render_query_opts,
+                       const bool force_non_in_situ_data)
+    : render_session_key(in_render_session_key)
     , disallow_in_situ_only_if_final_ED_is_aggregate(false)
     , in_situ_data(InSituState::UNSET)
     , force_non_in_situ_data(force_non_in_situ_data)
@@ -33,8 +32,7 @@ RenderInfo::RenderInfo(
 
 const Catalog_Namespace::SessionInfo& RenderInfo::getSessionInfo() const {
 #ifdef HAVE_RENDERING
-  CHECK(render_session);
-  return render_session->getSessionInfo();
+  return render_session_key.getSessionInfo();
 #else
   CHECK(false);
   static const Catalog_Namespace::SessionInfo tmp(
@@ -49,8 +47,7 @@ const Catalog_Namespace::SessionInfo& RenderInfo::getSessionInfo() const {
 std::shared_ptr<Catalog_Namespace::SessionInfo const> RenderInfo::getSessionInfoPtr()
     const {
 #ifdef HAVE_RENDERING
-  CHECK(render_session);
-  return render_session->getSessionInfoPtr();
+  return render_session_key.getSessionInfoPtr();
 #else
   UNREACHABLE();
   return {};

@@ -21,6 +21,7 @@ set(QUERY_RENDERER_SOURCES
   ThriftUtils.cpp
   JSONRefObject.cpp
   RenderCmdQueue.cpp
+  RenderSession.cpp
   RenderSessionMgr.cpp
   ResourceTracking.cpp
 
@@ -208,7 +209,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Interop/InteropBufferMgr.cpp)
 
 list (APPEND QUERY_RENDERER_SOURCES
-  Interface/RenderSession.cpp
+  Interface/RenderSessionKey.cpp
   Interface/SqlSelectedTableInfo.cpp
   Interface/Distributed/RawRenderData.cpp
   Interface/Distributed/RawRenderPassData.cpp)

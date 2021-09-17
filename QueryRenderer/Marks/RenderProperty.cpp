@@ -452,7 +452,7 @@ void BaseRenderProperty::setUniformsDirty() {
 std::string BaseRenderProperty::printInfo() const {
   return "(property name: " + name_ + ", vbo attr name: \"" + vbo_attr_name_ +
          "\", parent mark type: " + to_string(parent_mark_->getType()) + ") " +
-         std::string(ctx_.getRenderSession());
+         std::string(ctx_.getRenderSessionKey());
 }
 
 bool BaseRenderProperty::initBuffers(
@@ -830,7 +830,7 @@ void ColorRenderProperty::validateValue(const bool has_scale,
     RUNTIME_EX_ASSERT(type == QueryDataType::COLOR || type == QueryDataType::INT ||
                           type == QueryDataType::UINT,
                       JSONRefErrorLogger(
-                          ctx_.getRenderSession(),
+                          ctx_.getRenderSessionKey(),
                           value_path,
                           "value for color property \"" + name_ +
                               "\" must be a string or a color packed into an int/uint."));
@@ -841,7 +841,7 @@ void ColorRenderProperty::validateValue(const bool has_scale,
       try {
         color.initFromPackedUInt(num);
       } catch (gfx::RenderError& err) {
-        THROW_RUNTIME_EX(JSONRefErrorLogger(ctx_.getRenderSession(),
+        THROW_RUNTIME_EX(JSONRefErrorLogger(ctx_.getRenderSessionKey(),
                                             value_path,
                                             "The packed color " + std::to_string(num) +
                                                 " is not a valid packed color. " +
@@ -1094,7 +1094,7 @@ void EnumRenderProperty::validateValue(const bool has_scale,
   int val = 0;
   if (uniform_val_.getType() == QueryDataType::STRING) {
     RUNTIME_EX_ASSERT(string_convert_func_ != nullptr,
-                      JSONRefErrorLogger(ctx_.getRenderSession(),
+                      JSONRefErrorLogger(ctx_.getRenderSessionKey(),
                                          value_path,
                                          "Enum property does not support strings."));
 
@@ -1102,7 +1102,7 @@ void EnumRenderProperty::validateValue(const bool has_scale,
     val = string_convert_func_(strval);
 
     RUNTIME_EX_ASSERT(val >= 0,
-                      JSONRefErrorLogger(ctx_.getRenderSession(),
+                      JSONRefErrorLogger(ctx_.getRenderSessionKey(),
                                          value_path,
                                          "Enum value " + strval + " is not supported."));
   } else {

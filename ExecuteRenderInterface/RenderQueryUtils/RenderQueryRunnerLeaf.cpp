@@ -8,15 +8,11 @@
 
 namespace QueryRenderer {
 
-RenderQueryRunnerLeaf::RenderQueryRunnerLeaf(
-    DBHandler& db_handler,
-    RenderHandler::Impl& render_handler,
-    QueryRenderManager& render_manager,
-    const std::shared_ptr<const RenderSession> render_session)
-    : RenderQueryRunner(db_handler,
-                        render_handler,
-                        render_manager,
-                        std::move(render_session)) {}
+RenderQueryRunnerLeaf::RenderQueryRunnerLeaf(DBHandler& db_handler,
+                                             RenderHandler::Impl& render_handler,
+                                             QueryRenderManager& render_manager,
+                                             const RenderSessionKey& render_session_key)
+    : RenderQueryRunner(db_handler, render_handler, render_manager, render_session_key) {}
 
 RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     RenderQueryExecuteTimer& render_timer,

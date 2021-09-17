@@ -153,19 +153,18 @@ void QueryRenderManager::validateRenderTargetSize() {
   uint32_t max_height = 0;
   constexpr auto max_idle_time = std::chrono::milliseconds(60000);  // 1 minute
   auto cutoff_time = getCurrentTimeMS() - max_idle_time;
-  render_session_mgr_->iterateRenderSessions(
-      [&](const RenderSessionMgr::RenderSessionInfo& session_info) {
-        auto* ctx = session_info.render_context.get();
-        // only consider sessions that have rendered in the last minute
-        if ((session_info.last_render_time > cutoff_time) && ctx) {
-          if (ctx->getWidth() > max_width) {
-            max_width = ctx->getWidth();
-          }
-          if (ctx->getHeight() > max_height) {
-            max_height = ctx->getHeight();
-          }
-        }
-      });
+  render_session_mgr_->iterateRenderSessions([&](const RenderSession& render_session) {
+    auto const& ctx = render_session.getRenderContext();
+    // only consider sessions that have rendered in the last minute
+    if (render_session.getLastRenderTime() > cutoff_time) {
+      if (ctx.getWidth() > max_width) {
+        max_width = ctx.getWidth();
+      }
+      if (ctx.getHeight() > max_height) {
+        max_height = ctx.getHeight();
+      }
+    }
+  });
   auto [required_width, required_height] =
       get_render_target_size_from_render_size(max_width, max_height);
   if ((global_context_->getRenderTargetWidth() > required_width) ||
@@ -273,8 +272,7 @@ LineMgr& QueryRenderManager::getLineMgr() const {
 //
 void QueryRenderManager::configureRenderInternal(const std::string& json_document_str,
                                                  const RenderSession& render_session) {
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
-  VegaParser parser(*session_info->render_context);
+  VegaParser parser(render_session.getRenderContext());
   parser.parse(json_document_str);
 }
 
@@ -301,8 +299,7 @@ void QueryRenderManager::executeVegaParse(
 
   configureRenderInternal(json_str, render_session);
 
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
-  auto render_query_runner = session_info->render_context->getRenderQueryRunner();
+  auto render_query_runner = render_session.getRenderContext().getRenderQueryRunner();
   if (render_query_runner) {
     // unmap any used buffers from cuda back to opengl
     render_query_runner->notifyQueryExecutionComplete();
@@ -328,9 +325,8 @@ RenderRequestInfo QueryRenderManager::executeRender(
 
   auto clock_begin = timer_start();
 
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
-  auto render_data = query_render_func(*session_info->render_context);
-  render_session_mgr_->updateLastRenderTime(render_session);
+  auto render_data = query_render_func(render_session.getRenderContext());
+  render_session_mgr_->updateLastRenderTime(render_session.getKey());
 
   // Note: this time includes query queue time
   render_timer->render_time_ms = timer_stop(clock_begin);
@@ -341,20 +337,17 @@ RenderRequestInfo QueryRenderManager::executeRender(
 }
 
 void QueryRenderManager::cleanupDistributedRender(const RenderSession& render_session) {
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
   command_queue_->submit(
-      [&] { session_info->render_context->unsetQueryExecutionParams(); });
+      [&] { render_session.getRenderContext().unsetQueryExecutionParams(); });
 }
 
 void QueryRenderManager::setDistributedExecutionParamsInternal(
-    const std::shared_ptr<const RenderSession> render_session,
+    const RenderSession& render_session,
     RenderQueryRunnerUqPtr render_query_runner,
     std::shared_ptr<RenderQueryExecuteTimer>& render_timer,
     const int16_t node_index) {
-  CHECK(render_session);
   command_queue_->submit([&] {
-    auto session_info = render_session_mgr_->getRenderSessionInfo(*render_session);
-    session_info->render_context->setQueryExecutionParams(
+    render_session.getRenderContext().setQueryExecutionParams(
         std::move(render_query_runner), render_timer, node_index);
   });
 }
@@ -368,7 +361,6 @@ void QueryRenderManager::executeDistributedParseInternal(
   // note that we are not unsetting any query execution params or resetting query result
   // buffers as that should also be handled in the destructor of the
   // PendingRenderClosure.
-  CHECK(render_session_mgr_->hasRenderSession(render_session));
   command_queue_->submit(
       [&] { executeVegaParse(json_str, render_session, render_timer); });
 }
@@ -376,16 +368,14 @@ void QueryRenderManager::executeDistributedParseInternal(
 AggDataMap QueryRenderManager::getDistributedMergeData(
     const RenderSession& render_session) const {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
-  return session_info->render_context->getAggDataMapAndClearOpp();
+  return render_session.getRenderContext().getAggDataMapAndClearOpp();
 }
 
 void QueryRenderManager::setDistributedMergeData(const RenderSession& render_session,
                                                  const AggDataMap& mergedData) {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
   command_queue_->submit([&] {
-    session_info->render_context->setAggDataMap(
+    render_session.getRenderContext().setAggDataMap(
         mergedData, QueryRendererContext::DistribDataAggMode::kPostAggregation);
   });
 }
@@ -394,7 +384,6 @@ RenderRequestInfo QueryRenderManager::executeDistributedRenderInternal(
     const RenderSession& render_session,
     const std::shared_ptr<RenderQueryExecuteTimer>& render_timer) {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  CHECK(render_session_mgr_->hasRenderSession(render_session));
   RenderRequestInfo rtn;
   command_queue_->submit([&] {
     rtn = executeRender(render_session, render_timer, [&](auto& ctx) {
@@ -410,7 +399,6 @@ RenderRequestInfo QueryRenderManager::executeCustomDistributedRenderInternal(
     QueryRenderCB query_render_func,
     const std::shared_ptr<RenderQueryExecuteTimer>& render_timer) {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  CHECK(render_session_mgr_->hasRenderSession(render_session));
   RenderRequestInfo rtn;
   command_queue_->submit(
       [&] { rtn = executeRender(render_session, render_timer, query_render_func); });
@@ -424,36 +412,32 @@ PngData QueryRenderManager::executeDistributedCompositeRenderInternal(
     const int compression_level) {
   // SEE NOTE in _executeDistributedParseInternal about locking
   PngData rtn;
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
   command_queue_->submit([&] {
     rtn = global_context_->getRenderer().compositeRenderDataToPng(
-        *session_info->render_context, buffers, compression_level);
+        render_session.getRenderContext(), buffers, compression_level);
   });
   return rtn;
 }
 
 std::string QueryRenderManager::getDistributedVegaSerialization(
     const RenderSession& render_session) const {
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
-  return session_info->render_context->serializeToVega();
+  return render_session.getRenderContext().serializeToVega();
 }
 
 RenderRequestInfo QueryRenderManager::runRenderRequest(
     const std::string& json_str,
-    const std::shared_ptr<const RenderSession> render_session,
+    const RenderSession& render_session,
     RenderQueryRunnerUqPtr render_query_runner,
     const int compression_level) {
   auto render_timer = std::make_shared<RenderQueryExecuteTimer>();
   std::lock_guard<std::mutex> render_lock(render_mutex_);
 
-  CHECK(render_session);
   RenderRequestInfo rtn;
   command_queue_->submit(
       [&] {
-        auto session_info = render_session_mgr_->getRenderSessionInfo(*render_session);
-        session_info->render_context->setQueryExecutionParams(
+        render_session.getRenderContext().setQueryExecutionParams(
             std::move(render_query_runner), render_timer, kNonDistributedNodeIndex);
-        executeVegaParse(json_str, *render_session, render_timer);
+        executeVegaParse(json_str, render_session, render_timer);
 
         auto query_render_cb = [&](auto& ctx) {
           PngData::validateCompressionLevel(compression_level);
@@ -462,20 +446,16 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(
           return png_data.toString();
         };
 
-        rtn = executeRender(*render_session, render_timer, query_render_cb);
+        rtn = executeRender(render_session, render_timer, query_render_cb);
       },
-      [this, render_session] {
-        auto session_info = render_session_mgr_->getRenderSessionInfo(*render_session);
-        session_info->render_context->unsetQueryExecutionParams();
-      });
+      [&] { render_session.getRenderContext().unsetQueryExecutionParams(); });
   return rtn;
 }
 
 std::string QueryRenderManager::serializeToVega(
     const RenderSession& render_session) const {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
-  return session_info->render_context->serializeToVega();
+  return render_session.getRenderContext().serializeToVega();
 }
 
 std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(
@@ -485,10 +465,8 @@ std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(
     size_t pixel_radius) {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
 
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
-
   HitInfo hit_info;
-  auto& render_context = *session_info->render_context;
+  auto& render_context = render_session.getRenderContext();
   command_queue_->submit([&] { hit_info = render_context.getIdAt(x, y, pixel_radius); });
 
   // since ids go from 0 to numitems-1 and we're storing the ids as uints, we set a 0 in
@@ -499,7 +477,7 @@ std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(
   auto data_id = static_cast<int8_t>(hit_info.vega_data_id);
   auto node_index = hit_info.node_index - 1;
   auto vega_table_name = render_context.getVegaDataNameFromIndex(data_id);
-  render_session_mgr_->updateLastRenderTime(render_session);
+  render_session_mgr_->updateLastRenderTime(render_session.getKey());
 
   return std::make_tuple(result_cache_id, row_id, vega_table_name, node_index);
 }
@@ -507,9 +485,8 @@ std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(
 bool QueryRenderManager::isPolyQueryCache(const RenderSession& render_session,
                                           const ResultCacheId cache_id) const {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
-  auto session_info = render_session_mgr_->getRenderSessionInfo(render_session);
-  return session_info->render_context->getVegaDataOutputFormatForResultCache(cache_id) ==
-         DataOutputFormat::kPolys;
+  return render_session.getRenderContext().getVegaDataOutputFormatForResultCache(
+             cache_id) == DataOutputFormat::kPolys;
 }
 
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(
@@ -616,72 +593,58 @@ bool QueryRenderManager::validateRendererStatusJSON(
   return false;
 }
 
-//
-// The next step is for RenderSession to become RenderSessionKey and
-// for RenderSessionInfo to become the *actual* RenderSession, moving
-// it out to be a real class, not a child struct of RenderSessionMgr
-//
-
-std::shared_ptr<const RenderSession> QueryRenderManager::getOrCreateRenderSession(
+const RenderSession& QueryRenderManager::getOrCreateRenderSession(
     std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int widget_id,
     const bool do_hit_test,
     const bool do_depth_test) {
+  RENDER_LOG_SCOPE();
+
   std::lock_guard<std::mutex> render_lock(render_mutex_);
 
-  // create a temporary RenderSession as a key
-  RenderSession render_session_key(session_info, widget_id);
-  if (!render_session_mgr_->hasRenderSession(render_session_key)) {
-    RENDER_LOG_SCOPE();  // placement?
+  // create a temporary RenderSessionKey
+  RenderSessionKey temp_render_session_key(session_info, widget_id);
+  if (!render_session_mgr_->hasRenderSession(temp_render_session_key)) {
+    RENDER_LOG() << "Creating RenderSession";
 
     // lazy init of GlobalRenderContext
     global_context_->init(gfx_context_->getPrimaryDriver());
 
-    // create the actual RenderSession that will be stored in the map
-    auto render_session =
-        std::make_shared<const ::QueryRenderer::RenderSession>(session_info, widget_id);
+    // add new RenderSession (no QRC yet)
+    auto const& render_session =
+        render_session_mgr_->addRenderSession(session_info, widget_id);
 
-    // create context
+    // create QRC with the actual RenderSessionKey (not the temp one)
     auto ctx = std::make_unique<QueryRendererContext>(
-        render_session.get(), *global_context_, do_hit_test, do_depth_test);
+        render_session.getKey(), *global_context_, do_hit_test, do_depth_test);
 
-    // add actual RenderSession and context to the map
-    render_session_mgr_->addRenderSession(std::move(render_session), std::move(ctx));
+    // update the new RenderSession with the QRC
+    render_session_mgr_->setRenderSessionContext(render_session.getKey(), std::move(ctx));
+
+    // purge
+    render_session_mgr_->purgeUnusedRenderSessions();
+
+    // and return the new RenderSession
+    return render_session;
   }
 
-  // yes, this does the find twice, but it'll do for now until the next change
-  return getRenderSessionNoLock(std::move(session_info), widget_id);
-}
+  // otherwise, get the existing RenderSession from the map
+  auto const& render_session =
+      render_session_mgr_->getRenderSession(temp_render_session_key);
 
-std::shared_ptr<const RenderSession> QueryRenderManager::getRenderSession(
-    std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-    const int widget_id) {
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
-  return getRenderSessionNoLock(std::move(session_info), widget_id);
-}
+  // update its time
+  render_session_mgr_->updateLastRenderTime(render_session.getKey());
 
-std::shared_ptr<const RenderSession> QueryRenderManager::getRenderSessionNoLock(
-    std::shared_ptr<Catalog_Namespace::SessionInfo>&& session_info,
-    const int widget_id) {
-  // create temporary RenderSession as a key
-  RenderSession render_session_key(session_info, widget_id);
-
-  // get the actual RenderSession from the map (if there is one)
-  auto const* render_session_info =
-      render_session_mgr_->getRenderSessionInfo(render_session_key);
-  if (!render_session_info) {
-    return nullptr;
-  }
-  auto const& render_session = render_session_info->render_session;
-
-  // touch the actual RenderSession's time
-  // and purge unused sessions
-  // both these previously done by setActiveRenderSession
-  render_session_mgr_->updateLastRenderTime(*render_session);
+  // purge
   render_session_mgr_->purgeUnusedRenderSessions();
 
-  // return the actual RenderSession
+  // and return the existing RenderSession
   return render_session;
+}
+
+bool QueryRenderManager::hasRenderSession(const RenderSessionKey& render_session_key) {
+  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  return render_session_mgr_->hasRenderSession(render_session_key);
 }
 
 }  // namespace QueryRenderer

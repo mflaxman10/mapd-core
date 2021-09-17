@@ -58,7 +58,7 @@ class QueryRendererContext : boost::noncopyable {
   // kPostAggregation refers to leaf-merging has been performed, and
   // the aggregated data has been set by the aggregator.
   enum class DistribDataAggMode { kPreAggregation, kPostAggregation };
-  explicit QueryRendererContext(const RenderSession* render_session,
+  explicit QueryRendererContext(const RenderSessionKey& render_session_key,
                                 GlobalRenderContext& global_context,
                                 bool do_hit_test = false,
                                 bool do_depth_test = false);
@@ -88,7 +88,7 @@ class QueryRendererContext : boost::noncopyable {
   //
   SessionId getUserId() const;
   WidgetId getWidgetId() const;
-  const RenderSession& getRenderSession() const;
+  const RenderSessionKey& getRenderSessionKey() const;
 
   //
   // Hit testing
@@ -323,7 +323,7 @@ class QueryRendererContext : boost::noncopyable {
   std::shared_ptr<RenderQueryExecuteTimer> render_timer_;
   int16_t node_index_;
 
-  const RenderSession* render_session_;
+  const RenderSessionKey& render_session_key_;
 
   // Hit testing
   bool do_hit_test_;

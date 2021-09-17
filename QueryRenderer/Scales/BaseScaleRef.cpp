@@ -166,7 +166,7 @@ void BaseScaleRef::deleteScalePtr() {
 }
 
 std::string BaseScaleRef::printInfo() const {
-  std::string rtn = std::string(ctx_.getRenderSession());
+  std::string rtn = std::string(ctx_.getRenderSessionKey());
   if (scale_) {
     rtn += ", scale reference: " + std::string(*scale_);
   }

@@ -14,7 +14,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   explicit RenderQueryRunner(DBHandler& db_handler,
                              RenderHandler::Impl& render_handler,
                              QueryRenderManager& render_manager,
-                             const std::shared_ptr<const RenderSession> render_session);
+                             const RenderSessionKey& render_session_key);
 
   RenderQueryRunner() = delete;
   ~RenderQueryRunner() override = default;

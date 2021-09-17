@@ -140,10 +140,10 @@ JSONRefErrorLogger RapidJSONUtils::createJsonParseError(const JSONLocation& obj_
 }
 
 JSONRefErrorLogger RapidJSONUtils::createJsonParseError(
-    const RenderSession& render_session,
+    const RenderSessionKey& render_session_key,
     const rapidjson::Pointer& obj_path,
     std::string&& err_str) {
-  return JSONRefErrorLogger(render_session, obj_path, std::move(err_str));
+  return JSONRefErrorLogger(render_session_key, obj_path, std::move(err_str));
 }
 
 QueryDataType RapidJSONUtils::getDataTypeFromJSONObj(const JSONLocation& obj_loc,

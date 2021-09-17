@@ -57,7 +57,7 @@ HitTestBuffers::~HitTestBuffers() {
 
 HitInfo HitTestBuffers::getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius) {
   RUNTIME_EX_ASSERT(ctx_.doHitTest(),
-                    "QueryRenderer " + std::string(ctx_.getRenderSession()) +
+                    "QueryRenderer " + std::string(ctx_.getRenderSessionKey()) +
                         " was not initialized for hit-testing.");
 
   uint64_t id{0u};

@@ -148,8 +148,7 @@ void RenderHandler::Impl::render_vega(
   CHECK(session_info);
   auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
-  // get render session (creates if does not exist)
-  auto render_session =
+  auto const& render_session =
       render_manager_->getOrCreateRenderSession(session_info, widget_id, true, false);
 
   auto render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
@@ -162,7 +161,7 @@ void RenderHandler::Impl::render_vega(
           render_manager_.get(),
           render_session,
           std::make_unique<QueryRenderer::RenderQueryRunnerAgg>(
-              *db_handler_, *this, *render_manager_, render_session),
+              *db_handler_, *this, *render_manager_, render_session.getKey()),
           compression_level,
           true);
 #else
@@ -173,7 +172,7 @@ void RenderHandler::Impl::render_vega(
           vega_json,
           render_session,
           std::make_unique<QueryRenderer::RenderQueryRunner>(
-              *db_handler_, *this, *render_manager_, render_session),
+              *db_handler_, *this, *render_manager_, render_session.getKey()),
           compression_level);
     }
   });
@@ -181,7 +180,7 @@ void RenderHandler::Impl::render_vega(
   _return.execution_time_ms = render_request_info.total_execution_time_ms;
   _return.render_time_ms = render_request_info.total_render_time_ms;
   _return.image = boost::get<std::string>(render_request_info.renderData);
-  _return.vega_metadata = render_manager_->serializeToVega(*render_session);
+  _return.vega_metadata = render_manager_->serializeToVega(render_session);
 }
 
 void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
@@ -201,7 +200,7 @@ void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
 
   const auto session_ptr = db_handler_->get_session_copy_ptr(session);
 
-  auto render_session =
+  auto const& render_session =
       render_manager_->getOrCreateRenderSession(session_ptr, widget_id, true, false);
 
   // TODO(croot): do we need to lock the render_mutex_ here?
@@ -213,16 +212,15 @@ void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
 
 void RenderHandler::Impl::start_render_query_impl_(
     TPendingRenderQuery& _return,
-    std::shared_ptr<const ::QueryRenderer::RenderSession> render_session,
+    const ::QueryRenderer::RenderSession& render_session,
     const int16_t node_idx,
     const std::string& vega_json,
     const int64_t requested_render_id) {
-  CHECK(render_session);
   auto closure = ::QueryRenderer::PendingRenderClosure::create(
       node_idx,
       render_session,
       std::make_unique<QueryRenderer::RenderQueryRunnerLeaf>(
-          *db_handler_, *this, *render_manager_, render_session),
+          *db_handler_, *this, *render_manager_, render_session.getKey()),
       render_manager_.get(),
       vega_json,
       requested_render_id);
@@ -241,11 +239,12 @@ void RenderHandler::Impl::execute_next_render_step(
 
   auto merged_agg_data = ::QueryRenderer::convertThriftAggDataMap(merged_data);
 
-  int64_t node_idx;
-  std::shared_ptr<const ::QueryRenderer::RenderSession> render_session;
-  std::string vega_json;
-  std::tie(node_idx, render_session, vega_json) =
-      ::QueryRenderer::PendingRenderClosure::getClosureDetailsById(pending_render.id);
+  auto const& prev_closure =
+      ::QueryRenderer::PendingRenderClosure::getClosureById(pending_render.id);
+  auto const prev_node_idx = prev_closure.getNodeIdx();
+  auto const prev_vega_json_copy = prev_closure.getVegaJSON();
+  auto const& same_render_session = prev_closure.getRenderSession();
+
   auto step_result =
       check_oom_w_retry(*this, [&](const size_t retry_cnt) -> decltype(auto) {
         if (retry_cnt > 0) {
@@ -256,9 +255,9 @@ void RenderHandler::Impl::execute_next_render_step(
               << pending_render.id;
           TPendingRenderQuery pending_render_restart;
           start_render_query_impl_(pending_render_restart,
-                                   render_session,
-                                   node_idx,
-                                   vega_json,
+                                   same_render_session,
+                                   prev_node_idx,
+                                   prev_vega_json_copy,
                                    pending_render.id);
           CHECK_EQ(pending_render_restart.id, pending_render.id);
         }
@@ -336,24 +335,26 @@ void RenderHandler::Impl::get_result_row_for_pixel(
     auto& cat = session_info->getCatalog();
     CHECK(render_manager_);
 
-    // get render session (returns null if does not exist)
-    auto render_session = render_manager_->getRenderSession(session_info, widget_id);
-
     _return.pixel = pixel;
 
-    if (!render_session) {
+    if (!render_manager_->hasRenderSession(
+            QueryRenderer::RenderSessionKey(session_info, widget_id))) {
       _return.table_id = {-1};
       _return.row_id = {-1};
       _return.vega_table_name = "";
       return;
     }
 
+    // render session known to exist
+    auto const& render_session =
+        render_manager_->getOrCreateRenderSession(session_info, widget_id, true, false);
+
     QueryRenderer::ResultCacheId cache_id;
     int64_t row_id;
     std::string vega_table_name;
     int16_t node_idx;
     std::tie(cache_id, row_id, vega_table_name, node_idx) =
-        render_manager_->getIdAt(*render_session, pixel.x, pixel.y, pixel_radius);
+        render_manager_->getIdAt(render_session, pixel.x, pixel.y, pixel_radius);
 
     _return.vega_table_name = vega_table_name;
     _return.table_id = {cache_id};
@@ -372,7 +373,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 #ifdef MAPD_EDITION_EE
         // We've hit a pixel that was rendered by a leaf, so redistribute the hit-test
         // to that leaf
-        _return = leaf_aggregator.getResultRowForPixelOnLeaf(*render_session,
+        _return = leaf_aggregator.getResultRowForPixelOnLeaf(render_session.getKey(),
                                                              pixel,
                                                              table_col_names,
                                                              column_format,
@@ -467,7 +468,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         // with the primary table name. If that rowid column came from the
         // same primary table, we can do a back-reference lookup to get the geom.
         // Again, if geo is in the column, we wouldn't need to do this.
-        bool is_poly_cache = render_manager_->isPolyQueryCache(*render_session, cache_id);
+        bool is_poly_cache = render_manager_->isPolyQueryCache(render_session, cache_id);
 
         // iterate through the columns requested by the user, and look for
         // it in the generated results (results are either cached or generated

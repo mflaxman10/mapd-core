@@ -925,7 +925,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
 }
 
 PolyMark::operator std::string() const {
-  return "PolyMark " + std::string(ctx_.getRenderSession());
+  return "PolyMark " + std::string(ctx_.getRenderSessionKey());
 }
 
 }  // namespace QueryRenderer

@@ -77,7 +77,9 @@ TYPED_TEST(TypedQueryRendererTest, CanInitRendererTest) {
 #else
 TEST_F(QueryRendererTest, CanInitRendererTest) {
 #endif
-  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  RenderSessionKey render_session_key(nullptr, 0);
+  auto qrc =
+      std::make_unique<QueryRendererContext>(render_session_key, *this->global_ctx_);
   ASSERT_NE(nullptr, qrc);
   qrc->setWidthHeight(render_width, render_height);
   std::set<GpuId> used_gpus{0};
@@ -89,7 +91,9 @@ TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedTriangleTest) {
 #else
 TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
 #endif
-  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  RenderSessionKey render_session_key(nullptr, 0);
+  auto qrc =
+      std::make_unique<QueryRendererContext>(render_session_key, *this->global_ctx_);
   ASSERT_NE(nullptr, qrc);
   qrc->setWidthHeight(render_width, render_height);
   std::set<GpuId> used_gpus{0};
@@ -189,7 +193,9 @@ TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedQuadTest) {
 #else
 TEST_F(OpenGLQueryRendererTest, DrawAntialiasedQuadTest) {
 #endif
-  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  RenderSessionKey render_session_key(nullptr, 0);
+  auto qrc =
+      std::make_unique<QueryRendererContext>(render_session_key, *this->global_ctx_);
   ASSERT_NE(nullptr, qrc);
   qrc->setWidthHeight(render_width, render_height);
   std::set<GpuId> used_gpus{0};
@@ -371,7 +377,8 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
   const float kPointSize = 20.0f;
 
   auto& global_ctx = *this->global_ctx_;
-  auto qrc = std::make_unique<QueryRendererContext>(nullptr, global_ctx);
+  RenderSessionKey render_session_key(nullptr, 0);
+  auto qrc = std::make_unique<QueryRendererContext>(render_session_key, global_ctx);
   ASSERT_NE(nullptr, qrc);
   qrc->setWidthHeight(render_width, render_height);
 
@@ -544,7 +551,9 @@ TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedSpheresTest) {
 #else
 TEST_F(VulkanQueryRendererTest, DrawAntialiasedSpheresTest) {
 #endif
-  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  RenderSessionKey render_session_key(nullptr, 0);
+  auto qrc =
+      std::make_unique<QueryRendererContext>(render_session_key, *this->global_ctx_);
   ASSERT_NE(nullptr, qrc);
   qrc->setWidthHeight(render_width, render_height);
   std::set<GpuId> used_gpus{0};
@@ -673,7 +682,9 @@ TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedLinesTest) {
 #else
 TEST_F(VulkanQueryRendererTest, DrawAntialiasedLinesTest) {
 #endif
-  auto qrc = std::make_unique<QueryRendererContext>(nullptr, *this->global_ctx_);
+  RenderSessionKey render_session_key(nullptr, 0);
+  auto qrc =
+      std::make_unique<QueryRendererContext>(render_session_key, *this->global_ctx_);
   ASSERT_NE(nullptr, qrc);
   qrc->setWidthHeight(render_width, render_height);
   std::set<GpuId> used_gpus{0};

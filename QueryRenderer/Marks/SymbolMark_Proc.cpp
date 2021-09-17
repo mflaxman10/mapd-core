@@ -1066,7 +1066,7 @@ std::vector<BaseMark::CoordAttrInfo2d> SymbolMark_Proc::getCoordProps() const {
 }
 
 SymbolMark_Proc::operator std::string() const {
-  return "SymbolMark_Proc " + std::string(ctx_.getRenderSession());
+  return "SymbolMark_Proc " + std::string(ctx_.getRenderSessionKey());
 }
 
 }  // namespace QueryRenderer

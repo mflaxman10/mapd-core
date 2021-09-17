@@ -90,12 +90,12 @@ void VegaParser::parseInternal(const std::string& json_str) {
   RUNTIME_EX_ASSERT(
       !json_document->HasParseError(),
       RapidJSONUtils::createJsonParseError(
-          JSONLocation(ctx_.getRenderSession(), nullptr, rapidjson::Pointer()),
+          JSONLocation(ctx_.getRenderSessionKey(), nullptr, rapidjson::Pointer()),
           "json offset: " + std::to_string(json_document->GetErrorOffset()) +
               ", error: " + rapidjson::GetParseError_En(json_document->GetParseError())));
 
   JSONLocation root_loc(
-      ctx_.getRenderSession(), json_document.get(), rapidjson::Pointer());
+      ctx_.getRenderSessionKey(), json_document.get(), rapidjson::Pointer());
 
   // Check if the json cache is either empty or not equivalent to json_document
   // Also check if a data table member invalidates the json (jsonNeedsUpdating)

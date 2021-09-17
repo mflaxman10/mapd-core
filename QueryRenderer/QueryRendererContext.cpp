@@ -36,13 +36,13 @@ QueryRendererContext::DataTableTypeKey::operator()(
                                                         : data_table->getInputFormat());
 }
 
-QueryRendererContext::QueryRendererContext(const RenderSession* render_session,
+QueryRendererContext::QueryRendererContext(const RenderSessionKey& render_session_key,
                                            GlobalRenderContext& global_context,
                                            bool do_hit_test,
                                            bool do_depth_test)
     : num_required_accumulator_textures_{0}
     , global_context_{global_context}
-    , render_session_{render_session}
+    , render_session_key_{render_session_key}
     , do_hit_test_{do_hit_test}
     , do_depth_test_{do_depth_test}
     , hit_test_buffers_{std::make_unique<HitTestBuffers>(*this)}
@@ -154,13 +154,13 @@ const gfx::ShaderManager& QueryRendererContext::getShaderManager() const {
 }
 
 SessionId QueryRendererContext::getUserId() const {
-  return render_session_->getSessionId();
+  return render_session_key_.getSessionId();
 }
 WidgetId QueryRendererContext::getWidgetId() const {
-  return render_session_->getWidgetId();
+  return render_session_key_.getWidgetId();
 }
-const RenderSession& QueryRendererContext::getRenderSession() const {
-  return *render_session_;
+const RenderSessionKey& QueryRendererContext::getRenderSessionKey() const {
+  return render_session_key_;
 }
 
 const gfx::Math::Matrix2d<float>& QueryRendererContext::getViewProjMatrix() const {
@@ -247,7 +247,7 @@ bool QueryRendererContext::isJSONCacheUpToDate(const rapidjson::Pointer& prev_pa
 }
 
 JSONLocation QueryRendererContext::getJSONObj(const rapidjson::Pointer& obj_path) {
-  return JSONLocation(*render_session_,
+  return JSONLocation(render_session_key_,
                       json_cache_ ? GetValueByPointer(*json_cache_, obj_path) : nullptr,
                       obj_path);
 }
@@ -403,7 +403,7 @@ DataOutputFormat QueryRendererContext::getVegaDataOutputFormatForResultCache(
             output_format = base_table->getOutputFormat();
           } else {
             RUNTIME_EX_ASSERT(base_table->getOutputFormat() == output_format,
-                              std::string(*render_session_) +
+                              std::string(render_session_key_) +
                                   ": There is more than 1 table in the vega with the "
                                   "same table id, but the tables have "
                                   "differing table types. Cannot distinguish the table "
@@ -414,7 +414,7 @@ DataOutputFormat QueryRendererContext::getVegaDataOutputFormatForResultCache(
       });
 
   RUNTIME_EX_ASSERT(output_format != DataOutputFormat::kUnsupported,
-                    std::string(*render_session_) + ": The cache id " +
+                    std::string(render_session_key_) + ": The cache id " +
                         std::to_string(cache_id) +
                         " is not used by any of the vega tables.");
 
@@ -529,7 +529,7 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
   switch (ref_type) {
     case RefType::kData: {
       RUNTIME_EX_ASSERT(hasDataTable(event_obj_name),
-                        "QueryRendererContext " + std::string(*render_session_) +
+                        "QueryRendererContext " + std::string(render_session_key_) +
                             ": Cannot subscribe to event for data table \"" +
                             event_obj->getNameRef() +
                             "\". The data table does not exist.");
@@ -537,19 +537,19 @@ RefCallbackId QueryRendererContext::subscribeToRefEvent(const RefEventType event
     }
     case RefType::kScale:
       RUNTIME_EX_ASSERT(hasScale(event_obj_name),
-                        "QueryRendererContext " + std::string(*render_session_) +
+                        "QueryRendererContext " + std::string(render_session_key_) +
                             ": Cannot subscribe to event for scale \"" +
                             event_obj->getNameRef() + "\". The scale does not exist.");
       break;
     case RefType::kProjection:
       RUNTIME_EX_ASSERT(hasProjection(event_obj_name),
-                        "QueryRendererContext " + std::string(*render_session_) +
+                        "QueryRendererContext " + std::string(render_session_key_) +
                             ": Cannot subscribe to event for projection \"" +
                             event_obj->getNameRef() +
                             "\". The projection does not exist.");
       break;
     default:
-      THROW_RUNTIME_EX("QueryRendererContext " + std::string(*render_session_) +
+      THROW_RUNTIME_EX("QueryRendererContext " + std::string(render_session_key_) +
                        ": Cannot subscribe to event for an object of type " +
                        to_string(ref_type) + ". " + to_string(ref_type) +
                        " is an unsupported type.");

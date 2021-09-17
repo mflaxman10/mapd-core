@@ -11,11 +11,11 @@ namespace QueryRenderer {
 using SessionId = std::string;
 using WidgetId = int64_t;
 
-struct RenderSession {
+struct RenderSessionKey {
   const std::shared_ptr<Catalog_Namespace::SessionInfo const> session_info;
   const WidgetId widget_id;
 
-  explicit RenderSession(
+  explicit RenderSessionKey(
       const std::shared_ptr<Catalog_Namespace::SessionInfo const> in_session_info,
       const WidgetId in_widget_id)
       : session_info(in_session_info), widget_id(in_widget_id) {}
@@ -24,13 +24,13 @@ struct RenderSession {
   std::shared_ptr<Catalog_Namespace::SessionInfo const> getSessionInfoPtr() const;
   SessionId getSessionId() const;
   WidgetId getWidgetId() const;
-  bool operator==(const RenderSession& other) const;
-  bool operator!=(const RenderSession& other) const;
+  bool operator==(const RenderSessionKey& other) const;
+  bool operator!=(const RenderSessionKey& other) const;
   operator std::string() const;
 };
 
-size_t hash_value(const RenderSession& render_session);
+size_t hash_value(const RenderSessionKey& render_session_key);
 
-std::ostream& operator<<(std::ostream& os, const RenderSession& render_session);
+std::ostream& operator<<(std::ostream& os, const RenderSessionKey& render_session_key);
 
 }  // namespace QueryRenderer

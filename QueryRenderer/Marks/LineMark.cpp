@@ -562,6 +562,6 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
 }
 
 LineMark::operator std::string() const {
-  return "LineMark " + std::string(ctx_.getRenderSession());
+  return "LineMark " + std::string(ctx_.getRenderSessionKey());
 }
 };  // namespace QueryRenderer

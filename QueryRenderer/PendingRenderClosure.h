@@ -14,7 +14,8 @@
 #include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
-#include "QueryRenderer/Interface/RenderSession.h"
+#include "QueryRenderer/Interface/RenderSessionKey.h"
+#include "QueryRenderer/RenderSession.h"
 #include "Shared/scope.h"
 
 namespace QueryRenderer {
@@ -34,27 +35,29 @@ class PendingRenderClosure {
  public:
   static bool hasClosureById(const int64_t render_id);
 
-  static std::tuple<int64_t, std::shared_ptr<const RenderSession>, std::string>
-  getClosureDetailsById(const int64_t render_id);
+  static const PendingRenderClosure& getClosureById(const int64_t render_id);
 
-  static PendingRenderClosure* create(
-      const int64_t node_idx,
-      const std::shared_ptr<const RenderSession> render_session,
-      RenderQueryRunnerUqPtr render_query_runner,
-      QueryRenderManager* render_manager,
-      const std::string& vega_json,
-      const int64_t requested_render_id = -1);
+  static PendingRenderClosure* create(const int64_t node_idx,
+                                      const RenderSession& render_session,
+                                      RenderQueryRunnerUqPtr render_query_runner,
+                                      QueryRenderManager* render_manager,
+                                      const std::string& vega_json,
+                                      const int64_t requested_render_id = -1);
 
   static ExecuteStepResult executeNextStep(const int64_t render_id,
                                            const AggDataMap& merged_data);
 
   int64_t getId() const;
 
+  int64_t getNodeIdx() const { return node_idx_; }
+  const RenderSession& getRenderSession() const { return render_session_; }
+  const std::string& getVegaJSON() const { return vega_json_; }
+
  private:
   static void flushWithExternalLock();
   PendingRenderClosure(const int64_t id,
                        const int64_t node_idx,
-                       const std::shared_ptr<const RenderSession> render_session,
+                       const RenderSession& render_session,
                        RenderQueryRunnerUqPtr render_query_runner,
                        QueryRenderManager* render_manager,
                        const std::string& vega_json);
@@ -64,7 +67,7 @@ class PendingRenderClosure {
   bool parsed_;
   const int64_t id_;
   const int64_t node_idx_;
-  const std::shared_ptr<const RenderSession> render_session_;
+  const RenderSession& render_session_;
   QueryRenderManager* render_manager_;
   std::string vega_json_;
   std::shared_ptr<RenderQueryExecuteTimer> render_timer_;
@@ -73,7 +76,7 @@ class PendingRenderClosure {
   std::mutex current_step_mutex_;  // a closure cannot be safely destroyed during
                                    // executeNextRenderStep
 
-  static PendingRenderClosure* getClosureById(const int64_t render_id);
+  static PendingRenderClosure* getClosurePtrById(const int64_t render_id);
   static std::unordered_map<int64_t, std::unique_ptr<PendingRenderClosure>>
       pending_renders_;
   static int64_t pending_render_next_id_;

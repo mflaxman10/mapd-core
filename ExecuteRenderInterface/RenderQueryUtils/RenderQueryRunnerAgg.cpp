@@ -9,15 +9,11 @@
 
 namespace QueryRenderer {
 
-RenderQueryRunnerAgg::RenderQueryRunnerAgg(
-    DBHandler& db_handler,
-    RenderHandler::Impl& render_handler,
-    QueryRenderManager& render_manager,
-    const std::shared_ptr<const RenderSession> render_session)
-    : RenderQueryRunner(db_handler,
-                        render_handler,
-                        render_manager,
-                        std::move(render_session))
+RenderQueryRunnerAgg::RenderQueryRunnerAgg(DBHandler& db_handler,
+                                           RenderHandler::Impl& render_handler,
+                                           QueryRenderManager& render_manager,
+                                           const RenderSessionKey& render_session_key)
+    : RenderQueryRunner(db_handler, render_handler, render_manager, render_session_key)
     , leaf_aggregator_(db_handler.leaf_aggregator_) {}
 
 bool RenderQueryRunnerAgg::isAggregateQuery(

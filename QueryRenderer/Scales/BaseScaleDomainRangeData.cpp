@@ -115,7 +115,7 @@ void BaseScaleDomainRangeData::dataRefUpdateCB(RefEventType ref_event_type,
 // Parsing and updates
 //
 JSONLocation BaseScaleDomainRangeData::getJSONLocation() {
-  return JSONLocation(ctx_.getRenderSession(), nullptr, json_path_);
+  return JSONLocation(ctx_.getRenderSessionKey(), nullptr, json_path_);
 }
 
 void BaseScaleDomainRangeData::updateJSONPath(const rapidjson::Pointer& obj_path,

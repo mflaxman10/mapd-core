@@ -10,7 +10,7 @@
 #include "GfxDriver/Colors/ColorUnion.h"
 #include "GfxDriver/Colors/Types.h"
 #include "GfxDriver/RenderError.h"
-#include "QueryRenderer/Interface/RenderSession.h"
+#include "QueryRenderer/Interface/RenderSessionKey.h"
 #include "QueryRenderer/Marks/Enums.h"
 #include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/JSONRefErrorLogger.h"
@@ -39,7 +39,7 @@ class JSONLocation {
   }
 
   JSONLocation() : session_{nullptr}, value_{nullptr}, path_() {}
-  explicit JSONLocation(const RenderSession& in_session,
+  explicit JSONLocation(const RenderSessionKey& in_session,
                         const rapidjson::Value* const in_value,
                         const rapidjson::Pointer& in_path)
       : session_{&in_session}, value_{in_value}, path_(in_path) {}
@@ -147,7 +147,7 @@ class JSONLocation {
 
   size_t size() const { return (value_ ? value_->Size() : 0); }
 
-  inline const RenderSession& getRenderSessionRef() const {
+  inline const RenderSessionKey& getRenderSessionRef() const {
     CHECK(session_);
     return *session_;
   }
@@ -159,7 +159,7 @@ class JSONLocation {
   inline const rapidjson::Pointer& getPathRef() const { return path_; }
 
  private:
-  const RenderSession* session_;
+  const RenderSessionKey* session_;
   const rapidjson::Value* value_;
   rapidjson::Pointer path_;
 };
@@ -179,9 +179,10 @@ struct RapidJSONUtils {
 
   static JSONRefErrorLogger createJsonParseError(const JSONLocation& obj_loc,
                                                  std::string&& errStr);
-  static JSONRefErrorLogger createJsonParseError(const RenderSession& render_session,
-                                                 const rapidjson::Pointer& obj_path,
-                                                 std::string&& err_str);
+  static JSONRefErrorLogger createJsonParseError(
+      const RenderSessionKey& render_session_key,
+      const rapidjson::Pointer& obj_path,
+      std::string&& err_str);
 
   static QueryDataType getDataTypeFromJSONObj(const JSONLocation& obj_loc,
                                               bool support_string = false);

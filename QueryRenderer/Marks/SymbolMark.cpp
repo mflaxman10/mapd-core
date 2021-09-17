@@ -1530,7 +1530,7 @@ std::vector<BaseMark::CoordAttrInfo2d> SymbolMark::getCoordProps() const {
 }
 
 SymbolMark::operator std::string() const {
-  return "SymbolMark " + std::string(ctx_.getRenderSession());
+  return "SymbolMark " + std::string(ctx_.getRenderSessionKey());
 }
 
 }  // namespace QueryRenderer

@@ -10,10 +10,11 @@
 #include "QueryRenderer/Interface/DataMgr_ForwardDeclarations.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 #include "QueryRenderer/Interface/RenderRequestInfo.h"
-#include "QueryRenderer/Interface/RenderSession.h"
+#include "QueryRenderer/Interface/RenderSessionKey.h"
 #include "QueryRenderer/Interface/ResultCacheTypes.h"
 #include "QueryRenderer/Interop/Types.h"
 #include "QueryRenderer/PngData.h"
+#include "QueryRenderer/RenderSession.h"
 #include "QueryRenderer/Types.h"
 
 class LeafAggregator;
@@ -58,17 +59,14 @@ class QueryRenderManager {
   // Removes all widgets/sessions for a particular session id.
   void removeSessionId(const SessionId& session_id);
 
-  // get/create render session (will create if doesn't exist)
-  std::shared_ptr<const RenderSession> getOrCreateRenderSession(
+  // get (or create, if doesn't exist) render session
+  const RenderSession& getOrCreateRenderSession(
       std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
       const int widget_id,
       const bool do_hit_test,
       const bool do_depth_test);
 
-  // get render session (will return null if doesn't exist)
-  std::shared_ptr<const RenderSession> getRenderSession(
-      std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-      const int widget_id);
+  bool hasRenderSession(const RenderSessionKey& render_session_key);
 
   //
   // GPU list
@@ -118,11 +116,10 @@ class QueryRenderManager {
   // Render API
   //
   // move
-  RenderRequestInfo runRenderRequest(
-      const std::string& json_str,
-      const std::shared_ptr<const RenderSession> render_session,
-      RenderQueryRunnerUqPtr render_query_runner,
-      int compression_level = -1);
+  RenderRequestInfo runRenderRequest(const std::string& json_str,
+                                     const RenderSession& render_session,
+                                     RenderQueryRunnerUqPtr render_query_runner,
+                                     int compression_level = -1);
 
   // move
   std::string serializeToVega(const RenderSession& render_session) const;
@@ -186,7 +183,7 @@ class QueryRenderManager {
 
   void cleanupDistributedRender(const RenderSession& render_session);
   void setDistributedExecutionParamsInternal(
-      const std::shared_ptr<const RenderSession> render_session,
+      const RenderSession& render_session,
       RenderQueryRunnerUqPtr render_query_runner,
       std::shared_ptr<RenderQueryExecuteTimer>& render_timer,
       const int16_t node_index);
@@ -215,10 +212,6 @@ class QueryRenderManager {
   void validateRenderTargetSize();
 
   static void atExitHandler();
-
-  std::shared_ptr<const RenderSession> getRenderSessionNoLock(
-      std::shared_ptr<Catalog_Namespace::SessionInfo>&& session_info,
-      const int widget_id);
 
   struct RendererStatusJSONWriter;
 

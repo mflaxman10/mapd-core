@@ -60,7 +60,8 @@ class Projection : public JSONRefObject {
   ProjectionType type_;
 
   std::string _printInfo() const {
-    return "VegaProjection(name: " + name_ + ") " + std::string(ctx_.getRenderSession());
+    return "VegaProjection(name: " + name_ + ") " +
+           std::string(ctx_.getRenderSessionKey());
   }
 
   void toJSONInternal(rapidjson::Value& obj,
@@ -98,7 +99,7 @@ class MercatorProjection : public Projection {
 
   operator std::string() const override {
     return "MercatorProjection(name: " + name_ + ")" +
-           std::string(ctx_.getRenderSession());
+           std::string(ctx_.getRenderSessionKey());
   }
 
  protected:

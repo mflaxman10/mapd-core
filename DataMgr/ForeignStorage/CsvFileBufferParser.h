@@ -41,5 +41,8 @@ class CsvFileBufferParser : public TextFileBufferParser {
                                    size_t num_cols,
                                    int point_cols,
                                    const std::string& file_name) const;
+
+  void validateFiles(const FileReader* file_reader,
+                     const ForeignTable* foreign_table) const override{};
 };
 }  // namespace foreign_storage

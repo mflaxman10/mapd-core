@@ -46,7 +46,6 @@ class MultiS3Reader : public MultiFileReader {
                  rapidjson::Document::AllocatorType& allocator) const override;
 
  private:
-  void skipHeader();
   size_t file_size_;
   // We've reached the end of the file
   bool scan_finished_;
@@ -55,7 +54,7 @@ class MultiS3Reader : public MultiFileReader {
   std::string bucket_name_;
 };
 
-class FileReaderS3 : public FileReader {
+class FileReaderS3 : public SingleFileReader {
  public:
   FileReaderS3(const std::string& obj_key,
                size_t file_size,
@@ -89,7 +88,9 @@ class FileReaderS3 : public FileReader {
   void increaseFileSize(size_t new_size);
 
  private:
-  void skipHeader();
+  void skipHeader() override;
+  std::string getFirstLine() const override;
+
   size_t file_size_;
   // We've reached the end of the file
   bool scan_finished_;

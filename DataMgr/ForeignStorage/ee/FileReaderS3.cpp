@@ -34,7 +34,7 @@ FileReaderS3::FileReaderS3(const std::string& obj_key,
                            const import_export::CopyParams& copy_params,
                            const ForeignServer* server_options,
                            const UserMapping* user_mapping)
-    : FileReader(obj_key, copy_params)
+    : SingleFileReader(obj_key, copy_params)
     , file_size_(file_size)
     , scan_finished_(false)
     , obj_key_(obj_key)
@@ -57,7 +57,7 @@ FileReaderS3::FileReaderS3(const std::string& obj_key,
                            const ForeignServer* server_options,
                            const UserMapping* user_mapping,
                            const rapidjson::Value& value)
-    : FileReader(obj_key, copy_params)
+    : SingleFileReader(obj_key, copy_params)
     , scan_finished_(false)
     , obj_key_(obj_key)
     , copy_params_(copy_params)
@@ -103,40 +103,42 @@ size_t FileReaderS3::read(void* buffer, size_t max_size) {
 
 void FileReaderS3::skipHeader() {
   if (copy_params_.has_header != import_export::ImportHeaderRow::NO_HEADER) {
-    size_t header_size = 1024;
-    bool header_found = false;
-    while (header_found == false) {
-      auto object_request = create_request(bucket_name_, obj_key_, 0, header_size);
+    header_offset_ = getFirstLine().length();
+  }
+}
 
-      std::unique_ptr<char[]> header_buff = std::make_unique<char[]>(header_size);
-      auto get_object_outcome = s3_client_->GetObject(object_request);
-
-      if (!get_object_outcome.IsSuccess()) {
-        throw_file_access_error(
-            get_file_path(bucket_name_, obj_key_),
-            get_error_message(get_object_outcome.GetError().GetExceptionName(),
-                              get_object_outcome.GetError().GetMessage()));
+std::string FileReaderS3::getFirstLine() const {
+  size_t header_size = DEFAULT_HEADER_READ_SIZE;
+  bool header_found = false;
+  std::unique_ptr<char[]> header_buff;
+  while (!header_found) {
+    auto object_request = create_request(bucket_name_, obj_key_, 0, header_size);
+    header_buff = std::make_unique<char[]>(header_size);
+    auto get_object_outcome = s3_client_->GetObject(object_request);
+    if (!get_object_outcome.IsSuccess()) {
+      throw_file_access_error(
+          get_file_path(bucket_name_, obj_key_),
+          get_error_message(get_object_outcome.GetError().GetExceptionName(),
+                            get_object_outcome.GetError().GetMessage()));
+    }
+    get_object_outcome.GetResult().GetBody().getline(
+        (header_buff.get()), header_size, copy_params_.line_delim);
+    if (get_object_outcome.GetResult().GetBody().fail()) {
+      // We didnt get a full line
+      if (header_size == file_size_) {
+        // File only contains one header line
+        break;
       }
-
-      get_object_outcome.GetResult().GetBody().getline(
-          (header_buff.get()), header_size, copy_params_.line_delim);
-      if (get_object_outcome.GetResult().GetBody().fail()) {
-        // We didnt get a full line
-        if (header_size == file_size_) {
-          // File only contains one header line
-          header_offset_ = file_size_;
-          break;
-        }
-        header_size *= 2;
-        if (header_size > file_size_) {
-          header_size = file_size_;
-        }
-      } else {
-        header_offset_ = get_object_outcome.GetResult().GetBody().gcount();
-        header_found = true;
+      header_size *= 2;
+      if (header_size > file_size_) {
+        header_size = file_size_;
       }
+    } else {
+      header_size = get_object_outcome.GetResult().GetBody().gcount();
+      header_found = true;
     }
   }
+  return std::string{header_buff.get(), header_size};
 }
 
 void FileReaderS3::increaseFileSize(size_t new_size) {

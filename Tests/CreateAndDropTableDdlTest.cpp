@@ -1445,6 +1445,56 @@ TEST_F(CreateForeignTableTest, TableDirectoryIsNotCreated) {
   sql("SELECT * FROM test_foreign_table;");
   ASSERT_FALSE(boost::filesystem::exists(getTableDirPath()));
 }
+
+TEST_F(CreateForeignTableTest, RegexParserWrapperWithMissingLineRegex) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER omnisci_local_regex_parser WITH ("
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(
+      query, "Foreign table options must contain a non-empty value for \"LINE_REGEX\".");
+}
+
+TEST_F(CreateForeignTableTest, RegexParserWrapperWithEmptyLineRegex) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER omnisci_local_regex_parser WITH (LINE_REGEX = '', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(
+      query, "Foreign table options must contain a non-empty value for \"LINE_REGEX\".");
+}
+
+TEST_F(CreateForeignTableTest, RegexParserWrapperWithInvalidLineRegex) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER omnisci_local_regex_parser WITH (LINE_REGEX = '[', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(
+      query,
+      "Error parsing LINE_REGEX \"[\": Character set declaration starting with [ "
+      "terminated prematurely - either no ] was found or the set had no content.  The "
+      "error occurred while parsing the regular expression: '[>>>HERE>>>'.");
+}
+
+TEST_F(CreateForeignTableTest, RegexParserWrapperWithEmptyLineStartRegex) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER omnisci_local_regex_parser WITH (LINE_REGEX = '(.*)', "
+                      "LINE_START_REGEX = '', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(query,
+                          "Foreign table option \"LINE_START_REGEX\", when set, must "
+                          "contain a non-empty value.");
+}
+
+TEST_F(CreateForeignTableTest, RegexParserWrapperWithInvalidLineStartRegex) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER omnisci_local_regex_parser WITH (LINE_REGEX = '(.*)', "
+                      "LINE_START_REGEX = '[', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(
+      query,
+      "Error parsing LINE_START_REGEX \"[\": Character set declaration starting with [ "
+      "terminated prematurely - either no ] was found or the set had no content.  The "
+      "error occurred while parsing the regular expression: '[>>>HERE>>>'.");
+}
+
 #ifdef EE_FSI_ODBC
 TEST_F(CreateForeignTableTest, ODBCAppend) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "

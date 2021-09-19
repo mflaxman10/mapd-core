@@ -3074,8 +3074,6 @@ TEST_P(CacheControllingSelectQueryTest, CsvArchiveInvalidFile) {
                               getDataFilesPath() + "example_1_invalid_file.zip'");
 }
 
-// TODO: implement for parquet when kARRAY support implemented for parquet
-// Note: only need to test array_marker and array_delimiter
 TEST_P(CacheControllingSelectQueryTest, CSV_CustomMarkers) {
   const auto& query = getCreateForeignTableQuery(
       "(t TEXT, t2 TEXT, i INTEGER[])",

@@ -77,6 +77,10 @@
 
 #include "gen-cpp/OmniSci.h"
 
+#ifdef MAPD_EDITION_EE
+#include "Distributed/ee/DistributedLoader.h"
+#endif
+
 #ifdef _WIN32
 #include <fcntl.h>
 #include <io.h>
@@ -4331,6 +4335,17 @@ void DataStreamSink::import_compressed(
   if (teptr) {
     std::rethrow_exception(teptr);
   }
+}
+
+LeafAggregator* Importer::getLeafAggregator() {
+#ifdef MAPD_EDITION_EE
+  if (g_cluster && g_leaf_count > 0) {
+    DistributedLoader* dist_loader = dynamic_cast<DistributedLoader*>(loader.get());
+    CHECK(dist_loader);
+    return dist_loader->getLeafAggregator();
+  }
+#endif
+  return {};
 }
 
 ImportStatus Importer::import(const Catalog_Namespace::SessionInfo* session_info) {

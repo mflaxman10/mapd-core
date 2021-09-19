@@ -404,6 +404,15 @@ void CommandLineOptions::fillOptions() {
       "enable-fsi",
       po::value<bool>(&g_enable_fsi)->default_value(g_enable_fsi)->implicit_value(true),
       "Enable foreign storage interface.");
+
+#ifdef ENABLE_IMPORT_PARQUET
+  help_desc.add_options()("enable-parquet-import-fsi",
+                          po::value<bool>(&g_enable_parquet_import_fsi)
+                              ->default_value(g_enable_parquet_import_fsi)
+                              ->implicit_value(true),
+                          "Enable foreign storage interface based parquet import.");
+#endif
+
   help_desc.add_options()("disk-cache-path",
                           po::value<std::string>(&disk_cache_config.path),
                           "Specify the path for the disk cache.");
@@ -1178,7 +1187,8 @@ void CommandLineOptions::overrideFrom(const Distributed::ClusterOptions& options
   }
   g_cluster = true;  // Old code has if statements for it
   string_leaves = only_string_leaves(hosts);
-  if (g_enable_fsi) {
+  if (g_enable_fsi && !g_enable_parquet_import_fsi) {  // allow FSI only if parquet import
+                                                       // is used in distributed mode
     throw std::runtime_error{
         "Foreign Storage Interface is not currently supported for distributed setups."};
   }
@@ -1356,6 +1366,12 @@ void CommandLineOptions::validate() {
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_data");
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/mapd_log");
   g_enable_s3_fsi = false;
+
+#ifdef ENABLE_IMPORT_PARQUET
+  if (g_enable_parquet_import_fsi) {
+    g_enable_fsi = true;  // a requirement for FSI parquet import is for FSI to be enabled
+  }
+#endif
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   if (g_enable_fsi) {

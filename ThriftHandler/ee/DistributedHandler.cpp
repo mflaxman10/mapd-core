@@ -258,6 +258,40 @@ void convert_to_distributed_insert_data(
   }
 }
 
+namespace {
+void insert_data_to_leaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                         const size_t leaf_idx,
+                         Fragmenter_Namespace::InsertData& insert_data,
+                         LeafAggregator* leaf_aggregator) {
+  CHECK(leaf_aggregator);
+  TInsertData dst_data;
+  convert_to_distributed_insert_data(parent_session_info, insert_data, dst_data);
+
+  const auto td =
+      parent_session_info.getCatalog().getMetadataForTable(insert_data.tableId);
+
+  if (table_is_replicated(td)) {
+    int leaf_count = leaf_aggregator->leafCount();
+    for (int leaf = 0; leaf < leaf_count; leaf++) {
+      leaf_aggregator->insertDataToLeaf(parent_session_info, leaf, dst_data);
+    }
+  } else {
+    leaf_aggregator->insertDataToLeaf(parent_session_info, leaf_idx, dst_data);
+  }
+}
+
+void rollback_leaves(const Catalog_Namespace::SessionInfo& parent_session_info,
+                     int table_id,
+                     LeafAggregator* leaf_aggregator) {
+  auto& catalog = parent_session_info.getCatalog();
+  auto db_id = catalog.getDatabaseId();
+  auto table_epochs =
+      leaf_aggregator->getLeafTableEpochs(parent_session_info, db_id, table_id);
+  leaf_aggregator->setLeafTableEpochs(parent_session_info, db_id, table_epochs);
+}
+
+}  // namespace
+
 void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                      QueryStateProxy query_state_proxy,
                                      const std::string& query_str,
@@ -420,22 +454,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                           const size_t leaf_idx,
                           Fragmenter_Namespace::InsertData& insert_data) override {
-      TInsertData dst_data;
-      convert_to_distributed_insert_data(parent_session_info, insert_data, dst_data);
-
-      const auto td =
-          parent_session_info.getCatalog().getMetadataForTable(insert_data.tableId);
-
-      if (table_is_replicated(td)) {
-        int leaf_count = mapd_handler_->leaf_aggregator_.leafCount();
-        for (int leaf = 0; leaf < leaf_count; leaf++) {
-          mapd_handler_->leaf_aggregator_.insertDataToLeaf(
-              parent_session_info, leaf, dst_data);
-        }
-      } else {
-        mapd_handler_->leaf_aggregator_.insertDataToLeaf(
-            parent_session_info, leaf_idx, dst_data);
-      }
+      insert_data_to_leaf(
+          parent_session_info, leaf_idx, insert_data, &mapd_handler_->leaf_aggregator_);
     }
 
     void checkpoint(const Catalog_Namespace::SessionInfo& parent_session_info,
@@ -445,12 +465,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
     void rollback(const Catalog_Namespace::SessionInfo& parent_session_info,
                   int table_id) override {
-      auto& catalog = parent_session_info.getCatalog();
-      auto db_id = catalog.getDatabaseId();
-      auto table_epochs = mapd_handler_->leaf_aggregator_.getLeafTableEpochs(
-          parent_session_info, db_id, table_id);
-      mapd_handler_->leaf_aggregator_.setLeafTableEpochs(
-          parent_session_info, db_id, table_epochs);
+      rollback_leaves(parent_session_info, table_id, &mapd_handler_->leaf_aggregator_);
     }
 
    private:
@@ -970,6 +985,53 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
 #else
   throw_distributed_disabled();
 #endif  // MAPD_EDITION_EE
+}
+
+struct DistributedInsertConnector
+    : public Fragmenter_Namespace::InsertDataLoader::DistributedConnector {
+  virtual ~DistributedInsertConnector() {}
+  DistributedInsertConnector(LeafAggregator* leaf_aggregator);
+  size_t leafCount() override;
+  void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                        const size_t leaf_idx,
+                        Fragmenter_Namespace::InsertData& insert_data) override;
+  LeafAggregator* leaf_aggregator_;
+  void checkpoint(const Catalog_Namespace::SessionInfo& session, int tableId) override;
+  void rollback(const Catalog_Namespace::SessionInfo& session, int tableId) override;
+};
+
+std::unique_ptr<Fragmenter_Namespace::InsertDataLoader::DistributedConnector>
+create_distributed_insert_connector(LeafAggregator* leaf_aggregator) {
+  return std::make_unique<DistributedInsertConnector>(leaf_aggregator);
+}
+
+DistributedInsertConnector::DistributedInsertConnector(LeafAggregator* leaf_aggregator)
+    : leaf_aggregator_(leaf_aggregator) {
+  CHECK(leaf_aggregator_);
+}
+
+size_t DistributedInsertConnector::leafCount() {
+  CHECK(leaf_aggregator_);
+  return leaf_aggregator_->leafCount();
+}
+
+void DistributedInsertConnector::insertDataToLeaf(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const size_t leaf_idx,
+    Fragmenter_Namespace::InsertData& insert_data) {
+  insert_data_to_leaf(parent_session_info, leaf_idx, insert_data, leaf_aggregator_);
+}
+
+void DistributedInsertConnector::checkpoint(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    int table_id) {
+  leaf_aggregator_->checkpointLeaves(parent_session_info, table_id);
+}
+
+void DistributedInsertConnector::rollback(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    int table_id) {
+  rollback_leaves(parent_session_info, table_id, leaf_aggregator_);
 }
 
 void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,

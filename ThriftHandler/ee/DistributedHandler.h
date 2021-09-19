@@ -30,6 +30,9 @@ class MapDAggHandler {
   mapd_shared_mutex leafFlowMutex_;
 };
 
+std::unique_ptr<Fragmenter_Namespace::InsertDataLoader::DistributedConnector>
+create_distributed_insert_connector(LeafAggregator* leaf_aggregator);
+
 class MapDLeafHandler {
  public:
   ~MapDLeafHandler() {}

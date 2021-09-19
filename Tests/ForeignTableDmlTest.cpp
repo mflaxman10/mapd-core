@@ -42,6 +42,7 @@
 #include "TestHelpers.h"
 #ifdef EE_FSI_ODBC
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
+extern bool g_enable_odbc_stats_scan;
 #endif  // def(EE_FSI_ODBC)
 
 #ifndef BASE_PATH
@@ -3773,6 +3774,9 @@ TEST_P(RefreshParamTests, SingleTable) {
 }
 
 TEST_P(RefreshParamTests, FragmentSkip) {
+#ifdef EE_FSI_ODBC
+  g_enable_odbc_stats_scan = true;
+#endif
   // Create initial files and tables
   createFilesAndTables({"0", "1"});
 
@@ -3811,6 +3815,9 @@ TEST_P(RefreshParamTests, FragmentSkip) {
   assertExpectedCacheStatePostScan(orig_key0);
   ASSERT_TRUE(cache_->isMetadataCached(orig_key0));
   ASSERT_TRUE(isChunkAndMetadataCached(orig_key1));
+#ifdef EE_FSI_ODBC
+  g_enable_odbc_stats_scan = false;
+#endif
 }
 
 TEST_P(RefreshParamTests, TwoTable) {
@@ -4653,6 +4660,9 @@ INSTANTIATE_TEST_SUITE_P(
     DataTypeFragmentSizeAndDataWrapperTest::getTestName);
 
 TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ScalarTypes) {
+#ifdef EE_FSI_ODBC
+  g_enable_odbc_stats_scan = true;
+#endif
   // Data type changes to handle unimplemented types in ODBC
   // Note: This requires the following option to be added to the postgres entry of
   // .odbc.ini:
@@ -4715,6 +4725,10 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ScalarTypes) {
   if (fragment_size_ >= 4) {
     assertExpectedChunkMetadata(getExpectedScalarTypeMetadata(true), default_table_name);
   }
+
+#ifdef EE_FSI_ODBC
+  g_enable_odbc_stats_scan = false;
+#endif
 }
 
 TEST_F(SelectQueryTest, CsvArrayQuotedText) {

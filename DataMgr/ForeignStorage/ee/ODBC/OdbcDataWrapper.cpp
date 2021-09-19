@@ -25,6 +25,8 @@
 #include "FsiJsonUtils.h"
 #include "SharedMetadataValidator.h"
 
+bool g_enable_odbc_stats_scan{false};
+
 namespace {
 
 /*
@@ -395,7 +397,8 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       metadata->numBytes = column->columnType.is_varlen_indeed()
                                ? 0
                                : metadata->numElements * column->columnType.get_size();
-      if (!is_geometry_column(schema.getLogicalColumn(column->columnId))) {
+      if (g_enable_odbc_stats_scan &&
+          !is_geometry_column(schema.getLogicalColumn(column->columnId))) {
         odbc_connection->getChunkStats(fragment_remote_db_rownumber_start_[frag_num],
                                        num_elements_this_fragment,
                                        db_select.value(),

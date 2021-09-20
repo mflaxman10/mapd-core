@@ -30,17 +30,16 @@ class MultiS3Reader : public MultiFileReader {
  public:
   MultiS3Reader(const std::string& file_path,
                 const import_export::CopyParams& copy_params,
-                const ForeignServer* server_options,
-                const UserMapping* user_mapping,
-                const std::optional<std::string>& regex_pattern);
+                const ForeignTable* foreign_table,
+                const UserMapping* user_mapping);
 
   MultiS3Reader(const std::string& file_path,
                 const import_export::CopyParams& copy_params,
-                const ForeignServer* server_options,
+                const ForeignServer* foreign_server,
                 const UserMapping* user_mapping,
                 const rapidjson::Value& value);
   void checkForMoreRows(size_t file_offset,
-                        const ForeignServer* server_options,
+                        const ForeignServer* foreign_server,
                         const UserMapping* user_mapping) override;
   void serialize(rapidjson::Value& value,
                  rapidjson::Document::AllocatorType& allocator) const override;

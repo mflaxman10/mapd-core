@@ -59,9 +59,7 @@ class S3SelectClient {
       const std::vector<S3ScanRange> ranges) const;
 
   // Get total size of file
-  std::set<S3FileInfo> getFileInfos() const;
-  std::set<S3FileInfo> getFileInfos(
-      const std::optional<std::string>& regex_pattern) const;
+  std::vector<S3FileInfo> getFileInfos(const ForeignTable* foreign_table = nullptr) const;
 
   std::vector<std::string> getFirstRowAsCsv(const std::vector<S3ScanRange> ranges);
 

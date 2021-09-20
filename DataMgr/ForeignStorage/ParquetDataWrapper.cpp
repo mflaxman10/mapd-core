@@ -27,7 +27,7 @@
 #include "FsiJsonUtils.h"
 #include "LazyParquetChunkLoader.h"
 #include "ParquetShared.h"
-#include "Shared/file_glob.h"
+#include "Shared/file_path_util.h"
 #include "Shared/misc.h"
 #include "Utils/DdlUtils.h"
 
@@ -232,19 +232,19 @@ void ParquetDataWrapper::addNewFile(const std::string& file_path) {
 void ParquetDataWrapper::fetchChunkMetadata() {
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
-  std::set<std::string> new_file_paths;
+  std::vector<std::string> new_file_paths;
   auto processed_file_paths = getProcessedFilePaths();
   if (foreign_table_->isAppendMode() && !processed_file_paths.empty()) {
     auto all_file_paths = getAllFilePaths();
     for (const auto& file_path : processed_file_paths) {
-      if (all_file_paths.find(file_path) == all_file_paths.end()) {
+      if (!shared::contains(all_file_paths, file_path)) {
         throw_removed_file_error(file_path);
       }
     }
 
     for (const auto& file_path : all_file_paths) {
-      if (processed_file_paths.find(file_path) == processed_file_paths.end()) {
-        new_file_paths.emplace(file_path);
+      if (!shared::contains(processed_file_paths, file_path)) {
+        new_file_paths.emplace_back(file_path);
       }
     }
 
@@ -291,16 +291,18 @@ std::set<std::string> ParquetDataWrapper::getProcessedFilePaths() {
   return file_paths;
 }
 
-std::set<std::string> ParquetDataWrapper::getAllFilePaths() {
+std::vector<std::string> ParquetDataWrapper::getAllFilePaths() {
   auto timer = DEBUG_TIMER(__func__);
-  std::set<std::string> found_file_paths;
+  std::vector<std::string> found_file_paths;
   auto file_path = getFullFilePath(foreign_table_);
   const auto& regex_pattern = foreign_table_->getOption(REGEX_PATH_FILTER_KEY);
+  const auto& sort_by = foreign_table_->getOption(FILE_SORT_ORDER_BY_KEY);
+  const auto& sort_regex = foreign_table_->getOption(FILE_SORT_REGEX_KEY);
 
   auto& server_options = foreign_table_->foreign_server->options;
   if (server_options.find(STORAGE_TYPE_KEY)->second == LOCAL_FILE_STORAGE_TYPE) {
-    found_file_paths =
-        shared::glob_recursive_and_filter_local_files(file_path, regex_pattern);
+    found_file_paths = shared::local_glob_filter_sort_files(
+        file_path, regex_pattern, sort_by, sort_regex);
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
     auto file_info_result = file_system_->GetFileInfo(file_path);
@@ -311,7 +313,7 @@ std::set<std::string> ParquetDataWrapper::getAllFilePaths() {
       if (file_info.type() == arrow::fs::FileType::NotFound) {
         throw_file_not_found_error(file_path);
       } else if (file_info.type() == arrow::fs::FileType::File) {
-        found_file_paths.emplace(file_path);
+        found_file_paths.emplace_back(file_path);
       } else {
         CHECK_EQ(arrow::fs::FileType::Directory, file_info.type());
         arrow::fs::FileSelector file_selector{};
@@ -321,18 +323,16 @@ std::set<std::string> ParquetDataWrapper::getAllFilePaths() {
         if (!selector_result.ok()) {
           throw_file_access_error(file_path, selector_result.status().message());
         } else {
-          auto& file_info_vector = selector_result.ValueOrDie();
+          auto file_info_vector = selector_result.ValueOrDie();
+          file_info_vector = shared::arrow_fs_filter_sort_files(
+              file_info_vector, regex_pattern, sort_by, sort_regex);
           for (const auto& file_info : file_info_vector) {
             if (file_info.type() == arrow::fs::FileType::File) {
-              found_file_paths.emplace(file_info.path());
+              found_file_paths.emplace_back(file_info.path());
             }
           }
         }
       }
-    }
-    if (regex_pattern.has_value()) {
-      found_file_paths =
-          shared::regex_file_filter(regex_pattern.value(), found_file_paths);
     }
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else {
@@ -341,7 +341,7 @@ std::set<std::string> ParquetDataWrapper::getAllFilePaths() {
   return found_file_paths;
 }
 
-void ParquetDataWrapper::metadataScanFiles(const std::set<std::string>& file_paths) {
+void ParquetDataWrapper::metadataScanFiles(const std::vector<std::string>& file_paths) {
   LazyParquetChunkLoader chunk_loader(file_system_, file_reader_cache_.get());
   auto row_group_metadata = chunk_loader.metadataScan(file_paths, *schema_);
   auto column_interval =

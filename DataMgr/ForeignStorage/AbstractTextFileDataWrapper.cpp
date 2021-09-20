@@ -828,7 +828,13 @@ void AbstractTextFileDataWrapper::populateChunkMetadata(
     CHECK(fragment_id_to_file_regions_map_.empty());
     if (server_options.find(STORAGE_TYPE_KEY)->second == LOCAL_FILE_STORAGE_TYPE) {
       file_reader_ = std::make_unique<LocalMultiFileReader>(
-          file_path, copy_params, foreign_table_->getOption(REGEX_PATH_FILTER_KEY));
+          file_path,
+          copy_params,
+          foreign_table_->getOption(
+              AbstractFileStorageDataWrapper::REGEX_PATH_FILTER_KEY),
+          foreign_table_->getOption(
+              AbstractFileStorageDataWrapper::FILE_SORT_ORDER_BY_KEY),
+          foreign_table_->getOption(AbstractFileStorageDataWrapper::FILE_SORT_REGEX_KEY));
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
       // Public user mappings are always associated with OMNISCI_ROOT_USER_ID
@@ -837,11 +843,7 @@ void AbstractTextFileDataWrapper::populateChunkMetadata(
       auto user_mapping = catalog->getUserMapping(OMNISCI_ROOT_USER_ID,
                                                   foreign_table_->foreign_server->id);
       file_reader_ = std::make_unique<MultiS3Reader>(
-          getS3FileKey(foreign_table_),
-          copy_params,
-          foreign_table_->foreign_server,
-          user_mapping,
-          foreign_table_->getOption(REGEX_PATH_FILTER_KEY));
+          getS3FileKey(foreign_table_), copy_params, foreign_table_, user_mapping);
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else {
       UNREACHABLE();

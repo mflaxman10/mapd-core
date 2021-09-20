@@ -25,7 +25,6 @@
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
-#include "Shared/file_glob.h"
 
 namespace foreign_storage {
 
@@ -215,16 +214,8 @@ std::vector<std::string> S3SelectClient::getFirstRowAsCsv(
   return getSelectResults(requests);
 }
 
-std::set<S3FileInfo> S3SelectClient::getFileInfos() const {
-  return list_files_s3(s3_client_, obj_key_, bucket_name_);
-}
-
-std::set<S3FileInfo> S3SelectClient::getFileInfos(
-    const std::optional<std::string>& regex_pattern) const {
-  auto file_info_set = list_files_s3(s3_client_, obj_key_, bucket_name_);
-  if (regex_pattern.has_value()) {
-    file_info_set = shared::regex_file_filter(regex_pattern.value(), file_info_set);
-  }
-  return file_info_set;
+std::vector<S3FileInfo> S3SelectClient::getFileInfos(
+    const ForeignTable* foreign_table) const {
+  return list_files_s3(s3_client_, obj_key_, bucket_name_, foreign_table);
 }
 }  // namespace foreign_storage

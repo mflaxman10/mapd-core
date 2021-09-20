@@ -367,8 +367,7 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
   std::vector<S3ScanRange> ranges;
   // Scan range of each new file to check first line for # of rows
   std::vector<S3ScanRange> first_line_ranges;
-  auto new_file_infos =
-      select_client_->getFileInfos(foreign_table_->getOption(REGEX_PATH_FILTER_KEY));
+  auto new_file_infos = select_client_->getFileInfos(foreign_table_);
   if (foreign_table_->isAppendMode() && !processed_file_infos_.empty()) {
     // Check we are in a legal state
     if (processed_file_infos_.size() == 1 && new_file_infos.size() == 1) {
@@ -385,18 +384,19 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
       } else if (new_size > old_size) {
         // add remainder of file to ranges
         add_scan_ranges(old_filename, old_size, new_size - 1, partition_size, ranges);
-        processed_file_infos_[old_filename] = new_size;
+        auto processed_file_infos_it = findProcessedFileInfo(old_filename);
+        processed_file_infos_it->second = new_size;
       }  // else file is unchanged, add nothing to ranges
 
     } else {
       // Possible added files
       // Add any new files to processed_file_infos_ and scan ranges to ranges
       for (const auto& [filename, file_size] : new_file_infos) {
-        if (processed_file_infos_.count(filename) == 0) {
+        if (findProcessedFileInfo(filename) == processed_file_infos_.end()) {
           // Make an initial partitioning of the file
           add_scan_ranges(filename, 0, file_size - 1, partition_size, ranges);
           first_line_ranges.emplace_back(filename);
-          processed_file_infos_.insert({filename, file_size});
+          processed_file_infos_.emplace_back(std::make_pair(filename, file_size));
         }
       }
     }
@@ -411,7 +411,7 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
       // Make an initial partitioning of the file
       add_scan_ranges(filename, 0, file_size - 1, partition_size, ranges);
       first_line_ranges.emplace_back(filename);
-      processed_file_infos_.insert({filename, file_size});
+      processed_file_infos_.emplace_back(std::pair{filename, file_size});
     }
   }
 
@@ -420,7 +420,7 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
   }
 
   // Get the row counts for each range
-  std::map<S3ScanRange, size_t> range_row_counts;
+  std::vector<std::pair<S3ScanRange, size_t>> range_row_counts;
   // Some ranges may need so be split if bigger than the fragment size, so multiple passes
   // may be needed
   while (ranges.size()) {
@@ -440,8 +440,8 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
         CHECK(num_parts > 1);
         divide_scan_range(ranges[i], num_parts, split_ranges);
       } else {
-        // Add to map ordered by ranges
-        range_row_counts[ranges[i]] = row_count;
+        // Add to vector ordered by regex sort key
+        range_row_counts.emplace_back(std::pair{ranges[i], row_count});
       }
     }
     // Next iteration will rescan ranges that were too big
@@ -533,4 +533,13 @@ bool S3SelectDataWrapper::isRestored() const {
 }
 
 const CsvFileBufferParser S3SelectDataWrapper::csv_file_buffer_parser_{};
+
+std::vector<S3FileInfo>::iterator S3SelectDataWrapper::findProcessedFileInfo(
+    const std::string& filename) {
+  return std::find_if(processed_file_infos_.begin(),
+                      processed_file_infos_.end(),
+                      [&filename](const S3FileInfo& file_info) -> bool {
+                        return filename == (file_info.first);
+                      });
+}
 }  // namespace foreign_storage

@@ -250,9 +250,21 @@ TEST_F(S3SelectTest, GetFileInfosDirectory) {
       "example_1_dir", &server, get_credentials(), import_export::CopyParams());
   auto file_infos = test_client.getFileInfos();
   ASSERT_EQ(file_infos.size(), 3u);
-  ASSERT_NE(file_infos.find({"example_1_dir/example_1a.csv", 23u}), file_infos.end());
-  ASSERT_NE(file_infos.find({"example_1_dir/example_1b.csv", 27u}), file_infos.end());
-  ASSERT_NE(file_infos.find({"example_1_dir/example_1c.csv", 28u}), file_infos.end());
+  ASSERT_NE(
+      std::find(file_infos.begin(),
+                file_infos.end(),
+                std::pair<std::string, size_t>("example_1_dir/example_1a.csv", 23u)),
+      file_infos.end());
+  ASSERT_NE(
+      std::find(file_infos.begin(),
+                file_infos.end(),
+                std::pair<std::string, size_t>("example_1_dir/example_1b.csv", 27u)),
+      file_infos.end());
+  ASSERT_NE(
+      std::find(file_infos.begin(),
+                file_infos.end(),
+                std::pair<std::string, size_t>("example_1_dir/example_1c.csv", 28u)),
+      file_infos.end());
 }
 
 TEST_F(S3SelectTest, GetStats) {

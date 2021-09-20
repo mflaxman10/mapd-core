@@ -21,9 +21,11 @@
 #include <boost/filesystem.hpp>
 
 #include "Catalog/ForeignServer.h"
+#include "Catalog/ForeignTable.h"
 #include "Catalog/ee/UserMapping.h"
 #include "DataMgr/ForeignStorage/AbstractFileStorageDataWrapper.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
+#include "DataMgr/ForeignStorage/S3FilePathUtil.h"
 #include "DataMgr/OmniSciAwsSdk.h"
 
 extern bool g_allow_s3_server_privileges;
@@ -78,11 +80,12 @@ std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
   return std::make_shared<Aws::Auth::AnonymousAWSCredentialsProvider>();
 }
 
-std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
-                                   const std::string& prefix_name,
-                                   const std::string& bucket_name) {
+std::vector<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
+                                      const std::string& prefix_name,
+                                      const std::string& bucket_name,
+                                      const ForeignTable* foreign_table) {
   Aws::S3::Model::ListObjectsV2Request objects_request;
-  std::set<S3FileInfo> file_info_set;
+  std::vector<S3FileInfo> file_infos;
   objects_request.WithBucket(bucket_name);
   objects_request.WithPrefix(prefix_name);
   auto list_objects_outcome = s3_client->ListObjectsV2(objects_request);
@@ -91,6 +94,16 @@ std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_
     if (0 == object_list.size()) {
       throw_file_not_found_error(get_file_path(bucket_name, prefix_name));
     }
+
+    if (foreign_table) {
+      object_list = s3_objects_filter_sort_files(
+          object_list,
+          foreign_table->getOption(AbstractFileStorageDataWrapper::REGEX_PATH_FILTER_KEY),
+          foreign_table->getOption(
+              AbstractFileStorageDataWrapper::FILE_SORT_ORDER_BY_KEY),
+          foreign_table->getOption(AbstractFileStorageDataWrapper::FILE_SORT_REGEX_KEY));
+    }
+
     // Instantiate FileReaderS3 for each valid object
     for (auto const& obj : object_list) {
       std::string objkey = obj.GetKey().c_str();
@@ -107,7 +120,7 @@ std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_
       if ('.' == path.filename().string().front()) {
         continue;
       }
-      file_info_set.insert(S3FileInfo(objkey, obj.GetSize()));
+      file_infos.emplace_back(S3FileInfo(objkey, obj.GetSize()));
     }
   } else {
     if (list_objects_outcome.GetError().GetResponseCode() ==
@@ -120,7 +133,7 @@ std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_
                             list_objects_outcome.GetError().GetMessage()));
     }
   }
-  return file_info_set;
+  return file_infos;
 }
 
 }  // namespace foreign_storage

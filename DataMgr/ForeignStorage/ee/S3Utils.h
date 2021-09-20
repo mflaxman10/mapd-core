@@ -22,6 +22,7 @@ namespace foreign_storage {
 
 struct ForeignServer;
 struct UserMapping;
+struct ForeignTable;
 
 Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_options);
 
@@ -44,8 +45,9 @@ std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
     const UserMapping* user_mapping);
 
 using S3FileInfo = std::pair<std::string, size_t>;
-std::set<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
-                                   const std::string& prefix_name,
-                                   const std::string& bucket_name);
+std::vector<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
+                                      const std::string& prefix_name,
+                                      const std::string& bucket_name,
+                                      const ForeignTable* foreign_table = nullptr);
 
 }  // namespace foreign_storage

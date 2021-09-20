@@ -66,6 +66,8 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
 
   void validateColumnCounts(std::vector<S3ScanRange>& first_line_ranges);
 
+  std::vector<S3FileInfo>::iterator findProcessedFileInfo(const std::string& filename);
+
   std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
   std::map<int, FileRegions> fragment_id_to_file_regions_map_;
   const int db_id_;
@@ -76,7 +78,7 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
   // Is this datawrapper restored from disk
   bool is_restored_;
   // Files with sizes we have previously scanned
-  std::map<std::string, size_t> processed_file_infos_;
+  std::vector<S3FileInfo> processed_file_infos_;
   // Number of rows per fragment
   std::vector<size_t> fragment_row_counts_;
 

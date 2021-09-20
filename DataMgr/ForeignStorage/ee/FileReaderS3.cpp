@@ -25,7 +25,6 @@
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/FileReaderS3.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
-#include "Shared/file_glob.h"
 
 namespace foreign_storage {
 
@@ -151,20 +150,20 @@ void FileReaderS3::increaseFileSize(size_t new_size) {
 
 MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
                              const import_export::CopyParams& copy_params,
-                             const ForeignServer* foreign_server,
-                             const UserMapping* user_mapping,
-                             const std::optional<std::string>& regex_pattern)
+                             const ForeignTable* foreign_table,
+                             const UserMapping* user_mapping)
     : MultiFileReader(prefix_name, copy_params) {
+  CHECK(foreign_table);
+  auto foreign_server = foreign_table->foreign_server;
+  CHECK(foreign_server);
+
   auto credentials = get_credentials(user_mapping);
   auto config = get_s3_config(foreign_server);
   s3_client_.reset(new Aws::S3::S3Client(credentials, config));
   bucket_name_ =
       foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
-  auto file_info_set = list_files_s3(s3_client_, prefix_name, bucket_name_);
-  if (regex_pattern.has_value()) {
-    file_info_set = shared::regex_file_filter(regex_pattern.value(), file_info_set);
-  }
-  for (const auto& file_info : file_info_set) {
+  auto file_infos = list_files_s3(s3_client_, prefix_name, bucket_name_, foreign_table);
+  for (const auto& file_info : file_infos) {
     files_.emplace_back(std::make_unique<FileReaderS3>(
         file_info.first, file_info.second, copy_params, foreign_server, user_mapping));
     file_locations_.push_back(file_info.first);
@@ -210,9 +209,9 @@ void MultiS3Reader::checkForMoreRows(size_t file_offset,
   CHECK(foreign_server != nullptr);
 
   // Look for new files
-  auto file_info_set = list_files_s3(s3_client_, file_path_, bucket_name_);
+  auto file_infos = list_files_s3(s3_client_, file_path_, bucket_name_);
   int new_files = 0;
-  for (const auto& file_info : file_info_set) {
+  for (const auto& file_info : file_infos) {
     if (std::find(file_locations_.begin(), file_locations_.end(), file_info.first) ==
         file_locations_.end()) {
       files_.emplace_back(std::make_unique<FileReaderS3>(
@@ -223,15 +222,14 @@ void MultiS3Reader::checkForMoreRows(size_t file_offset,
   }
   // If no new files added and only one file in archive, check for new rows
   if (new_files == 0 && files_.size() == 1) {
-    if (file_info_set.size() < 1 ||
-        find(file_locations_.begin(),
-             file_locations_.end(),
-             file_info_set.begin()->first) == file_locations_.end()) {
+    if (file_infos.size() < 1 ||
+        find(file_locations_.begin(), file_locations_.end(), file_infos.begin()->first) ==
+            file_locations_.end()) {
       throw std::runtime_error{
           "Foreign table refreshed with APPEND mode missing entry \"" +
           file_locations_[0] + "\"."};
     }
-    if (file_info_set.begin()->second < file_sizes_[0]) {
+    if (file_infos.begin()->second < file_sizes_[0]) {
       throw std::runtime_error{
           "Refresh of foreign table created with APPEND update mode failed as remote "
           "file "
@@ -239,11 +237,11 @@ void MultiS3Reader::checkForMoreRows(size_t file_offset,
           file_locations_[0] + "\"."};
     }
 
-    if (file_info_set.begin()->second > file_sizes_[0]) {
+    if (file_infos.begin()->second > file_sizes_[0]) {
       FileReaderS3* s3_reader = dynamic_cast<FileReaderS3*>(files_[0].get());
       CHECK(s3_reader != nullptr);
-      s3_reader->increaseFileSize(file_info_set.begin()->second);
-      file_sizes_[0] = file_info_set.begin()->second;
+      s3_reader->increaseFileSize(file_infos.begin()->second);
+      file_sizes_[0] = file_infos.begin()->second;
       current_index_ = 0;
       cumulative_sizes_ = {};
     }

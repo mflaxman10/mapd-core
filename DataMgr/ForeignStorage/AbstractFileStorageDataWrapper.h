@@ -2,6 +2,8 @@
 
 #include "ForeignDataWrapper.h"
 
+#include "Shared/file_path_util.h"
+
 namespace foreign_storage {
 class AbstractFileStorageDataWrapper : public ForeignDataWrapper {
  public:
@@ -24,6 +26,8 @@ class AbstractFileStorageDataWrapper : public ForeignDataWrapper {
   inline static const std::string REGEX_PATH_FILTER_KEY = "REGEX_PATH_FILTER";
   inline static const std::string LOCAL_FILE_STORAGE_TYPE = "LOCAL_FILE";
   inline static const std::string S3_STORAGE_TYPE = "AWS_S3";
+  inline static const std::string FILE_SORT_ORDER_BY_KEY = shared::FILE_SORT_ORDER_BY_KEY;
+  inline static const std::string FILE_SORT_REGEX_KEY = shared::FILE_SORT_REGEX_KEY;
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   inline static const std::string S3_BUCKET_KEY = "S3_BUCKET";

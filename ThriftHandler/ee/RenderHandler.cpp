@@ -52,12 +52,12 @@ void RenderHandler::render_vega(
     TRenderResult& _return,
     const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int64_t widget_id,
-    const std::string& vega_json,
+    std::string&& vega_json,
     const int32_t compression_level,
     const std::string& nonce) {
 #ifdef HAVE_RENDERING
   impl_->render_vega(
-      _return, session_info, widget_id, vega_json, compression_level, nonce);
+      _return, session_info, widget_id, std::move(vega_json), compression_level, nonce);
 #else
   throw_render_disabled();
 #endif  // HAVE_RENDERING
@@ -67,9 +67,9 @@ void RenderHandler::start_render_query(TPendingRenderQuery& _return,
                                        const TSessionId& session,
                                        const int64_t widget_id,
                                        const int16_t node_idx,
-                                       const std::string& vega_json) {
+                                       std::string&& vega_json) {
 #ifdef HAVE_RENDERING
-  impl_->start_render_query(_return, session, widget_id, node_idx, vega_json);
+  impl_->start_render_query(_return, session, widget_id, node_idx, std::move(vega_json));
 #else
   throw_render_disabled();
 #endif  // HAVE_RENDERING

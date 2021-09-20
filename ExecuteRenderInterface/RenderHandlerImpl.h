@@ -127,7 +127,7 @@ class RenderHandler::Impl : public boost::noncopyable {
   void render_vega(TRenderResult& _return,
                    const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
                    const int64_t widget_id,
-                   const std::string& vega_json,
+                   std::string&& vega_json,
                    const int32_t compression_level,
                    const std::string& nonce);
 
@@ -135,7 +135,7 @@ class RenderHandler::Impl : public boost::noncopyable {
                           const TSessionId& session,
                           const int64_t widget_id,
                           const int16_t node_idx,
-                          const std::string& vega_json);
+                          std::string&& vega_json);
 
   void execute_next_render_step(TRenderStepResult& _return,
                                 const TPendingRenderQuery& pending_render,
@@ -173,7 +173,6 @@ class RenderHandler::Impl : public boost::noncopyable {
   void start_render_query_impl_(TPendingRenderQuery& _return,
                                 const QueryRenderer::RenderSession& render_session,
                                 const int16_t node_idx,
-                                const std::string& vega_json,
                                 const int64_t requested_render_id = -1);
 
   friend class RenderHandler;

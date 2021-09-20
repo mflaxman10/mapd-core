@@ -127,7 +127,7 @@ void RenderHandler::Impl::render_vega(
     TRenderResult& _return,
     const std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
     const int64_t widget_id,
-    const std::string& vega_json,
+    std::string&& vega_json,
     const int32_t compression_level,
     const std::string& nonce) {
   _return.execution_time_ms = 0;
@@ -148,15 +148,14 @@ void RenderHandler::Impl::render_vega(
   CHECK(session_info);
   auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
-  auto const& render_session =
-      render_manager_->getOrCreateRenderSession(session_info, widget_id);
+  auto const& render_session = render_manager_->getOrCreateRenderSession(
+      session_info, widget_id, std::move(vega_json));
 
   auto render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
     if (leaf_aggregator.leafCount() > 0) {
       // @TODO distributed broken!
 #ifdef MAPD_EDITION_EE
       return leaf_aggregator.render(
-          vega_json,
           nonce,
           render_manager_.get(),
           render_session,
@@ -168,7 +167,6 @@ void RenderHandler::Impl::render_vega(
 #endif  // MAPD_EDITION_EE
     } else {
       return render_manager_->runRenderRequest(
-          vega_json,
           render_session,
           std::make_unique<QueryRenderer::RenderQueryRunner>(
               *db_handler_, *this, *render_manager_, render_session.getKey()),
@@ -186,7 +184,7 @@ void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
                                              const TSessionId& session,
                                              const int64_t widget_id,
                                              const int16_t node_idx,
-                                             const std::string& vega_json) {
+                                             std::string&& vega_json) {
 #ifdef MAPD_EDITION_EE
   if (db_handler_->leaf_aggregator_.leafCount() > 0) {
     throw std::runtime_error("start_render_query() can only be called on leaf nodes.");
@@ -199,11 +197,11 @@ void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
 
   const auto session_ptr = db_handler_->get_session_copy_ptr(session);
 
-  auto const& render_session =
-      render_manager_->getOrCreateRenderSession(session_ptr, widget_id);
+  auto const& render_session = render_manager_->getOrCreateRenderSession(
+      session_ptr, widget_id, std::move(vega_json));
 
   // TODO(croot): do we need to lock the render_mutex_ here?
-  start_render_query_impl_(_return, render_session, node_idx, vega_json);
+  start_render_query_impl_(_return, render_session, node_idx);
 #else
   throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
@@ -213,7 +211,6 @@ void RenderHandler::Impl::start_render_query_impl_(
     TPendingRenderQuery& _return,
     const ::QueryRenderer::RenderSession& render_session,
     const int16_t node_idx,
-    const std::string& vega_json,
     const int64_t requested_render_id) {
   auto closure = ::QueryRenderer::PendingRenderClosure::create(
       node_idx,
@@ -221,7 +218,6 @@ void RenderHandler::Impl::start_render_query_impl_(
       std::make_unique<QueryRenderer::RenderQueryRunnerLeaf>(
           *db_handler_, *this, *render_manager_, render_session.getKey()),
       render_manager_.get(),
-      vega_json,
       requested_render_id);
   _return.id = closure->getId();
 }
@@ -240,9 +236,8 @@ void RenderHandler::Impl::execute_next_render_step(
 
   auto const& prev_closure =
       ::QueryRenderer::PendingRenderClosure::getClosureById(pending_render.id);
-  auto const prev_node_idx = prev_closure.getNodeIdx();
-  auto const prev_vega_json_copy = prev_closure.getVegaJSON();
-  auto const& same_render_session = prev_closure.getRenderSession();
+  auto const node_idx = prev_closure.getNodeIdx();
+  auto const& render_session = prev_closure.getRenderSession();
 
   auto step_result =
       check_oom_w_retry(*this, [&](const size_t retry_cnt) -> decltype(auto) {
@@ -253,11 +248,8 @@ void RenderHandler::Impl::execute_next_render_step(
           CHECK(!::QueryRenderer::PendingRenderClosure::hasClosureById(pending_render.id))
               << pending_render.id;
           TPendingRenderQuery pending_render_restart;
-          start_render_query_impl_(pending_render_restart,
-                                   same_render_session,
-                                   prev_node_idx,
-                                   prev_vega_json_copy,
-                                   pending_render.id);
+          start_render_query_impl_(
+              pending_render_restart, render_session, node_idx, pending_render.id);
           CHECK_EQ(pending_render_restart.id, pending_render.id);
         }
         return ::QueryRenderer::PendingRenderClosure::executeNextStep(pending_render.id,
@@ -346,7 +338,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 
     // render session known to exist
     auto const& render_session =
-        render_manager_->getOrCreateRenderSession(session_info, widget_id);
+        render_manager_->getOrCreateRenderSession(session_info, widget_id, "");
 
     QueryRenderer::ResultCacheId cache_id;
     int64_t row_id;

@@ -13,14 +13,12 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
                                            const int64_t node_idx,
                                            const RenderSession& render_session,
                                            RenderQueryRunnerUqPtr render_query_runner,
-                                           QueryRenderManager* render_manager,
-                                           const std::string& vega_json)
+                                           QueryRenderManager* render_manager)
     : parsed_(false)
     , id_(id)
     , node_idx_(node_idx)
     , render_session_(render_session)
     , render_manager_(render_manager)
-    , vega_json_(vega_json)
     , render_timer_(new RenderQueryExecuteTimer())
     , render_lock_(new std::lock_guard<std::mutex>(render_manager->render_mutex_)) {
   CHECK(render_manager_);
@@ -41,8 +39,7 @@ ExecuteStepResult PendingRenderClosure::executeNextStep(const AggDataMap& merged
 
   render_manager_->setDistributedMergeData(render_session_, merged_data);
   if (!parsed_) {
-    render_manager_->executeDistributedParseInternal(
-        render_session_, vega_json_, render_timer_);
+    render_manager_->executeDistributedParseInternal(render_session_, render_timer_);
     parsed_ = true;
   }
 
@@ -87,7 +84,6 @@ PendingRenderClosure* PendingRenderClosure::create(
     const RenderSession& render_session,
     RenderQueryRunnerUqPtr render_query_runner,
     QueryRenderManager* render_manager,
-    const std::string& vega_json,
     const int64_t requested_render_id) {
   CHECK(render_manager);
 
@@ -111,8 +107,7 @@ PendingRenderClosure* PendingRenderClosure::create(
                                    node_idx,
                                    render_session,
                                    std::move(render_query_runner),
-                                   render_manager,
-                                   vega_json)));
+                                   render_manager)));
   CHECK(it_ok.second);
   return (*it_ok.first).second.get();
 }

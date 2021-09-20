@@ -62,7 +62,8 @@ class QueryRenderManager {
   // get (or create, if doesn't exist) render session
   const RenderSession& getOrCreateRenderSession(
       std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-      const WidgetId widget_id);
+      const WidgetId widget_id,
+      std::string&& vega_json);
 
   bool hasRenderSession(const RenderSessionKey& render_session_key);
 
@@ -114,8 +115,7 @@ class QueryRenderManager {
   // Render API
   //
   // move
-  RenderRequestInfo runRenderRequest(const std::string& json_str,
-                                     const RenderSession& render_session,
+  RenderRequestInfo runRenderRequest(const RenderSession& render_session,
                                      RenderQueryRunnerUqPtr render_query_runner,
                                      int compression_level = -1);
 
@@ -168,10 +168,8 @@ class QueryRenderManager {
 
   void setCudaContext(const size_t gpu_index) const;
 
-  void configureRenderInternal(const std::string& json_document_str,
-                               const RenderSession& render_session);
-  void executeVegaParse(const std::string& json_str,
-                        const RenderSession& render_session,
+  void configureRenderInternal(const RenderSession& render_session);
+  void executeVegaParse(const RenderSession& render_session,
                         std::shared_ptr<RenderQueryExecuteTimer>& render_timer);
 
   RenderRequestInfo executeRender(
@@ -187,7 +185,6 @@ class QueryRenderManager {
       const int16_t node_index);
   void executeDistributedParseInternal(
       const RenderSession& render_session,
-      const std::string& json_str,
       std::shared_ptr<RenderQueryExecuteTimer>& render_timer);
   AggDataMap getDistributedMergeData(const RenderSession& render_session) const;
   void setDistributedMergeData(const RenderSession& render_session,
@@ -201,7 +198,6 @@ class QueryRenderManager {
       const std::shared_ptr<RenderQueryExecuteTimer>& render_timer);
   PngData executeDistributedCompositeRenderInternal(
       const RenderSession& render_session,
-      const std::string& json_str,
       const std::vector<RawRenderData>& buffers,
       const int compression_level = -1);
   std::string getDistributedVegaSerialization(const RenderSession& render_session) const;

@@ -633,18 +633,15 @@ int main(int argc, char* argv[]) {
       nullptr, use_vulkan_driver, QueryRenderer::ServerRole::kSingle, 500000, 1500, 4));
 #endif
 
-  std::string configJSON;
   const std::string userId = "1";
   const QueryRenderer::WidgetId widgetId = 1;
   auto session_info = std::make_shared<Catalog_Namespace::SessionInfo>(
       nullptr, Catalog_Namespace::UserMetadata(), ExecutorDeviceType::CPU, userId);
 
-  auto const& render_session =
-      renderManager->getOrCreateRenderSession(session_info, widgetId);
-
   for (size_t i = 0; i < inputVegas.size(); ++i) {
     const auto& vega = inputVegas[i];
     try {
+      std::string configJSON;
       std::ifstream inFile(vega);
       inFile.seekg(0, std::ios::end);
       configJSON.reserve(inFile.tellg());
@@ -653,8 +650,10 @@ int main(int argc, char* argv[]) {
                         std::istreambuf_iterator<char>());
       inFile.close();
 
+      auto const& render_session = renderManager->getOrCreateRenderSession(
+          session_info, widgetId, std::move(configJSON));
+
       auto renderInfo = renderManager->runRenderRequest(
-          configJSON,
           render_session,
           std::make_unique<RenderQueryRunner>(render_session.getKey(), *renderManager),
           5);

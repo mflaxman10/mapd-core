@@ -41,7 +41,6 @@ class PendingRenderClosure {
                                       const RenderSession& render_session,
                                       RenderQueryRunnerUqPtr render_query_runner,
                                       QueryRenderManager* render_manager,
-                                      const std::string& vega_json,
                                       const int64_t requested_render_id = -1);
 
   static ExecuteStepResult executeNextStep(const int64_t render_id,
@@ -51,7 +50,6 @@ class PendingRenderClosure {
 
   int64_t getNodeIdx() const { return node_idx_; }
   const RenderSession& getRenderSession() const { return render_session_; }
-  const std::string& getVegaJSON() const { return vega_json_; }
 
  private:
   static void flushWithExternalLock();
@@ -59,8 +57,7 @@ class PendingRenderClosure {
                        const int64_t node_idx,
                        const RenderSession& render_session,
                        RenderQueryRunnerUqPtr render_query_runner,
-                       QueryRenderManager* render_manager,
-                       const std::string& vega_json);
+                       QueryRenderManager* render_manager);
 
   ExecuteStepResult executeNextStep(const AggDataMap& merged_data);
 
@@ -69,7 +66,6 @@ class PendingRenderClosure {
   const int64_t node_idx_;
   const RenderSession& render_session_;
   QueryRenderManager* render_manager_;
-  std::string vega_json_;
   std::shared_ptr<RenderQueryExecuteTimer> render_timer_;
   std::unique_ptr<std::lock_guard<std::mutex>> render_lock_;
   std::unique_ptr<ScopeGuard> leaf_render_cleanup_;

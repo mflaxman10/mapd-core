@@ -9,10 +9,12 @@
 namespace QueryRenderer {
 
 RenderSession::RenderSession(std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-                             const WidgetId widget_id)
-    : key_{RenderSessionKey(session_info, widget_id)}, render_context_{nullptr} {
-  last_render_time_ = getCurrentTimeMS();
-}
+                             const WidgetId widget_id,
+                             std::string&& vega_json)
+    : key_{RenderSessionKey(session_info, widget_id)}
+    , render_context_{nullptr}
+    , last_render_time_{getCurrentTimeMS()}
+    , vega_json_{std::move(vega_json)} {}
 
 const RenderSessionKey& RenderSession::getKey() const {
   return key_;
@@ -33,6 +35,10 @@ QueryRendererContext& RenderSession::getRenderContext() const {
 
 std::chrono::milliseconds RenderSession::getLastRenderTime() const {
   return last_render_time_;
+}
+
+const std::string& RenderSession::getVegaJSON() const {
+  return vega_json_;
 }
 
 }  // namespace QueryRenderer

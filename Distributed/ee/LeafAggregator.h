@@ -61,7 +61,6 @@ class LeafAggregator {
 
 #ifdef HAVE_RENDERING
   QueryRenderer::RenderRequestInfo render(
-      const std::string& vega_json,
       const std::string& nonce,
       QueryRenderer::QueryRenderManager* render_manager,
       const QueryRenderer::RenderSession& render_session,
@@ -196,8 +195,7 @@ class LeafAggregator {
 
 #ifdef HAVE_RENDERING
   std::vector<TPendingRenderQuery> startRenderOnLeaves(
-      const ::QueryRenderer::RenderSession& render_session,
-      const std::string& vega_json);
+      const ::QueryRenderer::RenderSession& render_session);
 #endif  // HAVE_RENDERING
 
   struct Credentials {

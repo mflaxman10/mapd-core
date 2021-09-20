@@ -270,10 +270,9 @@ LineMgr& QueryRenderManager::getLineMgr() const {
 //
 // Render API
 //
-void QueryRenderManager::configureRenderInternal(const std::string& json_document_str,
-                                                 const RenderSession& render_session) {
+void QueryRenderManager::configureRenderInternal(const RenderSession& render_session) {
   VegaParser parser(render_session.getRenderContext());
-  parser.parse(json_document_str);
+  parser.parse(render_session.getVegaJSON());
 }
 
 size_t QueryRenderManager::getNumGpus() const {
@@ -290,14 +289,13 @@ std::vector<GpuId> QueryRenderManager::getAllGpuIds() const {
 }
 
 void QueryRenderManager::executeVegaParse(
-    const std::string& json_str,
     const RenderSession& render_session,
     std::shared_ptr<RenderQueryExecuteTimer>& render_timer) {
   RENDER_LOG_SCOPE();
   CHECK(render_timer);
   auto clock_begin = timer_start();
 
-  configureRenderInternal(json_str, render_session);
+  configureRenderInternal(render_session);
 
   auto render_query_runner = render_session.getRenderContext().getRenderQueryRunner();
   if (render_query_runner) {
@@ -354,15 +352,13 @@ void QueryRenderManager::setDistributedExecutionParamsInternal(
 
 void QueryRenderManager::executeDistributedParseInternal(
     const RenderSession& render_session,
-    const std::string& json_str,
     std::shared_ptr<RenderQueryExecuteTimer>& render_timer) {
   // NOTE: we are not capturing a lock here as the PendingRenderClosure should've
   // attained that lock. And the PendingRenderClosure should be making this call. Also
   // note that we are not unsetting any query execution params or resetting query result
   // buffers as that should also be handled in the destructor of the
   // PendingRenderClosure.
-  command_queue_->submit(
-      [&] { executeVegaParse(json_str, render_session, render_timer); });
+  command_queue_->submit([&] { executeVegaParse(render_session, render_timer); });
 }
 
 AggDataMap QueryRenderManager::getDistributedMergeData(
@@ -407,7 +403,6 @@ RenderRequestInfo QueryRenderManager::executeCustomDistributedRenderInternal(
 
 PngData QueryRenderManager::executeDistributedCompositeRenderInternal(
     const RenderSession& render_session,
-    const std::string& jsonStr,
     const std::vector<RawRenderData>& buffers,
     const int compression_level) {
   // SEE NOTE in _executeDistributedParseInternal about locking
@@ -425,7 +420,6 @@ std::string QueryRenderManager::getDistributedVegaSerialization(
 }
 
 RenderRequestInfo QueryRenderManager::runRenderRequest(
-    const std::string& json_str,
     const RenderSession& render_session,
     RenderQueryRunnerUqPtr render_query_runner,
     const int compression_level) {
@@ -437,7 +431,7 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(
       [&] {
         render_session.getRenderContext().setQueryExecutionParams(
             std::move(render_query_runner), render_timer, kNonDistributedNodeIndex);
-        executeVegaParse(json_str, render_session, render_timer);
+        executeVegaParse(render_session, render_timer);
 
         auto query_render_cb = [&](auto& ctx) {
           PngData::validateCompressionLevel(compression_level);
@@ -595,7 +589,8 @@ bool QueryRenderManager::validateRendererStatusJSON(
 
 const RenderSession& QueryRenderManager::getOrCreateRenderSession(
     std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-    const WidgetId widget_id) {
+    const WidgetId widget_id,
+    std::string&& vega_json) {
   RENDER_LOG_SCOPE();
 
   std::lock_guard<std::mutex> render_lock(render_mutex_);
@@ -609,15 +604,16 @@ const RenderSession& QueryRenderManager::getOrCreateRenderSession(
     global_context_->init(gfx_context_->getPrimaryDriver());
 
     // add new RenderSession (no QRC yet)
-    auto const& render_session =
-        render_session_mgr_->addRenderSession(session_info, widget_id);
+    auto const& render_session = render_session_mgr_->addRenderSession(
+        session_info, widget_id, std::move(vega_json));
 
     // create QRC with the actual RenderSessionKey (not the temp one)
     auto ctx = std::make_unique<QueryRendererContext>(
         render_session.getKey(), *global_context_, true);
 
     // update the new RenderSession with the QRC
-    render_session_mgr_->setRenderSessionContext(render_session.getKey(), std::move(ctx));
+    render_session_mgr_->updateQueryRendererContext(render_session.getKey(),
+                                                    std::move(ctx));
 
     // purge
     render_session_mgr_->purgeUnusedRenderSessions();
@@ -630,8 +626,9 @@ const RenderSession& QueryRenderManager::getOrCreateRenderSession(
   auto const& render_session =
       render_session_mgr_->getRenderSession(temp_render_session_key);
 
-  // update its time
-  render_session_mgr_->updateLastRenderTime(render_session.getKey());
+  // update the Vega JSON and the last render time
+  render_session_mgr_->updateVegaJSONAndLastRenderTime(render_session.getKey(),
+                                                       std::move(vega_json));
 
   // purge
   render_session_mgr_->purgeUnusedRenderSessions();

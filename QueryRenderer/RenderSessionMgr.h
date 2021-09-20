@@ -20,42 +20,31 @@ class RenderSessionMgr {
   RenderSessionMgr() = delete;
   explicit RenderSessionMgr(size_t render_cache_limit);
 
-  const RenderSession& getRenderSession(const RenderSessionKey& render_session_key) const;
-  void updateLastRenderTime(const RenderSessionKey& render_session_key) const;
-  void iterateRenderSessions(std::function<void(const RenderSession&)> callback);
-
-  bool hasRenderSession(const RenderSessionKey& render_session_key) const;
   const RenderSession& addRenderSession(
       std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-      const WidgetId widget_id);
-  void setRenderSessionContext(const RenderSessionKey& render_session_key,
-                               QueryRendererContextUqPtr&& context);
+      const WidgetId widget_id,
+      std::string&& vega_json);
+
+  bool hasRenderSession(const RenderSessionKey& render_session_key) const;
+
+  const RenderSession& getRenderSession(const RenderSessionKey& render_session_key) const;
+
+  void iterateRenderSessions(std::function<void(const RenderSession&)> callback);
+
+  void updateLastRenderTime(const RenderSessionKey& render_session_key) const;
+  void updateQueryRendererContext(const RenderSessionKey& render_session_key,
+                                  QueryRendererContextUqPtr&& context) const;
+  void updateVegaJSONAndLastRenderTime(const RenderSessionKey& render_session_key,
+                                       std::string&& vega_json) const;
+
   void removeSessionId(const SessionId& session_id);
-
   void clear();
-
   void purgeUnusedRenderSessions() const;
 
  private:
   struct SessionIdTag {};
   struct RenderSessionTag {};
   struct LastRenderTimeTag {};
-
-  struct ChangeLastRenderTime {
-    ChangeLastRenderTime();
-    void operator()(RenderSession& render_session);
-
-   private:
-    std::chrono::milliseconds new_time_;
-  };
-
-  struct SetRendererContext {
-    SetRendererContext(QueryRendererContextUqPtr&& context);
-    void operator()(RenderSession& render_session);
-
-   private:
-    QueryRendererContextUqPtr context_;
-  };
 
   using RendererMap = ::boost::multi_index_container<
       RenderSession,
@@ -79,6 +68,9 @@ class RenderSessionMgr {
   mutable RendererMap renderer_map_;
   const size_t render_cache_limit_;
   static const std::chrono::milliseconds max_widget_idle_time_;
+
+  using ModifyCallback = std::function<void(RenderSession&)>;
+  auto modifySession(const RenderSessionKey& key, const ModifyCallback modify_cb) const;
 };
 
 }  // namespace QueryRenderer

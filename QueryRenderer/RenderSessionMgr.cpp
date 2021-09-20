@@ -11,22 +11,6 @@ namespace QueryRenderer {
 const std::chrono::milliseconds RenderSessionMgr::max_widget_idle_time_ =
     std::chrono::milliseconds(300000);  // 5 minutes, in ms
 
-RenderSessionMgr::ChangeLastRenderTime::ChangeLastRenderTime() {
-  new_time_ = getCurrentTimeMS();
-}
-
-void RenderSessionMgr::ChangeLastRenderTime::operator()(RenderSession& render_session) {
-  render_session.last_render_time_ = new_time_;
-}
-
-RenderSessionMgr::SetRendererContext::SetRendererContext(
-    QueryRendererContextUqPtr&& context)
-    : context_{std::move(context)} {}
-
-void RenderSessionMgr::SetRendererContext::operator()(RenderSession& render_session) {
-  render_session.render_context_ = std::move(context_);
-}
-
 RenderSessionMgr::RenderSessionMgr(size_t render_cache_limit)
     : renderer_map_{}, render_cache_limit_{render_cache_limit} {
   RUNTIME_EX_ASSERT(render_cache_limit_ > 0,
@@ -42,19 +26,6 @@ const RenderSession& RenderSessionMgr::getRenderSession(
   return *rsi;
 }
 
-void RenderSessionMgr::updateLastRenderTime(
-    const RenderSessionKey& render_session_key) const {
-  auto itr = renderer_map_.find(render_session_key);
-  CHECK(itr != renderer_map_.end());
-
-  renderer_map_.modify(itr, ChangeLastRenderTime());
-
-  auto& last_render_time_list = renderer_map_.get<LastRenderTimeTag>();
-  auto last_render_time_itr = renderer_map_.project<LastRenderTimeTag>(itr);
-
-  last_render_time_list.relocate(last_render_time_list.end(), last_render_time_itr);
-}
-
 bool RenderSessionMgr::hasRenderSession(
     const RenderSessionKey& render_session_key) const {
   return (renderer_map_.find(render_session_key) != renderer_map_.end());
@@ -62,10 +33,8 @@ bool RenderSessionMgr::hasRenderSession(
 
 const RenderSession& RenderSessionMgr::addRenderSession(
     std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-    const WidgetId widget_id) {
-  RenderSessionKey key(session_info, widget_id);
-  CHECK(renderer_map_.find(key) == renderer_map_.end()) << "RenderSession already exists";
-
+    const WidgetId widget_id,
+    std::string&& vega_json) {
   // Check if the current num of connections is maxed out, NOTE: can only add 1 at a
   // time here
   if (renderer_map_.size() == render_cache_limit_) {
@@ -77,17 +46,57 @@ const RenderSession& RenderSessionMgr::addRenderSession(
     last_render_time_list.erase(itr);
   }
 
-  auto [itr, emplaced] = renderer_map_.emplace(session_info, widget_id);
-  CHECK(emplaced);
+  auto [itr, emplaced] =
+      renderer_map_.emplace(session_info, widget_id, std::move(vega_json));
+  CHECK(emplaced) << "RenderSession already exists";
 
   return *itr;
 }
 
-void RenderSessionMgr::setRenderSessionContext(const RenderSessionKey& render_session_key,
-                                               QueryRendererContextUqPtr&& context) {
+auto RenderSessionMgr::modifySession(const RenderSessionKey& render_session_key,
+                                     const ModifyCallback modify_cb) const {
   auto itr = renderer_map_.find(render_session_key);
   CHECK(itr != renderer_map_.end());
-  renderer_map_.modify(itr, SetRendererContext(std::move(context)));
+  renderer_map_.modify(itr, modify_cb);
+  return itr;
+}
+
+void RenderSessionMgr::updateLastRenderTime(
+    const RenderSessionKey& render_session_key) const {
+  auto update_last_render_time = [&](RenderSession& render_session) {
+    render_session.last_render_time_ = getCurrentTimeMS();
+  };
+  auto itr = modifySession(render_session_key, update_last_render_time);
+
+  auto& last_render_time_list = renderer_map_.get<LastRenderTimeTag>();
+  auto last_render_time_itr = renderer_map_.project<LastRenderTimeTag>(itr);
+  last_render_time_list.relocate(last_render_time_list.end(), last_render_time_itr);
+}
+
+void RenderSessionMgr::updateQueryRendererContext(
+    const RenderSessionKey& render_session_key,
+    QueryRendererContextUqPtr&& context) const {
+  auto set_renderer_context = [&](RenderSession& render_session) {
+    render_session.render_context_ = std::move(context);
+  };
+  modifySession(render_session_key, set_renderer_context);
+}
+
+void RenderSessionMgr::updateVegaJSONAndLastRenderTime(
+    const RenderSessionKey& render_session_key,
+    std::string&& vega_json) const {
+  auto update_vega_json = [&](RenderSession& render_session) {
+    render_session.vega_json_ = std::move(vega_json);
+    render_session.last_render_time_ = getCurrentTimeMS();
+  };
+  auto itr = modifySession(render_session_key, update_vega_json);
+
+  // duplicated from above because factoring it out into a private method
+  // would require knowing the actual type of "itr" and that would double
+  // the size of the header file!
+  auto& last_render_time_list = renderer_map_.get<LastRenderTimeTag>();
+  auto last_render_time_itr = renderer_map_.project<LastRenderTimeTag>(itr);
+  last_render_time_list.relocate(last_render_time_list.end(), last_render_time_itr);
 }
 
 void RenderSessionMgr::removeSessionId(const SessionId& session_id) {

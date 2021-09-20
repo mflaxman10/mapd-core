@@ -595,9 +595,7 @@ bool QueryRenderManager::validateRendererStatusJSON(
 
 const RenderSession& QueryRenderManager::getOrCreateRenderSession(
     std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-    const WidgetId widget_id,
-    const bool do_hit_test,
-    const bool do_depth_test) {
+    const WidgetId widget_id) {
   RENDER_LOG_SCOPE();
 
   std::lock_guard<std::mutex> render_lock(render_mutex_);
@@ -616,7 +614,7 @@ const RenderSession& QueryRenderManager::getOrCreateRenderSession(
 
     // create QRC with the actual RenderSessionKey (not the temp one)
     auto ctx = std::make_unique<QueryRendererContext>(
-        render_session.getKey(), *global_context_, do_hit_test, do_depth_test);
+        render_session.getKey(), *global_context_, true);
 
     // update the new RenderSession with the QRC
     render_session_mgr_->setRenderSessionContext(render_session.getKey(), std::move(ctx));

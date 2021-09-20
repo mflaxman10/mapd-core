@@ -60,8 +60,7 @@ class QueryRendererContext : boost::noncopyable {
   enum class DistribDataAggMode { kPreAggregation, kPostAggregation };
   explicit QueryRendererContext(const RenderSessionKey& render_session_key,
                                 GlobalRenderContext& global_context,
-                                bool do_hit_test = false,
-                                bool do_depth_test = false);
+                                bool do_hit_test = false);
 
   ~QueryRendererContext();
 
@@ -94,7 +93,6 @@ class QueryRendererContext : boost::noncopyable {
   // Hit testing
   //
   bool doHitTest() const { return do_hit_test_; }
-  bool doDepthTest() const { return do_depth_test_; }
 
   HitInfo getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius);
   std::string getVegaDataNameFromIndex(const int8_t data_id) const;
@@ -327,7 +325,6 @@ class QueryRendererContext : boost::noncopyable {
 
   // Hit testing
   bool do_hit_test_;
-  bool do_depth_test_;
   HitTestBuffersUqPtr hit_test_buffers_;
 
   RapidJSONUtils::JsonCacheUqPtr json_cache_;

@@ -38,13 +38,11 @@ QueryRendererContext::DataTableTypeKey::operator()(
 
 QueryRendererContext::QueryRendererContext(const RenderSessionKey& render_session_key,
                                            GlobalRenderContext& global_context,
-                                           bool do_hit_test,
-                                           bool do_depth_test)
+                                           bool do_hit_test)
     : num_required_accumulator_textures_{0}
     , global_context_{global_context}
     , render_session_key_{render_session_key}
     , do_hit_test_{do_hit_test}
-    , do_depth_test_{do_depth_test}
     , hit_test_buffers_{std::make_unique<HitTestBuffers>(*this)}
     , json_cache_{nullptr}
     , curr_write_mode_{DistribDataAggMode::kPostAggregation}

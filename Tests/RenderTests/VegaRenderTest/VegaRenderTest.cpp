@@ -640,7 +640,7 @@ int main(int argc, char* argv[]) {
       nullptr, Catalog_Namespace::UserMetadata(), ExecutorDeviceType::CPU, userId);
 
   auto const& render_session =
-      renderManager->getOrCreateRenderSession(session_info, widgetId, true, false);
+      renderManager->getOrCreateRenderSession(session_info, widgetId);
 
   for (size_t i = 0; i < inputVegas.size(); ++i) {
     const auto& vega = inputVegas[i];

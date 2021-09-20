@@ -905,9 +905,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
     QueryRenderer::QueryRenderManager* render_manager,
     const QueryRenderer::RenderSession& render_session,
     QueryRenderer::RenderQueryRunnerUqPtr render_query_runner,
-    const int compress_level,
-    const bool do_hit_test,
-    const bool do_depth_test) {
+    const int compress_level) {
   // Note: not doing the typical locking of execution_mutex_ & leaf_sessions_mutex_
   // upfront here because they could be needed doing when executing aggregation queries.
   // These locks will be acquired later on when rendering on the leaves is requested.

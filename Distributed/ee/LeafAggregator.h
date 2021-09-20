@@ -66,9 +66,7 @@ class LeafAggregator {
       QueryRenderer::QueryRenderManager* render_manager,
       const QueryRenderer::RenderSession& render_session,
       QueryRenderer::RenderQueryRunnerUqPtr render_query_runner,
-      const int compress_level = -1,
-      const bool do_hit_test = false,
-      const bool do_depth_test = false);
+      const int compress_level = -1);
 
   TPixelTableRowResult getResultRowForPixelOnLeaf(
       const ::QueryRenderer::RenderSessionKey& render_session_key,

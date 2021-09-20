@@ -149,7 +149,7 @@ void RenderHandler::Impl::render_vega(
   auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
   auto const& render_session =
-      render_manager_->getOrCreateRenderSession(session_info, widget_id, true, false);
+      render_manager_->getOrCreateRenderSession(session_info, widget_id);
 
   auto render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
     if (leaf_aggregator.leafCount() > 0) {
@@ -162,8 +162,7 @@ void RenderHandler::Impl::render_vega(
           render_session,
           std::make_unique<QueryRenderer::RenderQueryRunnerAgg>(
               *db_handler_, *this, *render_manager_, render_session.getKey()),
-          compression_level,
-          true);
+          compression_level);
 #else
         throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
@@ -201,7 +200,7 @@ void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
   const auto session_ptr = db_handler_->get_session_copy_ptr(session);
 
   auto const& render_session =
-      render_manager_->getOrCreateRenderSession(session_ptr, widget_id, true, false);
+      render_manager_->getOrCreateRenderSession(session_ptr, widget_id);
 
   // TODO(croot): do we need to lock the render_mutex_ here?
   start_render_query_impl_(_return, render_session, node_idx, vega_json);
@@ -347,7 +346,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 
     // render session known to exist
     auto const& render_session =
-        render_manager_->getOrCreateRenderSession(session_info, widget_id, true, false);
+        render_manager_->getOrCreateRenderSession(session_info, widget_id);
 
     QueryRenderer::ResultCacheId cache_id;
     int64_t row_id;

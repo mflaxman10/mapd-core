@@ -366,7 +366,7 @@ class OdbcUserMappingTests : public UserMappingTest {
 
   static void SetUpTestSuite() { createDBHandler(); }
 
-  void TearDown() { sql("DROP SERVER IF EXISTS odbc_mapping_test_server"); }
+  void TearDown() override { sql("DROP SERVER IF EXISTS odbc_mapping_test_server"); }
 
  protected:
   static int createOdbcDsnServer() {

@@ -682,7 +682,7 @@ else()
 endif()
 
 if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
-  option(ENABLE_FSI_ODBC "Enable ODBC data wrapper" OFF)
+  option(ENABLE_FSI_ODBC "Enable ODBC data wrapper" ON)
   if(ENABLE_FSI_ODBC)
     add_definitions("-DEE_FSI_ODBC")
   endif()

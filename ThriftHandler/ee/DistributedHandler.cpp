@@ -317,11 +317,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   bool allow_runtime_query_interrupt =
       g_enable_runtime_query_interrupt && !query_session.empty();
   auto execute_calcite_permissable_query =
-      [this,
-       &query_state_proxy,
-       &system_parameters,
-       &allow_runtime_query_interrupt,
-       &query_session](
+      [this, &query_state_proxy, &system_parameters, &allow_runtime_query_interrupt](
           TQueryResult& _return,
           std::shared_ptr<Catalog_Namespace::SessionInfo const> const& session_ptr,
           const std::string& query_str,

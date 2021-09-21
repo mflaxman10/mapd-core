@@ -33,6 +33,7 @@
 #include "RegexParserDataWrapper.h"
 
 namespace {
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 std::string get_s3_bucket_from_uri(const std::string& uri) {
   const std::string bucket_prefix = "://";
   auto base_pos = uri.find(bucket_prefix);
@@ -50,6 +51,7 @@ std::string get_s3_key_from_uri(const std::string& uri) {
   auto bucket_end_pos = uri.find("/", bucket_start_pos);
   return uri.substr(bucket_end_pos + 1);
 }
+#endif
 
 bool is_s3_uri(const std::string& file_path) {
   const std::string s3_prefix = "s3://";
@@ -80,6 +82,7 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
     const std::string& file_path,
     const import_export::CopyParams& copy_params,
     const ForeignServer* server) {
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   if (!is_s3_uri(file_path)) {
     return {};
   }
@@ -120,6 +123,9 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
   user_mapping->validate(server);
 
   return user_mapping;
+#else
+  return {};
+#endif
 }
 
 std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerProxy(

@@ -614,7 +614,6 @@ void RenderResultProcessor::renderLinesNonInSitu(
     const std::string& queryStr,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
-    const int render_widget_id,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
   const auto session_id = session.get_session_id();
@@ -2247,7 +2246,6 @@ void RenderResultProcessor::renderPolygonsNonInSitu(
     const std::string& query_str,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
-    const int render_widget_id,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
   CHECK(data_loc && data_loc->isValid());
@@ -2295,7 +2293,6 @@ void RenderResultProcessor::renderGeoInSitu(
     const std::string& queryStr,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
-    const int render_widget_id,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
   CHECK(render_info.hasInSituData());
@@ -2890,7 +2887,6 @@ void RenderResultProcessor::renderPointsNonInSitu(
     const std::string& queryStr,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
-    const int render_widget_id,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
   CHECK(render_info.render_allocator_map_ptr && !render_info.hasInSituData());

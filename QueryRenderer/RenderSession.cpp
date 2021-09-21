@@ -9,7 +9,7 @@
 namespace QueryRenderer {
 
 RenderSession::RenderSession(std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-                             const int widget_id)
+                             const WidgetId widget_id)
     : key_{RenderSessionKey(session_info, widget_id)}, render_context_{nullptr} {
   last_render_time_ = getCurrentTimeMS();
 }

@@ -17,7 +17,6 @@ struct RenderResultProcessor {
                                     const std::string& queryStr,
                                     const ExecutionResult& results,
                                     const Catalog_Namespace::SessionInfo& session,
-                                    const int render_widget_id,
                                     const JSONLocation* data_loc,
                                     RenderInfo& render_info);
 
@@ -28,7 +27,6 @@ struct RenderResultProcessor {
                                       const std::string& queryStr,
                                       const ExecutionResult& results,
                                       const Catalog_Namespace::SessionInfo& session,
-                                      const int render_widget_id,
                                       const JSONLocation* data_loc,
                                       RenderInfo& render_info);
 
@@ -37,7 +35,6 @@ struct RenderResultProcessor {
                                    const std::string& queryStr,
                                    const ExecutionResult& results,
                                    const Catalog_Namespace::SessionInfo& session,
-                                   const int render_widget_id,
                                    const JSONLocation* data_loc,
                                    RenderInfo& render_info);
 
@@ -49,7 +46,6 @@ struct RenderResultProcessor {
                               const std::string& queryStr,
                               const ExecutionResult& results,
                               const Catalog_Namespace::SessionInfo& session,
-                              const int render_widget_id,
                               const JSONLocation* data_loc,
                               RenderInfo& render_info);
 

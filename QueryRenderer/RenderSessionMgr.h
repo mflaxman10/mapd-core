@@ -27,7 +27,7 @@ class RenderSessionMgr {
   bool hasRenderSession(const RenderSessionKey& render_session_key) const;
   const RenderSession& addRenderSession(
       std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-      const int widget_id);
+      const WidgetId widget_id);
   void setRenderSessionContext(const RenderSessionKey& render_session_key,
                                QueryRendererContextUqPtr&& context);
   void removeSessionId(const SessionId& session_id);

@@ -10,7 +10,7 @@ namespace QueryRenderer {
 class RenderSession {
  public:
   RenderSession(std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-                const int widget_id);
+                const WidgetId widget_id);
 
   const RenderSessionKey& getKey() const;
   SessionId getSessionId() const;

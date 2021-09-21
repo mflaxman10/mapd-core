@@ -62,7 +62,7 @@ class QueryRenderManager {
   // get (or create, if doesn't exist) render session
   const RenderSession& getOrCreateRenderSession(
       std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-      const int widget_id,
+      const WidgetId widget_id,
       const bool do_hit_test,
       const bool do_depth_test);
 

@@ -138,7 +138,6 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
                                                      query_str,
                                                      exe_result,
                                                      session_info,
-                                                     1,
                                                      data_loc,
                                                      render_info_);
       break;
@@ -149,13 +148,12 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
                                                   query_str,
                                                   exe_result,
                                                   session_info,
-                                                  1,
                                                   data_loc,
                                                   render_info_);
       break;
     case RenderQuerySpecialtyType::NONE:
       RenderResultProcessor::renderPointsNonInSitu(
-          *executor_, query_str, exe_result, session_info, 1, data_loc, render_info_);
+          *executor_, query_str, exe_result, session_info, data_loc, render_info_);
       break;
     default: {
       CHECK(false);

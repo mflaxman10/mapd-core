@@ -635,7 +635,7 @@ int main(int argc, char* argv[]) {
 
   std::string configJSON;
   const std::string userId = "1";
-  const int widgetId = 1;
+  const QueryRenderer::WidgetId widgetId = 1;
   auto session_info = std::make_shared<Catalog_Namespace::SessionInfo>(
       nullptr, Catalog_Namespace::UserMetadata(), ExecutorDeviceType::CPU, userId);
 

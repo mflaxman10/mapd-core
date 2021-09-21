@@ -62,7 +62,7 @@ bool RenderSessionMgr::hasRenderSession(
 
 const RenderSession& RenderSessionMgr::addRenderSession(
     std::shared_ptr<Catalog_Namespace::SessionInfo> session_info,
-    const int widget_id) {
+    const WidgetId widget_id) {
   RenderSessionKey key(session_info, widget_id);
   CHECK(renderer_map_.find(key) == renderer_map_.end()) << "RenderSession already exists";
 

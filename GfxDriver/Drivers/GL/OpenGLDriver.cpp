@@ -33,11 +33,6 @@ struct ExtensionCapability {
 
 // clang-format off
 static const std::vector<ExtensionCapability> g_extension_capabilities{
-    {DriverCapability::kSpirV, {"GL_ARB_gl_spirv", "GL_ARB_spirv_extensions"}},
-    {DriverCapability::kDeviceUUID, {"GL_EXT_memory_object"}},
-    {DriverCapability::kNoError, {"GL_KHR_no_error"}},
-    {DriverCapability::kPipelineStats, {"GL_ARB_pipeline_statistics_query"}},
-    {DriverCapability::kShaderAtomicCounter, {"GL_ARB_shader_atomic_counter_ops"}},
     // OpenGL does not provide ability to query further details of external memory support
     // so just lump it all together (we only use external memory for Vulkan, but need the
     // EXT_memory_object extension for UUID support, so may as well tag the other capabilities)
@@ -93,12 +88,6 @@ void OpenGLDriver::initializePlatform() {
     LOG(INFO) << "OpenGL Version: " << major << "." << minor;
 
     initExtensionsAndCapabilities();
-    if (!queryCapability(DriverCapability::kDeviceUUID)) {
-      LOG(WARNING)
-          << "OpenGL Driver does not support external memory extensions, using "
-             "fallback option. Please contact support@omnisci.com for additional "
-             "troubleshooting.";
-    }
   });
 }
 
@@ -115,10 +104,6 @@ std::vector<omnisci::UUID> OpenGLDriver::getUUIDs() const {
 
 bool OpenGLDriver::supportsGLExtension(const std::string& extension) const {
   return supported_gl_extensions_.find(extension) != supported_gl_extensions_.end();
-}
-
-bool OpenGLDriver::supportsSpirvExtension(const std::string& extension) const {
-  return supported_spirv_extensions_.find(extension) != supported_spirv_extensions_.end();
 }
 
 DeviceContextUqPtr OpenGLDriver::createDeviceContextInternal(const omnisci::UUID& uuid,
@@ -158,22 +143,6 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
     if (is_supported) {
       driver_capabilities_.insert(ext_cap.capability);
     }
-  }
-
-  // Gather spir-v extension list if available
-  if (queryCapability(DriverCapability::kSpirV)) {
-    supported_spirv_extensions_.clear();
-    GLint num_spirv_extensions;
-    CHECK_GL_ERROR(glGetIntegerv(GL_NUM_SPIR_V_EXTENSIONS, &num_spirv_extensions));
-    for (GLint i = 0; i < num_spirv_extensions; ++i) {
-      supported_spirv_extensions_.emplace(
-          (const char*)CHECK_GL_ERROR(glGetStringi(GL_SPIR_V_EXTENSIONS, i)));
-    }
-  } else {
-    LOG(WARNING)
-        << "The current OpenGL driver does not support the required OpenGL-Spirv "
-           "extension, using fallback option. Please contact support@omnisci.com for "
-           "further troubleshooting.";
   }
 }
 

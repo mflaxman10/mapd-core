@@ -304,18 +304,15 @@ void EglPlatform::enumerateDevices(const OpenGLDriver& driver,
         have_api_versions = true;
       }
 
-      if (driver.queryCapability(DriverCapability::kDeviceUUID)) {
-        gl::GLint num_uuids = 0;
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_NUM_DEVICE_UUIDS_EXT, &num_uuids));
-        LOG_IF(WARNING, num_uuids > 1)
-            << "Linked GPUs are not currently supported for rendering";
-        LOG_IF(DEBUG1, num_uuids == 0) << "Unable to get UUID for EglDevice, skipping.";
+      gl::GLint num_uuids = 0;
+      CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_NUM_DEVICE_UUIDS_EXT, &num_uuids));
+      LOG_IF(WARNING, num_uuids > 1)
+          << "Linked GPUs are not currently supported for rendering";
+      LOG_IF(DEBUG1, num_uuids == 0) << "Unable to get UUID for EglDevice, skipping.";
 
-        if (num_uuids == 1) {
-          CHECK_GL_ERROR(
-              gl::glGetUnsignedBytevEXT(gl::GL_DEVICE_UUID_EXT, info.uuid.data()));
-          // Cuda Id checks.
-        }
+      if (num_uuids == 1) {
+        CHECK_GL_ERROR(
+            gl::glGetUnsignedBytevEXT(gl::GL_DEVICE_UUID_EXT, info.uuid.data()));
       }
 
       //
@@ -442,11 +439,7 @@ DeviceContextUqPtr EglPlatform::createDeviceContext(const BaseDriver& driver,
                                                     const omnisci::UUID& uuid,
                                                     const DeviceId gpu_id) {
   std::function<bool(const EglDeviceInfo&)> predicate;
-  if (driver.queryCapability(DriverCapability::kDeviceUUID)) {
-    predicate = [&](const EglDeviceInfo& info) { return info.uuid == uuid; };
-  } else {
-    predicate = [&](const EglDeviceInfo& info) { return info.cuda_handle == gpu_id; };
-  }
+  predicate = [&](const EglDeviceInfo& info) { return info.uuid == uuid; };
 
   auto device_itr = std::find_if(device_infos_.begin(), device_infos_.end(), predicate);
 

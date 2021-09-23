@@ -30,11 +30,6 @@
 
 #define DEBUG_BUILD_VALIDATION_MODE ValidationMode::kFailAlways
 
-// mesa-vulkan-drivers use LLVM and will cause a static data startup conflict if
-// ICD discovery finds them. Since they are now a 'recommended' install when using
-// X, we need to allow-list drivers so the Vulkan loader ignores the mesa drivers.
-#define USE_VULKAN_ICD_ALLOWLIST 0
-
 // Filter out Intel (and AMD) GPUs as they may be device 0 in a hybrid system
 // TODO: replace with a priority system where we try to pick the right
 // gpu, and add config option to control it
@@ -84,32 +79,6 @@ static CapabilityExtensionInfo g_mesh_shader_capability_extension_info = {
 // All CapabilityExtensionInfos
 static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_infos = {
     g_mesh_shader_capability_extension_info};
-
-//
-// Helper class for setting and automatically restoring process environment variables
-//
-#if USE_VULKAN_ICD_ALLOWLIST
-class EnvVarSetRestore {
- public:
-  EnvVarSetRestore() = delete;
-  explicit EnvVarSetRestore(const std::string& var_name, const std::string& new_value)
-      : restore_str_(var_name) {
-    restore_str_ += '=';
-    auto cur_value = getenv(const_cast<char*>(var_name.c_str()));
-    if (cur_value) {
-      restore_str_ += std::string(cur_value);
-    }
-    new_str_ = var_name + '=' + new_value;
-    putenv(const_cast<char*>(new_str_.c_str()));
-  }
-  ~EnvVarSetRestore() { putenv(const_cast<char*>(restore_str_.c_str())); }
-
- private:
-  std::string new_str_;
-  std::string restore_str_;
-  std::string cur_value_;
-};
-#endif  // USE_VULKAN_ICD_ALLOWLIST
 
 //
 // VulkanPlatform
@@ -209,19 +178,6 @@ bool validation_layers_available(const CStrVector& layer_names) {
 
 void VulkanPlatform::createInstance() {
   CHECK(vk_instance_ == VK_NULL_HANDLE);
-
-#if USE_VULKAN_ICD_ALLOWLIST
-  std::ostringstream icd_paths;
-  icd_paths << "/etc/vulkan/icd.d/nvidia_icd.json"
-            << ":/etc/vulkan/icd.d/nvidia_icd.x86_64.json"
-            << ":/usr/share/vulkan/icd.d/nvidia_icd.json"
-            << ":/usr/share/vulkan/icd.d/nvidia_icd.x86_64.json";
-#if ALLOW_ONLY_NVIDIA_GPUS == 0
-  icd_paths << ":/etc/vulkan/icd.d/intel_icd.x86_64.json"
-            << ":/usr/share/vulkan/icd.d/intel_icd.x86_64.json";
-#endif  // ALLOW_ONLY_NVIDIA_GPUS
-  EnvVarSetRestore icd_names_env_set("VK_ICD_FILENAMES", icd_paths.str().c_str());
-#endif  // USE_VULKAN_ICD_ALLOWLIST
 
   auto app_version = VK_MAKE_VERSION(
       VK_INSTANCE_APP_VERS_MAJOR, VK_INSTANCE_APP_VERS_MINOR, VK_INSTANCE_APP_VERS_PATCH);

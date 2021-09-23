@@ -25,11 +25,6 @@ enum class DeviceVendor { kNvidia, kAMD, kIntel, kMesa, kOther };
  **/
 
 enum class DriverCapability {
-  kNoError,
-  kSpirV,
-  kDeviceUUID,
-  kPipelineStats,
-  kShaderAtomicCounter,
   kBufferMemoryExport,
   kImageMemoryExport,
   kMeshShaders,

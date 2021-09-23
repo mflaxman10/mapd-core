@@ -78,8 +78,7 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(
   CHECK(!spirv.empty());
 
   // pass to GL
-  if (getDeviceContext().queryDriverCapability(DriverCapability::kSpirV) &&
-      !use_spirv_to_glsl_compile_path) {
+  if (!use_spirv_to_glsl_compile_path) {
     // create shader directly from SPIR-V
     CHECK_GL_ERROR(glShaderBinary(1,
                                   &id,

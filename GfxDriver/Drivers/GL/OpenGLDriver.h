@@ -39,10 +39,8 @@ class OpenGLDriver : public BaseDriver {
   void initializePlatform();
   void initExtensionsAndCapabilities();
   bool supportsGLExtension(const std::string& extension) const;
-  bool supportsSpirvExtension(const std::string& extension) const;
 
   std::set<std::string> supported_gl_extensions_;
-  std::set<std::string> supported_spirv_extensions_;
   std::set<DriverCapability> driver_capabilities_;
 
   std::unique_ptr<EglPlatform> platform_;

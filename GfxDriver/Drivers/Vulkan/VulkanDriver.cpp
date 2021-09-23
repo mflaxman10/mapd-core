@@ -24,16 +24,10 @@ std::vector<omnisci::UUID> VulkanDriver::getUUIDs() const {
 bool VulkanDriver::queryCapability(const DriverCapability capability) const {
   auto device_bits = platform_->getHomogeneousCapabilityBits();
   switch (capability) {
-    case DriverCapability::kNoError:
-    case DriverCapability::kPipelineStats:
     case DriverCapability::kBufferMemoryExport:
       return any_bits_set(device_bits & DeviceCapabilityBits::kBufferMemoryExport);
     case DriverCapability::kImageMemoryExport:
       return any_bits_set(device_bits & DeviceCapabilityBits::kImageMemoryExport);
-    case DriverCapability::kShaderAtomicCounter:
-      // We can't check this at the driver level, as it's a device extension,
-      // so just return true and filter during device enumeration
-      return true;
     case DriverCapability::kMeshShaders:
       return any_bits_set(device_bits & DeviceCapabilityBits::kMeshShaders);
     case DriverCapability::kTaskShaders:

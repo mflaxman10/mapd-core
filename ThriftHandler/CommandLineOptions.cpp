@@ -1204,8 +1204,12 @@ void CommandLineOptions::overrideFrom(const Distributed::ClusterOptions& options
     throw std::runtime_error{
         "System tables are not currently supported for distributed setups."};
   }
-  if (g_enable_fsi && !g_enable_parquet_import_fsi) {  // allow FSI only if parquet import
-                                                       // is used in distributed mode
+  if (g_enable_fsi
+#ifdef ENABLE_IMPORT_PARQUET
+      && !g_enable_parquet_import_fsi
+#endif
+  ) {  // allow FSI only if parquet import
+       // is used in distributed mode
     throw std::runtime_error{
         "Foreign Storage Interface is not currently supported for distributed setups."};
   }

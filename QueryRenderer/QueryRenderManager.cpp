@@ -50,6 +50,7 @@ void QueryRenderManager::atExitHandler() {
 
 QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const bool renderer_use_vulkan_driver,
+                                       const bool renderer_prefer_igpu,
                                        const ServerRole server_role,
                                        const size_t render_mem_bytes,
                                        const size_t render_cache_limit,
@@ -75,8 +76,11 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
 #endif
   gfx::DriverType driver_type =
       renderer_use_vulkan_driver ? gfx::DriverType::kVulkan : gfx::DriverType::kOpenGL;
-  auto gfx_usage =
-      cuda_mgr ? gfx::GfxUsage::kCudaInterop : gfx::GfxUsage::kSingleGpuPreferDiscreet;
+  gfx::GfxUsage gfx_usage{gfx::GfxUsage::kCudaInterop};
+  if (!cuda_mgr) {
+    gfx_usage = renderer_prefer_igpu ? gfx::GfxUsage::kSingleGpuPreferIntegrated
+                                     : gfx::GfxUsage::kSingleGpuPreferDiscreet;
+  }
 
   gfx_context_ = std::make_unique<gfx::GfxContext>(
       driver_type, gfx_usage, std::move(shader_library));

@@ -24,6 +24,7 @@ class RenderHandler::Impl : public boost::noncopyable {
                 const bool enable_auto_clear_render_mem,
                 const int render_oom_retry_threshold,
                 const bool renderer_use_vulkan_driver,
+                const bool renderer_prefer_igpu,
                 const SystemParameters system_parameters);
 
   ~Impl();

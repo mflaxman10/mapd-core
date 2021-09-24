@@ -626,11 +626,23 @@ int main(int argc, char* argv[]) {
           use_vulkan_driver ? 1 : -1, 0),  // cannot use multi-gpus with vulkan (yet)
       true,
       -1);
-  std::unique_ptr<QueryRenderManager> renderManager(new QueryRenderManager(
-      &dataMgr, use_vulkan_driver, QueryRenderer::ServerRole::kSingle, 500000, 1500, 4));
+  std::unique_ptr<QueryRenderManager> renderManager(
+      new QueryRenderManager(&dataMgr,
+                             use_vulkan_driver,
+                             false,
+                             QueryRenderer::ServerRole::kSingle,
+                             500000,
+                             1500,
+                             4));
 #else
-  std::unique_ptr<QueryRenderManager> renderManager(new QueryRenderManager(
-      nullptr, use_vulkan_driver, QueryRenderer::ServerRole::kSingle, 500000, 1500, 4));
+  std::unique_ptr<QueryRenderManager> renderManager(
+      new QueryRenderManager(nullptr,
+                             use_vulkan_driver,
+                             false,
+                             QueryRenderer::ServerRole::kSingle,
+                             500000,
+                             1500,
+                             4));
 #endif
 
   const std::string userId = "1";

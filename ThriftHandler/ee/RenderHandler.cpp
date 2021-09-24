@@ -22,6 +22,7 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
                              const bool enable_auto_clear_render_mem,
                              const int render_oom_retry_threshold,
                              const bool renderer_use_vulkan_driver,
+                             const bool renderer_prefer_igpu,
                              const SystemParameters system_parameters)
 #ifdef HAVE_RENDERING
     : impl_(std::make_unique<Impl>(db_handler,
@@ -31,6 +32,7 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
                                    enable_auto_clear_render_mem,
                                    render_oom_retry_threshold,
                                    renderer_use_vulkan_driver,
+                                   renderer_prefer_igpu,
                                    system_parameters)) {
 }
 #else

@@ -41,6 +41,7 @@ class QueryRenderManager {
 
   QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                      const bool renderer_use_vulkan_driver,
+                     const bool renderer_prefer_igpu,
                      const ServerRole server_role,
                      const size_t render_mem_bytes = 500000,
                      const size_t render_cache_limit = 500,

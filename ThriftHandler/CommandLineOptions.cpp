@@ -722,6 +722,10 @@ void CommandLineOptions::fillAdvancedOptions() {
                                    ->default_value(true)
                                    ->implicit_value(true),
                                "Renderer use Vulkan driver instead of OpenGL");
+  developer_desc.add_options()(
+      "renderer-prefer-igpu",
+      po::value<bool>(&renderer_prefer_igpu)->default_value(false)->implicit_value(true),
+      "Renderer use Intel integrated gpu, if available");
 #endif  // HAVE_VULKAN
 #endif  //  HAVE_RENDERING
   developer_desc.add_options()(

@@ -141,6 +141,9 @@ void VulkanDeviceContext::createDevice(
   limits_.uniform_buffer_alignment = vk_limits.minUniformBufferOffsetAlignment;
   limits_.max_shader_storage_buffer_size = vk_limits.maxStorageBufferRange;
   limits_.shader_storage_buffer_alignment = vk_limits.minStorageBufferOffsetAlignment;
+  for (int i=0; i<3; ++i) {
+    limits_.max_compute_workgroup_count[i] = vk_limits.maxComputeWorkGroupCount[i];
+  }
 
   if (any_bits_set(physical_device_.getCapabilityBits() &
                    DeviceCapabilityBits::kMeshShaders)) {

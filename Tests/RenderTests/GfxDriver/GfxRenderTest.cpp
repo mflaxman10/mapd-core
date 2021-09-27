@@ -1527,7 +1527,11 @@ TEST_F(OpenGLRenderTest, InitRenderBufferTest) {
   constexpr uint32_t kNumValues = kNumBytes / sizeof(int64_t);
   constexpr uint32_t kNumValuesRoundedUp =
       (kNumValues + (kWorkgroupSize - 1)) & ~(kWorkgroupSize - 1);
-  constexpr uint32_t kNumWorkgroups = kNumValuesRoundedUp / kWorkgroupSize;
+  constexpr uint32_t kTotalWorkgroups = kNumValuesRoundedUp / kWorkgroupSize;
+
+  constexpr uint32_t kNumWorkgroupsX = 65535u;  // min required by vulkan
+  constexpr uint32_t kNumWorkgroupsY =
+      (kTotalWorkgroups + kNumWorkgroupsX - 1) / kNumWorkgroupsX;  // round up
 
 #if TEST_INIT_RENDER_BUFFER
   // create a host-visible shader storage buffer
@@ -1563,7 +1567,7 @@ TEST_F(OpenGLRenderTest, InitRenderBufferTest) {
 
   // run
   device.getCommandList()
-      .dispatchCompute(*pipeline, kNumWorkgroups, 1u, 1u)
+      .dispatchCompute(*pipeline, kNumWorkgroupsX, kNumWorkgroupsY, 1u)
       .flush(kTestFlushName, gfx::CommandList::SubmitType::kWaitComplete);
 
 #if TIME_INIT_RENDER_BUFFER

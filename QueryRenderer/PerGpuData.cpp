@@ -370,16 +370,36 @@ gfx::InteropBufferManager& RootPerGpuData::getInteropBufferMgr() const {
 }
 
 void RootPerGpuData::clearQueryOutputBuffer() {
+  RENDER_LOG_SCOPE();
   CHECK(query_result_buffer_);
 
   constexpr uint32_t kWorkgroupSize = 32u;
+  constexpr uint32_t kWorkgroupCountLimitX = 65535u;  // vulkan spec minimum required
 
   // we need enough workgroups to cover the buffer size, even if not a multiple of 32
   const uint64_t num_bytes = query_result_buffer_->getNumBytes();
   const uint32_t num_values = num_bytes / sizeof(int64_t);
   const uint32_t num_values_rounded_up =
       (num_values + (kWorkgroupSize - 1)) & ~(kWorkgroupSize - 1);
-  const uint32_t num_workgroups = num_values_rounded_up / kWorkgroupSize;
+
+  const uint32_t total_num_workgroups = num_values_rounded_up / kWorkgroupSize;
+  uint32_t num_workgroups[2];
+  if (total_num_workgroups > kWorkgroupCountLimitX) {
+    num_workgroups[0] = kWorkgroupCountLimitX;
+    num_workgroups[1] =
+        (total_num_workgroups + num_workgroups[0] - 1) / num_workgroups[0];  // round up
+
+    // y is usually limited at 65535 (spec min), so this assert will only trigger if
+    // num_values > 137,434,759,200 (275 gb buffer)
+    auto y_limit = device_ctx_->getLimits().max_compute_workgroup_count[1];
+    RUNTIME_EX_ASSERT(num_workgroups[1] <= y_limit,
+                      "Unable to clear query output buffer. Y workgroup count " +
+                          std::to_string(num_workgroups[1]) +
+                          " exceeds device limit of " + std::to_string(y_limit));
+  } else {
+    num_workgroups[0] = total_num_workgroups;
+    num_workgroups[1] = 1u;
+  }
 
   auto const* query_output_buffer =
       static_cast<const gfx::VertexBuffer*>(query_result_buffer_->getBufferWrapper());
@@ -399,8 +419,10 @@ void RootPerGpuData::clearQueryOutputBuffer() {
 
   getDeviceContext()
       .getCommandList()
-      .dispatchCompute(
-          *clear_query_output_buffer_resources_->pipeline, num_workgroups, 1u, 1u)
+      .dispatchCompute(*clear_query_output_buffer_resources_->pipeline,
+                       num_workgroups[0],
+                       num_workgroups[1],
+                       1u)
       .flush("Clear query output buffer", gfx::CommandList::SubmitType::kWaitComplete);
 
 #if PROFILE_CLEAR_QUERY_OUTPUT_BUFFER

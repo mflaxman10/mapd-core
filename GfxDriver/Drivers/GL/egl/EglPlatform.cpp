@@ -334,6 +334,11 @@ void EglPlatform::enumerateDevices(const OpenGLDriver& driver,
       value = 0;
       CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_SHADER_STORAGE_BLOCK_SIZE, &value));
       info.limits.max_shader_storage_buffer_size = static_cast<uint64_t>(value);
+      for (int i = 0; i < 3; ++i) {
+        CHECK_GL_ERROR(
+            gl::glGetIntegeri_v(gl::GL_MAX_COMPUTE_WORK_GROUP_COUNT, i, &value));
+        info.limits.max_compute_workgroup_count[i] = static_cast<uint32_t>(value);
+      }
       RUNTIME_EX_ASSERT(
           info.limits.areValid(),
           "Failed to get valid Device Limits for EglDevice " + to_string(info.uuid));

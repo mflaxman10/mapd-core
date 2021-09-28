@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <ostream>
 #include <string>
 
 #include "Shared/EnumBitmaskOps.h"
@@ -14,7 +15,20 @@ namespace gfx {
 enum class DriverType { kOpenGL, kVulkan };
 constexpr int32_t kNumDriverTypes = 2;
 
+enum class GfxUsage {
+  kCudaInterop,
+  kSingleGpuPreferDiscreet,
+  kSingleGpuPreferIntegrated,
+  kCpuEmulation
+};
+
 enum class DeviceVendor { kNvidia, kAMD, kIntel, kMesa, kOther };
+
+enum class DeviceType { kDiscreetGpu, kIntegratedGpu, kVirtualGpu, kCPU, kOther };
+
+std::ostream& operator<<(std::ostream& os, const GfxUsage& usage);
+std::ostream& operator<<(std::ostream& os, const DeviceVendor& vendor);
+std::ostream& operator<<(std::ostream& os, const DeviceType& type);
 
 /**
  * Optional capability flags that can be retrieved via queryCapability. These

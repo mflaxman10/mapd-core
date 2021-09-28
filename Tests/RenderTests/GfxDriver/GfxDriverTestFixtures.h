@@ -80,7 +80,13 @@ using DeviceIdVector = std::vector<DeviceId>;
 
 namespace GfxDriverTests {
 
+#ifdef HAVE_CUDA
 #define ENABLE_OPENGL_TESTS 1
+static constexpr GfxUsage kGfxUsage = GfxUsage::kCudaInterop;
+#else
+#define ENABLE_OPENGL_TESTS 0
+static constexpr GfxUsage kGfxUsage = GfxUsage::kSingleGpuPreferDiscreet;
+#endif
 
 /*
  * Shader library initializers
@@ -131,7 +137,7 @@ struct GfxContextFactory {
     SHADER_LIBRARY::init(*library);
     auto driver_type = DriverTypeEnum<DRIVER_TYPE>::type_enum;
     // Disable eglReleaseThread from being called for test runners
-    return std::make_unique<GfxContext>(driver_type, std::move(library));
+    return std::make_unique<GfxContext>(driver_type, kGfxUsage, std::move(library));
   }
 };
 

@@ -12,7 +12,9 @@ namespace gfx {
 
 class GfxContext : boost::noncopyable {
  public:
-  explicit GfxContext(DriverType primary_driver, LibraryUqPtr shader_library);
+  explicit GfxContext(DriverType primary_driver,
+                      GfxUsage usage,
+                      LibraryUqPtr shader_library);
   GfxContext() = delete;
   ~GfxContext();
 
@@ -26,7 +28,7 @@ class GfxContext : boost::noncopyable {
   // ShaderManager generated shaders currently only work with the primary driver
   // This is for use in interop testing only and should NOT be used for general
   // development
-  const DriverInstance& getDriver(DriverType driver_selector);
+  const DriverInstance& getDriver(DriverType driver_selector, GfxUsage usage);
 
  private:
   ShaderManagerUqPtr shader_mgr_;

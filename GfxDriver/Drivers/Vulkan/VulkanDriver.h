@@ -11,7 +11,7 @@ namespace gfx {
  * */
 class VulkanDriver : public BaseDriver {
  public:
-  VulkanDriver();
+  explicit VulkanDriver(GfxUsage usage);
   ~VulkanDriver() override;
 
   // from BaseDriver

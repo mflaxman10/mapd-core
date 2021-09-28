@@ -7,9 +7,10 @@ if(ENABLE_RENDER_LOGGER)
 endif()
 
 set(GFXDRIVER_SOURCES
-  GfxContext.cpp
-  DriverInstance.cpp
   DeviceContext.cpp
+  DriverInstance.cpp
+  Enums.cpp
+  GfxContext.cpp
   RenderLogger.cpp
   TypeGLSL.cpp)
 

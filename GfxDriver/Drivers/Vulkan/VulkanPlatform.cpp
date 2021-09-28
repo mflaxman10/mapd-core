@@ -30,13 +30,6 @@
 
 #define DEBUG_BUILD_VALIDATION_MODE ValidationMode::kFailAlways
 
-// Filter out Intel (and AMD) GPUs as they may be device 0 in a hybrid system
-// TODO: replace with a priority system where we try to pick the right
-// gpu, and add config option to control it
-// This will filter the ICD (if allowlist is enabled), along with the physical device
-// during enumeration
-#define ALLOW_ONLY_NVIDIA_GPUS 1
-
 namespace gfx {
 
 //
@@ -53,14 +46,17 @@ static const CStrVector g_req_validation_layers = {"VK_LAYER_KHRONOS_validation"
 //
 
 // Required device extensions
-// TODO(scb) make these optional for eg cpu + render build
-static const CStrVector g_required_device_extensions = {
+
+static const CStrVector g_base_required_device_extensions = {
+    VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME,
+    VK_KHR_UNIFORM_BUFFER_STANDARD_LAYOUT_EXTENSION_NAME};
+
+static const CStrVector g_interop_required_device_extensions = {
     VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
     VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
     VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
     VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME,
-    VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME,
-    VK_KHR_UNIFORM_BUFFER_STANDARD_LAYOUT_EXTENSION_NAME};
+};
 
 // Struct to pair DeviceCapabilityBit with extensions required to support it
 // These are used to enable a capability after support has been detected
@@ -83,10 +79,11 @@ static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_info
 //
 // VulkanPlatform
 //
-VulkanPlatform::VulkanPlatform(const BaseDriver& driver)
+VulkanPlatform::VulkanPlatform(const BaseDriver& driver, GfxUsage usage)
     : loader_{}, driver_{driver}, vk_instance_{VK_NULL_HANDLE}, capability_bits_{0} {
   initLoader();
   createInstance();
+  enumerateDevices(usage);
   createDebugUtils();
 }
 
@@ -240,8 +237,6 @@ void VulkanPlatform::createInstance() {
 
   CHECK_VKRESULT(vkCreateInstance(&create_info, nullptr, &vk_instance_),
                  "Error creating Vulkan instance");
-
-  enumerateDevices();
 }
 
 void VulkanPlatform::destroyInstance() {
@@ -294,43 +289,62 @@ void VulkanPlatform::logDeviceGroups() {
   }
 }
 
-void VulkanPlatform::enumerateDevices() {
+void VulkanPlatform::enumerateDevices(GfxUsage usage) {
   CHECK(physical_devices_.empty());
   uint32_t device_count = 0;
+  enable_extensions_ = g_base_required_device_extensions;
+  if (usage == GfxUsage::kCudaInterop) {
+    enable_extensions_.insert(enable_extensions_.end(),
+                              g_interop_required_device_extensions.begin(),
+                              g_interop_required_device_extensions.end());
+  }
 
   // TODO(scb): PhysicalDeviceGroups
   CHECK_VKRESULT(vkEnumeratePhysicalDevices(vk_instance_, &device_count, nullptr),
                  "Error getting Vulkan device count");
-  RUNTIME_EX_ASSERT(device_count > 0, "No Vulkan compatible devices found");
+  RUNTIME_EX_ASSERT(device_count > 0, "No Vulkan devices found");
 
-  LOG(INFO) << "Found " << device_count << " Vulkan compatible devices\n";
+  LOG(INFO) << "Found " << device_count << " Vulkan devices\n";
 
   std::vector<VkPhysicalDevice> vk_devices(device_count);
   CHECK_VKRESULT(
       vkEnumeratePhysicalDevices(vk_instance_, &device_count, vk_devices.data()),
       "Error enumerating Vulkan devices");
 
+  // Initialize the platform capabilities. The final set of capability bits will be
+  // a combination of these bits and optional features the used device(s) support that we
+  // can take advantage of or are testing
   capability_bits_ = DeviceCapabilityBits::kAll;
+  if (usage != GfxUsage::kCudaInterop) {
+    // Currently only need to export memory or semaphores if using Cuda interop, so strip
+    // these bits if not in interop mode
+    capability_bits_ &= (~DeviceCapabilityBits::kBufferMemoryExport);
+    capability_bits_ &= (~DeviceCapabilityBits::kImageMemoryExport);
+    capability_bits_ &= (~DeviceCapabilityBits::kSemaphoreExport);
+  }
+
+  // Enumerate the physical devices, sorting them into the persistent device map keyed by
+  // UUID (used for pairing), and a temporary multimap keyed by DeviceType for later
+  // filtering by type
+  std::multimap<DeviceType, omnisci::UUID> devices_by_type_map;
   for (auto const& vk_device : vk_devices) {
-    auto physical_device = std::make_unique<VulkanPhysicalDevice>(vk_device);
-    CHECK(physical_device);
-    if (isDeviceSuitable(*physical_device)) {
-      auto const& [itr, result] = physical_devices_.try_emplace(
-          physical_device->getUUID(), std::move(physical_device));
+    auto physical_device_ptr = std::make_unique<VulkanPhysicalDevice>(vk_device);
+    CHECK(physical_device_ptr);
+    if (isDeviceSuitable(*physical_device_ptr, usage, enable_extensions_)) {
+      auto uuid = physical_device_ptr->getUUID();
+      auto [itr, result] =
+          physical_devices_.try_emplace(uuid, std::move(physical_device_ptr));
       if (!result) {
         LOG(ERROR) << "Failed to insert Vulkan physical device into map:\n"
-                   << physical_device->buildLog(true, true).str();
+                   << physical_device_ptr->buildLog(true, true).str();
       } else {
-        LOG(INFO) << "Found usable Vulkan device: " << itr->second->getName();
-        VLOG(1) << "Found usable Vulkan device:\n"
+        VLOG(2) << "Found usable Vulkan device:\n"
                 << itr->second->buildLog(true, true).str();
+        devices_by_type_map.emplace(itr->second->getType(), uuid);
       }
-      capability_bits_ &= itr->second->getCapabilityBits();
     } else {
-      LOG(INFO) << "Skipping Vulkan device (enable verbose logging for details): "
-                << physical_device->getUUID();
-      VLOG(1) << "Skipping Vulkan device: "
-              << physical_device->buildLog(true, true).str();
+      VLOG(2) << "Skipping Vulkan device: "
+              << physical_device_ptr->buildLog(true, true).str();
     }
   }
 
@@ -338,70 +352,69 @@ void VulkanPlatform::enumerateDevices() {
   // TODO (scb): should this throw and disable vulkan rendering in the server instead?
   LOG_IF(FATAL, physical_devices_.empty()) << "No suitable Vulkan devices found";
 
-  //
-  // Build set of extensions to enable, starting with any required extensions
-  //
-  enable_extensions_.clear();
-  std::set<const char*> unique_extensions(g_required_device_extensions.begin(),
-                                          g_required_device_extensions.end());
-  // check optional capabilities and add required extensions
+  // Filter the list based on usage
+  if (usage != GfxUsage::kCudaInterop) {
+    // Not using Cuda, so we only need one render device. Find the first avaiable device
+    // of the preferred type, or fallback to other types
+    // Currently only support descreet and integrated gpus
+    std::vector<DeviceType> device_priority;
+    if (usage == GfxUsage::kSingleGpuPreferIntegrated) {
+      device_priority = {DeviceType::kIntegratedGpu, DeviceType::kDiscreetGpu};
+    } else {
+      device_priority = {DeviceType::kDiscreetGpu, DeviceType::kIntegratedGpu};
+    }
+
+    omnisci::UUID use_uuid{};
+    bool found{false};
+    for (auto type : device_priority) {
+      // Get the first available device of type
+      if (auto i = devices_by_type_map.lower_bound(type);
+          i != devices_by_type_map.end()) {
+        use_uuid = i->second;
+        found = true;
+        break;
+      }
+    }
+    CHECK(found);
+
+    // Extract the node from the device map, clear it, and reinsert the node.
+    // Clients will only see the one device available and can create it by UUID
+    auto node = physical_devices_.extract(use_uuid);
+    CHECK(node);
+    physical_devices_.clear();
+    auto insert_result = physical_devices_.insert(std::move(node));
+    CHECK(insert_result.inserted);
+    auto const& device = *physical_devices_.begin()->second;
+    LOG(INFO) << "Renderer using device: " << device.getName()
+              << " [UUID:" << device.getUUID() << "]";
+  } else {
+    LOG(INFO) << "Renderer using devices:";
+    for (auto const& itr : physical_devices_) {
+      LOG(INFO) << "  " << itr.second->getName() << " [UUID:" << itr.second->getUUID()
+                << "]";
+    }
+  }
+
+  // Build final capability bits including optional device bits (e.g. Mesh shaders)
+  for (auto const& itr : physical_devices_) {
+    capability_bits_ &= itr.second->getCapabilityBits();
+  }
+
+  // Check optional capabilities and add required extensions for enabling
   for (auto const& capability_info : g_optional_capability_extension_infos) {
     // Check if all devices support the capability
     if (any_bits_set(capability_info.capability_bit & capability_bits_)) {
-      unique_extensions.insert(capability_info.enable_extensions.begin(),
-                               capability_info.enable_extensions.end());
+      enable_extensions_.insert(enable_extensions_.end(),
+                                capability_info.enable_extensions.begin(),
+                                capability_info.enable_extensions.end());
     }
   }
-
-  // Build final vector
-  enable_extensions_.insert(
-      enable_extensions_.end(), unique_extensions.begin(), unique_extensions.end());
 }
 
-bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const {
-  //
-  // TODO: check type
-  //
-
-  //
-  // check vendor and driver revision
-  //
-  auto driver_version = device.getDriverVersion();
-  switch (device.getVendor()) {
-    case DeviceVendor::kNvidia: {
-      auto [major, minor, patch] = unpack_nvidia_driver_version(driver_version);
-      // Just check major number for now
-      if (major < 450) {
-        LOG(WARNING) << "Incompatible Nvidia driver version. Found " << major << '.'
-                     << +minor << '.' << +patch << " but require at least 450.0.0";
-        return false;
-      }
-      break;
-    }
-    case DeviceVendor::kIntel:
-      if (ALLOW_ONLY_NVIDIA_GPUS == 1) {
-        LOG(WARNING) << "Intel GPUs are currently not supported for Vulkan rendering";
-        return false;
-      }
-      // TODO: check driver version
-      return true;
-      break;
-    case DeviceVendor::kAMD:
-      if (ALLOW_ONLY_NVIDIA_GPUS == 1) {
-        LOG(WARNING) << "AMD GPUs are currently not supported for Vulkan rendering";
-        return false;
-      }
-      // TODO: check driver version
-      return true;
-    case DeviceVendor::kMesa:
-      LOG(WARNING) << "Mesa software rendering is not supported for Vulkan rendering";
-      return false;
-    case DeviceVendor::kOther:
-      LOG(WARNING) << "Unknown Vulkan Device vendor ID for device:\n"
-                   << device.buildLog(false, false).str();
-      return false;
-  }
-
+bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
+                                      GfxUsage usage,
+                                      const CStrVector& required_extensions) const {
+  VLOG(1) << "Checking device: " << device.getName();
   //
   // Check API version
   // This is theoretically redundant with the driver version check
@@ -409,9 +422,9 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
   //
   static constexpr auto min_api_version = VK_API_VERSION_1_1;
   if (device.getApiVersion() < min_api_version) {
-    LOG(WARNING) << "Incompatible Vulkan API version detected. Driver supports "
-                 << vulkan_version_to_string(device.getApiVersion())
-                 << " but require at least " << vulkan_version_to_string(min_api_version);
+    VLOG(1) << "  Incompatible Vulkan API version detected. Driver supports "
+            << vulkan_version_to_string(device.getApiVersion()) << " but "
+            << vulkan_version_to_string(min_api_version) << " is the minimum required";
     return false;
   }
 
@@ -419,18 +432,79 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
   // Should be after driver revision since dup IDs could be driver related
   auto const& uuid = device.getUUID();
   if (physical_devices_.count(uuid)) {
-    LOG(WARNING) << "Duplicate device UUID found (See verbose log for details): " << uuid;
+    VLOG(1) << "  Duplicate device UUID found: " << uuid;
     return false;
   }
 
+  // Check base required extensions
+  if (!device.supportsExtensions(required_extensions)) {
+    VLOG(1) << "  Required Vulkan device extensions not supported";
+    return false;
+  }
+
+  // Check type, vendor, and driver version
+  auto type = device.getType();
+  auto vendor = device.getVendor();
+  auto driver_version = device.getDriverVersion();
+
+  switch (type) {
+    case DeviceType::kDiscreetGpu:
+      if (vendor == DeviceVendor::kNvidia) {
+        auto [major, minor, patch] = unpack_nvidia_driver_version(driver_version);
+        // Just check major number for now
+        if (major < 450) {
+          VLOG(1) << "  Incompatible Nvidia driver version. Found " << major << '.'
+                  << +minor << '.' << +patch << " but require at least 450.0.0";
+          return false;
+        }
+
+        // Check interop required extensions
+        if (usage == GfxUsage::kCudaInterop) {
+          if (!device.supportsExtensions(g_interop_required_device_extensions)) {
+            VLOG(1) << "  Required Vulkan device extensions not supported";
+            return false;
+          }
+        }
+      } else {
+        VLOG(1) << "  " << vendor << " discreet gpus unsupported";
+        return false;
+      }
+      // continue to next step
+      break;
+    case DeviceType::kIntegratedGpu:
+      if (usage == GfxUsage::kCudaInterop) {
+        VLOG(1) << "  Integrated GPU not supported by current usage configuration";
+        return false;
+      }
+      // only support intel gpus
+      if (vendor != DeviceVendor::kIntel) {
+        VLOG(1) << "  " << vendor << " integrated gpus unsupported";
+        return false;
+      }
+      // continue to next step
+      break;
+    case DeviceType::kCPU:
+      // only support mesa-llvmpipe (lavapipe)
+      VLOG(1) << "  CPU rendering unsupported";
+      return false;
+    case DeviceType::kVirtualGpu:
+      VLOG(1) << "  Virtual GPUs unsupported";
+      // unknown
+      return false;
+    case DeviceType::kOther:
+      VLOG(1) << "  Unknown device type";
+      return false;
+  }
+
   // Check required features
+  // handle by device type!
   {
     bool all_supported = true;
 
     auto check_feature = [&](VkBool32 value, std::string_view name) {
       if (!value) {
         all_supported = false;
-        LOG(WARNING) << "Device does not support " << name;
+        VLOG(1) << "  Required feature not supported: " << name;
       }
     };
 
@@ -445,7 +519,7 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
     check_feature(base_features.independentBlend, "independentBlend");
     check_feature(base_features.sampleRateShading, "sampleRateShading");
 
-    // extension
+    // extension features
     auto const* uniform_buffer_standard_layout_features = static_cast<
         const VkPhysicalDeviceUniformBufferStandardLayoutFeatures*>(
         device.getExtensionFeatures(
@@ -456,12 +530,6 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device) const 
     if (!all_supported) {
       return false;
     }
-  }
-
-  // Check required extensions
-  if (!device.supportsExtensions(g_required_device_extensions)) {
-    LOG(WARNING) << "Required Vulkan device extensions not supported";
-    return false;
   }
 
   return true;
@@ -519,7 +587,7 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     }
 
     // Create the VkDevice
-    device->createDevice(enable_extensions_, enable_features);
+    device->createDevice(enable_extensions_, enable_features, capability_bits_);
 
 #if ENABLE_RENDERDOC
     renderdoc::set_vulkan_device(vk_instance_);
@@ -527,6 +595,8 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
 
     // capture this DC for debug callback
     all_device_contexts_.push_back(device.get());
+
+    LOG(INFO) << "Initializing render device: " << physical_device.getName();
 
     return device;
   } else {

@@ -49,10 +49,7 @@ class VulkanDeviceContext : public DeviceContext {
   const omnisci::UUID& getGpuUUID() const final { return physical_device_.getUUID(); }
   DeviceVendor getVendor() const final { return physical_device_.getVendor(); }
   const DeviceLimits& getLimits() const final { return limits_; }
-  DeviceCapabilityBits getCapabilityBits() const final {
-    return physical_device_.getCapabilityBits();
-  }
-
+  DeviceCapabilityBits getCapabilityBits() const final { return enabled_capabilities_; };
   ResourceManager& getResourceManager() const final { return *resource_manager_; }
 
   //
@@ -60,8 +57,9 @@ class VulkanDeviceContext : public DeviceContext {
   //
 
   // Create the logical device and get queue handles
-  void createDevice(const CStrVector& required_extensions,
-                    const VkPhysicalDeviceFeatures2& required_features);
+  void createDevice(const CStrVector& enabled_extensions,
+                    const VkPhysicalDeviceFeatures2& enabled_features,
+                    DeviceCapabilityBits use_capabilities);
 
   // Destroy the logical device and clean up
   void destroyDevice();
@@ -126,6 +124,7 @@ class VulkanDeviceContext : public DeviceContext {
   const DeviceId gpu_id_;
   const VulkanPhysicalDevice& physical_device_;
   VkDevice vk_device_;
+  DeviceCapabilityBits enabled_capabilities_;
   std::unique_ptr<VulkanDeviceFunctions> device_funcs_;
   std::unique_ptr<VulkanMemoryMgr> memory_mgr_;
   ResourceManagerUqPtr resource_manager_;

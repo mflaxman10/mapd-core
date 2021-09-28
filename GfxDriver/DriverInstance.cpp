@@ -18,7 +18,9 @@ namespace gfx {
 // must be created on the main thread
 const std::thread::id DriverInstance::main_thread_id_ = std::this_thread::get_id();
 
-DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
+DriverInstance::DriverInstance(DriverType type,
+                               GfxUsage usage,
+                               const GfxContext& gfx_context)
     : driver_{nullptr}, gfx_context_{gfx_context} {
   if (std::this_thread::get_id() != main_thread_id_) {
     THROW_RUNTIME_EX("A GLDevice instance can only be created on the main thread");
@@ -27,6 +29,7 @@ DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
   switch (type) {
     case DriverType::kOpenGL:
 #ifdef OMNISCI_GL
+      LOG(INFO) << "Using GfxDriver: OpenGL";
       driver_ = std::make_unique<GL::OpenGLDriver>();
 #else
       THROW_RUNTIME_EX("OpenGL is not supported in this build");
@@ -35,7 +38,8 @@ DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
 
     case DriverType::kVulkan:
 #ifdef HAVE_VULKAN
-      driver_ = std::make_unique<VulkanDriver>();
+      LOG(INFO) << "Using GfxDriver: Vulkan";
+      driver_ = std::make_unique<VulkanDriver>(usage);
 #else
       THROW_RUNTIME_EX("Vulkan is not supported in this build");
 #endif
@@ -44,7 +48,6 @@ DriverInstance::DriverInstance(DriverType type, const GfxContext& gfx_context)
   CHECK(driver_ != nullptr);
 
   CHECK_EQ(static_cast<int>(driver_->getDriverType()), static_cast<int>(type));
-  LOG(INFO) << "Using GfxDriver: " << driver_->getName();
 
   auto uuids = driver_->getUUIDs();
   for (int32_t i = 0; i < static_cast<int32_t>(uuids.size()); ++i) {

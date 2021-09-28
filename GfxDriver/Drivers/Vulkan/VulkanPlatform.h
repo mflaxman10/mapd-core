@@ -8,6 +8,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/VulkanDebugUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Enums.h"
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
 
@@ -27,7 +28,7 @@ void end_renderdoc_vulkan_capture();
  * */
 class VulkanPlatform : boost::noncopyable {
  public:
-  explicit VulkanPlatform(const BaseDriver& driver);
+  explicit VulkanPlatform(const BaseDriver& driver, GfxUsage usage);
   VulkanPlatform() = delete;
   ~VulkanPlatform();
 
@@ -88,8 +89,10 @@ class VulkanPlatform : boost::noncopyable {
   void destroyDebugUtils();
 
   // Physical device management
-  void enumerateDevices();
-  bool isDeviceSuitable(const VulkanPhysicalDevice& device) const;
+  void enumerateDevices(GfxUsage usage);
+  bool isDeviceSuitable(const VulkanPhysicalDevice& device,
+                        GfxUsage usage,
+                        const CStrVector& required_extensions) const;
 
   // Device groups
   void logDeviceGroups();

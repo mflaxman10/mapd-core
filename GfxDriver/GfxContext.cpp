@@ -33,7 +33,9 @@ static constexpr char g_icd_allowlist_env_key[] = "__EGL_VENDOR_LIBRARY_FILENAME
 #endif
 }  // namespace
 
-GfxContext::GfxContext(DriverType primary_driver, LibraryUqPtr shader_library)
+GfxContext::GfxContext(DriverType primary_driver,
+                       GfxUsage usage,
+                       LibraryUqPtr shader_library)
     : primary_driver_{primary_driver} {
   auto primary_driver_index = static_cast<int>(primary_driver);
   CHECK_LE(primary_driver_index, max_driver_index)
@@ -56,7 +58,7 @@ GfxContext::GfxContext(DriverType primary_driver, LibraryUqPtr shader_library)
 #endif
 
   drivers_[primary_driver_index] =
-      std::make_unique<DriverInstance>(primary_driver, *this);
+      std::make_unique<DriverInstance>(primary_driver, usage, *this);
   CHECK(drivers_[primary_driver_index]);
 
   CHECK(shader_library);
@@ -86,11 +88,11 @@ const DriverInstance& GfxContext::getPrimaryDriver() const {
   return *drivers_[static_cast<int>(primary_driver_)];
 }
 
-const DriverInstance& GfxContext::getDriver(DriverType driver_selector) {
+const DriverInstance& GfxContext::getDriver(DriverType driver_selector, GfxUsage usage) {
   auto index = static_cast<int>(driver_selector);
   CHECK_LE(index, max_driver_index) << "Invalid gfxdriver requested";
   if (drivers_[index] == nullptr) {
-    drivers_[index] = std::make_unique<DriverInstance>(driver_selector, *this);
+    drivers_[index] = std::make_unique<DriverInstance>(driver_selector, usage, *this);
   }
   LOG_IF(INFO, driver_selector != primary_driver_)
       << "Secondary gfxdriver requested: " << index;

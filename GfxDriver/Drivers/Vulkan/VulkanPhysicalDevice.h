@@ -37,6 +37,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
   const omnisci::UUID& getUUID() const { return uuid_; }
 
   std::string getName() const { return {properties_.base.deviceName}; }
+  DeviceType getType() const { return properties_.type; }
   DeviceVendor getVendor() const { return properties_.vendor; }
   uint32_t getApiVersion() const { return properties_.base.apiVersion; }
   uint32_t getDriverVersion() const { return properties_.base.driverVersion; }
@@ -93,6 +94,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
     VkPhysicalDeviceUniformBufferStandardLayoutFeatures
         device_uniform_buffer_standard_layout_features_;
 
+    DeviceType type;
     DeviceVendor vendor;
 
     // Extended properties of interest

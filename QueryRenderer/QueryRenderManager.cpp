@@ -57,6 +57,12 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const size_t num_samples)
     : command_queue_(std::make_unique<RenderCmdQueue>())
     , render_session_mgr_(std::make_unique<RenderSessionMgr>(render_cache_limit)) {
+  auto* cuda_mgr = data_mgr ? data_mgr->getCudaMgr() : nullptr;
+  // Filter our CudaMgrNoCuda stub
+  if (cuda_mgr && cuda_mgr->getDeviceCount() < 1) {
+    cuda_mgr = nullptr;
+  }
+
   auto shader_library = std::make_unique<gfx::Library>();
 
 #ifdef HOTLOAD_SHADER_TEMPLATE_FILES
@@ -69,14 +75,12 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
 #endif
   gfx::DriverType driver_type =
       renderer_use_vulkan_driver ? gfx::DriverType::kVulkan : gfx::DriverType::kOpenGL;
-  gfx_context_ =
-      std::make_unique<gfx::GfxContext>(driver_type, std::move(shader_library));
+  auto gfx_usage =
+      cuda_mgr ? gfx::GfxUsage::kCudaInterop : gfx::GfxUsage::kSingleGpuPreferDiscreet;
 
-  auto* cuda_mgr = data_mgr ? data_mgr->getCudaMgr() : nullptr;
-  // Filter our CudaMgrNoCuda stub
-  if (cuda_mgr && cuda_mgr->getDeviceCount() < 1) {
-    cuda_mgr = nullptr;
-  }
+  gfx_context_ = std::make_unique<gfx::GfxContext>(
+      driver_type, gfx_usage, std::move(shader_library));
+
   global_context_ = std::make_unique<GlobalRenderContext>(*gfx_context_,
                                                           data_mgr,
                                                           cuda_mgr,

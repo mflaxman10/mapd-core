@@ -46,8 +46,8 @@ TEST(GfxContextTest, CanInitOpenGL) {
   ASSERT_NE(nullptr, library) << "Failed to create Library";
   EmptyShaderLibrary::init(*library);
   std::unique_ptr<GfxContext> gfx_context;
-  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(DriverType::kOpenGL,
-                                                             std::move(library)));
+  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(
+                      DriverType::kOpenGL, kGfxUsage, std::move(library)));
   auto const& driver = gfx_context->getPrimaryDriver();
   EXPECT_EQ(std::string("OpenGL"), driver.getName());
   EXPECT_GT(driver.getNumGpus(), 0u);
@@ -55,7 +55,7 @@ TEST(GfxContextTest, CanInitOpenGL) {
 #ifdef HAVE_VULKAN
   // Check if vulkan inits as a secondary driver
   EXPECT_NO_THROW({
-    auto const& secondary = gfx_context->getDriver(DriverType::kVulkan);
+    auto const& secondary = gfx_context->getDriver(DriverType::kVulkan, kGfxUsage);
     secondary.getNumGpus();
   });
 #endif
@@ -69,8 +69,8 @@ TEST(GfxContextTest, CanInitVulkan) {
   ASSERT_NE(nullptr, library) << "Failed to create Library";
   EmptyShaderLibrary::init(*library);
   std::unique_ptr<GfxContext> gfx_context;
-  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(DriverType::kVulkan,
-                                                             std::move(library)));
+  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(
+                      DriverType::kVulkan, kGfxUsage, std::move(library)));
   auto const& driver = gfx_context->getPrimaryDriver();
   EXPECT_EQ(std::string("Vulkan"), driver.getName());
   EXPECT_NE(0u, driver.getNumGpus());
@@ -1565,8 +1565,8 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
 
 #if ENABLE_OPENGL_TESTS
 TEST(GfxContextDeathTest, TestInvalidDriverTypeDeathTest) {
-  EXPECT_DEATH(std::make_unique<GfxContext>(static_cast<DriverType>(255),
-                                            std::make_unique<Library>()),
+  EXPECT_DEATH(std::make_unique<GfxContext>(
+                   static_cast<DriverType>(255), kGfxUsage, std::make_unique<Library>()),
                "");
 }
 

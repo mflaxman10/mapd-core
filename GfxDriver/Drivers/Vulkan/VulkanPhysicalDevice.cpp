@@ -35,6 +35,25 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
   vkGetPhysicalDeviceProperties(device, &properties_.base);
   queryExtensionSupport();
 
+  // extract the device type
+  switch (properties_.base.deviceType) {
+    case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
+      properties_.type = DeviceType::kIntegratedGpu;
+      break;
+    case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
+      properties_.type = DeviceType::kDiscreetGpu;
+      break;
+    case VK_PHYSICAL_DEVICE_TYPE_VIRTUAL_GPU:
+      properties_.type = DeviceType::kVirtualGpu;
+      break;
+    case VK_PHYSICAL_DEVICE_TYPE_CPU:
+      properties_.type = DeviceType::kCPU;
+      break;
+    default:
+      properties_.type = DeviceType::kOther;
+      break;
+  }
+
   // extract the vendor
   switch (properties_.base.vendorID) {
     case VENDOR_ID_NVIDIA:
@@ -59,7 +78,7 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
                     VK_VERSION_MINOR(properties_.base.apiVersion) > 0);
 
   if (!is_vk_1_1) {
-    LOG(INFO) << "Skipping unsupported device: " << properties_.base.deviceName;
+    // This is logged in VulkanPlatform
     return;
   }
 

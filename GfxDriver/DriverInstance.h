@@ -30,7 +30,7 @@ constexpr uint32_t g_max_num_render_devices = 32;
  */
 class DriverInstance : boost::noncopyable {
  public:
-  explicit DriverInstance(DriverType type, const GfxContext& gfx_context);
+  explicit DriverInstance(DriverType type, GfxUsage usage, const GfxContext& gfx_context);
   DriverInstance() = delete;
   ~DriverInstance() = default;
 

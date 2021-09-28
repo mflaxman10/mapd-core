@@ -17,7 +17,11 @@ bool VulkanDeviceContext::is_device_lost_ = false;
 VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
                                          const DeviceId gpu_id,
                                          const VulkanPhysicalDevice& physical_device)
-    : DeviceContext{driver}, gpu_id_{gpu_id}, physical_device_{physical_device} {
+    : DeviceContext{driver}
+    , gpu_id_{gpu_id}
+    , physical_device_{physical_device}
+    , vk_device_{VK_NULL_HANDLE}
+    , enabled_capabilities_{DeviceCapabilityBits::kNone} {
   // reset global device_lost_ flag
   is_device_lost_ = false;
 }
@@ -61,9 +65,10 @@ std::vector<VkFormat> pixel_format_to_preferred_vk_formats(PixelFormat pixel_for
 
 }  // namespace
 
-void VulkanDeviceContext::createDevice(
-    const CStrVector& required_extensions,
-    const VkPhysicalDeviceFeatures2& required_features) {
+void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
+                                       const VkPhysicalDeviceFeatures2& enabled_features,
+                                       DeviceCapabilityBits use_capabilities) {
+  enabled_capabilities_ = use_capabilities;
   //
   // Init queue create infos
   //
@@ -90,16 +95,16 @@ void VulkanDeviceContext::createDevice(
   }
 
   // Create the device
-  // required_features is expected to be complete by this point
+  // enabled_features is expected to be complete by this point
   VkDeviceCreateInfo create_info = {};
   create_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-  create_info.pNext = &required_features;
+  create_info.pNext = &enabled_features;
   create_info.queueCreateInfoCount = static_cast<uint32_t>(queue_create_infos.size());
   create_info.pQueueCreateInfos = queue_create_infos.data();
 
   // Enable device extensions
-  create_info.enabledExtensionCount = static_cast<uint32_t>(required_extensions.size());
-  create_info.ppEnabledExtensionNames = required_extensions.data();
+  create_info.enabledExtensionCount = static_cast<uint32_t>(enabled_extensions.size());
+  create_info.ppEnabledExtensionNames = enabled_extensions.data();
 
   CHECK_VKRESULT(
       vkCreateDevice(physical_device_.getHandle(), &create_info, nullptr, &vk_device_),
@@ -108,9 +113,11 @@ void VulkanDeviceContext::createDevice(
   // name the device
   nameVulkanObject(VK_OBJECT_TYPE_DEVICE, vk_device_, "Device");
 
+  // Double check that all required capabilities are supported by the device
+  CHECK((physical_device_.getCapabilityBits() & use_capabilities) == use_capabilities);
+
   // Load device dispatch function table
-  device_funcs_ = std::make_unique<VulkanDeviceFunctions>(
-      vk_device_, physical_device_.getCapabilityBits());
+  device_funcs_ = std::make_unique<VulkanDeviceFunctions>(vk_device_, use_capabilities);
 
   // create and init queue wrappers
   graphics_queue_ = std::make_unique<VulkanQueue>(*this);
@@ -145,7 +152,7 @@ void VulkanDeviceContext::createDevice(
     limits_.max_compute_workgroup_count[i] = vk_limits.maxComputeWorkGroupCount[i];
   }
 
-  if (any_bits_set(physical_device_.getCapabilityBits() &
+  if (any_bits_set(use_capabilities &
                    DeviceCapabilityBits::kMeshShaders)) {
     auto const& mesh_props = physical_device_.getMeshShaderProps();
     limits_.max_draw_mesh_tasks_count = mesh_props.maxDrawMeshTasksCount;
@@ -278,12 +285,15 @@ VulkanDeviceFunctions::VulkanDeviceFunctions(
     const VkDevice vk_device,
     const DeviceCapabilityBits& capability_bits) {
   // clang-format off
-  // Required functions
-  vkGetMemoryFdKHR = (PFN_vkGetMemoryFdKHR)vkGetDeviceProcAddr(vk_device, "vkGetMemoryFdKHR");
-  vkGetSemaphoreFdKHR = (PFN_vkGetSemaphoreFdKHR)vkGetDeviceProcAddr(vk_device, "vkGetSemaphoreFdKHR");
-
-  CHECK(vkGetMemoryFdKHR);
-  CHECK(vkGetSemaphoreFdKHR);
+  if (any_bits_set(capability_bits & (DeviceCapabilityBits::kBufferMemoryExport | DeviceCapabilityBits::kImageMemoryExport))) {
+    // Required functions
+    vkGetMemoryFdKHR = (PFN_vkGetMemoryFdKHR)vkGetDeviceProcAddr(vk_device, "vkGetMemoryFdKHR");
+    CHECK(vkGetMemoryFdKHR);
+  }
+  if (any_bits_set(capability_bits & DeviceCapabilityBits::kSemaphoreExport)) {
+    vkGetSemaphoreFdKHR = (PFN_vkGetSemaphoreFdKHR)vkGetDeviceProcAddr(vk_device, "vkGetSemaphoreFdKHR");
+    CHECK(vkGetSemaphoreFdKHR);
+  }
 
   // Optional functions
   if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {

@@ -380,45 +380,6 @@ std::string QueryRendererContext::getVegaDataNameFromIndex(const int8_t data_id)
   return data_table_map_[data_id]->getName();
 }
 
-DataOutputFormat QueryRendererContext::getVegaDataOutputFormatForResultCache(
-    const ResultCacheId cache_id) const {
-  RUNTIME_EX_ASSERT(
-      cache_id != QueryResultCache::kEmptyCacheId,
-      "cache_id " + std::to_string(cache_id) + " is not a valid result cache id.");
-
-  // TODO(croot): improve the performance here with a different data structure
-  // for the data objects that is query-able by table id?
-  // I don't expect the number of tables in a vega to be very many, so just iterating
-  // over them all shouldn't be a big deal for now.
-  DataOutputFormat output_format = DataOutputFormat::kUnsupported;
-  std::for_each(
-      data_table_map_.begin(), data_table_map_.end(), [&](const auto& data_table) {
-        auto sql_table = std::dynamic_pointer_cast<BaseQueryDataTableSQL>(data_table);
-        if (sql_table && sql_table->getResultCacheId() == cache_id) {
-          auto base_table = std::dynamic_pointer_cast<BaseQueryDataTable>(data_table);
-          CHECK(base_table);
-          if (output_format == DataOutputFormat::kUnsupported) {
-            output_format = base_table->getOutputFormat();
-          } else {
-            RUNTIME_EX_ASSERT(base_table->getOutputFormat() == output_format,
-                              std::string(render_session_key_) +
-                                  ": There is more than 1 table in the vega with the "
-                                  "same table id, but the tables have "
-                                  "differing table types. Cannot distinguish the table "
-                                  "type for table id " +
-                                  std::to_string(cache_id));
-          }
-        }
-      });
-
-  RUNTIME_EX_ASSERT(output_format != DataOutputFormat::kUnsupported,
-                    std::string(render_session_key_) + ": The cache id " +
-                        std::to_string(cache_id) +
-                        " is not used by any of the vega tables.");
-
-  return output_format;
-}
-
 void QueryRendererContext::setQueryExecutionParams(
     RenderQueryRunnerUqPtr render_query_runner,
     std::shared_ptr<RenderQueryExecuteTimer>& render_timer,

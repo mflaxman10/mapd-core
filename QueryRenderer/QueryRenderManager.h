@@ -130,10 +130,6 @@ class QueryRenderManager {
       size_t y,
       size_t pixelRadius = 0);
 
-  // remove
-  bool isPolyQueryCache(const RenderSession& render_session,
-                        const ResultCacheId cache_id) const;
-
   // NOTE(scb): removed GeoReturnType since we are always passed WktString and it was
   // forcing inclusion of the massive ResultSet.h just to get the enum declaration! In the
   // future if we need this enum it needs to be handled differently.

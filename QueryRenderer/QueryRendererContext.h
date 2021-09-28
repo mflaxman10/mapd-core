@@ -96,8 +96,6 @@ class QueryRendererContext : boost::noncopyable {
 
   HitInfo getIdAt(uint32_t x, uint32_t y, uint32_t pixel_radius);
   std::string getVegaDataNameFromIndex(const int8_t data_id) const;
-  DataOutputFormat getVegaDataOutputFormatForResultCache(
-      const ResultCacheId cache_id) const;
 
   //
   // QueryEngine / Executor

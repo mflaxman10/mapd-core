@@ -451,16 +451,6 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         std::unordered_map<const ::QueryRenderer::HitTestTableInfo*, std::vector<size_t>>
             unused_projected_col_idx;
 
-        // TODO(croot): we can remove the need for this isPolyQueryCache()
-        // when we fully add the geo column to the render query sql.
-        // Until then, we still need this logic.
-        // TODO(croot): Perhaps better logic would be:
-        // If no geo column exists, check the back-referenced rowid column
-        // with the primary table name. If that rowid column came from the
-        // same primary table, we can do a back-reference lookup to get the geom.
-        // Again, if geo is in the column, we wouldn't need to do this.
-        bool is_poly_cache = render_manager_->isPolyQueryCache(render_session, cache_id);
-
         // iterate through the columns requested by the user, and look for
         // it in the generated results (results are either cached or generated
         // by the above query)
@@ -562,7 +552,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
               }
               trow.cols[idx] = db_handler_->value_to_thrift(crt_row[i], type_info);
             }
-          } else if (is_projection_query || is_poly_cache) {
+          } else if (is_projection_query) {
             // TODO(croot): handle custom projections of existing columns. For
             // example, if the original SQL was something like this: "SELECT lon as x,
             // lat as y
@@ -633,7 +623,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         // Run a final query to generate results of the columns that weren't found
         // in the original render query.
         // Requires a rowid column of a reference-able table for backreferencing.
-        if (is_projection_query || is_poly_cache) {
+        if (is_projection_query) {
           auto rowidRegex = HitTestTypes::get_rowid_regex();
           std::smatch rowidMatch;
 
@@ -669,28 +659,6 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                 // actually referenced by a view.
                 auto owning_col_name = hittest_table_info.table_info.getOwningColName(
                     cat, *rowid_item.first);
-
-                if (!owning_col_name && is_poly_cache && rowid_targets.size() == 1 &&
-                    unused_projected_cols.size() == 1 &&
-                    hittest_table_info.col_rowid_map.size() == 1 &&
-                    rowid_item.first->get_resname() ==
-                        hittest_table_info.col_rowid_map.begin()->first) {
-                  // Handle the case where we have a legacy poly render query with
-                  // multiple steps, and therefore the table id associated with a rowid
-                  // column via target Exprs comes back negative. In this case, if the
-                  // number of rowid columns in the results is 1 and there is only 1
-                  // table in the query, we can assume they're associated with each
-                  // other. The only way they wouldn't be would be if the user did
-                  // something like "SELECT 1 as rowid, ... FROM ... WHERE ...".
-                  // Something like this would table break in a number of places.
-                  //
-                  // This is a bit of a hacky place to put this, and would better to
-                  // have this special case handled outside this loop, but as it's
-                  // only legacy poly-cache, it's not worth the effort for cleaner
-                  // code for deprecated, non-performance-critical code. This can be
-                  // removed when the legacy poly cache is fully purged.
-                  owning_col_name = rowid_item.first->get_resname();
-                }
 
                 if (owning_col_name) {
                   // verified that a rowid column belongs to this particular table.

@@ -476,13 +476,6 @@ std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(
   return std::make_tuple(result_cache_id, row_id, vega_table_name, node_index);
 }
 
-bool QueryRenderManager::isPolyQueryCache(const RenderSession& render_session,
-                                          const ResultCacheId cache_id) const {
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
-  return render_session.getRenderContext().getVegaDataOutputFormatForResultCache(
-             cache_id) == DataOutputFormat::kPolys;
-}
-
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(
     const Catalog_Namespace::Catalog& cat,
     const ResultCacheId cache_id,

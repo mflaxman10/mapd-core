@@ -996,7 +996,7 @@ TEST_F(RenderTest, SubpassTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedRenderTest, CanUseEmptyFramebufferTest) {
 #else
-TEST_F(OpenGLRenderTest, CanUseEmptyRenderPassTest) {
+TEST_F(OpenGLRenderTest, CanUseEmptyFramebufferTest) {
 #endif
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
@@ -1041,14 +1041,14 @@ TEST_F(OpenGLRenderTest, CanUseEmptyRenderPassTest) {
       resource_mgr.createRenderPass("EmptyFramebufferTest", attachment_mgr.getLayout());
   ASSERT_NE(render_pass, nullptr);
 
-  // Framebuffer still requires a size and sample  count to control rasterization
+  // Framebuffer still requires a size and sample count to control rasterization
   auto framebuffer = resource_mgr.createFramebuffer("EmptyFramebufferTest",
                                                     *render_pass,
                                                     attachment_mgr,
                                                     render_width,
                                                     render_height,
                                                     1);
-  ASSERT_NE(render_pass, nullptr);
+  ASSERT_NE(framebuffer, nullptr);
 
   // Create a pipeline
   PipelineDescriptor pipeline_desc;
@@ -1449,9 +1449,10 @@ TEST_F(OpenGLRenderTest, ComputeTest) {
 
   constexpr uint32_t kWidth = 3200;
   constexpr uint32_t kHeight = 2400;
-  constexpr uint32_t kWorkgroupSize = 32;
   constexpr uint32_t kNumPixels = kWidth * kHeight;
   constexpr uint64_t kBufferSize = kNumPixels * 4 * sizeof(float);
+  uint32_t subgroup_size = device.getLimits().subgroup_size;
+  ASSERT_GT(subgroup_size, 0u);
 
   // create a directly-host-visible SSBO
   auto ssbo = resource_mgr.createHostVisibleBuffer(
@@ -1468,7 +1469,7 @@ TEST_F(OpenGLRenderTest, ComputeTest) {
 
   // run
   device.getCommandList()
-      .dispatchCompute(*pipeline, kWidth / kWorkgroupSize, kHeight / kWorkgroupSize, 1u)
+      .dispatchCompute(*pipeline, kWidth / subgroup_size, kHeight / subgroup_size, 1u)
       .flush(kTestFlushName);
 
   // read back (converting from raw float[4] to RGBA8)

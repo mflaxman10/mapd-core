@@ -226,6 +226,19 @@ void StringDictionaryClient::get_or_add_bulk_array(
   client_->get_or_add_bulk_array(string_array_ids, strings_array, ref);
 }
 
+template <>
+void StringDictionaryClient::get_or_add_bulk_array(
+    std::vector<std::vector<int32_t>>& string_array_ids,
+    const std::vector<std::vector<std::string_view>>& strings_array) {
+  // Must convert string_view to string to send over network
+  std::vector<std::vector<std::string>> materialized_strings_array;
+  for (const auto& array : strings_array) {
+    auto& materialized_array = materialized_strings_array.emplace_back();
+    materialized_array.insert(materialized_array.begin(), array.begin(), array.end());
+  }
+  get_or_add_bulk_array(string_array_ids, materialized_strings_array);
+}
+
 void StringDictionaryClient::populate_string_ids(std::vector<int32_t>& dest_ids,
                                                  const DictRef dest_dict_ref,
                                                  const std::vector<int32_t>& source_ids,

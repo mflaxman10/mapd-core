@@ -1,0 +1,1104 @@
+/*
+ * Copyright 2021 OmniSci, Inc.
+ * All license rights held proprietary and reserved by OmniSci, Inc.
+ */
+
+#ifdef HAVE_RF_PROP_TVFS
+#ifndef __CUDACC__
+
+#include <tbb/blocked_range.h>
+#include <tbb/parallel_for.h>
+#include <tbb/parallel_sort.h>
+#include <algorithm>
+#include <boost/timer/timer.hpp>
+#include <iostream>
+#include <memory>
+
+#include "QueryEngine/TableFunctions/SystemFunctions/os/GeoRaster.hpp"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/Utilities.hpp"
+
+const int32_t bin_min_sentinel = std::numeric_limits<int32_t>::lowest();
+const double ray_step_epsilon = 0.00001;
+
+template <typename T>
+RasterOffsets<T>::RasterOffsets(const double radius,
+                                const double bin_dim,
+                                const bool only_first_quarter_radian)
+    : radius_(radius)
+    , bin_dim_(bin_dim)
+    , bin_radius_(radius / bin_dim)
+    , grid_stride_(bin_radius_ * 2 + 1)
+    , num_grid_bins_(grid_stride_ * grid_stride_)
+    , distance_bin_permuted_idxs_(num_grid_bins_, 0) {
+  std::vector<GridCell<T>> temp_grid_cells;
+
+  const int32_t min_x_bin_idx = only_first_quarter_radian ? 0 : -bin_radius_;
+  for (int32_t x_bin_idx = min_x_bin_idx; x_bin_idx <= bin_radius_; ++x_bin_idx) {
+    const int32_t min_y_bin_idx = only_first_quarter_radian ? 0 : -bin_radius_;
+    const int32_t max_y_bin_idx = only_first_quarter_radian ? x_bin_idx : bin_radius_;
+    for (int32_t y_bin_idx = min_y_bin_idx; y_bin_idx <= max_y_bin_idx; ++y_bin_idx) {
+      const int32_t bin_idx = x_y_bin_to_bin_index(
+          x_bin_idx + bin_radius_, y_bin_idx + bin_radius_, grid_stride_);
+
+      const T unit_distance = sqrt(x_bin_idx * x_bin_idx + y_bin_idx * y_bin_idx);
+      const T xy_distance = std::max(unit_distance * bin_dim_, static_cast<T>(0.01));
+      const T inverted_xy_distance = 1.0 / xy_distance;
+      T xy_angle = 0;
+      if (xy_distance <= radius_) {
+        xy_angle = xy_distance > 0. ? atan2(y_bin_idx, x_bin_idx) : 0.;
+        int32_t parent_idx = 0;
+        if (xy_distance > 0) {
+          const T x_ratio = static_cast<T>(x_bin_idx) / unit_distance;
+          const T y_ratio = static_cast<T>(y_bin_idx) / unit_distance;
+          const int32_t parent_x_bin_idx = x_bin_idx - x_ratio;
+          const int32_t parent_y_bin_idx = y_bin_idx - y_ratio;
+          parent_idx = x_y_bin_to_bin_index(parent_x_bin_idx + bin_radius_,
+                                            parent_y_bin_idx + bin_radius_,
+                                            grid_stride_);
+        }
+
+        const GridCell<T> grid_cell{bin_idx,
+                                    x_bin_idx,
+                                    y_bin_idx,
+                                    xy_distance,
+                                    inverted_xy_distance,
+                                    xy_angle,
+                                    parent_idx};
+
+        temp_grid_cells.emplace_back(grid_cell);
+      }
+    }
+  }
+
+  std::sort(temp_grid_cells.begin(), temp_grid_cells.end(), sort_by_distance<T>);
+  std::swap(grid_cells_, temp_grid_cells);  // shrink to fit
+  num_valid_grid_bins_ = grid_cells_.size();
+  for (int32_t i = 0; i != num_valid_grid_bins_; ++i) {
+    distance_bin_permuted_idxs_[grid_cells_[i].bin_idx] = i;
+    if (grid_cells_[i].parent_idx >= 0) {
+      grid_cells_[i].parent_idx = distance_bin_permuted_idxs_[grid_cells_[i].parent_idx];
+    }
+  }
+  const T edge_distance_with_epsilon = radius_ - bin_dim_ + (bin_dim_ * 0.1);
+  num_edge_bins_ = 0;
+  for (int32_t i = num_valid_grid_bins_ - 1; i >= 0; --i) {
+    if (grid_cells_[i].xy_distance > edge_distance_with_epsilon) {
+      num_edge_bins_++;
+    }
+  }
+}
+
+void PartitionInfo::permute_by_partition() {
+  std::sort(permuted_idxs.begin(),
+            permuted_idxs.end(),
+            [&](const int32_t& a, const int32_t& b) {
+              return (idx_partition_map[a] < idx_partition_map[b]);
+            });
+}
+
+void PartitionInfo::fill_partition_offsets_and_sizes() {
+  int32_t current_partition_idx = 0;
+  int32_t current_partition_start = 0;
+  for (int32_t e = 0; e < num_elems; ++e) {
+    const int32_t elem_partition_idx = idx_partition_map[permuted_idxs[e]];
+    if (elem_partition_idx != current_partition_idx) {
+      const int32_t current_partition_num_elems = e - current_partition_start;
+      if (current_partition_num_elems > 0) {
+        partition_offsets_and_sizes[current_partition_idx] =
+            std::make_pair(current_partition_start, current_partition_num_elems);
+        num_non_sparse_partitions++;
+      }
+      current_partition_idx = elem_partition_idx;
+      current_partition_start = e;
+    }
+  }
+  const int32_t current_partition_num_elems = num_elems - current_partition_start;
+  if (current_partition_num_elems > 0) {
+    partition_offsets_and_sizes[current_partition_idx] =
+        std::make_pair(current_partition_start, current_partition_num_elems);
+    num_non_sparse_partitions++;
+  }
+}
+
+template <typename T>
+PartitionInfo get_partition_info(const Column<T>& rf_source_sort_primary_dim,
+                                 const Column<T>& rf_source_sort_secondary_dim,
+                                 const T primary_dim_min,
+                                 const T primary_dim_scale,
+                                 const T secondary_dim_min,
+                                 const T secondary_dim_scale,
+                                 const int32_t partition_size,
+                                 const int32_t num_primary_partitions,
+                                 const int32_t num_secondary_partitions) {
+  const int64_t num_elems{rf_source_sort_primary_dim.size()};
+  PartitionInfo partition_info(
+      num_primary_partitions, num_secondary_partitions, num_elems);
+  for (int64_t idx = 0; idx < num_elems; ++idx) {
+    partition_info.permuted_idxs[idx] = idx;
+    const int32_t primary_source_bin =
+        (rf_source_sort_primary_dim[idx] - primary_dim_min) * primary_dim_scale;
+    const int32_t source_x_partition = primary_source_bin / partition_size;
+    const int32_t secondary_source_bin =
+        (rf_source_sort_secondary_dim[idx] - secondary_dim_min) * secondary_dim_scale;
+    const int32_t source_y_partition = secondary_source_bin / partition_size;
+
+    partition_info.idx_partition_map[idx] = x_y_bin_to_bin_index(
+        source_x_partition, source_y_partition, num_primary_partitions);
+  }
+
+  partition_info.permute_by_partition();
+  partition_info.fill_partition_offsets_and_sizes();
+  return partition_info;
+}
+
+template <typename S, typename T>
+void write_local_output(Column<T>& out_min_squared_distances,
+                        Column<S>& out_max_signal_strength_source_ids,
+                        std::vector<T>& local_min_squared_distances,
+                        std::vector<S>& local_max_signal_strength_source_ids,
+                        const std::pair<int64_t, int64_t>& centroid_partition,
+                        const int64_t partition_size,
+                        const int64_t num_x_partitions,
+                        const int64_t num_y_partitions,
+                        const int64_t num_global_x_bins,
+                        const int64_t num_global_y_bins,
+                        const T numeric_null_sentinel,
+                        std::vector<std::mutex>& spatial_output_mutexes) {
+  const int64_t num_local_x_bins{partition_size * 3};
+
+  const int64_t global_x_bin_offset = (centroid_partition.first - 1) * partition_size;
+  const int64_t global_y_bin_offset = (centroid_partition.second - 1) * partition_size;
+  for (int64_t x_partition_idx = centroid_partition.first - 1;
+       x_partition_idx <= centroid_partition.first + 1;
+       ++x_partition_idx) {
+    for (int64_t y_partition_idx = centroid_partition.second - 1;
+         y_partition_idx <= centroid_partition.second + 1;
+         ++y_partition_idx) {
+      if (x_partition_idx < 0 || x_partition_idx >= num_x_partitions ||
+          y_partition_idx < 0 || y_partition_idx >= num_y_partitions) {
+        continue;
+      }
+      const int64_t partition_idx =
+          x_y_bin_to_bin_index(x_partition_idx, y_partition_idx, num_x_partitions);
+      const int64_t start_x_bin_idx =
+          (x_partition_idx - centroid_partition.first + 1) * partition_size;
+      const int64_t start_y_bin_idx =
+          (y_partition_idx - centroid_partition.second + 1) * partition_size;
+      const std::lock_guard<std::mutex> partition_write_lock(
+          spatial_output_mutexes[partition_idx]);
+      for (int64_t y_bin_idx = start_y_bin_idx;
+           y_bin_idx < start_y_bin_idx + partition_size;
+           ++y_bin_idx) {
+        const int64_t global_y_bin_idx = y_bin_idx + global_y_bin_offset;
+        if (global_y_bin_idx >= num_global_y_bins) {
+          continue;
+        }
+        for (int64_t x_bin_idx = start_x_bin_idx;
+             x_bin_idx < start_x_bin_idx + partition_size;
+             ++x_bin_idx) {
+          const int64_t global_x_bin_idx = x_bin_idx + global_x_bin_offset;
+          if (global_x_bin_idx >= num_global_x_bins) {
+            continue;
+          }
+          const int64_t global_bin_idx =
+              x_y_bin_to_bin_index(global_x_bin_idx, global_y_bin_idx, num_global_x_bins);
+          const int64_t local_bin_idx =
+              x_y_bin_to_bin_index(x_bin_idx, y_bin_idx, num_local_x_bins);
+
+          const T local_min_squared_distance = local_min_squared_distances[local_bin_idx];
+          if (local_min_squared_distance == numeric_null_sentinel) {
+            continue;
+          }
+          if (local_min_squared_distance < out_min_squared_distances[global_bin_idx]) {
+            out_min_squared_distances[global_bin_idx] = local_min_squared_distance;
+            out_max_signal_strength_source_ids[global_bin_idx] =
+                local_max_signal_strength_source_ids[local_bin_idx];
+          }
+        }
+      }
+    }
+  }
+}
+
+template <typename S, typename T1, typename Z1, typename T2, typename Z2>
+TEMPLATE_NOINLINE int32_t
+tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
+                                     const Column<S>& rf_source_id,
+                                     const Column<T1>& rf_source_x,
+                                     const Column<T1>& rf_source_y,
+                                     const Column<Z1>& rf_source_z,
+                                     const bool rf_source_z_is_relative_to_terrain,
+                                     const double rf_source_signal_strength_dbm,
+                                     const double rf_source_signal_frequency_mhz,
+                                     const Column<T2>& terrain_x,
+                                     const Column<T2>& terrain_y,
+                                     const Column<Z2>& terrain_z,
+                                     const bool geographic_coords,
+                                     const double bin_dim_meters,
+                                     const double max_ray_travel_meters,
+                                     const int64_t num_rays_per_source,
+                                     const double min_receiver_signal_strength_dbm,
+                                     const double assumed_source_height_above_ground,
+                                     const double ray_step_bin_multiple,
+                                     const int64_t loop_grain_size,
+                                     Column<T1>& out_x,
+                                     Column<T1>& out_y,
+                                     Column<Z1>& out_max_z,
+                                     Column<S>& out_strongest_rf_source_id,
+                                     Column<T1>& out_max_rf_signal_strength_dbm) {
+  if (!is_valid_tvf_input(rf_source_signal_frequency_mhz,
+                          0.0,
+                          BoundsType::Min,
+                          IntervalType::Exclusive)) {
+    return mgr.error_message(
+        "tvf_rf_prop_max_signal: rf_source_signal_frequency_mhz must be > 0");
+  }
+  if (!is_valid_tvf_input(
+          bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
+    return mgr.error_message("tvf_rf_prop_max_signal: bin_dim_meters must be > 0");
+  }
+  if (!is_valid_tvf_input(
+          max_ray_travel_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
+    return mgr.error_message("tvf_rf_prop_max_signal: max_ray_travel_meters must be > 0");
+  }
+  if (!is_valid_tvf_input(assumed_source_height_above_ground,
+                          0.0,
+                          BoundsType::Min,
+                          IntervalType::Inclusive)) {
+    return mgr.error_message(
+        "tvf_rf_prop_max_signal: assumed_source_height_above_ground must be >= 0");
+  }
+  if (!is_valid_tvf_input(loop_grain_size,
+                          static_cast<decltype(loop_grain_size)>(1),
+                          BoundsType::Min,
+                          IntervalType::Inclusive)) {
+    return mgr.error_message("tvf_rf_prop_max_signal: loop_grain_size must be >= 1");
+  }
+
+  // Note: The following input values are unchecked:
+  // rf_source_signal_strength_dbm and min_receiver_signal_strength_dbm have unbounded
+  // ranges num_rays_per_source and ray_step_bin_multiple set automatic defaults if values
+  // are <= 0
+
+  GeoRaster<T1, Z1> geo_raster(
+      terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
+
+  if (geo_raster.num_bins_ == 0) {
+    return mgr.error_message("tvf_rf_prop_max_signal: terrain bins are empty");
+  }
+
+  geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z, 1);
+
+  // Pull these variables out of the geo_raster struct for convenience and perhaps
+  // (slight) performance advantage
+  const int64_t num_bins = geo_raster.num_bins_;
+  const int64_t num_x_bins = geo_raster.num_x_bins_;
+  const int64_t num_y_bins = geo_raster.num_y_bins_;
+
+  const double max_ray_travel_meters_for_min_signal =
+      get_min_distance_for_power_frequency(min_receiver_signal_strength_dbm,
+                                           rf_source_signal_strength_dbm,
+                                           rf_source_signal_frequency_mhz);
+  const double max_ray_travel_meters_calculated =
+      std::min(max_ray_travel_meters, max_ray_travel_meters_for_min_signal);
+
+  const int64_t num_rf_sources{rf_source_id.size()};
+
+  const T1 numeric_max_sentinel{std::numeric_limits<T1>::max()};
+  const T1 numeric_min_sentinel{std::numeric_limits<T1>::lowest()};
+  const S integer_null_sentinel = std::numeric_limits<S>::lowest();
+
+  for (int64_t bin_idx = 0; bin_idx < num_bins; ++bin_idx) {
+    out_strongest_rf_source_id.setNull(bin_idx);
+    out_max_rf_signal_strength_dbm[bin_idx] = numeric_max_sentinel;
+  }
+
+  const RasterOffsets<T1> raster_offsets(max_ray_travel_meters_calculated,
+                                         bin_dim_meters,
+                                         true /* -> only_first_quarter_radian */);
+  const T1 ray_step_in_bins =
+      (ray_step_bin_multiple > 0.0 &&
+               ray_step_bin_multiple < max_ray_travel_meters_calculated
+           ? ray_step_bin_multiple
+           : 1.0);
+
+  const int32_t num_rays = num_rays_per_source > 0 && num_rays_per_source < 10000
+                               ? num_rays_per_source
+                               : raster_offsets.num_edge_bins_ * 8;
+  const size_t tbb_loop_grain_size = static_cast<int64_t>(loop_grain_size);
+
+  const int32_t partition_size = max_ray_travel_meters_calculated / bin_dim_meters;
+  const int32_t num_x_partitions =
+      num_x_bins / partition_size +
+      static_cast<int32_t>((num_x_bins % partition_size) > 0);
+  const int32_t num_y_partitions =
+      num_y_bins / partition_size +
+      static_cast<int32_t>((num_y_bins % partition_size) > 0);
+  const int32_t num_partitions = num_x_partitions * num_y_partitions;
+  const int32_t num_local_bins_per_dim = partition_size * 3;
+  const int32_t num_local_bins = num_local_bins_per_dim * num_local_bins_per_dim;
+
+  const PartitionInfo partition_info =
+      get_partition_info<T1>(rf_source_x,
+                             rf_source_y,
+                             geo_raster.x_min_,
+                             geo_raster.x_scale_input_to_bin_,
+                             geo_raster.y_min_,
+                             geo_raster.y_scale_input_to_bin_,
+                             partition_size,
+                             num_x_partitions,
+                             num_y_partitions);
+
+  std::vector<std::mutex> spatial_output_mutexes(num_partitions);
+
+  tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, num_rf_sources, tbb_loop_grain_size),
+      [&](const tbb::blocked_range<size_t>& r) {
+        std::vector<T1> local_min_squared_distances(num_local_bins, numeric_max_sentinel);
+        std::vector<S> local_min_squared_distances_source_ids(num_local_bins,
+                                                              integer_null_sentinel);
+
+        int32_t old_centroid_partition = std::numeric_limits<int32_t>::lowest();
+        size_t current_local_partition_num_iterations = 0;
+
+        for (size_t source_idx = r.begin(); source_idx != r.end(); ++source_idx) {
+          const int32_t permuted_idx = partition_info.get_permuted_idx(source_idx);
+          const T1 source_x = rf_source_x[permuted_idx];
+          const T1 source_y = rf_source_y[permuted_idx];
+          const S source_id = rf_source_id[permuted_idx];
+          const int32_t source_x_bin =
+              (source_x - geo_raster.x_min_) * geo_raster.x_scale_input_to_bin_;
+          const int32_t source_y_bin =
+              (source_y - geo_raster.y_min_) * geo_raster.y_scale_input_to_bin_;
+          if (geo_raster.is_bin_out_of_bounds(source_x_bin, source_y_bin)) {
+            continue;
+          }
+          const Z1 source_z_input = rf_source_z[permuted_idx];
+          const Z1 source_z = rf_source_z_is_relative_to_terrain
+                                  ? geo_raster.offset_source_z_from_raster_z(
+                                        source_x_bin, source_y_bin, source_z_input)
+                                  : source_z_input;
+          if (geo_raster.is_null(source_z)) {
+            continue;
+          }
+
+          const int32_t x_centroid_partition = source_x_bin / partition_size;
+          const int32_t y_centroid_partition = source_y_bin / partition_size;
+          // const int32_t partition_idx =
+          // partition_info.get_partition_for_permuted_idx(permuted_idx);
+          const int32_t centroid_partition = x_y_bin_to_bin_index(
+              x_centroid_partition, y_centroid_partition, num_x_partitions);
+          if (centroid_partition != old_centroid_partition &&
+              old_centroid_partition != std::numeric_limits<int32_t>::lowest()) {
+            const auto old_partition_x_y_indexes =
+                bin_to_x_y_bin_indexes(old_centroid_partition, num_x_partitions);
+            write_local_output(out_max_rf_signal_strength_dbm,
+                               out_strongest_rf_source_id,
+                               local_min_squared_distances,
+                               local_min_squared_distances_source_ids,
+                               old_partition_x_y_indexes,
+                               partition_size,
+                               num_x_partitions,
+                               num_y_partitions,
+                               num_x_bins,
+                               num_y_bins,
+                               numeric_max_sentinel,
+                               spatial_output_mutexes);
+            current_local_partition_num_iterations = 0;
+            std::fill(local_min_squared_distances.begin(),
+                      local_min_squared_distances.end(),
+                      numeric_max_sentinel);
+            std::fill(local_min_squared_distances_source_ids.begin(),
+                      local_min_squared_distances_source_ids.end(),
+                      integer_null_sentinel);
+          }
+          old_centroid_partition = centroid_partition;
+          current_local_partition_num_iterations++;
+
+          const int32_t global_x_bin_offset = (x_centroid_partition - 1) * partition_size;
+          const int32_t global_y_bin_offset = (y_centroid_partition - 1) * partition_size;
+          const T1 start_x_bin = source_x_bin + 0.5;  // convert to fp up front
+          const T1 start_y_bin = source_y_bin + 0.5;  // convert to fp up front
+          const T1 angle_step = 2 * M_PI / num_rays;
+          const T1 ray_step_meters = ray_step_in_bins * bin_dim_meters;
+          const int32_t num_ray_steps =
+              max_ray_travel_meters_calculated / ray_step_meters;
+
+          for (int32_t r = 0; r < num_rays; ++r) {
+            const T1 theta_radians = r * angle_step;
+            const T1 ray_x_step = cos(theta_radians) * ray_step_in_bins;
+            const T1 ray_y_step = sin(theta_radians) * ray_step_in_bins;
+            T1 ray_step_z = source_z - assumed_source_height_above_ground;
+            T1 max_obscured_z_slope = numeric_min_sentinel;
+            // int32_t last_ray_step_raster_idx = bin_min_sentinel;
+            for (int32_t s = 0; s < num_ray_steps; ++s) {
+              const T1 ray_step_with_epsilon = s + ray_step_epsilon;
+              const int32_t ray_step_x_bin =
+                  std::floor(start_x_bin + ray_step_with_epsilon * ray_x_step);
+              const int32_t ray_step_y_bin =
+                  std::floor(start_y_bin + ray_step_with_epsilon * ray_y_step);
+              // if (ray_step_raster_idx == last_ray_step_raster_idx) {
+              //  continue;
+              //}
+              // last_ray_step_raster_idx = ray_step_raster_idx;
+              if (geo_raster.is_bin_out_of_bounds(ray_step_x_bin, ray_step_y_bin)) {
+                // Off grid, won't ever get back in so move to next ray
+                break;
+              }
+              const int32_t ray_step_raster_idx =
+                  x_y_bin_to_bin_index(ray_step_x_bin, ray_step_y_bin, num_x_bins);
+
+              if (!out_max_z.isNull(ray_step_raster_idx)) {
+                ray_step_z = out_max_z[ray_step_raster_idx];
+              }
+              const T1 xy_meters_from_source = ray_step_with_epsilon * ray_step_meters;
+              const T1 z_meters_from_source = ray_step_z - source_z;
+              const T1 ray_step_z_slope = z_meters_from_source / xy_meters_from_source;
+              if (ray_step_z_slope < max_obscured_z_slope) {
+                continue;
+              }
+              max_obscured_z_slope = ray_step_z_slope;
+              const T1 ray_step_distance_squared =
+                  xy_meters_from_source * xy_meters_from_source +
+                  z_meters_from_source * z_meters_from_source;
+              const int32_t local_x_bin_idx = ray_step_x_bin - global_x_bin_offset;
+              const int32_t local_y_bin_idx = ray_step_y_bin - global_y_bin_offset;
+              const int32_t local_bin_idx = x_y_bin_to_bin_index(
+                  local_x_bin_idx, local_y_bin_idx, num_local_bins_per_dim);
+              if (ray_step_distance_squared <
+                  local_min_squared_distances[local_bin_idx]) {
+                local_min_squared_distances[local_bin_idx] = ray_step_distance_squared;
+                local_min_squared_distances_source_ids[local_bin_idx] = source_id;
+              }
+            }
+          }
+        }
+        if (current_local_partition_num_iterations > 0) {
+          const auto old_partition_x_y_indexes =
+              bin_to_x_y_bin_indexes(old_centroid_partition, num_x_partitions);
+          write_local_output(out_max_rf_signal_strength_dbm,
+                             out_strongest_rf_source_id,
+                             local_min_squared_distances,
+                             local_min_squared_distances_source_ids,
+                             old_partition_x_y_indexes,
+                             partition_size,
+                             num_x_partitions,
+                             num_y_partitions,
+                             num_x_bins,
+                             num_y_bins,
+                             numeric_max_sentinel,
+                             spatial_output_mutexes);
+        }
+      });
+  tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, num_bins), [&](const tbb::blocked_range<size_t>& r) {
+        for (size_t bin_idx = r.begin(); bin_idx != r.end(); ++bin_idx) {
+          if (out_max_rf_signal_strength_dbm[bin_idx] == numeric_max_sentinel) {
+            out_max_rf_signal_strength_dbm.setNull(bin_idx);
+          } else {
+            // Free space path loss formula (FSPL):
+            // https://en.wikipedia.org/wiki/Free-space_path_loss
+            // Signal strength is source strength minus attenuation/loss
+            out_max_rf_signal_strength_dbm[bin_idx] =
+                rf_source_signal_strength_dbm -
+                (20.0 * log10(sqrt(out_max_rf_signal_strength_dbm[bin_idx])) +
+                 20.0 * log10(rf_source_signal_frequency_mhz) - 27.55);
+          }
+        }
+      });
+  return num_bins;
+}
+
+template <typename S, typename T1, typename Z1, typename T2, typename Z2>
+TEMPLATE_NOINLINE int32_t
+tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
+                                     const Column<S>& rf_source_id,
+                                     const Column<T1>& rf_source_x,
+                                     const Column<T1>& rf_source_y,
+                                     const Column<Z1>& rf_source_z,
+                                     const bool rf_source_z_is_relative_to_terrain,
+                                     const double rf_source_signal_strength_dbm,
+                                     const double rf_source_signal_frequency_mhz,
+                                     const Column<T2>& terrain_x,
+                                     const Column<T2>& terrain_y,
+                                     const Column<Z2>& terrain_z,
+                                     const double bin_dim_meters,
+                                     const double max_ray_travel_meters,
+                                     const int64_t num_rays_per_source,
+                                     const double min_receiver_signal_strength_dbm,
+                                     Column<T1>& out_x,
+                                     Column<T1>& out_y,
+                                     Column<Z1>& out_max_z,
+                                     Column<S>& out_strongest_rf_source_id,
+                                     Column<T1>& out_max_rf_signal_strength_dbm) {
+  const bool geographic_coords =
+      true;  // Terrain and tower data are in lon/lat (WGS-84). Bin size in degrees is
+             // choosen based on first derivative of haversine distance at terrain data
+             // centroid to make 1 bin width/height = bin_dim_meters
+  const double assumed_source_height_above_ground =
+      10.0;  // Only used for repeaters have no terrain elevation data at its base
+  const double ray_step_bin_multiple =
+      1.0;  // Sensible default, although slightly "fuller" results can be obtained with
+            // steps < 1.0, at the expense of greater runtime
+  const int64_t loop_grain_size =
+      40;  // Sensible default derived via testing on many-cored hardware, mainly useful
+           // for last-mile tuning
+
+  return tvf_rf_prop_max_signal__cpu_template(mgr,
+                                              rf_source_id,
+                                              rf_source_x,
+                                              rf_source_y,
+                                              rf_source_z,
+                                              rf_source_z_is_relative_to_terrain,
+                                              rf_source_signal_strength_dbm,
+                                              rf_source_signal_frequency_mhz,
+                                              terrain_x,
+                                              terrain_y,
+                                              terrain_z,
+                                              geographic_coords,
+                                              bin_dim_meters,
+                                              max_ray_travel_meters,
+                                              num_rays_per_source,
+                                              min_receiver_signal_strength_dbm,
+                                              assumed_source_height_above_ground,
+                                              ray_step_bin_multiple,
+                                              loop_grain_size,
+                                              out_x,
+                                              out_y,
+                                              out_max_z,
+                                              out_strongest_rf_source_id,
+                                              out_max_rf_signal_strength_dbm);
+}
+
+template <typename S, typename T, typename Z>
+int64_t rf_prop_impl(const S source_id,
+                     const int64_t source_x_bin,
+                     const int64_t source_y_bin,
+                     const Z source_z,
+                     const int64_t num_rays,
+                     const T max_ray_travel_meters,
+                     const T ray_step_in_bins,
+                     const T assumed_source_height_above_ground,
+                     const GeoRaster<T, Z>& geo_raster,
+                     const RasterOffsets<T>& raster_offsets,
+                     std::vector<T>& local_min_squared_distances,
+                     std::vector<Z>& local_z) {
+  const T numeric_min_sentinel{std::numeric_limits<T>::lowest()};
+  const T numeric_max_sentinel{std::numeric_limits<T>::max()};
+
+  const T start_x_bin = source_x_bin + 0.5;  // convert to fp up front
+  const T start_y_bin = source_y_bin + 0.5;  // convert to fp up front
+  const T angle_step = 2 * M_PI / num_rays;
+  const T ray_step_meters = ray_step_in_bins * geo_raster.bin_dim_meters_;
+  const int32_t num_ray_steps = max_ray_travel_meters / ray_step_meters;
+  std::fill(local_min_squared_distances.begin(),
+            local_min_squared_distances.end(),
+            numeric_max_sentinel);
+
+  int64_t num_bins_written{0};
+  for (int32_t r = 0; r < num_rays; ++r) {
+    const T theta_radians = r * angle_step;
+    const T ray_x_step = cos(theta_radians) * ray_step_in_bins;
+    const T ray_y_step = sin(theta_radians) * ray_step_in_bins;
+    Z ray_step_z = source_z - assumed_source_height_above_ground;
+    T max_obscured_z_slope = numeric_min_sentinel;
+    // int32_t last_ray_step_raster_idx = bin_min_sentinel;
+    for (int32_t s = 0; s < num_ray_steps; ++s) {
+      const T ray_step_with_epsilon = s + ray_step_epsilon;
+      const int32_t ray_step_x_bin =
+          std::floor(start_x_bin + ray_step_with_epsilon * ray_x_step);
+      const int32_t ray_step_y_bin =
+          std::floor(start_y_bin + ray_step_with_epsilon * ray_y_step);
+      // if (ray_step_raster_idx == last_ray_step_raster_idx) {
+      //  continue;
+      //}
+      // last_ray_step_raster_idx = ray_step_raster_idx;
+      if (geo_raster.is_bin_out_of_bounds(ray_step_x_bin, ray_step_y_bin)) {
+        // Off grid, won't ever get back in so move to next ray
+        break;
+      }
+      const int32_t ray_step_raster_idx =
+          x_y_bin_to_bin_index(ray_step_x_bin, ray_step_y_bin, geo_raster.num_x_bins_);
+
+      if (geo_raster.z_[ray_step_raster_idx] != geo_raster.null_sentinel_) {
+        ray_step_z = geo_raster.z_[ray_step_raster_idx];
+      }
+      const T xy_meters_from_source = ray_step_with_epsilon * ray_step_meters;
+      const T z_meters_from_source = ray_step_z - source_z;
+      const T ray_step_z_slope = z_meters_from_source / xy_meters_from_source;
+      if (ray_step_z_slope < max_obscured_z_slope) {
+        continue;
+      }
+      max_obscured_z_slope = ray_step_z_slope;
+      const T ray_step_distance_squared = xy_meters_from_source * xy_meters_from_source +
+                                          z_meters_from_source * z_meters_from_source;
+      const int32_t local_x_bin_idx = ray_step_x_bin - source_x_bin;
+      const int32_t local_y_bin_idx = ray_step_y_bin - source_y_bin;
+      const int32_t local_bin_idx =
+          raster_offsets.getPermutedGridIdx(local_x_bin_idx, local_y_bin_idx);
+      if (ray_step_distance_squared < local_min_squared_distances[local_bin_idx]) {
+        if (local_min_squared_distances[local_bin_idx] == numeric_max_sentinel) {
+          num_bins_written++;
+        }
+        local_min_squared_distances[local_bin_idx] = ray_step_distance_squared;
+        local_z[local_bin_idx] = ray_step_z;
+      }
+    }
+  }
+  return num_bins_written;
+}
+
+template <typename S,
+          typename T,
+          typename Z,
+          typename VecI,
+          typename VecS,
+          typename VecT,
+          typename VecZ>
+void write_rf_output(const S source_id,
+                     const int64_t source_x_bin,
+                     const int64_t source_y_bin,
+                     const Z source_z,
+                     const double source_signal_strength_dbm,
+                     const double signal_frequency_mhz,
+                     std::vector<T>& local_min_squared_distances,
+                     std::vector<Z>& local_z,
+                     const GeoRaster<T, Z>& geo_raster,
+                     const RasterOffsets<T>& raster_offsets,
+                     const int64_t start_output_slot,
+                     VecI& out_terrain_bin_id,
+                     VecT& out_x,
+                     VecT& out_y,
+                     VecZ& out_max_z,
+                     VecS& out_rf_source_id,
+                     VecT& out_rf_signal_strength_dbm,
+                     VecT& out_rf_signal_z_angle_degrees,
+                     VecT& out_rf_source_distance_meters) {
+  int64_t current_output_slot = start_output_slot;
+  const int64_t per_source_max_bins = local_min_squared_distances.size();
+  const T numeric_max_sentinel{std::numeric_limits<T>::max()};
+
+  const T radians_to_degrees{180.0 / M_PI};
+
+  for (int64_t b = 0; b < per_source_max_bins; ++b) {
+    if (local_min_squared_distances[b] == numeric_max_sentinel) {
+      continue;
+    }
+    const GridCell<T>& grid_cell = raster_offsets.getGridCell(b);
+    const int32_t global_x_bin = source_x_bin + grid_cell.x_bin_idx;
+    const int32_t global_y_bin = source_y_bin + grid_cell.y_bin_idx;
+
+    out_terrain_bin_id[current_output_slot] =
+        x_y_bin_to_bin_index(global_x_bin, global_y_bin, geo_raster.num_x_bins_);
+    out_x[current_output_slot] =
+        (global_x_bin + 0.5) * geo_raster.x_scale_bin_to_input_ + geo_raster.x_min_;
+    out_y[current_output_slot] =
+        (global_y_bin + 0.5) * geo_raster.y_scale_bin_to_input_ + geo_raster.y_min_;
+    out_max_z[current_output_slot] = local_z[b];
+    out_rf_source_id[current_output_slot] = source_id;
+    const T rf_source_distance_meters = sqrt(local_min_squared_distances[b]);
+    // const T rf_source_distance_meters = grid_cell.xy_distance;
+    out_rf_signal_strength_dbm[current_output_slot] =
+        source_signal_strength_dbm - (20.0 * log10(rf_source_distance_meters) +
+                                      20.0 * log10(signal_frequency_mhz) - 27.55);
+    out_rf_signal_z_angle_degrees[current_output_slot] =
+        asin((source_z - local_z[b]) / rf_source_distance_meters) * radians_to_degrees;
+    // out_rf_signal_z_angle_degrees[current_output_slot] =
+    //    atan2(source_z - local_z[b], rf_source_distance_meters) * radians_to_degrees;
+    out_rf_source_distance_meters[current_output_slot] = rf_source_distance_meters;
+
+    ++current_output_slot;
+  }
+}
+
+template <typename VecTypeI, typename VecTypeS, typename VecTypeT>
+std::vector<int64_t> filter_top_k_sources_by_grid_cell(
+    const VecTypeI& out_terrain_bin_id,
+    const VecTypeS& out_source_id,
+    const VecTypeT& out_signal_strength,
+    const size_t num_valid_entries,
+    const int64_t top_k_sources_per_terrain_bin) {
+  if (num_valid_entries == 0) {
+    std::vector<int64_t> return_vec;
+    return return_vec;
+  }
+  // Todo: error if we have more than 2^31 input rows until we can support larger result
+  // sets from UDTFs
+  const size_t tbb_loop_grain_size = static_cast<int64_t>(10000);
+
+  std::vector<int32_t> permutation_idxs(num_valid_entries);
+
+  tbb::parallel_for(
+      tbb::blocked_range<int64_t>(0, num_valid_entries, tbb_loop_grain_size),
+      [&](const tbb::blocked_range<int64_t>& r) {
+        const int64_t r_end = r.end();
+        for (int64_t p = r.begin(); p < r_end; ++p) {
+          permutation_idxs[p] = p;
+        }
+      });
+
+  tbb::parallel_sort(permutation_idxs.begin(),
+                     permutation_idxs.begin() + num_valid_entries,
+                     [&](const int64_t& a, const int64_t& b) {
+                       if (out_terrain_bin_id[a] < out_terrain_bin_id[b]) {
+                         return true;
+                       } else if (out_terrain_bin_id[a] > out_terrain_bin_id[b]) {
+                         return false;
+                       }
+                       return out_signal_strength[a] > out_signal_strength[b];
+                     });
+
+  const int32_t grid_cell_min = out_terrain_bin_id[permutation_idxs[0]];
+  const int32_t grid_cell_max =
+      out_terrain_bin_id[permutation_idxs[num_valid_entries - 1]];
+  const int32_t grid_cell_range = grid_cell_max - grid_cell_min + 1;
+
+  std::vector<int64_t> grid_cell_counts(grid_cell_range, 0);
+  const int64_t max_thread_range = 2 * ((num_valid_entries / tbb_loop_grain_size) + 1);
+  std::vector<int64_t> unwritten_grid_cells(max_thread_range, -1);
+  std::vector<int64_t> unwritten_counts(max_thread_range);
+  std::atomic<int64_t> thread_range_counter = 0;
+  tbb::parallel_for(
+      tbb::blocked_range<int64_t>(0, num_valid_entries, tbb_loop_grain_size),
+      [&](const tbb::blocked_range<int64_t>& r) {
+        const int64_t r_begin = r.begin();
+        const int64_t r_end = r.end();
+        // Skip all cells at the beginning of our range with the first value so we don't
+        // have to worry about contending with the thread with the range before us
+        const int64_t this_thread_range_id =
+            thread_range_counter.fetch_add(1, std::memory_order_relaxed);
+        const int64_t non_offset_start_grid_cell =
+            out_terrain_bin_id[permutation_idxs[r_begin]];
+        unwritten_grid_cells[this_thread_range_id] =
+            non_offset_start_grid_cell - grid_cell_min;
+        int64_t p = r_begin + 1;
+        while (p < r_end &&
+               out_terrain_bin_id[permutation_idxs[p]] == non_offset_start_grid_cell) {
+          p++;
+        }
+        unwritten_counts[this_thread_range_id] = p - r_begin;
+        for (; p < r_end; ++p) {
+          grid_cell_counts[out_terrain_bin_id[permutation_idxs[p]] - grid_cell_min]++;
+        }
+      },
+      tbb::simple_partitioner());
+  // Now write out the first values we passed over single threaded
+  for (int64_t t = 0; t < max_thread_range; ++t) {
+    const int64_t unwritten_grid_cell = unwritten_grid_cells[t];
+    if (unwritten_grid_cell >= 0) {
+      grid_cell_counts[unwritten_grid_cell] += unwritten_counts[t];
+    }
+  }
+
+  std::vector<int64_t> input_prefix_sum(grid_cell_range + 1);
+  std::vector<int64_t> output_prefix_sum(grid_cell_range + 1);
+  input_prefix_sum[0] = 0;
+  output_prefix_sum[0] = 0;
+  for (int64_t grid_cell_idx = 0; grid_cell_idx < grid_cell_range; ++grid_cell_idx) {
+    const int64_t grid_cell_count = grid_cell_counts[grid_cell_idx];
+    input_prefix_sum[grid_cell_idx + 1] =
+        input_prefix_sum[grid_cell_idx] + grid_cell_count;
+    output_prefix_sum[grid_cell_idx + 1] =
+        output_prefix_sum[grid_cell_idx] +
+        std::min(grid_cell_count, top_k_sources_per_terrain_bin);
+  }
+
+  const size_t num_output_rows = output_prefix_sum[grid_cell_range];
+  std::vector<int64_t> output_row_idxs(num_output_rows);
+
+  tbb::parallel_for(
+      tbb::blocked_range<int64_t>(0, grid_cell_range, tbb_loop_grain_size),
+      [&](const tbb::blocked_range<int64_t>& r) {
+        const int64_t r_end = r.end();
+        for (int64_t i = r.begin(); i < r_end; ++i) {
+          const int64_t input_start_idx = input_prefix_sum[i];
+          const int64_t output_start_idx = output_prefix_sum[i];
+          const int64_t num_output_entries = output_prefix_sum[i + 1] - output_start_idx;
+          for (int64_t r = 0; r < num_output_entries; ++r) {
+            output_row_idxs[output_start_idx + r] = permutation_idxs[input_start_idx + r];
+          }
+        }
+      });
+
+  return output_row_idxs;
+}
+
+template <typename T>
+void project_filtered_column(Column<T>& data_col,
+                             const std::vector<int64_t>& output_row_idxs) {
+  const int64_t num_output_rows = output_row_idxs.size();
+  std::vector<T> temp_output_buffer(num_output_rows);
+  const size_t tbb_loop_grain_size = static_cast<int64_t>(1000);
+  tbb::parallel_for(tbb::blocked_range<int64_t>(0, num_output_rows, tbb_loop_grain_size),
+                    [&](const tbb::blocked_range<int64_t>& r) {
+                      const int64_t r_end = r.end();
+                      for (int64_t out_idx = r.begin(); out_idx < r_end; ++out_idx) {
+                        temp_output_buffer[out_idx] = data_col[output_row_idxs[out_idx]];
+                      }
+                    });
+
+  std::copy(temp_output_buffer.begin(), temp_output_buffer.end(), data_col.ptr_);
+}
+
+template <typename S, typename T1, typename Z1, typename T2, typename Z2>
+TEMPLATE_NOINLINE int32_t
+tvf_rf_prop__cpu_template(TableFunctionManager& mgr,
+                          const Column<S>& rf_source_id,
+                          const Column<T1>& rf_source_x,
+                          const Column<T1>& rf_source_y,
+                          const Column<Z1>& rf_source_z,
+                          const bool rf_source_z_is_relative_to_terrain,
+                          const double rf_source_signal_strength_dbm,
+                          const double rf_source_signal_frequency_mhz,
+                          const Column<T2>& terrain_x,
+                          const Column<T2>& terrain_y,
+                          const Column<Z2>& terrain_z,
+                          const bool geographic_coords,
+                          const double bin_dim_meters,
+                          const int64_t num_top_sources_per_terrain_bin,
+                          const double max_ray_travel_meters,
+                          const int64_t num_rays_per_source,
+                          const double min_receiver_signal_strength_dbm,
+                          const double assumed_source_height_above_ground,
+                          const double ray_step_bin_multiple,
+                          const int64_t loop_grain_size,
+                          Column<int32_t>& out_terrain_bin_id,
+                          Column<T1>& out_x,
+                          Column<T1>& out_y,
+                          Column<Z1>& out_max_z,
+                          Column<S>& out_rf_source_id,
+                          Column<T1>& out_rf_signal_strength_dbm,
+                          Column<T1>& out_rf_signal_z_angle_degrees,
+                          Column<T1>& out_rf_source_distance_meters) {
+  if (!is_valid_tvf_input(rf_source_signal_frequency_mhz,
+                          0.0,
+                          BoundsType::Min,
+                          IntervalType::Exclusive)) {
+    return mgr.error_message("tvf_rf_prop: rf_source_signal_frequency_mhz must be > 0");
+  }
+  if (!is_valid_tvf_input(
+          bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
+    return mgr.error_message("tvf_rf_prop: bin_dim_meters must be > 0");
+  }
+
+  if (!is_valid_tvf_input(
+          max_ray_travel_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
+    return mgr.error_message("tvf_rf_prop: max_ray_travel_meters must be > 0");
+  }
+  if (!is_valid_tvf_input(assumed_source_height_above_ground,
+                          0.0,
+                          BoundsType::Min,
+                          IntervalType::Inclusive)) {
+    return mgr.error_message(
+        "tvf_rf_prop: assumed_source_height_above_ground must be >= 0");
+  }
+  if (!is_valid_tvf_input(loop_grain_size,
+                          static_cast<decltype(loop_grain_size)>(1),
+                          BoundsType::Min,
+                          IntervalType::Inclusive)) {
+    return mgr.error_message("tvf_rf_prop: loop_grain_size must be >= 1");
+  }
+
+  // Note: The following input values are unchecked:
+  // rf_source_signal_strength_dbm and min_receiver_signal_strength_dbm have unbounded
+  // ranges num_top_sources_per_terrain_bin will fetch all results if <= 0
+  // num_rays_per_source and ray_step_bin_multiple set automatic defaults if values are <=
+  // 0
+
+  const GeoRaster<T1, Z1> geo_raster(
+      terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
+  if (geo_raster.num_bins_ == 0) {
+    return mgr.error_message("tvf_rf_prop: terrain bins are empty");
+  }
+  const double max_ray_travel_meters_for_min_signal =
+      get_min_distance_for_power_frequency(min_receiver_signal_strength_dbm,
+                                           rf_source_signal_strength_dbm,
+                                           rf_source_signal_frequency_mhz);
+  const double max_ray_travel_meters_calculated =
+      std::min(max_ray_travel_meters, max_ray_travel_meters_for_min_signal);
+
+  const RasterOffsets<T1> raster_offsets(max_ray_travel_meters_calculated,
+                                         bin_dim_meters,
+                                         false /* -> only_first_quarter_radian */);
+  const T1 ray_step_in_bins =
+      (ray_step_bin_multiple > 0.0 &&
+               ray_step_bin_multiple < max_ray_travel_meters_calculated
+           ? ray_step_bin_multiple
+           : 1.0);
+  const int32_t num_rays = num_rays_per_source > 0 && num_rays_per_source < 10000
+                               ? num_rays_per_source
+                               : raster_offsets.num_edge_bins_ * 8;
+  const int64_t per_source_max_bins = raster_offsets.num_valid_grid_bins_;
+  const size_t num_rf_sources = rf_source_id.size();
+
+  const int32_t partition_size = max_ray_travel_meters_calculated / bin_dim_meters;
+  const int32_t num_x_partitions =
+      geo_raster.num_x_bins_ / partition_size +
+      static_cast<int32_t>((geo_raster.num_x_bins_ % partition_size) > 0);
+  const int32_t num_y_partitions =
+      geo_raster.num_y_bins_ / partition_size +
+      static_cast<int32_t>((geo_raster.num_y_bins_ % partition_size) > 0);
+  // const int32_t num_partitions = num_x_partitions * num_y_partitions;
+  // const int32_t num_local_bins_per_dim = partition_size * 3;
+  // const int32_t num_local_bins = num_local_bins_per_dim * num_local_bins_per_dim;
+
+  const PartitionInfo partition_info =
+      get_partition_info<T1>(rf_source_x,
+                             rf_source_y,
+                             geo_raster.x_min_,
+                             geo_raster.x_scale_input_to_bin_,
+                             geo_raster.y_min_,
+                             geo_raster.y_scale_input_to_bin_,
+                             partition_size,
+                             num_x_partitions,
+                             num_y_partitions);
+
+  const int64_t max_output_size = num_rf_sources * per_source_max_bins;
+  if (out_x.size() == 0) {
+    // allow function to work with pre-allocated output buffers
+    mgr.set_output_row_size(max_output_size);
+  }
+  std::atomic<int64_t> output_row_count = 0;
+
+  const size_t tbb_loop_grain_size = static_cast<int64_t>(loop_grain_size);
+  tbb::parallel_for(
+      tbb::blocked_range<size_t>(0, num_rf_sources, tbb_loop_grain_size),
+      [&](const tbb::blocked_range<size_t>& r) {
+        std::vector<T1> local_min_squared_distances(per_source_max_bins);
+        std::vector<Z1> local_z(per_source_max_bins);
+        for (size_t source_idx = r.begin(); source_idx != r.end(); ++source_idx) {
+          const S source_id = rf_source_id[source_idx];
+          const int64_t source_x_bin = (rf_source_x[source_idx] - geo_raster.x_min_) *
+                                       geo_raster.x_scale_input_to_bin_;
+          const int64_t source_y_bin = (rf_source_y[source_idx] - geo_raster.y_min_) *
+                                       geo_raster.y_scale_input_to_bin_;
+          if (geo_raster.is_bin_out_of_bounds(source_x_bin, source_y_bin)) {
+            continue;
+          }
+          const Z1 source_z_input = rf_source_z[source_idx];
+          const Z1 source_z = rf_source_z_is_relative_to_terrain
+                                  ? geo_raster.offset_source_z_from_raster_z(
+                                        source_x_bin, source_y_bin, source_z_input)
+                                  : source_z_input;
+          if (geo_raster.is_null(source_z)) {
+            continue;
+          }
+          const int64_t num_bins_written =
+              rf_prop_impl<S, T1, Z1>(source_id,
+                                      source_x_bin,
+                                      source_y_bin,
+                                      source_z,
+                                      num_rays,
+                                      max_ray_travel_meters_calculated,
+                                      ray_step_in_bins,
+                                      assumed_source_height_above_ground,
+                                      geo_raster,
+                                      raster_offsets,
+                                      local_min_squared_distances,
+                                      local_z);
+
+          if (num_bins_written > 0) {
+            const int64_t start_output_slot =
+                output_row_count.fetch_add(num_bins_written, std::memory_order_relaxed);
+            write_rf_output(source_id,
+                            source_x_bin,
+                            source_y_bin,
+                            source_z,
+                            rf_source_signal_strength_dbm,
+                            rf_source_signal_frequency_mhz,
+                            local_min_squared_distances,
+                            local_z,
+                            geo_raster,
+                            raster_offsets,
+                            start_output_slot,
+                            out_terrain_bin_id,
+                            out_x,
+                            out_y,
+                            out_max_z,
+                            out_rf_source_id,
+                            out_rf_signal_strength_dbm,
+                            out_rf_signal_z_angle_degrees,
+                            out_rf_source_distance_meters);
+          }
+        }
+      });
+
+  if (num_top_sources_per_terrain_bin >= 1 &&
+      num_top_sources_per_terrain_bin < static_cast<int64_t>(num_rf_sources)) {
+    const std::vector<int64_t> filtered_row_indexes =
+        filter_top_k_sources_by_grid_cell(out_terrain_bin_id,
+                                          out_rf_source_id,
+                                          out_rf_signal_strength_dbm,
+                                          output_row_count,
+                                          num_top_sources_per_terrain_bin);
+    project_filtered_column(out_terrain_bin_id, filtered_row_indexes);
+    project_filtered_column(out_x, filtered_row_indexes);
+    project_filtered_column(out_y, filtered_row_indexes);
+    project_filtered_column(out_max_z, filtered_row_indexes);
+    project_filtered_column(out_rf_source_id, filtered_row_indexes);
+    project_filtered_column(out_rf_signal_strength_dbm, filtered_row_indexes);
+    project_filtered_column(out_rf_signal_z_angle_degrees, filtered_row_indexes);
+    project_filtered_column(out_rf_source_distance_meters, filtered_row_indexes);
+    return filtered_row_indexes.size();
+  }
+  return output_row_count;
+}
+
+template <typename S, typename T1, typename Z1, typename T2, typename Z2>
+TEMPLATE_NOINLINE int32_t
+tvf_rf_prop__cpu_template(TableFunctionManager& mgr,
+                          const Column<S>& rf_source_id,
+                          const Column<T1>& rf_source_x,
+                          const Column<T1>& rf_source_y,
+                          const Column<Z1>& rf_source_z,
+                          const bool rf_source_z_is_relative_to_terrain,
+                          const double rf_source_signal_strength_dbm,
+                          const double rf_source_signal_frequency_mhz,
+                          const Column<T2>& terrain_x,
+                          const Column<T2>& terrain_y,
+                          const Column<Z2>& terrain_z,
+                          const double bin_dim_meters,
+                          const int64_t num_top_sources_per_terrain_bin,
+                          const double max_ray_travel_meters,
+                          const int64_t num_rays_per_source,
+                          const double min_receiver_signal_strength_dbm,
+                          Column<int32_t>& out_terrain_bin_id,
+                          Column<T1>& out_x,
+                          Column<T1>& out_y,
+                          Column<Z1>& out_max_z,
+                          Column<S>& out_rf_source_id,
+                          Column<T1>& out_rf_signal_strength_dbm,
+                          Column<T1>& out_rf_signal_z_angle_degrees,
+                          Column<T1>& out_rf_source_distance_meters) {
+  return tvf_rf_prop__cpu_template(mgr,
+                                   rf_source_id,
+                                   rf_source_x,
+                                   rf_source_y,
+                                   rf_source_z,
+                                   rf_source_z_is_relative_to_terrain,
+                                   rf_source_signal_strength_dbm,
+                                   rf_source_signal_frequency_mhz,
+                                   terrain_x,
+                                   terrain_y,
+                                   terrain_z,
+                                   true,
+                                   bin_dim_meters,
+                                   num_top_sources_per_terrain_bin,
+                                   max_ray_travel_meters,
+                                   num_rays_per_source,
+                                   min_receiver_signal_strength_dbm,
+                                   10.0,
+                                   1.0,
+                                   40,
+                                   out_terrain_bin_id,
+                                   out_x,
+                                   out_y,
+                                   out_max_z,
+                                   out_rf_source_id,
+                                   out_rf_signal_strength_dbm,
+                                   out_rf_signal_z_angle_degrees,
+                                   out_rf_source_distance_meters);
+}
+
+#endif  // __CUDACC__
+#endif  // HAVE_TF_RF_PROP_TVFS

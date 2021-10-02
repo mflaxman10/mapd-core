@@ -253,18 +253,29 @@ void VulkanBaseBuffer::updateSubData(const void* data,
 }
 
 void VulkanBaseBuffer::getData(void* data, const uint64_t num_bytes) {
-  CHECK_EQ(num_bytes, state_.size) << "Buffer size mismatch";
-  CHECK(isMappable()) << "Buffer is not mappable!";
+  CHECK_LE(num_bytes, state_.size) << "Buffer size mismatch";
+  if (isMappable()) {
+    // unmap on exit
+    ScopeGuard cleanup_mapping = [&] {
+      VulkanHostVisibleBufferWrapper::unmapImpl(*this);
+    };
 
-  // unmap on exit
-  ScopeGuard cleanup_mapping = [&] { VulkanHostVisibleBufferWrapper::unmapImpl(*this); };
+    // map buffer
+    void* buffer_data = nullptr;
+    VulkanHostVisibleBufferWrapper::mapImpl(*this, &buffer_data);
+    CHECK(buffer_data);
 
-  // map buffer
-  void* buffer_data = nullptr;
-  VulkanHostVisibleBufferWrapper::mapImpl(*this, &buffer_data);
+    // copy data
+    memcpy(data, buffer_data, num_bytes);
+  } else {
+    CHECK((state_.usage & BufferUsageBits::kTransferSrcBit) != BufferUsageBits::kNone)
+        << std::hex << "0x" << static_cast<int>(state_.usage);
 
-  // copy data
-  memcpy(data, buffer_data, num_bytes);
+    VulkanDeviceContext& vk_device = static_cast<VulkanDeviceContext&>(
+        *const_cast<DeviceContext*>(&getDeviceContext()));
+
+    vk_device.getStagingContext().getBufferData(*this, data, num_bytes);
+  }
 }
 
 }  // namespace gfx

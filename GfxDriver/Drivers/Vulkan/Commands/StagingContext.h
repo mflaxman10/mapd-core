@@ -41,6 +41,8 @@ class StagingContext : boost::noncopyable {
 
   void copyTextureToPixelBufferFinish(PixelBuffer2d& pbo);
 
+  void getBufferData(const Buffer& src_buffer, void* dst_data, const uint64_t num_bytes);
+
   // Get a host visible staging buffer that can be mapped
   Buffer* acquireStagingBuffer(uint64_t size);
 

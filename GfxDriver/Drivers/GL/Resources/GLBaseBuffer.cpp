@@ -155,7 +155,11 @@ void GLBaseBuffer::updateSubData(const void* data,
 }
 
 void GLBaseBuffer::getData(void* data, const uint64_t num_bytes) {
-  CHECK(false) << "Should not be called for GL buffers!";
+  RUNTIME_EX_ASSERT(num_bytes <= getNumBytes(),
+                    "Cannot get data from GL buffer, requested number of bytes " +
+                        std::to_string(num_bytes) + " is greater than the buffer size " +
+                        std::to_string(getNumBytes()));
+  CHECK_GL_ERROR(gl::glGetNamedBufferSubData(resource_handle_, 0, num_bytes, data));
 }
 
 }  // namespace GL

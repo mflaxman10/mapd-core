@@ -4,6 +4,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanPixelBuffer2d.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
@@ -276,6 +277,32 @@ void StagingContext::copyTextureToPixelBufferFinish(PixelBuffer2d& pbo) {
   }
 }
 
+void StagingContext::getBufferData(const Buffer& src_buffer,
+                                   void* dst_data,
+                                   const uint64_t num_bytes) {
+  acquireStagingBuffer(num_bytes);
+  CHECK(staging_buffer_);
+  void* buffer_data = nullptr;
+  auto* vk_staging_buffer = static_cast<VulkanBaseBuffer*>(staging_buffer_.get());
+
+  ScopeGuard destroy_staging_buffer = [&] {
+    if (buffer_data) {
+      VulkanHostVisibleBufferWrapper::unmapImpl(*vk_staging_buffer);
+    }
+    device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
+  };
+
+  VulkanHostVisibleBufferWrapper::mapImpl(*vk_staging_buffer, &buffer_data);
+  CHECK(buffer_data) << "Failed to map staging buffer for reading";
+
+  copyBuffer(reinterpret_cast<VkBuffer>(src_buffer.getResourceHandle()),
+             reinterpret_cast<VkBuffer>(staging_buffer_->getResourceHandle()),
+             num_bytes);
+
+  // copy data
+  std::memcpy(dst_data, buffer_data, num_bytes);
+}
+
 Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
   // TODO(scb): Persistent staging buffers
   // For now we just create and destroy the staging buffer and device memory
@@ -283,12 +310,13 @@ Buffer* StagingContext::acquireStagingBuffer(uint64_t size) {
   CHECK(staging_buffer_ == nullptr);
   auto& resource_mgr = device_context_.getResourceManager();
   // we require a host visible coherent buffer for staging purposes
-  staging_buffer_ = resource_mgr.createBaseBuffer("Source staging buffer",
-                                                  {BufferType::kUnspecified,
-                                                   size,
-                                                   BufferUsageBits::kTransferSrcBit,
-                                                   BufferAccessType::kHostVisible,
-                                                   BufferAccessFreq::kDynamic});
+  staging_buffer_ = resource_mgr.createBaseBuffer(
+      "Source staging buffer",
+      {BufferType::kUnspecified,
+       size,
+       BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit,
+       BufferAccessType::kHostVisible,
+       BufferAccessFreq::kDynamic});
   return staging_buffer_.get();
 }
 

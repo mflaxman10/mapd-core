@@ -100,4 +100,16 @@ void CmdDispatchCompute::executeImpl(CommandExecutor& executor) {
   executor.dispatchCompute(pipeline, group_count_x, group_count_y, group_count_z);
 }
 
+void CmdInsertLabel::executeImpl(CommandExecutor& executor) {
+  executor.insertLabel(name);
+}
+
+void CmdPushLabel::executeImpl(CommandExecutor& executor) {
+  executor.pushLabel(name);
+}
+
+void CmdPopLabel::executeImpl(CommandExecutor& executor) {
+  executor.popLabel();
+}
+
 }  // namespace gfx

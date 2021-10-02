@@ -3,6 +3,7 @@
 #include <numeric>
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanDebugUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
 namespace gfx {
@@ -53,8 +54,22 @@ void VulkanCommandBuffer::beginRecording() {
   state_ = State::kRecording;
 }
 
+void VulkanCommandBuffer::insertLabel(const std::string_view name) {
+  device_ctx_.getDebugUtils().insertCmdLabel(
+      vk_command_buffer_, name.empty() ? kEmptyName.data() : name.data());
+}
+
+void VulkanCommandBuffer::pushLabel(const std::string_view name) {
+  device_ctx_.getDebugUtils().beginCmdLabel(vk_command_buffer_, name.data());
+}
+
+void VulkanCommandBuffer::popLabel() {
+  device_ctx_.getDebugUtils().endCmdLabel(vk_command_buffer_);
+}
+
 void VulkanCommandBuffer::endRecordingAndSubmit(const std::string_view name) {
   CHECK(state_ == State::kRecording);
+
   // Finish recording command buffer and check for errors
   CHECK_VKRESULT(vkEndCommandBuffer(vk_command_buffer_),
                  "ending command buffer recording");
@@ -66,7 +81,7 @@ void VulkanCommandBuffer::endRecordingAndSubmit(const std::string_view name) {
   submit_info.pCommandBuffers = &vk_command_buffer_;
 
   auto vk_fence = fence_->getHandle();
-  submit_queue_->submit(1, &submit_info, vk_fence);
+  submit_queue_->submit(1, &submit_info, vk_fence, name);
 
   state_ = State::kPending;
   name_ = name;
@@ -98,7 +113,7 @@ void VulkanCommandBuffer::endRecordingAndSubmit(
   submit_info.signalSemaphoreCount = signal_semaphore_count;
 
   auto vk_fence = fence_->getHandle();
-  submit_queue_->submit(1, &submit_info, vk_fence);
+  submit_queue_->submit(1, &submit_info, vk_fence, name);
 
   state_ = State::kPending;
   name_ = name;

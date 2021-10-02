@@ -127,6 +127,10 @@ class CommandExecutor : boost::noncopyable {
                                uint32_t group_count_x,
                                uint32_t group_count_y,
                                uint32_t group_count_z) = 0;
+
+  virtual void insertLabel(const std::string_view name) = 0;
+  virtual void pushLabel(const std::string_view name) = 0;
+  virtual void popLabel() = 0;
 };
 
 using CommandExecutorUqPtr = std::unique_ptr<CommandExecutor>;

@@ -536,25 +536,29 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
     auto const* ibo = primitive_assembly->getIndexBuffer();
     CHECK(ibo);
     auto const num_items = indibo->numItems();
-    cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[0],
-                                   "totalNumItems",
-                                   ShaderStage::kVertex,
-                                   std::max(num_items, 1u));
+    cmd_list.pushLabel("Line draw ibo")
+        .setPushConstantUInt32(*mark_gpu_data.pipelines[0],
+                               "totalNumItems",
+                               ShaderStage::kVertex,
+                               std::max(num_items, 1u));
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirectIndexed(*mark_gpu_data.pipelines[0], *vbo, *ibo, *indibo, num_items)
         .endRenderPass()
+        .popLabel()
         .flush("LineMark IBO draw", gfx::CommandList::SubmitType::kImmediateReturn);
   } else {
     auto const* indvbo = line_table->getIndirectDrawVertexBuffer(gpu_id);
     CHECK(indvbo);
     auto const num_items = indvbo->numItems();
-    cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[0],
-                                   "totalNumItems",
-                                   ShaderStage::kVertex,
-                                   std::max(num_items, 1u));
+    cmd_list.pushLabel("Line draw vbo")
+        .setPushConstantUInt32(*mark_gpu_data.pipelines[0],
+                               "totalNumItems",
+                               ShaderStage::kVertex,
+                               std::max(num_items, 1u));
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[0], *vbo, *indvbo, num_items)
         .endRenderPass()
+        .popLabel()
         .flush("LineMark VBO draw", gfx::CommandList::SubmitType::kImmediateReturn);
   }
 

@@ -20,6 +20,13 @@ class VulkanDebugUtils {
                         const void* object_handle,
                         const std::string& object_name);
 
+  void insertCmdLabel(VkCommandBuffer cmd_buffer, const std::string_view name) const;
+  void beginCmdLabel(VkCommandBuffer cmd_buffer, const std::string_view name) const;
+  void endCmdLabel(VkCommandBuffer cmd_buffer) const;
+
+  void beginQueueLabel(VkQueue queue, const std::string_view name) const;
+  void endQueueLabel(VkQueue queue) const;
+
  private:
   const VulkanPlatform& platform_;
   VkInstance vk_instance_;
@@ -29,6 +36,14 @@ class VulkanDebugUtils {
   PFN_vkCreateDebugUtilsMessengerEXT vkCreateDebugUtilsMessengerEXT_;
   PFN_vkDestroyDebugUtilsMessengerEXT vkDestroyDebugUtilsMessengerEXT_;
   PFN_vkSetDebugUtilsObjectNameEXT vkSetDebugUtilsObjectNameEXT_;
+
+  PFN_vkQueueBeginDebugUtilsLabelEXT vkQueueBeginDebugUtilsLabelEXT_;
+  PFN_vkQueueEndDebugUtilsLabelEXT vkQueueEndDebugUtilsLabelEXT_;
+  PFN_vkQueueInsertDebugUtilsLabelEXT vkQueueInsertDebugUtilsLabelEXT_;
+
+  PFN_vkCmdBeginDebugUtilsLabelEXT vkCmdBeginDebugUtilsLabelEXT_;
+  PFN_vkCmdEndDebugUtilsLabelEXT vkCmdEndDebugUtilsLabelEXT_;
+  PFN_vkCmdInsertDebugUtilsLabelEXT vkCmdInsertDebugUtilsLabelEXT_;
 
   void init();
   void shutdown();

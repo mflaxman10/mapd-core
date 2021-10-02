@@ -119,6 +119,10 @@ class VulkanCommandExecutor : public CommandExecutor {
                        uint32_t group_count_y,
                        uint32_t group_count_z) final;
 
+  void insertLabel(const std::string_view name) final;
+  void pushLabel(const std::string_view name) final;
+  void popLabel() final;
+
  private:
   VulkanDeviceContext& device_context_;
   const VulkanDeviceFunctions& device_funcs_;

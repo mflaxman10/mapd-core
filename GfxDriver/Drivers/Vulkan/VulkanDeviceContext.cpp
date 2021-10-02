@@ -281,6 +281,11 @@ void VulkanDeviceContext::resetCommandPools() const {
   }
 }
 
+VulkanDebugUtils& VulkanDeviceContext::getDebugUtils() const {
+  auto const& vulkan_driver = static_cast<const VulkanDriver&>(driver_);
+  return vulkan_driver.getDebugUtils();
+}
+
 VulkanDeviceFunctions::VulkanDeviceFunctions(
     const VkDevice vk_device,
     const DeviceCapabilityBits& capability_bits) {
@@ -311,8 +316,7 @@ VulkanDeviceFunctions::VulkanDeviceFunctions(
 void VulkanDeviceContext::nameVulkanObject(const VkObjectType object_type,
                                            const void* object_handle,
                                            const std::string& object_name) const {
-  auto const& vulkan_driver = static_cast<const VulkanDriver&>(driver_);
-  vulkan_driver.getDebugUtils().nameVulkanObject(
+  getDebugUtils().nameVulkanObject(
       vk_device_, getGpuId(), object_type, object_handle, object_name);
 }
 

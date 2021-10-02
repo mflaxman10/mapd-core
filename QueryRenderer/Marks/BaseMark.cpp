@@ -1875,6 +1875,7 @@ void BaseMark::doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,
   // for all other cases, we clear depth only
   // @TODO(se/scb) do clear in first render pass
   auto& cmd_list = root_gpu_data.getCommandList();
+  cmd_list.pushLabel("BaseMark doManualClear");
   if (hasAccumulator() && accumulator_index == 0) {
     cmd_list
         .beginRenderPass(root_gpu_data.getCommonRenderPass(
@@ -1885,6 +1886,7 @@ void BaseMark::doManualClear(const QueryRenderer::RootPerGpuData& root_gpu_data,
     cmd_list.clearTexture(*framebuffer.getAttachmentManager().getAttachmentTexture(
         gfx::Framebuffer::Attachment::kDepthStencil));
   }
+  cmd_list.popLabel();
 }
 
 }  // namespace QueryRenderer

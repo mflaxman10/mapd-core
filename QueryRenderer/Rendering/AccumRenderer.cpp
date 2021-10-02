@@ -181,33 +181,41 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
     auto const clock_begin = timer_start();
 #endif
 
-    cmd_list.beginRenderPass(render_pass, *fbo);
+    cmd_list.pushLabel("Accum render").beginRenderPass(render_pass, *fbo);
 
     // Do extents and stddev passes if needed
     if (extents_buffer) {
       auto& pipelines = gpu_data.getAccumExtentsPipelines();
-      cmd_list.drawFullscreen(*pipelines.extents_pipelines[do_find_std_dev ? 1 : 0]);
-      cmd_list.nextSubpass();
+      cmd_list.pushLabel("extents")
+          .drawFullscreen(*pipelines.extents_pipelines[do_find_std_dev ? 1 : 0])
+          .nextSubpass()
+          .popLabel();
       if (do_find_std_dev) {
-        cmd_list.drawFullscreen(*pipelines.std_dev_pipeline);
-        cmd_list.nextSubpass();
+        cmd_list.pushLabel("std dev")
+            .drawFullscreen(*pipelines.std_dev_pipeline)
+            .nextSubpass()
+            .popLabel();
       }
     }
 
     // Do the final color pass
-    cmd_list.drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id))
-        .endRenderPass();
+    cmd_list.pushLabel("color")
+        .drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id))
+        .endRenderPass()
+        .popLabel();
 
     // Optional ID pass
     if (do_id_pass) {
       auto& id_pass = gpu_data.getAccumIDPassResources();
-      cmd_list.beginRenderPass(*id_pass.renderpass, *id_pass.framebuffer)
+      cmd_list.pushLabel("id")
+          .beginRenderPass(*id_pass.renderpass, *id_pass.framebuffer)
           .drawFullscreen(*id_pass.pipeline)
-          .endRenderPass();
+          .endRenderPass()
+          .popLabel();
     }
 
     // do it!
-    cmd_list.flush("AccumRenderer 2nd pass");
+    cmd_list.popLabel().flush("AccumRenderer 2nd pass");
 
 #if PROFILE_ACCUMULATION
     // Wait for draw commands to complete

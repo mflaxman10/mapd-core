@@ -123,11 +123,13 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
 
         // we don't need to clear the SS buffer, as all mark accum draws will auto-clear
         // we must ALWAYS just clear the MS buffer, as that's where the final image goes
+        cmd_list.pushLabel("renderPasses clear");
         cmd_list
             .beginRenderPass(gpu_data.getCommonRenderPass(
                                  CommonRenderPassType::kAllAttachmentsClear, true),
                              *ms_framebuffer->getFramebuffer())
             .endRenderPass();
+        cmd_list.popLabel();
       }
 
       // TODO(croot): only draw geom on this gpu if the geom is configured to use

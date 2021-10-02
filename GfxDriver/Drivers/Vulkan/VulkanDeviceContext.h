@@ -13,6 +13,7 @@ class VulkanMemoryMgr;
 class StagingContext;
 class FenceManager;
 class VulkanCommandPool;
+class VulkanDebugUtils;
 
 struct VulkanDeviceFunctions {
   explicit VulkanDeviceFunctions(const VkDevice vk_device,
@@ -104,6 +105,8 @@ class VulkanDeviceContext : public DeviceContext {
   };
   VulkanCommandPool& getCommandPool(CommandPoolSelector selector) const;
   void resetCommandPools() const final;
+
+  VulkanDebugUtils& getDebugUtils() const;
 
   // Utility functions
   VkFormat pixelFormatToVkFormat(PixelFormat pixel_format) const;

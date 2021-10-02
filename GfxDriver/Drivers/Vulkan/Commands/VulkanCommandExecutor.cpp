@@ -627,4 +627,19 @@ void VulkanCommandExecutor::dispatchCompute(Pipeline& pipeline,
   vkCmdDispatch(vk_cmd_buffer, group_count_x, group_count_y, group_count_z);
 }
 
+void VulkanCommandExecutor::insertLabel(const std::string_view name) {
+  CHECK(active_buffer_);
+  active_buffer_->insertLabel(name);
+}
+
+void VulkanCommandExecutor::pushLabel(const std::string_view name) {
+  CHECK(active_buffer_);
+  active_buffer_->pushLabel(name);
+}
+
+void VulkanCommandExecutor::popLabel() {
+  CHECK(active_buffer_);
+  active_buffer_->popLabel();
+}
+
 }  // namespace gfx

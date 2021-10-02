@@ -251,4 +251,20 @@ struct CmdDispatchCompute final : public Command<CmdDispatchCompute> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdInsertLabel final : public Command<CmdInsertLabel> {
+  const std::string_view name;
+  CmdInsertLabel(const std::string_view name) : name{name} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdPushLabel final : public Command<CmdPushLabel> {
+  const std::string_view name;
+  CmdPushLabel(const std::string_view name) : name{name} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdPopLabel final : public Command<CmdPopLabel> {
+  void executeImpl(CommandExecutor& executor);
+};
+
 }  // namespace gfx

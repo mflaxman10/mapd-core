@@ -138,6 +138,33 @@ void VulkanDebugUtils::init() {
       vk_instance_, "vkSetDebugUtilsObjectNameEXT");
   CHECK(vkSetDebugUtilsObjectNameEXT_);
 
+  vkQueueBeginDebugUtilsLabelEXT_ =
+      (PFN_vkQueueBeginDebugUtilsLabelEXT)vkGetInstanceProcAddr(
+          vk_instance_, "vkQueueBeginDebugUtilsLabelEXT");
+  CHECK(vkQueueBeginDebugUtilsLabelEXT_);
+
+  vkQueueEndDebugUtilsLabelEXT_ = (PFN_vkQueueEndDebugUtilsLabelEXT)vkGetInstanceProcAddr(
+      vk_instance_, "vkQueueEndDebugUtilsLabelEXT");
+  CHECK(vkQueueEndDebugUtilsLabelEXT_);
+
+  vkQueueInsertDebugUtilsLabelEXT_ =
+      (PFN_vkQueueInsertDebugUtilsLabelEXT)vkGetInstanceProcAddr(
+          vk_instance_, "vkQueueInsertDebugUtilsLabelEXT");
+  CHECK(vkQueueInsertDebugUtilsLabelEXT_);
+
+  vkCmdBeginDebugUtilsLabelEXT_ = (PFN_vkCmdBeginDebugUtilsLabelEXT)vkGetInstanceProcAddr(
+      vk_instance_, "vkCmdBeginDebugUtilsLabelEXT");
+  CHECK(vkCmdBeginDebugUtilsLabelEXT_);
+
+  vkCmdEndDebugUtilsLabelEXT_ = (PFN_vkCmdEndDebugUtilsLabelEXT)vkGetInstanceProcAddr(
+      vk_instance_, "vkCmdEndDebugUtilsLabelEXT");
+  CHECK(vkCmdEndDebugUtilsLabelEXT_);
+
+  vkCmdInsertDebugUtilsLabelEXT_ =
+      (PFN_vkCmdInsertDebugUtilsLabelEXT)vkGetInstanceProcAddr(
+          vk_instance_, "vkCmdInsertDebugUtilsLabelEXT");
+  CHECK(vkCmdInsertDebugUtilsLabelEXT_);
+
   //
   // create messenger
   //
@@ -184,6 +211,48 @@ void VulkanDebugUtils::nameVulkanObject(const VkDevice vk_device,
   auto error_msg =
       "Error naming Vulkan Object '" + std::string(object_name_with_gpu_id) + "'";
   CHECK_VKRESULT(vkSetDebugUtilsObjectNameEXT_(vk_device, &object_name_info), error_msg);
+}
+
+static float kCmdColor[4] = {0.3f, 0.3f, 0.8f, 1.0f};
+static std::string kEmptyLabel{"no label"};
+
+void VulkanDebugUtils::insertCmdLabel(VkCommandBuffer cmd_buffer,
+                                      const std::string_view name) const {
+  CHECK(vkCmdInsertDebugUtilsLabelEXT_);
+  VkDebugUtilsLabelEXT label_info = {VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
+                                     nullptr,
+                                     name.empty() ? kEmptyLabel.c_str() : name.data(),
+                                     kCmdColor[0]};
+  vkCmdInsertDebugUtilsLabelEXT_(cmd_buffer, &label_info);
+}
+
+void VulkanDebugUtils::beginCmdLabel(VkCommandBuffer cmd_buffer,
+                                     const std::string_view name) const {
+  CHECK(vkCmdBeginDebugUtilsLabelEXT_);
+  VkDebugUtilsLabelEXT label_info = {VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
+                                     nullptr,
+                                     name.empty() ? kEmptyLabel.c_str() : name.data(),
+                                     kCmdColor[0]};
+  vkCmdBeginDebugUtilsLabelEXT_(cmd_buffer, &label_info);
+}
+
+void VulkanDebugUtils::endCmdLabel(const VkCommandBuffer cmd_buffer) const {
+  CHECK(vkCmdEndDebugUtilsLabelEXT_);
+  vkCmdEndDebugUtilsLabelEXT_(cmd_buffer);
+}
+
+void VulkanDebugUtils::beginQueueLabel(VkQueue queue, const std::string_view name) const {
+  CHECK(vkQueueBeginDebugUtilsLabelEXT_);
+  VkDebugUtilsLabelEXT label_info = {VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
+                                     nullptr,
+                                     name.empty() ? kEmptyLabel.c_str() : name.data(),
+                                     kCmdColor[0]};
+  vkQueueBeginDebugUtilsLabelEXT_(queue, &label_info);
+}
+
+void VulkanDebugUtils::endQueueLabel(const VkQueue queue) const {
+  CHECK(vkQueueEndDebugUtilsLabelEXT_);
+  vkQueueEndDebugUtilsLabelEXT_(queue);
 }
 
 }  // namespace gfx

@@ -13,6 +13,12 @@
 
 namespace gfx {
 
+#ifdef NDEBUG
+static constexpr bool kEnableCommandLabels = false;
+#else
+static constexpr bool kEnableCommandLabels = true;
+#endif
+
 //
 // CommandList class
 //
@@ -308,6 +314,27 @@ CommandList& CommandList::dispatchCompute(Pipeline& pipeline,
                                           uint32_t group_count_y,
                                           uint32_t group_count_z) {
   addCommand<CmdDispatchCompute>(pipeline, group_count_x, group_count_y, group_count_z);
+  return *this;
+}
+
+CommandList& CommandList::insertLabel(const std::string_view name) {
+  if constexpr (kEnableCommandLabels) {
+    addCommand<CmdInsertLabel>(name);
+  }
+  return *this;
+}
+
+CommandList& CommandList::pushLabel(const std::string_view name) {
+  if constexpr (kEnableCommandLabels) {
+    addCommand<CmdPushLabel>(name);
+  }
+  return *this;
+}
+
+CommandList& CommandList::popLabel() {
+  if constexpr (kEnableCommandLabels) {
+    addCommand<CmdPopLabel>();
+  }
   return *this;
 }
 

@@ -311,13 +311,14 @@ void DistributedCompositor::combineAccumulationLayers(
         PixelFormat::kR32UI,
         accum_layer_ptr->getUncompressedAccumData(width, height).data());
 
+    cmd_list.pushLabel("DistComp accum");
     cmd_list.beginRenderPass(empty_renderpass, empty_fbo);
     cmd_list.setPushConstantUInt32(*accumulator_pipeline_,
                                    "numAccumTextures",
                                    gfx::ShaderStage::kFragment,
                                    accum_layer_ptr->accum_depth);
     cmd_list.drawFullscreen(*accumulator_pipeline_);
-    cmd_list.endRenderPass().flush("DistComp combine accum");
+    cmd_list.endRenderPass().popLabel().flush("DistComp combine accum");
   }
 }
 
@@ -355,11 +356,12 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
 
   // clear
   {
-    cmd_list
+    cmd_list.pushLabel("DistComp clear")
         .beginRenderPass(gpu_data.getCommonRenderPass(
                              CommonRenderPassType::kAllAttachmentsClear, true),
                          *framebuffer_.getFramebuffer())
         .endRenderPass()
+        .popLabel()
         .flush("DistComp clear");
   }
 
@@ -461,6 +463,7 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
           // the actual render pass here
           //
           if (do_hit_test || !is_accum_pass) {
+            cmd_list.pushLabel("DistComp comp");
             cmd_list.beginRenderPass(render_pass, *framebuffer_.getFramebuffer());
             cmd_list.drawFullscreen(*compositor_pipeline_);
             cmd_list.endRenderPass().flush("DistComp comp pass");

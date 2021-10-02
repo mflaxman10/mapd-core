@@ -22,7 +22,10 @@ class VulkanQueue : boost::noncopyable {
             uint32_t family_index,
             uint32_t queue_index,
             const std::string& queue_name);
-  void submit(uint32_t submit_count, VkSubmitInfo* submit_info, VkFence fence);
+  void submit(uint32_t submit_count,
+              VkSubmitInfo* submit_info,
+              VkFence fence,
+              const std::string_view label);
   void waitIdle();
 
   uint32_t getFamilyIndex() const { return family_index_; }

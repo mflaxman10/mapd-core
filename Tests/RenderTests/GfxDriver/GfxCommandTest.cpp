@@ -396,6 +396,10 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
+  void insertLabel(const std::string_view name) override { maybe_throw(); }
+  void pushLabel(const std::string_view name) override { maybe_throw(); }
+  void popLabel() override { maybe_throw(); }
+
  private:
   const DeviceContext& device_ctx_;
 };

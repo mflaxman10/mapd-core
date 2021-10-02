@@ -561,13 +561,14 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                                        {});
 
     // Edge detection
-    cmd_list
+    cmd_list.pushLabel("SMAA edge")
         .beginRenderPass(*gpu_data.edge_detect_render_pass_, *gpu_data.edge_detect_fbo_)
         .drawFullscreen(*gpu_data.edge_detection_pipeline_)
-        .endRenderPass();
+        .endRenderPass()
+        .popLabel();
 
     // Blending weight calc
-    cmd_list
+    cmd_list.pushLabel("SMAA weights")
         .setPushConstantUInt32(*gpu_data.blending_weight_pipeline_,
                                "subsampleIndicesIndex",
                                gfx::ShaderStage::kFragment,
@@ -575,9 +576,11 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
         .beginRenderPass(*gpu_data.blending_weight_render_pass_,
                          *gpu_data.blending_weight_fbo_)
         .drawFullscreen(*gpu_data.blending_weight_pipeline_)
-        .endRenderPass();
+        .endRenderPass()
+        .popLabel();
 
     // Blend
+    cmd_list.pushLabel("SMAA blend");
     if (i == 0) {
       cmd_list
           .beginRenderPass(*gpu_data.neighborhood_blend_first_render_pass_,
@@ -589,7 +592,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
                            *gpu_data.neighborhood_blend_fbo_)
           .drawFullscreen(*gpu_data.neighborhood_blend_other_pipeline_);
     }
-    cmd_list.endRenderPass();
+    cmd_list.endRenderPass().popLabel();
 
     // Submit on each loop iteration for order guarantee
     // Moving to a single submit will require either semaphores or more explicit subpass

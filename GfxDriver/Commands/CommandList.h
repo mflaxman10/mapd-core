@@ -214,6 +214,13 @@ class CommandList : boost::noncopyable {
                                uint32_t group_count_y,
                                uint32_t group_count_z);
 
+  //
+  // Debug Labels (annotations)
+  //
+  CommandList& insertLabel(const std::string_view name);
+  CommandList& pushLabel(const std::string_view name);
+  CommandList& popLabel();
+
  private:
   CommandExecutor& executor_;
   MemoryArena arena_;

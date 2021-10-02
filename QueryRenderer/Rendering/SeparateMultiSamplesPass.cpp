@@ -272,6 +272,7 @@ void SeparateMultiSamplesPass::runPass(
 
   auto& resources = source_fbo == SourceFramebuffer::kRender ? gpu_data.resources_rndr_
                                                              : gpu_data.resources_comp_;
+  cmd_list.pushLabel("SepMS pass");
   if (sample_index == 0) {
     cmd_list.transitionFramebufferLayout(*resources.framebuffer,
                                          gfx::ImageLayout::kShaderReadOnly);
@@ -285,6 +286,7 @@ void SeparateMultiSamplesPass::runPass(
                        *gpu_data.fbo_)
       .drawFullscreen(*resources.pipeline)
       .endRenderPass()
+      .popLabel()
       .flush("SeparateMS pass",
              gfx::CommandList::SubmitType::kImmediateReturn,
              wait_semaphores,

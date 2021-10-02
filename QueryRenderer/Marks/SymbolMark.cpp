@@ -1386,6 +1386,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
     auto& pa0 = mark_gpu_data.fill_primitive_assemblies[0];
     auto num_instances = pa0->numInstances();
 
+    cmd_list.pushLabel("Symbol Fill");
     cmd_list.beginRenderPass(render_pass, framebuffer);
 
     if (is_static_shape) {
@@ -1430,8 +1431,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
                              num_instances);
       }
     }
-    cmd_list.endRenderPass().flush("SymbolMark Fill",
-                                   gfx::CommandList::SubmitType::kImmediateReturn);
+    cmd_list.endRenderPass().popLabel().flush(
+        "SymbolMark Fill", gfx::CommandList::SubmitType::kImmediateReturn);
   }
 
   // now draw outlines
@@ -1439,6 +1440,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
     auto const num_instances =
         mark_gpu_data.stroke_primitive_assemblies[0]->numInstances();
 
+    cmd_list.pushLabel("Symbol Stroke");
     cmd_list.beginRenderPass(render_pass, framebuffer);
 
     if (is_static_shape) {
@@ -1509,8 +1511,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       }
     }
 
-    cmd_list.endRenderPass().flush("SymbolMark Stroke",
-                                   gfx::CommandList::SubmitType::kImmediateReturn);
+    cmd_list.endRenderPass().popLabel().flush(
+        "SymbolMark Stroke", gfx::CommandList::SubmitType::kImmediateReturn);
   }
 
   return true;

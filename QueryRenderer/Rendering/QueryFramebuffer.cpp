@@ -4,6 +4,7 @@
 
 #include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
+#include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Rendering/QueryIdMapPixelBuffer.h"
@@ -345,6 +346,7 @@ std::vector<std::byte> QueryFramebuffer::readColorBuffer(uint32_t start_x,
                                                          uint32_t start_y,
                                                          int32_t width,
                                                          int32_t height) {
+  RENDER_LOG_SCOPE();
   CHECK(initialized_);
   uint32_t my_width = getWidth();
   uint32_t my_height = getHeight();
@@ -396,6 +398,7 @@ RowIdVector QueryFramebuffer::readRowIdBuffer(const bool least_significant_bits,
                                               uint32_t start_y,
                                               int32_t width,
                                               int32_t height) {
+  RENDER_LOG_SCOPE();
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(supports_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
@@ -453,6 +456,7 @@ TableIdVector QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
                                                   uint32_t start_y,
                                                   int32_t width,
                                                   int32_t height) {
+  RENDER_LOG_SCOPE();
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(supports_hit_test_,
                     "QueryFramebuffer: The framebuffer was not setup for hit-testing. "
@@ -503,6 +507,7 @@ TableIdVector QueryFramebuffer::readTableIdBuffer(uint32_t start_x,
 }
 
 IdBufferTuple QueryFramebuffer::readIdBuffers(int32_t width, int32_t height) {
+  RENDER_LOG_SCOPE();
   // TODO(scb): lots of redundant checks going through these 3 functions, but that's
   // cleanup for later. This at least pulls the 3 calls into this class instead of having
   // them scattered in several places in QueryRenderer.cpp
@@ -516,6 +521,7 @@ std::vector<float> QueryFramebuffer::readDepthBuffer(uint32_t start_x,
                                                      uint32_t start_y,
                                                      int32_t width,
                                                      int32_t height) {
+  RENDER_LOG_SCOPE();
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(supports_depth_test_,
                     "QueryFramebuffer: The framebuffer was not setup for depth testing. "
@@ -574,6 +580,7 @@ void QueryFramebuffer::copyToFramebuffer(QueryFramebuffer& dst_fbo,
                                          const bool do_hit,
                                          const bool do_depth,
                                          const bool do_async_copy) {
+  RENDER_LOG_SCOPE();
   CHECK(initialized_);
   CHECK(dst_fbo.getDeviceContext().getGpuId() == device_ctx_.getGpuId());
   uint32_t my_width = getWidth();
@@ -610,6 +617,7 @@ void QueryFramebuffer::copyToFramebuffer(QueryFramebuffer& dst_fbo,
 
 void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo,
                                             const bool least_significant_bits) {
+  RENDER_LOG_SCOPE();
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "Pbo is empty. Cannot copy pixels to an undefined pbo.");
@@ -648,6 +656,7 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo,
 }
 
 void QueryFramebuffer::copyResultCacheIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo) {
+  RENDER_LOG_SCOPE();
   CHECK(initialized_);
   RUNTIME_EX_ASSERT(pbo != nullptr,
                     "Pbo is empty. Cannot copy pixels to an undefined pbo.");

@@ -806,6 +806,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
 
     // do we have any render groups?
     if (rows_and_polys_per_render_group.size()) {
+      cmd_list.pushLabel("Poly rgroups fill");
       //
       // stencil-then-cover each render group in turn
       //
@@ -826,13 +827,16 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
         total_poly_fans += num_poly_fans;
 #endif  // PROFILE_DRAW_LOOP
 
+        cmd_list.pushLabel("stencil");
         cmd_list.beginRenderPass(ds_render_pass, ds_framebuffer)
             .drawIndirect(*mark_gpu_data.pipelines[kStencil],
                           *vbo,
                           *indvbo_polys,
                           num_poly_fans,
                           poly_fan_start)
+            .popLabel()  // stencil
             .nextSubpass();
+        cmd_list.pushLabel("cover");
         if (use_ssbo) {
           // set SSBO index base
           cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kCover],
@@ -847,6 +851,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                           num_bounds,
                           bounds_start)
             .endRenderPass();
+        cmd_list.popLabel();  // cover
 
         if (cmd_list.getCount() > gfx::CommandList::kMaxCommandsPerSubmit) {
           cmd_list.flush("PolyMark Fill interm",
@@ -856,12 +861,14 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
         poly_fan_start += num_poly_fans;
         bounds_start += num_bounds;
       }
+      cmd_list.popLabel();  // draw fill
     } else {
       //
       // No render groups defined
       // Render all the polys and bounds in one pass this may result in overlap artifacts
       //
-      cmd_list.beginRenderPass(ds_render_pass, ds_framebuffer)
+      cmd_list.pushLabel("Poly draw")
+          .beginRenderPass(ds_render_pass, ds_framebuffer)
           .drawIndirect(*mark_gpu_data.pipelines[kStencil],
                         *vbo,
                         *indvbo_polys,
@@ -871,7 +878,8 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
                         *vbo,
                         *indvbo_bounds,
                         indvbo_bounds->numItems())
-          .endRenderPass();
+          .endRenderPass()
+          .popLabel();
     }
   }
 
@@ -896,10 +904,11 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     CHECK(indvbo_lines);
 
     auto const num_items = indvbo_lines->numItems();
-    cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kOutline],
-                                   "totalNumItems",
-                                   ShaderStage::kVertex,
-                                   std::max(num_items, 1u));
+    cmd_list.pushLabel("Poly stroke")
+        .setPushConstantUInt32(*mark_gpu_data.pipelines[kOutline],
+                               "totalNumItems",
+                               ShaderStage::kVertex,
+                               std::max(num_items, 1u));
 
     auto& render_pass = root_gpu_data.getCommonRenderPass(
         CommonRenderPassType::kAllAttachments, needsMultisampleEnabled());
@@ -907,6 +916,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[kOutline], *vbo, *indvbo_lines, num_items)
         .endRenderPass()
+        .popLabel()
         .flush("PolyMark stroke", gfx::CommandList::SubmitType::kImmediateReturn);
   }
 #endif  // PROFILE_DRAW_LOOP

@@ -33,6 +33,11 @@ class VulkanCommandBuffer : boost::noncopyable {
                        VkSubpassContents subpass_contents);
   void endRenderPass();
 
+  // Debug labels
+  void insertLabel(const std::string_view name);
+  void pushLabel(const std::string_view name);
+  void popLabel();
+
   // Internal state
   const State getState() const { return state_; }
   const VkCommandBuffer getHandle() const { return vk_command_buffer_; }

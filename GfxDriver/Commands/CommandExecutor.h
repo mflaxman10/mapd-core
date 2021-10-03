@@ -103,9 +103,20 @@ class CommandExecutor : boost::noncopyable {
                            uint32_t instance_count,
                            uint32_t start_instance) = 0;
 
+  virtual void fillBuffer(const Buffer& buffer,
+                          uint32_t data,
+                          uint64_t num_bytes,
+                          uint64_t offset) = 0;
+
   virtual void drawMeshTasksNV(Pipeline& pipeline,
                                uint32_t task_count,
                                uint32_t first_task) = 0;
+
+  virtual void copyBuffer(const Buffer& src_buffer,
+                          const Buffer& dst_buffer,
+                          uint64_t num_bytes,
+                          uint64_t src_offset,
+                          uint64_t dst_offset) = 0;
 
   virtual void transitionFramebufferLayout(Framebuffer& framebuffer,
                                            ImageLayout layout) = 0;

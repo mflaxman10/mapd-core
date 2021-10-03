@@ -328,6 +328,31 @@ void OpenGLContext::drawFullscreenQuad() {
   // original state will be restored by the ScopeGuard
 }
 
+void OpenGLContext::fillBuffer(const Buffer& buffer,
+                               uint32_t data,
+                               uint64_t num_bytes,
+                               uint64_t offset) {
+  CHECK_GL_ERROR(glClearNamedBufferSubData(buffer.getResourceHandle(),
+                                           GL_R32UI,
+                                           offset,
+                                           num_bytes,
+                                           GL_RED_INTEGER,
+                                           GL_UNSIGNED_INT,
+                                           &data));
+}
+
+void OpenGLContext::copyBuffer(const Buffer& src_buffer,
+                               const Buffer& dst_buffer,
+                               uint64_t num_bytes,
+                               uint64_t src_offset,
+                               uint64_t dst_offset) {
+  CHECK_GL_ERROR(glCopyNamedBufferSubData(src_buffer.getResourceHandle(),
+                                          dst_buffer.getResourceHandle(),
+                                          src_offset,
+                                          dst_offset,
+                                          num_bytes));
+}
+
 void OpenGLContext::createResourceManager(const ShaderManager& shader_mgr) {
   gl_resource_mgr_ = std::make_unique<GLResourceManager>(*this, shader_mgr);
 }
@@ -374,7 +399,7 @@ void OpenGLContext::memoryBarrier(ImageMemoryBarrierType barrier_type) {
 void OpenGLContext::dispatchCompute(const uint32_t group_count_x,
                                     const uint32_t group_count_y,
                                     const uint32_t group_count_z) {
-  glDispatchCompute(group_count_x, group_count_y, group_count_z);
+  CHECK_GL_ERROR(glDispatchCompute(group_count_x, group_count_y, group_count_z));
 }
 
 void OpenGLContext::flush() {

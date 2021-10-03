@@ -273,6 +273,26 @@ CommandList& CommandList::drawMeshTasksNV(Pipeline& pipeline,
   return *this;
 }
 
+CommandList& CommandList::fillBuffer(const Buffer& buffer,
+                                     uint32_t data,
+                                     uint64_t num_bytes,
+                                     uint64_t offset) {
+  // size and offset must be multiples of 4
+  CHECK_EQ(num_bytes % 4u, 0u);
+  CHECK_EQ(offset % 4u, 0u);
+  addCommand<CmdFillBuffer>(buffer, data, num_bytes, offset);
+  return *this;
+}
+
+CommandList& CommandList::copyBuffer(const Buffer& src_buffer,
+                                     const Buffer& dst_buffer,
+                                     uint64_t num_bytes,
+                                     uint64_t src_offset,
+                                     uint64_t dst_offset) {
+  addCommand<CmdCopyBuffer>(src_buffer, dst_buffer, num_bytes, src_offset, dst_offset);
+  return *this;
+}
+
 CommandList& CommandList::transitionFramebufferLayout(Framebuffer& framebuffer,
                                                       ImageLayout layout) {
   addCommand<CmdTransitionFramebufferLayout>(framebuffer, layout);

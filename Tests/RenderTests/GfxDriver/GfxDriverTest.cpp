@@ -314,6 +314,76 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
   }
 }
 
+TYPED_TEST(TypedDeviceContextTest, CopyAndFillBufferTest) {
+  constexpr uint64_t kNumValues = 1024;
+  constexpr uint64_t kBufferSize = kNumValues * sizeof(uint32_t);
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    std::vector<uint32_t> host_src_values(kNumValues, 0u);
+    std::vector<uint32_t> host_dst_values(kNumValues, 0u);
+    std::iota(host_src_values.begin(), host_src_values.end(), 0u);
+
+    auto& resource_mgr = device->getResourceManager();
+    resource_ptr<Buffer> src_buffer, dst_buffer;
+    ScopeGuard assert_cleanup = [&]() {
+      if (src_buffer) {
+        resource_mgr.destroyBaseBuffer(std::move(src_buffer));
+      }
+      if (dst_buffer) {
+        resource_mgr.destroyBaseBuffer(std::move(dst_buffer));
+      }
+    };
+    EXPECT_NO_THROW(
+        src_buffer = resource_mgr.createBaseBuffer(
+            "Test",
+            {BufferType::kUnspecified,
+             kBufferSize,
+             BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit}));
+    ASSERT_NE(nullptr, src_buffer);
+    EXPECT_NO_THROW(
+        dst_buffer = resource_mgr.createBaseBuffer(
+            "Test",
+            {BufferType::kUnspecified,
+             kBufferSize,
+             BufferUsageBits::kTransferSrcBit | BufferUsageBits::kTransferDestBit}));
+    ASSERT_NE(nullptr, dst_buffer);
+
+    // set values in source buffer
+    EXPECT_NO_THROW(src_buffer->updateSubData(host_src_values.data(), kBufferSize, 0));
+
+    // read value back to make sure buffer was set properly
+    EXPECT_NO_THROW(src_buffer->getData(host_dst_values.data(), kBufferSize));
+    ASSERT_EQ(host_src_values, host_dst_values);
+
+    // copy values to dst buffer
+    auto& cmd_list = device->getCommandList();
+    cmd_list.copyBuffer(*src_buffer, *dst_buffer, kBufferSize)
+        .flush(kTestFlushName, CommandList::SubmitType::kWaitComplete);
+
+    // ensure copy worked
+    std::fill(host_dst_values.begin(), host_dst_values.end(), 0u);
+    EXPECT_NO_THROW(dst_buffer->getData(host_dst_values.data(), kBufferSize));
+    ASSERT_EQ(host_src_values, host_dst_values);
+
+    // fill source buffer with 1s, copy to dst, read and compare
+    cmd_list.fillBuffer(*src_buffer, 1u, kBufferSize)
+        .flush(kTestFlushName, CommandList::SubmitType::kWaitComplete);
+    // TODO: memory barrier would allow chaining the commands in a single submit
+    cmd_list.copyBuffer(*src_buffer, *dst_buffer, kBufferSize)
+        .flush(kTestFlushName, CommandList::SubmitType::kWaitComplete);
+
+    std::fill(host_src_values.begin(), host_src_values.end(), 1u);
+    std::fill(host_dst_values.begin(), host_dst_values.end(), 0u);
+    EXPECT_NO_THROW(dst_buffer->getData(host_dst_values.data(), kBufferSize));
+    ASSERT_EQ(host_src_values, host_dst_values);
+
+    EXPECT_NO_THROW(resource_mgr.destroyBaseBuffer(std::move(src_buffer)));
+    ASSERT_EQ(src_buffer, nullptr);
+    EXPECT_NO_THROW(resource_mgr.destroyBaseBuffer(std::move(dst_buffer)));
+    ASSERT_EQ(dst_buffer, nullptr);
+  }
+}
+
 // Tests creating host-visible buffers.
 TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
   static constexpr std::array<BufferType, 6> generic_buffer_types = {

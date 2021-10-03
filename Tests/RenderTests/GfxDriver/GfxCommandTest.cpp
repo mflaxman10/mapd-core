@@ -364,6 +364,21 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
+  void fillBuffer(const Buffer& buffer,
+                  uint32_t data,
+                  uint64_t num_bytes,
+                  uint64_t offset) override {
+    maybe_throw();
+  }
+
+  void copyBuffer(const Buffer& src_buffer,
+                  const Buffer& dst_buffer,
+                  uint64_t num_bytes,
+                  uint64_t src_offset,
+                  uint64_t dst_offset) override {
+    maybe_throw();
+  }
+
   void transitionFramebufferLayout(Framebuffer& framebuffer,
                                    ImageLayout layout) override {
     maybe_throw();

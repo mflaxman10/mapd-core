@@ -97,6 +97,17 @@ class OpenGLContext : public DeviceContext {
 
   void drawFullscreenQuad();
 
+  void fillBuffer(const Buffer& buffer,
+                  uint32_t data,
+                  uint64_t num_bytes,
+                  uint64_t offset);
+
+  void copyBuffer(const Buffer& src_buffer,
+                  const Buffer& dst_buffer,
+                  uint64_t num_bytes,
+                  uint64_t src_offset,
+                  uint64_t dst_offset);
+
   void memoryBarrier(ImageMemoryBarrierType barrier_type);
 
   void dispatchCompute(const uint32_t group_count_x,

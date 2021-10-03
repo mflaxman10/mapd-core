@@ -186,6 +186,35 @@ struct CmdDrawMeshTasksNV final : public Command<CmdDrawMeshTasksNV> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdFillBuffer final : public Command<CmdFillBuffer> {
+  const Buffer& buffer;
+  uint32_t data;
+  uint64_t num_bytes;
+  uint64_t offset;
+  CmdFillBuffer(const Buffer& buffer, uint32_t data, uint64_t num_bytes, uint64_t offset)
+      : buffer{buffer}, data{data}, num_bytes{num_bytes}, offset{offset} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdCopyBuffer final : public Command<CmdCopyBuffer> {
+  const Buffer& src_buffer;
+  const Buffer& dst_buffer;
+  uint64_t num_bytes;
+  uint64_t src_offset;
+  uint64_t dst_offset;
+  CmdCopyBuffer(const Buffer& src_buffer,
+                const Buffer& dst_buffer,
+                uint64_t num_bytes,
+                uint64_t src_offset,
+                uint64_t dst_offset)
+      : src_buffer{src_buffer}
+      , dst_buffer{dst_buffer}
+      , num_bytes{num_bytes}
+      , src_offset{src_offset}
+      , dst_offset{dst_offset} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdTransitionFramebufferLayout final
     : public Command<CmdTransitionFramebufferLayout> {
   Framebuffer& framebuffer;

@@ -248,6 +248,21 @@ void GLCommandExecutor::drawMeshTasksNV(Pipeline& pipeline,
   gl_context_.drawMeshTasksNV(task_count, first_task);
 }
 
+void GLCommandExecutor::fillBuffer(const Buffer& buffer,
+                                   uint32_t data,
+                                   uint64_t num_bytes,
+                                   uint64_t offset) {
+  gl_context_.fillBuffer(buffer, data, num_bytes, offset);
+}
+
+void GLCommandExecutor::copyBuffer(const Buffer& src_buffer,
+                                   const Buffer& dst_buffer,
+                                   uint64_t num_bytes,
+                                   uint64_t src_offset,
+                                   uint64_t dst_offset) {
+  gl_context_.copyBuffer(src_buffer, dst_buffer, num_bytes, src_offset, dst_offset);
+}
+
 void GLCommandExecutor::clearFramebufferAttachment(Framebuffer& framebuffer,
                                                    Framebuffer::Attachment attachment) {
   auto* texture = framebuffer.getAttachmentManager().getAttachmentTexture(attachment);

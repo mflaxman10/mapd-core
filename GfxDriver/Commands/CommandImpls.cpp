@@ -76,6 +76,14 @@ void CmdDrawMeshTasksNV::executeImpl(CommandExecutor& executor) {
   executor.drawMeshTasksNV(pipeline, task_count, first_task);
 }
 
+void CmdFillBuffer::executeImpl(CommandExecutor& executor) {
+  executor.fillBuffer(buffer, data, num_bytes, offset);
+}
+
+void CmdCopyBuffer::executeImpl(CommandExecutor& executor) {
+  executor.copyBuffer(src_buffer, dst_buffer, num_bytes, src_offset, dst_offset);
+}
+
 void CmdTransitionFramebufferLayout::executeImpl(CommandExecutor& executor) {
   executor.transitionFramebufferLayout(framebuffer, layout);
 }

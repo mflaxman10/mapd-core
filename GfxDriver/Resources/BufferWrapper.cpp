@@ -11,6 +11,11 @@ const DeviceContext& BufferWrapper::getDeviceContext() const {
   return buffer_->getDeviceContext();
 }
 
+const Buffer& BufferWrapper::getBuffer() const {
+  CHECK(buffer_);
+  return *buffer_;
+}
+
 BufferType BufferWrapper::getType() const {
   CHECK(buffer_);
   return buffer_->getType();

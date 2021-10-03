@@ -435,6 +435,37 @@ void VulkanCommandExecutor::drawMeshTasksNV(Pipeline& pipeline,
   device_funcs_.vkCmdDrawMeshTasksNV(vk_cmd_buffer, task_count, first_task);
 }
 
+void VulkanCommandExecutor::fillBuffer(const Buffer& buffer,
+                                       uint32_t data,
+                                       uint64_t num_bytes,
+                                       uint64_t offset) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
+  vkCmdFillBuffer(active_buffer_->getHandle(),
+                  reinterpret_cast<VkBuffer>(buffer.getResourceHandle()),
+                  offset,
+                  num_bytes,
+                  data);
+}
+
+void VulkanCommandExecutor::copyBuffer(const Buffer& src_buffer,
+                                       const Buffer& dst_buffer,
+                                       uint64_t num_bytes,
+                                       uint64_t src_offset,
+                                       uint64_t dst_offset) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
+  VkBufferCopy copy_params;
+  copy_params.srcOffset = src_offset;
+  copy_params.dstOffset = dst_offset;
+  copy_params.size = num_bytes;
+  vkCmdCopyBuffer(active_buffer_->getHandle(),
+                  reinterpret_cast<VkBuffer>(src_buffer.getResourceHandle()),
+                  reinterpret_cast<VkBuffer>(dst_buffer.getResourceHandle()),
+                  1,
+                  &copy_params);
+}
+
 void VulkanCommandExecutor::transitionFramebufferLayout(Framebuffer& framebuffer,
                                                         ImageLayout layout) {
   CHECK(active_buffer_);

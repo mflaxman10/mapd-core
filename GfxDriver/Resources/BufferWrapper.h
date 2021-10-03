@@ -14,6 +14,7 @@ class BufferWrapper {
   virtual ~BufferWrapper() = default;
 
   const DeviceContext& getDeviceContext() const;
+  const Buffer& getBuffer() const;
   BufferType getType() const;
   ResourceType getResourceType() const;
   ResourceHandle getResourceHandle() const;

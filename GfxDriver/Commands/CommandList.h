@@ -176,6 +176,23 @@ class CommandList : boost::noncopyable {
                                uint32_t first_task);
 
   //
+  // Buffer commands
+  //
+
+  // fillBuffer
+  // num_bytes and offset must be a multiple of 4
+  CommandList& fillBuffer(const Buffer& buffer,
+                          uint32_t data,
+                          uint64_t num_bytes,
+                          uint64_t offset = 0ull);
+
+  CommandList& copyBuffer(const Buffer& src_buffer,
+                          const Buffer& dst_buffer,
+                          uint64_t num_bytes,
+                          uint64_t src_offset = 0ull,
+                          uint64_t dst_offset = 0ull);
+
+  //
   // Image layouts and texture clearing
   //
   // Transition all color attachments for the Framebuffer

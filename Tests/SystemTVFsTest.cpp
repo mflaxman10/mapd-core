@@ -20,6 +20,7 @@
 
 #include <gtest/gtest.h>
 #include <limits>
+#include <numeric>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -204,6 +205,286 @@ TEST_F(SystemTVFs, GeoRasterize) {
     // TODO(todd): Add tests for geographic coords
   }
 }
+
+#ifdef MAPD_EDITION_EE
+#ifdef HAVE_POINT_CLOUD_TFS
+
+namespace {
+
+const std::string laz_file_dir{"../../Tests/Import/datafiles/lidar/laz/"};
+const std::string laz_example_file{
+    "../../Tests/Import/datafiles/lidar/laz/10-998-552-511.laz"};
+const int64_t laz_files_expected_major_version{1};
+const int64_t laz_files_expected_minor_version{2};
+const std::vector<int64_t> laz_files_expected_num_points = {92599, 115018, 116841};
+const int64_t laz_files_expected_num_dims{14};
+const std::vector<double> laz_files_expected_x_min_4326 = {-81.46036732093941,
+                                                           -81.46036714127636,
+                                                           -81.46036732093941};
+const std::vector<double> laz_files_expected_x_max_4326 = {-81.45699957306475,
+                                                           -81.45699953693926,
+                                                           -81.45699949370029};
+const std::vector<double> laz_files_expected_y_min_4326 = {41.4110481460852,
+                                                           41.41357387954122,
+                                                           41.41609944638788};
+const std::vector<double> laz_files_expected_y_max_4326 = {41.4135736893742,
+                                                           41.41609938006061,
+                                                           41.4186249110525};
+const std::vector<double> laz_files_expected_z_min_4326 = {360.2,
+                                                           371.19,
+                                                           360.6766573533145};
+const std::vector<double> laz_files_expected_z_max_4326 = {407.2898145796289,
+                                                           409.322834645669,
+                                                           410.2890525781049};
+
+constexpr double XYZ_EPS = 1.0e-6;
+constexpr double Z_DATA_EPS =
+    1.0e-2;  // We need a more relaxed value as the actual z ranges and calculated
+             // metadata are more divergent
+
+TEST_F(SystemTVFs, PointCloudMetadata) {
+  // get_point_cloud_meta
+
+  for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
+    SKIP_NO_GPU();
+
+    // Test non-existant file - should output 0 rows
+    {
+      const auto rows = run_multiple_agg(
+          "SELECT * FROM TABLE(tf_point_cloud_metadata('" + laz_file_dir +
+              "i_dont_exist.laz')) ORDER BY y_min_4326 ASC;",
+          dt);
+      const size_t num_rows = rows->rowCount();
+      ASSERT_EQ(num_rows, size_t(0));
+    }
+
+    // Test inverted filter extent range - should throw error
+    {
+      EXPECT_THROW(run_multiple_agg(
+                       "SELECT * FROM TABLE(tf_point_cloud_metadata('" + laz_file_dir +
+                           "', -90.0, -100.0, 41.412, 41.413)) ORDER BY y_min_4326 ASC;",
+                       dt),
+                   std::runtime_error);
+    }
+
+    // Test single file and specific columns
+    {
+      const auto rows = run_multiple_agg(
+          "SELECT num_points, y_min_4326, y_max_4326 FROM "
+          "TABLE(tf_point_cloud_metadata('" +
+              laz_example_file + "')) ORDER BY y_min_4326 ASC;",
+          dt);
+      const size_t num_rows = rows->rowCount();
+      ASSERT_EQ(num_rows, size_t(1));
+      ASSERT_EQ(rows->colCount(), size_t(3));
+      auto row = rows->getNextRow(false, false);
+
+      // Note we read metadata for the last file in y-range order, which is index 2
+      // in the above expected metadata arrays
+
+      ASSERT_EQ(TestHelpers::v<int64_t>(row[0]), laz_files_expected_num_points[2]);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[1]), laz_files_expected_y_min_4326[2], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[2]), laz_files_expected_y_max_4326[2], XYZ_EPS);
+    }
+
+    // Test multiple files with all columns
+    {
+      const auto rows =
+          run_multiple_agg("SELECT * FROM TABLE(tf_point_cloud_metadata('" +
+                               laz_file_dir + "')) ORDER BY y_min_4326 ASC;",
+                           dt);
+      const size_t num_rows = rows->rowCount();
+      ASSERT_EQ(num_rows, size_t(3));
+      ASSERT_EQ(rows->colCount(), size_t(26));
+      for (size_t r = 0; r < num_rows; ++r) {
+        auto row = rows->getNextRow(false, false);
+        // major version - column 2
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[1]), laz_files_expected_major_version);
+        // minor version - column 3
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[2]), laz_files_expected_minor_version);
+        // num_points - column 6
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[5]), laz_files_expected_num_points[r]);
+        // num_dims - column 7
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[6]), laz_files_expected_num_dims);
+
+        // x_min_4326 - column 21
+        ASSERT_NEAR(
+            TestHelpers::v<double>(row[20]), laz_files_expected_x_min_4326[r], XYZ_EPS);
+        // x_max_4326 - column 22
+        ASSERT_NEAR(
+            TestHelpers::v<double>(row[21]), laz_files_expected_x_max_4326[r], XYZ_EPS);
+        // y_min_4326 - column 23
+        ASSERT_NEAR(
+            TestHelpers::v<double>(row[22]), laz_files_expected_y_min_4326[r], XYZ_EPS);
+        // y_max_4326 - column 24
+        ASSERT_NEAR(
+            TestHelpers::v<double>(row[23]), laz_files_expected_y_max_4326[r], XYZ_EPS);
+        // z_min_4326 - column 25
+        ASSERT_NEAR(
+            TestHelpers::v<double>(row[24]), laz_files_expected_z_min_4326[r], XYZ_EPS);
+        // z_max_4326 - column 26
+        ASSERT_NEAR(
+            TestHelpers::v<double>(row[25]), laz_files_expected_z_max_4326[r], XYZ_EPS);
+      }
+    }
+
+    // Test xy metadata filtering, here on y
+    {
+      const auto rows = run_multiple_agg(
+          "SELECT * FROM TABLE(tf_point_cloud_metadata('" + laz_file_dir +
+              "', -90.0, -70.0, 41.412, 41.413)) ORDER BY y_min_4326 ASC;",
+          dt);
+      const size_t num_rows = rows->rowCount();
+      ASSERT_EQ(num_rows, size_t(1));
+      ASSERT_EQ(rows->colCount(), size_t(26));
+      auto row = rows->getNextRow(false, false);
+      ASSERT_EQ(TestHelpers::v<int64_t>(row[5]), laz_files_expected_num_points[0]);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[22]), laz_files_expected_y_min_4326[0], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[23]), laz_files_expected_y_max_4326[0], XYZ_EPS);
+    }
+  }
+}
+
+TEST_F(SystemTVFs, LoadPointCloud) {
+  for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
+    SKIP_NO_GPU();
+
+    // Test non-existant file - should output 0 rows
+    {
+      const auto rows =
+          run_multiple_agg("SELECT COUNT(*) AS n FROM TABLE(tf_load_point_cloud('" +
+                               laz_file_dir + "i_dont_exist.laz'));",
+                           dt);
+      const size_t num_rows = rows->rowCount();
+      ASSERT_EQ(num_rows, size_t(1));
+      ASSERT_EQ(rows->colCount(), size_t(1));
+      auto row = rows->getNextRow(false, false);
+      ASSERT_EQ(TestHelpers::v<int64_t>(row[0]), 0);
+    }
+
+    // Test inverted filter extent range - should throw error
+    {
+      EXPECT_THROW(
+          run_multiple_agg("SELECT * FROM TABLE(tf_load_point_cloud('" + laz_file_dir +
+                               "', -90.0, -100.0, 41.412, 41.413));",
+                           dt),
+          std::runtime_error);
+    }
+
+    // Test single file and specific columns
+    {
+      const auto rows = run_multiple_agg(
+          "SELECT COUNT(*) AS num_points, MIN(x) as min_x, MAX(x) as max_x, MIN(y) as "
+          "min_y, MAX(y) as max_y, MIN(z) as min_z, MAX(z) as max_z FROM "
+          "TABLE(tf_load_point_cloud('" +
+              laz_example_file + "'));",
+          dt);
+      const size_t num_rows = rows->rowCount();
+      ASSERT_EQ(num_rows, size_t(1));
+      ASSERT_EQ(rows->colCount(), size_t(7));
+      auto row = rows->getNextRow(false, false);
+
+      // Note: we read the last file in y-range order, which is index 2
+      // in the above expected metadata arrays
+      // We should find that the calculated range extents match up with the expected file
+      // metadata
+
+      ASSERT_EQ(TestHelpers::v<int64_t>(row[0]), laz_files_expected_num_points[2]);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[1]), laz_files_expected_x_min_4326[2], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[2]), laz_files_expected_x_max_4326[2], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[3]), laz_files_expected_y_min_4326[2], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[4]), laz_files_expected_y_max_4326[2], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[5]), laz_files_expected_z_min_4326[2], Z_DATA_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[6]), laz_files_expected_z_max_4326[2], Z_DATA_EPS);
+    }
+
+    // Test multiple files and specific columns
+    {
+      const auto rows = run_multiple_agg(
+          "SELECT COUNT(*) AS num_points, MIN(x) as min_x, MAX(x) as max_x, MIN(y) as "
+          "min_y, MAX(y) as max_y, MIN(z) as min_z, MAX(z) as max_z FROM "
+          "TABLE(tf_load_point_cloud('" +
+              laz_file_dir + "'));",
+          dt);
+      const size_t num_rows = rows->rowCount();
+      ASSERT_EQ(num_rows, size_t(1));
+      ASSERT_EQ(rows->colCount(), size_t(7));
+      auto row = rows->getNextRow(false, false);
+
+      // We should find that the calculated range extents match up with the aggregate sum
+      // for count, and min/max for the ranges, of the expected file metadata
+
+      ASSERT_EQ(TestHelpers::v<int64_t>(row[0]),
+                std::accumulate(laz_files_expected_num_points.begin(),
+                                laz_files_expected_num_points.end(),
+                                0));
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[1]), laz_files_expected_x_min_4326[1], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[2]), laz_files_expected_x_max_4326[0], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[3]), laz_files_expected_y_min_4326[0], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[4]), laz_files_expected_y_max_4326[2], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[5]), laz_files_expected_z_min_4326[0], Z_DATA_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[6]), laz_files_expected_z_max_4326[2], Z_DATA_EPS);
+    }
+
+    // Test xy metadata filtering, here on y
+    // Also test cache off
+    {
+      const auto rows = run_multiple_agg(
+          "SELECT COUNT(*) AS num_points, MIN(x) as min_x, MAX(x) as max_x, MIN(y) as "
+          "min_y, MAX(y) as max_y, MIN(z) as min_z, MAX(z) as max_z FROM "
+          "TABLE(tf_load_point_cloud('" +
+              laz_file_dir + "', 'EPSG:4326', false, -90.0, -70.0, 41.412, 41.413));",
+          dt);
+
+      const size_t num_rows = rows->rowCount();
+      ASSERT_EQ(num_rows, size_t(1));
+      ASSERT_EQ(rows->colCount(), size_t(7));
+      auto row = rows->getNextRow(false, false);
+
+      // Note that the range filters will cause us to read the first file
+      // in y-range order, index 0 in the above expected metadata arrays
+      // We should find that the calculated range extents match up with the expected file
+      // metadata
+
+      ASSERT_EQ(TestHelpers::v<int64_t>(row[0]), laz_files_expected_num_points[0]);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[1]), laz_files_expected_x_min_4326[0], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[2]), laz_files_expected_x_max_4326[0], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[3]), laz_files_expected_y_min_4326[0], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[4]), laz_files_expected_y_max_4326[0], XYZ_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[5]), laz_files_expected_z_min_4326[0], Z_DATA_EPS);
+      ASSERT_NEAR(
+          TestHelpers::v<double>(row[6]), laz_files_expected_z_max_4326[0], Z_DATA_EPS);
+    }
+
+    // TODO(todd): Add tests for coordinate conversions
+  }
+}
+
+}  // unnamed namespace
+
+#endif  // HAVE_POINT_CLOUD_TFS
+#endif  // MAPD_EDITION_EE
 
 int main(int argc, char** argv) {
   TestHelpers::init_logger_stderr_only(argc, argv);

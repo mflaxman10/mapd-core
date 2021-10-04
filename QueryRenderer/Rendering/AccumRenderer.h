@@ -33,7 +33,7 @@ class AccumRenderer : boost::noncopyable {
 
  private:
   // extents buffer (may be null), do_std_dev
-  std::pair<gfx::HostVisibleBufferWrapper*, bool> updateMaterials(
+  std::pair<gfx::BufferWrapper*, bool> updateMaterials(
       ScaleAccumRenderState& scale_accum_render_state,
       const gfx::Texture& accum_texture_array,
       const RootPerGpuData& gpu_data);

@@ -341,7 +341,7 @@ void RootPerGpuData::clearResources() {
     resource_mgr.destroyTexture(std::move(accum_tx_array_));
   }
   if (accum_extents_buffer_) {
-    resource_mgr.destroyHostVisibleBuffer(std::move(accum_extents_buffer_));
+    resource_mgr.destroyBuffer(std::move(accum_extents_buffer_));
   }
 
   if (accum_id_pass_resources_) {

@@ -37,23 +37,23 @@
 
 namespace QueryRenderer {
 
+using ::gfx::BufferWrapper;
 using ::gfx::DeviceContext;
 using ::gfx::Framebuffer;
-using ::gfx::HostVisibleBufferWrapper;
 using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
 using ::gfx::ShaderStorageBuffer;
 using ::gfx::Texture;
 using ::gfx::TypeGLSLShPtr;
 
-std::pair<HostVisibleBufferWrapper*, bool> AccumRenderer::updateMaterials(
+std::pair<BufferWrapper*, bool> AccumRenderer::updateMaterials(
     ScaleAccumRenderState& scale_accum_render_state,
     const gfx::Texture& accum_texture_array,
     const RootPerGpuData& gpu_data) {
   bool do_extents = scale_accum_render_state.getDoFindExtents();
   bool do_find_std_dev = scale_accum_render_state.getDoFindStdDev();
 
-  gfx::HostVisibleBufferWrapper* extents_buffer = nullptr;
+  BufferWrapper* extents_buffer = nullptr;
 
   // Update 2nd pass material
   auto* accum_material = scale_accum_render_state.get2ndPassMaterial(gpu_data.getGpuId());
@@ -107,18 +107,15 @@ std::pair<HostVisibleBufferWrapper*, bool> AccumRenderer::updateMaterials(
     CHECK(extents_buffer);
 
     // Initialize image stats
-    Extents* extents_map{};
-    extents_buffer->map((void**)&extents_map);
-    CHECK(extents_map != nullptr);
-    extents_map->totalNonZeroCount = 0ull;
-    extents_map->totalSqrDiff = 0ull;
-    extents_map->minCount = std::numeric_limits<uint32_t>::max();
-    extents_map->maxCount = std::numeric_limits<uint32_t>::min();
-    extents_map->numNonZeroCount = 0u;
-    extents_buffer->unmap();
+    Extents extents{.totalNonZeroCount = 0ull,
+                    .totalSqrDiff = 0ull,
+                    .minCount = std::numeric_limits<uint32_t>::max(),
+                    .maxCount = std::numeric_limits<uint32_t>::min(),
+                    .numNonZeroCount = 0u};
+    extents_buffer->updateSubData(&extents, sizeof(Extents), 0ULL);
 
-    auto const* extents_ssbo = static_cast<const gfx::ShaderStorageBuffer*>(
-        &extents_buffer->getSourceBufferWrapper());
+    auto const* extents_ssbo =
+        static_cast<const gfx::ShaderStorageBuffer*>(extents_buffer);
 
     accum_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
 
@@ -232,12 +229,8 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
   // update accumulation stats
   if (extents_buffer) {
     // fetch final values from buffer
-    Extents extents;
-    Extents* extents_map{};
-    extents_buffer->map((void**)&extents_map);
-    CHECK(extents_map != nullptr);
-    std::memcpy(&extents, extents_map, sizeof(Extents));
-    extents_buffer->unmap();
+    Extents extents = {};
+    extents_buffer->getData(&extents, sizeof(Extents));
 
 #if LOG_EXTENTS_VALUES
     std::cout << "DEBUG: Extents:" << std::endl;

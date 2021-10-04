@@ -112,7 +112,7 @@ void validate_odbc_buffer_byte_size(const foreign_storage::OptionsMap& options_m
 }
 
 size_t get_odbc_buffer_byte_size(const foreign_storage::OptionsMap& options_map) {
-  size_t buffer_byte_size;
+  size_t buffer_byte_size{0};
   try {
     buffer_byte_size = validate_and_get_odbc_buffer_byte_size(options_map);
   } catch (const std::exception& except) {
@@ -342,12 +342,10 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
 
   std::list<ColumnDescriptor const*> logical_columns =
-      catalog->getAllColumnMetadataForTableUnlocked(
-          foreign_table_->tableId, false, false, false);
+      catalog->getAllColumnMetadataForTable(foreign_table_->tableId, false, false, false);
 
   std::list<ColumnDescriptor const*> logical_and_physical_columns =
-      catalog->getAllColumnMetadataForTableUnlocked(
-          foreign_table_->tableId, false, false, true);
+      catalog->getAllColumnMetadataForTable(foreign_table_->tableId, false, false, true);
 
   std::unique_ptr<OdbcConnection> odbc_connection =
       OdbcConnection::create(getDbConnectionInfo(), user_mapping);
@@ -694,8 +692,8 @@ void OdbcDataWrapper::processChunkbuffer(
           shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX])
               .data_size,
           column_descriptor->columnType.is_dict_encoded_string(),
-          catalog->getMetadataForDictUnlocked(
-              column_descriptor->columnType.get_comp_param(), true),
+          catalog->getMetadataForDict(column_descriptor->columnType.get_comp_param(),
+                                      true),
           chunk);
     } else if (column_descriptor->columnType.is_decimal()) {
       load_decimals_into_chunk(

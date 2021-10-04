@@ -13,25 +13,26 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include "odbc_utils.h"
 
-#include <sql.h>
-#include <sqlext.h>
-// Note this sqltypes is from the odbc include directory
-// and should not ne mixed up with the omnisci shared/sqltypes.h
-#include <sqltypes.h>
-#include <string.h>
-#include <boost/range/adaptor/indexed.hpp>
 #include <map>
 #include <sstream>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <vector>
+
+#include <sql.h>
+#include <sqlext.h>
+#include <boost/range/adaptor/indexed.hpp>
+// Note this sqltypes is from the odbc include directory
+// and should not ne mixed up with the omnisci shared/sqltypes.h
+#include <sqltypes.h>
 
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "ImportExport/CopyParams.h"
 #include "OdbcDataWrapper.h"
 #include "Shared/DateTimeParser.h"
-#include "odbc_utils.h"
 
 namespace {
 bool has_variable_length_input(const SQLTypeInfo type_info) {
@@ -579,7 +580,7 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
                      remote_data.null_or_strlen.data(),
                      [](const SQLLEN size) -> std::optional<size_t> {
                        if (size == SQL_NULL_DATA) {
-                         return {};
+                         return std::nullopt;
                        }
                        CHECK(size >= 0);
                        return size;

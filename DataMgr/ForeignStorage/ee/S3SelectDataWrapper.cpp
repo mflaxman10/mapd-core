@@ -222,7 +222,7 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
   for (auto& buffers : {required_buffers, optional_buffers}) {
     for (const auto& [chunk_key, buffer] : buffers) {
       if (!is_varlen_index_key(chunk_key)) {
-        const auto& column = catalog->getMetadataForColumnUnlocked(
+        const auto& column = catalog->getMetadataForColumn(
             foreign_table_->tableId, chunk_key[CHUNK_KEY_COLUMN_IDX]);
         if (foreign_table_->fragmenter) {
           CHECK(chunks.find(chunk_key) != chunks.end());
@@ -475,8 +475,8 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
   }
 
   // Create placeholder metadata for any new/updated fragments
-  auto columns = catalog->getAllColumnMetadataForTableUnlocked(
-      foreign_table_->tableId, false, false, true);
+  auto columns =
+      catalog->getAllColumnMetadataForTable(foreign_table_->tableId, false, false, true);
   for (auto column : columns) {
     add_placeholder_metadata(column,
                              foreign_table_,
@@ -523,8 +523,8 @@ void S3SelectDataWrapper::restoreDataWrapperInternals(
   }
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
-  initializeClient(catalog->getUserMappingUnlocked(OMNISCI_ROOT_USER_ID,
-                                                   foreign_table_->foreign_server->id));
+  initializeClient(
+      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id));
   is_restored_ = true;
 }
 

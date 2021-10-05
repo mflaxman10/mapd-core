@@ -236,6 +236,17 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
 
   shader->setAutoMapBindings(true);
   shader->setAutoMapLocations(true);
+  shader->setEnvInput(
+      glslang::EShSourceGlsl,
+      glslang_shader_stage,
+      use_vulkan_rules ? glslang::EShClientVulkan : glslang::EShClientOpenGL,
+      100);
+  if (use_vulkan_rules) {
+    shader->setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
+  } else {
+    shader->setEnvClient(glslang::EShClientOpenGL, glslang::EShTargetOpenGL_450);
+  }
+  shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
 
   if (!shader->parse(&resources_, 100, ECoreProfile, false, false, messages, includer_)) {
     // Just log the error but don't throw yet. This allows ShaderManager to save

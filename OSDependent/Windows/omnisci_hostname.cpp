@@ -16,7 +16,7 @@
 
 #include "OSDependent/omnisci_hostname.h"
 
-#include <windows.h>
+#include "Shared/clean_windows.h"
 
 namespace omnisci {
 std::string get_hostname() {

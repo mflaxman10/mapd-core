@@ -19,25 +19,20 @@
 #ifdef HAVE_PDAL
 #ifndef __CUDACC__
 
-#include <tbb/parallel_for.h>
 #include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <memory>
-#include <pdal/Options.hpp>
-#include <pdal/PointTable.hpp>
-#include <pdal/PointView.hpp>
-#include <pdal/SpatialReference.hpp>
-#include <pdal/filters/ReprojectionFilter.hpp>
-#include <pdal/io/LasHeader.hpp>
-#include <pdal/io/LasReader.hpp>
-#include <pdal/private/SrsTransform.hpp>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/Utilities.hpp"
 
+#include <pdal/PointTable.hpp>
+#include <pdal/PointView.hpp>
+#include <pdal/SpatialReference.hpp>
+#include <pdal/io/LasReader.hpp>
 namespace PdalLoader {
 
 static std::mutex print_mutex;
@@ -135,16 +130,14 @@ bool keys_are_cached(
     const size_t num_records,
     const std::vector<std::pair<std::string, size_t>>& sub_keys_and_byte_sizes);
 
-// namespace pdal {
-//  class LasReader;
-//  class PointTable;
-//  class PointViewSet;
-//  class PointViewptr;
-//}
-
-#include <pdal/PointTable.hpp>
-#include <pdal/PointView.hpp>
-#include <pdal/io/LasReader.hpp>
+//#include <pdal/SpatialReference.hpp> X
+//#include <pdal/Options.hpp> X
+//#include <pdal/PointTable.hpp> X
+//#include <pdal/PointView.hpp> X
+//#include <pdal/filters/ReprojectionFilter.hpp> X
+//#include <pdal/io/LasHeader.hpp> X
+//#include <pdal/io/LasReader.hpp> X
+//#include <pdal/private/SrsTransform.hpp> X
 
 class PdalFileMgr {
  public:

@@ -3,7 +3,8 @@
  * All license rights held proprietary and reserved by OmniSci, Inc.
  */
 
-#ifdef HAVE_RF_PROP_TVFS
+#ifdef HAVE_SYSTEM_TFS
+#ifdef HAVE_RF_PROP_TFS
 #ifndef __CUDACC__
 
 #include <tbb/blocked_range.h>
@@ -222,57 +223,56 @@ void write_local_output(Column<T>& out_min_squared_distances,
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
 TEMPLATE_NOINLINE int32_t
-tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
-                                     const Column<S>& rf_source_id,
-                                     const Column<T1>& rf_source_x,
-                                     const Column<T1>& rf_source_y,
-                                     const Column<Z1>& rf_source_z,
-                                     const bool rf_source_z_is_relative_to_terrain,
-                                     const double rf_source_signal_strength_dbm,
-                                     const double rf_source_signal_frequency_mhz,
-                                     const Column<T2>& terrain_x,
-                                     const Column<T2>& terrain_y,
-                                     const Column<Z2>& terrain_z,
-                                     const bool geographic_coords,
-                                     const double bin_dim_meters,
-                                     const double max_ray_travel_meters,
-                                     const int64_t num_rays_per_source,
-                                     const double min_receiver_signal_strength_dbm,
-                                     const double assumed_source_height_above_ground,
-                                     const double ray_step_bin_multiple,
-                                     const int64_t loop_grain_size,
-                                     Column<T1>& out_x,
-                                     Column<T1>& out_y,
-                                     Column<Z1>& out_max_z,
-                                     Column<S>& out_strongest_rf_source_id,
-                                     Column<T1>& out_max_rf_signal_strength_dbm) {
-  if (!is_valid_tvf_input(rf_source_signal_frequency_mhz,
-                          0.0,
-                          BoundsType::Min,
-                          IntervalType::Exclusive)) {
+tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
+                                    const Column<S>& rf_source_id,
+                                    const Column<T1>& rf_source_x,
+                                    const Column<T1>& rf_source_y,
+                                    const Column<Z1>& rf_source_z,
+                                    const bool rf_source_z_is_relative_to_terrain,
+                                    const double rf_source_signal_strength_dbm,
+                                    const double rf_source_signal_frequency_mhz,
+                                    const Column<T2>& terrain_x,
+                                    const Column<T2>& terrain_y,
+                                    const Column<Z2>& terrain_z,
+                                    const bool geographic_coords,
+                                    const double bin_dim_meters,
+                                    const double max_ray_travel_meters,
+                                    const int64_t num_rays_per_source,
+                                    const double min_receiver_signal_strength_dbm,
+                                    const double assumed_source_height_above_ground,
+                                    const double ray_step_bin_multiple,
+                                    const int64_t loop_grain_size,
+                                    Column<T1>& out_x,
+                                    Column<T1>& out_y,
+                                    Column<Z1>& out_max_z,
+                                    Column<S>& out_strongest_rf_source_id,
+                                    Column<T1>& out_max_rf_signal_strength_dbm) {
+  if (!is_valid_tf_input(rf_source_signal_frequency_mhz,
+                         0.0,
+                         BoundsType::Min,
+                         IntervalType::Exclusive)) {
     return mgr.error_message(
-        "tvf_rf_prop_max_signal: rf_source_signal_frequency_mhz must be > 0");
+        "tf_rf_prop_max_signal: rf_source_signal_frequency_mhz must be > 0");
   }
-  if (!is_valid_tvf_input(
-          bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
-    return mgr.error_message("tvf_rf_prop_max_signal: bin_dim_meters must be > 0");
+  if (!is_valid_tf_input(bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
+    return mgr.error_message("tf_rf_prop_max_signal: bin_dim_meters must be > 0");
   }
-  if (!is_valid_tvf_input(
+  if (!is_valid_tf_input(
           max_ray_travel_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
-    return mgr.error_message("tvf_rf_prop_max_signal: max_ray_travel_meters must be > 0");
+    return mgr.error_message("tf_rf_prop_max_signal: max_ray_travel_meters must be > 0");
   }
-  if (!is_valid_tvf_input(assumed_source_height_above_ground,
-                          0.0,
-                          BoundsType::Min,
-                          IntervalType::Inclusive)) {
+  if (!is_valid_tf_input(assumed_source_height_above_ground,
+                         0.0,
+                         BoundsType::Min,
+                         IntervalType::Inclusive)) {
     return mgr.error_message(
-        "tvf_rf_prop_max_signal: assumed_source_height_above_ground must be >= 0");
+        "tf_rf_prop_max_signal: assumed_source_height_above_ground must be >= 0");
   }
-  if (!is_valid_tvf_input(loop_grain_size,
-                          static_cast<decltype(loop_grain_size)>(1),
-                          BoundsType::Min,
-                          IntervalType::Inclusive)) {
-    return mgr.error_message("tvf_rf_prop_max_signal: loop_grain_size must be >= 1");
+  if (!is_valid_tf_input(loop_grain_size,
+                         static_cast<decltype(loop_grain_size)>(1),
+                         BoundsType::Min,
+                         IntervalType::Inclusive)) {
+    return mgr.error_message("tf_rf_prop_max_signal: loop_grain_size must be >= 1");
   }
 
   // Note: The following input values are unchecked:
@@ -284,7 +284,7 @@ tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
       terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
 
   if (geo_raster.num_bins_ == 0) {
-    return mgr.error_message("tvf_rf_prop_max_signal: terrain bins are empty");
+    return mgr.error_message("tf_rf_prop_max_signal: terrain bins are empty");
   }
 
   geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z, 1);
@@ -511,26 +511,26 @@ tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
 TEMPLATE_NOINLINE int32_t
-tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
-                                     const Column<S>& rf_source_id,
-                                     const Column<T1>& rf_source_x,
-                                     const Column<T1>& rf_source_y,
-                                     const Column<Z1>& rf_source_z,
-                                     const bool rf_source_z_is_relative_to_terrain,
-                                     const double rf_source_signal_strength_dbm,
-                                     const double rf_source_signal_frequency_mhz,
-                                     const Column<T2>& terrain_x,
-                                     const Column<T2>& terrain_y,
-                                     const Column<Z2>& terrain_z,
-                                     const double bin_dim_meters,
-                                     const double max_ray_travel_meters,
-                                     const int64_t num_rays_per_source,
-                                     const double min_receiver_signal_strength_dbm,
-                                     Column<T1>& out_x,
-                                     Column<T1>& out_y,
-                                     Column<Z1>& out_max_z,
-                                     Column<S>& out_strongest_rf_source_id,
-                                     Column<T1>& out_max_rf_signal_strength_dbm) {
+tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
+                                    const Column<S>& rf_source_id,
+                                    const Column<T1>& rf_source_x,
+                                    const Column<T1>& rf_source_y,
+                                    const Column<Z1>& rf_source_z,
+                                    const bool rf_source_z_is_relative_to_terrain,
+                                    const double rf_source_signal_strength_dbm,
+                                    const double rf_source_signal_frequency_mhz,
+                                    const Column<T2>& terrain_x,
+                                    const Column<T2>& terrain_y,
+                                    const Column<Z2>& terrain_z,
+                                    const double bin_dim_meters,
+                                    const double max_ray_travel_meters,
+                                    const int64_t num_rays_per_source,
+                                    const double min_receiver_signal_strength_dbm,
+                                    Column<T1>& out_x,
+                                    Column<T1>& out_y,
+                                    Column<Z1>& out_max_z,
+                                    Column<S>& out_strongest_rf_source_id,
+                                    Column<T1>& out_max_rf_signal_strength_dbm) {
   const bool geographic_coords =
       true;  // Terrain and tower data are in lon/lat (WGS-84). Bin size in degrees is
              // choosen based on first derivative of haversine distance at terrain data
@@ -544,30 +544,30 @@ tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
       40;  // Sensible default derived via testing on many-cored hardware, mainly useful
            // for last-mile tuning
 
-  return tvf_rf_prop_max_signal__cpu_template(mgr,
-                                              rf_source_id,
-                                              rf_source_x,
-                                              rf_source_y,
-                                              rf_source_z,
-                                              rf_source_z_is_relative_to_terrain,
-                                              rf_source_signal_strength_dbm,
-                                              rf_source_signal_frequency_mhz,
-                                              terrain_x,
-                                              terrain_y,
-                                              terrain_z,
-                                              geographic_coords,
-                                              bin_dim_meters,
-                                              max_ray_travel_meters,
-                                              num_rays_per_source,
-                                              min_receiver_signal_strength_dbm,
-                                              assumed_source_height_above_ground,
-                                              ray_step_bin_multiple,
-                                              loop_grain_size,
-                                              out_x,
-                                              out_y,
-                                              out_max_z,
-                                              out_strongest_rf_source_id,
-                                              out_max_rf_signal_strength_dbm);
+  return tf_rf_prop_max_signal__cpu_template(mgr,
+                                             rf_source_id,
+                                             rf_source_x,
+                                             rf_source_y,
+                                             rf_source_z,
+                                             rf_source_z_is_relative_to_terrain,
+                                             rf_source_signal_strength_dbm,
+                                             rf_source_signal_frequency_mhz,
+                                             terrain_x,
+                                             terrain_y,
+                                             terrain_z,
+                                             geographic_coords,
+                                             bin_dim_meters,
+                                             max_ray_travel_meters,
+                                             num_rays_per_source,
+                                             min_receiver_signal_strength_dbm,
+                                             assumed_source_height_above_ground,
+                                             ray_step_bin_multiple,
+                                             loop_grain_size,
+                                             out_x,
+                                             out_y,
+                                             out_max_z,
+                                             out_strongest_rf_source_id,
+                                             out_max_rf_signal_strength_dbm);
 }
 
 template <typename S, typename T, typename Z>
@@ -842,61 +842,60 @@ void project_filtered_column(Column<T>& data_col,
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
 TEMPLATE_NOINLINE int32_t
-tvf_rf_prop__cpu_template(TableFunctionManager& mgr,
-                          const Column<S>& rf_source_id,
-                          const Column<T1>& rf_source_x,
-                          const Column<T1>& rf_source_y,
-                          const Column<Z1>& rf_source_z,
-                          const bool rf_source_z_is_relative_to_terrain,
-                          const double rf_source_signal_strength_dbm,
-                          const double rf_source_signal_frequency_mhz,
-                          const Column<T2>& terrain_x,
-                          const Column<T2>& terrain_y,
-                          const Column<Z2>& terrain_z,
-                          const bool geographic_coords,
-                          const double bin_dim_meters,
-                          const int64_t num_top_sources_per_terrain_bin,
-                          const double max_ray_travel_meters,
-                          const int64_t num_rays_per_source,
-                          const double min_receiver_signal_strength_dbm,
-                          const double assumed_source_height_above_ground,
-                          const double ray_step_bin_multiple,
-                          const int64_t loop_grain_size,
-                          Column<int32_t>& out_terrain_bin_id,
-                          Column<T1>& out_x,
-                          Column<T1>& out_y,
-                          Column<Z1>& out_max_z,
-                          Column<S>& out_rf_source_id,
-                          Column<T1>& out_rf_signal_strength_dbm,
-                          Column<T1>& out_rf_signal_z_angle_degrees,
-                          Column<T1>& out_rf_source_distance_meters) {
-  if (!is_valid_tvf_input(rf_source_signal_frequency_mhz,
-                          0.0,
-                          BoundsType::Min,
-                          IntervalType::Exclusive)) {
-    return mgr.error_message("tvf_rf_prop: rf_source_signal_frequency_mhz must be > 0");
+tf_rf_prop__cpu_template(TableFunctionManager& mgr,
+                         const Column<S>& rf_source_id,
+                         const Column<T1>& rf_source_x,
+                         const Column<T1>& rf_source_y,
+                         const Column<Z1>& rf_source_z,
+                         const bool rf_source_z_is_relative_to_terrain,
+                         const double rf_source_signal_strength_dbm,
+                         const double rf_source_signal_frequency_mhz,
+                         const Column<T2>& terrain_x,
+                         const Column<T2>& terrain_y,
+                         const Column<Z2>& terrain_z,
+                         const bool geographic_coords,
+                         const double bin_dim_meters,
+                         const int64_t num_top_sources_per_terrain_bin,
+                         const double max_ray_travel_meters,
+                         const int64_t num_rays_per_source,
+                         const double min_receiver_signal_strength_dbm,
+                         const double assumed_source_height_above_ground,
+                         const double ray_step_bin_multiple,
+                         const int64_t loop_grain_size,
+                         Column<int32_t>& out_terrain_bin_id,
+                         Column<T1>& out_x,
+                         Column<T1>& out_y,
+                         Column<Z1>& out_max_z,
+                         Column<S>& out_rf_source_id,
+                         Column<T1>& out_rf_signal_strength_dbm,
+                         Column<T1>& out_rf_signal_z_angle_degrees,
+                         Column<T1>& out_rf_source_distance_meters) {
+  if (!is_valid_tf_input(rf_source_signal_frequency_mhz,
+                         0.0,
+                         BoundsType::Min,
+                         IntervalType::Exclusive)) {
+    return mgr.error_message("tf_rf_prop: rf_source_signal_frequency_mhz must be > 0");
   }
-  if (!is_valid_tvf_input(
-          bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
-    return mgr.error_message("tvf_rf_prop: bin_dim_meters must be > 0");
+  if (!is_valid_tf_input(bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
+    return mgr.error_message("tf_rf_prop: bin_dim_meters must be > 0");
   }
 
-  if (!is_valid_tvf_input(
+  if (!is_valid_tf_input(
           max_ray_travel_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
-    return mgr.error_message("tvf_rf_prop: max_ray_travel_meters must be > 0");
+    return mgr.error_message("tf_rf_prop: max_ray_travel_meters must be > 0");
   }
-  if (!is_valid_tvf_input(assumed_source_height_above_ground,
-                          0.0,
-                          BoundsType::Min,
-                          IntervalType::Inclusive)) {
+  if (!is_valid_tf_input(assumed_source_height_above_ground,
+                         0.0,
+                         BoundsType::Min,
+                         IntervalType::Inclusive)) {
     return mgr.error_message(
-        "tvf_rf_prop: assumed_source_height_above_ground must be >= 0");
+        "tf_rf_prop: assumed_source_height_above_ground must be >= 0");
   }
-  if (!is_valid_tvf_input(loop_grain_size,
-                          static_cast<decltype(loop_grain_size)>(1),
-                          BoundsType::Min,
-                          IntervalType::Inclusive)) {
-    return mgr.error_message("tvf_rf_prop: loop_grain_size must be >= 1");
+  if (!is_valid_tf_input(loop_grain_size,
+                         static_cast<decltype(loop_grain_size)>(1),
+                         BoundsType::Min,
+                         IntervalType::Inclusive)) {
+    return mgr.error_message("tf_rf_prop: loop_grain_size must be >= 1");
   }
 
   // Note: The following input values are unchecked:
@@ -908,7 +907,7 @@ tvf_rf_prop__cpu_template(TableFunctionManager& mgr,
   const GeoRaster<T1, Z1> geo_raster(
       terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
   if (geo_raster.num_bins_ == 0) {
-    return mgr.error_message("tvf_rf_prop: terrain bins are empty");
+    return mgr.error_message("tf_rf_prop: terrain bins are empty");
   }
   const double max_ray_travel_meters_for_min_signal =
       get_min_distance_for_power_frequency(min_receiver_signal_strength_dbm,
@@ -1046,59 +1045,60 @@ tvf_rf_prop__cpu_template(TableFunctionManager& mgr,
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
 TEMPLATE_NOINLINE int32_t
-tvf_rf_prop__cpu_template(TableFunctionManager& mgr,
-                          const Column<S>& rf_source_id,
-                          const Column<T1>& rf_source_x,
-                          const Column<T1>& rf_source_y,
-                          const Column<Z1>& rf_source_z,
-                          const bool rf_source_z_is_relative_to_terrain,
-                          const double rf_source_signal_strength_dbm,
-                          const double rf_source_signal_frequency_mhz,
-                          const Column<T2>& terrain_x,
-                          const Column<T2>& terrain_y,
-                          const Column<Z2>& terrain_z,
-                          const double bin_dim_meters,
-                          const int64_t num_top_sources_per_terrain_bin,
-                          const double max_ray_travel_meters,
-                          const int64_t num_rays_per_source,
-                          const double min_receiver_signal_strength_dbm,
-                          Column<int32_t>& out_terrain_bin_id,
-                          Column<T1>& out_x,
-                          Column<T1>& out_y,
-                          Column<Z1>& out_max_z,
-                          Column<S>& out_rf_source_id,
-                          Column<T1>& out_rf_signal_strength_dbm,
-                          Column<T1>& out_rf_signal_z_angle_degrees,
-                          Column<T1>& out_rf_source_distance_meters) {
-  return tvf_rf_prop__cpu_template(mgr,
-                                   rf_source_id,
-                                   rf_source_x,
-                                   rf_source_y,
-                                   rf_source_z,
-                                   rf_source_z_is_relative_to_terrain,
-                                   rf_source_signal_strength_dbm,
-                                   rf_source_signal_frequency_mhz,
-                                   terrain_x,
-                                   terrain_y,
-                                   terrain_z,
-                                   true,
-                                   bin_dim_meters,
-                                   num_top_sources_per_terrain_bin,
-                                   max_ray_travel_meters,
-                                   num_rays_per_source,
-                                   min_receiver_signal_strength_dbm,
-                                   10.0,
-                                   1.0,
-                                   40,
-                                   out_terrain_bin_id,
-                                   out_x,
-                                   out_y,
-                                   out_max_z,
-                                   out_rf_source_id,
-                                   out_rf_signal_strength_dbm,
-                                   out_rf_signal_z_angle_degrees,
-                                   out_rf_source_distance_meters);
+tf_rf_prop__cpu_template(TableFunctionManager& mgr,
+                         const Column<S>& rf_source_id,
+                         const Column<T1>& rf_source_x,
+                         const Column<T1>& rf_source_y,
+                         const Column<Z1>& rf_source_z,
+                         const bool rf_source_z_is_relative_to_terrain,
+                         const double rf_source_signal_strength_dbm,
+                         const double rf_source_signal_frequency_mhz,
+                         const Column<T2>& terrain_x,
+                         const Column<T2>& terrain_y,
+                         const Column<Z2>& terrain_z,
+                         const double bin_dim_meters,
+                         const int64_t num_top_sources_per_terrain_bin,
+                         const double max_ray_travel_meters,
+                         const int64_t num_rays_per_source,
+                         const double min_receiver_signal_strength_dbm,
+                         Column<int32_t>& out_terrain_bin_id,
+                         Column<T1>& out_x,
+                         Column<T1>& out_y,
+                         Column<Z1>& out_max_z,
+                         Column<S>& out_rf_source_id,
+                         Column<T1>& out_rf_signal_strength_dbm,
+                         Column<T1>& out_rf_signal_z_angle_degrees,
+                         Column<T1>& out_rf_source_distance_meters) {
+  return tf_rf_prop__cpu_template(mgr,
+                                  rf_source_id,
+                                  rf_source_x,
+                                  rf_source_y,
+                                  rf_source_z,
+                                  rf_source_z_is_relative_to_terrain,
+                                  rf_source_signal_strength_dbm,
+                                  rf_source_signal_frequency_mhz,
+                                  terrain_x,
+                                  terrain_y,
+                                  terrain_z,
+                                  true,
+                                  bin_dim_meters,
+                                  num_top_sources_per_terrain_bin,
+                                  max_ray_travel_meters,
+                                  num_rays_per_source,
+                                  min_receiver_signal_strength_dbm,
+                                  10.0,
+                                  1.0,
+                                  40,
+                                  out_terrain_bin_id,
+                                  out_x,
+                                  out_y,
+                                  out_max_z,
+                                  out_rf_source_id,
+                                  out_rf_signal_strength_dbm,
+                                  out_rf_signal_z_angle_degrees,
+                                  out_rf_source_distance_meters);
 }
 
 #endif  // __CUDACC__
-#endif  // HAVE_TF_RF_PROP_TVFS
+#endif  // HAVE_TF_RF_PROP_TFS
+#endif  // HAVE_SYSTEM_TFS

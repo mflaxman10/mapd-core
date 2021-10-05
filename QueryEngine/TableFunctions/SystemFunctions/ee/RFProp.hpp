@@ -5,7 +5,8 @@
 
 #pragma once
 
-#ifdef HAVE_RF_PROP_TVFS
+#ifdef HAVE_SYSTEM_TFS
+#ifdef HAVE_RF_PROP_TFS
 #ifndef __CUDACC__
 
 #include <mutex>
@@ -162,66 +163,66 @@ void write_local_output(Column<T>& out_min_squared_distances,
 
 // clang-format off
 /*
-  UDTF: tvf_rf_prop_max_signal__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, bool, double, double, int64_t, double, double, double, int64_t) -> Column<T1> x, Column<T1> y, Column<Z1> max_z, Column <S> strongest_rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, bool, double, double, int64_t, double, double, double, int64_t) -> Column<T1> x, Column<T1> y, Column<Z1> max_z, Column <S> strongest_rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
 
  */
 // clang-format on
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
 TEMPLATE_NOINLINE int32_t
-tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
-                                     const Column<S>& rf_source_id,
-                                     const Column<T1>& rf_source_x,
-                                     const Column<T1>& rf_source_y,
-                                     const Column<Z1>& rf_source_z,
-                                     const bool rf_source_z_is_relative_to_terrain,
-                                     const double rf_source_signal_strength_dbm,
-                                     const double rf_source_signal_frequency_mhz,
-                                     const Column<T2>& terrain_x,
-                                     const Column<T2>& terrain_y,
-                                     const Column<Z2>& terrain_z,
-                                     const bool geographic_coords,
-                                     const double bin_dim_meters,
-                                     const double max_ray_travel_meters,
-                                     const int64_t num_rays_per_source,
-                                     const double min_receiver_signal_strength_dbm,
-                                     const double assumed_source_height_above_ground,
-                                     const double ray_step_bin_multiple,
-                                     const int64_t loop_grain_size,
-                                     Column<T1>& out_x,
-                                     Column<T1>& out_y,
-                                     Column<Z1>& out_max_z,
-                                     Column<S>& out_strongest_rf_source_id,
-                                     Column<T1>& out_max_rf_signal_strength_dbm);
+tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
+                                    const Column<S>& rf_source_id,
+                                    const Column<T1>& rf_source_x,
+                                    const Column<T1>& rf_source_y,
+                                    const Column<Z1>& rf_source_z,
+                                    const bool rf_source_z_is_relative_to_terrain,
+                                    const double rf_source_signal_strength_dbm,
+                                    const double rf_source_signal_frequency_mhz,
+                                    const Column<T2>& terrain_x,
+                                    const Column<T2>& terrain_y,
+                                    const Column<Z2>& terrain_z,
+                                    const bool geographic_coords,
+                                    const double bin_dim_meters,
+                                    const double max_ray_travel_meters,
+                                    const int64_t num_rays_per_source,
+                                    const double min_receiver_signal_strength_dbm,
+                                    const double assumed_source_height_above_ground,
+                                    const double ray_step_bin_multiple,
+                                    const int64_t loop_grain_size,
+                                    Column<T1>& out_x,
+                                    Column<T1>& out_y,
+                                    Column<Z1>& out_max_z,
+                                    Column<S>& out_strongest_rf_source_id,
+                                    Column<T1>& out_max_rf_signal_strength_dbm);
 
 // clang-format off
 /*
-  UDTF: tvf_rf_prop_max_signal__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, double, double, int64_t, double) -> Column<T1> x, Column<T1> y, Column<Z1> max_z,  Column <S> strongest_rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, double, double, int64_t, double) -> Column<T1> x, Column<T1> y, Column<Z1> max_z,  Column <S> strongest_rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
 // clang-format on
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
 TEMPLATE_NOINLINE int32_t
-tvf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
-                                     const Column<S>& rf_source_id,
-                                     const Column<T1>& rf_source_x,
-                                     const Column<T1>& rf_source_y,
-                                     const Column<Z1>& rf_source_z,
-                                     const bool rf_source_z_is_relative_to_terrain,
-                                     const double rf_source_signal_strength_dbm,
-                                     const double rf_source_signal_frequency_mhz,
-                                     const Column<T2>& terrain_x,
-                                     const Column<T2>& terrain_y,
-                                     const Column<Z2>& terrain_z,
-                                     const double bin_dim_meters,
-                                     const double max_ray_travel_meters,
-                                     const int64_t num_rays_per_source,
-                                     const double min_receiver_signal_strength_dbm,
-                                     Column<T1>& out_x,
-                                     Column<T1>& out_y,
-                                     Column<Z1>& out_max_z,
-                                     Column<S>& out_strongest_rf_source_id,
-                                     Column<T1>& out_max_rf_signal_strength_dbm);
+tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
+                                    const Column<S>& rf_source_id,
+                                    const Column<T1>& rf_source_x,
+                                    const Column<T1>& rf_source_y,
+                                    const Column<Z1>& rf_source_z,
+                                    const bool rf_source_z_is_relative_to_terrain,
+                                    const double rf_source_signal_strength_dbm,
+                                    const double rf_source_signal_frequency_mhz,
+                                    const Column<T2>& terrain_x,
+                                    const Column<T2>& terrain_y,
+                                    const Column<Z2>& terrain_z,
+                                    const double bin_dim_meters,
+                                    const double max_ray_travel_meters,
+                                    const int64_t num_rays_per_source,
+                                    const double min_receiver_signal_strength_dbm,
+                                    Column<T1>& out_x,
+                                    Column<T1>& out_y,
+                                    Column<Z1>& out_max_z,
+                                    Column<S>& out_strongest_rf_source_id,
+                                    Column<T1>& out_max_rf_signal_strength_dbm);
 
 template <typename S, typename T, typename Z>
 int64_t rf_prop_impl(const S source_id,
@@ -278,75 +279,76 @@ void project_filtered_column(Column<T>& data_col,
 
 // clang-format off
 /*
-  UDTF: tvf_rf_prop__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, bool, double, int64_t, double, int64_t, double, double, double, int64_t) -> Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> max_z, Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm, Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  UDTF: tf_rf_prop__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, bool, double, int64_t, double, int64_t, double, double, double, int64_t) -> Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> max_z, Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm, Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
 // clang-format on
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
 TEMPLATE_NOINLINE int32_t
-tvf_rf_prop__cpu_template(TableFunctionManager& mgr,
-                          const Column<S>& rf_source_id,
-                          const Column<T1>& rf_source_x,
-                          const Column<T1>& rf_source_y,
-                          const Column<Z1>& rf_source_z,
-                          const bool rf_source_z_is_relative_to_terrain,
-                          const double rf_source_signal_strength_dbm,
-                          const double rf_source_signal_frequency_mhz,
-                          const Column<T2>& terrain_x,
-                          const Column<T2>& terrain_y,
-                          const Column<Z2>& terrain_z,
-                          const bool geographic_coords,
-                          const double bin_dim_meters,
-                          const int64_t num_top_sources_per_terrain_bin,
-                          const double max_ray_travel_meters,
-                          const int64_t num_rays_per_source,
-                          const double min_receiver_signal_strength_dbm,
-                          const double assumed_source_height_above_ground,
-                          const double ray_step_bin_multiple,
-                          const int64_t loop_grain_size,
-                          Column<int32_t>& out_terrain_bin_id,
-                          Column<T1>& out_x,
-                          Column<T1>& out_y,
-                          Column<Z1>& out_max_z,
-                          Column<S>& out_rf_source_id,
-                          Column<T1>& out_rf_signal_strength_dbm,
-                          Column<T1>& out_rf_signal_z_angle_degrees,
-                          Column<T1>& out_rf_source_distance_meters);
+tf_rf_prop__cpu_template(TableFunctionManager& mgr,
+                         const Column<S>& rf_source_id,
+                         const Column<T1>& rf_source_x,
+                         const Column<T1>& rf_source_y,
+                         const Column<Z1>& rf_source_z,
+                         const bool rf_source_z_is_relative_to_terrain,
+                         const double rf_source_signal_strength_dbm,
+                         const double rf_source_signal_frequency_mhz,
+                         const Column<T2>& terrain_x,
+                         const Column<T2>& terrain_y,
+                         const Column<Z2>& terrain_z,
+                         const bool geographic_coords,
+                         const double bin_dim_meters,
+                         const int64_t num_top_sources_per_terrain_bin,
+                         const double max_ray_travel_meters,
+                         const int64_t num_rays_per_source,
+                         const double min_receiver_signal_strength_dbm,
+                         const double assumed_source_height_above_ground,
+                         const double ray_step_bin_multiple,
+                         const int64_t loop_grain_size,
+                         Column<int32_t>& out_terrain_bin_id,
+                         Column<T1>& out_x,
+                         Column<T1>& out_y,
+                         Column<Z1>& out_max_z,
+                         Column<S>& out_rf_source_id,
+                         Column<T1>& out_rf_signal_strength_dbm,
+                         Column<T1>& out_rf_signal_z_angle_degrees,
+                         Column<T1>& out_rf_source_distance_meters);
 
 // clang-format off
 /*
-  UDTF: tvf_rf_prop__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, double, int64_t, double, int64_t, double) -> Column<int32_t> grid_cell_id, Column<T1> x, Column<T1> y, Column<Z1> max_z, Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm, Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  UDTF: tf_rf_prop__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, double, int64_t, double, int64_t, double) -> Column<int32_t> grid_cell_id, Column<T1> x, Column<T1> y, Column<Z1> max_z, Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm, Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
 // clang-format on
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
 TEMPLATE_NOINLINE int32_t
-tvf_rf_prop__cpu_template(TableFunctionManager& mgr,
-                          const Column<S>& rf_source_id,
-                          const Column<T1>& rf_source_x,
-                          const Column<T1>& rf_source_y,
-                          const Column<Z1>& rf_source_z,
-                          const bool rf_source_z_is_relative_to_terrain,
-                          const double rf_source_signal_strength_dbm,
-                          const double rf_source_signal_frequency_mhz,
-                          const Column<T2>& terrain_x,
-                          const Column<T2>& terrain_y,
-                          const Column<Z2>& terrain_z,
-                          const double bin_dim_meters,
-                          const int64_t num_top_sources_per_terrain_bin,
-                          const double max_ray_travel_meters,
-                          const int64_t num_rays_per_source,
-                          const double min_receiver_signal_strength_dbm,
-                          Column<int32_t>& out_grid_cell_id,
-                          Column<T1>& out_x,
-                          Column<T1>& out_y,
-                          Column<Z1>& out_max_z,
-                          Column<S>& out_rf_source_id,
-                          Column<T1>& out_rf_signal_strength_dbm,
-                          Column<T1>& out_rf_signal_z_angle_degrees,
-                          Column<T1>& out_rf_source_distance_meters);
+tf_rf_prop__cpu_template(TableFunctionManager& mgr,
+                         const Column<S>& rf_source_id,
+                         const Column<T1>& rf_source_x,
+                         const Column<T1>& rf_source_y,
+                         const Column<Z1>& rf_source_z,
+                         const bool rf_source_z_is_relative_to_terrain,
+                         const double rf_source_signal_strength_dbm,
+                         const double rf_source_signal_frequency_mhz,
+                         const Column<T2>& terrain_x,
+                         const Column<T2>& terrain_y,
+                         const Column<Z2>& terrain_z,
+                         const double bin_dim_meters,
+                         const int64_t num_top_sources_per_terrain_bin,
+                         const double max_ray_travel_meters,
+                         const int64_t num_rays_per_source,
+                         const double min_receiver_signal_strength_dbm,
+                         Column<int32_t>& out_grid_cell_id,
+                         Column<T1>& out_x,
+                         Column<T1>& out_y,
+                         Column<Z1>& out_max_z,
+                         Column<S>& out_rf_source_id,
+                         Column<T1>& out_rf_signal_strength_dbm,
+                         Column<T1>& out_rf_signal_z_angle_degrees,
+                         Column<T1>& out_rf_source_distance_meters);
 
 #include "RFProp.cpp"
 
 #endif  // __CUDACC__
-#endif  // HAVE_RF_PROP_TVFS
+#endif  // HAVE_RF_PROP_TFS
+#endif  // HAVE_SYSTEM_TFS

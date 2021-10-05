@@ -4,8 +4,8 @@
  */
 
 #ifdef MAPD_EDITION_EE
-#ifdef HAVE_SYSTEM_TVFS
-#ifdef HAVE_RF_PROP_TVFS
+#ifdef HAVE_SYSTEM_TFS
+#ifdef HAVE_RF_PROP_TFS
 
 #include "Tests/TestHelpers.h"
 
@@ -54,7 +54,7 @@ bool skip_tests(const ExecutorDeviceType device_type) {
     continue;                                                \
   }
 
-class RFPropTVFs : public ::testing::Test {
+class RFPropTFs : public ::testing::Test {
   void SetUp() override {}
 };
 
@@ -117,7 +117,7 @@ struct RFPropParams {
   size_t loop_grain_size{
       1};  // Normally 40 but set to 1 for testing to ensure multi-threaded correctness
 
-  // Only used by tvf_rf_prop
+  // Only used by tf_rf_prop
   int64_t num_top_sources_per_terrain_bin{3};
 
   RFPropParams(const double bin_dim_meters,
@@ -201,9 +201,9 @@ enum RFPropFunctionType { RF_PROP_MAX_SIGNAL, RF_PROP_TOP_K };
 std::string get_rf_prop_function_name(const RFPropFunctionType rf_prop_function_type) {
   switch (rf_prop_function_type) {
     case RFPropFunctionType::RF_PROP_MAX_SIGNAL:
-      return "tvf_rf_prop_max_signal";
+      return "tf_rf_prop_max_signal";
     case RFPropFunctionType::RF_PROP_TOP_K:
-      return "tvf_rf_prop";
+      return "tf_rf_prop";
     default:
       UNREACHABLE();
       return "";
@@ -390,7 +390,7 @@ std::vector<RepeaterSignalInfo> get_top_k_sources_for_terrain_bin(
 void validate_rf_prop_max_signal_results(const std::shared_ptr<ResultSet>& results,
                                          const RFPropParams& rf_prop_params,
                                          const double signal_strength_epsilon) {
-  // rf_prop TVFs signal strength can be slightly less than theoretical
+  // rf_prop TFs signal strength can be slightly less than theoretical
   // calculated strength due to  the way the algorithm only computes
   // finite number of rays and bin steps, but should  never be
   // greater than theoretical max strength
@@ -421,17 +421,17 @@ void validate_rf_prop_max_signal_results(const std::shared_ptr<ResultSet>& resul
       const double grid_x = TestHelpers::v<double>(crt_row[0]);
       const double grid_y = TestHelpers::v<double>(crt_row[1]);
       const float grid_z = TestHelpers::v<float>(crt_row[2]);
-      const int64_t tvf_strongest_repeater_id = TestHelpers::v<int64_t>(crt_row[3]);
-      const double tvf_signal_strength_dbm = TestHelpers::v<double>(crt_row[4]);
+      const int64_t tf_strongest_repeater_id = TestHelpers::v<int64_t>(crt_row[3]);
+      const double tf_signal_strength_dbm = TestHelpers::v<double>(crt_row[4]);
       ASSERT_NEAR(grid_x, expected_x_val, XYZ_EPS);
       ASSERT_NEAR(grid_y, expected_y_val, XYZ_EPS);
       const float expected_elevation =
           get_elevation_for_bin(rf_prop_params, variant_elevation_bin_map, x_bin, y_bin);
       ASSERT_NEAR(grid_z, expected_elevation, XYZ_EPS);
       if (is_bin_obscured(rf_prop_params, obscured_bin_set, x_bin, y_bin)) {
-        ASSERT_EQ(tvf_strongest_repeater_id,
+        ASSERT_EQ(tf_strongest_repeater_id,
                   inline_int_null_val(SQLTypeInfo(kINT, false)));
-        ASSERT_EQ(tvf_signal_strength_dbm,
+        ASSERT_EQ(tf_signal_strength_dbm,
                   inline_fp_null_val(SQLTypeInfo(kDOUBLE, false)));
         continue;
       }
@@ -440,10 +440,10 @@ void validate_rf_prop_max_signal_results(const std::shared_ptr<ResultSet>& resul
       CHECK_EQ(current_bin_top_k_sources.size(), static_cast<size_t>(1));
       const RepeaterInfo& correct_repeater = current_bin_top_k_sources[0].first;
       const SignalInfo& correct_signal_info = current_bin_top_k_sources[0].second;
-      ASSERT_EQ(tvf_strongest_repeater_id, correct_repeater.repeater_id);
-      ASSERT_LE(tvf_signal_strength_dbm,
+      ASSERT_EQ(tf_strongest_repeater_id, correct_repeater.repeater_id);
+      ASSERT_LE(tf_signal_strength_dbm,
                 correct_signal_info.calculated_signal_strength_dbm);
-      ASSERT_NEAR(tvf_signal_strength_dbm,
+      ASSERT_NEAR(tf_signal_strength_dbm,
                   correct_signal_info.calculated_signal_strength_dbm,
                   signal_strength_epsilon);
     }
@@ -485,7 +485,7 @@ std::vector<RFPropTopKRow> read_rf_prop_top_k_results(
 void validate_rf_prop_top_k_results(const std::shared_ptr<ResultSet>& results,
                                     const RFPropParams& rf_prop_params,
                                     const double signal_strength_epsilon) {
-  // rf_prop TVFs signal strength can be slightly less than theoretical
+  // rf_prop TFs signal strength can be slightly less than theoretical
   // calculated strength due to  the way the algorithm only computes
   // finite number of rays and bin steps, but should  never be
   // greater than theoretical max strength
@@ -557,7 +557,7 @@ void validate_rf_prop_top_k_results(const std::shared_ptr<ResultSet>& results,
                           obscured_bin_set,
                           current_grid_cell_x_bin,
                           current_grid_cell_y_bin)) {
-        // tvf_rf_prop generates sparse output, so we shouldn't have obscured bins
+        // tf_rf_prop generates sparse output, so we shouldn't have obscured bins
         ASSERT(false);
         break;
       }
@@ -703,11 +703,11 @@ RFPropParams generate_default_rf_prop_params() {
                       3900.0 /* repeater_frequency_mhz */);
 }
 
-TEST_F(RFPropTVFs, RFPropMaxSignalLiteralBoundsChecking) {
+TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
     {
-      // tvf_rf_prop_max_signal requires rf_source_signal_frequency to be > 0.0 ->
+      // tf_rf_prop_max_signal requires rf_source_signal_frequency to be > 0.0 ->
       // test arg = 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = 0.0;
@@ -717,7 +717,7 @@ TEST_F(RFPropTVFs, RFPropMaxSignalLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop_max_signal requires rf_source_signal_frequency to be > 0.0 ->
+      // tf_rf_prop_max_signal requires rf_source_signal_frequency to be > 0.0 ->
       // test arg < 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = -10.0;
@@ -727,7 +727,7 @@ TEST_F(RFPropTVFs, RFPropMaxSignalLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop_max_signal requires bin_dim_meters to be > 0.0
+      // tf_rf_prop_max_signal requires bin_dim_meters to be > 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.bin_dim_meters = 0.0;
       const auto query =
@@ -736,7 +736,7 @@ TEST_F(RFPropTVFs, RFPropMaxSignalLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop_max_signal requires assumed_source_height_above_ground >= 0.0
+      // tf_rf_prop_max_signal requires assumed_source_height_above_ground >= 0.0
       // Note: argument only can be specified with long form of rf_prop_max_signal
       // function
       auto rf_prop_params = generate_default_rf_prop_params();
@@ -747,7 +747,7 @@ TEST_F(RFPropTVFs, RFPropMaxSignalLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop_max_signal requires loop_grain_size >= 1
+      // tf_rf_prop_max_signal requires loop_grain_size >= 1
       // Note: argument only can be specified with long form of rf_prop_max_signal
       // function
       auto rf_prop_params = generate_default_rf_prop_params();
@@ -759,7 +759,7 @@ TEST_F(RFPropTVFs, RFPropMaxSignalLiteralBoundsChecking) {
   }
 }
 
-TEST_F(RFPropTVFs, RFPropMaxSignalSingleRepeaterCorrectness) {
+TEST_F(RFPropTFs, RFPropMaxSignalSingleRepeaterCorrectness) {
   const double default_signal_strength_epsilon = 4.0e-1;
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
@@ -867,7 +867,7 @@ TEST_F(RFPropTVFs, RFPropMaxSignalSingleRepeaterCorrectness) {
   }
 }
 
-TEST_F(RFPropTVFs, RFPropMaxSignalMultiRepeaterCorrectness) {
+TEST_F(RFPropTFs, RFPropMaxSignalMultiRepeaterCorrectness) {
   const double default_signal_strength_epsilon = 4.0e-1;
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
@@ -917,7 +917,7 @@ TEST_F(RFPropTVFs, RFPropMaxSignalMultiRepeaterCorrectness) {
   }
 }
 
-TEST_F(RFPropTVFs, RFPropMaxSignalObscuredBins) {
+TEST_F(RFPropTFs, RFPropMaxSignalObscuredBins) {
   const double default_signal_strength_epsilon = 4.0e-1;
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
@@ -1046,7 +1046,7 @@ TEST_F(RFPropTVFs, RFPropMaxSignalObscuredBins) {
   }
 }
 
-TEST_F(RFPropTVFs, RFPropMaxRelativeSignalStrength) {
+TEST_F(RFPropTFs, RFPropMaxRelativeSignalStrength) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
     {
@@ -1136,11 +1136,11 @@ TEST_F(RFPropTVFs, RFPropMaxRelativeSignalStrength) {
   }
 }
 
-TEST_F(RFPropTVFs, RFPropTopKLiteralBoundsChecking) {
+TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
     {
-      // tvf_rf_prop requires rf_source_signal_frequency to be > 0.0 ->
+      // tf_rf_prop requires rf_source_signal_frequency to be > 0.0 ->
       // test arg = 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = 0.0;
@@ -1150,7 +1150,7 @@ TEST_F(RFPropTVFs, RFPropTopKLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop requires rf_source_signal_frequency to be > 0.0 ->
+      // tf_rf_prop requires rf_source_signal_frequency to be > 0.0 ->
       // test arg < 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = -10.0;
@@ -1160,7 +1160,7 @@ TEST_F(RFPropTVFs, RFPropTopKLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop requires bin_dim_meters to be > 0.0
+      // tf_rf_prop requires bin_dim_meters to be > 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.bin_dim_meters = 0.0;
       const auto query =
@@ -1169,8 +1169,8 @@ TEST_F(RFPropTVFs, RFPropTopKLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop requires assumed_source_height_above_ground >= 0.0
-      // Note: argument only can be specified with long form of tvf_rf_prop function
+      // tf_rf_prop requires assumed_source_height_above_ground >= 0.0
+      // Note: argument only can be specified with long form of tf_rf_prop function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.assumed_source_height_above_ground = -1.0;
       const auto query =
@@ -1179,8 +1179,8 @@ TEST_F(RFPropTVFs, RFPropTopKLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop requires loop_grain_size >= 1
-      // Note: argument only can be specified with long form of tvf_rf_prop function
+      // tf_rf_prop requires loop_grain_size >= 1
+      // Note: argument only can be specified with long form of tf_rf_prop function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.loop_grain_size = 0;
       const auto query =
@@ -1189,7 +1189,7 @@ TEST_F(RFPropTVFs, RFPropTopKLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop allows negative or zero num_top_sources_per_terrain_bin to request
+      // tf_rf_prop allows negative or zero num_top_sources_per_terrain_bin to request
       // all results
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.num_top_sources_per_terrain_bin = 0;
@@ -1199,7 +1199,7 @@ TEST_F(RFPropTVFs, RFPropTopKLiteralBoundsChecking) {
     }
 
     {
-      // tvf_rf_prop allows negative or zero num_top_sources_per_terrain_bin to request
+      // tf_rf_prop allows negative or zero num_top_sources_per_terrain_bin to request
       // all results
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.num_top_sources_per_terrain_bin = -1;
@@ -1210,7 +1210,7 @@ TEST_F(RFPropTVFs, RFPropTopKLiteralBoundsChecking) {
   }
 }
 
-TEST_F(RFPropTVFs, RFPropTopKCorrectness) {
+TEST_F(RFPropTFs, RFPropTopKCorrectness) {
   const double default_signal_strength_epsilon = 4.0e-1;
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
@@ -1296,6 +1296,6 @@ int main(int argc, char** argv) {
   return err;
 }
 
-#endif  // HAVE_RF_PROP_TVFS
-#endif  // HAVE_SYSTEM_TVFS
+#endif  // HAVE_RF_PROP_TFS
+#endif  // HAVE_SYSTEM_TFS
 #endif  // MAPD_EDITION_EE

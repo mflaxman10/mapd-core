@@ -20,7 +20,6 @@
 #ifndef __CUDACC__
 
 #include "QueryEngine/OmniSciTypes.h"
-#include "Shared/funcannotations.h"
 
 // clang-format off
 /*

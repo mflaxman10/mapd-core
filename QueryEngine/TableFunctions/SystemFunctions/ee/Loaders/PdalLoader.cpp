@@ -21,6 +21,12 @@
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include <tbb/parallel_for.h>
+
 #include <pdal/Options.hpp>
 #include <pdal/PointTable.hpp>
 #include <pdal/PointView.hpp>
@@ -29,11 +35,7 @@
 #include <pdal/io/LasHeader.hpp>
 #include <pdal/io/LasReader.hpp>
 #include <pdal/private/SrsTransform.hpp>
-#include <string>
-#include <unordered_map>
-#include <vector>
 
-#include <tbb/parallel_for.h>
 #include "PdalLoader.hpp"
 
 namespace PdalLoader {

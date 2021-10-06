@@ -34,8 +34,6 @@ class ScaleAccumRenderState : boost::noncopyable {
   gfx::Material* get2ndPassMaterial(const GpuId gpu_id);
   gfx::Pipeline* getPipeline(const GpuId gpu_id);
 
-  uint32_t getNumSubpasses() const;
-
   // facades to ScaleAccumState as needed by AccumRenderer
   AccumulatorType getAccumulatorType() const;
   uint32_t getNumTextures() const;

@@ -239,18 +239,18 @@
       "class": "fragment"
     },
     {
-      "filename": "accumulatorTx_findExtents.frag",
+      "filename": "accumulatorTx_findExtents.comp",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
-      "class": "fragment"
+      "class": "compute"
     },
     {
-      "filename": "accumulatorTx_findStdDev.frag",
+      "filename": "accumulatorTx_findStdDev.comp",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
-      "class": "fragment"
+      "class": "compute"
     },
     {
       "filename": "accumulatorIDPass.frag",

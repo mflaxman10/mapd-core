@@ -134,10 +134,6 @@ gfx::Pipeline* ScaleAccumRenderState::getPipeline(const GpuId gpu_id) {
   return getGpuData(gpu_id).pipeline.get();
 }
 
-uint32_t ScaleAccumRenderState::getNumSubpasses() const {
-  return getDoFindStdDev() ? 3 : (getDoFindExtents() ? 2 : 1);
-}
-
 void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_context,
                                              bool initializing) {
   RENDER_LOG_SCOPE() << " initializing: " << initializing;
@@ -171,8 +167,6 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
 
     destroyPipelines();
     pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
-    auto num_subpasses = getNumSubpasses();
-    pipeline_descriptor_->setSubpassIndex(num_subpasses - 1);  // last subpass
 
     // Multi-sampling impacts the color subpass only. Extents and stddev subpasses
     // do not write to the framebuffer and their pipelines single sample
@@ -191,8 +185,7 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
 
       // Create the pipeline using the RenderPass that matches the subpass count
       // do_clear can be true or false as this doesn't impact pipeline compatibility.
-      gpu_data.pipeline->create(
-          gpu_data.getRootPerGpuData().getAccumRenderPass(num_subpasses, false));
+      gpu_data.pipeline->create(gpu_data.getRootPerGpuData().getAccumRenderPass(false));
     }
     scale_accum_state_.is_shader_dirty_ = false;
   }

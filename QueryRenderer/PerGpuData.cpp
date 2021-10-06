@@ -17,11 +17,8 @@
 namespace QueryRenderer {
 
 void AccumExtentsPipelines::destroyPipelines(gfx::ResourceManager& resource_mgr) {
-  if (extents_pipelines[0]) {
-    resource_mgr.destroyPipeline(std::move(extents_pipelines[0]));
-  }
-  if (extents_pipelines[1]) {
-    resource_mgr.destroyPipeline(std::move(extents_pipelines[1]));
+  if (extents_pipeline) {
+    resource_mgr.destroyPipeline(std::move(extents_pipeline));
   }
   if (std_dev_pipeline) {
     resource_mgr.destroyPipeline(std::move(std_dev_pipeline));
@@ -193,11 +190,8 @@ RootPerGpuData::getEmptyRenderPassAndFramebuffer() const {
   return {*empty_renderpass_, *empty_framebuffer_};
 }
 
-gfx::RenderPass& RootPerGpuData::getAccumRenderPass(uint32_t num_subpasses,
-                                                    bool do_clear) const {
-  CHECK_LE(num_subpasses, kAccumMaxSubpassCount);
-  int i = do_clear ? (num_subpasses - 1) : (num_subpasses + kAccumMaxSubpassCount - 1);
-  return *accum_render_passes_[i];
+gfx::RenderPass& RootPerGpuData::getAccumRenderPass(bool do_clear) const {
+  return *accum_render_passes_[do_clear ? 0 : 1];
 }
 
 QueryIdMapPixelBufferWkPtr RootPerGpuData::getInactiveIdMapPbo(uint32_t width,

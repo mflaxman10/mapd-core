@@ -62,12 +62,7 @@ struct AccumExtentsPipelines {
   gfx::MaterialUqPtr extents_material;
   gfx::MaterialUqPtr std_dev_material;
 
-  gfx::PipelineDescriptorUqPtr extents_pipeline_desc;
-  gfx::PipelineDescriptorUqPtr std_dev_pipeline_desc;
-
-  // Two pipelines for extents subpass to cover different subpass
-  // counts (2 total subpasses with just extents, 3 total with stddev)
-  gfx::resource_ptr<gfx::Pipeline> extents_pipelines[2];
+  gfx::resource_ptr<gfx::Pipeline> extents_pipeline;
   gfx::resource_ptr<gfx::Pipeline> std_dev_pipeline;
 
   void destroyPipelines(gfx::ResourceManager& resource_mgr);
@@ -106,8 +101,6 @@ enum class CommonRenderPassTypeBits : uint32_t {
   kAllAttachments = 1 << 1,
   kDepthStencilThenAll = 1 << 2
 };
-
-static constexpr uint32_t kAccumMaxSubpassCount = 3;
 
 class RootPerGpuData : private boost::noncopyable {
  public:
@@ -165,7 +158,7 @@ class RootPerGpuData : private boost::noncopyable {
     return *indibo_buffer_pool_;
   }
 
-  gfx::RenderPass& getAccumRenderPass(uint32_t num_subpasses, bool do_clear) const;
+  gfx::RenderPass& getAccumRenderPass(bool do_clear) const;
 
   const AccumExtentsPipelines& getAccumExtentsPipelines() const {
     CHECK(accum_extents_pipelines_);
@@ -223,8 +216,7 @@ class RootPerGpuData : private boost::noncopyable {
   gfx::resource_ptr<gfx::RenderPass> empty_renderpass_;
   gfx::resource_ptr<gfx::Framebuffer> empty_framebuffer_;
 
-  std::array<gfx::resource_ptr<gfx::RenderPass>, kAccumMaxSubpassCount * 2>
-      accum_render_passes_;
+  std::array<gfx::resource_ptr<gfx::RenderPass>, 2> accum_render_passes_;
 
   std::unique_ptr<QueryBufferPool<QueryVertexBuffer>> vbo_buffer_pool_;
   std::unique_ptr<QueryBufferPool<QueryIndexBuffer>> ibo_buffer_pool_;

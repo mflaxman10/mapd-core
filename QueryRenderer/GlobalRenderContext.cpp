@@ -153,18 +153,45 @@ void GlobalRenderContext::initCachesAndResources(
   // deactivate renderer after initialization
   DeviceContext::ContextGuard ctx_guard(nullptr, true);
 
-  // TODO(scb): [BE-4936] Store as baked spir-v
   auto const& shader_mgr = gfx_context_.getShaderManager();
 
-  auto accum_extents_caches = shader_mgr.createCacheVectorFromTemplate(
-      {{"Rendering/fullScreenTriangle.vert"},
-       {"Rendering/accumulatorTx_findExtents.frag",
+  static constexpr gfx::DeviceCapabilityBits extents_requires =
+      gfx::DeviceCapabilityBits::kSubgroupVote |
+      gfx::DeviceCapabilityBits::kSubgroupBallot |
+      gfx::DeviceCapabilityBits::kSubgroupArithmetic;
+  static const constexpr gfx::DeviceCapabilityBits std_dev_requires =
+      gfx::DeviceCapabilityBits::kSubgroupVote |
+      gfx::DeviceCapabilityBits::kSubgroupArithmetic |
+      gfx::DeviceCapabilityBits::kSubgroupExtendedTypes;
+
+  auto accum_extents_builder = shader_mgr.createBuilderVector(
+      {{"Rendering/accumulatorTx_findExtents.comp",
+        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+  auto accum_stddev_builder = shader_mgr.createBuilderVector(
+      {{"Rendering/accumulatorTx_findStdDev.comp",
         gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
 
-  auto accum_stddev_caches = shader_mgr.createCacheVectorFromTemplate(
-      {{"Rendering/fullScreenTriangle.vert"},
-       {"Rendering/accumulatorTx_findStdDev.frag",
-        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+  auto const& driver = gfx_context_.getPrimaryDriver();
+  auto subgroup_size = driver.getLimits().subgroup_size;
+  CHECK_GT(subgroup_size, 0u);
+  auto subgroup_size_str = std::to_string(subgroup_size);
+
+  accum_extents_builder[0]->replaceAllTags("workgroupSize", subgroup_size_str);
+  accum_stddev_builder[0]->replaceAllTags("workgroupSize", subgroup_size_str);
+
+  bool extents_use_subgroups = driver.queryCapabilities(extents_requires);
+  bool stddev_use_subgroups = driver.queryCapabilities(std_dev_requires);
+
+  accum_extents_builder[0]->replaceFirstTag("useSubgroups",
+                                            std::to_string(extents_use_subgroups));
+  accum_stddev_builder[0]->replaceFirstTag("useSubgroups",
+                                           std::to_string(stddev_use_subgroups));
+
+  auto accum_extents_cache =
+      shader_mgr.createCacheVector(std::move(accum_extents_builder));
+  auto accum_stddev_cache = shader_mgr.createCacheVector(std::move(accum_stddev_builder));
+  CHECK(!accum_extents_cache.empty());
+  CHECK(!accum_stddev_cache.empty());
 
   auto accum_id_pass_caches = shader_mgr.createCacheVectorFromTemplate(
       {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/accumulatorIDPass.frag"}});
@@ -288,43 +315,18 @@ void GlobalRenderContext::initCachesAndResources(
 
       // create materials
       pipelines.extents_material =
-          rsrc_mgr.createMaterial("Accum Extents", accum_extents_caches);
+          rsrc_mgr.createMaterial("Accum Extents", accum_extents_cache);
       pipelines.std_dev_material =
-          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_caches);
-
-      // create pipeline descs (MS off)
-      pipelines.extents_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
-      pipelines.extents_pipeline_desc->setSubpassIndex(0);
-      pipelines.std_dev_pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
-      pipelines.std_dev_pipeline_desc->setSubpassIndex(1);
+          rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_cache);
 
       // create pipelines
-      pipelines.extents_pipelines[0] =
-          rsrc_mgr.createPipeline("Accum Extents 0",
-                                  pipelines.extents_pipeline_desc.get(),
-                                  pipelines.extents_material.get());
-      pipelines.extents_pipelines[1] =
-          rsrc_mgr.createPipeline("Accum Extents 1",
-                                  pipelines.extents_pipeline_desc.get(),
-                                  pipelines.extents_material.get());
-      pipelines.std_dev_pipeline =
-          rsrc_mgr.createPipeline("Accum StdDev",
-                                  pipelines.std_dev_pipeline_desc.get(),
-                                  pipelines.std_dev_material.get());
+      pipelines.extents_pipeline = rsrc_mgr.createComputePipeline(
+          "Accum Extents", pipelines.extents_material.get());
+      pipelines.extents_pipeline->create();
 
-      // Create pipelines using appropriate accum RenderPass. There are 3 accumulation
-      // RenderPasses (by index):
-      // 0 = color+id only, no extents
-      // 1 = extents, color+id
-      // 2 = extents, stddev, color+id
-
-      // extents, color+id = extents pipeline 0, with renderpass 1
-      pipelines.extents_pipelines[0]->create(*gpu_data->accum_render_passes_[1]);
-
-      // extents, stddev, color+id = extents pipeline 1, with renderpass 2
-      auto& rp = gpu_data->accum_render_passes_[2];
-      pipelines.extents_pipelines[1]->create(*rp);
-      pipelines.std_dev_pipeline->create(*rp);
+      pipelines.std_dev_pipeline = rsrc_mgr.createComputePipeline(
+          "Accum StdDev", pipelines.std_dev_material.get());
+      pipelines.std_dev_pipeline->create();
     }
 
     // create accum extents buffer
@@ -410,14 +412,8 @@ bool GlobalRenderContext::areCachesAndResourcesComplete(const bool log_incomplet
                             "Accum Ext Pipelines Extents Material");
       res = res && complete(data->accum_extents_pipelines_->std_dev_material,
                             "Accum Ext Pipelines Std Dev Material");
-      res = res && complete(data->accum_extents_pipelines_->extents_pipeline_desc,
-                            "Accum Ext Pipelines Extents PipelineDesc");
-      res = res && complete(data->accum_extents_pipelines_->std_dev_pipeline,
-                            "Accum Ext Pipelines Std Dev PipelineDesc");
-      res = res && complete(data->accum_extents_pipelines_->extents_pipelines[0],
-                            "Accum Ext Pipelines Extents Pipelines[0]");
-      res = res && complete(data->accum_extents_pipelines_->extents_pipelines[1],
-                            "Accum Ext Pipelines Extents Pipelines[1]");
+      res = res && complete(data->accum_extents_pipelines_->extents_pipeline,
+                            "Accum Ext Pipelines Extents Pipeline");
       res = res && complete(data->accum_extents_pipelines_->std_dev_pipeline,
                             "Accum Ext Pipelines Std Dev Pipeline");
       res = res && complete(data->accum_id_pass_resources_, "Accum ID Pass Resources");
@@ -563,47 +559,25 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
       ss_layout, gfx::ImageLayout::kShaderReadOnly, "(SS)", kCount);
 
   // Build accum renderpasses
-  {
-    auto create_accum_renderpass =
-        [&](int i, const std::vector<gfx::SubpassDescriptor>& subpasses) {
-          auto suffix = std::to_string(i);
-          gpu_data.accum_render_passes_[i] =
-              rsrc_mgr.createRenderPass("Accum clear " + suffix,
-                                        ms_layout,
-                                        gfx::RenderPass::ClearBits::kColor,
-                                        gfx::ImageLayout::kUndefined,
-                                        gfx::ImageLayout::kAttachment,
-                                        subpasses);
-          gpu_data.accum_render_passes_[i + kAccumMaxSubpassCount] =
-              rsrc_mgr.createRenderPass("Accum " + suffix,
-                                        ms_layout,
-                                        gfx::RenderPass::ClearBits::kNone,
-                                        gfx::ImageLayout::kAttachment,
-                                        gfx::ImageLayout::kAttachment,
-                                        subpasses);
-        };
+  // 0 = "2ndPass" only, no extents
+  std::vector<gfx::SubpassDescriptor> subpasses(1);
+  subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
+  subpasses[0].dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead;
 
-    // There are 3 accumulation RenderPasses (by index):
-    // 0 = "2ndPass" only, no extents
-    // 1 = extents, "2ndPass"
-    // 2 = extents, stddev, "2ndPass"
-    // Build RenderPasses starting with "2ndPass" only, then insert extents followed by
-    // stddev passes at the front. Extents and stddev are dependency only subpasses. They
-    // do not reference any attachments, only interacting with storage images
-    // The "2ndPass" only uses the color attachment. ID attachments have a dedicated pass
-    std::vector<gfx::SubpassDescriptor> subpasses(1);
-    subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
-    subpasses[0].dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead;
-    create_accum_renderpass(0, subpasses);
-    gfx::SubpassDescriptor deps_only_subpass;
-    deps_only_subpass.dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead |
-                                     gfx::SubpassDependencyBits::kFragmentShaderWrite;
-    subpasses.insert(subpasses.begin(), deps_only_subpass);
-    create_accum_renderpass(1, subpasses);
-
-    subpasses.insert(subpasses.begin(), deps_only_subpass);
-    create_accum_renderpass(2, subpasses);
-  }
+  gpu_data.accum_render_passes_[0] =
+      rsrc_mgr.createRenderPass("Accum clear",
+                                ms_layout,
+                                gfx::RenderPass::ClearBits::kColor,
+                                gfx::ImageLayout::kUndefined,
+                                gfx::ImageLayout::kAttachment,
+                                subpasses);
+  gpu_data.accum_render_passes_[1] =
+      rsrc_mgr.createRenderPass("Accum",
+                                ms_layout,
+                                gfx::RenderPass::ClearBits::kNone,
+                                gfx::ImageLayout::kAttachment,
+                                gfx::ImageLayout::kAttachment,
+                                subpasses);
 }
 
 void GlobalRenderContext::resetRenderTargetSize() {

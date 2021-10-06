@@ -11,6 +11,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/PerGpuData.h"
@@ -125,6 +126,7 @@ std::pair<BufferWrapper*, bool> AccumRenderer::updateMaterials(
     extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                  accum_texture_array);
     extents_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
+    extents_material->setUniformAttribute("imageWidth", accum_texture_array.getWidth());
     extents_material->updateDescriptorSets();
 
     if (do_find_std_dev) {
@@ -133,6 +135,7 @@ std::pair<BufferWrapper*, bool> AccumRenderer::updateMaterials(
       std_dev_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
       std_dev_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                    accum_texture_array);
+      std_dev_material->setUniformAttribute("imageWidth", accum_texture_array.getWidth());
       std_dev_material->updateDescriptorSets();
     }
   }
@@ -158,8 +161,7 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
       updateMaterials(scale_accum_render_state, accum_texture_array, gpu_data);
 
   // Get RenderPass with correct number of subpasses
-  auto& render_pass = gpu_data.getAccumRenderPass(
-      scale_accum_render_state.getNumSubpasses(), do_clear_framebuffer);
+  auto& render_pass = gpu_data.getAccumRenderPass(do_clear_framebuffer);
 
   // Get FBO for the RenderPass from the QueryFramebuffer
   // TODO(scb): Ideally these would be cached in advance so we aren't creating any
@@ -178,25 +180,28 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
     auto const clock_begin = timer_start();
 #endif
 
-    cmd_list.pushLabel("Accum render").beginRenderPass(render_pass, *fbo);
+    cmd_list.pushLabel("Accum render");
 
     // Do extents and stddev passes if needed
     if (extents_buffer) {
+      uint32_t subgroup_size = device_context.getLimits().subgroup_size;
+      uint32_t width = accum_texture_array.getWidth();
+      uint32_t height = accum_texture_array.getHeight();
+      uint32_t x_workgroup_size = (width + subgroup_size) / subgroup_size;
       auto& pipelines = gpu_data.getAccumExtentsPipelines();
       cmd_list.pushLabel("extents")
-          .drawFullscreen(*pipelines.extents_pipelines[do_find_std_dev ? 1 : 0])
-          .nextSubpass()
+          .dispatchCompute(*pipelines.extents_pipeline, x_workgroup_size, height, 1)
           .popLabel();
       if (do_find_std_dev) {
         cmd_list.pushLabel("std dev")
-            .drawFullscreen(*pipelines.std_dev_pipeline)
-            .nextSubpass()
+            .dispatchCompute(*pipelines.std_dev_pipeline, x_workgroup_size, height, 1)
             .popLabel();
       }
     }
 
     // Do the final color pass
     cmd_list.pushLabel("color")
+        .beginRenderPass(render_pass, *fbo)
         .drawFullscreen(*scale_accum_render_state.getPipeline(gpu_id))
         .endRenderPass()
         .popLabel();

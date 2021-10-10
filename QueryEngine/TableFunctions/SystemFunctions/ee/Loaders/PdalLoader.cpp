@@ -36,7 +36,7 @@
 #include <pdal/io/LasReader.hpp>
 #include <pdal/private/SrsTransform.hpp>
 
-#include "PdalLoader.hpp"
+#include "PdalLoader.h"
 
 namespace PdalLoader {
 

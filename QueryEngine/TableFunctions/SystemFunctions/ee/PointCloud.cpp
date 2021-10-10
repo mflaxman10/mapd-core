@@ -20,9 +20,10 @@
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
 
-#include "PointCloud.hpp"
-#include "QueryEngine/TableFunctions/SystemFunctions/ee/Loaders/PdalLoader.hpp"
-#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/Utilities.hpp"
+#include "QueryEngine/TableFunctions/SystemFunctions/ee/Loaders/PdalLoader.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/Utilities.h"
+
+#include "PointCloud.h"
 
 EXTENSION_NOINLINE
 __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_(

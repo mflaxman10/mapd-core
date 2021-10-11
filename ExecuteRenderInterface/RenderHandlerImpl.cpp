@@ -136,50 +136,65 @@ void RenderHandler::Impl::render_vega(
   _return.render_time_ms = 0;
   _return.nonce = nonce;
 
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
+  QueryRenderer::PngData::validateCompressionLevel(compression_level);
 
-  LOG(INFO) << "render_vega :" << *session_info << ":widget_id:" << widget_id
-            << ":compression_level:" << compression_level << ":vega_json:" << vega_json
-            << ":nonce:" << nonce;
-  ScopeGuard log_at_exit = [&_return, &nonce] {
-    LOG(INFO) << "render_vega-COMPLETED nonce:" << nonce
-              << " Total Execution: " << _return.execution_time_ms
-              << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
-  };
+  QueryRenderer::RenderRequestInfo render_request_info;
 
-  CHECK(session_info);
-  auto& leaf_aggregator = db_handler_->leaf_aggregator_;
+  {
+    // take render lock
+    std::lock_guard<std::mutex> render_lock(render_mutex_);
 
-  auto const& render_session = render_manager_->getOrCreateRenderSession(
-      session_info, widget_id, std::move(vega_json));
+    LOG(INFO) << "render_vega :" << *session_info << ":widget_id:" << widget_id
+              << ":compression_level:" << compression_level << ":vega_json:" << vega_json
+              << ":nonce:" << nonce;
+    ScopeGuard log_at_exit = [&_return, &nonce] {
+      LOG(INFO) << "render_vega-COMPLETED nonce:" << nonce
+                << " Total Execution: " << _return.execution_time_ms
+                << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
+    };
 
-  auto render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
-    if (leaf_aggregator.leafCount() > 0) {
-      // @TODO distributed broken!
+    CHECK(session_info);
+    auto& leaf_aggregator = db_handler_->leaf_aggregator_;
+
+    auto const& render_session = render_manager_->getOrCreateRenderSession(
+        session_info, widget_id, std::move(vega_json));
+
+    render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
+      if (leaf_aggregator.leafCount() > 0) {
+        // @TODO distributed broken!
 #ifdef MAPD_EDITION_EE
-      return leaf_aggregator.render(
-          nonce,
-          render_manager_.get(),
-          render_session,
-          std::make_unique<QueryRenderer::RenderQueryRunnerAgg>(
-              *db_handler_, *this, *render_manager_, render_session.getKey()),
-          compression_level);
+        return leaf_aggregator.render(
+            nonce,
+            render_manager_.get(),
+            render_session,
+            std::make_unique<QueryRenderer::RenderQueryRunnerAgg>(
+                *db_handler_, *this, *render_manager_, render_session.getKey()));
 #else
         throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
-    } else {
-      return render_manager_->runRenderRequest(
-          render_session,
-          std::make_unique<QueryRenderer::RenderQueryRunner>(
-              *db_handler_, *this, *render_manager_, render_session.getKey()),
-          compression_level);
-    }
-  });
+      } else {
+        return render_manager_->runRenderRequest(
+            render_session,
+            std::make_unique<QueryRenderer::RenderQueryRunner>(
+                *db_handler_, *this, *render_manager_, render_session.getKey()));
+      }
+    });
+
+    _return.vega_metadata = render_session.getRenderContext().serializeToVega();
+  }  // release render lock
+
+  // now do the PNG encoding
+  // any renderData that gets to here must be a RenderPixels
+  // Thrift is now free to call render_vega again from a different thread
+  // @TODO(se) do the un-multiply here too?
+  auto const* pixels =
+      boost::get<QueryRenderer::RenderPixels>(&render_request_info.renderData);
+  CHECK(pixels);
+  _return.image =
+      QueryRenderer::QueryRenderManager::encodePNG(*pixels, compression_level);
 
   _return.execution_time_ms = render_request_info.total_execution_time_ms;
   _return.render_time_ms = render_request_info.total_render_time_ms;
-  _return.image = boost::get<std::string>(render_request_info.renderData);
-  _return.vega_metadata = render_manager_->serializeToVega(render_session);
 }
 
 void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
@@ -259,7 +274,9 @@ void RenderHandler::Impl::execute_next_render_step(
       });
 
   if (!step_result.finished()) {
-    CHECK_EQ(boost::get<std::string>(step_result.render_request_info.renderData), "");
+    CHECK(boost::get<QueryRenderer::RawRenderData>(
+              step_result.render_request_info.renderData)
+              .isEmpty());
     const auto map_byte_sz =
         convertAggDataMapForThrift(_return.merge_data, step_result.merge_data);
     if (map_byte_sz) {

@@ -10,6 +10,7 @@
 namespace QueryRenderer {
 
 struct RawRenderData;
+struct RenderPixels;
 class PngData;
 
 class Renderer {
@@ -24,15 +25,15 @@ class Renderer {
                     PassCompleteCBFunc pass_complete_callback) const;
 
   // Local rendering entry point (single or multi-gpu)
-  PngData renderToPng(QueryRendererContext& ctx, int compression_level) const;
+  RenderPixels renderToPixels(QueryRendererContext& ctx) const;
 
   // Distributed rendering entry point (single or multi-gpu)
   RawRenderData renderRawData(QueryRendererContext& ctx) const;
 
   // Composite images from a distributed renderer. Expects a valid distributed compositor
-  PngData compositeRenderDataToPng(QueryRendererContext& ctx,
-                                   const std::vector<RawRenderData>& buffers,
-                                   int compression_level) const;
+  RenderPixels compositeRenderDataToPixels(
+      QueryRendererContext& ctx,
+      const std::vector<RawRenderData>& buffers) const;
 
  private:
   GlobalRenderContext& global_context_;

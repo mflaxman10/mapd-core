@@ -901,8 +901,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
     const std::string& nonce,
     QueryRenderer::QueryRenderManager* render_manager,
     const QueryRenderer::RenderSession& render_session,
-    QueryRenderer::RenderQueryRunnerUqPtr render_query_runner,
-    const int compress_level) {
+    QueryRenderer::RenderQueryRunnerUqPtr render_query_runner) {
   // Note: not doing the typical locking of execution_mutex_ & leaf_sessions_mutex_
   // upfront here because they could be needed doing when executing aggregation queries.
   // These locks will be acquired later on when rendering on the leaves is requested.
@@ -931,8 +930,7 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
 
   auto render_result = render_manager->executeCustomDistributedRenderInternal(
       render_session,
-      [&render_manager, &compress_level, &run_leaf_renders, &rerun_agg_render](
-          auto& active_ctx) {
+      [&render_manager, &run_leaf_renders, &rerun_agg_render](auto& active_ctx) {
         auto num_agg_layers = active_ctx.getNumAggRenderableMarks();
 
         // retrieves the number of aggregator marks that only reference agg data. A mark
@@ -949,13 +947,13 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
             return QueryRenderer::RenderRequestInfo::RenderOutput(
                 render_manager->getRenderer().renderRawData(active_ctx));
           } else {
-            auto pngdata =
-                render_manager->getRenderer().renderToPng(active_ctx, compress_level);
-            return QueryRenderer::RenderRequestInfo::RenderOutput(pngdata.toString());
+            return QueryRenderer::RenderRequestInfo::RenderOutput(
+                render_manager->getRenderer().renderToPixels(active_ctx));
           }
         } else {
           run_leaf_renders = true;
-          return QueryRenderer::RenderRequestInfo::RenderOutput("");
+          return QueryRenderer::RenderRequestInfo::RenderOutput(
+              QueryRenderer::RawRenderData());
         }
       },
       render_timer);
@@ -1064,14 +1062,13 @@ QueryRenderer::RenderRequestInfo LeafAggregator::render(
     }
 
     clock_begin = timer_start();
-    const auto png_data = render_manager->executeDistributedCompositeRenderInternal(
-        render_session, leaf_pixel_buffers, compress_level);
-    CHECK(png_data.isValid());
+    auto pixels = render_manager->executeDistributedCompositeRenderInternal(
+        render_session, leaf_pixel_buffers);
     auto total_render_time = timer_stop(clock_begin) +
                              render_result.total_render_time_ms + max_leaf_render_time;
     auto total_execute_time =
         render_result.total_execution_time_ms - queue_time_ms + max_leaf_execute_time;
-    render_result = {png_data.toString(), total_execute_time, total_render_time};
+    render_result = {std::move(pixels), total_execute_time, total_render_time};
   } else {
     auto total_render_time = render_result.total_render_time_ms + max_leaf_render_time;
     auto total_execute_time =

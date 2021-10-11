@@ -117,11 +117,7 @@ class QueryRenderManager {
   //
   // move
   RenderRequestInfo runRenderRequest(const RenderSession& render_session,
-                                     RenderQueryRunnerUqPtr render_query_runner,
-                                     int compression_level = -1);
-
-  // move
-  std::string serializeToVega(const RenderSession& render_session) const;
+                                     RenderQueryRunnerUqPtr render_query_runner);
 
   // get the id at a specific pixel
   // move
@@ -151,6 +147,11 @@ class QueryRenderManager {
   // stay
   std::string getRendererStatusJSON() const;
   bool validateRendererStatusJSON(const std::string& other_renderer_status_json) const;
+
+  //
+  // wrapper for PNG encoding
+  //
+  static std::string encodePNG(const RenderPixels& pixels, const int compression_level);
 
  private:
   std::unique_ptr<RenderCmdQueue> command_queue_;
@@ -193,11 +194,9 @@ class QueryRenderManager {
       const RenderSession& render_session,
       QueryRenderCB query_render_func,
       const std::shared_ptr<RenderQueryExecuteTimer>& render_timer);
-  PngData executeDistributedCompositeRenderInternal(
+  RenderPixels executeDistributedCompositeRenderInternal(
       const RenderSession& render_session,
-      const std::vector<RawRenderData>& buffers,
-      const int compression_level = -1);
-  std::string getDistributedVegaSerialization(const RenderSession& render_session) const;
+      const std::vector<RawRenderData>& buffers);
 
   void clearGpuMemoryInternal();
   void validateRenderTargetSize();

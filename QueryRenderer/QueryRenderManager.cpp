@@ -409,28 +409,21 @@ RenderRequestInfo QueryRenderManager::executeCustomDistributedRenderInternal(
   return rtn;
 }
 
-PngData QueryRenderManager::executeDistributedCompositeRenderInternal(
+RenderPixels QueryRenderManager::executeDistributedCompositeRenderInternal(
     const RenderSession& render_session,
-    const std::vector<RawRenderData>& buffers,
-    const int compression_level) {
+    const std::vector<RawRenderData>& buffers) {
   // SEE NOTE in _executeDistributedParseInternal about locking
-  PngData rtn;
+  RenderPixels rtn;
   command_queue_->submit([&] {
-    rtn = global_context_->getRenderer().compositeRenderDataToPng(
-        render_session.getRenderContext(), buffers, compression_level);
+    rtn = global_context_->getRenderer().compositeRenderDataToPixels(
+        render_session.getRenderContext(), buffers);
   });
   return rtn;
 }
 
-std::string QueryRenderManager::getDistributedVegaSerialization(
-    const RenderSession& render_session) const {
-  return render_session.getRenderContext().serializeToVega();
-}
-
 RenderRequestInfo QueryRenderManager::runRenderRequest(
     const RenderSession& render_session,
-    RenderQueryRunnerUqPtr render_query_runner,
-    const int compression_level) {
+    RenderQueryRunnerUqPtr render_query_runner) {
   auto render_timer = std::make_shared<RenderQueryExecuteTimer>();
   std::lock_guard<std::mutex> render_lock(render_mutex_);
 
@@ -442,22 +435,13 @@ RenderRequestInfo QueryRenderManager::runRenderRequest(
         executeVegaParse(render_session, render_timer);
 
         auto query_render_cb = [&](auto& ctx) {
-          PngData::validateCompressionLevel(compression_level);
-          auto png_data =
-              global_context_->getRenderer().renderToPng(ctx, compression_level);
-          return png_data.toString();
+          return global_context_->getRenderer().renderToPixels(ctx);
         };
 
         rtn = executeRender(render_session, render_timer, query_render_cb);
       },
       [&] { render_session.getRenderContext().unsetQueryExecutionParams(); });
   return rtn;
-}
-
-std::string QueryRenderManager::serializeToVega(
-    const RenderSession& render_session) const {
-  std::lock_guard<std::mutex> render_lock(render_mutex_);
-  return render_session.getRenderContext().serializeToVega();
 }
 
 std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(
@@ -641,6 +625,16 @@ const RenderSession& QueryRenderManager::getOrCreateRenderSession(
 bool QueryRenderManager::hasRenderSession(const RenderSessionKey& render_session_key) {
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   return render_session_mgr_->hasRenderSession(render_session_key);
+}
+
+std::string QueryRenderManager::encodePNG(const RenderPixels& pixels,
+                                          const int compression_level) {
+  CHECK_GT(pixels.width, 0u);
+  CHECK_GT(pixels.height, 0u);
+  CHECK_GT(pixels.pixels.size(), 0u);
+  QueryRenderer::PngData pngdata(
+      pixels.width, pixels.height, pixels.pixels, compression_level);
+  return std::move(pngdata.acquireString());
 }
 
 }  // namespace QueryRenderer

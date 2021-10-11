@@ -667,10 +667,14 @@ int main(int argc, char* argv[]) {
 
       auto renderInfo = renderManager->runRenderRequest(
           render_session,
-          std::make_unique<RenderQueryRunner>(render_session.getKey(), *renderManager),
-          5);
+          std::make_unique<RenderQueryRunner>(render_session.getKey(), *renderManager));
 
-      auto image = boost::get<std::string>(renderInfo.renderData);
+      // variant type must be RenderPixels
+      auto const* pixels =
+          boost::get<QueryRenderer::RenderPixels>(&renderInfo.renderData);
+      CHECK(pixels);
+      auto const image = QueryRenderer::QueryRenderManager::encodePNG(*pixels, 5);
+
       std::ofstream pngFile(outputprefix + "_" + std::to_string(i) + ".png",
                             std::ios::binary);
       pngFile.write(image.c_str(), image.size());

@@ -14,8 +14,7 @@
 namespace QueryRenderer {
 
 static void write_png_data(png_structp png_ptr, png_bytep data, png_size_t length) {
-  std::vector<std::byte>* png_data =
-      reinterpret_cast<std::vector<std::byte>*>(png_get_io_ptr(png_ptr));
+  std::string* png_data = reinterpret_cast<std::string*>(png_get_io_ptr(png_ptr));
   size_t current_size = png_data->size();
   png_data->resize(current_size + length);
   std::memcpy(png_data->data() + current_size, data, length);
@@ -158,10 +157,8 @@ bool PngData::isValid() const {
   return !png_data_.empty();
 }
 
-std::string PngData::toString() const {
-  return png_data_.empty() ? std::string()
-                           : std::string(reinterpret_cast<const char*>(png_data_.data()),
-                                         png_data_.size());
+std::string&& PngData::acquireString() {
+  return std::move(png_data_);
 }
 
 }  // namespace QueryRenderer

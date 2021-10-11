@@ -201,7 +201,7 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
   }
 }
 
-// private method called by renderToPng()
+// private method called by renderToPixels()
 void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpus) const {
   RENDER_LOG_SCOPE_P(used_gpus);
   try {
@@ -713,7 +713,7 @@ void unpremultiply_pixels(uint32_t width, uint32_t height, unsigned char* p) {
 #endif
 }  // namespace
 
-PngData Renderer::renderToPng(QueryRendererContext& ctx, int compression_level) const {
+RenderPixels Renderer::renderToPixels(QueryRendererContext& ctx) const {
 #if ENABLE_RENDERDOC
   renderdoc::begin_frame_capture();
   ScopeGuard end_capture = []() { renderdoc::end_frame_capture(); };
@@ -760,6 +760,7 @@ PngData Renderer::renderToPng(QueryRendererContext& ctx, int compression_level) 
 
         pixels = antialiasing_fbo->readColorBuffer(0, 0, width, height);
       }
+      // @TODO(se) leave unpremultiply here as it may become a GPU pass later
       if (!ctx.getViewRenderOptions().premultiplied_alpha) {
         unpremultiply_pixels(
             width, height, reinterpret_cast<unsigned char*>(pixels.data()));
@@ -772,7 +773,7 @@ PngData Renderer::renderToPng(QueryRendererContext& ctx, int compression_level) 
         ctx.hit_test_buffers_->resetCpuCache();
       }
     }
-    return PngData(width, height, pixels, compression_level);
+    return RenderPixels(std::move(pixels), width, height);
   } catch (...) {
     // TODO(scb): Clearing the context seems heavy handed but this is how it was
     // previously handled. Is this required?
@@ -781,9 +782,9 @@ PngData Renderer::renderToPng(QueryRendererContext& ctx, int compression_level) 
   }
 }
 
-PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
-                                           const std::vector<RawRenderData>& buffers,
-                                           int compression_level) const {
+RenderPixels Renderer::compositeRenderDataToPixels(
+    QueryRendererContext& ctx,
+    const std::vector<RawRenderData>& buffers) const {
   RENDER_LOG_SCOPE();
   try {
     auto width = ctx.getWidth();
@@ -796,7 +797,7 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
       if (ctx.doHitTest()) {
         ctx.hit_test_buffers_->resetCpuCache();
       }
-      return PngData(width, height);
+      return RenderPixels(width, height);
     }
 
     // determine max number of pixel samples in the buffers
@@ -829,7 +830,7 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
       if (ctx.doHitTest()) {
         ctx.hit_test_buffers_->resetCpuCache();
       }
-      return PngData(width, height);
+      return RenderPixels(width, height);
     }
 
     // update everything marked dirty before rendering
@@ -878,11 +879,12 @@ PngData Renderer::compositeRenderDataToPng(QueryRendererContext& ctx,
     // mark the host row id/table id caches as dirty
     ctx.hit_test_buffers_->setCpuCacheDirty();
 
+    // @TODO(se) leave unpremultiply here as it may become a GPU pass later
     if (!ctx.getViewRenderOptions().premultiplied_alpha) {
       unpremultiply_pixels(
           width, height, reinterpret_cast<unsigned char*>(pixels.data()));
     }
-    return PngData(width, height, pixels, compression_level);
+    return RenderPixels(std::move(pixels), width, height);
   } catch (...) {
     // TODO(scb): Clearing the context seems heavy handed but this is how it was
     // previously handled. Is this required?

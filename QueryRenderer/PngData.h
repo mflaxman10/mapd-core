@@ -19,7 +19,7 @@ class PngData {
   void writeToFile(const std::string& filename);
 
   bool isValid() const;
-  std::string toString() const;
+  [[nodiscard]] std::string&& acquireString();
 
   // Check if compressionLevel is a valid value, throw otherwise
   // Current valid range is [0...9] (0=no compression, 9=max compression)
@@ -33,7 +33,7 @@ class PngData {
               const std::vector<std::byte>& pixels,
               int compression_level);
 
-  std::vector<std::byte> png_data_;
+  std::string png_data_;
 };
 
 }  // namespace QueryRenderer

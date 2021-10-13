@@ -43,7 +43,8 @@ class DriverInstance : boost::noncopyable {
   // DeviceContext creation without Cuda and DeviceGroups
   std::vector<omnisci::UUID> getUUIDs() const;
 
-  bool queryCapability(DriverCapability capability) const;
+  bool queryCapabilities(DeviceCapabilityBits capabilities) const;
+
   std::string_view getName() const;
   DriverType getType() const;
 
@@ -77,7 +78,7 @@ class BaseDriver : boost::noncopyable {
   virtual std::string_view getName() const = 0;
   virtual DriverType getDriverType() const = 0;
 
-  virtual bool queryCapability(const DriverCapability capability) const = 0;
+  virtual bool queryCapabilities(const DeviceCapabilityBits capabilities) const = 0;
   virtual uint32_t getNumGpus() const = 0;
 
  private:

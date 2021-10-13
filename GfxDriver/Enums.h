@@ -31,26 +31,9 @@ std::ostream& operator<<(std::ostream& os, const DeviceVendor& vendor);
 std::ostream& operator<<(std::ostream& os, const DeviceType& type);
 
 /**
- * Optional capability flags that can be retrieved via queryCapability. These
- * allow checking for features that we will take advantage of if available like
- * 64-bit vertex attributes and pipeline statistics, along with in-development
- * features such as Spir-V support. If an optional feature becomes mandatory, the
- * flag will be deprecated and later removed.
- **/
-
-enum class DriverCapability {
-  kBufferMemoryExport,
-  kImageMemoryExport,
-  kSubgroupVote,
-  kSubgroupBallot,
-  kSubgroupArithmetic,
-  kSubgroupExtendedTypes,
-  kMeshShaders,
-  kTaskShaders  // nvidia driver ver < 460 crashes
-};
-
-/**
- * Bit flags for querying individual device capabilities
+ * Bit flags for querying device capabilities, at the device or driver level.
+ * Querying the driver will return the homogenous capabilities across all
+ * usable devices
  * These are intended to simplify coalescing Vulkan device capabilities across
  * all devices in the system, and for querying individual devices in
  * experimental tests

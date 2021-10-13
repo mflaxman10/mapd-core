@@ -7,7 +7,6 @@
 #include <glbinding/gl/gl.h>
 
 #include "GfxDriver/Drivers/GL/CheckGLError.h"
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"  // for ENABLE_GL_MESH_SHADER_SUPPORT
 #include "GfxDriver/Drivers/GL/egl/EglContext.h"
 #include "GfxDriver/Drivers/GL/egl/EglError.h"
 #include "GfxDriver/RenderDoc/RenderDoc.h"
@@ -342,33 +341,6 @@ void EglPlatform::enumerateDevices(const OpenGLDriver& driver,
       RUNTIME_EX_ASSERT(
           info.limits.areValid(),
           "Failed to get valid Device Limits for EglDevice " + to_string(info.uuid));
-
-#if ENABLE_GL_MESH_SHADER_SUPPORT
-      // clang-format off
-      if (driver.queryCapability(DriverCapability::kMeshShaders)) {
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_DRAW_MESH_TASKS_COUNT_NV, &value));
-        info.limits.max_draw_mesh_tasks_count = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_MESH_OUTPUT_VERTICES_NV, &value));
-        info.limits.mesh_max_output_vertices = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_MESH_OUTPUT_PRIMITIVES_NV, &value));
-        info.limits.mesh_max_output_primitives = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegeri_v(gl::GL_MAX_MESH_WORK_GROUP_SIZE_NV, 0, &value));
-        info.limits.mesh_max_workgroup_size = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_MESH_TOTAL_MEMORY_SIZE_NV, &value));
-        info.limits.mesh_max_total_memory_size = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MESH_OUTPUT_PER_VERTEX_GRANULARITY_NV, &value));
-        info.limits.mesh_output_per_vertex_granularity = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MESH_OUTPUT_PER_PRIMITIVE_GRANULARITY_NV, &value));
-        info.limits.mesh_output_per_primitive_granularity = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegeri_v(gl::GL_MAX_TASK_WORK_GROUP_SIZE_NV, 0, &value));
-        info.limits.task_max_workgroup_size = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_TASK_OUTPUT_COUNT_NV, &value));
-        info.limits.task_max_output_size = static_cast<uint32_t>(value);
-        CHECK_GL_ERROR(gl::glGetIntegerv(gl::GL_MAX_TASK_TOTAL_MEMORY_SIZE_NV, &value));
-        info.limits.task_max_total_memory_size = static_cast<uint32_t>(value);
-      }
-      // clang-format on
-#endif  // ENABLE_GL_MESH_SHADERS
 
       // capture vendor
       info.device_vendor = get_device_vendor_from_gl_vendor_string();

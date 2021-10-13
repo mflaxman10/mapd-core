@@ -15,8 +15,6 @@
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/RenderPass.h"
 
-#define ENABLE_GL_MESH_SHADER_SUPPORT 0
-
 namespace gfx {
 
 namespace GL {

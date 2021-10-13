@@ -26,7 +26,7 @@ class OpenGLDriver : public BaseDriver {
   DriverType getDriverType() const final { return DriverType::kOpenGL; }
 
   uint32_t getNumGpus() const final;
-  bool queryCapability(const DriverCapability cap) const final;
+  bool queryCapabilities(const DeviceCapabilityBits capabilities) const final;
 
  private:
   // From BaseDriver
@@ -41,7 +41,7 @@ class OpenGLDriver : public BaseDriver {
   bool supportsGLExtension(const std::string& extension) const;
 
   std::set<std::string> supported_gl_extensions_;
-  std::set<DriverCapability> driver_capabilities_;
+  DeviceCapabilityBits capabilities_;
 
   std::unique_ptr<EglPlatform> platform_;
 };

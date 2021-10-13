@@ -55,8 +55,8 @@ DriverInstance::DriverInstance(DriverType type,
   }
 }
 
-bool DriverInstance::queryCapability(DriverCapability capability) const {
-  return driver_->queryCapability(capability);
+bool DriverInstance::queryCapabilities(DeviceCapabilityBits capabilities) const {
+  return driver_->queryCapabilities(capabilities);
 }
 
 std::string_view DriverInstance::getName() const {

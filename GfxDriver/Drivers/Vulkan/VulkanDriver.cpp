@@ -22,28 +22,8 @@ std::vector<omnisci::UUID> VulkanDriver::getUUIDs() const {
   return platform_->getUUIDs();
 }
 
-bool VulkanDriver::queryCapability(const DriverCapability capability) const {
-  auto device_bits = platform_->getHomogeneousCapabilityBits();
-  switch (capability) {
-    case DriverCapability::kBufferMemoryExport:
-      return any_bits_set(device_bits & DeviceCapabilityBits::kBufferMemoryExport);
-    case DriverCapability::kImageMemoryExport:
-      return any_bits_set(device_bits & DeviceCapabilityBits::kImageMemoryExport);
-    case DriverCapability::kSubgroupVote:
-      return any_bits_set(device_bits & DeviceCapabilityBits::kSubgroupVote);
-    case DriverCapability::kSubgroupBallot:
-      return any_bits_set(device_bits & DeviceCapabilityBits::kSubgroupBallot);
-    case DriverCapability::kSubgroupArithmetic:
-      return any_bits_set(device_bits & DeviceCapabilityBits::kSubgroupArithmetic);
-    case DriverCapability::kSubgroupExtendedTypes:
-      return any_bits_set(device_bits & DeviceCapabilityBits::kSubgroupExtendedTypes);
-    case DriverCapability::kMeshShaders:
-      return any_bits_set(device_bits & DeviceCapabilityBits::kMeshShaders);
-    case DriverCapability::kTaskShaders:
-      return any_bits_set(device_bits & DeviceCapabilityBits::kTaskShaders);
-    default:
-      return false;
-  }
+bool VulkanDriver::queryCapabilities(const DeviceCapabilityBits capabilities) const {
+  return ((platform_->getHomogeneousCapabilityBits() & capabilities) == capabilities);
 }
 
 // From BaseDriver

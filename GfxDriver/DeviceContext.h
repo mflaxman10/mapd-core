@@ -59,7 +59,6 @@ class DeviceContext : boost::noncopyable {
   void makeInactive();
 
   // System accessors
-  const bool queryDriverCapability(const DriverCapability flag) const;
   DriverType getDriverType() const;
   virtual DeviceVendor getVendor() const = 0;
 

@@ -23,7 +23,7 @@ namespace gfx {
 namespace GL {
 
 struct ExtensionCapability {
-  DriverCapability capability;
+  DeviceCapabilityBits capability;
   std::vector<std::string> extensions;
 };
 
@@ -36,11 +36,8 @@ static const std::vector<ExtensionCapability> g_extension_capabilities{
     // OpenGL does not provide ability to query further details of external memory support
     // so just lump it all together (we only use external memory for Vulkan, but need the
     // EXT_memory_object extension for UUID support, so may as well tag the other capabilities)
-    {DriverCapability::kBufferMemoryExport, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}},
-    {DriverCapability::kImageMemoryExport, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}}
-#if ENABLE_GL_MESH_SHADER_SUPPORT
-    ,{DriverCapability::kMeshShaders, {"GL_NV_mesh_shader"}}
-#endif // ENABLE_GL_MESH_SHADER_SUPPORT
+    {DeviceCapabilityBits::kBufferMemoryExport, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}},
+    {DeviceCapabilityBits::kImageMemoryExport, {"GL_EXT_memory_object", "GL_EXT_memory_object_fd"}}
     };
 // clang-format on
 
@@ -91,8 +88,8 @@ void OpenGLDriver::initializePlatform() {
   });
 }
 
-bool OpenGLDriver::queryCapability(const DriverCapability cap) const {
-  return driver_capabilities_.find(cap) != driver_capabilities_.end();
+bool OpenGLDriver::queryCapabilities(const DeviceCapabilityBits capabilities) const {
+  return ((capabilities_ & capabilities) == capabilities);
 }
 
 uint32_t OpenGLDriver::getNumGpus() const {
@@ -132,6 +129,7 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
         "Cannot initialize OpenGL. Extension \"" + extension + "\" is required.");
   }
 
+  capabilities_ = DeviceCapabilityBits::kNone;
   for (const auto ext_cap : g_extension_capabilities) {
     bool is_supported = true;
     for (const auto extension : ext_cap.extensions) {
@@ -141,7 +139,7 @@ void OpenGLDriver::initExtensionsAndCapabilities() {
       }
     }
     if (is_supported) {
-      driver_capabilities_.insert(ext_cap.capability);
+      capabilities_ |= ext_cap.capability;
     }
   }
 }

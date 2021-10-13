@@ -55,13 +55,7 @@ static std::map<ShaderStage, gl::GLenum> shader_stage_to_gl_enum = {
     {ShaderStage::kGeometry, GL_GEOMETRY_SHADER},
     {ShaderStage::kTessControl, GL_TESS_CONTROL_SHADER},
     {ShaderStage::kTessEval, GL_TESS_EVALUATION_SHADER},
-    {ShaderStage::kCompute, GL_COMPUTE_SHADER}
-#if ENABLE_GL_MESH_SHADER_SUPPORT
-    ,
-    {ShaderStage::kMeshNV, GL_MESH_SHADER_NV},
-    {ShaderStage::kTaskNV, GL_TASK_SHADER_NV}
-#endif  // ENABLE_GL_MESH_SHADER_SUPPORT
-};
+    {ShaderStage::kCompute, GL_COMPUTE_SHADER}};
 }  // namespace
 
 GLShaderProgram::CompileResult GLShaderProgram::compileShader(

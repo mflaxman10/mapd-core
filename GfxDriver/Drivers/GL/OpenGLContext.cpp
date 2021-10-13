@@ -37,13 +37,7 @@ OpenGLContext::OpenGLContext(const BaseDriver& driver)
     : DeviceContext(driver)
     , capability_bits_{0u}
     , bind_state_{}
-    , current_material_{nullptr} {
-  // NOTE: This assumes homogeneous devices, which is currently a fundamental
-  // assumption with the OpenGL driver
-  if (driver.queryCapability(DriverCapability::kMeshShaders)) {
-    capability_bits_ |= DeviceCapabilityBits::kMeshShaders;
-  }
-}
+    , current_material_{nullptr} {}
 
 OpenGLContext::~OpenGLContext() {
   destructBase();
@@ -297,12 +291,7 @@ void OpenGLContext::drawInstancedIndexBuffers(const GLenum primitive_mode,
 }
 
 void OpenGLContext::drawMeshTasksNV(const uint32_t task_count,
-                                    const uint32_t first_task) {
-#if ENABLE_GL_MESH_SHADER_SUPPORT
-  RENDER_LOG_SCOPE();
-  CHECK_GL_ERROR(glDrawMeshTasksNV(first_task, task_count));
-#endif  // ENABLE_GL_MESH_SHADER_SUPPORT
-}
+                                    const uint32_t first_task) {}
 
 void OpenGLContext::drawFullscreenQuad() {
   RENDER_LOG_SCOPE();

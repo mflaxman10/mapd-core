@@ -19,7 +19,7 @@ class VulkanDriver : public BaseDriver {
   DriverType getDriverType() const final { return DriverType::kVulkan; }
 
   uint32_t getNumGpus() const final;
-  bool queryCapability(const DriverCapability capability) const final;
+  bool queryCapabilities(const DeviceCapabilityBits capabilities) const final;
 
   VulkanDebugUtils& getDebugUtils() const;
 

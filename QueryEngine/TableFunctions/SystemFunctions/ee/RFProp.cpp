@@ -33,6 +33,7 @@ RasterOffsets<T>::RasterOffsets(const double radius,
     , grid_stride_(bin_radius_ * 2 + 1)
     , num_grid_bins_(grid_stride_ * grid_stride_)
     , distance_bin_permuted_idxs_(num_grid_bins_, 0) {
+  auto timer = DEBUG_TIMER(__func__);
   std::vector<GridCell<T>> temp_grid_cells;
 
   const int32_t min_x_bin_idx = only_first_quarter_radian ? 0 : -bin_radius_;
@@ -249,6 +250,7 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
                                     Column<Z1>& out_max_z,
                                     Column<S>& out_strongest_rf_source_id,
                                     Column<T1>& out_max_rf_signal_strength_dbm) {
+  auto timer = DEBUG_TIMER(__func__);
   if (!is_valid_tf_input(rf_source_signal_frequency_mhz,
                          0.0,
                          BoundsType::Min,
@@ -286,7 +288,6 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
   if (geo_raster.num_bins_ == 0) {
     return mgr.ERROR_MESSAGE("terrain bins are empty");
   }
-
   geo_raster.fill_bins_from_neighbors(1 /* fill_radius */, true /* fill_only_nulls*/);
 
   geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z);
@@ -720,6 +721,7 @@ std::vector<int64_t> filter_top_k_sources_by_grid_cell(
     const VecTypeT& out_signal_strength,
     const size_t num_valid_entries,
     const int64_t top_k_sources_per_terrain_bin) {
+  auto timer = DEBUG_TIMER(__func__);
   if (num_valid_entries == 0) {
     std::vector<int64_t> return_vec;
     return return_vec;
@@ -872,6 +874,8 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
                          Column<T1>& out_rf_signal_strength_dbm,
                          Column<T1>& out_rf_signal_z_angle_degrees,
                          Column<T1>& out_rf_source_distance_meters) {
+  auto timer = DEBUG_TIMER(__func__);
+
   if (!is_valid_tf_input(rf_source_signal_frequency_mhz,
                          0.0,
                          BoundsType::Min,

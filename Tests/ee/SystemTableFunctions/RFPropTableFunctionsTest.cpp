@@ -558,7 +558,7 @@ void validate_rf_prop_top_k_results(const std::shared_ptr<ResultSet>& results,
                           current_grid_cell_x_bin,
                           current_grid_cell_y_bin)) {
         // tf_rf_prop generates sparse output, so we shouldn't have obscured bins
-        ASSERT(false);
+        CHECK(false);
         break;
       }
       const RepeaterInfo& correct_repeater =

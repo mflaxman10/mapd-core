@@ -163,8 +163,14 @@ void write_local_output(Column<T>& out_min_squared_distances,
 
 // clang-format off
 /*
-  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, bool, double, double, int64_t, double, double, double, int64_t) -> Column<T1> x, Column<T1> y, Column<Z1> max_z, Column <S> strongest_rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
-
+  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager,
+   Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_elevation>,
+   bool, double, double,
+   Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation>,
+   bool, double, double, int64_t, double, double, double, int64_t) | filter_table_function_transpose=on ->
+   Column<T1> x, Column<T1> y, Column<Z1> elevation,
+   Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm,
+   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
 // clang-format on
 
@@ -197,7 +203,14 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
 
 // clang-format off
 /*
-  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, double, double, int64_t, double) -> Column<T1> x, Column<T1> y, Column<Z1> max_z,  Column <S> strongest_rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager,
+  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_elevation>,
+  bool, double, double,
+  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation>,
+  double, double, int64_t, double) | filter_table_function_transpose=on ->
+  Column<T1> x, Column<T1> y, Column<Z1> elevation,
+  Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm,
+  S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
 // clang-format on
 
@@ -279,7 +292,15 @@ void project_filtered_column(Column<T>& data_col,
 
 // clang-format off
 /*
-  UDTF: tf_rf_prop__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, bool, double, int64_t, double, int64_t, double, double, double, int64_t) -> Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> max_z, Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm, Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  UDTF: tf_rf_prop__cpu_template(TableFunctionManager,
+  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_elevation>,
+  bool, double, double,
+  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation>,
+  bool, double, int64_t, double, int64_t, double, double, double, int64_t) | filter_table_function_transpose=on ->
+  Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> elevation,
+  Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm,
+  Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters,
+  S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
 // clang-format on
 
@@ -316,7 +337,15 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
 
 // clang-format off
 /*
-  UDTF: tf_rf_prop__cpu_template(TableFunctionManager, Cursor<Column<S>, Column<T1>, Column<T1>, Column<Z1>>, bool, double, double, Cursor<Column<T2>, Column<T2>, Column<Z2>>, double, int64_t, double, int64_t, double) -> Column<int32_t> grid_cell_id, Column<T1> x, Column<T1> y, Column<Z1> max_z, Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm, Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters, S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+  UDTF: tf_rf_prop__cpu_template(TableFunctionManager,
+  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_elevation>,
+  bool, double, double,
+  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation>,
+  double, int64_t, double, int64_t, double) | filter_table_function_transpose=on ->
+  Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> elevation,
+  Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm,
+  Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters,
+  S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
 // clang-format on
 

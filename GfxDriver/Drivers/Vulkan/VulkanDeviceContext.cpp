@@ -141,36 +141,6 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
   }
   staging_context_ = std::make_unique<StagingContext>(*this);
 
-  // populate DeviceLimits
-  // clang-format off
-  auto const& vk_limits = physical_device_.getLimits();
-  limits_.max_uniform_buffer_size = vk_limits.maxUniformBufferRange;
-  limits_.uniform_buffer_alignment = vk_limits.minUniformBufferOffsetAlignment;
-  limits_.max_shader_storage_buffer_size = vk_limits.maxStorageBufferRange;
-  limits_.shader_storage_buffer_alignment = vk_limits.minStorageBufferOffsetAlignment;
-  for (int i=0; i<3; ++i) {
-    limits_.max_compute_workgroup_count[i] = vk_limits.maxComputeWorkGroupCount[i];
-  }
-
-  auto const& vk_subgroup_props = physical_device_.getSubgroupProps();
-  limits_.subgroup_size = vk_subgroup_props.subgroupSize;
-
-  if (any_bits_set(use_capabilities &
-                   DeviceCapabilityBits::kMeshShaders)) {
-    auto const& mesh_props = physical_device_.getMeshShaderProps();
-    limits_.max_draw_mesh_tasks_count = mesh_props.maxDrawMeshTasksCount;
-    limits_.mesh_max_output_vertices = mesh_props.maxMeshOutputVertices;
-    limits_.mesh_max_output_primitives = mesh_props.maxMeshOutputPrimitives;
-    limits_.mesh_max_workgroup_size = mesh_props.maxMeshWorkGroupSize[0];
-    limits_.mesh_max_total_memory_size = mesh_props.maxMeshTotalMemorySize;
-    limits_.mesh_output_per_vertex_granularity = mesh_props.meshOutputPerVertexGranularity;
-    limits_.mesh_output_per_primitive_granularity = mesh_props.meshOutputPerPrimitiveGranularity;
-    limits_.task_max_workgroup_size = mesh_props.maxTaskWorkGroupSize[0];
-    limits_.task_max_output_size = mesh_props.maxTaskOutputCount;
-    limits_.task_max_total_memory_size = mesh_props.maxTaskTotalMemorySize;
-  }
-  // clang-format on
-
   // populate pixel format to vk format cache
   // we only create textures with TILING_OPTIMAL so only need to check those features
   for (uint32_t i = 0; i < static_cast<uint32_t>(PixelFormat::kCOUNT); i++) {

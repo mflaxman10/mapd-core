@@ -49,7 +49,7 @@ class VulkanDeviceContext : public DeviceContext {
   const DeviceId getGpuId() const final { return gpu_id_; }
   const omnisci::UUID& getGpuUUID() const final { return physical_device_.getUUID(); }
   DeviceVendor getVendor() const final { return physical_device_.getVendor(); }
-  const DeviceLimits& getLimits() const final { return limits_; }
+  const DeviceLimits& getLimits() const final { return physical_device_.getLimits(); }
   DeviceCapabilityBits getCapabilityBits() const final { return enabled_capabilities_; };
   ResourceManager& getResourceManager() const final { return *resource_manager_; }
 
@@ -133,7 +133,6 @@ class VulkanDeviceContext : public DeviceContext {
   ResourceManagerUqPtr resource_manager_;
   std::unique_ptr<StagingContext> staging_context_;
   std::unique_ptr<FenceManager> fence_mgr_;
-  DeviceLimits limits_;
 
   std::unique_ptr<VulkanQueue> graphics_queue_;
   std::unique_ptr<VulkanQueue> compute_queue_;

@@ -276,6 +276,10 @@ DeviceCapabilityBits VulkanPlatform::getHomogeneousCapabilityBits() const {
   return capability_bits_;
 }
 
+const DeviceLimits& VulkanPlatform::getHomogenousDeviceLimits() const {
+  return limits_;
+}
+
 // Experimental (unused)
 void VulkanPlatform::logDeviceGroups() {
   uint32_t group_count = 0;
@@ -401,9 +405,14 @@ void VulkanPlatform::enumerateDevices(GfxUsage usage) {
     }
   }
 
-  // Build final capability bits including optional device bits (e.g. Mesh shaders)
-  for (auto const& itr : physical_devices_) {
-    capability_bits_ &= itr.second->getCapabilityBits();
+  // Build final limits and capability bits including optional device bits (e.g. Mesh
+  // shaders)
+  auto device_itr = physical_devices_.begin();
+  capability_bits_ &= device_itr->second->getCapabilityBits();
+  limits_ = device_itr->second->getLimits();
+  while (++device_itr != physical_devices_.end()) {
+    capability_bits_ &= device_itr->second->getCapabilityBits();
+    limits_.combine(device_itr->second->getLimits());
   }
 
   // Check optional capabilities and add required extensions for enabling

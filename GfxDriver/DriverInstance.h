@@ -7,6 +7,7 @@
 
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/DeviceLimits.h"
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Types.h"
@@ -44,6 +45,7 @@ class DriverInstance : boost::noncopyable {
   std::vector<omnisci::UUID> getUUIDs() const;
 
   bool queryCapabilities(DeviceCapabilityBits capabilities) const;
+  const DeviceLimits& getLimits() const;
 
   std::string_view getName() const;
   DriverType getType() const;
@@ -79,6 +81,7 @@ class BaseDriver : boost::noncopyable {
   virtual DriverType getDriverType() const = 0;
 
   virtual bool queryCapabilities(const DeviceCapabilityBits capabilities) const = 0;
+  virtual const DeviceLimits& getLimits() const = 0;
   virtual uint32_t getNumGpus() const = 0;
 
  private:

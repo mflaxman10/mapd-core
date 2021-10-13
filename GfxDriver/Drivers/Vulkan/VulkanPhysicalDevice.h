@@ -7,6 +7,7 @@
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/DeviceLimits.h"
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
@@ -46,7 +47,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
   }
   const void* getExtensionFeatures(const VkStructureType sType) const;
 
-  const VkPhysicalDeviceLimits& getLimits() const { return properties_.base.limits; }
+  const DeviceLimits& getLimits() const { return limits_; }
   const VkPhysicalDeviceSubgroupProperties& getSubgroupProps() const {
     return properties_.subgroup_properties;
   }
@@ -80,6 +81,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
   bool are_extensions_enumerated_;
   std::vector<VkExtensionProperties> available_extensions_;
   DeviceCapabilityBits capability_bits_;
+  DeviceLimits limits_;
 
   // queue families
   std::vector<VkQueueFamilyProperties> queue_family_props_;

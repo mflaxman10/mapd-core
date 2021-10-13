@@ -28,6 +28,47 @@ struct DeviceLimits {
     return (uniform_buffer_alignment > 0U) && (shader_storage_buffer_alignment > 0U) &&
            (max_uniform_buffer_size > 0ULL) && (max_shader_storage_buffer_size > 0ULL);
   }
+
+  inline void combine(const DeviceLimits& other) {
+    uniform_buffer_alignment =
+        std::max(uniform_buffer_alignment, other.uniform_buffer_alignment);
+    shader_storage_buffer_alignment =
+        std::max(shader_storage_buffer_alignment, other.shader_storage_buffer_alignment);
+    max_uniform_buffer_size =
+        std::min(max_uniform_buffer_size, other.max_uniform_buffer_size);
+    max_shader_storage_buffer_size =
+        std::min(max_shader_storage_buffer_size, other.max_shader_storage_buffer_size);
+
+    for (int i = 0; i < 3; ++i) {
+      max_compute_workgroup_count[i] =
+          std::min(max_compute_workgroup_count[i], other.max_compute_workgroup_count[i]);
+    }
+    subgroup_size = std::min(subgroup_size, other.subgroup_size);
+
+    max_draw_mesh_tasks_count =
+        std::min(max_draw_mesh_tasks_count, other.max_draw_mesh_tasks_count);
+    mesh_max_output_vertices =
+        std::min(mesh_max_output_vertices, other.mesh_max_output_vertices);
+    mesh_max_output_primitives =
+        std::min(mesh_max_output_primitives, other.mesh_max_output_primitives);
+    mesh_max_workgroup_size =
+        std::min(mesh_max_workgroup_size, other.mesh_max_workgroup_size);
+    mesh_max_total_memory_size =
+        std::min(mesh_max_total_memory_size, other.mesh_max_total_memory_size);
+
+    // use max for granularity to ensure maximized memory calculation
+    mesh_output_per_vertex_granularity = std::max(
+        mesh_output_per_vertex_granularity, other.mesh_output_per_vertex_granularity);
+    mesh_output_per_primitive_granularity =
+        std::max(mesh_output_per_primitive_granularity,
+                 other.mesh_output_per_primitive_granularity);
+
+    task_max_workgroup_size =
+        std::min(task_max_workgroup_size, other.task_max_workgroup_size);
+    task_max_output_size = std::min(task_max_output_size, other.task_max_output_size);
+    task_max_total_memory_size =
+        std::min(task_max_total_memory_size, other.task_max_total_memory_size);
+  }
 };
 
 }  // namespace gfx

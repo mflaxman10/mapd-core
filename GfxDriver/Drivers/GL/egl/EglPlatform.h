@@ -42,6 +42,7 @@ class EglPlatform : boost::noncopyable {
 
  private:
   std::vector<EglDeviceInfo> device_infos_;
+  DeviceLimits limits_;
 
   struct {
     PFNEGLQUERYDEVICESEXTPROC eglQueryDevicesEXT = nullptr;

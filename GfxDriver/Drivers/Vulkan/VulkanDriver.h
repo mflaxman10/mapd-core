@@ -20,6 +20,7 @@ class VulkanDriver : public BaseDriver {
 
   uint32_t getNumGpus() const final;
   bool queryCapabilities(const DeviceCapabilityBits capabilities) const final;
+  const DeviceLimits& getLimits() const final;
 
   VulkanDebugUtils& getDebugUtils() const;
 

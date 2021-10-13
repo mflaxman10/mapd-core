@@ -384,6 +384,12 @@ void EglPlatform::enumerateDevices(const OpenGLDriver& driver,
             });
 #endif
 
+  auto infos_itr = device_infos_.begin();
+  limits_ = infos_itr->limits;
+  while (++infos_itr != device_infos_.end()) {
+    limits_.combine(infos_itr->limits);
+  }
+
   LOG(INFO) << "Found " << device_infos_.size() << " valid Egl devices";
   for (auto const& device : device_infos_) {
     LOG(INFO) << "Cuda ID: " << device.cuda_handle << "  UUID: " << device.uuid;

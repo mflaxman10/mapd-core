@@ -26,6 +26,10 @@ bool VulkanDriver::queryCapabilities(const DeviceCapabilityBits capabilities) co
   return ((platform_->getHomogeneousCapabilityBits() & capabilities) == capabilities);
 }
 
+const DeviceLimits& VulkanDriver::getLimits() const {
+  return platform_->getHomogenousDeviceLimits();
+}
+
 // From BaseDriver
 DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(const omnisci::UUID& uuid,
                                                              const DeviceId gpu_id) {

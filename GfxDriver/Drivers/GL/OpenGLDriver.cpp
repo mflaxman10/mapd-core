@@ -92,6 +92,10 @@ bool OpenGLDriver::queryCapabilities(const DeviceCapabilityBits capabilities) co
   return ((capabilities_ & capabilities) == capabilities);
 }
 
+const DeviceLimits& OpenGLDriver::getLimits() const {
+  return platform_->limits_;
+}
+
 uint32_t OpenGLDriver::getNumGpus() const {
   return platform_->getNumGpus();
 }

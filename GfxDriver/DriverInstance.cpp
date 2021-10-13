@@ -59,6 +59,10 @@ bool DriverInstance::queryCapabilities(DeviceCapabilityBits capabilities) const 
   return driver_->queryCapabilities(capabilities);
 }
 
+const DeviceLimits& DriverInstance::getLimits() const {
+  return driver_->getLimits();
+}
+
 std::string_view DriverInstance::getName() const {
   return driver_->getName();
 }

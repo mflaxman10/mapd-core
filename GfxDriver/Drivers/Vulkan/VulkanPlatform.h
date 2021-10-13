@@ -36,6 +36,7 @@ class VulkanPlatform : boost::noncopyable {
   std::vector<omnisci::UUID> getUUIDs() const;
 
   DeviceCapabilityBits getHomogeneousCapabilityBits() const;
+  const DeviceLimits& getHomogenousDeviceLimits() const;
 
   // Find the VulkanPhysicalDevice that corresponds to the specified UUID and configure it
   // for rendering (provided it is suitable)
@@ -71,6 +72,7 @@ class VulkanPlatform : boost::noncopyable {
   static ValidationMode validation_mode_;
 
   DeviceCapabilityBits capability_bits_;
+  DeviceLimits limits_;
   CStrVector enable_extensions_;
 
   std::unique_ptr<VulkanDebugUtils> debug_utils_;

@@ -177,7 +177,7 @@ static Restriction getRestriction(const saml2::Assertion* assertion) {
               document.HasMember("values") && document["values"].IsArray()) {
             col_name = document["columnName"].GetString();
             for (SizeType i = 0; i < document["values"].Size(); i++) {
-              values.push_back(document["values"][i].GetString());
+              values.emplace_back(document["values"][i].GetString());
             }
           } else {
             LOG(WARNING) << "SAML Entitlement '" << raw
@@ -189,8 +189,9 @@ static Restriction getRestriction(const saml2::Assertion* assertion) {
     }
   }
   Restriction restriction{col_name, values};
-  if (!restriction.column.empty())
+  if (!restriction.column.empty()) {
     LOG(DEBUG1) << "Found Restriction for user " << restriction;
+  }
   return restriction;
 }
 
@@ -212,8 +213,9 @@ static std::string getDefaultDB(const saml2::Assertion* assertion) {
       }
     }
   }
-  if (!default_db.empty())
+  if (!default_db.empty()) {
     LOG(DEBUG1) << "Found Default_DB: " << default_db;
+  }
   return default_db;
 }
 

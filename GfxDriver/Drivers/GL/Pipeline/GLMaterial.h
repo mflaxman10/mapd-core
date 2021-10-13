@@ -15,7 +15,7 @@ class GLMaterial : public Material {
                       ShaderCacheShPtrVector& shader_caches);
   explicit GLMaterial(const DeviceContext& device_ctx, const Material& material_to_clone);
   GLMaterial() = delete;
-  ~GLMaterial();
+  ~GLMaterial() override;
 
   //
   // Material

@@ -97,7 +97,7 @@ class Cluster : protected Etcd {
     };
     Cluster::instance_ = this;
   }
-  virtual ~Cluster() { Cluster::instance_ = nullptr; }
+  ~Cluster() override { Cluster::instance_ = nullptr; }
 
   bool waitForFailure(const std::string& base_path, const LeafHostInfo& host);
 

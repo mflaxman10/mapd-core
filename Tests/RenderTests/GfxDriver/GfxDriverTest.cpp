@@ -139,7 +139,7 @@ TYPED_TEST(TypedDeviceContextTest, GetDeviceProperties) {
     EXPECT_TRUE(this->device_contexts_[i]->getLimits().areValid());
     // Vulkan driver relies on cuda id being set externally
 #ifdef HAVE_VULKAN
-    if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {
+    if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {  // NOLINT
       EXPECT_EQ(this->device_contexts_[i]->getGpuId(), this->mock_cuda_ids_[i]);
     }
 #endif
@@ -482,7 +482,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
 #ifdef HAVE_VULKAN
     bool device_supports_export = false;
-    if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {
+    if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {  // NOLINT
       device_supports_export = any_bits_set(device->getCapabilityBits() &
                                             DeviceCapabilityBits::kImageMemoryExport);
       if (!device_supports_export) {
@@ -497,7 +497,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
       auto usage_bits = pixel_format_to_image_usage_bits(pixel_format);
       bool should_export = false;
 #ifdef HAVE_VULKAN
-      if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {
+      if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {  // NOLINT
         should_export =
             device_supports_export && exportable_format_set.count(pixel_format);
       }

@@ -12,7 +12,7 @@ template <typename T>
 struct get_associated_index_type {
   static constexpr IndexBufferDataType value() {
     static_assert(std::is_same_v<T, uint16_t> || std::is_same_v<T, uint32_t>);
-    if constexpr (std::is_same_v<T, uint16_t>) {
+    if constexpr (std::is_same_v<T, uint16_t>) {  // NOLINT
       return IndexBufferDataType::kUnsigned16;
     }
     return IndexBufferDataType::kUnsigned32;

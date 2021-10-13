@@ -11,7 +11,7 @@ class LayoutBuffer : public BufferWrapper {
  public:
   explicit LayoutBuffer(resource_ptr<Buffer> buffer);
 
-  virtual ~LayoutBuffer() override = default;
+  ~LayoutBuffer() override = default;
 
   BufferLayoutManager& getLayoutManager() const;
 

@@ -21,7 +21,7 @@ template <typename GTEST_BASE,
 class QueryRendererTestBase : public GTEST_BASE {
  protected:
   void SetUp() override {
-    if constexpr (USE_CUDA) {
+    if constexpr (USE_CUDA) {  // NOLINT
       cuda_mgr_ = std::make_unique<CudaMgr_Namespace::CudaMgr>(1);
       ASSERT_NE(nullptr, cuda_mgr_) << "Failed to create CudaMgr";
     }

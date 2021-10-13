@@ -15,12 +15,12 @@ class GLCommandExecutor : public CommandExecutor {
   GLCommandExecutor() = delete;
   ~GLCommandExecutor() final = default;
 
-  const DeviceContext& getDeviceContext() const;
+  const DeviceContext& getDeviceContext() const override;
 
   void resetState(bool abort_on_exception) final;
 
   // Persistent render area used for setting RenderPass render areas
-  void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+  void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height) override;
 
   // Command sequence
   void beginCommandSequence() final {}
@@ -96,7 +96,7 @@ class GLCommandExecutor : public CommandExecutor {
 
   void imageMemoryBarrier(Texture& texture,
                           ImageMemoryBarrierType barrier_type,
-                          std::optional<ImageLayout> to_layout);
+                          std::optional<ImageLayout> to_layout) override;
 
   void setPushConstantUInt32(Pipeline& pipeline,
                              std::string_view name,

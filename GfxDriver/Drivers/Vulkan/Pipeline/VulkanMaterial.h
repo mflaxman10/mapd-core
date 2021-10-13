@@ -24,7 +24,7 @@ class VulkanMaterial : public Material {
   explicit VulkanMaterial(const DeviceContext& device_ctx,
                           const Material& material_to_clone);
   VulkanMaterial() = delete;
-  ~VulkanMaterial();
+  ~VulkanMaterial() override;
 
   //
   // Material

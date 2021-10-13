@@ -53,7 +53,7 @@ std::vector<std::string> convert_block_to_vector_string(
           << "string exceeds ODBC buffer size resulting in truncation";
       strings.emplace_back(std::string{text_block + i * str_size, *null_or_strlen_value});
     } else {
-      strings.push_back("");
+      strings.emplace_back("");
     }
   }
   return strings;

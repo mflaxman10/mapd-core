@@ -374,7 +374,7 @@ class OdbcDatabaseHandle final : public OdbcBaseHandle {
  public:
   OdbcDatabaseHandle(OdbcEnvironmentHandle& parent_environment_handle)
       : OdbcBaseHandle(SQL_HANDLE_DBC, parent_environment_handle.getRawHandle()) {}
-  ~OdbcDatabaseHandle() {
+  ~OdbcDatabaseHandle() override {
     auto [status, msg] = sqlCallValidation(SQLDisconnect(raw_handle_));
     if (!status) {
       LOG(ERROR) << "Error in ~OdbcDatabaseHandle allocation [" << msg << "]";
@@ -513,7 +513,7 @@ class OdbcSelectHandle : public OdbcBaseHandle {
     return column_type;
   }
 
-  virtual ~OdbcSelectHandle() = 0;
+  ~OdbcSelectHandle() override = 0;
 
   // TODO add a set of phases to ensure calls are made in the appropriate order as in -
   // OdbcSelectPhase getPhase() { return phase_; }
@@ -735,7 +735,7 @@ class OdbcConnectionImpl : public OdbcConnection {
   // Used for testing to run arbitraty sql commands.
   void runSql(const std::string& sql) override;
 
-  ~OdbcConnectionImpl() {}
+  ~OdbcConnectionImpl() override {}
 
   size_t getMaxStringLength(int64_t table_row_offset,
                             uint32_t num_rows_to_select,

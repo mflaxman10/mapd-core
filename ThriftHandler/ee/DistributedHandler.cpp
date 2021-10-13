@@ -985,7 +985,7 @@ void MapDLeafHandler::execute_query_step(TStepResult& _return,
 
 struct DistributedInsertConnector
     : public Fragmenter_Namespace::InsertDataLoader::DistributedConnector {
-  virtual ~DistributedInsertConnector() {}
+  ~DistributedInsertConnector() override {}
   DistributedInsertConnector(LeafAggregator* leaf_aggregator);
   size_t leafCount() override;
   void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,

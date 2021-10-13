@@ -30,7 +30,7 @@ class GLTextureTransferContext : public TextureTransferContext {
                                     std::string_view name);
   GLTextureTransferContext() = delete;
 
-  ~GLTextureTransferContext();
+  ~GLTextureTransferContext() override;
 
   void setDestinationTextureArrays(std::vector<gfx::Texture*>&& texture_arrays) final;
 

@@ -447,7 +447,7 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
     float r = radius_dis(radius_gen);
     vertex_data[index++] = r * cosf(theta) * aspect;
     vertex_data[index++] = r * sinf(theta);
-    if constexpr (kDoDepthClipping) {
+    if constexpr (kDoDepthClipping) {  // NOLINT
       vertex_data[index++] = z;
     } else {
       vertex_data[index++] = 0.5f;

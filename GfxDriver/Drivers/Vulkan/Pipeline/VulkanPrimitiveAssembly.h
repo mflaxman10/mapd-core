@@ -23,7 +23,7 @@ class VulkanPrimitiveAssembly : public PrimitiveAssembly {
                                    const uint32_t num_instances_per_attr,
                                    const IndexBuffer* instanced_ibo);
   VulkanPrimitiveAssembly() = delete;
-  ~VulkanPrimitiveAssembly() = default;
+  ~VulkanPrimitiveAssembly() override = default;
 
   uint32_t numVertices() const final { return num_vertices_; }
   uint64_t getVertexBufferOffsetBytes() const final { return vertex_buffer_offset_; }

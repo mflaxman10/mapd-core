@@ -112,7 +112,7 @@ void build_tile_queue(QueueType& queue,
 
   queue.resize(num_rows * num_cols);
 
-  if constexpr (kPrintQueue) {
+  if constexpr (kPrintQueue) {  // NOLINT
     std::cout << "queue  w: " << w << "  h: " << h << "  tile_w: " << tile_w
               << "  tile_h: " << tile_h << "  num_tiles: " << queue.size() << std::endl;
   }
@@ -130,7 +130,7 @@ void build_tile_queue(QueueType& queue,
       CHECK_LT(x, static_cast<int32_t>(w));
       CHECK(elem != queue.end());
       set_tile_func(*elem, x, y, tile_w, tile_h);
-      if constexpr (kPrintQueue) {
+      if constexpr (kPrintQueue) {  // NOLINT
         pretty_print_tile(x, y, tile_w, tile_h);
       }
     }
@@ -138,7 +138,7 @@ void build_tile_queue(QueueType& queue,
     if (row_extra) {
       CHECK(elem != queue.end());
       set_tile_func(*elem, x, y, row_extra, tile_h);
-      if constexpr (kPrintQueue) {
+      if constexpr (kPrintQueue) {  // NOLINT
         pretty_print_tile(x, y, row_extra, tile_h);
       }
       elem++;
@@ -151,7 +151,7 @@ void build_tile_queue(QueueType& queue,
     for (; x < row_full_tiles_w; x += tile_w, ++elem) {
       CHECK(elem != queue.end());
       set_tile_func(*elem, x, y, tile_w, col_extra);
-      if constexpr (kPrintQueue) {
+      if constexpr (kPrintQueue) {  // NOLINT
         pretty_print_tile(x, y, tile_w, col_extra);
       }
     }
@@ -160,7 +160,7 @@ void build_tile_queue(QueueType& queue,
     if (row_extra) {
       CHECK(elem != queue.end());
       set_tile_func(*elem, x, y, row_extra, col_extra);
-      if constexpr (kPrintQueue) {
+      if constexpr (kPrintQueue) {  // NOLINT
         pretty_print_tile(x, y, row_extra, col_extra);
       }
       elem++;

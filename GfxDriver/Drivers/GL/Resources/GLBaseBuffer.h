@@ -14,15 +14,13 @@ class GLBaseBuffer : public Buffer {
                         const BufferCreateInfo& create_info);
   ~GLBaseBuffer() override;
 
-  virtual void create(const void* data, uint64_t num_bytes) override;
-  virtual void rebuild(const void* data, uint64_t num_bytes) override;
+  void create(const void* data, uint64_t num_bytes) override;
+  void rebuild(const void* data, uint64_t num_bytes) override;
 
   uint64_t getGpuAllocationSize() const override;
 
   // Dynamic buffers only
-  virtual void updateSubData(const void* data,
-                             uint64_t num_bytes,
-                             uint64_t byte_offset) override;
+  void updateSubData(const void* data, uint64_t num_bytes, uint64_t byte_offset) override;
 
   void getData(void* data, const uint64_t num_bytes) final;
 

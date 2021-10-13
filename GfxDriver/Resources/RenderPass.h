@@ -39,7 +39,7 @@ class RenderPass : public Resource {
 
   explicit RenderPass(const DeviceContext& device_ctx,
                       std::string_view resource_tracking_string);
-  virtual ~RenderPass() = default;
+  ~RenderPass() override = default;
 
   virtual uint32_t getNumSubpasses() const = 0;
 

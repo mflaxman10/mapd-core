@@ -1382,7 +1382,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
 
   if (outer_fragment_indices.empty()) {
     for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
-      outer_fragment_indices.push_back({});
+      outer_fragment_indices.emplace_back();
     }
   } else {
     CHECK_EQ(outer_fragment_indices.size(), leaves_.size());

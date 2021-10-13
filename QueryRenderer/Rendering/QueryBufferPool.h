@@ -30,7 +30,7 @@ class QueryBufferPool : public BaseQueryRsrcPool<T, 300000, size_t> {
   }
 
   void inactivateRsrc(T* inactivated_rsrc) noexcept final {
-    if constexpr (std::is_base_of_v<QueryLayoutBuffer, T>) {
+    if constexpr (std::is_base_of_v<QueryLayoutBuffer, T>) {  // NOLINT
       inactivated_rsrc->reset();
     }
   }

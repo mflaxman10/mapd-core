@@ -353,7 +353,7 @@ TYPED_TEST(VulkanRulesTypedTest, ShaderRedecoratorTest) {
 TYPED_TEST(VulkanRulesTypedTest, ShaderRedecoratorClashTest) {
   // create and decorate shaders where an SSBO has the same pre-assigned
   // binding as a storage image
-  if constexpr (std::is_same_v<TypeParam, VulkanRulesType>) {
+  if constexpr (std::is_same_v<TypeParam, VulkanRulesType>) {  // NOLINT
     // in Vulkan this is a failure, as the bindings clash
     EXPECT_THROW(this->shaderMgr->createCacheVectorFromTemplate(
                      {{"ShaderCompilerTests/shaderRedecoratorClashTest.vert"},

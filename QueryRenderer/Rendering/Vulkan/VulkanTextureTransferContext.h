@@ -36,7 +36,7 @@ class VulkanTextureTransferContext : public TextureTransferContext {
                                         std::string_view name);
   VulkanTextureTransferContext() = delete;
 
-  ~VulkanTextureTransferContext();
+  ~VulkanTextureTransferContext() override;
 
   void buildResources(uint32_t width, uint32_t height) final;
   void destroyResources();

@@ -62,11 +62,11 @@ __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_(
   auto timer = DEBUG_TIMER(__func__);
 
   if (x_min >= x_max) {
-    return mgr.error_message("tf_point_cloud_metadata: x_min must be less than x_max");
+    return mgr.ERROR_MESSAGE("x_min must be less than x_max");
   }
 
   if (y_min >= y_max) {
-    return mgr.error_message("tf_point_cloud_metadata: y_min must be less than y_max");
+    return mgr.ERROR_MESSAGE("y_min must be less than y_max");
   }
 
   const std::string las_path(path.getString());
@@ -204,11 +204,11 @@ __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_(
   auto timer = DEBUG_TIMER(__func__);
 
   if (x_min >= x_max) {
-    return mgr.error_message("tf_load_point_cloud: x_min must be less than x_max");
+    return mgr.ERROR_MESSAGE("x_min must be less than x_max");
   }
 
   if (y_min >= y_max) {
-    return mgr.error_message("tf_load_point_cloud: y_min must be less than y_max");
+    return mgr.ERROR_MESSAGE("y_min must be less than y_max");
   }
 
   const std::string las_path(path.getString());
@@ -303,7 +303,7 @@ __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_(
             continue;
             // const std::string error_msg = "tf_load_point_cloud: PDAL error opening
             // file " + lidar_metadata->filename; return
-            // mgr.error_message(error_msg.c_str());
+            // mgr.ERROR_MESSAGE(error_msg.c_str());
           }
           const int64_t offset =
               row_offset.fetch_add(lidar_metadata->num_points, std::memory_order_relaxed);
@@ -369,7 +369,7 @@ __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_(
                   lidar_metadata->num_points);
             } catch (std::runtime_error& e) {
               continue;
-              // return mgr.error_message("tf_tf_load_point_cloud: Error writing data to
+              // return mgr.ERROR_MESSAGE("tf_tf_load_point_cloud: Error writing data to
               // cache");
             }
           }

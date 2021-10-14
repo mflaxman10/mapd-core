@@ -253,28 +253,26 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
                          0.0,
                          BoundsType::Min,
                          IntervalType::Exclusive)) {
-    return mgr.error_message(
-        "tf_rf_prop_max_signal: rf_source_signal_frequency_mhz must be > 0");
+    return mgr.ERROR_MESSAGE("rf_source_signal_frequency_mhz must be > 0");
   }
   if (!is_valid_tf_input(bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
-    return mgr.error_message("tf_rf_prop_max_signal: bin_dim_meters must be > 0");
+    return mgr.ERROR_MESSAGE("bin_dim_meters must be > 0");
   }
   if (!is_valid_tf_input(
           max_ray_travel_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
-    return mgr.error_message("tf_rf_prop_max_signal: max_ray_travel_meters must be > 0");
+    return mgr.ERROR_MESSAGE("max_ray_travel_meters must be > 0");
   }
   if (!is_valid_tf_input(assumed_source_height_above_ground,
                          0.0,
                          BoundsType::Min,
                          IntervalType::Inclusive)) {
-    return mgr.error_message(
-        "tf_rf_prop_max_signal: assumed_source_height_above_ground must be >= 0");
+    return mgr.ERROR_MESSAGE("assumed_source_height_above_ground must be >= 0");
   }
   if (!is_valid_tf_input(loop_grain_size,
                          static_cast<decltype(loop_grain_size)>(1),
                          BoundsType::Min,
                          IntervalType::Inclusive)) {
-    return mgr.error_message("tf_rf_prop_max_signal: loop_grain_size must be >= 1");
+    return mgr.ERROR_MESSAGE("loop_grain_size must be >= 1");
   }
 
   // Note: The following input values are unchecked:
@@ -286,7 +284,7 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
       terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
 
   if (geo_raster.num_bins_ == 0) {
-    return mgr.error_message("tf_rf_prop_max_signal: terrain bins are empty");
+    return mgr.ERROR_MESSAGE("terrain bins are empty");
   }
 
   geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z, 1);
@@ -876,28 +874,27 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
                          0.0,
                          BoundsType::Min,
                          IntervalType::Exclusive)) {
-    return mgr.error_message("tf_rf_prop: rf_source_signal_frequency_mhz must be > 0");
+    return mgr.ERROR_MESSAGE("rf_source_signal_frequency_mhz must be > 0");
   }
   if (!is_valid_tf_input(bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
-    return mgr.error_message("tf_rf_prop: bin_dim_meters must be > 0");
+    return mgr.ERROR_MESSAGE("bin_dim_meters must be > 0");
   }
 
   if (!is_valid_tf_input(
           max_ray_travel_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
-    return mgr.error_message("tf_rf_prop: max_ray_travel_meters must be > 0");
+    return mgr.ERROR_MESSAGE("max_ray_travel_meters must be > 0");
   }
   if (!is_valid_tf_input(assumed_source_height_above_ground,
                          0.0,
                          BoundsType::Min,
                          IntervalType::Inclusive)) {
-    return mgr.error_message(
-        "tf_rf_prop: assumed_source_height_above_ground must be >= 0");
+    return mgr.ERROR_MESSAGE("assumed_source_height_above_ground must be >= 0");
   }
   if (!is_valid_tf_input(loop_grain_size,
                          static_cast<decltype(loop_grain_size)>(1),
                          BoundsType::Min,
                          IntervalType::Inclusive)) {
-    return mgr.error_message("tf_rf_prop: loop_grain_size must be >= 1");
+    return mgr.ERROR_MESSAGE("loop_grain_size must be >= 1");
   }
 
   // Note: The following input values are unchecked:
@@ -909,7 +906,7 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
   const GeoRaster<T1, Z1> geo_raster(
       terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
   if (geo_raster.num_bins_ == 0) {
-    return mgr.error_message("tf_rf_prop: terrain bins are empty");
+    return mgr.ERROR_MESSAGE("terrain bins are empty");
   }
   const double max_ray_travel_meters_for_min_signal =
       get_min_distance_for_power_frequency(min_receiver_signal_strength_dbm,

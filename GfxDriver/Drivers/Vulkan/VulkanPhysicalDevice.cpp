@@ -98,11 +98,15 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
                     &properties_.maintenance3);
   }
 
+  // Vulkan 1.1 core
+  props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES,
+                  &properties_.subgroup_properties);
+
   // Vulkan 1.1 extensions (1.2 core)
 
   // Driver information
   if (supportsExtension(VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
-    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR,
+    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES,
                     &properties_.driver_properties);
   }
 
@@ -126,6 +130,19 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
   // populate props chain
   vkGetPhysicalDeviceProperties2(device, &props2);
 
+  if (properties_.subgroup_properties.supportedOperations &
+      VK_SUBGROUP_FEATURE_VOTE_BIT) {
+    capability_bits_ |= DeviceCapabilityBits::kSubgroupVote;
+  }
+  if (properties_.subgroup_properties.supportedOperations &
+      VK_SUBGROUP_FEATURE_ARITHMETIC_BIT) {
+    capability_bits_ |= DeviceCapabilityBits::kSubgroupArithmetic;
+  }
+  if (properties_.subgroup_properties.supportedOperations &
+      VK_SUBGROUP_FEATURE_BALLOT_BIT) {
+    capability_bits_ |= DeviceCapabilityBits::kSubgroupBallot;
+  }
+
   //
   // features
   //
@@ -134,9 +151,17 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
                                       &properties_.device_features_2_);
   features_chain.add(
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES,
-      &properties_.device_uniform_buffer_standard_layout_features_);
+      &properties_.uniform_buffer_standard_layout_features_);
+
+  features_chain.add(
+      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SUBGROUP_EXTENDED_TYPES_FEATURES,
+      &properties_.shader_subgroup_extended_types_features_);
 
   vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2_);
+
+  if (properties_.shader_subgroup_extended_types_features_.shaderSubgroupExtendedTypes) {
+    capability_bits_ |= DeviceCapabilityBits::kSubgroupExtendedTypes;
+  }
 
   uuid_ = omnisci::UUID(properties_.id_props.deviceUUID);
   driver_uuid_ = omnisci::UUID(properties_.id_props.driverUUID);
@@ -149,7 +174,7 @@ const void* VulkanPhysicalDevice::getExtensionFeatures(
     const VkStructureType sType) const {
   switch (sType) {
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES:
-      return &properties_.device_uniform_buffer_standard_layout_features_;
+      return &properties_.uniform_buffer_standard_layout_features_;
     default:
       break;
   }

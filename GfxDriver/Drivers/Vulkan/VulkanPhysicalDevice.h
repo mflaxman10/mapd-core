@@ -47,6 +47,9 @@ class VulkanPhysicalDevice : boost::noncopyable {
   const void* getExtensionFeatures(const VkStructureType sType) const;
 
   const VkPhysicalDeviceLimits& getLimits() const { return properties_.base.limits; }
+  const VkPhysicalDeviceSubgroupProperties& getSubgroupProps() const {
+    return properties_.subgroup_properties;
+  }
   const VkPhysicalDeviceMeshShaderPropertiesNV& getMeshShaderProps() const {
     return properties_.mesh_shader_props_nv;
   }
@@ -90,9 +93,11 @@ class VulkanPhysicalDevice : boost::noncopyable {
     // Base features
     VkPhysicalDeviceFeatures2 device_features_2_;
 
-    // Extension features (add as required)
+    // Extension features
     VkPhysicalDeviceUniformBufferStandardLayoutFeatures
-        device_uniform_buffer_standard_layout_features_;
+        uniform_buffer_standard_layout_features_;
+    VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures
+        shader_subgroup_extended_types_features_;
 
     DeviceType type;
     DeviceVendor vendor;
@@ -100,7 +105,8 @@ class VulkanPhysicalDevice : boost::noncopyable {
     // Extended properties of interest
     VkPhysicalDeviceIDProperties id_props;
     VkPhysicalDeviceMaintenance3Properties maintenance3;
-    VkPhysicalDeviceDriverPropertiesKHR driver_properties;
+    VkPhysicalDeviceDriverProperties driver_properties;
+    VkPhysicalDeviceSubgroupProperties subgroup_properties;
 
     // External API support
     VkExternalBufferProperties external_vertex_or_storage_buffer_props;

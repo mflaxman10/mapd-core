@@ -41,6 +41,10 @@ std::ostream& operator<<(std::ostream& os, const DeviceType& type);
 enum class DriverCapability {
   kBufferMemoryExport,
   kImageMemoryExport,
+  kSubgroupVote,
+  kSubgroupBallot,
+  kSubgroupArithmetic,
+  kSubgroupExtendedTypes,
   kMeshShaders,
   kTaskShaders  // nvidia driver ver < 460 crashes
 };
@@ -58,8 +62,12 @@ enum class DeviceCapabilityBits : uint32_t {
   kImageMemoryExport = 1 << 1,
   kSemaphoreExport = 1 << 2,
   kMemoryBudget = 1 << 3,
-  kMeshShaders = 1 << 4,
-  kTaskShaders = 1 << 5,  // nvidia driver ver < 460 crashes
+  kSubgroupVote = 1 << 4,
+  kSubgroupBallot = 1 << 5,
+  kSubgroupArithmetic = 1 << 6,
+  kSubgroupExtendedTypes = 1 << 7,
+  kMeshShaders = 1 << 8,
+  kTaskShaders = 1 << 9,  // nvidia driver ver < 460 crashes
   kAll = 0xFFFF
 };
 

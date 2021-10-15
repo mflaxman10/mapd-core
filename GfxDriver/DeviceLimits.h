@@ -10,6 +10,7 @@ struct DeviceLimits {
   uint64_t max_shader_storage_buffer_size = 0ULL;
 
   uint32_t max_compute_workgroup_count[3] = {0U, 0U, 0U};
+  uint32_t subgroup_size = 0U;
 
   // Mesh and Task shaders (optional)
   uint32_t max_draw_mesh_tasks_count = 0U;

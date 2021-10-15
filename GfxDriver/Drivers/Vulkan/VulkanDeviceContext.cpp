@@ -152,6 +152,9 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
     limits_.max_compute_workgroup_count[i] = vk_limits.maxComputeWorkGroupCount[i];
   }
 
+  auto const& vk_subgroup_props = physical_device_.getSubgroupProps();
+  limits_.subgroup_size = vk_subgroup_props.subgroupSize;
+
   if (any_bits_set(use_capabilities &
                    DeviceCapabilityBits::kMeshShaders)) {
     auto const& mesh_props = physical_device_.getMeshShaderProps();

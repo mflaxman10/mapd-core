@@ -336,6 +336,9 @@ void EglPlatform::enumerateDevices(const OpenGLDriver& driver,
             gl::glGetIntegeri_v(gl::GL_MAX_COMPUTE_WORK_GROUP_COUNT, i, &value));
         info.limits.max_compute_workgroup_count[i] = static_cast<uint32_t>(value);
       }
+      // Hardcode subgroup count to 32 since we only support NVidia with OpenGL
+      info.limits.subgroup_size = 32u;
+
       RUNTIME_EX_ASSERT(
           info.limits.areValid(),
           "Failed to get valid Device Limits for EglDevice " + to_string(info.uuid));

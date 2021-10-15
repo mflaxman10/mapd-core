@@ -72,8 +72,14 @@ static CapabilityExtensionInfo g_mesh_shader_capability_extension_info = {
      VK_KHR_SPIRV_1_4_EXTENSION_NAME,
      VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME}};
 
+// Subgroup extended types extension info
+static CapabilityExtensionInfo g_subgroup_extended_types_info = {
+    DeviceCapabilityBits::kSubgroupExtendedTypes,
+    {VK_KHR_SHADER_SUBGROUP_EXTENDED_TYPES_EXTENSION_NAME}};
+
 // All CapabilityExtensionInfos
 static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_infos = {
+    g_subgroup_extended_types_info,
     g_mesh_shader_capability_extension_info};
 
 //
@@ -584,6 +590,15 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
                          &mesh_shader_features_nv);
       mesh_shader_features_nv.meshShader = VK_TRUE;
       mesh_shader_features_nv.taskShader = VK_TRUE;
+    }
+
+    VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures
+        shader_subgroup_extended_type_features = {};
+    if (any_bits_set(capability_bits & DeviceCapabilityBits::kSubgroupExtendedTypes)) {
+      features_chain.add(
+          VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SUBGROUP_EXTENDED_TYPES_FEATURES,
+          &shader_subgroup_extended_type_features);
+      shader_subgroup_extended_type_features.shaderSubgroupExtendedTypes = VK_TRUE;
     }
 
     // Create the VkDevice

@@ -29,6 +29,14 @@ bool VulkanDriver::queryCapability(const DriverCapability capability) const {
       return any_bits_set(device_bits & DeviceCapabilityBits::kBufferMemoryExport);
     case DriverCapability::kImageMemoryExport:
       return any_bits_set(device_bits & DeviceCapabilityBits::kImageMemoryExport);
+    case DriverCapability::kSubgroupVote:
+      return any_bits_set(device_bits & DeviceCapabilityBits::kSubgroupVote);
+    case DriverCapability::kSubgroupBallot:
+      return any_bits_set(device_bits & DeviceCapabilityBits::kSubgroupBallot);
+    case DriverCapability::kSubgroupArithmetic:
+      return any_bits_set(device_bits & DeviceCapabilityBits::kSubgroupArithmetic);
+    case DriverCapability::kSubgroupExtendedTypes:
+      return any_bits_set(device_bits & DeviceCapabilityBits::kSubgroupExtendedTypes);
     case DriverCapability::kMeshShaders:
       return any_bits_set(device_bits & DeviceCapabilityBits::kMeshShaders);
     case DriverCapability::kTaskShaders:

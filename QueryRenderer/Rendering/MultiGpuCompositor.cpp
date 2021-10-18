@@ -42,7 +42,6 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
     , comp_device_ctx_{comp_gpu_data_.getDeviceContext()}
     , start_gpu_id_{global_context.getStartGpuId()}
     , num_samples_{global_context_.getNumSamples()}
-    , used_texture_array_bitmap_{0u}
     , are_resources_complete_{false}
     , render_target_width_{0}
     , render_target_height_{0}
@@ -232,12 +231,6 @@ void MultiGpuCompositor::prepareRenderTargets(uint32_t width,
       // tiles given the current tile buffer size
       transfer_ctx_->updateTileQueue(render_context.getWidth(),
                                      render_context.getHeight());
-    }
-
-    used_texture_array_bitmap_ = 0u;
-    for (auto id : used_gpus) {
-      used_texture_array_bitmap_ =
-          used_texture_array_bitmap_ | (1u << gpu_id_to_texture_array_index_map_[id]);
     }
 
     initMaterialResourceBindingCaches();
@@ -813,7 +806,12 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
           static_cast<int32_t>(
               gpu_id_to_texture_array_index_map_[*pass_used_gpus.rbegin()]));
 
-      material.setUniformAttribute("usedIndexBitmap", used_texture_array_bitmap_);
+      uint32_t used_texture_array_bitmap{0u};
+      for (auto id : pass_used_gpus) {
+        used_texture_array_bitmap =
+            used_texture_array_bitmap | (1u << gpu_id_to_texture_array_index_map_[id]);
+      }
+      material.setUniformAttribute("usedIndexBitmap", used_texture_array_bitmap);
 
       if (!scale_accum_render_state) {
         if (do_hit_test) {

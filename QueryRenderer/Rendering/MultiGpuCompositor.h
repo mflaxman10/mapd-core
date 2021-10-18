@@ -86,7 +86,6 @@ class MultiGpuCompositor {
 
   std::set<GpuId> registered_gpus_;
   std::unordered_map<GpuId, uint32_t> gpu_id_to_texture_array_index_map_;
-  uint32_t used_texture_array_bitmap_;
 
   bool are_resources_complete_;
 

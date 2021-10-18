@@ -115,6 +115,11 @@ GetPixelsResult get_pixels_from_texture(const Texture& texture) {
   if (!is_color_pixel_format(pixel_format)) {
     remap_byte_buffer_to_rgba(
         pixel_format, pixels, texture.getDeviceContext().getDriverType());
+  } else if (pixel_format == PixelFormat::kR32UI) {
+    // Force what will become alpha to be opaque
+    for (size_t i = 0; i < pixels.size(); i += 4) {
+      pixels[i + 3] = 255;
+    }
   }
   return {width, height, pixel_format, std::move(pixels)};
 }

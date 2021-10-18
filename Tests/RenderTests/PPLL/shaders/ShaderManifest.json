@@ -1,0 +1,32 @@
+{
+  "sources": [
+    {
+      "filename": "ppllTest.vert",
+      "file_path": ".",
+      "internal_path": "PPLLTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "ppllTest_CountFragments.frag",
+      "file_path": ".",
+      "internal_path": "PPLLTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "ppllTest_FragmentStats.comp",
+      "file_path": ".",
+      "internal_path": "PPLLTests/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
+      "filename": "ppllTest_FragmentStats_Reference.comp",
+      "file_path": ".",
+      "internal_path": "PPLLTests/",
+      "language": "glsl",
+      "class": "compute"
+    }
+  ]
+}

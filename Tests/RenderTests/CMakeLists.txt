@@ -22,6 +22,12 @@ add_executable(GfxExperimentalTest
   Utils/AttachmentUtils.cpp
   Utils/ImageUtils.cpp)
 
+add_executable(PPLLTest
+  PPLL/PPLLTest.cpp
+  Utils/AttachmentUtils.cpp
+  Utils/ImageUtils.cpp
+  Utils/MeshUtils.cpp)
+
 add_executable(QueryRendererTest
   QueryRenderer/QueryRendererTest.cpp
   Utils/ImageUtils.cpp
@@ -34,6 +40,7 @@ target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR
 target_include_directories(GfxDriverTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(GfxInteropTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(GfxExperimentalTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
+target_include_directories(PPLLTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 
 target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared ShaderTemplates)
@@ -46,6 +53,7 @@ endif()
 target_link_libraries(GfxInteropTest ${GFX_INTEROP_TEST_LIBS} ${CMAKE_DL_LIBS})
 
 target_link_libraries(GfxExperimentalTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
+target_link_libraries(PPLLTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
 
 set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES})
 target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})
@@ -55,6 +63,7 @@ add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})
 add_test(GfxDriverTest GfxDriverTest ${TEST_ARGS})
 add_test(GfxInteropTest GfxInteropTest ${TEST_ARGS})
 add_test(GfxExperimentalTest GfxExperimentalTest ${TEST_ARGS})
+add_test(PPLLTest PPLLTest ${TEST_ARGS})
 add_test(QueryRendererTest QueryRendererTest ${TEST_ARGS})
 
 set(RENDER_SANITY_TESTS
@@ -62,6 +71,7 @@ set(RENDER_SANITY_TESTS
   GfxDriverTest
   GfxInteropTest
   GfxExperimentalTest
+  PPLLTest
   QueryRendererTest
 )
 
@@ -98,6 +108,11 @@ add_custom_target(gfx_interop_tests
 add_custom_target(gfx_experimental_tests
   COMMAND ${TEST_COMMAND} --tests-regex "\"(GfxExperimentalTest)\""
   DEPENDS GfxExperimentalTest
+  USES_TERMINAL)
+
+add_custom_target(ppll_tests
+  COMMAND ${TEST_COMMAND} --tests-regex "\"(PPLLTest)\""
+  DEPENDS PPLLTest
   USES_TERMINAL)
 
 # Symlink to build/QueryEngine to enable locating runtime files for native codegen and cuda (.bc and .fatbin)

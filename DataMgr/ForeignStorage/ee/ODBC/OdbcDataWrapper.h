@@ -55,6 +55,12 @@ class OdbcDataWrapper : public ForeignDataWrapper {
 
   const std::set<std::string_view>& getSupportedUserMappingOptions() const override;
 
+  ParallelismLevel getCachedParallelismLevel() const override { return INTER_FRAGMENT; }
+
+  ParallelismLevel getNonCachedParallelismLevel() const override {
+    return INTRA_FRAGMENT;
+  }
+
   inline static const std::string ODBC_DSN_KEY = "DATA_SOURCE_NAME";
   inline static const std::string ODBC_CONNECTION_KEY = "CONNECTION_STRING";
   inline static const std::string ODBC_SELECT_KEY = "SQL_SELECT";

@@ -22,11 +22,12 @@
 #include "OdbcGeospatialEncoder.h"
 #include "Shared/misc.h"
 
+#include "FsiChunkUtils.h"
 #include "FsiJsonUtils.h"
 #include "SharedMetadataValidator.h"
 
 bool g_enable_odbc_stats_scan{false};
-
+extern size_t g_max_import_threads;
 namespace {
 
 /*
@@ -539,12 +540,10 @@ void OdbcDataWrapper::processGeoBuffer(
   auto encoder =
       std::make_unique<foreign_storage::OdbcGeospatialEncoder>(chunks, chunk_metadata);
 
-  auto result_set_processor = [&](size_t num_rows, RemoteData& remote_data) {
-    load_geometry_into_chunks_using_encoder(
-        remote_data,
-        num_rows,
-        shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]).data_size,
-        *encoder);
+  auto result_set_processor = [&](size_t num_rows,
+                                  size_t data_size,
+                                  RemoteData& remote_data) {
+    load_geometry_into_chunks_using_encoder(remote_data, num_rows, data_size, *encoder);
   };
 
   processRemoteDataSource(key,
@@ -673,35 +672,25 @@ void OdbcDataWrapper::processChunkbuffer(
 
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
 
-  auto result_set_processor = [&](size_t num_rows, RemoteData& remote_data) {
+  auto result_set_processor = [&](size_t num_rows,
+                                  size_t data_size,
+                                  RemoteData& remote_data) {
     if (column_descriptor->columnType.is_timestamp() ||
         column_descriptor->columnType.is_time() ||
         column_descriptor->columnType.is_date()) {
       load_temporal_into_chunk(
-          remote_data,
-          num_rows,
-          shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX])
-              .data_size,
-          column_descriptor->columnType,
-          chunk);
+          remote_data, num_rows, data_size, column_descriptor->columnType, chunk);
     } else if (column_descriptor->columnType.is_string()) {
-      // TODO Validate use of DictUnlocked method
-      load_strings_into_chunk(
-          remote_data,
-          num_rows,
-          shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX])
-              .data_size,
-          column_descriptor->columnType.is_dict_encoded_string(),
-          catalog->getMetadataForDict(column_descriptor->columnType.get_comp_param(),
-                                      true),
-          chunk);
+      load_strings_into_chunk(remote_data,
+                              num_rows,
+                              data_size,
+                              column_descriptor->columnType.is_dict_encoded_string(),
+                              catalog->getMetadataForDict(
+                                  column_descriptor->columnType.get_comp_param(), true),
+                              chunk);
     } else if (column_descriptor->columnType.is_decimal()) {
       load_decimals_into_chunk(
-          remote_data,
-          num_rows,
-          remote_column_details_[key[CHUNK_KEY_COLUMN_IDX]].data_size,
-          column_descriptor,
-          chunk);
+          remote_data, num_rows, data_size, column_descriptor, chunk);
     } else {
       encode_nulls_for_numeric_types(remote_data, column_descriptor->columnType);
       DataBlockPtr data_block;
@@ -759,46 +748,57 @@ std::list<const ColumnDescriptor*> get_column_descriptors_for_geo_column(
 }
 };  // namespace
 
-void OdbcDataWrapper::populateChunkBuffers(
-    const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
-    const std::map<ChunkKey, AbstractBuffer*>& optional_buffers) {
-  // Individual calls to populateChunkBuffer need only have
-  // an entry for a single chunk,
-  // If multiple entries are supplied they must all be for the same fragment.
+void OdbcDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_buffers,
+                                           const ChunkToBufferMap& optional_buffers) {
+  ChunkToBufferMap buffers_to_load;
+  buffers_to_load.insert(required_buffers.begin(), required_buffers.end());
+  buffers_to_load.insert(optional_buffers.begin(), optional_buffers.end());
 
-  // TODO add code to update the metadata information min/max during populate.
+  CHECK(!buffers_to_load.empty());
 
-  CHECK(!required_buffers.empty());
-  if (0 != optional_buffers.size()) {
-    throw ForeignStorageException(
-        "OdbcDataWrapper - optional buffers not yet implemented");
-  }
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
-
   foreign_storage::ForeignTableSchema schema(catalog->getDatabaseId(), foreign_table_);
-  std::set<std::pair<int, int>> chunks_to_load;
-  for (auto [key, data_buffer] : required_buffers) {
-    chunks_to_load.insert({schema.getLogicalColumn(key[CHUNK_KEY_COLUMN_IDX])->columnId,
-                           key[CHUNK_KEY_FRAGMENT_IDX]});
+  std::set<ForeignStorageMgr::ParallelismHint> col_frag_hints;
+  for (const auto& [chunk_key, buffer] : buffers_to_load) {
+    CHECK_EQ(buffer->size(), static_cast<size_t>(0));
+    col_frag_hints.emplace(
+        schema.getLogicalColumn(chunk_key[CHUNK_KEY_COLUMN_IDX])->columnId,
+        chunk_key[CHUNK_KEY_FRAGMENT_IDX]);
   }
 
-  for (const auto& [column_id, fragment_id] : chunks_to_load) {
-    const ColumnDescriptor* column_descriptor = schema.getColumnDescriptor(column_id);
-    ChunkKey key = {db_id_, foreign_table_->tableId, column_id, fragment_id};
-    if (column_descriptor->columnType.is_varlen_indeed()) {
-      key.push_back(1);
-    }
-    CHECK(column_descriptor) << "Null column descriptor returned for chunk key ["
-                             << show_chunk(key) << "]";
-    if (is_geometry_column(column_descriptor)) {
-      processGeoBuffer(required_buffers,
-                       get_column_descriptors_for_geo_column(schema, key, *catalog),
-                       key);
-    } else {
-      // index chunks are processed at the same time as the data chunk.
-      processChunkbuffer(required_buffers, column_descriptor, key);
-    }
+  auto hints_per_thread = partition_for_threads(col_frag_hints, g_max_import_threads);
+
+  std::vector<std::future<void>> futures;
+  for (const auto& hint_set : hints_per_thread) {
+    futures.emplace_back(std::async(std::launch::async, [&, hint_set, this] {
+      for (const auto& [column_id, fragment_id] : hint_set) {
+        const ColumnDescriptor* column_descriptor = schema.getColumnDescriptor(column_id);
+        ChunkKey key = {db_id_, foreign_table_->tableId, column_id, fragment_id};
+        CHECK(column_descriptor) << "Null column descriptor returned for chunk key ["
+                                 << show_chunk(key) << "]";
+        if (column_descriptor->columnType.is_varlen_indeed()) {
+          key.push_back(1);
+        }
+        if (is_geometry_column(column_descriptor)) {
+          processGeoBuffer(buffers_to_load,
+                           get_column_descriptors_for_geo_column(schema, key, *catalog),
+                           key);
+        } else {
+          // index chunks are processed at the same time as the data chunk.
+          processChunkbuffer(buffers_to_load, column_descriptor, key);
+        }
+      }
+    }));
+  }
+
+  for (auto& future : futures) {
+    // Wait for all threads to finish.
+    future.wait();
+  }
+  for (auto& future : futures) {
+    // Propagate any found exceptions.
+    future.get();
   }
 }
 

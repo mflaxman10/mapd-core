@@ -563,7 +563,8 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
       const std::string& sql_command,
       foreign_storage::ResultSetProcessor result_set_processor,
       int8_t* results,
-      SQLLEN* null_or_strlen_ptr) {
+      SQLLEN* null_or_strlen_ptr,
+      size_t data_size) {
     execDirectSql(sql_command);
 
     size_t total_num_rows_fetched = 0;
@@ -589,7 +590,7 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
       validateIndividualRowReturnCodes();
 
       // process batch
-      result_set_processor(numRowsFetched_, remote_data);
+      result_set_processor(numRowsFetched_, data_size, remote_data);
       total_num_rows_fetched += numRowsFetched_;
     }
     return total_num_rows_fetched;
@@ -716,18 +717,19 @@ class OdbcConnectionImpl : public OdbcConnection {
       std::vector<foreign_storage::RemoteColumnDescription>& remote_column_details)
       override;
 
-  size_t getColumnWidthAndBatchSize(int64_t remote_starting_row,
-                                    const int32_t num_rows,
-                                    const ColumnDescriptor* column_descriptor,
-                                    const int64_t buffer_byte_size,
-                                    const size_t max_buffer_size,
-                                    const std::string& db_select,
-                                    RemoteColumnDescription& remote_column_details);
+  std::pair<size_t, size_t> getColumnWidthAndBatchSize(
+      int64_t remote_starting_row,
+      const int32_t num_rows,
+      const ColumnDescriptor* column_descriptor,
+      const int64_t buffer_byte_size,
+      const size_t max_buffer_size,
+      const std::string& db_select,
+      const RemoteColumnDescription& remote_column_detail);
 
   void runSelectCmd(int64_t table_row_offset,
                     uint32_t num_rows_to_select,
                     const std::string& select_command,
-                    RemoteColumnDescription& remote_column_descriptor,
+                    const RemoteColumnDescription& remote_column_descriptor,
                     const ColumnDescriptor* column_descriptor,
                     const size_t buffer_byte_size,
                     ResultSetProcessor result_set_processor) override;
@@ -884,6 +886,7 @@ void OdbcConnectionImpl::getChunkStats(
     OdbcSingleRecordSelectHandle minmax_statement_handle(db_connectionHandle_);
     if (remote_column_descriptor.omnisci_type == kDECIMAL ||
         remote_column_descriptor.omnisci_type == kNUMERIC) {
+      CHECK(!has_variable_length_input(column->columnType));
       auto min_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
       auto max_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
       SQLLEN max_strlen;
@@ -921,6 +924,7 @@ void OdbcConnectionImpl::getChunkStats(
       }
 
     } else if (IS_NUMBER(remote_column_descriptor.omnisci_type)) {
+      CHECK(!has_variable_length_input(column->columnType));
       minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
                                              reinterpret_cast<int8_t*>(&stats.max),
                                              1,
@@ -955,6 +959,7 @@ void OdbcConnectionImpl::getChunkStats(
     } else if (remote_column_descriptor.omnisci_type == kTIME ||
                remote_column_descriptor.omnisci_type == kTIMESTAMP ||
                remote_column_descriptor.omnisci_type == kDATE) {
+      CHECK(!has_variable_length_input(column->columnType));
       auto min_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
       auto max_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
       minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
@@ -1125,32 +1130,34 @@ void OdbcConnectionImpl::runSql(const std::string& sql) {
   query_statement_handle.execDirectSql(sql);
 }
 
-size_t OdbcConnectionImpl::getColumnWidthAndBatchSize(
+std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(
     int64_t remote_starting_row,
     const int32_t num_rows,
     const ColumnDescriptor* column_descriptor,
     const int64_t buffer_byte_size,
     const size_t max_buffer_size,
     const std::string& db_select,
-    RemoteColumnDescription& remote_column_detail) {
-  CHECK_GT(remote_column_detail.data_size, 0);
+    const RemoteColumnDescription& remote_column_detail) {
+  size_t data_size;
   if (has_variable_length_input(column_descriptor->columnType)) {
-    auto data_size = getMaxStringLength(
+    data_size = getMaxStringLength(
         remote_starting_row, num_rows, db_select, remote_column_detail);
-    remote_column_detail.data_size = data_size;
+  } else {
+    CHECK_GT(remote_column_detail.data_size, 0);
+    data_size = remote_column_detail.data_size;
   }
 
-  size_t batch_size = buffer_byte_size / remote_column_detail.data_size;
+  size_t batch_size = buffer_byte_size / data_size;
   // for columns with variable length inputs, attempt resizing buffer up to a limit
   if (has_variable_length_input(column_descriptor->columnType) && batch_size < 1 &&
-      static_cast<size_t>(remote_column_detail.data_size) <= max_buffer_size) {
+      data_size <= max_buffer_size) {
     batch_size = 1;
   }
   if (batch_size < 1) {
     throw ForeignStorageException(
         "`BUFFER_SIZE` specified is too small to fetch at least one element of required "
         "size " +
-        std::to_string(remote_column_detail.data_size) + " bytes in OmniSci column '" +
+        std::to_string(data_size) + " bytes in OmniSci column '" +
         column_descriptor->columnName +
         "', please specify larger `BUFFER_SIZE` currently it is " +
         std::to_string(buffer_byte_size) + " bytes");
@@ -1158,33 +1165,34 @@ size_t OdbcConnectionImpl::getColumnWidthAndBatchSize(
 
   batch_size = std::min<size_t>(batch_size, num_rows);
 
-  return batch_size;
+  return {data_size, batch_size};
 }
 
-void OdbcConnectionImpl::runSelectCmd(int64_t table_row_offset,
-                                      uint32_t num_rows_to_select,
-                                      const std::string& select_command,
-                                      RemoteColumnDescription& remote_column_descriptor,
-                                      const ColumnDescriptor* column_descriptor,
-                                      const size_t buffer_byte_size,
-                                      ResultSetProcessor result_set_processor) {
-  auto batch_size = getColumnWidthAndBatchSize(table_row_offset,
-                                               num_rows_to_select,
-                                               column_descriptor,
-                                               buffer_byte_size,
-                                               OdbcConnection::max_buffer_resize_limit_,
-                                               select_command,
-                                               remote_column_descriptor);
+void OdbcConnectionImpl::runSelectCmd(
+    int64_t table_row_offset,
+    uint32_t num_rows_to_select,
+    const std::string& select_command,
+    const RemoteColumnDescription& remote_column_descriptor,
+    const ColumnDescriptor* column_descriptor,
+    const size_t buffer_byte_size,
+    ResultSetProcessor result_set_processor) {
+  auto [data_size, batch_size] =
+      getColumnWidthAndBatchSize(table_row_offset,
+                                 num_rows_to_select,
+                                 column_descriptor,
+                                 buffer_byte_size,
+                                 OdbcConnection::max_buffer_resize_limit_,
+                                 select_command,
+                                 remote_column_descriptor);
   CHECK_GT(batch_size, 0UL);
   OdbcMultipleRecordSelectHandle query_statement_handle(db_connectionHandle_, batch_size);
 
-  auto data_buffer_ptr =
-      std::make_unique<int8_t[]>(remote_column_descriptor.data_size * batch_size);
+  auto data_buffer_ptr = std::make_unique<int8_t[]>(data_size * batch_size);
   auto strlen_or_indptr = std::make_unique<SQLLEN[]>(batch_size);
   query_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
                                         data_buffer_ptr.get(),
                                         1,
-                                        remote_column_descriptor.data_size,
+                                        data_size,
                                         strlen_or_indptr.get());
 
   // We need to be able to make multiple selects (for multiple chunks) and assume we'll
@@ -1196,11 +1204,11 @@ void OdbcConnectionImpl::runSelectCmd(int64_t table_row_offset,
 
   query_statement_handle.setStmtAttrRowStatusPtr(batch_size);
   auto total_num_rows_fetched =
-      query_statement_handle.execDirectSqlAndFetchRecordsInBatches(
-          augmented_select_cmd,
-          result_set_processor,
-          data_buffer_ptr.get(),
-          strlen_or_indptr.get());
+      query_statement_handle.execDirectSqlAndFetchRecordsInBatches(augmented_select_cmd,
+                                                                   result_set_processor,
+                                                                   data_buffer_ptr.get(),
+                                                                   strlen_or_indptr.get(),
+                                                                   data_size);
 
   CHECK_EQ(total_num_rows_fetched, num_rows_to_select);
 }

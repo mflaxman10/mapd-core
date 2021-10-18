@@ -1100,7 +1100,7 @@ TEST_P(OdbcSelectTest, OdbcWithMaxBufferSizeOptionLessThanRowSizeAndStringData) 
   queryAndAssertException("SELECT * FROM " + default_table_name + " ORDER BY txt;",
                           "`BUFFER_SIZE` specified is too small to fetch at "
                           "least one element of required size 7 bytes in OmniSci column "
-                          "'quoted_txt', please specify "
+                          "'txt', please specify "
                           "larger `BUFFER_SIZE` currently it is 1 bytes");
 }
 

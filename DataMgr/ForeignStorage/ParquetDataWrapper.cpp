@@ -24,6 +24,7 @@
 #include "ee/ParquetS3FileSystem.h"
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "ForeignStorageException.h"
+#include "FsiChunkUtils.h"
 #include "FsiJsonUtils.h"
 #include "LazyParquetChunkLoader.h"
 #include "ParquetShared.h"

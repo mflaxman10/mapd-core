@@ -27,7 +27,7 @@ struct RemoteData {
   std::vector<std::optional<size_t>> null_or_strlen;
 };
 
-using ResultSetProcessor = std::function<void(size_t, RemoteData&)>;
+using ResultSetProcessor = std::function<void(size_t, size_t, RemoteData&)>;
 
 // struct to describe remote db columns
 // in terms of omnisci sql types
@@ -79,7 +79,7 @@ class OdbcConnection {
   virtual void runSelectCmd(int64_t table_row_offset,
                             uint32_t num_rows_to_select,
                             const std::string& select_command,
-                            RemoteColumnDescription& remote_column_descriptor,
+                            const RemoteColumnDescription& remote_column_descriptor,
                             const ColumnDescriptor* column_descriptor,
                             const size_t buffer_byte_size,
                             ResultSetProcessor result_set_processor) = 0;

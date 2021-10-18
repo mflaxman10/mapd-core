@@ -798,7 +798,6 @@ ShaderManager::ProcessResult ShaderManager::processOperators(
 std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
     Builder& builder,
     ShaderRedecorator* shader_redecorator,
-    bool use_vulkan_rules,
     bool save_artifacts) const {
   // Seed a unified function call replacement map to handle both subroutine
   // call rebinding and plain replacement operators. This can all be cleaned up once
@@ -815,12 +814,12 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
   auto compile_result = glslang_wrapper_->glslToSpirv(
       pretty_name,
       glsl,
-      (use_vulkan_rules ? spirv_shader_header_vulkan : spirv_shader_header_opengl) +
+      (use_vulkan_rules_ ? spirv_shader_header_vulkan : spirv_shader_header_opengl) +
           local_preamble,
       builder.entry_point_,
       builder.shader_stage_,
       func_rebind_map,
-      use_vulkan_rules);
+      use_vulkan_rules_);
 
   // default reflection
   ShaderReflection reflection;
@@ -991,8 +990,7 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& bui
                             use_vulkan_rules_ ? "std430" : "std140");
 
     // now compile from a builder to a cache
-    caches.push_back(
-        buildSpirv(*builder, &shader_redecorator, use_vulkan_rules_, save_artifacts));
+    caches.push_back(buildSpirv(*builder, &shader_redecorator, save_artifacts));
 
     // reject duplicate UBO or SSBO attr names across shader stages
     // unless their buffer is shared (ItemInfo is identical)
@@ -1034,7 +1032,7 @@ ShaderCacheShPtr ShaderManager::createCache(BuilderUqPtr&& builder,
                           use_vulkan_rules_ ? "std430" : "std140");
 
   // now compile from a builder to a cache
-  return buildSpirv(*builder, nullptr, use_vulkan_rules_, save_artifacts);
+  return buildSpirv(*builder, nullptr, save_artifacts);
 }
 
 ShaderCacheShPtrVector ShaderManager::createCacheVectorFromTemplate(

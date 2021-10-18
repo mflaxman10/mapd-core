@@ -17,6 +17,10 @@
 #include "Logger/Logger.h"
 #include "Tests/TestHelpers.h"
 
+// for glslang version
+// @TODO(se) remove after the transition
+#include "GfxDriver/ShaderCompiler/ResourceLimits.h"
+
 using namespace gfx;
 
 namespace ShaderCompilerTests {
@@ -206,6 +210,10 @@ TYPED_TEST_SUITE(VulkanRulesTypedTest, RulesTypes);
 // File driven parameterized test support
 //
 
+// only run these tests with the updated glslang
+// @TODO(se) remove after the transition
+#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
+
 using CompileToOpenGLSpirv =
     ShaderCompilerTest<::testing::TestWithParam<FromFileTestInfo>, false>;
 
@@ -274,6 +282,23 @@ INSTANTIATE_TEST_SUITE_P(Renderer,
 INSTANTIATE_TEST_SUITE_P(Legacy,
                          CompileToVulkanSpirv,
                          ::testing::ValuesIn(builder_to_spirv_legacy_cases));
+
+#endif  // GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
+
+//
+// Vulkan ResourceLimits Serialization Test
+//
+
+using VulkanResourceLimits = ShaderCompilerTest<::testing::Test, true>;
+TEST_F(VulkanResourceLimits, SerializationTest) {
+  auto default_resource_limits_string = GetDefaultTBuiltInResourceString();
+  TBuiltInResource resource_limits{};
+  DecodeResourceLimits(&resource_limits,
+                       const_cast<char*>(default_resource_limits_string.c_str()));
+  EXPECT_EQ(
+      std::memcmp(&resource_limits, &DefaultTBuiltInResource, sizeof(TBuiltInResource)),
+      0);
+}
 
 //
 // Sub-Builder Test

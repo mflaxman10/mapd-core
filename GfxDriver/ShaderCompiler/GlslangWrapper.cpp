@@ -1,8 +1,8 @@
 #include "GfxDriver/ShaderCompiler/GlslangWrapper.h"
 
-#include <SPIRV/GLSL.std.450.h>
-#include <SPIRV/GlslangToSpv.h>
 #include <glslang/MachineIndependent/iomapper.h>
+#include <glslang/SPIRV/GLSL.std.450.h>
+#include <glslang/SPIRV/GlslangToSpv.h>
 #include <spirv-tools/libspirv.h>
 
 #include "GfxDriver/RenderError.h"
@@ -172,7 +172,11 @@ class IoMapResolver : public glslang::TIoMapResolver {
   void reserverResourceSlot(glslang::TVarEntryInfo& ent, TInfoSink& infoSink) override {}
   // Called by mapIO.addStage to set shader stage mask to mark a stage be added to this
   // pipeline
+#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
+  void addStage(EShLanguage stage, glslang::TIntermediate& stageIntermediate) override {}
+#else
   void addStage(EShLanguage stage) override {}
+#endif
 
  private:
   bool use_vulkan_rules_;
@@ -246,7 +250,11 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   } else {
     shader->setEnvClient(glslang::EShClientOpenGL, glslang::EShTargetOpenGL_450);
   }
+#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
+  shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_4);
+#else
   shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
+#endif
 
   if (!shader->parse(&resources_, 100, ECoreProfile, false, false, messages, includer_)) {
     // Just log the error but don't throw yet. This allows ShaderManager to save

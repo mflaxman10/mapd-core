@@ -2,6 +2,15 @@
 
 #include <glslang/Public/ShaderLang.h>
 
+// handle versioning change from 8 to 11+
+// this symbol is only defined in the older versions
+// if it does not exist, look for the new header
+#ifdef GLSLANG_MINOR_VERSION
+#define GLSLANG_VERSION_GREATER_OR_EQUAL_TO(major, minor, patch) false
+#else
+#include <glslang/build_info.h>
+#endif
+
 /**
  * Contents of this file and its complement ResourceLimits.cpp are taken
  * from the command line glslang validation wrapper application, and can be

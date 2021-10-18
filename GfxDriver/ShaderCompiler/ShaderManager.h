@@ -283,7 +283,6 @@ class ShaderManager : boost::noncopyable {
   // specialization (OpenGL spirv only, no Vulkan rules yet).
   std::unique_ptr<ShaderCache> buildSpirv(Builder& builder,
                                           ShaderRedecorator* shader_redecorator,
-                                          bool use_vulkan_rules,
                                           bool save_artifacts = false) const;
 
   struct Serializer;

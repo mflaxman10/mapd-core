@@ -4,7 +4,7 @@
 #include <functional>
 #include <iomanip>
 
-#include <SPIRV/disassemble.h>
+#include <glslang/SPIRV/disassemble.h>
 
 #include <spirv_cross/spirv_glsl.hpp>
 #include <spirv_cross/spirv_parser.hpp>

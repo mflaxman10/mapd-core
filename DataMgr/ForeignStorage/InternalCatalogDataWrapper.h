@@ -19,50 +19,25 @@
 #include <list>
 
 #include "Catalog/DashboardDescriptor.h"
-#include "Catalog/ForeignTable.h"
 #include "Catalog/SysCatalog.h"
-#include "DataMgr/Chunk/Chunk.h"
-#include "ForeignDataWrapper.h"
+#include "Catalog/TableDescriptor.h"
+#include "InternalSystemDataWrapper.h"
 
 namespace foreign_storage {
 
-class InternalCatalogDataWrapper : public ForeignDataWrapper {
+class InternalCatalogDataWrapper : public InternalSystemDataWrapper {
  public:
   InternalCatalogDataWrapper();
 
   InternalCatalogDataWrapper(const int db_id, const ForeignTable* foreign_table);
 
-  void populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) override;
-
-  void populateChunkBuffers(const ChunkToBufferMap& required_buffers,
-                            const ChunkToBufferMap& optional_buffers) override;
-
-  void validateServerOptions(const ForeignServer* foreign_server) const override;
-
-  void validateTableOptions(const ForeignTable* foreign_table) const override;
-
-  const std::set<std::string_view>& getSupportedTableOptions() const override;
-
-  void validateUserMappingOptions(const UserMapping* user_mapping,
-                                  const ForeignServer* foreign_server) const override;
-
-  const std::set<std::string_view>& getSupportedUserMappingOptions() const override;
-
-  std::string getSerializedDataWrapper() const override;
-
-  void restoreDataWrapperInternals(const std::string& file_path,
-                                   const ChunkMetadataVector& chunk_metadata) override;
-
-  bool isRestored() const override;
-
  private:
-  void initializeObjectsForTable(const std::string& table_name);
+  void initializeObjectsForTable(const std::string& table_name) override;
+
   void populateChunkBuffersForTable(
       const std::string& table_name,
-      std::map<std::string, import_export::TypedImportBuffer*>& import_buffers);
+      std::map<std::string, import_export::TypedImportBuffer*>& import_buffers) override;
 
-  const int db_id_;
-  const ForeignTable* foreign_table_;
   std::list<Catalog_Namespace::UserMetadata> users_;
   std::map<int32_t, std::vector<TableDescriptor>> tables_by_database_;
   std::map<int32_t, std::vector<DashboardDescriptor>> dashboards_by_database_;
@@ -70,6 +45,5 @@ class InternalCatalogDataWrapper : public ForeignDataWrapper {
   std::list<Catalog_Namespace::DBMetadata> databases_;
   std::set<std::string> roles_;
   std::map<std::string, std::vector<std::string>> user_names_by_role_;
-  size_t row_count_{0};
 };
 }  // namespace foreign_storage

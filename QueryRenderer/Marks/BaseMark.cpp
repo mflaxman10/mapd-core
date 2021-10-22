@@ -1767,7 +1767,7 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
   }
 
   // Now inject any accumulation functionality into the shader
-  if (builders[1]) {
+  if (builders.size() > 1 && builders[1]) {
     insertFragShaderMain(*builders[1]);
   }
 }

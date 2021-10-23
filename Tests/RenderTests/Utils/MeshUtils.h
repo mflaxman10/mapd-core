@@ -52,7 +52,8 @@ class Mesh {
  public:
   using Vertex = std::array<float, NUM_ATTRS>;
   using Attribute = std::pair<std::string, BufferAttrType>;
-  using Resources =
+  using VertexResources = std::tuple<InterleavedBufferLayoutShPtr, BufferWrapperUqPtr>;
+  using IndexedResources =
       std::tuple<InterleavedBufferLayoutShPtr, BufferWrapperUqPtr, BufferWrapperUqPtr>;
 
   const float* vertexData() const {
@@ -76,6 +77,24 @@ class Mesh {
 
   void addVertex(std::array<float, NUM_ATTRS> v) { vertices_.emplace_back(v); }
 
+  // returns the offset of the first vertex and number of vertices added
+  std::pair<uint32_t, uint32_t> addVertices(const std::vector<float>& vertices) {
+    uint32_t first_vertex = vertices_.size();
+    auto num_values = vertices.size();
+    CHECK_EQ(num_values % NUM_ATTRS, 0u);
+
+    for (uint32_t value_index = 0; value_index < num_values; value_index += NUM_ATTRS) {
+      Vertex vertex;
+      for (uint32_t attr_index = 0; attr_index < NUM_ATTRS; ++attr_index) {
+        vertex[attr_index] = vertices[value_index + attr_index];
+      }
+      vertices_.emplace_back(vertex);
+    }
+    return {num_values / NUM_ATTRS, first_vertex};
+  }
+
+  void addIndex(uint32_t i) { indices_.emplace_back(i); }
+
   void addTriangle(uint32_t a, uint32_t b, uint32_t c) {
     indices_.emplace_back(a);
     indices_.emplace_back(b);
@@ -97,7 +116,7 @@ class Mesh {
     }
   }
 
-  Resources buildResources(ResourceManager& resource_mgr) const {
+  VertexResources buildVertexResources(ResourceManager& resource_mgr) const {
     auto vertex_buffer_wrapper =
         resource_mgr.createBuffer("Test",
                                   {BufferType::kVertexBuffer,
@@ -119,6 +138,11 @@ class Mesh {
     auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
     vertex_buffer->createWithLayout(vertexData(), vertexDataSize(), buffer_layout);
 
+    return {std::move(buffer_layout), std::move(vertex_buffer_wrapper)};
+  }
+
+  IndexedResources buildResources(ResourceManager& resource_mgr) const {
+    auto [buffer_layout, vertex_buffer_wrapper] = buildVertexResources(resource_mgr);
     auto index_buffer_wrapper =
         resource_mgr.createIndexBuffer("Test", {this->getIndices()});
 

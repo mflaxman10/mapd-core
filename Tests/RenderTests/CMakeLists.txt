@@ -26,7 +26,8 @@ add_executable(PPLLTest
   PPLL/PPLLTest.cpp
   Utils/AttachmentUtils.cpp
   Utils/ImageUtils.cpp
-  Utils/MeshUtils.cpp)
+  Utils/MeshUtils.cpp
+  Utils/PPLLUtils.cpp)
 
 add_executable(QueryRendererTest
   QueryRenderer/QueryRendererTest.cpp

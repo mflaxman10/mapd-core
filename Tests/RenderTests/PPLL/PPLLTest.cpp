@@ -17,6 +17,7 @@
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/ImageUtils.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
+#include "Tests/RenderTests/Utils/PPLLUtils.h"
 #include "Tests/TestHelpers.h"
 
 /**
@@ -139,7 +140,8 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   // Material for draw pass to generate per pixel counts
   {
     auto caches = shader_mgr.createCacheVectorFromTemplate(
-        {{"PPLLTests/ppllTest.vert"}, {"PPLLTests/ppllTest_CountFragments.frag"}});
+        {{"PPLLTests/countFragmentsTest_accum.vert"},
+         {"PPLLTests/countFragmentsTest_accum.frag"}});
     ASSERT_NE(caches.size(), 0u);
     ASSERT_NE(caches[0]->getSpirv().size(), 0u);
     ASSERT_NE(caches[1]->getSpirv().size(), 0u);
@@ -151,7 +153,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   // Compute pass "material" (reference)
   {
     auto builders = shader_mgr.createBuilderVector(
-        {{"PPLLTests/ppllTest_FragmentStats_Reference.comp",
+        {{"PPLLTests/countFragmentsTest_reference.comp",
           gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
     builders[0]->replaceAllTags("workgroupSize", std::to_string(subgroup_size));
     auto caches = shader_mgr.createCacheVector(std::move(builders));
@@ -169,7 +171,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
 
   if ((device.getCapabilityBits() & subgroup_required_bits) == subgroup_required_bits) {
     auto builders = shader_mgr.createBuilderVector(
-        {{"PPLLTests/ppllTest_FragmentStats.comp",
+        {{"PPLLTests/countFragmentsTest_subgroups.comp",
           gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
     builders[0]->replaceAllTags("workgroupSize", std::to_string(subgroup_size));
     auto caches = shader_mgr.createCacheVector(std::move(builders));
@@ -397,6 +399,121 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   comp_material = nullptr;
   comp_ref_material = nullptr;
   resource_mgr.destroyTexture(std::move(storage_image));
+}
+
+#if USE_TYPED_TEST
+TYPED_TEST(TypedPPLLTest, StencilThenCoverTest) {
+#else
+TEST_F(UntypedPPLLTest, StencilThenCoverTest) {
+#endif
+
+  auto& device = *this->device_contexts_[0];
+  auto& resource_mgr = device.getResourceManager();
+
+  DeviceContext::ContextGuard ctx_guard(&device, false);
+
+  static constexpr uint32_t kWidth = 320;
+  static constexpr uint32_t kHeight = 240;
+
+  // attachment manager and textures
+  auto [attachment_mgr, textures] = build_attachments(
+      resource_mgr,
+      kWidth,
+      kHeight,
+      {{PixelFormat::kRGBA8, Framebuffer::Attachment::kColor0},
+       {PixelFormat::kDepthStencil, Framebuffer::Attachment::kDepthStencil}});
+
+  // renderpass and framebuffer
+  auto stencil_render_pass =
+      resource_mgr.createRenderPass("stencil pass",
+                                    attachment_mgr.getLayout(),
+                                    gfx::RenderPass::ClearBits::kAll,
+                                    ImageLayout::kUndefined,
+                                    ImageLayout::kAttachment);
+  ASSERT_NE(stencil_render_pass, nullptr);
+
+  auto cover_render_pass =
+      resource_mgr.createRenderPass("cover pass", attachment_mgr.getLayout());
+  ASSERT_NE(cover_render_pass, nullptr);
+
+  auto framebuffer = resource_mgr.createFramebuffer(
+      "Test", *stencil_render_pass, attachment_mgr, kWidth, kHeight, 1u);
+  ASSERT_NE(framebuffer, nullptr);
+
+  // complex shape
+  // clang-format off
+  std::vector<float> shape_data{
+    -0.4,  0.5,
+    -0.1,  0.1,
+    -0.5, -0.2,
+     0.1, -0.5,
+    -0.15, -0.2,
+     0.5,  0.5,
+     0.05,  0.3};
+  // clang-format on
+
+  // circle
+  constexpr float k2Pi = 6.283185307;
+  constexpr float kCircleRadius = 0.9;
+  constexpr float kCircleAspect = 3.0 / 4.0;
+  constexpr uint32_t kCircleSegments = 40;
+  float theta_step = 1.0 / static_cast<float>(kCircleSegments);
+  std::vector<float> circle_data;
+  for (float theta = 0.0f; theta < 1.0001f; theta += theta_step) {
+    circle_data.push_back(sin(theta * k2Pi) * kCircleAspect * kCircleRadius);
+    circle_data.push_back(cos(theta * k2Pi) * kCircleRadius);
+  }
+
+  Mesh<2> mesh;
+  mesh.addAttributes({{"in_position", BufferAttrType::kVec2f}});
+
+  auto [circle_num_verts, circle_first_vert] = mesh.addVertices(circle_data);
+  auto [shape_num_verts, shape_first_vert] = mesh.addVertices(shape_data);
+
+  auto [buffer_layout, vertex_buffer_wrapper] = mesh.buildVertexResources(resource_mgr);
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+
+  PrimitiveAssemblyAttrInfo attr_info{{vertex_buffer, buffer_layout},
+                                      {{"in_position", "in_position"}}};
+
+  StencilThenCoverHelper helper(resource_mgr);
+  auto [stencil_pipeline, cover_pipeline] =
+      helper.buildResources("PPLLTests/stencilThenCoverTest_stencil.vert",
+                            "PPLLTests/stencilThenCoverTest_cover.frag",
+                            attr_info,
+                            *stencil_render_pass);
+
+  // Draw
+  device.getCommandExecutor().setRenderArea(0, 0, kWidth, kHeight);
+  auto& cmd_list = device.getCommandList();
+
+  // stencil pass
+  cmd_list.beginRenderPass(*stencil_render_pass, *framebuffer)
+      .drawVertices(
+          *stencil_pipeline, *vertex_buffer, circle_num_verts, 0UL, circle_first_vert)
+      .drawVertices(
+          *stencil_pipeline, *vertex_buffer, shape_num_verts, 0UL, shape_first_vert)
+      .endRenderPass()
+      .flush(kFlushName);
+
+  // cover pass
+  cmd_list.beginRenderPass(*cover_render_pass, *framebuffer)
+      .drawFullscreen(*cover_pipeline)
+      .endRenderPass()
+      .flush(kFlushName);
+
+  // image compare
+  EXPECT_TRUE(this->golden_image_->compare(
+      *framebuffer, Framebuffer::Attachment::kColor0, "stencil_then_cover"));
+
+  // Cleanup
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyRenderPass(std::move(stencil_render_pass));
+  resource_mgr.destroyRenderPass(std::move(cover_render_pass));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  for (auto& texture : textures) {
+    resource_mgr.destroyTexture(std::move(texture));
+  }
 }
 
 }  // namespace GfxDriverTests

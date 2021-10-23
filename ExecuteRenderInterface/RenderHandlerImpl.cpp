@@ -324,7 +324,6 @@ void RenderHandler::Impl::get_result_row_for_pixel(
     const bool column_format,
     const int32_t pixel_radius,
     const std::string& nonce) {
-  auto stdlog = STDLOG(session_info, "pixel_radius", pixel_radius, "nonce", nonce);
   _return.nonce = nonce;
   std::lock_guard<std::mutex> render_lock(render_mutex_);
   CHECK(session_info);
@@ -735,7 +734,6 @@ void RenderHandler::Impl::get_result_row_for_pixel(
             ExecutionResult tmp_exec_result;
             auto query_state =
                 db_handler_->create_query_state(session_info, hittest_query_str);
-            stdlog.setQueryState(query_state);
             db_handler_->sql_execute_impl(tmp_exec_result,
                                           query_state->createQueryStateProxy(),
                                           column_format,

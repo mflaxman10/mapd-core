@@ -325,7 +325,7 @@ class QueryRendererContext : boost::noncopyable {
   bool do_hit_test_;
   HitTestBuffersUqPtr hit_test_buffers_;
 
-  RapidJSONUtils::JsonCacheUqPtr json_cache_;
+  std::unique_ptr<rapidjson::Document> json_cache_;
 
   DistribDataAggMode curr_write_mode_;
   AggDataMap pre_agg_data_;

@@ -287,7 +287,9 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
     return mgr.ERROR_MESSAGE("terrain bins are empty");
   }
 
-  geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z, 1);
+  geo_raster.fill_bins_from_neighbors(1 /* fill_radius */, true /* fill_only_nulls*/);
+
+  geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z);
 
   // Pull these variables out of the geo_raster struct for convenience and perhaps
   // (slight) performance advantage
@@ -903,11 +905,12 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
   // num_rays_per_source and ray_step_bin_multiple set automatic defaults if values are <=
   // 0
 
-  const GeoRaster<T1, Z1> geo_raster(
+  GeoRaster<T1, Z1> geo_raster(
       terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
   if (geo_raster.num_bins_ == 0) {
     return mgr.ERROR_MESSAGE("terrain bins are empty");
   }
+  geo_raster.fill_bins_from_neighbors(1 /* fill_radius */, true /* fill_only_nulls*/);
   const double max_ray_travel_meters_for_min_signal =
       get_min_distance_for_power_frequency(min_receiver_signal_strength_dbm,
                                            rf_source_signal_strength_dbm,

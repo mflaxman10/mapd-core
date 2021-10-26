@@ -564,7 +564,8 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
       foreign_storage::ResultSetProcessor result_set_processor,
       int8_t* results,
       SQLLEN* null_or_strlen_ptr,
-      size_t data_size) {
+      size_t data_size,
+      int64_t row_offset) {
     execDirectSql(sql_command);
 
     size_t total_num_rows_fetched = 0;
@@ -590,7 +591,8 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
       validateIndividualRowReturnCodes();
 
       // process batch
-      result_set_processor(numRowsFetched_, data_size, remote_data);
+      result_set_processor(
+          numRowsFetched_, data_size, row_offset + total_num_rows_fetched, remote_data);
       total_num_rows_fetched += numRowsFetched_;
     }
     return total_num_rows_fetched;
@@ -1208,7 +1210,8 @@ void OdbcConnectionImpl::runSelectCmd(
                                                                    result_set_processor,
                                                                    data_buffer_ptr.get(),
                                                                    strlen_or_indptr.get(),
-                                                                   data_size);
+                                                                   data_size,
+                                                                   table_row_offset);
 
   CHECK_EQ(total_num_rows_fetched, num_rows_to_select);
 }

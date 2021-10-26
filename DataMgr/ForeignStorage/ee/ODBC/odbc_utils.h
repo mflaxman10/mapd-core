@@ -27,7 +27,8 @@ struct RemoteData {
   std::vector<std::optional<size_t>> null_or_strlen;
 };
 
-using ResultSetProcessor = std::function<void(size_t, size_t, RemoteData&)>;
+using ResultSetProcessor = std::function<
+    void(size_t num_rows, size_t data_size, size_t row_offset, RemoteData& remote_data)>;
 
 // struct to describe remote db columns
 // in terms of omnisci sql types

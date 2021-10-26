@@ -97,11 +97,18 @@ class OdbcDataWrapper : public ForeignDataWrapper {
 
   void processGeoBuffer(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
                         const std::list<const ColumnDescriptor*>& column_descriptors,
-                        const ChunkKey& key);
+                        const ChunkKey& key,
+                        const size_t thread_count);
 
   void processChunkbuffer(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
                           const ColumnDescriptor* column_descriptor,
-                          const ChunkKey& key);
+                          const ChunkKey& key,
+                          const size_t thread_count);
+
+  void processRemoteDataWithThreads(const ChunkKey& key,
+                                    const ColumnDescriptor* column_descriptor,
+                                    const size_t thread_count,
+                                    ResultSetProcessor result_set_processor);
 
   const int db_id_;
   const ForeignTable* foreign_table_;
@@ -117,6 +124,8 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   std::map<int, int64_t> fragment_remote_db_rownumber_start_;
 
   std::map<int, foreign_storage::RemoteColumnDescription> remote_column_details_;
+
+  std::mutex odbc_connection_mutex_;
   bool is_restored_{false};
 };
 }  // namespace foreign_storage

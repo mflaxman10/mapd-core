@@ -977,10 +977,10 @@ void OdbcConnectionImpl::getChunkStats(
 
       minmax_statement_handle.execDirectSql(min_max_command);
       minmax_statement_handle.fetchRecord();
-      stats.min.bigintval = temporal_conversion_utility(
-          min_data.get(), remote_column_descriptor.omnisci_type);
-      stats.max.bigintval = temporal_conversion_utility(
-          max_data.get(), remote_column_descriptor.omnisci_type);
+      stats.min.bigintval =
+          temporal_conversion_utility(min_data.get(), column->columnType);
+      stats.max.bigintval =
+          temporal_conversion_utility(max_data.get(), column->columnType);
     }
   }
 };

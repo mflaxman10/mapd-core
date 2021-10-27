@@ -328,6 +328,8 @@ class ForeignTableTest : public DBHandlerTestFixture {
           } else if (type == "TIMESTAMP") {
             // Postgres times by default  are time(6).
             type = "timestamp(0)";
+          } else if (type == "TIMESTAMP (6)") {
+            type = "timestamp";
           }
         }
       }
@@ -1026,6 +1028,25 @@ INSTANTIATE_TEST_SUITE_P(OdbcSelect,
                          OdbcSelectTest,
                          ::testing::ValuesIn(odbc_wrappers),
                          [](const auto& info) { return info.param; });
+
+TEST_P(OdbcSelectTest, GroupByQueryHighPrecisionTimestamp) {
+  if (GetParam() == "sqlite") {
+    GTEST_SKIP();
+  }
+
+  sql(createForeignTableQuery(
+      {{"pickup_datetime", "TIMESTAMP (6)"}, {"passenger_count", "SMALLINT"}},
+      getDataFilesPath() + "trips_mq03.csv",
+      GetParam()));
+  std::string query =
+      "SELECT passenger_count, extract( year from pickup_datetime ) AS pickup_year, "
+      "count(*) FROM " +
+      default_table_name +
+      " GROUP BY passenger_count, pickup_year ORDER BY passenger_count;";
+  TQueryResult result;
+  sql(result, query);
+  assertResultSetEqual({{1L, 2011L, 4L}, {2L, 2011L, 1L}}, result);
+}
 
 TEST_P(OdbcSelectTest, WithBufferSizeOption) {
   sql(createForeignTableQuery({{"i", "INT"}},

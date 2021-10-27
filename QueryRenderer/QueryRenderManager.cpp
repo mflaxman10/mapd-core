@@ -600,8 +600,8 @@ const RenderSession& QueryRenderManager::getOrCreateRenderSession(
     render_session_mgr_->updateQueryRendererContext(render_session.getKey(),
                                                     std::move(ctx));
 
-    // purge
-    render_session_mgr_->purgeUnusedRenderSessions();
+    // purge - needs to be performed on the command queue for GL
+    command_queue_->submit([&] { render_session_mgr_->purgeUnusedRenderSessions(); });
 
     // and return the new RenderSession
     return render_session;
@@ -615,8 +615,8 @@ const RenderSession& QueryRenderManager::getOrCreateRenderSession(
   render_session_mgr_->updateVegaJSONAndLastRenderTime(render_session.getKey(),
                                                        std::move(vega_json));
 
-  // purge
-  render_session_mgr_->purgeUnusedRenderSessions();
+  // purge - needs to be performed on the command queue for GL
+  command_queue_->submit([&] { render_session_mgr_->purgeUnusedRenderSessions(); });
 
   // and return the existing RenderSession
   return render_session;

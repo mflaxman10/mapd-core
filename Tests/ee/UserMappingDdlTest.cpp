@@ -96,12 +96,7 @@ class UserMappingTest : public DBHandlerTestFixture {
   }
 
   static void dropTestUser(const std::string& user_name) {
-    try {
-      sql("DROP USER " + user_name + ";");
-    } catch (const std::exception& e) {
-      // Swallow and log exceptions that may occur, since there is no "IF EXISTS" option.
-      LOG(WARNING) << e.what();
-    }
+    sql("DROP USER IF EXISTS " + user_name + ";");
   }
 
   static int createTestS3Server(const std::string& server_name) {

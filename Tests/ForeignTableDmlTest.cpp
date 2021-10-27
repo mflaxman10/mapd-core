@@ -7356,14 +7356,7 @@ class AlterForeignTablePermissionTest : public AlterForeignTableTest {
     dropTestUserIfExists();
     AlterForeignTableTest::TearDown();
   }
-  void dropTestUserIfExists() {
-    try {
-      sql("DROP USER test_user;");
-    } catch (const std::exception& e) {
-      // Swallow and log exceptions that may occur, since there is no "IF EXISTS" option.
-      LOG(WARNING) << e.what();
-    }
-  }
+  void dropTestUserIfExists() { sql("DROP USER IF EXISTS test_user;"); }
 };
 
 TEST_F(AlterForeignTablePermissionTest, NoPermission) {

@@ -23,12 +23,11 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 
+#include "Catalog/RefreshTimeCalculator.h"
 #include "DBHandlerTestHelpers.h"
 #include "DataMgr/ForeignStorage/ForeignStorageCache.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
-#include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
 #include "DataMgr/ForeignStorage/RegexFileBufferParser.h"
-#include "DataMgrTestHelpers.h"
 #include "ImportExport/DelimitedParserUtils.h"
 #include "ThriftHandler/ForeignTableRefreshScheduler.h"
 #if defined(MAPD_EDITION_EE)
@@ -6257,9 +6256,13 @@ class ScheduledRefreshTest : public RefreshTests {
     is_program_running_ = false;
     foreign_storage::ForeignTableRefreshScheduler::stop();
     ASSERT_FALSE(foreign_storage::ForeignTableRefreshScheduler::isRunning());
+    foreign_storage::ForeignTableRefreshScheduler::resetHasRefreshedTable();
   }
 
   void SetUp() override {
+    // Set current time to a fixed value for the tests
+    foreign_storage::RefreshTimeCalculator::setMockCurrentTime(getFixedCurrentTime());
+
     g_enable_seconds_refresh = true;
     ForeignTableTest::SetUp();
     boost::filesystem::create_directory(REFRESH_TEST_DIR);
@@ -6269,6 +6272,8 @@ class ScheduledRefreshTest : public RefreshTests {
   }
 
   void TearDown() override {
+    foreign_storage::RefreshTimeCalculator::resetMockCurrentTime();
+
     sql("DROP FOREIGN TABLE IF EXISTS " + default_table_name + ";");
     boost::filesystem::remove_all(REFRESH_TEST_DIR);
     ForeignTableTest::TearDown();
@@ -6281,7 +6286,7 @@ class ScheduledRefreshTest : public RefreshTests {
   }
 
   std::string getCurrentTimeString(int32_t delay) {
-    std::time_t timestamp = getCurrentTime() + delay;
+    std::time_t timestamp = getFixedCurrentTime() + delay;
     std::tm* gmt_time = std::gmtime(&timestamp);
     constexpr int buffer_size = 256;
     char buffer[buffer_size];
@@ -6346,41 +6351,53 @@ class ScheduledRefreshTest : public RefreshTests {
     waitForSchedulerRefresh();
   }
 
+  int64_t getFixedCurrentTime() {
+    return foreign_storage::RefreshTimeCalculator::getCurrentTime();
+  }
+
+  void forwardTime(int64_t seconds_count) {
+    foreign_storage::RefreshTimeCalculator::setMockCurrentTime(getFixedCurrentTime() +
+                                                               seconds_count);
+  }
+
   inline static const std::string REFRESH_TEST_DIR{"./fsi_scheduled_refresh_test"};
   inline static std::atomic<bool> is_program_running_;
 };
 
-TEST_F(ScheduledRefreshTest, DISABLED_BatchMode) {
+TEST_F(ScheduledRefreshTest, BatchMode) {
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("1S");
   sql(query);
   sqlAndCompareResult(default_select, {{i(0)}});
 
+  forwardTime(5);
   setTestFile("1.csv");
   waitTwoRefreshCycles();
 
   sqlAndCompareResult(default_select, {{i(1)}});
 }
 
-TEST_F(ScheduledRefreshTest, DISABLED_AppendMode) {
+TEST_F(ScheduledRefreshTest, AppendMode) {
   setTestFile("1.csv");
   auto query = getCreateScheduledRefreshTableQuery("1S", "append");
   sql(query);
   sqlAndCompareResult(default_select, {{i(1)}});
 
+  forwardTime(5);
   setTestFile("two_row_1_2.csv");
   waitTwoRefreshCycles();
 
   sqlAndCompareResult(default_select, {{i(1)}, {i(2)}});
 }
 
-TEST_F(ScheduledRefreshTest, DISABLED_OnlyStartDateTime) {
+TEST_F(ScheduledRefreshTest, OnlyStartDateTime) {
   stopScheduler();
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("", "all");
   sql(query);
   sqlAndCompareResult(default_select, {{i(0)}});
 
+  forwardTime(5);
   setTestFile("1.csv");
   startScheduler();
   waitForSchedulerRefresh(false);
@@ -6391,63 +6408,6 @@ TEST_F(ScheduledRefreshTest, StartDateTimeInThePast) {
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("1S", "all", -60);
   queryAndAssertException(query, "REFRESH_START_DATE_TIME cannot be a past date time.");
-}
-
-TEST_F(ScheduledRefreshTest, DISABLED_SecondsInterval) {
-  stopScheduler();
-  auto start_time = getCurrentTime();
-  setTestFile("0.csv");
-  auto query = getCreateScheduledRefreshTableQuery("10S");
-  sql(query);
-
-  startScheduler();
-  waitForSchedulerRefresh(false);
-  auto refresh_end_time = getCurrentTime();
-
-  // Next refresh should be set based on interval
-  auto [last_refresh_time, next_refresh_time] = getLastAndNextRefreshTimes();
-  assertRefreshTimeBetween(last_refresh_time, start_time, refresh_end_time);
-  constexpr int interval_duration = 10;
-  assertRefreshTimeBetween(
-      next_refresh_time, start_time, refresh_end_time + interval_duration);
-}
-
-TEST_F(ScheduledRefreshTest, DISABLED_HoursInterval) {
-  stopScheduler();
-  auto start_time = getCurrentTime();
-  setTestFile("0.csv");
-  auto query = getCreateScheduledRefreshTableQuery("10H");
-  sql(query);
-
-  startScheduler();
-  waitForSchedulerRefresh(false);
-  auto refresh_end_time = getCurrentTime();
-
-  // Next refresh should be set based on interval
-  auto [last_refresh_time, next_refresh_time] = getLastAndNextRefreshTimes();
-  assertRefreshTimeBetween(last_refresh_time, start_time, refresh_end_time);
-  constexpr int interval_duration = 10 * 60 * 60;
-  assertRefreshTimeBetween(
-      next_refresh_time, start_time, refresh_end_time + interval_duration);
-}
-
-TEST_F(ScheduledRefreshTest, DISABLED_DaysInterval) {
-  stopScheduler();
-  auto start_time = getCurrentTime();
-  setTestFile("0.csv");
-  auto query = getCreateScheduledRefreshTableQuery("10D");
-  sql(query);
-
-  startScheduler();
-  waitForSchedulerRefresh(false);
-  auto refresh_end_time = getCurrentTime();
-
-  // Next refresh should be set based on interval
-  auto [last_refresh_time, next_refresh_time] = getLastAndNextRefreshTimes();
-  assertRefreshTimeBetween(last_refresh_time, start_time, refresh_end_time);
-  constexpr int interval_duration = 10 * 60 * 60 * 24;
-  assertRefreshTimeBetween(
-      next_refresh_time, start_time, refresh_end_time + interval_duration);
 }
 
 TEST_F(ScheduledRefreshTest, InvalidInterval) {
@@ -6492,55 +6452,24 @@ TEST_F(ScheduledRefreshTest, InvalidStartDateTime) {
   queryAndAssertException(query, "Invalid TIMESTAMP string (INVALID_DATE_TIME)");
 }
 
-TEST_F(ScheduledRefreshTest, DISABLED_SchedulerStop) {
+TEST_F(ScheduledRefreshTest, SchedulerStop) {
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("1S");
   sql(query);
   sqlAndCompareResult(default_select, {{i(0)}});
 
   stopScheduler();
+  forwardTime(5);
   setTestFile("1.csv");
-  waitForSchedulerRefresh();
+  waitForSchedulerRefresh(false);
   sqlAndCompareResult(default_select, {{i(0)}});
 
   startScheduler();
-  setTestFile("1.csv");
-  waitForSchedulerRefresh();
+  waitForSchedulerRefresh(false);
   sqlAndCompareResult(default_select, {{i(1)}});
 }
 
-// TODO: Investigate why this test case fails intermittently on
-// MacOS builds and re-enable after
-TEST_F(ScheduledRefreshTest, DISABLED_PreEvictionError) {
-  setTestFile("0.csv");
-  auto query = getCreateScheduledRefreshTableQuery("1S");
-  sql(query);
-
-  sqlAndCompareResult(default_select, {{i(0)}});
-
-  auto& catalog = getCatalog();
-  auto foreign_storage_mgr =
-      catalog.getDataMgr().getPersistentStorageMgr()->getForeignStorageMgr();
-  auto table = catalog.getMetadataForTable("" + default_table_name + "", false);
-
-  auto mock_data_wrapper = std::make_shared<MockDataWrapper>();
-  mock_data_wrapper->throwOnMetadataScan(true);
-  foreign_storage_mgr->setDataWrapper({catalog.getCurrentDB().dbId, table->tableId},
-                                      mock_data_wrapper);
-  setTestFile("1.csv");
-  waitTwoRefreshCycles();
-
-  // Assert that stale cached data is still used
-  sqlAndCompareResult(default_select, {{i(0)}});
-}
-
-// This currently results in an assertion failure because the cache
-// file buffer encoder is deleted when the exception occurs and
-// subsequent cache method calls attempt to access the encoder.
-// TODO: Look into individual cache buffer encoder recovery
-// or an alternate solution that does not rely on buffer encoder
-// resets.
-TEST_F(ScheduledRefreshTest, DISABLED_PostEvictionError) {
+TEST_F(ScheduledRefreshTest, PostEvictionError) {
   setTestFile("0.csv");
   auto query = getCreateScheduledRefreshTableQuery("1S");
   sql(query);
@@ -6549,12 +6478,14 @@ TEST_F(ScheduledRefreshTest, DISABLED_PostEvictionError) {
   auto& catalog = getCatalog();
   auto foreign_storage_mgr =
       catalog.getDataMgr().getPersistentStorageMgr()->getForeignStorageMgr();
-  auto table = catalog.getMetadataForTable("" + default_table_name + "", false);
+  auto table = catalog.getMetadataForTable(default_table_name, false);
 
   auto mock_data_wrapper = std::make_shared<MockDataWrapper>();
   mock_data_wrapper->throwOnChunkFetch(true);
-  foreign_storage_mgr->setDataWrapper({catalog.getCurrentDB().dbId, table->tableId},
+  foreign_storage_mgr->setDataWrapper({catalog.getDatabaseId(), table->tableId},
                                       mock_data_wrapper);
+
+  forwardTime(5);
   setTestFile("1.csv");
   waitTwoRefreshCycles();
   mock_data_wrapper->throwOnChunkFetch(false);
@@ -6570,6 +6501,50 @@ TEST_F(ScheduledRefreshTest, SecondsIntervalDisabled) {
   queryAndAssertException(query,
                           "Invalid value provided for the REFRESH_INTERVAL option.");
 }
+
+class ScheduledRefreshIntervalTest : public ScheduledRefreshTest,
+                                     public ::testing::WithParamInterface<std::string> {
+ protected:
+  int64_t getIntervalSecondsDuration() {
+    const auto& interval_str = GetParam();
+    int64_t interval_seconds_duration{0};
+    if (interval_str == "10S") {
+      interval_seconds_duration = 10;
+    } else if (interval_str == "10H") {
+      interval_seconds_duration = 10 * 60 * 60;
+    } else if (interval_str == "10D") {
+      interval_seconds_duration = 10 * 60 * 60 * 24;
+    } else {
+      UNREACHABLE() << "Unexpected interval: " << interval_str;
+    }
+    return interval_seconds_duration;
+  }
+};
+
+TEST_P(ScheduledRefreshIntervalTest, DifferentIntervalTypes) {
+  stopScheduler();
+  constexpr int32_t seconds_delay{1};
+  setTestFile("0.csv");
+  auto query = getCreateScheduledRefreshTableQuery(GetParam(), "all", seconds_delay);
+  sql(query);
+  auto start_time = getFixedCurrentTime() + seconds_delay;
+
+  forwardTime(5);
+  startScheduler();
+  waitForSchedulerRefresh(false);
+  auto refresh_end_time = getFixedCurrentTime();
+
+  auto [last_refresh_time, next_refresh_time] = getLastAndNextRefreshTimes();
+  ASSERT_EQ(refresh_end_time, last_refresh_time);
+
+  // Next refresh time should be set based on interval
+  ASSERT_EQ(start_time + getIntervalSecondsDuration(), next_refresh_time);
+}
+
+INSTANTIATE_TEST_SUITE_P(DifferentIntervalTypes,
+                         ScheduledRefreshIntervalTest,
+                         ::testing::Values("10S", "10H", "10D"),
+                         [](const auto& param_info) { return param_info.param; });
 
 class QueryEngineCacheInvalidationTest
     : public ScheduledRefreshTest,

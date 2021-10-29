@@ -47,7 +47,7 @@ TEST(GfxContextTest, CanInitOpenGL) {
   EmptyShaderLibrary::init(*library);
   std::unique_ptr<GfxContext> gfx_context;
   EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(
-                      DriverType::kOpenGL, kGfxUsage, std::move(library)));
+                      DriverType::kOpenGL, kGfxUsage, std::move(library), 60000u));
   auto const& driver = gfx_context->getPrimaryDriver();
   EXPECT_EQ(std::string("OpenGL"), driver.getName());
   EXPECT_GT(driver.getNumGpus(), 0u);
@@ -70,7 +70,7 @@ TEST(GfxContextTest, CanInitVulkan) {
   EmptyShaderLibrary::init(*library);
   std::unique_ptr<GfxContext> gfx_context;
   EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(
-                      DriverType::kVulkan, kGfxUsage, std::move(library)));
+                      DriverType::kVulkan, kGfxUsage, std::move(library), 60000u));
   auto const& driver = gfx_context->getPrimaryDriver();
   EXPECT_EQ(std::string("Vulkan"), driver.getName());
   EXPECT_NE(0u, driver.getNumGpus());
@@ -1635,9 +1635,10 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
 
 #if ENABLE_OPENGL_TESTS
 TEST(GfxContextDeathTest, TestInvalidDriverTypeDeathTest) {
-  EXPECT_DEATH(std::make_unique<GfxContext>(
-                   static_cast<DriverType>(255), kGfxUsage, std::make_unique<Library>()),
-               "");
+  EXPECT_DEATH(
+      std::make_unique<GfxContext>(
+          static_cast<DriverType>(255), kGfxUsage, std::make_unique<Library>(), 60000u),
+      "");
 }
 
 #ifndef NDEBUG

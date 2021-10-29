@@ -137,7 +137,8 @@ struct GfxContextFactory {
     SHADER_LIBRARY::init(*library);
     auto driver_type = DriverTypeEnum<DRIVER_TYPE>::type_enum;
     // Disable eglReleaseThread from being called for test runners
-    return std::make_unique<GfxContext>(driver_type, kGfxUsage, std::move(library));
+    return std::make_unique<GfxContext>(
+        driver_type, kGfxUsage, std::move(library), 60000u);
   }
 };
 

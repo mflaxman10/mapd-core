@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
@@ -90,7 +89,7 @@ void VulkanCommandExecutor::submitCommandSequence(
     command_pool_.submitBuffer(active_buffer_, name);
   }
   if (submit_type == CommandList::SubmitType::kWaitComplete) {
-    command_pool_.waitForPendingBuffers(kVulkanExecutorCommandTimeout);
+    command_pool_.waitForPendingBuffers();
   }
   clearBindings();
 }
@@ -98,7 +97,7 @@ void VulkanCommandExecutor::submitCommandSequence(
 void VulkanCommandExecutor::submitCommandBatch() {}
 
 void VulkanCommandExecutor::waitForCompletion(bool is_profiling_run) {
-  if (!command_pool_.waitForPendingBuffers(kVulkanExecutorCommandTimeout)) {
+  if (!command_pool_.waitForPendingBuffers()) {
     resetState(false);
     THROW_RUNTIME_EX("Pending command buffer(s) failed to complete");
   }

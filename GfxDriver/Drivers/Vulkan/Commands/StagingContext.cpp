@@ -1,6 +1,5 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 
-#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
@@ -26,8 +25,8 @@ StagingContext::StagingContext(VulkanDeviceContext& device_context)
 StagingContext::~StagingContext() {
   // Cleanup an dangling command buffers, generally from async ID readback in
   // VulkanPixelBuffer
-  graphics_command_pool_.waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
-  transfer_command_pool_.waitForPendingBuffers(std::numeric_limits<uint64_t>::max());
+  graphics_command_pool_.waitForPendingBuffers();
+  transfer_command_pool_.waitForPendingBuffers();
   if (staging_buffer_) {
     device_context_.getResourceManager().destroyBaseBuffer(std::move(staging_buffer_));
   }
@@ -99,10 +98,7 @@ void StagingContext::getPixels(VkImage src_image,
                          &copy_region);
 
   // end recording, submit and wait
-  submitCommandSequence(cmd_buffer,
-                        SubmitQueue::kTransfer,
-                        "Staging get pixels",
-                        kVulkanStagingCommandTimeout);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, "Staging get pixels", true);
 
   if (invert_y) {
     // extract to a temp CPU buffer
@@ -206,10 +202,8 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture& src_texture,
   }
 
   // Make it so!
-  submitCommandSequence(cmd_buffer,
-                        SubmitQueue::kGraphics,
-                        "Staging copy or resolve",
-                        wait_for_completion ? kVulkanStagingCommandTimeout : 0u);
+  submitCommandSequence(
+      cmd_buffer, SubmitQueue::kGraphics, "Staging copy or resolve", wait_for_completion);
 }
 
 void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture& texture,
@@ -257,10 +251,7 @@ void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture& texture,
                          &copy_region);
 
   // submit but do not wait
-  submitCommandSequence(cmd_buffer,
-                        SubmitQueue::kTransfer,
-                        "Staging copy to pbo",
-                        kVulkanStagingCommandTimeout);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, "Staging copy to pbo", true);
 
   // store the command buffer handle in the PBO
   auto& vk_pbo = static_cast<VulkanPixelBuffer2d&>(pbo);
@@ -273,7 +264,7 @@ void StagingContext::copyTextureToPixelBufferFinish(PixelBuffer2d& pbo) {
   auto* cmd_buffer = vk_pbo.releaseCommandBuffer();
   if (cmd_buffer) {
     // ensure the command sequence has completed
-    waitForCommandSequence(SubmitQueue::kTransfer, kVulkanStagingCommandTimeout);
+    waitForCommandSequence(SubmitQueue::kTransfer);
   }
 }
 
@@ -423,10 +414,8 @@ void StagingContext::releaseStagingBuffer(VkImage image,
                                       subresource_range);
 
   // submit and wait
-  submitCommandSequence(cmd_buffer,
-                        SubmitQueue::kTransfer,
-                        "Staging release buffer",
-                        kVulkanStagingCommandTimeout);
+  submitCommandSequence(
+      cmd_buffer, SubmitQueue::kTransfer, "Staging release buffer", true);
 }
 
 VulkanCommandBuffer* StagingContext::beginCommandRecording(
@@ -444,33 +433,30 @@ VulkanCommandBuffer* StagingContext::beginCommandRecording(
 }
 
 void StagingContext::submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
-                                           const SubmitQueue submit_queue,
+                                           SubmitQueue submit_queue,
                                            std::string_view submit_name,
-                                           const uint64_t timeout_in_ms) {
+                                           bool do_wait_complete) {
   VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
                                        ? graphics_command_pool_
                                        : transfer_command_pool_;
   pool_to_use.submitBuffer(cmd_buffer, submit_name);
-  if (timeout_in_ms) {
-    bool result = pool_to_use.waitForPendingBuffers(timeout_in_ms);
+  if (do_wait_complete) {
+    bool result = pool_to_use.waitForPendingBuffers();
     RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
   }
 }
 
-void StagingContext::waitForCommandSequence(SubmitQueue submit_queue,
-                                            const uint64_t timeout_in_ms) {
+void StagingContext::waitForCommandSequence(SubmitQueue submit_queue) {
   VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
                                        ? graphics_command_pool_
                                        : transfer_command_pool_;
-  bool result = pool_to_use.waitForPendingBuffers(timeout_in_ms);
+  bool result = pool_to_use.waitForPendingBuffers();
   RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
 }
 
 void StagingContext::waitForCompletion() {
-  bool result =
-      graphics_command_pool_.waitForPendingBuffers(kVulkanStagingCommandTimeout);
-  result = result &&
-           transfer_command_pool_.waitForPendingBuffers(kVulkanStagingCommandTimeout);
+  bool result = graphics_command_pool_.waitForPendingBuffers();
+  result = result && transfer_command_pool_.waitForPendingBuffers();
   RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");
 }
 
@@ -487,12 +473,9 @@ void StagingContext::copyBuffer(VkBuffer src_buffer,
   vkCmdCopyBuffer(cmd_buffer->getHandle(), src_buffer, dest_buffer, 1, &copy_region);
 
   // TODO(scb): memory barrier or semaphore instead of Fence?
-  // TODO(scb): configurable timeout?
+  // TODO(scb): configurable wait option?
 
-  submitCommandSequence(cmd_buffer,
-                        SubmitQueue::kTransfer,
-                        "Staging copy buffer",
-                        kVulkanStagingCommandTimeout);
+  submitCommandSequence(cmd_buffer, SubmitQueue::kTransfer, "Staging copy buffer", true);
 }
 
 }  // namespace gfx

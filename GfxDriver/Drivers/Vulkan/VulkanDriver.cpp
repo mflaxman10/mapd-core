@@ -5,8 +5,8 @@
 
 namespace gfx {
 
-VulkanDriver::VulkanDriver(GfxUsage usage)
-    : platform_(std::make_unique<VulkanPlatform>(*this, usage)) {
+VulkanDriver::VulkanDriver(GfxUsage usage, uint32_t command_timeout)
+    : platform_(std::make_unique<VulkanPlatform>(*this, usage, command_timeout)) {
   CHECK(platform_);
 }
 

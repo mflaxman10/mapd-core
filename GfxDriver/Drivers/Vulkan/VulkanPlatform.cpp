@@ -85,8 +85,14 @@ static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_info
 //
 // VulkanPlatform
 //
-VulkanPlatform::VulkanPlatform(const BaseDriver& driver, GfxUsage usage)
-    : loader_{}, driver_{driver}, vk_instance_{VK_NULL_HANDLE}, capability_bits_{0} {
+VulkanPlatform::VulkanPlatform(const BaseDriver& driver,
+                               GfxUsage usage,
+                               uint32_t command_timeout)
+    : loader_{}
+    , driver_{driver}
+    , vk_instance_{VK_NULL_HANDLE}
+    , capability_bits_{0}
+    , command_timeout_{command_timeout} {
   initLoader();
   createInstance();
   enumerateDevices(usage);
@@ -611,7 +617,8 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     }
 
     // Create the VkDevice
-    device->createDevice(enable_extensions_, enable_features, capability_bits_);
+    device->createDevice(
+        enable_extensions_, enable_features, capability_bits_, command_timeout_);
 
 #if ENABLE_RENDERDOC
     renderdoc::set_vulkan_device(vk_instance_);

@@ -2,7 +2,6 @@
 
 #include <numeric>
 
-#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDebugUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 
@@ -26,11 +25,6 @@ VulkanCommandBuffer::VulkanCommandBuffer(const VulkanDeviceContext& device_ctx,
     , name_{kEmptyName} {}
 
 VulkanCommandBuffer::~VulkanCommandBuffer() {
-  if (state_ == State::kPending && fence_->getStatus() != Fence::Status::kDeviceLost) {
-    // Give buffer an opportunity to complete in case it's still
-    // really valid
-    waitForCompletion(kVulkanCommandBufferDestructorTimeout);
-  }
   if (fence_) {
     device_ctx_.getFenceManager().releaseFence(fence_);
   }
@@ -175,8 +169,12 @@ bool VulkanCommandPool::is_device_lost_ = false;
 
 VulkanCommandPool::VulkanCommandPool(VulkanDeviceContext& device_context,
                                      VulkanQueue& queue,
-                                     VulkanDeviceContext::CommandPoolSelector selector)
-    : device_ctx_{device_context}, vk_command_pool_{VK_NULL_HANDLE}, queue_{queue} {
+                                     VulkanDeviceContext::CommandPoolSelector selector,
+                                     uint32_t command_timeout_ms)
+    : device_ctx_{device_context}
+    , vk_command_pool_{VK_NULL_HANDLE}
+    , queue_{queue}
+    , command_timeout_ms_{command_timeout_ms} {
   is_device_lost_ = false;
   VkCommandPoolCreateInfo pool_info = {};
   pool_info.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
@@ -193,6 +191,7 @@ VulkanCommandPool::VulkanCommandPool(VulkanDeviceContext& device_context,
 }
 
 VulkanCommandPool::~VulkanCommandPool() {
+  waitForPendingFences();
   command_buffers_.clear();
   if (vk_command_pool_ != VK_NULL_HANDLE) {
     vkDestroyCommandPool(device_ctx_.getHandle(), vk_command_pool_, nullptr);
@@ -240,11 +239,10 @@ void VulkanCommandPool::submitBuffer(VulkanCommandBuffer* cmd_buffer,
   pending_buffer_ids_.push_back(cmd_buffer->index_);
 }
 
-bool VulkanCommandPool::waitForPendingBuffers(uint64_t timeout_in_ms) {
+VkResult VulkanCommandPool::waitForPendingFences() {
   if (pending_buffer_ids_.empty() || is_device_lost_) {
-    return true;
+    return VK_SUCCESS;
   }
-
   // Gather fences for pending buffers
   std::vector<VkFence> pending_fences;
   pending_fences.reserve(pending_buffer_ids_.size());
@@ -252,11 +250,19 @@ bool VulkanCommandPool::waitForPendingBuffers(uint64_t timeout_in_ms) {
     pending_fences.push_back(command_buffers_[buffer_id]->fence_->getHandle());
   }
   // wait on all pending fences
-  auto result = vkWaitForFences(device_ctx_.getHandle(),
-                                pending_fences.size(),
-                                pending_fences.data(),
-                                VK_TRUE,
-                                timeout_in_ms * 1000000);
+  return vkWaitForFences(device_ctx_.getHandle(),
+                         pending_fences.size(),
+                         pending_fences.data(),
+                         VK_TRUE,
+                         command_timeout_ms_ * 1000000ULL);
+}
+
+bool VulkanCommandPool::waitForPendingBuffers() {
+  if (pending_buffer_ids_.empty() || is_device_lost_) {
+    return true;
+  }
+
+  auto result = waitForPendingFences();
 
   if (result == VK_SUCCESS) {
     // Reset all the command buffers and add to free list
@@ -272,7 +278,7 @@ bool VulkanCommandPool::waitForPendingBuffers(uint64_t timeout_in_ms) {
     LOG(ERROR) << "Command buffer failed to complete: "
                << vulkan_result_to_string(result);
     logPendingBufferNames(logger::Severity::ERROR);
-    device_ctx_.handleDeviceLost();
+    device_ctx_.handleDeviceLost(result == VK_TIMEOUT);
   } else if (result == VK_ERROR_OUT_OF_DEVICE_MEMORY) {
     throw OutOfGpuMemoryError("Out of device memory waiting for VkFences");
   } else {
@@ -307,6 +313,7 @@ void VulkanCommandPool::refreshFencesAndBufferIds() {
 }
 
 void VulkanCommandPool::resetPool() {
+  CHECK_VKRESULT(waitForPendingFences(), "waiting for pending fences");
   pending_buffer_ids_.clear();
   std::iota(free_buffer_ids_.begin(), free_buffer_ids_.end(), 0);
   for (auto& cmd_buffer : command_buffers_) {

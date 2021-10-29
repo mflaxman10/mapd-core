@@ -39,7 +39,7 @@ DriverInstance::DriverInstance(DriverType type,
     case DriverType::kVulkan:
 #ifdef HAVE_VULKAN
       LOG(INFO) << "Using GfxDriver: Vulkan";
-      driver_ = std::make_unique<VulkanDriver>(usage);
+      driver_ = std::make_unique<VulkanDriver>(usage, gfx_context_.getCommandTimeout());
 #else
       THROW_RUNTIME_EX("Vulkan is not supported in this build");
 #endif

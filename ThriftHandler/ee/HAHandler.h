@@ -34,6 +34,7 @@ class HAHandler : public DBHandler {
             const bool enable_rendering,
             const bool renderer_use_vulkan_driver,
             const bool renderer_prefer_igpu,
+            const unsigned renderer_vulkan_timeout_ms,
             const bool enable_auto_clear_render_mem,
             const int render_oom_retry_threshold,
             const size_t render_mem_bytes,

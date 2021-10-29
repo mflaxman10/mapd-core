@@ -45,6 +45,7 @@ class QueryRenderManager {
                      const ServerRole server_role,
                      const size_t render_mem_bytes = 500000,
                      const size_t render_cache_limit = 500,
+                     const uint32_t renderer_vulkan_timeout_ms = 300000u,
                      const bool compositor_use_last_gpu = false,
                      const size_t num_samples = 1);
 

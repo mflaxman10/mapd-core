@@ -35,6 +35,7 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
                              const int render_oom_retry_threshold,
                              const bool renderer_use_vulkan_driver,
                              const bool renderer_prefer_igpu,
+                             const UINT32_TYPE renderer_vulkan_timeout_ms,
                              const SystemParameters system_parameters)
     : impl_(nullptr) {
   throw std::runtime_error(

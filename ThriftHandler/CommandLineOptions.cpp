@@ -735,6 +735,11 @@ void CommandLineOptions::fillAdvancedOptions() {
       "renderer-prefer-igpu",
       po::value<bool>(&renderer_prefer_igpu)->default_value(false)->implicit_value(true),
       "Renderer use Intel integrated gpu, if available");
+  developer_desc.add_options()("renderer-vulkan-timeout",
+                               po::value<unsigned>(&renderer_vulkan_timeout_ms)
+                                   ->default_value(renderer_vulkan_timeout_ms)
+                                   ->implicit_value(renderer_vulkan_timeout_ms),
+                               "Vulkan command timeout, in milliseconds");
 #endif  // HAVE_VULKAN
 #endif  //  HAVE_RENDERING
   developer_desc.add_options()(

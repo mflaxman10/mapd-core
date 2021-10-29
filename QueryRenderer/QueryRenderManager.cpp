@@ -54,6 +54,7 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const ServerRole server_role,
                                        const size_t render_mem_bytes,
                                        const size_t render_cache_limit,
+                                       const uint32_t renderer_vulkan_timeout_ms,
                                        const bool compositor_use_last_gpu,
                                        const size_t num_samples)
     : command_queue_(std::make_unique<RenderCmdQueue>())
@@ -83,7 +84,7 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
   }
 
   gfx_context_ = std::make_unique<gfx::GfxContext>(
-      driver_type, gfx_usage, std::move(shader_library));
+      driver_type, gfx_usage, std::move(shader_library), renderer_vulkan_timeout_ms);
 
   global_context_ = std::make_unique<GlobalRenderContext>(*gfx_context_,
                                                           data_mgr,

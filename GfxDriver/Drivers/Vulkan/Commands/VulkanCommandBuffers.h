@@ -80,7 +80,8 @@ class VulkanCommandPool : boost::noncopyable {
  public:
   explicit VulkanCommandPool(VulkanDeviceContext& device_context,
                              VulkanQueue& queue,
-                             VulkanDeviceContext::CommandPoolSelector selector);
+                             VulkanDeviceContext::CommandPoolSelector selector,
+                             uint32_t command_timeout_ms);
   VulkanCommandPool() = delete;
   ~VulkanCommandPool();
 
@@ -117,7 +118,7 @@ class VulkanCommandPool : boost::noncopyable {
 
   // Wait for any pending buffers for timeout milliseconds
   // Returns true if all pending buffers completed
-  bool waitForPendingBuffers(uint64_t timeout_in_ms);
+  bool waitForPendingBuffers();
 
   VkCommandPool getHandle() const { return vk_command_pool_; }
 
@@ -125,6 +126,7 @@ class VulkanCommandPool : boost::noncopyable {
   VulkanDeviceContext& device_ctx_;
   VkCommandPool vk_command_pool_;
   VulkanQueue& queue_;
+  uint32_t command_timeout_ms_;
 
   std::vector<std::unique_ptr<VulkanCommandBuffer>> command_buffers_;
   std::vector<uint32_t> pending_buffer_ids_;
@@ -134,6 +136,7 @@ class VulkanCommandPool : boost::noncopyable {
 
   VulkanCommandBuffer* addBuffer();
   void refreshFencesAndBufferIds();
+  VkResult waitForPendingFences();
 
   // Iterate command_buffers_ logging any that are pending
   // Order is not guaranteed to match submission order due to freelist usage

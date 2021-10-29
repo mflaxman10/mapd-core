@@ -23,6 +23,7 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
                              const int render_oom_retry_threshold,
                              const bool renderer_use_vulkan_driver,
                              const bool renderer_prefer_igpu,
+                             const uint32_t renderer_vulkan_timeout_ms,
                              const SystemParameters system_parameters)
 #ifdef HAVE_RENDERING
     : impl_(std::make_unique<Impl>(db_handler,
@@ -33,6 +34,7 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
                                    render_oom_retry_threshold,
                                    renderer_use_vulkan_driver,
                                    renderer_prefer_igpu,
+                                   renderer_vulkan_timeout_ms,
                                    system_parameters)) {
 }
 #else

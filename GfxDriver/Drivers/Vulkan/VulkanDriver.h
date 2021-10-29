@@ -11,7 +11,7 @@ namespace gfx {
  * */
 class VulkanDriver : public BaseDriver {
  public:
-  explicit VulkanDriver(GfxUsage usage);
+  explicit VulkanDriver(GfxUsage usage, uint32_t command_timeout);
   ~VulkanDriver() override;
 
   // from BaseDriver

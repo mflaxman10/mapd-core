@@ -23,7 +23,7 @@ void VulkanQueue::submit(uint32_t submit_count,
     device_ctx_.getDebugUtils().endQueueLabel(vk_queue_);
     if (result == VK_ERROR_DEVICE_LOST) {
       is_device_lost_ = true;
-      device_ctx_.handleDeviceLost();
+      device_ctx_.handleDeviceLost(false);
     } else {
       CHECK_VKRESULT(result, "Error submitting command buffers");
     }
@@ -36,7 +36,7 @@ void VulkanQueue::waitIdle() {
     VkResult result = vkQueueWaitIdle(vk_queue_);
     if (result == VK_ERROR_DEVICE_LOST) {
       is_device_lost_ = true;
-      device_ctx_.handleDeviceLost();
+      device_ctx_.handleDeviceLost(false);
     } else {
       CHECK_VKRESULT(result, "Error waiting for queue to idle");
     }

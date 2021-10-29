@@ -60,7 +60,8 @@ class VulkanDeviceContext : public DeviceContext {
   // Create the logical device and get queue handles
   void createDevice(const CStrVector& enabled_extensions,
                     const VkPhysicalDeviceFeatures2& enabled_features,
-                    DeviceCapabilityBits use_capabilities);
+                    DeviceCapabilityBits use_capabilities,
+                    uint32_t command_timeout_ms);
 
   // Destroy the logical device and clean up
   void destroyDevice();
@@ -69,7 +70,7 @@ class VulkanDeviceContext : public DeviceContext {
   void waitIdle();
 
   // Set device lost state for all Queues and Fences then throw
-  void handleDeviceLost();
+  void handleDeviceLost(bool is_timeout);
 
   const VkDevice getHandle() const { return vk_device_; }
 

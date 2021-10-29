@@ -97,6 +97,7 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
                           const int render_oom_retry_threshold,
                           const bool renderer_use_vulkan_driver,
                           const bool renderer_prefer_igpu,
+                          const uint32_t renderer_vulkan_timeout_ms,
                           const SystemParameters system_parameters)
     : db_handler_(db_handler)
     , enable_auto_clear_render_mem_(enable_auto_clear_render_mem)
@@ -114,6 +115,7 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
       server_role,
       render_mem_bytes,
       max_concurrent_render_sessions,
+      renderer_vulkan_timeout_ms,
       compositor_use_last_gpu,
       4);
 }

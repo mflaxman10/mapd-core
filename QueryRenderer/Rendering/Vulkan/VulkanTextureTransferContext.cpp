@@ -4,7 +4,6 @@
 
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
-#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
@@ -327,7 +326,7 @@ void VulkanTextureTransferContext::registerSourceDevice(
 }
 
 void VulkanTextureTransferContext::waitComplete() {
-  vk_cmd_pool_.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
+  vk_cmd_pool_.waitForPendingBuffers();
 }
 
 // During and RGBA or ID composite, when the src gpu is the same as the compositor gpu,
@@ -541,7 +540,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
     staging.waitForCompletion();
 
     // Wait for RGBA / Accumulation transfers to complete
-    vk_cmd_pool_.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
+    vk_cmd_pool_.waitForPendingBuffers();
   }
 #endif
 
@@ -753,7 +752,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
 #endif
 
 #if PROFILE_TRANSFER
-  vk_cmd_pool_.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
+  vk_cmd_pool_.waitForPendingBuffers();
 
   std::cout << "[" << std::setw(4) << std::left << name_ << "] "
             << "Copying from gpu " << src_gpu_data.gpu_id << " to gpu " << dest_gpu_id_;
@@ -935,7 +934,7 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
   }
 
 #if PROFILE_TRANSFER
-  vk_cmd_pool_.waitForPendingBuffers(gfx::kVulkanTextureTransferContextTimeout);
+  vk_cmd_pool_.waitForPendingBuffers();
 
   std::cout << "[" << std::setw(4) << std::left << name_ << "] "
             << "Copying from gpu " << src_gpu_data.gpu_id << " to gpu " << dest_gpu_id_;

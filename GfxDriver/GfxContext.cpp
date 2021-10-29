@@ -35,8 +35,9 @@ static constexpr char g_icd_allowlist_env_key[] = "__EGL_VENDOR_LIBRARY_FILENAME
 
 GfxContext::GfxContext(DriverType primary_driver,
                        GfxUsage usage,
-                       LibraryUqPtr shader_library)
-    : primary_driver_{primary_driver} {
+                       LibraryUqPtr shader_library,
+                       uint32_t command_timeout_ms)
+    : primary_driver_{primary_driver}, command_timeout_ms_{command_timeout_ms} {
   auto primary_driver_index = static_cast<int>(primary_driver);
   CHECK_LE(primary_driver_index, max_driver_index)
       << "Invalid primary gfxdriver selected";
@@ -86,6 +87,10 @@ GfxContext::~GfxContext() {
 
 const DriverInstance& GfxContext::getPrimaryDriver() const {
   return *drivers_[static_cast<int>(primary_driver_)];
+}
+
+uint32_t GfxContext::getCommandTimeout() const {
+  return command_timeout_ms_;
 }
 
 const DriverInstance& GfxContext::getDriver(DriverType driver_selector, GfxUsage usage) {

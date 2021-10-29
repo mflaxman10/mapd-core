@@ -4,7 +4,6 @@
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
-#include "GfxDriver/Drivers/Vulkan/Commands/VulkanTimeouts.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
@@ -67,7 +66,8 @@ std::vector<VkFormat> pixel_format_to_preferred_vk_formats(PixelFormat pixel_for
 
 void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
                                        const VkPhysicalDeviceFeatures2& enabled_features,
-                                       DeviceCapabilityBits use_capabilities) {
+                                       DeviceCapabilityBits use_capabilities,
+                                       uint32_t command_timeout_ms) {
   enabled_capabilities_ = use_capabilities;
   //
   // Init queue create infos
@@ -135,8 +135,11 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
   memory_mgr_ = std::make_unique<VulkanMemoryMgr>(*this);
   fence_mgr_ = std::make_unique<FenceManager>(*this);
   for (uint32_t i = 0; i < static_cast<uint32_t>(CommandPoolSelector::kCOUNT); ++i) {
-    command_pools_.push_back(std::make_unique<VulkanCommandPool>(
-        *this, *graphics_queue_, static_cast<CommandPoolSelector>(i)));
+    command_pools_.push_back(
+        std::make_unique<VulkanCommandPool>(*this,
+                                            *graphics_queue_,
+                                            static_cast<CommandPoolSelector>(i),
+                                            command_timeout_ms));
     // TODO(scb) support dedicated transfer and compute queues
   }
   staging_context_ = std::make_unique<StagingContext>(*this);
@@ -193,13 +196,13 @@ void VulkanDeviceContext::waitIdle() {
   CHECK(vk_device_ != VK_NULL_HANDLE);
   auto result = vkDeviceWaitIdle(vk_device_);
   if (result == VK_ERROR_DEVICE_LOST) {
-    handleDeviceLost();
+    handleDeviceLost(false);
   } else {
     CHECK_VKRESULT(result, "Error waiting for device idle");
   }
 }
 
-void VulkanDeviceContext::handleDeviceLost() {
+void VulkanDeviceContext::handleDeviceLost(bool is_timeout) {
   // Check if we're already in a bad state
   if (!is_device_lost_) {
     // Set device_lost_ global flag to prevent any further throws from happening
@@ -216,7 +219,7 @@ void VulkanDeviceContext::handleDeviceLost() {
     } catch (...) {
     }
     // do not place in ScopeGuard as it breaks exception catching in gtest
-    throw DeviceLostError("Vulkan device lost");
+    throw DeviceLostError(is_timeout ? "Vulkan command timeout" : "Vulkan device lost");
   }
 }
 
@@ -249,7 +252,7 @@ VulkanCommandPool& VulkanDeviceContext::getCommandPool(
 
 void VulkanDeviceContext::resetCommandPools() const {
   for (auto& pool : command_pools_) {
-    pool->waitForPendingBuffers(kMaxCommandTimeoutMS);
+    pool->waitForPendingBuffers();
     pool->resetPool();
   }
 }

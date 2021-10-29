@@ -66,8 +66,8 @@ class StagingContext : boost::noncopyable {
   void submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
                              SubmitQueue submit_queue,
                              std::string_view submit_name,
-                             const uint64_t timeout_in_ms = 0ULL);
-  void waitForCommandSequence(SubmitQueue submit_queue, const uint64_t timeout_in_ms);
+                             bool do_wait_complete);
+  void waitForCommandSequence(SubmitQueue submit_queue);
 
   // Caller must perform range checking to ensure source and dest can accomodate size
   void copyBuffer(VkBuffer source, VkBuffer dest, VkDeviceSize size);

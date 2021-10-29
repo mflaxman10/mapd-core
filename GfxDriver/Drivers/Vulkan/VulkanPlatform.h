@@ -28,7 +28,9 @@ void end_renderdoc_vulkan_capture();
  * */
 class VulkanPlatform : boost::noncopyable {
  public:
-  explicit VulkanPlatform(const BaseDriver& driver, GfxUsage usage);
+  explicit VulkanPlatform(const BaseDriver& driver,
+                          GfxUsage usage,
+                          uint32_t commmand_timeout);
   VulkanPlatform() = delete;
   ~VulkanPlatform();
 
@@ -74,6 +76,7 @@ class VulkanPlatform : boost::noncopyable {
   DeviceCapabilityBits capability_bits_;
   DeviceLimits limits_;
   CStrVector enable_extensions_;
+  uint32_t command_timeout_;
 
   std::unique_ptr<VulkanDebugUtils> debug_utils_;
   std::vector<VulkanDeviceContext*> all_device_contexts_;

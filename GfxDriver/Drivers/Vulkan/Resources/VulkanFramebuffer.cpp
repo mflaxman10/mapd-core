@@ -237,11 +237,6 @@ void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
   CHECK_EQ(src_height, dst_height);
 
   auto& staging = vk_device_.getStagingContext();
-  ScopeGuard wait_guard = [&]() {
-    if (!do_async_copy) {
-      staging.waitForCompletion();
-    }
-  };
 
   for (auto const& attachment : attachments) {
     CHECK(AttachmentManager::isColorAttachment(attachment));
@@ -263,6 +258,10 @@ void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
                                 src_height,
                                 src_pixel_format,
                                 false);
+  }
+
+  if (!do_async_copy) {
+    staging.waitForCompletion();
   }
 }
 

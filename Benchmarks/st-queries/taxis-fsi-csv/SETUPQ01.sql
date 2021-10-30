@@ -1,9 +1,7 @@
 CREATE FOREIGN TABLE ##TAB## (
     trip_id                 INTEGER,
     vendor_id               TEXT ENCODING DICT,
-
     pickup_datetime         TIMESTAMP,
-
     dropoff_datetime        TIMESTAMP,
     store_and_fwd_flag      TEXT ENCODING DICT,
     rate_code_id            SMALLINT,
@@ -25,18 +23,15 @@ CREATE FOREIGN TABLE ##TAB## (
     trip_type               SMALLINT,
     pickup                  TEXT ENCODING DICT,
     dropoff                 TEXT ENCODING DICT,
-
     dummy       text ,
     dummy1      text ,
     cab_type                TEXT ENCODING DICT,
-
     precipitation           SMALLINT,
     snow_depth              SMALLINT,
     snowfall                SMALLINT,
     max_temperature         SMALLINT,
     min_temperature         SMALLINT,
     average_wind_speed      SMALLINT,
-
     pickup_nyct2010_gid     SMALLINT,
     pickup_ctlabel          TEXT ENCODING DICT,
     pickup_borocode         SMALLINT,
@@ -47,7 +42,6 @@ CREATE FOREIGN TABLE ##TAB## (
     pickup_ntacode          TEXT ENCODING DICT,
     pickup_ntaname          TEXT ENCODING DICT,
     pickup_puma             TEXT ENCODING DICT,
-
     dropoff_nyct2010_gid    SMALLINT,
     dropoff_ctlabel         TEXT ENCODING DICT,
     dropoff_borocode        SMALLINT,

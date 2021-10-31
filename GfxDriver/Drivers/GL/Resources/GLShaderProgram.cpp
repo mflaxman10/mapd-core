@@ -18,6 +18,8 @@ using namespace gl;
 namespace gfx {
 namespace GL {
 
+static constexpr GLint kMaxInfoLogLength = 4096;
+
 GLShaderProgram::CompileResult GLShaderProgram::linkProgram() {
   GLint linked;
   std::string error_string;
@@ -25,16 +27,21 @@ GLShaderProgram::CompileResult GLShaderProgram::linkProgram() {
   CHECK_GL_ERROR(glLinkProgram(program_id_));
   CHECK_GL_ERROR(glGetProgramiv(program_id_, GL_LINK_STATUS, &linked));
   if (!linked) {
-    GLint log_length;
+    GLint log_length = 0;
     CHECK_GL_ERROR(glGetProgramiv(program_id_, GL_INFO_LOG_LENGTH, &log_length));
     if (log_length > 0) {
-      error_string.resize(log_length);
+      if (log_length > kMaxInfoLogLength) {
+        LOG(WARNING) << "Truncating large ProgramInfoLog (was " << log_length
+                     << " bytes)";
+        log_length = kMaxInfoLogLength;
+      }
+      error_string.resize(log_length, '\0');
       CHECK_GL_ERROR(
           glGetProgramInfoLog(program_id_, log_length, nullptr, &error_string[0]));
     }
   }
 
-  return {linked, error_string};
+  return {linked, std::move(error_string)};
 }
 
 GLShaderProgram::GLShaderProgram(const DeviceContext& device_ctx,
@@ -115,15 +122,19 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(
 
   CHECK_GL_ERROR(glGetShaderiv(id, GL_COMPILE_STATUS, &compiled));
   if (!compiled) {
-    GLint log_length;
+    GLint log_length = 0;
     CHECK_GL_ERROR(glGetShaderiv(id, GL_INFO_LOG_LENGTH, &log_length));
     if (log_length > 0) {
-      error_string.resize(log_length);
+      if (log_length > kMaxInfoLogLength) {
+        LOG(WARNING) << "Truncating large ShaderInfoLog (was " << log_length << " bytes)";
+        log_length = kMaxInfoLogLength;
+      }
+      error_string.resize(log_length, '\0');
       CHECK_GL_ERROR(glGetShaderInfoLog(id, log_length, nullptr, &error_string[0]));
     }
   }
 
-  return {compiled, error_string};
+  return {compiled, std::move(error_string)};
 }
 
 void GLShaderProgram::initResource(const ShaderCacheShPtrVector& caches) {
@@ -142,13 +153,15 @@ void GLShaderProgram::initResource(const ShaderCacheShPtrVector& caches) {
   for (auto const& cache : caches) {
     if (cache != nullptr) {
       auto compile_result = compileShader(*cache, use_spirv_to_glsl_compile_path);
+
       if (!compile_result.first) {
         cleanupResourceBase();
         if (shader_artifacts_enabled_in_build() && cache != nullptr) {
           shader_manager.saveArtifacts(*cache);
         }
-
-        THROW_RUNTIME_EX("Error compiling shader: " + compile_result.second + "\n");
+        THROW_RUNTIME_EX("Error compiling " + to_string(cache->getShaderStage()) +
+                         " shader stage for program '" + getTrackingData().origin +
+                         "': " + simple_sanitize(compile_result.second) + "\n");
       }
     }
   }

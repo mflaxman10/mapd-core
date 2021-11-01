@@ -800,8 +800,7 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
                                       true)
                             .plan_result;
   RelAlgExecutor ra_executor(executor.get(), catalog, query_ra);
-  CompilationOptions co = {
-      device_type, true, ExecutorOptLevel::LoopStrengthReduction, false};
+  CompilationOptions co = {device_type, true, ExecutorOptLevel::Default, false};
   ExecutionOptions eo = {false,
                          true,
                          false,

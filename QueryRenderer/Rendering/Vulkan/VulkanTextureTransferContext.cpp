@@ -569,22 +569,10 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
                                        *cmd_buffer,
                                        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                                        VK_PIPELINE_STAGE_TRANSFER_BIT);
-    // We only need to set the semaphore if copying from a different gpu
     static std::string_view kFlushName{"TTC dst transition layout pre copy"};
-    if (src_gpu_data.gpu_id == dest_gpu_id_) {
-      vk_cmd_pool_.submitBuffer(cmd_buffer, kFlushName);
-    } else {
-      std::vector<VkSemaphore> semaphores;
-      for (auto& r : dst_resources_) {
-        semaphores.push_back(r.vk_vulkan_done_semaphore);
-      }
-      // TODO(scb): should we wait on the vulkan done semaphore here?
-      // If we do there's a deadlock in the multi-gpu symbol test. It's
-      // harmless not to wait, since them semaphore is signalled at construction via Cuda,
-      // which is invisible to validation (it won't throw a signalled twice with no wait)
-      vk_cmd_pool_.submitBuffer(
-          cmd_buffer, kFlushName, 0, nullptr, {}, semaphores.size(), semaphores.data());
-    }
+    // No semaphores required since the destination images will only be modified on the
+    // same queue (submission order guarantee)
+    vk_cmd_pool_.submitBuffer(cmd_buffer, kFlushName);
   }
 #endif
 

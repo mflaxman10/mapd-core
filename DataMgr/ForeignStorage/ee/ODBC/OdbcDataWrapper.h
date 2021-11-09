@@ -19,11 +19,8 @@
 #include <map>
 #include <vector>
 
-#include "Catalog/Catalog.h"
-#include "Catalog/ForeignTable.h"
-#include "DataMgr/Chunk/Chunk.h"
 #include "DataMgr/ForeignStorage/ForeignDataWrapper.h"
-#include "odbc_utils.h"
+#include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
 
 namespace foreign_storage {
 

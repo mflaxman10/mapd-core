@@ -41,6 +41,7 @@
 #include "ParquetTimeEncoder.h"
 #include "ParquetTimestampEncoder.h"
 #include "ParquetVariableLengthArrayEncoder.h"
+#include "StringDictionary/StringDictionary.h"
 
 namespace foreign_storage {
 

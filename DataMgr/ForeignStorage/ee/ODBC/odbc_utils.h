@@ -16,7 +16,7 @@
 
 #pragma once
 #include <list>
-#include "Catalog/ColumnDescriptor.h"
+#include "Catalog/CatalogFwd.h"
 #include "Catalog/ee/UserMapping.h"
 #include "Shared/sqltypes.h"
 

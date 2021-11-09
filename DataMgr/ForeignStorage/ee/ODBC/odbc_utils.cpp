@@ -29,6 +29,7 @@
 // and should not ne mixed up with the omnisci shared/sqltypes.h
 #include <sqltypes.h>
 
+#include "Catalog/ColumnDescriptor.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "ImportExport/CopyParams.h"
 #include "OdbcDataWrapper.h"

@@ -15,17 +15,20 @@
  */
 
 #include "OdbcDataWrapper.h"
+#include "Catalog/Catalog.h"
+#include "Catalog/ForeignTable.h"
+#include "DataMgr/Chunk/Chunk.h"
 #include "ForeignStorageException.h"
 #include "ForeignTableSchema.h"
+#include "FsiChunkUtils.h"
+#include "FsiJsonUtils.h"
 #include "ImportExport/CopyParams.h"
 #include "Interval.h"
 #include "OdbcGeospatialEncoder.h"
 #include "Shared/misc.h"
 #include "Shared/thread_count.h"
-
-#include "FsiChunkUtils.h"
-#include "FsiJsonUtils.h"
 #include "SharedMetadataValidator.h"
+#include "odbc_utils.h"
 
 bool g_enable_odbc_stats_scan{false};
 extern size_t g_max_import_threads;

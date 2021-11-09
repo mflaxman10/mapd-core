@@ -18,7 +18,7 @@
 
 #include <string>
 
-#include "Catalog/Catalog.h"
+#include "Catalog/CatalogFwd.h"
 
 namespace foreign_storage {
 void refresh_foreign_table(Catalog_Namespace::Catalog& catalog,

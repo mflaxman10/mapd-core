@@ -20,6 +20,9 @@
 
 #include <boost/filesystem.hpp>
 
+#include "Catalog/Catalog.h"
+#include "Catalog/ForeignTable.h"
+#include "DataMgr/Chunk/Chunk.h"
 #include "DataMgr/ForeignStorage/CsvFileBufferParser.h"
 #include "DataMgr/ForeignStorage/FileRegions.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
@@ -28,6 +31,7 @@
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
 #include "ImportExport/CopyParams.h"
+#include "ImportExport/Importer.h"
 
 extern size_t g_max_import_threads;
 

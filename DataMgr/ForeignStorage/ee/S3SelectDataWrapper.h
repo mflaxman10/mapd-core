@@ -19,13 +19,10 @@
 #include <map>
 #include <vector>
 
-#include "Catalog/Catalog.h"
-#include "Catalog/ForeignTable.h"
-#include "DataMgr/Chunk/Chunk.h"
+#include "Catalog/CatalogFwd.h"
 #include "DataMgr/ForeignStorage/CsvDataWrapper.h"
 #include "DataMgr/ForeignStorage/CsvFileBufferParser.h"
 #include "DataMgr/ForeignStorage/ForeignDataWrapper.h"
-#include "ImportExport/Importer.h"
 #include "S3SelectClient.h"
 
 namespace foreign_storage {

@@ -20,6 +20,9 @@
 #include <arrow/filesystem/localfs.h>
 #include <boost/filesystem.hpp>
 
+#include "Catalog/Catalog.h"
+#include "Catalog/ForeignTable.h"
+#include "DataMgr/Chunk/Chunk.h"
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "ee/ParquetS3FileSystem.h"
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)

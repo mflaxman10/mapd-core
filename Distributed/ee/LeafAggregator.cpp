@@ -396,7 +396,14 @@ std::shared_ptr<ResultSet> reduce_leaf_results(
       reduced_rs = empty_result_set;
     } else {
       reduced_rs = leaf_results.front();
+      auto const first_target_idx = result_set::first_dict_encoded_idx(target_infos);
+      if (first_target_idx) {
+        reduced_rs->translateDictEncodedString(target_infos, *first_target_idx);
+      }
       for (size_t i = 1; i < leaf_results.size(); ++i) {
+        if (first_target_idx) {
+          leaf_results[i]->translateDictEncodedString(target_infos, *first_target_idx);
+        }
         reduced_rs->append(*leaf_results[i]);
       }
     }

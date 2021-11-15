@@ -142,7 +142,7 @@ Most build dependencies are available via APT. Thrift is the one exception and m
 
 
     apt-get build-dep thrift-compiler
-    wget http://apache.claz.org/thrift/0.10.0/thrift-0.10.0.tar.gz
+    wget http://dlcdn.apache.org/thrift/0.10.0/thrift-0.10.0.tar.gz
     tar xvf thrift-0.10.0.tar.gz
     cd thrift-0.10.0
     ./configure --with-lua=no --with-python=no --with-php=no --with-ruby=no --prefix=/usr/local/mapd-deps

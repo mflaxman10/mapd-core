@@ -24,6 +24,7 @@
 
 #include <sql.h>
 #include <sqlext.h>
+#include <boost/numeric/conversion/cast.hpp>
 #include <boost/range/adaptor/indexed.hpp>
 // Note this sqltypes is from the odbc include directory
 // and should not ne mixed up with the omnisci shared/sqltypes.h

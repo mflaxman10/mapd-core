@@ -7,6 +7,8 @@
 #include "Logger/Logger.h"
 #include "Shared/ee/OpenSSLTypes.h"
 
+#include <boost/filesystem.hpp>
+
 namespace {
 constexpr int RSA_MODULUS_SIZE = 2048;
 constexpr long CERT_EXPIRATION_DURATION_IN_SECONDS = 365 * 24 * 60 * 60;

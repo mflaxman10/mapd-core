@@ -219,20 +219,22 @@ static std::string kEmptyLabel{"no label"};
 void VulkanDebugUtils::insertCmdLabel(VkCommandBuffer cmd_buffer,
                                       const std::string_view name) const {
   CHECK(vkCmdInsertDebugUtilsLabelEXT_);
-  VkDebugUtilsLabelEXT label_info = {VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
-                                     nullptr,
-                                     name.empty() ? kEmptyLabel.c_str() : name.data(),
-                                     kCmdColor[0]};
+  VkDebugUtilsLabelEXT label_info = {
+      VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
+      nullptr,
+      name.empty() ? kEmptyLabel.c_str() : name.data(),
+      {kCmdColor[0], kCmdColor[1], kCmdColor[2], kCmdColor[3]}};
   vkCmdInsertDebugUtilsLabelEXT_(cmd_buffer, &label_info);
 }
 
 void VulkanDebugUtils::beginCmdLabel(VkCommandBuffer cmd_buffer,
                                      const std::string_view name) const {
   CHECK(vkCmdBeginDebugUtilsLabelEXT_);
-  VkDebugUtilsLabelEXT label_info = {VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
-                                     nullptr,
-                                     name.empty() ? kEmptyLabel.c_str() : name.data(),
-                                     kCmdColor[0]};
+  VkDebugUtilsLabelEXT label_info = {
+      VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
+      nullptr,
+      name.empty() ? kEmptyLabel.c_str() : name.data(),
+      {kCmdColor[0], kCmdColor[1], kCmdColor[2], kCmdColor[3]}};
   vkCmdBeginDebugUtilsLabelEXT_(cmd_buffer, &label_info);
 }
 
@@ -243,10 +245,11 @@ void VulkanDebugUtils::endCmdLabel(const VkCommandBuffer cmd_buffer) const {
 
 void VulkanDebugUtils::beginQueueLabel(VkQueue queue, const std::string_view name) const {
   CHECK(vkQueueBeginDebugUtilsLabelEXT_);
-  VkDebugUtilsLabelEXT label_info = {VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
-                                     nullptr,
-                                     name.empty() ? kEmptyLabel.c_str() : name.data(),
-                                     kCmdColor[0]};
+  VkDebugUtilsLabelEXT label_info = {
+      VK_STRUCTURE_TYPE_DEBUG_UTILS_LABEL_EXT,
+      nullptr,
+      name.empty() ? kEmptyLabel.c_str() : name.data(),
+      {kCmdColor[0], kCmdColor[1], kCmdColor[2], kCmdColor[3]}};
   vkQueueBeginDebugUtilsLabelEXT_(queue, &label_info);
 }
 

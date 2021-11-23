@@ -153,6 +153,9 @@ class HAHandler : public DBHandler {
                            const std::string& objectName,
                            const TDBObjectType::type type) override;
 
+  void get_queries_info(std::vector<TQueryInfo>& _return,
+                        const TSessionId& session) override;
+
  private:
   static constexpr int const& MAX_RETRY = 3;
   static constexpr int const& RETRY_SECONDS = 5;

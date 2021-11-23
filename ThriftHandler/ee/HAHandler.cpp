@@ -519,6 +519,20 @@ void HAHandler::get_db_object_privs(std::vector<TDBObject>& TDBObjects,
   }
 }
 
+void HAHandler::get_queries_info(std::vector<TQueryInfo>& _return,
+                                 const TSessionId& session) {
+  auto stdlog = STDLOG(get_session_ptr(session));
+  stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
+  try {
+    getClient()->get_queries_info(_return, getMasterSession(session));
+  } catch (const std::exception& e) {
+    resetMasterSession(session);
+    THROW_MAPD_EXCEPTION(
+        std::string("Could not get_queries_info from master node.  Issue was ") +
+        e.what());
+  }
+}
+
 int32_t HAHandler::create_custom_expression(const TSessionId& session,
                                             const TCustomExpression& custom_expression) {
   auto stdlog = STDLOG(get_session_ptr(session));

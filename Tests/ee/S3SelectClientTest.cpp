@@ -180,7 +180,7 @@ TEST_P(S3PartitionedSelectTest, GetColumns) {
 TEST_P(S3PartitionedSelectTest, GetColumns_NoHeader) {
   auto server = create_foreign_server();
   auto copy_params = import_export::CopyParams();
-  copy_params.has_header = import_export::ImportHeaderRow::NO_HEADER;
+  copy_params.has_header = import_export::ImportHeaderRow::kNoHeader;
   auto test_client = foreign_storage::S3SelectClient(
       "scalar_types_noheader.csv", &server, get_credentials(), copy_params);
 

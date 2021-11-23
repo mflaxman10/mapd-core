@@ -54,7 +54,7 @@ Aws::S3::Model::SelectObjectContentRequest S3SelectClient::createRequest(
   // The first full line within a range is treated as a header so only ignore header
   // starting at 0
   bool skip_header =
-      (copy_params_.has_header != import_export::ImportHeaderRow::NO_HEADER) &&
+      (copy_params_.has_header != import_export::ImportHeaderRow::kNoHeader) &&
       !(range.byte_range != std::nullopt && range.byte_range.value().first > 0);
 
   csv_input.SetFileHeaderInfo(skip_header ? Aws::S3::Model::FileHeaderInfo::IGNORE

@@ -101,7 +101,7 @@ size_t FileReaderS3::read(void* buffer, size_t max_size) {
 }
 
 void FileReaderS3::skipHeader() {
-  if (copy_params_.has_header != import_export::ImportHeaderRow::NO_HEADER) {
+  if (copy_params_.has_header != import_export::ImportHeaderRow::kNoHeader) {
     header_offset_ = getFirstLine().length();
   }
 }

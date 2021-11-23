@@ -18,8 +18,8 @@ package com.mapd.tests;
 import com.omnisci.thrift.server.TColumnType;
 import com.omnisci.thrift.server.TCopyParams;
 import com.omnisci.thrift.server.TCreateParams;
-import com.omnisci.thrift.server.TImportHeaderRow;
 import com.omnisci.thrift.server.TFileType;
+import com.omnisci.thrift.server.TImportHeaderRow;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

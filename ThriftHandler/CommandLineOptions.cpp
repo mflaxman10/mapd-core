@@ -60,6 +60,7 @@ extern size_t g_estimator_failure_max_groupby_size;
 extern bool g_columnar_large_projections;
 extern size_t g_columnar_large_projections_threshold;
 extern bool g_enable_system_tables;
+extern bool g_allow_system_dashboard_update;
 #ifdef ENABLE_MEMKIND
 extern std::string g_pmem_path;
 #endif
@@ -1140,6 +1141,15 @@ void CommandLineOptions::fillAdvancedOptions() {
           ->default_value(g_columnar_large_projections_threshold),
       "Threshold (in minimum number of rows) to prefer columnar output for projections. "
       "Requires --columnar-large-projections to be set.");
+
+#if defined(MAPD_EDITION_EE)
+  developer_desc.add_options()(
+      "allow-system-dashboard-update",
+      po::value<bool>(&g_allow_system_dashboard_update)
+          ->default_value(g_allow_system_dashboard_update)
+          ->implicit_value(true),
+      "Allow updates to system dashboards. For internal use only.");
+#endif
 
   help_desc.add_options()(
       "allow-query-step-cpu-retry",

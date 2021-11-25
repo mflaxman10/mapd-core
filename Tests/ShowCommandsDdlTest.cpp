@@ -3206,6 +3206,30 @@ TEST_P(StorageDetailsSystemTableTest, DifferentPageSizes) {
   sqlAndCompareResult({result});
 }
 
+#if defined(MAPD_EDITION_EE)
+class SystemDashboardsTest : public DBHandlerTestFixture {
+ protected:
+  void SetUp() override {
+    if (isDistributedMode()) {
+      GTEST_SKIP() << "Test is not supported in distributed mode.";
+    }
+  }
+
+  void assertDashboardExists(const std::string& dashboard_name) {
+    const auto& catalog = getCatalog();
+    auto dashboard = catalog.getMetadataForDashboard(std::to_string(OMNISCI_ROOT_USER_ID),
+                                                     dashboard_name);
+    ASSERT_NE(dashboard, nullptr) << "Could not find dashboard: " << dashboard_name;
+  }
+};
+
+TEST_F(SystemDashboardsTest, SystemDashboardsAreCreated) {
+  login("admin", "HyperInteractive", "information_schema");
+  assertDashboardExists("User Roles and Permissions");
+  assertDashboardExists("System Resources");
+}
+#endif
+
 INSTANTIATE_TEST_SUITE_P(
     DifferentPageSizes,
     StorageDetailsSystemTableTest,

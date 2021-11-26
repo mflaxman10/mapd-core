@@ -124,5 +124,7 @@ class OdbcDataWrapper : public ForeignDataWrapper {
 
   std::mutex odbc_connection_mutex_;
   bool is_restored_{false};
+
+  size_t total_row_count_;
 };
 }  // namespace foreign_storage

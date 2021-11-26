@@ -1494,12 +1494,11 @@ TEST_F(CreateForeignTableTest, RegexParserWrapperWithInvalidLineStartRegex) {
 TEST_F(CreateForeignTableTest, ODBCAppend) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
-  queryAndAssertException(
-      "CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
-      "(sql_select = 'SELECT * from bar;', REFRESH_UPDATE_TYPE = 'APPEND');",
-      "\"APPEND\" option for \"REFRESH_UPDATE_TYPE\" is not currently "
-      "supported "
-      "for ODBC Foreign Tables.");
+  sql("CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
+      "(sql_select = 'SELECT * FROM bar ORDER BY some_column;', REFRESH_UPDATE_TYPE = "
+      "'APPEND');");
+  assertOptionEquals("REFRESH_UPDATE_TYPE", "APPEND");
+  assertOptionEquals("SQL_SELECT", "SELECT * FROM bar ORDER BY some_column;");
 }
 
 TEST_F(CreateForeignTableTest, ODBCNoSql) {

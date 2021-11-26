@@ -33,6 +33,19 @@
 bool g_enable_odbc_stats_scan{false};
 extern size_t g_max_import_threads;
 namespace {
+void validate_append_mode_select_statement(const std::string& select_statement,
+                                           const std::string& select_statement_key) {
+  auto select_statement_lower = to_lower(select_statement);
+  static std::regex order_by_regex("order\\s+by");
+  std::smatch regex_match;
+  if (!std::regex_search(select_statement_lower, regex_match, order_by_regex)) {
+    throw foreign_storage::ForeignStorageException{
+        "ODBC Foreign Table \"APPEND\" option for \"REFRESH_UPDATE_TYPE\" requires an "
+        "ORDER BY clause in "
+        "the SELECT statement specified for \"" +
+        select_statement_key + "\"."};
+  }
+}
 
 struct RowSetResult {
   size_t num_rows;
@@ -242,7 +255,7 @@ namespace foreign_storage {
 OdbcDataWrapper::OdbcDataWrapper() : db_id_(-1), foreign_table_(nullptr) {}
 
 OdbcDataWrapper::OdbcDataWrapper(const int db_id, const ForeignTable* foreign_table)
-    : db_id_(db_id), foreign_table_(foreign_table) {}
+    : db_id_(db_id), foreign_table_(foreign_table), total_row_count_(0) {}
 
 void OdbcDataWrapper::validateServerOptions(const ForeignServer* foreign_server) const {
   const auto& options = foreign_server->options;
@@ -276,10 +289,8 @@ void OdbcDataWrapper::validateTableOptions(const ForeignTable* foreign_table) co
                                   std::string(ODBC_SELECT_KEY) + "\"."};
   }
   if (foreign_table->isAppendMode()) {
-    throw ForeignStorageException{
-        "\"APPEND\" option for \"REFRESH_UPDATE_TYPE\" is not currently supported for "
-        "ODBC "
-        "Foreign Tables."};
+    validate_append_mode_select_statement(
+        foreign_table->options.find(ODBC_SELECT_KEY)->second, ODBC_SELECT_KEY);
   }
   validate_odbc_buffer_byte_size(foreign_table->options);
 }
@@ -387,12 +398,31 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   int last_fragment_row_count =
       (rows_remaining == 0 ? foreign_table_->maxFragRows : rows_remaining);
 
-  // chunk_metadata_map keeps a copy of the metadata for use in populateChunkBuffers
-  chunk_metadata_map_.clear();
+  int start_frag_num = 0;
+  if (!foreign_table_->isAppendMode()) {
+    // chunk_metadata_map keeps a copy of the metadata for use in populateChunkBuffers
+    chunk_metadata_map_.clear();
+  } else {
+    if (rec_cnt < total_row_count_) {
+      throw_removed_row_in_result_set_error(*db_select);
+    } else {
+      int previous_number_fragments =
+          (total_row_count_ + foreign_table_->maxFragRows - 1) /
+          foreign_table_->maxFragRows;
+      if (previous_number_fragments > 0) {
+        start_frag_num = previous_number_fragments - 1;
+      }
+      for (const auto& [chunk_key, metadata] : chunk_metadata_map_) {
+        if (chunk_key[CHUNK_KEY_FRAGMENT_IDX] < start_frag_num) {
+          chunk_metadata_vector.emplace_back(chunk_key, metadata);
+        }
+      }
+    }
+  }
 
   foreign_storage::ForeignTableSchema schema(catalog->getDatabaseId(), foreign_table_);
 
-  for (int frag_num = 0; frag_num < number_fragments; frag_num++) {
+  for (int frag_num = start_frag_num; frag_num < number_fragments; frag_num++) {
     int num_elements_this_fragment = (frag_num == number_fragments - 1)
                                          ? last_fragment_row_count
                                          : foreign_table_->maxFragRows;
@@ -427,6 +457,7 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       chunk_metadata_map_[chunk_key] = metadata;
     }
   }
+  total_row_count_ = rec_cnt;
 }
 
 void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
@@ -859,6 +890,8 @@ std::string OdbcDataWrapper::getSerializedDataWrapper() const {
                                   "fragment_remote_db_rownumber_start_",
                                   document.GetAllocator());
   json_add_column_descriptions(document, remote_column_details_);
+  json_utils::add_value_to_object(
+      document, total_row_count_, "total_row_count_", document.GetAllocator());
   auto string_doc = json_utils::write_to_string(document);
   LOG(INFO) << string_doc;
   return string_doc;
@@ -880,6 +913,7 @@ void OdbcDataWrapper::restoreDataWrapperInternals(
                                      cds->value)
                               << " [" << cds->value.GetType() << "] found.";
   json_extract_column_descriptions(cds->value.GetArray(), remote_column_details_);
+  json_utils::get_value_from_object(document, total_row_count_, "total_row_count_");
 
   std::copy(chunk_metadata.begin(),
             chunk_metadata.end(),

@@ -384,7 +384,7 @@ void S3SelectDataWrapper::mapFileRegions(int partition_size) {
       if (old_filename != new_filename) {
         throw_removed_file_error(old_filename);
       } else if (new_size < old_size) {
-        throw_removed_row_error(old_filename);
+        throw_removed_row_in_file_error(old_filename);
       } else if (new_size > old_size) {
         // add remainder of file to ranges
         add_scan_ranges(old_filename, old_size, new_size - 1, partition_size, ranges);

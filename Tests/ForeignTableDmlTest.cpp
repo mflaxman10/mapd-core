@@ -1127,6 +1127,23 @@ TEST_P(OdbcSelectTest, WithBufferSizeOptionLessThanRowSizeAndStringData) {
   // clang-format on
 }
 
+TEST_P(OdbcSelectTest, OdbcSqlSelectWithQuoteEscape) {
+  sql(createForeignTableQuery(
+      {{"pickup_datetime", "TIMESTAMP(0)"}, {"passenger_count", "INT"}},
+      getDataFilesPath() + "trips_mq03.csv",
+      GetParam(),
+      {{"sql_select",
+        "select pickup_datetime, passenger_count from " + default_table_name +
+            " where pickup_datetime > ''2011-06-19 00:00:00'' AND pickup_datetime < "
+            "''2011-06-28 00:00:00''"}}));
+
+  TQueryResult result;
+  sql(result, "SELECT * FROM " + default_table_name + " ORDER BY pickup_datetime;");
+
+  assertResultSetEqual({{"2011-06-19 17:52:31", i(1)}, {"2011-06-27 16:54:41", i(1)}},
+                       result);
+}
+
 TEST_P(OdbcSelectTest, OdbcWithMaxBufferSizeOptionLessThanRowSizeAndStringData) {
   foreign_storage::OdbcConnection::max_buffer_resize_limit_ = 4;
   sql(createForeignTableQuery({{"txt", "TEXT"}, {"quoted_txt", "TEXT"}},

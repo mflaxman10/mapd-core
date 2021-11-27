@@ -39,7 +39,7 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   bool isRestored() const override;
 
   OdbcConnectionInfo getDbConnectionInfo() const;
-  std::optional<std::string> getDbSelect() const;
+  std::string getDbSelect() const;
 
   void validateServerOptions(const ForeignServer* foreign_server) const override;
 

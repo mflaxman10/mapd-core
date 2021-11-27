@@ -380,18 +380,16 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       OdbcConnection::create(getDbConnectionInfo(), user_mapping);
 
   auto db_select = getDbSelect();
-  CHECK(db_select) << "Error base foreign  select string not supplied. Required for "
-                      "remote ODBC connection";
 
   std::vector<foreign_storage::RemoteColumnDescription> remote_column_details;
   odbc_connection->getRemoteColumnDetailsValidateRemoteMetaData(
-      db_select.value(), logical_columns, remote_column_details);
+      db_select, logical_columns, remote_column_details);
   for (const auto& remote_column_detail : remote_column_details) {
     remote_column_details_.insert(
         {remote_column_detail.omnisci_column_id, remote_column_detail});
   }
 
-  auto rec_cnt = odbc_connection->getRecordCnt(db_select.value());
+  auto rec_cnt = odbc_connection->getRecordCnt(db_select);
   int number_fragments =
       (rec_cnt + foreign_table_->maxFragRows - 1) / foreign_table_->maxFragRows;
   int rows_remaining = (rec_cnt % foreign_table_->maxFragRows);
@@ -404,7 +402,7 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
     chunk_metadata_map_.clear();
   } else {
     if (rec_cnt < total_row_count_) {
-      throw_removed_row_in_result_set_error(*db_select);
+      throw_removed_row_in_result_set_error(db_select);
     } else {
       int previous_number_fragments =
           (total_row_count_ + foreign_table_->maxFragRows - 1) /
@@ -447,7 +445,7 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
           !is_geometry_column(schema.getLogicalColumn(column->columnId))) {
         odbc_connection->getChunkStats(fragment_remote_db_rownumber_start_[frag_num],
                                        num_elements_this_fragment,
-                                       db_select.value(),
+                                       db_select,
                                        remote_column_details_[column->columnId],
                                        column,
                                        metadata->chunkStats);
@@ -490,7 +488,7 @@ void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
 
   odbc_connection->runSelectCmd(remote_starting_row,
                                 num_rows,
-                                db_select.value(),
+                                db_select,
                                 remote_column_detail,
                                 column_descriptor,
                                 buffer_byte_size,
@@ -975,18 +973,16 @@ void OdbcDataWrapper::processRemoteDataWithThreads(
   }
 }
 
-std::optional<std::string> OdbcDataWrapper::getDbSelect() const {
-  auto entry = foreign_table_->options.find(ODBC_SELECT_KEY);
-  if (entry == foreign_table_->options.end()) {
-    return {};
-  }
+std::string OdbcDataWrapper::getDbSelect() const {
+  const auto sql_select_entry = foreign_table_->getOption(ODBC_SELECT_KEY);
+  CHECK(sql_select_entry.has_value() && !sql_select_entry.value().empty());
+
   // To wrap the statement in limits etc any ';'
   // in the sql will get in the way and need to be removed.
   // At the moment the UI takes a const pointer to the foreign_table_
   // so it seemed best to do it here.
   static std::regex trailing_semicolon("\\s*;\\s*$");
-  std::string query = std::regex_replace(entry->second, trailing_semicolon, "");
-  return {query};
+  return std::regex_replace(sql_select_entry.value(), trailing_semicolon, "");
 }
 
 const std::set<std::string_view> OdbcDataWrapper::supported_table_options_{

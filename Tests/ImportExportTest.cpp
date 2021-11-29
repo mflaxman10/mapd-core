@@ -3497,7 +3497,7 @@ TEST_F(ExportTest, Array_Null_Handling_NullField) {
 
 #define DEBUG_RASTER_TESTS 0
 
-static constexpr const char* kPNG = "dune.png";
+static constexpr const char* kPNG = "beach.png";
 static constexpr const char* kGeoTIFF = "USGS_1m_x30y441_OH_Columbus_2019_small.tif";
 static constexpr const char* kGRIB = "hrrr.t00z.wrfsubhf00_small.grib2";
 
@@ -3687,8 +3687,8 @@ TEST_F(RasterImporterTest, PNGDetectTest) {
       runDetectTest(kPNG,
                     "",
                     {{"band1", kSMALLINT}, {"band2", kSMALLINT}, {"band3", kSMALLINT}},
-                    450,
-                    234));
+                    320,
+                    225));
 }
 
 TEST_F(RasterImporterTest, GeoTIFFDetectTest) {
@@ -3724,7 +3724,7 @@ TEST_F(RasterImporterTest, GeoTIFFProjectionTest) {
 
 TEST_F(RasterImporterTest, PNGValueTest) {
   SKIP_ALL_ON_AGGREGATOR();
-  ASSERT_NO_THROW(runValueTest(kPNG, "band1", 100, 100, kSMALLINT, 102));
+  ASSERT_NO_THROW(runValueTest(kPNG, "band1", 100, 100, kSMALLINT, 124));
 }
 
 TEST_F(RasterImporterTest, GeoTIFFValueTest) {
@@ -3846,7 +3846,7 @@ TEST_F(RasterImportTest, ImportPNGTest) {
       importTestCommon(kPNG,
                        "",
                        "SELECT max(raster_x), max(raster_y), max(band1) FROM raster;",
-                       {{449L, 233L, 252L}}));
+                       {{319L, 224L, 243L}}));
 }
 
 TEST_F(RasterImportTest, ImportGeoTIFFTest) {

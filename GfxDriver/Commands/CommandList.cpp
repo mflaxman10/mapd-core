@@ -307,10 +307,10 @@ CommandList& CommandList::clearFramebufferAttachment(Framebuffer& framebuffer,
   return *this;
 }
 
-CommandList& CommandList::clearTexture(Texture& texture) {
+CommandList& CommandList::clearTexture(Texture& texture, ImageLayout final_layout) {
   CHECK_EQ(is_inside_renderpass_, false)
       << "clearTexture command must not be recording inside a render pass";
-  addCommand<CmdClearTexture>(texture);
+  addCommand<CmdClearTexture>(texture, final_layout);
   return *this;
 }
 

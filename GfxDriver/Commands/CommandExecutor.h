@@ -123,7 +123,7 @@ class CommandExecutor : boost::noncopyable {
   virtual void clearFramebufferAttachment(Framebuffer& framebuffer,
                                           Framebuffer::Attachment attachment) = 0;
 
-  virtual void clearTexture(Texture& texture) = 0;
+  virtual void clearTexture(Texture& texture, ImageLayout final_layout) = 0;
 
   virtual void imageMemoryBarrier(Texture& texture,
                                   ImageMemoryBarrierType barrier_type,

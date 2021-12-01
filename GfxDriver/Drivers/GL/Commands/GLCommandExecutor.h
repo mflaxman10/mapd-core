@@ -103,7 +103,7 @@ class GLCommandExecutor : public CommandExecutor {
   void clearFramebufferAttachment(Framebuffer& framebuffer,
                                   Framebuffer::Attachment attachment) final;
 
-  void clearTexture(Texture& texture) final;
+  void clearTexture(Texture& texture, ImageLayout final_layout) final;
 
   void imageMemoryBarrier(Texture& texture,
                           ImageMemoryBarrierType barrier_type,

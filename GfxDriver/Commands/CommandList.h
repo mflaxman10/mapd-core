@@ -203,7 +203,10 @@ class CommandList : boost::noncopyable {
   CommandList& clearFramebufferAttachment(Framebuffer& framebuffer,
                                           Framebuffer::Attachment attachment);
 
-  CommandList& clearTexture(Texture& texture);
+  // If final_layout is left as kUndefined, the Image will be transitioned based on usage
+  // bits. Note that ShaderReadOnly and Storage usage are mutually exclusive in this case
+  CommandList& clearTexture(Texture& texture,
+                            ImageLayout final_layout = ImageLayout::kUndefined);
 
   //
   // Pipeline barriers

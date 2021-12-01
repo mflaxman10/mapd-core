@@ -236,7 +236,9 @@ struct CmdClearFramebufferAttachment final
 
 struct CmdClearTexture final : public Command<CmdClearTexture> {
   Texture& texture;
-  CmdClearTexture(Texture& texture) : texture{texture} {}
+  ImageLayout final_layout;
+  CmdClearTexture(Texture& texture, ImageLayout final_layout)
+      : texture{texture}, final_layout{final_layout} {}
   void executeImpl(CommandExecutor& executor);
 };
 

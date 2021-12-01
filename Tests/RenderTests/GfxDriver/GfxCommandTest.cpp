@@ -389,7 +389,9 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
-  void clearTexture(Texture& texture) override { maybe_throw(); }
+  void clearTexture(Texture& texture, ImageLayout final_layout) override {
+    maybe_throw();
+  }
 
   void imageMemoryBarrier(Texture& texture,
                           ImageMemoryBarrierType barrier_type,

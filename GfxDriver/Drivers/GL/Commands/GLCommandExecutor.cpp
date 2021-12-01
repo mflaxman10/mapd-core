@@ -270,7 +270,7 @@ void GLCommandExecutor::clearFramebufferAttachment(Framebuffer& framebuffer,
   texture->clearPixels();
 }
 
-void GLCommandExecutor::clearTexture(Texture& texture) {
+void GLCommandExecutor::clearTexture(Texture& texture, ImageLayout final_layout) {
   texture.clearPixels();
 }
 

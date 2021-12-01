@@ -114,7 +114,7 @@ class VulkanCommandExecutor : public CommandExecutor {
   void clearFramebufferAttachment(Framebuffer& framebuffer,
                                   Framebuffer::Attachment attachment) final;
 
-  void clearTexture(Texture& texture) final;
+  void clearTexture(Texture& texture, ImageLayout final_layout) final;
 
   void imageMemoryBarrier(Texture& texture,
                           ImageMemoryBarrierType barrier_type,
@@ -170,12 +170,6 @@ class VulkanCommandExecutor : public CommandExecutor {
     current_render_pass_ = nullptr;
     active_buffer_ = nullptr;
   }
-
-  void clearImage(const VkCommandBuffer vk_cmd_buffer,
-                  const VkImage vk_image,
-                  const VkImageAspectFlags vk_image_aspect,
-                  const uint32_t layer_count,
-                  ImageLayout final_layout_if_undefined);
 
   void imageMemoryBarrier(const VkImage vk_image,
                           const PixelFormat pixel_format,

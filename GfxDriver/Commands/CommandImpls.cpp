@@ -93,7 +93,7 @@ void CmdClearFramebufferAttachment::executeImpl(CommandExecutor& executor) {
 }
 
 void CmdClearTexture::executeImpl(CommandExecutor& executor) {
-  executor.clearTexture(texture);
+  executor.clearTexture(texture, final_layout);
 }
 
 void CmdImageMemoryBarrier::executeImpl(CommandExecutor& executor) {

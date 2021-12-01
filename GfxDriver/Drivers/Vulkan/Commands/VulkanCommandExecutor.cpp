@@ -482,18 +482,22 @@ void VulkanCommandExecutor::clearFramebufferAttachment(
       framebuffer, attachment, *active_buffer_, render_area_, subpass_index_);
 }
 
-void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
-                                       const VkImage vk_image,
-                                       const VkImageAspectFlags vk_image_aspect,
-                                       const uint32_t layer_count,
-                                       ImageLayout final_layout_if_undefined) {
-  VkImageSubresourceRange subresource_range{vk_image_aspect, 0, 1, 0, layer_count};
+void VulkanCommandExecutor::clearTexture(Texture& texture, ImageLayout final_layout) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
 
-  auto const current_layout = image_layout_mgr_.getCurrentLayout(vk_image);
+  auto const& vulkan_texture = static_cast<const VulkanTexture&>(texture);
+
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+  auto vk_image = vulkan_texture.getImage();
+  auto vk_image_aspect = pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat());
+  VkImageSubresourceRange subresource_range{vk_image_aspect, 0, 1, 0, texture.getDepth()};
+
+  auto const original_layout = image_layout_mgr_.getCurrentLayout(vk_image);
 
   // Clear commands are technically a transfer operation so we must be in transfer dest
   // layout and barriers should bracket on PIPELINE_STAGE_TRANSFER_BIT
-  if (current_layout != ImageLayout::kTransferDst) {
+  if (original_layout != ImageLayout::kTransferDst) {
     image_layout_mgr_.transitionToLayout(vk_image,
                                          ImageLayout::kTransferDst,
                                          *active_buffer_,
@@ -521,35 +525,25 @@ void VulkanCommandExecutor::clearImage(const VkCommandBuffer vk_cmd_buffer,
   }
 
   // what layout do we need to leave the image in?
-  auto new_layout = (current_layout == ImageLayout::kUndefined)
-                        ? final_layout_if_undefined
-                        : current_layout;
+  if (final_layout == ImageLayout::kUndefined) {
+    // Final layout is not specified
+    // If original layout IS NOT undefined, restore it
+    // If original layout IS undefined, try to autodetect from usage bits since we can't
+    // set it back
+    final_layout = original_layout == ImageLayout::kUndefined
+                       ? image_usage_bits_to_final_layout(vulkan_texture.getUsageBits())
+                       : original_layout;
+  }
 
   // restore layout if necessary
-  if (new_layout != ImageLayout::kTransferDst) {
+  if (final_layout != ImageLayout::kTransferDst) {
     image_layout_mgr_.transitionToLayout(vk_image,
-                                         new_layout,
+                                         final_layout,
                                          *active_buffer_,
                                          VK_PIPELINE_STAGE_TRANSFER_BIT,
                                          VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                                          subresource_range);
   }
-}
-
-void VulkanCommandExecutor::clearTexture(Texture& texture) {
-  CHECK(active_buffer_);
-  CHECK(active_buffer_->getState() != VulkanCommandBuffer::State::kInRenderpass);
-
-  auto const& vulkan_texture = static_cast<const VulkanTexture&>(texture);
-
-  auto const final_layout_if_undefined =
-      image_usage_bits_to_final_layout(vulkan_texture.getUsageBits());
-
-  clearImage(active_buffer_->getHandle(),
-             static_cast<const VulkanTexture&>(texture).getImage(),
-             pixel_format_to_vk_image_aspect_flags(texture.getPixelFormat()),
-             texture.getDepth(),
-             final_layout_if_undefined);
 }
 
 void VulkanCommandExecutor::imageMemoryBarrier(VkImage vk_image,

@@ -26,6 +26,7 @@ services:
       - POSTGRES_USER=admin
       - POSTGRES_PASSWORD=HyperInteractive
       - POSTGRES_DB=postgis
+      - POSTGRES_HOST_AUTH_METHOD=trust
     ports:
       - 33333:5432
 

@@ -808,6 +808,7 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
       NOTE: run 'sudo service postgresql restart` in order to reload configuration changes.
     */
     // clang-format on
+    DBHandlerTestFixture::SetUpTestSuite();
     dropUsers();
     dropTables();
     createTables();
@@ -820,6 +821,7 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
     }
     dropUsers();
     dropTables();
+    DBHandlerTestFixture::TearDownTestSuite();
   }
 
   void SetUp() override {

@@ -120,9 +120,9 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
 
   auto& resource_mgr = device_ctx_.getResourceManager();
 
-  ImageUsageBits extra_usage_bits = ImageUsageBits::kSampledBit |
-                                    ImageUsageBits::kTransferSrcBit |
-                                    ImageUsageBits::kTransferDestBit;
+  ImageUsageBits extra_usage_bits =
+      ImageUsageBits::kSampledBit | ImageUsageBits::kStorageBit |
+      ImageUsageBits::kTransferSrcBit | ImageUsageBits::kTransferDestBit;
 
   if (enable_api_export_) {
     extra_usage_bits |= ImageUsageBits::kExternalApi;

@@ -962,7 +962,13 @@ class OdbcConnectAuthenticateTest
 INSTANTIATE_TEST_SUITE_P(OdbcConnectAuthenticateTest,
                          OdbcConnectAuthenticateTest,
                          ::testing::Combine(::testing::Values("postgres"),
-                                            ::testing::Values(true, false)));
+                                            ::testing::Values(true, false)),
+                         [](const auto& info) {
+                           std::stringstream ss;
+                           ss << std::get<0>(info.param) << "_"
+                              << std::get<1>(info.param);
+                           return ss.str();
+                         });
 
 TEST_P(OdbcConnectAuthenticateTest, WithoutUserMapping) {
   // Uses postgres user specified in ~/.odbc.ini which should have access to the table.
@@ -995,7 +1001,8 @@ class OdbcConnectionStringValidityTest : public OdbcConnectTest,
 // '/Tests/FsiDataFiles/sqlite.db' does not support authentication
 INSTANTIATE_TEST_SUITE_P(OdbcConnectionStringValidityTest,
                          OdbcConnectionStringValidityTest,
-                         ::testing::Values("postgres"));
+                         ::testing::Values("postgres"),
+                         [](const auto& info) { return info.param; });
 
 TEST_P(OdbcConnectionStringValidityTest, ValidSuffix1) {
   createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},

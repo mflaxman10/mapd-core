@@ -550,7 +550,6 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   std::regex currentTimestampEx("(\\{ *fn +CURRENT_TIMESTAMP\\(\\d{1,}\\))");
   std::regex currentTimeEx("(\\{ *fn +CURRENT_TIME\\(\\d{1,}\\))");
 
-  std::regex doubleQuoteEx("(\")");
   std::regex endLineEx("($)");
   std::regex endSemiColonEx("(;$)");
 
@@ -652,9 +651,6 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   process_for_power_bi_date_case(query);
 
   OmniSci_utils::date_component_fn_translate(query);
-
-  // Remove any double quotes from the query.
-  query = regex_replace(query, doubleQuoteEx, "");
 
   DEBUG_LOG(
       m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute query: ", query.c_str());

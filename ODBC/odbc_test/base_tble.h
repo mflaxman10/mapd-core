@@ -195,6 +195,36 @@ class Table_tt2 : public Base_tble {
   std::array<SQLDECIMAL, 11> decimal_;  //= "999.999999"
 };
 
+class Table_tt2_with_quoted_identifier : public Base_tble {
+ public:
+  static const std::wstring param_insert_stm;
+  static const std::wstring sql_select;
+
+  explicit Table_tt2_with_quoted_identifier(L_connection& conn);
+  void create_table();
+  void load_data();
+  void load_data(int num_rows);
+  bool test_max_values();
+  bool test_reference_values();
+  void zero_bind_data();
+  void max_bind_data();
+  void min_bind_data();
+  bool test_min_values();
+  void bind_param(Local_Handle& hstmt, Param_type param_type);
+  void bind_col(Local_Handle& hstmt);
+
+ private:
+  L_connection& dr_conn;
+
+  // Note Windows may define a max macro. Extra () prevent macro expansion.
+  SQLSMALLINT m_small_int = (std::numeric_limits<SQLSMALLINT>::max)();
+  SQLINTEGER m_int = (std::numeric_limits<SQLINTEGER>::max)();
+  SQLBIGINT m_big_int = (std::numeric_limits<SQLBIGINT>::max)();
+  SQLREAL m_real = (std::numeric_limits<SQLREAL>::max)();
+  SQLDOUBLE m_double = (std::numeric_limits<SQLDOUBLE>::max)();
+  std::array<SQLDECIMAL, 11> decimal_;  //= "999.999999"
+};
+
 class Table_tt3 : public Base_tble {
  public:
   static const std::wstring param_insert_stm;  // = L"insert into tt3 values (?, ?, ?)";

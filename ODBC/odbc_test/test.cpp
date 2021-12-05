@@ -434,6 +434,48 @@ TEST(ODBCTests, Test03b_SQL_insert_select) {
   ASSERT_TRUE(bt_tble.test_max_values());
 }
 
+TEST(ODBCTests, Test03c_SQL_insert_select_with_quoted_identifier) {
+  Driver_connection dr_conn(Driver_connection::default_connection_str);
+
+  Table_tt2_with_quoted_identifier bt_tble(dr_conn);
+  bt_tble.create_table();
+  bt_tble.load_data();
+
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+
+  bt_tble.bind_col(hstmt);
+  bt_tble.zero_bind_data();
+
+  std::wstring sql_statement = Table_tt2_with_quoted_identifier::sql_select;
+  RETCODE rc =
+      SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(sql_statement.c_str()), SQL_NTS);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+
+  rc = SQLFetch(hstmt);
+  ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
+  ASSERT_TRUE(bt_tble.test_max_values());
+}
+
+namespace {
+void run_query_assert_success(Driver_connection& dr_conn,
+                              const std::wstring& ddl_statement) {
+  Local_Handle hstmt(SQL_HANDLE_STMT);
+  hstmt.allocate(dr_conn.get_connection());
+  RETCODE rc =
+      SQLExecDirect(hstmt, const_cast<SQLWCHAR*>(ddl_statement.c_str()), SQL_NTS);
+  ASSERT_TRUE(rc == SQL_SUCCESS || rc == SQL_SUCCESS_WITH_INFO);
+}
+}  // namespace
+
+TEST(ODBCTests, Test03d_DDL_with_quoted_identifier) {
+  Driver_connection dr_conn(Driver_connection::default_connection_str);
+  run_query_assert_success(dr_conn, L"DROP USER IF EXISTS \"test_user@testing.com\"");
+  run_query_assert_success(
+      dr_conn, L"CREATE USER \"test_user@testing.com\" (password='Testing123')");
+  run_query_assert_success(dr_conn, L"DROP USER \"test_user@testing.com\"");
+}
+
 /*
  * SQLGetInfo test - gets version information
  */

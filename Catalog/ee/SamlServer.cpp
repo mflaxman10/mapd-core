@@ -113,12 +113,12 @@ SamlServer::SamlServer(const AuthMetadata& authMetadata)
 
 void SamlServer::login(std::string& username,
                        const std::string& saml_response_base64,
-                       Restriction& restriction) {
+                       Restrictions& restrictions) {
   auto& syscat = Catalog_Namespace::SysCatalog::instance();
   std::vector<std::string> saml_roles;
   std::string default_db;
   if (!authenticate_user(
-          username, saml_response_base64, saml_roles, restriction, default_db)) {
+          username, saml_response_base64, saml_roles, restrictions, default_db)) {
     throw std::runtime_error("Invalid credentials.");
   }
   if (isRoleSyncInUse()) {
@@ -154,9 +154,11 @@ static std::vector<std::string> getGroups(const saml2::Assertion* assertion) {
   return groups;
 }
 
-static Restriction getRestriction(const saml2::Assertion* assertion) {
+static Restrictions getRestrictions(const saml2::Assertion* assertion) {
+  // TODO(sy): getRestrictions: For backwards-compatibility. Maybe remove in
+  // OmniSciDB 6.0. CREATE POLICY is better for managing RLS row-level security.
   std::string col_name;
-  std::vector<std::string> values;
+  std::set<std::string> values;
   std::unique_ptr<XMLCh, std::function<void(XMLCh*)>> attribute_name(
       XMLString::transcode("Entitlement"), [](XMLCh* ptr) { XMLString::release(&ptr); });
   for (const AttributeStatement* attr_stmt : assertion->getAttributeStatements()) {
@@ -177,7 +179,7 @@ static Restriction getRestriction(const saml2::Assertion* assertion) {
               document.HasMember("values") && document["values"].IsArray()) {
             col_name = document["columnName"].GetString();
             for (SizeType i = 0; i < document["values"].Size(); i++) {
-              values.emplace_back(document["values"][i].GetString());
+              values.insert(document["values"][i].GetString());
             }
           } else {
             LOG(WARNING) << "SAML Entitlement '" << raw
@@ -188,11 +190,15 @@ static Restriction getRestriction(const saml2::Assertion* assertion) {
       }
     }
   }
-  Restriction restriction{col_name, values};
-  if (!restriction.column.empty()) {
-    LOG(DEBUG1) << "Found Restriction for user " << restriction;
+  Restriction restriction;
+  restriction.deprecatedSamlColumnName = col_name;
+  restriction.values = std::move(values);
+  if (!restriction.values.empty()) {
+    LOG(DEBUG1) << "Found SAML Entitlement/Restriction: " << restriction;
   }
-  return restriction;
+  Restrictions restrictions;
+  restrictions.emplace(restriction.getKey(), std::move(restriction));
+  return restrictions;
 }
 
 static std::string getDefaultDB(const saml2::Assertion* assertion) {
@@ -222,7 +228,7 @@ static std::string getDefaultDB(const saml2::Assertion* assertion) {
 bool SamlServer::authenticate_user(std::string& user_name,
                                    const std::string& saml_response_base64,
                                    std::vector<std::string>& saml_roles,
-                                   Restriction& restriction,
+                                   Restrictions& restrictions,
                                    std::string& default_db) {
   // parse assertion from string
 
@@ -309,7 +315,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
     user_name = name;
     XMLString::release(&name);
     saml_roles = getGroups(assertion);
-    restriction = getRestriction(assertion);
+    restrictions = getRestrictions(assertion);
     default_db = getDefaultDB(assertion);
   } catch (const std::exception& e) {
     LOG(WARNING) << "Error validating SAML response. " << e.what();

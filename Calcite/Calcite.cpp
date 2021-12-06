@@ -554,13 +554,65 @@ TPlanResult Calcite::processImpl(
   LOG(IR) << "SQL query\n" << sql_string << "\nEnd of SQL query";
   LOG(PTX) << "SQL query\n" << sql_string << "\nEnd of SQL query";
 
-  TRestriction restriction;
-  auto rest = user_session_info->get_restriction_ptr();
-  if (rest != nullptr && !rest->column.empty()) {
-    VLOG(1) << "This users session has a restriction : " << *rest;
-    restriction.column = rest->column;
-    restriction.values = rest->values;
+  std::vector<TRestriction> trestrictions;
+#ifdef MAPD_EDITION_EE
+  Restrictions restrictions;
+  if (user_session_info->get_currentUser().userId != -1) {
+    CHECK_NE(user_session_info->get_currentUser().userName,
+             getInternalSessionProxyUserName());
+    restrictions = Catalog_Namespace::SysCatalog::instance().getRestrictions(
+        user_session_info->get_currentUser().userName);
   }
+#ifdef NDEBUG
+  if (!restrictions.empty()) {
+    VLOG(1) << "Row-level security (RLS) filtering is enabled for this query. Some query "
+               "results may be suppressed.";
+  }
+#endif  // NDEBUG
+  static const Restriction::Key deprecatedSamlKey = Restriction().getKey();
+  for (auto& [k, r] : restrictions) {
+    if (k == deprecatedSamlKey) {
+      // TODO(sy): For backwards-compatibility. Maybe remove in OmniSciDB 6.0.
+      TRestriction trestriction;
+      trestriction.database = "";
+      trestriction.table = "";
+      trestriction.column = r.deprecatedSamlColumnName;
+      trestriction.values.insert(
+          trestriction.values.end(), r.values.begin(), r.values.end());
+      trestrictions.push_back(trestriction);
+      continue;
+    }
+    if (r.dbId != cat.getDatabaseId()) {
+      continue;
+    }
+    CHECK_EQ(std::get<0>(k), r.dbId)
+        << "database ID key mismatch: " << std::get<0>(k) << "," << r.dbId;
+    CHECK_EQ(std::get<1>(k), r.tableId)
+        << "table ID key mismatch: " << std::get<1>(k) << "," << r.tableId;
+    CHECK_EQ(std::get<2>(k), r.columnId)
+        << "column ID key mismatch: " << std::get<2>(k) << "," << r.columnId;
+    TableDescriptor const* td = cat.getMetadataForTable(r.tableId, false);
+    CHECK(td) << "invalid table ID: " << r.tableId;
+    ColumnDescriptor const* cd = cat.getMetadataForColumn(td->tableId, r.columnId);
+    CHECK(cd) << "invalid column ID: " << r.columnId;
+    CHECK_EQ(td->tableId, cd->tableId)
+        << "table ID mismatch: " << td->tableId << "," << cd->tableId;
+#ifndef NDEBUG
+    VLOG(1) << "Row-level security (RLS) filtering is enabled for this query. Some query "
+               "results may be suppressed. Filter: "
+            << catalog << "." << td->tableName << "." << cd->columnName << ": "
+            << join(r.values, ",");
+#endif  // !NDEBUG
+    TRestriction trestriction;
+    trestriction.database = catalog;
+    trestriction.table = td->tableName;
+    trestriction.column = cd->columnName;
+    trestriction.values.insert(
+        trestriction.values.end(), r.values.begin(), r.values.end());
+    trestrictions.push_back(trestriction);
+  }
+#endif  // MAPD_EDITION_EE
+
   TPlanResult ret;
   if (server_available_) {
     try {
@@ -580,7 +632,7 @@ TPlanResult Calcite::processImpl(
                                legacy_syntax,
                                is_explain,
                                is_view_optimize,
-                               restriction);
+                               trestrictions);
         clientP.second->close();
       });
 

@@ -252,6 +252,15 @@ void SysCatalog::initDB() {
         "objectPermissions integer, "
         "objectOwnerId integer, UNIQUE(roleName, objectPermissionsType, dbId, "
         "objectId))");
+#ifdef MAPD_EDITION_EE
+    sqliteConnector_->query(
+        "CREATE TABLE policies ("
+        "role_name text, "
+        "db_id integer references mapd_databases, "
+        "table_id integer, "
+        "column_id integer, "
+        "value text)");
+#endif  // MAPD_EDITION_EE
   } catch (const std::exception&) {
     sqliteConnector_->query("ROLLBACK TRANSACTION");
     throw;
@@ -264,6 +273,9 @@ void SysCatalog::initDB() {
 void SysCatalog::checkAndExecuteMigrations() {
   migratePrivileged_old();
   createRoles();
+#ifdef MAPD_EDITION_EE
+  createPolicies();
+#endif  // MAPD_EDITION_EE
   fixRolesMigration();
   migratePrivileges();
   migrateDBAccessPrivileges();
@@ -367,6 +379,26 @@ void SysCatalog::createRoles() {
   }
   sqliteConnector_->query("END TRANSACTION");
 }
+
+#ifdef MAPD_EDITION_EE
+void SysCatalog::createPolicies() {
+  sys_sqlite_lock sqlite_lock(this);
+  sqliteConnector_->query("BEGIN TRANSACTION");
+  try {
+    sqliteConnector_->query(
+        "CREATE TABLE IF NOT EXISTS policies ("
+        "role_name text, "
+        "db_id integer references mapd_databases, "
+        "table_id integer, "
+        "column_id integer, "
+        "value text)");
+  } catch (const std::exception&) {
+    sqliteConnector_->query("ROLLBACK TRANSACTION");
+    throw;
+  }
+  sqliteConnector_->query("END TRANSACTION");
+}
+#endif  // MAPD_EDITION_EE
 
 /*
   There was an error in how we migrated users from pre-4.0 versions where we would copy
@@ -882,10 +914,18 @@ void SysCatalog::loginImpl(std::string& username,
 #ifdef HAVE_SAML
   if (saml_server_->inUse()) {
     try {
-      Restriction restriction;
-      saml_server_->login(username, password, restriction);
-      getMetadataForUser(username, user_meta);
-      user_meta.setRestriction(restriction);
+      Restrictions restrictions;
+      saml_server_->login(username, password, restrictions);
+      if (!getMetadataForUser(username, user_meta)) {
+        std::string loggable = g_log_user_id ? std::string("") : '[' + username + "] ";
+        throw std::runtime_error("SAML metadata for name " + loggable + "not found");
+      }
+      auto* grantee = getGrantee(username);
+      if (!grantee) {
+        std::string loggable = g_log_user_id ? std::string("") : '[' + username + "] ";
+        throw std::runtime_error("user role " + loggable + "not found");
+      }
+      grantee->setRestrictions(restrictions);
       return;
     } catch (const std::exception& e) {
       LOG(WARNING) << "SAML login failed: " << e.what();
@@ -1477,7 +1517,12 @@ void SysCatalog::dropDatabase(const DBMetadata& db) {
         revokeAllOnDatabase_unsafe(
             grantee.second->getName(), db.dbId, grantee.second.get());
       }
+      grantee.second->removeDatabaseRestrictions(cat->getDatabaseId());
     }
+#if defined(MAPD_EDITION_EE)
+    sqliteConnector_->query_with_text_param("DELETE FROM policies WHERE db_id = ?",
+                                            std::to_string(db.dbId));
+#endif  // defined(MAPD_EDITION_EE)
     sqliteConnector_->query_with_text_param("DELETE FROM mapd_databases WHERE dbid = ?",
                                             std::to_string(db.dbId));
     cat->eraseDbMetadata();
@@ -1488,6 +1533,248 @@ void SysCatalog::dropDatabase(const DBMetadata& db) {
   }
   sqliteConnector_->query("END TRANSACTION");
 }
+
+#ifdef MAPD_EDITION_EE
+void SysCatalog::createLegacyPolicyInMemory(const Catalog_Namespace::Catalog& cat,
+                                            const std::string& column_name,
+                                            const std::string& grantee_name,
+                                            std::vector<std::string> values_list) {
+  sys_write_lock write_lock(this);
+  sys_sqlite_lock sqlite_lock(this);
+
+  UserMetadata user_meta;
+  bool got_user_meta{false};
+  if ((got_user_meta = getMetadataForUser(grantee_name, user_meta))) {
+    if (user_meta.isSuper) {
+      throw std::runtime_error("can't CREATE POLICY for a superuser");
+    }
+  }
+  auto* rl = getGrantee(grantee_name);
+  if (!rl) {
+    std::string loggable;
+    if (got_user_meta) {
+      loggable = g_log_user_id ? std::string("") : '[' + grantee_name + "] ";
+    } else {
+      loggable = '[' + grantee_name + "] ";
+    }
+    throw std::runtime_error("user name or role name " + loggable + "not found");
+  }
+
+  rl->setLegacyRestrictionColumnName(column_name);
+  for (const auto& v : values_list) {
+    rl->addRestrictionValue(Restriction().getKey(), v);
+  }
+}
+
+void SysCatalog::dropLegacyPolicyInMemory(const Catalog_Namespace::Catalog& cat,
+                                          const std::string& grantee_name) {
+  sys_write_lock write_lock(this);
+  sys_sqlite_lock sqlite_lock(this);
+
+  UserMetadata user_meta;
+  bool got_user_meta{false};
+  if ((got_user_meta = getMetadataForUser(grantee_name, user_meta))) {
+    if (user_meta.isSuper) {
+      throw std::runtime_error("can't DROP POLICY for a superuser");
+    }
+  }
+  auto* rl = getGrantee(grantee_name);
+  if (!rl) {
+    std::string loggable;
+    if (got_user_meta) {
+      loggable = g_log_user_id ? std::string("") : '[' + grantee_name + "] ";
+    } else {
+      loggable = '[' + grantee_name + "] ";
+    }
+    throw std::runtime_error("user name or role name " + loggable + "not found");
+  }
+
+  rl->removeRestrictions(Restriction().getKey());
+}
+
+void SysCatalog::createPolicy(const Catalog_Namespace::Catalog& cat,
+                              const std::vector<std::string> column_name_components,
+                              const std::string& grantee_name,
+                              std::vector<std::string> values_list) {
+  sys_write_lock write_lock(this);
+  sys_sqlite_lock sqlite_lock(this);
+  const std::vector<std::string>& names = column_name_components;
+  if (names.size() != 2) {
+    throw std::runtime_error("table.column name is required");
+  }
+  TableDescriptor const* td = cat.getMetadataForTable(names[0], false);
+  if (!td) {
+    throw std::runtime_error("invalid table name: " + names[0]);
+  }
+  ColumnDescriptor const* cd = cat.getMetadataForColumn(td->tableId, names[1]);
+  if (!cd) {
+    throw std::runtime_error("invalid column name: " + names[1]);
+  }
+  CHECK_EQ(td->tableId, cd->tableId)
+      << "table ID mismatch: " << td->tableId << "," << cd->tableId;
+
+  UserMetadata user_meta;
+  bool got_user_meta{false};
+  if ((got_user_meta = getMetadataForUser(grantee_name, user_meta))) {
+    if (user_meta.isSuper) {
+      throw std::runtime_error("can't CREATE POLICY for a superuser");
+    }
+  }
+  auto* rl = getGrantee(grantee_name);
+  if (!rl) {
+    std::string loggable;
+    if (got_user_meta) {
+      loggable = g_log_user_id ? std::string("") : '[' + grantee_name + "] ";
+    } else {
+      loggable = '[' + grantee_name + "] ";
+    }
+    throw std::runtime_error("user name or role name " + loggable + "not found");
+  }
+
+  auto key{std::make_tuple(cat.getDatabaseId(), td->tableId, cd->columnId)};
+  if (Restrictions rs = rl->getRestrictions(); rs.find(key) != rs.end()) {
+    std::string loggable;
+    if (got_user_meta) {
+      loggable = g_log_user_id ? std::string("") : '[' + grantee_name + "] ";
+    } else {
+      loggable = '[' + grantee_name + "] ";
+    }
+    throw std::runtime_error("policy already exists for " + loggable + "[" + names[0] +
+                             "." + names[1] + "]");
+  }
+
+  sqliteConnector_->query("BEGIN TRANSACTION");
+  try {
+    for (const auto& v : values_list) {
+      std::vector<std::string> sqlv;
+      sqlv.push_back(grantee_name);                         // role_name
+      sqlv.push_back(std::to_string(cat.getDatabaseId()));  // db_id
+      sqlv.push_back(std::to_string(td->tableId));          // table_id
+      sqlv.push_back(std::to_string(cd->columnId));         // column_id
+      sqlv.push_back(v);                                    // value
+      sqliteConnector_->query_with_text_params(
+          "INSERT INTO policies (role_name, db_id, table_id, column_id, value) VALUES "
+          "(?, ?, ?, ?, ?)",
+          sqlv);
+    }
+  } catch (const std::exception&) {
+    sqliteConnector_->query("ROLLBACK TRANSACTION");
+    throw;
+  }
+  sqliteConnector_->query("END TRANSACTION");
+  for (const auto& v : values_list) {
+    rl->addRestrictionValue(key, v);
+  }
+}
+
+void SysCatalog::dropPolicy(const Catalog_Namespace::Catalog& cat,
+                            const std::vector<std::string> column_name_components,
+                            const std::string& grantee_name) {
+  sys_write_lock write_lock(this);
+  sys_sqlite_lock sqlite_lock(this);
+  const std::vector<std::string>& names = column_name_components;
+  if (names.size() != 2) {
+    throw std::runtime_error("table.column name is required");
+  }
+  TableDescriptor const* td = cat.getMetadataForTable(names[0], false);
+  if (!td) {
+    throw std::runtime_error("invalid table name: " + names[0]);
+  }
+  ColumnDescriptor const* cd = cat.getMetadataForColumn(td->tableId, names[1]);
+  if (!cd) {
+    throw std::runtime_error("invalid column name: " + names[1]);
+  }
+  CHECK_EQ(td->tableId, cd->tableId)
+      << "table ID mismatch: " << td->tableId << "," << cd->tableId;
+
+  UserMetadata user_meta;
+  bool got_user_meta{false};
+  if ((got_user_meta = getMetadataForUser(grantee_name, user_meta))) {
+    if (user_meta.isSuper) {
+      throw std::runtime_error("can't DROP POLICY for a superuser");
+    }
+  }
+  auto* rl = getGrantee(grantee_name);
+  if (!rl) {
+    std::string loggable;
+    if (got_user_meta) {
+      loggable = g_log_user_id ? std::string("") : '[' + grantee_name + "] ";
+    } else {
+      loggable = '[' + grantee_name + "] ";
+    }
+    throw std::runtime_error("user name or role name " + loggable + "not found");
+  }
+
+  auto key{std::make_tuple(cat.getDatabaseId(), td->tableId, cd->columnId)};
+  if (Restrictions rs = rl->getRestrictions(); rs.find(key) == rs.end()) {
+    std::string loggable;
+    if (got_user_meta) {
+      loggable = g_log_user_id ? std::string("") : '[' + grantee_name + "] ";
+    } else {
+      loggable = '[' + grantee_name + "] ";
+    }
+    throw std::runtime_error("policy not found for " + loggable + "[" + names[0] + "." +
+                             names[1] + "]");
+  }
+
+  sqliteConnector_->query("BEGIN TRANSACTION");
+  try {
+    std::vector<std::string> sqlv;
+    sqlv.push_back(grantee_name);                         // role_name
+    sqlv.push_back(std::to_string(cat.getDatabaseId()));  // db_id
+    sqlv.push_back(std::to_string(td->tableId));          // table_id
+    sqlv.push_back(std::to_string(cd->columnId));         // column_id
+    sqliteConnector_->query_with_text_params(
+        "DELETE FROM policies WHERE role_name = ? AND db_id = ? AND table_id = ? AND "
+        "column_id = ?",
+        sqlv);
+  } catch (const std::exception&) {
+    sqliteConnector_->query("ROLLBACK TRANSACTION");
+    throw;
+  }
+  sqliteConnector_->query("END TRANSACTION");
+  rl->removeRestrictions(key);
+}
+
+void SysCatalog::dropPoliciesForTable(const Catalog_Namespace::Catalog& cat,
+                                      const std::string& table_name) {
+  sys_write_lock write_lock(this);
+  sys_sqlite_lock sqlite_lock(this);
+  TableDescriptor const* td = cat.getMetadataForTable(table_name, false);
+  CHECK(td) << "invalid table name: " << table_name;
+  std::vector<std::string> sqlv;
+  sqlv.push_back(std::to_string(cat.getDatabaseId()));  // db_id
+  sqlv.push_back(std::to_string(td->tableId));          // table_id
+  sqliteConnector_->query_with_text_params(
+      "DELETE FROM policies WHERE db_id = ? AND table_id = ?", sqlv);
+  for (const auto& grantee : granteeMap_) {
+    grantee.second->removeTableRestrictions(cat.getDatabaseId(), td->tableId);
+  }
+}
+
+void SysCatalog::dropPoliciesForColumn(const Catalog_Namespace::Catalog& cat,
+                                       const std::string& table_name,
+                                       const std::string& column_name) {
+  sys_write_lock write_lock(this);
+  sys_sqlite_lock sqlite_lock(this);
+  TableDescriptor const* td = cat.getMetadataForTable(table_name, false);
+  CHECK(td) << "invalid table name: " << table_name;
+  ColumnDescriptor const* cd = cat.getMetadataForColumn(td->tableId, column_name);
+  CHECK(cd) << "invalid column name: " << column_name;
+  CHECK_EQ(td->tableId, cd->tableId)
+      << "table ID mismatch: " << td->tableId << "," << cd->tableId;
+  std::vector<std::string> sqlv;
+  sqlv.push_back(std::to_string(cat.getDatabaseId()));  // db_id
+  sqlv.push_back(std::to_string(td->tableId));          // table_id
+  sqlv.push_back(std::to_string(cd->columnId));         // column_id
+  sqliteConnector_->query_with_text_params(
+      "DELETE FROM policies WHERE db_id = ? AND table_id = ? AND column_id = ?", sqlv);
+  for (auto const& grantee : granteeMap_) {
+    grantee.second->removeRestrictions(
+        std::make_tuple(cat.getDatabaseId(), td->tableId, cd->columnId));
+  }
+}
+#endif  // MAPD_EDITION_EE
 
 #ifdef MAPD_EDITION_EE
 
@@ -1515,12 +1802,16 @@ bool SysCatalog::checkPasswordForUser(const std::string& passwd,
   if (saml_server_->inUse()) {
     try {
       std::vector<std::string> saml_roles;
-      Restriction restriction;
+      Restrictions restrictions;
       std::string default_db;  // unused here, but see also SamlServer::login()
       if (saml_server_->authenticate_user(
-              name, passwd, saml_roles, restriction, default_db) &&
+              name, passwd, saml_roles, restrictions, default_db) &&
           getMetadataForUser(name, user)) {
-        user.setRestriction(restriction);
+        auto* grantee = getGrantee(name);
+        if (!grantee) {
+          throw std::runtime_error("user role not found");
+        }
+        grantee->setRestrictions(restrictions);
         return true;
       } else {
         LOG(WARNING) << "SAML login failed: Invalid credentials";
@@ -2247,6 +2538,10 @@ void SysCatalog::dropRole_unsafe(const std::string& roleName, const bool is_temp
                                             roleName);
     sqliteConnector_->query_with_text_param(
         "DELETE FROM mapd_object_permissions WHERE roleName = ?", roleName);
+#ifdef MAPD_EDITION_EE
+    sqliteConnector_->query_with_text_param("DELETE FROM policies WHERE role_name = ?",
+                                            roleName);
+#endif  // MAPD_EDITION_EE
   }
 }
 
@@ -2565,6 +2860,27 @@ std::vector<std::string> SysCatalog::getRoles(const std::string& user_name,
   return grantee->getRoles(/*only_direct=*/!effective);
 }
 
+#ifdef MAPD_EDITION_EE
+Restrictions SysCatalog::getRestrictions(const std::string& grantee_name,
+                                         bool effective) {
+  sys_read_lock read_lock(this);
+  UserMetadata user_meta;
+  bool got_user_meta{getMetadataForUser(grantee_name, user_meta)};
+  auto* grantee = getGrantee(grantee_name);
+  if (!grantee) {
+    std::string loggable;
+    if (got_user_meta) {
+      loggable = g_log_user_id ? std::string("") : '[' + grantee_name + "] ";
+    } else {
+      loggable = '[' + grantee_name + "] ";
+    }
+    throw std::runtime_error("user name or role name " + loggable + "not found");
+  }
+  return grantee->getRestrictions(/*only_direct=*/!effective);
+  // TODO(sy): optimize: cache the effective restrictions?
+}
+#endif  // MAPD_EDITION_EE
+
 std::vector<std::string> SysCatalog::getRoles(const std::string& userName,
                                               const int32_t dbId) {
   sys_sqlite_lock sqlite_lock(this);
@@ -2674,6 +2990,23 @@ void SysCatalog::buildRoleMap() {
     }
     rl->grantPrivileges(dbObject);
   }
+
+#ifdef MAPD_EDITION_EE
+  sqliteConnector_->query(
+      "SELECT role_name, db_id, table_id, column_id, value FROM policies");
+  for (size_t r = 0; r < sqliteConnector_->getNumRows(); ++r) {
+    std::string role_name = sqliteConnector_->getData<std::string>(r, 0);
+    int did = sqliteConnector_->getData<int>(r, 1);
+    int tid = sqliteConnector_->getData<int>(r, 2);
+    int cid = sqliteConnector_->getData<int>(r, 3);
+    std::string value = sqliteConnector_->getData<std::string>(r, 4);
+
+    auto* rl = getGrantee(role_name);
+    CHECK(rl) << "role_name from the policies table not found in mapd_object_permissions";
+    auto key{std::make_tuple(did, tid, cid)};
+    rl->addRestrictionValue(key, value);
+  }
+#endif  // MAPD_EDITION_EE
 }
 
 void SysCatalog::populateRoleDbObjects(const std::vector<DBObject>& objects) {

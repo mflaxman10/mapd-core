@@ -73,6 +73,90 @@ bool Grantee::hasRole(Role* role, bool only_direct) const {
   }
 }
 
+#ifdef MAPD_EDITION_EE
+Restrictions Grantee::getRestrictions(bool only_direct) {
+  if (only_direct) {
+    return restrictions_;
+  }
+  Restrictions merged;
+  std::stack<const Grantee*> roles;
+  roles.push(this);
+  while (!roles.empty()) {
+    auto role = roles.top();
+    roles.pop();
+    for (auto& [key, restriction] : role->restrictions_) {
+      auto p = merged.emplace(
+          std::make_tuple(restriction.dbId, restriction.tableId, restriction.columnId),
+          restriction);
+      if (!p.second) {
+        // Insert failed because the restriction key already exists so merge the values.
+        p.first->second.values.insert(restriction.values.begin(),
+                                      restriction.values.end());
+      }
+    }
+    for (auto granted_role : role->roles_) {
+      roles.push(granted_role);
+    }
+  }
+  return merged;
+}
+
+void Grantee::setLegacyRestrictionColumnName(const std::string& column_name) {
+  Restriction r;
+  auto key = r.getKey();
+  auto rit = restrictions_.find(key);
+  if (rit == restrictions_.end()) {
+    rit = restrictions_.emplace(key, std::move(r)).first;
+  }
+  rit->second.deprecatedSamlColumnName = column_name;
+}
+
+void Grantee::removeLegacyRestrictionColumnName() {
+  Restriction r;
+  auto key = r.getKey();
+  restrictions_.erase(key);
+}
+
+void Grantee::addRestrictionValue(Restriction::Key key, const std::string& value) {
+  auto rit = restrictions_.find(key);
+  if (rit == restrictions_.end()) {
+    rit = restrictions_.emplace(key, Restriction(key)).first;
+  }
+  rit->second.values.insert(value);
+}
+
+void Grantee::removeRestrictions(Restriction::Key key) {
+  restrictions_.erase(key);
+}
+
+void Grantee::removeTableRestrictions(int32_t db_id, int32_t table_id) {
+  for (auto it = restrictions_.begin(); it != restrictions_.end();) {
+    int32_t const& d = std::get<0>(it->first);
+    int32_t const& t = std::get<1>(it->first);
+    if (d == db_id && t == table_id) {
+      it = restrictions_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+void Grantee::removeDatabaseRestrictions(int32_t db_id) {
+  for (auto it = restrictions_.begin(); it != restrictions_.end();) {
+    int32_t const& d = std::get<0>(it->first);
+    if (d == db_id) {
+      it = restrictions_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+}
+
+void Grantee::removeAllRestrictions() {
+  restrictions_.clear();
+}
+#endif  // MAPD_EDITION_EE
+
 void Grantee::getPrivileges(DBObject& object, bool only_direct) {
   auto dbObject = findDbObject(object.getObjectKey(), only_direct);
   if (!dbObject) {  // not found
@@ -266,19 +350,23 @@ void Grantee::updatePrivileges(Role* role) {
 
 // Pull privileges from upper roles
 void Grantee::updatePrivileges() {
+  // Zero out the effective privileges. DBObjects may still exist, but will be empty.
   for (auto& dbObject : effectivePrivileges_) {
     dbObject.second->resetPrivileges();
   }
+  // Load this Grantee's direct privileges into its effective privileges.
   for (auto it = directPrivileges_.begin(); it != directPrivileges_.end(); ++it) {
     if (effectivePrivileges_.find(it->first) != effectivePrivileges_.end()) {
       effectivePrivileges_[it->first]->updatePrivileges(*it->second);
     }
   }
+  // Load any other roles that we've been granted into the effective privileges.
   for (auto role : roles_) {
     if (role->getDbObjects(false)->size() > 0) {
       updatePrivileges(role);
     }
   }
+  // Free any DBObjects that are still empty in the effective privileges.
   for (auto dbObjectIt = effectivePrivileges_.begin();
        dbObjectIt != effectivePrivileges_.end();) {
     if (!dbObjectIt->second->getPrivileges().hasAny()) {

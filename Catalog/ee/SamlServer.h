@@ -6,7 +6,7 @@
 #include <vector>
 #include <xercesc/util/Xerces_autoconf_config.hpp>
 #include "Catalog/AuthMetadata.h"
-#include "Shared/Restriction.h"
+#include "Shared/ee/Restriction.h"
 #include "Shared/mapd_shared_mutex.h"
 
 namespace opensaml {
@@ -31,11 +31,11 @@ class SamlServer {
   ~SamlServer();
   void login(std::string& username,
              const std::string& saml_response_base64,
-             Restriction& restriction);
+             Restrictions& restrictions);
   bool authenticate_user(std::string& user_name,
                          const std::string& saml_response_base64,
                          std::vector<std::string>& saml_roles,
-                         Restriction& restriction,
+                         Restrictions& restrictions,
                          std::string& default_db);
   bool inUse() const;
   bool isRoleSyncInUse() const;

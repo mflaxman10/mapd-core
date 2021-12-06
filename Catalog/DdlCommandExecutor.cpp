@@ -501,6 +501,14 @@ ExecutionResult DdlCommandExecutor::execute() {
     result = ShowRolesCommand{*ddl_data_, session_ptr_}.execute();
   } else if (ddl_command_ == "REASSIGN_OWNED") {
     result = ReassignOwnedCommand{*ddl_data_, session_ptr_}.execute();
+#ifdef MAPD_EDITION_EE
+  } else if (ddl_command_ == "CREATE_POLICY") {
+    result = CreatePolicyCommand{*ddl_data_, session_ptr_}.execute();
+  } else if (ddl_command_ == "SHOW_POLICIES") {
+    result = ShowPoliciesCommand{*ddl_data_, session_ptr_}.execute();
+  } else if (ddl_command_ == "DROP_POLICY") {
+    result = DropPolicyCommand{*ddl_data_, session_ptr_}.execute();
+#endif  // MAPD_EDITION_EE
   } else {
     throw std::runtime_error("Unsupported DDL command");
   }
@@ -549,7 +557,8 @@ DistributedExecutionDetails DdlCommandExecutor::getDistributedExecutionDetails()
       ddl_command_ == "ALTER_USER" || ddl_command_ == "RENAME_USER" ||
       ddl_command_ == "CREATE_ROLE" || ddl_command_ == "DROP_ROLE" ||
       ddl_command_ == "GRANT_ROLE" || ddl_command_ == "REVOKE_ROLE" ||
-      ddl_command_ == "REASSIGN_OWNED") {
+      ddl_command_ == "REASSIGN_OWNED" || ddl_command_ == "CREATE_POLICY" ||
+      ddl_command_ == "DROP_POLICY") {
     // group user/role/db commands
     execution_details.execution_location = ExecutionLocation::ALL_NODES;
     execution_details.aggregation_type = AggregationType::NONE;
@@ -1905,6 +1914,196 @@ ExecutionResult ShowRolesCommand::execute() {
 
   return ExecutionResult(rSet, label_infos);
 }
+
+#ifdef MAPD_EDITION_EE
+CreatePolicyCommand::CreatePolicyCommand(
+    const DdlCommandData& ddl_data,
+    std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
+    : DdlCommand(ddl_data, session_ptr) {
+  auto& ddl_payload = extractPayload(ddl_data_);
+
+  CHECK(ddl_payload.HasMember("columnName"));
+  CHECK(ddl_payload["columnName"].IsArray());
+  for (auto& s : ddl_payload["columnName"].GetArray()) {
+    CHECK(s.IsString()) << "unexpected SQL name formatting for table.column";
+    if (strlen(s.GetString()) == 0) {
+      throw std::runtime_error("blank table.column name not allowed");
+    }
+  }
+
+  CHECK(ddl_payload.HasMember("granteeName"));
+  CHECK(ddl_payload["granteeName"].IsString());
+
+  CHECK(ddl_payload.HasMember("valuesList"));
+  CHECK(ddl_payload["valuesList"].IsArray());
+  for (auto& s : ddl_payload["valuesList"].GetArray()) {
+    CHECK(s.IsString()) << "expected only string VALUES() for CREATE POLICY";
+    // NOTE: The JSON strings in ddl_payload["valuesList"] may be wrapped in single
+    // quotes for SQL strings or stored with no quotes for SQL numbers.
+  }
+}
+
+ExecutionResult CreatePolicyCommand::execute() {
+  auto& ddl_payload = extractPayload(ddl_data_);
+  auto& sys_cat = Catalog_Namespace::SysCatalog::instance();
+
+  if (!session_ptr_->get_currentUser().isSuper) {
+    throw std::runtime_error("Only a super user can create security policies.");
+  }
+
+  std::vector<std::string> column_name_components;
+  for (auto& s : ddl_payload["columnName"].GetArray()) {
+    CHECK(s.IsString()) << "unexpected SQL name formatting for table.column";
+    column_name_components.push_back(s.GetString());
+    if (column_name_components.back().empty()) {
+      throw std::runtime_error("blank table.column name not allowed");
+    }
+  }
+  if (column_name_components.size() != 2) {
+    throw std::runtime_error("table.column name is required");
+  }
+
+  std::string grantee_name = ddl_payload["granteeName"].GetString();
+
+  std::vector<std::string> values_list;
+  for (auto& s : ddl_payload["valuesList"].GetArray()) {
+    CHECK(s.IsString()) << "expected only string VALUES() for CREATE POLICY";
+    // NOTE: The JSON strings in ddl_payload["valuesList"] may be wrapped in single
+    // quotes for SQL strings or stored with no quotes for SQL numbers.
+    values_list.push_back(s.GetString());
+  }
+
+  auto& catalog = session_ptr_->getCatalog();
+  const auto td_with_lock =
+      lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>::acquireTableDescriptor(
+          catalog, column_name_components.front(), true);
+  sys_cat.createPolicy(catalog, column_name_components, grantee_name, values_list);
+
+  return ExecutionResult();
+}
+
+ShowPoliciesCommand::ShowPoliciesCommand(
+    const DdlCommandData& ddl_data,
+    std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
+    : DdlCommand(ddl_data, session_ptr) {
+  auto& ddl_payload = extractPayload(ddl_data_);
+
+  CHECK(ddl_payload.HasMember("effective"));
+  CHECK(ddl_payload["effective"].IsBool());
+
+  CHECK(ddl_payload.HasMember("granteeName"));
+  CHECK(ddl_payload["granteeName"].IsString());
+}
+
+ExecutionResult ShowPoliciesCommand::execute() {
+  auto& ddl_payload = extractPayload(ddl_data_);
+  auto& sys_cat = Catalog_Namespace::SysCatalog::instance();
+
+  if (!session_ptr_->get_currentUser().isSuper) {
+    throw std::runtime_error("Only a super user can show security policies.");
+  }
+
+  bool effective = ddl_payload["effective"].GetBool();
+  std::string grantee_name = ddl_payload["granteeName"].GetString();
+
+  Catalog_Namespace::Catalog const& cat = session_ptr_->getCatalog();
+  Catalog_Namespace::DBMetadata const& db = cat.getCurrentDB();
+
+  // label_infos -> column labels
+  std::vector<std::string> labels{"COLUMN", "VALUES"};
+  std::vector<TargetMetaInfo> label_infos;
+  for (const auto& label : labels) {
+    label_infos.emplace_back(label, SQLTypeInfo(kTEXT, true));
+  }
+
+  // logical_values -> table data
+  std::vector<RelLogicalValues::RowValues> logical_values;
+  auto restrictions{sys_cat.getRestrictions(grantee_name, effective)};
+  lockmgr::LockedTableDescriptors locks;
+  for (auto& [k, r] : restrictions) {
+    if (r.dbId != db.dbId) {
+      continue;
+    }
+    CHECK_EQ(std::get<0>(k), r.dbId)
+        << "database ID mismatch: " << std::get<0>(k) << "," << r.dbId;
+
+    locks.emplace_back(
+        std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>>(
+            lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>::acquireTableDescriptor(
+                cat, r.tableId)));
+
+    TableDescriptor const* td = cat.getMetadataForTable(r.tableId, false);
+    if (!td) {
+      LOG(WARNING) << "invalid table ID for SHOW POLICIES: " << std::to_string(r.tableId)
+                   << " (ignored)";
+      continue;
+    }
+    ColumnDescriptor const* cd = cat.getMetadataForColumn(td->tableId, r.columnId);
+    if (!cd) {
+      LOG(WARNING) << "invalid column ID for SHOW POLICIES: "
+                   << std::to_string(r.columnId) << " (ignored)";
+      continue;
+    }
+    CHECK_EQ(td->tableId, cd->tableId)
+        << "table ID mismatch: " << td->tableId << "," << cd->tableId;
+
+    std::string key{td->tableName + "." + cd->columnName};
+    logical_values.emplace_back(RelLogicalValues::RowValues{});
+    logical_values.back().emplace_back(genLiteralStr(key));
+    logical_values.back().emplace_back(genLiteralStr(join(r.values, ",")));
+  }
+
+  // Create ResultSet
+  std::shared_ptr<ResultSet> rSet = std::shared_ptr<ResultSet>(
+      ResultSetLogicalValuesBuilder::create(label_infos, logical_values));
+
+  return ExecutionResult(rSet, label_infos);
+}
+
+DropPolicyCommand::DropPolicyCommand(
+    const DdlCommandData& ddl_data,
+    std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
+    : DdlCommand(ddl_data, session_ptr) {
+  auto& ddl_payload = extractPayload(ddl_data_);
+
+  CHECK(ddl_payload.HasMember("columnName"));
+  CHECK(ddl_payload["columnName"].IsArray());
+  for (auto& s : ddl_payload["columnName"].GetArray()) {
+    CHECK(s.IsString()) << "unexpected SQL name formatting for table.column";
+  }
+
+  CHECK(ddl_payload.HasMember("granteeName"));
+  CHECK(ddl_payload["granteeName"].IsString());
+}
+
+ExecutionResult DropPolicyCommand::execute() {
+  auto& ddl_payload = extractPayload(ddl_data_);
+  auto& sys_cat = Catalog_Namespace::SysCatalog::instance();
+
+  if (!session_ptr_->get_currentUser().isSuper) {
+    throw std::runtime_error("Only a super user can drop security policies.");
+  }
+
+  std::vector<std::string> column_name_components;
+  for (auto& s : ddl_payload["columnName"].GetArray()) {
+    CHECK(s.IsString()) << "unexpected SQL name formatting for table.column";
+    column_name_components.push_back(s.GetString());
+  }
+  if (column_name_components.size() != 2) {
+    throw std::runtime_error("table.column name is required");
+  }
+
+  std::string grantee_name = ddl_payload["granteeName"].GetString();
+
+  auto& catalog = session_ptr_->getCatalog();
+  const auto td_with_lock =
+      lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>::acquireTableDescriptor(
+          catalog, column_name_components.front(), true);
+  sys_cat.dropPolicy(catalog, column_name_components, grantee_name);
+
+  return ExecutionResult();
+}
+#endif  // MAPD_EDITION_EE
 
 ReassignOwnedCommand::ReassignOwnedCommand(
     const DdlCommandData& ddl_data,

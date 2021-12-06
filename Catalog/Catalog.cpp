@@ -2032,6 +2032,9 @@ void Catalog::addColumn(const TableDescriptor& td, ColumnDescriptor& cd) {
 }
 
 void Catalog::dropColumn(const TableDescriptor& td, const ColumnDescriptor& cd) {
+#if defined(MAPD_EDITION_EE)
+  SysCatalog::instance().dropPoliciesForColumn(*this, td.tableName, cd.columnName);
+#endif  // defined(MAPD_EDITION_EE)
   {
     cat_write_lock write_lock(this);
     cat_sqlite_lock sqlite_lock(getObjForLock());
@@ -3681,6 +3684,9 @@ void Catalog::removeChunks(const int table_id) const {
 void Catalog::dropTable(const TableDescriptor* td) {
   SysCatalog::instance().revokeDBObjectPrivilegesFromAll(
       DBObject(td->tableName, td->isView ? ViewDBObjectType : TableDBObjectType), this);
+#if defined(MAPD_EDITION_EE)
+  SysCatalog::instance().dropPoliciesForTable(*this, td->tableName);
+#endif  // defined(MAPD_EDITION_EE)
   std::vector<const TableDescriptor*> tables_to_drop;
   {
     cat_read_lock read_lock(this);

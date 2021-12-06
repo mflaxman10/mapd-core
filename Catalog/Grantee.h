@@ -25,6 +25,9 @@
 #include <string>
 #include <unordered_set>
 #include "Logger/Logger.h"
+#ifdef MAPD_EDITION_EE
+#include "Shared/ee/Restriction.h"
+#endif  // MAPD_EDITION_EE
 
 class User;
 class Role;
@@ -62,6 +65,19 @@ class Grantee {
                             int32_t new_owner_id,
                             int32_t db_id);
   void reassignObjectOwner(DBObjectKey& object_key, int32_t new_owner_id);
+#ifdef MAPD_EDITION_EE
+  virtual void setRestrictions(const Restrictions& restrictions) {
+    restrictions_ = restrictions;
+  }
+  virtual Restrictions getRestrictions(bool only_direct = true);
+  virtual void setLegacyRestrictionColumnName(const std::string& column_name);
+  virtual void removeLegacyRestrictionColumnName();
+  virtual void addRestrictionValue(Restriction::Key key, const std::string& value);
+  virtual void removeRestrictions(Restriction::Key key);
+  virtual void removeTableRestrictions(int32_t db_id, int32_t table_id);
+  virtual void removeDatabaseRestrictions(int32_t db_id);
+  virtual void removeAllRestrictions();
+#endif  // MAPD_EDITION_EE
 
  protected:
   std::string name_;
@@ -70,6 +86,9 @@ class Grantee {
   DBObjectMap effectivePrivileges_;
   // tracks only privileges granted directly to this grantee
   DBObjectMap directPrivileges_;
+#ifdef MAPD_EDITION_EE
+  Restrictions restrictions_;
+#endif  // MAPD_EDITION_EE
 };
 
 class User : public Grantee {

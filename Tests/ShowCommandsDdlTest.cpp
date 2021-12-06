@@ -950,6 +950,309 @@ TEST_F(ShowRolesTest, Security) {
   }
 }
 
+class PolicyTest : public DBHandlerTestFixture {
+ protected:
+  void SetUp() override { DBHandlerTestFixture::SetUp(); }
+
+  void TearDown() override {
+    switchToAdmin();
+    DBHandlerTestFixture::TearDown();
+  }
+
+  static void SetUpTestSuite() {
+    createDBHandler();
+    createTestUser("u1", "p1");
+    createTestUser("u2", "p2");
+    createTestUser("u3", "p3");
+
+    sql("CREATE ROLE r1;");
+    sql("CREATE ROLE r2;");
+    sql("CREATE ROLE r3;");
+
+    sql("GRANT r1 TO u1;");
+    sql("GRANT r2 TO u2;");
+    sql("GRANT r3 TO r1;");
+    sql("GRANT r3 TO r2;");
+
+    sql("CREATE TABLE t1 (data INTEGER, owner TEXT ENCODING DICT(32));");
+    sql("INSERT INTO t1 VALUES (1, 'user1');");
+    sql("INSERT INTO t1 VALUES (2, 'user1');");
+    sql("INSERT INTO t1 VALUES (3, 'user2');");
+    sql("INSERT INTO t1 VALUES (4, 'user2');");
+    sql("INSERT INTO t1 VALUES (5, 'user1');");
+    sql("INSERT INTO t1 VALUES (6, 'user2');");
+
+    sql("CREATE TABLE t2 (data INTEGER, make TEXT ENCODING DICT(32), state TEXT ENCODING "
+        "DICT(32));");
+    sql("INSERT INTO t2 VALUES (111, 'Audi', 'AZ');");
+    sql("INSERT INTO t2 VALUES (122, 'Audi', 'AZ');");
+    sql("INSERT INTO t2 VALUES (133, 'Audi', 'AZ');");
+    sql("INSERT INTO t2 VALUES (144, 'Audi', 'CA');");
+    sql("INSERT INTO t2 VALUES (155, 'Audi', 'CA');");
+    sql("INSERT INTO t2 VALUES (166, 'Audi', 'CA');");
+    sql("INSERT INTO t2 VALUES (211, 'Ford', 'IL');");
+    sql("INSERT INTO t2 VALUES (222, 'Ford', 'IL');");
+    sql("INSERT INTO t2 VALUES (233, 'Ford', 'IL');");
+    sql("INSERT INTO t2 VALUES (244, 'Ford', 'NV');");
+    sql("INSERT INTO t2 VALUES (255, 'Ford', 'NV');");
+    sql("INSERT INTO t2 VALUES (266, 'Ford', 'NV');");
+    sql("INSERT INTO t2 VALUES (311, 'Tesla', 'TX');");
+    sql("INSERT INTO t2 VALUES (322, 'Tesla', 'TX');");
+    sql("INSERT INTO t2 VALUES (333, 'Tesla', 'TX');");
+    sql("INSERT INTO t2 VALUES (344, 'Tesla', 'WY');");
+    sql("INSERT INTO t2 VALUES (355, 'Tesla', 'WY');");
+    sql("INSERT INTO t2 VALUES (366, 'Tesla', 'WY');");
+
+    sql("CREATE POLICY ON COLUMN t1.owner TO u1 VALUES ('user1');");
+    sql("CREATE POLICY ON COLUMN t1.owner TO u2 VALUES ('user2');");
+    sql("CREATE POLICY ON COLUMN t2.data TO u3 VALUES (111, 222, 333);");
+
+    sql("CREATE POLICY ON COLUMN t2.make TO r1 VALUES ('Audi');");
+    sql("CREATE POLICY ON COLUMN t2.state TO r1 VALUES ('AZ');");
+    sql("CREATE POLICY ON COLUMN t2.make TO r2 VALUES ('Tesla');");
+    sql("CREATE POLICY ON COLUMN t2.state TO r2 VALUES ('CA');");
+    sql("CREATE POLICY ON COLUMN t2.state TO r3 VALUES ('NV');");
+  }
+
+  static void TearDownTestSuite() {
+    sql("DROP TABLE t1;");
+    sql("DROP TABLE t2;");
+
+    sql("DROP ROLE r1;");
+    sql("DROP ROLE r2;");
+    sql("DROP ROLE r3;");
+
+    dropTestUser("u1");
+    dropTestUser("u2");
+    dropTestUser("u3");
+  }
+
+  static void createTestUser(const std::string& user_name,
+                             const std::string& pass,
+                             const bool is_super_user = false) {
+    sql("CREATE USER " + user_name + " (password = '" + pass + "', is_super = '" +
+        (is_super_user ? "true" : "false") + "');");
+    sql("GRANT ALL ON DATABASE omnisci TO " + user_name + ";");
+  }
+
+  static void dropTestUser(const std::string& user_name) {
+    switchToAdmin();
+    sql("DROP USER IF EXISTS " + user_name + ";");
+  }
+
+  void assertExpectedResult(const std::vector<std::string> headers,
+                            const std::vector<std::vector<std::string>> rows,
+                            const TQueryResult& result) {
+    const auto& row_set = result.row_set;
+    const auto& row_descriptor = result.row_set.row_desc;
+
+    ASSERT_TRUE(row_set.is_columnar);
+    ASSERT_EQ(headers.size(), row_descriptor.size());
+    ASSERT_FALSE(row_set.columns.empty());
+
+    for (size_t i = 0; i < headers.size(); i++) {
+      ASSERT_EQ(row_descriptor[i].col_name, headers[i]);
+      if (row_descriptor[i].col_type.type == TDatumType::type::STR ||
+          row_descriptor[i].col_type.type == TDatumType::type::INT) {
+        continue;
+      } else {
+        CHECK(false) << "unexpected col_type";
+      }
+    }
+
+    ASSERT_EQ(headers.size(), row_set.columns.size());
+    size_t i = 0;
+    for (const auto& column : row_set.columns) {
+      if (row_descriptor[i].col_type.type == TDatumType::type::STR) {
+        ASSERT_EQ(rows.size(), column.data.str_col.size());
+      } else if (row_descriptor[i].col_type.type == TDatumType::type::INT) {
+        ASSERT_EQ(rows.size(), column.data.int_col.size());
+      } else {
+        CHECK(false) << "unexpected col_type";
+      }
+      ++i;
+    }
+
+    for (size_t row = 0; row < rows.size(); row++) {
+      for (size_t column = 0; column < rows[row].size(); column++) {
+        if (row_descriptor[column].col_type.type == TDatumType::type::STR) {
+          ASSERT_EQ(rows[row][column], row_set.columns[column].data.str_col[row]);
+        } else if (row_descriptor[column].col_type.type == TDatumType::type::INT) {
+          ASSERT_EQ(std::stoi(rows[row][column]),
+                    row_set.columns[column].data.int_col[row]);
+        } else {
+          CHECK(false) << "unexpected col_type";
+        }
+        ASSERT_FALSE(row_set.columns[column].nulls[row]);
+      }
+    }
+  }
+};
+
+TEST_F(PolicyTest, Show) {
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW POLICIES r1;"));
+    assertExpectedResult(
+        {"COLUMN", "VALUES"}, {{"t2.make", "'Audi'"}, {"t2.state", "'AZ'"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW EFFECTIVE POLICIES r1;"));
+    assertExpectedResult(
+        {"COLUMN", "VALUES"}, {{"t2.make", "'Audi'"}, {"t2.state", "'AZ','NV'"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW POLICIES r2;"));
+    assertExpectedResult(
+        {"COLUMN", "VALUES"}, {{"t2.make", "'Tesla'"}, {"t2.state", "'CA'"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW EFFECTIVE POLICIES r2;"));
+    assertExpectedResult({"COLUMN", "VALUES"},
+                         {{"t2.make", "'Tesla'"}, {"t2.state", "'CA','NV'"}},
+                         result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW POLICIES r3;"));
+    assertExpectedResult({"COLUMN", "VALUES"}, {{"t2.state", "'NV'"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW EFFECTIVE POLICIES r3;"));
+    assertExpectedResult({"COLUMN", "VALUES"}, {{"t2.state", "'NV'"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW POLICIES u1;"));
+    assertExpectedResult({"COLUMN", "VALUES"}, {{"t1.owner", "'user1'"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW EFFECTIVE POLICIES u1;"));
+    assertExpectedResult(
+        {"COLUMN", "VALUES"},
+        {{"t1.owner", "'user1'"}, {"t2.make", "'Audi'"}, {"t2.state", "'AZ','NV'"}},
+        result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW POLICIES u2;"));
+    assertExpectedResult({"COLUMN", "VALUES"}, {{"t1.owner", "'user2'"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW EFFECTIVE POLICIES u2;"));
+    assertExpectedResult(
+        {"COLUMN", "VALUES"},
+        {{"t1.owner", "'user2'"}, {"t2.make", "'Tesla'"}, {"t2.state", "'CA','NV'"}},
+        result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW POLICIES u3;"));
+    assertExpectedResult({"COLUMN", "VALUES"}, {{"t2.data", "111,222,333"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SHOW EFFECTIVE POLICIES u3;"));
+    assertExpectedResult({"COLUMN", "VALUES"}, {{"t2.data", "111,222,333"}}, result);
+  }
+}
+
+TEST_F(PolicyTest, Select) {
+  login("u1", "p1");
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SELECT * FROM t1 ORDER BY data;"));
+    assertExpectedResult(
+        {"data", "owner"}, {{"1", "user1"}, {"2", "user1"}, {"5", "user1"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SELECT * FROM t2 ORDER BY data;"));
+    assertExpectedResult({"data", "make", "state"},
+                         {{"111", "Audi", "AZ"},
+                          {"122", "Audi", "AZ"},
+                          {"133", "Audi", "AZ"},
+                          {"144", "Audi", "CA"},
+                          {"155", "Audi", "CA"},
+                          {"166", "Audi", "CA"},
+                          {"244", "Ford", "NV"},
+                          {"255", "Ford", "NV"},
+                          {"266", "Ford", "NV"}},
+                         result);
+  }
+
+  login("u2", "p2");
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SELECT * FROM t1 ORDER BY data;"));
+    assertExpectedResult(
+        {"data", "owner"}, {{"3", "user2"}, {"4", "user2"}, {"6", "user2"}}, result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SELECT * FROM t2 ORDER BY data;"));
+    assertExpectedResult({"data", "make", "state"},
+                         {{"144", "Audi", "CA"},
+                          {"155", "Audi", "CA"},
+                          {"166", "Audi", "CA"},
+                          {"244", "Ford", "NV"},
+                          {"255", "Ford", "NV"},
+                          {"266", "Ford", "NV"},
+                          {"311", "Tesla", "TX"},
+                          {"322", "Tesla", "TX"},
+                          {"333", "Tesla", "TX"},
+                          {"344", "Tesla", "WY"},
+                          {"355", "Tesla", "WY"},
+                          {"366", "Tesla", "WY"}},
+                         result);
+  }
+
+  login("u3", "p3");
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SELECT * FROM t1 ORDER BY data;"));
+    assertExpectedResult({"data", "owner"},
+                         {{"1", "user1"},
+                          {"2", "user1"},
+                          {"3", "user2"},
+                          {"4", "user2"},
+                          {"5", "user1"},
+                          {"6", "user2"}},
+                         result);
+  }
+
+  {
+    TQueryResult result;
+    EXPECT_NO_THROW(sql(result, "SELECT * FROM t2 ORDER BY data;"));
+    assertExpectedResult(
+        {"data", "make", "state"},
+        {{"111", "Audi", "AZ"}, {"222", "Ford", "IL"}, {"333", "Tesla", "TX"}},
+        result);
+  }
+}
+
 class ShowDatabasesTest : public DBHandlerTestFixture {
  protected:
   void SetUp() override { DBHandlerTestFixture::SetUp(); }

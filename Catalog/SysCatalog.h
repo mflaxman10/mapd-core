@@ -61,7 +61,9 @@
 #include "LeafHostInfo.h"
 
 #include "../Calcite/Calcite.h"
-#include "Shared/Restriction.h"
+#ifdef MAPD_EDITION_EE
+#include "Shared/ee/Restriction.h"
+#endif /* GRANTEE_H */
 #include "Shared/mapd_shared_mutex.h"
 #if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
 #include "gssapi_authentication.h"
@@ -110,9 +112,7 @@ struct UserMetadata {
                      user_meta.isSuper.load(),
                      user_meta.defaultDbId,
                      user_meta.can_login,
-                     user_meta.is_temporary) {
-    restriction = user_meta.restriction;
-  }
+                     user_meta.is_temporary) {}
   UserMetadata& operator=(UserMetadata const& user_meta) {
     if (this != &user_meta) {
       userId = user_meta.userId;
@@ -122,7 +122,6 @@ struct UserMetadata {
       defaultDbId = user_meta.defaultDbId;
       can_login = user_meta.can_login;
       is_temporary = user_meta.is_temporary;
-      restriction = user_meta.restriction;
     }
     return *this;
   }
@@ -133,12 +132,9 @@ struct UserMetadata {
   int32_t defaultDbId;
   bool can_login{true};
   bool is_temporary{false};
-  Restriction restriction;
 
   // Return a string that is safe to log for the username based on --log-user-id.
   std::string userLoggable() const;
-
-  void setRestriction(Restriction in_restriction) { restriction = in_restriction; }
 };
 
 /*
@@ -225,6 +221,26 @@ class SysCatalog : private CommonFileOperations {
   void createDatabase(const std::string& dbname, int owner);
   void renameDatabase(std::string const& old_name, std::string const& new_name);
   void dropDatabase(const DBMetadata& db);
+#ifdef MAPD_EDITION_EE
+  void createLegacyPolicyInMemory(const Catalog_Namespace::Catalog& catalog,
+                                  const std::string& column_name,
+                                  const std::string& grantee_name,
+                                  std::vector<std::string> values_list);
+  void dropLegacyPolicyInMemory(const Catalog_Namespace::Catalog& catalog,
+                                const std::string& grantee_name);
+  void createPolicy(const Catalog_Namespace::Catalog& catalog,
+                    const std::vector<std::string> column_name_components,
+                    const std::string& grantee_name,
+                    std::vector<std::string> values_list);
+  void dropPolicy(const Catalog_Namespace::Catalog& catalog,
+                  const std::vector<std::string> column_name_components,
+                  const std::string& grantee_name);
+  void dropPoliciesForTable(const Catalog_Namespace::Catalog& catalog,
+                            const std::string& table_name);
+  void dropPoliciesForColumn(const Catalog_Namespace::Catalog& catalog,
+                             const std::string& table_name,
+                             const std::string& column_name);
+#endif  // MAPD_EDITION_EE
   bool getMetadataForUser(const std::string& name, UserMetadata& user);
   bool getMetadataForUserById(const int32_t idIn, UserMetadata& user);
   bool checkPasswordForUser(const std::string& passwd,
@@ -332,6 +348,9 @@ class SysCatalog : private CommonFileOperations {
                               const std::string& roleName,
                               bool only_direct) const;
   std::vector<std::string> getRoles(const std::string& user_name, bool effective = true);
+#ifdef MAPD_EDITION_EE
+  Restrictions getRestrictions(const std::string& user_name, bool effective = true);
+#endif  // MAPD_EDITION_EE
   std::vector<std::string> getRoles(bool include_user_private_role,
                                     bool is_super,
                                     const std::string& user_name,
@@ -408,6 +427,9 @@ class SysCatalog : private CommonFileOperations {
   void checkAndExecuteMigrations();
   void importDataFromOldMapdDB();
   void createRoles();
+#ifdef MAPD_EDITION_EE
+  void createPolicies();
+#endif  // MAPD_EDITION_EE
   void fixRolesMigration();
   void addAdminUserRole();
   void migratePrivileges();

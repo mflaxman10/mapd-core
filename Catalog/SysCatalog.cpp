@@ -2866,6 +2866,9 @@ Restrictions SysCatalog::getRestrictions(const std::string& grantee_name,
   sys_read_lock read_lock(this);
   UserMetadata user_meta;
   bool got_user_meta{getMetadataForUser(grantee_name, user_meta)};
+  if (got_user_meta && user_meta.isSuper) {
+    return {};
+  }
   auto* grantee = getGrantee(grantee_name);
   if (!grantee) {
     std::string loggable;

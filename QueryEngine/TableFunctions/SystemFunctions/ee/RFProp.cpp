@@ -3,7 +3,6 @@
  * All license rights held proprietary and reserved by OmniSci, Inc.
  */
 
-#ifdef HAVE_SYSTEM_TFS
 #ifdef HAVE_RF_PROP_TFS
 #ifndef __CUDACC__
 
@@ -1107,4 +1106,3 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
 
 #endif  // __CUDACC__
 #endif  // HAVE_TF_RF_PROP_TFS
-#endif  // HAVE_SYSTEM_TFS

@@ -4,7 +4,6 @@
  */
 
 #ifdef MAPD_EDITION_EE
-#ifdef HAVE_SYSTEM_TFS
 #ifdef HAVE_RF_PROP_TFS
 
 #include "Tests/TestHelpers.h"
@@ -1297,5 +1296,4 @@ int main(int argc, char** argv) {
 }
 
 #endif  // HAVE_RF_PROP_TFS
-#endif  // HAVE_SYSTEM_TFS
 #endif  // MAPD_EDITION_EE

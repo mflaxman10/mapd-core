@@ -1,0 +1,299 @@
+#include <Marks/typeDefines.glsl>
+#include <Marks/colorConvertSubroutines.glsl>
+#include <Marks/coordConvertSubroutines.glsl> // for decimalToDouble
+
+#define NUM_SAMPLES <numSamples>
+
+// Color conversion stubs
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
+
+#define useSSBO <useSSBO>
+
+#if useSSBO == 1
+<polyData>
+#endif
+
+#define useUfillColor <useUfillColor>
+#define inTfillColor <inTfillColorType>
+#define inTfillColorEnum <inTfillColorEnum>
+#define outTfillColor <outTfillColorType>
+#define outTfillColorEnum <outTfillColorEnum>
+
+#define useUopacity <useUopacity>
+#define inTopacity <inTopacityType>
+#define inTopacityEnum <inTopacityEnum>
+#define outTopacity <outTopacityType>
+#define outTopacityEnum <outTopacityEnum>
+
+#define useUfillOpacity <useUfillOpacity>
+#define inTfillOpacity <inTfillOpacityType>
+#define inTfillOpacityEnum <inTfillOpacityEnum>
+#define outTfillOpacity <outTfillOpacityType>
+#define outTfillOpacityEnum <outTfillOpacityEnum>
+
+//
+// uniforms
+//
+
+// Required uniform for hit-test support
+// To be replaced with #include when hit-testing support is added
+layout(<uniformBufferMemoryLayout>) uniform OUTPUT_ID_UBO_TYPE {
+  uint uResultCacheId;
+};
+
+layout (<uniformBufferMemoryLayout>) uniform COMP_FRAGMENTS_UBO_TYPE {
+  uint32_t imageWidth;
+  uint32_t imageHeight;
+
+#if useSSBO == 1
+  uint32_t ssboMaxIndex;
+#endif
+
+#if useUfillColor == 1
+  inTfillColor fillColor;
+#endif
+  uint64_t fillColor_ExpScale;
+
+#if useUopacity == 1
+  inTopacity opacity;
+#endif
+  uint64_t opacity_ExpScale;
+
+#if useUfillOpacity == 1
+  inTfillOpacity fillOpacity;
+#endif
+  uint64_t fillOpacity_ExpScale;
+}; // COMP_FRAGMENTS_UBO_TYPE
+
+outTfillColor getfillColor(in inTfillColor fillColor) {
+#if (inTfillColorEnum == INT || inTfillColorEnum == UNSIGNED_INT) && \
+    outTfillColorEnum == FLOAT_VEC4
+  return unpackfillColor(fillColor);
+#elif inTfillColorEnum == INT64_ARB || inTfillColorEnum == UNSIGNED_INT64_ARB
+  return unpackfillColor(uint(fillColor));
+#else
+  return fillColor;
+#endif
+}
+
+outTopacity getopacity(in inTopacity opacity) {
+#if inTopacityEnum == outTopacityEnum
+  return opacity;
+#else
+  return outTopacity(opacity);
+#endif
+}
+
+outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
+#if inTfillOpacityEnum == outTfillOpacityEnum
+  return fillOpacity;
+#else
+  return outTfillOpacity(fillOpacity);
+#endif
+}
+
+layout (local_size_x = <workgroupSize>, local_size_y = <workgroupSize>, local_size_z = 1) in;
+
+// fragment counts image
+layout(r32ui) uniform restrict readonly uimage2D fragmentCount;
+
+// fragment list SSBO
+coherent layout (std430) buffer PPLL_RECORDS_SSBO {
+  uint64_t records[];
+};
+
+// specialization constants
+layout (constant_id = 0) const int MAX_UNIQUE_IDS = 128;
+
+// output
+layout (rgba8) uniform image2DMS outputImageMS;
+
+// helper macros
+#define UNPACK_DATA(a)  (uint32_t(uint64_t(a) >> 32))
+#define UNPACK_NEXT(a)  (uint32_t(a))
+#define SM_NONE         0x0
+#define SM_BIT_SET(x,b) ((x & (1 << s)) != 0)
+
+#if NUM_SAMPLES == 2
+#define ID_MASK(x)      ((x) & 0x3FFFFFFFU)
+#define SM_ALL          0x3
+#define SM_BITS(x)      (int(((x) >> 30) & SM_ALL))
+#define SM_MASK(x)      ((x) & 0xC0000000U)
+#elif NUM_SAMPLES == 4
+#define ID_MASK(x)      ((x) & 0x0FFFFFFFU)
+#define SM_ALL          0xF
+#define SM_BITS(x)      (int(((x) >> 28) & SM_ALL))
+#define SM_MASK(x)      ((x) & 0xF0000000U)
+#elif NUM_SAMPLES == 8
+#define ID_MASK(x)      ((x) & 0x00FFFFFFU)
+#define SM_ALL          0xFF
+#define SM_BITS(x)      (int(((x) >> 24) & SM_ALL))
+#define SM_MASK(x)      ((x) & 0xFF000000U)
+#endif
+
+vec4 blend_over(vec4 fore, vec4 back) {
+  float inv_fore_alpha = 1.0 - fore.a;
+  return vec4((fore.rgb * fore.a + back.rgb * back.a * inv_fore_alpha), fore.a + back.a * inv_fore_alpha);
+}
+
+void main(void) {
+  if (gl_GlobalInvocationID.x >= imageWidth || gl_GlobalInvocationID.y >= imageHeight) {
+    return;
+  }
+
+  //
+  // get first record for this pixel
+  //
+
+  ivec2 P = ivec2(gl_GlobalInvocationID.xy);
+  uint32_t head_index = uint32_t(P.x + P.y * imageWidth);
+  uint64_t record = records[head_index];
+
+  // empty record means nothing to do
+  if (record == 0U) {
+    return;
+  }
+
+  // Don't exceed local fragment array
+  // NOTE(scb): We want to get rid of this at some point since it forces
+  // keeping the counts image valid
+  uint32_t fragment_count = imageLoad(fragmentCount, P).r;
+  if (fragment_count > MAX_UNIQUE_IDS) {
+    return;
+  }
+
+  //
+  // Gather records for this pixel
+  //
+
+  // local storage for unique IDs
+  // no need to initialize this array
+  uint32_t unique_ids[MAX_UNIQUE_IDS];
+  uint32_t unique_id_count = 0U;
+  uint32_t next = 0U;
+
+  // gather unique ID list
+  do {
+    // unpack record
+    uint32_t data = UNPACK_DATA(record);
+    next = UNPACK_NEXT(record);
+
+    // do we have this ID already?
+    uint32_t index = 0U;
+    while (index < unique_id_count) {
+      if (ID_MASK(data) == ID_MASK(unique_ids[index])) {
+        // xor the sample mask bits from the new record
+        // if a polygon's contribution to this pixel is completely canceled,
+        // the sample mask bits will end up as zero, and this entry in the
+        // unique ID list will be ignored for shading
+        unique_ids[index] ^= SM_MASK(data);
+        break;
+      }
+      index++;
+    }
+
+    // if we didn't find this ID already store the entire data in the list and increment the number of unique IDs
+    if (index == unique_id_count) {
+      // add it to the list
+      unique_ids[index] = data;
+      unique_id_count++;
+    }
+
+    // sanity check we haven't exceeded the local array size
+    if (unique_id_count >= MAX_UNIQUE_IDS) {
+      break;
+    }
+
+    // move to next record
+    record = records[next];
+  } while (next != 0U);
+
+  //
+  // sort unique ID records in ascending ID order
+  // use insertion sort (faster for mostly sorted lists)
+  //
+
+  for (int i = 1; i < unique_id_count; i++) {
+    uint32_t tmp_id = unique_ids[i];
+    int j;
+    for (j = i - 1; j >= 0 && ID_MASK(unique_ids[j]) > ID_MASK(tmp_id); j--) {
+      unique_ids[j + 1] = unique_ids[j];
+    }
+    unique_ids[j + 1] = tmp_id;
+  }
+
+  //
+  // composite samples back to front
+  // final color is blend of all active sample colors
+  //
+
+  vec4 sample_color[NUM_SAMPLES];
+  // get existing sample colors from the output image to comp over
+  for (int s = 0; s < NUM_SAMPLES; s++) {
+    sample_color[s] = imageLoad(outputImageMS, P, s);
+  }
+
+  // when writing to a multisample texture clear all mask bits
+  int output_sample_mask = SM_NONE;
+
+  for (uint32_t i = 0; i < unique_id_count; i++) {
+    int sm = SM_BITS(unique_ids[i]);
+    if (sm != SM_NONE) {
+#if useSSBO == 1
+      // required variable name for shader builder substitutions to work
+      uint32_t iSSBOIndex = ID_MASK(unique_ids[i]);
+      if (iSSBOIndex > ssboMaxIndex) {
+        iSSBOIndex = ssboMaxIndex;
+      }
+#endif
+
+      vec4 poly_color = vec4(0);
+      float poly_opacity = 0.0;
+      float poly_fill_opacity = 0.0;
+
+#if useUfillColor == 1
+      poly_color = vec4(transformfillColorToRGB(getfillColor(fillColor)).rgb, 1);
+#elif useSSBO == 1
+      poly_color = transformfillColorToRGB(getfillColor(polyData[iSSBOIndex].<fillColor>));
+#endif
+
+#if useSSBO == 1 && useUopacity == 0
+      poly_opacity = float(getopacity(polyData[iSSBOIndex].<opacity>));
+#else
+      poly_opacity = float(getopacity(opacity));
+#endif
+
+#if useSSBO == 1 && useUfillOpacity == 0
+      poly_fill_opacity = float(getfillOpacity(polyData[iSSBOIndex].<fillOpacity>));
+#else
+      poly_fill_opacity = float(getfillOpacity(fillOpacity));
+#endif
+
+      // if fully transparent, we're done
+      poly_color.a = poly_opacity * poly_fill_opacity * poly_color.a;
+      if (poly_color.a > 0.0) {
+        // blend composite the poly color into the samples if the sample mask is set
+        for (int s = 0; s < NUM_SAMPLES; s++) {
+          if (NUM_SAMPLES == 1 || SM_BIT_SET(sm, s)) {
+            sample_color[s] = blend_over(poly_color, sample_color[s]);
+          }
+        }
+        // or this poly's sample mask into the final mask
+        output_sample_mask |= sm;
+      }
+    }
+  }
+
+  // If any mask bits are set, alpha comp over multi-sampled output image
+  if (output_sample_mask != SM_NONE) {
+    for (int s = 0; s < NUM_SAMPLES; s++) {
+      // write out the sample if set in the mask
+      // NOTE(scb): we could just write out all samples to simplify the code, results will be the same
+      // at the cost of unnecessary imageStore calls
+      if (SM_BIT_SET(output_sample_mask, s)) {
+        imageStore(outputImageMS, P, s, sample_color[s]);
+      }
+    }
+  }
+}

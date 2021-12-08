@@ -73,6 +73,8 @@ class BaseMark {
   std::string getAccumulatorScaleName() const;
   ScaleShPtr getAccumulatorScale() const;
 
+  virtual bool usesPerPixelLinkedLists() const { return false; }
+
   // set/clear accumulator should only be called by render property
   // TODO(croot): make these functions private and make render properties friends?
   void setAccumulatorScale(const ScaleShPtr& scale, const ScaleRefShPtr& scale_ref);
@@ -265,7 +267,8 @@ class BaseMark {
       const BaseRenderPropertyConstSet& props,
       const MarkProjectionShaderPolicy& projection_policy,
       const std::string* ssbo_name = nullptr,
-      const std::string* ssbo_instance_name = nullptr);
+      const std::string* ssbo_instance_name = nullptr,
+      const bool auto_inject_main = true);
 
   virtual void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj);
 

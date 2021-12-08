@@ -45,6 +45,27 @@ void ClearQueryOutputBufferResources::destroyResources(
   }
 }
 
+void PPLLResources::destroyResources(gfx::ResourceManager& resource_mgr) {
+  if (fragment_stats_pipeline) {
+    resource_mgr.destroyPipeline(std::move(fragment_stats_pipeline));
+  }
+  if (fragment_stats_buffer) {
+    resource_mgr.destroyBuffer(std::move(fragment_stats_buffer));
+  }
+  fragment_stats_material = nullptr;
+
+  destroyDynamicBuffersAndImages(resource_mgr);
+}
+
+void PPLLResources::destroyDynamicBuffersAndImages(gfx::ResourceManager& resource_mgr) {
+  if (fragment_counts_texture) {
+    resource_mgr.destroyTexture(std::move(fragment_counts_texture));
+  }
+  if (fragment_buffer) {
+    resource_mgr.destroyBuffer(std::move(fragment_buffer));
+  }
+}
+
 RootPerGpuData::RootPerGpuData(gfx::DeviceContextUqPtr&& device_ctx)
     : device_ctx_(std::move(device_ctx))
     , interop_buffer_mgr_(
@@ -141,6 +162,53 @@ void RootPerGpuData::updateAccumIDPassResources() {
   r.material->setSamplerAttribute("id1BSampler", *id1B_tx);
   r.material->setSamplerAttribute("id2Sampler", *id2_tx);
   r.material->updateDescriptorSets();
+}
+
+void RootPerGpuData::prepareFragmentCountsImage(uint32_t width, uint32_t height) {
+  RENDER_LOG_SCOPE_P(getGpuId());
+  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
+  if (ppll_resources_->fragment_counts_texture) {
+    ppll_resources_->fragment_counts_texture->resize(width, height, 1);
+  } else {
+    ppll_resources_->fragment_counts_texture = getResourceManager().createTexture(
+        "PPLL Fragment Counts",
+        width,
+        height,
+        1,
+        gfx::PixelFormat::kR32UI,
+        1,
+        false,
+        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kTransferSrcBit |
+            gfx::ImageUsageBits::kTransferDestBit,
+        gfx::get_default_sampler_state_for_format(gfx::PixelFormat::kR32UI));
+    ppll_resources_->fragment_counts_texture->clearPixels();
+  }
+}
+
+void RootPerGpuData::prepareFragmentBuffer(uint64_t size) {
+  RENDER_LOG_SCOPE_P(getGpuId());
+  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
+  if (ppll_resources_->fragment_buffer) {
+    if (ppll_resources_->fragment_buffer->getNumBytes() < size) {
+      ppll_resources_->fragment_buffer->rebuild(nullptr, size);
+    }
+  } else {
+    ppll_resources_->fragment_buffer =
+        getResourceManager().createBuffer("PPLL Fragments",
+                                          {gfx::BufferType::kShaderStorageBuffer,
+                                           size,
+                                           gfx::BufferUsageBits::kStorageBufferBit |
+                                               gfx::BufferUsageBits::kTransferDestBit});
+  }
+}
+
+void RootPerGpuData::destroyFragmentCountsImage() {
+  RENDER_LOG_SCOPE_P(getGpuId());
+  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
+  if (ppll_resources_->fragment_counts_texture) {
+    getResourceManager().destroyTexture(
+        std::move(ppll_resources_->fragment_counts_texture));
+  }
 }
 
 gfx::RenderPass& RootPerGpuData::getCommonRenderPass(CommonRenderPassType type,
@@ -340,6 +408,10 @@ void RootPerGpuData::clearResources() {
 
   if (accum_id_pass_resources_) {
     accum_id_pass_resources_->destroyResources(resource_mgr);
+  }
+
+  if (ppll_resources_) {
+    ppll_resources_->destroyResources(resource_mgr);
   }
 
   for (auto& render_pass : common_render_passes_) {

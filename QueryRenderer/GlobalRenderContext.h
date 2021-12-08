@@ -11,6 +11,8 @@
 #include "QueryRenderer/PerGpuData.h"
 #include "Shared/DeviceGroup.h"
 
+#define ENABLE_PPLL_POLYS false
+
 namespace QueryRenderer {
 
 class SqlPolyQueryCacheMap;
@@ -112,6 +114,10 @@ class GlobalRenderContext : private boost::noncopyable {
   ServerRole getServerRole() const { return server_role_; }
 
   void logMemorySummary(std::ostream& os) const;
+
+  bool usePPLLPolyRendering() const {
+    return getDriverType() == gfx::DriverType::kOpenGL ? false : ENABLE_PPLL_POLYS;
+  }
 
  private:
   const gfx::GfxContext& gfx_context_;

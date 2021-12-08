@@ -9,6 +9,8 @@ class PolyMark : public BaseMark {
   PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx);
   ~PolyMark() override;
 
+  bool usesPerPixelLinkedLists() const final { return true; }
+
   bool draw(const gfx::DeviceContext& device_ctx,
             const PerGpuData& mark_gpu_data,
             gfx::Framebuffer& framebuffer,
@@ -30,8 +32,19 @@ class PolyMark : public BaseMark {
   BaseRenderPropertyConstSet used_fill_props_const_;
   BaseRenderPropertyConstSet used_stroke_props_const_;
 
-  enum DrawStage { kStencil = 0, kCover = 1, kOutline = 2 };
-  gfx::PipelineDescriptorUqPtr pipeline_descriptors_[3];
+  bool use_ppll_for_fill_;
+
+  enum DrawStage { kStencil = 0, kCover = 1, kOutlineLegacy = 2, kNumLegacyStages = 3 };
+  enum PPLLStage {
+    kCountFragments = 0,
+    kCaptureFragments = 1,
+    kCompositeFragments = 2,
+    kOutlinePPLL = 3,
+    kNumPPLLStages = 4
+  };
+
+  int outline_pipeline_index_;
+  gfx::PipelineDescriptorUqPtr pipeline_descriptors_[4];
 
   void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) final;
   bool doFill();
@@ -44,7 +57,8 @@ class PolyMark : public BaseMark {
   void buildShaders(ShaderBuilderVector& builders,
                     const BaseRenderPropertyConstSet& props,
                     const std::string& ssbo_name,
-                    const std::string& ssbo_instance_name);
+                    const std::string& ssbo_instance_name,
+                    const bool auto_inject_main);
 
   void updateShader() final;
   void setUniformAttributes(PerGpuData& gpu_data) final;
@@ -60,12 +74,23 @@ class PolyMark : public BaseMark {
 
   void setUniformAttributes(gfx::Material& active_material,
                             const BaseRenderPropertyConstSet& props,
-                            const bool is_stencil_pass);
+                            const bool is_stencil_pass,
+                            const bool requires_projection);
 
   void updateRenderPropertyGpuResources(const std::vector<GpuId>& add_gpus,
                                         const std::vector<GpuId>& remove_gpus) final;
 
   CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const final;
+
+  void drawFillPPLL(const gfx::DeviceContext& device_ctx,
+                    PerGpuData& mark_gpu_data,
+                    gfx::Framebuffer& framebuffer,
+                    const int accumulator_index);
+
+  void drawFillStencilThenCover(const gfx::DeviceContext& device_ctx,
+                                PerGpuData& mark_gpu_data,
+                                gfx::Framebuffer& framebuffer,
+                                const int accumulator_index);
 
   static void buildAttrMap(const GpuId& gpu_id,
                            const BaseRenderPropertyConstSet& vbo_props,

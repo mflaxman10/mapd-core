@@ -85,6 +85,38 @@ struct ClearQueryOutputBufferResources {
   void destroyResources(gfx::ResourceManager& resource_mgr);
 };
 
+struct PPLLFragmentStats {
+  uint64_t num_fragments = 0ull;
+  uint64_t num_deep_pixel_fragments = 0ull;
+  uint32_t max_fragments_per_pixel = 0u;
+  void reset() {
+    num_fragments = 0ull;
+    num_deep_pixel_fragments = 0ull;
+    max_fragments_per_pixel = 0u;
+  }
+  void print(std::ostream& os) {
+    os << "num fragments: " << num_fragments << "\n";
+    os << "num deep pixel fragments: " << num_deep_pixel_fragments << "\n";
+    os << "max fragments per pixel: " << max_fragments_per_pixel << "\n";
+  }
+};
+
+struct PPLLResources {
+  gfx::MaterialUqPtr fragment_stats_material;
+  gfx::resource_ptr<gfx::Pipeline> fragment_stats_pipeline;
+
+  gfx::resource_ptr<gfx::Texture> fragment_counts_texture;
+  gfx::BufferWrapperUqPtr fragment_stats_buffer;
+  gfx::BufferWrapperUqPtr fragment_buffer;
+
+  // Destroy all resources (pipelines, materials, buffers, images)
+  void destroyResources(gfx::ResourceManager& resource_mgr);
+
+  // Destroy dynamically sized expensive resources
+  // (counts texture and fragment buffer)
+  void destroyDynamicBuffersAndImages(gfx::ResourceManager& resource_mgr);
+};
+
 // CommonRenderPassType
 // Single subpass except kDepthStencilThenColor which is 2 subpasses:
 //  subpass 0 = DepthStencil only
@@ -116,8 +148,11 @@ class RootPerGpuData : private boost::noncopyable {
   void prepareRenderTargets(uint32_t width, uint32_t height);
   void prepareAccumTextureArray(uint32_t width, uint32_t height, uint32_t depth);
   void destroyAccumTextureArray();
-
   void updateAccumIDPassResources();
+
+  void prepareFragmentCountsImage(uint32_t width, uint32_t height);
+  void destroyFragmentCountsImage();
+  void prepareFragmentBuffer(uint64_t size);
 
   QueryVertexBuffer* getQueryResultBuffer() { return query_result_buffer_.get(); }
   QueryVertexBufferShPtr getQueryResultBufferShPtr() { return query_result_buffer_; }
@@ -177,6 +212,11 @@ class RootPerGpuData : private boost::noncopyable {
     return *accum_id_pass_resources_;
   }
 
+  const PPLLResources& getPPLLResources() const {
+    CHECK(ppll_resources_);
+    return *ppll_resources_;
+  }
+
   TmpLineBufferWkPtrs* getTmpLineBuffersForDataTable(const std::string& data_table_name);
   TmpLineBufferWkPtrs& createTmpLineBuffersForDataTable(
       const std::string& data_table_name);
@@ -201,10 +241,6 @@ class RootPerGpuData : private boost::noncopyable {
 
   QueryVertexBufferShPtr query_result_buffer_;
 
-  // TODO(croot): make a pool of framebuffers?
-  // This would be necessary if we ever support asynchronous
-  // queries, even partially (i.e. the cuda part of the query
-  // may be serialized, but the render part could run asynchronously.)
   QueryFramebufferUqPtr ms_framebuffer_;
   QueryFramebufferUqPtr aa_framebuffer_;
   QueryIdMapPboPoolUqPtr id_pbo_pool_;
@@ -228,6 +264,8 @@ class RootPerGpuData : private boost::noncopyable {
   gfx::BufferWrapperUqPtr accum_extents_buffer_;
   std::unique_ptr<AccumExtentsPipelines> accum_extents_pipelines_;
   std::unique_ptr<AccumIdPassResources> accum_id_pass_resources_;
+
+  std::unique_ptr<PPLLResources> ppll_resources_;
 
   // Support multi-layer rendering using buffer pool allocations by mapping the
   // data table name to the temporary buffer pointers and other data

@@ -1530,7 +1530,8 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
     const BaseRenderPropertyConstSet& props,
     const MarkProjectionShaderPolicy& projection_policy,
     const std::string* ssbo_name,
-    const std::string* ssbo_instance_name) {
+    const std::string* ssbo_instance_name,
+    const bool auto_inject_main) {
   // update all the property types first
   // This updates this macro property block:
   //      #define inTx <inTxType>
@@ -1767,7 +1768,7 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
   }
 
   // Now inject any accumulation functionality into the shader
-  if (builders.size() > 1 && builders[1]) {
+  if (auto_inject_main && builders.size() > 1 && builders[1]) {
     insertFragShaderMain(*builders[1]);
   }
 }

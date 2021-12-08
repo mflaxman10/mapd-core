@@ -155,6 +155,13 @@ void GlobalRenderContext::initCachesAndResources(
 
   auto const& shader_mgr = gfx_context_.getShaderManager();
 
+  // Subgroup size for compute shaders
+  auto const& driver = gfx_context_.getPrimaryDriver();
+  auto subgroup_size = driver.getLimits().subgroup_size;
+  CHECK_GT(subgroup_size, 0u);
+  auto subgroup_size_str = std::to_string(subgroup_size);
+
+  // Extents and StdDev compute shader caches
   static constexpr gfx::DeviceCapabilityBits extents_requires =
       gfx::DeviceCapabilityBits::kSubgroupVote |
       gfx::DeviceCapabilityBits::kSubgroupBallot |
@@ -171,13 +178,8 @@ void GlobalRenderContext::initCachesAndResources(
       {{"Rendering/accumulatorTx_findStdDev.comp",
         gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
 
-  auto const& driver = gfx_context_.getPrimaryDriver();
-  auto subgroup_size = driver.getLimits().subgroup_size;
-  CHECK_GT(subgroup_size, 0u);
-  auto subgroup_size_str = std::to_string(subgroup_size);
-
-  accum_extents_builder[0]->replaceAllTags("workgroupSize", subgroup_size_str);
-  accum_stddev_builder[0]->replaceAllTags("workgroupSize", subgroup_size_str);
+  accum_extents_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
+  accum_stddev_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
 
   bool extents_use_subgroups = driver.queryCapabilities(extents_requires);
   bool stddev_use_subgroups = driver.queryCapabilities(std_dev_requires);
@@ -198,6 +200,16 @@ void GlobalRenderContext::initCachesAndResources(
 
   auto clear_query_output_buffer_cache = shader_mgr.createCacheVectorFromTemplate(
       {{"Rendering/clearQueryOutputBuffer.comp"}});
+
+  // PPLL shader caches
+  gfx::ShaderCacheShPtrVector ppll_stats_cache;
+  if (usePPLLPolyRendering()) {
+    auto ppll_stats_builder = shader_mgr.createBuilderVector(
+        {{"Marks/ppllStats.comp",
+          gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+    ppll_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
+    ppll_stats_cache = shader_mgr.createCacheVector(std::move(ppll_stats_builder));
+  }
 
   //
   // Build global gpu resources
@@ -346,6 +358,25 @@ void GlobalRenderContext::initCachesAndResources(
             "Clear Query Output Buffer",
             gpu_data->clear_query_output_buffer_resources_->material.get());
     gpu_data->clear_query_output_buffer_resources_->pipeline->create();
+
+    if (usePPLLPolyRendering()) {
+      // PPLL resources
+      gpu_data->ppll_resources_ = std::make_unique<PPLLResources>();
+      gpu_data->ppll_resources_->fragment_stats_material =
+          rsrc_mgr.createMaterial("PPLL Fragment Stats", ppll_stats_cache);
+      gpu_data->ppll_resources_->fragment_stats_pipeline = rsrc_mgr.createComputePipeline(
+          "PPLL Fragment Stats",
+          gpu_data->ppll_resources_->fragment_stats_material.get());
+      gpu_data->ppll_resources_->fragment_stats_pipeline->create();
+
+      // create PPLL stats buffer
+      gpu_data->ppll_resources_->fragment_stats_buffer =
+          rsrc_mgr.createBuffer("PPLL Fragment Stats",
+                                {gfx::BufferType::kShaderStorageBuffer,
+                                 sizeof(PPLLFragmentStats),
+                                 gfx::BufferUsageBits::kTransferSrcBit |
+                                     gfx::BufferUsageBits::kTransferDestBit});
+    }
   }
 
   // Renderer and support components
@@ -425,6 +456,14 @@ bool GlobalRenderContext::areCachesAndResourcesComplete(const bool log_incomplet
             complete(data->accum_id_pass_resources_->pipeline, "Accum ID Pass Pipeline");
       res = res && complete(data->accum_id_pass_resources_->renderpass,
                             "Accum ID Pass RenderPass");
+      if (usePPLLPolyRendering()) {
+        res = res && complete(data->ppll_resources_->fragment_stats_material,
+                              "PPLL Fragment Stats Material");
+        res = res && complete(data->ppll_resources_->fragment_stats_pipeline,
+                              "PPLL Fragment Stats Pipeline");
+        res = res && complete(data->ppll_resources_->fragment_stats_buffer,
+                              "PPLL Fragment Stats Buffer");
+      }
       if (!res) {
         return false;
       }
@@ -461,10 +500,25 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
     for (auto& gpu_data : gpu_data_map_) {
       gpu_data->prepareRenderTargets(width_to_use, height_to_use);
     }
+
     // Update antialiasing passes
     smaa_pass_->prepareRenderTargets(width_to_use, height_to_use);
     if (separate_multisamples_pass_ != nullptr) {
       separate_multisamples_pass_->prepareRenderTargets(width_to_use, height_to_use);
+    }
+  }
+
+  // prepare PPLL resources
+  if (usePPLLPolyRendering()) {
+    if (render_context.usesPerPixelLinkedLists()) {
+      for (auto& gpu_data : gpu_data_map_) {
+        gpu_data->prepareFragmentCountsImage(width_to_use, height_to_use);
+      }
+    } else {
+      for (auto& gpu_data : gpu_data_map_) {
+        gpu_data->ppll_resources_->destroyDynamicBuffersAndImages(
+            gpu_data->getResourceManager());
+      }
     }
   }
 

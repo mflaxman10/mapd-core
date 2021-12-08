@@ -1,0 +1,39 @@
+#extension GL_KHR_shader_subgroup_vote: enable
+#extension GL_KHR_shader_subgroup_arithmetic: enable
+
+layout (local_size_x = <workgroupSize>, local_size_y = 1, local_size_z = 1) in;
+
+layout(r32ui) uniform restrict readonly uimage2D fragmentCounts;
+
+layout(std430) buffer PPLL_STAT_COUNTERS_SSBO {
+  uint64_t totalFragmentCount;
+  uint64_t deepPixelFragmentCount;
+  uint32_t maxFragmentCount;
+} stats;
+
+layout(<uniformBufferMemoryLayout>) uniform FRAGMENT_STATS_UBO_TYPE {
+  uint32_t imageWidth;
+};
+
+void main() {
+  if (gl_GlobalInvocationID.x >= imageWidth) {
+    return;
+  }
+
+  uint32_t fragment_count = imageLoad(fragmentCounts, ivec2(gl_GlobalInvocationID.xy)).r;
+  uint32_t deep_pixel_fragment_count = fragment_count > 1 ? fragment_count : 0;
+
+  bool have_fragments = fragment_count > 0;
+
+  if (subgroupAny(have_fragments)) {
+    uint32_t subgroup_sum = subgroupAdd(fragment_count);
+    uint32_t subgroup_max = subgroupMax(fragment_count);
+    uint32_t subgroup_deep_pixel_sum = subgroupAdd(deep_pixel_fragment_count);
+
+    if (subgroupElect()) {
+      atomicAdd(stats.totalFragmentCount, subgroup_sum);
+      atomicMax(stats.maxFragmentCount, subgroup_max);
+      atomicAdd(stats.deepPixelFragmentCount, subgroup_deep_pixel_sum);
+    }
+  }
+}

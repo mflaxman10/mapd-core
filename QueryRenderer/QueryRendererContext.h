@@ -163,6 +163,12 @@ class QueryRendererContext : boost::noncopyable {
   bool isReadyForRender(const BaseScale& scale) const;
   bool isReadyForRender(const BaseMark& mark) const;
 
+  // Get the max used accumulator textures. Used to initialize compositor resources
+  uint32_t getNumRequiredAccumulatorTextures() const;
+
+  // Per-pixel linked list requirements
+  bool usesPerPixelLinkedLists() const;
+
   //
   // Aggregation
   //
@@ -170,9 +176,6 @@ class QueryRendererContext : boost::noncopyable {
   size_t getNumSoloAggRenderableMarks() const;
 
   std::set<GpuId> getUsedGpus() const;
-
-  // Get the max used accumulator textures. Used to initialize compositor resources
-  uint32_t getNumRequiredAccumulatorTextures() const;
 
   bool isLeafRender() const;
   bool isAggregatorRender() const;
@@ -306,6 +309,7 @@ class QueryRendererContext : boost::noncopyable {
   MarkUqPtrVector mark_configs_;
 
   uint32_t num_required_accumulator_textures_;
+  bool uses_per_pixel_linked_lists_;
 
   //
   // System

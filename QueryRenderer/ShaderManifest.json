@@ -286,6 +286,48 @@
       "internal_path": "Rendering/",
       "language": "glsl",
       "class": "compute"
+    },
+    {
+      "filename": "ppllStats.comp",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
+      "filename": "ppllPolyTemplate_count.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "ppllPolyTemplate_count.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "ppllPolyTemplate_capture.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "ppllPolyTemplate_capture.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "ppllPolyTemplate_composite.comp",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "compute"
     }
   ]
 }

@@ -40,6 +40,7 @@ QueryRendererContext::QueryRendererContext(const RenderSessionKey& render_sessio
                                            GlobalRenderContext& global_context,
                                            bool do_hit_test)
     : num_required_accumulator_textures_{0}
+    , uses_per_pixel_linked_lists_{false}
     , global_context_{global_context}
     , render_session_key_{render_session_key}
     , do_hit_test_{do_hit_test}
@@ -105,7 +106,10 @@ void QueryRendererContext::updateConfigGpuResources() {
     }
   }
 
+  uses_per_pixel_linked_lists_ = false;
   for (auto& mark : mark_configs_) {
+    uses_per_pixel_linked_lists_ =
+        uses_per_pixel_linked_lists_ | mark->usesPerPixelLinkedLists();
     mark->initGpuResources();
   }
 }
@@ -639,6 +643,10 @@ std::set<GpuId> QueryRendererContext::getUsedGpus() const {
 
 uint32_t QueryRendererContext::getNumRequiredAccumulatorTextures() const {
   return num_required_accumulator_textures_;
+}
+
+bool QueryRendererContext::usesPerPixelLinkedLists() const {
+  return uses_per_pixel_linked_lists_;
 }
 
 bool QueryRendererContext::isLeafRender() const {

@@ -539,6 +539,8 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
     check_feature(base_features.shaderInt64, "shaderInt64");
     check_feature(base_features.independentBlend, "independentBlend");
     check_feature(base_features.sampleRateShading, "sampleRateShading");
+    check_feature(base_features.shaderStorageImageMultisample,
+                  "shaderStorageImageMultisample");
 
     // extension features
     auto const* uniform_buffer_standard_layout_features = static_cast<
@@ -581,6 +583,7 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     enable_features.features.shaderInt64 = VK_TRUE;
     enable_features.features.independentBlend = VK_TRUE;
     enable_features.features.sampleRateShading = VK_TRUE;
+    enable_features.features.shaderStorageImageMultisample = VK_TRUE;
 
     // optional base features
     if (physical_device.getBaseFeatures().pipelineStatisticsQuery) {

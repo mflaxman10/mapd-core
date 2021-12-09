@@ -862,6 +862,7 @@ void MultiGpuCompositor::render(const QueryRendererContext& ctx,
   pass_complete_override_cb_ = pass_complete_override_cb;
 
   if (ctx.getNumRequiredAccumulatorTextures()) {
+    gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
     comp_gpu_data_.getAccumTextureArray()->clearPixels();
   }
 

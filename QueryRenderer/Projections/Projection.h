@@ -76,7 +76,7 @@ class Projection : public JSONRefObject {
 
 /**
  * The Mercator projection implements a transformation from WGS84 spherical longitude /
- * lattitude coordinates (EPSG 4326) to WebMercator cartesian coordinates (EPSG 3857 /
+ * latitude coordinates (EPSG 4326) to WebMercator cartesian coordinates (EPSG 3857 /
  * 900913). The projection accepts a bounds argument, also in latlon coordinates, that
  * determines both the translation and scaling of the resulting cartesian coordinates.
  */

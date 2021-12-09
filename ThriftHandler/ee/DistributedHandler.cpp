@@ -523,11 +523,16 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     } else if (pw.is_copy_to) {
       const auto& cat = session_ptr->getCatalog();
       auto calcite_mgr = cat.getCalciteMgr();
-      const auto query_ra =
-          calcite_mgr
-              ->process(
-                  query_state_proxy, pg_shim(query_str), {}, true, false, false, true)
-              .plan_result;
+      const auto calciteQueryParsingOption =
+          calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+      const auto calciteOptimizationOption =
+          calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
+      const auto query_ra = calcite_mgr
+                                ->process(query_state_proxy,
+                                          pg_shim(query_str),
+                                          calciteQueryParsingOption,
+                                          calciteOptimizationOption)
+                                .plan_result;
       std::unique_ptr<Parser::DDLStmt> stmt = create_ddl_from_calcite(query_ra);
       Parser::ExportQueryStmt* export_stmt =
           dynamic_cast<Parser::ExportQueryStmt*>(stmt.get());
@@ -790,14 +795,15 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
 
   // TODO MAT this should actually get the global or the session parameter for
   // view optimization
+  const auto calciteQueryParsingOption =
+      calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+  const auto calciteOptimizationOption =
+      calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
   const auto query_ra = calcite_mgr
                             ->process(query_state->createQueryStateProxy(),
                                       pg_shim(select_query),
-                                      {},
-                                      true,
-                                      false,
-                                      false,
-                                      true)
+                                      calciteQueryParsingOption,
+                                      calciteOptimizationOption)
                             .plan_result;
   RelAlgExecutor ra_executor(executor.get(), catalog, query_ra);
   CompilationOptions co = {device_type, true, ExecutorOptLevel::Default, false};

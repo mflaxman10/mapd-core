@@ -116,13 +116,15 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
         (!pw.is_ddl && !pw.is_update_dml && !pw.isOtherExplain())) {
       const auto& cat = session_info_->getCatalog();
       auto calcite_mgr = cat.getCalciteMgr();
+      const auto calciteQueryParsingOption =
+          calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+      const auto calciteOptimizationOption =
+          calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
+
       const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
                                                  pg_shim(query_str),
-                                                 {},
-                                                 true,
-                                                 false,
-                                                 false,
-                                                 true);
+                                                 calciteQueryParsingOption,
+                                                 calciteOptimizationOption);
       if (pw.isCalciteDdl()) {
         if (pw.is_copy) {
           // COPY TABLE requires special execution handling via runImport()
@@ -160,13 +162,15 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                g_gpu_mem_limit_percent,
                                false};
 
+        const auto calciteQueryParsingOption =
+            calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+        const auto calciteOptimizationOption =
+            calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
+
         const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
                                                    pg_shim(query_str),
-                                                   {},
-                                                   true,
-                                                   false,
-                                                   false,
-                                                   true);
+                                                   calciteQueryParsingOption,
+                                                   calciteOptimizationOption);
         auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
         const auto result = leaf_aggregator_->execute(executor.get(),
                                                       *session_info_,

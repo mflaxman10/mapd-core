@@ -21,9 +21,9 @@
 #include <tbb/parallel_for.h>
 
 #include "QueryEngine/TableFunctions/SystemFunctions/ee/Loaders/PdalLoader.h"
-#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/Utilities.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.h"
 
-#include "PointCloud.h"
+#include "PointCloudTableFunctions.h"
 
 EXTENSION_NOINLINE
 __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_(

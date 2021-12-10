@@ -187,7 +187,7 @@ int32_t tf_load_point_cloud__cpu_4(TableFunctionManager& mgr,
                                    Column<int16_t>& classification,
                                    Column<int8_t>& scan_angle_rank);
 
-#include "PointCloud.cpp"
+#include "PointCloudTableFunctions.cpp"
 
 #endif  // __CUDACC__
 #endif  // HAVE_POINT_CLOUD_TFS

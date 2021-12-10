@@ -14,10 +14,10 @@
 #include <iostream>
 #include <memory>
 
-#include "QueryEngine/TableFunctions/SystemFunctions/os/GeoRaster.h"
-#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/Utilities.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/GeoRasterTableFunctions.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.h"
 
-#include "RFProp.h"
+#include "RFPropTableFunctions.h"
 
 const int32_t bin_min_sentinel = std::numeric_limits<int32_t>::lowest();
 const double ray_step_epsilon = 0.00001;

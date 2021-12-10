@@ -375,7 +375,7 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
                          Column<T1>& out_rf_signal_z_angle_degrees,
                          Column<T1>& out_rf_source_distance_meters);
 
-#include "RFProp.cpp"
+#include "RFPropTableFunctions.cpp"
 
 #endif  // __CUDACC__
 #endif  // HAVE_RF_PROP_TFS

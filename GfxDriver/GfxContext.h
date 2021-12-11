@@ -4,6 +4,7 @@
 
 #include <boost/noncopyable.hpp>
 
+#include "GfxDriver/DeviceLimits.h"
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "GfxDriver/Types.h"
@@ -26,6 +27,8 @@ class GfxContext : boost::noncopyable {
   const ShaderManager& getShaderManager() const;
 
   uint32_t getCommandTimeout() const;
+
+  const DeviceLimits& getDeviceLimits() const;
 
   // Retrieve a specific driver, created on demand (DO NOT USE)
   // ShaderManager generated shaders currently only work with the primary driver

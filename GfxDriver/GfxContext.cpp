@@ -93,6 +93,10 @@ uint32_t GfxContext::getCommandTimeout() const {
   return command_timeout_ms_;
 }
 
+const DeviceLimits& GfxContext::getDeviceLimits() const {
+  return getPrimaryDriver().getLimits();
+}
+
 const DriverInstance& GfxContext::getDriver(DriverType driver_selector, GfxUsage usage) {
   auto index = static_cast<int>(driver_selector);
   CHECK_LE(index, max_driver_index) << "Invalid gfxdriver requested";

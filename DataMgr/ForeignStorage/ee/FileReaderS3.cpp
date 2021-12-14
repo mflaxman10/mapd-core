@@ -25,6 +25,7 @@
 #include "DataMgr/ForeignStorage/FsiJsonUtils.h"
 #include "DataMgr/ForeignStorage/ee/FileReaderS3.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
+#include "Shared/file_type.h"
 
 namespace foreign_storage {
 
@@ -78,6 +79,19 @@ void FileReaderS3::serialize(rapidjson::Value& value,
   json_utils::add_value_to_object(value, file_size_, "file_size", allocator);
 };
 
+namespace {
+void check_s3_file_type(const std::string& mime_type,
+                        const std::string& bucket_name,
+                        const std::string& obj_key) {
+  if (shared::is_compressed_mime_type(mime_type)) {
+    throw_s3_compressed_mime_type(get_file_path(bucket_name, obj_key), mime_type);
+  } else if (shared::is_compressed_file_extension(obj_key)) {
+    throw_s3_compressed_extension(get_file_path(bucket_name, obj_key),
+                                  boost::filesystem::extension(obj_key));
+  }
+}
+}  // namespace
+
 size_t FileReaderS3::read(void* buffer, size_t max_size) {
   size_t byte_start = header_offset_ + current_offset_;
   size_t byte_end = byte_start + max_size;
@@ -90,6 +104,10 @@ size_t FileReaderS3::read(void* buffer, size_t max_size) {
         get_error_message(get_object_outcome.GetError().GetExceptionName(),
                           get_object_outcome.GetError().GetMessage()));
   }
+
+  const auto object_mime_type = get_object_outcome.GetResult().GetContentType();
+  check_s3_file_type(object_mime_type, bucket_name_, obj_key_);
+
   get_object_outcome.GetResult().GetBody().read(static_cast<char*>(buffer), max_size);
 
   size_t read_bytes = get_object_outcome.GetResult().GetBody().gcount();
@@ -120,6 +138,10 @@ std::string FileReaderS3::getFirstLine() const {
           get_error_message(get_object_outcome.GetError().GetExceptionName(),
                             get_object_outcome.GetError().GetMessage()));
     }
+
+    const auto object_mime_type = get_object_outcome.GetResult().GetContentType();
+    check_s3_file_type(object_mime_type, bucket_name_, obj_key_);
+
     get_object_outcome.GetResult().GetBody().getline(
         (header_buff.get()), header_size, copy_params_.line_delim);
     if (get_object_outcome.GetResult().GetBody().fail()) {

@@ -25,6 +25,7 @@
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/ee/S3SelectClient.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
+#include "Shared/file_type.h"
 
 namespace foreign_storage {
 
@@ -109,6 +110,10 @@ std::string S3SelectClient::getSelectResult(
                             get_error_message(outcome.GetError().GetExceptionName(),
                                               outcome.GetError().GetMessage()));
   }
+  if (shared::is_compressed_file_extension(obj_key_)) {
+    throw_s3_compressed_extension(get_file_path(bucket_name_, obj_key_),
+                                  boost::filesystem::extension(obj_key_));
+  }
   return result;
 }
 
@@ -141,6 +146,10 @@ std::vector<std::string> S3SelectClient::getSelectResults(
       throw_file_access_error(get_file_path(bucket_name_, obj_key_),
                               get_error_message(outcome.GetError().GetExceptionName(),
                                                 outcome.GetError().GetMessage()));
+    }
+    if (shared::is_compressed_file_extension(obj_key_)) {
+      throw_s3_compressed_extension(get_file_path(bucket_name_, obj_key_),
+                                    boost::filesystem::extension(obj_key_));
     }
   }
   return results;

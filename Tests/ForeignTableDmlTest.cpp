@@ -1743,6 +1743,46 @@ TEST_P(S3CsvWithPublicCredentialsTest, ScalarNulls1Col) {
   assertResultSetEqual({{10.1f}, {1000.123f}, {NULL_FLOAT}}, result);
 }
 
+TEST_P(S3CsvWithPublicCredentialsTest, CompressedFiles) {
+  std::string file = "example_1.csv.gz";
+  createForeignTable("s3_public_server", file, {}, "FsiDataFiles/");
+  if (GetParam() == "csv") {
+    queryAndAssertException(
+        "SELECT * FROM " + default_table_name + ";",
+        "File \"omnisci-fsi-test-public/FsiDataFiles/" + file +
+            "\" has mime type \"application/x-gzip\", compressed file "
+            "formats are not supported by S3 Foreign Tables.");
+  } else {
+    CHECK(GetParam() == "csv_s3_select");
+    queryAndAssertException("SELECT * FROM " + default_table_name + ";",
+                            "File \"omnisci-fsi-test-public/FsiDataFiles/" + file +
+                                "\" has extension type \".gz\", compressed file "
+                                "formats are not supported by S3 Foreign Tables.");
+  }
+}
+
+TEST_P(S3CsvWithPublicCredentialsTest, CompressedFilesMissingExtension) {
+  if (GetParam() == "csv_s3_select") {
+    GTEST_SKIP() << "S3 Select only uses extension check";
+  }
+  std::string file = "example_1_gz_no_ext";
+  createForeignTable("s3_public_server", file, {}, "FsiDataFiles/");
+  queryAndAssertException("SELECT * FROM " + default_table_name + ";",
+                          "File \"omnisci-fsi-test-public/FsiDataFiles/" + file +
+                              "\" has mime type \"application/x-gzip\", compressed file "
+                              "formats are not supported by S3 Foreign Tables.");
+}
+
+TEST_P(S3CsvWithPublicCredentialsTest, CompressedFilesMimeTypeMismatch) {
+  // fallback to extension check
+  std::string file = "example_1_not_gz.csv.gz";
+  createForeignTable("s3_public_server", file, {}, "FsiDataFiles/");
+  queryAndAssertException("SELECT * FROM " + default_table_name + ";",
+                          "File \"omnisci-fsi-test-public/FsiDataFiles/" + file +
+                              "\" has extension type \".gz\", compressed file "
+                              "formats are not supported by S3 Foreign Tables.");
+}
+
 TEST_P(S3WithPublicCredentialsTest, AggregateAndGroupByNull) {
   createForeignTable("s3_public_server",
                      "null_str." + getFileType(),

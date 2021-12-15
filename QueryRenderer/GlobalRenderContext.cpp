@@ -46,7 +46,8 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
                                          const size_t render_mem_bytes,
                                          const bool use_last_gpu_for_compositor,
                                          const uint32_t num_samples,
-                                         const ServerRole server_role)
+                                         const ServerRole server_role,
+                                         const bool use_ppll_poly_rendering)
     : gfx_context_{gfx_context}
     , data_mgr_{data_mgr}
     , cuda_mgr_{cuda_mgr}
@@ -55,10 +56,14 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
     , use_last_gpu_for_compositor_{use_last_gpu_for_compositor}
     , num_samples_{num_samples}
     , server_role_{server_role}
+    , use_ppll_poly_rendering_{getDriverType() == gfx::DriverType::kOpenGL
+                                   ? false
+                                   : use_ppll_poly_rendering}
     , render_target_width_{0}
     , render_target_height_{0}
     , accum_tx_array_depth_{0} {
   CHECK(query_result_cache_);
+  LOG_IF(INFO, use_ppll_poly_rendering_) << "Using per-pixel linked list poly rendering";
 }
 
 GlobalRenderContext::~GlobalRenderContext() {

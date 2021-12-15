@@ -740,6 +740,11 @@ void CommandLineOptions::fillAdvancedOptions() {
                                    ->default_value(true)
                                    ->implicit_value(true),
                                "Renderer use Vulkan driver instead of OpenGL");
+  developer_desc.add_options()("renderer-use-ppll-polys",
+                               po::value<bool>(&renderer_use_ppll_polys)
+                                   ->default_value(false)
+                                   ->implicit_value(true),
+                               "Render polygons using per-pixel linked lists");
   developer_desc.add_options()(
       "renderer-prefer-igpu",
       po::value<bool>(&renderer_prefer_igpu)->default_value(false)->implicit_value(true),

@@ -629,6 +629,7 @@ int main(int argc, char* argv[]) {
   std::unique_ptr<QueryRenderManager> renderManager(
       new QueryRenderManager(&dataMgr,
                              use_vulkan_driver,
+                             true,
                              false,
                              QueryRenderer::ServerRole::kSingle,
                              500000,
@@ -638,6 +639,7 @@ int main(int argc, char* argv[]) {
   std::unique_ptr<QueryRenderManager> renderManager(
       new QueryRenderManager(nullptr,
                              use_vulkan_driver,
+                             true,
                              false,
                              QueryRenderer::ServerRole::kSingle,
                              500000,

@@ -9,6 +9,7 @@
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
+#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/TextureSamplerState.h"
@@ -141,7 +142,8 @@ class ResourceManager {
 
   virtual resource_ptr<Pipeline> createComputePipeline(
       std::string_view resource_tracking_string,
-      const Material* material) = 0;
+      const Material* material,
+      const std::vector<SpecializationMapEntry>& specializations = {}) = 0;
 
   virtual void destroyPipeline(resource_ptr<Pipeline> pipeline);
 

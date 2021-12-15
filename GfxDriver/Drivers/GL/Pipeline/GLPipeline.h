@@ -19,6 +19,7 @@ class GLPipeline : public Pipeline {
   ~GLPipeline() override;
 
   ResourceHandle getResourceHandle() const final { return 0u; }
+  ResourceHandle getPipelineHandle(uint32_t) const final { return 0u; }
   ResourceHandle getLayout() const final { return 0u; }
 
   Type getType() const final { return Type::kGraphics; }

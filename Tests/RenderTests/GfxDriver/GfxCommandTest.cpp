@@ -134,6 +134,9 @@ class PipelineMock : public Pipeline {
   ~PipelineMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }
+  ResourceHandle getPipelineHandle(uint32_t specialization_id) const override {
+    return 0u;
+  }
   ResourceHandle getLayout() const override { return 0u; }
 
   Type getType() const override { return Type::kGraphics; }

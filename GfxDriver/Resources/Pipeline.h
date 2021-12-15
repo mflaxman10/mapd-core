@@ -8,6 +8,14 @@
 
 namespace gfx {
 
+// struct for defining a pipeline specialization constant to be passed to
+// createPipeline. Currently only supported for compute pipelines
+struct SpecializationMapEntry {
+  uint32_t constant_id;  // id declared in the shader via the layout decorator
+  uint32_t offset;       // offset into cpu data buffer used when creating the VkPipeline
+  uint64_t size;         // size of the data for this constant
+};
+
 class Pipeline : public Resource {
  public:
   enum Type { kGraphics, kCompute };
@@ -31,9 +39,29 @@ class Pipeline : public Resource {
   const Material* getMaterial() const { return material_; }
   virtual ResourceHandle getLayout() const = 0;
 
+  // Get ResourceHandle for a pipeline specialization
+  // Vulkan compute pipelines only
+  virtual ResourceHandle getPipelineHandle(const uint32_t specialization_id) const = 0;
+
   // Create API resource object (VkPipeline)
-  virtual void create(const RenderPass& render_pass) {}  // for graphics
-  virtual void create() {}                               // for compute
+  //
+  // Graphics
+  //
+  virtual void create(const RenderPass& render_pass) {}
+
+  //
+  // Compute
+  //
+  // Create an unspecialized pipeline. This will destroy all existing pipelines,
+  // including any specializations
+  virtual void create() {}
+
+  // create a specialization of the pipeline
+  // If a pipeline handle exists for `specialization_id`
+  // it will be destroyed and replaced by a new pipeline
+  virtual void createSpecialization(const uint32_t specialization_id,
+                                    const void* specialization_data,
+                                    const uint64_t data_size) {}
 
   PrimitiveTopology getTopology() const {
     if (primitive_assembly_) {

@@ -19,6 +19,13 @@ class VulkanPipeline : public Pipeline {
   ResourceHandle getResourceHandle() const final {
     return reinterpret_cast<ResourceHandle>(pipeline_);
   }
+  ResourceHandle getPipelineHandle(uint32_t specialization_id) const final {
+    // Allowing this method to be called with 0u simplifies generic usages
+    // such as VulkanCommandExecutor::bindPipeline
+    CHECK_EQ(specialization_id, 0u)
+        << "Specialization unsupported for graphics pipelines";
+    return reinterpret_cast<ResourceHandle>(pipeline_);
+  }
 
   Type getType() const final { return Type::kGraphics; }
   DynamicStateBits getDynamicStateBits() const final;

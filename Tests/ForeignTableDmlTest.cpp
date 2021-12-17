@@ -63,6 +63,7 @@ namespace bf = boost::filesystem;
 using path = bf::path;
 using WrapperType = std::string;
 using FragmentSizeType = int32_t;
+using ChunkSizeType = int64_t;
 using FileNameType = std::string;
 using RecoverCacheFlag = bool;
 using EvictCacheFlag = bool;
@@ -636,12 +637,14 @@ class SelectQueryTest : public ForeignTableTest {
       import_export::delimited_parser::get_max_buffer_resize();
 };
 
-class CacheControllingSelectQueryTest
-    : public SelectQueryTest,
-      public ::testing::WithParamInterface<File_Namespace::DiskCacheLevel> {
+class CacheControllingSelectQueryBaseTest : public SelectQueryTest {
  public:
   inline static std::string cache_path_ = to_string(BASE_PATH) + "/omnisci_disk_cache";
   File_Namespace::DiskCacheLevel starting_cache_level_;
+  File_Namespace::DiskCacheLevel cache_level_;
+
+  CacheControllingSelectQueryBaseTest(const File_Namespace::DiskCacheLevel& cache_level)
+      : cache_level_(cache_level) {}
 
  protected:
   void resetPersistentStorageMgr(File_Namespace::DiskCacheLevel cache_level) {
@@ -659,8 +662,8 @@ class CacheControllingSelectQueryTest
                                 .getPersistentStorageMgr()
                                 ->getDiskCacheConfig()
                                 .enabled_level;
-    if (starting_cache_level_ != GetParam()) {
-      resetPersistentStorageMgr(GetParam());
+    if (starting_cache_level_ != cache_level_) {
+      resetPersistentStorageMgr(cache_level_);
     }
     SelectQueryTest::SetUp();
   }
@@ -668,10 +671,17 @@ class CacheControllingSelectQueryTest
   void TearDown() override {
     SelectQueryTest::TearDown();
     // Reset cache to pre-test conditions
-    if (starting_cache_level_ != GetParam()) {
+    if (starting_cache_level_ != cache_level_) {
       resetPersistentStorageMgr(starting_cache_level_);
     }
   }
+};
+
+class CacheControllingSelectQueryTest
+    : public CacheControllingSelectQueryBaseTest,
+      public ::testing::WithParamInterface<File_Namespace::DiskCacheLevel> {
+ public:
+  CacheControllingSelectQueryTest() : CacheControllingSelectQueryBaseTest(GetParam()) {}
 };
 
 class RecoverCacheQueryTest : public ForeignTableTest {
@@ -2098,6 +2108,66 @@ INSTANTIATE_TEST_SUITE_P(S3QueryServerPrivilegeTest,
                          [](const auto& param_info) { return param_info.param; });
 
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+
+class CacheChunkSizeDataWrapperControllingTest
+    : public CacheControllingSelectQueryBaseTest,
+      public testing::WithParamInterface<
+          std::tuple<File_Namespace::DiskCacheLevel, ChunkSizeType, WrapperType>> {
+ public:
+  CacheChunkSizeDataWrapperControllingTest()
+      : CacheControllingSelectQueryBaseTest(std::get<0>(GetParam())) {}
+
+  ChunkSizeType chunk_size_;
+  inline static std::string cache_path_ = to_string(BASE_PATH) + "/omnisci_disk_cache";
+
+  static std::string getTestName(
+      const ::testing::TestParamInfo<
+          std::tuple<File_Namespace::DiskCacheLevel, ChunkSizeType, WrapperType>>& info) {
+    auto [cache_level, chunk_size, wrapper_type] = info.param;
+    std::stringstream ss;
+    ss << "CacheLevel_"
+       << (cache_level == File_Namespace::DiskCacheLevel::none ? "none"
+                                                               : "foreign_tables")
+       << "_DataWrapper_" << wrapper_type << "_ChunkSize_" << chunk_size;
+    return ss.str();
+  }
+
+  void SetUp() override {
+    std::tie(cache_level_, chunk_size_, wrapper_type_) = GetParam();
+    CacheControllingSelectQueryBaseTest::SetUp();
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    ChunkSizeEnforcementTest,
+    CacheChunkSizeDataWrapperControllingTest,
+    ::testing::Combine(::testing::Values(File_Namespace::DiskCacheLevel::none,
+                                         File_Namespace::DiskCacheLevel::fsi),
+                       ::testing::Values(100),
+                       ::testing::ValuesIn(local_wrappers)),
+    CacheChunkSizeDataWrapperControllingTest::getTestName);
+
+TEST_P(CacheChunkSizeDataWrapperControllingTest, ChunkSizeTooLarge) {
+#ifndef EE_FSI_ODBC
+  if (is_odbc(wrapper_type_)) {
+    GTEST_SKIP() << "ODBC disabled, skipping test.";
+  }
+#endif
+  std::string file_extension = wrapper_type_;
+  if (wrapper_type_ == "regex_parser" || is_odbc(wrapper_type_)) {
+    file_extension = "csv";
+  }
+  sql(createForeignTableQuery(
+      {{"id", "INT"}, {"too_much", "TEXT ENCODING NONE"}},
+      getDataFilesPath() + "chunk_size_too_large." + file_extension,
+      wrapper_type_,
+      {{"MAX_CHUNK_SIZE", std::to_string(chunk_size_)}}));
+  std::string exception_message =
+      "Chunk populated by data wrapper which is 1810 bytes exceeds maximum byte size "
+      "limit of 100. Foreign table: test_foreign_table, column name : too_much";
+  queryAndAssertException("SELECT * FROM " + default_table_name + " ORDER BY id;",
+                          exception_message);
+}
 
 class DataTypeFragmentSizeAndDataWrapperTest
     : public SelectQueryTest,

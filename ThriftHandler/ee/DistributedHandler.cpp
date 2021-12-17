@@ -454,6 +454,13 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           parent_session_info, leaf_idx, insert_data, &mapd_handler_->leaf_aggregator_);
     }
 
+    void insertChunksToLeaf(
+        const Catalog_Namespace::SessionInfo& parent_session_info,
+        const size_t leaf_idx,
+        const Fragmenter_Namespace::InsertChunks& insert_chunks) override {
+      UNREACHABLE() << "unimplemented";
+    }
+
     void checkpoint(const Catalog_Namespace::SessionInfo& parent_session_info,
                     int table_id) override {
       mapd_handler_->leaf_aggregator_.checkpointLeaves(parent_session_info, table_id);
@@ -996,6 +1003,10 @@ struct DistributedInsertConnector
   void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                         const size_t leaf_idx,
                         Fragmenter_Namespace::InsertData& insert_data) override;
+  void insertChunksToLeaf(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const size_t leaf_idx,
+      const Fragmenter_Namespace::InsertChunks& insert_chunks) override;
   LeafAggregator* leaf_aggregator_;
   void checkpoint(const Catalog_Namespace::SessionInfo& session, int tableId) override;
   void rollback(const Catalog_Namespace::SessionInfo& session, int tableId) override;
@@ -1014,6 +1025,13 @@ DistributedInsertConnector::DistributedInsertConnector(LeafAggregator* leaf_aggr
 size_t DistributedInsertConnector::leafCount() {
   CHECK(leaf_aggregator_);
   return leaf_aggregator_->leafCount();
+}
+
+void DistributedInsertConnector::insertChunksToLeaf(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const size_t leaf_idx,
+    const Fragmenter_Namespace::InsertChunks& insert_chunks) {
+  UNREACHABLE() << "not implemeneted";
 }
 
 void DistributedInsertConnector::insertDataToLeaf(

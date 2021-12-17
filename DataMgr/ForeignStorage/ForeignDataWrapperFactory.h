@@ -98,6 +98,12 @@ class ForeignDataWrapperFactory {
       const ForeignTable* foreign_table,
       const UserMapping* user_mapping);
 
+  static std::unique_ptr<ForeignDataWrapper> createForGeneralImport(
+      const std::string& data_wrapper_type,
+      const int db_id,
+      const ForeignTable* foreign_table,
+      const UserMapping* user_mapping);
+
   /**
    * Creates an instance (or gets an existing instance) of an immutable ForeignDataWrapper
    * to be used for validation purposes. Returned instance should not be used for any

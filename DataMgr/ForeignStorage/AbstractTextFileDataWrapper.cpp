@@ -36,12 +36,33 @@
 
 namespace foreign_storage {
 AbstractTextFileDataWrapper::AbstractTextFileDataWrapper()
-    : db_id_(-1), foreign_table_(nullptr) {}
+    : db_id_(-1)
+    , foreign_table_(nullptr)
+    , user_mapping_(std::nullopt)
+    , disable_cache_(false)
+    , update_fragmenter_metadata_(false) {}
 
 AbstractTextFileDataWrapper::AbstractTextFileDataWrapper(
     const int db_id,
     const ForeignTable* foreign_table)
-    : db_id_(db_id), foreign_table_(foreign_table), is_restored_(false) {}
+    : db_id_(db_id)
+    , foreign_table_(foreign_table)
+    , is_restored_(false)
+    , user_mapping_(std::nullopt)
+    , disable_cache_(false)
+    , update_fragmenter_metadata_(true) {}
+
+AbstractTextFileDataWrapper::AbstractTextFileDataWrapper(
+    const int db_id,
+    const ForeignTable* foreign_table,
+    const UserMapping* user_mapping,
+    const bool disable_cache)
+    : db_id_(db_id)
+    , foreign_table_(foreign_table)
+    , is_restored_(false)
+    , user_mapping_(user_mapping)
+    , disable_cache_(disable_cache)
+    , update_fragmenter_metadata_(false) {}
 
 namespace {
 std::set<const ColumnDescriptor*> get_columns(const ChunkToBufferMap& buffers,
@@ -112,6 +133,9 @@ void AbstractTextFileDataWrapper::populateChunkBuffers(
 void AbstractTextFileDataWrapper::updateMetadata(
     std::map<int, Chunk_NS::Chunk>& column_id_to_chunk_map,
     int fragment_id) {
+  if (!update_fragmenter_metadata_) {
+    return;  // updating metadata in fragmenter is explicitly disbled
+  }
   auto fragmenter = foreign_table_->fragmenter;
   if (fragmenter) {
     auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
@@ -294,15 +318,11 @@ void AbstractTextFileDataWrapper::populateChunks(
           file_path, copy_params, reader_metadata));
     } else {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-      auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
-      CHECK(catalog);
-      auto user_mapping = catalog->getUserMapping(OMNISCI_ROOT_USER_ID,
-                                                  foreign_table_->foreign_server->id);
       file_readers.emplace_back(
           std::make_unique<MultiS3Reader>(file_path,
                                           copy_params,
                                           foreign_table_->foreign_server,
-                                          user_mapping,
+                                          getUserMapping(),
                                           reader_metadata));
 #else
       UNREACHABLE();
@@ -388,6 +408,7 @@ struct MetadataScanMultiThreadingParams {
   std::map<ChunkKey, std::unique_ptr<ForeignStorageBuffer>> chunk_encoder_buffers;
   std::map<ChunkKey, Chunk_NS::Chunk> cached_chunks;
   std::mutex chunk_encoder_buffers_mutex;
+  bool disable_cache;
 };
 
 /**
@@ -448,11 +469,12 @@ void update_stats(Encoder* encoder,
 }
 namespace {
 foreign_storage::ForeignStorageCache* get_cache_if_enabled(
-    std::shared_ptr<Catalog_Namespace::Catalog>& catalog) {
-  if (catalog->getDataMgr()
-          .getPersistentStorageMgr()
-          ->getDiskCacheConfig()
-          .isEnabledForFSI()) {
+    std::shared_ptr<Catalog_Namespace::Catalog>& catalog,
+    const bool disable_cache) {
+  if (!disable_cache && catalog->getDataMgr()
+                            .getPersistentStorageMgr()
+                            ->getDiskCacheConfig()
+                            .isEnabledForFSI()) {
     return catalog->getDataMgr().getPersistentStorageMgr()->getDiskCache();
   } else {
     return nullptr;
@@ -467,11 +489,12 @@ void cache_blocks(std::map<ChunkKey, Chunk_NS::Chunk>& cached_chunks,
                   ChunkKey& chunk_key,
                   const ColumnDescriptor* column,
                   bool is_first_block,
-                  bool is_last_block) {
+                  bool is_last_block,
+                  bool disable_cache) {
   auto catalog =
       Catalog_Namespace::SysCatalog::instance().getCatalog(chunk_key[CHUNK_KEY_DB_IDX]);
   CHECK(catalog);
-  auto cache = get_cache_if_enabled(catalog);
+  auto cache = get_cache_if_enabled(catalog, disable_cache);
   if (cache) {
     ChunkKey index_key = {chunk_key[CHUNK_KEY_DB_IDX],
                           chunk_key[CHUNK_KEY_TABLE_IDX],
@@ -544,8 +567,8 @@ void process_data_blocks(MetadataScanMultiThreadingParams& multi_threading_param
         chunk_key,
         column,
         (num_elements - result.row_count) == 0,  // Is the first block added to this chunk
-        num_elements == request.getMaxFragRows()  // Is the last block for this chunk
-    );
+        num_elements == request.getMaxFragRows(),  // Is the last block for this chunk
+        multi_threading_params.disable_cache);
   }
 }
 
@@ -815,10 +838,8 @@ void AbstractTextFileDataWrapper::populateChunkMetadata(
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
       // Need to pass in foreign server and user mapping
-      auto user_mapping = catalog->getUserMapping(OMNISCI_ROOT_USER_ID,
-                                                  foreign_table_->foreign_server->id);
       file_reader_->checkForMoreRows(
-          append_start_offset_, foreign_table_->foreign_server, user_mapping);
+          append_start_offset_, foreign_table_->foreign_server, getUserMapping());
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else {
       UNREACHABLE();
@@ -841,10 +862,8 @@ void AbstractTextFileDataWrapper::populateChunkMetadata(
       // Public user mappings are always associated with OMNISCI_ROOT_USER_ID
       // TODO: Enable use of user specific user mappings when user id/query state
       // is passed down to the data wrappers
-      auto user_mapping = catalog->getUserMapping(OMNISCI_ROOT_USER_ID,
-                                                  foreign_table_->foreign_server->id);
       file_reader_ = std::make_unique<MultiS3Reader>(
-          getS3FileKey(foreign_table_), copy_params, foreign_table_, user_mapping);
+          getS3FileKey(foreign_table_), copy_params, foreign_table_, getUserMapping());
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else {
       UNREACHABLE();
@@ -861,6 +880,7 @@ void AbstractTextFileDataWrapper::populateChunkMetadata(
     column_by_id[column->columnId] = column;
   }
   MetadataScanMultiThreadingParams multi_threading_params;
+  multi_threading_params.disable_cache = disable_cache_;
 
   // Restore previous chunk data
   if (foreign_table_->isAppendMode()) {
@@ -986,6 +1006,16 @@ std::string AbstractTextFileDataWrapper::getSerializedDataWrapper() const {
   return json_utils::write_to_string(d);
 }
 
+const UserMapping* AbstractTextFileDataWrapper::getUserMapping() const {
+  if (user_mapping_) {
+    return *user_mapping_;
+  }
+  auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
+  CHECK(catalog);
+  return catalog->getUserMapping(OMNISCI_ROOT_USER_ID,
+                                 foreign_table_->foreign_server->id);
+}
+
 void AbstractTextFileDataWrapper::restoreDataWrapperInternals(
     const std::string& file_path,
     const ChunkMetadataVector& chunk_metadata) {
@@ -1006,14 +1036,10 @@ void AbstractTextFileDataWrapper::restoreDataWrapperInternals(
         full_file_path, copy_params, d["reader_metadata"]);
   } else {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
-    CHECK(catalog);
-    auto user_mapping =
-        catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
     file_reader_ = std::make_unique<MultiS3Reader>(full_file_path,
                                                    copy_params,
                                                    foreign_table_->foreign_server,
-                                                   user_mapping,
+                                                   getUserMapping(),
                                                    d["reader_metadata"]);
 #else
     UNREACHABLE();

@@ -29,6 +29,7 @@ class Pipeline : public Resource {
   virtual DynamicStateBits getDynamicStateBits() const = 0;
 
   const Material* getMaterial() const { return material_; }
+  virtual ResourceHandle getLayout() const = 0;
 
   // Create API resource object (VkPipeline)
   virtual void create(const RenderPass& render_pass) {}  // for graphics

@@ -23,7 +23,7 @@ class VulkanPipeline : public Pipeline {
   Type getType() const final { return Type::kGraphics; }
   DynamicStateBits getDynamicStateBits() const final;
 
-  VkPipelineLayout getLayout() const;
+  ResourceHandle getLayout() const final;
 
   void create(const RenderPass& render_pass_handle) final;
 

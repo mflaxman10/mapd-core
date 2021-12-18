@@ -200,25 +200,27 @@ void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
                                          const Pipeline::Type type,
                                          const Pipeline& pipeline) {
   CHECK_EQ(pipeline.getType(), type) << "Invalid Pipeline Type!";
-  auto const* vulkan_pipeline = static_cast<const VulkanPipeline*>(&pipeline);
+  auto const* material = static_cast<const VulkanMaterial*>(pipeline.getMaterial());
+  auto descriptor_set = material->getDescriptorSet();
+  auto vk_pipeline = reinterpret_cast<VkPipeline>(pipeline.getResourceHandle());
 
-  VkPipeline& current_pipeline_for_type = (type == Pipeline::Type::kCompute)
-                                              ? bound_compute_pipeline_
-                                              : bound_graphics_pipeline_;
-  auto const bind_point = (type == Pipeline::Type::kCompute)
-                              ? VK_PIPELINE_BIND_POINT_COMPUTE
-                              : VK_PIPELINE_BIND_POINT_GRAPHICS;
+  VkPipeline* current_bound_pipeline;
+  VkPipelineBindPoint bind_point;
+  if (type == Pipeline::Type::kCompute) {
+    current_bound_pipeline = &bound_compute_pipeline_;
+    bind_point = VK_PIPELINE_BIND_POINT_COMPUTE;
+  } else {
+    current_bound_pipeline = &bound_graphics_pipeline_;
+    bind_point = VK_PIPELINE_BIND_POINT_GRAPHICS;
+  }
 
-  // get pipeline handle and check if already bound
-  auto* vk_pipeline = reinterpret_cast<VkPipeline>(pipeline.getResourceHandle());
-  if (vk_pipeline != current_pipeline_for_type) {
+  // check if already bound
+  if (vk_pipeline != *current_bound_pipeline) {
     // bind descriptor sets
-    auto const* material = static_cast<const VulkanMaterial*>(pipeline.getMaterial());
-    auto descriptor_set = material->getDescriptorSet();
     if (descriptor_set) {
       vkCmdBindDescriptorSets(vk_cmd_buffer,
                               bind_point,
-                              vulkan_pipeline->getLayout(),
+                              reinterpret_cast<VkPipelineLayout>(pipeline.getLayout()),
                               0,
                               1,
                               &descriptor_set,
@@ -230,7 +232,7 @@ void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
     vkCmdBindPipeline(vk_cmd_buffer,
                       bind_point,
                       reinterpret_cast<VkPipeline>(pipeline.getResourceHandle()));
-    current_pipeline_for_type = vk_pipeline;
+    *current_bound_pipeline = vk_pipeline;
   }
 }
 
@@ -631,7 +633,7 @@ void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
   CHECK(active_buffer_);
   auto const* vulkan_pipeline = static_cast<const VulkanPipeline*>(&pipeline);
   vkCmdPushConstants(active_buffer_->getHandle(),
-                     vulkan_pipeline->getLayout(),
+                     reinterpret_cast<VkPipelineLayout>(vulkan_pipeline->getLayout()),
                      shader_stage_to_vk_shader_stage_flag(shader_stage),
                      0,
                      sizeof(uint32_t),

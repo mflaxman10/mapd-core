@@ -14,6 +14,7 @@ class GLComputePipeline : public Pipeline {
   ~GLComputePipeline() override;
 
   ResourceHandle getResourceHandle() const final { return 0u; }
+  ResourceHandle getLayout() const final { return 0u; }
 
   Type getType() const final { return Type::kCompute; }
   DynamicStateBits getDynamicStateBits() const final { return DynamicStateBits::kAll; }

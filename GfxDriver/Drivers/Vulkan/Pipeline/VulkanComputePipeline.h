@@ -21,7 +21,7 @@ class VulkanComputePipeline : public Pipeline {
   Type getType() const final { return Type::kCompute; }
   DynamicStateBits getDynamicStateBits() const final;
 
-  VkPipelineLayout getLayout() const;
+  ResourceHandle getLayout() const final;
 
   void create() final;
 

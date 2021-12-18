@@ -34,8 +34,8 @@ Pipeline::DynamicStateBits VulkanPipeline::getDynamicStateBits() const {
   return kViewport;
 }
 
-VkPipelineLayout VulkanPipeline::getLayout() const {
-  return pipeline_layout_;
+ResourceHandle VulkanPipeline::getLayout() const {
+  return reinterpret_cast<ResourceHandle>(pipeline_layout_);
 }
 
 void VulkanPipeline::cleanupResourceBase() {

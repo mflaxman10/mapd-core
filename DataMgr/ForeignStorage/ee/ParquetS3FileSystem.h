@@ -80,6 +80,14 @@ class ParquetS3FileSystem {
     }
     return fs_result.ValueOrDie();
   }
+
+  template <typename T>
+  static auto arrowGetFileInfo(const std::shared_ptr<arrow::fs::FileSystem>& file_system,
+                               const T& files) {
+    // TODO: switch to using auto parameter type for C++20
+    auto timer = DEBUG_TIMER(__func__);
+    return file_system->GetFileInfo(files);
+  }
 };
 }  // namespace foreign_storage
 #endif  //  defined(HAVE_AWS_S3)

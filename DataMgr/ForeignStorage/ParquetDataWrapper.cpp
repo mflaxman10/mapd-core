@@ -335,7 +335,8 @@ std::vector<std::string> ParquetDataWrapper::getAllFilePaths() {
         file_path, regex_pattern, sort_by, sort_regex);
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
-    auto file_info_result = file_system_->GetFileInfo(file_path);
+    auto file_info_result =
+        ParquetS3FileSystem::arrowGetFileInfo<std::string>(file_system_, file_path);
     if (!file_info_result.ok()) {
       throw_file_access_error(file_path, file_info_result.status().message());
     } else {
@@ -349,7 +350,9 @@ std::vector<std::string> ParquetDataWrapper::getAllFilePaths() {
         arrow::fs::FileSelector file_selector{};
         file_selector.base_dir = file_path;
         file_selector.recursive = true;
-        auto selector_result = file_system_->GetFileInfo(file_selector);
+        auto selector_result =
+            ParquetS3FileSystem::arrowGetFileInfo<arrow::fs::FileSelector>(file_system_,
+                                                                           file_selector);
         if (!selector_result.ok()) {
           throw_file_access_error(file_path, selector_result.status().message());
         } else {

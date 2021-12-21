@@ -80,6 +80,15 @@ std::shared_ptr<Aws::Auth::AWSCredentialsProvider> get_credentials(
   return std::make_shared<Aws::Auth::AnonymousAWSCredentialsProvider>();
 }
 
+namespace {
+Aws::S3::Model::ListObjectsV2Outcome s3_list_objects_v2(
+    const std::unique_ptr<Aws::S3::S3Client>& s3_client,
+    const Aws::S3::Model::ListObjectsV2Request& objects_request) {
+  auto timer = DEBUG_TIMER(__func__);
+  return s3_client->ListObjectsV2(objects_request);
+}
+}  // namespace
+
 std::vector<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
                                       const std::string& prefix_name,
                                       const std::string& bucket_name,
@@ -88,7 +97,7 @@ std::vector<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& 
   std::vector<S3FileInfo> file_infos;
   objects_request.WithBucket(bucket_name);
   objects_request.WithPrefix(prefix_name);
-  auto list_objects_outcome = s3_client->ListObjectsV2(objects_request);
+  auto list_objects_outcome = s3_list_objects_v2(s3_client, objects_request);
   if (list_objects_outcome.IsSuccess()) {
     auto object_list = list_objects_outcome.GetResult().GetContents();
     if (0 == object_list.size()) {

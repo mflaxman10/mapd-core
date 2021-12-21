@@ -90,13 +90,21 @@ void check_s3_file_type(const std::string& mime_type,
                                   boost::filesystem::extension(obj_key));
   }
 }
+
+Aws::S3::Model::GetObjectOutcome s3_get_object(
+    const std::unique_ptr<Aws::S3::S3Client>& s3_client,
+    const Aws::S3::Model::GetObjectRequest& object_request) {
+  auto timer = DEBUG_TIMER(__func__);
+  return s3_client->GetObject(object_request);
+}
 }  // namespace
 
 size_t FileReaderS3::read(void* buffer, size_t max_size) {
+  auto timer = DEBUG_TIMER(__func__);
   size_t byte_start = header_offset_ + current_offset_;
   size_t byte_end = byte_start + max_size;
   auto object_request = create_request(bucket_name_, obj_key_, byte_start, byte_end);
-  auto get_object_outcome = s3_client_->GetObject(object_request);
+  auto get_object_outcome = s3_get_object(s3_client_, object_request);
 
   if (!get_object_outcome.IsSuccess()) {
     throw_file_access_error(
@@ -125,13 +133,14 @@ void FileReaderS3::skipHeader() {
 }
 
 std::string FileReaderS3::getFirstLine() const {
+  auto timer = DEBUG_TIMER(__func__);
   size_t header_size = DEFAULT_HEADER_READ_SIZE;
   bool header_found = false;
   std::unique_ptr<char[]> header_buff;
   while (!header_found) {
     auto object_request = create_request(bucket_name_, obj_key_, 0, header_size);
     header_buff = std::make_unique<char[]>(header_size);
-    auto get_object_outcome = s3_client_->GetObject(object_request);
+    auto get_object_outcome = s3_get_object(s3_client_, object_request);
     if (!get_object_outcome.IsSuccess()) {
       throw_file_access_error(
           get_file_path(bucket_name_, obj_key_),

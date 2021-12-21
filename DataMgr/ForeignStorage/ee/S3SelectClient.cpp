@@ -90,6 +90,13 @@ std::string get_index_string(int index) {
   // Format is s._N, where is is column index starting at 1
   return "s._" + std::to_string(index + 1);
 }
+
+Aws::S3::Model::SelectObjectContentOutcome s3_select_object_content(
+    const std::unique_ptr<Aws::S3::S3Client>& s3_client,
+    Aws::S3::Model::SelectObjectContentRequest& request) {
+  auto timer = DEBUG_TIMER(__func__);
+  return s3_client->SelectObjectContent(request);
+}
 }  // namespace
 std::string S3SelectClient::getSelectResult(
     Aws::S3::Model::SelectObjectContentRequest& request) const {
@@ -104,7 +111,7 @@ std::string S3SelectClient::getSelectResult(
   });
   request.SetEventStreamHandler(handler);
 
-  auto outcome = s3_client_->SelectObjectContent(request);
+  auto outcome = s3_select_object_content(s3_client_, request);
   if (!outcome.IsSuccess()) {
     throw_file_access_error(get_file_path(bucket_name_, obj_key_),
                             get_error_message(outcome.GetError().GetExceptionName(),
@@ -136,8 +143,9 @@ std::vector<std::string> S3SelectClient::getSelectResults(
         });
     index++;
     request.SetEventStreamHandler(handler);
-    outcomes.emplace_back(std::async(
-        std::launch::async, [&] { return s3_client_->SelectObjectContent(request); }));
+    outcomes.emplace_back(std::async(std::launch::async, [&] {
+      return s3_select_object_content(s3_client_, request);
+    }));
   }
 
   for (auto& outcome_callable : outcomes) {

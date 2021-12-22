@@ -194,14 +194,18 @@ bool ScaleAccumState::updateFromJSONObj(const JSONLocation& json_loc) {
             CHECK(false) << val;
           }
         }
-      } else if (item_type == QueryDataType::INT) {
-        RUNTIME_EX_ASSERT(density_loc.getInt() >= 0,
-                          RapidJSONUtils::createJsonParseError(
-                              density_loc, "Property must be an integer > 0."));
-        density_val = static_cast<uint32_t>(density_loc.getInt());
       } else {
-        density_val = static_cast<uint32_t>(density_loc.getUint());
+        auto_find_density = false;
+        if (item_type == QueryDataType::INT) {
+          RUNTIME_EX_ASSERT(density_loc.getInt() >= 0,
+                            RapidJSONUtils::createJsonParseError(
+                                density_loc, "Property must be an integer > 0."));
+          density_val = static_cast<uint32_t>(density_loc.getInt());
+        } else {
+          density_val = static_cast<uint32_t>(density_loc.getUint());
+        }
       }
+
       return use_std_dev;
     };
 

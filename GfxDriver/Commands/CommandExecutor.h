@@ -135,6 +135,7 @@ class CommandExecutor : boost::noncopyable {
                                      uint32_t value) = 0;
 
   virtual void dispatchCompute(Pipeline& pipeline,
+                               uint32_t specialization_id,
                                uint32_t group_count_x,
                                uint32_t group_count_y,
                                uint32_t group_count_z) = 0;

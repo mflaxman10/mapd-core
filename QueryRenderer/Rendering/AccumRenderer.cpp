@@ -190,11 +190,11 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
       uint32_t x_workgroup_size = (width + subgroup_size) / subgroup_size;
       auto& pipelines = gpu_data.getAccumExtentsPipelines();
       cmd_list.pushLabel("extents")
-          .dispatchCompute(*pipelines.extents_pipeline, x_workgroup_size, height, 1)
+          .dispatchCompute(*pipelines.extents_pipeline, 0u, x_workgroup_size, height, 1)
           .popLabel();
       if (do_find_std_dev) {
         cmd_list.pushLabel("std dev")
-            .dispatchCompute(*pipelines.std_dev_pipeline, x_workgroup_size, height, 1)
+            .dispatchCompute(*pipelines.std_dev_pipeline, 0u, x_workgroup_size, height, 1)
             .popLabel();
       }
     }

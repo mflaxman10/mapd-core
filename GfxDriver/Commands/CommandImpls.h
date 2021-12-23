@@ -268,14 +268,17 @@ struct CmdSetPushConstantUInt32 final : public Command<CmdSetPushConstantUInt32>
 
 struct CmdDispatchCompute final : public Command<CmdDispatchCompute> {
   Pipeline& pipeline;
+  uint32_t specialization_id;
   uint32_t group_count_x;
   uint32_t group_count_y;
   uint32_t group_count_z;
   CmdDispatchCompute(Pipeline& pipeline,
+                     uint32_t specialization_id,
                      uint32_t group_count_x,
                      uint32_t group_count_y,
                      uint32_t group_count_z)
       : pipeline{pipeline}
+      , specialization_id{specialization_id}
       , group_count_x{group_count_x}
       , group_count_y{group_count_y}
       , group_count_z{group_count_z} {}

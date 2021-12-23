@@ -336,7 +336,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
 
       cmd_list
           .dispatchCompute(
-              pipeline, (kWidth + subgroup_size) / subgroup_size, kHeight, 1u)
+              pipeline, 0u, (kWidth + subgroup_size) / subgroup_size, kHeight, 1u)
           .flush(kFlushName);
 
       auto const compute_time =

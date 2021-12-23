@@ -126,6 +126,7 @@ class VulkanCommandExecutor : public CommandExecutor {
                              uint32_t value) final;
 
   void dispatchCompute(Pipeline& pipeline,
+                       uint32_t specialization_id,
                        uint32_t group_count_x,
                        uint32_t group_count_y,
                        uint32_t group_count_z) final;
@@ -155,7 +156,8 @@ class VulkanCommandExecutor : public CommandExecutor {
 
   void bindPipeline(const VkCommandBuffer vk_cmd_buffer,
                     const Pipeline::Type type,
-                    const Pipeline& pipeline);
+                    const Pipeline& pipeline,
+                    const uint32_t specialization_id = 0u);
   void bindVertexBuffer(const VkCommandBuffer vk_cmd_buffer,
                         const VertexBuffer& vertex_buffer,
                         const uint32_t binding,

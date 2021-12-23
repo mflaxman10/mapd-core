@@ -987,6 +987,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                   0u,
                   sizeof(PPLLFragmentStats))
       .dispatchCompute(*ppll_resources.fragment_stats_pipeline,
+                       0u,
                        (render_width + subgroup_size) / subgroup_size,
                        render_height,
                        1u)
@@ -1074,6 +1075,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                           gfx::ImageMemoryBarrierType::kImageLayout,
                           gfx::ImageLayout::kGeneral)
       .dispatchCompute(*mark_gpu_data.pipelines[kCompositeFragments],
+                       0u,
                        (render_width + subgroup_size) / subgroup_size,
                        render_height,
                        1u)

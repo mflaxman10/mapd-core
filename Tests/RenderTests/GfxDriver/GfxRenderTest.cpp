@@ -1469,7 +1469,7 @@ TEST_F(OpenGLRenderTest, ComputeTest) {
 
   // run
   device.getCommandList()
-      .dispatchCompute(*pipeline, kWidth / subgroup_size, kHeight / subgroup_size, 1u)
+      .dispatchCompute(*pipeline, 0u, kWidth / subgroup_size, kHeight / subgroup_size, 1u)
       .flush(kTestFlushName);
 
   // read back (converting from raw float[4] to RGBA8)
@@ -1568,7 +1568,7 @@ TEST_F(OpenGLRenderTest, InitRenderBufferTest) {
 
   // run
   device.getCommandList()
-      .dispatchCompute(*pipeline, kNumWorkgroupsX, kNumWorkgroupsY, 1u)
+      .dispatchCompute(*pipeline, 0u, kNumWorkgroupsX, kNumWorkgroupsY, 1u)
       .flush(kTestFlushName, gfx::CommandList::SubmitType::kWaitComplete);
 
 #if TIME_INIT_RENDER_BUFFER

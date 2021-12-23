@@ -487,6 +487,7 @@ void RootPerGpuData::clearQueryOutputBuffer() {
   getDeviceContext()
       .getCommandList()
       .dispatchCompute(*clear_query_output_buffer_resources_->pipeline,
+                       0u,
                        num_workgroups[0],
                        num_workgroups[1],
                        1u)

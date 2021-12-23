@@ -198,11 +198,14 @@ void VulkanCommandExecutor::setViewport(uint32_t x,
 // command buffer must be recording, and must be inside render pass
 void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
                                          const Pipeline::Type type,
-                                         const Pipeline& pipeline) {
+                                         const Pipeline& pipeline,
+                                         const uint32_t specialization_id) {
   CHECK_EQ(pipeline.getType(), type) << "Invalid Pipeline Type!";
   auto const* material = static_cast<const VulkanMaterial*>(pipeline.getMaterial());
   auto descriptor_set = material->getDescriptorSet();
-  auto vk_pipeline = reinterpret_cast<VkPipeline>(pipeline.getResourceHandle());
+  auto vk_pipeline =
+      reinterpret_cast<VkPipeline>(pipeline.getPipelineHandle(specialization_id));
+  CHECK(vk_pipeline != VK_NULL_HANDLE);
 
   VkPipeline* current_bound_pipeline;
   VkPipelineBindPoint bind_point;
@@ -229,9 +232,7 @@ void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
     }
 
     // bind pipeline
-    vkCmdBindPipeline(vk_cmd_buffer,
-                      bind_point,
-                      reinterpret_cast<VkPipeline>(pipeline.getResourceHandle()));
+    vkCmdBindPipeline(vk_cmd_buffer, bind_point, vk_pipeline);
     *current_bound_pipeline = vk_pipeline;
   }
 }
@@ -641,6 +642,7 @@ void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
 }
 
 void VulkanCommandExecutor::dispatchCompute(Pipeline& pipeline,
+                                            uint32_t specialization_id,
                                             uint32_t group_count_x,
                                             uint32_t group_count_y,
                                             uint32_t group_count_z) {
@@ -648,7 +650,7 @@ void VulkanCommandExecutor::dispatchCompute(Pipeline& pipeline,
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kRecording);
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
-  bindPipeline(vk_cmd_buffer, Pipeline::Type::kCompute, pipeline);
+  bindPipeline(vk_cmd_buffer, Pipeline::Type::kCompute, pipeline, specialization_id);
 
   vkCmdDispatch(vk_cmd_buffer, group_count_x, group_count_y, group_count_z);
 }

@@ -114,7 +114,8 @@ class GLCommandExecutor : public CommandExecutor {
                              ShaderStage shader_stage,
                              uint32_t value) final;
 
-  void dispatchCompute(Pipeline& pipeline,
+  void dispatchCompute(Pipeline& pipeline_,
+                       uint32_t specialization_id,
                        uint32_t group_count_x,
                        uint32_t group_count_y,
                        uint32_t group_count_z) final;

@@ -105,7 +105,8 @@ void CmdSetPushConstantUInt32::executeImpl(CommandExecutor& executor) {
 }
 
 void CmdDispatchCompute::executeImpl(CommandExecutor& executor) {
-  executor.dispatchCompute(pipeline, group_count_x, group_count_y, group_count_z);
+  executor.dispatchCompute(
+      pipeline, specialization_id, group_count_x, group_count_y, group_count_z);
 }
 
 void CmdInsertLabel::executeImpl(CommandExecutor& executor) {

@@ -218,16 +218,11 @@ Claims License::getClaims() {
 }
 
 std::string License::getSignedClaims(const std::string& nonce) {
-#ifndef HAVE_LICENSING
-  updateClaims("");
-  return "";
-#else
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   if (claims_.json.size() < 1) {
     return "";
   }
-#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
-#endif
   GoInt nonce_len = nonce.size();
   GoString nonce_str = {nonce.c_str(), nonce_len};
   GoInt json_len = claims_.json.size();
@@ -239,7 +234,10 @@ std::string License::getSignedClaims(const std::string& nonce) {
     throw std::runtime_error(signed_token.r1);
   }
   return std::string(signed_token.r0);
-#endif  // HAVE_LICENSING
+#else
+  updateClaims("");
+  return "";
+#endif
 }
 
 }  // namespace Licensing

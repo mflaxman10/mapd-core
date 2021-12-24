@@ -10,7 +10,9 @@
 #include "Logger/Logger.h"
 #include "Shared/StringTransform.h"
 #include "Shared/mapd_shared_mutex.h"
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
 #include "libjwt.hpp"
+#endif
 #include "rapidjson/document.h"
 #include "rapidjson/prettywriter.h"
 
@@ -21,11 +23,15 @@
 
 namespace Licensing {
 
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
 static mapd_shared_mutex claims_mutex_;
+#endif
 
 License::License(const std::string& license_path) {
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   license_path_ = boost::filesystem::path(license_path);
   updateClaimsFromPath(license_path_.string());
+#endif
 }
 
 void License::setNewClaims(const std::string& token_in,
@@ -112,7 +118,9 @@ void License::updateClaimsFromPath(const std::string& license_path,
 }
 
 void License::updateClaims(const std::string& token, bool ignore_expiration) {
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   mapd_lock_guard<mapd_shared_mutex> write_lock(claims_mutex_);
+#endif
   rapidjson::Document document;
 
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
@@ -203,19 +211,23 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
 }
 
 Claims License::getClaims() {
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
+#endif
   return claims_;
 }
 
 std::string License::getSignedClaims(const std::string& nonce) {
 #ifndef HAVE_LICENSING
   updateClaims("");
+  return "";
 #else
   if (claims_.json.size() < 1) {
     return "";
   }
-#endif  // HAVE_LICENSING
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
+#endif
   GoInt nonce_len = nonce.size();
   GoString nonce_str = {nonce.c_str(), nonce_len};
   GoInt json_len = claims_.json.size();
@@ -227,6 +239,7 @@ std::string License::getSignedClaims(const std::string& nonce) {
     throw std::runtime_error(signed_token.r1);
   }
   return std::string(signed_token.r0);
+#endif  // HAVE_LICENSING
 }
 
 }  // namespace Licensing

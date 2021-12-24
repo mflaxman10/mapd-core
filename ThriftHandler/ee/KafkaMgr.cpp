@@ -10,8 +10,13 @@
 #include "KafkaMgr.h"
 
 #include <getopt.h>
+#ifdef _WIN32
+#include <folly/portability/Time.h>
+#include <folly/portability/unistd.h>
+#else
 #include <sys/time.h>
 #include <unistd.h>
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -294,12 +299,12 @@ void KafkaMgr::msg_consume(RdKafka::Message* message, void* opaque) {
         VLOG(1) << "Timestamp: " << tsname << " " << ts.timestamp << std::endl;
       }
 
-      char buffer[message->len() + 1];
-      sprintf(buffer,
+      std::vector<char> buffer(message->len() + 1);
+      sprintf(&buffer[0],
               "%.*s\n",
               static_cast<int>(message->len()),
               static_cast<const char*>(message->payload()));
-      VLOG(1) << "Full Message received is :'" << buffer << "'";
+      VLOG(1) << "Full Message received is :'" << &buffer[0] << "'";
 
       if (message->key()) {
         VLOG(1) << "Key: " << *message->key();
@@ -312,7 +317,7 @@ void KafkaMgr::msg_consume(RdKafka::Message* message, void* opaque) {
 
       rapidjson::Document
           document;  // Default template parameter uses UTF8 and MemoryPoolAllocator.
-      document.Parse(buffer);
+      document.Parse(&buffer[0]);
 
       if (document.HasParseError()) {
         LOG(ERROR) << "Error(offset " << (unsigned)document.GetErrorOffset()

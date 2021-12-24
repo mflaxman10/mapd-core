@@ -41,7 +41,7 @@ bool g_enable_thrift_logs{false};
 #else
 extern bool g_enable_thrift_logs;
 #endif
-
+#include "Shared/cleanup_global_namespace.h"
 namespace {
 
 void throw_sds_exception(const std::string& errstr) {

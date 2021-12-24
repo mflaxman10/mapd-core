@@ -120,11 +120,11 @@ struct VarlenScalarTargetValueSize {
 template <>
 struct VarlenScalarTargetValueSize<int64_t> {
   static auto get_transfer_size(int runtime_size_hint) {
-    auto transfer_size = static_cast<unsigned int>(runtime_size_hint);
-    if (UNLIKELY(transfer_size > 8 || __builtin_popcount(transfer_size) > 1)) {
-      LOG(FATAL) << "Cannot serialize type. Unrecognized type size: " << transfer_size;
+    auto size = static_cast<unsigned int>(runtime_size_hint);
+    if (UNLIKELY(size != 8 && size != 4 && size != 2 && size != 1)) {
+      LOG(FATAL) << "Cannot serialize type. Unrecognized type size: " << size;
     }
-    return transfer_size;
+    return size;
   }
 };
 

@@ -284,10 +284,10 @@ void run_warmup_queries(std::shared_ptr<DBHandler> handler,
   }
 }
 
-#if defined(HAVE_DISTRIBUTED_5_0)
-
 extern bool g_enable_thrift_logs;
 extern bool g_enable_fsi;
+
+#if defined(HAVE_DISTRIBUTED_5_0)
 
 class CommandLineOptions;
 

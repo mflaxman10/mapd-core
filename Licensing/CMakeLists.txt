@@ -1,3 +1,9 @@
+if(MSVC)
+  set(LICENSING_SOURCES Licensing.cpp)
+  add_library(Licensing ${LICENSING_SOURCES})
+  add_library(TestLicensing ${LICENSING_SOURCES})
+  return()
+endif()
 # MAPD_AWS_PRODUCT_CODES must be updated any time we add a new offering on the AWS Marketplace.
 # Product code is available on the product page in the AWS Marketplace Management Portal
 set(MAPD_AWS_PRODUCT_CODES "8lmjpxyavjh0z7r209nthp9ac,81hzh7i9ddafxd2zx4zaqyt4u" CACHE STRING "Comma-separated list of valid AWS Marketplace Product Codes")

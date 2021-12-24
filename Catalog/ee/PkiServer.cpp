@@ -3,13 +3,10 @@
  *
  */
 
-#include <openssl/pem.h>
-#include <openssl/x509.h>
-#include <openssl/x509v3.h>
-
+#include "PkiServer.h"
 #include "Catalog/Catalog.h"
 #include "Logger/Logger.h"
-#include "PkiServer.h"
+#include "Shared/cleanup_global_namespace.h"
 
 std::string get_subj_from_x509_name(X509_NAME* x509_name) {
   std::stringstream subject;

@@ -89,6 +89,7 @@
 #include <boost/program_options.hpp>
 #include <boost/regex.hpp>
 #include <boost/tokenizer.hpp>
+#include <chrono>
 #include <cmath>
 #include <csignal>
 #include <fstream>
@@ -574,7 +575,7 @@ void DBHandler::initialize(const bool is_new_db) {
       auto attempts = 0u;
       while (true) {
         auto retry = [&](const std::string& what) {
-          sleep(2);
+          std::this_thread::sleep_for(2000ms);
           attempts++;
           if (attempts >= max_attempts) {
             LOG(FATAL) << "Distributed Cluster validation timed out!";

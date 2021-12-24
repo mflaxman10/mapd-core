@@ -3,6 +3,7 @@
 #include <Marks/coordConvertSubroutines.glsl> // for decimalToDouble
 
 #define NUM_SAMPLES <numSamples>
+#define DEFAULT_MAX_UNIQUE_IDS <defaultMaxUniqueIds>
 
 // Color conversion stubs
 vec4 transformfillColorToRGB(in vec4 c) { return c; }
@@ -95,6 +96,13 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 
 layout (local_size_x = <workgroupSize>, local_size_y = <workgroupSize>, local_size_z = 1) in;
 
+// reuse stats buffer for max unique id tracking
+layout(std430) buffer PPLL_STATS_SSBO {
+  uint64_t overflowPixelCount;
+  uint64_t unused2;
+  uint32_t maxUniqueIds;
+} stats;
+
 // fragment counts image
 layout(r32ui) uniform restrict readonly uimage2D fragmentCount;
 
@@ -104,7 +112,7 @@ coherent layout (std430) buffer PPLL_RECORDS_SSBO {
 };
 
 // specialization constants
-layout (constant_id = 0) const int MAX_UNIQUE_IDS = 128;
+layout (constant_id = 0) const int MAX_UNIQUE_IDS = DEFAULT_MAX_UNIQUE_IDS;
 
 // output
 layout (rgba8) uniform image2DMS outputImageMS;
@@ -155,14 +163,6 @@ void main(void) {
     return;
   }
 
-  // Don't exceed local fragment array
-  // NOTE(scb): We want to get rid of this at some point since it forces
-  // keeping the counts image valid
-  uint32_t fragment_count = imageLoad(fragmentCount, P).r;
-  if (fragment_count > MAX_UNIQUE_IDS) {
-    return;
-  }
-
   //
   // Gather records for this pixel
   //
@@ -200,14 +200,21 @@ void main(void) {
       unique_id_count++;
     }
 
-    // sanity check we haven't exceeded the local array size
+    // check if we've exceeded the local array size
     if (unique_id_count >= MAX_UNIQUE_IDS) {
-      break;
+      atomicAdd(stats.overflowPixelCount, 1);
+      return;
     }
 
     // move to next record
     record = records[next];
   } while (next != 0U);
+
+  // Set head record to 0, marking it done
+  records[head_index] = 0;
+
+  // Track max unique IDs
+  atomicMax(stats.maxUniqueIds, unique_id_count);
 
   //
   // sort unique ID records in ascending ID order

@@ -33,15 +33,18 @@ class PolyMark : public BaseMark {
   BaseRenderPropertyConstSet used_stroke_props_const_;
 
   bool use_ppll_for_fill_;
+  uint32_t ppll_specialization_size_;
 
-  enum DrawStage { kStencil = 0, kCover = 1, kOutlineLegacy = 2, kNumLegacyStages = 3 };
+  enum DrawStage { kStencil, kCover, kOutlineLegacy, kNumLegacyStages };
   enum PPLLStage {
-    kCountFragments = 0,
-    kCaptureFragments = 1,
-    kCompositeFragments = 2,
-    kOutlinePPLL = 3,
-    kNumPPLLStages = 4
+    kCountFragments,
+    kCaptureFragments,
+    kCompositeFragments,
+    kOutlinePPLL,
+    kNumPPLLStages
   };
+
+  enum PPLLSpecialization { kDefaultComposite, kOverflowComposite };
 
   int outline_pipeline_index_;
   gfx::PipelineDescriptorUqPtr pipeline_descriptors_[4];

@@ -19,6 +19,8 @@
 
 #include "Shared/measure.h"
 
+#define DEFAULT_MAX_UNIQUE_IDS 32u
+
 namespace QueryRenderer {
 
 using ::gfx::ShaderBlockLayout;
@@ -52,6 +54,7 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                  convertStringToLineJoinEnum)
     , miter_limit_(this, "miterLimit", ctx, false)
     , use_ppll_for_fill_{ctx.getGlobalContext().usePPLLPolyRendering()}
+    , ppll_specialization_size_{0u}
     , outline_pipeline_index_{use_ppll_for_fill_ ? static_cast<int>(kOutlinePPLL)
                                                  : static_cast<int>(kOutlineLegacy)} {
   used_fill_props_ = {&x_, &y_, &opacity_, &fill_color_, &fill_opacity_},
@@ -379,6 +382,8 @@ void PolyMark::updateShader() {
           shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_composite.comp"}});
 
       fragment_composite_builders[0]->replaceFirstTag("numSamples", num_samples_str);
+      fragment_composite_builders[0]->replaceFirstTag(
+          "defaultMaxUniqueIds", std::to_string(DEFAULT_MAX_UNIQUE_IDS));
       fragment_composite_builders[0]->replaceAllTags(
           "workgroupSize",
           std::to_string(
@@ -553,6 +558,7 @@ void PolyMark::buildPipelineDescriptors() {
 
 void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
   per_gpu_data.destroyPipelines();
+  ppll_specialization_size_ = 0u;  // reset the cached overflow specialization size
   per_gpu_data.pipelines.resize(use_ppll_for_fill_ ? static_cast<int>(kNumPPLLStages)
                                                    : static_cast<int>(kNumLegacyStages));
   auto& resource_mgr = per_gpu_data.getResourceManager();
@@ -581,9 +587,13 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
           per_gpu_data.fill_primitive_assemblies[kCaptureFragments].get());
       per_gpu_data.pipelines[kCaptureFragments]->create(empty_render_pass);
 
+      static std::vector<gfx::SpecializationMapEntry> spec_map = {
+          {0, 0, sizeof(uint32_t)}};
       per_gpu_data.pipelines[kCompositeFragments] = resource_mgr.createComputePipeline(
           "PolyMark Composite Fragments",
-          per_gpu_data.fill_materials[kCompositeFragments].get());
+          per_gpu_data.fill_materials[kCompositeFragments].get(),
+          spec_map);
+      // create default specialization (DEFAULT_MAX_UNIQUE_IDS)
       per_gpu_data.pipelines[kCompositeFragments]->create();
     } else {
       // Legacy path
@@ -1058,6 +1068,9 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
 
   auto& comp_material = *mark_gpu_data.fill_materials[kCompositeFragments];
   comp_material.bindShaderStorageBufferToBlock(
+      "PPLL_STATS_SSBO",
+      static_cast<gfx::ShaderStorageBuffer*>(ppll_resources.fragment_stats_buffer.get()));
+  comp_material.bindShaderStorageBufferToBlock(
       "PPLL_RECORDS_SSBO",
       static_cast<gfx::ShaderStorageBuffer*>(ppll_resources.fragment_buffer.get()));
   comp_material.setImageLoadStoreAttribute("fragmentCount",
@@ -1070,20 +1083,87 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   // Transition framebuffer attachment to kGeneral layout for imageStore
   // run composite compute shader
   // transition back to kAttachment required by everything downstream
-  cmd_list.pushLabel("Comp fragments")
+  cmd_list.pushLabel("Stats clear / layout")
+      .fillBuffer(ppll_resources.fragment_stats_buffer->getBuffer(),
+                  0u,
+                  sizeof(PPLLFragmentStats))
       .imageMemoryBarrier(output_texture,
                           gfx::ImageMemoryBarrierType::kImageLayout,
                           gfx::ImageLayout::kGeneral)
+      .popLabel()
+      .pushLabel("Comp fragments 1")
       .dispatchCompute(*mark_gpu_data.pipelines[kCompositeFragments],
-                       0u,
+                       kDefaultComposite,
                        (render_width + subgroup_size) / subgroup_size,
                        render_height,
                        1u)
+      .popLabel()
+      .flush("Comp Fragments 1", gfx::CommandList::SubmitType::kWaitComplete);
+
+  // Retrieve stats for the composite. This struct is basically an alias of
+  // PPLLFragmentStats since the gpu buffer is reused
+  struct CompositeStats {
+    uint64_t overflow_pixel_count = 0ull;
+    uint64_t unused = 0ull;
+    uint32_t max_unique_ids = 0u;
+  };
+  CompositeStats composite_stats;
+
+  // Check if max unique IDs exceeded default specialization
+  ppll_resources.fragment_stats_buffer->getData(&composite_stats,
+                                                sizeof(PPLLFragmentStats));
+
+  if constexpr (kPrintPPLLStats) {
+    std::cout << "Composite stats:" << std::endl;
+  }
+
+  if (composite_stats.overflow_pixel_count > 0u) {
+    if constexpr (kPrintPPLLStats) {
+      std::cout << "num overflow pixels: " << composite_stats.overflow_pixel_count
+                << std::endl;
+    }
+    // Create a new specialization
+    // The only upper bound we have is max fragments per pixel so use that
+    auto max_fragments_per_pixel = fragment_stats.max_fragments_per_pixel;
+    // only build a new specialization if the old one is non-existent or was too small
+    if (ppll_specialization_size_ < max_fragments_per_pixel) {
+      mark_gpu_data.pipelines[kCompositeFragments]->createSpecialization(
+          kOverflowComposite, &max_fragments_per_pixel, sizeof(uint32_t));
+      ppll_specialization_size_ = fragment_stats.max_fragments_per_pixel;
+      if constexpr (kPrintPPLLStats) {
+        std::cout << "new ppll specialization size: " << ppll_specialization_size_
+                  << std::endl;
+      }
+    }
+
+    // re-run composite using new pipeline to fill in remaining deeper pixels
+    cmd_list.pushLabel("Comp fragments 2")
+        .dispatchCompute(*mark_gpu_data.pipelines[kCompositeFragments],
+                         kOverflowComposite,
+                         (render_width + subgroup_size) / subgroup_size,
+                         render_height,
+                         1u)
+        .popLabel()
+        .flush("Comp Fragments 2", gfx::CommandList::SubmitType::kWaitComplete);
+
+    if constexpr (kPrintPPLLStats) {
+      // get the final max unique ids stat
+      ppll_resources.fragment_stats_buffer->getData(&composite_stats,
+                                                    sizeof(PPLLFragmentStats));
+    }
+  }
+
+  if constexpr (kPrintPPLLStats) {
+    std::cout << "max unique IDs: " << composite_stats.max_unique_ids << std::endl;
+  }
+
+  // Restore framebuffer layout before returning
+  cmd_list.pushLabel("layout")
       .imageMemoryBarrier(output_texture,
                           gfx::ImageMemoryBarrierType::kImageLayout,
                           gfx::ImageLayout::kAttachment)
       .popLabel()
-      .flush("Comp Fragments", gfx::CommandList::SubmitType::kWaitComplete);
+      .flush("Framebuffer layout", gfx::CommandList::SubmitType::kWaitComplete);
 }
 
 // Enable draw loop timing
@@ -1258,7 +1338,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
         timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
             clock_begin);
 
-    std::cout << "total time: " << wall_time << std::endl;
+    std::cout << "total time for fill: " << wall_time << "(us)" << std::endl;
   }
 
   // now draw outlines

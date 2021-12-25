@@ -363,7 +363,7 @@ TEST_F(VulkanExperimentalTest, TaskShaderTest) {
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(
-      *framebuffer, Framebuffer::Attachment::kColor0, "task_shader_test"));
+      *framebuffer, Framebuffer::Attachment::kColor0, "task_shader_test", false, 1u, 1u));
 
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));

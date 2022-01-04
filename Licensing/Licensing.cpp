@@ -10,7 +10,7 @@
 #include "Logger/Logger.h"
 #include "Shared/StringTransform.h"
 #include "Shared/mapd_shared_mutex.h"
-#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+#ifndef _WIN32
 #include "libjwt.hpp"
 #endif
 #include "rapidjson/document.h"
@@ -23,12 +23,12 @@
 
 namespace Licensing {
 
-#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+#ifndef _WIN32
 static mapd_shared_mutex claims_mutex_;
 #endif
 
 License::License(const std::string& license_path) {
-#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+#ifndef _WIN32
   license_path_ = boost::filesystem::path(license_path);
   updateClaimsFromPath(license_path_.string());
 #endif
@@ -118,7 +118,7 @@ void License::updateClaimsFromPath(const std::string& license_path,
 }
 
 void License::updateClaims(const std::string& token, bool ignore_expiration) {
-#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+#ifndef _WIN32
   mapd_lock_guard<mapd_shared_mutex> write_lock(claims_mutex_);
 #endif
   rapidjson::Document document;
@@ -211,17 +211,24 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
 }
 
 Claims License::getClaims() {
-#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+#ifndef _WIN32
   mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
 #endif
   return claims_;
 }
 
 std::string License::getSignedClaims(const std::string& nonce) {
-#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+#ifdef _WIN32
+  updateClaims("");
+  return "";
+#else
+#ifndef HAVE_LICENSING
+  updateClaims("");
+#else
   if (claims_.json.size() < 1) {
     return "";
   }
+#endif  // HAVE_LICENSING
   mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
   GoInt nonce_len = nonce.size();
   GoString nonce_str = {nonce.c_str(), nonce_len};
@@ -234,10 +241,7 @@ std::string License::getSignedClaims(const std::string& nonce) {
     throw std::runtime_error(signed_token.r1);
   }
   return std::string(signed_token.r0);
-#else
-  updateClaims("");
-  return "";
-#endif
+#endif  // _WIN32
 }
 
 }  // namespace Licensing

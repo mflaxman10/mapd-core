@@ -79,6 +79,9 @@ void unpackage_buffers(int8_t* storage_buff, const TSerializedRows& serialized_r
 }  // namespace
 
 void ResultSet::serialize(TSerializedRows& serialized_rows) const {
+  // Table Functions not (yet) allowed for distributed
+  CHECK(!(query_mem_desc_.getQueryDescriptionType() ==
+          QueryDescriptionType::TableFunction));
   if (!just_explain_ &&
       (query_mem_desc_.getQueryDescriptionType() == QueryDescriptionType::Projection ||
        !permutation_.empty())) {

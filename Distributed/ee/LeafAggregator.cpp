@@ -338,6 +338,9 @@ void check_leaf_layout_consistency(
   }
   const auto& leaf_result = leaf_results.front();
   const auto& ref_layout = leaf_result->getQueryMemDesc();
+  CHECK(
+      !(ref_layout.getQueryDescriptionType() ==
+        QueryDescriptionType::TableFunction));  // Not allowed for distributed queries yet
   for (const auto& rs : leaf_results) {
     const auto& layout = rs->getQueryMemDesc();
     CHECK(ref_layout == layout);

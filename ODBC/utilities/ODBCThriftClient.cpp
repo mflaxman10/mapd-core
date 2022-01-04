@@ -1,5 +1,5 @@
 /*
- * Copyright 2018, OmniSci, Inc.
+ * Copyright 2021 OmniSci, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,12 +13,18 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#ifdef HAVE_THRIFT_MESSAGE_LIMIT
+#include "Shared/ThriftConfig.h"
+#endif
 #include "utilities/ODBCThriftClient.h"
+
 #include <boost/algorithm/string.hpp>
 #include <boost/core/ignore_unused.hpp>
 #include <boost/filesystem.hpp>
 #include <iostream>
 #include <sstream>
+
 using namespace ::apache::thrift::transport;
 using Decision = AccessManager::Decision;
 
@@ -60,10 +66,22 @@ class ProxyTHttpClient : public THttpClient {
   ProxyTHttpClient(std::shared_ptr<TTransport> transport,
                    std::string host,
                    std::string path)
-      : THttpClient(transport, host, path) {}
+#ifdef HAVE_THRIFT_MESSAGE_LIMIT
+      : THttpClient(transport, host, path, shared::default_tconfig()) {
+  }
+#else
+      : THttpClient(transport, host, path) {
+  }
+#endif
 
   ProxyTHttpClient(std::string host, int port, std::string path)
-      : THttpClient(host, port, path) {}
+#ifdef HAVE_THRIFT_MESSAGE_LIMIT
+      : THttpClient(host, port, path, shared::default_tconfig()) {
+  }
+#else
+      : THttpClient(host, port, path) {
+  }
+#endif
 
   ~ProxyTHttpClient() override {}
   // thrift parseHeader d and call the super constructor.
@@ -197,10 +215,19 @@ void ODBCThriftClientConnection::initialize_tssl_factory() {
 std::shared_ptr<TTransport> ODBCThriftClientConnection::open_buffered_client_transport() {
   if (conn_type_ != ODBCThriftConnectionType::BINARY_SSL) {
     // If not an encrypted link bounce out early
+#ifdef HAVE_THRIFT_MESSAGE_LIMIT
+    const auto socket =
+        std::make_shared<TSocket>(server_host_, port_, shared::default_tconfig());
+#else
     const auto socket = std::make_shared<TSocket>(server_host_, port_);
+#endif
     set_timeout_on_socket(socket);
 
+#ifdef HAVE_THRIFT_MESSAGE_LIMIT
+    return std::make_shared<TBufferedTransport>(socket, shared::default_tconfig());
+#else
     return std::make_shared<TBufferedTransport>(socket);
+#endif
   }
 
   initialize_tssl_factory();
@@ -215,7 +242,12 @@ std::shared_ptr<TTransport> ODBCThriftClientConnection::open_buffered_client_tra
 
   set_timeout_on_socket(secure_socket);
 
+#ifdef HAVE_THRIFT_MESSAGE_LIMIT
+  return std::shared_ptr<TTransport>(
+      new TBufferedTransport(secure_socket, shared::default_tconfig()));
+#else
   return std::shared_ptr<TTransport>(new TBufferedTransport(secure_socket));
+#endif
 }
 
 void check_default_certs(std::string& trust_cert_file) {

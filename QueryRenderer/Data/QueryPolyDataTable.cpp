@@ -109,7 +109,8 @@ std::string transform_to_poly_render_query(const std::string& query_str,
 std::pair<OptionalStr, bool> inject_poly_columns_for_render(
     Data_Namespace::DataMgr& data_mgr,
     const std::string& sql_str,
-    const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries) {
+    const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries,
+    const bool use_ppll) {
   // iterating over all the projected columns from the query looking for any poly
   // columns. If a poly column is found, inject bounds/render group needed to make
   // it renderable. NOTE: injected columns follow a specific naming syntax:
@@ -219,8 +220,11 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
 
         // TODO(croot): let's not hardcode the suffixes as they're used in
         // ExecuteRenderInterface.cpp as well
-        std::map<std::string, std::string> cols_to_check = {
-            {col_name + "_render_group", "OmniSci_Geo_PolyRenderGroup"}};
+        std::map<std::string, std::string> cols_to_check;
+        if (!use_ppll) {
+          cols_to_check.insert(
+              {col_name + "_render_group", "OmniSci_Geo_PolyRenderGroup"});
+        }
         bool do_sample = false;
         if (agg_list.size()) {
           RUNTIME_EX_ASSERT(agg_list.size() == 1,
@@ -255,7 +259,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
           cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
           cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
           force_non_insitu = true;
-        } else {
+        } else if (!use_ppll) {
           cols_to_check.insert({col_name + "_bounds", "OmniSci_Geo_PolyBoundsPtr"});
         }
 
@@ -346,6 +350,12 @@ BaseQueryPolyDataTable::getIndirectDrawVertexBuffer_bounds(const GpuId gpu_id) c
   return (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->unmapForDraw() : nullptr);
 }
 
+const gfx::ShaderStorageBuffer*
+BaseQueryPolyDataTable::getShaderStorageBuffer_poly_rowids(const GpuId gpu_id) const {
+  auto const& gpu_data = getPerGpuData(gpu_id);
+  return (gpu_data.poly_rowids ? gpu_data.poly_rowids->unmapForDraw() : nullptr);
+}
+
 void BaseQueryPolyDataTable::setRowsAndPolysPerRenderGroup(
     const GpuId gpu_id,
     RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
@@ -367,18 +377,6 @@ std::vector<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
   return rtn;
 }
 
-PolyTableByteData BaseQueryPolyDataTable::getPolyBufferByteData(
-    const GpuId gpu_id) const {
-  auto const& gpu_data = getPerGpuData(gpu_id);
-  return {
-      (gpu_data.vbo ? static_cast<int>(gpu_data.vbo->getNumBytes()) : 0),
-      (gpu_data.ivbo_lines ? static_cast<int>(gpu_data.ivbo_lines->getNumBytes()) : 0),
-      (gpu_data.ivbo_polys ? static_cast<int>(gpu_data.ivbo_polys->getNumBytes()) : 0),
-      (gpu_data.ivbo_bounds ? static_cast<int>(gpu_data.ivbo_bounds->getNumBytes()) : 0),
-      (gpu_data.ssbo ? static_cast<int>(gpu_data.ssbo->getNumBytes()) : 0),
-  };
-}
-
 PolyTableDataInfo BaseQueryPolyDataTable::getPolyBufferData(const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
   PolyTableDataInfo buffer_data;
@@ -387,6 +385,8 @@ PolyTableDataInfo BaseQueryPolyDataTable::getPolyBufferData(const GpuId gpu_id) 
   buffer_data.num_polys = (gpu_data.ivbo_polys ? gpu_data.ivbo_polys->numItems() : 0);
   buffer_data.num_bounds = (gpu_data.ivbo_bounds ? gpu_data.ivbo_bounds->numItems() : 0);
   buffer_data.num_ssbo_bytes = (gpu_data.ssbo ? gpu_data.ssbo->getNumUsedBytes() : 0);
+  buffer_data.num_poly_rowids_bytes =
+      (gpu_data.poly_rowids ? gpu_data.poly_rowids->getNumUsedBytes() : 0);
   return buffer_data;
 }
 
@@ -448,6 +448,11 @@ void BaseQueryPolyDataTable::initGpuResourcesFromBuffers(
             rtn.first->second.ssbo = poly_ssbo;
           }
 
+          auto poly_rowids_ssbo = tmp_data_ptrs->poly_rowids.lock();
+          if (poly_rowids_ssbo) {
+            rtn.first->second.poly_rowids = poly_rowids_ssbo;
+          }
+
           // also find the matching temp RowsAndPolysPerRenderGroup for this data table
           if (item->hasRowsAndPolysPerRenderGroupForDataTable(vega_data_table_name)) {
             // and move it over (avoid copy)
@@ -478,6 +483,7 @@ void BaseQueryPolyDataTable::cleanupGpuResources() {
     item.second.ivbo_polys = nullptr;
     item.second.ivbo_bounds = nullptr;
     item.second.rows_and_polys_per_render_group = nullptr;
+    item.second.poly_rowids = nullptr;
   }
 }
 
@@ -566,7 +572,7 @@ SqlQueryPolyDataTableJSON::getAttributeDataBuffers(const std::string& attr_name)
         RUNTIME_EX_ASSERT(
             !itr.second.ssbo,
             createJSONRefError("Cannot get data buffer for \"" + attr_name +
-                               "\". The attribute does not exist in the line data."));
+                               "\". The attribute does not exist in the poly data."));
         // if we reach here, the data is empty, or in other words possible empty query
         // Note: we're only checking for the existence of the uniform buffer above
         // because the vbo may be populated due to a cache.
@@ -881,7 +887,10 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
       if (!enable_insitu_loc.isValid() && !sql_query_str_override_) {
         std::tie(sql_query_str_override_, force_non_insitu) =
             inject_poly_columns_for_render(
-                *ctx_.getDataMgr(), sql_query_str_, render_parse_info.target_entries);
+                *ctx_.getDataMgr(),
+                sql_query_str_,
+                render_parse_info.target_entries,
+                ctx_.getGlobalContext().usePPLLPolyRendering());
       }
     }
     runQueryAndInitResources(ctx_.getGlobalContext(), true, &json_loc, force_non_insitu);
@@ -1740,6 +1749,13 @@ void PolyDataTable::initBuffers(BaseQueryPolyDataTable::PerGpuData& gpu_data) co
     auto bounds_data = createBoundsDrawData();
     gpu_data.ivbo_bounds =
         std::make_shared<QueryIndirectVbo>(interop_buffer_mgr, bounds_data);
+
+    auto poly_rowids_data = createPolyRowIDsData();
+    gpu_data.poly_rowids = std::make_shared<QueryShaderStorageBuffer>(
+        interop_buffer_mgr,
+        poly_rowids_data.second.data(),
+        poly_rowids_data.second.size() * sizeof(uint32_t),
+        poly_rowids_data.first);
   }
 }
 
@@ -2034,6 +2050,42 @@ std::vector<IndirectDrawVertexData> PolyDataTable::createBoundsDrawData() const 
   }
 
   return data;
+}
+
+std::pair<ShaderBlockLayoutShPtr, std::vector<uint32_t>>
+PolyDataTable::createPolyRowIDsData() const {
+  // layout with a single uint32_t
+  ShaderBlockLayoutShPtr layout = std::make_shared<ShaderBlockLayout>(
+      BufferType::kShaderStorageBuffer, ShaderBlockLayoutType::kStd430);
+  layout->beginAddingAttrs();
+  layout->addAttribute<unsigned int>("rowid");
+  layout->endAddingAttrs();
+
+  // map from poly index to rowid (output index)
+  std::vector<uint32_t> data;
+  auto poly_data_column = getPolyDataColumn();
+  switch (poly_data_column->getColumnType()) {
+    case QueryDataType::POLYGON_DOUBLE: {
+      auto t_poly_data_column =
+          dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
+      auto* poly_data_vec = t_poly_data_column->getColumnData().get();
+      uint32_t index = 0u;
+      for (const auto& pd : *poly_data_vec) {
+        for (uint32_t i = 0; i < pd.ring_sizes.size(); i++) {
+          data.push_back(index);
+        }
+        index++;
+      }
+      break;
+    }
+    default:
+      THROW_RUNTIME_EX(
+          createJSONRefError("Column type for polygonal data is not "
+                             "supported. Cannot build vertex buffer."));
+      break;
+  }
+
+  return {layout, std::move(data)};
 }
 
 bool PolyDataTable::initGpuResources(const GlobalRenderContext& global_ctx) {

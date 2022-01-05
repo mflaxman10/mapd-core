@@ -19,7 +19,7 @@ PolyBufferPtrs create_the_poly_table_buffers(const std::string& data_table_name,
 
   if (table_byte_data.num_vertex_bytes > 0) {
     tmp_poly_buffer_wk_ptrs.verts =
-        gpu_data.getVboBufferPool().getInactiveRsrc(*table_byte_data.num_vertex_bytes);
+        gpu_data.getVboBufferPool().getInactiveRsrc(table_byte_data.num_vertex_bytes);
     buffer_ptrs.verts = tmp_poly_buffer_wk_ptrs.verts.lock();
     CHECK(buffer_ptrs.verts);
   }
@@ -27,7 +27,7 @@ PolyBufferPtrs create_the_poly_table_buffers(const std::string& data_table_name,
   if (table_byte_data.num_line_indirect_draw_bytes > 0) {
     tmp_poly_buffer_wk_ptrs.line_draw_struct =
         gpu_data.getIndVboBufferPool().getInactiveRsrc(
-            *table_byte_data.num_line_indirect_draw_bytes);
+            table_byte_data.num_line_indirect_draw_bytes);
     buffer_ptrs.line_draw_struct = tmp_poly_buffer_wk_ptrs.line_draw_struct.lock();
     CHECK(buffer_ptrs.line_draw_struct);
   }
@@ -35,7 +35,7 @@ PolyBufferPtrs create_the_poly_table_buffers(const std::string& data_table_name,
   if (table_byte_data.num_poly_indirect_draw_bytes > 0) {
     tmp_poly_buffer_wk_ptrs.poly_draw_struct =
         gpu_data.getIndVboBufferPool().getInactiveRsrc(
-            *table_byte_data.num_poly_indirect_draw_bytes);
+            table_byte_data.num_poly_indirect_draw_bytes);
     buffer_ptrs.poly_draw_struct = tmp_poly_buffer_wk_ptrs.poly_draw_struct.lock();
     CHECK(buffer_ptrs.poly_draw_struct);
   }
@@ -43,16 +43,23 @@ PolyBufferPtrs create_the_poly_table_buffers(const std::string& data_table_name,
   if (table_byte_data.num_bounds_indirect_draw_bytes > 0) {
     tmp_poly_buffer_wk_ptrs.bounds_draw_struct =
         gpu_data.getIndVboBufferPool().getInactiveRsrc(
-            *table_byte_data.num_bounds_indirect_draw_bytes);
+            table_byte_data.num_bounds_indirect_draw_bytes);
     buffer_ptrs.bounds_draw_struct = tmp_poly_buffer_wk_ptrs.bounds_draw_struct.lock();
     CHECK(buffer_ptrs.bounds_draw_struct);
   }
 
   if (table_byte_data.num_ssbo_bytes > 0) {
     tmp_poly_buffer_wk_ptrs.per_row_data =
-        gpu_data.getSsboBufferPool().getInactiveRsrc(*table_byte_data.num_ssbo_bytes);
+        gpu_data.getSsboBufferPool().getInactiveRsrc(table_byte_data.num_ssbo_bytes);
     buffer_ptrs.per_row_data = tmp_poly_buffer_wk_ptrs.per_row_data.lock();
     CHECK(buffer_ptrs.per_row_data);
+  }
+
+  if (table_byte_data.num_poly_rowids_bytes > 0) {
+    tmp_poly_buffer_wk_ptrs.poly_rowids = gpu_data.getSsboBufferPool().getInactiveRsrc(
+        table_byte_data.num_poly_rowids_bytes);
+    buffer_ptrs.poly_rowids = tmp_poly_buffer_wk_ptrs.poly_rowids.lock();
+    CHECK(buffer_ptrs.poly_rowids);
   }
 
   return buffer_ptrs;
@@ -143,6 +150,9 @@ PolyInteropBufferHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
     if (buffers.bounds_draw_struct) {
       rtn.bounds_indirect_vbo_handle =
           buffers.bounds_draw_struct->getHandleForInteropUse();
+    }
+    if (buffers.poly_rowids) {
+      rtn.poly_rowids_ssbo_handle = buffers.poly_rowids->getHandleForInteropUse();
     }
   });
   return rtn;

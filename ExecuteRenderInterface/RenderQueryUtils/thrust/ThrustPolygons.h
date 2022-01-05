@@ -56,7 +56,8 @@ class PolygonDataConverter {
   // Return the totals so that buffers can be created
   //
 
-  void ConvertStage1(uint32_t query_row_count,
+  void ConvertStage1(const bool use_ppll,
+                     uint32_t query_row_count,
                      int8_t* query_output_buffer_base_ptr,
                      uint32_t query_output_buffer_stride,
                      uint32_t ring_sizes_ptr_buffer_col_idx,
@@ -74,6 +75,7 @@ class PolygonDataConverter {
   //
 
   void ConvertStage2(
+      const bool use_ppll,
       uint32_t row_count,
       int8_t* query_output_buffer_base_ptr,
       uint32_t query_output_buffer_stride,

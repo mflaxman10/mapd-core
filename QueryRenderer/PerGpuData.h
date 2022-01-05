@@ -27,6 +27,7 @@ struct PolyBufferPtrs {
   QueryIndirectVboShPtr poly_draw_struct;
   QueryIndirectVboShPtr bounds_draw_struct;
   QueryShaderStorageBufferShPtr per_row_data;
+  QueryShaderStorageBufferShPtr poly_rowids;
 };
 
 struct LineBufferPtrs {
@@ -43,6 +44,7 @@ struct TmpPolyBufferWkPtrs {
   std::weak_ptr<QueryIndirectVbo> poly_draw_struct;
   std::weak_ptr<QueryIndirectVbo> bounds_draw_struct;
   std::weak_ptr<QueryShaderStorageBuffer> per_row_data;
+  std::weak_ptr<QueryShaderStorageBuffer> poly_rowids;
 };
 
 struct TmpLineBufferWkPtrs {

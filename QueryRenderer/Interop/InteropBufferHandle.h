@@ -12,6 +12,7 @@ struct PolyInteropBufferHandles {
   InteropMappedBufferDescriptor poly_indirect_vbo_handle;
   InteropMappedBufferDescriptor bounds_indirect_vbo_handle;
   InteropMappedBufferDescriptor ssbo_handle;
+  InteropMappedBufferDescriptor poly_rowids_ssbo_handle;
 };
 
 struct LineInteropBufferHandles {

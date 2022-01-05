@@ -940,16 +940,13 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   auto const* indvbo_polys = poly_table->getIndirectDrawVertexBuffer_polys(gpu_id);
   CHECK(indvbo_polys);
 
-  auto [empty_render_pass, empty_framebuffer] =
-      root_gpu_data.getEmptyRenderPassAndFramebuffer();
+  auto empty_rp_and_fb = root_gpu_data.getEmptyRenderPassAndFramebuffer();
+  auto& empty_render_pass = empty_rp_and_fb.first;
+  auto& empty_framebuffer = empty_rp_and_fb.second;
 
-  auto draw_polygons = [&](std::string_view label,
-                           gfx::RenderPass& draw_render_pass,
-                           gfx::Framebuffer& draw_framebuffer,
-                           gfx::Pipeline& draw_pipeline,
-                           bool set_push_constant) {
+  auto draw_polygons = [&](std::string_view label, gfx::Pipeline& draw_pipeline) {
     cmd_list.pushLabel(label)
-        .beginRenderPass(draw_render_pass, draw_framebuffer)
+        .beginRenderPass(empty_render_pass, empty_framebuffer)
         .drawIndirect(draw_pipeline, *vbo, *indvbo_polys, indvbo_polys->numItems())
         .endRenderPass()
         .popLabel()
@@ -979,11 +976,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   // clear the per-pixel fragment counts image
   cmd_list.clearTexture(*ppll_resources.fragment_counts_texture).flush("Clear counts");
 
-  draw_polygons("Poly count frags",
-                empty_render_pass,
-                empty_framebuffer,
-                *mark_gpu_data.pipelines[kCountFragments],
-                false);
+  draw_polygons("Poly count frags", *mark_gpu_data.pipelines[kCountFragments]);
 
   //
   // Get fragment count stats
@@ -1038,6 +1031,11 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   capture_material.setUniformAttribute("imageWidth", render_width);
   capture_material.setUniformAttribute("headBufferSize", num_pixels);
 
+  auto const* ssbo_poly_rowids = poly_table->getShaderStorageBuffer_poly_rowids(gpu_id);
+  CHECK(ssbo_poly_rowids);
+  capture_material.bindShaderStorageBufferToBlock("POLY_CAPTURE_POLYGON_ID_SSBO",
+                                                  ssbo_poly_rowids);
+
   capture_material.updateDescriptorSets();
 
   // Clear buffers and draw
@@ -1049,11 +1047,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
       .popLabel()
       .flush("Clear buffers");
 
-  draw_polygons("Poly capture frags",
-                empty_render_pass,
-                empty_framebuffer,
-                *mark_gpu_data.pipelines[kCaptureFragments],
-                !prop_buf_loc_state_.ssbo_props.empty());
+  draw_polygons("Poly capture frags", *mark_gpu_data.pipelines[kCaptureFragments]);
 
   //
   // Composite fragments

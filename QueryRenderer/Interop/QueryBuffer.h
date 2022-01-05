@@ -16,15 +16,12 @@
 namespace QueryRenderer {
 
 struct PolyTableByteData {
-  // NOTE: the need for the std::optional below is in the case of the poly table cache.
-  // When certain buffers of the cache don't need to be updated, then no values are
-  // provided and the cache buffers aren't changed. When the poly cache is fully removed,
-  // the std::optional types here can be removed.
-  std::optional<uint64_t> num_vertex_bytes = std::nullopt;
-  std::optional<uint64_t> num_line_indirect_draw_bytes = std::nullopt;
-  std::optional<uint64_t> num_poly_indirect_draw_bytes = std::nullopt;
-  std::optional<uint64_t> num_bounds_indirect_draw_bytes = std::nullopt;
-  std::optional<uint64_t> num_ssbo_bytes = std::nullopt;
+  uint64_t num_vertex_bytes = 0;
+  uint64_t num_line_indirect_draw_bytes = 0;
+  uint64_t num_poly_indirect_draw_bytes = 0;
+  uint64_t num_bounds_indirect_draw_bytes = 0;
+  uint64_t num_ssbo_bytes = 0;
+  uint64_t num_poly_rowids_bytes = 0;
 };
 
 struct PolyTableDataInfo {
@@ -33,6 +30,7 @@ struct PolyTableDataInfo {
   uint32_t num_polys = 0;
   uint32_t num_bounds = 0;
   uint64_t num_ssbo_bytes = 0;
+  uint64_t num_poly_rowids_bytes = 0;
 };
 
 struct PolyTableLayoutInfo {

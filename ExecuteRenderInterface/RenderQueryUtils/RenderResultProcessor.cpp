@@ -973,7 +973,8 @@ class PolyPtrVisitor : public ::boost::static_visitor<>, public ::boost::noncopy
                           const size_t entry_idx,
                           const int polygeo_idx,
                           const int coord_byte_sz,
-                          const DependentIdxArray& poly_deps_idxs)
+                          const DependentIdxArray& poly_deps_idxs,
+                          const bool use_ppll)
       : row_target_vals_(std::move(target_vals))
       , entry_idx_(entry_idx)
       , coord_byte_sz_(coord_byte_sz)
@@ -993,8 +994,10 @@ class PolyPtrVisitor : public ::boost::static_visitor<>, public ::boost::noncopy
     bounds_[DependentColumns::YMAX] = extractPolyDataFromTargetValue<double>(
         row_target_vals_[poly_deps_idxs[DependentColumns::YMAX]]);
 
-    render_group_ = extractPolyDataFromTargetValue<int64_t>(
-        row_target_vals_[poly_deps_idxs[DependentColumns::RENDER_GROUP]]);
+    if (!use_ppll) {
+      render_group_ = extractPolyDataFromTargetValue<int64_t>(
+          row_target_vals_[poly_deps_idxs[DependentColumns::RENDER_GROUP]]);
+    }
   }
 
   /**
@@ -1572,7 +1575,9 @@ class PolyResultBufferInfo {
     if (qob_base_ptr) {
       CHECK(!pdc);
       pdc = std::make_unique<PolygonDataConverter>(std::move(thrust_context));
+
       pdc->ConvertStage1(
+          render_manager.usePPLLPolyRendering(),
           gpu_row_count,
           qob_base_ptr,
           qob_stride,
@@ -1606,8 +1611,17 @@ class PolyResultBufferInfo {
           {stage1_vert_count * sizeof(double) * 2,
            stage1_row_count * sizeof(gfx::IndirectDrawVertexData),
            stage1_poly_count * sizeof(gfx::IndirectDrawVertexData),
-           stage1_row_count * sizeof(gfx::IndirectDrawVertexData),
-           ssbo_align_bytes * stage1_row_count});
+           0,
+           ssbo_align_bytes * stage1_row_count,
+           0});
+
+      // selectively allocate one or other of these two based on PPLL state
+      if (render_manager.usePPLLPolyRendering()) {
+        polyByteData.num_poly_rowids_bytes = stage1_poly_count * sizeof(uint32_t);
+      } else {
+        polyByteData.num_bounds_indirect_draw_bytes =
+            stage1_row_count * sizeof(gfx::IndirectDrawVertexData);
+      }
 
       // create the in-situ buffers
       auto& poly_mgr = render_manager.getPolyMgr();
@@ -1640,10 +1654,13 @@ class PolyResultBufferInfo {
 
       CHECK(pdc);
 
+      const bool use_ppll = render_manager.usePPLLPolyRendering();
+
       // run stage 2
       // @TODO simplify argument list with structs
       if (_is_geo_data_on_device) {
-        pdc->ConvertStage2(stage1_row_count,
+        pdc->ConvertStage2(use_ppll,
+                           stage1_row_count,
                            qob_base_ptr,
                            qob_stride,
                            qob_geo_coords_slot,
@@ -1662,7 +1679,8 @@ class PolyResultBufferInfo {
                            nullptr,
                            nullptr);
       } else {
-        pdc->ConvertStage2(stage1_row_count,
+        pdc->ConvertStage2(use_ppll,
+                           stage1_row_count,
                            qob_base_ptr,
                            qob_stride,
                            qob_geo_coords_slot,
@@ -1682,15 +1700,17 @@ class PolyResultBufferInfo {
                            qob_base_ptr + rings_buffer_ptr_offset);
       }
 
-      // build map of rows and polys per render group
-      // PolyMark::draw needs this to break up the draw sequence
-      rows_polys_per_render_grp = std::make_unique<RowsAndPolysPerRenderGroup>();
-      for (size_t i = 0; i < active_render_groups.size(); i++) {
-        uint32_t rg = active_render_groups[i];
-        uint32_t nr = num_rows_per_active_render_group[i];
-        uint32_t np = num_polys_per_active_render_group[i];
-        CHECK(nr > 0 && np > 0);
-        (*rows_polys_per_render_grp)[rg] = std::make_pair(nr, np);
+      if (!use_ppll) {
+        // build map of rows and polys per render group
+        // PolyMark::draw needs this to break up the draw sequence
+        rows_polys_per_render_grp = std::make_unique<RowsAndPolysPerRenderGroup>();
+        for (size_t i = 0; i < active_render_groups.size(); i++) {
+          uint32_t rg = active_render_groups[i];
+          uint32_t nr = num_rows_per_active_render_group[i];
+          uint32_t np = num_polys_per_active_render_group[i];
+          CHECK(nr > 0 && np > 0);
+          (*rows_polys_per_render_grp)[rg] = std::make_pair(nr, np);
+        }
       }
     }
   }
@@ -1892,6 +1912,8 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
 
   const auto rowid_status = get_rowid_status(result_targets, render_info);
 
+  const bool use_ppll = render_manager.usePPLLPolyRendering();
+
   // Capture target column indices for any physical poly columns we need for rendering.
   // These will also be used to tell getRenderDataTemplate() to ignore them when
   // building out the ssbo.
@@ -1903,12 +1925,14 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   DependentIdxArray dependent_idxs;
   dependent_idxs.fill(-1);
   std::map<std::string, int> dependent_render_cols = {
-      {poly_column_prefix + "_render_group", DependentColumns::RENDER_GROUP},
       {poly_column_prefix + "_xmin", DependentColumns::XMIN},
       {poly_column_prefix + "_xmax", DependentColumns::XMAX},
       {poly_column_prefix + "_ymin", DependentColumns::YMIN},
       {poly_column_prefix + "_ymax", DependentColumns::YMAX}};
-
+  if (!use_ppll) {
+    dependent_render_cols.insert(
+        {poly_column_prefix + "_render_group", DependentColumns::RENDER_GROUP});
+  }
   for (int i = 0; i < static_cast<int>(result_targets.size()); i++) {
     const std::string& tn = result_targets[i].get_resname();
     auto itr = dependent_render_cols.find(tn);
@@ -1920,6 +1944,9 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
     }
   }
   for (size_t i = 0; i < dependent_idxs.size(); ++i) {
+    if (use_ppll && i == DependentColumns::RENDER_GROUP) {
+      continue;
+    }
     if (dependent_idxs[i] < 0) {
       throw std::runtime_error("Poly render-dependent column \"" + std::to_string(i) +
                                "\" not found");
@@ -2079,8 +2106,12 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
           std::vector<TargetValue>&& crt_row,
           const size_t row_idx,
           const size_t entry_idx) {
-        poly_row_data[row_idx] = std::make_unique<PolyPtrVisitor>(
-            std::move(crt_row), entry_idx, polygeo_idx, num_coord_bytes, dependent_idxs);
+        poly_row_data[row_idx] = std::make_unique<PolyPtrVisitor>(std::move(crt_row),
+                                                                  entry_idx,
+                                                                  polygeo_idx,
+                                                                  num_coord_bytes,
+                                                                  dependent_idxs,
+                                                                  use_ppll);
         thread_state.addRow(row_idx, entry_idx, *poly_row_data[row_idx]);
       };
 
@@ -2389,6 +2420,8 @@ void RenderResultProcessor::renderGeoInSitu(
   unsigned int bounds_target_col_idx = 0;
   unsigned int render_group_target_col_idx = 0;
 
+  const bool use_ppll = render_manager.usePPLLPolyRendering();
+
   // first buffer column is 'key' which we skip
   uint32_t buffer_col_idx = 1;
   for (size_t i = 0; i < resultTargets.size(); i++) {
@@ -2421,12 +2454,14 @@ void RenderResultProcessor::renderGeoInSitu(
       // capture bounds (just the ptr, cast to a BIGINT)
       CHECK(in_situ_geo_render_type == InSituGeoRenderType::kPOLYGONS);
       CHECK(ti.get_type() == kBIGINT);
+      CHECK(!use_ppll) << "Bounds projected for PPLL";
       bounds_ptr_buffer_col_idx = buffer_col_idx++;
       bounds_target_col_idx = (unsigned int)i;
     } else if (t.get_resname() == geo_column_name + "_render_group") {
       // capture render group
       CHECK(in_situ_geo_render_type == InSituGeoRenderType::kPOLYGONS);
       CHECK(ti.get_type() == kINT);
+      CHECK(!use_ppll) << "Render Groups projected for PPLL";
       render_group_buffer_col_idx = buffer_col_idx++;
       render_group_target_col_idx = (unsigned int)i;
     } else {
@@ -2447,13 +2482,15 @@ void RenderResultProcessor::renderGeoInSitu(
       throw std::runtime_error("Failed to find '" + geo_column_name +
                                "_ring_sizes' in query result");
     }
-    if (bounds_ptr_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + geo_column_name +
-                               "_bounds' in query result");
-    }
-    if (render_group_buffer_col_idx == 0) {
-      throw std::runtime_error("Failed to find '" + geo_column_name +
-                               "_render_group' in query result");
+    if (!use_ppll) {
+      if (bounds_ptr_buffer_col_idx == 0) {
+        throw std::runtime_error("Failed to find '" + geo_column_name +
+                                 "_bounds' in query result");
+      }
+      if (render_group_buffer_col_idx == 0) {
+        throw std::runtime_error("Failed to find '" + geo_column_name +
+                                 "_render_group' in query result");
+      }
     }
   }
 
@@ -2473,8 +2510,12 @@ void RenderResultProcessor::renderGeoInSitu(
   std::unordered_set<unsigned int> target_column_indices_to_ignore;
   switch (in_situ_geo_render_type) {
     case InSituGeoRenderType::kPOLYGONS:
-      target_column_indices_to_ignore = {
-          geo_target_col_idx, bounds_target_col_idx, render_group_target_col_idx};
+      if (use_ppll) {
+        target_column_indices_to_ignore = {geo_target_col_idx};
+      } else {
+        target_column_indices_to_ignore = {
+            geo_target_col_idx, bounds_target_col_idx, render_group_target_col_idx};
+      }
       break;
     case InSituGeoRenderType::kLINES:
       target_column_indices_to_ignore = {geo_target_col_idx};
@@ -2644,7 +2685,8 @@ void RenderResultProcessor::renderGeoInSitu(
 
         // run stage 1
         START_RENDERER_TIMER(thrust_stage1_timer);
-        state->poly_data_converter->ConvertStage1(state->results.in_row_count,
+        state->poly_data_converter->ConvertStage1(use_ppll,
+                                                  state->results.in_row_count,
                                                   state->query_output_buffer_base_ptr,
                                                   query_output_buffer_stride,
                                                   ring_sizes_ptr_buffer_col_idx,
@@ -2705,8 +2747,18 @@ void RenderResultProcessor::renderGeoInSitu(
             {state->results.out_vert_count * coord_value_size * 2,
              state->results.out_row_count * sizeof(gfx::IndirectDrawVertexData),
              state->results.out_item_count * sizeof(gfx::IndirectDrawVertexData),
-             state->results.out_row_count * sizeof(gfx::IndirectDrawVertexData),
-             data_query_result.align_bytes * state->results.out_row_count});
+             0,
+             data_query_result.align_bytes * state->results.out_row_count,
+             0});
+
+        // selectively allocate one or other of these two based on PPLL state
+        if (use_ppll) {
+          polyByteData.num_poly_rowids_bytes =
+              state->results.out_item_count * sizeof(uint32_t);
+        } else {
+          polyByteData.num_bounds_indirect_draw_bytes =
+              state->results.out_row_count * sizeof(gfx::IndirectDrawVertexData);
+        }
 
         // create the in-situ buffers
         auto& poly_mgr = render_manager.getPolyMgr();
@@ -2763,7 +2815,8 @@ void RenderResultProcessor::renderGeoInSitu(
         CHECK(state->poly_data_converter);
         START_RENDERER_TIMER(thrust_stage2_timer);
         // @TODO simplify argument list with structs
-        state->poly_data_converter->ConvertStage2(state->results.out_row_count,
+        state->poly_data_converter->ConvertStage2(use_ppll,
+                                                  state->results.out_row_count,
                                                   state->query_output_buffer_base_ptr,
                                                   query_output_buffer_stride,
                                                   coords_ptr_buffer_col_idx,
@@ -2780,24 +2833,26 @@ void RenderResultProcessor::renderGeoInSitu(
                                                   num_polys_per_active_render_group);
         STOP_RENDERER_TIMER(thrust_stage2_timer, nullptr, INFO, "  Thrust Stage 2");
 
-        // build map of rows and polys per render group
-        // PolyMark::draw needs this to break up the draw sequence
-        auto rows_and_polys_per_render_group =
-            std::make_unique<RowsAndPolysPerRenderGroup>();
-        for (size_t i = 0; i < active_render_groups.size(); i++) {
-          uint32_t rg = active_render_groups[i];
-          uint32_t nr = num_rows_per_active_render_group[i];
-          uint32_t np = num_polys_per_active_render_group[i];
-          CHECK(nr > 0 && np > 0);
-          (*rows_and_polys_per_render_group)[rg] = std::make_pair(nr, np);
-        }
+        if (!use_ppll) {
+          // build map of rows and polys per render group
+          // PolyMark::draw needs this to break up the draw sequence
+          auto rows_and_polys_per_render_group =
+              std::make_unique<RowsAndPolysPerRenderGroup>();
+          for (size_t i = 0; i < active_render_groups.size(); i++) {
+            uint32_t rg = active_render_groups[i];
+            uint32_t nr = num_rows_per_active_render_group[i];
+            uint32_t np = num_polys_per_active_render_group[i];
+            CHECK(nr > 0 && np > 0);
+            (*rows_and_polys_per_render_group)[rg] = std::make_pair(nr, np);
+          }
 
-        // attach this also
-        auto& poly_mgr = render_manager.getPolyMgr();
-        poly_mgr.setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
-            vega_data_table_name,
-            state->gpu_id,
-            std::move(rows_and_polys_per_render_group));
+          // attach this also
+          auto& poly_mgr = render_manager.getPolyMgr();
+          poly_mgr.setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
+              vega_data_table_name,
+              state->gpu_id,
+              std::move(rows_and_polys_per_render_group));
+        }
       } break;
     }
   };

@@ -349,13 +349,14 @@ void BaseScale::bindUniforms(gfx::Material& material,
 void BaseScale::buildSubroutineBindings(gfx::ShaderManager::Builder& builder,
                                         const std::string& extra_suffix,
                                         bool is_accum_final_pass) {
-  // Most scales only get integrated into the vertex shader, but we can
-  // end up here due to the need for accumulation to manipulate the fragment shader,
+  // Most scales only get integrated into the vertex (or compute, for PPLL) shader, but we
+  // can end up here due to the need for accumulation to manipulate the fragment shader,
   // which is handled in ScaleRef (just up the call stack from here). Marks (top of
   // the stack), have to call down here with both vertex and fragment builders as
   // a result. If a scale ever needs to modify the fragment shader as well we'll need
   // to improve this
-  if (is_accum_final_pass || builder.getShaderStage() == gfx::ShaderStage::kVertex) {
+  if (is_accum_final_pass || builder.getShaderStage() == gfx::ShaderStage::kVertex ||
+      builder.getShaderStage() == gfx::ShaderStage::kCompute) {
     impl_->bindImplementationSubroutines(builder, extra_suffix, is_accum_final_pass);
 
     // Handle null value test

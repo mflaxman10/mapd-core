@@ -20,6 +20,8 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
       const GpuId gpu_id) const;
   const gfx::IndirectDrawVertexBuffer* getIndirectDrawVertexBuffer_bounds(
       const GpuId gpu_id) const;
+  const gfx::ShaderStorageBuffer* getShaderStorageBuffer_poly_rowids(
+      const GpuId gpu_id) const;
 
   virtual void setRowsAndPolysPerRenderGroup(
       const GpuId gpu_id,
@@ -30,7 +32,6 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
   bool isEmpty() const { return per_gpu_data_.empty(); }
   std::vector<GpuId> getUsedGpuIds() const override;
 
-  PolyTableByteData getPolyBufferByteData(const GpuId gpu_id) const;
   PolyTableDataInfo getPolyBufferData(const GpuId gpu_id) const;
 
   void cleanupGpuResources();
@@ -44,19 +45,22 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
     QueryIndirectVboShPtr ivbo_polys;
     QueryIndirectVboShPtr ivbo_bounds;
     RowsAndPolysPerRenderGroupUqPtr rows_and_polys_per_render_group;
+    QueryShaderStorageBufferShPtr poly_rowids;
 
     explicit PerGpuData(RootPerGpuData& rootData,
                         const QueryVertexBufferShPtr& vbo = nullptr,
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr,
                         const QueryIndirectVboShPtr& ivbo_lines = nullptr,
                         const QueryIndirectVboShPtr& ivbo_polys = nullptr,
-                        const QueryIndirectVboShPtr& ivbo_bounds = nullptr)
+                        const QueryIndirectVboShPtr& ivbo_bounds = nullptr,
+                        const QueryShaderStorageBufferShPtr& poly_rowids = nullptr)
         : BasePerGpuData{rootData}
         , vbo{vbo}
         , ssbo{ssbo}
         , ivbo_lines{ivbo_lines}
         , ivbo_polys{ivbo_polys}
-        , ivbo_bounds{ivbo_bounds} {}
+        , ivbo_bounds{ivbo_bounds}
+        , poly_rowids{poly_rowids} {}
 
     ~PerGpuData() override {
       // need to make active to properly delete gpu resources
@@ -199,6 +203,8 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
   std::vector<gfx::IndirectDrawVertexData> createLineDrawData() const;
   std::vector<gfx::IndirectDrawVertexData> createPolyDrawData() const;
   std::vector<gfx::IndirectDrawVertexData> createBoundsDrawData() const;
+  std::pair<gfx::ShaderBlockLayoutShPtr, std::vector<uint32_t>> createPolyRowIDsData()
+      const;
 
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
 };

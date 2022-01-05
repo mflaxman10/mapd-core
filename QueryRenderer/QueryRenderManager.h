@@ -155,6 +155,10 @@ class QueryRenderManager {
   //
   static std::string encodePNG(const RenderPixels& pixels, const int compression_level);
 
+  // facade this
+  // @TODO(se/scb) what am I missing?
+  bool usePPLLPolyRendering() const;
+
  private:
   std::unique_ptr<RenderCmdQueue> command_queue_;
   std::unique_ptr<gfx::GfxContext> gfx_context_;

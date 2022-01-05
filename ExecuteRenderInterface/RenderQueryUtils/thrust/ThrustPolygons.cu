@@ -106,6 +106,43 @@ struct GetRenderGroupFunctor {
   }
 };
 
+struct GetValidityFunctor {
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+
+  GetValidityFunctor(int8_t* query_output_buffer_base_ptr,
+                     uint32_t query_output_buffer_stride)
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride} {}
+
+  template <typename Tuple>
+  __host__ __device__ void operator()(Tuple t) {
+    // inputs
+    uint32_t row_index = ::thrust::get<0>(t);
+
+    // row base
+    int8_t* p_row_bytes =
+        query_output_buffer_base_ptr_ + (row_index * query_output_buffer_stride_);
+    int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
+
+    // key (first value)
+    int64_t key = *p_row_values;
+
+    // validity
+    uint32_t validity;
+    if (key != EMPTY_KEY_64) {
+      // valid key row, sort to the beginning
+      validity = 0u;
+    } else {
+      // invalid key row, sort to the end
+      validity = UINT32_MAX;
+    }
+
+    // outputs
+    ::thrust::get<1>(t) = validity;
+  }
+};
+
 template <typename T, bool IsInSitu>
 struct PolyBufferAccessor {
   int8_t* buffer_ptr_;
@@ -310,6 +347,92 @@ struct CopyVertexAndBoundsDataFunctor {
   }
 };
 
+template <typename CoordT, bool IsInSitu>
+struct CopyVertexDataFunctor {
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+  PolyBufferAccessor<CoordT, IsInSitu> coords_accessor_;
+  PolyBufferAccessor<int32_t, IsInSitu> rings_accessor_;
+  uint32_t ring_sizes_num_idx_;
+  CoordT* pd_vertex_data_;
+  CoordT separator_value_;
+
+  CopyVertexDataFunctor(int8_t* query_output_buffer_base_ptr,
+                        uint32_t query_output_buffer_stride,
+                        PolyBufferAccessor<CoordT, IsInSitu> coords_accessor,
+                        PolyBufferAccessor<int32_t, IsInSitu> rings_accessor,
+                        CoordT* pd_vertex_data,
+                        CoordT separator_value)
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride}
+      , coords_accessor_{std::move(coords_accessor)}
+      , rings_accessor_{std::move(rings_accessor)}
+      , ring_sizes_num_idx_{rings_accessor_.buffer_ptr_idx_ + 1}
+      , pd_vertex_data_{pd_vertex_data}
+      , separator_value_{separator_value} {}
+
+  template <typename Tuple>
+  __host__ __device__ void operator()(Tuple t) {
+    // inputs
+    uint32_t sorted_row_index = ::thrust::get<0>(t);
+    uint32_t this_first_vert_per_row = ::thrust::get<1>(t);
+
+    // row base
+    int8_t* p_row_bytes =
+        query_output_buffer_base_ptr_ + (sorted_row_index * query_output_buffer_stride_);
+    int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
+
+    // coords ptr
+    // buffer 64-bit value is the ptr
+    // cast that ptr to the coord data type
+    CoordT* p_coords = coords_accessor_(p_row_values);
+
+    // ring sizes ptr
+    // buffer 64-bit value is the ptr
+    // source values are int32_t so cast the ptr to that
+    int32_t* p_ring_sizes = rings_accessor_(p_row_values);
+
+    // ring sizes num
+    // buffer 64-bit value can be cast down to uint32_t
+    uint32_t num_ring_sizes = (uint32_t)p_row_values[ring_sizes_num_idx_];
+
+    // empty?
+    if (num_ring_sizes == 0) {
+      return;
+    }
+
+    // copy coords and bounds to verts
+    uint32_t vertex_data_idx = this_first_vert_per_row * 2;
+    uint32_t coords_ring_start = 0;
+    uint32_t coords_ring_idx = 0;
+
+    // copy rings
+    uint32_t last_ring = num_ring_sizes - 1;
+    for (uint32_t i = 0; i < num_ring_sizes; i++) {
+      // ring vertices
+      coords_ring_idx = coords_ring_start;
+      for (int32_t j = 0; j < p_ring_sizes[i] * 2; j++) {
+        pd_vertex_data_[vertex_data_idx++] = p_coords[coords_ring_idx++];
+      }
+
+      // repeats
+      coords_ring_idx = coords_ring_start;
+      for (uint32_t j = 0; j < 6; j++) {
+        pd_vertex_data_[vertex_data_idx++] = p_coords[coords_ring_idx++];
+      }
+
+      // separator (between rings only)
+      if (i < last_ring) {
+        pd_vertex_data_[vertex_data_idx++] = separator_value_;
+        pd_vertex_data_[vertex_data_idx++] = separator_value_;
+      }
+
+      // next ring
+      coords_ring_start += p_ring_sizes[i] * 2;
+    }
+  }
+};
+
 template <bool IsInSitu>
 struct BuildDrawDataFunctor {
   int8_t* query_output_buffer_base_ptr_;
@@ -403,6 +526,95 @@ struct BuildDrawDataFunctor {
       pd_poly_draw_data_[poly_index++] = this_first_vert_per_row;
       pd_poly_draw_data_[poly_index++] = 0;
       this_first_vert_per_row += (p_ring_sizes[i] + 4);
+    }
+  }
+};
+
+template <bool IsInSitu>
+struct PPLLBuildDrawDataFunctor {
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+  PolyBufferAccessor<int32_t, IsInSitu> rings_accessor_;
+  uint32_t ring_sizes_num_idx_;
+  uint32_t* pd_line_draw_data_;
+  uint32_t* pd_poly_draw_data_;
+  uint32_t* pd_poly_rowids_data_;
+
+  PPLLBuildDrawDataFunctor(int8_t* query_output_buffer_base_ptr,
+                           uint32_t query_output_buffer_stride,
+                           PolyBufferAccessor<int32_t, IsInSitu> rings_accessor,
+                           uint32_t* pd_line_draw_data,
+                           uint32_t* pd_poly_draw_data,
+                           uint32_t* pd_poly_rowids_data)
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride}
+      , rings_accessor_{std::move(rings_accessor)}
+      , ring_sizes_num_idx_{rings_accessor_.buffer_ptr_idx_ + 1}
+      , pd_line_draw_data_{pd_line_draw_data}
+      , pd_poly_draw_data_{pd_poly_draw_data}
+      , pd_poly_rowids_data_{pd_poly_rowids_data} {}
+
+  template <typename Tuple>
+  __host__ __device__ void operator()(Tuple t) {
+    // inputs
+    uint32_t sorted_row_index = ::thrust::get<0>(t);
+    uint32_t output_index = ::thrust::get<1>(t);
+    uint32_t this_first_poly_per_row = ::thrust::get<2>(t);
+    uint32_t this_first_vert_per_row = ::thrust::get<3>(t);
+    uint32_t this_num_verts_per_row = ::thrust::get<4>(t);
+
+    // row base
+    int8_t* p_row_bytes =
+        query_output_buffer_base_ptr_ + (sorted_row_index * query_output_buffer_stride_);
+    int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
+
+    // ring sizes ptr
+    // buffer 64-bit value is the ptr
+    // source values are int32_t so cast the ptr to that
+    int32_t* p_ring_sizes = rings_accessor_(p_row_values);
+
+    // ring sizes num
+    // buffer 64-bit value can be cast down to uint32_t
+    uint32_t num_ring_sizes = (uint32_t)p_row_values[ring_sizes_num_idx_];
+
+    // indirect draw struct start indices
+    uint32_t line_index = output_index * 4;
+    uint32_t poly_index = this_first_poly_per_row * 4;
+
+    // typedef  struct {
+    //    uint  count;
+    //    uint  instanceCount;
+    //    uint  first;
+    //    uint  baseInstance;
+    // } DrawArraysIndirectCommand;
+
+    if (num_ring_sizes > 0) {
+      // line draw data (all but the last four verts, including repeats and separators)
+      pd_line_draw_data_[line_index++] = this_num_verts_per_row - 4;
+      pd_line_draw_data_[line_index++] = 1;
+      pd_line_draw_data_[line_index++] = this_first_vert_per_row;
+      pd_line_draw_data_[line_index++] = 0;
+    } else {
+      // empty line draw data
+      pd_line_draw_data_[line_index++] = 0;
+      pd_line_draw_data_[line_index++] = 0;
+      pd_line_draw_data_[line_index++] = 0;
+      pd_line_draw_data_[line_index++] = 0;
+    }
+
+    // poly draw data (all verts for each ring, skipping repeats and separators)
+    for (uint32_t i = 0; i < num_ring_sizes; i++) {
+      pd_poly_draw_data_[poly_index++] = p_ring_sizes[i];
+      pd_poly_draw_data_[poly_index++] = 1;
+      pd_poly_draw_data_[poly_index++] = this_first_vert_per_row;
+      pd_poly_draw_data_[poly_index++] = 0;
+      this_first_vert_per_row += (p_ring_sizes[i] + 4);
+    }
+
+    // poly rowids data
+    uint32_t poly_rowid_index = this_first_poly_per_row;
+    for (uint32_t i = 0; i < num_ring_sizes; i++) {
+      pd_poly_rowids_data_[poly_rowid_index++] = output_index;
     }
   }
 };
@@ -584,7 +796,8 @@ void PolygonDataConverter::InternalThrustStateDeleter::operator()(
 // MAIN CLASS
 //
 
-void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
+void PolygonDataConverter::ConvertStage1(const bool use_ppll,
+                                         uint32_t query_row_count,
                                          int8_t* query_output_buffer_base_ptr,
                                          uint32_t query_output_buffer_stride,
                                          uint32_t ring_sizes_ptr_buffer_col_idx,
@@ -621,26 +834,45 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
                            query_row_count);
 
   //
-  // GET RENDER GROUP PER ROW
+  // GET RENDER GROUP / VALIDITY PER ROW
+  // in PPLL mode, we build a Validity array instead
+  // this is just zeros for valid rows, and UINT32_MAX for invalid
   //
 
-  auto get_render_group_per_row = [&] {
-    ::thrust::counting_iterator<uint32_t> row_index_it(0);
-    ::thrust::for_each(
-        thrust_context_.device_policy,
-        ::thrust::make_zip_iterator(
-            ::thrust::make_tuple(row_index_it, state_->d_render_groups.begin())),
-        ::thrust::make_zip_iterator(::thrust::make_tuple(row_index_it + query_row_count,
-                                                         state_->d_render_groups.end())),
-        GetRenderGroupFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                              query_output_buffer_stride,
-                              render_group_buffer_col_idx));
-  };
+  if (use_ppll) {
+    auto get_validity_per_row = [&] {
+      ::thrust::counting_iterator<uint32_t> row_index_it(0);
+      ::thrust::for_each(
+          thrust_context_.device_policy,
+          ::thrust::make_zip_iterator(
+              ::thrust::make_tuple(row_index_it, state_->d_render_groups.begin())),
+          ::thrust::make_zip_iterator(::thrust::make_tuple(
+              row_index_it + query_row_count, state_->d_render_groups.end())),
+          GetValidityFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                             query_output_buffer_stride));
+    };
 
-  run_thrust_stage_checked("get render group per row",
-                           get_render_group_per_row,
-                           clean_up_on_error,
-                           query_row_count);
+    run_thrust_stage_checked(
+        "get validity per row", get_validity_per_row, clean_up_on_error, query_row_count);
+  } else {
+    auto get_render_group_per_row = [&] {
+      ::thrust::counting_iterator<uint32_t> row_index_it(0);
+      ::thrust::for_each(
+          thrust_context_.device_policy,
+          ::thrust::make_zip_iterator(
+              ::thrust::make_tuple(row_index_it, state_->d_render_groups.begin())),
+          ::thrust::make_zip_iterator(::thrust::make_tuple(
+              row_index_it + query_row_count, state_->d_render_groups.end())),
+          GetRenderGroupFunctor(::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                                query_output_buffer_stride,
+                                render_group_buffer_col_idx));
+    };
+
+    run_thrust_stage_checked("get render group per row",
+                             get_render_group_per_row,
+                             clean_up_on_error,
+                             query_row_count);
+  }
 
   //
   // CREATE INDEX ARRAY AND SORT BY RENDER GROUP
@@ -785,6 +1017,7 @@ void PolygonDataConverter::ConvertStage1(uint32_t query_row_count,
 }
 
 void PolygonDataConverter::ConvertStage2(
+    const bool use_ppll,
     uint32_t row_count,
     int8_t* query_output_buffer_base_ptr,
     uint32_t query_output_buffer_stride,
@@ -812,8 +1045,6 @@ void PolygonDataConverter::ConvertStage2(
       reinterpret_cast<uint32_t*>(cuda_handles.line_indirect_vbo_handle.handle));
   auto pd_poly_draw_data = ::thrust::device_pointer_cast(
       reinterpret_cast<uint32_t*>(cuda_handles.poly_indirect_vbo_handle.handle));
-  auto pd_bounds_draw_data = ::thrust::device_pointer_cast(
-      reinterpret_cast<uint32_t*>(cuda_handles.bounds_indirect_vbo_handle.handle));
   auto pd_per_row_data = ::thrust::device_pointer_cast(
       reinterpret_cast<int8_t*>(cuda_handles.ssbo_handle.handle));
 
@@ -823,132 +1054,196 @@ void PolygonDataConverter::ConvertStage2(
 
   // we can now allocate the final renderable vertex buffer
   // now that we know the total num verts
-  // then run a functor to copy in the vertex and bounds data
+  // then run a functor to copy in the vertex data
 
-  auto copy_vertex_and_bounds_data = [&] {
-    auto start_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
-        state_->d_sorted_row_index.begin(), state_->d_first_vert_per_row.begin()));
-    auto end_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
-        state_->d_sorted_row_index.end(), state_->d_first_vert_per_row.end()));
-    if (coords_encoding == kENCODING_GEOINT) {
-      auto pd_vertex_data = ::thrust::device_pointer_cast(
-          reinterpret_cast<int32_t*>(cuda_handles.vbo_handle.handle));
-      auto const separator_value = -std::numeric_limits<int32_t>::max();
-      if (coords_buffer_base_ptr) {
-        ::thrust::for_each(thrust_context_.device_policy,
-                           start_copy_itr,
-                           end_copy_itr,
-                           CopyVertexAndBoundsDataFunctor<int32_t, false>(
-                               ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                               query_output_buffer_stride,
-                               PolyBufferAccessor<int32_t, false>(
-                                   coords_buffer_base_ptr, coords_ptr_buffer_col_idx),
-                               PolyBufferAccessor<int32_t, false>(
-                                   rings_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
-                               PolyBufferAccessor<double, false>(
-                                   bounds_buffer_base_ptr, bounds_ptr_buffer_col_idx),
-                               ::thrust::raw_pointer_cast(pd_vertex_data),
-                               separator_value));
-      } else if (bounds_buffer_base_ptr) {
-        ::thrust::for_each(
-            thrust_context_.device_policy,
-            start_copy_itr,
-            end_copy_itr,
-            CopyVertexAndBoundsDataFunctor<int32_t, true, false>(
-                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                query_output_buffer_stride,
-                PolyBufferAccessor<int32_t, true>(coords_ptr_buffer_col_idx),
-                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
-                PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
-                                                  bounds_ptr_buffer_col_idx),
-                ::thrust::raw_pointer_cast(pd_vertex_data),
-                separator_value));
+  if (use_ppll) {
+    auto copy_vertex_data = [&] {
+      auto start_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
+          state_->d_sorted_row_index.begin(), state_->d_first_vert_per_row.begin()));
+      auto end_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
+          state_->d_sorted_row_index.end(), state_->d_first_vert_per_row.end()));
+      if (coords_encoding == kENCODING_GEOINT) {
+        auto pd_vertex_data = ::thrust::device_pointer_cast(
+            reinterpret_cast<int32_t*>(cuda_handles.vbo_handle.handle));
+        auto const separator_value = -std::numeric_limits<int32_t>::max();
+        if (coords_buffer_base_ptr) {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexDataFunctor<int32_t, false>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<int32_t, false>(coords_buffer_base_ptr,
+                                                     coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, false>(rings_buffer_base_ptr,
+                                                     ring_sizes_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        } else {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexDataFunctor<int32_t, true>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<int32_t, true>(coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        }
       } else {
-        ::thrust::for_each(
-            thrust_context_.device_policy,
-            start_copy_itr,
-            end_copy_itr,
-            CopyVertexAndBoundsDataFunctor<int32_t, true>(
-                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                query_output_buffer_stride,
-                PolyBufferAccessor<int32_t, true>(coords_ptr_buffer_col_idx),
-                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
-                PolyBufferAccessor<double, true>(bounds_ptr_buffer_col_idx),
-                ::thrust::raw_pointer_cast(pd_vertex_data),
-                separator_value));
+        auto pd_vertex_data = ::thrust::device_pointer_cast(
+            reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
+        auto const separator_value = -std::numeric_limits<double>::max();
+        if (coords_buffer_base_ptr) {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexDataFunctor<double, false>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<double, false>(coords_buffer_base_ptr,
+                                                    coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, false>(rings_buffer_base_ptr,
+                                                     ring_sizes_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        } else {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexDataFunctor<double, true>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        }
       }
-    } else {
-      auto pd_vertex_data = ::thrust::device_pointer_cast(
-          reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
-      auto const separator_value = -std::numeric_limits<double>::max();
-      if (coords_buffer_base_ptr) {
-        ::thrust::for_each(thrust_context_.device_policy,
-                           start_copy_itr,
-                           end_copy_itr,
-                           CopyVertexAndBoundsDataFunctor<double, false>(
-                               ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                               query_output_buffer_stride,
-                               PolyBufferAccessor<double, false>(
-                                   coords_buffer_base_ptr, coords_ptr_buffer_col_idx),
-                               PolyBufferAccessor<int32_t, false>(
-                                   rings_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
-                               PolyBufferAccessor<double, false>(
-                                   bounds_buffer_base_ptr, bounds_ptr_buffer_col_idx),
-                               ::thrust::raw_pointer_cast(pd_vertex_data),
-                               separator_value));
-      } else if (bounds_buffer_base_ptr) {
-        ::thrust::for_each(
-            thrust_context_.device_policy,
-            start_copy_itr,
-            end_copy_itr,
-            CopyVertexAndBoundsDataFunctor<double, true, false>(
-                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                query_output_buffer_stride,
-                PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
-                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
-                PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
-                                                  bounds_ptr_buffer_col_idx),
-                ::thrust::raw_pointer_cast(pd_vertex_data),
-                separator_value));
+    };
+
+    run_thrust_stage_checked(
+        "copy and transform vertex data", copy_vertex_data, nullptr, row_count);
+  } else {
+    auto pd_bounds_draw_data = ::thrust::device_pointer_cast(
+        reinterpret_cast<uint32_t*>(cuda_handles.bounds_indirect_vbo_handle.handle));
+
+    auto copy_vertex_and_bounds_data = [&] {
+      auto start_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
+          state_->d_sorted_row_index.begin(), state_->d_first_vert_per_row.begin()));
+      auto end_copy_itr = ::thrust::make_zip_iterator(::thrust::make_tuple(
+          state_->d_sorted_row_index.end(), state_->d_first_vert_per_row.end()));
+      if (coords_encoding == kENCODING_GEOINT) {
+        auto pd_vertex_data = ::thrust::device_pointer_cast(
+            reinterpret_cast<int32_t*>(cuda_handles.vbo_handle.handle));
+        auto const separator_value = -std::numeric_limits<int32_t>::max();
+        if (coords_buffer_base_ptr) {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexAndBoundsDataFunctor<int32_t, false>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<int32_t, false>(coords_buffer_base_ptr,
+                                                     coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, false>(rings_buffer_base_ptr,
+                                                     ring_sizes_ptr_buffer_col_idx),
+                  PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
+                                                    bounds_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        } else if (bounds_buffer_base_ptr) {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexAndBoundsDataFunctor<int32_t, true, false>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<int32_t, true>(coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                  PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
+                                                    bounds_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        } else {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexAndBoundsDataFunctor<int32_t, true>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<int32_t, true>(coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                  PolyBufferAccessor<double, true>(bounds_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        }
       } else {
-        ::thrust::for_each(
-            thrust_context_.device_policy,
-            start_copy_itr,
-            end_copy_itr,
-            CopyVertexAndBoundsDataFunctor<double, true>(
-                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                query_output_buffer_stride,
-                PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
-                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
-                PolyBufferAccessor<double, true>(bounds_ptr_buffer_col_idx),
-                ::thrust::raw_pointer_cast(pd_vertex_data),
-                separator_value));
+        auto pd_vertex_data = ::thrust::device_pointer_cast(
+            reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
+        auto const separator_value = -std::numeric_limits<double>::max();
+        if (coords_buffer_base_ptr) {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexAndBoundsDataFunctor<double, false>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<double, false>(coords_buffer_base_ptr,
+                                                    coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, false>(rings_buffer_base_ptr,
+                                                     ring_sizes_ptr_buffer_col_idx),
+                  PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
+                                                    bounds_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        } else if (bounds_buffer_base_ptr) {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexAndBoundsDataFunctor<double, true, false>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                  PolyBufferAccessor<double, false>(bounds_buffer_base_ptr,
+                                                    bounds_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        } else {
+          ::thrust::for_each(
+              thrust_context_.device_policy,
+              start_copy_itr,
+              end_copy_itr,
+              CopyVertexAndBoundsDataFunctor<double, true>(
+                  ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                  query_output_buffer_stride,
+                  PolyBufferAccessor<double, true>(coords_ptr_buffer_col_idx),
+                  PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                  PolyBufferAccessor<double, true>(bounds_ptr_buffer_col_idx),
+                  ::thrust::raw_pointer_cast(pd_vertex_data),
+                  separator_value));
+        }
       }
-    }
-  };
+    };
 
-  run_thrust_stage_checked(
-      "copy and transform vertex data", copy_vertex_and_bounds_data, nullptr, row_count);
+    run_thrust_stage_checked("copy and transform vertex and bounds data",
+                             copy_vertex_and_bounds_data,
+                             nullptr,
+                             row_count);
+  }
 
-  //
-  // TOTAL NUM RENDER GROUPS
-  //
-
-  // d_render_groups array is now sorted by increasing value
-  // so the last value in the vector will be the last group
-  // and hence the number of groups is this plus one
-
-  uint32_t num_render_groups = state_->d_render_groups[row_count - 1] + 1;
-
-  //
-  // ROWS AND POLYS PER RENDER GROUP
-  //
-
-  // now we know the number of render groups
-  // we can allocate these final arrays
-  // then we use the awesome reduce_by_key
-  // to extract the total row and poly count
-  // and index of the active render groups
+  uint32_t num_active_render_groups = 0;
 
   auto d_active_render_groups =
       make_device_vector_from_context<uint32_t>(thrust_context_);
@@ -957,87 +1252,160 @@ void PolygonDataConverter::ConvertStage2(
   auto d_num_polys_per_active_render_group =
       make_device_vector_from_context<uint32_t>(thrust_context_);
 
-  auto size_render_group_arrays = [&] {
-    d_active_render_groups.resize(num_render_groups);
-    d_num_rows_per_active_render_group.resize(num_render_groups);
-    d_num_polys_per_active_render_group.resize(num_render_groups);
-  };
+  if (!use_ppll) {
+    //
+    // TOTAL NUM RENDER GROUPS
+    //
 
-  run_thrust_stage_checked(
-      "size render group arrays", size_render_group_arrays, nullptr, row_count);
+    // d_render_groups array is now sorted by increasing value
+    // so the last value in the vector will be the last group
+    // and hence the number of groups is this plus one
 
-  uint32_t num_active_render_groups = 0;
+    uint32_t num_render_groups = state_->d_render_groups[row_count - 1] + 1;
 
-  auto compute_active_render_groups = [&] {
-    auto out_its_rows =
-        ::thrust::reduce_by_key(thrust_context_.device_policy,
-                                state_->d_render_groups.begin(),
-                                state_->d_render_groups.end(),
-                                ::thrust::make_constant_iterator<uint32_t>(1),
-                                d_active_render_groups.begin(),
-                                d_num_rows_per_active_render_group.begin());
+    //
+    // ROWS AND POLYS PER RENDER GROUP
+    //
 
-    ::thrust::reduce_by_key(thrust_context_.device_policy,
-                            state_->d_render_groups.begin(),
-                            state_->d_render_groups.end(),
-                            state_->d_num_polys_per_row.begin(),
-                            d_active_render_groups.begin(),
-                            d_num_polys_per_active_render_group.begin());
+    // now we know the number of render groups
+    // we can allocate these final arrays
+    // then we use the awesome reduce_by_key
+    // to extract the total row and poly count
+    // and index of the active render groups
 
-    num_active_render_groups = out_its_rows.first - d_active_render_groups.begin();
-  };
+    auto size_render_group_arrays = [&] {
+      d_active_render_groups.resize(num_render_groups);
+      d_num_rows_per_active_render_group.resize(num_render_groups);
+      d_num_polys_per_active_render_group.resize(num_render_groups);
+    };
 
-  run_thrust_stage_checked(
-      "compute active render groups", compute_active_render_groups, nullptr, row_count);
+    run_thrust_stage_checked(
+        "size render group arrays", size_render_group_arrays, nullptr, row_count);
+
+    auto compute_active_render_groups = [&] {
+      auto out_its_rows =
+          ::thrust::reduce_by_key(thrust_context_.device_policy,
+                                  state_->d_render_groups.begin(),
+                                  state_->d_render_groups.end(),
+                                  ::thrust::make_constant_iterator<uint32_t>(1),
+                                  d_active_render_groups.begin(),
+                                  d_num_rows_per_active_render_group.begin());
+
+      ::thrust::reduce_by_key(thrust_context_.device_policy,
+                              state_->d_render_groups.begin(),
+                              state_->d_render_groups.end(),
+                              state_->d_num_polys_per_row.begin(),
+                              d_active_render_groups.begin(),
+                              d_num_polys_per_active_render_group.begin());
+
+      num_active_render_groups = out_its_rows.first - d_active_render_groups.begin();
+    };
+
+    run_thrust_stage_checked(
+        "compute active render groups", compute_active_render_groups, nullptr, row_count);
+  }
 
   //
   // BUILD INDIRECT DRAW DATA
   //
 
-  auto build_indirect_draw_data = [&] {
-    ::thrust::counting_iterator<uint32_t> output_index_it1(0);
-    auto start_cnt_itr = ::thrust::make_zip_iterator(
-        ::thrust::make_tuple(state_->d_sorted_row_index.begin(),
-                             output_index_it1,
-                             state_->d_first_poly_per_row.begin(),
-                             state_->d_first_vert_per_row.begin(),
-                             state_->d_num_verts_per_row.begin()));
-    auto end_cnt_itr = ::thrust::make_zip_iterator(
-        ::thrust::make_tuple(state_->d_sorted_row_index.end(),
-                             output_index_it1 + row_count,
-                             state_->d_first_poly_per_row.end(),
-                             state_->d_first_vert_per_row.end(),
-                             state_->d_num_verts_per_row.end()));
+  if (use_ppll) {
+    auto pd_poly_rowids_data = ::thrust::device_pointer_cast(
+        reinterpret_cast<uint32_t*>(cuda_handles.poly_rowids_ssbo_handle.handle));
 
-    if (rings_buffer_base_ptr) {
-      ::thrust::for_each(thrust_context_.device_policy,
-                         start_cnt_itr,
-                         end_cnt_itr,
-                         BuildDrawDataFunctor<false>(
-                             ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-                             query_output_buffer_stride,
-                             PolyBufferAccessor<int32_t, false>(
-                                 rings_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
-                             ::thrust::raw_pointer_cast(pd_line_draw_data),
-                             ::thrust::raw_pointer_cast(pd_poly_draw_data),
-                             ::thrust::raw_pointer_cast(pd_bounds_draw_data)));
-    } else {
-      ::thrust::for_each(
-          thrust_context_.device_policy,
-          start_cnt_itr,
-          end_cnt_itr,
-          BuildDrawDataFunctor<true>(
-              ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
-              query_output_buffer_stride,
-              PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
-              ::thrust::raw_pointer_cast(pd_line_draw_data),
-              ::thrust::raw_pointer_cast(pd_poly_draw_data),
-              ::thrust::raw_pointer_cast(pd_bounds_draw_data)));
-    }
-  };
+    auto build_indirect_draw_data = [&] {
+      ::thrust::counting_iterator<uint32_t> output_index_it1(0);
+      auto start_cnt_itr = ::thrust::make_zip_iterator(
+          ::thrust::make_tuple(state_->d_sorted_row_index.begin(),
+                               output_index_it1,
+                               state_->d_first_poly_per_row.begin(),
+                               state_->d_first_vert_per_row.begin(),
+                               state_->d_num_verts_per_row.begin()));
+      auto end_cnt_itr = ::thrust::make_zip_iterator(
+          ::thrust::make_tuple(state_->d_sorted_row_index.end(),
+                               output_index_it1 + row_count,
+                               state_->d_first_poly_per_row.end(),
+                               state_->d_first_vert_per_row.end(),
+                               state_->d_num_verts_per_row.end()));
 
-  run_thrust_stage_checked(
-      "build indirect draw data", build_indirect_draw_data, nullptr, row_count);
+      if (rings_buffer_base_ptr) {
+        ::thrust::for_each(thrust_context_.device_policy,
+                           start_cnt_itr,
+                           end_cnt_itr,
+                           PPLLBuildDrawDataFunctor<false>(
+                               ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                               query_output_buffer_stride,
+                               PolyBufferAccessor<int32_t, false>(
+                                   rings_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
+                               ::thrust::raw_pointer_cast(pd_line_draw_data),
+                               ::thrust::raw_pointer_cast(pd_poly_draw_data),
+                               ::thrust::raw_pointer_cast(pd_poly_rowids_data)));
+      } else {
+        ::thrust::for_each(
+            thrust_context_.device_policy,
+            start_cnt_itr,
+            end_cnt_itr,
+            PPLLBuildDrawDataFunctor<true>(
+                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                query_output_buffer_stride,
+                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                ::thrust::raw_pointer_cast(pd_line_draw_data),
+                ::thrust::raw_pointer_cast(pd_poly_draw_data),
+                ::thrust::raw_pointer_cast(pd_poly_rowids_data)));
+      }
+    };
+
+    run_thrust_stage_checked(
+        "build indirect draw data", build_indirect_draw_data, nullptr, row_count);
+  } else {
+    auto pd_bounds_draw_data = ::thrust::device_pointer_cast(
+        reinterpret_cast<uint32_t*>(cuda_handles.bounds_indirect_vbo_handle.handle));
+
+    auto build_indirect_draw_data = [&] {
+      ::thrust::counting_iterator<uint32_t> output_index_it1(0);
+      auto start_cnt_itr = ::thrust::make_zip_iterator(
+          ::thrust::make_tuple(state_->d_sorted_row_index.begin(),
+                               output_index_it1,
+                               state_->d_first_poly_per_row.begin(),
+                               state_->d_first_vert_per_row.begin(),
+                               state_->d_num_verts_per_row.begin()));
+      auto end_cnt_itr = ::thrust::make_zip_iterator(
+          ::thrust::make_tuple(state_->d_sorted_row_index.end(),
+                               output_index_it1 + row_count,
+                               state_->d_first_poly_per_row.end(),
+                               state_->d_first_vert_per_row.end(),
+                               state_->d_num_verts_per_row.end()));
+
+      if (rings_buffer_base_ptr) {
+        ::thrust::for_each(thrust_context_.device_policy,
+                           start_cnt_itr,
+                           end_cnt_itr,
+                           BuildDrawDataFunctor<false>(
+                               ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                               query_output_buffer_stride,
+                               PolyBufferAccessor<int32_t, false>(
+                                   rings_buffer_base_ptr, ring_sizes_ptr_buffer_col_idx),
+                               ::thrust::raw_pointer_cast(pd_line_draw_data),
+                               ::thrust::raw_pointer_cast(pd_poly_draw_data),
+                               ::thrust::raw_pointer_cast(pd_bounds_draw_data)));
+      } else {
+        ::thrust::for_each(
+            thrust_context_.device_policy,
+            start_cnt_itr,
+            end_cnt_itr,
+            BuildDrawDataFunctor<true>(
+                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
+                query_output_buffer_stride,
+                PolyBufferAccessor<int32_t, true>(ring_sizes_ptr_buffer_col_idx),
+                ::thrust::raw_pointer_cast(pd_line_draw_data),
+                ::thrust::raw_pointer_cast(pd_poly_draw_data),
+                ::thrust::raw_pointer_cast(pd_bounds_draw_data)));
+      }
+    };
+
+    run_thrust_stage_checked(
+        "build indirect draw data", build_indirect_draw_data, nullptr, row_count);
+  }
 
   //
   // BUILD PER-ROW DATA
@@ -1084,31 +1452,33 @@ void PolygonDataConverter::ConvertStage2(
 
   run_thrust_stage_checked("build per-row data", build_per_row_data, nullptr, row_count);
 
-  //
-  // COPY HOST RESULTS BACK
-  //
+  if (!use_ppll) {
+    //
+    // COPY HOST RESULTS BACK
+    //
 
-  auto resize_results = [&] {
-    active_render_groups.resize(num_active_render_groups);
-    num_rows_per_active_render_group.resize(num_active_render_groups);
-    num_polys_per_active_render_group.resize(num_active_render_groups);
-  };
+    auto resize_results = [&] {
+      active_render_groups.resize(num_active_render_groups);
+      num_rows_per_active_render_group.resize(num_active_render_groups);
+      num_polys_per_active_render_group.resize(num_active_render_groups);
+    };
 
-  run_thrust_stage_checked("resize results", resize_results, nullptr, row_count);
+    run_thrust_stage_checked("resize results", resize_results, nullptr, row_count);
 
-  auto copy_back_results = [&] {
-    ::thrust::copy_n(d_active_render_groups.begin(),
-                     num_active_render_groups,
-                     active_render_groups.begin());
-    ::thrust::copy_n(d_num_rows_per_active_render_group.begin(),
-                     num_active_render_groups,
-                     num_rows_per_active_render_group.begin());
-    ::thrust::copy_n(d_num_polys_per_active_render_group.begin(),
-                     num_active_render_groups,
-                     num_polys_per_active_render_group.begin());
-  };
+    auto copy_back_results = [&] {
+      ::thrust::copy_n(d_active_render_groups.begin(),
+                       num_active_render_groups,
+                       active_render_groups.begin());
+      ::thrust::copy_n(d_num_rows_per_active_render_group.begin(),
+                       num_active_render_groups,
+                       num_rows_per_active_render_group.begin());
+      ::thrust::copy_n(d_num_polys_per_active_render_group.begin(),
+                       num_active_render_groups,
+                       num_polys_per_active_render_group.begin());
+    };
 
-  run_thrust_stage_checked("copy back results", copy_back_results, nullptr, row_count);
+    run_thrust_stage_checked("copy back results", copy_back_results, nullptr, row_count);
+  }
 
   //
   // FREE UP DEVICE MEMORY

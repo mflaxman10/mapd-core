@@ -4,8 +4,6 @@
 #include <Marks/typeDefines.glsl>
 #include <Marks/coordConvertSubroutines.glsl>
 
-#define useSSBO <useSSBO>
-
 #define inTx <inTxType>
 #define inTxEnum <inTxEnum>
 #define outTx <outTxType>
@@ -27,12 +25,11 @@ struct Viewport {
   int height;
 };
 
-layout(<uniformBufferMemoryLayout>) uniform SHARED_VIEWPORT_UBO {
+layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
 layout(<uniformBufferMemoryLayout>) uniform POLY_CAPTURE_VERT_UBO_TYPE {
-  uint totalNumPolys;
   mat3x2 uViewProjMatrix;
 };
 
@@ -51,8 +48,16 @@ double gety(in double y) {
 
 layout(location = 0) flat out uint32_t fPolygonID;
 
+layout(std430) buffer POLY_CAPTURE_POLYGON_ID_SSBO {
+  uint32_t polygonIDs[];
+};
+
 void main() {
-  fPolygonID = uint32_t(gl_DrawIDARB);
+  if (gl_DrawIDARB < polygonIDs.length()) {
+    fPolygonID = polygonIDs[gl_DrawIDARB];
+  } else {
+    fPolygonID = 0u;
+  }
 
   gl_Position =
       vec4(float(getx(projectx(x))) * uViewProjMatrix[0][0] + uViewProjMatrix[2][0],

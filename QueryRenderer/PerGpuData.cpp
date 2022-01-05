@@ -363,6 +363,7 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
     indvbo_buffer_pool_->setRsrcInactive(entry.second.poly_draw_struct);
     indvbo_buffer_pool_->setRsrcInactive(entry.second.bounds_draw_struct);
     ssbo_buffer_pool_->setRsrcInactive(entry.second.per_row_data);
+    ssbo_buffer_pool_->setRsrcInactive(entry.second.poly_rowids);
   }
 
   // empty the temp maps

@@ -640,4 +640,8 @@ std::string QueryRenderManager::encodePNG(const RenderPixels& pixels,
   return std::move(pngdata.acquireString());
 }
 
+bool QueryRenderManager::usePPLLPolyRendering() const {
+  return global_context_->usePPLLPolyRendering();
+}
+
 }  // namespace QueryRenderer

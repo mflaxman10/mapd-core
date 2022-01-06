@@ -8,9 +8,9 @@
 #include "gen-cpp/OmniSci.h"
 
 #include <thrift/protocol/TBinaryProtocol.h>
-#include <thrift/protocol/TJSONProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/TSocket.h>
+#include "Shared/ThriftJSONProtocolInclude.h"
 #include "utilities/ODBCThriftClient.h"
 
 using namespace Simba;

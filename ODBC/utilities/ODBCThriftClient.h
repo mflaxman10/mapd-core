@@ -16,13 +16,14 @@
 
 #pragma once
 
+#include <string>
+
 #include <thrift/protocol/TBinaryProtocol.h>
-#include <thrift/protocol/TJSONProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
 #include <thrift/transport/THttpClient.h>
 #include <thrift/transport/TSSLSocket.h>
 #include <thrift/transport/TSocket.h>
-#include <string>
+#include "Shared/ThriftJSONProtocolInclude.h"
 
 using namespace ::apache::thrift::transport;
 using namespace ::apache::thrift::protocol;

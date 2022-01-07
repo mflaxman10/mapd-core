@@ -144,6 +144,12 @@ void RenderHandler::Impl::render_vega(
 
   QueryRenderer::RenderRequestInfo render_request_info;
 
+  ScopeGuard log_at_exit = [&_return, &nonce] {
+    LOG(INFO) << "render_vega-COMPLETED nonce:" << nonce
+              << " Total Execution: " << _return.execution_time_ms
+              << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
+  };
+
   {
     // take render lock
     std::lock_guard<std::mutex> render_lock(render_mutex_);
@@ -151,11 +157,6 @@ void RenderHandler::Impl::render_vega(
     LOG(INFO) << "render_vega :" << *session_info << ":widget_id:" << widget_id
               << ":compression_level:" << compression_level << ":vega_json:" << vega_json
               << ":nonce:" << nonce;
-    ScopeGuard log_at_exit = [&_return, &nonce] {
-      LOG(INFO) << "render_vega-COMPLETED nonce:" << nonce
-                << " Total Execution: " << _return.execution_time_ms
-                << " (ms), Total Render: " << _return.render_time_ms << " (ms)";
-    };
 
     CHECK(session_info);
     auto& leaf_aggregator = db_handler_->leaf_aggregator_;
@@ -191,14 +192,16 @@ void RenderHandler::Impl::render_vega(
   // any renderData that gets to here must be a RenderPixels
   // Thrift is now free to call render_vega again from a different thread
   // @TODO(se) do the un-multiply here too?
+  auto png_timer = timer_start();
   auto const* pixels =
       boost::get<QueryRenderer::RenderPixels>(&render_request_info.renderData);
   CHECK(pixels);
   _return.image =
       QueryRenderer::QueryRenderManager::encodePNG(*pixels, compression_level);
+  auto png_time_ms = timer_stop(png_timer);
 
   _return.execution_time_ms = render_request_info.total_execution_time_ms;
-  _return.render_time_ms = render_request_info.total_render_time_ms;
+  _return.render_time_ms = render_request_info.total_render_time_ms + png_time_ms;
 }
 
 void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,

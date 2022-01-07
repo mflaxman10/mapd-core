@@ -1,82 +1,27 @@
-set(EXECUTE_RENDER_INTERFACE_SOURCES RenderHandlerImpl.cpp)
+set(EXECUTE_RENDER_INTERFACE_SOURCES)
 set(EXECUTE_RENDER_INTERFACE_DEPS)
 set(EXECUTE_RENDER_INTERFACE_LIBS)
 set(EXECUTE_RENDER_INTERFACE_INCLUDE_DIRS)
 
-list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES RenderHandlerImpl.cpp)
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
+      RenderHandlerImpl.cpp
       RenderQueryUtils/SQLSelectedTablesBuilder.cpp
       RenderQueryUtils/ProjHitTestColSqlBuilder.cpp
       RenderQueryUtils/RenderQueryRunner.cpp
       RenderQueryUtils/RenderQueryRunnerAgg.cpp
       RenderQueryUtils/RenderQueryRunnerLeaf.cpp
-      RenderQueryUtils/RenderResultProcessor.cpp)
+      RenderQueryUtils/RenderResultProcessor.cpp
+      RenderQueryUtils/thrust/ThrustPolygons.cu
+      RenderQueryUtils/thrust/ThrustLines.cu)
+
+add_library(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_SOURCES})
 
 if(ENABLE_CUDA)
-  message(DEBUG "ExecuteRenderInterface CUDA_COMPILATION_ARCH: ${CUDA_COMPILATION_ARCH}")
-
-  string(TOUPPER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_UPPERCASE)
-  if(CMAKE_BUILD_TYPE_UPPERCASE MATCHES DEBUG)
-  list(APPEND NVCC_BUILD_TYPE_ARGS -DTHRUST_DEBUG -g)
-  else()
-  list(APPEND NVCC_BUILD_TYPE_ARGS -O3)
-  endif()
-
-  set(MAPD_DEFINITIONS "-DHAVE_CUDA")
-
-  add_custom_command(
-      DEPENDS RenderQueryUtils/thrust/ThrustPolygons.cu
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o
-      COMMAND nvcc
-      ARGS
-          -I ${CMAKE_SOURCE_DIR}
-          -I ${glbinding_INCLUDE_DIR}
-          ${MAPD_HOST_COMPILER_FLAG}
-          -Xcompiler -fPIC
-          -D_FORCE_INLINES
-          ${MAPD_DEFINITIONS}
-          ${CUDA_COMPILATION_ARCH}
-          -std=c++17
-          -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
-          ${NVCC_BUILD_TYPE_ARGS}
-          -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustPolygons.cu
-      )
-  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o)
-
-  add_custom_command(
-      DEPENDS RenderQueryUtils/thrust/ThrustLines.cu
-      OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o
-      COMMAND nvcc
-      ARGS
-          -I ${CMAKE_SOURCE_DIR}
-          -I ${glbinding_INCLUDE_DIR}
-          ${MAPD_HOST_COMPILER_FLAG}
-          -Xcompiler -fPIC
-          -D_FORCE_INLINES
-          ${MAPD_DEFINITIONS}
-          ${CUDA_COMPILATION_ARCH}
-          -std=c++17
-          -Xcudafe "--diag_suppress=virtual_function_decl_hidden"
-          ${NVCC_BUILD_TYPE_ARGS}
-          -c ${CMAKE_CURRENT_SOURCE_DIR}/RenderQueryUtils/thrust/ThrustLines.cu
-      )
-  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o)
-
-  # indicates to cmake that these files can be generated concurrently with other tasks
-  add_custom_target(ERIThrustTargets
-      DEPENDS
-          ${CMAKE_CURRENT_BINARY_DIR}/ThrustPolygons.o
-          ${CMAKE_CURRENT_BINARY_DIR}/ThrustLines.o
-      )
-
-  list(APPEND EXECUTE_RENDER_INTERFACE_DEPS ERIThrustTargets)
+  target_compile_options(ExecuteRenderInterface PUBLIC $<$<COMPILE_LANGUAGE:CUDA>:
+    -Xcudafe --diag_suppress=virtual_function_decl_hidden>)
 else()
   find_package(TBB REQUIRED)
   find_package(Thrust REQUIRED)
-
-  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
-    RenderQueryUtils/thrust/ThrustPolygons.cu
-    RenderQueryUtils/thrust/ThrustLines.cu)
 
   # need to tell the compiler to recognize the .cu files as cpp files.
   set_source_files_properties(
@@ -89,13 +34,12 @@ else()
   list(APPEND EXECUTE_RENDER_INTERFACE_INCLUDE_DIRS ${THRUST_INCLUDE_DIR})
 endif()
 
-add_library(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_SOURCES})
-target_include_directories(ExecuteRenderInterface PRIVATE ${EXECUTE_RENDER_INTERFACE_INCLUDE_DIRS})
-target_link_libraries(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_LIBS})
-
-if (EXECUTE_RENDER_INTERFACE_DEPS)
+if(EXECUTE_RENDER_INTERFACE_DEPS)
   add_dependencies(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_DEPS})
 endif()
+
+target_include_directories(ExecuteRenderInterface PRIVATE ${EXECUTE_RENDER_INTERFACE_INCLUDE_DIRS})
+target_link_libraries(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_LIBS})
 
 # NOTE: needed the below calcite include to get access to TFilterPushDownInfo in "gen-cpp/calciteserver_types.h"
 # TFilterPushDownInfo is required for RA parsing

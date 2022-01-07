@@ -14,7 +14,7 @@ namespace QueryRenderer {
 namespace {
 template <typename T, int NUM_ELEMS = 1>
 struct DistinctEval {
-  static AggDataList getReturnVal(const SQLTypeInfo& type_info,
+  static AggDataList getReturnVal(const SQLTypeInfo&,
                                   ::thrust::device_ptr<T> distinct_vec,
                                   const size_t num_results) {
 #ifdef HAVE_CUDA

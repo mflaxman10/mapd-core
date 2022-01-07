@@ -40,7 +40,7 @@ struct MinimumEval {
     }
   };
 
-  static AggDataList getReturnVal(const SQLTypeInfo& type_info, const T& val) {
+  static AggDataList getReturnVal(const SQLTypeInfo&, const T& val) {
     return {std::make_shared<AnyDataType>(
         TypeToQueryDataTypeSelector<T>::getQueryDataType(), val)};
   }

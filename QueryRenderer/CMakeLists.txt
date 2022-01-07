@@ -1,7 +1,7 @@
 find_package(PNG REQUIRED)
 
 set(QUERY_RENDERER_LIBS ${PNG_LIBRARIES} muparserx)
-set(QUERY_RENDERER_INCLUDE_DIRS)
+set(QUERY_RENDERER_INCLUDE_DIRS ${CMAKE_SOURCE_DIR}/ThirdParty/rapidjson)
 
 if(ENABLE_RENDER_LOGGER)
   message(STATUS "Render logging enabled for QueryRenderer")
@@ -51,88 +51,25 @@ set(QUERY_RENDERER_SOURCES
 set(RENDER_COMPUTE_LIBS "")
 
 set (AGG_OPS
-  Data/Transforms/Aggregate/thrust/Ops/AggCountOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggValidOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggMissingOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggMinOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggMaxOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggSumOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggSqDiffSumOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggDistinctOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggDistinctHistogramOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggQuantileOp.cu
-  Data/Transforms/Aggregate/thrust/Ops/AggTopBottomKOp.cu)
+    Data/Transforms/Aggregate/thrust/Ops/AggCountOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggValidOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggMissingOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggMinOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggMaxOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggSumOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggSqDiffSumOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggDistinctOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggDistinctHistogramOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggQuantileOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/AggTopBottomKOp.cu)
+
+list(APPEND QUERY_RENDERER_SOURCES ${AGG_OPS})
 
 if(ENABLE_CUDA)
-  message(DEBUG "QueryRenderer CUDA_COMPILATION_ARCH: ${CUDA_COMPILATION_ARCH}")
-
-  find_package(CUDA REQUIRED)
-  set(NVCC_BUILD_TYPE_ARGS)
-
-  string(TOUPPER "${CMAKE_BUILD_TYPE}" CMAKE_BUILD_TYPE_UPPERCASE)
-  if(CMAKE_BUILD_TYPE_UPPERCASE MATCHES DEBUG)
-    list(APPEND NVCC_BUILD_TYPE_ARGS -DTHRUST_DEBUG -g)
-  else()
-    list(APPEND NVCC_BUILD_TYPE_ARGS -O3)
-  endif()
-
-  # TODO(croot): grab MAPD_DEFINITIONS from root CMakeLists.txt
-  set(MAPD_DEFINITIONS "-DHAVE_CUDA")
-
-  if(NOT PREFER_STATIC_LIBS)
-    list(APPEND MAPD_DEFINITIONS "-DBOOST_LOG_DYN_LINK")
-  endif()
-
-  if (SUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS)
-    list(APPEND MAPD_DEFINITIONS "-DSUPPRESS_NULL_LOGGER_DEPRECATION_WARNINGS")
-  endif()
-
-  function (add_nvcc_targets filenames)
-    foreach (filename IN ITEMS ${filenames})
-      get_filename_component(output_name ${filename} NAME_WE)
-      string(APPEND output_name ".o")
-
-      # TODO: use cmake_path when we bump up to cmake v3.20:
-      # https://cmake.org/cmake/help/latest/command/cmake_path.html#command:cmake_path
-      string(PREPEND output_name "${CMAKE_CURRENT_BINARY_DIR}/")
-
-      add_custom_command(
-        DEPENDS ${filename}
-        OUTPUT ${output_name}
-        COMMAND nvcc
-        ARGS
-          -I ${CMAKE_SOURCE_DIR}
-          -I ${glbinding_INCLUDE_DIR}
-          -I ${CMAKE_SOURCE_DIR}/ThirdParty/rapidjson
-          ${MAPD_HOST_COMPILER_FLAG}
-          -Xcompiler -fPIC
-          -D_FORCE_INLINES
-          ${MAPD_DEFINITIONS}
-          ${CUDA_COMPILATION_ARCH}
-          -std=c++17
-          -Xcudafe "--diag_suppress=code_is_unreachable --diag_suppress=declared_but_not_referenced"
-          ${NVCC_BUILD_TYPE_ARGS}
-          -c ${CMAKE_CURRENT_SOURCE_DIR}/${filename}
-        )
-
-      list(APPEND NVCC_TARGETS ${output_name})
-    endforeach()
-    set(NVCC_TARGETS ${NVCC_TARGETS} PARENT_SCOPE)
-  endfunction()
-
-  # NVCC_TARGETS will be filled in by the later add_nvcc_targets call
-  set (NVCC_TARGETS)
-  add_nvcc_targets("${AGG_OPS}")
-
-  # indicates to cmake that these files can be generated concurrently with other tasks
-  add_custom_target(QueryDataThrustTargets DEPENDS ${NVCC_TARGETS})
-
   list(APPEND RENDER_COMPUTE_LIBS ${NVCC_TARGETS})
 else()
   find_package(TBB REQUIRED)
   find_package(Thrust REQUIRED)
-
-  list(APPEND QUERY_RENDERER_SOURCES ${AGG_OPS})
 
   # need to tell the compiler to recognize the .cu files as cpp files.
   set_source_files_properties(
@@ -220,9 +157,8 @@ add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${RENDER_COMPUTE_LIBS})
 target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${GFXDRIVER_INCLUDE_DIRS})
 target_link_libraries(QueryRenderer ${QUERY_RENDERER_LIBS})
 target_compile_definitions(QueryRenderer PRIVATE ${GFXDRIVER_DEFS})
-if(ENABLE_CUDA)
-  add_dependencies(QueryRenderer QueryDataThrustTargets)
-else()
+
+if(NOT ENABLE_CUDA)
   # NOTE: because of a very ugly long header chain, many .cpp files in QueryRenderer unnecessarily include thrust headers,
   # so we need to set the THRUST_DEVICE_SYSTEM pretty much for the entire library, even tho it should only really need to be set
   # for the .cu files. Without setting the THRUST_DEVICE_SYSTEM for the library here, the thrust headers are compiled using the

@@ -23,7 +23,7 @@ using std::min;
 namespace {
 template <typename T, int NUM_ELEMS = 1>
 struct DistinctHistogramEval {
-  static AggDataList getReturnVal(const SQLTypeInfo& type_info,
+  static AggDataList getReturnVal(const SQLTypeInfo&,
                                   const T* result_vec,
                                   const uint32_t* result_cnt_vec,
                                   const size_t num_results) {

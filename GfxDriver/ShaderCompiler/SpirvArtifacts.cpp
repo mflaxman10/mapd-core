@@ -159,33 +159,41 @@ void write_spirv_artifacts(const std::string& glsl_string,
 
       if ((ShaderArtifactTypeBits::kSpvGlsl | ShaderArtifactTypeBits::kSpvReflect) &
           artifacts) {
-        std::string filename = pathed_name + ".spv.glsl";
-
         // Use the parser interface (demonstrate separate Parser invocation,
         // CompilerGLSL can take spirv directly as well).
-        spirv_cross::Parser spirv_parser{spirv_t(spv)};
-        spirv_parser.parse();
-        spirv_cross::CompilerGLSL glsl(spirv_parser.get_parsed_ir());
+        std::string filename = pathed_name;
+        try {
+          spirv_cross::Parser spirv_parser{spirv_t(spv)};
+          spirv_parser.parse();
+          spirv_cross::CompilerGLSL glsl(spirv_parser.get_parsed_ir());
 
-        // Cross compile back to GLSL
-        if (ShaderArtifactTypeBits::kSpvGlsl & artifacts) {
-          write_to_file(filename, false, [&](auto& file) {
-            spirv_cross::CompilerGLSL::Options options;
-            // These happen to be the default options. Set them anyway in case
-            // that changes
-            options.version = 450;
-            options.es = false;
-            options.vulkan_semantics = use_vulkan_rules;
-            glsl.set_common_options(options);
-            file << glsl.compile() << std::endl;
-          });
-        }
+          // Cross compile back to GLSL
+          if (ShaderArtifactTypeBits::kSpvGlsl & artifacts) {
+            filename = pathed_name + ".spv.glsl";
+            write_to_file(filename, false, [&](auto& file) {
+              spirv_cross::CompilerGLSL::Options options;
+              // These happen to be the default options. Set them anyway in case
+              // that changes
+              options.version = 450;
+              options.es = false;
+              options.vulkan_semantics = use_vulkan_rules;
+              glsl.set_common_options(options);
+              file << glsl.compile() << std::endl;
+            });
+          }
 
-        // reflection
-        if (ShaderArtifactTypeBits::kSpvReflect & artifacts) {
-          filename = pathed_name + ".spv.reflection";
-          write_to_file(
-              filename, false, [&](auto& file) { write_spirv_reflection(file, glsl); });
+          // reflection
+          if (ShaderArtifactTypeBits::kSpvReflect & artifacts) {
+            filename = pathed_name + ".spv.reflection";
+            write_to_file(
+                filename, false, [&](auto& file) { write_spirv_reflection(file, glsl); });
+          }
+        } catch (spirv_cross::CompilerError& e) {
+          LOG(ERROR) << "SPIRV-Cross exception writing artifacts for '" << filename
+                     << "' (" << e.what() << ")";
+        } catch (std::exception& e) {
+          LOG(ERROR) << "Exception writing artifacts for '" << filename << "' ("
+                     << e.what() << ")";
         }
       }
     }

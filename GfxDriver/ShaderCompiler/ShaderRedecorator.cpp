@@ -89,9 +89,19 @@ std::string decoration_to_string(spv::Decoration decoration) {
 
 }  // namespace
 
-void ShaderRedecorator::redecorate(spirv_t& spirv, ShaderReflection& reflection) {
+void ShaderRedecorator::redecorate(spirv_t& spirv,
+                                   ShaderReflection& reflection,
+                                   const std::string& template_name) {
   int set = use_vulkan_rules_ ? 0 : -1;
-  redecorateInternal(spirv, set, reflection);
+  try {
+    redecorateInternal(spirv, set, reflection);
+  } catch (spirv_cross::CompilerError& e) {
+    THROW_RUNTIME_EX("Failure during redecoration of shader '" + template_name +
+                     "' (SPIRV-Cross exception: " + e.what() + ")");
+  } catch (std::exception& e) {
+    THROW_RUNTIME_EX("Failure during redecoration of shader '" + template_name + "' (" +
+                     e.what() + ")");
+  }
 }
 
 void ShaderRedecorator::redecorateInternal(spirv_t& spirv,

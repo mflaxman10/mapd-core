@@ -34,7 +34,9 @@ class ShaderRedecorator {
     kStorageImage
   };
 
-  void redecorate(spirv_t& spirv, ShaderReflection& reflection);
+  void redecorate(spirv_t& spirv,
+                  ShaderReflection& reflection,
+                  const std::string& template_name);
 
  private:
   static constexpr uint32_t kMaxBindingsPerSet = kUninitializedBinding - 1U;

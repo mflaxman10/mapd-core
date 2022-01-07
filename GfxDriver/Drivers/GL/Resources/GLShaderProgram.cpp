@@ -92,29 +92,39 @@ GLShaderProgram::CompileResult GLShaderProgram::compileShader(
     // instructions (currently 64-bit atomic operations) which may cause the resulting
     // program to fail to link
     // Use spirv-cross to take the decorated SPIR-V back to GLSL and feed that to OpenGL
-    spirv_cross::CompilerGLSL glsl(spirv);
-    spirv_cross::CompilerGLSL::Options options;
+    try {
+      spirv_cross::CompilerGLSL glsl(spirv);
+      spirv_cross::CompilerGLSL::Options options;
 
-    // These happen to be the default options. Set them anyway in case that changes
-    options.version = 450;
-    options.es = false;
-    options.vulkan_semantics = false;
-    glsl.set_common_options(options);
+      // These happen to be the default options. Set them anyway in case that changes
+      options.version = 450;
+      options.es = false;
+      options.vulkan_semantics = false;
+      glsl.set_common_options(options);
 
-    // Add the minimal extension requirements which are otherwise stripped
-    // @TODO(se/scb) split GLSL extension enables back out of the preamble code
-    // and handle them explicitly in ShaderManager
-    glsl.require_extension("GL_NV_gpu_shader5");
-    glsl.require_extension("GL_NV_shader_atomic_int64");
+      // Add the minimal extension requirements which are otherwise stripped
+      // @TODO(se/scb) split GLSL extension enables back out of the preamble code
+      // and handle them explicitly in ShaderManager
+      glsl.require_extension("GL_NV_gpu_shader5");
+      glsl.require_extension("GL_NV_shader_atomic_int64");
 
-    // Cross-compile back to GLSL
-    std::string glsl_source(glsl.compile());
-    CHECK(!glsl_source.empty());
+      // Cross-compile back to GLSL
+      std::string glsl_source(glsl.compile());
+      CHECK(!glsl_source.empty());
 
-    // Compile GLSL into a shader the old-fashioned way
-    const GLchar* src = glsl_source.c_str();
-    CHECK_GL_ERROR(glShaderSource(id, 1, &src, nullptr));
-    CHECK_GL_ERROR(glCompileShader(id));
+      // Compile GLSL into a shader the old-fashioned way
+      const GLchar* src = glsl_source.c_str();
+      CHECK_GL_ERROR(glShaderSource(id, 1, &src, nullptr));
+      CHECK_GL_ERROR(glCompileShader(id));
+    } catch (spirv_cross::CompilerError& e) {
+      THROW_RUNTIME_EX("Error compiling " + to_string(cache.getShaderStage()) +
+                       " shader stage for program '" + getTrackingData().origin +
+                       "' (SPIRV-Cross exception: " + e.what() + ")");
+    } catch (std::exception& e) {
+      THROW_RUNTIME_EX("Error compiling " + to_string(cache.getShaderStage()) +
+                       " shader stage for program '" + getTrackingData().origin + "' (" +
+                       e.what() + ")");
+    }
   }
 
   GLint compiled = 0;

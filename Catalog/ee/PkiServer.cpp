@@ -4,8 +4,12 @@
  */
 
 #include "PkiServer.h"
-#include "Catalog/Catalog.h"
+
+#include <boost/algorithm/string.hpp>
+#include <mutex>
+#include "Catalog/SysDefinitions.h"
 #include "Logger/Logger.h"
+#include "Shared/base64.h"
 #include "Shared/cleanup_global_namespace.h"
 
 std::string get_subj_from_x509_name(X509_NAME* x509_name) {
@@ -226,7 +230,6 @@ void PkiServer::validate_certificate(const std::string& pki_cert,
 #endif  // X509_CRL
 }
 
-#include "Shared/base64.h"
 void PkiServer::encrypt_session(const std::string& pki_cert, std::string& session) {
   if (pki_cert.empty()) {
     throw std::runtime_error("Invalid key. pki_cert empty");

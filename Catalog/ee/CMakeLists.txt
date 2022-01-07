@@ -8,6 +8,7 @@ endif()
 
 add_library(PkiServer PkiServer.cpp PkiServer.h)
 target_link_libraries(PkiServer ${OPENSSL_LIBRARIES})
+
 list(APPEND AUTH_LIBRARIES PkiServer)
 
 if(ENABLE_LDAP)

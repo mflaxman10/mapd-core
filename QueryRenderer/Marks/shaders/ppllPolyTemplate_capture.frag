@@ -4,11 +4,9 @@
 
 layout(location = 0) flat in uint32_t fPolygonID;
 
-// reuse stats buffer for fragment slot allocation atomic
+// SSBO for fragment slot allocation atomic
 layout(std430) buffer PPLL_RECORD_COUNT_SSBO {
-  uint64_t unused1; // total fragments
-  uint64_t unused2; // non-head total fragments
-  uint32_t recordCount; // max fragments
+  uint32_t recordCount;
 };
 
 layout(r32ui) uniform restrict readonly uimage2D fragmentCount;

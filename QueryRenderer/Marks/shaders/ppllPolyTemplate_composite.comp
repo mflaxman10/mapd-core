@@ -2,13 +2,10 @@
 #include <Marks/colorConvertSubroutines.glsl>
 #include <Marks/coordConvertSubroutines.glsl> // for decimalToDouble
 
-#define NUM_SAMPLES <numSamples>
-#define DEFAULT_MAX_UNIQUE_IDS <defaultMaxUniqueIds>
+#define numSamples <numSamples>
+#define defaultMaxUniqueIds <defaultMaxUniqueIds>
 
-// Color conversion stubs
-vec4 transformfillColorToRGB(in vec4 c) { return c; }
-vec4 unpackfillColor(in uint c) { return vec4(0); }
-
+#define numid <numid>
 #define useSSBO <useSSBO>
 
 #if useSSBO == 1
@@ -32,6 +29,10 @@ vec4 unpackfillColor(in uint c) { return vec4(0); }
 #define inTfillOpacityEnum <inTfillOpacityEnum>
 #define outTfillOpacity <outTfillOpacityType>
 #define outTfillOpacityEnum <outTfillOpacityEnum>
+
+// Color conversion stub functions
+vec4 transformfillColorToRGB(in vec4 c) { return c; }
+vec4 unpackfillColor(in uint c) { return vec4(0); }
 
 //
 // uniforms
@@ -65,6 +66,10 @@ layout (<uniformBufferMemoryLayout>) uniform COMP_FRAGMENTS_UBO_TYPE {
   inTfillOpacity fillOpacity;
 #endif
   uint64_t fillOpacity_ExpScale;
+
+#if numid > 1
+  int id_offsets[numid - 1];
+#endif
 }; // COMP_FRAGMENTS_UBO_TYPE
 
 outTfillColor getfillColor(in inTfillColor fillColor) {
@@ -96,10 +101,9 @@ outTfillOpacity getfillOpacity(in inTfillOpacity fillOpacity) {
 
 layout (local_size_x = <workgroupSize>, local_size_y = <workgroupSize>, local_size_z = 1) in;
 
-// reuse stats buffer for max unique id tracking
+// stats SSBO
 layout(std430) buffer PPLL_STATS_SSBO {
-  uint64_t overflowPixelCount;
-  uint64_t unused2;
+  uint32_t overflowPixelCount;
   uint32_t maxUniqueIds;
 } stats;
 
@@ -112,10 +116,16 @@ coherent layout (std430) buffer PPLL_RECORDS_SSBO {
 };
 
 // specialization constants
-layout (constant_id = 0) const int MAX_UNIQUE_IDS = DEFAULT_MAX_UNIQUE_IDS;
+layout (constant_id = 0) const int MAX_UNIQUE_IDS = defaultMaxUniqueIds;
 
-// output
+// outputs
 layout (rgba8) uniform image2DMS outputImageMS;
+
+#if numid > 0
+layout (r32ui) uniform uimage2DMS outputIDA;
+layout (r32ui) uniform uimage2DMS outputIDB;
+layout (r32ui) uniform uimage2DMS outputResultCacheId;
+#endif
 
 // helper macros
 #define UNPACK_DATA(a)  (uint32_t(uint64_t(a) >> 32))
@@ -123,17 +133,17 @@ layout (rgba8) uniform image2DMS outputImageMS;
 #define SM_NONE         0x0
 #define SM_BIT_SET(x,b) ((x & (1 << s)) != 0)
 
-#if NUM_SAMPLES == 2
+#if numSamples == 2
 #define ID_MASK(x)      ((x) & 0x3FFFFFFFU)
 #define SM_ALL          0x3
 #define SM_BITS(x)      (int(((x) >> 30) & SM_ALL))
 #define SM_MASK(x)      ((x) & 0xC0000000U)
-#elif NUM_SAMPLES == 4
+#elif numSamples == 4
 #define ID_MASK(x)      ((x) & 0x0FFFFFFFU)
 #define SM_ALL          0xF
 #define SM_BITS(x)      (int(((x) >> 28) & SM_ALL))
 #define SM_MASK(x)      ((x) & 0xF0000000U)
-#elif NUM_SAMPLES == 8
+#elif numSamples == 8
 #define ID_MASK(x)      ((x) & 0x00FFFFFFU)
 #define SM_ALL          0xFF
 #define SM_BITS(x)      (int(((x) >> 24) & SM_ALL))
@@ -235,14 +245,15 @@ void main(void) {
   // final color is blend of all active sample colors
   //
 
-  vec4 sample_color[NUM_SAMPLES];
+  vec4 sample_color[numSamples];
   // get existing sample colors from the output image to comp over
-  for (int s = 0; s < NUM_SAMPLES; s++) {
+  for (int s = 0; s < numSamples; s++) {
     sample_color[s] = imageLoad(outputImageMS, P, s);
   }
 
   // when writing to a multisample texture clear all mask bits
   int output_sample_mask = SM_NONE;
+  uint64_t row_id = 0;
 
   for (uint32_t i = 0; i < unique_id_count; i++) {
     int sm = SM_BITS(unique_ids[i]);
@@ -281,25 +292,45 @@ void main(void) {
       poly_color.a = poly_opacity * poly_fill_opacity * poly_color.a;
       if (poly_color.a > 0.0) {
         // blend composite the poly color into the samples if the sample mask is set
-        for (int s = 0; s < NUM_SAMPLES; s++) {
-          if (NUM_SAMPLES == 1 || SM_BIT_SET(sm, s)) {
+        for (int s = 0; s < numSamples; s++) {
+          if (numSamples == 1 || SM_BIT_SET(sm, s)) {
             sample_color[s] = blend_over(poly_color, sample_color[s]);
           }
         }
         // or this poly's sample mask into the final mask
         output_sample_mask |= sm;
+
+#if numid >= 1
+        row_id = polyData[iSSBOIndex].<id> + 1;
+#endif
+#if numid >= 2
+        int total_bitshift = id_offsets[0];
+        row_id = ((polyData[iSSBOIndex].<id1> + 1) << total_bitshift) | row_id;
+#endif
+#if numid >= 3
+        total_bitshift += id_offsets[1];
+        row_id = ((polyData[iSSBOIndex].<id2> + 1) << total_bitshift) | row_id;
+#endif
       }
     }
   }
 
   // If any mask bits are set, alpha comp over multi-sampled output image
   if (output_sample_mask != SM_NONE) {
-    for (int s = 0; s < NUM_SAMPLES; s++) {
+    uint32_t id_a = uint32_t(row_id);
+    uint32_t id_b = uint32_t(row_id >> 32);
+
+    for (int s = 0; s < numSamples; s++) {
       // write out the sample if set in the mask
       // NOTE(scb): we could just write out all samples to simplify the code, results will be the same
       // at the cost of unnecessary imageStore calls
       if (SM_BIT_SET(output_sample_mask, s)) {
         imageStore(outputImageMS, P, s, sample_color[s]);
+#if numid > 0
+        imageStore(outputIDA, P, s, uvec4(id_a));
+        imageStore(outputIDB, P, s, uvec4(id_b));
+        imageStore(outputResultCacheId, P, s, uvec4(uResultCacheId));
+#endif
       }
     }
   }

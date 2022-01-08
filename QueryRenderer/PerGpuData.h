@@ -96,10 +96,10 @@ struct PPLLFragmentStats {
     num_deep_pixel_fragments = 0ull;
     max_fragments_per_pixel = 0u;
   }
-  void print(std::ostream& os) {
-    os << "num fragments: " << num_fragments << "\n";
-    os << "num deep pixel fragments: " << num_deep_pixel_fragments << "\n";
-    os << "max fragments per pixel: " << max_fragments_per_pixel << "\n";
+  void print(std::ostream& os, std::string_view prefix = "") {
+    os << prefix << "num fragments: " << num_fragments << "\n";
+    os << prefix << "num deep pixel fragments: " << num_deep_pixel_fragments << "\n";
+    os << prefix << "max fragments per pixel: " << max_fragments_per_pixel << "\n";
   }
 };
 

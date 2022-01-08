@@ -932,8 +932,13 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   uint32_t subgroup_size = device_ctx.getLimits().subgroup_size;
   auto render_width = ctx_.getWidth();
   auto render_height = ctx_.getHeight();
+  bool do_hit_testing = ctx_.doHitTest() && ids_.size();
   if constexpr (kPrintPPLLStats) {
-    std::cout << "W: " << render_width << " H: " << render_height << std::endl;
+    std::cout << "W: " << render_width << " H: " << render_height;
+    if (do_hit_testing) {
+      std::cout << "  Hit testing active";
+    }
+    std::cout << std::endl;
   }
 
   auto& root_gpu_data = mark_gpu_data.getRootPerGpuData();
@@ -960,7 +965,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
         .drawIndirect(draw_pipeline, *vbo, *indvbo_polys, indvbo_polys->numItems())
         .endRenderPass()
         .popLabel()
-        .flush(label, gfx::CommandList::SubmitType::kWaitComplete);
+        .flush(label, gfx::CommandList::SubmitType::kImmediateReturn);
   };
 
   //
@@ -1010,7 +1015,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
 
   if constexpr (kPrintPPLLStats) {
     std::cout << "Fragment stats:\n";
-    fragment_stats.print(std::cout);
+    fragment_stats.print(std::cout, "  ");
   }
 
   //
@@ -1021,7 +1026,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   uint64_t fragment_buffer_size =
       (num_pixels + fragment_stats.num_deep_pixel_fragments) * sizeof(uint64_t);
   if constexpr (kPrintPPLLStats) {
-    std::cout << "fragment buffer size: " << fragment_buffer_size << std::endl;
+    std::cout << "  fragment buffer size: " << fragment_buffer_size << std::endl;
   }
   root_gpu_data.prepareFragmentBuffer(fragment_buffer_size);
 
@@ -1056,15 +1061,16 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                   0u,
                   sizeof(PPLLFragmentStats))
       .popLabel()
-      .flush("Clear buffers");
+      .flush("Clear buffers", gfx::CommandList::SubmitType::kImmediateReturn);
 
   draw_polygons("Poly capture frags", *mark_gpu_data.pipelines[kCaptureFragments]);
 
   //
   // Composite fragments
   //
-  auto& output_texture = *framebuffer.getAttachmentManager().getAttachmentTexture(
-      gfx::Framebuffer::Attachment::kColor0);
+  auto& attachment_mgr = framebuffer.getAttachmentManager();
+  auto& output_rgb_texture =
+      *attachment_mgr.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor0);
 
   auto& comp_material = *mark_gpu_data.fill_materials[kCompositeFragments];
   comp_material.bindShaderStorageBufferToBlock(
@@ -1077,19 +1083,35 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                                            *ppll_resources.fragment_counts_texture);
   comp_material.setUniformAttribute("imageWidth", render_width);
   comp_material.setUniformAttribute("imageHeight", render_height);
-  comp_material.setImageLoadStoreAttribute("outputImageMS", output_texture);
+  comp_material.setImageLoadStoreAttribute("outputImageMS", output_rgb_texture);
+  if (do_hit_testing) {
+    comp_material.setImageLoadStoreAttribute(
+        "outputIDA",
+        *attachment_mgr.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor1));
+    comp_material.setImageLoadStoreAttribute(
+        "outputIDB",
+        *attachment_mgr.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor2));
+    comp_material.setImageLoadStoreAttribute(
+        "outputResultCacheId",
+        *attachment_mgr.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor3));
+  }
   comp_material.updateDescriptorSets();
 
   // Transition framebuffer attachment to kGeneral layout for imageStore
   // run composite compute shader
   // transition back to kAttachment required by everything downstream
-  cmd_list.pushLabel("Stats clear / layout")
+  cmd_list.pushLabel("Image layout / stats clear");
+  if (do_hit_testing) {
+    cmd_list.transitionFramebufferLayout(framebuffer, gfx::ImageLayout::kGeneral);
+  } else {
+    cmd_list.imageMemoryBarrier(output_rgb_texture,
+                                gfx::ImageMemoryBarrierType::kImageLayout,
+                                gfx::ImageLayout::kGeneral);
+  }
+  cmd_list
       .fillBuffer(ppll_resources.fragment_stats_buffer->getBuffer(),
                   0u,
                   sizeof(PPLLFragmentStats))
-      .imageMemoryBarrier(output_texture,
-                          gfx::ImageMemoryBarrierType::kImageLayout,
-                          gfx::ImageLayout::kGeneral)
       .popLabel()
       .pushLabel("Comp fragments 1")
       .dispatchCompute(*mark_gpu_data.pipelines[kCompositeFragments],
@@ -1100,26 +1122,25 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
       .popLabel()
       .flush("Comp Fragments 1", gfx::CommandList::SubmitType::kWaitComplete);
 
-  // Retrieve stats for the composite. This struct is basically an alias of
-  // PPLLFragmentStats since the gpu buffer is reused
-  struct CompositeStats {
-    uint64_t overflow_pixel_count = 0ull;
-    uint64_t unused = 0ull;
+  // Retrieve stats for the compositebuffer is reused
+  struct {
+    uint32_t overflow_pixel_count = 0u;
     uint32_t max_unique_ids = 0u;
-  };
-  CompositeStats composite_stats;
+  } composite_stats;
+  static_assert(sizeof(composite_stats) <= sizeof(PPLLFragmentStats));
 
-  // Check if max unique IDs exceeded default specialization
+  // CompositeStats composite_stats;
   ppll_resources.fragment_stats_buffer->getData(&composite_stats,
-                                                sizeof(PPLLFragmentStats));
+                                                sizeof(composite_stats));
 
   if constexpr (kPrintPPLLStats) {
     std::cout << "Composite stats:" << std::endl;
   }
 
+  // Check if max unique IDs exceeded default specialization
   if (composite_stats.overflow_pixel_count > 0u) {
     if constexpr (kPrintPPLLStats) {
-      std::cout << "num overflow pixels: " << composite_stats.overflow_pixel_count
+      std::cout << "  num overflow pixels: " << composite_stats.overflow_pixel_count
                 << std::endl;
     }
     // Create a new specialization
@@ -1131,7 +1152,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
           kOverflowComposite, &max_fragments_per_pixel, sizeof(uint32_t));
       ppll_specialization_size_ = fragment_stats.max_fragments_per_pixel;
       if constexpr (kPrintPPLLStats) {
-        std::cout << "new ppll specialization size: " << ppll_specialization_size_
+        std::cout << "  new ppll specialization size: " << ppll_specialization_size_
                   << std::endl;
       }
     }
@@ -1144,26 +1165,31 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                          render_height,
                          1u)
         .popLabel()
-        .flush("Comp Fragments 2", gfx::CommandList::SubmitType::kWaitComplete);
+        .flush("Comp Fragments 2", gfx::CommandList::SubmitType::kImmediateReturn);
 
     if constexpr (kPrintPPLLStats) {
       // get the final max unique ids stat
+      device_ctx.getCommandExecutor().waitForCompletion(false);
       ppll_resources.fragment_stats_buffer->getData(&composite_stats,
                                                     sizeof(PPLLFragmentStats));
     }
   }
 
   if constexpr (kPrintPPLLStats) {
-    std::cout << "max unique IDs: " << composite_stats.max_unique_ids << std::endl;
+    std::cout << "  max unique IDs: " << composite_stats.max_unique_ids << std::endl;
   }
 
   // Restore framebuffer layout before returning
-  cmd_list.pushLabel("layout")
-      .imageMemoryBarrier(output_texture,
-                          gfx::ImageMemoryBarrierType::kImageLayout,
-                          gfx::ImageLayout::kAttachment)
-      .popLabel()
-      .flush("Framebuffer layout", gfx::CommandList::SubmitType::kWaitComplete);
+  cmd_list.pushLabel("Image layout");
+  if (do_hit_testing) {
+    cmd_list.transitionFramebufferLayout(framebuffer, gfx::ImageLayout::kAttachment);
+  } else {
+    cmd_list.imageMemoryBarrier(output_rgb_texture,
+                                gfx::ImageMemoryBarrierType::kImageLayout,
+                                gfx::ImageLayout::kAttachment);
+  }
+  cmd_list.popLabel().flush("Framebuffer layout",
+                            gfx::CommandList::SubmitType::kImmediateReturn);
 }
 
 // Enable draw loop timing

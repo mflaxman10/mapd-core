@@ -15,7 +15,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Shared/measure.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
-#include "Tests/RenderTests/Utils/ImageUtils.h"
+#include "Tests/RenderTests/Utils/GoldenImage.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
 #include "Tests/RenderTests/Utils/PPLLUtils.h"
 #include "Tests/TestHelpers.h"

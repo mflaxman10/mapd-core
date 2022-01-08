@@ -11,7 +11,7 @@
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
-#include "Tests/RenderTests/Utils/ImageUtils.h"
+#include "Tests/RenderTests/Utils/GoldenImage.h"
 #include "Tests/TestHelpers.h"
 
 /**

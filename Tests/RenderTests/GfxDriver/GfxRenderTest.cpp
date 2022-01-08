@@ -17,7 +17,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Shared/measure.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
-#include "Tests/RenderTests/Utils/ImageUtils.h"
+#include "Tests/RenderTests/Utils/GoldenImage.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
 
 #define SHOW_IMAGE_LOAD_STORE_STATS 0

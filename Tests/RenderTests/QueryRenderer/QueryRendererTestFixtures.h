@@ -5,7 +5,7 @@
 #include "CudaMgr/CudaMgr.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "Tests/RenderTests/GfxDriver/GfxDriverTestFixtures.h"
-#include "Tests/RenderTests/Utils/ImageUtils.h"
+#include "Tests/RenderTests/Utils/GoldenImage.h"
 
 using namespace QueryRenderer;
 

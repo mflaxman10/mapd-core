@@ -9,29 +9,29 @@ add_executable(GfxDriverTest
   GfxDriver/GfxCommandTest.cpp
   GfxDriver/GfxRenderTest.cpp
   Utils/AttachmentUtils.cpp
-  Utils/ImageUtils.cpp
+  Utils/GoldenImage.cpp
   Utils/MeshUtils.cpp)
 
 add_executable(GfxInteropTest
   GfxInterop/GfxInteropTest.cpp
   Utils/AttachmentUtils.cpp
-  Utils/ImageUtils.cpp)
+  Utils/GoldenImage.cpp)
 
 add_executable(GfxExperimentalTest
   GfxExperimental/GfxExperimentalTest.cpp
   Utils/AttachmentUtils.cpp
-  Utils/ImageUtils.cpp)
+  Utils/GoldenImage.cpp)
 
 add_executable(PPLLTest
   PPLL/PPLLTest.cpp
   Utils/AttachmentUtils.cpp
-  Utils/ImageUtils.cpp
+  Utils/GoldenImage.cpp
   Utils/MeshUtils.cpp
   Utils/PPLLUtils.cpp)
 
 add_executable(QueryRendererTest
   QueryRenderer/QueryRendererTest.cpp
-  Utils/ImageUtils.cpp
+  Utils/GoldenImage.cpp
   Utils/MeshUtils.cpp)
 
 # Path to tests for data file loading

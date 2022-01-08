@@ -12,7 +12,7 @@
 #include "GfxInterop/InteropBufferManager.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
-#include "Tests/RenderTests/Utils/ImageUtils.h"
+#include "Tests/RenderTests/Utils/GoldenImage.h"
 #include "Tests/TestHelpers.h"
 
 namespace GfxInteropTests {

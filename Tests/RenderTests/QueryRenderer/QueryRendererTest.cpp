@@ -17,7 +17,6 @@
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
-#include "Tests/RenderTests/Utils/ImageUtils.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
 #include "Tests/TestHelpers.h"
 

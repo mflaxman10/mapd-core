@@ -960,6 +960,8 @@ class PolicyTest : public DBHandlerTestFixture {
   }
 
   static void SetUpTestSuite() {
+    TearDownTestSuite();
+
     createDBHandler();
     createTestUser("u1", "p1");
     createTestUser("u2", "p2");
@@ -1015,12 +1017,12 @@ class PolicyTest : public DBHandlerTestFixture {
   }
 
   static void TearDownTestSuite() {
-    sql("DROP TABLE t1;");
-    sql("DROP TABLE t2;");
+    sql("DROP TABLE IF EXISTS t1;");
+    sql("DROP TABLE IF EXISTS t2;");
 
-    sql("DROP ROLE r1;");
-    sql("DROP ROLE r2;");
-    sql("DROP ROLE r3;");
+    sql("DROP ROLE IF EXISTS r1;");
+    sql("DROP ROLE IF EXISTS r2;");
+    sql("DROP ROLE IF EXISTS r3;");
 
     dropTestUser("u1");
     dropTestUser("u2");

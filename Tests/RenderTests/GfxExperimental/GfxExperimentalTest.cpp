@@ -149,7 +149,8 @@ TEST_F(VulkanExperimentalTest, MeshShaderDrawTriangleTest) {
   pipeline->create(*render_pass);
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawMeshTasksNV(*pipeline, 1, 0)
@@ -251,7 +252,8 @@ TEST_F(VulkanExperimentalTest, MeshShaderWorkgroupIDTest) {
   pipeline->create(*render_pass);
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawMeshTasksNV(*pipeline, num_tasks, 0)
@@ -354,7 +356,8 @@ TEST_F(VulkanExperimentalTest, TaskShaderTest) {
   pipeline->create(*render_pass);
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawMeshTasksNV(*pipeline, task_count, 0)

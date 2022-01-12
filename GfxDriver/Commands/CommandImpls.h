@@ -34,11 +34,22 @@ struct CmdSetViewport final : public Command<CmdSetViewport> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdSetRenderArea final : public Command<CmdSetRenderArea> {
+  uint32_t x;
+  uint32_t y;
+  uint32_t width;
+  uint32_t height;
+  CmdSetRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height)
+      : x{x}, y{y}, width{width}, height{height} {};
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdDrawFullscreenQuad final : public Command<CmdDrawFullscreenQuad> {
   Pipeline& pipeline;
   CmdDrawFullscreenQuad(Pipeline& pipeline) : pipeline{pipeline} {}
   void executeImpl(CommandExecutor& executor);
 };
+
 struct CmdDrawVerticesSingle final : public Command<CmdDrawVerticesSingle> {
   Pipeline& pipeline;
   const VertexBuffer& vertex_buffer;

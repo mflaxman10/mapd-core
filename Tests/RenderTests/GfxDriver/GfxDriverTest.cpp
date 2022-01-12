@@ -751,7 +751,7 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
 
     // Clear attachment kColor0
     // clearFramebufferAttachment must occur within a RenderPass
-    device->getCommandExecutor().setRenderArea(0, 0, kWidth, kHeight);
+    device->getCommandExecutor().setDefaultViewportAndRenderArea(0, 0, kWidth, kHeight);
     ASSERT_NO_THROW(
         device->getCommandList()
             .beginRenderPass(*render_pass, *framebuffer)

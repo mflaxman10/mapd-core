@@ -298,7 +298,8 @@ void DistributedCompositor::combineAccumulationLayers(
 
   cmd_list.clearTexture(*accumulation_texture_array_);
 
-  device_context_.getCommandExecutor().setRenderArea(0, 0, width, height);
+  device_context_.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, width, height);
   auto [empty_renderpass, empty_fbo] = gpu_data.getEmptyRenderPassAndFramebuffer();
 
   accumulator_material_->updateDescriptorSets();

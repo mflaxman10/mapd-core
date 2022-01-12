@@ -665,7 +665,7 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
       accumulator_peer_material_->updateDescriptorSets();
     }
 
-    comp_device_ctx_.getCommandExecutor().setRenderArea(
+    comp_device_ctx_.getCommandExecutor().setDefaultViewportAndRenderArea(
         0, 0, viewport_width, viewport_height);
 
     auto layer_cb = [this](auto&&... args) {
@@ -760,7 +760,7 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
   CHECK_LE(viewport_width, render_target_width_);
   CHECK_LE(viewport_height, render_target_height_);
 
-  comp_device_ctx_.getCommandExecutor().setRenderArea(
+  comp_device_ctx_.getCommandExecutor().setDefaultViewportAndRenderArea(
       0, 0, viewport_width, viewport_height);
 
   if (pass_used_gpus.size() > 0) {

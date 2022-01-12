@@ -20,6 +20,10 @@ class GLCommandExecutor : public CommandExecutor {
   void resetState(bool abort_on_exception) final;
 
   // Persistent render area used for setting RenderPass render areas
+  void setDefaultViewportAndRenderArea(uint32_t x,
+                                       uint32_t y,
+                                       uint32_t width,
+                                       uint32_t height) override;
   void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height) override;
 
   // Command sequence

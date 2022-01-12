@@ -163,7 +163,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   auto* ms_framebuffer = gpu_data.getRenderFramebuffer()->getFramebuffer();
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, 3)
@@ -283,7 +284,8 @@ TEST_F(OpenGLQueryRendererTest, DrawAntialiasedQuadTest) {
   auto* ms_framebuffer = gpu_data.getRenderFramebuffer()->getFramebuffer();
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
       .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, index_data.size())
@@ -490,7 +492,8 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
   auto* aa_framebuffer = gpu_data.getAntiAliasingFramebuffer()->getFramebuffer();
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list
       .beginRenderPass(render_pass, kDoMultiSampling ? *ms_framebuffer : *aa_framebuffer)
@@ -621,7 +624,8 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedSpheresTest) {
   auto* ms_framebuffer = gpu_data.getRenderFramebuffer()->getFramebuffer();
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
 
   cmd_list.beginRenderPass(render_pass_clear, *ms_framebuffer).endRenderPass();
@@ -842,7 +846,8 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedLinesTest) {
   auto* ms_framebuffer = gpu_data.getRenderFramebuffer()->getFramebuffer();
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
 
   // draw

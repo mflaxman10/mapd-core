@@ -28,8 +28,12 @@ class VulkanCommandExecutor : public CommandExecutor {
   void resetState(bool abort_on_exception) final;
 
   // Persistent render area used for setting RenderPass render regions
-  // in Vulkan and Viewports in both OpenGL and Vulkan
   void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height) final;
+
+  void setDefaultViewportAndRenderArea(uint32_t x,
+                                       uint32_t y,
+                                       uint32_t width,
+                                       uint32_t height) final;
 
   // Command sequence
   void beginCommandSequence() final;
@@ -144,16 +148,19 @@ class VulkanCommandExecutor : public CommandExecutor {
   VulkanCommandBuffer* active_buffer_;
 
   VkRect2D render_area_;
-  VkRect2D viewport_;
+  VkViewport default_viewport_;
+  VkRect2D default_scissor_;
   VulkanRenderPass* current_render_pass_;
   uint32_t subpass_index_;
 
   // Pipeline and buffer bindings for active_buffer_
+  bool is_viewport_bound_;
   VkPipeline bound_graphics_pipeline_;
   VkPipeline bound_compute_pipeline_;
   std::array<VkBuffer, 2> bound_vertex_buffers_;
   VkBuffer bound_index_buffer_;
 
+  void autobindViewport();
   void bindPipeline(const VkCommandBuffer vk_cmd_buffer,
                     const Pipeline::Type type,
                     const Pipeline& pipeline,
@@ -165,6 +172,7 @@ class VulkanCommandExecutor : public CommandExecutor {
   void bindIndexBuffer(const VkCommandBuffer vk_cmd_buffer,
                        const IndexBuffer& index_buffer);
   inline void clearBindings() {
+    is_viewport_bound_ = false;
     bound_graphics_pipeline_ = VK_NULL_HANDLE;
     bound_compute_pipeline_ = VK_NULL_HANDLE;
     bound_vertex_buffers_ = {VK_NULL_HANDLE, VK_NULL_HANDLE};

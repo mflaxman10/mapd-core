@@ -149,7 +149,8 @@ TEST_F(VulkanRenderTest, DrawFullscreenTriangle) {
   pipeline->create(*render_pass);
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawFullscreen(*pipeline)
@@ -256,7 +257,8 @@ TEST_F(RenderTest, DrawOneTriangle) {
   pipeline->create(*render_pass);
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawVertices(*pipeline, *vertex_buffer, 3)
@@ -421,7 +423,8 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   material2->updateDescriptorSets();
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass1, *framebuffer)
       .drawVertices(*pipeline1, *vertex_buffer, 3)
@@ -535,7 +538,8 @@ TEST_F(RenderTest, PushConstantTest) {
   pipeline->create(*render_pass);
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer);
   for (uint32_t i = 0; i < 5; ++i) {
@@ -641,7 +645,8 @@ TEST_F(RenderTest, DepthTest) {
   enum class ClearControlFlags { kNone, kInitial, kDepthAttachment };
 
   // draw lambdas to repeat draw
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
 
   // Draw a single sphere
@@ -891,7 +896,8 @@ TEST_F(RenderTest, SubpassTest) {
   material->updateDescriptorSets();
 
   // CommandList
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
 
   // Test transition image layouts to kAttachment without using a RenderPass. Doing
@@ -1059,7 +1065,8 @@ TEST_F(OpenGLRenderTest, CanUseEmptyFramebufferTest) {
 
   // Render a fullscreen triangle that should increment each pixel once in the fragment
   // shader
-  device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, render_width, render_height);
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer)
       .drawFullscreen(*pipeline)
@@ -1327,7 +1334,8 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
   pipeline_color_pass->create(*render_pass);
 
   // render via command list
-  device.getCommandExecutor().setRenderArea(0, 0, kRenderWidth, kRenderHeight);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, kRenderWidth, kRenderHeight);
   auto& cmd_list = device.getCommandList();
 
   // test layout transition commands
@@ -1665,7 +1673,8 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
     timeout_pipeline->create(*render_pass);
 
     // render via command list
-    device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+    device.getCommandExecutor().setDefaultViewportAndRenderArea(
+        0, 0, render_width, render_height);
     auto& cmd_list = device.getCommandList();
     cmd_list.beginRenderPass(*render_pass, *framebuffer)
         .drawFullscreen(*timeout_pipeline)
@@ -1737,7 +1746,8 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
         resource_mgr.createPipeline("Test", &pipeline_desc, render_material.get());
     render_pipeline->create(*render_pass);
 
-    device.getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+    device.getCommandExecutor().setDefaultViewportAndRenderArea(
+        0, 0, render_width, render_height);
     auto& cmd_list = device.getCommandList();
     cmd_list.beginRenderPass(*render_pass, *framebuffer)
         .drawFullscreen(*render_pipeline)

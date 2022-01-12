@@ -30,9 +30,11 @@ VulkanCommandExecutor::VulkanCommandExecutor(VulkanDeviceContext& device_context
                             .getImageLayoutManager()}
     , active_buffer_{nullptr}
     , render_area_{}
-    , viewport_{}
+    , default_viewport_{}
+    , default_scissor_{}
     , current_render_pass_{nullptr}
     , subpass_index_{0u}
+    , is_viewport_bound_{false}
     , bound_graphics_pipeline_{VK_NULL_HANDLE}
     , bound_compute_pipeline_{VK_NULL_HANDLE}
     , bound_vertex_buffers_{VK_NULL_HANDLE, VK_NULL_HANDLE}
@@ -46,8 +48,7 @@ void VulkanCommandExecutor::setRenderArea(uint32_t x,
                                           uint32_t y,
                                           uint32_t width,
                                           uint32_t height) {
-  viewport_ = {{static_cast<int32_t>(x), static_cast<int32_t>(y)}, {width, height}};
-  render_area_ = viewport_;
+  render_area_ = {{static_cast<int32_t>(x), static_cast<int32_t>(y)}, {width, height}};
   // Expand render area width by 1 pixel to avoid artifacts when multisampling along the
   // right edge of the image. This is the same artifact that occurs in OpenGL if the
   // render target is the same size as the viewport
@@ -130,6 +131,7 @@ void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,
   // This occurs due to the +1 width padding required to avoid artifacts
   // when multisampling. Some framebuffers (such as those in tests),
   // do not have this padding
+  render_pass_info.renderArea.offset = render_area_.offset;
   render_pass_info.renderArea.extent.width =
       std::min(render_area_.extent.width, framebuffer.getWidth());
   render_pass_info.renderArea.extent.height =
@@ -141,7 +143,6 @@ void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,
   render_pass_info.pClearValues = clear_values.data();
 
   active_buffer_->beginRenderPass(&render_pass_info, VK_SUBPASS_CONTENTS_INLINE);
-  setViewport(0, 0, viewport_.extent.width, viewport_.extent.height);
   current_render_pass_ = vulkan_render_pass;
   subpass_index_ = 0;
 }
@@ -165,34 +166,70 @@ void VulkanCommandExecutor::nextSubpass() {
   subpass_index_++;
 }
 
+static void make_vk_viewport(VkViewport& vp,
+                             VkRect2D& scissor,
+                             uint32_t x,
+                             uint32_t y,
+                             uint32_t width,
+                             uint32_t height) {
+  static constexpr bool kInvertY = false;
+  if constexpr (kInvertY) {
+    vp.x = static_cast<float>(x),
+    vp.y = static_cast<float>(height) - static_cast<float>(y);
+    vp.width = static_cast<float>(width);
+    vp.height = -static_cast<float>(height);
+    vp.minDepth = 0.0f;
+    vp.maxDepth = 1.0f;
+  } else {
+    vp.x = static_cast<float>(x);
+    vp.y = static_cast<float>(y);
+    vp.width = static_cast<float>(width);
+    vp.height = static_cast<float>(height);
+    vp.minDepth = 0.0f;
+    vp.maxDepth = 1.0f;
+  }
+
+  scissor.offset.x = static_cast<int32_t>(x);
+  scissor.offset.y = static_cast<int32_t>(y);
+  scissor.extent.width = static_cast<uint32_t>(width);
+  scissor.extent.height = static_cast<uint32_t>(height);
+}
+
+void VulkanCommandExecutor::setDefaultViewportAndRenderArea(uint32_t x,
+                                                            uint32_t y,
+                                                            uint32_t width,
+                                                            uint32_t height) {
+  make_vk_viewport(default_viewport_, default_scissor_, x, y, width, height);
+  setRenderArea(x, y, width, height);
+}
+
+// CommandList command
 void VulkanCommandExecutor::setViewport(uint32_t x,
                                         uint32_t y,
                                         uint32_t width,
                                         uint32_t height) {
   CHECK(active_buffer_);
-  static constexpr bool invert_viewport_y = false;
   VkViewport viewport = {};
-  if constexpr (invert_viewport_y) {
-    float fy = static_cast<float>(height) - static_cast<float>(y);
-    viewport = {static_cast<float>(x),
-                fy,
-                static_cast<float>(width),
-                -static_cast<float>(height),
-                0.0f,
-                1.0f};
-  } else {
-    viewport = {static_cast<float>(x),
-                static_cast<float>(y),
-                static_cast<float>(width),
-                static_cast<float>(height),
-                0.0f,
-                1.0f};
-  }
+  VkRect2D scissor = {};
+  make_vk_viewport(viewport, scissor, x, y, width, height);
   vkCmdSetViewport(active_buffer_->getHandle(), 0, 1, &viewport);
 
-  // We want Viewport and Scissor to match, so set them both at the same time
-  VkRect2D scissor{{static_cast<int32_t>(x), static_cast<int32_t>(y)}, {width, height}};
+  // Viewport and Scissor need to match or we get a validation error
   vkCmdSetScissor(active_buffer_->getHandle(), 0, 1, &scissor);
+
+  is_viewport_bound_ = true;
+}
+
+// Internal only
+void VulkanCommandExecutor::autobindViewport() {
+  if (!is_viewport_bound_) {
+    vkCmdSetViewport(active_buffer_->getHandle(), 0, 1, &default_viewport_);
+
+    // Viewport and Scissor need to match or we get a validation error
+    vkCmdSetScissor(active_buffer_->getHandle(), 0, 1, &default_scissor_);
+
+    is_viewport_bound_ = true;
+  }
 }
 
 // command buffer must be recording, and must be inside render pass
@@ -269,6 +306,10 @@ void VulkanCommandExecutor::drawFullScreenQuad(Pipeline& pipeline) {
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
+  // Bind default viewport if no viewport is bound to command buffer
+  autobindViewport();
+
+  // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
   // draw
@@ -285,6 +326,9 @@ void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // Bind default viewport if no viewport is bound to command buffer
+  autobindViewport();
 
   // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
@@ -305,6 +349,9 @@ void VulkanCommandExecutor::drawVertices(Pipeline& pipeline,
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // Bind default viewport if no viewport is bound to command buffer
+  autobindViewport();
 
   // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
@@ -331,6 +378,9 @@ void VulkanCommandExecutor::drawIndirect(Pipeline& pipeline,
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
+  // Bind default viewport if no viewport is bound to command buffer
+  autobindViewport();
+
   // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
@@ -354,6 +404,9 @@ void VulkanCommandExecutor::drawIndirectIndexed(
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // Bind default viewport if no viewport is bound to command buffer
+  autobindViewport();
 
   // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
@@ -383,6 +436,9 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
 
+  // Bind default viewport if no viewport is bound to command buffer
+  autobindViewport();
+
   // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
 
@@ -405,6 +461,9 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // Bind default viewport if no viewport is bound to command buffer
+  autobindViewport();
 
   // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);
@@ -430,6 +489,9 @@ void VulkanCommandExecutor::drawMeshTasksNV(Pipeline& pipeline,
   CHECK(active_buffer_);
   CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kInRenderpass);
   auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  // Bind default viewport if no viewport is bound to command buffer
+  autobindViewport();
 
   // bind pipeline and descriptor sets
   bindPipeline(vk_cmd_buffer, Pipeline::Type::kGraphics, pipeline);

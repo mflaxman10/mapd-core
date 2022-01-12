@@ -103,9 +103,15 @@ class CommandList : boost::noncopyable {
   //
 
   //
-  // Free commands - do not need to be inside a RenderPass
+  // RenderArea and Viewport
   //
+
+  // Set the viewport for a specific set of commands. Reset by flush as it must be
+  // bound to every CommandBuffer in vulkan (dynamic pipeline state)
   CommandList& setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+
+  // Set the RenderArea to use in beginRenderPass calls. Must be manually reset
+  CommandList& setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
   //
   // RenderPass commands
@@ -113,7 +119,7 @@ class CommandList : boost::noncopyable {
   // beginRenderPass must be followed by an endRenderPass or flush will fail
   //
 
-  // RenderRegion MUST be set on the CommandExecutor
+  // RenderArea must be set (either the default or via explicit command)
   CommandList& beginRenderPass(RenderPass& render_pass, Framebuffer& framebuffer);
 
   CommandList& endRenderPass();

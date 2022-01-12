@@ -280,8 +280,9 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
 
   draw_material->updateDescriptorSets();
 
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(0, 0, kWidth, kHeight);
+
   // Command list
-  device.getCommandExecutor().setRenderArea(0, 0, kWidth, kHeight);
   auto& cmd_list = device.getCommandList();
 
   auto draw_begin = timer_start();
@@ -484,7 +485,7 @@ TEST_F(UntypedPPLLTest, StencilThenCoverTest) {
                             *stencil_render_pass);
 
   // Draw
-  device.getCommandExecutor().setRenderArea(0, 0, kWidth, kHeight);
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(0, 0, kWidth, kHeight);
   auto& cmd_list = device.getCommandList();
 
   // stencil pass

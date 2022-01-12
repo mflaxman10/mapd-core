@@ -28,6 +28,13 @@ void GLCommandExecutor::setRenderArea(uint32_t x,
   gl_context_.setViewport(x, y, width, height);
 }
 
+void GLCommandExecutor::setDefaultViewportAndRenderArea(uint32_t x,
+                                                        uint32_t y,
+                                                        uint32_t width,
+                                                        uint32_t height) {
+  gl_context_.setViewport(x, y, width, height);
+}
+
 void GLCommandExecutor::resetState(bool abort_on_exception) {
   // disable exceptions during cleanup. GL errors will be logged as non-fatal
   // warnings

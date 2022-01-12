@@ -115,6 +115,14 @@ void CommandList::execute(std::string_view name,
 //
 // CommandList command insertion methods
 //
+CommandList& CommandList::setRenderArea(uint32_t x,
+                                        uint32_t y,
+                                        uint32_t width,
+                                        uint32_t height) {
+  addCommand<CmdSetRenderArea>(x, y, width, height);
+  return *this;
+}
+
 CommandList& CommandList::setViewport(uint32_t x,
                                       uint32_t y,
                                       uint32_t width,

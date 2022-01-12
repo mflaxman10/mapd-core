@@ -32,6 +32,12 @@ class CommandExecutor : boost::noncopyable {
   // in Vulkan and Viewports in both OpenGL and Vulkan
   virtual void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
 
+  // Default viewport to bind to command buffer if no viewport has been set
+  virtual void setDefaultViewportAndRenderArea(uint32_t x,
+                                               uint32_t y,
+                                               uint32_t width,
+                                               uint32_t height) = 0;
+
   // Command sequence
   virtual void beginCommandSequence() = 0;
   virtual void submitCommandSequence(

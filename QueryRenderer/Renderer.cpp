@@ -106,12 +106,12 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
                             ": The framebuffer is not initialized for gpu " +
                             std::to_string(gpu_id) + ". Cannot render.");
 
+      auto& cmd_list = device_context.getCommandList();
+
       if (i == 0) {
-        device_context.getCommandExecutor().setRenderArea(
+        device_context.getCommandExecutor().setDefaultViewportAndRenderArea(
             0, 0, ctx.getWidth(), ctx.getHeight());
       }
-
-      auto& cmd_list = device_context.getCommandList();
 
       if (i == 0 || used_gpus.size() > 1 || ctx.isLeafRender()) {
         // clear framebuffer on first pass thru or on every pass if there are more than 1
@@ -856,7 +856,8 @@ RenderPixels Renderer::compositeRenderDataToPixels(
     CHECK(fbo);
     CHECK(fbo->getNumSamples() == 1 || fbo->getNumSamples() == 4);
 
-    device_context.getCommandExecutor().setRenderArea(0, 0, width, height);
+    device_context.getCommandExecutor().setDefaultViewportAndRenderArea(
+        0, 0, width, height);
 
     // render the image
     dist_compositor->render(ctx, buffers, width, height);

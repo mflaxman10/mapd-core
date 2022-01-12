@@ -19,6 +19,10 @@ void CmdSetViewport::executeImpl(CommandExecutor& executor) {
   executor.setViewport(x, y, width, height);
 }
 
+void CmdSetRenderArea::executeImpl(CommandExecutor& executor) {
+  executor.setRenderArea(x, y, width, height);
+}
+
 void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
   executor.drawFullScreenQuad(pipeline);
 }

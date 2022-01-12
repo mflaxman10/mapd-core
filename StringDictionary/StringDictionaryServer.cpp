@@ -171,6 +171,49 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     getStringDictionary(ref)->getOrAddBulk(strings, &_return[0]);
   }
 
+  void build_dictionary_translation_map(TDictTranslationMap& _return_translation_map,
+                                        const int64_t src_generation,
+                                        const int64_t dest_generation,
+                                        const TDictRef& source_dict_ref,
+                                        const TDictRef& dest_dict_ref) override {
+    const DictRef s_ref(source_dict_ref.dbId, source_dict_ref.dictId);
+    const DictRef d_ref(dest_dict_ref.dbId, dest_dict_ref.dictId);
+    CHECK_GE(src_generation, 0L);
+    CHECK_GE(dest_generation, 0L);
+
+    _return_translation_map.num_strings_not_translated = 0;
+    _return_translation_map.translated_ids.resize(src_generation,
+                                                  StringDictionary::INVALID_STR_ID);
+
+    if (src_generation == 0L) {
+      return;
+    }
+
+    if (dest_generation == 0L) {
+      _return_translation_map.num_strings_not_translated = src_generation;
+      return;
+    }
+
+    auto source_dict = getStringDictionary(s_ref);
+    auto dest_dict = getStringDictionary(d_ref);
+
+    // Todo(todd): Consider version of buildDictionaryTranslationMap that doesn't take a
+    // callback
+    auto dummy_callback = [](const std::string_view& source_string,
+                             const int32_t source_string_id) { return true; };
+
+    const size_t num_non_translated_strings = source_dict->buildDictionaryTranslationMap(
+        dest_dict,
+        _return_translation_map.translated_ids.data(),
+        src_generation,
+        dest_generation,
+        false,  // set dest_has_transients to false as we don't do unneccesary proxy
+                // lookup callbacks on remote StringDictionaryServer
+        dummy_callback);
+    _return_translation_map.num_strings_not_translated =
+        static_cast<int64_t>(num_non_translated_strings);
+  }
+
   void populate_string_ids(std::vector<int32_t>& dest_ids,
                            const TDictRef& dest_dict_ref,
                            const std::vector<int32_t>& source_ids,
@@ -262,7 +305,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     const auto it_ok = string_dictionaries_.emplace(
         ref,
         boost::make_unique<StringDictionary>(
-            dict_path.string(), is_temp, true, g_sds_cache_string_hash));
+            dict_ref, dict_path.string(), is_temp, true, g_sds_cache_string_hash));
     if (!it_ok.second) {
       throw_sds_exception("Duplicate dict_ref " + std::to_string(ref.dbId) + "+" +
                           std::to_string(ref.dictId));

@@ -65,7 +65,7 @@ class StringDictionaryOptions : protected RapidJsonDeserializer {
   std::string sslCertFile() const;
   std::string sslKeyFile() const;
 
-  static constexpr bool default_cache_string_hash = false;
+  static constexpr bool default_cache_string_hash = true;
 
  protected:
   void deserialize(const rapidjson::Value& obj) override;

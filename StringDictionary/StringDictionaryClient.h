@@ -77,6 +77,10 @@ class StringDictionaryClient {
   void get_or_add_bulk_array(std::vector<std::vector<int32_t>>& string_ids_array,
                              const std::vector<std::vector<String>>& strings_array);
 
+  TDictTranslationMap build_dictionary_translation_map(const DictRef dest_dict_ref,
+                                                       const int64_t src_generation,
+                                                       const int64_t dest_generation);
+
   void populate_string_ids(std::vector<int32_t>& dest_ids,
                            const DictRef dest_dict_ref,
                            const std::vector<int32_t>& source_ids,

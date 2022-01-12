@@ -170,74 +170,54 @@ std::vector<int32_t> StringDictionaryClient::get_regexp_like(const std::string& 
   return _return;
 }
 
-template <>
-void StringDictionaryClient::get_bulk(std::vector<int32_t>& string_ids,
-                                      const std::vector<std::string>& strings) {
-  std::lock_guard<std::mutex> lock(client_mutex_);
-  CHECK(client_);
-  string_ids.resize(strings.size());
-  TDictRef ref;
-  ref.dbId = dict_ref_.dbId;
-  ref.dictId = dict_ref_.dictId;
-  try {
-    client_->get_bulk(string_ids, strings, ref);
-    return;
-  } catch (const TTransportException&) {
-    setupClient();
-  }
-  client_->get_bulk(string_ids, strings, ref);
+namespace {
+// Allows functions that are specialized both on vectors of std::string
+// and std::string_view to be unified - credit to Matt Pulver
+const std::vector<std::string>& toStrings(const std::vector<std::string>& strings) {
+  return strings;
 }
-
-template <>
-void StringDictionaryClient::get_bulk(std::vector<int32_t>& string_ids,
-                                      const std::vector<std::string_view>& strings) {
-  std::lock_guard<std::mutex> lock(client_mutex_);
-  CHECK(client_);
-  string_ids.resize(strings.size());
-  TDictRef ref;
-  ref.dbId = dict_ref_.dbId;
-  ref.dictId = dict_ref_.dictId;
+std::vector<std::string> toStrings(const std::vector<std::string_view>& strings) {
   // Must convert string_view to string to send over network
   std::vector<std::string> materialized_strings(strings.begin(), strings.end());
+  return materialized_strings;
+}
+
+}  // namespace
+
+template <class String>
+void StringDictionaryClient::get_bulk(std::vector<int32_t>& string_ids,
+                                      const std::vector<String>& strings) {
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  CHECK(client_);
+  string_ids.resize(strings.size());
+  TDictRef ref;
+  ref.dbId = dict_ref_.dbId;
+  ref.dictId = dict_ref_.dictId;
+  std::vector<std::string> const& materialized_strings = toStrings(strings);
   try {
     client_->get_bulk(string_ids, materialized_strings, ref);
-    return;
   } catch (const TTransportException&) {
     setupClient();
+    client_->get_bulk(string_ids, materialized_strings, ref);
   }
-  client_->get_bulk(string_ids, materialized_strings, ref);
 }
 
-template <>
+template void StringDictionaryClient::get_bulk(std::vector<int32_t>& string_ids,
+                                               const std::vector<std::string>&);
+
+template void StringDictionaryClient::get_bulk(std::vector<int32_t>& string_ids,
+                                               const std::vector<std::string_view>&);
+
+template <class String>
 void StringDictionaryClient::get_or_add_bulk(std::vector<int32_t>& string_ids,
-                                             const std::vector<std::string>& strings) {
+                                             const std::vector<String>& strings) {
   std::lock_guard<std::mutex> lock(client_mutex_);
   CHECK(client_);
   string_ids.resize(strings.size());
   TDictRef ref;
   ref.dbId = dict_ref_.dbId;
   ref.dictId = dict_ref_.dictId;
-  try {
-    client_->get_or_add_bulk(string_ids, strings, ref);
-    return;
-  } catch (const TTransportException&) {
-    setupClient();
-  }
-  client_->get_or_add_bulk(string_ids, strings, ref);
-}
-
-template <>
-void StringDictionaryClient::get_or_add_bulk(
-    std::vector<int32_t>& string_ids,
-    const std::vector<std::string_view>& strings) {
-  std::lock_guard<std::mutex> lock(client_mutex_);
-  CHECK(client_);
-  string_ids.resize(strings.size());
-  TDictRef ref;
-  ref.dbId = dict_ref_.dbId;
-  ref.dictId = dict_ref_.dictId;
-  // Must convert string_view to string to send over network
-  std::vector<std::string> materialized_strings(strings.begin(), strings.end());
+  std::vector<std::string> const& materialized_strings = toStrings(strings);
   try {
     client_->get_or_add_bulk(string_ids, materialized_strings, ref);
     return;
@@ -246,6 +226,13 @@ void StringDictionaryClient::get_or_add_bulk(
   }
   client_->get_or_add_bulk(string_ids, materialized_strings, ref);
 }
+
+template void StringDictionaryClient::get_or_add_bulk(std::vector<int32_t>& string_ids,
+                                                      const std::vector<std::string>&);
+
+template void StringDictionaryClient::get_or_add_bulk(
+    std::vector<int32_t>& string_ids,
+    const std::vector<std::string_view>&);
 
 template <>
 void StringDictionaryClient::get_or_add_bulk_array(
@@ -275,6 +262,34 @@ void StringDictionaryClient::get_or_add_bulk_array(
     materialized_array.insert(materialized_array.begin(), array.begin(), array.end());
   }
   get_or_add_bulk_array(string_array_ids, materialized_strings_array);
+}
+
+TDictTranslationMap StringDictionaryClient::build_dictionary_translation_map(
+    const DictRef dest_dict_ref,
+    const int64_t src_generation,
+    const int64_t dest_generation) {
+  // We need to pre-set the source generation (if unset)
+  // so we know how to size return vector
+  CHECK_GE(src_generation, 0L);
+  CHECK_GE(dest_generation, 0L);
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  TDictRef s_ref, d_ref;
+  s_ref.dbId = dict_ref_.dbId;
+  s_ref.dictId = dict_ref_.dictId;
+  d_ref.dbId = dest_dict_ref.dbId;
+  d_ref.dictId = dest_dict_ref.dictId;
+  TDictTranslationMap translation_map;
+  translation_map.num_strings_not_translated = 0;
+  translation_map.translated_ids.reserve(src_generation);
+  try {
+    client_->build_dictionary_translation_map(
+        translation_map, src_generation, dest_generation, s_ref, d_ref);
+  } catch (const TTransportException&) {
+    setupClient();
+    client_->build_dictionary_translation_map(
+        translation_map, src_generation, dest_generation, s_ref, d_ref);
+  }
+  return translation_map;
 }
 
 void StringDictionaryClient::populate_string_ids(std::vector<int32_t>& dest_ids,

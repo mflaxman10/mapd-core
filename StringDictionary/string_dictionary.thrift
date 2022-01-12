@@ -13,6 +13,11 @@ struct TDictStatus {
   3: string version
 }
 
+struct TDictTranslationMap {
+  1: i64 num_strings_not_translated
+  2: list<i32> translated_ids
+}
+
 service RemoteStringDictionary {
   void create(1: TDictRef dict_ref, 2: bool is_temp) throws (1: TSDSException e)
   void drop(1: TDictRef dict_ref) throws (1: TSDSException e)
@@ -25,6 +30,7 @@ service RemoteStringDictionary {
   list<i32> get_bulk(1: list<string> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
   list<i32> get_or_add_bulk(1: list<string> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
   list<list<i32>> get_or_add_bulk_array(1: list<list<string>> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
+  TDictTranslationMap build_dictionary_translation_map(1: i64 src_generation, 2: i64 dest_generation, 3: TDictRef src_dict_ref, 4: TDictRef dest_dict_ref) throws (1: TSDSException e)
   list<i32> populate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<list<i32>> populate_string_array_ids(1: TDictRef dest_dict_ref, 2: list<list<i32>> source_array_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<i32> translate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_, 4: i32 dest_generation) throws (1: TSDSException e)

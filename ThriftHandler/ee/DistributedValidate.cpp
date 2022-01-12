@@ -97,7 +97,10 @@ std::string DistributedValidate::validate(
       // everything claims to be ok lets look at columns
       if (!columns_fetched) {
         // grab column info for local table
-        mapd_handler_.get_table_details(table_details, session, table_meta.table_name);
+        // Use internal API in order to avoid attempting to acquire ExecutorOuterLock
+        // again
+        mapd_handler_.get_internal_table_details(
+            table_details, session, table_meta.table_name, false);
       }
 
       TTableDetails leaf_table_details = leaf_aggregator_.get_specific_leaf_table_details(

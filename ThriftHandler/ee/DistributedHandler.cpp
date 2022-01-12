@@ -545,6 +545,10 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           dynamic_cast<Parser::ExportQueryStmt*>(stmt.get());
       CHECK(export_stmt);
 
+      // A leaf flow lock is acquired here in order to ensure that leaf requests that are
+      // happening as part of the export query are not interspersed with requests from
+      // other queries.
+      mapd_unique_lock<mapd_shared_mutex> leaf_flow_lock(leafFlowMutex_);
       // using thrift distributed leafs connector
       ThriftDistributedItasLeafConnector connector(mapd_handler_,
                                                    execute_calcite_permissable_query);

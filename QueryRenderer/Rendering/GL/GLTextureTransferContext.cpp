@@ -379,9 +379,6 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
 #endif
 
   // Copy one layer at a time
-  CUevent layer_copied_cuda_event;
-  cuEventCreate(&layer_copied_cuda_event,
-                CU_EVENT_BLOCKING_SYNC | CU_EVENT_DISABLE_TIMING);
   for (size_t i = 0; i < num_layers_to_copy; ++i) {
     // Submit copy command
     CUDA_MEMCPY3D_PEER copy_params = {};
@@ -396,13 +393,12 @@ void GLTextureTransferContext::copyTextureArrayFromDevice(
     CHECK_RENDER_CUDA_ERRORS_MEMCHECK(
         cuMemcpy3DPeer(&copy_params), src_gpu_data.gpu_id, kErrAppendStr);
 
-    cuEventRecord(layer_copied_cuda_event, 0);
     // Wait for the transfer to complete before running the comp pass
     // Unfortunately there is no equivalent to vulkan semaphores in GL
-    cuEventSynchronize(layer_copied_cuda_event);
+    cuCtxSynchronize();
     layer_transfer_cb(i, {});
+    dest_device_ctx_.getCommandExecutor().waitForCompletion(true);
   }
-  cuEventDestroy(layer_copied_cuda_event);
 #if PROFILE_TRANSFER
   cuEventRecord(end_cuda_event, 0);
   cuEventSynchronize(end_cuda_event);

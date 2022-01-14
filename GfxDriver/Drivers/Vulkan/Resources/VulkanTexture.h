@@ -47,6 +47,8 @@ class VulkanTexture : public Texture {
                  const PixelFormat pixel_format,
                  const void* pixel_data) final;
 
+  // this function can be called on MS textures for debugging purposes
+  // but should not be done in normal operation as it is not performant
   void getPixels(const uint32_t width,
                  const uint32_t height,
                  const uint32_t depth,

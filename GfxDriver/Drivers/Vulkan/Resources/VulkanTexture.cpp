@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 
+#include <iostream>
+
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
@@ -317,26 +319,62 @@ void VulkanTexture::getPixels(const uint32_t width,
                               void* pixel_data,
                               const uint64_t buffer_size) const {
   CHECK_EQ(pixel_format, pixel_format_);
-  CHECK_EQ(num_samples_, 1U);
 
   // must support sub-region
   CHECK_LE(width, width_);
   CHECK_LE(height, height_);
   CHECK_LE(depth, depth_);
 
+  auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  auto& staging = vk_device.getStagingContext();
+
   uint64_t expected_buffer_size =
       width * height * depth * pixelFormatDataSize(pixel_format);
   CHECK_EQ(buffer_size, expected_buffer_size);
 
-  auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
-  auto& staging = vk_device.getStagingContext();
-  staging.getPixels(getImage(),
-                    width,
-                    height,
-                    depth,
-                    pixel_format_,
-                    static_cast<std::byte*>(pixel_data),
-                    buffer_size);
+  if (num_samples_ == 1) {
+    staging.getPixels(getImage(),
+                      width,
+                      height,
+                      depth,
+                      pixel_format_,
+                      static_cast<std::byte*>(pixel_data),
+                      buffer_size);
+  } else {
+    CHECK_EQ(depth, 1u) << "multi-sample array texture not supported";
+#if !NDEBUG
+    auto const msg =
+        "Performance Warning: VulkanTexture::getPixels() called on multi-sample texture";
+    LOG(WARNING) << msg;
+    std::cout << msg << std::endl;
+#endif
+    gfx::resource_ptr<Texture> temp_texture;
+    ScopeGuard destroy_temp = [&]() {
+      if (temp_texture) {
+        vk_device.getResourceManager().destroyTexture(std::move(temp_texture));
+      }
+    };
+    temp_texture =
+        vk_device.getResourceManager().createTexture("getPixels multi-sample temp",
+                                                     width,
+                                                     height,
+                                                     1,
+                                                     pixel_format,
+                                                     1,
+                                                     false,
+                                                     usage_bits_,
+                                                     TextureSamplerState());
+    auto const& temp_vulkan_texture = static_cast<const VulkanTexture&>(*temp_texture);
+    staging.copyOrResolvePixels(
+        *this, temp_vulkan_texture, width, height, pixel_format, true);
+    staging.getPixels(temp_vulkan_texture.getImage(),
+                      width,
+                      height,
+                      1,
+                      pixel_format_,
+                      static_cast<std::byte*>(pixel_data),
+                      buffer_size);
+  }
 }
 
 void VulkanTexture::setPixelsInternal(const uint32_t width,

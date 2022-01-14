@@ -1437,6 +1437,55 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
 }
 
 /*
+ * Test getPixels from MS texture
+ */
+
+TEST_F(VulkanDeviceContextTest, TextureGetMS) {
+  static constexpr uint32_t kFullWidth = 512;
+  static constexpr uint32_t kFullHeight = 512;
+  static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
+  for (auto& device : this->device_contexts_) {
+    DeviceContext::ContextGuard ctx_guard(device.get(), false);
+    auto& resource_mgr = device->getResourceManager();
+
+    resource_ptr<Texture> ms_texture;
+    ASSERT_NO_THROW(ms_texture = resource_mgr.createTexture("Test TextureGetMS",
+                                                            kFullWidth,
+                                                            kFullHeight,
+                                                            1,
+                                                            kPixelFormat,
+                                                            4,
+                                                            false,
+                                                            ImageUsageBits::kNone,
+                                                            TextureSamplerState(),
+                                                            nullptr));
+
+    ScopeGuard assert_cleanup = [&]() {
+      if (ms_texture) {
+        resource_mgr.destroyTexture(std::move(ms_texture));
+      }
+    };
+
+    auto black_pixels = make_black_pixels(kFullWidth, kFullHeight, 1);
+
+    ASSERT_NO_THROW(ms_texture->clearPixels());
+
+    std::vector<uint8_t> read_pixels(kFullWidth * kFullHeight *
+                                     pixelFormatDataSize(kPixelFormat));
+    ASSERT_NO_THROW(ms_texture->getPixels(kFullWidth,
+                                          kFullHeight,
+                                          1,
+                                          kPixelFormat,
+                                          read_pixels.data(),
+                                          read_pixels.size()));
+
+    ASSERT_TRUE(read_pixels == black_pixels);
+
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(ms_texture)));
+  }
+}
+
+/*
  * Vulkan RenderPass
  */
 TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {

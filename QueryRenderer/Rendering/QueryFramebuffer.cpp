@@ -120,10 +120,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
 
   auto& resource_mgr = device_ctx_.getResourceManager();
 
-  ImageUsageBits extra_usage_bits =
-      ImageUsageBits::kSampledBit | ImageUsageBits::kStorageBit |
-      ImageUsageBits::kTransferSrcBit | ImageUsageBits::kTransferDestBit;
-
+  ImageUsageBits extra_usage_bits = ImageUsageBits::kStorageBit;
   if (enable_api_export_) {
     extra_usage_bits |= ImageUsageBits::kExternalApi;
   }
@@ -173,8 +170,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                          FboAttachment::Depth_And_Stencil,
                          width,
                          height,
-                         num_samples_,
-                         ImageUsageBits::kTransferDestBit);
+                         num_samples_);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepthStencil,
                                   depth_texture_.get());
   } else if (supports_depth_test_) {
@@ -183,8 +179,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                       FboAttachment::Depth,
                                       width,
                                       height,
-                                      num_samples_,
-                                      ImageUsageBits::kTransferDestBit);
+                                      num_samples_);
     attachment_mgr_.setAttachment(Framebuffer::Attachment::kDepth, depth_texture_.get());
   }
 

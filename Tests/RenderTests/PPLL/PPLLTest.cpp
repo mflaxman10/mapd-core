@@ -232,8 +232,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
       PixelFormat::kR32UI,
       1,
       false,
-      ImageUsageBits::kStorageBit | ImageUsageBits::kTransferSrcBit |
-          ImageUsageBits::kTransferDestBit,
+      ImageUsageBits::kStorageBit,
       get_default_sampler_state_for_format(PixelFormat::kR32UI));
   ASSERT_NE(storage_image, nullptr);
 

@@ -126,8 +126,7 @@ void RootPerGpuData::prepareAccumTextureArray(uint32_t width,
         gfx::PixelFormat::kR32UI,
         1,
         true,
-        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kTransferDestBit |
-            gfx::ImageUsageBits::kTransferSrcBit | gfx::ImageUsageBits::kExternalApi,
+        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kExternalApi,
         gfx::TextureSamplerState(gfx::SamplerFilterMode::kNearest,
                                  gfx::SamplerFilterMode::kNearest,
                                  gfx::SamplerWrapMode::kClampEdge,
@@ -178,8 +177,7 @@ void RootPerGpuData::prepareFragmentCountsImage(uint32_t width, uint32_t height)
         gfx::PixelFormat::kR32UI,
         1,
         false,
-        gfx::ImageUsageBits::kStorageBit | gfx::ImageUsageBits::kTransferSrcBit |
-            gfx::ImageUsageBits::kTransferDestBit,
+        gfx::ImageUsageBits::kStorageBit,
         gfx::get_default_sampler_state_for_format(gfx::PixelFormat::kR32UI));
     ppll_resources_->fragment_counts_texture->clearPixels();
   }

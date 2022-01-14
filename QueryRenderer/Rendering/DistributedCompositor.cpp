@@ -72,8 +72,6 @@ void DistributedCompositor::initResources() {
   auto width = framebuffer_.getWidth();
   auto height = framebuffer_.getHeight();
 
-  ImageUsageBits usage_bits =
-      ImageUsageBits::kTransferDestBit | ImageUsageBits::kSampledBit;
   rgba_texture_array_ = resource_mgr.createTexture(
       ResourceTrackingString("DistributedCompositor RGBA"),
       width,
@@ -82,32 +80,26 @@ void DistributedCompositor::initResources() {
       PixelFormat::kRGBA8,
       1,
       true,
-      usage_bits,
+      ImageUsageBits::kNone,
       gfx::get_default_sampler_state_for_format(PixelFormat::kRGBA8));
   id1a_texture_ = QueryFramebuffer::createFboTexture(
       ResourceTrackingString("DistributedCompositor ID1A"),
       resource_mgr,
       FboAttachment::ID1A,
       width,
-      height,
-      1,
-      usage_bits);
+      height);
   id1b_texture_ = QueryFramebuffer::createFboTexture(
       ResourceTrackingString("DistributedCompositor ID1B"),
       resource_mgr,
       FboAttachment::ID1B,
       width,
-      height,
-      1,
-      usage_bits);
+      height);
   id2_texture_ = QueryFramebuffer::createFboTexture(
       ResourceTrackingString("DistributedCompositor ID2"),
       resource_mgr,
       FboAttachment::ID2,
       width,
-      height,
-      1,
-      usage_bits);
+      height);
 
   //
   // pipeline descriptors
@@ -269,7 +261,7 @@ void DistributedCompositor::combineAccumulationLayers(
         PixelFormat::kR32UI,
         1,
         true,
-        ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit,
+        ImageUsageBits::kStorageBit,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
     accumulation_texture_array_ = resource_mgr.createTexture(
         ResourceTrackingString("DistributedCompositor Accum"),
@@ -279,7 +271,7 @@ void DistributedCompositor::combineAccumulationLayers(
         PixelFormat::kR32UI,
         1,
         true,
-        ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit,
+        ImageUsageBits::kStorageBit,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
     initAccumMaterialBindingCache();
   } else {

@@ -45,11 +45,9 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
   if (fbo_ == nullptr) {
     // Populate attachments
     attachment_mgr_.clear();
-    ImageUsageBits usage_bits = ImageUsageBits::kColorAttachmentBit |
-                                ImageUsageBits::kSampledBit |
-                                ImageUsageBits::kTransferSrcBit;
+    ImageUsageBits extra_usage_bits = ImageUsageBits::kColorAttachmentBit;
     if (enable_api_export) {
-      usage_bits |= ImageUsageBits::kExternalApi;
+      extra_usage_bits |= ImageUsageBits::kExternalApi;
     }
     texture_ =
         resource_mgr.createTexture(ResourceTrackingString(resource_tracking_name),
@@ -59,7 +57,7 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
                                    gfx::PixelFormat::kRGBA8,
                                    1,
                                    false,
-                                   usage_bits,
+                                   extra_usage_bits,
                                    gfx::TextureSamplerState(SamplerFilterMode::kLinear,
                                                             SamplerFilterMode::kLinear,
                                                             SamplerWrapMode::kClampEdge,

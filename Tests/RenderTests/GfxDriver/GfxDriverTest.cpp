@@ -781,9 +781,6 @@ TYPED_TEST(TypedDeviceContextTest, TextureSetGetAndClear) {
   static constexpr uint32_t kFullWidth = 512;
   static constexpr uint32_t kFullHeight = 512;
   static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
-  static ImageUsageBits kUsageBits = ImageUsageBits::kSampledBit |
-                                     ImageUsageBits::kTransferSrcBit |
-                                     ImageUsageBits::kTransferDestBit;
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
@@ -796,7 +793,7 @@ TYPED_TEST(TypedDeviceContextTest, TextureSetGetAndClear) {
                                                          kPixelFormat,
                                                          1,
                                                          false,
-                                                         kUsageBits,
+                                                         ImageUsageBits::kNone,
                                                          TextureSamplerState(),
                                                          nullptr));
 
@@ -845,9 +842,6 @@ TYPED_TEST(TypedDeviceContextTest, TextureArraySetGetAndClear) {
   static constexpr uint32_t kFullHeight = 512;
   static constexpr uint32_t kLayerCount = 4;
   static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
-  static ImageUsageBits kUsageBits = ImageUsageBits::kSampledBit |
-                                     ImageUsageBits::kTransferSrcBit |
-                                     ImageUsageBits::kTransferDestBit;
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
@@ -861,7 +855,7 @@ TYPED_TEST(TypedDeviceContextTest, TextureArraySetGetAndClear) {
                         kPixelFormat,
                         1,
                         true,
-                        kUsageBits,
+                        ImageUsageBits::kNone,
                         get_default_sampler_state_for_format(kPixelFormat)));
 
     ScopeGuard assert_cleanup = [&]() {
@@ -941,9 +935,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
                         PixelFormat::kRGBA8,
                         1,
                         false,
-                        ImageUsageBits::kColorAttachmentBit |
-                            ImageUsageBits::kTransferSrcBit |
-                            ImageUsageBits::kTransferDestBit,
+                        ImageUsageBits::kColorAttachmentBit,
                         get_default_sampler_state_for_format(PixelFormat::kRGBA8)));
     attachment_mgr.setAttachment(Framebuffer::Attachment::kColor0, texture.get());
 
@@ -1102,7 +1094,6 @@ TEST_F(VulkanMaterialTest, CanUpdateDescriptors) {
     static constexpr uint32_t kTextureArrayDepth = 4;
     static constexpr int kVectorSize = 4;
     static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
-    static ImageUsageBits kUsageBits = ImageUsageBits::kSampledBit;
 
     resource_ptr<Texture> texture;
     resource_ptr<Texture> texture_array;
@@ -1132,7 +1123,7 @@ TEST_F(VulkanMaterialTest, CanUpdateDescriptors) {
                         kPixelFormat,
                         1,
                         false,
-                        kUsageBits,
+                        ImageUsageBits::kNone,
                         get_default_sampler_state_for_format(kPixelFormat),
                         nullptr));
 
@@ -1145,7 +1136,7 @@ TEST_F(VulkanMaterialTest, CanUpdateDescriptors) {
           kPixelFormat,
           1,
           true,
-          kUsageBits,
+          ImageUsageBits::kNone,
           get_default_sampler_state_for_format(kPixelFormat),
           nullptr);
     };
@@ -1238,18 +1229,16 @@ TEST_F(VulkanDeviceContextTest, StagingContextTest) {
 
     // create an empty texture (usage: sampled + transfer source + transfer dest)
     resource_ptr<Texture> texture;
-    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture(
-                        "simple texture",
-                        kFullWidth,
-                        kFullHeight,
-                        1,
-                        PixelFormat::kRGBA8,
-                        1,
-                        false,
-                        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferSrcBit |
-                            ImageUsageBits::kTransferDestBit,
-                        TextureSamplerState(),
-                        nullptr));
+    ASSERT_NO_THROW(texture = vk_resource_mgr.createTexture("simple texture",
+                                                            kFullWidth,
+                                                            kFullHeight,
+                                                            1,
+                                                            PixelFormat::kRGBA8,
+                                                            1,
+                                                            false,
+                                                            ImageUsageBits::kNone,
+                                                            TextureSamplerState(),
+                                                            nullptr));
     auto& vk_texture = static_cast<gfx::VulkanTexture&>(*texture);
 
     // set pixels (undefined to shader-read)
@@ -1365,8 +1354,7 @@ TEST_F(VulkanDeviceContextTest, StagingContextArrayTest) {
                         PixelFormat::kRGBA8,
                         1,
                         true,
-                        ImageUsageBits::kSampledBit | ImageUsageBits::kTransferSrcBit |
-                            ImageUsageBits::kTransferDestBit,
+                        ImageUsageBits::kNone,
                         get_default_sampler_state_for_format(PixelFormat::kRGBA8),
                         nullptr));
     auto& vk_texture_array = static_cast<gfx::VulkanTexture&>(*texture_array);

@@ -101,8 +101,8 @@ class QueryFramebuffer {
       FboAttachment texture_type,
       uint32_t width,
       uint32_t height,
-      uint32_t num_samples,
-      gfx::ImageUsageBits extra_usage_bits);
+      uint32_t num_samples = 1,
+      gfx::ImageUsageBits extra_usage_bits = gfx::ImageUsageBits::kNone);
 
  private:
   const gfx::DeviceContext& device_ctx_;

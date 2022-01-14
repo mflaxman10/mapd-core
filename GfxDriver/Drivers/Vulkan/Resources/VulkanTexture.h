@@ -20,7 +20,7 @@ class VulkanTexture : public Texture {
                          PixelFormat pixel_format,
                          uint32_t num_samples,
                          bool is_array_texture,
-                         ImageUsageBits usage_bits,
+                         ImageUsageBits extra_usage_bits,
                          TextureSamplerState sampler_state = TextureSamplerState(),
                          const void* pixel_data = nullptr);
   ~VulkanTexture() override;

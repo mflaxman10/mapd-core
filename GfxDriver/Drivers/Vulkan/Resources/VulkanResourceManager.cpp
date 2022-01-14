@@ -142,7 +142,7 @@ resource_ptr<Texture> VulkanResourceManager::createTexture(
     PixelFormat pixel_format,
     uint32_t num_samples,
     bool is_array_texture,
-    ImageUsageBits usage_bits,
+    ImageUsageBits extra_usage_bits,
     TextureSamplerState sampler_state,
     const void* pixel_data) {
   auto r(std::make_unique<VulkanTexture>(device_ctx_,
@@ -153,7 +153,7 @@ resource_ptr<Texture> VulkanResourceManager::createTexture(
                                          pixel_format,
                                          num_samples,
                                          is_array_texture,
-                                         usage_bits,
+                                         extra_usage_bits,
                                          std::move(sampler_state),
                                          pixel_data));
   return make_resource_ptr<Texture>(addResource(std::move(r)));

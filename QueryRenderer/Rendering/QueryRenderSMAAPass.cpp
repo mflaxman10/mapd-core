@@ -48,19 +48,19 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
 
   // Edge and weight RenderPass and Framebuffer
   if (edge_detect_fbo_ == nullptr) {
-    edge_detection_texture_ = resource_mgr.createTexture(
-        ResourceTrackingString("SMAA Edge Detection"),
-        width,
-        height,
-        1,
-        PixelFormat::kRGBA8,
-        1,
-        false,
-        ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
-        TextureSamplerState(SamplerFilterMode::kLinear,
-                            SamplerFilterMode::kLinear,
-                            SamplerWrapMode::kClampEdge,
-                            SamplerWrapMode::kClampEdge));
+    edge_detection_texture_ =
+        resource_mgr.createTexture(ResourceTrackingString("SMAA Edge Detection"),
+                                   width,
+                                   height,
+                                   1,
+                                   PixelFormat::kRGBA8,
+                                   1,
+                                   false,
+                                   ImageUsageBits::kColorAttachmentBit,
+                                   TextureSamplerState(SamplerFilterMode::kLinear,
+                                                       SamplerFilterMode::kLinear,
+                                                       SamplerWrapMode::kClampEdge,
+                                                       SamplerWrapMode::kClampEdge));
     edge_detect_attachment_mgr_.setAttachment(gfx::Framebuffer::Attachment::kColor0,
                                               edge_detection_texture_.get());
 
@@ -87,19 +87,19 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
   }
 
   if (blending_weight_fbo_ == nullptr) {
-    blending_weight_texture_ = resource_mgr.createTexture(
-        ResourceTrackingString("SMAA Blending Weight"),
-        width,
-        height,
-        1,
-        PixelFormat::kRGBA8,
-        1,
-        false,
-        ImageUsageBits::kColorAttachmentBit | ImageUsageBits::kSampledBit,
-        TextureSamplerState(SamplerFilterMode::kLinear,
-                            SamplerFilterMode::kLinear,
-                            SamplerWrapMode::kClampEdge,
-                            SamplerWrapMode::kClampEdge));
+    blending_weight_texture_ =
+        resource_mgr.createTexture(ResourceTrackingString("SMAA Blending Weight"),
+                                   width,
+                                   height,
+                                   1,
+                                   PixelFormat::kRGBA8,
+                                   1,
+                                   false,
+                                   ImageUsageBits::kColorAttachmentBit,
+                                   TextureSamplerState(SamplerFilterMode::kLinear,
+                                                       SamplerFilterMode::kLinear,
+                                                       SamplerWrapMode::kClampEdge,
+                                                       SamplerWrapMode::kClampEdge));
     blending_weight_attachment_mgr_.setAttachment(gfx::Framebuffer::Attachment::kColor0,
                                                   blending_weight_texture_.get());
 
@@ -357,35 +357,35 @@ void QueryRenderSMAAPass::initBaseResources() {
     gpu_data.neighborhood_blend_material_ =
         resource_mgr.createMaterial("SMAA Neighborhood Blend", blend_caches);
 
-    gpu_data.area_texture_ = resource_mgr.createTexture(
-        ResourceTrackingString("SMAA Area"),
-        AREATEX_WIDTH,
-        AREATEX_HEIGHT,
-        1,
-        PixelFormat::kRG8,
-        1,
-        false,
-        ImageUsageBits::kTransferDestBit | ImageUsageBits::kSampledBit,
-        TextureSamplerState(SamplerFilterMode::kLinear,
-                            SamplerFilterMode::kLinear,
-                            SamplerWrapMode::kClampEdge,
-                            SamplerWrapMode::kClampEdge),
-        areaTexBytes);
+    gpu_data.area_texture_ =
+        resource_mgr.createTexture(ResourceTrackingString("SMAA Area"),
+                                   AREATEX_WIDTH,
+                                   AREATEX_HEIGHT,
+                                   1,
+                                   PixelFormat::kRG8,
+                                   1,
+                                   false,
+                                   ImageUsageBits::kNone,
+                                   TextureSamplerState(SamplerFilterMode::kLinear,
+                                                       SamplerFilterMode::kLinear,
+                                                       SamplerWrapMode::kClampEdge,
+                                                       SamplerWrapMode::kClampEdge),
+                                   areaTexBytes);
 
-    gpu_data.search_texture_ = resource_mgr.createTexture(
-        ResourceTrackingString("SMAA Search"),
-        SEARCHTEX_WIDTH,
-        SEARCHTEX_HEIGHT,
-        1,
-        PixelFormat::kR8,
-        1,
-        false,
-        ImageUsageBits::kTransferDestBit | ImageUsageBits::kSampledBit,
-        TextureSamplerState(SamplerFilterMode::kLinear,
-                            SamplerFilterMode::kLinear,
-                            SamplerWrapMode::kClampEdge,
-                            SamplerWrapMode::kClampEdge),
-        searchTexBytes);
+    gpu_data.search_texture_ =
+        resource_mgr.createTexture(ResourceTrackingString("SMAA Search"),
+                                   SEARCHTEX_WIDTH,
+                                   SEARCHTEX_HEIGHT,
+                                   1,
+                                   PixelFormat::kR8,
+                                   1,
+                                   false,
+                                   ImageUsageBits::kNone,
+                                   TextureSamplerState(SamplerFilterMode::kLinear,
+                                                       SamplerFilterMode::kLinear,
+                                                       SamplerWrapMode::kClampEdge,
+                                                       SamplerWrapMode::kClampEdge),
+                                   searchTexBytes);
 
     gpu_data.edge_detection_pipeline_ =
         resource_mgr.createPipeline("SMAA Edge Detection",

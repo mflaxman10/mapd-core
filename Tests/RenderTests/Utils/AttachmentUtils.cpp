@@ -7,13 +7,10 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
   gfx::AttachmentManager attachment_mgr;
   std::vector<gfx::resource_ptr<gfx::Texture>> textures;
   for (auto const& [pixel_format, attachment] : target_descs) {
-    gfx::ImageUsageBits usage_bits =
+    gfx::ImageUsageBits extra_usage_bits =
         gfx::AttachmentManager::isColorAttachment(attachment)
             ? gfx::ImageUsageBits::kColorAttachmentBit
             : gfx::ImageUsageBits::kDepthStencilAttachmentBit;
-    usage_bits |= gfx::ImageUsageBits::kSampledBit;
-    usage_bits |= gfx::ImageUsageBits::kTransferSrcBit;
-    usage_bits |= gfx::ImageUsageBits::kTransferDestBit;
     textures.emplace_back(resource_mgr.createTexture(
         "Test",
         width,
@@ -22,7 +19,7 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
         pixel_format,
         1,
         false,
-        usage_bits,
+        extra_usage_bits,
         gfx::get_default_sampler_state_for_format(pixel_format)));
     CHECK(textures.back());
     attachment_mgr.setAttachment(attachment, textures.back().get());

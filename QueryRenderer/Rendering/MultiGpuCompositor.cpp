@@ -366,9 +366,7 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   rgba_texture_arrays_.resize(num_samples_);
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
-  gfx::ImageUsageBits usage_bits = ImageUsageBits::kSampledBit |
-                                   ImageUsageBits::kTransferDestBit |
-                                   ImageUsageBits::kExternalApi;
+  gfx::ImageUsageBits extra_usage_bits = ImageUsageBits::kExternalApi;
   for (uint32_t i = 0; i < num_samples_; ++i) {
     rgba_texture_arrays_[i] = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor RGBA", i),
@@ -378,7 +376,7 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         PixelFormat::kRGBA8,
         1,
         true,
-        usage_bits,
+        extra_usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kRGBA8));
   }
   if (framebuffer_->supportsHitTest()) {
@@ -391,7 +389,7 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         PixelFormat::kR32UI,
         1,
         true,
-        usage_bits,
+        extra_usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
 
     id_texture_arrays_[IDIndex::k1B] = resource_mgr.createTexture(
@@ -402,7 +400,7 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         PixelFormat::kR32UI,
         1,
         true,
-        usage_bits,
+        extra_usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
 
     id_texture_arrays_[IDIndex::k2] = resource_mgr.createTexture(
@@ -413,7 +411,7 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
         PixelFormat::kR32UI,
         1,
         true,
-        usage_bits,
+        extra_usage_bits,
         gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
   }
 }
@@ -430,8 +428,7 @@ void MultiGpuCompositor::createAccumTexture() {
       PixelFormat::kR32UI,
       1,
       false,
-      ImageUsageBits::kStorageBit | ImageUsageBits::kTransferDestBit |
-          ImageUsageBits::kExternalApi,
+      ImageUsageBits::kStorageBit | ImageUsageBits::kExternalApi,
       gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
 
   // Call clearPixels on the copy array which will transition it to General layout

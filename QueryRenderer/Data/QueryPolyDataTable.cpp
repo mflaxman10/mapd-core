@@ -5,6 +5,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/dynamic_bitset.hpp>
 #include <boost/filesystem.hpp>
+#include <boost/geometry.hpp>
 #include <boost/regex.hpp>
 
 #include "DataMgr/DataMgr.h"

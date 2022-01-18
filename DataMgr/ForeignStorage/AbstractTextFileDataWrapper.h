@@ -38,7 +38,7 @@ class AbstractTextFileDataWrapper : public AbstractFileStorageDataWrapper {
   AbstractTextFileDataWrapper(const int db_id,
                               const ForeignTable* foreign_table,
                               const UserMapping* user_mapping,
-                              const bool disable_cache = true);
+                              const bool disable_cache);
 
   void populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) override;
 
@@ -80,9 +80,6 @@ class AbstractTextFileDataWrapper : public AbstractFileStorageDataWrapper {
 
   void updateMetadata(std::map<int, Chunk_NS::Chunk>& column_id_to_chunk_map,
                       int fragment_id);
-
-  const UserMapping* getUserMapping() const;
-
   std::map<ChunkKey, std::shared_ptr<ChunkMetadata>> chunk_metadata_map_;
   std::map<int, FileRegions> fragment_id_to_file_regions_map_;
 
@@ -100,13 +97,9 @@ class AbstractTextFileDataWrapper : public AbstractFileStorageDataWrapper {
   // Is this datawrapper restored from disk
   bool is_restored_;
 
-  // Optionally stored user mapping
-  std::optional<const UserMapping*> user_mapping_;
+  const UserMapping* user_mapping_;
 
   // Force cache to be disabled
   const bool disable_cache_;
-
-  // If true, update metadata in fragmenter
-  const bool update_fragmenter_metadata_;
 };
 }  // namespace foreign_storage

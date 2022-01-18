@@ -60,6 +60,13 @@ bool is_s3_uri(const std::string& file_path) {
   const std::string s3_prefix = "s3://";
   return file_path.find(s3_prefix) != std::string::npos;
 }
+
+const foreign_storage::UserMapping* get_user_mapping(
+    const int db_id,
+    const foreign_storage::ForeignTable* foreign_table) {
+  const auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id);
+  return catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table->foreign_server->id);
+}
 }  // namespace
 
 namespace foreign_storage {
@@ -77,7 +84,7 @@ std::unique_ptr<ForeignDataWrapper> ForeignDataWrapperFactory::createForGeneralI
 #endif
 
   if (data_wrapper_type == DataWrapperType::CSV) {
-    return std::make_unique<CsvDataWrapper>(db_id, foreign_table, user_mapping);
+    return std::make_unique<CsvDataWrapper>(db_id, foreign_table, user_mapping, true);
   }
 #ifdef ENABLE_IMPORT_PARQUET
   else if (data_wrapper_type == DataWrapperType::PARQUET) {
@@ -242,23 +249,28 @@ std::unique_ptr<ForeignDataWrapper> ForeignDataWrapperFactory::create(
   if (data_wrapper_type == DataWrapperType::CSV) {
     if (CsvDataWrapper::validateAndGetIsS3Select(foreign_table)) {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-      data_wrapper = std::make_unique<S3SelectDataWrapper>(db_id, foreign_table);
+      data_wrapper = std::make_unique<S3SelectDataWrapper>(
+          db_id, foreign_table, get_user_mapping(db_id, foreign_table));
 #else
       UNREACHABLE();
 #endif
     } else {
-      data_wrapper = std::make_unique<CsvDataWrapper>(db_id, foreign_table);
+      data_wrapper = std::make_unique<CsvDataWrapper>(
+          db_id, foreign_table, get_user_mapping(db_id, foreign_table));
     }
 #ifdef ENABLE_IMPORT_PARQUET
   } else if (data_wrapper_type == DataWrapperType::PARQUET) {
-    data_wrapper = std::make_unique<ParquetDataWrapper>(db_id, foreign_table);
+    data_wrapper = std::make_unique<ParquetDataWrapper>(
+        db_id, foreign_table, get_user_mapping(db_id, foreign_table));
 #endif
 #ifdef EE_FSI_ODBC
   } else if (data_wrapper_type == DataWrapperType::ODBC) {
-    data_wrapper = std::make_unique<OdbcDataWrapper>(db_id, foreign_table);
+    data_wrapper = std::make_unique<OdbcDataWrapper>(
+        db_id, foreign_table, get_user_mapping(db_id, foreign_table));
 #endif
   } else if (data_wrapper_type == DataWrapperType::REGEX_PARSER) {
-    data_wrapper = std::make_unique<RegexParserDataWrapper>(db_id, foreign_table);
+    data_wrapper = std::make_unique<RegexParserDataWrapper>(
+        db_id, foreign_table, get_user_mapping(db_id, foreign_table));
   } else if (data_wrapper_type == DataWrapperType::INTERNAL_CATALOG) {
     data_wrapper = std::make_unique<InternalCatalogDataWrapper>(db_id, foreign_table);
   } else if (data_wrapper_type == DataWrapperType::INTERNAL_MEMORY_STATS) {

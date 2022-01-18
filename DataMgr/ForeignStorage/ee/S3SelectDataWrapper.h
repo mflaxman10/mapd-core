@@ -31,7 +31,9 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
  public:
   S3SelectDataWrapper();
 
-  S3SelectDataWrapper(const int db_id, const ForeignTable* foreign_table);
+  S3SelectDataWrapper(const int db_id,
+                      const ForeignTable* foreign_table,
+                      const UserMapping* user_mapping);
 
   void populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) override;
 
@@ -80,5 +82,7 @@ class S3SelectDataWrapper : public AbstractFileStorageDataWrapper {
   std::vector<size_t> fragment_row_counts_;
 
   static const CsvFileBufferParser csv_file_buffer_parser_;
+
+  const UserMapping* user_mapping_;
 };
 }  // namespace foreign_storage

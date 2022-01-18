@@ -27,7 +27,9 @@ namespace foreign_storage {
 class OdbcDataWrapper : public ForeignDataWrapper {
  public:
   OdbcDataWrapper();
-  OdbcDataWrapper(const int db_id, const ForeignTable* foreign_table);
+  OdbcDataWrapper(const int db_id,
+                  const ForeignTable* foreign_table,
+                  const UserMapping* user_mapping);
 
   void populateChunkMetadata(ChunkMetadataVector& chunk_metadata_vector) override;
   void populateChunkBuffers(const ChunkToBufferMap& required_buffers,
@@ -126,5 +128,7 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   bool is_restored_{false};
 
   size_t total_row_count_;
+
+  const UserMapping* user_mapping_;
 };
 }  // namespace foreign_storage

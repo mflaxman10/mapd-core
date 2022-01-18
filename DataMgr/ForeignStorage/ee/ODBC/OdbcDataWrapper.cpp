@@ -252,10 +252,16 @@ void json_add_column_descriptions(
 
 namespace foreign_storage {
 
-OdbcDataWrapper::OdbcDataWrapper() : db_id_(-1), foreign_table_(nullptr) {}
+OdbcDataWrapper::OdbcDataWrapper()
+    : db_id_(-1), foreign_table_(nullptr), user_mapping_(nullptr) {}
 
-OdbcDataWrapper::OdbcDataWrapper(const int db_id, const ForeignTable* foreign_table)
-    : db_id_(db_id), foreign_table_(foreign_table), total_row_count_(0) {}
+OdbcDataWrapper::OdbcDataWrapper(const int db_id,
+                                 const ForeignTable* foreign_table,
+                                 const UserMapping* user_mapping)
+    : db_id_(db_id)
+    , foreign_table_(foreign_table)
+    , total_row_count_(0)
+    , user_mapping_(user_mapping) {}
 
 void OdbcDataWrapper::validateServerOptions(const ForeignServer* foreign_server) const {
   const auto& options = foreign_server->options;
@@ -367,8 +373,6 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
   // TODO examine error handling implications when implementing refresh
 
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
-  const auto user_mapping =
-      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
 
   std::list<ColumnDescriptor const*> logical_columns =
       catalog->getAllColumnMetadataForTable(foreign_table_->tableId, false, false, false);
@@ -377,7 +381,7 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       catalog->getAllColumnMetadataForTable(foreign_table_->tableId, false, false, true);
 
   std::unique_ptr<OdbcConnection> odbc_connection =
-      OdbcConnection::create(getDbConnectionInfo(), user_mapping);
+      OdbcConnection::create(getDbConnectionInfo(), user_mapping_);
 
   auto db_select = getDbSelect();
 
@@ -474,15 +478,13 @@ void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
   auto& remote_column_detail =
       shared::get_from_map(remote_column_details_, key[CHUNK_KEY_COLUMN_IDX]);
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
-  const auto user_mapping =
-      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id);
 
   std::unique_ptr<OdbcConnection> odbc_connection;
   {
     // Prevent ODBC connection failures when establishing multiple connections
     // concurrently
     std::unique_lock<std::mutex> connection_lock(odbc_connection_mutex_);
-    odbc_connection = OdbcConnection::create(getDbConnectionInfo(), user_mapping);
+    odbc_connection = OdbcConnection::create(getDbConnectionInfo(), user_mapping_);
   }
   auto db_select = getDbSelect();
 
@@ -530,7 +532,6 @@ void OdbcDataWrapper::updateGeoChunkMetadata(
     const std::list<Chunk_NS::Chunk>& chunks,
     const int fragment_id,
     std::list<std::unique_ptr<ChunkMetadata>>& chunk_metadata) {
-  auto fragmenter = foreign_table_->fragmenter;
   CHECK(chunks.size() == chunk_metadata.size());
   auto metada_iter = chunk_metadata.begin();
   auto chunk_iter = chunks.begin();
@@ -563,10 +564,6 @@ void OdbcDataWrapper::updateGeoChunkMetadata(
 
     // Update stats on buffer so it is saved in cache
     required_buffer->getEncoder()->resetChunkStats(cached_metadata->chunkStats);
-
-    if (fragmenter) {
-      fragmenter->updateColumnChunkMetadata(column, fragment_id, cached_metadata);
-    }
   }
 }
 
@@ -788,10 +785,6 @@ void OdbcDataWrapper::processChunkbuffer(
   cached_metadata->chunkStats.max = chunk_metadata->chunkStats.max;
   cached_metadata->chunkStats.min = chunk_metadata->chunkStats.min;
   cached_metadata->chunkStats.has_nulls = chunk_metadata->chunkStats.has_nulls;
-  if (foreign_table_->fragmenter) {
-    foreign_table_->fragmenter->updateColumnChunkMetadata(
-        column_descriptor, key[CHUNK_KEY_FRAGMENT_IDX], cached_metadata);
-  }
 }
 
 namespace {

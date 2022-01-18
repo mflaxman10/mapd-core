@@ -38,11 +38,16 @@ extern size_t g_max_import_threads;
 extern bool g_allow_s3_server_privileges;
 
 namespace foreign_storage {
-S3SelectDataWrapper::S3SelectDataWrapper() : db_id_(-1), foreign_table_(nullptr) {}
+S3SelectDataWrapper::S3SelectDataWrapper()
+    : db_id_(-1), foreign_table_(nullptr), user_mapping_(nullptr) {}
 
 S3SelectDataWrapper::S3SelectDataWrapper(const int db_id,
-                                         const ForeignTable* foreign_table)
-    : db_id_(db_id), foreign_table_(foreign_table), is_restored_(false) {}
+                                         const ForeignTable* foreign_table,
+                                         const UserMapping* user_mapping)
+    : db_id_(db_id)
+    , foreign_table_(foreign_table)
+    , is_restored_(false)
+    , user_mapping_(user_mapping) {}
 
 void S3SelectDataWrapper::validateTableOptions(const ForeignTable* foreign_table) const {
   CsvDataWrapper{}.validateTableOptions(foreign_table);
@@ -220,7 +225,7 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
     }
   }
 
-  // Update metadata in catalog
+  // Update cached metadata
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
   for (auto& buffers : {required_buffers, optional_buffers}) {
@@ -228,19 +233,14 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
       if (!is_varlen_index_key(chunk_key)) {
         const auto& column = catalog->getMetadataForColumn(
             foreign_table_->tableId, chunk_key[CHUNK_KEY_COLUMN_IDX]);
-        if (foreign_table_->fragmenter) {
-          CHECK(chunks.find(chunk_key) != chunks.end());
-          auto& chunk = chunks[chunk_key];
-          auto metadata =
-              chunk.getBuffer()->getEncoder()->getMetadata(column->columnType);
-          auto& cached_metadata = chunk_metadata_map_[chunk_key];
-          cached_metadata->chunkStats.max = metadata->chunkStats.max;
-          cached_metadata->chunkStats.min = metadata->chunkStats.min;
-          cached_metadata->chunkStats.has_nulls = metadata->chunkStats.has_nulls;
-          cached_metadata->numBytes = chunk.getBuffer()->size();
-          foreign_table_->fragmenter->updateColumnChunkMetadata(
-              column, fragment_id, cached_metadata);
-        }
+        CHECK(chunks.find(chunk_key) != chunks.end());
+        auto& chunk = chunks[chunk_key];
+        auto metadata = chunk.getBuffer()->getEncoder()->getMetadata(column->columnType);
+        auto& cached_metadata = chunk_metadata_map_[chunk_key];
+        cached_metadata->chunkStats.max = metadata->chunkStats.max;
+        cached_metadata->chunkStats.min = metadata->chunkStats.min;
+        cached_metadata->chunkStats.has_nulls = metadata->chunkStats.has_nulls;
+        cached_metadata->numBytes = chunk.getBuffer()->size();
       }
     }
   }
@@ -319,8 +319,7 @@ void S3SelectDataWrapper::populateChunkMetadata(
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
 
-  initializeClient(
-      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id));
+  initializeClient(user_mapping_);
 
   // split file into region and count rows to find size of each fragment
   mapFileRegions(copy_params.buffer_size);
@@ -527,8 +526,7 @@ void S3SelectDataWrapper::restoreDataWrapperInternals(
   }
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
   CHECK(catalog);
-  initializeClient(
-      catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table_->foreign_server->id));
+  initializeClient(user_mapping_);
   is_restored_ = true;
 }
 

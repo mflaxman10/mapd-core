@@ -349,7 +349,8 @@ struct DrawOneInteropTriangleExecutor {
       pipeline->create(*render_pass);
 
       // render via command list
-      device->getCommandExecutor().setRenderArea(0, 0, render_width, render_height);
+      device->getCommandExecutor().setDefaultViewportAndRenderArea(
+          0, 0, render_width, render_height);
       auto& cmd_list = device->getCommandList();
       cmd_list.beginRenderPass(*render_pass, *framebuffer)
           .drawVertices(*pipeline, *vertex_buffer, 3)
@@ -357,9 +358,9 @@ struct DrawOneInteropTriangleExecutor {
           .flush(kFlushName);
 
       // Image operation (golden-image compare)
-      golden_image.compare(*framebuffer,
-                           Framebuffer::Attachment::kColor0,
-                           "draw_one_interop_triangle_test");
+      EXPECT_TRUE(golden_image.compare(*framebuffer,
+                                       Framebuffer::Attachment::kColor0,
+                                       "draw_one_interop_triangle_test"));
 
       // destroy resources
       resource_mgr.destroyPipeline(std::move(pipeline));

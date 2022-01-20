@@ -49,6 +49,31 @@ class Texture : public Resource {
                          void* pixel_data,
                          const uint64_t buffer_size) const = 0;
 
+  //
+  // View support
+  //
+  // Create additional views of the underlying image
+  // Requires ImageUsageBit::kMutableView when pixel_format differs from original image
+  // view_id 0 cannot be used in createView
+  using ViewCreateResult = std::pair<ResourceHandle, bool>;
+  virtual ViewCreateResult createView(const uint32_t view_id,
+                                      const PixelFormat pixel_format) = 0;
+  // Destroy existing view
+  // view_id 0 cannot be used in destroyView
+  virtual bool destroyView(const uint32_t view_id) = 0;
+
+  // Check if a valid view exists for view_id
+  // view_id 0 refers to the default view and always returns true
+  virtual bool hasView(const uint32_t view_id) const = 0;
+
+  // Get the ResourceHandle for an existing view_id (view must have been created)
+  // view_id 0 returns the default view for the texture (created automatically)
+  virtual ResourceHandle getViewHandle(const uint32_t view_id) const = 0;
+
+  // Get the PixelFormat for an existing view_id (view must have been created)
+  // view_id 0 returns the PixelFormat for the base texture
+  virtual PixelFormat getViewPixelFormat(const uint32_t view_id) const = 0;
+
  protected:
   uint32_t width_;
   uint32_t height_;

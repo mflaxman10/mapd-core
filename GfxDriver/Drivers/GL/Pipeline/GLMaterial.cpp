@@ -173,7 +173,9 @@ void GLMaterial::destroyShaderProgram() {
   gl_rsrc_mgr.destroyShaderProgram(std::move(shader_program_));
 }
 
-void GLMaterial::setSamplerAttribute(std::string_view attr_name, const Texture& texture) {
+void GLMaterial::setSamplerAttribute(std::string_view attr_name,
+                                     const Texture& texture,
+                                     const uint32_t) {
   auto [itr, inserted] =
       binding_cache_->sampler_map.try_emplace(std::string(attr_name), &texture);
   if (!inserted) {
@@ -194,7 +196,8 @@ void GLMaterial::setSamplerArrayAttribute(
 }
 
 void GLMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
-                                            const Texture& texture) {
+                                            const Texture& texture,
+                                            const uint32_t) {
   auto [itr, inserted] =
       binding_cache_->load_store_map.try_emplace(std::string(attr_name), &texture);
   if (!inserted) {

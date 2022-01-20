@@ -85,7 +85,10 @@ void VulkanTexture::initResource(const void* pixel_data) {
   image_info.arrayLayers = depth_;
   image_info.format = vk_device.pixelFormatToVkFormat(pixel_format_);
   image_info.samples = num_samples_to_vk_sample_flag_bits(num_samples_);
-  image_info.flags = 0;
+  image_info.flags = is_color_pixel_format(pixel_format_) &&
+                             any_bits_set(usage_bits_ & ImageUsageBits::kMutableViewBit)
+                         ? VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT
+                         : 0;
 
   // more create info (TBD)
   image_info.mipLevels = 1;
@@ -211,25 +214,113 @@ void VulkanTexture::initResource(const void* pixel_data) {
   setUsable();
 }
 
-void VulkanTexture::cleanupResourceBase() {
+Texture::ViewCreateResult VulkanTexture::createView(const uint32_t view_id,
+                                                    const PixelFormat pixel_format) {
+  CHECK(vk_image_);
+  CHECK_NE(view_id, 0u) << "view_id 0 is not valid in createView";
+  if (pixel_format != pixel_format_) {
+    CHECK(any_bits_set(usage_bits_ & ImageUsageBits::kMutableViewBit));
+  }
+
+  auto did_replace_view = destroyView(view_id);
+
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
 
+  VkImageViewCreateInfo view_info = {};
+  view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+  view_info.image = vk_image_;
+  view_info.viewType =
+      is_array_texture_ ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D;
+  view_info.format = vk_device.pixelFormatToVkFormat(pixel_format);
+  view_info.subresourceRange.aspectMask =
+      pixel_format_to_vk_image_aspect_flags(pixel_format);
+
+  view_info.subresourceRange.baseMipLevel = 0;
+  view_info.subresourceRange.levelCount = 1;
+  view_info.subresourceRange.baseArrayLayer = 0;
+  view_info.subresourceRange.layerCount = depth_;
+
+  VkImageView new_image_view = VK_NULL_HANDLE;
+  auto result =
+      vkCreateImageView(vk_device.getHandle(), &view_info, nullptr, &new_image_view);
+  CHECK_VKRESULT(result, "creating image view");
+
+  auto [itr, did_insert] =
+      image_view_map_.try_emplace(view_id, new_image_view, pixel_format);
+  if (!did_insert) {
+    vkDestroyImageView(vk_device.getHandle(), new_image_view, nullptr);
+    return {0u, false};
+  } else {
+    // name it
+    vk_device.nameVulkanObject(
+        VK_OBJECT_TYPE_IMAGE_VIEW,
+        new_image_view,
+        getTrackingData().origin + "(" + std::to_string(view_id) + ")");
+    return {reinterpret_cast<ResourceHandle>(new_image_view), did_replace_view};
+  }
+}
+
+bool VulkanTexture::destroyView(const uint32_t view_id) {
+  CHECK_NE(view_id, 0u) << "view_id 0 is not valid in destroyView";
+  bool did_erase = false;
+  if (image_view_map_.count(view_id)) {
+    auto& vi = image_view_map_.at(view_id);
+    if (vi.vk_image_view != VK_NULL_HANDLE) {
+      vkDestroyImageView(
+          static_cast<const VulkanDeviceContext&>(getDeviceContext()).getHandle(),
+          vi.vk_image_view,
+          nullptr);
+      vi.vk_image_view = VK_NULL_HANDLE;
+    }
+    image_view_map_.erase(view_id);
+    did_erase = true;
+  }
+  return did_erase;
+}
+
+bool VulkanTexture::hasView(const uint32_t view_id) const {
+  return view_id == 0 ? true : image_view_map_.count(view_id);
+}
+
+ResourceHandle VulkanTexture::getViewHandle(const uint32_t view_id) const {
+  return view_id == 0 ? reinterpret_cast<ResourceHandle>(vk_image_view_)
+                      : reinterpret_cast<ResourceHandle>(
+                            image_view_map_.at(view_id).vk_image_view);
+}
+
+PixelFormat VulkanTexture::getViewPixelFormat(const uint32_t view_id) const {
+  return view_id == 0 ? pixel_format_ : image_view_map_.at(view_id).pixel_format;
+}
+
+void VulkanTexture::cleanupResourceBase() {
+  const VulkanDeviceContext& vk_device =
+      static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  auto device_handle = vk_device.getHandle();
+
   if (vk_sampler_ != VK_NULL_HANDLE) {
-    vkDestroySampler(vk_device.getHandle(), vk_sampler_, nullptr);
+    vkDestroySampler(device_handle, vk_sampler_, nullptr);
     vk_sampler_ = VK_NULL_HANDLE;
   }
 
   if (vk_image_view_ != VK_NULL_HANDLE) {
-    vkDestroyImageView(vk_device.getHandle(), vk_image_view_, nullptr);
+    vkDestroyImageView(device_handle, vk_image_view_, nullptr);
     vk_image_view_ = VK_NULL_HANDLE;
   }
+
+  for (auto& vi : image_view_map_) {
+    if (vi.second.vk_image_view != VK_NULL_HANDLE) {
+      vkDestroyImageView(device_handle, vi.second.vk_image_view, nullptr);
+      vi.second.vk_image_view = VK_NULL_HANDLE;
+    }
+  }
+  image_view_map_.clear();
 
   if (vk_image_ != VK_NULL_HANDLE) {
     static_cast<VulkanResourceManager*>(&vk_device.getResourceManager())
         ->getImageLayoutManager()
         .remove(vk_image_);
-    vkDestroyImage(vk_device.getHandle(), vk_image_, nullptr);
+    vkDestroyImage(device_handle, vk_image_, nullptr);
     vk_image_ = VK_NULL_HANDLE;
   }
 
@@ -257,11 +348,19 @@ void VulkanTexture::resize(uint32_t width, uint32_t height, uint32_t depth) {
   if (width != width_ || height != height_ || depth != depth_) {
     validateUsability(__FILE__, __LINE__);
 
+    // Save view info
+    auto orig_views = image_view_map_;
+
     cleanupResourceBase();
     width_ = width;
     height_ = height;
     depth_ = depth;
     initResource(nullptr);
+
+    // Rebuild views
+    for (auto const& [id, info] : orig_views) {
+      createView(id, info.pixel_format);
+    }
   }
 }
 

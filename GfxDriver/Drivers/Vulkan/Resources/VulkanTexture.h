@@ -1,12 +1,12 @@
 #pragma once
 
+#include <map>
+
 #include <vulkan/vulkan.h>
 
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Types.h"
-
-#include <vector>
 
 namespace gfx {
 
@@ -56,6 +56,13 @@ class VulkanTexture : public Texture {
                  void* pixel_data,
                  const uint64_t buffer_size) const override;
 
+  ViewCreateResult createView(const uint32_t view_id,
+                              const PixelFormat pixel_format) final;
+  bool destroyView(const uint32_t view_id) final;
+  bool hasView(const uint32_t view_id) const final;
+  ResourceHandle getViewHandle(const uint32_t view_id) const final;
+  PixelFormat getViewPixelFormat(const uint32_t view_id) const final;
+
  private:
   void initResource(const void* pixel_data) override;
   void cleanupResourceBase() final;
@@ -70,6 +77,15 @@ class VulkanTexture : public Texture {
 
   VulkanMemoryMgr::allocation_ptr vk_memory_allocation_;
   VkMemoryRequirements vk_memory_requirements_;
+
+  struct ViewInfo {
+    VkImageView vk_image_view;
+    PixelFormat pixel_format;
+    ViewInfo(VkImageView vk_image_view, const PixelFormat pixel_format)
+        : vk_image_view{vk_image_view}, pixel_format{pixel_format} {}
+  };
+
+  std::map<uint32_t, ViewInfo> image_view_map_;
 
   void setPixelsInternal(const uint32_t width,
                          const uint32_t height,

@@ -57,6 +57,28 @@ class GLTexture2dArray : public Texture {
                  void* pixel_data,
                  const uint64_t buffer_size) const override;
 
+  ViewCreateResult createView(const uint32_t view_id,
+                              const PixelFormat pixel_format) final {
+    CHECK(false);
+    return {0u, false};
+  }
+  bool destroyView(const uint32_t) final {
+    CHECK(false);
+    return false;
+  }
+  bool hasView(const uint32_t) const final {
+    CHECK(false);
+    return false;
+  }
+  ResourceHandle getViewHandle(const uint32_t) const final {
+    CHECK(false);
+    return 0u;
+  }
+  PixelFormat getViewPixelFormat(const uint32_t) const final {
+    CHECK(false);
+    return PixelFormat::kCOUNT;
+  }
+
  private:
   void initResource(const void* pixel_data) override;
   void cleanupResourceBase() final;

@@ -900,6 +900,64 @@ TYPED_TEST(TypedDeviceContextTest, TextureArraySetGetAndClear) {
 }
 
 /*
+ * ImageViews
+ */
+TEST_F(VulkanDeviceContextTest, CanCreateImageViews) {
+  constexpr uint32_t kWidth = 128;
+  constexpr uint32_t kHeight = 128;
+  constexpr PixelFormat kTexturePixelFormat = PixelFormat::kRGBA8;
+  constexpr PixelFormat kViewPixelFormat = PixelFormat::kR32UI;
+
+  for (auto& device : this->device_contexts_) {
+    auto& resource_mgr = device->getResourceManager();
+    resource_ptr<Texture> texture;
+
+    ASSERT_NO_THROW(texture = resource_mgr.createTexture("Test CanCreateImageViews",
+                                                         kWidth,
+                                                         kHeight,
+                                                         1,
+                                                         kTexturePixelFormat,
+                                                         1,
+                                                         false,
+                                                         ImageUsageBits::kMutableViewBit,
+                                                         TextureSamplerState(),
+                                                         nullptr));
+
+    ScopeGuard assert_cleanup = [&]() {
+      if (texture) {
+        resource_mgr.destroyTexture(std::move(texture));
+      }
+    };
+
+    ASSERT_TRUE(texture->hasView(0));
+
+    Texture::ViewCreateResult result = {0u, false};
+    constexpr uint32_t kViewId = 1u;
+    ASSERT_NO_THROW(result = texture->createView(kViewId, kViewPixelFormat));
+    EXPECT_NE(result.first, 0u);
+    EXPECT_EQ(result.second, false);
+
+    EXPECT_TRUE(texture->hasView(kViewId));
+    ResourceHandle view_handle = 0u;
+    ASSERT_NO_THROW(view_handle = texture->getViewHandle(kViewId));
+    ASSERT_NE(view_handle, 0u);
+    PixelFormat view_format;
+    ASSERT_NO_THROW(view_format = texture->getViewPixelFormat(kViewId));
+    EXPECT_EQ(view_format, kViewPixelFormat);
+    EXPECT_EQ(texture->getPixelFormat(), kTexturePixelFormat);
+
+    bool did_destroy_view = false;
+    EXPECT_NO_THROW(did_destroy_view = texture->destroyView(kViewId));
+    EXPECT_EQ(did_destroy_view, true);
+    EXPECT_FALSE(texture->hasView(kViewId));
+    EXPECT_THROW(texture->getViewHandle(kViewId), std::out_of_range);
+    EXPECT_THROW(texture->getViewPixelFormat(kViewId), std::out_of_range);
+
+    EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture)));
+  }
+}
+
+/*
  * Framebuffer
  */
 TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {

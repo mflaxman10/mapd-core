@@ -239,13 +239,17 @@ void VulkanMaterial::destroyDescriptorResources() {
 }
 
 void VulkanMaterial::setSamplerAttribute(std::string_view attr_name,
-                                         const Texture& texture) {
+                                         const Texture& texture,
+                                         const uint32_t view_id) {
   auto const [binding, array_size] = getSamplerBindingAndArraySize(attr_name);
   CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
   auto const& vulkan_texture = static_cast<const VulkanTexture&>(texture);
   addDescriptorSetWriteForImage(
-      vulkan_texture.getImageView(), vulkan_texture.getSampler(), binding, false);
+      reinterpret_cast<VkImageView>(vulkan_texture.getViewHandle(view_id)),
+      vulkan_texture.getSampler(),
+      binding,
+      false);
 }
 
 void VulkanMaterial::setSamplerArrayAttribute(
@@ -258,13 +262,17 @@ void VulkanMaterial::setSamplerArrayAttribute(
 }
 
 void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
-                                                const Texture& texture) {
+                                                const Texture& texture,
+                                                const uint32_t view_id) {
   auto const [binding, array_size] = getStorageImageBindingAndArraySize(attr_name);
   CHECK_GE(binding, 0);
   CHECK_EQ(array_size, 1);
   auto const& vulkan_texture = static_cast<const VulkanTexture&>(texture);
   addDescriptorSetWriteForImage(
-      vulkan_texture.getImageView(), vulkan_texture.getSampler(), binding, true);
+      reinterpret_cast<VkImageView>(vulkan_texture.getViewHandle(view_id)),
+      vulkan_texture.getSampler(),
+      binding,
+      true);
 }
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,

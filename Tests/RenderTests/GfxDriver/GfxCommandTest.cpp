@@ -112,12 +112,15 @@ class MaterialMock : public Material {
 
   void clearResourceBindingCache() override {}
 
-  void setSamplerAttribute(std::string_view attr_name, const Texture& texture) override {}
+  void setSamplerAttribute(std::string_view attr_name,
+                           const Texture& texture,
+                           const uint32_t view_id) override {}
   void setSamplerArrayAttribute(
       std::string_view attr_name,
       const std::vector<resource_ptr<Texture>>& textures) override {}
   void setImageLoadStoreAttribute(std::string_view attr_name,
-                                  const Texture& texture) override {}
+                                  const Texture& texture,
+                                  const uint32_t view_id) override {}
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const LayoutBuffer* ssbo) override {}
   void bindExternalUniformBufferToBlock(std::string_view block_name,
@@ -182,8 +185,18 @@ class TextureMock : public Texture {
                  void* pixel_data,
                  const uint64_t buffer_size) const override {}
 
- protected:
   void initResource(const void* pixel_data) override {}
+
+  ViewCreateResult createView(const uint32_t view_id,
+                              const PixelFormat pixel_format) final {
+    return {0u, false};
+  }
+  bool destroyView(const uint32_t view_id) final { return false; }
+  bool hasView(const uint32_t view_id) const final { return false; }
+  ResourceHandle getViewHandle(const uint32_t view_id) const final { return 0u; }
+  PixelFormat getViewPixelFormat(const uint32_t view_id) const final {
+    return PixelFormat::kCOUNT;
+  }
 
  private:
   void cleanupResourceBase() override {}

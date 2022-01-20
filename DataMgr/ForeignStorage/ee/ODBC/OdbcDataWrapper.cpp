@@ -15,6 +15,9 @@
  */
 
 #include "OdbcDataWrapper.h"
+
+#include <regex>
+
 #include "Catalog/Catalog.h"
 #include "Catalog/ForeignTable.h"
 #include "DataMgr/Chunk/Chunk.h"
@@ -976,6 +979,121 @@ std::string OdbcDataWrapper::getDbSelect() const {
   // so it seemed best to do it here.
   static std::regex trailing_semicolon("\\s*;\\s*$");
   return std::regex_replace(sql_select_entry.value(), trailing_semicolon, "");
+}
+
+namespace {
+void set_column_data(SampleRows& sample_rows,
+                     const ColumnRemoteData& column_remote_data,
+                     size_t column_index) {
+  for (size_t row_index = 0; row_index < column_remote_data.row_count; row_index++) {
+    if (!column_remote_data.null_or_strlen[row_index].has_value()) {
+      sample_rows[row_index][column_index] = "NULL";
+    } else {
+      const auto data_size = column_remote_data.remote_column_description.data_size;
+      const auto data_ptr = column_remote_data.data_ptr.get() + (row_index * data_size);
+      const auto type = column_remote_data.remote_column_description.omnisci_type;
+      if (type == kTIME || type == kTIMESTAMP || type == kDATE) {
+        sample_rows[row_index][column_index] =
+            temporal_to_string(data_ptr, SQLTypeInfo{type});
+      } else if (type == kTEXT || type == kDECIMAL) {
+        auto size = column_remote_data.null_or_strlen[row_index].value();
+        sample_rows[row_index][column_index] =
+            std::string{reinterpret_cast<char*>(data_ptr), size};
+      } else if (type == kBOOLEAN) {
+        auto value = reinterpret_cast<bool*>(data_ptr);
+        sample_rows[row_index][column_index] = (*value) ? "true" : "false";
+      } else if (type == kTINYINT) {
+        auto value = reinterpret_cast<int8_t*>(data_ptr);
+        sample_rows[row_index][column_index] = std::to_string(*value);
+      } else if (type == kSMALLINT) {
+        auto value = reinterpret_cast<int16_t*>(data_ptr);
+        sample_rows[row_index][column_index] = std::to_string(*value);
+      } else if (type == kINT) {
+        auto value = reinterpret_cast<int32_t*>(data_ptr);
+        sample_rows[row_index][column_index] = std::to_string(*value);
+      } else if (type == kBIGINT) {
+        auto value = reinterpret_cast<int64_t*>(data_ptr);
+        sample_rows[row_index][column_index] = std::to_string(*value);
+      } else if (type == kFLOAT) {
+        auto value = reinterpret_cast<float*>(data_ptr);
+        sample_rows[row_index][column_index] = std::to_string(*value);
+      } else if (type == kDOUBLE) {
+        auto value = reinterpret_cast<double*>(data_ptr);
+        sample_rows[row_index][column_index] = std::to_string(*value);
+      } else {
+        UNREACHABLE() << "Unexpected type when setting column data. Type: "
+                      << toString(type);
+      }
+    }
+  }
+}
+
+std::optional<SQLTypes> get_geo_type(const SampleRows& sample_rows, size_t column_index) {
+  for (const auto& row : sample_rows) {
+    static std::regex geo_regex{
+        "\\s*(POINT|LINESTRING|POLYGON|MULTIPOLYGON)\\s*\\(.+\\)\\s*"};
+    std::smatch match;
+    CHECK_LT(column_index, row.size());
+    if (std::regex_match(row[column_index], match, geo_regex)) {
+      CHECK_EQ(match.size(), static_cast<size_t>(2));
+      SQLTypes geo_type;
+      const auto& geo_type_str = match[1];
+      if (geo_type_str == "POINT") {
+        geo_type = kPOINT;
+      } else if (geo_type_str == "LINESTRING") {
+        geo_type = kLINESTRING;
+      } else if (geo_type_str == "POLYGON") {
+        geo_type = kPOLYGON;
+      } else if (geo_type_str == "MULTIPOLYGON") {
+        geo_type = kMULTIPOLYGON;
+      } else {
+        UNREACHABLE() << "Unexpected geo type match: " << geo_type_str;
+      }
+      return geo_type;
+    }
+  }
+  return {};
+}
+}  // namespace
+
+DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
+  DataPreview preview;
+  auto odbc_connection = OdbcConnection::create(getDbConnectionInfo(), user_mapping_);
+  auto column_remote_data_vec =
+      odbc_connection->runMultiColumnSelectCmd(getDbSelect(), max_row_count);
+  auto column_count = column_remote_data_vec.size();
+  for (size_t column_index = 0; column_index < column_count; column_index++) {
+    const auto& remote_column_description =
+        column_remote_data_vec[column_index].remote_column_description;
+    preview.column_types.emplace_back(
+        SQLTypeInfo{remote_column_description.omnisci_type});
+    preview.column_names.emplace_back(remote_column_description.column_name);
+    auto row_count = column_remote_data_vec[column_index].row_count;
+    if (preview.sample_rows.empty()) {
+      preview.sample_rows.resize(row_count);
+    }
+    for (size_t row_index = 0; row_index < row_count; row_index++) {
+      if (preview.sample_rows[row_index].empty()) {
+        preview.sample_rows[row_index].resize(column_count);
+      }
+    }
+    set_column_data(
+        preview.sample_rows, column_remote_data_vec[column_index], column_index);
+    auto& type_info = preview.column_types.back();
+    if (type_info.is_string()) {
+      auto geo_type = get_geo_type(preview.sample_rows, column_index);
+      if (geo_type.has_value()) {
+        type_info.set_type(geo_type.value());
+      } else {
+        type_info.set_compression(kENCODING_DICT);
+      }
+    } else if (type_info.is_decimal()) {
+      // Remove added size for decimal place and null terminator.
+      type_info.set_precision(remote_column_description.data_size - 2);
+      type_info.set_scale(remote_column_description.decimal_digits);
+    }
+  }
+  return preview;
 }
 
 const std::set<std::string_view> OdbcDataWrapper::supported_table_options_{

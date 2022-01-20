@@ -88,6 +88,28 @@ class TemporalConverter {
 
   int64_t getEpoch() { return epoch_; }
 
+  std::string toString(SQLTypes type) {
+    std::stringstream ss;
+    if (type == kTIME) {
+      ss << std::setw(2) << std::setfill('0') << date_time_.H << ":" << std::setw(2)
+         << std::setfill('0') << date_time_.M << ":" << std::setw(2) << std::setfill('0')
+         << date_time_.S;
+    } else if (type == kDATE) {
+      ss << date_time_.Y << "-" << std::setw(2) << std::setfill('0') << date_time_.m
+         << "-" << std::setw(2) << std::setfill('0') << date_time_.d;
+    } else if (type == kTIMESTAMP) {
+      ss << date_time_.Y << "-" << std::setw(2) << std::setfill('0') << date_time_.m
+         << "-" << std::setw(2) << std::setfill('0') << date_time_.d << " "
+         << std::setw(2) << std::setfill('0') << date_time_.H << ":" << std::setw(2)
+         << std::setfill('0') << date_time_.M << ":" << std::setw(2) << std::setfill('0')
+         << date_time_.S;
+    } else {
+      UNREACHABLE() << "Unexpected type in TemporalConverter::toString(). Type: "
+                    << toString(type);
+    }
+    return ss.str();
+  }
+
  private:
   bool validateDateTime() {
     return date_time_.m > 12 || date_time_.d > 31 || date_time_.H > 23 ||
@@ -140,6 +162,26 @@ int64_t temporal_conversion_utility(int8_t const* data_buffer_ptr,
     LOG(FATAL) << "Invalid database type used with temporal conversion";
   }
 
+  return value;
+}
+
+std::string temporal_to_string(int8_t const* data_buffer_ptr,
+                               const SQLTypeInfo& sql_type_info) {
+  std::string value;
+  if (sql_type_info.get_type() == SQLTypes::kTIME) {
+    TemporalConverter<SQL_TIME_STRUCT> ts_s(data_buffer_ptr);
+    value = ts_s.toString(sql_type_info.get_type());
+  } else if (sql_type_info.get_type() == SQLTypes::kDATE) {
+    TemporalConverter<SQL_DATE_STRUCT> td_s(data_buffer_ptr);
+    value = td_s.toString(sql_type_info.get_type());
+  } else if (sql_type_info.get_type() == SQLTypes::kTIMESTAMP) {
+    TemporalConverter<SQL_TIMESTAMP_STRUCT> ts_s(data_buffer_ptr,
+                                                 sql_type_info.get_dimension());
+    value = ts_s.toString(sql_type_info.get_type());
+  } else {
+    UNREACHABLE() << "Unexpected type in temporal string conversion. Type: "
+                  << toString(sql_type_info.get_type());
+  }
   return value;
 }
 }  // namespace foreign_storage
@@ -556,8 +598,7 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
   void execDirectSqlAndFetchRecords(const std::string& sql_command) {
     execDirectSql(sql_command);
     fetchRecordNextBlock();
-    CHECK(numRowsFetched_ == numRowsRequested_);
-
+    CHECK_LE(numRowsFetched_, numRowsRequested_);
     validateIndividualRowReturnCodes();
   }
 
@@ -737,6 +778,9 @@ class OdbcConnectionImpl : public OdbcConnection {
                     const ColumnDescriptor* column_descriptor,
                     const size_t buffer_byte_size,
                     ResultSetProcessor result_set_processor) override;
+
+  std::vector<ColumnRemoteData> runMultiColumnSelectCmd(const std::string& select_command,
+                                                        size_t row_count) override;
 
   // Used for testing to run arbitraty sql commands.
   void runSql(const std::string& sql) override;
@@ -1217,6 +1261,94 @@ void OdbcConnectionImpl::runSelectCmd(
 
   CHECK_EQ(total_num_rows_fetched, num_rows_to_select);
 }
+
+namespace {
+void set_column_metadata(std::vector<ColumnRemoteData>& column_remote_data_vec,
+                         OdbcSingleRecordSelectHandle& single_record_select_handle,
+                         SQLSMALLINT num_columns) {
+  for (SQLSMALLINT i = 1; i <= num_columns; i++) {
+    OdbcColumnDesc column_definition_in_odbc_types =
+        single_record_select_handle.describeCol(i);
+    auto omnisci_ref_type =
+        odbc_to_omnisci_reference_map__.find(column_definition_in_odbc_types.col_type);
+    auto mapping_found = omnisci_ref_type != odbc_to_omnisci_reference_map__.end();
+    if (!mapping_found) {
+      const auto& column_name = column_definition_in_odbc_types.col_name;
+      throw ForeignStorageException(
+          "Column \"" + column_name +
+          "\" cannot be mapped to a valid database column type.");
+    }
+
+    foreign_storage::RemoteColumnDescription remote_column_definition_omnisci_types =
+        omnisci_ref_type->second.front();
+    column_definition_in_odbc_types.updateRemoteColumnDetails(
+        remote_column_definition_omnisci_types);
+    column_remote_data_vec.emplace_back();
+    column_remote_data_vec.back().remote_column_description =
+        remote_column_definition_omnisci_types;
+  }
+}
+
+void fetch_rows(const std::string& select_command,
+                std::vector<ColumnRemoteData>& column_remote_data_vec,
+                size_t row_count,
+                OdbcDatabaseHandle& db_connectionHandle) {
+  OdbcMultipleRecordSelectHandle multiple_record_select_handle(db_connectionHandle,
+                                                               row_count);
+  std::vector<std::unique_ptr<SQLLEN[]>> strlen_or_ind_ptrs;
+  for (size_t i = 0; i < column_remote_data_vec.size(); i++) {
+    auto data_size = column_remote_data_vec[i].remote_column_description.data_size;
+    auto& data_ptr = column_remote_data_vec[i].data_ptr;
+    data_ptr = std::make_unique<int8_t[]>(data_size * row_count);
+    strlen_or_ind_ptrs.emplace_back(std::make_unique<SQLLEN[]>(row_count));
+    multiple_record_select_handle.bindColumnData(
+        column_remote_data_vec[i].remote_column_description.omnisci_type,
+        data_ptr.get(),
+        i + 1,
+        data_size,
+        strlen_or_ind_ptrs.back().get());
+  }
+  multiple_record_select_handle.setStmtAttrRowStatusPtr(row_count);
+  multiple_record_select_handle.execDirectSqlAndFetchRecords(select_command);
+  auto num_rows_fetched = multiple_record_select_handle.getNumRowsFetched();
+
+  CHECK_EQ(column_remote_data_vec.size(), strlen_or_ind_ptrs.size());
+  for (size_t i = 0; i < column_remote_data_vec.size(); i++) {
+    column_remote_data_vec[i].row_count = num_rows_fetched;
+    auto& null_or_strlen = column_remote_data_vec[i].null_or_strlen;
+    null_or_strlen.resize(num_rows_fetched);
+    auto null_or_strlen_ptr = strlen_or_ind_ptrs[i].get();
+    std::transform(null_or_strlen_ptr,
+                   null_or_strlen_ptr + num_rows_fetched,
+                   null_or_strlen.data(),
+                   [](const SQLLEN size) -> std::optional<size_t> {
+                     if (size == SQL_NULL_DATA) {
+                       return std::nullopt;
+                     }
+                     CHECK_GT(size, static_cast<SQLLEN>(0));
+                     return size;
+                   });
+  }
+}
+}  // namespace
+
+std::vector<ColumnRemoteData> OdbcConnectionImpl::runMultiColumnSelectCmd(
+    const std::string& select_command,
+    size_t row_count) {
+  OdbcSingleRecordSelectHandle single_record_select_handle(db_connectionHandle_);
+  single_record_select_handle.prepare(select_command);
+
+  SQLSMALLINT num_columns = 0;
+  THROW_STATUS(single_record_select_handle.sqlCallValidation(
+      SQLNumResultCols(single_record_select_handle.getRawHandle(), &num_columns)));
+
+  std::vector<ColumnRemoteData> column_remote_data_vec;
+  column_remote_data_vec.reserve(num_columns);
+  set_column_metadata(column_remote_data_vec, single_record_select_handle, num_columns);
+  fetch_rows(select_command, column_remote_data_vec, row_count, db_connectionHandle_);
+  return column_remote_data_vec;
+}
+
 /*
  *  Static entry point.
  */

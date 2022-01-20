@@ -53,6 +53,10 @@
 #include "Archive/PosixFileArchive.h"
 #include "Archive/S3Archive.h"
 #include "ArrowImporter.h"
+#ifdef EE_FSI_ODBC
+#include "Catalog/ForeignTable.h"
+#include "DataMgr/ForeignStorage/ForeignDataWrapperFactory.h"
+#endif
 #include "Geospatial/Compression.h"
 #include "Geospatial/GDAL.h"
 #include "Geospatial/Transforms.h"
@@ -3545,23 +3549,53 @@ bool Detector::detect_headers(const std::vector<SQLTypes>& head_types,
 }
 
 std::vector<std::vector<std::string>> Detector::get_sample_rows(size_t n) {
-  n = std::min(n, raw_rows.size());
-  size_t offset = (has_headers && raw_rows.size() > 1) ? 1 : 0;
-  std::vector<std::vector<std::string>> sample_rows(raw_rows.begin() + offset,
-                                                    raw_rows.begin() + n);
-  return sample_rows;
+#ifdef EE_FSI_ODBC
+  if (data_preview_.has_value()) {
+    return data_preview_.value().sample_rows;
+  } else
+#endif
+  {
+    n = std::min(n, raw_rows.size());
+    size_t offset = (has_headers && raw_rows.size() > 1) ? 1 : 0;
+    std::vector<std::vector<std::string>> sample_rows(raw_rows.begin() + offset,
+                                                      raw_rows.begin() + n);
+    return sample_rows;
+  }
 }
 
 std::vector<std::string> Detector::get_headers() {
-  std::vector<std::string> headers(best_sqltypes.size());
-  for (size_t i = 0; i < best_sqltypes.size(); i++) {
-    if (has_headers && i < raw_rows[0].size()) {
-      headers[i] = raw_rows[0][i];
-    } else {
-      headers[i] = "column_" + std::to_string(i + 1);
+#ifdef EE_FSI_ODBC
+  if (data_preview_.has_value()) {
+    return data_preview_.value().column_names;
+  } else
+#endif
+  {
+    std::vector<std::string> headers(best_sqltypes.size());
+    for (size_t i = 0; i < best_sqltypes.size(); i++) {
+      if (has_headers && i < raw_rows[0].size()) {
+        headers[i] = raw_rows[0][i];
+      } else {
+        headers[i] = "column_" + std::to_string(i + 1);
+      }
     }
+    return headers;
   }
-  return headers;
+}
+
+std::vector<SQLTypeInfo> Detector::getBestColumnTypes() const {
+#ifdef EE_FSI_ODBC
+  if (data_preview_.has_value()) {
+    return data_preview_.value().column_types;
+  } else
+#endif
+  {
+    std::vector<SQLTypeInfo> types;
+    CHECK_EQ(best_sqltypes.size(), best_encodings.size());
+    for (size_t i = 0; i < best_sqltypes.size(); i++) {
+      types.emplace_back(best_sqltypes[i], false, best_encodings[i]);
+    }
+    return types;
+  }
 }
 
 void Importer::load(const std::vector<std::unique_ptr<TypedImportBuffer>>& import_buffers,
@@ -3678,6 +3712,95 @@ inline auto open_parquet_table(const std::string& file_path,
             << " columns in " << num_row_groups << " groups.";
   return std::make_tuple(num_row_groups, num_columns, num_rows);
 }
+
+#ifdef EE_FSI_ODBC
+namespace {
+void validate_odbc_options(const CopyParams& copy_params) {
+  if (copy_params.odbc_sql_select.empty()) {
+    throw std::runtime_error{"ODBC options must contain a SQL select statement."};
+  }
+  if (copy_params.odbc_dsn.empty() && copy_params.odbc_connection_string.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain either a data source name or a connection string."};
+  }
+  if (!copy_params.odbc_dsn.empty() && !copy_params.odbc_connection_string.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain only on of data source name or connection string."};
+  }
+  if ((!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) &&
+      !copy_params.odbc_credential_string.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain only one of username/password or credential string."};
+  }
+  if ((!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) &&
+      copy_params.odbc_dsn.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain a data source name when username/password is used."};
+  }
+  if (!copy_params.odbc_credential_string.empty() &&
+      copy_params.odbc_connection_string.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain a connection string when a credential string is "
+        "used."};
+  }
+}
+
+foreign_storage::DataPreview get_odbc_data_preview(const CopyParams& copy_params) {
+  foreign_storage::OptionsMap server_options;
+  if (!copy_params.odbc_dsn.empty()) {
+    server_options[foreign_storage::OdbcDataWrapper::ODBC_DSN_KEY] = copy_params.odbc_dsn;
+  } else {
+    CHECK(!copy_params.odbc_connection_string.empty());
+    server_options[foreign_storage::OdbcDataWrapper::ODBC_CONNECTION_KEY] =
+        copy_params.odbc_connection_string;
+  }
+  foreign_storage::ForeignServer foreign_server{
+      "", foreign_storage::DataWrapperType::ODBC, server_options, -1};
+  foreign_storage::ForeignTable foreign_table;
+  foreign_table.foreign_server = &foreign_server;
+  foreign_storage::OptionsMap table_options;
+  CHECK(!copy_params.odbc_sql_select.empty());
+  table_options[foreign_storage::OdbcDataWrapper::ODBC_SELECT_KEY] =
+      copy_params.odbc_sql_select;
+  std::optional<foreign_storage::UserMapping> user_mapping;
+  if (!copy_params.odbc_credential_string.empty()) {
+    user_mapping = foreign_storage::UserMapping{};
+    user_mapping.value().setOptions({{foreign_storage::OdbcDataWrapper::ODBC_CREDENTIAL,
+                                      copy_params.odbc_credential_string}});
+  } else if (!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) {
+    user_mapping = foreign_storage::UserMapping{};
+    user_mapping.value().setOptions(
+        {{foreign_storage::OdbcDataWrapper::ODBC_USERNAME, copy_params.odbc_username},
+         {foreign_storage::OdbcDataWrapper::ODBC_PASSWORD, copy_params.odbc_password}});
+  }
+  foreign_table.populateOptionsMap(std::move(table_options));
+  const foreign_storage::UserMapping* user_mapping_ptr =
+      user_mapping.has_value() ? &user_mapping.value() : nullptr;
+  const auto data_wrapper = foreign_storage::ForeignDataWrapperFactory::create(
+      foreign_storage::DataWrapperType::ODBC, -1, &foreign_table, user_mapping_ptr);
+  auto odbc_wrapper =
+      dynamic_cast<const foreign_storage::OdbcDataWrapper*>(data_wrapper.get());
+  return odbc_wrapper->getDataPreview(Detector::kDefaultSampleRowsCount);
+}
+}  // namespace
+#endif
+
+Detector::Detector(const boost::filesystem::path& fp, CopyParams& cp)
+    : DataStreamSink(cp, fp.string()), file_path(fp) {
+#ifdef EE_FSI_ODBC
+  if (cp.source_type == import_export::SourceType::kOdbc) {
+    if (!g_enable_fsi) {
+      throw std::runtime_error{"ODBC source is not supported when FSI is disabled."};
+    }
+    validate_odbc_options(cp);
+    data_preview_ = get_odbc_data_preview(cp);
+  } else
+#endif
+  {
+    read_file();
+    init();
+  }
+};
 
 void Detector::import_local_parquet(const std::string& file_path,
                                     const Catalog_Namespace::SessionInfo* session_info) {

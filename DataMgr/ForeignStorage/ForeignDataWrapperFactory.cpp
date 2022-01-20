@@ -126,31 +126,20 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
     return {};
   }
 
-  rapidjson::Document d;
-  d.SetObject();
-
+  OptionsMap options;
   if (!copy_params.s3_access_key.empty()) {
-    json_utils::add_value_to_object(d,
-                                    copy_params.s3_access_key,
-                                    AbstractFileStorageDataWrapper::S3_ACCESS_KEY,
-                                    d.GetAllocator());
+    options[AbstractFileStorageDataWrapper::S3_ACCESS_KEY] = copy_params.s3_access_key;
   }
   if (!copy_params.s3_secret_key.empty()) {
-    json_utils::add_value_to_object(d,
-                                    copy_params.s3_secret_key,
-                                    AbstractFileStorageDataWrapper::S3_SECRET_KEY,
-                                    d.GetAllocator());
+    options[AbstractFileStorageDataWrapper::S3_SECRET_KEY] = copy_params.s3_secret_key;
   }
   if (!copy_params.s3_session_token.empty()) {
-    json_utils::add_value_to_object(d,
-                                    copy_params.s3_session_token,
-                                    AbstractFileStorageDataWrapper::S3_SESSION_TOKEN,
-                                    d.GetAllocator());
+    options[AbstractFileStorageDataWrapper::S3_SESSION_TOKEN] =
+        copy_params.s3_session_token;
   }
 
-  auto options_str = json_utils::write_to_string(d);
   auto user_mapping = std::make_unique<UserMapping>();
-  user_mapping->options = PkiEncryptor::publicKeyEncrypt(options_str);
+  user_mapping->setOptions(options);
   user_mapping->foreign_server_id = -1;
   user_mapping->user_id = OMNISCI_ROOT_USER_ID;
   user_mapping->type = UserMappingType::PUBLIC;
@@ -245,28 +234,35 @@ std::unique_ptr<ForeignDataWrapper> ForeignDataWrapperFactory::create(
     const std::string& data_wrapper_type,
     const int db_id,
     const ForeignTable* foreign_table) {
+  return create(
+      data_wrapper_type, db_id, foreign_table, get_user_mapping(db_id, foreign_table));
+}
+
+std::unique_ptr<ForeignDataWrapper> ForeignDataWrapperFactory::create(
+    const std::string& data_wrapper_type,
+    const int db_id,
+    const ForeignTable* foreign_table,
+    const UserMapping* user_mapping) {
   std::unique_ptr<ForeignDataWrapper> data_wrapper;
   if (data_wrapper_type == DataWrapperType::CSV) {
     if (CsvDataWrapper::validateAndGetIsS3Select(foreign_table)) {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-      data_wrapper = std::make_unique<S3SelectDataWrapper>(
-          db_id, foreign_table, get_user_mapping(db_id, foreign_table));
+      data_wrapper =
+          std::make_unique<S3SelectDataWrapper>(db_id, foreign_table, user_mapping);
 #else
       UNREACHABLE();
 #endif
     } else {
-      data_wrapper = std::make_unique<CsvDataWrapper>(
-          db_id, foreign_table, get_user_mapping(db_id, foreign_table));
+      data_wrapper = std::make_unique<CsvDataWrapper>(db_id, foreign_table, user_mapping);
     }
 #ifdef ENABLE_IMPORT_PARQUET
   } else if (data_wrapper_type == DataWrapperType::PARQUET) {
-    data_wrapper = std::make_unique<ParquetDataWrapper>(
-        db_id, foreign_table, get_user_mapping(db_id, foreign_table));
+    data_wrapper =
+        std::make_unique<ParquetDataWrapper>(db_id, foreign_table, user_mapping);
 #endif
 #ifdef EE_FSI_ODBC
   } else if (data_wrapper_type == DataWrapperType::ODBC) {
-    data_wrapper = std::make_unique<OdbcDataWrapper>(
-        db_id, foreign_table, get_user_mapping(db_id, foreign_table));
+    data_wrapper = std::make_unique<OdbcDataWrapper>(db_id, foreign_table, user_mapping);
 #endif
   } else if (data_wrapper_type == DataWrapperType::REGEX_PARSER) {
     data_wrapper = std::make_unique<RegexParserDataWrapper>(

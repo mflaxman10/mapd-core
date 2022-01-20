@@ -5,6 +5,8 @@ RUN apt-get update && \
       libsqliteodbc \
       odbc-postgresql \
       sqlite3 \
+      gdb \
+      vim \
     && rm -rf /var/lib/apt/lists/*
 
 RUN mkdir -p /usr/lib/odbc-drivers
@@ -17,7 +19,8 @@ RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/psqlodbca.so /usr/lib/odbc-drivers/libp
 # on how to download OmniSci ODBC driver when the ODBC driver issue is fixed
 # COPY ./libOmniSciODBC.so /usr/lib/odbc-drivers/
 
-COPY ./odbc.ini /root/.odbc.ini
+COPY ./odbc.ini /etc/odbc.ini
+COPY ./odbcinst.ini /etc/odbcinst.ini
 
 RUN mkdir -p /var/lib/odbc-fsi-dev/
 

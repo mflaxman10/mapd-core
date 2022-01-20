@@ -69,6 +69,11 @@ class ForeignDataWrapperFactory {
                                                     const int db_id,
                                                     const ForeignTable* foreign_table);
 
+  static std::unique_ptr<ForeignDataWrapper> create(const std::string& data_wrapper_type,
+                                                    const int db_id,
+                                                    const ForeignTable* foreign_table,
+                                                    const UserMapping* user_mapping);
+
   static std::unique_ptr<UserMapping> createUserMappingProxyIfApplicable(
       const int db_id,
       const int user_id,

@@ -43,6 +43,9 @@
 #include "ImportExport/Importer.h"
 #include "Parser/parser.h"
 #include "QueryEngine/ResultSet.h"
+#ifdef MAPD_EDITION_EE
+#include "Shared/ee/Encryption.h"
+#endif
 #include "Shared/file_path_util.h"
 #include "Shared/import_helpers.h"
 #include "Shared/misc.h"
@@ -681,7 +684,9 @@ class ImportAndSelectTest
   Param param_;
 
   static void SetUpTestSuite() {
+#ifdef MAPD_EDITION_EE
     PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+#endif
 #ifdef HAVE_AWS_S3
     omnisci_aws_sdk::init_sdk();
     g_allow_s3_server_privileges = true;

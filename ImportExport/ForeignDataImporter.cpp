@@ -21,6 +21,7 @@
 #include "Importer.h"
 #include "Parser/ParserNode.h"
 #include "Shared/measure.h"
+#include "Shared/misc.h"
 
 #ifdef ENABLE_IMPORT_PARQUET
 extern bool g_enable_parquet_import_fsi;

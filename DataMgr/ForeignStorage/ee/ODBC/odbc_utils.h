@@ -57,8 +57,18 @@ struct RemoteColumnDescription {
   }
 };
 
+struct ColumnRemoteData {
+  RemoteColumnDescription remote_column_description;
+  std::unique_ptr<int8_t[]> data_ptr;
+  std::vector<std::optional<size_t>> null_or_strlen;
+  size_t row_count;
+};
+
 int64_t temporal_conversion_utility(int8_t const* data_buffer_ptr,
                                     const SQLTypeInfo& sql_type_info);
+
+std::string temporal_to_string(int8_t const* data_buffer_ptr,
+                               const SQLTypeInfo& sql_type_info);
 
 struct OdbcConnectionInfo {
   std::optional<std::string> data_source_name;
@@ -84,6 +94,9 @@ class OdbcConnection {
                             const ColumnDescriptor* column_descriptor,
                             const size_t buffer_byte_size,
                             ResultSetProcessor result_set_processor) = 0;
+  virtual std::vector<ColumnRemoteData> runMultiColumnSelectCmd(
+      const std::string& select_command,
+      size_t row_count) = 0;
   virtual void runSql(const std::string& sql) = 0;
 
   // Set min, max and has_nulls on stats object if available, otherwise leave values as is

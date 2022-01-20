@@ -27,6 +27,10 @@
 #include "Shared/ee/Encryption.h"
 #endif  //  defined(MAPD_EDITION_EE)
 #include "Catalog/SysCatalog.h"
+#if defined(EE_FSI_ODBC)
+#include "DataMgr/ForeignStorage/ForeignDataWrapperFactory.h"
+#include "DataMgr/ForeignStorage/ee/ODBC/OdbcDataWrapper.h"
+#endif
 #include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
 #include "LockMgr/LockMgr.h"
 #include "Parser/ParserNode.h"
@@ -507,6 +511,8 @@ ExecutionResult DdlCommandExecutor::execute() {
     result = ShowPoliciesCommand{*ddl_data_, session_ptr_}.execute();
   } else if (ddl_command_ == "DROP_POLICY") {
     result = DropPolicyCommand{*ddl_data_, session_ptr_}.execute();
+  } else if (ddl_command_ == "SHOW_SUPPORTED_DATA_SOURCES") {
+    result = ShowSupportedDataSources{*ddl_data_, session_ptr_}.execute();
 #endif  // MAPD_EDITION_EE
   } else {
     throw std::runtime_error("Unsupported DDL command");
@@ -2135,3 +2141,52 @@ ExecutionResult ReassignOwnedCommand::execute() {
   catalog->reassignOwners(old_owners_, new_owner_);
   return ExecutionResult();
 }
+
+#if defined(MAPD_EDITION_EE)
+namespace {
+void add_data_source_row(std::vector<RelLogicalValues::RowValues>& row_values,
+                         const std::string& category,
+                         const std::string& type,
+                         const std::string& sub_type) {
+  row_values.emplace_back(RelLogicalValues::RowValues{});
+  row_values.back().emplace_back(genLiteralStr(category));
+  row_values.back().emplace_back(genLiteralStr(type));
+  row_values.back().emplace_back(genLiteralStr(sub_type));
+}
+}  // namespace
+
+ShowSupportedDataSources::ShowSupportedDataSources(
+    const DdlCommandData& ddl_data,
+    std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
+    : DdlCommand(ddl_data, session_ptr) {}
+
+ExecutionResult ShowSupportedDataSources::execute() {
+  std::vector<TargetMetaInfo> column_info{{"source_category", {kTEXT}},
+                                          {"source_type", {kTEXT}},
+                                          {"source_sub_type", {kTEXT}}};
+  std::vector<RelLogicalValues::RowValues> row_values;
+  add_data_source_row(row_values, "FILE", "DELIMITED_FILE", "");
+  add_data_source_row(row_values, "FILE", "PARQUET_FILE", "");
+  for (const auto& file_type : {"GeoJSON", "KML", "FlatGeobuf", "Shapefile", "GDB"}) {
+    add_data_source_row(row_values, "FILE", "GEO_FILE", file_type);
+  }
+  for (const auto& file_type : {"GeoTIFF", "GRIB", "ZARR"}) {
+    add_data_source_row(row_values, "FILE", "RASTER_FILE", file_type);
+  }
+#if defined(EE_FSI_ODBC)
+  if (g_enable_fsi) {
+    const auto& data_wrapper =
+        foreign_storage::ForeignDataWrapperFactory::createForValidation(
+            foreign_storage::DataWrapperType::ODBC);
+    auto odbc_wrapper =
+        dynamic_cast<const foreign_storage::OdbcDataWrapper*>(&data_wrapper);
+    for (const auto& driver : odbc_wrapper->getSupportedSubDatasourceTypes()) {
+      add_data_source_row(row_values, "RDMS", "ODBC", driver);
+    }
+  }
+#endif
+  std::shared_ptr<ResultSet> result_set = std::shared_ptr<ResultSet>(
+      ResultSetLogicalValuesBuilder::create(column_info, row_values));
+  return ExecutionResult(result_set, column_info);
+}
+#endif

@@ -1096,6 +1096,10 @@ DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
   return preview;
 }
 
+std::set<std::string> OdbcDataWrapper::getSupportedSubDatasourceTypes() const {
+  return OdbcConnection::getInstalledDrivers();
+}
+
 const std::set<std::string_view> OdbcDataWrapper::supported_table_options_{
     ODBC_SELECT_KEY,
     ODBC_BUFFER_SIZE_KEY};

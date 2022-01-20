@@ -35,6 +35,8 @@
 extern bool g_enable_fsi;
 extern bool g_enable_system_tables;
 
+bool g_run_odbc{false};
+
 class ShowUserSessionsTest : public DBHandlerTestFixture {
  public:
   void SetUp() override {
@@ -2736,6 +2738,60 @@ TEST_F(ShowQueriesTest, NonAdminUser) {
   }
 }
 
+#if defined(MAPD_EDITION_EE)
+class ShowSupportedDataSourcesTest : public DBHandlerTestFixture {
+ protected:
+  void TearDown() override {
+    g_enable_fsi = true;
+    DBHandlerTestFixture::TearDown();
+  }
+};
+
+TEST_F(ShowSupportedDataSourcesTest, FsiEnabled) {
+  if (!g_run_odbc) {
+    GTEST_SKIP() << "ODBC tests are disabled";
+  }
+  g_enable_fsi = true;
+  // clang-format off
+  sqlAndCompareResult("SHOW SUPPORTED DATA SOURCES;", {
+    {"FILE", "DELIMITED_FILE", ""},
+    {"FILE", "PARQUET_FILE", ""},
+    {"FILE", "GEO_FILE", "GeoJSON"},
+    {"FILE", "GEO_FILE", "KML"},
+    {"FILE", "GEO_FILE", "FlatGeobuf"},
+    {"FILE", "GEO_FILE", "Shapefile"},
+    {"FILE", "GEO_FILE", "GDB"},
+    {"FILE", "RASTER_FILE", "GeoTIFF"},
+    {"FILE", "RASTER_FILE", "GRIB"},
+    {"FILE", "RASTER_FILE", "ZARR"}
+#if defined(EE_FSI_ODBC)
+    ,
+    {"RDMS", "ODBC", "PostgreSQL"},
+    {"RDMS", "ODBC", "SQLite"}
+#endif
+  });
+  // clang-format on
+}
+
+TEST_F(ShowSupportedDataSourcesTest, FsiDisabled) {
+  g_enable_fsi = false;
+  // clang-format off
+  sqlAndCompareResult("SHOW SUPPORTED DATA SOURCES;", {
+    {"FILE", "DELIMITED_FILE", ""},
+    {"FILE", "PARQUET_FILE", ""},
+    {"FILE", "GEO_FILE", "GeoJSON"},
+    {"FILE", "GEO_FILE", "KML"},
+    {"FILE", "GEO_FILE", "FlatGeobuf"},
+    {"FILE", "GEO_FILE", "Shapefile"},
+    {"FILE", "GEO_FILE", "GDB"},
+    {"FILE", "RASTER_FILE", "GeoTIFF"},
+    {"FILE", "RASTER_FILE", "GRIB"},
+    {"FILE", "RASTER_FILE", "ZARR"}
+  });
+  // clang-format on
+}
+#endif
+
 class SystemTablesTest : public DBHandlerTestFixture {
  protected:
   static void SetUpTestSuite() {
@@ -3551,6 +3607,18 @@ int main(int argc, char** argv) {
   TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
   DBHandlerTestFixture::initTestArgs(argc, argv);
+
+  po::options_description desc("Options");
+  desc.add_options()("run-odbc-tests", "Run ODBC related tests.");
+
+  po::variables_map vm;
+  po::store(po::command_line_parser(argc, argv).options(desc).allow_unregistered().run(),
+            vm);
+  po::notify(vm);
+
+  if (vm.count("run-odbc-tests")) {
+    g_run_odbc = true;
+  }
 
   int err{0};
   try {

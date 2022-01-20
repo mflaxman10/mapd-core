@@ -190,6 +190,17 @@ class ShowRolesCommand : public DdlCommand {
   ExecutionResult execute() override;
 };
 
+#if defined(MAPD_EDITION_EE)
+class ShowSupportedDataSources : public DdlCommand {
+ public:
+  ShowSupportedDataSources(
+      const DdlCommandData& ddl_data,
+      std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr);
+
+  ExecutionResult execute() override;
+};
+#endif
+
 class RefreshForeignTablesCommand : public DdlCommand {
  public:
   RefreshForeignTablesCommand(

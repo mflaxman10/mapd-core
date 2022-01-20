@@ -22,6 +22,7 @@
 #include <tuple>
 #include <vector>
 
+#include <odbcinst.h>
 #include <sql.h>
 #include <sqlext.h>
 #include <boost/numeric/conversion/cast.hpp>
@@ -799,6 +800,8 @@ class OdbcConnectionImpl : public OdbcConnection {
                      const ColumnDescriptor* column,
                      ChunkStats& stats) override;
 
+  static std::set<std::string> getInstalledDrivers();
+
  private:
   std::string augmentSelectCmd(
       int64_t table_row_offset,
@@ -1349,6 +1352,48 @@ std::vector<ColumnRemoteData> OdbcConnectionImpl::runMultiColumnSelectCmd(
   return column_remote_data_vec;
 }
 
+std::set<std::string> OdbcConnectionImpl::getInstalledDrivers() {
+  std::set<std::string> drivers;
+  constexpr size_t default_string_length{2048};
+  std::string drivers_str;
+  drivers_str.resize(default_string_length);
+  WORD actual_length{0};
+  if (SQLGetInstalledDrivers(drivers_str.data(), drivers_str.length(), &actual_length)) {
+    const char null_terminator{0};
+    // Remove trailing null terminators
+    while (actual_length > 0 && drivers_str[actual_length - 1] == null_terminator) {
+      actual_length--;
+    }
+    if (actual_length < drivers_str.length()) {
+      drivers_str.resize(actual_length);
+    }
+    size_t start_pos{0};
+    while (start_pos < drivers_str.length()) {
+      auto found_pos = drivers_str.find(null_terminator, start_pos);
+      if (found_pos != std::string::npos) {
+        drivers.emplace(drivers_str.substr(start_pos, found_pos - start_pos));
+        start_pos = found_pos + 1;
+      } else {
+        drivers.emplace(drivers_str.substr(start_pos, drivers_str.length() - start_pos));
+        start_pos = drivers_str.length();
+      }
+    }
+  } else {
+    std::string error_message{
+        "An error occurred while attempting to get installed ODBC drivers."};
+    WORD i_error{0};
+    DWORD pf_error_code{0};
+    LPSTR lpsz_error_msg{nullptr};
+    WORD pcb_error_msg{0};
+    const auto response = SQLInstallerError(
+        i_error, &pf_error_code, lpsz_error_msg, SQL_MAX_MESSAGE_LENGTH, &pcb_error_msg);
+    if (response == SQL_SUCCESS && lpsz_error_msg && pcb_error_msg > 0) {
+      error_message += " Error: " + std::string(lpsz_error_msg, pcb_error_msg);
+    }
+    throw foreign_storage::ForeignStorageException{error_message};
+  }
+  return drivers;
+}
 /*
  *  Static entry point.
  */
@@ -1358,6 +1403,10 @@ std::unique_ptr<OdbcConnection> OdbcConnection::create(
   return std::make_unique<OdbcConnectionImpl>(connection_info, user_mapping);
 }
 OdbcConnection::~OdbcConnection() {}
+
+std::set<std::string> OdbcConnection::getInstalledDrivers() {
+  return OdbcConnectionImpl::getInstalledDrivers();
+}
 
 size_t OdbcConnection::max_buffer_resize_limit_ =
     import_export::max_import_buffer_resize_byte_size;

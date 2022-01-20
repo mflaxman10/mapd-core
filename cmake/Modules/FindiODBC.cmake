@@ -69,7 +69,7 @@ find_path(iODBC_INCLUDE_DIR
 
 get_filename_component(iODBC_LIBRARY_DIR ${iodbc_LIBRARY} DIRECTORY)
 # Set standard CMake FindPackage variables if found.
-set(iODBC_LIBRARIES ${iodbc_LIBRARY})
+set(iODBC_LIBRARIES ${iodbc_LIBRARY} ${iodbcinst_LIBRARY})
 set(iODBC_INCLUDE_DIRS ${iODBC_INCLUDE_DIR})
 set(iODBC_LIBRARY_DIRS ${iODBC_LIBRARY_DIR})
 

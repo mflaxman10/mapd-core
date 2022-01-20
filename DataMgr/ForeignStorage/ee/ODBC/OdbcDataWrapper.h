@@ -60,6 +60,11 @@ class OdbcDataWrapper : public ForeignDataWrapper {
 
   const std::set<std::string_view>& getSupportedUserMappingOptions() const override;
 
+  /**
+   * Gets the set of more specific supported datasource types.
+   */
+  std::set<std::string> getSupportedSubDatasourceTypes() const;
+
   ParallelismLevel getCachedParallelismLevel() const override { return INTER_FRAGMENT; }
 
   ParallelismLevel getNonCachedParallelismLevel() const override {

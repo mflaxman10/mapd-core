@@ -107,6 +107,8 @@ class OdbcConnection {
                              const ColumnDescriptor* column,
                              ChunkStats& stats) = 0;
 
+  static std::set<std::string> getInstalledDrivers();
+
   static size_t max_buffer_resize_limit_;
 };
 

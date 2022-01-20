@@ -389,6 +389,7 @@ void check_query_tables_consistency(const std::vector<TPendingQuery>& pending_qu
 }
 
 std::shared_ptr<ResultSet> reduce_leaf_results(
+    const size_t executor_id,
     const std::vector<TargetInfo>& target_infos,
     const std::vector<std::shared_ptr<ResultSet>>& leaf_results,
     const TMergeType::type merge_type,
@@ -421,7 +422,7 @@ std::shared_ptr<ResultSet> reduce_leaf_results(
       reduced_rs = leaf_results.front();
       rs_manager.rewriteVarlenAggregates(reduced_rs.get());
     } else if (leaf_results_ptrs.size() > 1) {
-      rs_manager.reduce(leaf_results_ptrs);
+      rs_manager.reduce(leaf_results_ptrs, executor_id);
       auto rs_manager_rs = rs_manager.getOwnResultSet();
       reduced_rs = rs_manager_rs ? rs_manager_rs : leaf_results.front();
     } else {
@@ -542,7 +543,7 @@ struct QueryStepExecutor {
         break;
       }
     }
-
+    auto execute_id = ra_executor.getExecutor()->getExecutorId();
     QueryMemoryDescriptor empty_query_mem_desc{};
     auto empty_result_set = std::make_shared<ResultSet>(target_infos,
                                                         ExecutorDeviceType::CPU,
@@ -551,8 +552,8 @@ struct QueryStepExecutor {
                                                         nullptr,
                                                         0,
                                                         0);
-    auto reduced_rs =
-        reduce_leaf_results(target_infos, leaf_results, ret.merge_type, empty_result_set);
+    auto reduced_rs = reduce_leaf_results(
+        execute_id, target_infos, leaf_results, ret.merge_type, empty_result_set);
 
     return {ret, reduced_rs};
   }

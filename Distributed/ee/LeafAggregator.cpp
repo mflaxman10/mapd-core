@@ -686,12 +686,12 @@ AggregatedResult LeafAggregator::execute(
                                   &query_start_time_str,
                                   &co,
                                   &eo,
-                                  &render_info,
                                   &executor_lock,
                                   &parent_session_info](
                                      const int64_t subquery_id,
                                      RaExecutionSequence& sequence,
-                                     RelAlgExecutor& ra_executor) -> AggregatedResult {
+                                     RelAlgExecutor& ra_executor,
+                                     RenderInfo* render_info) -> AggregatedResult {
     int32_t crt_query_step_idx = -1;
     CHECK(executor_lock.owns_lock());
     while (!step_executor.execution_finished) {
@@ -759,15 +759,22 @@ AggregatedResult LeafAggregator::execute(
 
       auto crt_execution_interval = std::make_pair<size_t, size_t>(
           crt_query_step_idx, crt_query_step_idx + additional_steps_to_execute + 1);
-      const auto aggregated_result = ra_executor.executeRelAlgSubSeq(
-          sequence, crt_execution_interval, co, eo, render_info, 0);
+
+      const bool is_final_step = (sequence.executionFinished() && subquery_id == -1);
+      const auto aggregated_result =
+          ra_executor.executeRelAlgSubSeq(sequence,
+                                          crt_execution_interval,
+                                          co,
+                                          eo,
+                                          is_final_step ? render_info : nullptr,
+                                          0);
 
       crt_query_step_idx += additional_steps_to_execute;
 
       auto aggregated_result_rows = aggregated_result.getRows();
       CHECK(aggregated_result_rows);
 
-      if (sequence.executionFinished() && subquery_id == -1) {
+      if (is_final_step) {
         executor_lock.unlock();
         ra_executor.executePostExecutionCallback();
         aggregated_result_rows->setQueueTime(queue_time_ms);
@@ -803,11 +810,11 @@ AggregatedResult LeafAggregator::execute(
     RaExecutionSequence subquery_sequence(current_subquery->getRelAlg(),
                                           /*build_sequence=*/false);
     RelAlgExecutor subquery_executor(executor, cat);
-    query_sequence_executor(i, subquery_sequence, subquery_executor);
+    query_sequence_executor(i, subquery_sequence, subquery_executor, nullptr);
   }
 
   // execute main query
-  auto final_results = query_sequence_executor(-1, ed_seq, ra_executor);
+  auto final_results = query_sequence_executor(-1, ed_seq, ra_executor, render_info);
   CHECK(step_executor.execution_finished);
   return final_results;
 }

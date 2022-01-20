@@ -58,9 +58,7 @@ void PPLLResources::destroyResources(gfx::ResourceManager& resource_mgr) {
 }
 
 void PPLLResources::destroyDynamicBuffersAndImages(gfx::ResourceManager& resource_mgr) {
-  if (fragment_counts_texture) {
-    resource_mgr.destroyTexture(std::move(fragment_counts_texture));
-  }
+  fragment_counts_texture = nullptr;
   if (fragment_buffer) {
     resource_mgr.destroyBuffer(std::move(fragment_buffer));
   }
@@ -163,26 +161,6 @@ void RootPerGpuData::updateAccumIDPassResources() {
   r.material->updateDescriptorSets();
 }
 
-void RootPerGpuData::prepareFragmentCountsImage(uint32_t width, uint32_t height) {
-  RENDER_LOG_SCOPE_P(getGpuId());
-  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
-  if (ppll_resources_->fragment_counts_texture) {
-    ppll_resources_->fragment_counts_texture->resize(width, height, 1);
-  } else {
-    ppll_resources_->fragment_counts_texture = getResourceManager().createTexture(
-        "PPLL Fragment Counts",
-        width,
-        height,
-        1,
-        gfx::PixelFormat::kR32UI,
-        1,
-        false,
-        gfx::ImageUsageBits::kStorageBit,
-        gfx::get_default_sampler_state_for_format(gfx::PixelFormat::kR32UI));
-    ppll_resources_->fragment_counts_texture->clearPixels();
-  }
-}
-
 void RootPerGpuData::prepareFragmentBuffer(uint64_t size) {
   RENDER_LOG_SCOPE_P(getGpuId());
   gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
@@ -197,15 +175,6 @@ void RootPerGpuData::prepareFragmentBuffer(uint64_t size) {
                                            size,
                                            gfx::BufferUsageBits::kStorageBufferBit |
                                                gfx::BufferUsageBits::kTransferDestBit});
-  }
-}
-
-void RootPerGpuData::destroyFragmentCountsImage() {
-  RENDER_LOG_SCOPE_P(getGpuId());
-  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
-  if (ppll_resources_->fragment_counts_texture) {
-    getResourceManager().destroyTexture(
-        std::move(ppll_resources_->fragment_counts_texture));
   }
 }
 

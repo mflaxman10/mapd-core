@@ -242,27 +242,30 @@ void GlobalRenderContext::initCachesAndResources(
     DeviceContext::ContextGuard ctx_guard(&device_context, true);
 
     // create a multi-sampled framebuffer
+    QueryFramebuffer::CreateFlags framebuffer_flags =
+        QueryFramebuffer::CreateFlags::kSupportHitTest |
+        QueryFramebuffer::CreateFlags::kSupportDepthTest |
+        QueryFramebuffer::CreateFlags::kSupportStencil;
+
     gpu_data->ms_framebuffer_ = std::make_unique<QueryFramebuffer>(
-        device_context, "Render MS", true, true, true, num_samples_, false);
+        device_context, "Render MS", num_samples_, framebuffer_flags);
 
     // create a single-sampled framebuffer
-    // this is used for accumulation mark passes (Vulkan only) (needs depth/stencil)
-    // it is also used for anti-aliasing (GL and Vulkan)
+    // this is used for accumulation mark passes (needs depth/stencil)
+    // it is also used for anti-aliasing
     // If multi-sampling is enabled, this is used to blit the multi-sampled framebuffers
     // into, otherwise it's used to store the output of an anti-aliasing post-processing
     // pass
     // NOTE: The multi-gpu compositor uses these resources to blit/sample multi-sampled
     // textures
-    auto const needs_depth_stencil =
-        device_context.getDriverType() == gfx::DriverType::kVulkan;
-    gpu_data->aa_framebuffer_ =
-        std::make_unique<QueryFramebuffer>(device_context,
-                                           "Render SS",
-                                           true,
-                                           needs_depth_stencil,
-                                           needs_depth_stencil,
-                                           1,
-                                           require_api_export_for_compositing);
+    if (require_api_export_for_compositing) {
+      framebuffer_flags |= QueryFramebuffer::CreateFlags::kEnableApiExport;
+    }
+    if (use_ppll_poly_rendering_) {
+      framebuffer_flags |= QueryFramebuffer::CreateFlags::kCreateR32UIView;
+    }
+    gpu_data->aa_framebuffer_ = std::make_unique<QueryFramebuffer>(
+        device_context, "Render SS", 1, framebuffer_flags);
 
     // create common RenderPasses
     createCommonRenderPasses(*gpu_data);
@@ -517,7 +520,10 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
   if (usePPLLPolyRendering()) {
     if (render_context.usesPerPixelLinkedLists()) {
       for (auto& gpu_data : gpu_data_map_) {
-        gpu_data->prepareFragmentCountsImage(width_to_use, height_to_use);
+        gpu_data->ppll_resources_->fragment_counts_texture =
+            gpu_data->aa_framebuffer_->getTexture(QueryRenderer::FboAttachment::Color);
+        gpu_data->ppll_resources_->fragment_counts_view_id =
+            QueryFramebuffer::kR32UIViewId;
       }
     } else {
       for (auto& gpu_data : gpu_data_map_) {

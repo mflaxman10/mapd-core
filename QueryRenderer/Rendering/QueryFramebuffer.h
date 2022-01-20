@@ -5,6 +5,7 @@
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "QueryRenderer/Interface/RawBufferTypes.h"
 #include "QueryRenderer/Rendering/Types.h"
+#include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {
 
@@ -27,13 +28,21 @@ enum class FboAttachment : uint8_t {
 
 class QueryFramebuffer {
  public:
+  enum class CreateFlags {
+    kNone = 0,
+    kSupportHitTest = 1 << 0,
+    kSupportDepthTest = 1 << 1,
+    kSupportStencil = 1 << 2,
+    kEnableApiExport = 1 << 3,
+    kCreateR32UIView = 1 << 4
+  };
+
+  static constexpr uint32_t kR32UIViewId = 1u;
+
   QueryFramebuffer(const gfx::DeviceContext& device_ctx,
                    std::string_view name,
-                   bool do_support_hit_test = false,
-                   bool do_support_depth_test = false,
-                   bool do_support_stencil = false,
-                   uint32_t num_samples = 1,
-                   bool enable_api_export = false);
+                   const uint32_t num_samples,
+                   const CreateFlags flags);
 
   ~QueryFramebuffer();
 
@@ -107,9 +116,12 @@ class QueryFramebuffer {
  private:
   const gfx::DeviceContext& device_ctx_;
   const std::string name_;
-  bool supports_hit_test_, supports_depth_test_, supports_stencil_;
   uint32_t num_samples_;
+  bool supports_hit_test_;
+  bool supports_depth_test_;
+  bool supports_stencil_;
   bool enable_api_export_;
+  bool create_r32ui_view_;
   bool initialized_;
 
   gfx::resource_ptr<gfx::Texture> rgba_texture_;
@@ -132,4 +144,7 @@ class QueryFramebuffer {
 
 using QueryFramebufferUqPtr = std::unique_ptr<QueryFramebuffer>;
 using QueryFramebufferShPtr = std::shared_ptr<QueryFramebuffer>;
+
 }  // namespace QueryRenderer
+
+ENABLE_BITMASK_OPS(QueryRenderer::QueryFramebuffer::CreateFlags);

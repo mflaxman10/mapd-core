@@ -56,7 +56,12 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
   // when calling AccumRenderer::render. Once all renders flow through the compositor
   // it should be possible to disable it
   framebuffer_ = std::make_unique<QueryFramebuffer>(
-      comp_device_ctx_, "MultiGpuCompositor", true, true, true, num_samples_, false);
+      comp_device_ctx_,
+      "MultiGpuCompositor",
+      num_samples_,
+      QueryFramebuffer::CreateFlags::kSupportHitTest |
+          QueryFramebuffer::CreateFlags::kSupportDepthTest |
+          QueryFramebuffer::CreateFlags::kSupportStencil);
 
   initRenderPasses();
   initMaterialResources();

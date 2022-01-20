@@ -974,7 +974,9 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
 
   // accum fragment counts pipeline
   mark_gpu_data.fill_materials[kCountFragments]->setImageLoadStoreAttribute(
-      "fragmentCount", *ppll_resources.fragment_counts_texture);
+      "fragmentCount",
+      *ppll_resources.fragment_counts_texture,
+      ppll_resources.fragment_counts_view_id);
   mark_gpu_data.fill_materials[kCountFragments]->updateDescriptorSets();
 
   // stats compute pipeline
@@ -982,14 +984,18 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   ppll_resources.fragment_stats_material->setUniformAttribute("imageWidth",
                                                               ctx_.getWidth());
   ppll_resources.fragment_stats_material->setImageLoadStoreAttribute(
-      "fragmentCounts", *ppll_resources.fragment_counts_texture);
+      "fragmentCounts",
+      *ppll_resources.fragment_counts_texture,
+      ppll_resources.fragment_counts_view_id);
   ppll_resources.fragment_stats_material->bindShaderStorageBufferToBlock(
       "PPLL_STAT_COUNTERS_SSBO",
       static_cast<gfx::ShaderStorageBuffer*>(ppll_resources.fragment_stats_buffer.get()));
   ppll_resources.fragment_stats_material->updateDescriptorSets();
 
   // clear the per-pixel fragment counts image
-  cmd_list.clearTexture(*ppll_resources.fragment_counts_texture).flush("Clear counts");
+  cmd_list
+      .clearTexture(*ppll_resources.fragment_counts_texture, gfx::ImageLayout::kGeneral)
+      .flush("Clear counts");
 
   draw_polygons("Poly count frags", *mark_gpu_data.pipelines[kCountFragments]);
 
@@ -1037,7 +1043,8 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   // Update capture descriptors and uniforms
   auto& capture_material = *mark_gpu_data.fill_materials[kCaptureFragments];
   capture_material.setImageLoadStoreAttribute("fragmentCount",
-                                              *ppll_resources.fragment_counts_texture);
+                                              *ppll_resources.fragment_counts_texture,
+                                              ppll_resources.fragment_counts_view_id);
   capture_material.bindShaderStorageBufferToBlock(
       "PPLL_RECORD_COUNT_SSBO",
       static_cast<gfx::ShaderStorageBuffer*>(ppll_resources.fragment_stats_buffer.get()));
@@ -1080,7 +1087,8 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
       "PPLL_RECORDS_SSBO",
       static_cast<gfx::ShaderStorageBuffer*>(ppll_resources.fragment_buffer.get()));
   comp_material.setImageLoadStoreAttribute("fragmentCount",
-                                           *ppll_resources.fragment_counts_texture);
+                                           *ppll_resources.fragment_counts_texture,
+                                           ppll_resources.fragment_counts_view_id);
   comp_material.setUniformAttribute("imageWidth", render_width);
   comp_material.setUniformAttribute("imageHeight", render_height);
   comp_material.setImageLoadStoreAttribute("outputImageMS", output_rgb_texture);

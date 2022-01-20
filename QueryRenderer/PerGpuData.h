@@ -107,7 +107,10 @@ struct PPLLResources {
   gfx::MaterialUqPtr fragment_stats_material;
   gfx::resource_ptr<gfx::Pipeline> fragment_stats_pipeline;
 
-  gfx::resource_ptr<gfx::Texture> fragment_counts_texture;
+  // R32UI view of single-sample color attachment
+  gfx::Texture* fragment_counts_texture = nullptr;
+  uint32_t fragment_counts_view_id = 0u;
+
   gfx::BufferWrapperUqPtr fragment_stats_buffer;
   gfx::BufferWrapperUqPtr fragment_buffer;
 
@@ -152,8 +155,6 @@ class RootPerGpuData : private boost::noncopyable {
   void destroyAccumTextureArray();
   void updateAccumIDPassResources();
 
-  void prepareFragmentCountsImage(uint32_t width, uint32_t height);
-  void destroyFragmentCountsImage();
   void prepareFragmentBuffer(uint64_t size);
 
   QueryVertexBuffer* getQueryResultBuffer() { return query_result_buffer_.get(); }

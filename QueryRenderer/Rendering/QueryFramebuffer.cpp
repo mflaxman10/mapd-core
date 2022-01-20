@@ -58,35 +58,33 @@ static bool clampWidthAndHeightToSrc(uint32_t start_x,
 
 QueryFramebuffer::QueryFramebuffer(const DeviceContext& device_ctx,
                                    std::string_view name,
-                                   bool do_support_hit_test,
-                                   bool do_support_depth_test,
-                                   bool do_support_stencil,
-                                   uint32_t num_samples,
-                                   bool enable_api_export)
-    : device_ctx_(device_ctx)
+                                   const uint32_t num_samples,
+                                   const CreateFlags flags)
+    : device_ctx_{device_ctx}
     , name_{name}
-    , supports_hit_test_(do_support_hit_test)
-    , supports_depth_test_(do_support_depth_test)
-    , supports_stencil_(do_support_stencil)
-    , num_samples_(num_samples)
-    , enable_api_export_(enable_api_export)
-    , initialized_(false)
-    , rgba_texture_(nullptr)
-    , id1A_texture_(nullptr)
-    , id1B_texture_(nullptr)
-    , id2_texture_(nullptr)
-    , depth_texture_(nullptr)
-    , fbo_(nullptr) {
+    , num_samples_{num_samples}
+    , supports_hit_test_{any_bits_set(flags & CreateFlags::kSupportHitTest)}
+    , supports_depth_test_{any_bits_set(flags & CreateFlags::kSupportDepthTest)}
+    , supports_stencil_{any_bits_set(flags & CreateFlags::kSupportStencil)}
+    , enable_api_export_{any_bits_set(flags & CreateFlags::kEnableApiExport)}
+    , create_r32ui_view_{any_bits_set(flags & CreateFlags::kCreateR32UIView)}
+    , initialized_{false}
+    , rgba_texture_{nullptr}
+    , id1A_texture_{nullptr}
+    , id1B_texture_{nullptr}
+    , id2_texture_{nullptr}
+    , depth_texture_{nullptr}
+    , fbo_{nullptr} {
   // Build our Framebuffer::Layout and create internal renderpass
   Framebuffer::Layout::Builder layout_builder(num_samples);
   layout_builder.addAttachment(Framebuffer::Attachment::kColor0, PixelFormat::kRGBA8);
-  if (do_support_hit_test) {
+  if (supports_hit_test_) {
     layout_builder.addAttachment(Framebuffer::Attachment::kColor1, PixelFormat::kR32UI)
         .addAttachment(Framebuffer::Attachment::kColor2, PixelFormat::kR32UI)
         .addAttachment(Framebuffer::Attachment::kColor3, PixelFormat::kR32UI);
   }
-  if (do_support_depth_test) {
-    if (do_support_stencil) {
+  if (supports_depth_test_) {
+    if (supports_stencil_) {
       layout_builder.addAttachment(Framebuffer::Attachment::kDepthStencil,
                                    PixelFormat::kDepthStencil);
     } else {
@@ -124,6 +122,9 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
   if (enable_api_export_) {
     extra_usage_bits |= ImageUsageBits::kExternalApi;
   }
+  if (create_r32ui_view_) {
+    extra_usage_bits |= ImageUsageBits::kMutableViewBit;
+  }
 
   rgba_texture_ = createFboTexture(ResourceTrackingString("QFB " + name_ + " RGBA"),
                                    resource_mgr,
@@ -133,6 +134,10 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
                                    num_samples_,
                                    extra_usage_bits);
   attachment_mgr_.setAttachment(Framebuffer::Attachment::kColor0, rgba_texture_.get());
+
+  if (create_r32ui_view_) {
+    rgba_texture_->createView(kR32UIViewId, PixelFormat::kR32UI);
+  }
 
   if (supports_hit_test_) {
     id1A_texture_ = createFboTexture(ResourceTrackingString("QFB " + name_ + " ID1A"),

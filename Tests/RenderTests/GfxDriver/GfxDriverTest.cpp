@@ -1001,10 +1001,11 @@ INSTANTIATE_TEST_SUITE_P(CreateBuffers,
  * GL Shader
  */
 using GLShaderTest =
-    DeviceContextTest<::testing::Test, GL::OpenGLDriver, QueryRendererShaderLibrary>;
+    DeviceContextTest<::testing::Test, GL::OpenGLDriver, GfxDriverTestShaderLibrary>;
 TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
-      {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SeparateMultiSample.frag"}});
+      {{"DriverTests/canCreateShaderTest.vert"},
+       {"DriverTests/canCreateShaderTest.frag"}});
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
     EXPECT_TRUE(device->getLimits().areValid());
@@ -1031,12 +1032,13 @@ TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
  */
 
 using VulkanShaderTest =
-    DeviceContextTest<::testing::Test, VulkanDriver, QueryRendererShaderLibrary>;
+    DeviceContextTest<::testing::Test, VulkanDriver, GfxDriverTestShaderLibrary>;
 TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
   ShaderCacheShPtrVector caches;
   ASSERT_NO_THROW(
       caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
-          {{"Rendering/SMAAPassThru.vert"}, {"Rendering/SeparateMultiSample.frag"}}));
+          {{"DriverTests/canCreateShaderTest.vert"},
+           {"DriverTests/canCreateShaderTest.frag"}}));
   ASSERT_NE(caches.size(), size_t{0});
   ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
   ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});

@@ -45,7 +45,7 @@ target_include_directories(PPLLTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../Qu
 target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 
 target_link_libraries(ShaderCompilerTest gtest GfxDriver Shared ShaderTemplates)
-target_link_libraries(GfxDriverTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
+target_link_libraries(GfxDriverTest gtest GfxDriver Shared ${CMAKE_DL_LIBS})
 
 set(GFX_INTEROP_TEST_LIBS gtest GfxDriver GfxInterop Shared)
 if (ENABLE_CUDA)
@@ -53,8 +53,8 @@ if (ENABLE_CUDA)
 endif()
 target_link_libraries(GfxInteropTest ${GFX_INTEROP_TEST_LIBS} ${CMAKE_DL_LIBS})
 
-target_link_libraries(GfxExperimentalTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
-target_link_libraries(PPLLTest gtest GfxDriver Shared ShaderTemplates ${CMAKE_DL_LIBS})
+target_link_libraries(GfxExperimentalTest gtest GfxDriver Shared ${CMAKE_DL_LIBS})
+target_link_libraries(PPLLTest gtest GfxDriver Shared ${CMAKE_DL_LIBS})
 
 set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES})
 target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})

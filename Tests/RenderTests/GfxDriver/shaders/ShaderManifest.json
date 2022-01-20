@@ -8,6 +8,20 @@
       "class": "glsl"
     },
     {
+      "filename": "canCreateShaderTest.vert",
+      "file_path": ".",
+      "internal_path": "DriverTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "canCreateShaderTest.frag",
+      "file_path": ".",
+      "internal_path": "DriverTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "fullScreenTriangle.vert",
       "file_path": ".",
       "internal_path": "DriverTests/",

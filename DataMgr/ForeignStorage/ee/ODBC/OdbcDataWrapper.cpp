@@ -507,7 +507,7 @@ std::list<Chunk_NS::Chunk> OdbcDataWrapper::initializeGeoChunks(
   std::list<Chunk_NS::Chunk> chunks;  // list of chunks to load for geo-type
   for (const auto& column_descriptor : column_descriptors) {
     const int column_id = column_descriptor->columnId;
-    Chunk_NS::Chunk chunk{column_descriptor};
+    Chunk_NS::Chunk chunk{column_descriptor, false};
     if (column_descriptor->columnType.is_varlen_indeed()) {
       ChunkKey data_chunk_key = {
           db_id_, foreign_table_->tableId, column_id, fragment_id, 1};
@@ -725,7 +725,7 @@ void OdbcDataWrapper::processChunkbuffer(
       << "Metadata key [" << show_chunk(key) << "] not found in meta data map";
 
   /* Create a chunk, allocate its buffers and set encoder */
-  auto chunk = Chunk_NS::Chunk{column_descriptor};
+  auto chunk = Chunk_NS::Chunk{column_descriptor, false};
   // if type is columnType.is_varlen_indeed() numBytes will be zero.
   data_buffer->reserve(metadata_itr->second->numBytes);
   chunk.setBuffer(data_buffer);

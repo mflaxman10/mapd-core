@@ -3693,26 +3693,6 @@ ImportStatus DataStreamSink::archivePlumber(
   return import_status_;
 }
 
-#ifdef ENABLE_IMPORT_PARQUET
-inline auto open_parquet_table(const std::string& file_path,
-                               std::shared_ptr<arrow::io::ReadableFile>& infile,
-                               std::unique_ptr<parquet::arrow::FileReader>& reader,
-                               std::shared_ptr<arrow::Table>& table) {
-  using namespace parquet::arrow;
-  auto file_result = arrow::io::ReadableFile::Open(file_path);
-  PARQUET_THROW_NOT_OK(file_result.status());
-  infile = file_result.ValueOrDie();
-
-  PARQUET_THROW_NOT_OK(OpenFile(infile, arrow::default_memory_pool(), &reader));
-  PARQUET_THROW_NOT_OK(reader->ReadTable(&table));
-  const auto num_row_groups = reader->num_row_groups();
-  const auto num_columns = table->num_columns();
-  const auto num_rows = table->num_rows();
-  LOG(INFO) << "File " << file_path << " has " << num_rows << " rows and " << num_columns
-            << " columns in " << num_row_groups << " groups.";
-  return std::make_tuple(num_row_groups, num_columns, num_rows);
-}
-
 #ifdef EE_FSI_ODBC
 namespace {
 void validate_odbc_options(const CopyParams& copy_params) {
@@ -3800,7 +3780,27 @@ Detector::Detector(const boost::filesystem::path& fp, CopyParams& cp)
     read_file();
     init();
   }
-};
+}
+
+#ifdef ENABLE_IMPORT_PARQUET
+inline auto open_parquet_table(const std::string& file_path,
+                               std::shared_ptr<arrow::io::ReadableFile>& infile,
+                               std::unique_ptr<parquet::arrow::FileReader>& reader,
+                               std::shared_ptr<arrow::Table>& table) {
+  using namespace parquet::arrow;
+  auto file_result = arrow::io::ReadableFile::Open(file_path);
+  PARQUET_THROW_NOT_OK(file_result.status());
+  infile = file_result.ValueOrDie();
+
+  PARQUET_THROW_NOT_OK(OpenFile(infile, arrow::default_memory_pool(), &reader));
+  PARQUET_THROW_NOT_OK(reader->ReadTable(&table));
+  const auto num_row_groups = reader->num_row_groups();
+  const auto num_columns = table->num_columns();
+  const auto num_rows = table->num_rows();
+  LOG(INFO) << "File " << file_path << " has " << num_rows << " rows and " << num_columns
+            << " columns in " << num_row_groups << " groups.";
+  return std::make_tuple(num_row_groups, num_columns, num_rows);
+}
 
 void Detector::import_local_parquet(const std::string& file_path,
                                     const Catalog_Namespace::SessionInfo* session_info) {

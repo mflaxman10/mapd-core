@@ -23,9 +23,9 @@
 // Note: avoid adding #include(s) that require thrift
 
 #include "Catalog/Catalog.h"
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#if defined(MAPD_EDITION_EE)
 #include "Shared/ee/Encryption.h"
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#endif  //  defined(MAPD_EDITION_EE)
 #include "Catalog/SysCatalog.h"
 #include "DataMgr/ForeignStorage/ForeignTableRefresh.h"
 #include "LockMgr/LockMgr.h"

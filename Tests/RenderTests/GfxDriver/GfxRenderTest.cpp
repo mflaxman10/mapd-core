@@ -1426,11 +1426,7 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
 //
 // Compute Test
 //
-#if USE_TYPED_TEST
-TYPED_TEST(TypedRenderTest, ComputeTest) {
-#else
-TEST_F(OpenGLRenderTest, ComputeTest) {
-#endif
+TEST_F(VulkanRenderTest, ComputeTest) {
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
 
@@ -1489,7 +1485,8 @@ TEST_F(OpenGLRenderTest, ComputeTest) {
   ssbo->unmap();
 
   // Image operation (golden-image compare)
-  this->golden_image_->compare(byte_image, kWidth, kHeight, 4, "compute_test");
+  EXPECT_TRUE(
+      this->golden_image_->compare(byte_image, kWidth, kHeight, 4, "compute_test"));
 
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));
@@ -1753,8 +1750,8 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
         .flush(kTestFlushName);
 
     // Image operation (golden-image compare)
-    this->golden_image_->compare(
-        *framebuffer, Framebuffer::Attachment::kColor0, "device_lost_test");
+    EXPECT_TRUE(this->golden_image_->compare(
+        *framebuffer, Framebuffer::Attachment::kColor0, "device_lost_test"));
 
     // destroy resources
     resource_mgr.destroyPipeline(std::move(render_pipeline));

@@ -152,13 +152,15 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
       const auto subquery_idx = static_cast<size_t>(crt_subquery_idx_);
       CHECK_LT(subquery_idx, subqueries.size());
       auto subquery = subqueries[subquery_idx];
-      ed_seq_ = std::make_unique<RaExecutionSequence>(subquery->getRelAlg(), false);
+      ed_seq_ = std::make_unique<RaExecutionSequence>(
+          subquery->getRelAlg(), ra_executor_->executor_, false);
     }
     crt_query_step_idx_ = -1;
   }
   if (crt_subquery_idx_ == -1 && crt_query_step_idx_ == -1) {
     // start of the main query, reset the sequence
     ed_seq_ = std::make_unique<RaExecutionSequence>(&ra_executor_->getRootRelAlgNode(),
+                                                    ra_executor_->executor_,
                                                     /*build_sequence=*/false);
   }
   CHECK(ed_seq_);

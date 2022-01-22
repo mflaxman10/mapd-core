@@ -861,14 +861,13 @@ add_subdirectory(Calcite)
 get_target_property(CalciteThrift_BINARY_DIR calciteserver_thrift BINARY_DIR)
 include_directories(${CalciteThrift_BINARY_DIR})
 
+include_directories(ThirdParty/muparserx)
+add_subdirectory(ThirdParty/muparserx)
+
 set(MAPD_RENDERING_LIBRARIES "")
 if(NOT "${MAPD_EDITION_LOWER}" STREQUAL "os")
   option(ENABLE_RENDERING "Build backend renderer" OFF)
   if(ENABLE_RENDERING)
-    # muparserx - currently render-only
-    include_directories(ThirdParty/muparserx)
-    add_subdirectory(ThirdParty/muparserx)
-
     option(ENABLE_RENDER_TESTS "Build backend renderer tests" ON)
     option(ENABLE_RENDER_LOGGER "Enable detailed render logging in debug builds" OFF)
 

@@ -1426,7 +1426,7 @@ TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
 //
 // Compute Test
 //
-TEST_F(VulkanRenderTest, ComputeTest) {
+TEST_F(VulkanRenderTest, DISABLED_ComputeTest) {
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
 

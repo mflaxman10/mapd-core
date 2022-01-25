@@ -1577,9 +1577,10 @@ TEST_F(OdbcDetectColumnTest, DsnAndConnectionStringSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;");
   copy_params.odbc_dsn = "test_dsn";
   copy_params.odbc_connection_string = getPostgresConnectionString();
-  detectAndAssertException(copy_params,
-                           "detect_column_types error: ODBC options must contain only on "
-                           "of data source name or connection string.");
+  detectAndAssertException(
+      copy_params,
+      "detect_column_types error: ODBC options must contain only one "
+      "of data source name or connection string.");
 }
 
 TEST_F(OdbcDetectColumnTest, UsernamePasswordAndCredentialStringSet) {

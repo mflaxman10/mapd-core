@@ -67,28 +67,94 @@ const foreign_storage::UserMapping* get_user_mapping(
   const auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id);
   return catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table->foreign_server->id);
 }
+
+bool is_valid_data_wrapper(const std::string& data_wrapper_type) {
+  return
+#ifdef ENABLE_IMPORT_PARQUET
+      data_wrapper_type == foreign_storage::DataWrapperType::PARQUET ||
+#endif
+#ifdef EE_FSI_ODBC
+      data_wrapper_type == foreign_storage::DataWrapperType::ODBC ||
+#endif
+      data_wrapper_type == foreign_storage::DataWrapperType::CSV ||
+      data_wrapper_type == foreign_storage::DataWrapperType::REGEX_PARSER;
+}
+
 }  // namespace
 
 namespace foreign_storage {
+
+void validate_regex_parser_options(const import_export::CopyParams& copy_params) {
+  if (copy_params.line_regex.empty()) {
+    throw std::runtime_error{"Regex parser options must contain a line regex."};
+  }
+}
+
+#ifdef EE_FSI_ODBC
+void validate_odbc_options(const import_export::CopyParams& copy_params) {
+  if (copy_params.odbc_sql_select.empty()) {
+    throw std::runtime_error{"ODBC options must contain a SQL select statement."};
+  }
+  if (copy_params.odbc_dsn.empty() && copy_params.odbc_connection_string.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain either a data source name or a connection string."};
+  }
+  if (!copy_params.odbc_dsn.empty() && !copy_params.odbc_connection_string.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain only one of data source name or connection string."};
+  }
+  if ((!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) &&
+      !copy_params.odbc_credential_string.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain only one of username/password or credential string."};
+  }
+  if ((!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) &&
+      copy_params.odbc_dsn.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain a data source name when username/password is used."};
+  }
+  if (!copy_params.odbc_credential_string.empty() &&
+      copy_params.odbc_connection_string.empty()) {
+    throw std::runtime_error{
+        "ODBC options must contain a connection string when a credential string is "
+        "used."};
+  }
+}
+#endif
+
+bool is_valid_source_type(const import_export::CopyParams& copy_params) {
+  return
+#ifdef ENABLE_IMPORT_PARQUET
+      copy_params.source_type == import_export::SourceType::kParquetFile ||
+#endif
+#ifdef EE_FSI_ODBC
+      copy_params.source_type == import_export::SourceType::kOdbc ||
+#endif
+      copy_params.source_type == import_export::SourceType::kDelimitedFile ||
+      copy_params.source_type == import_export::SourceType::kRegexParsedFile;
+}
 
 std::unique_ptr<ForeignDataWrapper> ForeignDataWrapperFactory::createForGeneralImport(
     const std::string& data_wrapper_type,
     const int db_id,
     const ForeignTable* foreign_table,
     const UserMapping* user_mapping) {
-#ifdef ENABLE_IMPORT_PARQUET
-  CHECK(data_wrapper_type == DataWrapperType::PARQUET ||
-        data_wrapper_type == DataWrapperType::CSV);
-#else
-  CHECK(data_wrapper_type == DataWrapperType::CSV);
-#endif
+  CHECK(is_valid_data_wrapper(data_wrapper_type));
 
   if (data_wrapper_type == DataWrapperType::CSV) {
     return std::make_unique<CsvDataWrapper>(db_id, foreign_table, user_mapping, true);
+  } else if (data_wrapper_type == DataWrapperType::REGEX_PARSER) {
+    return std::make_unique<RegexParserDataWrapper>(
+        db_id, foreign_table, user_mapping, true);
   }
 #ifdef ENABLE_IMPORT_PARQUET
   else if (data_wrapper_type == DataWrapperType::PARQUET) {
     return std::make_unique<ParquetDataWrapper>(db_id, foreign_table, user_mapping);
+  }
+#endif
+#ifdef EE_FSI_ODBC
+  else if (data_wrapper_type == DataWrapperType::ODBC) {
+    return std::make_unique<OdbcDataWrapper>(db_id, foreign_table, user_mapping);
   }
 #endif
 
@@ -117,25 +183,49 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
     const import_export::CopyParams& copy_params,
     const ForeignServer* server) {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  if (!is_s3_uri(file_path)) {
-    return {};
-  }
-
-  if (copy_params.s3_access_key.empty() && copy_params.s3_secret_key.empty() &&
-      copy_params.s3_session_token.empty()) {
+  if (!is_s3_uri(file_path) &&
+      copy_params.source_type != import_export::SourceType::kOdbc) {
     return {};
   }
 
   OptionsMap options;
-  if (!copy_params.s3_access_key.empty()) {
-    options[AbstractFileStorageDataWrapper::S3_ACCESS_KEY] = copy_params.s3_access_key;
-  }
-  if (!copy_params.s3_secret_key.empty()) {
-    options[AbstractFileStorageDataWrapper::S3_SECRET_KEY] = copy_params.s3_secret_key;
-  }
-  if (!copy_params.s3_session_token.empty()) {
-    options[AbstractFileStorageDataWrapper::S3_SESSION_TOKEN] =
-        copy_params.s3_session_token;
+
+  if (copy_params.source_type == import_export::SourceType::kOdbc) {
+    if (copy_params.odbc_username.empty() && copy_params.odbc_password.empty() &&
+        copy_params.odbc_credential_string.empty()) {
+      return {};
+    }
+
+#ifdef EE_FSI_ODBC
+    if (!copy_params.odbc_username.empty()) {
+      options[OdbcDataWrapper::ODBC_USERNAME] = copy_params.odbc_username;
+    }
+
+    if (!copy_params.odbc_password.empty()) {
+      options[OdbcDataWrapper::ODBC_PASSWORD] = copy_params.odbc_password;
+    }
+
+    if (!copy_params.odbc_credential_string.empty()) {
+      options[OdbcDataWrapper::ODBC_CREDENTIAL] = copy_params.odbc_credential_string;
+    }
+#endif
+
+  } else if (is_s3_uri(file_path)) {
+    if (copy_params.s3_access_key.empty() && copy_params.s3_secret_key.empty() &&
+        copy_params.s3_session_token.empty()) {
+      return {};
+    }
+
+    if (!copy_params.s3_access_key.empty()) {
+      options[AbstractFileStorageDataWrapper::S3_ACCESS_KEY] = copy_params.s3_access_key;
+    }
+    if (!copy_params.s3_secret_key.empty()) {
+      options[AbstractFileStorageDataWrapper::S3_SECRET_KEY] = copy_params.s3_secret_key;
+    }
+    if (!copy_params.s3_session_token.empty()) {
+      options[AbstractFileStorageDataWrapper::S3_SESSION_TOKEN] =
+          copy_params.s3_session_token;
+    }
   }
 
   auto user_mapping = std::make_unique<UserMapping>();
@@ -156,26 +246,40 @@ std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerPro
     const int user_id,
     const std::string& file_path,
     const import_export::CopyParams& copy_params) {
-#ifdef ENABLE_IMPORT_PARQUET
-  CHECK(copy_params.source_type == import_export::SourceType::kParquetFile ||
-        copy_params.source_type == import_export::SourceType::kDelimitedFile);
-#else
-  CHECK(copy_params.source_type == import_export::SourceType::kDelimitedFile);
-#endif
+  CHECK(is_valid_source_type(copy_params));
 
   auto foreign_server = std::make_unique<foreign_storage::ForeignServer>();
 
   foreign_server->id = -1;
   foreign_server->user_id = user_id;
-  if (copy_params.source_type == import_export::SourceType::kParquetFile) {
-    foreign_server->data_wrapper_type = DataWrapperType::PARQUET;
-  } else if (copy_params.source_type == import_export::SourceType::kDelimitedFile) {
+  if (copy_params.source_type == import_export::SourceType::kDelimitedFile) {
     foreign_server->data_wrapper_type = DataWrapperType::CSV;
+  } else if (copy_params.source_type == import_export::SourceType::kRegexParsedFile) {
+    foreign_server->data_wrapper_type = DataWrapperType::REGEX_PARSER;
+#ifdef ENABLE_IMPORT_PARQUET
+  } else if (copy_params.source_type == import_export::SourceType::kParquetFile) {
+    foreign_server->data_wrapper_type = DataWrapperType::PARQUET;
+#endif
+#ifdef EE_FSI_ODBC
+  } else if (copy_params.source_type == import_export::SourceType::kOdbc) {
+    foreign_server->data_wrapper_type = DataWrapperType::ODBC;
+#endif
+  } else {
+    UNREACHABLE();
   }
   foreign_server->name = "import_proxy_server";
 
-  bool is_aws_s3_storage_type = is_s3_uri(file_path);
-  if (is_aws_s3_storage_type) {
+  if (copy_params.source_type == import_export::SourceType::kOdbc) {
+#ifdef EE_FSI_ODBC
+    if (!copy_params.odbc_connection_string.empty()) {
+      foreign_server->options[OdbcDataWrapper::ODBC_CONNECTION_KEY] =
+          copy_params.odbc_connection_string;
+    }
+    if (!copy_params.odbc_dsn.empty()) {
+      foreign_server->options[OdbcDataWrapper::ODBC_DSN_KEY] = copy_params.odbc_dsn;
+    }
+#endif
+  } else if (is_s3_uri(file_path)) {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     foreign_server->options[AbstractFileStorageDataWrapper::STORAGE_TYPE_KEY] =
         AbstractFileStorageDataWrapper::S3_STORAGE_TYPE;
@@ -197,15 +301,11 @@ std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerPro
 std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy(
     const int db_id,
     const TableDescriptor* table,
-    const std::string& file_path,
+    const std::string& copy_from_source,
     const import_export::CopyParams& copy_params,
     const ForeignServer* server) {
-#ifdef ENABLE_IMPORT_PARQUET
-  CHECK(copy_params.source_type == import_export::SourceType::kParquetFile ||
-        copy_params.source_type == import_export::SourceType::kDelimitedFile);
-#else
-  CHECK(copy_params.source_type == import_export::SourceType::kDelimitedFile);
-#endif
+  CHECK(is_valid_source_type(copy_params));
+
   auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id);
   auto foreign_table = std::make_unique<ForeignTable>();
 
@@ -215,15 +315,31 @@ std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy
   CHECK(server);
   foreign_table->foreign_server = server;
 
-  bool is_aws_s3_storage_type = is_s3_uri(file_path);
-  if (is_aws_s3_storage_type) {
+  if (copy_params.source_type == import_export::SourceType::kRegexParsedFile) {
+    CHECK(!copy_params.line_regex.empty());
+    foreign_table->options[RegexFileBufferParser::LINE_REGEX_KEY] =
+        copy_params.line_regex;
+    if (!copy_params.line_start_regex.empty()) {
+      foreign_table->options[RegexFileBufferParser::LINE_START_REGEX_KEY] =
+          copy_params.line_start_regex;
+    }
+  }
+
+  // setup data source options based on various criteria
+  if (copy_params.source_type == import_export::SourceType::kOdbc) {
+#ifdef EE_FSI_ODBC
+    foreign_table->options[OdbcDataWrapper::ODBC_SELECT_KEY] = copy_from_source;
+    foreign_table->options[OdbcDataWrapper::ODBC_BUFFER_SIZE_KEY] =
+        std::to_string(copy_params.buffer_size);
+#endif
+  } else if (is_s3_uri(copy_from_source)) {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-    foreign_table->options["FILE_PATH"] = get_s3_key_from_uri(file_path);
+    foreign_table->options["FILE_PATH"] = get_s3_key_from_uri(copy_from_source);
 #else
     throw std::runtime_error("AWS storage not supported");
 #endif
   } else {
-    foreign_table->options["FILE_PATH"] = file_path;
+    foreign_table->options["FILE_PATH"] = copy_from_source;
   }
 
   foreign_table->initializeOptions();

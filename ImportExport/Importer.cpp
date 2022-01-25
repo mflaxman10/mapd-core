@@ -3713,36 +3713,6 @@ ImportStatus DataStreamSink::archivePlumber(
 
 #ifdef EE_FSI_ODBC
 namespace {
-void validate_odbc_options(const CopyParams& copy_params) {
-  if (copy_params.odbc_sql_select.empty()) {
-    throw std::runtime_error{"ODBC options must contain a SQL select statement."};
-  }
-  if (copy_params.odbc_dsn.empty() && copy_params.odbc_connection_string.empty()) {
-    throw std::runtime_error{
-        "ODBC options must contain either a data source name or a connection string."};
-  }
-  if (!copy_params.odbc_dsn.empty() && !copy_params.odbc_connection_string.empty()) {
-    throw std::runtime_error{
-        "ODBC options must contain only on of data source name or connection string."};
-  }
-  if ((!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) &&
-      !copy_params.odbc_credential_string.empty()) {
-    throw std::runtime_error{
-        "ODBC options must contain only one of username/password or credential string."};
-  }
-  if ((!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) &&
-      copy_params.odbc_dsn.empty()) {
-    throw std::runtime_error{
-        "ODBC options must contain a data source name when username/password is used."};
-  }
-  if (!copy_params.odbc_credential_string.empty() &&
-      copy_params.odbc_connection_string.empty()) {
-    throw std::runtime_error{
-        "ODBC options must contain a connection string when a credential string is "
-        "used."};
-  }
-}
-
 foreign_storage::DataPreview get_odbc_data_preview(const CopyParams& copy_params) {
   foreign_storage::OptionsMap server_options;
   if (!copy_params.odbc_dsn.empty()) {
@@ -3790,7 +3760,7 @@ Detector::Detector(const boost::filesystem::path& fp, CopyParams& cp)
     if (!g_enable_fsi) {
       throw std::runtime_error{"ODBC source is not supported when FSI is disabled."};
     }
-    validate_odbc_options(cp);
+    foreign_storage::validate_odbc_options(cp);
     data_preview_ = get_odbc_data_preview(cp);
   } else
 #endif

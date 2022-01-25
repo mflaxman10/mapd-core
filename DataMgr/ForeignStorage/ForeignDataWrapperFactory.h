@@ -21,6 +21,18 @@
 #include "ImportExport/CopyParams.h"
 
 namespace foreign_storage {
+
+/**
+ * Verify if `source_type` is valid.
+ */
+bool is_valid_source_type(const import_export::CopyParams& copy_params);
+
+#ifdef EE_FSI_ODBC
+void validate_odbc_options(const import_export::CopyParams& copy_params);
+#endif
+
+void validate_regex_parser_options(const import_export::CopyParams& copy_params);
+
 /**
  * @type DataWrapperType
  * @brief Encapsulates an enumeration of foreign data wrapper type strings

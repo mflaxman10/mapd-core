@@ -27,7 +27,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/Utilities.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.h"
 
 #include <pdal/PointTable.hpp>
 #include <pdal/PointView.hpp>

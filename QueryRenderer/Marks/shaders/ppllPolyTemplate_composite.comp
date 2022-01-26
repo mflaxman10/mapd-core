@@ -128,32 +128,90 @@ layout (r32ui) uniform uimage2DMS outputResultCacheId;
 #endif
 
 // helper macros
-#define UNPACK_DATA(a)  (uint32_t(uint64_t(a) >> 32))
-#define UNPACK_NEXT(a)  (uint32_t(a))
-#define SM_NONE         0x0
-#define SM_BIT_SET(x,b) ((x & (1 << s)) != 0)
+#define UNPACK_DATA(a)     (uint32_t(uint64_t(a) >> 32))
+#define UNPACK_NEXT(a)     (uint32_t(a))
+#define SM_NONE            0x0
+#define SM_IS_BIT_SET(x,b) ((x & (1 << b)) != 0)
 
 #if numSamples == 2
-#define ID_MASK(x)      ((x) & 0x3FFFFFFFU)
-#define SM_ALL          0x3
-#define SM_BITS(x)      (int(((x) >> 30) & SM_ALL))
-#define SM_MASK(x)      ((x) & 0xC0000000U)
+#define ID_MASK(x)         ((x) & 0x3FFFFFFFU)
+#define SM_ALL             0x3
+#define SM_BITS(x)         (int(((x) >> 30) & SM_ALL))
+#define SM_MASK(x)         ((x) & 0xC0000000U)
+#define SET_SM_BIT(x,b)    (x |= (1 << (30 + b)))
 #elif numSamples == 4
-#define ID_MASK(x)      ((x) & 0x0FFFFFFFU)
-#define SM_ALL          0xF
-#define SM_BITS(x)      (int(((x) >> 28) & SM_ALL))
-#define SM_MASK(x)      ((x) & 0xF0000000U)
+#define ID_MASK(x)         ((x) & 0x0FFFFFFFU)
+#define SM_ALL             0xF
+#define SM_BITS(x)         (int(((x) >> 28) & SM_ALL))
+#define SM_MASK(x)         ((x) & 0xF0000000U)
+#define SET_SM_BIT(x,b)    (x |= (1 << (28 + b)))
 #elif numSamples == 8
-#define ID_MASK(x)      ((x) & 0x00FFFFFFU)
-#define SM_ALL          0xFF
-#define SM_BITS(x)      (int(((x) >> 24) & SM_ALL))
-#define SM_MASK(x)      ((x) & 0xFF000000U)
+#define ID_MASK(x)         ((x) & 0x00FFFFFFU)
+#define SM_ALL             0xFF
+#define SM_BITS(x)         (int(((x) >> 24) & SM_ALL))
+#define SM_MASK(x)         ((x) & 0xFF000000U)
+#define SET_SM_BIT(x,b)    (x |= (1 << (24 + b)))
 #endif
 
+//
+// alpha bend fore color over back color
+//
 vec4 blend_over(vec4 fore, vec4 back) {
   float inv_fore_alpha = 1.0 - fore.a;
   return vec4((fore.rgb * fore.a + back.rgb * back.a * inv_fore_alpha), fore.a + back.a * inv_fore_alpha);
 }
+
+//
+// Get the color of a polygon using SSBO lookup or uniforms as required
+//
+// iSSBOIndex is a required variable name for shader builder substitutions to work
+vec4 get_poly_color(in uint32_t iSSBOIndex) {
+  vec4 poly_color = vec4(0);
+  float poly_opacity = 0.0;
+  float poly_fill_opacity = 0.0;
+
+#if useUfillColor == 1
+  poly_color = vec4(transformfillColorToRGB(getfillColor(fillColor)).rgb, 1);
+#elif useSSBO == 1
+  poly_color = transformfillColorToRGB(getfillColor(polyData[iSSBOIndex].<fillColor>));
+#endif
+
+#if useSSBO == 1 && useUopacity == 0
+  poly_opacity = float(getopacity(polyData[iSSBOIndex].<opacity>));
+#else
+  poly_opacity = float(getopacity(opacity));
+#endif
+
+#if useSSBO == 1 && useUfillOpacity == 0
+  poly_fill_opacity = float(getfillOpacity(polyData[iSSBOIndex].<fillOpacity>));
+#else
+  poly_fill_opacity = float(getfillOpacity(fillOpacity));
+#endif
+
+  poly_color.a = poly_opacity * poly_fill_opacity * poly_color.a;
+  return poly_color;
+}
+
+//
+// get the packed hit-test row ids using SSBO lookup
+//
+// iSSBOIndex is a required variable name for shader builder substitutions to work
+//
+#if numid > 0
+uint64_t get_row_id(in uint32_t iSSBOIndex) {
+  uint64_t row_id = 0;
+  row_id = polyData[iSSBOIndex].<id> + 1;
+#if numid >= 2
+  int total_bitshift = id_offsets[0];
+  row_id = ((polyData[iSSBOIndex].<id1> + 1) << total_bitshift) | row_id;
+#endif
+#if numid >= 3
+  total_bitshift += id_offsets[1];
+  row_id = ((polyData[iSSBOIndex].<id2> + 1) << total_bitshift) | row_id;
+#endif
+  return row_id;
+}
+#endif
 
 void main(void) {
   if (gl_GlobalInvocationID.x >= imageWidth || gl_GlobalInvocationID.y >= imageHeight) {
@@ -203,7 +261,8 @@ void main(void) {
       index++;
     }
 
-    // if we didn't find this ID already store the entire data in the list and increment the number of unique IDs
+    // if we didn't find this ID already
+    // store the entire data in the list and increment the number of unique IDs
     if (index == unique_id_count) {
       // add it to the list
       unique_ids[index] = data;
@@ -227,110 +286,82 @@ void main(void) {
   atomicMax(stats.maxUniqueIds, unique_id_count);
 
   //
-  // sort unique ID records in ascending ID order
-  // use insertion sort (faster for mostly sorted lists)
+  // Find the lowest unique ID value for each image sample
   //
 
-  for (int i = 1; i < unique_id_count; i++) {
-    uint32_t tmp_id = unique_ids[i];
-    int j;
-    for (j = i - 1; j >= 0 && ID_MASK(unique_ids[j]) > ID_MASK(tmp_id); j--) {
-      unique_ids[j + 1] = unique_ids[j];
-    }
-    unique_ids[j + 1] = tmp_id;
-  }
-
-  //
-  // composite samples back to front
-  // final color is blend of all active sample colors
-  //
-
-  vec4 sample_color[numSamples];
-  // get existing sample colors from the output image to comp over
+  // Initialize values to the max value sentinel
+  #define UNUSED_LOWEST_ID 0xFFFFFFFFU
+  uint32_t lowest_ids[numSamples];
   for (int s = 0; s < numSamples; s++) {
-    sample_color[s] = imageLoad(outputImageMS, P, s);
+    lowest_ids[s] = UNUSED_LOWEST_ID;
   }
 
-  // when writing to a multisample texture clear all mask bits
-  int output_sample_mask = SM_NONE;
-  uint64_t row_id = 0;
-
-  for (uint32_t i = 0; i < unique_id_count; i++) {
-    int sm = SM_BITS(unique_ids[i]);
-    if (sm != SM_NONE) {
-#if useSSBO == 1
-      // required variable name for shader builder substitutions to work
-      uint32_t iSSBOIndex = ID_MASK(unique_ids[i]);
-      if (iSSBOIndex > ssboMaxIndex) {
-        iSSBOIndex = ssboMaxIndex;
-      }
-#endif
-
-      vec4 poly_color = vec4(0);
-      float poly_opacity = 0.0;
-      float poly_fill_opacity = 0.0;
-
-#if useUfillColor == 1
-      poly_color = vec4(transformfillColorToRGB(getfillColor(fillColor)).rgb, 1);
-#elif useSSBO == 1
-      poly_color = transformfillColorToRGB(getfillColor(polyData[iSSBOIndex].<fillColor>));
-#endif
-
-#if useSSBO == 1 && useUopacity == 0
-      poly_opacity = float(getopacity(polyData[iSSBOIndex].<opacity>));
-#else
-      poly_opacity = float(getopacity(opacity));
-#endif
-
-#if useSSBO == 1 && useUfillOpacity == 0
-      poly_fill_opacity = float(getfillOpacity(polyData[iSSBOIndex].<fillOpacity>));
-#else
-      poly_fill_opacity = float(getfillOpacity(fillOpacity));
-#endif
-
-      // if fully transparent, we're done
-      poly_color.a = poly_opacity * poly_fill_opacity * poly_color.a;
-      if (poly_color.a > 0.0) {
-        // blend composite the poly color into the samples if the sample mask is set
-        for (int s = 0; s < numSamples; s++) {
-          if (numSamples == 1 || SM_BIT_SET(sm, s)) {
-            sample_color[s] = blend_over(poly_color, sample_color[s]);
-          }
-        }
-        // or this poly's sample mask into the final mask
-        output_sample_mask |= sm;
-
-#if numid >= 1
-        row_id = polyData[iSSBOIndex].<id> + 1;
-#endif
-#if numid >= 2
-        int total_bitshift = id_offsets[0];
-        row_id = ((polyData[iSSBOIndex].<id1> + 1) << total_bitshift) | row_id;
-#endif
-#if numid >= 3
-        total_bitshift += id_offsets[1];
-        row_id = ((polyData[iSSBOIndex].<id2> + 1) << total_bitshift) | row_id;
-#endif
+  // Find lowest IDs per sample
+  for (int i = 0; i < unique_id_count; i++) {
+    uint32_t id = ID_MASK(unique_ids[i]);
+    uint32_t sm_bits = SM_BITS(unique_ids[i]);
+    for (int s = 0; s < numSamples; s++) {
+      if (SM_IS_BIT_SET(sm_bits, s) && id < lowest_ids[s]) {
+        lowest_ids[s] = id;
       }
     }
   }
 
-  // If any mask bits are set, alpha comp over multi-sampled output image
-  if (output_sample_mask != SM_NONE) {
-    uint32_t id_a = uint32_t(row_id);
-    uint32_t id_b = uint32_t(row_id >> 32);
+  //
+  // Merge lowest value samples, building a new unique ID list
+  // creating new sample masks per polygon
+  //
+  unique_id_count = 0;
+  for (int s = 0; s < numSamples; s++) {
+    uint32_t index = 0;
+    uint32_t lowest_id = lowest_ids[s];
+    while (index < unique_id_count) {
+      if (unique_ids[index] == lowest_id) {
+        SET_SM_BIT(unique_ids[index], s);
+        break;
+      }
+      index++;
+    }
+    if (index == unique_id_count && lowest_id != UNUSED_LOWEST_ID) {
+      SET_SM_BIT(lowest_id, s);
+      unique_ids[index] = lowest_id;
+      unique_id_count++;
+    }
+  }
 
-    for (int s = 0; s < numSamples; s++) {
-      // write out the sample if set in the mask
-      // NOTE(scb): we could just write out all samples to simplify the code, results will be the same
-      // at the cost of unnecessary imageStore calls
-      if (SM_BIT_SET(output_sample_mask, s)) {
-        imageStore(outputImageMS, P, s, sample_color[s]);
-#if numid > 0
-        imageStore(outputIDA, P, s, uvec4(id_a));
-        imageStore(outputIDB, P, s, uvec4(id_b));
-        imageStore(outputResultCacheId, P, s, uvec4(uResultCacheId));
+  //
+  // composite samples
+  //
+
+  // loop over the merged lowest IDs (now in the unique id list)
+  for (int i = 0; i < unique_id_count; i++) {
+    uint32_t poly_id = ID_MASK(unique_ids[i]);
+#if useSSBO == 1
+    if (poly_id > ssboMaxIndex) {
+      poly_id = ssboMaxIndex;
+    }
 #endif
+    vec4 poly_color = get_poly_color(poly_id);
+    // if fully transparent, we're done
+    if (poly_color.a > 0.0) {
+#if numid > 0
+      uint64_t row_id = get_row_id(poly_id);
+      uint32_t id_a = uint32_t(row_id);
+      uint32_t id_b = uint32_t(row_id >> 32);
+#endif
+      // Loop over all samples and check if the poly touches them
+      int sm = SM_BITS(unique_ids[i]);
+      for (int s = 0; s < numSamples; s++) {
+        if (SM_IS_BIT_SET(sm, s)) {
+          // blend composite the poly color over existing color in the image
+          vec4 output_color = blend_over(poly_color, imageLoad(outputImageMS, P, s));
+          imageStore(outputImageMS, P, s, output_color);
+#if numid > 0
+          imageStore(outputIDA, P, s, uvec4(id_a));
+          imageStore(outputIDB, P, s, uvec4(id_b));
+          imageStore(outputResultCacheId, P, s, uvec4(uResultCacheId));
+#endif
+        }
       }
     }
   }

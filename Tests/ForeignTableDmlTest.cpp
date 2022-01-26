@@ -3852,6 +3852,13 @@ TEST_P(DataWrapperSelectQueryTest, NullTextArray) {
   // clang-format on
 }
 
+TEST_P(DataWrapperSelectQueryTest, EmptyTable) {
+  sql(createForeignTableQuery({{"t", "TEXT"}},
+                              getDataFilesPath() + "empty" + wrapper_ext(GetParam()),
+                              GetParam()));
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + ";", {});
+}
+
 class CSVFileTypeTests
     : public SelectQueryTest,
       public ::testing::WithParamInterface<std::pair<FileNameType, FileExtType>> {};
@@ -9396,6 +9403,10 @@ int main(int argc, char** argv) {
   g_enable_s3_fsi = true;
   TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);
+
+#if defined(MAPD_EDITION_EE)
+  PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+#endif
 
   // get dirname of test binary
   test_binary_file_path = bf::canonical(argv[0]).parent_path().string();

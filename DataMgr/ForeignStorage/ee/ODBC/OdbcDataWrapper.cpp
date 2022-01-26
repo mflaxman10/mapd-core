@@ -1036,7 +1036,7 @@ std::optional<SQLTypes> get_geo_type(const SampleRows& sample_rows, size_t colum
     CHECK_LT(column_index, row.size());
     if (std::regex_match(row[column_index], match, geo_regex)) {
       CHECK_EQ(match.size(), static_cast<size_t>(2));
-      SQLTypes geo_type;
+      SQLTypes geo_type{kNULLT};
       const auto& geo_type_str = match[1];
       if (geo_type_str == "POINT") {
         geo_type = kPOINT;

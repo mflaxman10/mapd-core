@@ -3732,11 +3732,11 @@ foreign_storage::DataPreview get_odbc_data_preview(const CopyParams& copy_params
       copy_params.odbc_sql_select;
   std::optional<foreign_storage::UserMapping> user_mapping;
   if (!copy_params.odbc_credential_string.empty()) {
-    user_mapping = foreign_storage::UserMapping{};
+    user_mapping = foreign_storage::UserMapping{-1, -1, -1, "", ""};
     user_mapping.value().setOptions({{foreign_storage::OdbcDataWrapper::ODBC_CREDENTIAL,
                                       copy_params.odbc_credential_string}});
   } else if (!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) {
-    user_mapping = foreign_storage::UserMapping{};
+    user_mapping = foreign_storage::UserMapping{-1, -1, -1, "", ""};
     user_mapping.value().setOptions(
         {{foreign_storage::OdbcDataWrapper::ODBC_USERNAME, copy_params.odbc_username},
          {foreign_storage::OdbcDataWrapper::ODBC_PASSWORD, copy_params.odbc_password}});

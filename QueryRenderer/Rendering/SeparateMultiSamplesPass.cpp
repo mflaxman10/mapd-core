@@ -47,7 +47,7 @@ void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
     attachment_mgr_.clear();
     ImageUsageBits extra_usage_bits = ImageUsageBits::kColorAttachmentBit;
     if (enable_api_export) {
-      extra_usage_bits |= ImageUsageBits::kExternalApi;
+      extra_usage_bits |= ImageUsageBits::kExternalApiBit;
     }
     texture_ =
         resource_mgr.createTexture(ResourceTrackingString(resource_tracking_name),

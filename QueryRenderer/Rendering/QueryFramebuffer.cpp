@@ -120,7 +120,7 @@ void QueryFramebuffer::init(const uint32_t width, const uint32_t height) {
 
   ImageUsageBits extra_usage_bits = ImageUsageBits::kStorageBit;
   if (enable_api_export_) {
-    extra_usage_bits |= ImageUsageBits::kExternalApi;
+    extra_usage_bits |= ImageUsageBits::kExternalApiBit;
   }
   if (create_r32ui_view_) {
     extra_usage_bits |= ImageUsageBits::kMutableViewBit;

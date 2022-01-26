@@ -58,7 +58,7 @@ enum class ImageUsageBits {
   kDepthStencilAttachmentBit = 1 << 5,
   kTransientAttachmentBit = 1 << 6,
   kInputAttachmentBit = 1 << 7,
-  kExternalApi = 1 << 8,
+  kExternalApiBit = 1 << 8,
   kMutableViewBit = 1 << 9
 };
 

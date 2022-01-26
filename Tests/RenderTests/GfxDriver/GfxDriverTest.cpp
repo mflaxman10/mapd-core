@@ -573,7 +573,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
       }
 #endif  // HAVE_VULKAN
       if (should_export) {
-        usage_bits = usage_bits | ImageUsageBits::kExternalApi;
+        usage_bits = usage_bits | ImageUsageBits::kExternalApiBit;
       }
 
       // texture (single layer)

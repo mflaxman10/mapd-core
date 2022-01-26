@@ -58,10 +58,10 @@ void VulkanTexture::initResource(const void* pixel_data) {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
 
-  bool allow_export =
-      any_bits_set(getDeviceContext().getCapabilityBits() &
-                   DeviceCapabilityBits::kImageMemoryExport) &&
-      ((usage_bits_ & ImageUsageBits::kExternalApi) == ImageUsageBits::kExternalApi);
+  bool allow_export = any_bits_set(getDeviceContext().getCapabilityBits() &
+                                   DeviceCapabilityBits::kImageMemoryExport) &&
+                      ((usage_bits_ & ImageUsageBits::kExternalApiBit) ==
+                       ImageUsageBits::kExternalApiBit);
 
   if (allow_export) {
     CHECK(any_bits_set(vk_device.getCapabilityBits() &

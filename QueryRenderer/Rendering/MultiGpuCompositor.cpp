@@ -371,7 +371,7 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
   rgba_texture_arrays_.resize(num_samples_);
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
-  gfx::ImageUsageBits extra_usage_bits = ImageUsageBits::kExternalApi;
+  gfx::ImageUsageBits extra_usage_bits = ImageUsageBits::kExternalApiBit;
   for (uint32_t i = 0; i < num_samples_; ++i) {
     rgba_texture_arrays_[i] = resource_mgr.createTexture(
         ResourceTrackingString("MultiGpuCompositor RGBA", i),
@@ -433,7 +433,7 @@ void MultiGpuCompositor::createAccumTexture() {
       PixelFormat::kR32UI,
       1,
       false,
-      ImageUsageBits::kStorageBit | ImageUsageBits::kExternalApi,
+      ImageUsageBits::kStorageBit | ImageUsageBits::kExternalApiBit,
       gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
 
   // Call clearPixels on the copy array which will transition it to General layout

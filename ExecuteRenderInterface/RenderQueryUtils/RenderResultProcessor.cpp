@@ -2,8 +2,7 @@
 
 #include <numeric>
 
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustLines.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustPolygons.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustGeo.h"
 #include "Geospatial/Transforms.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/Execute.h"

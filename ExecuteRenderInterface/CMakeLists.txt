@@ -10,9 +10,15 @@ list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
       RenderQueryUtils/RenderQueryRunner.cpp
       RenderQueryUtils/RenderQueryRunnerAgg.cpp
       RenderQueryUtils/RenderQueryRunnerLeaf.cpp
-      RenderQueryUtils/RenderResultProcessor.cpp
-      RenderQueryUtils/thrust/ThrustPolygons.cu
-      RenderQueryUtils/thrust/ThrustLines.cu)
+      RenderQueryUtils/RenderResultProcessor.cpp)
+
+if(ENABLE_CUDA)
+  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
+    RenderQueryUtils/thrust/ThrustGeoImplFactoryCuda.cu)
+else()
+  list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
+    RenderQueryUtils/thrust/ThrustGeoImplFactoryTbb.cpp)
+endif()
 
 add_library(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_SOURCES})
 
@@ -23,12 +29,9 @@ else()
   find_package(TBB REQUIRED)
   find_package(Thrust REQUIRED)
 
-  # need to tell the compiler to recognize the .cu files as cpp files.
   set_source_files_properties(
-    RenderQueryUtils/thrust/ThrustPolygons.cu
-    RenderQueryUtils/thrust/ThrustLines.cu
-    PROPERTIES LANGUAGE CXX COMPILE_FLAGS "-x c++"
-  )
+    RenderQueryUtils/thrust/ThrustGeoImplFactoryTbb.cpp
+    PROPERTIES COMPILE_DEFINITIONS THRUST_DEVICE_SYSTEM=THRUST_DEVICE_SYSTEM_TBB)
 
   list(APPEND EXECUTE_RENDER_INTERFACE_LIBS ${TBB_IMPORTED_TARGETS})
   list(APPEND EXECUTE_RENDER_INTERFACE_INCLUDE_DIRS ${THRUST_INCLUDE_DIR})
@@ -44,7 +47,3 @@ target_link_libraries(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_LIBS})
 # NOTE: needed the below calcite include to get access to TFilterPushDownInfo in "gen-cpp/calciteserver_types.h"
 # TFilterPushDownInfo is required for RA parsing
 add_dependencies(ExecuteRenderInterface Calcite)
-
-if(NOT ENABLE_CUDA)
-  target_compile_definitions(ExecuteRenderInterface PRIVATE THRUST_DEVICE_SYSTEM=THRUST_DEVICE_SYSTEM_TBB)
-endif()

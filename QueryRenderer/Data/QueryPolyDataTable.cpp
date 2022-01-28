@@ -22,6 +22,7 @@
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/StringUtils.h"
+#include "Shared/enable_assign_render_groups.h"
 
 namespace QueryRenderer {
 
@@ -1346,7 +1347,10 @@ void TDataColumn<PolyData2dDS>::initFromRowMajorJSONObj(const JSONLocation& json
                     RapidJSONUtils::createJsonParseError(
                         json_loc, "Row-major data object is not an array."));
 
-  RenderGroupAnalyzer render_group_analyzer;
+  std::unique_ptr<RenderGroupAnalyzer> render_group_analyzer;
+  if (g_enable_assign_render_groups) {
+    render_group_analyzer = std::make_unique<RenderGroupAnalyzer>();
+  }
 
   for (size_t i = 0; i < json_loc.size(); ++i) {
     const auto item_loc = json_loc[i];
@@ -1394,9 +1398,13 @@ void TDataColumn<PolyData2dDS>::initFromRowMajorJSONObj(const JSONLocation& json
     }
 
     if (column_data_->back().numRings()) {
-      column_data_->back().render_group =
-          render_group_analyzer.insertBoundsAndReturnRenderGroup(
-              column_data_->back().bounds);
+      if (render_group_analyzer) {
+        column_data_->back().render_group =
+            render_group_analyzer->insertBoundsAndReturnRenderGroup(
+                column_data_->back().bounds);
+      } else {
+        column_data_->back().render_group = 0;
+      }
     }
   }
 }

@@ -1,0 +1,57 @@
+#pragma once
+
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctHistogramProps.h"
+
+namespace QueryRenderer {
+
+class DistinctHistogramOpEvaluator;
+
+class DistinctHistogramOp : public AggOp {
+ public:
+  using Props = DistinctHistogramProps;
+  using Evaluator = DistinctHistogramOpEvaluator;
+
+  DistinctHistogramOp(const XformShPtr& parent_xform,
+                      const LayoutAttrInfo& input_info,
+                      const VisitedInputsSetShPtr& visited_inputs,
+                      const bool approximate = Props::defaultApproximate(),
+                      const size_t num_bins = Props::defaultNumBins())
+      : AggOp(parent_xform, input_info, visited_inputs, true)
+      , props_{approximate, num_bins} {
+    validateInputs();
+    validateInputBuffers();
+  }
+  ~DistinctHistogramOp() override = default;
+  static OpType operatorType() { return OpType::kDistinctHistogram; }
+  OpType getOpType() const final { return operatorType(); }
+
+  static void serializeFromProps(std::stringstream& ss, const Props& props) {
+    ss << serializeOpType(operatorType());
+    props.serialize(ss);
+  }
+
+ private:
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
+
+  void serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
+  static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) {
+    return Props::deserialize(ss);
+  }
+  static void serializePropsFromJSONObj(std::stringstream& ss,
+                                        const JSONLocation& json_loc);
+
+  const Props props_;
+  friend XformOp;  // friending XformOp to expose the
+                   // deserializeProps/serializePropsFromJSONObj static functions
+};
+
+template <>
+struct OpSelector<OpType::kDistinctHistogram> {
+  using type = DistinctHistogramOp;
+};
+
+}  // namespace QueryRenderer

@@ -1,0 +1,41 @@
+#pragma once
+
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
+
+namespace QueryRenderer {
+
+class CountOpEvaluator;
+
+class CountOp : public AggOp {
+ public:
+  using Evaluator = CountOpEvaluator;
+  CountOp(const XformShPtr& parent_xform,
+          const LayoutAttrInfo& input_info,
+          const VisitedInputsSetShPtr& visited_inputs)
+      : AggOp(parent_xform, input_info, visited_inputs, false) {
+    validateInputs();
+    validateInputBuffers();
+  }
+
+  ~CountOp() override = default;
+
+  static OpType operatorType() { return OpType::kCount; }
+  OpType getOpType() const final { return operatorType(); }
+  SQLTypeInfo getOutputType() const final { return SQLTypeInfo(kINT, true); }
+  gfx::BufferAttrType getOutputBufferAttrType() const final {
+    return gfx::BufferAttrType::kUint;
+  }
+
+ private:
+  void validateInputs() const final;
+  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
+                                       InteropBufferMgr* mapped_buffers,
+                                       const EvaluatedDepOpMap& dependency_results) final;
+};
+
+template <>
+struct OpSelector<OpType::kCount> {
+  using type = CountOp;
+};
+
+}  // namespace QueryRenderer

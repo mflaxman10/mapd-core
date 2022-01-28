@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctOpEvaluator.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
@@ -121,7 +121,7 @@ AggDataList DistinctEval<int64_t>::getReturnVal(
 }
 }  // namespace
 
-void AggDistinctEvaluator::runOp(
+void DistinctOpEvaluator::runOp(
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,

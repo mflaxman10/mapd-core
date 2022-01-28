@@ -3,6 +3,20 @@
 #include <boost/algorithm/string/join.hpp>
 
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/AvgOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountDistinctOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctHistogramOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/MinMaxOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/MissingOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/QuantileOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/SqDiffSumOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/StdDevOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/SumOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/TopBottomKOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/ValidOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/VarianceOp.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 #include "QueryRenderer/Data/Transforms/Formula/FormulaXformOp.h"
 #include "QueryRenderer/Data/Transforms/Utils.h"
@@ -472,7 +486,7 @@ void XformOp::clearCacheWithoutPropagatingDirtyFlag() {
   // necessary anymore, but a dependent's data is.
   // A node is deemed unnecessary if all it's dependent nodes are not dirty.
   // This is used to clean up memory in cases where an op node is hanging onto a lot
-  // of data that a user isn't directly using (such as AggDistinctHistogramOp, which
+  // of data that a user isn't directly using (such as DistinctHistogramOp, which
   // is a hidden op)
   // TODO(croot): should we really be doing this? Or should we still hang onto the
   // memory? There could be cases where haning onto it might be useful, but I've

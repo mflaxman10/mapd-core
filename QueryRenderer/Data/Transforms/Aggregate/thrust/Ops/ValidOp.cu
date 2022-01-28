@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ValidOpEvaluator.h"
 
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
@@ -60,8 +60,7 @@ struct ValidEval {
 
 }  // namespace
 
-template <>
-void AggCountOpEvaluator<AggValidOp>::runOp(
+void ValidOpEvaluator::runOp(
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,

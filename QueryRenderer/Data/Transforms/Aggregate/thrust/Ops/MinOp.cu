@@ -1,28 +1,29 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/MinMaxOpEvaluator.h"
 
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
 namespace QueryRenderer {
 
-/************************ MAX evaluation ************************/
+/************************ MIN evaluation ************************/
 namespace {
+
 template <typename T, int NUM_ELEMS = 1>
-struct MaximumEval {
+struct MinimumEval {
   struct nullCompare {
     const T null_val;
     nullCompare(const T null_val) : null_val{null_val} {}
     __host__ __device__ bool operator()(const T& v1, const T& v2) const {
       if (v2 == null_val) {
-        return false;
-      } else if (v1 == null_val) {
         return true;
+      } else if (v1 == null_val) {
+        return false;
       }
       return v1 < v2;
     }
   };
 
-  struct tupleCompare : nullCompare {
+  struct tupleCompare : public nullCompare {
     const int64_t invalid_key;
 
     tupleCompare(const int64_t invalid_key, const T null_val)
@@ -31,9 +32,9 @@ struct MaximumEval {
     __host__ __device__ bool operator()(const ::thrust::tuple<T, int64_t>& a,
                                         const ::thrust::tuple<T, int64_t>& b) const {
       if (::thrust::get<1>(b) == invalid_key) {
-        return false;
-      } else if (::thrust::get<1>(a) == invalid_key) {
         return true;
+      } else if (::thrust::get<1>(a) == invalid_key) {
+        return false;
       }
       return nullCompare::operator()(::thrust::get<0>(a), ::thrust::get<0>(b));
     }
@@ -54,38 +55,40 @@ struct MaximumEval {
         input_info.attr_name,
         input_info.buffer_layout);
     auto const null_val = getNullValueFromTypeInfo<T>(input_info.type_info);
+
     if (key_col) {
       auto zip_begin = ::thrust::make_zip_iterator(
           ::thrust::make_tuple(col->begin(), key_col->begin()));
       auto zip_end =
           ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), key_col->end()));
-      auto max_elem =
-          ::thrust::max_element(execution_context.device_policy,
+      auto min_elem =
+          ::thrust::min_element(execution_context.device_policy,
                                 zip_begin,
                                 zip_end,
                                 tupleCompare(interop_buffer_info.invalid_key, null_val));
-      if (max_elem == zip_end ||
-          ::thrust::get<1>(*max_elem) == interop_buffer_info.invalid_key) {
+      if (min_elem == zip_end ||
+          ::thrust::get<1>(*min_elem) == interop_buffer_info.invalid_key) {
         val = null_val;
       } else {
-        val = ::thrust::get<0>(*max_elem);
+        val = ::thrust::get<0>(*min_elem);
       }
     } else {
-      auto max_elem = ::thrust::max_element(execution_context.device_policy,
+      auto min_elem = ::thrust::min_element(execution_context.device_policy,
                                             col->begin(),
                                             col->end(),
                                             nullCompare(null_val));
+
       // the < 0 check below is to handle the special case where all values are null. The
-      // thrust implementation of max_element here sets an initial value of
-      // std::numerical_limits<T>::min() with an iterator offset of -1. See
-      // <thrust/system/detail/generic/extrema.inl>::max_element
-      // If all the elements are null, the nullCompare() check will always return false,
+      // thrust implementation of min_element here sets an initial value of
+      // std::numerical_limits<T>::max() with an iterator offset of -1. See
+      // <thrust/system/detail/generic/extrema.inl>::min_element
+      // If all the elements are null, the nullCompare() check will always return true,
       // which means the dummy initial item created by thrust is considered the min, so
       // the -1 is returned as the iterator offset from col->begin().
-      if (max_elem == col->end() || max_elem - col->begin() < 0) {
+      if (min_elem == col->end() || min_elem - col->begin() < 0) {
         val = null_val;
       } else {
-        val = *max_elem;
+        val = *min_elem;
       }
     }
     if (val == null_val) {
@@ -96,7 +99,7 @@ struct MaximumEval {
 };
 
 template <>
-AggDataList MaximumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
+AggDataList MinimumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
                                                const int64_t& val) {
   if (type_info.is_decimal()) {
     detail::DecimalConverter conv(type_info.get_scale());
@@ -105,15 +108,16 @@ AggDataList MaximumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
   return {std::make_shared<AnyDataType>(
       TypeToQueryDataTypeSelector<int64_t>::getQueryDataType(), val)};
 }
+
 }  // namespace
 
 template <>
-void AggMinMaxOpEvaluator<AggMaxOp>::runOp(
+void MinMaxOpEvaluator<MinOp>::runOp(
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,
     const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
-  ThrustOpEvaluator::runMultiTypeOp<MaximumEval>(
+  ThrustOpEvaluator::runMultiTypeOp<MinimumEval>(
       column_data_type, interop_buffer_info, input_info, key_col);
 }
 

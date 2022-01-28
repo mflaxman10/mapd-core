@@ -1,9 +1,10 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/TopBottomKOpEvaluator.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
 
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
@@ -98,12 +99,12 @@ struct TopBottomKEval {
 };
 }  // namespace
 
-void AggTopBottomKEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
+void TopBottomKOpEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
   // Note: dep_op should have already been properly validated by the time we get here
   CHECK(dep_op);
   CHECK(dep_op->getOpType() == OpType::kDistinctHistogram);
   auto const& results = dep_op->getResults();
-  AggDistinctHistogramEvaluator::validateData(results);
+  DistinctHistogramOpEvaluator::validateData(results);
   ThrustDepResultOpEvaluator::runMultiTypeOp<TopBottomKEval>(
       results[0]->getType(), asc_, k_, *results[0], *results[1]);
 }

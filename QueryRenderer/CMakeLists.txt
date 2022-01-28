@@ -44,24 +44,54 @@ set(QUERY_RENDERER_SOURCES
   Data/Transforms/OpEvaluator.cpp
   Data/Transforms/Aggregate/AggXform.cpp
   Data/Transforms/Aggregate/AggXformOp.cpp
-  Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.cpp
+  Data/Transforms/Aggregate/ValidateUtils.cpp
+  Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.cpp
   Data/Transforms/Formula/FormulaXform.cpp
   Data/Transforms/Formula/FormulaXformOp.cpp)
+
+list(APPEND QUERY_RENDERER_SOURCES
+  Data/Transforms/Aggregate/Ops/AvgOp.cpp
+  Data/Transforms/Aggregate/Ops/CountOp.cpp
+  Data/Transforms/Aggregate/Ops/CountDistinctOp.cpp
+  Data/Transforms/Aggregate/Ops/DistinctOp.cpp
+  Data/Transforms/Aggregate/Ops/DistinctHistogramOp.cpp
+  Data/Transforms/Aggregate/Ops/DistinctHistogramProps.cpp
+  Data/Transforms/Aggregate/Ops/MinMaxOp.cpp
+  Data/Transforms/Aggregate/Ops/MissingOp.cpp
+  Data/Transforms/Aggregate/Ops/QuantileOp.cpp
+  Data/Transforms/Aggregate/Ops/QuantileProps.cpp
+  Data/Transforms/Aggregate/Ops/SumOp.cpp
+  Data/Transforms/Aggregate/Ops/SqDiffSumOp.cpp
+  Data/Transforms/Aggregate/Ops/StdDevOp.cpp
+  Data/Transforms/Aggregate/Ops/TopBottomKOp.cpp
+  Data/Transforms/Aggregate/Ops/ValidOp.cpp
+  Data/Transforms/Aggregate/Ops/VarianceOp.cpp
+
+  Data/Transforms/Aggregate/thrust/CountOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/DistinctOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/MinMaxOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/MissingOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/QuantileOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/SumOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/SqDiffSumOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/ValidOpEvaluator.cpp
+)
 
 set(RENDER_COMPUTE_LIBS "")
 
 set (AGG_OPS
-    Data/Transforms/Aggregate/thrust/Ops/AggCountOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggValidOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggMissingOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggMinOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggMaxOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggSumOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggSqDiffSumOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggDistinctOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggDistinctHistogramOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggQuantileOp.cu
-    Data/Transforms/Aggregate/thrust/Ops/AggTopBottomKOp.cu)
+    Data/Transforms/Aggregate/thrust/Ops/CountOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/ValidOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/MissingOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/MinOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/MaxOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/SumOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/SqDiffSumOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/DistinctOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/DistinctHistogramOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/QuantileOp.cu
+    Data/Transforms/Aggregate/thrust/Ops/TopBottomKOp.cu)
 
 list(APPEND QUERY_RENDERER_SOURCES ${AGG_OPS})
 
@@ -172,7 +202,7 @@ if(NOT ENABLE_CUDA)
   #  from /usr/local/mapd-deps/lib/../include/thrust/execution_policy.h:30,
   #  from /home/chris/src/MapD/mapd-core-internal/DataMgr/Allocators/thrust/DataMgrAllocationPolicy.h:19,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Utils/thrust/ThrustExecutionContext.h:5,
-  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h:10,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.h:10,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/AggXformOp.h:5,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/AggXform.h:10,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/QuerySourceDataTable.h:5,

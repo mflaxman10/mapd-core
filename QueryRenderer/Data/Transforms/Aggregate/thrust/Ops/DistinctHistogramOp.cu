@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
@@ -73,7 +73,7 @@ struct DistinctHistogramEval {
                           const InteropBufferInfo& interop_buffer_info,
                           const LayoutAttrInfo& input_info,
                           const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col,
-                          const AggDistinctHistogramProps& props) {
+                          const DistinctHistogramProps& props) {
     // NOTE; not using count as a dependency here because we need the individual counts
     // per gpu. If we grabbed the count as a dependency we'd get the total of all
     // the entire distributed set.
@@ -392,7 +392,7 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
 }
 }  // namespace
 
-void AggDistinctHistogramEvaluator::runOp(
+void DistinctHistogramOpEvaluator::runOp(
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,

@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/SqDiffSumOpEvaluator.h"
 
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
@@ -188,7 +188,7 @@ struct SqDiffSumEval<int64_t> {
 
 }  // namespace
 
-void AggSqDiffSumEvaluator::runOp(
+void SqDiffSumOpEvaluator::runOp(
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,

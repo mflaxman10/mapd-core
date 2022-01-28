@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/MissingOpEvaluator.h"
 
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
@@ -58,8 +58,7 @@ struct MissingEval {
 
 }  // namespace
 
-template <>
-void AggCountOpEvaluator<AggMissingOp>::runOp(
+void MissingOpEvaluator::runOp(
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,

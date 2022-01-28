@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/SumOpEvaluator.h"
 
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
@@ -85,10 +85,10 @@ AggDataList SumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 }
 }  // namespace
 
-void AggSumEvaluator::runOp(const InteropBufferInfo& interop_buffer_info,
-                            const LayoutAttrInfo& input_info,
-                            const QueryDataType column_data_type,
-                            const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
+void SumOpEvaluator::runOp(const InteropBufferInfo& interop_buffer_info,
+                           const LayoutAttrInfo& input_info,
+                           const QueryDataType column_data_type,
+                           const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
   ThrustOpEvaluator::runMultiTypeOp<SumEval>(
       column_data_type, interop_buffer_info, input_info, key_col);
 }

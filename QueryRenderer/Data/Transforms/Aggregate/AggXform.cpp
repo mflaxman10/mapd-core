@@ -1,6 +1,17 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXform.h"
 
 #include "GfxDriver/Resources/BufferLayout.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/AvgOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountDistinctOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/MinMaxOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/MissingOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/QuantileOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/StdDevOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/SumOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/ValidOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/VarianceOp.h"
 #include "QueryRenderer/Data/Transforms/Utils.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
@@ -226,71 +237,71 @@ void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_lo
         switch (op_type) {
           case OpType::kCount:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggCountOp>(ptr, input_info, visited_inputs));
+                std::make_shared<CountOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kCountValid:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggValidOp>(ptr, input_info, visited_inputs));
+                std::make_shared<ValidOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kCountMissing:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggMissingOp>(ptr, input_info, visited_inputs));
+                std::make_shared<MissingOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kMin:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggMinOp>(ptr, input_info, visited_inputs));
+                std::make_shared<MinOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kMax:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggMaxOp>(ptr, input_info, visited_inputs));
+                std::make_shared<MaxOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kSum:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggSumOp>(ptr, input_info, visited_inputs));
+                std::make_shared<SumOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kAvg:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggAvgOp>(ptr, input_info, visited_inputs));
+                std::make_shared<AvgOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kVariance:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggVarianceOp>(ptr, input_info, visited_inputs, false));
+                std::make_shared<VarianceOp>(ptr, input_info, visited_inputs, false));
             break;
           case OpType::kVarianceP:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggVarianceOp>(ptr, input_info, visited_inputs, true));
+                std::make_shared<VarianceOp>(ptr, input_info, visited_inputs, true));
             break;
           case OpType::kStdDev:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggStdDevOp>(ptr, input_info, visited_inputs, false));
+                std::make_shared<StdDevOp>(ptr, input_info, visited_inputs, false));
             break;
           case OpType::kStdDevP:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggStdDevOp>(ptr, input_info, visited_inputs, true));
+                std::make_shared<StdDevOp>(ptr, input_info, visited_inputs, true));
             break;
           case OpType::kDistinct:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggDistinctOp>(ptr, input_info, visited_inputs));
+                std::make_shared<DistinctOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kCountDistinct:
             op_insert = operator_name_type_map.emplace(
-                std::make_shared<AggCountDistinctOp>(ptr, input_info, visited_inputs));
+                std::make_shared<CountDistinctOp>(ptr, input_info, visited_inputs));
             break;
           case OpType::kMedian:
             if (is_obj_defined_op) {
-              op_insert = operator_name_type_map.emplace(std::make_shared<AggQuantileOp>(
+              op_insert = operator_name_type_map.emplace(std::make_shared<QuantileOp>(
                   ptr, input_info, visited_inputs, ops_item_loc));
             } else {
-              op_insert = operator_name_type_map.emplace(std::make_shared<AggQuantileOp>(
+              op_insert = operator_name_type_map.emplace(std::make_shared<QuantileOp>(
                   ptr, input_info, visited_inputs, 2, false));
             }
             break;
           case OpType::kQuantile:
             if (is_obj_defined_op) {
-              op_insert = operator_name_type_map.emplace(std::make_shared<AggQuantileOp>(
+              op_insert = operator_name_type_map.emplace(std::make_shared<QuantileOp>(
                   ptr, input_info, visited_inputs, ops_item_loc));
             } else {
-              op_insert = operator_name_type_map.emplace(std::make_shared<AggQuantileOp>(
+              op_insert = operator_name_type_map.emplace(std::make_shared<QuantileOp>(
                   ptr, input_info, visited_inputs, 4, false));
             }
             break;

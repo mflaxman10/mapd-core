@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QueryDataThrustAggregator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QuantileOpEvaluator.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
@@ -16,7 +16,7 @@ namespace {
 template <typename T, typename TT>
 void find_quantiles(DataMgrThrustContext& execution_context,
                     std::vector<T>& quantiles,
-                    const AggQuantileProps& props,
+                    const QuantileProps& props,
                     const std::vector<T>& vals,
                     const AnyDataType& distinct_cnts) {
   auto const& cnts = distinct_cnts.getVectorRef<TT>();
@@ -67,7 +67,7 @@ void find_quantiles(DataMgrThrustContext& execution_context,
 template <typename T, int NUM_ELEMS = 1>
 struct QuantileEval {
   static AggDataList eval(DataMgrThrustContext& execution_context,
-                          const AggQuantileProps& props,
+                          const QuantileProps& props,
                           const AnyDataType& distinct_vals,
                           const AnyDataType& distinct_cnts) {
     auto const& vals = distinct_vals.getVectorRef<T>();
@@ -112,7 +112,7 @@ struct QuantileEval {
   }
 };
 }  // namespace
-void AggQuantileEvaluator::runOpFromHistogramResults(
+void QuantileOpEvaluator::runOpFromHistogramResults(
     const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results) {
   ThrustDepResultOpEvaluator::runMultiTypeOp<QuantileEval>(
       distinct_histogram_results[0]->getType(),

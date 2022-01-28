@@ -172,16 +172,13 @@ std::vector<int32_t> StringDictionaryClient::get_regexp_like(const std::string& 
 
 namespace {
 // Allows functions that are specialized both on vectors of std::string
-// and std::string_view to be unified - credit to Matt Pulver
+// and std::string_view to be unified.  Must convert to string to send over network.
 const std::vector<std::string>& toStrings(const std::vector<std::string>& strings) {
   return strings;
 }
-std::vector<std::string> toStrings(const std::vector<std::string_view>& strings) {
-  // Must convert string_view to string to send over network
-  std::vector<std::string> materialized_strings(strings.begin(), strings.end());
-  return materialized_strings;
+std::vector<std::string> toStrings(const std::vector<std::string_view>& string_views) {
+  return {string_views.begin(), string_views.end()};
 }
-
 }  // namespace
 
 template <class String>

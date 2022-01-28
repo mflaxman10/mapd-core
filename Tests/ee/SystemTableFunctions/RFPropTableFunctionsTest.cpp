@@ -10,6 +10,7 @@
 
 #include <gtest/gtest.h>
 #include <limits>
+#include <sstream>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -210,51 +211,50 @@ std::string get_rf_prop_function_name(const RFPropFunctionType rf_prop_function_
 }
 
 std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
-                                   const RFPropFunctionType rf_prop_function_type) {
+                                   const RFPropFunctionType rf_prop_function_type,
+                                   const bool use_named_args) {
   const auto variant_elevation_bin_map =
       generate_variant_elevation_bin_map(rf_prop_params);
-  std::string terrain_cursor =
-      "CURSOR(SELECT CAST(x AS DOUBLE) AS x, CAST(y AS DOUBLE) AS y, CAST(z AS FLOAT) AS "
-      "z "
-      "FROM (VALUES ";
+  std::ostringstream terrain_oss;
+  terrain_oss << "CURSOR(SELECT CAST(x AS DOUBLE) AS x, CAST(y AS DOUBLE) AS y, "
+                 " CAST(z AS FLOAT) AS z FROM (VALUES ";
   for (size_t y_bin = 0; y_bin < rf_prop_params.num_y_bins; ++y_bin) {
     const double y_val = y_bin * rf_prop_params.bin_dim_meters;
     for (size_t x_bin = 0; x_bin < rf_prop_params.num_x_bins; ++x_bin) {
       const double x_val = x_bin * rf_prop_params.bin_dim_meters;
       const float bin_elevation =
           get_elevation_for_bin(rf_prop_params, variant_elevation_bin_map, x_bin, y_bin);
-      terrain_cursor += "(" + std::to_string(x_val) + ", " + std::to_string(y_val) +
-                        ", " + std::to_string(bin_elevation) + ")";
+      terrain_oss << "(" << x_val << ", " << y_val << ", " << bin_elevation << ")";
       if (!(y_bin == rf_prop_params.num_y_bins - 1 &&
             x_bin == rf_prop_params.num_x_bins - 1)) {
-        terrain_cursor += ", ";
+        terrain_oss << ", ";
       }
     }
   }
-  terrain_cursor += ") AS t(x, y, z))";
+  terrain_oss << ") AS t(x, y, z))";
+  const auto terrain_cursor = terrain_oss.str();
 
-  std::string repeaters_cursor =
-      "CURSOR(SELECT CAST(id AS INTEGER) AS id, CAST(x AS DOUBLE) AS x, CAST(y AS "
-      "DOUBLE) AS y, CAST(z AS FLOAT) AS z FROM (VALUES ";
+  std::ostringstream repeaters_oss;
+  repeaters_oss
+      << "CURSOR(SELECT CAST(id AS INTEGER) AS id, CAST(x AS DOUBLE) AS x, CAST(y AS "
+         "DOUBLE) AS y, CAST(z AS FLOAT) AS z FROM (VALUES ";
   size_t repeater_idx = 0;
   for (const auto& repeater : rf_prop_params.repeaters) {
-    repeaters_cursor += "(" + std::to_string(repeater.repeater_id) + ", " +
-                        std::to_string(repeater.repeater_x) + ", " +
-                        std::to_string(repeater.repeater_y) + ", " +
-                        std::to_string(repeater.repeater_z) + ")";
+    repeaters_oss << "(" << repeater.repeater_id << ", " << repeater.repeater_x << ", "
+                  << repeater.repeater_y << ", " << repeater.repeater_z << ")";
     if (++repeater_idx != rf_prop_params.repeaters.size()) {
-      repeaters_cursor += ", ";
+      repeaters_oss << ", ";
     }
   }
-  repeaters_cursor += ") AS t(id, x, y, z))";
+  repeaters_oss << ") AS t(id, x, y, z))";
+  const auto repeaters_cursor = repeaters_oss.str();
 
   const std::string rf_source_z_is_relative =
       rf_prop_params.repeater_height_is_relative ? "true" : "false";
   const std::string geo_coords = rf_prop_params.geographic_coords ? "true" : "false";
   const std::string optional_top_k_sources =
       rf_prop_function_type == RFPropFunctionType::RF_PROP_TOP_K
-          ? std::to_string(rf_prop_params.num_top_sources_per_terrain_bin) +
-                " /* num_top_sources_per_terrain_bin */, "
+          ? std::to_string(rf_prop_params.num_top_sources_per_terrain_bin)
           : "";
 
   const std::string function_name = get_rf_prop_function_name(rf_prop_function_type);
@@ -264,28 +264,58 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
     order_by_clause += ", rf_signal_strength_dbm DESC";
   }
 
-  const std::string query =
-      "SELECT * FROM TABLE(" + function_name + "(" + repeaters_cursor + ", " +
-      rf_source_z_is_relative + " /* rf_source_z_is_relative_to_terrain */, " +
-      std::to_string(rf_prop_params.repeater_signal_strength_dbm) +
-      " /* rf_source_signal_strength_dbm */, " +
-      std::to_string(rf_prop_params.repeater_frequency_mhz) +
-      " /* rf_source_signal_frequency_mhz */, " + terrain_cursor + ", " + geo_coords +
-      " /* geographic_coords */, " + std::to_string(rf_prop_params.bin_dim_meters) +
-      " /* bin_dim_meters */, " + optional_top_k_sources +
-      std::to_string(rf_prop_params.max_ray_travel_meters) +
-      " /* max_ray_travel_meters */, " +
-      std::to_string(rf_prop_params.num_rays_per_source) +
-      " /* num_rays_per_source */, " +
-      std::to_string(rf_prop_params.min_receiver_signal_strength_dbm) +
-      " /* min_receiver_signal_strength_dbm */, " +
-      std::to_string(rf_prop_params.assumed_source_height_above_ground) +
-      " /* assumed_source_height_above_ground */, " +
-      std::to_string(rf_prop_params.ray_step_bin_multiple) +
-      " /* ray_step_bin_multiple */," + std::to_string(rf_prop_params.loop_grain_size) +
-      " /* loop_grain_size */)) " + order_by_clause + ";";
+  std::ostringstream query_oss;
+  if (use_named_args) {
+    query_oss << "SELECT * FROM TABLE(" << function_name << "("
+              << "rf_sources => " << repeaters_cursor
+              << ", rf_source_z_is_relative_to_terrain => " << rf_source_z_is_relative
+              << ", rf_source_signal_strength_dbm => "
+              << rf_prop_params.repeater_signal_strength_dbm
+              << ", rf_source_signal_frequency_mhz => "
+              << rf_prop_params.repeater_frequency_mhz << ", terrain_elevations => "
+              << terrain_cursor << ", geographic_coords => " << geo_coords
+              << ", bin_dim_meters => " << rf_prop_params.bin_dim_meters;
 
-  return query;
+    if (!optional_top_k_sources.empty()) {
+      query_oss << ", strongest_k_sources_per_terrain_bin => " << optional_top_k_sources;
+    }
+
+    query_oss << ", max_ray_travel_meters => " << rf_prop_params.max_ray_travel_meters
+              << ", num_rays_per_source => " << rf_prop_params.num_rays_per_source
+              << ", min_receiver_signal_strength_dbm => "
+              << rf_prop_params.min_receiver_signal_strength_dbm
+              << ", default_source_height_agl_meters => "
+              << rf_prop_params.assumed_source_height_above_ground
+              << ", ray_step_bin_multiple => " << rf_prop_params.ray_step_bin_multiple
+              << ", loop_grain_size => " << rf_prop_params.loop_grain_size << ")) ";
+    query_oss << order_by_clause << ";";
+    return query_oss.str();
+  }
+
+  query_oss << "SELECT * FROM TABLE(" << function_name << "(" << repeaters_cursor
+            << " /* rf_sources */, " << rf_source_z_is_relative
+            << " /* rf_source_z_is_relative_to_terrain */, "
+            << rf_prop_params.repeater_signal_strength_dbm
+            << " /* rf_source_signal_strength_dbm */, "
+            << rf_prop_params.repeater_frequency_mhz
+            << " /* rf_source_signal_frequency_mhz */, " << terrain_cursor
+            << " /* terrain_elevations */, " << geo_coords << " /* geographic_coords */, "
+            << rf_prop_params.bin_dim_meters << " /* bin_dim_meters */, ";
+
+  if (!optional_top_k_sources.empty()) {
+    query_oss << optional_top_k_sources << " /* strongest_k_sources_per_terrain_bin */, ";
+  }
+
+  query_oss << rf_prop_params.max_ray_travel_meters << " /* max_ray_travel_meters */, "
+            << rf_prop_params.num_rays_per_source << " /* num_rays_per_source */, "
+            << rf_prop_params.min_receiver_signal_strength_dbm
+            << " /* min_receiver_signal_strength_dbm */, "
+            << rf_prop_params.assumed_source_height_above_ground
+            << " /* default_source_height_agl_meters */, "
+            << rf_prop_params.ray_step_bin_multiple << " /* ray_step_bin_multiple */, "
+            << rf_prop_params.loop_grain_size << " /* loop_grain_size */)) ";
+  query_oss << order_by_clause << ";";
+  return query_oss.str();
 }
 
 std::vector<RepeaterInfo> enrich_repeaters(const std::shared_ptr<ResultSet>& results,
@@ -582,19 +612,23 @@ void validate_rf_prop_top_k_results(const std::shared_ptr<ResultSet>& results,
 void run_rf_prop_max_signal_test(const RFPropParams& rf_prop_params,
                                  const double signal_strength_epsilon,
                                  const ExecutorDeviceType dt) {
-  const auto query =
-      generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL);
-  const auto results = run_multiple_agg(query, dt);
-  validate_rf_prop_max_signal_results(results, rf_prop_params, signal_strength_epsilon);
+  for (bool use_named_args : {false, true}) {
+    const auto query = generate_rf_prop_query(
+        rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
+    const auto results = run_multiple_agg(query, dt);
+    validate_rf_prop_max_signal_results(results, rf_prop_params, signal_strength_epsilon);
+  }
 }
 
 void run_rf_prop_top_k_test(const RFPropParams& rf_prop_params,
                             const double signal_strength_epsilon,
                             const ExecutorDeviceType dt) {
-  const auto query =
-      generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K);
-  const auto results = run_multiple_agg(query, dt);
-  validate_rf_prop_top_k_results(results, rf_prop_params, signal_strength_epsilon);
+  for (bool use_named_args : {false, true}) {
+    const auto query = generate_rf_prop_query(
+        rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
+    const auto results = run_multiple_agg(query, dt);
+    validate_rf_prop_top_k_results(results, rf_prop_params, signal_strength_epsilon);
+  }
 }
 
 enum ComparisonType {
@@ -611,77 +645,79 @@ void compare_rf_prop_max_signal_dbm(const RFPropParams& rf_prop_params_1,
                                     const RFPropParams& rf_prop_params_2,
                                     const ComparisonType comparison_type,
                                     const ExecutorDeviceType dt) {
-  const auto rf_query_1 =
-      generate_rf_prop_query(rf_prop_params_1, RFPropFunctionType::RF_PROP_MAX_SIGNAL);
-  const auto rf_results_1 = run_multiple_agg(rf_query_1, dt);
+  for (bool use_named_args : {false, true}) {
+    const auto rf_query_1 = generate_rf_prop_query(
+        rf_prop_params_1, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
+    const auto rf_results_1 = run_multiple_agg(rf_query_1, dt);
 
-  const auto rf_query_2 =
-      generate_rf_prop_query(rf_prop_params_2, RFPropFunctionType::RF_PROP_MAX_SIGNAL);
-  const auto rf_results_2 = run_multiple_agg(rf_query_2, dt);
+    const auto rf_query_2 = generate_rf_prop_query(
+        rf_prop_params_2, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
+    const auto rf_results_2 = run_multiple_agg(rf_query_2, dt);
 
-  ASSERT_EQ(rf_results_1->rowCount(), rf_results_2->rowCount());
-  ASSERT_EQ(rf_results_1->colCount(), size_t(5));
-  ASSERT_EQ(rf_results_2->colCount(), size_t(5));
+    ASSERT_EQ(rf_results_1->rowCount(), rf_results_2->rowCount());
+    ASSERT_EQ(rf_results_1->colCount(), size_t(5));
+    ASSERT_EQ(rf_results_2->colCount(), size_t(5));
 
-  const auto variant_elevation_bin_map_1 =
-      generate_variant_elevation_bin_map(rf_prop_params_1);
-  const auto variant_elevation_bin_map_2 =
-      generate_variant_elevation_bin_map(rf_prop_params_2);
-  const size_t num_rows = rf_results_1->rowCount();
-  size_t non_equal_count = 0;
-  for (size_t row_idx = 0; row_idx < num_rows; ++row_idx) {
-    auto results_1_row = rf_results_1->getNextRow(false, false);
-    auto results_2_row = rf_results_2->getNextRow(false, false);
-    ASSERT_EQ(TestHelpers::v<double>(results_1_row[0]),
-              TestHelpers::v<double>(results_2_row[0]));  // x
-    ASSERT_EQ(TestHelpers::v<double>(results_1_row[1]),
-              TestHelpers::v<double>(results_2_row[1]));  // y
+    const auto variant_elevation_bin_map_1 =
+        generate_variant_elevation_bin_map(rf_prop_params_1);
+    const auto variant_elevation_bin_map_2 =
+        generate_variant_elevation_bin_map(rf_prop_params_2);
+    const size_t num_rows = rf_results_1->rowCount();
+    size_t non_equal_count = 0;
+    for (size_t row_idx = 0; row_idx < num_rows; ++row_idx) {
+      auto results_1_row = rf_results_1->getNextRow(false, false);
+      auto results_2_row = rf_results_2->getNextRow(false, false);
+      ASSERT_EQ(TestHelpers::v<double>(results_1_row[0]),
+                TestHelpers::v<double>(results_2_row[0]));  // x
+      ASSERT_EQ(TestHelpers::v<double>(results_1_row[1]),
+                TestHelpers::v<double>(results_2_row[1]));  // y
 
-    const int32_t x_bin =
-        TestHelpers::v<double>(results_1_row[0]) / rf_prop_params_1.bin_dim_meters;
-    const int32_t y_bin =
-        TestHelpers::v<double>(results_1_row[1]) / rf_prop_params_1.bin_dim_meters;
-    const float expected_elevation_1 = get_elevation_for_bin(
-        rf_prop_params_1, variant_elevation_bin_map_1, x_bin, y_bin);
-    ASSERT_EQ(TestHelpers::v<float>(results_1_row[2]), expected_elevation_1);  // z
-    const float expected_elevation_2 = get_elevation_for_bin(
-        rf_prop_params_2, variant_elevation_bin_map_2, x_bin, y_bin);
-    ASSERT_EQ(TestHelpers::v<float>(results_2_row[2]), expected_elevation_2);  // z
+      const int32_t x_bin =
+          TestHelpers::v<double>(results_1_row[0]) / rf_prop_params_1.bin_dim_meters;
+      const int32_t y_bin =
+          TestHelpers::v<double>(results_1_row[1]) / rf_prop_params_1.bin_dim_meters;
+      const float expected_elevation_1 = get_elevation_for_bin(
+          rf_prop_params_1, variant_elevation_bin_map_1, x_bin, y_bin);
+      ASSERT_EQ(TestHelpers::v<float>(results_1_row[2]), expected_elevation_1);  // z
+      const float expected_elevation_2 = get_elevation_for_bin(
+          rf_prop_params_2, variant_elevation_bin_map_2, x_bin, y_bin);
+      ASSERT_EQ(TestHelpers::v<float>(results_2_row[2]), expected_elevation_2);  // z
 
-    switch (comparison_type) {
-      case GT:
-        ASSERT_GT(TestHelpers::v<double>(results_1_row[4]),
-                  TestHelpers::v<double>(results_2_row[4]));  // signal_strength_dbm
-        break;
-      case STRONG_GE:
-      case GE:
-        if (comparison_type == ComparisonType::STRONG_GE &&
-            TestHelpers::v<double>(results_1_row[4]) >
-                TestHelpers::v<double>(results_2_row[4])) {
-          non_equal_count++;
-        }
-        ASSERT_GE(TestHelpers::v<double>(results_1_row[4]),
-                  TestHelpers::v<double>(results_2_row[4]));  // signal_strength_dbm
-        break;
-      case LE:
-      case STRONG_LE:
-        if (comparison_type == ComparisonType::STRONG_LE &&
-            TestHelpers::v<double>(results_1_row[4]) <
-                TestHelpers::v<double>(results_2_row[4])) {
-          non_equal_count++;
-        }
-        ASSERT_LE(TestHelpers::v<double>(results_1_row[4]),
-                  TestHelpers::v<double>(results_2_row[4]));  // signal_strength_dbm
-        break;
-      case LT:
-        ASSERT_LT(TestHelpers::v<double>(results_1_row[4]),
-                  TestHelpers::v<double>(results_2_row[4]));  // signal_strength_dbm
-        break;
+      switch (comparison_type) {
+        case GT:
+          ASSERT_GT(TestHelpers::v<double>(results_1_row[4]),
+                    TestHelpers::v<double>(results_2_row[4]));  // signal_strength_dbm
+          break;
+        case STRONG_GE:
+        case GE:
+          if (comparison_type == ComparisonType::STRONG_GE &&
+              TestHelpers::v<double>(results_1_row[4]) >
+                  TestHelpers::v<double>(results_2_row[4])) {
+            non_equal_count++;
+          }
+          ASSERT_GE(TestHelpers::v<double>(results_1_row[4]),
+                    TestHelpers::v<double>(results_2_row[4]));  // signal_strength_dbm
+          break;
+        case LE:
+        case STRONG_LE:
+          if (comparison_type == ComparisonType::STRONG_LE &&
+              TestHelpers::v<double>(results_1_row[4]) <
+                  TestHelpers::v<double>(results_2_row[4])) {
+            non_equal_count++;
+          }
+          ASSERT_LE(TestHelpers::v<double>(results_1_row[4]),
+                    TestHelpers::v<double>(results_2_row[4]));  // signal_strength_dbm
+          break;
+        case LT:
+          ASSERT_LT(TestHelpers::v<double>(results_1_row[4]),
+                    TestHelpers::v<double>(results_2_row[4]));  // signal_strength_dbm
+          break;
+      }
     }
-  }
-  // Here GE or LE means at least one value was GT/LT respectively
-  if (comparison_type == ComparisonType::GE || comparison_type == ComparisonType::LE) {
-    ASSERT_GT(non_equal_count, static_cast<size_t>(0));
+    // Here GE or LE means at least one value was GT/LT respectively
+    if (comparison_type == ComparisonType::GE || comparison_type == ComparisonType::LE) {
+      ASSERT_GT(non_equal_count, static_cast<size_t>(0));
+    }
   }
 }
 
@@ -710,9 +746,11 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // test arg = 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = 0.0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
@@ -720,18 +758,22 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // test arg < 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = -10.0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
       // tf_rf_prop_max_signal requires bin_dim_meters to be > 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.bin_dim_meters = 0.0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
@@ -740,9 +782,11 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.assumed_source_height_above_ground = -1.0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
@@ -751,9 +795,11 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
       // function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.loop_grain_size = 0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
   }
 }
@@ -1143,9 +1189,11 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // test arg = 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = 0.0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
@@ -1153,18 +1201,22 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // test arg < 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.repeater_frequency_mhz = -10.0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
       // tf_rf_prop requires bin_dim_meters to be > 0.0
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.bin_dim_meters = 0.0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
@@ -1172,9 +1224,11 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // Note: argument only can be specified with long form of tf_rf_prop function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.assumed_source_height_above_ground = -1.0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
@@ -1182,9 +1236,11 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // Note: argument only can be specified with long form of tf_rf_prop function
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.loop_grain_size = 0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K);
-      EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
+        EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
+      }
     }
 
     {
@@ -1192,9 +1248,11 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // all results
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.num_top_sources_per_terrain_bin = 0;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K);
-      EXPECT_NO_THROW(run_multiple_agg(query, dt));
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
+        EXPECT_NO_THROW(run_multiple_agg(query, dt));
+      }
     }
 
     {
@@ -1202,9 +1260,11 @@ TEST_F(RFPropTFs, RFPropTopKLiteralBoundsChecking) {
       // all results
       auto rf_prop_params = generate_default_rf_prop_params();
       rf_prop_params.num_top_sources_per_terrain_bin = -1;
-      const auto query =
-          generate_rf_prop_query(rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K);
-      EXPECT_NO_THROW(run_multiple_agg(query, dt));
+      for (bool use_named_args : {false, true}) {
+        const auto query = generate_rf_prop_query(
+            rf_prop_params, RFPropFunctionType::RF_PROP_TOP_K, use_named_args);
+        EXPECT_NO_THROW(run_multiple_agg(query, dt));
+      }
     }
   }
 }

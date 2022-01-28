@@ -162,13 +162,15 @@ void write_local_output(Column<T>& out_min_squared_distances,
 
 // clang-format off
 /*
-  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager,
-   Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_elevation>,
-   bool, double, double,
-   Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation>,
-   bool, double, double, int64_t, double, double, double, int64_t) | filter_table_function_transpose=on ->
-   Column<T1> x, Column<T1> y, Column<Z1> elevation,
-   Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm,
+  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager, 
+   Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> z_meters> rf_sources, 
+   bool rf_source_z_is_relative_to_terrain, double rf_source_signal_strength_dbm, double rf_source_signal_frequency_mhz, 
+   Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation_amsl_meters> terrain_elevations, 
+   bool geographic_coords, double bin_dim_meters, double max_ray_travel_meters, int64_t num_rays_per_source, 
+   double min_receiver_signal_strength_dbm, double default_source_height_agl_meters, 
+   double ray_step_bin_multiple, int64_t loop_grain_size) | filter_table_function_transpose=on -> 
+   Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters, 
+   Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, 
    S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
 // clang-format on
@@ -203,11 +205,13 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
 // clang-format off
 /*
   UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager,
-  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_elevation>,
-  bool, double, double,
-  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation>,
-  double, double, int64_t, double) | filter_table_function_transpose=on ->
-  Column<T1> x, Column<T1> y, Column<Z1> elevation,
+  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> z_meters> rf_sources,
+  bool rf_source_z_is_relative_to_terrain, double rf_source_signal_strength_dbm,
+  double rf_source_signal_frequency_mhz,
+  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation_amsl_meters> terrain_elevations,
+  double bin_dim_meters, double max_ray_travel_meters,
+  int64_t num_rays_per_source, double min_receiver_signal_strength_dbm) | filter_table_function_transpose=on ->
+  Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters,
   Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm,
   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
  */
@@ -292,11 +296,13 @@ void project_filtered_column(Column<T>& data_col,
 // clang-format off
 /*
   UDTF: tf_rf_prop__cpu_template(TableFunctionManager,
-  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_elevation>,
-  bool, double, double,
-  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation>,
-  bool, double, int64_t, double, int64_t, double, double, double, int64_t) | filter_table_function_transpose=on ->
-  Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> elevation,
+  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_height_meters> rf_sources,
+  bool rf_source_z_is_relative_to_terrain, double rf_source_signal_strength_dbm, double rf_source_signal_frequency_mhz,
+  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation_amsl_meters> terrain_elevations,
+  bool geographic_coords, double bin_dim_meters, int64_t strongest_k_sources_per_terrain_bin,
+  double max_ray_travel_meters, int64_t num_rays_per_source, double min_receiver_signal_strength_dbm,
+  double default_source_height_agl_meters, double ray_step_bin_multiple, int64_t loop_grain_size) | filter_table_function_transpose=on ->
+  Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters,
   Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm,
   Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters,
   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
@@ -337,11 +343,12 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
 // clang-format off
 /*
   UDTF: tf_rf_prop__cpu_template(TableFunctionManager,
-  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_elevation>,
-  bool, double, double,
-  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation>,
-  double, int64_t, double, int64_t, double) | filter_table_function_transpose=on ->
-  Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> elevation,
+  Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> repeater_height_meters> rf_sources,
+  bool rf_source_z_is_relative_to_terrain, double rf_source_signal_strength_dbm, double rf_source_signal_frequency_mhz,
+  Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation_amsl_meters> terrain_elevations,
+  double bin_dim_meters, int64_t num_top_sources_per_terrain_bin, double max_ray_travel_meters, 
+  int64_t num_rays_per_source, double min_receiver_signal_strength_dbm) | filter_table_function_transpose=on ->
+  Column<int32_t> terrain_bin_id, Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters,
   Column<S> rf_source_id | input_id=args<0>, Column<T1> rf_signal_strength_dbm,
   Column<T1> rf_signal_z_angle_degrees, Column<T1> rf_source_distance_meters,
   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]

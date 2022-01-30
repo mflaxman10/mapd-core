@@ -43,7 +43,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
   uint32_t getApiVersion() const { return properties_.base.apiVersion; }
   uint32_t getDriverVersion() const { return properties_.base.driverVersion; }
   const VkPhysicalDeviceFeatures& getBaseFeatures() const {
-    return properties_.device_features_2_.features;
+    return properties_.device_features_2.features;
   }
   const void* getExtensionFeatures(const VkStructureType sType) const;
 
@@ -93,13 +93,15 @@ class VulkanPhysicalDevice : boost::noncopyable {
     VkPhysicalDeviceProperties base;
 
     // Base features
-    VkPhysicalDeviceFeatures2 device_features_2_;
+    VkPhysicalDeviceFeatures2 device_features_2;
 
     // Extension features
     VkPhysicalDeviceUniformBufferStandardLayoutFeatures
-        uniform_buffer_standard_layout_features_;
+        uniform_buffer_standard_layout_features;
     VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures
-        shader_subgroup_extended_types_features_;
+        shader_subgroup_extended_types_features;
+    VkPhysicalDeviceShaderAtomicInt64Features shader_atomic_int64_features;
+    VkPhysicalDeviceShaderDrawParametersFeatures shader_draw_features;
 
     DeviceType type;
     DeviceVendor vendor;

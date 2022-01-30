@@ -550,6 +550,19 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
     check_feature(uniform_buffer_standard_layout_features->uniformBufferStandardLayout,
                   "uniformBufferStandardLayout");
 
+    auto const* shader_buffer_int64_atomics_features =
+        static_cast<const VkPhysicalDeviceShaderAtomicInt64Features*>(
+            device.getExtensionFeatures(
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES));
+    check_feature(shader_buffer_int64_atomics_features->shaderBufferInt64Atomics,
+                  "shaderBufferInt64Atomics");
+
+    auto const* shader_draw_features =
+        static_cast<const VkPhysicalDeviceShaderDrawParameterFeatures*>(
+            device.getExtensionFeatures(
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES));
+    check_feature(shader_draw_features->shaderDrawParameters, "shaderDrawParameters");
+
     if (!all_supported) {
       return false;
     }
@@ -594,6 +607,7 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
     // extension
     //
 
+    // Required
     VkPhysicalDeviceUniformBufferStandardLayoutFeatures
         uniform_buffer_standard_layout_features = {};
     features_chain.add(
@@ -601,6 +615,17 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
         &uniform_buffer_standard_layout_features);
     uniform_buffer_standard_layout_features.uniformBufferStandardLayout = VK_TRUE;
 
+    VkPhysicalDeviceShaderAtomicInt64Features shader_atomic_int64_features = {};
+    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES,
+                       &shader_atomic_int64_features);
+    shader_atomic_int64_features.shaderBufferInt64Atomics = VK_TRUE;
+
+    VkPhysicalDeviceShaderDrawParameterFeatures shader_draw_features = {};
+    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES,
+                       &shader_draw_features);
+    shader_draw_features.shaderDrawParameters = VK_TRUE;
+
+    // Optional
     auto const& capability_bits = physical_device.getCapabilityBits();
     VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
     if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {

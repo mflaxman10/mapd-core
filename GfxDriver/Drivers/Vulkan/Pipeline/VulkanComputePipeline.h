@@ -20,7 +20,7 @@ class VulkanComputePipeline : public Pipeline {
 
   ResourceHandle getPipelineHandle(const uint32_t specialization_id) const final {
     if (pipeline_map_.empty()) {
-      return VK_NULL_HANDLE;
+      return 0u;  // should be VK_NULL_HANDLE once 1.2.198 lands, but this works fine
     } else {
       return reinterpret_cast<ResourceHandle>(pipeline_map_.at(specialization_id));
     }

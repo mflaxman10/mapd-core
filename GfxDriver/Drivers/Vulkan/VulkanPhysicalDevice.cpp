@@ -148,18 +148,24 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
   //
 
   VkStructChainBuilder features_chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-                                      &properties_.device_features_2_);
+                                      &properties_.device_features_2);
   features_chain.add(
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES,
-      &properties_.uniform_buffer_standard_layout_features_);
+      &properties_.uniform_buffer_standard_layout_features);
+
+  features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES,
+                     &properties_.shader_atomic_int64_features);
 
   features_chain.add(
       VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SUBGROUP_EXTENDED_TYPES_FEATURES,
-      &properties_.shader_subgroup_extended_types_features_);
+      &properties_.shader_subgroup_extended_types_features);
 
-  vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2_);
+  features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES,
+                     &properties_.shader_draw_features);
 
-  if (properties_.shader_subgroup_extended_types_features_.shaderSubgroupExtendedTypes) {
+  vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2);
+
+  if (properties_.shader_subgroup_extended_types_features.shaderSubgroupExtendedTypes) {
     capability_bits_ |= DeviceCapabilityBits::kSubgroupExtendedTypes;
   }
 
@@ -205,7 +211,11 @@ const void* VulkanPhysicalDevice::getExtensionFeatures(
     const VkStructureType sType) const {
   switch (sType) {
     case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES:
-      return &properties_.uniform_buffer_standard_layout_features_;
+      return &properties_.uniform_buffer_standard_layout_features;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES:
+      return &properties_.shader_atomic_int64_features;
+    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES:
+      return &properties_.shader_draw_features;
     default:
       break;
   }

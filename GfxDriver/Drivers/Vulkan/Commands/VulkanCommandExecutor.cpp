@@ -611,17 +611,17 @@ void VulkanCommandExecutor::clearTexture(Texture& texture, ImageLayout final_lay
   }
 }
 
-void VulkanCommandExecutor::imageMemoryBarrier(VkImage vk_image,
-                                               PixelFormat pixel_format,
-                                               uint32_t layer_count,
+void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
                                                ImageMemoryBarrierType barrier_type,
                                                std::optional<ImageLayout> to_layout) {
   CHECK(active_buffer_);
   CHECK_NE(*to_layout, ImageLayout::kUndefined)
       << "Cannot transition to ImageLayout::kUndefined";
 
+  auto pixel_format = texture.getPixelFormat();
   auto image_aspect = pixel_format_to_vk_image_aspect_flags(pixel_format);
-  VkImageSubresourceRange subresource_range{image_aspect, 0, 1, 0, layer_count};
+  auto vk_image = reinterpret_cast<VkImage>(texture.getResourceHandle());
+  VkImageSubresourceRange subresource_range{image_aspect, 0, 1, 0, texture.getDepth()};
 
   // Let ImageLayoutManager handle pure layout transitions
   if (barrier_type == ImageMemoryBarrierType::kImageLayout) {
@@ -664,6 +664,19 @@ void VulkanCommandExecutor::imageMemoryBarrier(VkImage vk_image,
         vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
         src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
         dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        break;
+      case ImageMemoryBarrierType::kComputeToFragmentShader:
+        vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        src_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        break;
+      case ImageMemoryBarrierType::kFragmentShaderToCompute:
+        vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        break;
     }
 
     vkCmdPipelineBarrier(active_buffer_->getHandle(),
@@ -677,16 +690,6 @@ void VulkanCommandExecutor::imageMemoryBarrier(VkImage vk_image,
                          1,
                          &vk_barrier);
   }
-}
-
-void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
-                                               ImageMemoryBarrierType barrier_type,
-                                               std::optional<ImageLayout> to_layout) {
-  imageMemoryBarrier(reinterpret_cast<VkImage>(texture.getResourceHandle()),
-                     texture.getPixelFormat(),
-                     texture.getDepth(),
-                     barrier_type,
-                     to_layout);
 }
 
 void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,

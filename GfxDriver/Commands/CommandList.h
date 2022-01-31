@@ -19,16 +19,17 @@ namespace gfx {
 class CommandExecutor;
 
 /**
- * ImageMemory barrier types
+ * Image memory barrier types
  * */
 enum class ImageMemoryBarrierType {
-  kImageLayout,  // transition the image to a new layout. This barriers on ALL_COMMANDS so
-                 // is not optimal. Ignored by OpenGL driver
-  kStorageImageWriteRead,  // Introduce a shader write to shader read barrier to protect
-                           // storage images from Read after Write hazards. OpenGL driver
-                           // inserts a glRegionMemoryBarrier so this should not be used
-                           // for scatter / gather operations. Vulkan inserts a write to
-                           // read storage image barrier
+  kImageLayout,  // Transition the image to a new layout. This barriers on ALL_COMMANDS so
+                 // is not optimal
+  kStorageImageWriteRead,    // Shader write to shader read barrier to protect
+                             // storage images from Read after Write hazards
+  kComputeToFragmentShader,  // Compute shader write to fragment shader read (general
+                             // layout)
+  kFragmentShaderToCompute   // Fragment shader write to compute shader read (general
+                             // layout)
 };
 
 /**

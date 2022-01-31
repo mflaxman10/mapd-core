@@ -180,12 +180,6 @@ class VulkanCommandExecutor : public CommandExecutor {
     current_render_pass_ = nullptr;
     active_buffer_ = nullptr;
   }
-
-  void imageMemoryBarrier(const VkImage vk_image,
-                          const PixelFormat pixel_format,
-                          const uint32_t layer_count,
-                          ImageMemoryBarrierType barrier_type,
-                          std::optional<ImageLayout> to_layout);
 };
 
 }  // namespace gfx

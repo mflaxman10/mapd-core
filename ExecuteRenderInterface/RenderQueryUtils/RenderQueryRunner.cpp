@@ -1,5 +1,6 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 
+#include "ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
 #include "LockMgr/LockMgr.h"
@@ -85,8 +86,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   // RenderQueryParseData generated here during the execution)
   render_info_.reset(
       query_opts,
-      true,  // true = force non-in-situ. This needs to be set for the parse/validate
-      false);
+      true);  // true = force non-in-situ. This needs to be set for the parse/validate
 
   // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
   // right now. This could be averted by moving query_ra outside and capture it in
@@ -122,14 +122,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
     const RenderQuerySpecialtyType render_query_type,
     bool force_non_in_situ_render) {
   // reset any layouts from prior executions
-  // use more relaxed logic to disallow in-situ for polys
-  // should be possible for points only, but not yet (breaks hit-testing)
-  const bool disallow_in_situ_only_if_final_ED_is_aggregate =
-      render_query_type == RenderQuerySpecialtyType::POLYS;
-
-  render_info_.reset(query_opts,
-                     force_non_in_situ_render,
-                     disallow_in_situ_only_if_final_ED_is_aggregate);
+  render_info_.reset(query_opts, force_non_in_situ_render);
 
 #ifndef HAVE_CUDA
   // no CUDA at all
@@ -223,10 +216,20 @@ ExecutionResult RenderQueryRunner::executeQuery(
         &executor, session_info, query_ra, "", "", execution_opts, false, &render_info);
     return {std::move(agg_result.rs), std::move(agg_result.targets_meta)};
   }
-  return RelAlgExecutor(&executor,
-                        session_info.getCatalog(),
-                        std::make_unique<RelAlgDagBuilder>(
-                            query_ra, session_info.getCatalog(), &render_info))
+  auto rel_alg_dag = std::make_unique<RelAlgDagBuilder>(
+      query_ra, session_info.getCatalog(), &render_info);
+
+  auto const& render_opts = render_info.getRenderQueryOptions();
+  if (!render_info.isForcedNonInSitu() &&
+      (render_opts.useLegacyHitTestLogic() || render_opts.injectRowId())) {
+    // hit-testing is enabled so we need to do a scan of the ra tree to determine if
+    // we need to force non-insitu to support hit-tests. The logic here is basically this
+    // : If outer-most node is an aggregate node or if any of the projected output columns
+    // depend on an aggregate node, then force non-insitu for hit-testing
+    ForceQueryNonInsituClassifier::classify(render_info, *rel_alg_dag);
+  }
+
+  return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
       .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
 }
 

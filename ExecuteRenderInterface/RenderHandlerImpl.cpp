@@ -1,6 +1,6 @@
 #include "ExecuteRenderInterface/RenderHandlerImpl.h"
 
-#include "ExecuteRenderInterface/RenderQueryUtils/ProjHitTestColSqlBuilder.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/HitTesting/ProjHitTestColSqlBuilder.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerLeaf.h"

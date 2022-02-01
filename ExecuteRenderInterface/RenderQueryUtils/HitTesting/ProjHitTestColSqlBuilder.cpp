@@ -21,7 +21,7 @@
  * Created on Feb 6, 2019, 10:30 AM
  */
 
-#include "ExecuteRenderInterface/RenderQueryUtils/ProjHitTestColSqlBuilder.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/HitTesting/ProjHitTestColSqlBuilder.h"
 #include "Catalog/Catalog.h"
 
 namespace QueryRenderer {

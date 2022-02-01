@@ -24,7 +24,6 @@ RenderInfo::RenderInfo(const QueryRenderer::RenderSessionKey& in_render_session_
                        const RenderQueryOptions& in_render_query_opts,
                        const bool force_non_in_situ_data)
     : render_session_key(in_render_session_key)
-    , disallow_in_situ_only_if_final_ED_is_aggregate(false)
     , in_situ_data(InSituState::UNSET)
     , force_non_in_situ_data(force_non_in_situ_data)
     , buffer_mode_(RendererBufferMode::CUDA)
@@ -56,6 +55,10 @@ std::shared_ptr<Catalog_Namespace::SessionInfo const> RenderInfo::getSessionInfo
 
 void RenderInfo::setForceNonInSituData() {
   force_non_in_situ_data = true;
+}
+
+bool RenderInfo::isForcedNonInSitu() const {
+  return force_non_in_situ_data;
 }
 
 bool RenderInfo::queryRanWithInSituData() const {
@@ -123,8 +126,7 @@ bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
 }
 
 void RenderInfo::reset(const RenderQueryOptions& in_query_opts,
-                       const bool in_force_non_in_situ_data,
-                       const bool in_disallow_in_situ_only_if_final_ED_is_aggregate) {
+                       const bool in_force_non_in_situ_data) {
   render_query_opts_ = in_query_opts;
   force_non_in_situ_data = in_force_non_in_situ_data;
   in_situ_data = InSituState::UNSET;
@@ -133,6 +135,4 @@ void RenderInfo::reset(const RenderQueryOptions& in_query_opts,
   query_ssbo_layout = nullptr;
   targets.clear();
   table_names.clear();
-  disallow_in_situ_only_if_final_ED_is_aggregate =
-      in_disallow_in_situ_only_if_final_ED_is_aggregate;
 }

@@ -6,11 +6,14 @@ set(EXECUTE_RENDER_INTERFACE_INCLUDE_DIRS)
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
       RenderHandlerImpl.cpp
       RenderQueryUtils/SQLSelectedTablesBuilder.cpp
-      RenderQueryUtils/ProjHitTestColSqlBuilder.cpp
       RenderQueryUtils/RenderQueryRunner.cpp
       RenderQueryUtils/RenderQueryRunnerAgg.cpp
       RenderQueryUtils/RenderQueryRunnerLeaf.cpp
       RenderQueryUtils/RenderResultProcessor.cpp)
+
+list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
+      RenderQueryUtils/HitTesting/ProjHitTestColSqlBuilder.cpp
+      RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.cpp)
 
 if(ENABLE_CUDA)
   list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES

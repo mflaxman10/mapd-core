@@ -124,6 +124,9 @@ class VulkanCommandExecutor : public CommandExecutor {
                           ImageMemoryBarrierType barrier_type,
                           std::optional<ImageLayout> to_layout) final;
 
+  void bufferMemoryBarrier(const Buffer& buffer,
+                           BufferMemoryBarrierType barrier_type) final;
+
   void setPushConstantUInt32(Pipeline& pipeline,
                              std::string_view name,
                              ShaderStage shader_stage,

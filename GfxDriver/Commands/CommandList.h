@@ -33,6 +33,15 @@ enum class ImageMemoryBarrierType {
 };
 
 /**
+ * Buffer memory barrier types
+ * */
+enum class BufferMemoryBarrierType {
+  kTransferToFragmentShader,  // Transfer write (fill cmd) to fragment shader read
+  kTransferToCompute,         // Transfer write (fill cmd) to compute shader read
+  kFragmentShaderToCompute    // Fragment shader write to compute shader read
+};
+
+/**
  * BaseCommand and Command
  *
  * Base and implementation template classes for command types
@@ -224,6 +233,9 @@ class CommandList : boost::noncopyable {
   CommandList& imageMemoryBarrier(Texture& texture,
                                   ImageMemoryBarrierType barrier_type,
                                   std::optional<ImageLayout> to_layout = std::nullopt);
+
+  CommandList& bufferMemoryBarrier(const Buffer& buffer,
+                                   BufferMemoryBarrierType barrier_type);
 
   //
   // Push constants

@@ -113,6 +113,8 @@ class GLCommandExecutor : public CommandExecutor {
                           ImageMemoryBarrierType barrier_type,
                           std::optional<ImageLayout> to_layout) override;
 
+  void bufferMemoryBarrier(const Buffer&, BufferMemoryBarrierType barrier_type) final {}
+
   void setPushConstantUInt32(Pipeline& pipeline,
                              std::string_view name,
                              ShaderStage shader_stage,

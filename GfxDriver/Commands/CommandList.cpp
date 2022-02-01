@@ -329,6 +329,12 @@ CommandList& CommandList::imageMemoryBarrier(Texture& texture,
   return *this;
 }
 
+CommandList& CommandList::bufferMemoryBarrier(const Buffer& buffer,
+                                              BufferMemoryBarrierType barrier_type) {
+  addCommand<CmdBufferMemoryBarrier>(buffer, barrier_type);
+  return *this;
+}
+
 CommandList& CommandList::setPushConstantUInt32(Pipeline& pipeline,
                                                 std::string_view name,
                                                 ShaderStage shader_stage,

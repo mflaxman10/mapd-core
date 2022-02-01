@@ -135,6 +135,9 @@ class CommandExecutor : boost::noncopyable {
                                   ImageMemoryBarrierType barrier_type,
                                   std::optional<ImageLayout> to_layout) = 0;
 
+  virtual void bufferMemoryBarrier(const Buffer& buffer,
+                                   BufferMemoryBarrierType barrier_type) = 0;
+
   virtual void setPushConstantUInt32(Pipeline& pipeline,
                                      std::string_view name,
                                      ShaderStage shader_stage,

@@ -104,6 +104,10 @@ void CmdImageMemoryBarrier::executeImpl(CommandExecutor& executor) {
   executor.imageMemoryBarrier(texture, barrier_type, to_layout);
 }
 
+void CmdBufferMemoryBarrier::executeImpl(CommandExecutor& executor) {
+  executor.bufferMemoryBarrier(buffer, barrier_type);
+}
+
 void CmdSetPushConstantUInt32::executeImpl(CommandExecutor& executor) {
   executor.setPushConstantUInt32(pipeline, name, shader_stage, value);
 }

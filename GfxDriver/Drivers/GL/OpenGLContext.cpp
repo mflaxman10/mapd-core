@@ -393,6 +393,8 @@ void OpenGLContext::memoryBarrier(ImageMemoryBarrierType barrier_type) {
     case ImageMemoryBarrierType::kStorageImageWriteRead:
       glMemoryBarrierByRegion(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
       break;
+    default:
+      UNREACHABLE();
   }
 }
 

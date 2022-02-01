@@ -420,6 +420,11 @@ class ExecutorMock : public CommandExecutor {
     maybe_throw();
   }
 
+  void bufferMemoryBarrier(const Buffer& buffer,
+                           BufferMemoryBarrierType barrier_type) override {
+    maybe_throw();
+  }
+
   void setPushConstantUInt32(Pipeline& pipeline,
                              std::string_view name,
                              ShaderStage shader_stage,

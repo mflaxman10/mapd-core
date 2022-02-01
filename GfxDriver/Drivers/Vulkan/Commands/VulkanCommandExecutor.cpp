@@ -692,6 +692,52 @@ void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
   }
 }
 
+void VulkanCommandExecutor::bufferMemoryBarrier(const Buffer& buffer,
+                                                BufferMemoryBarrierType barrier_type) {
+  VkBufferMemoryBarrier vk_barrier = {};
+  vk_barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
+  vk_barrier.buffer = reinterpret_cast<VkBuffer>(buffer.getResourceHandle());
+  vk_barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  vk_barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  vk_barrier.offset = 0u;
+  vk_barrier.size = buffer.getNumBytes();
+
+  VkPipelineStageFlags src_stage_flags = 0u;
+  VkPipelineStageFlags dst_stage_flags = 0u;
+
+  switch (barrier_type) {
+    case BufferMemoryBarrierType::kTransferToFragmentShader:
+      vk_barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+      vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+      src_stage_flags = VK_PIPELINE_STAGE_TRANSFER_BIT;
+      dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+      break;
+    case BufferMemoryBarrierType::kTransferToCompute:
+      vk_barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+      vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+      src_stage_flags = VK_PIPELINE_STAGE_TRANSFER_BIT;
+      dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+      break;
+    case BufferMemoryBarrierType::kFragmentShaderToCompute:
+      vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+      vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+      src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+      dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+      break;
+  }
+
+  vkCmdPipelineBarrier(active_buffer_->getHandle(),
+                       src_stage_flags,
+                       dst_stage_flags,
+                       VK_DEPENDENCY_BY_REGION_BIT,
+                       0,
+                       nullptr,
+                       1,
+                       &vk_barrier,
+                       0,
+                       nullptr);
+}
+
 void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
                                                   std::string_view name,
                                                   ShaderStage shader_stage,

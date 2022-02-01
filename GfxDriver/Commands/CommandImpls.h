@@ -264,6 +264,14 @@ struct CmdImageMemoryBarrier final : public Command<CmdImageMemoryBarrier> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdBufferMemoryBarrier final : public Command<CmdBufferMemoryBarrier> {
+  const Buffer& buffer;
+  BufferMemoryBarrierType barrier_type;
+  CmdBufferMemoryBarrier(const Buffer& buffer, BufferMemoryBarrierType barrier_type)
+      : buffer{buffer}, barrier_type{barrier_type} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdSetPushConstantUInt32 final : public Command<CmdSetPushConstantUInt32> {
   Pipeline& pipeline;
   std::string_view name;

@@ -49,10 +49,15 @@ void PPLLResources::destroyResources(gfx::ResourceManager& resource_mgr) {
   if (fragment_stats_pipeline) {
     resource_mgr.destroyPipeline(std::move(fragment_stats_pipeline));
   }
+  if (debug_visualizer_pipeline) {
+    resource_mgr.destroyPipeline(std::move(debug_visualizer_pipeline));
+  }
   if (fragment_stats_buffer) {
     resource_mgr.destroyBuffer(std::move(fragment_stats_buffer));
   }
+
   fragment_stats_material = nullptr;
+  debug_visualizer_material = nullptr;
 
   destroyDynamicBuffersAndImages(resource_mgr);
 }

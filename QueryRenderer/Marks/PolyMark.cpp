@@ -916,7 +916,72 @@ CommonRenderPassTypeBits PolyMark::getRequiredCommonRenderPassTypes() const {
          CommonRenderPassTypeBits::kDepthStencilThenAll;
 }
 
+//
+// Color output modes for debugging
+//
+enum class ColorOutputMode {
+  // Standard output (no debug)
+  kNormal,
+  // ppllDebugVisualizer shader controls
+  // Does not gather or composite fragments
+  kFragmentDensityMono,
+  kFragmentDensityColor,
+  kFragmentCountMono,
+  kFragmentCountColor,
+  // Fragment compositor shader controls
+  // Resolves polygon IDs
+  kPolyID,
+  kIDA,
+  // offsets for setting uniforms
+  kBeginStatsVis = kFragmentDensityMono,
+  kEndStatsVis = kPolyID,
+  kBeginCompVis = kPolyID - 1
+};
+
 constexpr bool kPrintPPLLStats = false;
+constexpr ColorOutputMode kColorOutputMode = ColorOutputMode::kNormal;
+
+void PolyMark::drawPPLLStatsVisualization(
+    const gfx::DeviceContext& device_ctx,
+    const QueryRenderer::PPLLResources& ppll_resources,
+    gfx::Texture& output_texture) const {
+  auto& viz_material = *ppll_resources.debug_visualizer_material;
+  auto render_width = ctx_.getWidth();
+  auto render_height = ctx_.getHeight();
+  auto subgroup_size = device_ctx.getLimits().subgroup_size;
+
+  viz_material.clearResourceBindingCache();
+  viz_material.setUniformAttribute("imageWidth", render_width);
+  viz_material.setUniformAttribute("imageHeight", render_height);
+  viz_material.setUniformAttribute("visualizeMode",
+                                   static_cast<int>(kColorOutputMode) -
+                                       static_cast<int>(ColorOutputMode::kBeginStatsVis));
+  viz_material.setImageLoadStoreAttribute("outputImageMS", output_texture);
+  viz_material.setImageLoadStoreAttribute("fragmentCount",
+                                          *ppll_resources.fragment_counts_texture,
+                                          ppll_resources.fragment_counts_view_id);
+  viz_material.bindShaderStorageBufferToBlock(
+      "PPLL_STAT_COUNTERS_SSBO",
+      static_cast<gfx::ShaderStorageBuffer*>(ppll_resources.fragment_stats_buffer.get()));
+
+  viz_material.updateDescriptorSets();
+
+  device_ctx.getCommandList()
+      .pushLabel("Debug Viz")
+      .imageMemoryBarrier(output_texture,
+                          gfx::ImageMemoryBarrierType::kImageLayout,
+                          gfx::ImageLayout::kGeneral)
+      .dispatchCompute(*ppll_resources.debug_visualizer_pipeline,
+                       0u,
+                       (render_width + subgroup_size) / subgroup_size,
+                       render_height,
+                       1u)
+      .imageMemoryBarrier(output_texture,
+                          gfx::ImageMemoryBarrierType::kImageLayout,
+                          gfx::ImageLayout::kAttachment)
+      .popLabel()
+      .flush("Debug Viz", gfx::CommandList::SubmitType::kWaitComplete);
+}
 
 void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                             PerGpuData& mark_gpu_data,
@@ -943,6 +1008,8 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
 
   auto& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto& cmd_list = root_gpu_data.getCommandList();
+  auto& output_texture = *framebuffer.getAttachmentManager().getAttachmentTexture(
+      gfx::Framebuffer::Attachment::kColor0);
 
   //
   // Draw setup and lambda
@@ -1024,6 +1091,13 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
     fragment_stats.print(std::cout, "  ");
   }
 
+  // Check for stats count visualization
+  if constexpr ((kColorOutputMode >= ColorOutputMode::kBeginStatsVis) &&
+                (kColorOutputMode < ColorOutputMode::kBeginCompVis)) {
+    drawPPLLStatsVisualization(device_ctx, ppll_resources, output_texture);
+    return;
+  }
+
   //
   // Allocate fragment buffer
   //
@@ -1091,6 +1165,12 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                                            ppll_resources.fragment_counts_view_id);
   comp_material.setUniformAttribute("imageWidth", render_width);
   comp_material.setUniformAttribute("imageHeight", render_height);
+  comp_material.setUniformAttribute(
+      "colorOutputMode",
+      kColorOutputMode == ColorOutputMode::kNormal
+          ? static_cast<int>(ColorOutputMode::kNormal)
+          : static_cast<int>(kColorOutputMode) -
+                static_cast<int>(ColorOutputMode::kBeginCompVis));
   comp_material.setImageLoadStoreAttribute("outputImageMS", output_rgb_texture);
   if (do_hit_testing) {
     comp_material.setImageLoadStoreAttribute(

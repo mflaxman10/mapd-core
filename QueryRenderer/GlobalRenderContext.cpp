@@ -208,12 +208,22 @@ void GlobalRenderContext::initCachesAndResources(
 
   // PPLL shader caches
   gfx::ShaderCacheShPtrVector ppll_stats_cache;
+  gfx::ShaderCacheShPtrVector ppll_debug_viz_cache;
   if (usePPLLPolyRendering()) {
     auto ppll_stats_builder = shader_mgr.createBuilderVector(
         {{"Marks/ppllStats.comp",
           gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
     ppll_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
     ppll_stats_cache = shader_mgr.createCacheVector(std::move(ppll_stats_builder));
+
+    auto ppll_debug_viz_builder = shader_mgr.createBuilderVector(
+        {{"Marks/ppllDebugVisualizer.comp",
+          gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+    ppll_debug_viz_builder[0]->replaceFirstTag("numSamples",
+                                               std::to_string(num_samples_));
+    ppll_debug_viz_builder[0]->replaceAllTags("workgroupSize", subgroup_size_str);
+    ppll_debug_viz_cache =
+        shader_mgr.createCacheVector(std::move(ppll_debug_viz_builder));
   }
 
   //
@@ -370,15 +380,24 @@ void GlobalRenderContext::initCachesAndResources(
     if (usePPLLPolyRendering()) {
       // PPLL resources
       gpu_data->ppll_resources_ = std::make_unique<PPLLResources>();
-      gpu_data->ppll_resources_->fragment_stats_material =
+      auto& ppll_resources = *gpu_data->ppll_resources_;
+
+      // Stats pipeline
+      ppll_resources.fragment_stats_material =
           rsrc_mgr.createMaterial("PPLL Fragment Stats", ppll_stats_cache);
-      gpu_data->ppll_resources_->fragment_stats_pipeline = rsrc_mgr.createComputePipeline(
-          "PPLL Fragment Stats",
-          gpu_data->ppll_resources_->fragment_stats_material.get());
-      gpu_data->ppll_resources_->fragment_stats_pipeline->create();
+      ppll_resources.fragment_stats_pipeline = rsrc_mgr.createComputePipeline(
+          "PPLL Fragment Stats", ppll_resources.fragment_stats_material.get());
+      ppll_resources.fragment_stats_pipeline->create();
+
+      // Debug viz pipeline
+      ppll_resources.debug_visualizer_material =
+          rsrc_mgr.createMaterial("PPLL Debug Viz", ppll_debug_viz_cache);
+      ppll_resources.debug_visualizer_pipeline = rsrc_mgr.createComputePipeline(
+          "PPLL Debug Viz", ppll_resources.debug_visualizer_material.get());
+      ppll_resources.debug_visualizer_pipeline->create();
 
       // create PPLL stats buffer
-      gpu_data->ppll_resources_->fragment_stats_buffer =
+      ppll_resources.fragment_stats_buffer =
           rsrc_mgr.createBuffer("PPLL Fragment Stats",
                                 {gfx::BufferType::kShaderStorageBuffer,
                                  sizeof(PPLLFragmentStats),

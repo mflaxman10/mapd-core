@@ -295,6 +295,13 @@
       "class": "compute"
     },
     {
+      "filename": "ppllDebugVisualizer.comp",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
       "filename": "ppllPolyTemplate_count.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",

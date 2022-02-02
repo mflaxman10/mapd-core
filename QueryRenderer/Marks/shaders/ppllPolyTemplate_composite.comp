@@ -44,9 +44,14 @@ layout(<uniformBufferMemoryLayout>) uniform OUTPUT_ID_UBO_TYPE {
   uint uResultCacheId;
 };
 
+const int kColorModeNormal      = 0;
+const int kColorModeDebugPolyID = 1;
+const int kColorModeDebugIDA    = 2;
+
 layout (<uniformBufferMemoryLayout>) uniform COMP_FRAGMENTS_UBO_TYPE {
   uint32_t imageWidth;
   uint32_t imageHeight;
+  int colorOutputMode;
 
 #if useSSBO == 1
   uint32_t ssboMaxIndex;
@@ -341,13 +346,26 @@ void main(void) {
       poly_id = ssboMaxIndex;
     }
 #endif
-    vec4 poly_color = get_poly_color(poly_id);
+    vec4 poly_color;
+
+    if (colorOutputMode == kColorModeNormal) {
+      poly_color = get_poly_color(poly_id);
+    } else if (colorOutputMode == kColorModeDebugPolyID) {
+      poly_color = unpackBGRColor(poly_id, 1);
+    } else {
+      poly_color.a = 1;
+    }
+
     // if fully transparent, we're done
     if (poly_color.a > 0.0) {
 #if numid > 0
       uint64_t row_id = get_row_id(poly_id);
       uint32_t id_a = uint32_t(row_id);
       uint32_t id_b = uint32_t(row_id >> 32);
+
+      if (colorOutputMode == kColorModeDebugIDA) {
+        poly_color = unpackBGRColor(id_a, 1);
+      }
 #endif
       // Loop over all samples and check if the poly touches them
       int sm = SM_BITS(unique_ids[i]);

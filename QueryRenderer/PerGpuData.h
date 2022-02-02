@@ -107,6 +107,9 @@ struct PPLLResources {
   gfx::MaterialUqPtr fragment_stats_material;
   gfx::resource_ptr<gfx::Pipeline> fragment_stats_pipeline;
 
+  gfx::MaterialUqPtr debug_visualizer_material;
+  gfx::resource_ptr<gfx::Pipeline> debug_visualizer_pipeline;
+
   // R32UI view of single-sample color attachment
   gfx::Texture* fragment_counts_texture = nullptr;
   uint32_t fragment_counts_view_id = 0u;

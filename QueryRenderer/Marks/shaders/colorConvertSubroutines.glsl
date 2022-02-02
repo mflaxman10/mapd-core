@@ -106,3 +106,13 @@ vec4 unpackLABColor(in uint incolorLAB) {
   color.a = float(incolorLAB & 0xFF) / 255.0;
   return color;
 }
+
+// BGR (useful for unpacking count images - eg fragment counts)
+vec4 unpackBGRColor(in uint incolorBGR, in float alpha) {
+  vec4 color;
+  color.r = float(incolorBGR & 0xFFU) / 255;
+  color.g = float((incolorBGR >> 8) & 0xFF) / 255;
+  color.b = float((incolorBGR >> 16) & 0XFF) / 255;
+  color.a = alpha;
+  return color;
+}

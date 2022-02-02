@@ -1141,8 +1141,9 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
       .fillBuffer(ppll_resources.fragment_stats_buffer->getBuffer(),
                   0u,
                   sizeof(PPLLFragmentStats))
-      .popLabel()
-      .flush("Clear buffers", gfx::CommandList::SubmitType::kImmediateReturn);
+      .bufferMemoryBarrier(ppll_resources.fragment_buffer->getBuffer(),
+                           gfx::BufferMemoryBarrierType::kTransferToFragmentShader)
+      .popLabel();
 
   draw_polygons("Poly capture frags", *mark_gpu_data.pipelines[kCaptureFragments]);
 
@@ -1200,6 +1201,8 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
       .fillBuffer(ppll_resources.fragment_stats_buffer->getBuffer(),
                   0u,
                   sizeof(PPLLFragmentStats))
+      .bufferMemoryBarrier(ppll_resources.fragment_stats_buffer->getBuffer(),
+                           gfx::BufferMemoryBarrierType::kTransferToCompute)
       .popLabel()
       .pushLabel("Comp fragments 1")
       .dispatchCompute(*mark_gpu_data.pipelines[kCompositeFragments],

@@ -174,7 +174,8 @@ void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_
                           required_buffers.begin()->first[CHUNK_KEY_DB_IDX],
                           foreign_table_,
                           columns_to_parse,
-                          getFullFilePath(foreign_table_));
+                          getFullFilePath(foreign_table_),
+                          nullptr);
     // Launch async to fetch data and convert to import buffers
     futures.emplace_back(std::async(std::launch::async,
                                     fetch_and_import,

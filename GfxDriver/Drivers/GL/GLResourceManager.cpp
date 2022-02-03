@@ -232,7 +232,8 @@ resource_ptr<Pipeline> GLResourceManager::createPipeline(
 resource_ptr<Pipeline> GLResourceManager::createComputePipeline(
     std::string_view resource_tracking_string,
     const Material* material,
-    const std::vector<SpecializationMapEntry>&) {
+    const std::vector<SpecializationMapEntry>&,
+    const std::vector<PushConstantRange>&) {
   auto r(std::make_unique<GLComputePipeline>(
       device_ctx_, resource_tracking_string, material));
   return make_resource_ptr<Pipeline>(addResource(std::move(r)));

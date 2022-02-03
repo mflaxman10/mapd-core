@@ -80,7 +80,8 @@ class VulkanResourceManager : public ResourceManager {
   resource_ptr<Pipeline> createComputePipeline(
       std::string_view resource_tracking_string,
       const Material* material,
-      const std::vector<SpecializationMapEntry>& specializations) final;
+      const std::vector<SpecializationMapEntry>& specializations,
+      const std::vector<PushConstantRange>& push_constants) final;
 
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,

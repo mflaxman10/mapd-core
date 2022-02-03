@@ -143,7 +143,8 @@ class ResourceManager {
   virtual resource_ptr<Pipeline> createComputePipeline(
       std::string_view resource_tracking_string,
       const Material* material,
-      const std::vector<SpecializationMapEntry>& specializations = {}) = 0;
+      const std::vector<SpecializationMapEntry>& specializations = {},
+      const std::vector<PushConstantRange>& push_constant_ranges = {}) = 0;
 
   virtual void destroyPipeline(resource_ptr<Pipeline> pipeline);
 

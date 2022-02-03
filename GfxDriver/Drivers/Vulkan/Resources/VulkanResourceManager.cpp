@@ -175,9 +175,13 @@ resource_ptr<Pipeline> VulkanResourceManager::createPipeline(
 resource_ptr<Pipeline> VulkanResourceManager::createComputePipeline(
     std::string_view resource_tracking_string,
     const Material* material,
-    const std::vector<SpecializationMapEntry>& specializations) {
-  auto r(std::make_unique<VulkanComputePipeline>(
-      device_ctx_, resource_tracking_string, material, specializations));
+    const std::vector<SpecializationMapEntry>& specializations,
+    const std::vector<PushConstantRange>& push_constant_ranges) {
+  auto r(std::make_unique<VulkanComputePipeline>(device_ctx_,
+                                                 resource_tracking_string,
+                                                 material,
+                                                 specializations,
+                                                 push_constant_ranges));
   return make_resource_ptr<Pipeline>(addResource(std::move(r)));
 }
 

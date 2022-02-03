@@ -5,6 +5,8 @@
 #include <vulkan/vulkan.h>
 #include <vector>
 
+#include "GfxDriver/Pipeline/PipelineDescriptor.h"
+
 namespace gfx {
 
 class VulkanComputePipeline : public Pipeline {
@@ -13,7 +15,8 @@ class VulkanComputePipeline : public Pipeline {
       const DeviceContext& device_ctx,
       std::string_view resource_tracking_string,
       const Material* material,
-      const std::vector<SpecializationMapEntry>& specializations);
+      const std::vector<SpecializationMapEntry>& specializations,
+      const std::vector<PushConstantRange>& push_constant_ranges);
   ~VulkanComputePipeline() override;
 
   ResourceHandle getResourceHandle() const final { return getPipelineHandle(0u); }
@@ -41,6 +44,7 @@ class VulkanComputePipeline : public Pipeline {
   VkPipelineLayout pipeline_layout_;
   std::vector<VkSpecializationMapEntry> specialization_map_;
   uint64_t specialization_data_size_;
+  std::vector<VkPushConstantRange> push_constants_;
 
   void cleanupResourceBase() final;
   void makeEmpty() final;

@@ -13,7 +13,8 @@ VulkanComputePipeline::VulkanComputePipeline(
     const DeviceContext& device_ctx,
     std::string_view resource_tracking_string,
     const Material* material,
-    const std::vector<SpecializationMapEntry>& specializations)
+    const std::vector<SpecializationMapEntry>& specializations,
+    const std::vector<PushConstantRange>& push_constant_ranges)
     : Pipeline(device_ctx, resource_tracking_string, nullptr, material, nullptr)
     , pipeline_layout_{VK_NULL_HANDLE}
     , specialization_data_size_{0ull} {
@@ -34,6 +35,15 @@ VulkanComputePipeline::VulkanComputePipeline(
       }
     }
     specialization_data_size_ = max_offset_plus_size;
+  }
+
+  // Convert push constant ranges to Vulkan structs
+  for (auto const& range : push_constant_ranges) {
+    VkPushConstantRange vk_range = {};
+    vk_range.stageFlags = shader_stage_to_vk_shader_stage_flag(range.shader_stage);
+    vk_range.offset = range.offset;
+    vk_range.size = range.size;
+    push_constants_.push_back(vk_range);
   }
 }
 
@@ -108,17 +118,21 @@ void VulkanComputePipeline::createSpecialization(const uint32_t specialization_i
   // create pipeline layout
   if (pipeline_layout_ == VK_NULL_HANDLE) {
     // define pipeline layout
-    VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo = {};
-    pipelineLayoutCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-    pipelineLayoutCreateInfo.setLayoutCount = 1;
+    VkPipelineLayoutCreateInfo pipeline_layout_ci = {};
+    pipeline_layout_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    pipeline_layout_ci.setLayoutCount = 1;
 
     // get descriptor set layout
     auto vk_descriptor_set_layout = vk_material->getDescriptorSetLayout();
-    pipelineLayoutCreateInfo.pSetLayouts = &vk_descriptor_set_layout;
+    pipeline_layout_ci.pSetLayouts = &vk_descriptor_set_layout;
+
+    // push constants
+    pipeline_layout_ci.pushConstantRangeCount = push_constants_.size();
+    pipeline_layout_ci.pPushConstantRanges = push_constants_.data();
 
     CHECK_VKRESULT(
         vkCreatePipelineLayout(
-            vk_device.getHandle(), &pipelineLayoutCreateInfo, NULL, &pipeline_layout_),
+            vk_device.getHandle(), &pipeline_layout_ci, NULL, &pipeline_layout_),
         "creating Compute Pipeline Layout");
 
     vk_device.nameVulkanObject(

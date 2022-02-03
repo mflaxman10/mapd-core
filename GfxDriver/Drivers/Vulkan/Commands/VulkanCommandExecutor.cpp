@@ -615,8 +615,6 @@ void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
                                                ImageMemoryBarrierType barrier_type,
                                                std::optional<ImageLayout> to_layout) {
   CHECK(active_buffer_);
-  CHECK_NE(*to_layout, ImageLayout::kUndefined)
-      << "Cannot transition to ImageLayout::kUndefined";
 
   auto pixel_format = texture.getPixelFormat();
   auto image_aspect = pixel_format_to_vk_image_aspect_flags(pixel_format);
@@ -626,6 +624,8 @@ void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
   // Let ImageLayoutManager handle pure layout transitions
   if (barrier_type == ImageMemoryBarrierType::kImageLayout) {
     CHECK(to_layout) << "Layout required for kImageLayout barrier";
+    CHECK_NE(*to_layout, ImageLayout::kUndefined)
+        << "Cannot transition to ImageLayout::kUndefined";
     image_layout_mgr_.transitionToLayout(vk_image,
                                          *to_layout,
                                          *active_buffer_,

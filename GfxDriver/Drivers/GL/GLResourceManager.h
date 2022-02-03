@@ -98,7 +98,8 @@ class GLResourceManager : public ResourceManager {
   resource_ptr<Pipeline> createComputePipeline(
       std::string_view resource_tracking_string,
       const Material* material,
-      const std::vector<SpecializationMapEntry>&) final;
+      const std::vector<SpecializationMapEntry>&,
+      const std::vector<PushConstantRange>&) final;
 
   // pipeline component factories
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(

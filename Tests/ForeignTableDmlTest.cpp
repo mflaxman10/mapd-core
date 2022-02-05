@@ -90,7 +90,10 @@ static const std::vector<WrapperType> s3_wrappers{"csv",
                                                   "csv_s3_select",
                                                   "regex_parser"};
 static const std::vector<WrapperType> csv_s3_wrappers{"csv", "csv_s3_select"};
-static const std::vector<WrapperType> odbc_wrappers{"sqlite", "postgres"};
+static const std::vector<WrapperType> odbc_wrappers{"sqlite", "postgres", "redshift"};
+static const std::map<std::string, std::pair<std::string, std::string>>
+    odbc_credentials_environment{
+        {"redshift", {"redshift_username", "redshift_password"}}};
 
 static const std::string default_table_name = "test_foreign_table";
 static const std::string default_table_name_2 = "test_foreign_table_2";
@@ -101,7 +104,8 @@ static const std::string default_select = "SELECT * FROM " + default_table_name 
 namespace {
 
 bool is_odbc(const std::string& wrapper_type) {
-  return (wrapper_type == "sqlite" || wrapper_type == "postgres");
+  return std::find(odbc_wrappers.begin(), odbc_wrappers.end(), wrapper_type) !=
+         odbc_wrappers.end();
 }
 
 std::string wrapper_file_type(const std::string& wrapper_type) {
@@ -237,7 +241,9 @@ class ForeignTableTest : public DBHandlerTestFixture {
   void TearDown() override {
     g_enable_fsi = true;
     DBHandlerTestFixture::TearDown();
+#ifdef EE_FSI_ODBC
     dropLocalODBCServerIfExists();
+#endif
   }
 
   void skipIfOdbcDisabled() {
@@ -247,6 +253,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
     } else {
       GTEST_SKIP() << "ODBC tests not enabled.";
     }
+    createODBCUserMapping(wrapper_type_);
 #else
     GTEST_SKIP() << "ODBC tests not supported with this build configuration.";
 #endif
@@ -258,6 +265,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
     }
   }
 
+#ifdef EE_FSI_ODBC
   void createLocalODBCServer(const std::string& dsn_name) {
     dropLocalODBCServerIfExists();
     sql("CREATE SERVER " + DEFAULT_ODBC_SERVER_NAME_ +
@@ -265,9 +273,20 @@ class ForeignTableTest : public DBHandlerTestFixture {
         "');");
   }
 
+  void createODBCUserMapping(const std::string& dsn_name) {
+    auto [username, password] = getODBCCredentials(dsn_name);
+    if (!username.has_value() || !password.has_value()) {
+      GTEST_SKIP() << "Environment credentials not set for data source name \""
+                   << dsn_name << "\".";
+    }
+    createUserMappingForDsn(
+        DEFAULT_ODBC_SERVER_NAME_, username.value(), password.value());
+  }
+
   void dropLocalODBCServerIfExists() {
     sql("DROP SERVER IF EXISTS " + DEFAULT_ODBC_SERVER_NAME_ + ";");
   }
+#endif
 
   static std::string getCreateForeignTableQuery(const std::string& columns,
                                                 const std::string& file_name_base,
@@ -309,63 +328,105 @@ class ForeignTableTest : public DBHandlerTestFixture {
     return query;
   }
 
-  static std::string createSchemaString(const std::vector<NameTypePair>& column_pairs,
-                                        std::string dbms_type = "") {
-    std::stringstream schema_stream;
-    schema_stream << "(";
-    size_t i = 0;
-    for (auto [name, type] : column_pairs) {
-      if (!dbms_type.empty()) {
-        if (std::string::npos != type.find("TEXT")) {
-          // remove encoding information
-          type = "TEXT";
-        }
-        if (dbms_type == "postgres") {
-          if (type == "FLOAT") {
-            type = "real";
-          } else if (type == "TIME") {
-            // Postgres times can include fractional elements
-            // Unless specified they will default to time(6).
-            type = "time(0)";
-          } else if (type == "TIMESTAMP") {
-            // Postgres times by default  are time(6).
-            type = "timestamp(0)";
-          } else if (type == "TIMESTAMP (6)") {
-            type = "timestamp";
-          }
-        }
-      }
-      schema_stream << name << " " << type;
-      if (dbms_type == "postgres" && type == "DOUBLE") {
-        schema_stream << " precision ";
-      }
-      schema_stream << ((++i < column_pairs.size()) ? ", " : ") ");
-    }
-    return schema_stream.str();
+  static void createUserMappingForDsn(const std::string& server_name,
+                                      const std::string& username,
+                                      const std::string& password) {
+    sql("CREATE USER MAPPING FOR PUBLIC SERVER " + server_name + " WITH (username='" +
+        username + "', password='" + password + "');");
   }
+
+  static void createUserMappingForCs(const std::string& server_name,
+                                     const std::map<std::string, std::string>& pairs,
+                                     const std::string& connection_string_suffix = "") {
+    CHECK(!pairs.empty());
+    auto statement = "CREATE USER MAPPING FOR PUBLIC SERVER " + server_name +
+                     " WITH (credential_string='";
+    for (auto const& [key, value] : pairs) {
+      statement += key + "=" + value + ";";
+    }
+    statement.pop_back();
+    statement += connection_string_suffix + "');";
+    sql(statement);
+  }
+
+  static void createUserMappingForOdbc(const std::string& server_name,
+                                       const std::map<std::string, std::string>& pairs,
+                                       const bool use_dsn,
+                                       const std::string& connection_string_suffix = "") {
+    if (use_dsn) {
+      auto username_it = pairs.find("USERNAME");
+      auto password_it = pairs.find("PASSWORD");
+      CHECK(username_it != pairs.end());
+      CHECK(password_it != pairs.end());
+      createUserMappingForDsn(server_name, username_it->second, password_it->second);
+    } else {
+      createUserMappingForCs(server_name, pairs, connection_string_suffix);
+    }
+  }
+
+  static void createUserMappingForS3(const std::string& server_name,
+                                     const std::string& access_key,
+                                     const std::string& secret_key,
+                                     const std::string session_token = "") {
+    sql("CREATE USER MAPPING FOR PUBLIC SERVER " + server_name +
+        " WITH (s3_access_key='" + access_key + "', s3_secret_key='" + secret_key +
+        (session_token.empty() ? "" : "', s3_session_token='" + session_token) + "');");
+  }
+
+  static std::pair<std::optional<std::string>, std::optional<std::string>>
+  getODBCCredentials(const std::string& data_wrapper_type) {
+    if (auto it = odbc_credentials_environment.find(data_wrapper_type);
+        it != odbc_credentials_environment.end()) {
+      auto [username_environment, password_environment] = it->second;
+      auto username_ptr = std::getenv(username_environment.c_str());
+      auto password_ptr = std::getenv(password_environment.c_str());
+      if (!username_ptr || !password_ptr) {
+        return {std::nullopt, std::nullopt};
+      }
+      return {std::string(username_ptr), std::string(password_ptr)};
+    }
+    return {"admin", "HyperInteractive"};
+  }
+
+  std::string getODBCCredentialString(const std::string& data_wrapper_type) {
+    auto [username, password] = getODBCCredentials(data_wrapper_type);
+    CHECK(username.has_value());
+    CHECK(password.has_value());
+    std::string credential_string =
+        "Username=" + username.value() + ";Password=" + password.value();
+    return credential_string;
+  }
+
+#ifdef EE_FSI_ODBC
+  static auto createODBCConnection(const std::string& data_wrapper_type) {
+    auto [username, password] = getODBCCredentials(data_wrapper_type);
+    CHECK(username.has_value());
+    CHECK(password.has_value());
+    foreign_storage::UserMapping user_mapping{};
+    user_mapping.setOptions(
+        {{foreign_storage::OdbcDataWrapper::ODBC_USERNAME, username.value()},
+         { foreign_storage::OdbcDataWrapper::ODBC_PASSWORD,
+           password.value() }});
+    return foreign_storage::OdbcConnection::create({data_wrapper_type, std::nullopt},
+                                                   &user_mapping);
+  }
+
+#endif
 
   static void createODBCSourceTable(const std::string table_name,
                                     const std::string& table_schema,
                                     const std::string& src_file,
                                     const std::string& data_wrapper_type,
-                                    const bool is_odbc_geo = false,
-                                    const std::string& username = "admin",
-                                    const std::string& password = "HyperInteractive") {
+                                    const bool is_odbc_geo = false) {
 #ifdef EE_FSI_ODBC
     // Import a csv file into an odbc table.
-    foreign_storage::UserMapping user_mapping{};
-    user_mapping.setOptions({{foreign_storage::OdbcDataWrapper::ODBC_USERNAME, username},
-                             { foreign_storage::OdbcDataWrapper::ODBC_PASSWORD,
-                               password }});
-    auto odbc_connection = foreign_storage::OdbcConnection::create(
-        {data_wrapper_type, std::nullopt}, &user_mapping);
+    auto odbc_connection = createODBCConnection(data_wrapper_type);
     try {
       odbc_connection->runSql("drop table if exists " + table_name + ";");
     } catch (foreign_storage::ForeignStorageException& fes) {
       //  The postgres odbc driver returns and error for  drop if exists
       std::string msg = fes.what();
-      if (std::string::npos == msg.find("Details:\"NOTICE: table \"" + table_name +
-                                        "\" does not exist, skipping\"")) {
+      if (std::string::npos == msg.find("able \"" + table_name + "\" does not exist")) {
         throw;
       }
     }
@@ -419,14 +480,14 @@ class ForeignTableTest : public DBHandlerTestFixture {
       const int order_by_column_index = -1) {
     std::stringstream ss;
     ss << "CREATE FOREIGN TABLE " << table_name << " ";
-    std::string schema = createSchemaString(column_pairs);
+    std::string schema = DBHandlerTestFixture::createSchemaString(column_pairs);
     ss << schema;
 
     if (is_odbc(data_wrapper_type)) {
       const auto& stored_column_pairs =
           (db_specific_column_pairs.empty()) ? column_pairs : db_specific_column_pairs;
-      std::string db_specific_schema =
-          createSchemaString(stored_column_pairs, data_wrapper_type);
+      std::string db_specific_schema = DBHandlerTestFixture::createSchemaString(
+          stored_column_pairs, data_wrapper_type);
       ss << "SERVER temp_odbc WITH (sql_select = 'select ";
       size_t i = 0;
       for (auto [name, type] : stored_column_pairs) {
@@ -790,7 +851,6 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
     if (!g_run_odbc) {
       return;
     }
-    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
     // clang-format off
     /*
     Test tables and test users in (Postgres, ...) required by this test suite are
@@ -812,8 +872,6 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
         host=localhost             # not required
         port=5432
         Database={$db_name}        # set to a db which exists
-        Username={$user_name}      # set to a psql user which has 'Create role' attribute
-        Password={%user_password}  # if required
 
       example /etc/postgresql/13/main/pg_hba.conf:
         local   all             postgres                                trust       # default: 'peer'
@@ -865,8 +923,7 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
   }
 
   static void dropUsers() {
-    auto pg_connection =
-        foreign_storage::OdbcConnection::create({"postgres", std::nullopt});
+    auto pg_connection = createODBCConnection("postgres");
     runSqlNoException(pg_connection, "DROP OWNED BY " + UNAUTHORIZED_USER_ + ";");
     runSqlNoException(pg_connection, "DROP OWNED BY " + AUTHORIZED_USER_ + ";");
 
@@ -875,8 +932,7 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
   }
 
   static void createUsers() {
-    auto pg_connection =
-        foreign_storage::OdbcConnection::create({"postgres", std::nullopt});
+    auto pg_connection = createODBCConnection("postgres");
     pg_connection->runSql("CREATE USER " + UNAUTHORIZED_USER_ + ";");
     pg_connection->runSql("CREATE USER " + AUTHORIZED_USER_ + " WITH PASSWORD '" +
                           USER_PASSWORD_ + "';");
@@ -890,14 +946,12 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
   }
 
   static void dropTables() {
-    auto pg_connection =
-        foreign_storage::OdbcConnection::create({"postgres", std::nullopt});
+    auto pg_connection = createODBCConnection("postgres");
     runSqlNoException(pg_connection, "DROP TABLE IF EXISTS selectable_table;"s);
   }
 
   static void createTables() {
-    auto pg_connection =
-        foreign_storage::OdbcConnection::create({"postgres", std::nullopt});
+    auto pg_connection = createODBCConnection("postgres");
     pg_connection->runSql("CREATE TABLE selectable_table(i int);");
     pg_connection->runSql("INSERT INTO selectable_table VALUES(1);");
     pg_connection->runSql("INSERT INTO selectable_table VALUES(2);");
@@ -914,38 +968,20 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
         SERVER_NAME_ + " WITH (sql_select = 'select * from selectable_table');");
   }
 
-  void createUserMapping(const std::map<std::string, std::string>& key_val_pairs,
-                         const std::string& SERVER_NAME_,
-                         const bool use_dsn,
-                         const std::string& connection_string_suffix = "") {
-    if (key_val_pairs.size() == 0) {
-      return;
-    }
-    auto query_stmt = "CREATE USER MAPPING FOR PUBLIC SERVER " + SERVER_NAME_ + " WITH (";
-    if (use_dsn) {
-      for (auto const& [key, val] : key_val_pairs) {
-        query_stmt += key + "='" + val + "',";
-      }
-      query_stmt.pop_back();
-    } else {
-      // use connection string
-      query_stmt += "CREDENTIAL_STRING='";
-      for (auto const& [key, val] : key_val_pairs) {
-        query_stmt += key + "=" + val + ";";
-      }
-      query_stmt.pop_back();
-      query_stmt += connection_string_suffix;  // used for testing trailing semi-colon and
-                                               // whitespace
-      query_stmt += "'";
-    }
-    query_stmt += ");";
-    sql(query_stmt);
-  }
-
   void sqlSelectAndAssertSuccess() {
     TQueryResult result;
     sql(result, "SELECT * FROM foreign_selectable_table;");
     assertResultSetEqual({{i(1)}, {i(2)}, {i(3)}, {i(4)}}, result);
+  }
+
+  void sqlSelectAndAssertRoleDoesNotExist() {
+    try {
+      sql("SELECT * FROM foreign_selectable_table;");
+    } catch (const TOmniSciException& e) {
+      std::regex pattern{"role \".*\" does not exist"};
+      std::string msg{e.what()};
+      ASSERT_TRUE(std::regex_search(msg, pattern));
+    }
   }
 
   void sqlSelectAndAssertPermissionDeniedFailure(const std::string& username) {
@@ -989,21 +1025,21 @@ INSTANTIATE_TEST_SUITE_P(OdbcConnectAuthenticateTest,
                          });
 
 TEST_P(OdbcConnectAuthenticateTest, WithoutUserMapping) {
-  // Uses postgres user specified in ~/.odbc.ini which should have access to the table.
-  sqlSelectAndAssertSuccess();
+  sqlSelectAndAssertRoleDoesNotExist();
 }
 
 TEST_P(OdbcConnectAuthenticateTest, UnauthorizedUser) {
-  createUserMapping({{"USERNAME", UNAUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
-                    SERVER_NAME_,
-                    std::get<1>(GetParam()));
+  createUserMappingForOdbc(
+      SERVER_NAME_,
+      {{"USERNAME", UNAUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
+      std::get<1>(GetParam()));
   sqlSelectAndAssertPermissionDeniedFailure(UNAUTHORIZED_USER_);
 }
 
 TEST_P(OdbcConnectAuthenticateTest, AuthorizedUser) {
-  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
-                    SERVER_NAME_,
-                    std::get<1>(GetParam()));
+  createUserMappingForOdbc(SERVER_NAME_,
+                           {{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
+                           std::get<1>(GetParam()));
   sqlSelectAndAssertSuccess();
 }
 
@@ -1023,31 +1059,27 @@ INSTANTIATE_TEST_SUITE_P(OdbcConnectionStringValidityTest,
                          [](const auto& info) { return info.param; });
 
 TEST_P(OdbcConnectionStringValidityTest, ValidSuffix1) {
-  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
-                    SERVER_NAME_,
-                    false,
-                    "");
+  createUserMappingForCs(
+      SERVER_NAME_, {{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}}, "");
   sqlSelectAndAssertSuccess();
 }
 
 TEST_P(OdbcConnectionStringValidityTest, ValidSuffix2) {
-  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
-                    SERVER_NAME_,
-                    false,
-                    ";");
+  createUserMappingForCs(
+      SERVER_NAME_, {{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}}, ";");
   sqlSelectAndAssertSuccess();
 }
 
 TEST_P(OdbcConnectionStringValidityTest, ValidSuffix3) {
-  createUserMapping({{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
-                    SERVER_NAME_,
-                    false,
-                    ";    ");
+  createUserMappingForCs(SERVER_NAME_,
+                         {{"USERNAME", AUTHORIZED_USER_}, {"PASSWORD", USER_PASSWORD_}},
+                         ";    ");
   sqlSelectAndAssertSuccess();
 }
 
 class OdbcSelectTest : public SelectQueryTest,
                        public ::testing::WithParamInterface<WrapperType> {
+ protected:
   void SetUp() override {
     wrapper_type_ = GetParam();
     skipIfOdbcDisabled();
@@ -1059,6 +1091,19 @@ INSTANTIATE_TEST_SUITE_P(OdbcSelect,
                          OdbcSelectTest,
                          ::testing::ValuesIn(odbc_wrappers),
                          [](const auto& info) { return info.param; });
+
+TEST_P(OdbcSelectTest, SelectCharColumn) {
+  sql(createForeignTableQuery({{"c", "TEXT"}},
+                              getDataFilesPath() + "a.csv",
+                              GetParam(),
+                              {},
+                              default_table_name,
+                              {{"c", "CHAR"}}));
+  std::string query = "SELECT * FROM " + default_table_name + ";";
+  TQueryResult result;
+  sql(result, query);
+  assertResultSetEqual({{"a"}}, result);
+}
 
 TEST_P(OdbcSelectTest, GroupByQueryHighPrecisionTimestamp) {
   if (GetParam() == "sqlite") {
@@ -1155,8 +1200,13 @@ TEST_P(OdbcSelectTest, WithBufferSizeOptionLessThanRowSizeAndStringData) {
 }
 
 TEST_P(OdbcSelectTest, OdbcSqlSelectWithQuoteEscape) {
+  if (wrapper_type_ == "redshift") {
+    // TODO: redshift only supports timestamp(6), [SIO-921] will introduce timestamp
+    // coercions
+    GTEST_SKIP();
+  }
   sql(createForeignTableQuery(
-      {{"pickup_datetime", "TIMESTAMP(0)"}, {"passenger_count", "INT"}},
+      {{"pickup_datetime", "TIMESTAMP (0)"}, {"passenger_count", "INT"}},
       getDataFilesPath() + "trips_mq03.csv",
       GetParam(),
       {{"sql_select",
@@ -1192,14 +1242,15 @@ TEST_P(OdbcSelectTest, OdbcColumnTypeMismatch) {
                               {},
                               default_table_name,
                               {{"txt", "TEXT"}}));
-
-  std::string exception_message =
+  std::string msg =
       "Remote database column 'txt' mapped onto OmniSci column 'i' not "
       "currently supported by ODBC foreign storage interface. Remote column type = "
-      "[Column name [txt], dimension [0], type [-1]] OmniSci column type = [Omnisci "
-      "Catalog: column name [i], type [INTEGER], type code [INT], dimension "
-      "[0]]";
-  queryAndAssertException("SELECT * FROM " + default_table_name + ";", exception_message);
+      "[Column name [txt], dimension [0], type [";
+  msg += wrapper_type_ == "redshift" ? "-10" : "-1";
+  msg +=
+      "]] OmniSci column type = [Omnisci Catalog: column name [i], type [INTEGER], type "
+      "code [INT], dimension [0]]";
+  queryAndAssertException("SELECT * FROM " + default_table_name + ";", msg);
 }
 
 TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
@@ -1211,35 +1262,31 @@ TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
       {{"sql_select", "select invalid_column from " + table_name + ";"}},
       table_name));
 
-  std::string error_msg;
-  if (GetParam() == "sqlite") {
-    error_msg =
+  queryAndAssertExceptionWithParam(
+      "SELECT * FROM " + table_name + ";",
+      GetParam(),
+      {{"sqlite",
         "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
         "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
-        "column: invalid_column (1)\"] .Extra details [select invalid_column from "
-        "test_foreign_table]";
-  } else if (GetParam() == "postgres") {
-    error_msg =
+        "column: invalid_column (1)\"] .Extra details [select invalid_column from " +
+            table_name + "]"},
+       {"postgres",
         "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
         "[Odbc error SQLSTATE = [42703]. Native Error Code = [1]. Details:\"ERROR: "
         "column \"invalid_column\" does not exist;\nNo query has been executed with that "
-        "handle\"]";
-  } else {
-    FAIL() << "Error message not specified for the odbc data wrapper \"" + GetParam() +
-                  "\".";
-  }
-
-  queryAndAssertException("SELECT * FROM " + table_name + ";", error_msg);
+        "handle\"]"},
+       {"redshift",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+        "[Odbc error SQLSTATE = [42703]. Native Error Code = [30]. "
+        "Details:\"[Amazon][Amazon Redshift] (30) Error occurred while trying to execute "
+        "a query: [SQLState 42703] ERROR:  column \"invalid_column\" does not exist in " +
+            table_name + "\n\"] .Extra details [select invalid_column from " +
+            table_name + "]"}});
 }
 
 class OdbcDetectColumnTest : public ForeignTableTest,
                              public testing::WithParamInterface<std::string> {
  protected:
-  static void SetUpTestSuite() {
-    ForeignTableTest::SetUpTestSuite();
-    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
-  }
-
   void SetUp() override {
     if (!g_run_odbc) {
       GTEST_SKIP() << "ODBC tests are disabled.";
@@ -1257,12 +1304,13 @@ class OdbcDetectColumnTest : public ForeignTableTest,
                          const std::string& data_wrapper_type,
                          const std::string& file_path,
                          bool is_odbc_geo = false) {
-    auto schema = createSchemaString(column_pairs, data_wrapper_type);
+    auto schema =
+        DBHandlerTestFixture::createSchemaString(column_pairs, data_wrapper_type);
     createODBCSourceTable(table_name, schema, file_path, data_wrapper_type, is_odbc_geo);
   }
 
   TDetectResult detect(const std::string& sql_select, const std::string& dsn) {
-    auto copy_params = getOdbcCopyParams(sql_select);
+    auto copy_params = getOdbcCopyParamsForDsn(sql_select, dsn);
     copy_params.odbc_dsn = dsn;
     return detect(copy_params);
   }
@@ -1272,6 +1320,14 @@ class OdbcDetectColumnTest : public ForeignTableTest,
     TDetectResult result;
     db_handler->detect_column_types(result, session_id, "", copy_params);
     return result;
+  }
+
+  static TCopyParams getOdbcCopyParamsForDsn(const std::string& sql_select,
+                                             const std::string& dsn_name) {
+    auto [username, password] = getODBCCredentials(dsn_name);
+    CHECK(username.has_value());
+    CHECK(password.has_value());
+    return getOdbcCopyParams(sql_select, username.value(), password.value());
   }
 
   static TCopyParams getOdbcCopyParams(const std::string& sql_select,
@@ -1337,7 +1393,7 @@ class OdbcDetectColumnTest : public ForeignTableTest,
     // clang-format off
     return {
       {"b", "BOOLEAN"},
-      {"t", dsn == "postgres" ? "SMALLINT" : "TINYINT"},
+      {"t", (dsn == "postgres" || dsn == "redshift") ? "SMALLINT" : "TINYINT"},
       {"s", "SMALLINT"},
       {"i", "INTEGER"},
       {"bi", "BIGINT"},
@@ -1364,7 +1420,7 @@ class OdbcDetectColumnTest : public ForeignTableTest,
        (dsn == "sqlite" ? "2.123400" : "2.12340"), "00:10:00",
        "2020-06-15 00:59:59", "2020-06-15", "text_2", "quoted text 2"},
       {"true", "120", "31000", "2100000000", "9100000000000000000",
-       (dsn == "sqlite" ? "1000.123000" : "1000.122986"),
+       (dsn == "sqlite" ? "1000.123000" : (dsn == "postgres" ? "1000.122986" : "1000.119995")),
        (dsn == "sqlite" ? "100.100000" : "100.10000"), "10:00:00",
        "2500-12-31 23:59:59", "2500-12-31", "text_3", "quoted text 3"},
       {"NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL",
@@ -1478,8 +1534,6 @@ class OdbcDetectColumnTest : public ForeignTableTest,
     return "Driver=SQLite;Database=/odbc-fsi-src/Tests/FsiDataFiles/sqlite.db";
   }
 
-  std::string getCredentialString() { return "Username=admin;Password=HyperInteractive"; }
-
   inline static const std::map<SQLTypes, TDatumType::type> sql_type_to_tdatum_type_{
       {kTINYINT, TDatumType::TINYINT},
       {kSMALLINT, TDatumType::SMALLINT},
@@ -1522,44 +1576,6 @@ class OdbcDetectColumnTest : public ForeignTableTest,
       {"MULTIPOLYGON", kMULTIPOLYGON}};
 };
 
-TEST_P(OdbcDetectColumnTest, ScalarTypes) {
-  auto dsn = GetParam();
-  const auto column_pairs = getScalarColumnPairs();
-  createRemoteTable(
-      default_table_name, column_pairs, dsn, getDataFilesPath() + "scalar_types.csv");
-  auto result = detect(getSqlQuery(column_pairs), dsn);
-  assertExpectedColumns(
-      result, getColumnNames(column_pairs), getColumnTypes(column_pairs));
-  assertExpectedSampleRows(result, getScalarSampleRows());
-}
-
-TEST_P(OdbcDetectColumnTest, GeoTypes) {
-  auto dsn = GetParam();
-  const auto column_pairs = getGeoColumnPairs();
-  createRemoteTable(
-      default_table_name, column_pairs, dsn, getDataFilesPath() + "geo_types.csv", true);
-  auto result = detect(getSqlQuery(column_pairs), dsn);
-  assertExpectedColumns(result, getColumnNames(column_pairs), getGeoColumnTypes());
-  assertExpectedSampleRows(result, getGeoSampleRows());
-}
-
-TEST_P(OdbcDetectColumnTest, UsingConnectionAndCredentialString) {
-  auto dsn = GetParam();
-  createRemoteTable("test_table", {{"i", "INTEGER"}}, dsn, getDataFilesPath() + "1.csv");
-  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "", "");
-  if (dsn == "postgres") {
-    copy_params.odbc_connection_string = getPostgresConnectionString();
-    copy_params.odbc_credential_string = getCredentialString();
-  } else if (dsn == "sqlite") {
-    copy_params.odbc_connection_string = getSqliteConnectionString();
-  } else {
-    FAIL() << "Unexpected DSN: " << dsn;
-  }
-  auto result = detect(copy_params);
-  assertExpectedColumns(result, {"i"}, {{kINT}});
-  assertExpectedSampleRows(result, {{"1"}});
-}
-
 TEST_F(OdbcDetectColumnTest, MissingSqlSelect) {
   auto copy_params = getOdbcCopyParams("");
   copy_params.odbc_dsn = "test_dsn";
@@ -1588,7 +1604,7 @@ TEST_F(OdbcDetectColumnTest, DsnAndConnectionStringSet) {
 TEST_F(OdbcDetectColumnTest, UsernamePasswordAndCredentialStringSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;");
   copy_params.odbc_dsn = "test_dsn";
-  copy_params.odbc_credential_string = getCredentialString();
+  copy_params.odbc_credential_string = getODBCCredentialString("test_dsn");
   detectAndAssertException(copy_params,
                            "detect_column_types error: ODBC options must contain only "
                            "one of username/password or credential string.");
@@ -1597,7 +1613,7 @@ TEST_F(OdbcDetectColumnTest, UsernamePasswordAndCredentialStringSet) {
 TEST_F(OdbcDetectColumnTest, DsnAndCredentialStringSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "", "");
   copy_params.odbc_dsn = "postgres";
-  copy_params.odbc_credential_string = getCredentialString();
+  copy_params.odbc_credential_string = getODBCCredentialString("postgres");
   detectAndAssertException(copy_params,
                            "detect_column_types error: ODBC options must contain a "
                            "connection string when a credential string is used.");
@@ -1619,8 +1635,60 @@ TEST_F(OdbcDetectColumnTest, FsiDisabled) {
       "detect_column_types error: ODBC source is not supported when FSI is disabled.");
 }
 
+class OdbcDetectColumnTestParamaterized : public OdbcDetectColumnTest {
+ protected:
+  void SetUp() override {
+    auto [username, password] = getODBCCredentials(GetParam());
+    if (!username.has_value() || !password.has_value()) {
+      GTEST_SKIP() << "Environment credentials not set for data source name \""
+                   << GetParam() << "\".";
+    }
+    OdbcDetectColumnTest::SetUp();
+  }
+};
+
+TEST_P(OdbcDetectColumnTestParamaterized, ScalarTypes) {
+  auto dsn = GetParam();
+  const auto column_pairs = getScalarColumnPairs();
+  createRemoteTable(
+      default_table_name, column_pairs, dsn, getDataFilesPath() + "scalar_types.csv");
+  auto result = detect(getSqlQuery(column_pairs), dsn);
+  assertExpectedColumns(
+      result, getColumnNames(column_pairs), getColumnTypes(column_pairs));
+  assertExpectedSampleRows(result, getScalarSampleRows());
+}
+
+TEST_P(OdbcDetectColumnTestParamaterized, GeoTypes) {
+  auto dsn = GetParam();
+  const auto column_pairs = getGeoColumnPairs();
+  createRemoteTable(
+      default_table_name, column_pairs, dsn, getDataFilesPath() + "geo_types.csv", true);
+  auto result = detect(getSqlQuery(column_pairs), dsn);
+  assertExpectedColumns(result, getColumnNames(column_pairs), getGeoColumnTypes());
+  assertExpectedSampleRows(result, getGeoSampleRows());
+}
+
+TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
+  auto dsn = GetParam();
+  createRemoteTable("test_table", {{"i", "INTEGER"}}, dsn, getDataFilesPath() + "1.csv");
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "", "");
+  if (dsn == "postgres") {
+    copy_params.odbc_connection_string = getPostgresConnectionString();
+    copy_params.odbc_credential_string = getODBCCredentialString("postgres");
+  } else if (dsn == "sqlite") {
+    copy_params.odbc_connection_string = getSqliteConnectionString();
+  } else if (dsn == "redshift") {
+    GTEST_SKIP();
+  } else {
+    FAIL() << "Unexpected DSN: " << dsn;
+  }
+  auto result = detect(copy_params);
+  assertExpectedColumns(result, {"i"}, {{kINT}});
+  assertExpectedSampleRows(result, {{"1"}});
+}
+
 INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
-                         OdbcDetectColumnTest,
+                         OdbcDetectColumnTestParamaterized,
                          testing::ValuesIn(odbc_wrappers),
                          [](const auto& param_info) { return param_info.param; });
 
@@ -1641,10 +1709,7 @@ size_t regex_match_count(const std::string& line, const std::string& regex) {
 class S3QueryTest : public RecoverCacheQueryTest,
                     public ::testing::WithParamInterface<WrapperType> {
  protected:
-  static void SetUpTestSuite() {
-    omnisci_aws_sdk::init_sdk();
-    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
-  }
+  static void SetUpTestSuite() { omnisci_aws_sdk::init_sdk(); }
 
   static void TearDownTestSuite() { omnisci_aws_sdk::shutdown_sdk(); }
 
@@ -1725,38 +1790,23 @@ class S3QueryTest : public RecoverCacheQueryTest,
 
     // csv_s3_select needs a user mapping, even for public servers
     if (wrapper_type_ == "csv_s3_select" && server_name != "s3_private_server") {
-      createUserMappingFromEnv(server_name);
+      createUserMappingForS3FromEnv(server_name);
     }
   }
 
-  void createUserMapping(const std::string& access_key,
-                         const std::string& secret_key,
-                         const std::string& session_token = "",
-                         const std::string& server = "s3_private_server") {
-    auto query_string = "CREATE USER MAPPING FOR PUBLIC SERVER " + server +
-                        " WITH (s3_access_key = "
-                        "'" +
-                        access_key + "', s3_secret_key = '" + secret_key + "'";
-    if (!session_token.empty()) {
-      query_string += ", s3_session_token = '" + session_token + "'";
-    }
-    query_string += ");";
-    sql(query_string);
-  }
-
-  void createUserMappingFromEnv(const std::string& server = "s3_private_server") {
+  void createUserMappingForS3FromEnv(const std::string& server = "s3_private_server") {
     const auto& env_key = get_aws_keys_from_env();
-    createUserMapping(env_key.first, env_key.second, "", server);
+    createUserMappingForS3(server, env_key.first, env_key.second);
   }
 
-  void createSTSUserMappingFromEnv(const std::string& server = "s3_private_server") {
+  void createUserMappingForS3FromSts(const std::string& server = "s3_private_server") {
     const auto& env_key = get_aws_keys_from_env();
     const auto& server_options = getCatalog().getForeignServer(server);
     const auto& sts_credentials = generate_sts_credentials(env_key, server_options);
-    createUserMapping(sts_credentials.GetAccessKeyId(),
-                      sts_credentials.GetSecretAccessKey(),
-                      sts_credentials.GetSessionToken(),
-                      server);
+    createUserMappingForS3(server,
+                           sts_credentials.GetAccessKeyId(),
+                           sts_credentials.GetSecretAccessKey(),
+                           sts_credentials.GetSessionToken());
   }
 
   std::string getFileType() {
@@ -1965,33 +2015,33 @@ TEST_P(S3WithPrivateCredentialsTest, NoUserMapping) {
 }
 
 TEST_P(S3QueryTest, PrivateBucketWithUnauthorizedPublicUserMapping) {
-  createUserMapping("invalid_access_key", "invalid_secret_key");
+  createUserMappingForS3("s3_private_server", "invalid", "invalid");
   createForeignTable("s3_private_server", getExample2FileName());
   queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
                                     getExample2FileName());
 }
 
 TEST_P(S3WithPrivateCredentialsTest, AuthorizedPublicUserMapping_SingleFile) {
-  createUserMappingFromEnv();
+  createUserMappingForS3FromEnv();
   createForeignTable("s3_private_server", getExample2FileName());
   std::string data_wrapper_type = GetParam();
   queryAndAssertExample2Result();
 }
 
 TEST_P(S3WithPrivateCredentialsTest, AuthorizedPublicUserMapping_Directory) {
-  createUserMappingFromEnv();
+  createUserMappingForS3FromEnv();
   createForeignTable("s3_private_server", getExample2DirectoryName());
   queryAndAssertExample2Result();
 }
 
 TEST_P(S3WithPrivateCredentialsTest, AuthorizedSTSPublicUserMapping_SingleFile) {
-  createSTSUserMappingFromEnv();
+  createUserMappingForS3FromSts();
   createForeignTable("s3_private_server", getExample2FileName());
   queryAndAssertExample2Result();
 }
 
 TEST_P(S3WithPrivateCredentialsTest, AuthorizedSTSPublicUserMapping_Directory) {
-  createSTSUserMappingFromEnv();
+  createUserMappingForS3FromSts();
   createForeignTable("s3_private_server", getExample2DirectoryName());
   queryAndAssertExample2Result();
 }
@@ -2032,7 +2082,7 @@ TEST_P(S3QueryTest, FsiS3Disabled) {
 
 // Test record counting for S3 select wrapper, requires user mapping
 TEST_P(S3WithPublicCredentialsTest, SelectCount) {
-  createUserMappingFromEnv();
+  createUserMappingForS3FromEnv();
   createForeignTable("s3_public_server", getExample2FileName());
   TQueryResult result;
   sql(result, "SELECT COUNT(*) from " + default_table_name + ";");
@@ -2049,7 +2099,7 @@ TEST_P(S3WithPublicCredentialsTest, SelectCount_Split) {
     // Fragment size is too small for row group size
     GTEST_SKIP();
   }
-  createUserMappingFromEnv();
+  createUserMappingForS3FromEnv();
   createForeignTable("s3_public_server", getExample2FileName(), {{"FRAGMENT_SIZE", "2"}});
   TQueryResult result;
   sql(result, "SELECT COUNT(*) from " + default_table_name + ";");
@@ -2415,8 +2465,7 @@ TEST_P(S3QueryServerPrivilegeTest,
     aws_secret_access_key = aws_environment_.find("AWS_SECRET_ACCESS_KEY")->second;
   }
   set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
-  createUserMapping(aws_access_key_id, aws_secret_access_key);
-
+  createUserMappingForS3("s3_private_server", aws_access_key_id, aws_secret_access_key);
   createForeignTable("s3_private_server", getExample2DirectoryName());
   queryAndAssertExample2Result();
 }
@@ -2443,8 +2492,7 @@ TEST_P(S3QueryServerPrivilegeTest,
   }
   restore_aws_keys(aws_environment_);
   set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
-  createUserMapping("invalid_access_key", "invalid_secret_key");
-
+  createUserMappingForS3("s3_private_server", "invalid", "invalid");
   createForeignTable("s3_private_server", getExample2FileName());
   queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
                                     getExample2FileName());
@@ -2470,8 +2518,7 @@ TEST_P(S3QueryServerPrivilegeTest,
     GTEST_SKIP();
   }
   set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, true, aws_environment_);
-  createUserMapping("invalid_access_key", "invalid_secret_key");
-
+  createUserMappingForS3("s3_private_server", "invalid", "invalid");
   createForeignTable("s3_private_server", getExample2FileName());
   queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
                                     getExample2FileName());
@@ -2495,8 +2542,7 @@ TEST_P(S3QueryServerPrivilegeTest,
     GTEST_SKIP();
   }
   set_aws_profile(AWS_DUMMY_CREDENTIALS_DIR, false);
-  createUserMapping("invalid_access_key", "invalid_secret_key");
-
+  createUserMappingForS3("s3_private_server", "invalid", "invalid");
   createForeignTable("s3_private_server", getExample2FileName());
   queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
                                     getExample2FileName());
@@ -2564,7 +2610,8 @@ TEST_P(CacheChunkSizeDataWrapperControllingTest, ChunkSizeTooLarge) {
       {{"MAX_CHUNK_SIZE", std::to_string(chunk_size_)}}));
   std::string exception_message =
       "Chunk populated by data wrapper which is 1810 bytes exceeds maximum byte size "
-      "limit of 100. Foreign table: test_foreign_table, column name : too_much";
+      "limit of 100. Foreign table: " +
+      default_table_name + ", column name : too_much";
   queryAndAssertException("SELECT * FROM " + default_table_name + " ORDER BY id;",
                           exception_message);
 }
@@ -2591,6 +2638,11 @@ class DataTypeFragmentSizeAndDataWrapperTest
   void SetUp() override {
     std::tie(fragment_size_, wrapper_type_, extension_) = GetParam();
     SelectQueryTest::SetUp();
+  }
+
+  void TearDown() override {
+    g_enable_odbc_stats_scan = false;
+    SelectQueryTest::TearDown();
   }
 
   std::map<std::pair<int, int>, std::unique_ptr<ChunkMetadata>>
@@ -3459,7 +3511,7 @@ TEST_P(DataWrapperSelectQueryTest, null_values_for_non_encoded_types) {
                               {{"FRAGMENT_SIZE", std::to_string(1)}}));
 
   TQueryResult result;
-  sql(result, "SELECT * FROM test_foreign_table order by idx;");
+  sql(result, "SELECT * FROM " + default_table_name + " order by idx;");
   assertResultSetEqual(expected_results, result);
 }
 
@@ -4531,7 +4583,7 @@ class RefreshTests : public ForeignTableTest, public TempDirManager {
       if (is_odbc(wrapper_type_)) {
         // If we are in ODBC we need to recreate the ODBC table as well.
         createODBCSourceTable(table_names_[i],
-                              createSchemaString(column_pairs),
+                              DBHandlerTestFixture::createSchemaString(column_pairs),
                               tmp_file_names_[i],
                               wrapper_type_);
       }
@@ -5274,7 +5326,7 @@ TEST_P(FragmentSizesAppendRefreshTest, AppendFrags) {
 
   // Overwrite source dir with append_after data and update odbc source table (if
   // necessary).
-  overwriteSourceDir(createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
 
   recoverCacheIfSpecified();
 
@@ -5422,7 +5474,7 @@ TEST_P(StringDictAppendTest, AppendStringDictFilter) {
   sqlAndCompareResult("SELECT count(txt) from " + table_name_ + " WHERE txt = 'a';",
                       {{i(1)}});
   recoverCacheIfSpecified();
-  overwriteSourceDir(createSchemaString({{"txt", "TEXT"}}));
+  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"txt", "TEXT"}}));
   sql("REFRESH FOREIGN TABLES " + table_name_ + evictString() + ";");
   sqlAndCompareResult("SELECT count(txt) from " + table_name_ + " WHERE txt = 'aaaa';",
                       {{i(1)}});
@@ -5440,7 +5492,7 @@ TEST_P(StringDictAppendTest, AppendStringDictJoin) {
 
   sqlAndCompareResult(join, {{"a", "a"}, {"aa", "aa"}, {"aaa", "aaa"}});
   recoverCacheIfSpecified();
-  auto table_schema = createSchemaString({{"txt", "TEXT"}});
+  auto table_schema = DBHandlerTestFixture::createSchemaString({{"txt", "TEXT"}});
   overwriteSourceDir(table_schema);
   // Need an extra createODBCSourceTable() call as only the first table is handled by
   // overwriteSourceDir()
@@ -5511,7 +5563,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingRows) {
   sqlCreateTestTable();
   sqlAndCompareResult("SELECT * FROM "s + table_name_ + " ORDER BY i;", {{i(1)}, {i(2)}});
 
-  overwriteSourceDir(createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
 
   // Refresh command
   if (is_odbc(wrapper_type_)) {
@@ -5532,7 +5584,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingRowsEvict) {
   file_name_ = "single_file_delete_rows"s + wrapper_ext(wrapper_type_);
   sqlCreateTestTable();
   sqlAndCompareResult("SELECT * FROM "s + table_name_ + " ORDER BY i;", {{i(1)}, {i(2)}});
-  overwriteSourceDir(createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
   sql("REFRESH FOREIGN TABLES " + table_name_ + " WITH (evict=true); ");
   sqlAndCompareResult("SELECT * FROM "s + table_name_ + " ORDER BY i;", {{i(1)}});
 }
@@ -5544,7 +5596,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingFile) {
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_missing_file";
   sqlCreateTestTable();
   sqlAndCompareResult("SELECT * FROM "s + table_name_ + " ORDER BY i;", {{i(1)}, {i(2)}});
-  overwriteSourceDir(createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
   queryAndAssertException(
       "REFRESH FOREIGN TABLES " + table_name_ + ";",
       "Refresh of foreign table created with \"APPEND\" update type failed as "
@@ -5562,7 +5614,7 @@ TEST_P(DataWrapperAppendRefreshTest, MultifileAppendtoFile) {
   file_name_ = wrapper_file_type(wrapper_type_) + "_dir_file_multi_bad_append";
   sqlCreateTestTable();
   sqlAndCompareResult("SELECT * FROM "s + table_name_ + " ORDER BY i;", {{i(1)}, {i(2)}});
-  overwriteSourceDir(createSchemaString({{"i", "BIGINT"}}));
+  overwriteSourceDir(DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
   sql("REFRESH FOREIGN TABLES " + table_name_ + ";");
   sqlAndCompareResult("SELECT * FROM "s + table_name_ + " ORDER BY i;", {{i(1)}, {i(2)}});
 }
@@ -6804,11 +6856,12 @@ TEST_P(DataWrapperRecoverCacheQueryTest, AppendData) {
   recursive_copy(getDataFilesPath() + "append_after", getDataFilesPath() + "append_tmp");
   // Recreate table for ODBC data wrappers
   if (is_odbc(wrapper_type_)) {
-    createODBCSourceTable(default_table_name,
-                          createSchemaString({{"i", "BIGINT"}}, wrapper_type_),
-                          file_path,
-                          wrapper_type_,
-                          false);
+    createODBCSourceTable(
+        default_table_name,
+        DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}, wrapper_type_),
+        file_path,
+        wrapper_type_,
+        false);
   }
 
   // Refresh command
@@ -7425,7 +7478,7 @@ TEST_P(SchemaMismatchTest, FileHasTooManyColumns_Refresh) {
   if (wrapper_type_ == "regex_parser") {
     options["LINE_REGEX"] = get_line_regex(2);
   }
-  setTestFile("0", ext_, createSchemaString({{"i", "BIGINT"}}));
+  setTestFile("0", ext_, DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
   sql(createForeignTableQuery(
       {{"i", "BIGINT"}}, TEMP_DIR + TEMP_FILE + ext_, wrapper_type_, options));
   sql("SELECT COUNT(*) FROM " + default_table_name + ";");
@@ -7433,7 +7486,8 @@ TEST_P(SchemaMismatchTest, FileHasTooManyColumns_Refresh) {
     // Mismatch between file content and regex should result in rows with all null values
     sqlAndCompareResult("SELECT * FROM " + default_table_name + ";", {{NULL_BIGINT}});
   }
-  setTestFile("two_col_1_2", ext_, createSchemaString({{"i", "BIGINT"}}));
+  setTestFile(
+      "two_col_1_2", ext_, DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
   queryAndAssertException("REFRESH FOREIGN TABLES " + default_table_name + ";",
                           "Mismatched number of logical columns: (expected 1 "
                           "columns, has 2): in file '" +
@@ -7447,7 +7501,9 @@ TEST_P(SchemaMismatchTest, FileHasTooFewColumns_Refresh) {
     options["LINE_REGEX"] = get_line_regex(1);
   }
   setTestFile(
-      "two_col_1_2", ext_, createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
+      "two_col_1_2",
+      ext_,
+      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
   sql(createForeignTableQuery({{"i", "BIGINT"}, {"i2", "BIGINT"}},
                               TEMP_DIR + TEMP_FILE + ext_,
                               wrapper_type_,
@@ -7458,13 +7514,17 @@ TEST_P(SchemaMismatchTest, FileHasTooFewColumns_Refresh) {
     sqlAndCompareResult("SELECT * FROM " + default_table_name + ";",
                         {{NULL_BIGINT, NULL_BIGINT}});
   }
-  setTestFile("0", ext_, createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
+  setTestFile(
+      "0",
+      ext_,
+      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
   queryAndAssertException("REFRESH FOREIGN TABLES " + default_table_name + ";",
                           "Mismatched number of logical columns: (expected 2 "
                           "columns, has 1): in file '" +
                               TEMP_DIR + TEMP_FILE + ext_ + "'");
 }
 
+#ifdef EE_FSI_ODBC
 class DifferentTableSchemaOdbcTest : public SchemaMismatchTest {
  protected:
   void setTestFile(const std::string& file_name,
@@ -7485,10 +7545,11 @@ INSTANTIATE_TEST_SUITE_P(DataWrapperParameterization,
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Create) {
   // This case is legal in odbc and illegal (currently) for csv/parquet.
-  createODBCSourceTable(default_table_name,
-                        createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}),
-                        getDataFilesPath() + "two_col_1_2" + ext_,
-                        wrapper_type_);
+  createODBCSourceTable(
+      default_table_name,
+      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}),
+      getDataFilesPath() + "two_col_1_2" + ext_,
+      wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT) SERVER temp_odbc WITH (sql_select = 'select i from " +
       default_table_name + "');");
@@ -7497,33 +7558,48 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Create) {
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
   createODBCSourceTable(default_table_name,
-                        createSchemaString({{"i", "BIGINT"}}),
+                        DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}),
                         getDataFilesPath() + "0" + ext_,
                         wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT, i2 BIGINT) SERVER temp_odbc WITH (sql_select "
       "= 'select i, i2 from " +
       default_table_name + "');");
-  std::string error_msg{
-      (GetParam() == "postgres")
-          ? "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
-            "[Odbc error SQLSTATE = [42703]. Native Error Code = [1]. Details:\"ERROR: "
-            "column \"i2\" does not exist;\nNo query has been executed with that "
-            "handle\"]"
-          : "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
-            "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
-            "column: i2 (1)\"] .Extra details [select i, i2 from " +
-                default_table_name + "]"};
-  queryAndAssertException("SELECT * FROM "s + default_table_name, error_msg);
+
+  queryAndAssertExceptionWithParam(
+      "SELECT * FROM "s + default_table_name,
+      wrapper_type_,
+      {{"sqlite",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+        "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
+        "column: i2 (1)\"] .Extra details [select i, i2 from " +
+            default_table_name + "]"},
+       {"postgres",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+        "[Odbc error SQLSTATE = [42703]. Native Error Code = [1]. Details:\"ERROR: "
+        "column \"i2\" does not exist;\nNo query has been executed with that "
+        "handle\"]"},
+       {"redshift",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+        "SQLSTATE = [42703]. Native Error Code = [30]. Details:\"[Amazon][Amazon "
+        "Redshift] (30) Error occurred while trying to execute a query: [SQLState 42703] "
+        "ERROR:  column \"i2\" does not exist in " +
+            default_table_name +
+            "\n\"] .Extra details "
+            "[select i, i2 from " +
+            default_table_name + "]"}});
 }
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Refresh) {
   setTestFile(
-      "two_col_1_2", ext_, createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
-  createODBCSourceTable(default_table_name,
-                        createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}),
-                        TEMP_DIR + TEMP_FILE + ext_,
-                        wrapper_type_);
+      "two_col_1_2",
+      ext_,
+      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
+  createODBCSourceTable(
+      default_table_name,
+      DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}),
+      TEMP_DIR + TEMP_FILE + ext_,
+      wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT) SERVER temp_odbc WITH (sql_select = 'select i from " +
       default_table_name + "');");
@@ -7531,27 +7607,41 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Refresh) {
 }
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
-  setTestFile("0", ext_, createSchemaString({{"i", "BIGINT"}}));
+  setTestFile("0", ext_, DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
   createODBCSourceTable(default_table_name,
-                        createSchemaString({{"i", "BIGINT"}}),
+                        DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}),
                         TEMP_DIR + TEMP_FILE + ext_,
                         wrapper_type_);
+
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT, i2 BIGINT) SERVER temp_odbc WITH (sql_select "
       "= 'select i, i2 from " +
       default_table_name + "');");
-  std::string error_msg{
-      (GetParam() == "postgres")
-          ? "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
-            "[Odbc error SQLSTATE = [42703]. Native Error Code = [1]. Details:\"ERROR: "
-            "column \"i2\" does not exist;\nNo query has been executed with that "
-            "handle\"]"
-          : "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
-            "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
-            "column: i2 (1)\"] .Extra details [select i, i2 from " +
-                default_table_name + "]"};
-  queryAndAssertException("SELECT * FROM "s + default_table_name, error_msg);
+
+  queryAndAssertExceptionWithParam(
+      "SELECT * FROM "s + default_table_name,
+      wrapper_type_,
+      {{"sqlite",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+        "[Odbc error SQLSTATE = [HY000]. Native Error Code = [1]. Details:\"no such "
+        "column: i2 (1)\"] .Extra details [select i, i2 from " +
+            default_table_name + "]"},
+       {"postgres",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] "
+        "[Odbc error SQLSTATE = [42703]. Native Error Code = [1]. Details:\"ERROR: "
+        "column \"i2\" does not exist;\nNo query has been executed with that "
+        "handle\"]"},
+       {"redshift",
+        "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
+        "SQLSTATE = [42703]. Native Error Code = [30]. Details:\"[Amazon][Amazon "
+        "Redshift] (30) Error occurred while trying to execute a query: [SQLState 42703] "
+        "ERROR:  column \"i2\" does not exist in " +
+            default_table_name +
+            "\n\"] .Extra details "
+            "[select i, i2 from " +
+            default_table_name + "]"}});
 }
+#endif
 
 class AlterForeignTableTest : public ScheduledRefreshTest {
  protected:
@@ -9311,6 +9401,10 @@ int main(int argc, char** argv) {
   po::variables_map vm;
   po::store(po::command_line_parser(argc, argv).options(desc).run(), vm);
   po::notify(vm);
+
+#ifdef MAPD_EDITION_EE
+  PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+#endif
 
   if (vm.count("run-odbc-tests")) {
     g_run_odbc = true;

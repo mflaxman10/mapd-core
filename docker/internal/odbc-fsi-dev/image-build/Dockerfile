@@ -1,19 +1,24 @@
 FROM docker-internal.mapd.com/mapd/core-build-ubuntu1804-cuda11.0
 
 RUN apt-get update && \
-    apt-get install -y \
-      libsqliteodbc \
-      odbc-postgresql \
-      sqlite3 \
-      gdb \
-      vim \
-    && rm -rf /var/lib/apt/lists/*
+  apt-get install -y \
+  libsqliteodbc \
+  odbc-postgresql \
+  sqlite3 \
+  gdb \
+  vim \
+  && rm -rf /var/lib/apt/lists/*
+
+RUN wget https://s3.amazonaws.com/redshift-downloads/drivers/odbc/1.4.45.1000/AmazonRedshiftODBC-64-bit-1.4.45.1000-1.x86_64.deb
+RUN sudo dpkg -i ./AmazonRedshiftODBC-64-bit-1.4.45.1000-1.x86_64.deb
 
 RUN mkdir -p /usr/lib/odbc-drivers
 
 RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so /usr/lib/odbc-drivers/libsqliteodbc.so
 
 RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/psqlodbca.so /usr/lib/odbc-drivers/libpgodbc.so
+
+RUN ln -s /opt/amazon/redshiftodbc/lib/64/libamazonredshiftodbc64.so /usr/lib/odbc-drivers/libamazonredshiftodbc64.so
 
 # TODO: Uncomment below COPY and update setup documentation with instructions
 # on how to download OmniSci ODBC driver when the ODBC driver issue is fixed

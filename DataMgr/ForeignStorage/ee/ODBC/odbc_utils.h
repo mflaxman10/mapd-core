@@ -27,6 +27,12 @@ struct RemoteData {
   std::vector<std::optional<size_t>> null_or_strlen;
 };
 
+std::string create_schema_string(const std::string& schema,
+                                 const std::string& dbms_type = "");
+std::string create_schema_string(
+    const std::vector<std::pair<std::string, std::string>>& column_pairs,
+    const std::string& dbms_type = "");
+
 using ResultSetProcessor = std::function<
     void(size_t num_rows, size_t data_size, size_t row_offset, RemoteData& remote_data)>;
 

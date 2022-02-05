@@ -2072,9 +2072,7 @@ size_t StringDictionary::buildRemoteDictionaryTranslationMap(
   std::atomic<size_t> num_strings_not_translated = 0UL;
 
   if (!dest_has_transients || !num_remote_strings_not_translated) {
-    if (dest_has_transients) {
-      num_strings_not_translated = num_remote_strings_not_translated;
-    }
+    num_strings_not_translated = num_remote_strings_not_translated;
     // Optimization to avoid callback overhead if there are no dest proxy transients
     // to lookup untranslated remote source ids, or alternatively if
     // every source id translated

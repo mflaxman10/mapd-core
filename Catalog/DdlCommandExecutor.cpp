@@ -2180,8 +2180,13 @@ ExecutionResult ShowSupportedDataSources::execute() {
             foreign_storage::DataWrapperType::ODBC);
     auto odbc_wrapper =
         dynamic_cast<const foreign_storage::OdbcDataWrapper*>(&data_wrapper);
-    for (const auto& driver : odbc_wrapper->getSupportedSubDatasourceTypes()) {
-      add_data_source_row(row_values, "RDMS", "ODBC", driver);
+    CHECK(odbc_wrapper);
+    try {
+      for (const auto& driver : odbc_wrapper->getSupportedSubDatasourceTypes()) {
+        add_data_source_row(row_values, "RDMS", "ODBC", driver);
+      }
+    } catch (const foreign_storage::OdbcDriversConfigException& e) {
+      LOG(WARNING) << e.what();
     }
   }
 #endif

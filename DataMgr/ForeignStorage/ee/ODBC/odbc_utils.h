@@ -18,9 +18,16 @@
 #include <list>
 #include "Catalog/CatalogFwd.h"
 #include "Catalog/ee/UserMapping.h"
+#include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "Shared/sqltypes.h"
 
 namespace foreign_storage {
+
+class OdbcDriversConfigException : public ForeignStorageException {
+ public:
+  OdbcDriversConfigException(const std::string& error_message)
+      : ForeignStorageException(error_message) {}
+};
 
 struct RemoteData {
   int8_t* data_ptr;

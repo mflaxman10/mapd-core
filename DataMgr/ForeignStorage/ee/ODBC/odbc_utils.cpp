@@ -1393,7 +1393,7 @@ std::set<std::string> OdbcConnectionImpl::getInstalledDrivers() {
     if (response == SQL_SUCCESS && lpsz_error_msg && pcb_error_msg > 0) {
       error_message += " Error: " + std::string(lpsz_error_msg, pcb_error_msg);
     }
-    throw foreign_storage::ForeignStorageException{error_message};
+    throw foreign_storage::OdbcDriversConfigException{error_message};
   }
   return drivers;
 }

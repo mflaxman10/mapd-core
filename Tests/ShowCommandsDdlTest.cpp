@@ -2792,6 +2792,26 @@ TEST_F(ShowSupportedDataSourcesTest, FsiDisabled) {
   });
   // clang-format on
 }
+
+TEST_F(ShowSupportedDataSourcesTest, MissingOdbcDriversConfig) {
+  if (boost::filesystem::exists("/etc/odbcinst.ini")) {
+    GTEST_SKIP() << "Test only applies when ODBC drivers are not installed/configured";
+  }
+  // clang-format off
+  sqlAndCompareResult("SHOW SUPPORTED DATA SOURCES;", {
+    {"FILE", "DELIMITED_FILE", ""},
+    {"FILE", "PARQUET_FILE", ""},
+    {"FILE", "GEO_FILE", "GeoJSON"},
+    {"FILE", "GEO_FILE", "KML"},
+    {"FILE", "GEO_FILE", "FlatGeobuf"},
+    {"FILE", "GEO_FILE", "Shapefile"},
+    {"FILE", "GEO_FILE", "GDB"},
+    {"FILE", "RASTER_FILE", "GeoTIFF"},
+    {"FILE", "RASTER_FILE", "GRIB"},
+    {"FILE", "RASTER_FILE", "ZARR"}
+  });
+  // clang-format on
+}
 #endif
 
 class SystemTablesTest : public DBHandlerTestFixture {

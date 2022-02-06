@@ -134,7 +134,8 @@ const std::set<std::string_view>& S3SelectDataWrapper::getSupportedTableOptions(
 }
 
 void S3SelectDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_buffers,
-                                               const ChunkToBufferMap& optional_buffers) {
+                                               const ChunkToBufferMap& optional_buffers,
+                                               AbstractBuffer* delete_buffer) {
   auto fragment_id = required_buffers.begin()->first[CHUNK_KEY_FRAGMENT_IDX];
   std::map<ChunkKey, Chunk_NS::Chunk> chunks;
   std::set<int> columns_to_parse;

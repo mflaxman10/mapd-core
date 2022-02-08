@@ -40,7 +40,6 @@ class QueryRenderManager {
   static constexpr int64_t kNonDistributedNodeIndex = -1;
 
   QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
-                     const bool renderer_use_vulkan_driver,
                      const bool renderer_use_ppll_polys,
                      const bool renderer_prefer_igpu,
                      const ServerRole server_role,

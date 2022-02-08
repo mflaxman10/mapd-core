@@ -49,7 +49,6 @@ void QueryRenderManager::atExitHandler() {
 }
 
 QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
-                                       const bool renderer_use_vulkan_driver,
                                        const bool renderer_use_ppll_polys,
                                        const bool renderer_prefer_igpu,
                                        const ServerRole server_role,
@@ -76,16 +75,16 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
     shader_library->add(item.internal_name, item.class_name, item.language, item.source);
   });
 #endif
-  gfx::DriverType driver_type =
-      renderer_use_vulkan_driver ? gfx::DriverType::kVulkan : gfx::DriverType::kOpenGL;
   gfx::GfxUsage gfx_usage{gfx::GfxUsage::kCudaInterop};
   if (!cuda_mgr) {
     gfx_usage = renderer_prefer_igpu ? gfx::GfxUsage::kSingleGpuPreferIntegrated
                                      : gfx::GfxUsage::kSingleGpuPreferDiscreet;
   }
 
-  gfx_context_ = std::make_unique<gfx::GfxContext>(
-      driver_type, gfx_usage, std::move(shader_library), renderer_vulkan_timeout_ms);
+  gfx_context_ = std::make_unique<gfx::GfxContext>(gfx::DriverType::kVulkan,
+                                                   gfx_usage,
+                                                   std::move(shader_library),
+                                                   renderer_vulkan_timeout_ms);
 
   global_context_ = std::make_unique<GlobalRenderContext>(*gfx_context_,
                                                           data_mgr,

@@ -32,7 +32,6 @@ class HAHandler : public DBHandler {
             const bool read_only,
             const bool allow_loop_joins,
             const bool enable_rendering,
-            const bool renderer_use_vulkan_driver,
             const bool renderer_use_ppll_polys,
             const bool renderer_prefer_igpu,
             const unsigned renderer_vulkan_timeout_ms,

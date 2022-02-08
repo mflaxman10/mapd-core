@@ -52,9 +52,15 @@ layout(std430) buffer POLY_CAPTURE_POLYGON_ID_SSBO {
   uint32_t polygonIDs[];
 };
 
+// push constants
+layout(push_constant) uniform POLY_CAPTURE_VERT_PUSH_CONSTANTS {
+  uint32_t batchOffset;
+} pushConstants;
+
+
 void main() {
   if (gl_DrawIDARB < polygonIDs.length()) {
-    fPolygonID = polygonIDs[gl_DrawIDARB];
+    fPolygonID = polygonIDs[gl_DrawIDARB + pushConstants.batchOffset];
   } else {
     fPolygonID = 0u;
   }

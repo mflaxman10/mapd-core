@@ -85,10 +85,6 @@ class PolyMark : public BaseMark {
 
   CommonRenderPassTypeBits getRequiredCommonRenderPassTypes() const final;
 
-  void drawPPLLStatsVisualization(const gfx::DeviceContext& device_ctx,
-                                  const QueryRenderer::PPLLResources& ppll_resources,
-                                  gfx::Texture& output_texture) const;
-
   void drawFillPPLL(const gfx::DeviceContext& device_ctx,
                     PerGpuData& mark_gpu_data,
                     gfx::Framebuffer& framebuffer,

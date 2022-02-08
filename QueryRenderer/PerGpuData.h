@@ -115,6 +115,7 @@ struct PPLLResources {
   uint32_t fragment_counts_view_id = 0u;
 
   gfx::BufferWrapperUqPtr fragment_stats_buffer;
+  gfx::BufferWrapperUqPtr fragment_alloc_buffer;
   gfx::BufferWrapperUqPtr fragment_buffer;
 
   // Destroy all resources (pipelines, materials, buffers, images)

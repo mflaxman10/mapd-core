@@ -403,6 +403,13 @@ void GlobalRenderContext::initCachesAndResources(
                                  sizeof(PPLLFragmentStats),
                                  gfx::BufferUsageBits::kTransferSrcBit |
                                      gfx::BufferUsageBits::kTransferDestBit});
+
+      // create fragment alloc atomic buffer
+      ppll_resources.fragment_alloc_buffer =
+          rsrc_mgr.createBuffer("PPLL Alloc",
+                                {gfx::BufferType::kShaderStorageBuffer,
+                                 sizeof(uint32_t),
+                                 gfx::BufferUsageBits::kTransferDestBit});
     }
   }
 

@@ -55,6 +55,9 @@ void PPLLResources::destroyResources(gfx::ResourceManager& resource_mgr) {
   if (fragment_stats_buffer) {
     resource_mgr.destroyBuffer(std::move(fragment_stats_buffer));
   }
+  if (fragment_alloc_buffer) {
+    resource_mgr.destroyBuffer(std::move(fragment_alloc_buffer));
+  }
 
   fragment_stats_material = nullptr;
   debug_visualizer_material = nullptr;

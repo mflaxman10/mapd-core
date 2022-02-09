@@ -116,7 +116,7 @@ void SamlServer::login(std::string& username,
                        Restrictions& restrictions) {
   auto& syscat = Catalog_Namespace::SysCatalog::instance();
   std::vector<std::string> saml_roles;
-  std::string default_db;
+  std::optional<std::string> default_db;
   if (!authenticate_user(
           username, saml_response_base64, saml_roles, restrictions, default_db)) {
     throw std::runtime_error("Invalid credentials.");
@@ -125,7 +125,9 @@ void SamlServer::login(std::string& username,
     // TODO(max): I'm not sure if there is any admin roles in SAML.
     // I suppose an administrator should manually create it as any other role
     // and manually grant everything on everything to this role.
-    syscat.syncUserWithRemoteProvider(username, saml_roles, nullptr, default_db);
+    Catalog_Namespace::UserAlterations alts;
+    alts.default_db = default_db;
+    syscat.syncUserWithRemoteProvider(username, saml_roles, alts);
   }
 }
 
@@ -201,8 +203,8 @@ static Restrictions getRestrictions(const saml2::Assertion* assertion) {
   return restrictions;
 }
 
-static std::string getDefaultDB(const saml2::Assertion* assertion) {
-  std::string default_db;
+static std::optional<std::string> getDefaultDB(const saml2::Assertion* assertion) {
+  std::optional<std::string> default_db;
   std::unique_ptr<XMLCh, std::function<void(XMLCh*)>> attribute_name(
       XMLString::transcode("Default_DB"), [](XMLCh* ptr) { XMLString::release(&ptr); });
   for (const AttributeStatement* attr_stmt : assertion->getAttributeStatements()) {
@@ -213,14 +215,13 @@ static std::string getDefaultDB(const saml2::Assertion* assertion) {
           std::unique_ptr<char, std::function<void(char*)>> raw_value(
               XMLString::transcode(attribute_value->getTextContent()),
               [](char* ptr) { XMLString::release(&ptr); });
-          const std::string raw = raw_value.get();
-          default_db = raw;
+          default_db = raw_value.get();
         }
       }
     }
   }
-  if (!default_db.empty()) {
-    LOG(DEBUG1) << "Found Default_DB: " << default_db;
+  if (default_db) {
+    LOG(DEBUG1) << "Found Default_DB: " << *default_db;
   }
   return default_db;
 }
@@ -229,7 +230,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
                                    const std::string& saml_response_base64,
                                    std::vector<std::string>& saml_roles,
                                    Restrictions& restrictions,
-                                   std::string& default_db) {
+                                   std::optional<std::string>& default_db) {
   // parse assertion from string
 
   std::string response_str = shared::decode_base64(saml_response_base64);

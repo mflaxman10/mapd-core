@@ -36,7 +36,7 @@ class SamlServer {
                          const std::string& saml_response_base64,
                          std::vector<std::string>& saml_roles,
                          Restrictions& restrictions,
-                         std::string& default_db);
+                         std::optional<std::string>& default_db);
   bool inUse() const;
   bool isRoleSyncInUse() const;
 

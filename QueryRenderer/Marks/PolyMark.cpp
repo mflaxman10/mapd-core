@@ -1441,9 +1441,6 @@ void PolyMark::drawFillStencilThenCover(const gfx::DeviceContext& device_ctx,
   auto const* indvbo_bounds = poly_table->getIndirectDrawVertexBuffer_bounds(gpu_id);
   CHECK(indvbo_bounds);
 
-  auto const& rows_and_polys_per_render_group =
-      poly_table->getRowsAndPolysPerRenderGroup(gpu_id);
-
   auto const num_polys = indvbo_bounds->numItems();
   // TODO(scb) use push constant [BE-5366]
   mark_gpu_data.fill_materials[kCover]->setUniformAttribute(
@@ -1459,22 +1456,27 @@ void PolyMark::drawFillStencilThenCover(const gfx::DeviceContext& device_ctx,
   auto& cmd_list = root_gpu_data.getCommandList();
 
   // do we have any render groups?
-  if (rows_and_polys_per_render_group.size()) {
+  auto const& poly_draw_batch_info = poly_table->getPolyDrawBatchInfo(gpu_id);
+  auto const& num_rows_per_render_group = poly_draw_batch_info.num_rows;
+  auto const& num_polys_per_render_group = poly_draw_batch_info.num_polys;
+  auto const num_render_groups = num_rows_per_render_group.size();
+  if (num_render_groups) {
     cmd_list.pushLabel("Poly rgroups fill");
     //
     // stencil-then-cover each render group in turn
     //
 #if PROFILE_DRAW_LOOP
-    total_ds_passes += rows_and_polys_per_render_group.size();
+    total_ds_passes += poly_draw_batch_info.size();
 #endif  // PROFILE_DRAW_LOOP
-    int poly_fan_start = 0, bounds_start = 0;
+    uint32_t poly_fan_start{0u};
+    uint32_t bounds_start{0u};
     const bool use_ssbo = prop_buf_loc_state_.ssbo_props.size() > 0u;
-    for (auto const& rp : rows_and_polys_per_render_group) {
+    for (uint32_t rg = 0u; rg < num_render_groups; rg++) {
       // how many polys and bounds in this group
-      int num_bounds = rp.second.first;
-      int num_poly_fans = rp.second.second;
-      CHECK_GE(num_bounds, 1);
-      CHECK_GE(num_poly_fans, 1);
+      auto const num_bounds = num_rows_per_render_group[rg];
+      auto const num_poly_fans = num_polys_per_render_group[rg];
+      CHECK_GE(num_bounds, 1u);
+      CHECK_GE(num_poly_fans, 1u);
 
 #if PROFILE_DRAW_LOOP
       total_bounds += num_bounds;

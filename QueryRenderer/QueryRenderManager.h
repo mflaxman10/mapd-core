@@ -155,8 +155,9 @@ class QueryRenderManager {
   static std::string encodePNG(const RenderPixels& pixels, const int compression_level);
 
   // facade this
-  // @TODO(se/scb) what am I missing?
   bool usePPLLPolyRendering() const;
+  bool alwaysGenerateBoundsForPolyRendering() const;
+  bool generateTotalTrianglesForPPLL() const;
 
  private:
   std::unique_ptr<RenderCmdQueue> command_queue_;

@@ -65,12 +65,12 @@ PolyBufferPtrs create_the_poly_table_buffers(const std::string& data_table_name,
   return buffer_ptrs;
 }
 
-void set_the_poly_table_rows_and_polys_per_render_group(
+void set_the_poly_table_poly_draw_batch_info(
     const std::string& data_table_name,
-    RowsAndPolysPerRenderGroupUqPtr&& rows_polys_per_render_group,
+    PolyDrawBatchInfoUqPtr&& rows_polys_per_render_group,
     RootPerGpuData& gpu_data) {
-  gpu_data.createRowsAndPolysPerRenderGroupForDataTable(
-      data_table_name, std::move(rows_polys_per_render_group));
+  gpu_data.createPolyDrawBatchInfoForDataTable(data_table_name,
+                                               std::move(rows_polys_per_render_group));
 }
 
 void set_the_poly_table_buffer_ready_for_render(const PolyBufferPtrs& poly_buffers,
@@ -158,15 +158,14 @@ PolyInteropBufferHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
   return rtn;
 }
 
-void PolyMgr::setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
+void PolyMgr::setPolyTableInSituBuffersPolyDrawBatchInfo(
     const std::string& poly_table_name,
     const size_t gpu_index,
-    RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group) {
+    PolyDrawBatchInfoUqPtr&& poly_draw_batch_info) {
   std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
-  set_the_poly_table_rows_and_polys_per_render_group(
-      poly_table_name,
-      std::move(rows_and_polys_per_render_group),
-      global_context_.getGpuDataFromIndex(gpu_index));
+  set_the_poly_table_poly_draw_batch_info(poly_table_name,
+                                          std::move(poly_draw_batch_info),
+                                          global_context_.getGpuDataFromIndex(gpu_index));
 }
 
 void PolyMgr::releasePolyTableInSituBuffersForRendering(

@@ -289,36 +289,35 @@ TmpPolyBufferWkPtrs& RootPerGpuData::createTmpPolyBuffersForDataTable(
   return tmp_poly_buffer_wk_ptr_map_[data_table_name];
 }
 
-void RootPerGpuData::createRowsAndPolysPerRenderGroupForDataTable(
+void RootPerGpuData::createPolyDrawBatchInfoForDataTable(
     const std::string& data_table_name,
 
-    RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group) {
-  // capture the rows_and_polys_per_render_group data for this data table
-  auto itr = tmp_rows_and_polys_per_render_group_map_.find(data_table_name);
-  RUNTIME_EX_ASSERT(itr == tmp_rows_and_polys_per_render_group_map_.end(),
-                    "RowsAndPolysPerRenderGroup for data table \"" + data_table_name +
+    PolyDrawBatchInfoUqPtr&& poly_draw_batch_info) {
+  // capture the poly_draw_batch_info data for this data table
+  auto itr = tmp_poly_draw_batch_info_map_.find(data_table_name);
+  RUNTIME_EX_ASSERT(itr == tmp_poly_draw_batch_info_map_.end(),
+                    "PolyDrawBatchInfo for data table \"" + data_table_name +
                         "\" already allocated. Possible failed poly render.");
   // store in the temp table; this takes a copy but it will be std::move'd from here into
   // the BQPDT PerGpuData later
-  tmp_rows_and_polys_per_render_group_map_.emplace(
-      std::make_pair(data_table_name, std::move(rows_and_polys_per_render_group)));
+  tmp_poly_draw_batch_info_map_.emplace(
+      std::make_pair(data_table_name, std::move(poly_draw_batch_info)));
 }
 
-bool RootPerGpuData::hasRowsAndPolysPerRenderGroupForDataTable(
+bool RootPerGpuData::hasPolyDrawBatchInfoForDataTable(
     const std::string& data_table_name) {
-  return tmp_rows_and_polys_per_render_group_map_.find(data_table_name) !=
-         tmp_rows_and_polys_per_render_group_map_.end();
+  return tmp_poly_draw_batch_info_map_.find(data_table_name) !=
+         tmp_poly_draw_batch_info_map_.end();
 }
 
-RowsAndPolysPerRenderGroupUqPtr
-RootPerGpuData::extractRowsAndPolysPerRenderGroupForDataTable(
+PolyDrawBatchInfoUqPtr RootPerGpuData::extractPolyDrawBatchInfoForDataTable(
     const std::string& data_table_name) {
-  auto itr = tmp_rows_and_polys_per_render_group_map_.find(data_table_name);
-  RUNTIME_EX_ASSERT(itr != tmp_rows_and_polys_per_render_group_map_.end(),
-                    "RowsAndPolysPerRenderGroup for data table \"" + data_table_name +
-                        "\" does not exist.");
+  auto itr = tmp_poly_draw_batch_info_map_.find(data_table_name);
+  RUNTIME_EX_ASSERT(
+      itr != tmp_poly_draw_batch_info_map_.end(),
+      "PolyDrawBatchInfo for data table \"" + data_table_name + "\" does not exist.");
   auto tmp = std::move(itr->second);
-  tmp_rows_and_polys_per_render_group_map_.erase(itr);
+  tmp_poly_draw_batch_info_map_.erase(itr);
   return tmp;
 }
 
@@ -344,7 +343,7 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
   // empty the temp maps
   tmp_line_buffer_wk_ptr_map_.clear();
   tmp_poly_buffer_wk_ptr_map_.clear();
-  tmp_rows_and_polys_per_render_group_map_.clear();
+  tmp_poly_draw_batch_info_map_.clear();
 }
 
 void RootPerGpuData::clearResources() {

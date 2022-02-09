@@ -50,10 +50,10 @@ class PolyMgr : boost::noncopyable {
       const size_t gpu_index);
 
   // data for poly draw that is added after buffer creation
-  void setPolyTableInSituBuffersRowsAndPolysPerRenderGroup(
+  void setPolyTableInSituBuffersPolyDrawBatchInfo(
       const std::string& poly_table_name,
       const size_t gpu_index,
-      RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group);
+      PolyDrawBatchInfoUqPtr&& poly_draw_batch_info);
 
   // release in-situ poly buffers for rendering (INCOMPLETE)
   void releasePolyTableInSituBuffersForRendering(const PolyBufferPtrs& buffers,

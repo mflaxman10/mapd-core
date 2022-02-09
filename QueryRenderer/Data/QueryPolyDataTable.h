@@ -23,11 +23,9 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
   const gfx::ShaderStorageBuffer* getShaderStorageBuffer_poly_rowids(
       const GpuId gpu_id) const;
 
-  virtual void setRowsAndPolysPerRenderGroup(
-      const GpuId gpu_id,
-      RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group);
-  virtual const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
-      const GpuId gpu_id) const;
+  virtual void setPolyDrawBatchInfo(const GpuId gpu_id,
+                                    PolyDrawBatchInfoUqPtr&& poly_draw_batch_info);
+  virtual const PolyDrawBatchInfo& getPolyDrawBatchInfo(const GpuId gpu_id) const;
 
   bool isEmpty() const { return per_gpu_data_.empty(); }
   std::vector<GpuId> getUsedGpuIds() const override;
@@ -44,7 +42,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
     QueryIndirectVboShPtr ivbo_lines;
     QueryIndirectVboShPtr ivbo_polys;
     QueryIndirectVboShPtr ivbo_bounds;
-    RowsAndPolysPerRenderGroupUqPtr rows_and_polys_per_render_group;
+    PolyDrawBatchInfoUqPtr poly_draw_batch_info;
     QueryShaderStorageBufferShPtr poly_rowids;
 
     explicit PerGpuData(RootPerGpuData& rootData,
@@ -106,11 +104,9 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
 
   bool jsonNeedsUpdating() const final { return true; }
 
-  void setRowsAndPolysPerRenderGroup(
-      const GpuId gpu_id,
-      RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group) override;
-  const RowsAndPolysPerRenderGroup& getRowsAndPolysPerRenderGroup(
-      const GpuId gpu_id) const override;
+  void setPolyDrawBatchInfo(const GpuId gpu_id,
+                            PolyDrawBatchInfoUqPtr&& poly_draw_batch_info) override;
+  const PolyDrawBatchInfo& getPolyDrawBatchInfo(const GpuId gpu_id) const override;
 
   bool hasQueryTypeChanged() const { return query_type_changed_; }
 
@@ -197,7 +193,7 @@ class PolyDataTable : public BaseQueryPolyDataTable, public BaseQueryDataTableJS
 
   void initBuffers(BaseQueryPolyDataTable::PerGpuData& per_gpu_data) const;
   std::tuple<gfx::BufferLayoutShPtr, std::unique_ptr<char[]>, size_t> createVBOData(
-      RowsAndPolysPerRenderGroupUqPtr& rows_and_polys_per_render_group) const;
+      PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const;
   std::tuple<gfx::ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
   createSSBOData() const;
   std::vector<gfx::IndirectDrawVertexData> createLineDrawData() const;

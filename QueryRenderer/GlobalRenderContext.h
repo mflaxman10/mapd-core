@@ -115,6 +115,8 @@ class GlobalRenderContext : private boost::noncopyable {
   void logMemorySummary(std::ostream& os) const;
 
   bool usePPLLPolyRendering() const { return use_ppll_poly_rendering_; }
+  bool alwaysGenerateBoundsForPolyRendering() const;  // value defined in .cpp
+  bool generateTotalTrianglesForPPLL() const;         // value defined in .cpp
 
  private:
   const gfx::GfxContext& gfx_context_;

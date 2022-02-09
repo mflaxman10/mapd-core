@@ -643,4 +643,12 @@ bool QueryRenderManager::usePPLLPolyRendering() const {
   return global_context_->usePPLLPolyRendering();
 }
 
+bool QueryRenderManager::alwaysGenerateBoundsForPolyRendering() const {
+  return global_context_->alwaysGenerateBoundsForPolyRendering();
+}
+
+bool QueryRenderManager::generateTotalTrianglesForPPLL() const {
+  return global_context_->generateTotalTrianglesForPPLL();
+}
+
 }  // namespace QueryRenderer

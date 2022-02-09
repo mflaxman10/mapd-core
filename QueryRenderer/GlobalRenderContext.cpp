@@ -798,4 +798,12 @@ void GlobalRenderContext::logMemorySummary(std::ostream& os) const {
   os << "========================\n";
 }
 
+bool GlobalRenderContext::alwaysGenerateBoundsForPolyRendering() const {
+  return false;  // flip this
+}
+
+bool GlobalRenderContext::generateTotalTrianglesForPPLL() const {
+  return usePPLLPolyRendering() && false;  // flip this
+}
+
 }  // namespace QueryRenderer

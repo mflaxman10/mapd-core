@@ -112,7 +112,8 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
     Data_Namespace::DataMgr& data_mgr,
     const std::string& sql_str,
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries,
-    const bool use_ppll) {
+    const bool use_ppll,
+    const bool generate_bounds) {
   // iterating over all the projected columns from the query looking for any poly
   // columns. If a poly column is found, inject bounds/render group needed to make
   // it renderable. NOTE: injected columns follow a specific naming syntax:
@@ -261,7 +262,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
           cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
           cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
           force_non_insitu = true;
-        } else if (!use_ppll) {
+        } else if (generate_bounds || !use_ppll) {
           cols_to_check.insert({col_name + "_bounds", "OmniSci_Geo_PolyBoundsPtr"});
         }
 
@@ -358,17 +359,17 @@ BaseQueryPolyDataTable::getShaderStorageBuffer_poly_rowids(const GpuId gpu_id) c
   return (gpu_data.poly_rowids ? gpu_data.poly_rowids->unmapForDraw() : nullptr);
 }
 
-void BaseQueryPolyDataTable::setRowsAndPolysPerRenderGroup(
+void BaseQueryPolyDataTable::setPolyDrawBatchInfo(
     const GpuId gpu_id,
-    RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
+    PolyDrawBatchInfoUqPtr&& rowsAndPolysPerRenderGroup) {
   auto& gpu_data = getPerGpuData(gpu_id);
-  gpu_data.rows_and_polys_per_render_group = std::move(rowsAndPolysPerRenderGroup);
+  gpu_data.poly_draw_batch_info = std::move(rowsAndPolysPerRenderGroup);
 }
 
-const RowsAndPolysPerRenderGroup& BaseQueryPolyDataTable::getRowsAndPolysPerRenderGroup(
+const PolyDrawBatchInfo& BaseQueryPolyDataTable::getPolyDrawBatchInfo(
     const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
-  return *gpu_data.rows_and_polys_per_render_group;
+  return *gpu_data.poly_draw_batch_info;
 }
 
 std::vector<GpuId> BaseQueryPolyDataTable::getUsedGpuIds() const {
@@ -455,11 +456,11 @@ void BaseQueryPolyDataTable::initGpuResourcesFromBuffers(
             rtn.first->second.poly_rowids = poly_rowids_ssbo;
           }
 
-          // also find the matching temp RowsAndPolysPerRenderGroup for this data table
-          if (item->hasRowsAndPolysPerRenderGroupForDataTable(vega_data_table_name)) {
+          // also find the matching temp PolyDrawBatchInfo for this data table
+          if (item->hasPolyDrawBatchInfoForDataTable(vega_data_table_name)) {
             // and move it over (avoid copy)
-            rtn.first->second.rows_and_polys_per_render_group =
-                item->extractRowsAndPolysPerRenderGroupForDataTable(vega_data_table_name);
+            rtn.first->second.poly_draw_batch_info =
+                item->extractPolyDrawBatchInfoForDataTable(vega_data_table_name);
           }
         } else {
           unused_gpus.push_back(item->getGpuId());
@@ -484,7 +485,7 @@ void BaseQueryPolyDataTable::cleanupGpuResources() {
     item.second.ivbo_lines = nullptr;
     item.second.ivbo_polys = nullptr;
     item.second.ivbo_bounds = nullptr;
-    item.second.rows_and_polys_per_render_group = nullptr;
+    item.second.poly_draw_batch_info = nullptr;
     item.second.poly_rowids = nullptr;
   }
 }
@@ -669,17 +670,17 @@ std::vector<GpuId> SqlQueryPolyDataTableJSON::getUsedGpuIds() const {
   return rtn;
 }
 
-void SqlQueryPolyDataTableJSON::setRowsAndPolysPerRenderGroup(
+void SqlQueryPolyDataTableJSON::setPolyDrawBatchInfo(
     const GpuId gpu_id,
-    RowsAndPolysPerRenderGroupUqPtr&& rowsAndPolysPerRenderGroup) {
+    PolyDrawBatchInfoUqPtr&& rowsAndPolysPerRenderGroup) {
   auto& gpu_data = getPerGpuData(gpu_id);
-  gpu_data.rows_and_polys_per_render_group = std::move(rowsAndPolysPerRenderGroup);
+  gpu_data.poly_draw_batch_info = std::move(rowsAndPolysPerRenderGroup);
 }
 
-const RowsAndPolysPerRenderGroup&
-SqlQueryPolyDataTableJSON::getRowsAndPolysPerRenderGroup(const GpuId gpu_id) const {
+const PolyDrawBatchInfo& SqlQueryPolyDataTableJSON::getPolyDrawBatchInfo(
+    const GpuId gpu_id) const {
   auto const& gpu_data = getPerGpuData(gpu_id);
-  return *gpu_data.rows_and_polys_per_render_group;
+  return *gpu_data.poly_draw_batch_info;
 }
 
 bool SqlQueryPolyDataTableJSON::isInternalCacheUpToDate() {
@@ -892,7 +893,8 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
                 *ctx_.getDataMgr(),
                 sql_query_str_,
                 render_parse_info.target_entries,
-                ctx_.getGlobalContext().usePPLLPolyRendering());
+                ctx_.getGlobalContext().usePPLLPolyRendering(),
+                ctx_.getGlobalContext().alwaysGenerateBoundsForPolyRendering());
       }
     }
     runQueryAndInitResources(ctx_.getGlobalContext(), true, &json_loc, force_non_insitu);
@@ -1060,7 +1062,7 @@ void buildPolygonFromJSONObj(const JSONLocation& x_arr_loc,
 
 template <typename T, bool INTERLEAVED>
 int populatePolyData(std::unique_ptr<char[]>& byte_data,
-                     RowsAndPolysPerRenderGroupUqPtr& rows_and_polys_per_render_group,
+                     PolyDrawBatchInfoUqPtr& poly_draw_batch_info,
                      TDataColumn<T>* poly_data_col) {
   // data size
   int data_size = sizeof(typename T::datatype);
@@ -1075,6 +1077,7 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
   // first pass
   // count verts and determine expansion for repeats and separators
   int num_total_verts = 0;
+  std::set<int> active_render_groups;
   for (const auto& pd : *poly_data_vec) {
     // how many raw verts
     int num_raw_verts = pd.numVerts();
@@ -1090,18 +1093,30 @@ int populatePolyData(std::unique_ptr<char[]>& byte_data,
     // total
     num_total_verts +=
         (num_raw_verts + num_repeat_verts + num_separator_verts + num_bounds_verts);
-
-    // now populate the render group data
+    // capture active render groups
     if (pd.render_group >= 0) {
-      auto it = rows_and_polys_per_render_group->find(pd.render_group);
-      if (it != rows_and_polys_per_render_group->end()) {
-        it->second.first++;
-        it->second.second += num_rings;
-      } else {
-        (*rows_and_polys_per_render_group)[pd.render_group] = {1, num_rings};
-      }
+      active_render_groups.insert(pd.render_group);
     }
   }
+
+  // now create the render group data
+  auto const num_active_render_groups = active_render_groups.size();
+  std::vector<uint32_t> num_rows_per_active_render_group(num_active_render_groups, 0u);
+  std::vector<uint32_t> num_polys_per_active_render_group(num_active_render_groups, 0u);
+  for (auto const& pd : *poly_data_vec) {
+    if (pd.render_group >= 0) {
+      auto itr = active_render_groups.find(pd.render_group);
+      CHECK(itr != active_render_groups.end());
+      // this could be slow, but this code path never sees a lot of render groups
+      auto const index = std::distance(active_render_groups.begin(), itr);
+      num_rows_per_active_render_group[index]++;
+      num_polys_per_active_render_group[index] += pd.ring_sizes.size();
+    }
+  }
+  poly_draw_batch_info =
+      std::make_unique<PolyDrawBatchInfo>(std::move(num_rows_per_active_render_group),
+                                          std::move(num_polys_per_active_render_group),
+                                          0u);
 
   // how many total bytes
   int num_total_bytes = num_total_verts * data_size * 2;
@@ -1732,9 +1747,7 @@ void PolyDataTable::initBuffers(BaseQueryPolyDataTable::PerGpuData& gpu_data) co
     gfx::DeviceContext::ContextGuard ctx_guard(&qrm_gpu_data.getDeviceContext(), false);
     auto& interop_buffer_mgr = qrm_gpu_data.getInteropBufferMgr();
 
-    gpu_data.rows_and_polys_per_render_group =
-        std::make_unique<RowsAndPolysPerRenderGroup>();
-    auto vbo_data = createVBOData(gpu_data.rows_and_polys_per_render_group);
+    auto vbo_data = createVBOData(gpu_data.poly_draw_batch_info);
     gpu_data.vbo = std::make_shared<QueryVertexBuffer>(interop_buffer_mgr,
                                                        std::get<1>(vbo_data).get(),
                                                        std::get<2>(vbo_data),
@@ -1769,8 +1782,7 @@ void PolyDataTable::initBuffers(BaseQueryPolyDataTable::PerGpuData& gpu_data) co
 }
 
 std::tuple<BufferLayoutShPtr, std::unique_ptr<char[]>, size_t>
-PolyDataTable::createVBOData(
-    RowsAndPolysPerRenderGroupUqPtr& rows_and_polys_per_render_group) const {
+PolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const {
   BufferLayoutShPtr rtn_layout;
   QueryVertexBufferShPtr vbo;
 
@@ -1800,7 +1812,7 @@ PolyDataTable::createVBOData(
               dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
 
           num_bytes = populatePolyData<PolyData2dDS, false>(
-              byte_data, rows_and_polys_per_render_group, t_poly_data_column);
+              byte_data, poly_draw_batch_info, t_poly_data_column);
 
           break;
         }
@@ -1838,7 +1850,7 @@ PolyDataTable::createVBOData(
           auto t_poly_data_column =
               dynamic_cast<TDataColumn<PolyData2dDS>*>(poly_data_column.get());
           num_bytes = populatePolyData<PolyData2dDS, true>(
-              byte_data, rows_and_polys_per_render_group, t_poly_data_column);
+              byte_data, poly_draw_batch_info, t_poly_data_column);
 
           break;
         }

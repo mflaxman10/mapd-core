@@ -32,10 +32,17 @@ class QueryIndirectIbo;
 using QueryIndirectIboShPtr = std::shared_ptr<QueryIndirectIbo>;
 using QueryIndirectIboWkPtr = std::weak_ptr<QueryIndirectIbo>;
 
-// extra data passed to poly cache
-using RowsAndPolysPerRenderGroup = std::map<int, std::pair<int, int>>;
-using RowsAndPolysPerRenderGroupUqPtr = std::unique_ptr<RowsAndPolysPerRenderGroup>;
-using FirstVertPerRow = std::vector<size_t>;
+// extra data for poly rendering
+struct PolyDrawBatchInfo {
+  explicit PolyDrawBatchInfo(std::vector<uint32_t>&& nr,
+                             std::vector<uint32_t>&& np,
+                             const uint32_t tt)
+      : num_rows{std::move(nr)}, num_polys{std::move(np)}, total_triangles{tt} {}
+  std::vector<uint32_t> num_rows;
+  std::vector<uint32_t> num_polys;
+  uint32_t total_triangles;
+};
+using PolyDrawBatchInfoUqPtr = std::unique_ptr<PolyDrawBatchInfo>;
 
 }  // namespace QueryRenderer
 

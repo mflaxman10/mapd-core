@@ -57,8 +57,7 @@ struct TmpLineBufferWkPtrs {
 
 using TmpPolyBufferWkPtrMap = std::unordered_map<std::string, TmpPolyBufferWkPtrs>;
 using TmpLineBufferWkPtrMap = std::unordered_map<std::string, TmpLineBufferWkPtrs>;
-using TmpRowsAndPolysPerRenderGroupMap =
-    std::unordered_map<std::string, RowsAndPolysPerRenderGroupUqPtr>;
+using TmpPolyDrawBatchInfoMap = std::unordered_map<std::string, PolyDrawBatchInfoUqPtr>;
 
 struct AccumExtentsPipelines {
   gfx::MaterialUqPtr extents_material;
@@ -231,12 +230,11 @@ class RootPerGpuData : private boost::noncopyable {
   TmpPolyBufferWkPtrs* getTmpPolyBuffersForDataTable(const std::string& data_table_name);
   TmpPolyBufferWkPtrs& createTmpPolyBuffersForDataTable(
       const std::string& data_table_name);
-  void createRowsAndPolysPerRenderGroupForDataTable(
-      const std::string& data_table_name,
-      RowsAndPolysPerRenderGroupUqPtr&& rows_and_polys_per_render_group);
+  void createPolyDrawBatchInfoForDataTable(const std::string& data_table_name,
+                                           PolyDrawBatchInfoUqPtr&& poly_draw_batch_info);
 
-  bool hasRowsAndPolysPerRenderGroupForDataTable(const std::string& data_table_name);
-  RowsAndPolysPerRenderGroupUqPtr extractRowsAndPolysPerRenderGroupForDataTable(
+  bool hasPolyDrawBatchInfoForDataTable(const std::string& data_table_name);
+  PolyDrawBatchInfoUqPtr extractPolyDrawBatchInfoForDataTable(
       const std::string& data_table_name);
   void releaseLineAndPolyBuffers();
 
@@ -278,7 +276,7 @@ class RootPerGpuData : private boost::noncopyable {
   // data table name to the temporary buffer pointers and other data
   TmpPolyBufferWkPtrMap tmp_poly_buffer_wk_ptr_map_;
   TmpLineBufferWkPtrMap tmp_line_buffer_wk_ptr_map_;
-  TmpRowsAndPolysPerRenderGroupMap tmp_rows_and_polys_per_render_group_map_;
+  TmpPolyDrawBatchInfoMap tmp_poly_draw_batch_info_map_;
 
   std::unique_ptr<ClearQueryOutputBufferResources> clear_query_output_buffer_resources_;
 

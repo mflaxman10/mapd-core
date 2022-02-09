@@ -534,7 +534,7 @@ void ResultSet::serializeVarlenAggColumn(int8_t* buf,
 }
 
 void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) const {
-  BufferSet count_distinct_active_buffer_set;
+  CountDistinctSet count_distinct_active_buffer_set;
   // If the count distinct query ran on GPU, all bitmaps come from a single,
   // contiguous buffer which needs to be skipped since the beginning of the first
   // logical bitmap buffer is the same as this contiguous buffer.
@@ -581,16 +581,18 @@ void ResultSet::serializeCountDistinctColumns(TSerializedRows& serialized_rows) 
               << ". Number of zero blocks " << zero_block_count;
   }
   for (const auto sparse_set : row_set_mem_owner_->count_distinct_sets_) {
+    using SparseSet = std::set<int64_t>;
     TCountDistinctSet thrift_sparse_set;
-    thrift_sparse_set.type = TCountDistinctImplType::StdSet;
-    thrift_sparse_set.storage.__set_sparse_set(*sparse_set);
+    thrift_sparse_set.type = TCountDistinctImplType::UnorderedSet;
+    thrift_sparse_set.storage.__set_sparse_set(
+        SparseSet(sparse_set->cbegin(), sparse_set->cend()));
     thrift_sparse_set.remote_ptr = reinterpret_cast<const int64_t>(sparse_set);
     serialized_rows.count_distinct_sets.emplace_back(thrift_sparse_set);
   }
 }
 
 void ResultSet::create_active_buffer_set(
-    BufferSet& count_distinct_active_buffer_set) const {
+    CountDistinctSet& count_distinct_active_buffer_set) const {
   // this function is only interested in distinct targets so lets short circuit
   size_t distinct_count = 0;
 
@@ -777,9 +779,10 @@ void ResultSet::unserializeCountDistinctColumns(const TSerializedRows& serialize
             reinterpret_cast<int64_t>(count_distinct_buffer));
         break;
       }
-      case TCountDistinctImplType::StdSet: {
+      case TCountDistinctImplType::UnorderedSet: {
         auto count_distinct_sparse_set =
-            new std::set<int64_t>(count_distinct_set.storage.sparse_set);
+            new CountDistinctSet(count_distinct_set.storage.sparse_set.cbegin(),
+                                 count_distinct_set.storage.sparse_set.cend());
         row_set_mem_owner_->addCountDistinctSet(count_distinct_sparse_set);
         storage_->addCountDistinctSetPointerMapping(
             count_distinct_set.remote_ptr,

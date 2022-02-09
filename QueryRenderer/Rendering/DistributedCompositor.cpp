@@ -117,7 +117,7 @@ void DistributedCompositor::initResources() {
 
   accumulator_pipeline_descriptor_->clearPushConstantRanges();
   accumulator_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStage::kFragment, 0, sizeof(int32_t));
+      gfx::ShaderStageBits::kFragment, 0, sizeof(int32_t));
 
   //
   // pipelines
@@ -308,7 +308,7 @@ void DistributedCompositor::combineAccumulationLayers(
     cmd_list.beginRenderPass(empty_renderpass, empty_fbo);
     cmd_list.setPushConstantUInt32(*accumulator_pipeline_,
                                    "numAccumTextures",
-                                   gfx::ShaderStage::kFragment,
+                                   gfx::ShaderStageBits::kFragment,
                                    accum_layer_ptr->accum_depth);
     cmd_list.drawFullscreen(*accumulator_pipeline_);
     cmd_list.endRenderPass().popLabel().flush("DistComp combine accum");

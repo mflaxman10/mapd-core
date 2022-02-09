@@ -171,7 +171,7 @@ SeparateMultiSamplesPass::SeparateMultiSamplesPass(const GlobalRenderContext& gl
   pipeline_descriptor_->setEnableBlend(false);
   pipeline_descriptor_->clearPushConstantRanges();
   pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStage::kFragment, 0, sizeof(uint32_t));
+      gfx::ShaderStageBits::kFragment, 0, sizeof(uint32_t));
 }
 
 SeparateMultiSamplesPass::~SeparateMultiSamplesPass() {
@@ -276,8 +276,10 @@ void SeparateMultiSamplesPass::runPass(
                                          gfx::ImageLayout::kShaderReadOnly);
   }
   cmd_list
-      .setPushConstantUInt32(
-          *resources.pipeline, "sampleIndex", gfx::ShaderStage::kFragment, sample_index)
+      .setPushConstantUInt32(*resources.pipeline,
+                             "sampleIndex",
+                             gfx::ShaderStageBits::kFragment,
+                             sample_index)
       .beginRenderPass(usage == OutputUsage::kShaderRead
                            ? *gpu_data.render_pass_shader_read_
                            : *gpu_data.render_pass_transfer_src_,

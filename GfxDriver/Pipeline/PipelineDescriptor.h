@@ -50,9 +50,11 @@ static constexpr std::array<std::string_view, 1> point_sprite_coord_origin_to_st
     "LOWER_LEFT"};
 
 struct PushConstantRange {
-  explicit PushConstantRange(ShaderStage shader_stage, uint32_t offset, uint32_t size)
-      : shader_stage{shader_stage}, offset{offset}, size{size} {}
-  ShaderStage shader_stage;
+  explicit PushConstantRange(ShaderStageBits shader_stages,
+                             uint32_t offset,
+                             uint32_t size)
+      : shader_stages{shader_stages}, offset{offset}, size{size} {}
+  ShaderStageBits shader_stages;
   uint32_t offset;
   uint32_t size;
 };
@@ -92,10 +94,12 @@ class PipelineDescriptor {
     point_sprite_coord_origin_ = value;
   }
   void clearPushConstantRanges() { push_constant_ranges_.clear(); }
-  void insertPushConstantRange(ShaderStage shader_stage, uint32_t offset, uint32_t size) {
+  void insertPushConstantRange(ShaderStageBits shader_stages,
+                               uint32_t offset,
+                               uint32_t size) {
     // Ensure size < min guaranteed size (iGPU only supports 128 bytes)
-    CHECK_LE(size, 128u);
-    push_constant_ranges_.emplace_back(shader_stage, offset, size);
+    CHECK_LE(offset + size, 128u);
+    push_constant_ranges_.emplace_back(shader_stages, offset, size);
   }
 
   uint32_t subpass_index_;

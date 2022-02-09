@@ -242,8 +242,9 @@ class CommandList : boost::noncopyable {
   //
   CommandList& setPushConstantUInt32(Pipeline& pipeline,
                                      std::string_view name,
-                                     ShaderStage shader_stage,
-                                     uint32_t value);
+                                     ShaderStageBits shader_stages,
+                                     uint32_t value,
+                                     uint32_t offset = 0);
 
   //
   // Compute

@@ -337,9 +337,10 @@ CommandList& CommandList::bufferMemoryBarrier(const Buffer& buffer,
 
 CommandList& CommandList::setPushConstantUInt32(Pipeline& pipeline,
                                                 std::string_view name,
-                                                ShaderStage shader_stage,
-                                                uint32_t value) {
-  addCommand<CmdSetPushConstantUInt32>(pipeline, name, shader_stage, value);
+                                                ShaderStageBits shader_stages,
+                                                uint32_t value,
+                                                uint32_t offset) {
+  addCommand<CmdSetPushConstantUInt32>(pipeline, name, shader_stages, value, offset);
   return *this;
 }
 

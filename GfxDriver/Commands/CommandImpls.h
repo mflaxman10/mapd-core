@@ -275,13 +275,19 @@ struct CmdBufferMemoryBarrier final : public Command<CmdBufferMemoryBarrier> {
 struct CmdSetPushConstantUInt32 final : public Command<CmdSetPushConstantUInt32> {
   Pipeline& pipeline;
   std::string_view name;
-  ShaderStage shader_stage;
+  ShaderStageBits shader_stages;
   uint32_t value;
+  uint32_t offset;
   CmdSetPushConstantUInt32(Pipeline& pipeline,
                            std::string_view name,
-                           ShaderStage shader_stage,
-                           uint32_t value)
-      : pipeline{pipeline}, name{name}, shader_stage{shader_stage}, value{value} {}
+                           ShaderStageBits shader_stages,
+                           uint32_t value,
+                           uint32_t offset)
+      : pipeline{pipeline}
+      , name{name}
+      , shader_stages{shader_stages}
+      , value{value}
+      , offset{offset} {}
   void executeImpl(CommandExecutor& executor);
 };
 

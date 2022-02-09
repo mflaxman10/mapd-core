@@ -18,6 +18,7 @@ using ::gfx::InterleavedBufferLayout;
 using ::gfx::InterleavedBufferLayoutShPtr;
 using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
+using ::gfx::ShaderStageBits;
 using ::gfx::VertexBuffer;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
@@ -919,7 +920,7 @@ void SymbolMark::buildPipelineDescriptors() {
   pipeline_descriptor_->setEnableDepthTest(true);
   pipeline_descriptor_->clearPushConstantRanges();
   pipeline_descriptor_->insertPushConstantRange(
-      ShaderStage::kVertex, 0, sizeof(uint32_t));
+      ShaderStageBits::kVertex, 0, sizeof(uint32_t));
 }
 
 void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {
@@ -1394,7 +1395,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       auto idx = shape_.getUniformValue();
       cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kFill0],
                                      kCurrShapeTypeName,
-                                     ShaderStage::kVertex,
+                                     ShaderStageBits::kVertex,
                                      idx);
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kFill0],
                            mark_gpu_data.vertex_buffer_refs_cache,
@@ -1405,8 +1406,10 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
     } else {
       // draw any circles
       auto const circle_idx = static_cast<int>(SymbolShapeType::kCircle);
-      cmd_list.setPushConstantUInt32(
-          *mark_gpu_data.pipelines[kFill0], kCurrShapeTypeName, ShaderStage::kVertex, 0);
+      cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kFill0],
+                                     kCurrShapeTypeName,
+                                     ShaderStageBits::kVertex,
+                                     0);
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kFill0],
                            mark_gpu_data.vertex_buffer_refs_cache,
                            instanced_ibo,
@@ -1422,7 +1425,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
           continue;
         }
         cmd_list.setPushConstantUInt32(
-            pipeline, kCurrShapeTypeName, ShaderStage::kVertex, i);
+            pipeline, kCurrShapeTypeName, ShaderStageBits::kVertex, i);
         cmd_list.drawIndexed(pipeline,
                              mark_gpu_data.vertex_buffer_refs_cache,
                              instanced_ibo,
@@ -1449,7 +1452,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
         // draw circles
         cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke0],
                                        kCurrShapeTypeName,
-                                       ShaderStage::kVertex,
+                                       ShaderStageBits::kVertex,
                                        0);
         cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
                              mark_gpu_data.vertex_buffer_refs_cache,
@@ -1461,7 +1464,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
         // draw non-circles
         cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke0],
                                        kCurrShapeTypeName,
-                                       ShaderStage::kVertex,
+                                       ShaderStageBits::kVertex,
                                        idx);
         cmd_list.drawVertices(*mark_gpu_data.pipelines[kStroke0],
                               mark_gpu_data.vertex_buffer_refs_cache,
@@ -1483,7 +1486,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
       auto const circle_idx = static_cast<uint32_t>(SymbolShapeType::kCircle);
       cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke0],
                                      kCurrShapeTypeName,
-                                     ShaderStage::kVertex,
+                                     gfx::ShaderStageBits::kVertex,
                                      0);
       cmd_list.drawIndexed(*mark_gpu_data.pipelines[kStroke0],
                            mark_gpu_data.vertex_buffer_refs_cache,
@@ -1501,7 +1504,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
         }
         cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke1],
                                        kCurrShapeTypeName,
-                                       ShaderStage::kVertex,
+                                       gfx::ShaderStageBits::kVertex,
                                        i);
         cmd_list.drawVertices(*mark_gpu_data.pipelines[kStroke1],
                               mark_gpu_data.vertex_buffer_refs_cache,

@@ -162,6 +162,23 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
   return VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM;
 }
 
+VkShaderStageFlagBits shader_stage_bits_to_vk_shader_stage_flag(ShaderStageBits bits) {
+  int vk_bits{0};
+  if (ShaderStageBits::kVertex == (bits & ShaderStageBits::kVertex)) {
+    vk_bits |= VK_SHADER_STAGE_VERTEX_BIT;
+  }
+  if (ShaderStageBits::kFragment == (bits & ShaderStageBits::kFragment)) {
+    vk_bits |= VK_SHADER_STAGE_FRAGMENT_BIT;
+  }
+  if (ShaderStageBits::kGeometry == (bits & ShaderStageBits::kGeometry)) {
+    vk_bits |= VK_SHADER_STAGE_GEOMETRY_BIT;
+  }
+  if (ShaderStageBits::kCompute == (bits & ShaderStageBits::kCompute)) {
+    vk_bits |= VK_SHADER_STAGE_COMPUTE_BIT;
+  }
+  return static_cast<VkShaderStageFlagBits>(vk_bits);
+}
+
 VkIndexType index_buffer_data_type_to_vk_index_type(IndexBufferDataType data_type) {
   switch (data_type) {
     case IndexBufferDataType::kUnsigned16:

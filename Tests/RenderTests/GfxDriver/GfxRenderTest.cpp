@@ -531,7 +531,7 @@ TEST_F(RenderTest, PushConstantTest) {
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
       "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.insertPushConstantRange(ShaderStage::kVertex, 0, sizeof(uint32_t));
+  pipeline_desc.insertPushConstantRange(ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   auto pipeline = resource_mgr.createPipeline(
       "Test", &pipeline_desc, material.get(), primitive_assembly.get());
 
@@ -543,7 +543,7 @@ TEST_F(RenderTest, PushConstantTest) {
   auto& cmd_list = device.getCommandList();
   cmd_list.beginRenderPass(*render_pass, *framebuffer);
   for (uint32_t i = 0; i < 5; ++i) {
-    cmd_list.setPushConstantUInt32(*pipeline, "index", ShaderStage::kVertex, i);
+    cmd_list.setPushConstantUInt32(*pipeline, "index", ShaderStageBits::kVertex, i);
     cmd_list.drawVertices(*pipeline, *vertex_buffer, 3);
   }
   cmd_list.endRenderPass().flush(kTestFlushName);
@@ -825,7 +825,7 @@ TEST_F(RenderTest, SubpassTest) {
   //
   PipelineDescriptor pipeline_desc_multi_1;
   pipeline_desc_multi_1.insertPushConstantRange(
-      ShaderStage::kVertex, 0, sizeof(uint32_t));
+      ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_multi_1.setEnableDepthTest(false);
   pipeline_desc_multi_1.setEnableStencilTest(true);
@@ -848,7 +848,7 @@ TEST_F(RenderTest, SubpassTest) {
   PipelineDescriptor pipeline_desc_multi_2;
   pipeline_desc_multi_2.setSubpassIndex(1);
   pipeline_desc_multi_2.insertPushConstantRange(
-      ShaderStage::kVertex, 0, sizeof(uint32_t));
+      ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_multi_2.setEnableDepthTest(true);
   pipeline_desc_multi_2.setEnableStencilTest(true);
@@ -869,7 +869,8 @@ TEST_F(RenderTest, SubpassTest) {
   // 1 pass pipeline (color + depth + stencil test)
   //
   PipelineDescriptor pipeline_desc_single;
-  pipeline_desc_single.insertPushConstantRange(ShaderStage::kVertex, 0, sizeof(uint32_t));
+  pipeline_desc_single.insertPushConstantRange(
+      ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_single.setEnableDepthTest(true);
   pipeline_desc_single.setEnableStencilTest(true);
@@ -934,7 +935,7 @@ TEST_F(RenderTest, SubpassTest) {
   auto draw_spheres = [&](Pipeline& draw_pipeline) {
     for (int i = 0; i < kNumSpheres; ++i) {
       cmd_list.setPushConstantUInt32(
-          draw_pipeline, "object_index", ShaderStage::kVertex, i);
+          draw_pipeline, "object_index", ShaderStageBits::kVertex, i);
       cmd_list.drawIndexed(
           draw_pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0);
     }

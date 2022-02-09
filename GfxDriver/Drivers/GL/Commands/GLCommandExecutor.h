@@ -117,8 +117,9 @@ class GLCommandExecutor : public CommandExecutor {
 
   void setPushConstantUInt32(Pipeline& pipeline,
                              std::string_view name,
-                             ShaderStage shader_stage,
-                             uint32_t value) final;
+                             ShaderStageBits shader_stages,
+                             uint32_t value,
+                             uint32_t) final;
 
   void dispatchCompute(Pipeline& pipeline_,
                        uint32_t specialization_id,

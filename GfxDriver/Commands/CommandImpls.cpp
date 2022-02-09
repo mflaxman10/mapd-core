@@ -109,7 +109,7 @@ void CmdBufferMemoryBarrier::executeImpl(CommandExecutor& executor) {
 }
 
 void CmdSetPushConstantUInt32::executeImpl(CommandExecutor& executor) {
-  executor.setPushConstantUInt32(pipeline, name, shader_stage, value);
+  executor.setPushConstantUInt32(pipeline, name, shader_stages, value, offset);
 }
 
 void CmdDispatchCompute::executeImpl(CommandExecutor& executor) {

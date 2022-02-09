@@ -5,6 +5,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "Shared/EnumBitmaskOps.h"
+
 namespace gfx {
 
 using StrVector = std::vector<std::string>;
@@ -23,6 +25,14 @@ enum class ShaderStage : uint8_t {
 
 // must be kept in sync with enum
 static constexpr int kShaderStageCount = 8;
+
+// Stage bits - add stages as needed
+enum class ShaderStageBits {
+  kVertex = 1 << 0,
+  kFragment = 1 << 1,
+  kGeometry = 1 << 2,
+  kCompute = 1 << 3
+};
 
 enum ShaderArtifactTypeBits {
   kNone = 0x00,
@@ -61,3 +71,5 @@ std::string to_string(const ShaderStage id);
 
 // streaming
 std::ostream& operator<<(std::ostream& os, const gfx::ShaderStage value);
+
+ENABLE_BITMASK_OPS(::gfx::ShaderStageBits);

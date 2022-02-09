@@ -26,6 +26,7 @@ namespace QueryRenderer {
 
 using ::gfx::ShaderBlockLayout;
 using ::gfx::ShaderStage;
+using ::gfx::ShaderStageBits;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 namespace {
@@ -494,7 +495,7 @@ void PolyMark::buildPipelineDescriptors() {
       pipeline_descriptors_[kCaptureFragments]->clearPushConstantRanges();
       // Add push constant for batch_offset
       pipeline_descriptors_[kCaptureFragments]->insertPushConstantRange(
-          ShaderStage::kVertex, 0, sizeof(uint32_t));
+          ShaderStageBits::kVertex, 0, sizeof(uint32_t));
       pipeline_descriptors_[kOutlinePPLL] = std::make_unique<gfx::PipelineDescriptor>();
       CHECK(pipeline_descriptors_[kCountFragments]);
       CHECK(pipeline_descriptors_[kCaptureFragments]);
@@ -546,7 +547,7 @@ void PolyMark::buildPipelineDescriptors() {
     if (prop_buf_loc_state_.ssbo_props.size()) {
       // Add push constant for ssbo index
       pipeline_descriptors_[kCover]->insertPushConstantRange(
-          ShaderStage::kVertex, 0, sizeof(uint32_t));
+          ShaderStageBits::kVertex, 0, sizeof(uint32_t));
     }
   }
 
@@ -558,7 +559,7 @@ void PolyMark::buildPipelineDescriptors() {
   pipeline_descriptors_[outline_pipeline_index_]->setEnableDepthTest(true);
   pipeline_descriptors_[outline_pipeline_index_]->clearPushConstantRanges();
   pipeline_descriptors_[outline_pipeline_index_]->insertPushConstantRange(
-      ShaderStage::kVertex, 0, sizeof(uint32_t));
+      ShaderStageBits::kVertex, 0, sizeof(uint32_t));
 }
 
 void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
@@ -595,7 +596,7 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
       static std::vector<gfx::SpecializationMapEntry> spec_map = {
           {0, 0, sizeof(uint32_t)}};
       static std::vector<gfx::PushConstantRange> push_constants = {
-          gfx::PushConstantRange(gfx::ShaderStage::kVertex, 0u, sizeof(uint32_t))};
+          gfx::PushConstantRange(gfx::ShaderStageBits::kVertex, 0u, sizeof(uint32_t))};
       per_gpu_data.pipelines[kCompositeFragments] = resource_mgr.createComputePipeline(
           "PolyMark Composite Fragments",
           per_gpu_data.fill_materials[kCompositeFragments].get(),
@@ -1285,7 +1286,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
     // Draw polygons and capture fragments
     cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kCaptureFragments],
                                    "batchOffset",
-                                   gfx::ShaderStage::kVertex,
+                                   gfx::ShaderStageBits::kVertex,
                                    batch_offset);
     draw_polygons("Poly capture frags",
                   *mark_gpu_data.pipelines[kCaptureFragments],
@@ -1497,7 +1498,7 @@ void PolyMark::drawFillStencilThenCover(const gfx::DeviceContext& device_ctx,
         // set SSBO index base
         cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kCover],
                                        "uSSBOIndexBase",
-                                       ShaderStage::kVertex,
+                                       ShaderStageBits::kVertex,
                                        static_cast<int32_t>(bounds_start));
       }
       cmd_list
@@ -1604,7 +1605,7 @@ bool PolyMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.pushLabel("Poly stroke")
         .setPushConstantUInt32(*mark_gpu_data.pipelines[outline_pipeline_index_],
                                "totalNumItems",
-                               ShaderStage::kVertex,
+                               ShaderStageBits::kVertex,
                                std::max(num_items, 1u));
 
     auto& render_pass = root_gpu_data.getCommonRenderPass(

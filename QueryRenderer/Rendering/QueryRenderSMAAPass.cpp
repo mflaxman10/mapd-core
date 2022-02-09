@@ -259,7 +259,7 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
   blending_weight_pipeline_descriptor_->setEnableBlend(false);
   blending_weight_pipeline_descriptor_->clearPushConstantRanges();
   blending_weight_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStage::kFragment, 0, sizeof(uint32_t));
+      gfx::ShaderStageBits::kFragment, 0, sizeof(uint32_t));
 
   neighborhood_blend_first_pipeline_descriptor_ =
       std::make_unique<gfx::PipelineDescriptor>();
@@ -571,7 +571,7 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
     cmd_list.pushLabel("SMAA weights")
         .setPushConstantUInt32(*gpu_data.blending_weight_pipeline_,
                                "subsampleIndicesIndex",
-                               gfx::ShaderStage::kFragment,
+                               gfx::ShaderStageBits::kFragment,
                                i)
         .beginRenderPass(*gpu_data.blending_weight_render_pass_,
                          *gpu_data.blending_weight_fbo_)

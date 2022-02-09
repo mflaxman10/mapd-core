@@ -40,7 +40,7 @@ VulkanComputePipeline::VulkanComputePipeline(
   // Convert push constant ranges to Vulkan structs
   for (auto const& range : push_constant_ranges) {
     VkPushConstantRange vk_range = {};
-    vk_range.stageFlags = shader_stage_to_vk_shader_stage_flag(range.shader_stage);
+    vk_range.stageFlags = shader_stage_bits_to_vk_shader_stage_flag(range.shader_stages);
     vk_range.offset = range.offset;
     vk_range.size = range.size;
     push_constants_.push_back(vk_range);

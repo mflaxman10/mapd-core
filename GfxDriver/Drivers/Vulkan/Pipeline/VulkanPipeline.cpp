@@ -280,7 +280,8 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   std::vector<VkPushConstantRange> push_constant_ranges;
   for (auto pd_range : pd.push_constant_ranges_) {
     VkPushConstantRange vk_range = {};
-    vk_range.stageFlags = shader_stage_to_vk_shader_stage_flag(pd_range.shader_stage);
+    vk_range.stageFlags =
+        shader_stage_bits_to_vk_shader_stage_flag(pd_range.shader_stages);
     vk_range.offset = pd_range.offset;
     vk_range.size = pd_range.size;
     push_constant_ranges.push_back(vk_range);

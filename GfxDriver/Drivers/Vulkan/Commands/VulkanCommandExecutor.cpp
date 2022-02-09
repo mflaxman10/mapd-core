@@ -740,14 +740,14 @@ void VulkanCommandExecutor::bufferMemoryBarrier(const Buffer& buffer,
 
 void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
                                                   std::string_view name,
-                                                  ShaderStage shader_stage,
-                                                  uint32_t value) {
+                                                  ShaderStageBits shader_stages,
+                                                  uint32_t value,
+                                                  uint32_t offset) {
   CHECK(active_buffer_);
-  auto const* vulkan_pipeline = static_cast<const VulkanPipeline*>(&pipeline);
   vkCmdPushConstants(active_buffer_->getHandle(),
-                     reinterpret_cast<VkPipelineLayout>(vulkan_pipeline->getLayout()),
-                     shader_stage_to_vk_shader_stage_flag(shader_stage),
-                     0,
+                     reinterpret_cast<VkPipelineLayout>(pipeline.getLayout()),
+                     shader_stage_bits_to_vk_shader_stage_flag(shader_stages),
+                     offset,
                      sizeof(uint32_t),
                      &value);
 }

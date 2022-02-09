@@ -535,7 +535,7 @@ void MultiGpuCompositor::initPipelines() {
 
   accumulator_pipeline_descriptor_->clearPushConstantRanges();
   accumulator_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStage::kFragment, 0, sizeof(int32_t));
+      gfx::ShaderStageBits::kFragment, 0, sizeof(int32_t));
 
   //
   // pipelines
@@ -588,7 +588,7 @@ void MultiGpuCompositor::compAccumLayerCB(
       .beginRenderPass(empty_renderpass, empty_fbo)
       .setPushConstantUInt32(*accumulator_peer_pipeline_,
                              "layerIndex",
-                             gfx::ShaderStage::kFragment,
+                             gfx::ShaderStageBits::kFragment,
                              layer_index)
       .drawFullscreen(*accumulator_peer_pipeline_)
       .endRenderPass()

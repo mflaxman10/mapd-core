@@ -289,8 +289,9 @@ void GLCommandExecutor::imageMemoryBarrier(Texture& texture,
 
 void GLCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
                                               std::string_view name,
-                                              ShaderStage shader_stage,
-                                              uint32_t value) {
+                                              ShaderStageBits shader_stages,
+                                              uint32_t value,
+                                              uint32_t) {
   const_cast<Material*>(pipeline.getMaterial())->setUniformAttribute(name, value);
 }
 

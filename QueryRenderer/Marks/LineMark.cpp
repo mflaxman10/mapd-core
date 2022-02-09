@@ -14,6 +14,7 @@
 namespace QueryRenderer {
 
 using ::gfx::ShaderStage;
+using ::gfx::ShaderStageBits;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 using ::gfx::ShaderBlockLayout;
 
@@ -331,7 +332,7 @@ void LineMark::buildPipelineDescriptors() {
   pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
   pipeline_descriptor_->clearPushConstantRanges();
   pipeline_descriptor_->insertPushConstantRange(
-      ShaderStage::kVertex, 0, sizeof(uint32_t));
+      ShaderStageBits::kVertex, 0, sizeof(uint32_t));
 }
 
 void LineMark::buildPipelines(PerGpuData& per_gpu_data) {
@@ -539,7 +540,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.pushLabel("Line draw ibo")
         .setPushConstantUInt32(*mark_gpu_data.pipelines[0],
                                "totalNumItems",
-                               ShaderStage::kVertex,
+                               ShaderStageBits::kVertex,
                                std::max(num_items, 1u));
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirectIndexed(*mark_gpu_data.pipelines[0], *vbo, *ibo, *indibo, num_items)
@@ -553,7 +554,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.pushLabel("Line draw vbo")
         .setPushConstantUInt32(*mark_gpu_data.pipelines[0],
                                "totalNumItems",
-                               ShaderStage::kVertex,
+                               ShaderStageBits::kVertex,
                                std::max(num_items, 1u));
     cmd_list.beginRenderPass(render_pass, framebuffer)
         .drawIndirect(*mark_gpu_data.pipelines[0], *vbo, *indvbo, num_items)

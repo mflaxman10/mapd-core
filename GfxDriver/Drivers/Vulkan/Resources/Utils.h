@@ -22,6 +22,9 @@ VkSampleCountFlagBits num_samples_to_vk_sample_flag_bits(uint32_t num_samples);
 
 VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_stage);
 
+VkShaderStageFlagBits shader_stage_bits_to_vk_shader_stage_flag(
+    ShaderStageBits shader_stage_bits);
+
 VkIndexType index_buffer_data_type_to_vk_index_type(IndexBufferDataType data_type);
 
 VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,

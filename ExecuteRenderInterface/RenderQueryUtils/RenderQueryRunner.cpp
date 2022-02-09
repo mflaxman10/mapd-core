@@ -220,8 +220,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
       query_ra, session_info.getCatalog(), &render_info);
 
   auto const& render_opts = render_info.getRenderQueryOptions();
-  if (!render_info.isForcedNonInSitu() &&
-      (render_opts.useLegacyHitTestLogic() || render_opts.injectRowId())) {
+  if (!render_info.isForcedNonInSitu() && render_opts.isHitTestingEnabled()) {
     // hit-testing is enabled so we need to do a scan of the ra tree to determine if
     // we need to force non-insitu to support hit-tests. The logic here is basically this
     // : If outer-most node is an aggregate node or if any of the projected output columns

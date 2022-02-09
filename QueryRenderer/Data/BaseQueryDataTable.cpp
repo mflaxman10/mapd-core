@@ -95,7 +95,7 @@ void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& js
       is_hit_testing_enabled = hittest_loc.getBool();
       if (is_hit_testing_enabled) {
         // Inject rowid into RA if necessary
-        query_opts_.setFlags(RenderQueryOptions::FlagBits::kInjectRowId);
+        query_opts_.setFlags(RenderQueryOptions::FlagBits::kInjectRowIdForHitTesting);
       }
     } else {
       // No "enableHitTesting" set in data block. Use legacy hit test logic
@@ -254,14 +254,18 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
 
       result_rows_ = render_execute_info.result_rows;
 
-      // always adding query execution info to hit-test cache as the target_entries may
-      // be used when resolving a positive hit-test
-      addNonInSituResultsToHitTestCache(
-          result_rows_,
-          sql_query_to_use,
-          std::move(render_execute_info.target_entries),
-          all_table_info_,
-          render_execute_info.in_situ_data || render_execute_info.could_run_insitu);
+      if (query_opts_.isHitTestingEnabled()) {
+        // always adding query execution info to hit-test cache as the target_entries may
+        // be used when resolving a positive hit-test
+        addNonInSituResultsToHitTestCache(
+            result_rows_,
+            sql_query_to_use,
+            std::move(render_execute_info.target_entries),
+            all_table_info_,
+            render_execute_info.in_situ_data || render_execute_info.could_run_insitu);
+      } else {
+        clearQueryCache();
+      }
 
       return true;
     }

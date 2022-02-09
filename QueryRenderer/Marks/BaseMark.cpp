@@ -160,12 +160,17 @@ void BaseMark::initIds(const bool data_changed) {
     BaseQueryDataTableSQL* sql_data_table = nullptr;
     const RowIdHitTestOffsetData* rowid_offsets = nullptr;
     bool rowid_offsets_found = false;
+    bool is_hittesting_enabled = true;
+
     if (!ids_changed) {
       if (!data_) {
         // This mark isn't referencing any data tables, so there's no rowids to be found.
         ids_.clear();
       } else {
         sql_data_table = dynamic_cast<BaseQueryDataTableSQL*>(data_.get());
+        is_hittesting_enabled =
+            sql_data_table ? sql_data_table->getRenderQueryOptions().isHitTestingEnabled()
+                           : true;
         rowid_offsets = sql_data_table ? sql_data_table->getRowIdOffsetData() : nullptr;
         rowid_offsets_found = true;
 
@@ -191,6 +196,9 @@ void BaseMark::initIds(const bool data_changed) {
 
       if (!rowid_offsets_found) {
         sql_data_table = dynamic_cast<BaseQueryDataTableSQL*>(data_.get());
+        is_hittesting_enabled =
+            sql_data_table ? sql_data_table->getRenderQueryOptions().isHitTestingEnabled()
+                           : true;
         rowid_offsets = sql_data_table ? sql_data_table->getRowIdOffsetData() : nullptr;
       }
       if (rowid_offsets && rowid_offsets->rowid_cols.size()) {
@@ -237,7 +245,7 @@ void BaseMark::initIds(const bool data_changed) {
         for (size_t i = 0; i < num_ids; ++i) {
           ids_[i].initializeFromData(rowid_attrs[i]->get_resname(), data_);
         }
-      } else {
+      } else if (is_hittesting_enabled) {
         // Look for a "rowid" column in the data.
         auto data_attrs = data_->getAllAttrNames();
         bool found_row_id = false;
@@ -261,6 +269,8 @@ void BaseMark::initIds(const bool data_changed) {
         } else {
           ids_.clear();
         }
+      } else {
+        ids_.clear();
       }
     }
   } else {

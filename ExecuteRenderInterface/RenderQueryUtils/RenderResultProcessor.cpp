@@ -50,8 +50,10 @@ struct RowIdStatus {
         auto const& render_query_options = render_info.getRenderQueryOptions();
         // legacy rowid injection means rowid is automatically added if an
         // `enableHitTesting` property is not defined in a vega data block
-        if (render_query_options.useLegacyHitTestLogic() ||
-            render_query_options.injectRowId()) {
+        // Need to also add rowid for PPLL poly rendering, even if hit-testing
+        // is explicitly disabled.
+        if (render_query_options.isHitTestingEnabled() ||
+            render_query_options.injectRowIdForPPLL()) {
           add_rowid = true;
         }
       }

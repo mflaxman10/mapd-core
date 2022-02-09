@@ -706,6 +706,10 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
   BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(json_loc, force);
   CHECK(all_table_info_);
 
+  if (ctx_.getGlobalContext().usePPLLPolyRendering()) {
+    query_opts_.setFlags(RenderQueryOptions::FlagBits::kInjectRowIdForPPLL);
+  }
+
   bool execute_query =
       (curr_query_str != sql_query_str_ || curr_query_opts != query_opts_);
 

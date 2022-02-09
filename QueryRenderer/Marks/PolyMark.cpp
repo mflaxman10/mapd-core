@@ -1046,7 +1046,7 @@ constexpr bool kPrintPPLLStats = false;
 constexpr ColorOutputMode kColorOutputMode = ColorOutputMode::kNormal;
 constexpr bool kAllowBatching = true;
 // temp define until thrust changes land
-#define ALLOW_BATCHING false
+#define ALLOW_BATCHING true
 
 void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                             PerGpuData& mark_gpu_data,
@@ -1366,7 +1366,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   if (doBatchRendering) {
     // Get batch info
     auto const& poly_draw_batch_info = poly_table->getPolyDrawBatchInfo(gpu_id);
-    auto const& num_polys_per_batch = poly_draw_batch_info.second;
+    auto const& num_polys_per_batch = poly_draw_batch_info.num_polys;
     uint32_t batch_offset = 0u;
     num_batches = num_polys_per_batch.size();
     for (auto batch_size : num_polys_per_batch) {

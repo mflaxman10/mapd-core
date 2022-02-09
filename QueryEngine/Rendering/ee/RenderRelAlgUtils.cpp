@@ -290,11 +290,12 @@ void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
                       const RenderInfo& render_info) {
 #ifdef HAVE_RENDERING
   auto const& render_opts = render_info.getRenderQueryOptions();
-  if (render_opts.useLegacyHitTestLogic() || !render_opts.shouldAlterRA()) {
+  if (!render_opts.shouldAlterRA()) {
     return;
   }
 
-  if (render_opts.injectRowId()) {
+  if ((render_opts.injectRowIdForHitTesting() && !render_opts.useLegacyHitTestLogic()) ||
+      render_opts.injectRowIdForPPLL()) {
     inject_rowid_into_RA(nodes);
   }
 #else

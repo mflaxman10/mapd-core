@@ -108,6 +108,7 @@ class BaseQueryDataTableSQL {
   const std::string& getSqlQueryStr() const { return sql_query_str_; }
 
   const RowIdHitTestOffsetData* getRowIdOffsetData() const;
+  const RenderQueryOptions& getRenderQueryOptions() const { return query_opts_; }
 
  protected:
   QueryResultCacheItemShPtr query_cache_;

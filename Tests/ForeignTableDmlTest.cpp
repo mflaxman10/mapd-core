@@ -1948,6 +1948,25 @@ TEST_P(S3WithPublicCredentialsTest, SingleFileBasePath) {
   queryAndAssertExample2Result();
 }
 
+TEST_P(S3WithPublicCredentialsTest, BasePathWithLeadingSlash) {
+  sql("DROP SERVER IF EXISTS s3_public_server;");
+  createServer("s3_public_server", "omnisci-fsi-test-public", "/FsiDataFiles");
+  createForeignTable("s3_public_server", getExample2FileName(), {}, "");
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3WithPublicCredentialsTest, FilePathWithLeadingSlash) {
+  sql("DROP SERVER IF EXISTS s3_public_server;");
+  createServer("s3_public_server", "omnisci-fsi-test-public", "FsiDataFiles");
+  createForeignTable("s3_public_server", "/" + getExample2FileName(), {}, "");
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3WithPublicCredentialsTest, FilePathWithLeadingSlashNoBasePath) {
+  createForeignTable("s3_public_server", "/" + getExample2FileName(), {});
+  queryAndAssertExample2Result();
+}
+
 TEST_P(S3WithPublicCredentialsTest, Directory) {
   createForeignTable("s3_public_server", getExample2DirectoryName());
   queryAndAssertExample2Result();
@@ -3592,6 +3611,21 @@ TEST_P(DataWrapperSelectQueryTest, RecursiveDirectory) {
                         {"aaa", i(3), 3.3}},
                         result);
   // clang-format on
+}
+
+TEST_P(DataWrapperSelectQueryTest, FilePathWithLeadingSlash) {
+  if (is_odbc(GetParam())) {
+    GTEST_SKIP() << "Not a valid test case for ODBC wrappers";
+  }
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_" + wrapper_type_ +
+      " WITH (storage_type = 'LOCAL_FILE', base_path = '" + getDataFilesPath() + "');");
+  std::string options{"file_path = '/1" + wrapper_ext(wrapper_type_) + "'"};
+  if (wrapper_type_ == "regex_parser") {
+    options += ", line_regex = '(\\d+)'";
+  }
+  sql("CREATE FOREIGN TABLE " + default_table_name +
+      " (i INTEGER) SERVER test_server WITH (" + options + ");");
+  sqlAndCompareResult(default_select, {{i(1)}});
 }
 
 TEST_P(DataWrapperSelectQueryTest, NoMatchWildcard) {

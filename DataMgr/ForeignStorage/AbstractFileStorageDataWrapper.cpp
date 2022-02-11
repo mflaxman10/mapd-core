@@ -165,7 +165,12 @@ std::string AbstractFileStorageDataWrapper::getS3FileKey(
   CHECK(storage_type);
   CHECK(*storage_type == S3_STORAGE_TYPE);
   auto optional_base_path = foreign_server->getOption(BASE_PATH_KEY);
-  return append_file_path(optional_base_path, file_path);
+  auto file_key = append_file_path(optional_base_path, file_path);
+  // Remove any leading "/" from the file path.
+  if (!file_key.empty() && file_key[0] == boost::filesystem::path::preferred_separator) {
+    file_key.erase(file_key.begin());
+  }
+  return file_key;
 }
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 

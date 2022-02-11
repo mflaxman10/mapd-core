@@ -95,7 +95,7 @@ struct PPLLFragmentStats {
     num_deep_pixel_fragments = 0ull;
     max_fragments_per_pixel = 0u;
   }
-  void print(std::ostream& os, std::string_view prefix = "") {
+  void print(std::ostream& os, std::string_view prefix = "") const {
     os << prefix << "num fragments: " << num_fragments << "\n";
     os << prefix << "num deep pixel fragments: " << num_deep_pixel_fragments << "\n";
     os << prefix << "max fragments per pixel: " << max_fragments_per_pixel << "\n";
@@ -105,6 +105,8 @@ struct PPLLFragmentStats {
 struct PPLLResources {
   gfx::MaterialUqPtr fragment_stats_material;
   gfx::resource_ptr<gfx::Pipeline> fragment_stats_pipeline;
+  gfx::MaterialUqPtr fragment_tile_stats_material;
+  gfx::resource_ptr<gfx::Pipeline> fragment_tile_stats_pipeline;
 
   gfx::MaterialUqPtr debug_visualizer_material;
   gfx::resource_ptr<gfx::Pipeline> debug_visualizer_pipeline;
@@ -113,6 +115,7 @@ struct PPLLResources {
   gfx::Texture* fragment_counts_texture = nullptr;
   uint32_t fragment_counts_view_id = 0u;
 
+  gfx::BufferWrapperUqPtr tile_uniform_buffer;
   gfx::BufferWrapperUqPtr fragment_stats_buffer;
   gfx::BufferWrapperUqPtr fragment_alloc_buffer;
   gfx::BufferWrapperUqPtr fragment_buffer;

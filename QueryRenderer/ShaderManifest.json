@@ -295,6 +295,13 @@
       "class": "compute"
     },
     {
+      "filename": "ppllStatsTiled.comp",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "compute"
+    },
+    {
       "filename": "ppllDebugVisualizer.comp",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",

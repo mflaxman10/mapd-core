@@ -101,6 +101,14 @@ class PipelineDescriptor {
     CHECK_LE(offset + size, 128u);
     push_constant_ranges_.emplace_back(shader_stages, offset, size);
   }
+  // Pass a vector of PushConstantRanges and overwrite existing ranges
+  void setPushConstantRanges(const std::vector<PushConstantRange>& new_ranges) {
+    for (auto const& range : new_ranges) {
+      // Ensure size < min guaranteed size (iGPU only supports 128 bytes)
+      CHECK_LE(range.offset + range.size, 128u);
+    }
+    push_constant_ranges_ = new_ranges;
+  }
 
   uint32_t subpass_index_;
   bool enable_blend_;

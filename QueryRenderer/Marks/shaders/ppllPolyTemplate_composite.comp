@@ -4,6 +4,8 @@
 
 #define numSamples <numSamples>
 #define defaultMaxUniqueIds <defaultMaxUniqueIds>
+#define numTiles <numTiles>
+#define tileIndexOffset <tileIndexOffset>
 
 #define numid <numid>
 #define useSSBO <useSSBO>
@@ -40,7 +42,7 @@ vec4 unpackfillColor(in uint c) { return vec4(0); }
 
 // Required uniform for hit-test support
 // To be replaced with #include when hit-testing support is added
-layout(<uniformBufferMemoryLayout>) uniform OUTPUT_ID_UBO_TYPE {
+layout(std430) uniform OUTPUT_ID_UBO_TYPE {
   uint uResultCacheId;
 };
 
@@ -50,7 +52,18 @@ const int kColorModeDebugPolyID = 1;
 const int kColorModeDebugIDA    = 2;
 
 // uniforms
-layout (<uniformBufferMemoryLayout>) uniform COMP_FRAGMENTS_UBO_TYPE {
+struct Tile {
+  int32_t x;
+  int32_t y;
+  uint32_t w;
+  uint32_t h;
+};
+
+layout(std430, binding = 4) uniform COMP_FRAGMENTS_TILES_UBO {
+  Tile tiles[numTiles];
+};
+
+layout (std430) uniform COMP_FRAGMENTS_UBO_TYPE {
   uint32_t imageWidth;
   uint32_t imageHeight;
   int colorOutputMode;
@@ -121,6 +134,11 @@ layout(r32ui) uniform restrict coherent uimage2D fragmentCount;
 coherent layout (std430) buffer PPLL_RECORDS_SSBO {
   uint64_t records[];
 };
+
+// push constants
+layout(push_constant) uniform PPLL_CAPTURE_FRAG_PUSH_CONSTANTS {
+  layout(offset = tileIndexOffset) uint32_t tileIndex;
+} pushConstants;
 
 // specialization constants
 layout (constant_id = 0) const int MAX_UNIQUE_IDS = defaultMaxUniqueIds;
@@ -221,16 +239,19 @@ uint64_t get_row_id(in uint32_t iSSBOIndex) {
 #endif
 
 void main(void) {
-  if (gl_GlobalInvocationID.x >= imageWidth || gl_GlobalInvocationID.y >= imageHeight) {
-    return;
-  }
+  // get tile
+  uint32_t tile_index = pushConstants.tileIndex;
+  ivec2 tile_offset = ivec2(tiles[tile_index].x, tiles[tile_index].y);
+  uvec2 tile_size = uvec2(tiles[tile_index].w, tiles[tile_index].h);
 
   //
   // get first record for this pixel
   //
-
   ivec2 P = ivec2(gl_GlobalInvocationID.xy);
-  uint32_t head_index = uint32_t(P.x + P.y * imageWidth);
+  if (P.x >= tile_size.x || P.y >= tile_size.y) {
+    return;
+  }
+  uint32_t head_index = uint32_t(P.x + P.y * tile_size.x);
   uint64_t record = records[head_index];
 
   // empty record means nothing to do
@@ -341,7 +362,8 @@ void main(void) {
   // composite samples
   //
 
-  uint32_t fragment_count = imageLoad(fragmentCount, ivec2(P)).r;
+  ivec2 framebuffer_coord = P + tile_offset;
+  uint32_t fragment_count = imageLoad(fragmentCount, framebuffer_coord).r;
 
   // loop over the merged lowest IDs (now in the unique id list)
   for (int i = 0; i < unique_id_count; i++) {
@@ -378,16 +400,16 @@ void main(void) {
       for (int s = 0; s < numSamples; s++) {
         if (SM_IS_BIT_SET(sm, s)) {
           // blend composite the poly color over existing color in the image
-          vec4 output_color = blend_over(poly_color, imageLoad(outputImageMS, P, s));
-          imageStore(outputImageMS, P, s, output_color);
+          vec4 output_color = blend_over(poly_color, imageLoad(outputImageMS, framebuffer_coord, s));
+          imageStore(outputImageMS, framebuffer_coord, s, output_color);
 #if numid > 0
-          imageStore(outputIDA, P, s, uvec4(id_a));
-          imageStore(outputIDB, P, s, uvec4(id_b));
-          imageStore(outputResultCacheId, P, s, uvec4(uResultCacheId));
+          imageStore(outputIDA, framebuffer_coord, s, uvec4(id_a));
+          imageStore(outputIDB, framebuffer_coord, s, uvec4(id_b));
+          imageStore(outputResultCacheId, framebuffer_coord, s, uvec4(uResultCacheId));
 #endif
         }
       }
-      imageStore(fragmentCount, P, uvec4(fragment_count));
+      imageStore(fragmentCount, framebuffer_coord, uvec4(fragment_count));
     }
   }
 }

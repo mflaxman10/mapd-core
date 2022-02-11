@@ -20,6 +20,9 @@ struct Rect2D {
   uint32_t w{0u};
   uint32_t h{0u};
 
+  Rect2D() = default;
+  Rect2D(int32_t x, int32_t y, uint32_t w, uint32_t h) : x{x}, y{y}, w{w}, h{h} {}
+
   bool operator==(const Rect2D& other) const {
     return x == other.x && y == other.y && w == other.w && h == other.h;
   }

@@ -49,8 +49,14 @@ void PPLLResources::destroyResources(gfx::ResourceManager& resource_mgr) {
   if (fragment_stats_pipeline) {
     resource_mgr.destroyPipeline(std::move(fragment_stats_pipeline));
   }
+  if (fragment_tile_stats_pipeline) {
+    resource_mgr.destroyPipeline(std::move(fragment_tile_stats_pipeline));
+  }
   if (debug_visualizer_pipeline) {
     resource_mgr.destroyPipeline(std::move(debug_visualizer_pipeline));
+  }
+  if (tile_uniform_buffer) {
+    resource_mgr.destroyBuffer(std::move(tile_uniform_buffer));
   }
   if (fragment_stats_buffer) {
     resource_mgr.destroyBuffer(std::move(fragment_stats_buffer));
@@ -60,6 +66,7 @@ void PPLLResources::destroyResources(gfx::ResourceManager& resource_mgr) {
   }
 
   fragment_stats_material = nullptr;
+  fragment_tile_stats_material = nullptr;
   debug_visualizer_material = nullptr;
 
   destroyDynamicBuffersAndImages(resource_mgr);

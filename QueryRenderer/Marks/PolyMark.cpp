@@ -1,20 +1,26 @@
 #include "QueryRenderer/Marks/PolyMark.h"
 
+#include <algorithm>
 #include <regex>
+#include <vector>
 
 #include "GfxDriver/Commands/CommandList.h"
+#include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
+#include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/Utils/PPLLConstants.h"
+#include "QueryRenderer/Utils/PPLLUtils.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
 #include "Shared/scope.h"
 
@@ -376,16 +382,25 @@ void PolyMark::updateShader() {
           shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_capture.vert"},
                                           {"Marks/ppllPolyTemplate_capture.frag"}});
 
-      std::string num_samples_str =
-          std::to_string(ctx_.getGlobalContext().getNumSamples());
+      fragment_capture_builders[1]->setExternalUniformBuffers({"PPLL_CAPTURE_TILES_UBO"});
+      auto num_samples_str = std::to_string(ctx_.getGlobalContext().getNumSamples());
+      auto num_tiles_str = std::to_string(kNumPPLLTiles);
+      auto tile_offset_str = std::to_string(kTileIndexPushConstantOffset);
+
       fragment_capture_builders[1]->replaceFirstTag("numSamples", num_samples_str);
+      fragment_capture_builders[1]->replaceFirstTag("numTiles", num_tiles_str);
+      fragment_capture_builders[1]->replaceFirstTag("tileIndexOffset", tile_offset_str);
 
       auto fragment_composite_builders =
           shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_composite.comp"}});
 
+      fragment_composite_builders[0]->setExternalUniformBuffers(
+          {"COMP_FRAGMENTS_TILES_UBO"});
       fragment_composite_builders[0]->replaceFirstTag("numSamples", num_samples_str);
       fragment_composite_builders[0]->replaceFirstTag(
           "defaultMaxUniqueIds", std::to_string(DEFAULT_MAX_UNIQUE_IDS));
+      fragment_composite_builders[0]->replaceFirstTag("numTiles", num_tiles_str);
+      fragment_composite_builders[0]->replaceFirstTag("tileIndexOffset", tile_offset_str);
       fragment_composite_builders[0]->replaceAllTags(
           "workgroupSize",
           std::to_string(
@@ -482,6 +497,15 @@ void PolyMark::updateShader() {
   setPropsDirty();
 }
 
+std::vector<gfx::PushConstantRange> PolyMark::capture_and_comp_push_constants = {
+    // batch offset push constant, offset = 0, size = 4
+    gfx::PushConstantRange(gfx::ShaderStageBits::kVertex, 0u, sizeof(uint32_t)),
+    // tile index push constant, offset = 4, size = 4
+    gfx::PushConstantRange(
+        gfx::ShaderStageBits::kFragment | gfx::ShaderStageBits::kCompute,
+        kTileIndexPushConstantOffset,
+        sizeof(uint32_t))};
+
 void PolyMark::buildPipelineDescriptors() {
   // PPLL path
   if (use_ppll_for_fill_) {
@@ -492,10 +516,8 @@ void PolyMark::buildPipelineDescriptors() {
           std::make_unique<gfx::PipelineDescriptor>();
       pipeline_descriptors_[kCaptureFragments] =
           std::make_unique<gfx::PipelineDescriptor>();
-      pipeline_descriptors_[kCaptureFragments]->clearPushConstantRanges();
-      // Add push constant for batch_offset
-      pipeline_descriptors_[kCaptureFragments]->insertPushConstantRange(
-          ShaderStageBits::kVertex, 0, sizeof(uint32_t));
+      pipeline_descriptors_[kCaptureFragments]->setPushConstantRanges(
+          capture_and_comp_push_constants);
       pipeline_descriptors_[kOutlinePPLL] = std::make_unique<gfx::PipelineDescriptor>();
       CHECK(pipeline_descriptors_[kCountFragments]);
       CHECK(pipeline_descriptors_[kCaptureFragments]);
@@ -595,13 +617,11 @@ void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
 
       static std::vector<gfx::SpecializationMapEntry> spec_map = {
           {0, 0, sizeof(uint32_t)}};
-      static std::vector<gfx::PushConstantRange> push_constants = {
-          gfx::PushConstantRange(gfx::ShaderStageBits::kVertex, 0u, sizeof(uint32_t))};
       per_gpu_data.pipelines[kCompositeFragments] = resource_mgr.createComputePipeline(
           "PolyMark Composite Fragments",
           per_gpu_data.fill_materials[kCompositeFragments].get(),
           spec_map,
-          push_constants);
+          capture_and_comp_push_constants);
       // create default specialization (DEFAULT_MAX_UNIQUE_IDS)
       per_gpu_data.pipelines[kCompositeFragments]->create();
     } else {
@@ -786,22 +806,24 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
       auto const& ppll_resources = gpu_data.getRootPerGpuData().getPPLLResources();
       auto render_width = ctx_.getWidth();
       auto render_height = ctx_.getHeight();
-      uint32_t num_pixels = render_width * render_height;
 
       // stats compute pipeline
       // TODO: This can be global
-      ppll_resources.fragment_stats_material->clearResourceBindingCache();
-      ppll_resources.fragment_stats_material->setImageLoadStoreAttribute(
-          "fragmentCounts",
-          *ppll_resources.fragment_counts_texture,
-          ppll_resources.fragment_counts_view_id);
-      ppll_resources.fragment_stats_material->bindShaderStorageBufferToBlock(
+      auto& stats_material = *ppll_resources.fragment_tile_stats_material;
+
+      stats_material.clearResourceBindingCache();
+      stats_material.setImageLoadStoreAttribute("fragmentCounts",
+                                                *ppll_resources.fragment_counts_texture,
+                                                ppll_resources.fragment_counts_view_id);
+      stats_material.bindShaderStorageBufferToBlock(
           "PPLL_STAT_COUNTERS_SSBO",
           static_cast<gfx::ShaderStorageBuffer*>(
               ppll_resources.fragment_stats_buffer.get()));
+      stats_material.bindExternalUniformBufferToBlock(
+          "FRAGMENT_STATS_TILES_UBO",
+          static_cast<gfx::UniformBuffer*>(ppll_resources.tile_uniform_buffer.get()));
 
-      ppll_resources.fragment_stats_material->setUniformAttribute("imageWidth",
-                                                                  render_width);
+      stats_material.updateDescriptorSets();
 
       // Count fragments material
       auto& count_fragments_material = *gpu_data.fill_materials[kCountFragments];
@@ -823,11 +845,12 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
           "PPLL_RECORD_COUNT_SSBO",
           static_cast<gfx::ShaderStorageBuffer*>(
               ppll_resources.fragment_alloc_buffer.get()));
+      capture_fragments_material.bindExternalUniformBufferToBlock(
+          "PPLL_CAPTURE_TILES_UBO",
+          static_cast<gfx::UniformBuffer*>(ppll_resources.tile_uniform_buffer.get()));
 
       setUniformAttributes(
           capture_fragments_material, used_fill_props_const_, true, true);
-      capture_fragments_material.setUniformAttribute("imageWidth", render_width);
-      capture_fragments_material.setUniformAttribute("headBufferSize", num_pixels);
 
       // Composite fragments material
       auto& composite_fragment_material = *gpu_data.fill_materials[kCompositeFragments];
@@ -850,6 +873,9 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
           "fragmentCount",
           *ppll_resources.fragment_counts_texture,
           ppll_resources.fragment_counts_view_id);
+      composite_fragment_material.bindExternalUniformBufferToBlock(
+          "COMP_FRAGMENTS_TILES_UBO",
+          static_cast<gfx::UniformBuffer*>(ppll_resources.tile_uniform_buffer.get()));
       composite_fragment_material.setUniformAttribute("imageWidth", render_width);
       composite_fragment_material.setUniformAttribute("imageHeight", render_height);
       setUniformAttributes(
@@ -1046,8 +1072,7 @@ void draw_ppll_stats_visualization(const ColorOutputMode output_mode,
 constexpr bool kPrintPPLLStats = false;
 constexpr ColorOutputMode kColorOutputMode = ColorOutputMode::kNormal;
 constexpr bool kAllowBatching = true;
-// temp define until thrust changes land
-#define ALLOW_BATCHING true
+constexpr bool kAllowTiling = true;
 
 void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
                             PerGpuData& mark_gpu_data,
@@ -1059,21 +1084,70 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   auto poly_table = std::dynamic_pointer_cast<BaseQueryPolyDataTable>(data_);
   CHECK(poly_table);
 
+  // Stats formatter
+  auto& stats_stream = std::cout;
+  static FormatStatsLogStreamItem<stats_stream> print_stat;
+
+  // Get Gpu data
   auto& root_gpu_data = mark_gpu_data.getRootPerGpuData();
   auto const& ppll_resources = root_gpu_data.getPPLLResources();
 
-  uint32_t subgroup_size = device_ctx.getLimits().subgroup_size;
+  auto subgroup_size = device_ctx.getLimits().subgroup_size;
   auto render_width = ctx_.getWidth();
   auto render_height = ctx_.getHeight();
-  uint32_t num_pixels = render_width * render_height;
+
+  // base tile size, ignoring edge pad with odd size images
+  uint32_t tile_width = render_width / 2;
+  uint32_t tile_height = render_height / 2;
+
+  // TODO: [GFX-110] Add TileBuilder support for tile count driven queue generation
+  // gfx::build_tile_queue(
+  //     uniform_tiles, render_width, render_height, tile_width, tile_height);
+  // CHECK_EQ(uniform_tiles.size(), 4u);
+
+  uint32_t edge_tile_width = tile_width + (render_width % 2);
+  uint32_t edge_tile_height = tile_height + (render_height % 2);
+  int32_t itile_width = static_cast<int32_t>(tile_width);
+  int32_t itile_height = static_cast<int32_t>(tile_height);
+
+  std::vector<gfx::Rect2D> uniform_tiles = {
+      {itile_width, itile_height, edge_tile_width, edge_tile_height},
+      {itile_width, 0, edge_tile_width, tile_height},
+      {0, itile_height, tile_width, edge_tile_height},
+      {0, 0, tile_width, tile_height}};
+
+  // Sort tiles largest to smallest
+  // The fragment buffer is not cleared between tiles, instead head buffer pixels are set
+  // to 0 by the composite shader.
+  // If small tiles render before large tiles, then small tile list records can
+  // contaminate the head region of the larger tiles
+  std::sort(
+      uniform_tiles.begin(),
+      uniform_tiles.end(),
+      [](const gfx::Rect2D& a, const gfx::Rect2D& b) { return a.w * a.h > b.w * b.h; });
+
+  // Append full image as a "tile" to use when tiling is disabled by heuristics
+  uniform_tiles.emplace_back(0, 0, render_width, render_height);
+
+  // Update tiles shared UBO
+  ppll_resources.tile_uniform_buffer->updateSubData(
+      uniform_tiles.data(), sizeof(gfx::Rect2D) * kNumPPLLSharedUboTiles, 0);
+
+  // size of largest tile
+  uint32_t num_big_tile_pixels = edge_tile_width * edge_tile_height;
+
+  // Tile indices for capture / comp loop
+  static std::vector<uint32_t> tile_indices = {0, 1, 2, 3};
+  static std::vector<uint32_t> image_tile_index = {kNumPPLLTiles};
+
   bool do_hit_testing = ctx_.doHitTest() && ids_.size();
 
   if constexpr (kPrintPPLLStats) {
-    std::cout << "W: " << render_width << " H: " << render_height;
+    stats_stream << "\nW: " << render_width << " H: " << render_height;
     if (do_hit_testing) {
-      std::cout << "  Hit testing active";
+      stats_stream << "  Hit testing active";
     }
-    std::cout << std::endl;
+    stats_stream << std::endl;
   }
 
   //
@@ -1105,6 +1179,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   CHECK(vbo);
   auto const* indvbo_polys = poly_table->getIndirectDrawVertexBuffer_polys(gpu_id);
   CHECK(indvbo_polys);
+  auto const num_polys_to_draw = indvbo_polys->numItems();
 
   auto empty_rp_and_fb = root_gpu_data.getEmptyRenderPassAndFramebuffer();
   auto& empty_render_pass = empty_rp_and_fb.first;
@@ -1112,9 +1187,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
 
   auto& cmd_list = device_ctx.getCommandList();
 
-  //
   // Draw polygons lambda
-  //
   auto draw_polygons = [&](std::string_view label,
                            gfx::Pipeline& draw_pipeline,
                            uint32_t num_polys,
@@ -1143,38 +1216,8 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
 
   draw_polygons("Poly count frags",
                 *mark_gpu_data.pipelines[kCountFragments],
-                indvbo_polys->numItems(),
+                num_polys_to_draw,
                 0u);
-
-  //
-  // Get fragment count stats
-  //
-  cmd_list.pushLabel("Stats compute")
-      .fillBuffer(ppll_resources.fragment_stats_buffer->getBuffer(),
-                  0u,
-                  sizeof(PPLLFragmentStats))
-      .dispatchCompute(*ppll_resources.fragment_stats_pipeline,
-                       0u,
-                       (render_width + subgroup_size - 1) / subgroup_size,
-                       render_height,
-                       1u)
-      .popLabel()
-      .flush("Stats compute", gfx::CommandList::SubmitType::kWaitComplete);
-
-  // Read back stats
-  PPLLFragmentStats fragment_stats;
-  ppll_resources.fragment_stats_buffer->getData(&fragment_stats,
-                                                sizeof(PPLLFragmentStats));
-
-#if ALLOW_BATCHING == true
-  // Determine if we're batching
-  const bool doBatchRendering =
-      kAllowBatching && fragment_stats.max_fragments_per_pixel > DEFAULT_MAX_UNIQUE_IDS;
-#endif
-  if constexpr (kPrintPPLLStats) {
-    std::cout << "Fragment stats:\n";
-    fragment_stats.print(std::cout, "  ");
-  }
 
   // Check for stats count visualization
   if constexpr ((kColorOutputMode >= ColorOutputMode::kBeginStatsVis) &&
@@ -1189,19 +1232,118 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   }
 
   //
-  // Allocate fragment buffer
+  // Get fragment count stats for uniform tiling
   //
-  uint64_t fragment_buffer_size =
-      (num_pixels + fragment_stats.num_deep_pixel_fragments) * sizeof(uint64_t);
   if constexpr (kPrintPPLLStats) {
-    std::cout << "  fragment buffer size: " << fragment_buffer_size << std::endl;
+    cmd_list.flush("Stats flush");
   }
+  cmd_list.fillBuffer(ppll_resources.fragment_stats_buffer->getBuffer(),
+                      0u,
+                      sizeof(PPLLFragmentStats) * kNumPPLLTiles);
+
+  auto& stats_pipeline = *ppll_resources.fragment_tile_stats_pipeline;
+  auto stats_clock_start = timer_start();
+  for (auto tile_index : tile_indices) {
+    cmd_list
+        .setPushConstantUInt32(
+            stats_pipeline, "tileIndex", gfx::ShaderStageBits::kCompute, tile_index)
+        .dispatchCompute(
+            stats_pipeline,
+            0u,
+            (uniform_tiles[tile_index].w + subgroup_size - 1) / subgroup_size,
+            uniform_tiles[tile_index].h,
+            1u)
+        .popLabel();
+  }
+
+  cmd_list.flush("Stats compute", gfx::CommandList::SubmitType::kWaitComplete);
+
+  //
+  // Read tile stats and aggregate into full render stats
+  //
+  std::vector<PPLLFragmentStats> tile_stats(kNumPPLLTiles);
+  ppll_resources.fragment_stats_buffer->getData(
+      tile_stats.data(), sizeof(PPLLFragmentStats) * kNumPPLLTiles);
+  uint64_t max_tile_fragment_count = 0;
+  uint64_t total_fragment_count = 0;
+  uint32_t max_fragments_per_pixel = 0;
+
+  for (auto const& stats : tile_stats) {
+    max_tile_fragment_count = std::max(max_tile_fragment_count, stats.num_fragments);
+    total_fragment_count += stats.num_deep_pixel_fragments;
+    max_fragments_per_pixel =
+        std::max(max_fragments_per_pixel, stats.max_fragments_per_pixel);
+  }
+
+  uint64_t stats_time = 0;
+  if constexpr (kPrintPPLLStats) {
+    stats_time =
+        timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
+            stats_clock_start);
+  }
+
+  //
+  // Compute fragment buffer sizes (full render vs tiled)
+  //
+  uint32_t num_render_pixels = render_width * render_height;
+  uint64_t full_fragment_buffer_size =
+      (num_render_pixels + total_fragment_count) * sizeof(uint64_t);
+  uint64_t tiled_fragment_buffer_size =
+      (num_big_tile_pixels + max_tile_fragment_count) * sizeof(uint64_t);
+
+  float fragment_to_poly_ratio =
+      static_cast<float>(total_fragment_count) / static_cast<float>(num_polys_to_draw);
+
+  if constexpr (kPrintPPLLStats) {
+    stats_stream << "num polys: " << num_polys_to_draw << std::endl;
+
+    stats_stream << "\nFragment stats:\n";
+    print_stat("  compute and cpu time", stats_time, " (us)");
+
+    print_stat("  max tile fragments", max_tile_fragment_count);
+    print_stat("  total fragments", total_fragment_count);
+    print_stat("  max fragments per pixel", max_fragments_per_pixel);
+    print_stat("  fragment to poly ratio", fragment_to_poly_ratio);
+
+    stats_stream << "\nFragment buffer (full)\n";
+    print_stat("  head buffer bytes", num_render_pixels * sizeof(uint64_t));
+    print_stat("  fragment bytes", total_fragment_count * sizeof(uint64_t));
+    print_stat("  total bytes", full_fragment_buffer_size);
+    stats_stream << "\nFragment buffer (tiles)\n";
+    print_stat("  head buffer bytes", num_big_tile_pixels * sizeof(uint64_t));
+    print_stat("  fragment bytes", max_tile_fragment_count * sizeof(uint64_t));
+    print_stat("  total bytes", tiled_fragment_buffer_size);
+    stats_stream << std::endl;
+  }
+
+  //
+  // Apply batching and tiling heuristics
+  //
+  // Determine if we're batching
+  const bool do_batch_rendering =
+      kAllowBatching && max_fragments_per_pixel > DEFAULT_MAX_UNIQUE_IDS;
+
+  // Check for tiling using poly count to fragment count ratio and memory size
+  const bool do_tile_rendering =
+      kAllowTiling && (fragment_to_poly_ratio > kMaxPPLLFragmentCountToPolyRatio ||
+                       full_fragment_buffer_size > kMaxPPLLFullFragmentBufferSize);
+
+  // Assign fragment buffer size and tile indices to use
+  const uint64_t fragment_buffer_size =
+      do_tile_rendering ? tiled_fragment_buffer_size : full_fragment_buffer_size;
+  const std::vector<uint32_t>& render_tile_indices =
+      do_tile_rendering ? tile_indices : image_tile_index;
+
+  //
+  // Allocate the fragment buffer
+  //
   root_gpu_data.prepareFragmentBuffer(fragment_buffer_size);
 
   //
   // Update capture material
   //
   auto& capture_material = *mark_gpu_data.fill_materials[kCaptureFragments];
+  // TODO: This could be in a separate shared descriptor set
   capture_material.bindShaderStorageBufferToBlock(
       "PPLL_RECORDS_SSBO",
       static_cast<gfx::ShaderStorageBuffer*>(ppll_resources.fragment_buffer.get()));
@@ -1215,9 +1357,11 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   //
   // Update composite fragments material
   //
+  // TODO: This could be in a separate shared descriptor set
   composite_material.bindShaderStorageBufferToBlock(
       "PPLL_RECORDS_SSBO",
       static_cast<gfx::ShaderStorageBuffer*>(ppll_resources.fragment_buffer.get()));
+
   composite_material.setUniformAttribute(
       "colorOutputMode",
       kColorOutputMode == ColorOutputMode::kNormal
@@ -1244,9 +1388,11 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   //
   // Clear fragment buffer heads
   //
-  cmd_list.pushLabel("Clear frag buffer")
-      .fillBuffer(
-          ppll_resources.fragment_buffer->getBuffer(), 0u, num_pixels * sizeof(uint64_t))
+  cmd_list.pushLabel("Clear list heads")
+      .fillBuffer(ppll_resources.fragment_buffer->getBuffer(),
+                  0u,
+                  do_tile_rendering ? num_big_tile_pixels * sizeof(uint64_t)
+                                    : num_render_pixels * sizeof(uint64_t))
       .bufferMemoryBarrier(ppll_resources.fragment_buffer->getBuffer(),
                            gfx::BufferMemoryBarrierType::kTransferToCompute)
       .popLabel();
@@ -1265,12 +1411,16 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   //
   // Clear stats and alloc buffers
   // Set batch offset push constant for DrawID offset
+  // Set tile index for capture and comp shaders via push constant
   // Draw polygons capturing fragments
   // Composite fragments with default unique ID limit
   // Read back composite stats and check for unique ID overflow
   // If overflow occurred, run a specialized composite with max fragments unique IDs
   uint32_t max_unique_ids = 0u;
-  auto process_batch = [&](uint32_t batch_size, uint32_t batch_offset) {
+  auto process_batch = [&](uint32_t batch_size,
+                           uint32_t batch_offset,
+                           const gfx::Rect2D& tile,
+                           uint32_t tile_index) {
     // Clear buffers alloc and stats buffers
     cmd_list
         .fillBuffer(
@@ -1283,11 +1433,21 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
         .bufferMemoryBarrier(ppll_resources.fragment_stats_buffer->getBuffer(),
                              gfx::BufferMemoryBarrierType::kTransferToFragmentShader);
 
+    // Set push constants for this command buffer
+    cmd_list
+        .setPushConstantUInt32(*mark_gpu_data.pipelines[kCaptureFragments],
+                               "batchOffset",
+                               gfx::ShaderStageBits::kVertex,
+                               batch_offset,
+                               0u)
+        .setPushConstantUInt32(
+            *mark_gpu_data.pipelines[kCaptureFragments],
+            "tileIndex",
+            gfx::ShaderStageBits::kFragment | gfx::ShaderStageBits::kCompute,
+            tile_index,
+            kTileIndexPushConstantOffset);
+
     // Draw polygons and capture fragments
-    cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kCaptureFragments],
-                                   "batchOffset",
-                                   gfx::ShaderStageBits::kVertex,
-                                   batch_offset);
     draw_polygons("Poly capture frags",
                   *mark_gpu_data.pipelines[kCaptureFragments],
                   batch_size,
@@ -1300,8 +1460,8 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
     cmd_list.pushLabel("Comp fragments 1")
         .dispatchCompute(*mark_gpu_data.pipelines[kCompositeFragments],
                          kDefaultComposite,
-                         (render_width + subgroup_size - 1) / subgroup_size,
-                         render_height,
+                         (tile.w + subgroup_size - 1) / subgroup_size,
+                         tile.h,
                          1u)
         .popLabel()
         .flush("Capture and comp", gfx::CommandList::SubmitType::kWaitComplete);
@@ -1310,10 +1470,9 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
     ppll_resources.fragment_stats_buffer->getData(&composite_stats,
                                                   sizeof(composite_stats));
     if constexpr (kPrintPPLLStats) {
-      max_unique_ids += composite_stats.max_unique_ids;
+      max_unique_ids = std::max(max_unique_ids, composite_stats.max_unique_ids);
       if (composite_stats.overflow_pixel_count) {
-        std::cout << "  num overflow pixels: " << composite_stats.overflow_pixel_count
-                  << std::endl;
+        print_stat("  num overflow pixels", composite_stats.overflow_pixel_count);
       }
     }
 
@@ -1323,15 +1482,13 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
     if (composite_stats.overflow_pixel_count > 0) {
       // Create a new specialization
       // The only upper bound we have is max fragments per pixel so use that
-      auto max_fragments_per_pixel = fragment_stats.max_fragments_per_pixel;
       // only build a new specialization if the old one is non-existent or was too small
       if (ppll_specialization_size_ < max_fragments_per_pixel) {
         mark_gpu_data.pipelines[kCompositeFragments]->createSpecialization(
             kOverflowComposite, &max_fragments_per_pixel, sizeof(uint32_t));
-        ppll_specialization_size_ = fragment_stats.max_fragments_per_pixel;
+        ppll_specialization_size_ = max_fragments_per_pixel;
         if constexpr (kPrintPPLLStats) {
-          std::cout << "  new ppll specialization size: " << ppll_specialization_size_
-                    << std::endl;
+          print_stat("  new specialization size", ppll_specialization_size_);
         }
       }
 
@@ -1341,8 +1498,8 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
       cmd_list.pushLabel("Comp fragments 2")
           .dispatchCompute(*mark_gpu_data.pipelines[kCompositeFragments],
                            kOverflowComposite,
-                           (render_width + subgroup_size - 1) / subgroup_size,
-                           render_height,
+                           (tile.w + subgroup_size - 1) / subgroup_size,
+                           tile.h,
                            1u)
           .popLabel()
           .imageMemoryBarrier(*ppll_resources.fragment_counts_texture,
@@ -1353,7 +1510,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
         cmd_list.flush("Comp fragments 2", gfx::CommandList::SubmitType::kWaitComplete);
         ppll_resources.fragment_stats_buffer->getData(&composite_stats,
                                                       sizeof(PPLLFragmentStats));
-        max_unique_ids += composite_stats.overflow_pixel_count;
+        max_unique_ids = std::max(max_unique_ids, composite_stats.max_unique_ids);
       }
     }
   };
@@ -1362,23 +1519,28 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   // Capture and composite batches
   //
 
-  uint32_t num_batches = 0u;
-#if ALLOW_BATCHING
-  if (doBatchRendering) {
-    // Get batch info
-    auto const& poly_draw_batch_info = poly_table->getPolyDrawBatchInfo(gpu_id);
-    auto const& num_polys_per_batch = poly_draw_batch_info.num_polys;
-    uint32_t batch_offset = 0u;
-    num_batches = num_polys_per_batch.size();
-    for (auto batch_size : num_polys_per_batch) {
-      process_batch(batch_size, batch_offset);
-      batch_offset += batch_size;
+  // Get batch info
+  auto const& poly_draw_batch_info = poly_table->getPolyDrawBatchInfo(gpu_id);
+  auto const& num_polys_per_batch = poly_draw_batch_info.num_polys;
+
+  for (auto const tile_index : render_tile_indices) {
+    auto const& tile = uniform_tiles[tile_index];
+    cmd_list.setRenderArea(tile.x, tile.y, tile.w, tile.h);
+
+    if (do_batch_rendering) {
+      uint32_t batch_offset = 0u;
+      for (auto batch_size : num_polys_per_batch) {
+        process_batch(batch_size, batch_offset, tile, tile_index);
+        batch_offset += batch_size;
+      }
+    } else {
+      process_batch(num_polys_to_draw, 0u, tile, tile_index);
+      cmd_list.flush("Render batches", gfx::CommandList::SubmitType::kImmediateReturn);
     }
-  } else
-#endif
-  {
-    process_batch(indvbo_polys->numItems(), 0u);
   }
+
+  // restore renderArea to the full image
+  cmd_list.setRenderArea(0, 0, render_width, render_height);
 
   //
   // Ensure all commands submitted and wait
@@ -1386,9 +1548,11 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   cmd_list.flush("Render batches", gfx::CommandList::SubmitType::kWaitComplete);
 
   if constexpr (kPrintPPLLStats) {
-    std::cout << "Batch / composite stats:" << std::endl;
-    std::cout << "  num batches: " << num_batches << std::endl;
-    std::cout << "  max unique IDs: " << max_unique_ids << std::endl;
+    stats_stream << "Render and Composite stats:\n";
+    print_stat("  using tiles", do_tile_rendering);
+    print_stat("  using batches", do_batch_rendering);
+    print_stat("  num batches", do_batch_rendering ? num_polys_per_batch.size() : 0u);
+    print_stat("  max unique IDs", max_unique_ids);
   }
 
   //

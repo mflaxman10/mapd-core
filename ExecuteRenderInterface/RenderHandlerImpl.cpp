@@ -737,6 +737,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
             }
 
             ExecutionResult tmp_exec_result;
+            lockmgr::LockedTableDescriptors locks;
             auto query_state =
                 db_handler_->create_query_state(session_info, hittest_query_str);
             db_handler_->sql_execute_impl(tmp_exec_result,
@@ -745,7 +746,8 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                                           ExecutorDeviceType::CPU,
                                           -1,
                                           -1,
-                                          /*uses_calcite=*/true);
+                                          /*uses_calcite=*/true,
+                                          locks);
             TQueryResult tmp_result;
             DBHandler::convertData(tmp_result,
                                    tmp_exec_result,

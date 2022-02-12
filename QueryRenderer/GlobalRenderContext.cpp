@@ -58,9 +58,7 @@ GlobalRenderContext::GlobalRenderContext(const gfx::GfxContext& gfx_context,
     , use_last_gpu_for_compositor_{use_last_gpu_for_compositor}
     , num_samples_{num_samples}
     , server_role_{server_role}
-    , use_ppll_poly_rendering_{getDriverType() == gfx::DriverType::kOpenGL
-                                   ? false
-                                   : use_ppll_poly_rendering}
+    , use_ppll_poly_rendering_{use_ppll_poly_rendering}
     , render_target_width_{0}
     , render_target_height_{0}
     , accum_tx_array_depth_{0} {
@@ -85,33 +83,6 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
 
     gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
         gfx_driver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
-  }
-
-  if (cuda_mgr_ && getDriverType() == gfx::DriverType::kOpenGL) {
-    unsigned int cuda_device_count;
-    std::vector<CUdevice> cuda_devices(gfx::g_max_num_render_devices);
-    for (auto& gpu_data : gpu_data_map_) {
-      DeviceContext::ContextGuard ctx_guard(nullptr, true);
-
-      auto const& device_context = gpu_data->getDeviceContext();
-      // Activate the GL context so we can verify only 1 cuda device is associated
-      ctx_guard.activate(&device_context);
-
-      // TODO(scb): Has this ever happened and how do we trigger it?
-      auto cu_result = cuGLGetDevices(&cuda_device_count,
-                                      cuda_devices.data(),
-                                      gfx::g_max_num_render_devices,
-                                      CU_GL_DEVICE_LIST_ALL);
-      CHECK(cuda_device_count == 1)
-          << "Expected 1 compatible cuda device for each OpenGL context but found "
-          << cuda_device_count;
-      CHECK(cu_result != CUDA_ERROR_NO_DEVICE)
-          << "Failed to get cuda device count for current OpenGL context on device "
-          << device_context.getGpuUUID();
-      CHECK_EQ(cuda_devices[0], static_cast<int>(device_context.getGpuId()))
-          << "Cuda ID mismatch for OpenGL context on device "
-          << device_context.getGpuUUID();
-    }
   }
 #else
   // for non-cuda builds, only single gpu rendering is currently supported due to the

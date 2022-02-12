@@ -1,16 +1,12 @@
 #include "GfxDriver/DriverInstance.h"
 
+// DO NOT REMOVE EGL IT BREAKS HEADLESS SESSIONS
+#include <EGL/egl.h>
+
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
 #include "GfxDriver/RenderError.h"
 #include "ShaderCompiler/ShaderManager.h"
-
-#ifdef OMNISCI_GL
-#include "GfxDriver/Drivers/GL/OpenGLDriver.h"
-#endif
-
-#ifdef HAVE_VULKAN
-#include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
-#endif
 
 namespace gfx {
 
@@ -22,28 +18,22 @@ DriverInstance::DriverInstance(DriverType type,
                                GfxUsage usage,
                                const GfxContext& gfx_context)
     : driver_{nullptr}, gfx_context_{gfx_context} {
+  // TODO(scb): can we lift this restriction?
   if (std::this_thread::get_id() != main_thread_id_) {
-    THROW_RUNTIME_EX("A GLDevice instance can only be created on the main thread");
+    THROW_RUNTIME_EX("A DriverInstance can only be created on the main thread");
   }
 
   switch (type) {
-    case DriverType::kOpenGL:
-#ifdef OMNISCI_GL
-      LOG(INFO) << "Using GfxDriver: OpenGL";
-      driver_ = std::make_unique<GL::OpenGLDriver>();
-#else
-      THROW_RUNTIME_EX("OpenGL is not supported in this build");
-#endif
-      break;
-
     case DriverType::kVulkan:
-#ifdef HAVE_VULKAN
       LOG(INFO) << "Using GfxDriver: Vulkan";
       driver_ = std::make_unique<VulkanDriver>(usage, gfx_context_.getCommandTimeout());
-#else
-      THROW_RUNTIME_EX("Vulkan is not supported in this build");
-#endif
       break;
+    default:
+      CHECK(false);
+      // This function does not need to be called, it just needs to be linked in to
+      // ensure EGL statics are initialized. If not, Vulkan init can randomly fail in
+      // remote (headless) sessions - because nvidia.
+      eglQueryAPI();
   }
   CHECK(driver_ != nullptr);
 

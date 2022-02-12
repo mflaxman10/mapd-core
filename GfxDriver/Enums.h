@@ -12,8 +12,8 @@ namespace gfx {
  * Driver API in use
  **/
 
-enum class DriverType { kOpenGL, kVulkan };
-constexpr int32_t kNumDriverTypes = 2;
+enum class DriverType { kVulkan };
+constexpr int32_t kNumDriverTypes = 1;
 
 enum class GfxUsage {
   kCudaInterop,

@@ -16,17 +16,9 @@ std::unique_ptr<TextureTransferContext> TextureTransferContext::create(
     std::string_view name) {
 #ifdef HAVE_CUDA
   switch (device_ctx.getDriverType()) {
-    case gfx::DriverType::kOpenGL:
-      return std::make_unique<GLTextureTransferContext>(
-          global_ctx, cuda_mgr, device_ctx, name);
-#ifdef HAVE_VULKAN
     case gfx::DriverType::kVulkan:
       return std::make_unique<VulkanTextureTransferContext>(
           global_ctx, cuda_mgr, device_ctx, name);
-#else
-    case gfx::DriverType::kVulkan:
-      LOG(FATAL) << "Vulkan unsupported in this build";
-#endif
   }
   UNREACHABLE();
 #else

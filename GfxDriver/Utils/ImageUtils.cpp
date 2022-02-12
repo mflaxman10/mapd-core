@@ -25,17 +25,10 @@ namespace gfx {
 void remap_byte_buffer_to_rgba(const PixelFormat pixel_format,
                                std::vector<uint8_t>& pixels,
                                DriverType driver_type) {
-  // For d24_s8, Vulkan packs depth into low bits, GL into high bits
-  auto unpack_d24_s8_vk = [](uint8_t* byte_ptr) -> float {
+  // For d24_s8, Vulkan packs depth into low bits
+  auto unpack_d24_s8 = [](uint8_t* byte_ptr) -> float {
     uint32_t ival = *reinterpret_cast<uint32_t*>(byte_ptr);
     float depth = static_cast<float>(ival & 0x00FFFFFF);
-    depth /= 16777216.f;  // 2^24 to normalize
-    return depth;
-  };
-
-  auto unpack_d24_s8_gl = [](uint8_t* byte_ptr) -> float {
-    uint32_t ival = *reinterpret_cast<uint32_t*>(byte_ptr);
-    float depth = static_cast<float>(ival >> 8);
     depth /= 16777216.f;  // 2^24 to normalize
     return depth;
   };
@@ -49,8 +42,7 @@ void remap_byte_buffer_to_rgba(const PixelFormat pixel_format,
   switch (pixel_format) {
     case PixelFormat::kDepth:
     case PixelFormat::kDepthStencil:
-      remap_func =
-          driver_type == DriverType::kOpenGL ? unpack_d24_s8_gl : unpack_d24_s8_vk;
+      remap_func = unpack_d24_s8;
       break;
     case PixelFormat::kDepthHighP:
     case PixelFormat::kDepthStencilHighP:

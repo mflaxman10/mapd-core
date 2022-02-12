@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "GfxDriver/DriverInstance.h"
+#include "Logger/Logger.h"
 
 namespace gfx {
 namespace GL {
@@ -23,7 +24,10 @@ class OpenGLDriver : public BaseDriver {
 
   // from BaseDriver
   std::string_view getName() const final { return "OpenGL"; }
-  DriverType getDriverType() const final { return DriverType::kOpenGL; }
+  DriverType getDriverType() const final {
+    CHECK(false);
+    return DriverType::kVulkan;  // satisfy compiler
+  }
 
   uint32_t getNumGpus() const final;
   bool queryCapabilities(const DeviceCapabilityBits capabilities) const final;

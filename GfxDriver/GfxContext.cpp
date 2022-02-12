@@ -9,29 +9,9 @@
 
 namespace gfx {
 
-#ifndef HAVE_CUDA
-#define USE_EGL_ICD_ALLOWLIST 1
-#else
-#define USE_EGL_ICD_ALLOWLIST 0
-#endif
-
 namespace {
-#ifdef HAVE_VULKAN
-static int max_driver_index = 1;
-#else
 static int max_driver_index = 0;
-#endif
-
-#if USE_EGL_ICD_ALLOWLIST
-static constexpr char g_icd_allowlist_env_key[] = "__EGL_VENDOR_LIBRARY_FILENAMES";
-[[maybe_unused]] static constexpr char g_icd_allowlist_nvidia[] =
-    "/usr/share/glvnd/egl_vendor.d/10_nvidia.json:/etc/glvnd/egl_vendor.d/"
-    "10_nvidia.json:/usr/local/share/glvnd/egl_vendor.d/10_nvidia.json";
-[[maybe_unused]] static constexpr char g_icd_allowlist_mesa[] =
-    "/usr/share/glvnd/egl_vendor.d/50_mesa.json:/etc/glvnd/egl_vendor.d/50_mesa.json:/"
-    "usr/local/share/glvnd/egl_vendor.d/50_mesa.json";
-#endif
-}  // namespace
+}
 
 GfxContext::GfxContext(DriverType primary_driver,
                        GfxUsage usage,
@@ -41,22 +21,6 @@ GfxContext::GfxContext(DriverType primary_driver,
   auto primary_driver_index = static_cast<int>(primary_driver);
   CHECK_LE(primary_driver_index, max_driver_index)
       << "Invalid primary gfxdriver selected";
-
-#if USE_EGL_ICD_ALLOWLIST
-  bool do_unset_allowlist{false};
-  if (!getenv(g_icd_allowlist_env_key)) {
-    // Must occur before any egl queries
-    // Only set a value if the key doesn't exist so as not to interfere with intentional
-    // manipulation of the vendor list
-    setenv(g_icd_allowlist_env_key, g_icd_allowlist_nvidia, 0);
-    do_unset_allowlist = true;
-  }
-  ScopeGuard unset_egl_allowlist = [&]() {
-    if (do_unset_allowlist) {
-      unsetenv(g_icd_allowlist_env_key);
-    }
-  };
-#endif
 
   drivers_[primary_driver_index] =
       std::make_unique<DriverInstance>(primary_driver, usage, *this);
@@ -77,11 +41,7 @@ GfxContext::~GfxContext() {
   renderdoc::unload();
 #endif
 
-  // Vulkan must always be destroyed first, otherwise egl segfaults due
-  // to the call to eglReleaseThread
-  // See [BE-4735]
   drivers_[static_cast<int>(DriverType::kVulkan)] = nullptr;
-  drivers_[static_cast<int>(DriverType::kOpenGL)] = nullptr;
   shader_mgr_ = nullptr;
 }
 

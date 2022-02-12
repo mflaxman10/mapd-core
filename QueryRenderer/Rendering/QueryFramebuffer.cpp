@@ -203,30 +203,25 @@ gfx::Framebuffer* QueryFramebuffer::getOrCreateFramebufferForRenderPass(
     const gfx::RenderPass& render_pass) {
   CHECK(initialized_);
   gfx::Framebuffer* rtn{nullptr};
-  if (device_ctx_.getDriverType() == gfx::DriverType::kOpenGL) {
-    // OpenGL doesn't care about RenderPass compatibility, and binding gets
-    // confused, so just return the primary FBO for now
-    rtn = fbo_.get();
-  } else {  // is vulkan
-    auto itr = custom_framebuffer_map_.find(&render_pass);
-    if (itr == custom_framebuffer_map_.end()) {
-      auto& resource_mgr = device_ctx_.getResourceManager();
-      auto fb = resource_mgr.createFramebuffer("QFB " + name_ + " Custom FBO",
-                                               render_pass,
-                                               attachment_mgr_,
-                                               fbo_->getWidth(),
-                                               fbo_->getHeight(),
-                                               num_samples_);
-      auto [item, result] =
-          custom_framebuffer_map_.try_emplace(&render_pass, std::move(fb));
-      if (!result) {
-        resource_mgr.destroyFramebuffer(std::move(fb));
-        THROW_RUNTIME_EX("Failed to insert custom framebuffer in map");
-      }
-      itr = item;
+  auto itr = custom_framebuffer_map_.find(&render_pass);
+  if (itr == custom_framebuffer_map_.end()) {
+    auto& resource_mgr = device_ctx_.getResourceManager();
+    auto fb = resource_mgr.createFramebuffer("QFB " + name_ + " Custom FBO",
+                                             render_pass,
+                                             attachment_mgr_,
+                                             fbo_->getWidth(),
+                                             fbo_->getHeight(),
+                                             num_samples_);
+    auto [item, result] =
+        custom_framebuffer_map_.try_emplace(&render_pass, std::move(fb));
+    if (!result) {
+      resource_mgr.destroyFramebuffer(std::move(fb));
+      THROW_RUNTIME_EX("Failed to insert custom framebuffer in map");
     }
-    rtn = itr->second.get();
+    itr = item;
   }
+  rtn = itr->second.get();
+
   CHECK(rtn);
   return rtn;
 }

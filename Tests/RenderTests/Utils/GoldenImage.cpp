@@ -33,7 +33,7 @@ GoldenImage::GoldenImage(std::string_view base_path,
                          bool force_write)
     : base_path_{base_path}
     , driver_type_{driver_type}
-    , driver_suffix_{driver_type == DriverType::kOpenGL ? "_gl" : "_vk"}
+    , driver_suffix_{"_vk"}
     , force_write_{force_write} {
   if (force_write_) {
     std::cerr << "GoldenImage is in force_write mode and will overwrite golden images"

@@ -504,9 +504,19 @@ void ShaderRedecorator::reserveBindings(int set,
                                   ? "in range " + std::to_string(first_binding) + " to " +
                                         std::to_string(first_binding + num_bindings - 1)
                                   : "at " + std::to_string(first_binding);
-      THROW_RUNTIME_EX("Binding clash " + range_msg + " (set " + std::to_string(set) +
-                       ", " + resource_type_to_string(resource_type) + " '" +
-                       resource_name + "', shader '" + shader_name_ + "')");
+      auto const existing_type = std::get<0>(itr->second);
+      auto const existing_name = std::get<1>(itr->second);
+      uint32_t max_index{0u};
+      for (auto const& entry : reserved_bindings) {
+        max_index = std::max(max_index, std::get<2>(entry.second));
+      }
+      auto const first_available_binding = first_binding + max_index + 1;
+      THROW_RUNTIME_EX("Binding clash " + range_msg + ", Set " + std::to_string(set) +
+                       ", Shader '" + shader_name_ + "', " +
+                       resource_type_to_string(resource_type) + " '" + resource_name +
+                       "' clashes with " + resource_type_to_string(existing_type) + " '" +
+                       existing_name + "'. Next available binding is " +
+                       std::to_string(first_available_binding));
     }
   }
 }

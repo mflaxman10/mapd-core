@@ -90,6 +90,10 @@ class LeafAggregator {
       const std::string& query_str,
       const size_t leaf_idx);
 
+  void insertChunksToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                          const size_t leaf_idx,
+                          const TInsertChunks& thrift_insert_chunks);
+
   void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                         const size_t leaf_idx,
                         const TInsertData& thrift_insert_data);

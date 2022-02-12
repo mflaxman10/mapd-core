@@ -1215,6 +1215,16 @@ TQueryResult LeafAggregator::forwardQueryToLeaf(
   return query_result;
 }
 
+void LeafAggregator::insertChunksToLeaf(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const size_t leaf_idx,
+    const TInsertChunks& thrift_insert_chunks) {
+  auto leaf_session_ids = getClientSessionIds(parent_session_info);
+  CHECK_LT(leaf_idx, leaves_no_timeout_.size());
+  leaves_no_timeout_[leaf_idx]->insert_chunks(leaf_session_ids[leaf_idx],
+                                              thrift_insert_chunks);
+}
+
 void LeafAggregator::insertDataToLeaf(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const size_t leaf_idx,

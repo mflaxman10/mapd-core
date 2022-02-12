@@ -119,20 +119,15 @@ void PersistentLeafClient::broadcast_serialized_rows(
       serialized_rows, row_desc, query_id, subquery_id, is_final_subquery_result);
 }
 
+void PersistentLeafClient::insert_chunks(const TSessionId session,
+                                         const TInsertChunks& thrift_insert_chunks) {
+  auto client = getClient();
+  client->insert_chunks(session, thrift_insert_chunks);
+}
+
 void PersistentLeafClient::insert_data(const TSessionId session,
                                        const TInsertData& thrift_insert_data) {
   auto client = getClient();
-  std::string ret;
-  // Taking an extra step here to see if we can communicate to the leaf as we don't want
-  // to retry as not sure if data arrived or not The get_version here is confirming we can
-  // actually communicate to the server and re-establishing connection if we cannot.  We
-  // may want to consider this 'ping' on some of the other commands
-  try {
-    client->get_version(ret);
-  } catch (const TTransportException& e) {
-    LOG(ERROR) << "Exception communicating with leaf retrying, error was " << e.what();
-    client->get_version(ret);
-  }
   client->insert_data(session, thrift_insert_data);
 }
 

@@ -16,20 +16,20 @@
 
 #pragma once
 
-#include "AbstractImporter.h"
 #include "Catalog/TableDescriptor.h"
-#include "CopyParams.h"
+#include "ImportExport/AbstractImporter.h"
+#include "ImportExport/CopyParams.h"
 #include "ParserNode.h"
 
-#include "ForeignDataImporter.h"
+#include "ImportExport/ForeignDataImporter.h"
 
-namespace import_export {
+namespace distributed {
 
 #ifdef MAPD_EDITION_EE
-class DistributedForeignDataImporter : public ForeignDataImporter {
+class DistributedForeignDataImporter : public import_export::ForeignDataImporter {
  public:
   DistributedForeignDataImporter(const std::string& file_path,
-                                 const CopyParams& copy_params,
+                                 const import_export::CopyParams& copy_params,
                                  const TableDescriptor* table,
                                  LeafAggregator* leaf_aggregator);
 
@@ -42,4 +42,4 @@ class DistributedForeignDataImporter : public ForeignDataImporter {
   LeafAggregator* leaf_aggregator_;
 };
 #endif
-}  // namespace import_export
+}  // namespace distributed

@@ -259,6 +259,81 @@ void convert_to_distributed_insert_data(
 }
 
 namespace {
+
+void copy_insert_chunks_to_thrift(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const Fragmenter_Namespace::InsertChunks& insert_chunks,
+    TInsertChunks& thrift_insert_chunks) {
+  auto& cat = parent_session_info.getCatalog();
+  auto columns =
+      cat.getAllColumnMetadataForTable(insert_chunks.table_id, false, false, true);
+
+  thrift_insert_chunks.table_id = insert_chunks.table_id;
+  thrift_insert_chunks.db_id = insert_chunks.db_id;
+  thrift_insert_chunks.valid_indices.resize(insert_chunks.valid_row_indices.size());
+  std::copy(insert_chunks.valid_row_indices.begin(),
+            insert_chunks.valid_row_indices.end(),
+            thrift_insert_chunks.valid_indices.begin());
+  thrift_insert_chunks.data.resize(columns.size());
+
+  std::optional<size_t> num_rows;
+  auto thrift_data_it = thrift_insert_chunks.data.begin();
+  for (const auto col_desc : columns) {
+    const auto& chunk = shared::get_from_map(insert_chunks.chunks, col_desc->columnId);
+    auto data_buffer = chunk->getBuffer();
+    CHECK(data_buffer);
+
+    thrift_data_it->data_buffer.resize(data_buffer->size());
+    data_buffer->read(reinterpret_cast<int8_t*>(thrift_data_it->data_buffer.data()),
+                      data_buffer->size());
+    thrift_data_it->__isset.data_buffer = true;
+
+    CHECK(data_buffer->hasEncoder());
+    const auto num_rows_in_data_buffer = data_buffer->getEncoder()->getNumElems();
+    if (!num_rows.has_value()) {
+      num_rows = num_rows_in_data_buffer;
+    } else {
+      CHECK_EQ(num_rows.value(), num_rows_in_data_buffer);
+    }
+
+    if (col_desc->columnType.is_varlen_indeed()) {
+      auto index_buffer = chunk->getIndexBuf();
+      CHECK(index_buffer);
+      thrift_data_it->index_buffer.resize(index_buffer->size());
+      index_buffer->read(reinterpret_cast<int8_t*>(thrift_data_it->index_buffer.data()),
+                         index_buffer->size());
+      thrift_data_it->__isset.index_buffer = true;
+    }
+
+    thrift_data_it++;
+  }
+  CHECK(num_rows.has_value());
+  thrift_insert_chunks.num_rows = num_rows.value();
+}
+
+void insert_chunks_to_leaf(const Catalog_Namespace::SessionInfo& parent_session_info,
+                           const size_t leaf_idx,
+                           const Fragmenter_Namespace::InsertChunks& insert_chunks,
+                           LeafAggregator* leaf_aggregator) {
+  CHECK(leaf_aggregator);
+  TInsertChunks thrift_insert_chunks;
+  copy_insert_chunks_to_thrift(parent_session_info, insert_chunks, thrift_insert_chunks);
+
+  const auto td =
+      parent_session_info.getCatalog().getMetadataForTable(insert_chunks.table_id);
+
+  if (table_is_replicated(td)) {
+    int leaf_count = leaf_aggregator->leafCount();
+    for (int leaf = 0; leaf < leaf_count; leaf++) {
+      leaf_aggregator->insertChunksToLeaf(
+          parent_session_info, leaf, thrift_insert_chunks);
+    }
+  } else {
+    leaf_aggregator->insertChunksToLeaf(
+        parent_session_info, leaf_idx, thrift_insert_chunks);
+  }
+}
+
 void insert_data_to_leaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                          const size_t leaf_idx,
                          Fragmenter_Namespace::InsertData& insert_data,
@@ -1035,7 +1110,7 @@ void DistributedInsertConnector::insertChunksToLeaf(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const size_t leaf_idx,
     const Fragmenter_Namespace::InsertChunks& insert_chunks) {
-  UNREACHABLE() << "not implemeneted";
+  insert_chunks_to_leaf(parent_session_info, leaf_idx, insert_chunks, leaf_aggregator_);
 }
 
 void DistributedInsertConnector::insertDataToLeaf(

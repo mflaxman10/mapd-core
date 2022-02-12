@@ -21,12 +21,12 @@ std::unique_ptr<Fragmenter_Namespace::InsertDataLoader::DistributedConnector>
 create_distributed_insert_connector(LeafAggregator* leaf_aggregator);
 #endif
 
-namespace import_export {
+namespace distributed {
 
 #ifdef MAPD_EDITION_EE
 DistributedForeignDataImporter::DistributedForeignDataImporter(
     const std::string& file_path,
-    const CopyParams& copy_params,
+    const import_export::CopyParams& copy_params,
     const TableDescriptor* table,
     LeafAggregator* leaf_aggregator)
     : ForeignDataImporter(file_path, copy_params, table)
@@ -39,4 +39,4 @@ LeafAggregator* DistributedForeignDataImporter::getLeafAggregator() {
 }
 #endif
 
-}  // namespace import_export
+}  // namespace distributed

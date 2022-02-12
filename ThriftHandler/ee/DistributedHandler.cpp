@@ -416,6 +416,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
             query_state_proxy, query_str, {}, acquire_locks, system_parameters);
         const auto query_ra = parse_result.plan_result;
         ExecutionOptions eo = {false,
+                               false,
                                mapd_handler_->allow_multifrag_,
                                pw.isIRExplain(),
                                mapd_handler_->allow_loop_joins_,
@@ -894,6 +895,7 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
   RelAlgExecutor ra_executor(executor.get(), catalog, query_ra);
   CompilationOptions co = {device_type, true, ExecutorOptLevel::Default, false};
   ExecutionOptions eo = {false,
+                         false,
                          true,
                          false,
                          true,
@@ -971,6 +973,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                     : session_info.get_executor_device_type());
   co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
   ExecutionOptions eo = {false,
+                         false,
                          mapd_handler_->allow_multifrag_,
                          just_explain,
                          mapd_handler_->allow_loop_joins_,

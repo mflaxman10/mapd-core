@@ -1276,6 +1276,171 @@ TEST_F(RFPropTFs, RFPropTopKCorrectness) {
   }
 }
 
+TEST_F(RFPropTFs, RecyclingTableFunctionsResultset) {
+  auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
+  auto clearCache = [&executor] {
+    executor->clearMemory(MemoryLevel::CPU_LEVEL);
+    executor->getQueryPlanDagCache().clearQueryPlanCache();
+  };
+  clearCache();
+
+  ScopeGuard reset_global_flag_state =
+      [orig_resulset_recycler = g_use_query_resultset_cache,
+       orig_data_recycler = g_enable_data_recycler,
+       orig_chunk_metadata_recycler = g_use_chunk_metadata_cache] {
+        g_use_query_resultset_cache = orig_resulset_recycler;
+        g_enable_data_recycler = orig_data_recycler;
+        g_use_chunk_metadata_cache = orig_chunk_metadata_recycler;
+      };
+  g_enable_data_recycler = true;
+  g_use_query_resultset_cache = true;
+  g_use_chunk_metadata_cache = true;
+
+  // use `RFPropMaxSignalSingleRepeaterCorrectness` test queries
+  // to check the correctness with exploiting resultset recycler
+  std::set<QueryPlanHash> visited_hashtable_key;
+
+  // currently, query plan DAG extractor does not available to extract a dag for a query
+  // having logical value node
+  auto drop_tables = []() {
+    run_ddl_statement("DROP TABLE IF EXISTS R_C_1;");
+    run_ddl_statement("DROP TABLE IF EXISTS R_C_2;");
+    run_ddl_statement("DROP TABLE IF EXISTS T_C_1;");
+    run_ddl_statement("DROP TABLE IF EXISTS T_C_2;");
+  };
+
+  auto create_tables = []() {
+    run_ddl_statement("CREATE TABLE R_C_1 (id INT, x DOUBLE, y DOUBLE, z DOUBLE);");
+    run_ddl_statement("CREATE TABLE R_C_2 (id INT, x DOUBLE, y DOUBLE, z DOUBLE);");
+    run_ddl_statement("CREATE TABLE T_C_1 (x DOUBLE, y DOUBLE, z DOUBLE);");
+    run_ddl_statement("CREATE TABLE T_C_2 (x DOUBLE, y DOUBLE, z DOUBLE);");
+    run_multiple_agg("INSERT INTO R_C_1 VALUES (1, 25.000000, 25.000000, 20.000000);",
+                     ExecutorDeviceType::CPU);
+    run_multiple_agg("INSERT INTO R_C_2 VALUES (1, 15.000000, 35.000000, 50.000000);",
+                     ExecutorDeviceType::CPU);
+  };
+
+  auto create_terrain_cursor_data =
+      [](const RFPropParams& rf_prop_params) -> std::vector<std::string> {
+    std::vector<std::string> row_data;
+    const auto variant_elevation_bin_map =
+        generate_variant_elevation_bin_map(rf_prop_params);
+    for (size_t y_bin = 0; y_bin < rf_prop_params.num_y_bins; ++y_bin) {
+      const double y_val = y_bin * rf_prop_params.bin_dim_meters;
+      for (size_t x_bin = 0; x_bin < rf_prop_params.num_x_bins; ++x_bin) {
+        const double x_val = x_bin * rf_prop_params.bin_dim_meters;
+        const float bin_elevation = get_elevation_for_bin(
+            rf_prop_params, variant_elevation_bin_map, x_bin, y_bin);
+        auto data = std::to_string(x_val) + ", " + std::to_string(y_val) + ", " +
+                    std::to_string(bin_elevation);
+        row_data.push_back(data);
+      }
+    }
+    return row_data;
+  };
+
+  drop_tables();
+  create_tables();
+
+  // generate data
+  const std::vector<VariantElevationBin> variant_elevation_bins1 = {};
+  const std::vector<RepeaterInfo> repeaters1 = {{1, 25.0, 25.0, 20.0}};
+  const std::vector<TerrainBin> obscured_bins1 = {};
+  const RFPropParams rf_prop_params1(10.0, /* bin_dim_meters */
+                                     5,    /* num_x_bins */
+                                     5,    /* num_y_bins */
+                                     10.0, /* primary_elevation */
+                                     variant_elevation_bins1,
+                                     repeaters1,
+                                     obscured_bins1,
+                                     false, /* repeater_height_is_relative */
+                                     20.0,  /* repeater_signal_strength_dbm */
+                                     3900.0 /* repeater_frequency_mhz */);
+  auto row_data1 = create_terrain_cursor_data(rf_prop_params1);
+  for (const auto& row : row_data1) {
+    run_multiple_agg("INSERT INTO T_C_1 VALUES (" + row + ");", ExecutorDeviceType::CPU);
+  }
+
+  const std::vector<VariantElevationBin> variant_elevation_bins2 = {};
+  const std::vector<RepeaterInfo> repeaters2 = {{1, 15.0, 35.0, 50.0}};
+  const std::vector<TerrainBin> obscured_bins2 = {};
+  const RFPropParams rf_prop_params2(10.0, /* bin_dim_meters */
+                                     10,   /* num_x_bins */
+                                     10,   /* num_y_bins */
+                                     20.0, /* primary_elevation */
+                                     variant_elevation_bins2,
+                                     repeaters2,
+                                     obscured_bins2,
+                                     false, /* repeater_height_is_relative */
+                                     20.0,  /* repeater_signal_strength_dbm */
+                                     3900.0 /* repeater_frequency_mhz */);
+  auto row_data2 = create_terrain_cursor_data(rf_prop_params2);
+  for (const auto& row : row_data2) {
+    run_multiple_agg("INSERT INTO T_C_2 VALUES (" + row + ");", ExecutorDeviceType::CPU);
+  }
+
+  const double default_signal_strength_epsilon = 4.0e-1;
+  auto perform_tests = [&default_signal_strength_epsilon,
+                        &rf_prop_params1,
+                        &rf_prop_params2](bool keep_hint, ExecutorDeviceType dt) {
+    std::string head =
+        keep_hint ? "SELECT /*+ keep_table_function_result */ * " : "SELECT * ";
+    auto q1 =
+        head +
+        "FROM TABLE(tf_rf_prop_max_signal(CURSOR(SELECT CAST(id AS INTEGER) AS id, "
+        "CAST(x AS DOUBLE) AS x, CAST(y AS DOUBLE) AS y, CAST(z AS FLOAT) AS z FROM "
+        "R_C_1), false, 20.000000, 3900.000000, CURSOR(SELECT CAST(x AS DOUBLE) AS x, "
+        "CAST(y AS DOUBLE) AS y, CAST(z AS FLOAT) AS z FROM T_C_1), false, 10.000000, "
+        "2000.000000, 1800, -80.000000, 10.000000, 0.010000,1)) ORDER BY y ASC, x ASC;";
+    auto q2 =
+        head +
+        "FROM TABLE(tf_rf_prop_max_signal(CURSOR(SELECT CAST(id AS INTEGER) AS id, "
+        "CAST(x AS DOUBLE) AS x, CAST(y AS DOUBLE) AS y, CAST(z AS FLOAT) AS z FROM "
+        "R_C_2), false, 20.000000, 3900.000000, CURSOR(SELECT CAST(x AS DOUBLE) AS x, "
+        "CAST(y AS DOUBLE) AS y, CAST(z AS FLOAT) AS z FROM T_C_2), false, 10.000000, "
+        "2000.000000, 1800, -80.000000, 10.000000, 0.010000,1)) ORDER BY y ASC, x ASC;";
+    auto res1 = run_multiple_agg(q1, dt);
+    validate_rf_prop_max_signal_results(
+        res1, rf_prop_params1, default_signal_strength_epsilon);
+
+    auto res2 = run_multiple_agg(q2, dt);
+    validate_rf_prop_max_signal_results(
+        res2, rf_prop_params2, default_signal_strength_epsilon);
+  };
+
+  // first, keep the table function's resultset
+  perform_tests(true, ExecutorDeviceType::CPU);
+  auto executor = QR::get()->getExecutor();
+  auto& recycler_holder = QR::get()->getExecutor()->getRecultSetRecyclerHolder();
+  auto resultset_recycler = recycler_holder.getResultSetRecycler();
+  CHECK(resultset_recycler);
+  auto num_cached_resultset = resultset_recycler->getCurrentNumCachedItems(
+      CacheItemType::QUERY_RESULTSET, DataRecyclerUtil::CPU_DEVICE_IDENTIFIER);
+  // results has been cached...
+  EXPECT_GT(num_cached_resultset, static_cast<size_t>(0));
+  for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
+    SKIP_NO_GPU();
+    // just exploit the cached resultset
+    perform_tests(false, dt);
+  }
+  for (size_t i = num_cached_resultset; i > 0; --i) {
+    auto cached_resultset_info = resultset_recycler->getCachedResultSetWithoutCacheKey(
+        visited_hashtable_key, DataRecyclerUtil::CPU_DEVICE_IDENTIFIER);
+    auto resultset = std::get<1>(cached_resultset_info);
+    auto cache_key = std::get<0>(cached_resultset_info);
+    visited_hashtable_key.insert(cache_key);
+    CHECK(resultset);
+    auto cache_metric =
+        resultset_recycler->getCachedItemMetric(CacheItemType::QUERY_RESULTSET,
+                                                DataRecyclerUtil::CPU_DEVICE_IDENTIFIER,
+                                                cache_key);
+    CHECK(cache_metric);
+    // results has been recycled during the test
+    EXPECT_GT(cache_metric->getRefCount(), static_cast<size_t>(0));
+  }
+  drop_tables();
+}
+
 int main(int argc, char** argv) {
   TestHelpers::init_logger_stderr_only(argc, argv);
   testing::InitGoogleTest(&argc, argv);

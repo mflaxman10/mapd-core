@@ -149,6 +149,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
         }
       } else {
         ExecutionOptions eo = {g_enable_columnar_output,
+                               false,
                                true,
                                false,
                                allow_loop_joins,

@@ -35,7 +35,7 @@ static std::string g_shaders_path(std::string(RENDER_TESTS_PATH) + "GfxDriver/sh
 static std::string_view kTestFlushName{"kQueryRendererTest"};
 }  // namespace
 
-#define USE_TYPED_TEST 1
+#define USE_TYPED_TEST 0
 
 //
 // QueryRendererTestShaderLibrary
@@ -55,13 +55,8 @@ class QueryRendererTestShaderLibrary {
   }
 };
 
-#ifdef HAVE_VULKAN
 using VulkanQueryRendererTest =
     QueryRendererTestBase<::testing::Test, VulkanDriver, QueryRendererTestShaderLibrary>;
-#endif
-using OpenGLQueryRendererTest = QueryRendererTestBase<::testing::Test,
-                                                      GL::OpenGLDriver,
-                                                      QueryRendererTestShaderLibrary>;
 
 #if USE_TYPED_TEST
 template <typename DRIVER_TYPE>
@@ -69,7 +64,7 @@ using TypedQueryRendererTest =
     QueryRendererTestBase<::testing::Test, DRIVER_TYPE, QueryRendererTestShaderLibrary>;
 TYPED_TEST_SUITE(TypedQueryRendererTest, DriverTypes);
 #else
-using QueryRendererTest = OpenGLQueryRendererTest;
+using QueryRendererTest = VulkanQueryRendererTest;
 #endif
 
 #if USE_TYPED_TEST
@@ -192,7 +187,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedQuadTest) {
 #else
-TEST_F(OpenGLQueryRendererTest, DrawAntialiasedQuadTest) {
+TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
 #endif
   RenderSessionKey render_session_key(nullptr, 0);
   auto qrc =
@@ -314,7 +309,7 @@ TEST_F(OpenGLQueryRendererTest, DrawAntialiasedQuadTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedPointsTest) {
 #else
-TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
+TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
 #endif
   //
   // Test control constants
@@ -552,7 +547,7 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedPointsTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedSpheresTest) {
 #else
-TEST_F(VulkanQueryRendererTest, DrawAntialiasedSpheresTest) {
+TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
 #endif
   RenderSessionKey render_session_key(nullptr, 0);
   auto qrc =
@@ -684,7 +679,7 @@ TEST_F(VulkanQueryRendererTest, DrawAntialiasedSpheresTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedQueryRendererTest, DrawAntialiasedLinesTest) {
 #else
-TEST_F(VulkanQueryRendererTest, DrawAntialiasedLinesTest) {
+TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
 #endif
   RenderSessionKey render_session_key(nullptr, 0);
   auto qrc =

@@ -3,17 +3,15 @@
 #include <memory>
 #include <set>
 
-#ifdef HAVE_VULKAN
 #include "GfxDriver/Drivers/Vulkan/Commands/StagingContext.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanMemoryMgr.h"
-#endif
+
 #include "GfxDriver/Commands/CommandExecutor.h"
 #include "GfxDriver/Commands/CommandList.h"
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
@@ -28,8 +26,6 @@
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/TestHelpers.h"
 
-using namespace gfx::GL;
-
 namespace GfxDriverTests {
 
 static std::string_view kTestFlushName{"GfxDriverTests"};
@@ -40,30 +36,6 @@ static std::string_view kTestFlushName{"GfxDriverTests"};
  * Create a GfxContext and ensure that it initializes properly. These are non-fixture
  * based tests
  */
-#if ENABLE_OPENGL_TESTS
-TEST(GfxContextTest, CanInitOpenGL) {
-  auto library = std::make_unique<Library>();
-  ASSERT_NE(nullptr, library) << "Failed to create Library";
-  EmptyShaderLibrary::init(*library);
-  std::unique_ptr<GfxContext> gfx_context;
-  EXPECT_NO_THROW(gfx_context = std::make_unique<GfxContext>(
-                      DriverType::kOpenGL, kGfxUsage, std::move(library), 60000u));
-  auto const& driver = gfx_context->getPrimaryDriver();
-  EXPECT_EQ(std::string("OpenGL"), driver.getName());
-  EXPECT_GT(driver.getNumGpus(), 0u);
-
-#ifdef HAVE_VULKAN
-  // Check if vulkan inits as a secondary driver
-  EXPECT_NO_THROW({
-    auto const& secondary = gfx_context->getDriver(DriverType::kVulkan, kGfxUsage);
-    secondary.getNumGpus();
-  });
-#endif
-  EXPECT_NO_THROW(gfx_context = nullptr);
-}
-#endif
-
-#ifdef HAVE_VULKAN
 TEST(GfxContextTest, CanInitVulkan) {
   auto library = std::make_unique<Library>();
   ASSERT_NE(nullptr, library) << "Failed to create Library";
@@ -76,7 +48,6 @@ TEST(GfxContextTest, CanInitVulkan) {
   EXPECT_NE(0u, driver.getNumGpus());
   EXPECT_NO_THROW(gfx_context = nullptr);
 }
-#endif
 
 /*
  * DeviceContext creation tests
@@ -138,27 +109,18 @@ TYPED_TEST(TypedDeviceContextTest, GetDeviceProperties) {
     EXPECT_EQ(this->device_contexts_[i]->getGpuUUID(), this->uuids_[i]);
     EXPECT_TRUE(this->device_contexts_[i]->getLimits().areValid());
     // Vulkan driver relies on cuda id being set externally
-#ifdef HAVE_VULKAN
+
     if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {  // NOLINT
       EXPECT_EQ(this->device_contexts_[i]->getGpuId(), this->mock_cuda_ids_[i]);
     }
-#endif
 
-// OpenGL driver (Egl) queries cuda id via an EGL extension. The best we
-// can do here without pulling Cuda into the test is to check all devices
-// have a unique id. Only do this if cuda is enabled.
-// TODO(scb): EglPlatform should assign passed in DeviceIds if Cuda
-// is disabled.
-#ifdef HAVE_CUDA
     EXPECT_TRUE(device_ids.insert(this->device_contexts_[i]->getGpuId()).second);
-#endif
   }
 }
 
 /*
  * Vulkan DeviceContext specific tests
  */
-#ifdef HAVE_VULKAN
 TEST_F(VulkanDeviceContextTest, GetVulkanDeviceContextProperties) {
   for (auto& dc : this->device_contexts_) {
     auto* vulkan_dc = dynamic_cast<VulkanDeviceContext*>(dc.get());
@@ -249,44 +211,6 @@ INSTANTIATE_TEST_SUITE_P(AllocateVulkanMemory,
                                            VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT,
                                            VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT,
                                            VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT));
-#endif
-
-/*
- * OpenGLContext specific tests
- */
-#if ENABLE_OPENGL_TESTS
-TEST_F(OpenGLContextTest, OpenGLContextGLPipelinePersistenceTest) {
-  // Just grab context(0) in case of multi-gpu
-  auto* glcontext = dynamic_cast<OpenGLContext*>(this->device_contexts_[0].get());
-  ASSERT_NE(glcontext, nullptr);
-
-  DeviceContext::ContextGuard ctx_guard(glcontext);
-
-  auto pipeline_descriptor = std::make_unique<gfx::PipelineDescriptor>();
-  auto pipeline = glcontext->getResourceManager().createPipeline(
-      "GL Pipeline Persistence", pipeline_descriptor.get(), nullptr);
-
-  // bind and compare
-  EXPECT_NO_THROW(glcontext->bindPipeline(*pipeline));
-  EXPECT_NO_THROW(glcontext->comparePipeline(*pipeline));
-  EXPECT_NO_THROW(glcontext->unbindPipeline());
-
-  // now set a bunch of stuff that's not the default
-  pipeline_descriptor->setEnableBlend(true);
-  pipeline_descriptor->setFaceCullMode(FaceCullMode::kFront);
-  // ...
-
-  // bind and compare again
-  EXPECT_NO_THROW(glcontext->bindPipeline(*pipeline));
-  EXPECT_NO_THROW(glcontext->comparePipeline(*pipeline));
-  EXPECT_NO_THROW(glcontext->unbindPipeline());
-
-  // tidy up
-  EXPECT_NO_THROW(glcontext->getResourceManager().destroyPipeline(std::move(pipeline)));
-  EXPECT_NO_THROW(pipeline_descriptor = nullptr);
-}
-#endif
-
 /*
  * ResourceManager tests
  */
@@ -550,7 +474,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
   constexpr uint32_t height = 386;  // test non-power of 2
   for (auto& device : this->device_contexts_) {
     DeviceContext::ContextGuard ctx_guard(device.get(), false);
-#ifdef HAVE_VULKAN
+
     bool device_supports_export = false;
     if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {  // NOLINT
       device_supports_export = any_bits_set(device->getCapabilityBits() &
@@ -560,18 +484,18 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
                   << std::endl;
       }
     }
-#endif  // HAVE_VULKAN
+
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
     for (auto const& pixel_format : pixel_formats) {
       auto usage_bits = pixel_format_to_image_usage_bits(pixel_format);
       bool should_export = false;
-#ifdef HAVE_VULKAN
+
       if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {  // NOLINT
         should_export =
             device_supports_export && exportable_format_set.count(pixel_format);
       }
-#endif  // HAVE_VULKAN
+
       if (should_export) {
         usage_bits = usage_bits | ImageUsageBits::kExternalApiBit;
       }
@@ -595,7 +519,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture->getPixelFormat(), pixel_format);
         EXPECT_EQ(texture->getWidth(), width);
         EXPECT_EQ(texture->getHeight(), height);
-#ifdef HAVE_VULKAN
+
         if (should_export) {
           auto* vk_texture = static_cast<VulkanTexture*>(texture.get());
           auto* vk_alloc = vk_texture->getMemoryAllocation();
@@ -608,7 +532,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
             close(fd);
           }
         }
-#endif  // HAVE_VULKAN
+
         EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture)));
         EXPECT_EQ(nullptr, texture);
       }
@@ -635,7 +559,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
         EXPECT_EQ(texture_array->getWidth(), width);
         EXPECT_EQ(texture_array->getHeight(), height);
         EXPECT_EQ(texture_array->getDepth(), array_depth);
-#ifdef HAVE_VULKAN
+
         if (should_export) {
           auto* vk_texture_array = static_cast<VulkanTexture*>(texture_array.get());
           auto* vk_alloc = vk_texture_array->getMemoryAllocation();
@@ -648,7 +572,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
             close(fd);
           }
         }
-#endif  // HAVE_VULKAN
+
         EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture_array)));
         EXPECT_EQ(nullptr, texture_array);
       }
@@ -1025,66 +949,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
 /*
  * Parameterized tests
  */
-#if ENABLE_OPENGL_TESTS
-using GLBufferCreateWithSizeTest = OpenGLContextTestWithParam<uint64_t>;
-
-// Test to run per-parameter in the suite
-TEST_P(GLBufferCreateWithSizeTest, WithSize) {
-  auto const& buffer_size = GetParam();
-  for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
-    auto& resource_mgr = device->getResourceManager();
-    BufferWrapperUqPtr vertex_buffer{};
-    EXPECT_NO_THROW(vertex_buffer =
-                        resource_mgr.createBuffer("CreateSizedBufferTests",
-                                                  {BufferType::kVertexBuffer,
-                                                   buffer_size,
-                                                   BufferUsageBits::kNone,
-                                                   BufferAccessType::kDeviceLocal,
-                                                   BufferAccessFreq::kStatic}));
-    ASSERT_NE(nullptr, vertex_buffer);
-    auto const& tracking_data = vertex_buffer->getTrackingData();
-    EXPECT_EQ(tracking_data.origin, std::string("CreateSizedBufferTests"));
-    EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(vertex_buffer)));
-    EXPECT_EQ(nullptr, vertex_buffer);
-  }
-}
-
-// Instantiate the tests
-INSTANTIATE_TEST_SUITE_P(CreateBuffers,
-                         GLBufferCreateWithSizeTest,
-                         ::testing::Values(32, 128, 512, 1024));
-
-/*
- * GL Shader
- */
-using GLShaderTest =
-    DeviceContextTest<::testing::Test, GL::OpenGLDriver, GfxDriverTestShaderLibrary>;
-TEST_F(GLShaderTest, CanCreateShaderWithBuildersGL) {
-  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
-      {{"DriverTests/canCreateShaderTest.vert"},
-       {"DriverTests/canCreateShaderTest.frag"}});
-  for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
-    EXPECT_TRUE(device->getLimits().areValid());
-    auto& gl_resource_mgr =
-        static_cast<GL::GLResourceManager&>(device->getResourceManager());
-    auto initial_resource_stats = gl_resource_mgr.getStats();
-    resource_ptr<GL::GLShaderProgram> shader_program;
-    EXPECT_NO_THROW(shader_program = gl_resource_mgr.createShaderProgram(
-                        "Test Shader Program", caches));
-    ASSERT_NE(shader_program, nullptr);
-    EXPECT_EQ(gl_resource_mgr.getStats().num_shader_programs,
-              initial_resource_stats.num_shader_programs + 1);
-    EXPECT_NO_THROW(gl_resource_mgr.destroyShaderProgram(std::move(shader_program)));
-    EXPECT_EQ(shader_program, nullptr);
-    EXPECT_EQ(gl_resource_mgr.getStats(), initial_resource_stats);
-  }
-}
-#endif
-
-#ifdef HAVE_VULKAN
-
 /*
  * Vulkan Shaders and Materials
  */
@@ -1655,8 +1519,6 @@ TEST_F(VulkanDeviceContextTest, CanCreateVulkanRenderPassWithSubpasses) {
   }
 }
 
-#endif
-
 /*
  * Resource leak tests
  */
@@ -1725,30 +1587,6 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
   // explicitly cleanup leaked resource so the test fixture doesn't fail the test
   device->getResourceManager().cleanupResources();
 }
-
-/*
- * Death tests
- */
-
-#if ENABLE_OPENGL_TESTS
-TEST(GfxContextDeathTest, TestInvalidDriverTypeDeathTest) {
-  EXPECT_DEATH(
-      std::make_unique<GfxContext>(
-          static_cast<DriverType>(255), kGfxUsage, std::make_unique<Library>(), 60000u),
-      "");
-}
-
-#ifndef NDEBUG
-// The EglPlatform trap for this case is only enabled in debug builds
-TEST_F(OpenGLContextDeathTest, CheckActiveGLContextDeathTest) {
-  // Just grab context(0) in case of multi-gpu
-  auto* glcontext = dynamic_cast<OpenGLContext*>(this->device_contexts_[0].get());
-  ASSERT_NE(glcontext, nullptr);
-  EXPECT_DEATH(glcontext->flush(), "");
-}
-#endif
-
-#endif
 
 TEST(GfxHelpersTest, TestTileBuilder) {
   std::vector<Rect2D> tiles;

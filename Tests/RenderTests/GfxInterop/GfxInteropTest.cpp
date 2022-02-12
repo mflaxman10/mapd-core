@@ -132,7 +132,7 @@ class InteropTestBase
   std::unique_ptr<GoldenImage> golden_image_;
 };
 
-#define USE_TYPED_TEST 1
+#define USE_TYPED_TEST 0
 
 #if USE_TYPED_TEST
 template <typename DRIVER_TYPE>
@@ -141,7 +141,7 @@ using TypedInteropTest =
 TYPED_TEST_SUITE(TypedInteropTest, GfxDriverTests::DriverTypes);
 #else
 using InteropTest =
-    InteropTestBase<::testing::Test, GL::OpenGLDriver, GfxInteropShaderLibrary>;
+    InteropTestBase<::testing::Test, VulkanDriver, GfxInteropShaderLibrary>;
 #endif
 
 struct InteropBufferFactoryTestExecutor {

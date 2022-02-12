@@ -102,7 +102,7 @@ ShaderManager::BuilderUqPtr deserialize_builder(const std::string& filename,
  * test. This stress tests startup and shutdown and tests that any shader
  * works as the first shader compiled.
  * */
-template <typename GTEST_BASE, bool USE_VULKAN_RULES>
+template <typename GTEST_BASE>
 class ShaderCompilerTest : public GTEST_BASE {
  public:
   // Since this fixture is a semi-stress test for init/shutdown, use SetUp()
@@ -123,7 +123,7 @@ class ShaderCompilerTest : public GTEST_BASE {
     library->addFromManifestFile("ShaderManifest.json", g_shaders_path);
 
     // create shader manager
-    shaderMgr = std::make_unique<ShaderManager>(std::move(library), USE_VULKAN_RULES);
+    shaderMgr = std::make_unique<ShaderManager>(std::move(library), true);
     ASSERT_NE(nullptr, shaderMgr) << "Failed to create ShaderMgr";
   }
 
@@ -189,24 +189,6 @@ struct FromFileTestInfo {
 };
 
 //
-// Typed test support using vulkan rules toggle as the type
-//
-
-struct VulkanRulesType {
-  static constexpr bool use_vulkan_rules = true;
-};
-struct OpenGLRulesType {
-  static constexpr bool use_vulkan_rules = false;
-};
-using RulesTypes = ::testing::Types<VulkanRulesType, OpenGLRulesType>;
-
-template <typename RULES_TYPE>
-using VulkanRulesTypedTest =
-    ShaderCompilerTest<::testing::Test, RULES_TYPE::use_vulkan_rules>;
-
-TYPED_TEST_SUITE(VulkanRulesTypedTest, RulesTypes);
-
-//
 // File driven parameterized test support
 //
 
@@ -214,28 +196,15 @@ TYPED_TEST_SUITE(VulkanRulesTypedTest, RulesTypes);
 // @TODO(se) remove after the transition
 #if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
 
-using CompileToOpenGLSpirv =
-    ShaderCompilerTest<::testing::TestWithParam<FromFileTestInfo>, false>;
-
-TEST_P(CompileToOpenGLSpirv, FromFile) {
-  auto const& info = GetParam();
-  EXPECT_NO_THROW(
-      loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
-                                     tests_path + info.sub_path + "/Results/OpenGL/",
-                                     info.filename))
-      << "OpenGL/" << info.filename;
-}
-
 using CompileToVulkanSpirv =
-    ShaderCompilerTest<::testing::TestWithParam<FromFileTestInfo>, true>;
+    ShaderCompilerTest<::testing::TestWithParam<FromFileTestInfo>>;
 
 TEST_P(CompileToVulkanSpirv, FromFile) {
   auto const& info = GetParam();
-  EXPECT_NO_THROW(
-      loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
-                                     tests_path + info.sub_path + "/Results/Vulkan/",
-                                     info.filename))
-      << "Vulkan/" << info.filename;
+  EXPECT_NO_THROW(loadBuilderFileCompileAndCheck(tests_path + info.sub_path + "/Inputs/",
+                                                 tests_path + info.sub_path + "/Results/",
+                                                 info.filename))
+      << info.filename;
 }
 
 /**
@@ -268,14 +237,6 @@ static std::vector<FromFileTestInfo> builder_to_spirv_legacy_cases({
 // clang-format on
 
 INSTANTIATE_TEST_SUITE_P(Renderer,
-                         CompileToOpenGLSpirv,
-                         ::testing::ValuesIn(builder_to_spirv_renderer_cases));
-
-INSTANTIATE_TEST_SUITE_P(Legacy,
-                         CompileToOpenGLSpirv,
-                         ::testing::ValuesIn(builder_to_spirv_legacy_cases));
-
-INSTANTIATE_TEST_SUITE_P(Renderer,
                          CompileToVulkanSpirv,
                          ::testing::ValuesIn(builder_to_spirv_renderer_cases));
 
@@ -288,9 +249,8 @@ INSTANTIATE_TEST_SUITE_P(Legacy,
 //
 // Vulkan ResourceLimits Serialization Test
 //
-
-using VulkanResourceLimits = ShaderCompilerTest<::testing::Test, true>;
-TEST_F(VulkanResourceLimits, SerializationTest) {
+using GeneralShaderCompilerTest = ShaderCompilerTest<::testing::Test>;
+TEST_F(GeneralShaderCompilerTest, SerializationTest) {
   auto default_resource_limits_string = GetDefaultTBuiltInResourceString();
   TBuiltInResource resource_limits{};
   DecodeResourceLimits(&resource_limits,
@@ -304,8 +264,7 @@ TEST_F(VulkanResourceLimits, SerializationTest) {
 // Sub-Builder Test
 //
 
-using CompileSubBuilder = ShaderCompilerTest<::testing::Test, false>;
-TEST_F(CompileSubBuilder, SubBuilderTest) {
+TEST_F(GeneralShaderCompilerTest, SubBuilderTest) {
   auto super_builder = shaderMgr->createBuilder("Rendering/MSMultiGpuComposite.frag");
   super_builder->replaceAllTags("doMultiSample", "1");
   super_builder->replaceAllTags("numSamples", "2");
@@ -322,25 +281,21 @@ TEST_F(CompileSubBuilder, SubBuilderTest) {
 // Shader Redecorator Tests
 //
 
-TYPED_TEST(VulkanRulesTypedTest, ShaderRedecoratorTest) {
+TEST_F(GeneralShaderCompilerTest, ShaderRedecoratorTest) {
   // create and decorate
   ShaderCacheShPtrVector caches;
   EXPECT_NO_THROW(caches = this->shaderMgr->createCacheVectorFromTemplate(
                       {{"ShaderCompilerTests/shaderRedecoratorTest.vert"},
                        {"ShaderCompilerTests/shaderRedecoratorTest.frag"}}));
 
-  static constexpr int kAPI = std::is_same_v<TypeParam, VulkanRulesType> ? 1 : 0;
-
-  // GL vert, GL frag, Vulkan vert, Vulkan frag
-  static constexpr int kExpectedBindings[2][2][14] = {
-      {{0, 2, 1, 3, 3, 6, 4, 7, 0, 9, 1, 10, 2, 0},
-       {0, 4, 1, 5, 3, 6, 4, 7, 12, 15, 13, 16, 2, 1}},
-      {{0, 9, 1, 10, 3, 6, 4, 7, 11, 14, 12, 15, 2, 17},
-       {0, 18, 1, 19, 3, 6, 4, 7, 20, 23, 21, 24, 2, 26}}};
+  // Vulkan vert, Vulkan frag
+  static constexpr int kExpectedBindings[2][14] = {
+      {0, 9, 1, 10, 3, 6, 4, 7, 11, 14, 12, 15, 2, 17},
+      {0, 18, 1, 19, 3, 6, 4, 7, 20, 23, 21, 24, 2, 26}};
 
   // check vert shader bindings
   auto const& vert_refl = caches[0]->getReflection();
-  auto const& vert_eb = kExpectedBindings[kAPI][0];
+  auto const& vert_eb = kExpectedBindings[0];
   EXPECT_EQ(vert_refl.getUniformBufferBinding("SHARED_UBO"), vert_eb[0]);
   EXPECT_EQ(vert_refl.getUniformBufferBinding("VERT_UBO"), vert_eb[1]);
   EXPECT_EQ(vert_refl.getShaderStorageBufferBinding("SHARED_SSBO"), vert_eb[2]);
@@ -358,7 +313,7 @@ TYPED_TEST(VulkanRulesTypedTest, ShaderRedecoratorTest) {
 
   // check frag shader bindings
   auto const& frag_refl = caches[1]->getReflection();
-  auto const& frag_eb = kExpectedBindings[kAPI][1];
+  auto const& frag_eb = kExpectedBindings[1];
   EXPECT_EQ(frag_refl.getUniformBufferBinding("SHARED_UBO"), frag_eb[0]);
   EXPECT_EQ(frag_refl.getUniformBufferBinding("FRAG_UBO"), frag_eb[1]);
   EXPECT_EQ(frag_refl.getShaderStorageBufferBinding("SHARED_SSBO"), frag_eb[2]);
@@ -375,21 +330,14 @@ TYPED_TEST(VulkanRulesTypedTest, ShaderRedecoratorTest) {
   EXPECT_EQ(frag_refl.getStorageImageBinding("frag_image"), frag_eb[13]);
 }
 
-TYPED_TEST(VulkanRulesTypedTest, ShaderRedecoratorClashTest) {
+TEST_F(GeneralShaderCompilerTest, ShaderRedecoratorClashTest) {
   // create and decorate shaders where an SSBO has the same pre-assigned
   // binding as a storage image
-  if constexpr (std::is_same_v<TypeParam, VulkanRulesType>) {  // NOLINT
-    // in Vulkan this is a failure, as the bindings clash
-    EXPECT_THROW(this->shaderMgr->createCacheVectorFromTemplate(
-                     {{"ShaderCompilerTests/shaderRedecoratorClashTest.vert"},
-                      {"ShaderCompilerTests/shaderRedecoratorClashTest.frag"}}),
-                 std::runtime_error);
-  } else {
-    // in GL this is OK, as buffer and image bindings are independent
-    EXPECT_NO_THROW(this->shaderMgr->createCacheVectorFromTemplate(
-        {{"ShaderCompilerTests/shaderRedecoratorClashTest.vert"},
-         {"ShaderCompilerTests/shaderRedecoratorClashTest.frag"}}));
-  }
+  // in Vulkan this is a failure, as the bindings clash
+  EXPECT_THROW(this->shaderMgr->createCacheVectorFromTemplate(
+                   {{"ShaderCompilerTests/shaderRedecoratorClashTest.vert"},
+                    {"ShaderCompilerTests/shaderRedecoratorClashTest.frag"}}),
+               std::runtime_error);
 }
 
 }  // namespace ShaderCompilerTests

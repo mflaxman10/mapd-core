@@ -76,18 +76,16 @@ class ExperimentalTestBase
   std::unique_ptr<GoldenImage> golden_image_;
 };
 
-#define USE_TYPED_TEST 1
+#define USE_TYPED_TEST 0
 
 #if USE_TYPED_TEST
 template <typename DRIVER_TYPE>
 using TypedExperimentalTest =
     ExperimentalTestBase<::testing::Test, DRIVER_TYPE, GfxExperimentalTestShaderLibrary>;
 TYPED_TEST_SUITE(TypedExperimentalTest, DriverTypes);
-#ifdef HAVE_VULKAN
 using VulkanExperimentalTest = ExperimentalTestBase<::testing::Test, VulkanDriver>;
-#endif
 #else
-using ExperimentalTest = ExperimentalTestBase<::testing::Test, OpenGLDriver>;
+using ExperimentalTest = ExperimentalTestBase<::testing::Test, VulkanDriver>;
 #endif
 
 //
@@ -96,7 +94,7 @@ using ExperimentalTest = ExperimentalTestBase<::testing::Test, OpenGLDriver>;
 #if USE_TYPED_TEST
 TYPED_TEST(TypedExperimentalTest, MeshShaderDrawTriangleTest) {
 #else
-TEST_F(VulkanExperimentalTest, MeshShaderDrawTriangleTest) {
+TEST_F(ExperimentalTest, MeshShaderDrawTriangleTest) {
 #endif
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
@@ -177,7 +175,7 @@ TEST_F(VulkanExperimentalTest, MeshShaderDrawTriangleTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedExperimentalTest, MeshShaderWorkgroupIDTest) {
 #else
-TEST_F(VulkanExperimentalTest, MeshShaderWorkgroupIDTest) {
+TEST_F(ExperimentalTest, MeshShaderWorkgroupIDTest) {
 #endif
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
@@ -280,7 +278,7 @@ TEST_F(VulkanExperimentalTest, MeshShaderWorkgroupIDTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedExperimentalTest, TaskShaderTest) {
 #else
-TEST_F(VulkanExperimentalTest, TaskShaderTest) {
+TEST_F(ExperimentalTest, TaskShaderTest) {
 #endif
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);

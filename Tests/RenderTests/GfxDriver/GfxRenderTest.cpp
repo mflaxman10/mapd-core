@@ -75,12 +75,9 @@ class RenderTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_
   std::unique_ptr<GoldenImage> golden_image_;
 };
 
-#ifdef HAVE_VULKAN
 using VulkanRenderTest = RenderTestBase<::testing::Test, VulkanDriver>;
-#endif
-using OpenGLRenderTest = RenderTestBase<::testing::Test, GL::OpenGLDriver>;
 
-#define USE_TYPED_TEST 1
+#define USE_TYPED_TEST 0
 
 #if USE_TYPED_TEST
 template <typename DRIVER_TYPE>
@@ -88,7 +85,7 @@ using TypedRenderTest =
     RenderTestBase<::testing::Test, DRIVER_TYPE, GfxDriverTestShaderLibrary>;
 TYPED_TEST_SUITE(TypedRenderTest, DriverTypes);
 #else
-using RenderTest = OpenGLRenderTest;
+using RenderTest = VulkanRenderTest;
 #endif
 
 //
@@ -97,7 +94,7 @@ using RenderTest = OpenGLRenderTest;
 #if USE_TYPED_TEST
 TYPED_TEST(TypedRenderTest, DrawFullscreenTriangle) {
 #else
-TEST_F(VulkanRenderTest, DrawFullscreenTriangle) {
+TEST_F(RenderTest, DrawFullscreenTriangle) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
@@ -1003,7 +1000,7 @@ TEST_F(RenderTest, SubpassTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedRenderTest, CanUseEmptyFramebufferTest) {
 #else
-TEST_F(OpenGLRenderTest, CanUseEmptyFramebufferTest) {
+TEST_F(RenderTest, CanUseEmptyFramebufferTest) {
 #endif
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
@@ -1100,7 +1097,7 @@ TEST_F(OpenGLRenderTest, CanUseEmptyFramebufferTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedRenderTest, ImageLoadStoreTest) {
 #else
-TEST_F(OpenGLRenderTest, ImageLoadStoreTest) {
+TEST_F(RenderTest, ImageLoadStoreTest) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
@@ -1503,7 +1500,7 @@ TEST_F(VulkanRenderTest, DISABLED_ComputeTest) {
 #if USE_TYPED_TEST
 TYPED_TEST(TypedRenderTest, InitRenderBufferTest) {
 #else
-TEST_F(OpenGLRenderTest, InitRenderBufferTest) {
+TEST_F(RenderTest, InitRenderBufferTest) {
 #endif
   auto& device = *this->device_contexts_[0];
   DeviceContext::ContextGuard ctx_guard(&device, false);
@@ -1617,7 +1614,6 @@ TEST_F(OpenGLRenderTest, InitRenderBufferTest) {
 // This test is intentionally disabled due to its unpredictable impact on execution time
 // and other GPU usage. The test can take anywhere from a few seconds to a minute before
 // the driver finally gives up, and it will freeze a desktop while stuck
-#ifdef HAVE_VULKAN
 TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
   // begin_renderdoc_vulkan_capture();
   constexpr std::array<float, 2> dimensions{static_cast<float>(render_width),
@@ -1764,7 +1760,5 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
     resource_mgr.destroyRenderPass(std::move(render_pass));
   }
 }
-
-#endif
 
 }  // namespace GfxDriverTests

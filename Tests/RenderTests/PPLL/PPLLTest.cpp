@@ -75,9 +75,8 @@ class PPLLTestBase : public DeviceContextTest<GTEST_BASE, DRIVER_TYPE, SHADER_LI
 };
 
 using VulkanPPLLTest = PPLLTestBase<::testing::Test, VulkanDriver>;
-using OpenGLPPLLTest = PPLLTestBase<::testing::Test, GL::OpenGLDriver>;
 
-#define USE_TYPED_TEST 1
+#define USE_TYPED_TEST 0
 
 #if USE_TYPED_TEST
 template <typename DRIVER_TYPE>

@@ -14,7 +14,8 @@
  *    macros fail if they contain a template instantiation, use an alias instead.)
  *
  *  - Typed Tests are supported to allow authoring single tests that are automatically
- *    run on both OpenGL and Vulkan
+ *    run on both OpenGL and Vulkan. OpenGL support has been removed, but the typed
+ *    test mechanism remains for future use
  *    https://github.com/google/googletest/blob/release-1.10.0/googletest/docs/advanced.md#typed-tests
  *
  *    Example tests in GfxDriverTest.cpp:
@@ -64,7 +65,6 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
-#include "GfxDriver/Drivers/GL/OpenGLDriver.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDriver.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
@@ -78,10 +78,8 @@ using DeviceIdVector = std::vector<DeviceId>;
 namespace GfxDriverTests {
 
 #ifdef HAVE_CUDA
-#define ENABLE_OPENGL_TESTS 1
 static constexpr GfxUsage kGfxUsage = GfxUsage::kCudaInterop;
 #else
-#define ENABLE_OPENGL_TESTS 0
 static constexpr GfxUsage kGfxUsage = GfxUsage::kSingleGpuPreferDiscreet;
 #endif
 
@@ -108,11 +106,6 @@ template <typename DRIVER_TYPE>
 // Typed tests only work with typenames, so we need to a conversion from the
 // template typename to the enum type
 struct DriverTypeEnum {
-  static constexpr DriverType type_enum = DriverType::kOpenGL;
-};
-
-template <>
-struct DriverTypeEnum<VulkanDriver> {
   static constexpr DriverType type_enum = DriverType::kVulkan;
 };
 
@@ -128,21 +121,7 @@ struct GfxContextFactory {
   }
 };
 
-#ifdef HAVE_VULKAN
-// Vulkan must be first due to quirks with eglReleaseThread
-#if ENABLE_OPENGL_TESTS
-using DriverTypes = ::testing::Types<VulkanDriver, GL::OpenGLDriver>;
-#else   // ENABLE_OPENGL_TESTS
 using DriverTypes = ::testing::Types<VulkanDriver>;
-#endif  // ENABLE_OPENGL_TESTS
-
-#else  // HAVE_VULKAN
-#if ENABLE_OPENGL_TESTS
-using DriverTypes = ::testing::Types<GL::OpenGLDriver>;
-#else   // ENABLE_OPENGL_TESTS
-static_assert(false) << "Either Vulkan or OpenGL must be available";
-#endif  // ENABLE_OPENGL_TESTS
-#endif  // HAVE_VULKAN
 
 /*
  * Driver test fixture
@@ -263,15 +242,9 @@ using TypedDeviceContextTest =
     DeviceContextTest<::testing::Test, DRIVER_TYPE, EmptyShaderLibrary>;
 TYPED_TEST_SUITE(TypedDeviceContextTest, DriverTypes);
 
-// Explicit driver type tests. Use for bulk testing of OpenGL or Vulkan
-// specific features
-using OpenGLContextTest = DeviceContextTest<::testing::Test, GL::OpenGLDriver>;
-using OpenGLContextDeathTest = OpenGLContextTest;
-
-#ifdef HAVE_VULKAN
+// Explicit driver type tests. Use for bulk testing of Vulkan specific features
 using VulkanDeviceContextTest = DeviceContextTest<::testing::Test, VulkanDriver>;
 using VulkanDeviceContextDeathTest = VulkanDeviceContextTest;
-#endif
 
 /*
  * Value-parameterized tests
@@ -285,13 +258,7 @@ using DeviceContextTestWithParam =
     DeviceContextTest<::testing::TestWithParam<PARAM_TYPE>, DRIVER_TYPE, SHADER_LIBRARY>;
 
 template <typename PARAM_TYPE, typename SHADER_LIBRARY = EmptyShaderLibrary>
-using OpenGLContextTestWithParam =
-    DeviceContextTestWithParam<PARAM_TYPE, GL::OpenGLDriver, SHADER_LIBRARY>;
-
-#ifdef HAVE_VULKAN
-template <typename PARAM_TYPE, typename SHADER_LIBRARY = EmptyShaderLibrary>
 using VulkanDeviceContextTestWithParam =
     DeviceContextTestWithParam<PARAM_TYPE, VulkanDriver, SHADER_LIBRARY>;
-#endif
 
 }  // namespace GfxDriverTests

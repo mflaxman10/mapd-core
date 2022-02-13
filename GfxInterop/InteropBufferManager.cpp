@@ -2,32 +2,15 @@
 
 #include "GfxDriver/DeviceContext.h"
 
-#ifdef OMNISCI_GL
-#include "GfxInterop/GL/InteropBufferManagerGL.h"
-#endif  // OMNISCI_GL
-
-#ifdef HAVE_VULKAN
-#include "GfxInterop/Vulkan/InteropBufferManagerVulkan.h"
-#endif  // HAVE_VULKAN
-
 #include "GfxInterop/UnstagedHostDeviceMapper.h"
+#include "GfxInterop/Vulkan/InteropBufferManagerVulkan.h"
 
 namespace gfx {
 
 std::unique_ptr<InteropBufferManager> InteropBufferManager::createInteropBufferManager(
     DeviceContext& device_ctx) {
   if (device_ctx.getDriverType() == DriverType::kVulkan) {
-#ifdef HAVE_VULKAN
     return std::make_unique<InteropBufferManagerVulkan>(device_ctx);
-#else
-    LOG(FATAL) << "Vulkan not supported";
-#endif  // HAVE_VULKAN
-  } else {
-#ifdef OMNISCI_GL
-    return std::make_unique<InteropBufferManagerGL>(device_ctx);
-#else
-    LOG(FATAL) << "OpenGL not supported";
-#endif  // OMNISCI_GL
   }
   UNREACHABLE();
   return nullptr;

@@ -38,7 +38,10 @@ class RenderInfo;
 
 class PersistentLeafClient {
  public:
-  PersistentLeafClient(const LeafHostInfo& leaf_host, const bool with_timeout) noexcept;
+  PersistentLeafClient(const LeafHostInfo& leaf_host,
+                       const bool with_timeout,
+                       const int32_t id,
+                       const int32_t num_leaves) noexcept;
   virtual ~PersistentLeafClient() = default;
 
   const LeafHostInfo& get_leaf_host() const;
@@ -153,6 +156,8 @@ class PersistentLeafClient {
 
   LeafHostInfo leaf_host_;
   const bool with_timeout_;
+  const int32_t leaf_id_;     // Identifier of this leaf in the cluster.
+  const int32_t num_leaves_;  // Total number of leaves in the cluster.
 };
 
 #endif  // PERSISTENTLEAFCLIENT_H

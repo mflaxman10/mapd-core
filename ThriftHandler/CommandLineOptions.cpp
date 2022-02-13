@@ -1311,7 +1311,6 @@ void CommandLineOptions::overrideFrom(const Distributed::ClusterOptions& options
 
   db_leaves = only_db_leaves(hosts);
   g_leaf_count = db_leaves.size();
-
   if (host.getRole() == NodeRole::DbLeaf) {
     db_leaves.clear();  // Old code has if statements for it
 
@@ -1341,15 +1340,6 @@ void CommandLineOptions::overrideFrom(const Distributed::ClusterOptions& options
   if (g_enable_system_tables) {
     throw std::runtime_error{
         "System tables are not currently supported for distributed setups."};
-  }
-  if (g_enable_fsi
-#ifdef ENABLE_IMPORT_PARQUET
-      && !g_enable_parquet_import_fsi
-#endif
-  ) {  // allow FSI only if parquet import
-       // is used in distributed mode
-    throw std::runtime_error{
-        "Foreign Storage Interface is not currently supported for distributed setups."};
   }
 }
 #endif
@@ -1753,6 +1743,7 @@ boost::optional<int> CommandLineOptions::parse_command_line(
                                            system_parameters.ssl_trust_ca_file);
       db_leaves = only_db_leaves(all_nodes);
       g_leaf_count = db_leaves.size();
+
       if (vm.count("cluster")) {
         system_parameters.aggregator = true;
       } else {
@@ -1763,11 +1754,6 @@ boost::optional<int> CommandLineOptions::parse_command_line(
       if (g_enable_system_tables) {
         throw std::runtime_error{
             "System tables are not currently supported for distributed setups."};
-      }
-      if (g_enable_fsi) {
-        throw std::runtime_error{
-            "Foreign Storage Interface is not currently supported for distributed "
-            "setups."};
       }
     }
 

@@ -30,15 +30,52 @@
 #endif  // HAVE_RENDERING
 
 using apache::thrift::TException;
+using TDictionaryGenerations = std::vector<TDictionaryGeneration>;
 
 #define INVALID_SESSION_ID ""
 
-LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
-  for (const auto& leaf : leaves) {
-    leaves_.emplace_back(new PersistentLeafClient(leaf, true));
+namespace {
+void update_foreign_table_dictionary_generations(
+    int32_t table_id,
+    int32_t col_id,
+    const Catalog_Namespace::Catalog& cat,
+    TDictionaryGenerations& string_dictionary_generations) {
+  if (!dynamic_cast<const foreign_storage::ForeignTable*>(
+          cat.getMetadataForTable(table_id, false))) {
+    // Only reset generations for foreign tables.
+    return;
   }
+
+  auto cd = cat.getMetadataForColumn(table_id, col_id);
+  CHECK(cd);
+  const auto& col_ti =
+      cd->columnType.is_array() ? cd->columnType.get_elem_type() : cd->columnType;
+  if ((col_ti.is_string() && col_ti.get_compression() == kENCODING_DICT)) {
+    const auto dict_id = col_ti.get_comp_param();
+    const auto dd = cat.getMetadataForDict(dict_id);
+    CHECK(dd && dd->stringDict);
+    // Reset the generation to the current entry count, now that all foreign tables have
+    // populated their dictionaries for the query.
+    for (auto& dict_gen : string_dictionary_generations) {
+      if (dict_gen.dict_id == dict_id) {
+        dict_gen.entry_count = dd->stringDict->storageEntryCount();
+      }
+    }
+  }
+}
+}  // namespace
+
+LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
+  // TODO(Misiu): Merge this init statment into the for loop once we have c++20 support.
+  int32_t num_leaves = leaves.size();
+  int32_t leaf_id = 0;
   for (const auto& leaf : leaves) {
-    leaves_no_timeout_.emplace_back(new PersistentLeafClient(leaf, false));
+    leaves_.emplace_back(new PersistentLeafClient(leaf, true, leaf_id++, num_leaves));
+  }
+  leaf_id = 0;
+  for (const auto& leaf : leaves) {
+    leaves_no_timeout_.emplace_back(
+        new PersistentLeafClient(leaf, false, leaf_id++, num_leaves));
   }
   executor_locked_ = false;
 }
@@ -248,8 +285,6 @@ TColumnRanges aggregate_leaf_ranges(const Catalog_Namespace::Catalog& cat,
   }
   return aggregated_ranges;
 }
-
-using TDictionaryGenerations = std::vector<TDictionaryGeneration>;
 
 TDictionaryGenerations aggregate_two_leaf_dictionary_generations(
     const TDictionaryGenerations& lhs,
@@ -636,15 +671,23 @@ AggregatedResult LeafAggregator::execute(
   aggregate_table_generations(pending_queries, parent_session_info.getCatalog());
   const auto column_ranges =
       aggregate_leaf_ranges(parent_session_info.getCatalog(), pending_queries);
-  const auto string_dictionary_generations =
-      aggregate_dictionary_generations(pending_queries);
+  auto string_dictionary_generations = aggregate_dictionary_generations(pending_queries);
+
+  // Update the dictionary generations for foreign tables.
+  // We already have the list of tables as the keys in column_ranges, so reuse them.
+
+  const auto& cat = parent_session_info.getCatalog();
+  for (auto& col_range : column_ranges) {
+    update_foreign_table_dictionary_generations(
+        col_range.table_id, col_range.col_id, cat, string_dictionary_generations);
+  }
+
   for (auto& pending_query : pending_queries) {
     pending_query.column_ranges = column_ranges;
     pending_query.dictionary_generations = string_dictionary_generations;
     pending_query.parent_session_id = parent_session_info.get_session_id();
   }
 
-  const auto& cat = parent_session_info.getCatalog();
   mapd_unique_lock<mapd_shared_mutex> executor_lock(executor->execute_mutex_);
   if (allow_runtime_query_interrupt) {
     executor->updateQuerySessionStatus(

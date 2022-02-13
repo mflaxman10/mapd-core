@@ -196,7 +196,7 @@ class MockPersistentLeafClient : public CheckpointFailureMock,
                                  public PersistentLeafClient {
  public:
   MockPersistentLeafClient(const LeafHostInfo& leaf_host)
-      : PersistentLeafClient(leaf_host, false), throw_on_sql_execute_(false) {}
+      : PersistentLeafClient(leaf_host, false, 1, 2), throw_on_sql_execute_(false) {}
 
   void checkpoint(const TSessionId session, const int32_t table_id) override {
     if (throw_on_checkpoint_) {

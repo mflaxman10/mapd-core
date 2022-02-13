@@ -22,8 +22,13 @@ using apache::thrift::transport::TTransport;
 using apache::thrift::transport::TTransportException;
 
 PersistentLeafClient::PersistentLeafClient(const LeafHostInfo& leaf_host,
-                                           const bool with_timeout) noexcept
-    : leaf_host_(leaf_host), with_timeout_(with_timeout) {
+                                           const bool with_timeout,
+                                           const int32_t id,
+                                           const int32_t num_leaves) noexcept
+    : leaf_host_(leaf_host)
+    , with_timeout_(with_timeout)
+    , leaf_id_(id)
+    , num_leaves_(num_leaves) {
   connMgr_ = std::make_shared<ThriftClientConnection>();
 }
 
@@ -40,12 +45,11 @@ TSessionId PersistentLeafClient::connect(const std::string& user,
                                          const std::string& dbname) {
   auto client = getClient();
   TSessionId tsid;
-  try {
-    client->connect(tsid, user, passwd, dbname);
-    return tsid;
-  } catch (const TTransportException&) {
-  }
   client->connect(tsid, user, passwd, dbname);
+  TLeafInfo leaf_info;
+  leaf_info.leaf_id = leaf_id_;
+  leaf_info.num_leaves = num_leaves_;
+  client->set_leaf_info(tsid, leaf_info);
   return tsid;
 }
 
@@ -63,11 +67,6 @@ void PersistentLeafClient::switch_database(const TSessionId& session,
 TSessionId PersistentLeafClient::clone_session(const TSessionId session1) {
   auto client = getClient();
   TSessionId session2;
-  try {
-    client->clone_session(session2, session1);
-    return session2;
-  } catch (const TTransportException&) {
-  }
   client->clone_session(session2, session1);
   return session2;
 }

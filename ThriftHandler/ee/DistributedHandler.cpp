@@ -967,7 +967,11 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                                         mapd_handler_->jit_debug_ ? "mapdquery" : "",
                                         mapd_handler_->system_parameters_);
   executor->setCatalog(&cat);
+
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
+
+  ra_executor->prepareForeignTables();
+
   CompilationOptions co = CompilationOptions::defaults(
       mapd_handler_->cpu_mode_only_ ? ExecutorDeviceType::CPU
                                     : session_info.get_executor_device_type());

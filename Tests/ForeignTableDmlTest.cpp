@@ -3055,7 +3055,9 @@ class DataTypeFragmentSizeAndDataWrapperTest
   }
 
   void TearDown() override {
+#ifdef EE_FSI_ODBC
     g_enable_odbc_stats_scan = false;
+#endif
     SelectQueryTest::TearDown();
   }
 

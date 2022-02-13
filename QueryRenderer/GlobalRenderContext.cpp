@@ -138,12 +138,10 @@ void GlobalRenderContext::initCachesAndResources(
       gfx::DeviceCapabilityBits::kSubgroupArithmetic |
       gfx::DeviceCapabilityBits::kSubgroupExtendedTypes;
 
-  auto accum_extents_builder = shader_mgr.createBuilderVector(
-      {{"Rendering/accumulatorTx_findExtents.comp",
-        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
-  auto accum_stddev_builder = shader_mgr.createBuilderVector(
-      {{"Rendering/accumulatorTx_findStdDev.comp",
-        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+  auto accum_extents_builder =
+      shader_mgr.createBuilderVector({{"Rendering/accumulatorTx_findExtents.comp"}});
+  auto accum_stddev_builder =
+      shader_mgr.createBuilderVector({{"Rendering/accumulatorTx_findStdDev.comp"}});
 
   accum_extents_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
   accum_stddev_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
@@ -173,15 +171,12 @@ void GlobalRenderContext::initCachesAndResources(
   gfx::ShaderCacheShPtrVector ppll_tile_stats_cache;
   gfx::ShaderCacheShPtrVector ppll_debug_viz_cache;
   if (usePPLLPolyRendering()) {
-    auto ppll_stats_builder = shader_mgr.createBuilderVector(
-        {{"Marks/ppllStats.comp",
-          gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+    auto ppll_stats_builder = shader_mgr.createBuilderVector({{"Marks/ppllStats.comp"}});
     ppll_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
     ppll_stats_cache = shader_mgr.createCacheVector(std::move(ppll_stats_builder));
 
-    auto ppll_tile_stats_builder = shader_mgr.createBuilderVector(
-        {{"Marks/ppllStatsTiled.comp",
-          gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+    auto ppll_tile_stats_builder =
+        shader_mgr.createBuilderVector({{"Marks/ppllStatsTiled.comp"}});
     ppll_tile_stats_builder[0]->replaceFirstTag("numTiles",
                                                 std::to_string(kNumPPLLSharedUboTiles));
     ppll_tile_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
@@ -189,9 +184,8 @@ void GlobalRenderContext::initCachesAndResources(
     ppll_tile_stats_cache =
         shader_mgr.createCacheVector(std::move(ppll_tile_stats_builder));
 
-    auto ppll_debug_viz_builder = shader_mgr.createBuilderVector(
-        {{"Marks/ppllDebugVisualizer.comp",
-          gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+    auto ppll_debug_viz_builder =
+        shader_mgr.createBuilderVector({{"Marks/ppllDebugVisualizer.comp"}});
     ppll_debug_viz_builder[0]->replaceFirstTag("numSamples",
                                                std::to_string(num_samples_));
     ppll_debug_viz_builder[0]->replaceAllTags("workgroupSize", subgroup_size_str);

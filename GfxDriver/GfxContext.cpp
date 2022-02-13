@@ -27,8 +27,7 @@ GfxContext::GfxContext(DriverType primary_driver,
   CHECK(drivers_[primary_driver_index]);
 
   CHECK(shader_library);
-  shader_mgr_ = std::make_unique<ShaderManager>(std::move(shader_library),
-                                                primary_driver_ == DriverType::kVulkan);
+  shader_mgr_ = std::make_unique<ShaderManager>(std::move(shader_library));
   CHECK(shader_mgr_);
 
 #if ENABLE_RENDERDOC

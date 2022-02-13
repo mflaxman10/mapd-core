@@ -94,8 +94,6 @@ void GlslangIncluder::releaseInclude(glslang::TShader::Includer::IncludeResult* 
 
 class IoMapResolver : public glslang::TIoMapResolver {
  public:
-  explicit IoMapResolver(bool use_vulkan_rules) : use_vulkan_rules_(use_vulkan_rules) {}
-  IoMapResolver() = delete;
   ~IoMapResolver() override = default;
 
   bool validateBinding(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
@@ -110,10 +108,8 @@ class IoMapResolver : public glslang::TIoMapResolver {
   }
 
   int resolveSet(EShLanguage stage, glslang::TVarEntryInfo& ent) override {
-    if (use_vulkan_rules_) {
-      if (!ent.symbol->getType().getQualifier().hasSet()) {
-        return ent.newSet = ShaderRedecorator::kUninitializedSet;
-      }
+    if (!ent.symbol->getType().getQualifier().hasSet()) {
+      return ent.newSet = ShaderRedecorator::kUninitializedSet;
     }
     return -1;
   }
@@ -177,9 +173,6 @@ class IoMapResolver : public glslang::TIoMapResolver {
 #else
   void addStage(EShLanguage stage) override {}
 #endif
-
- private:
-  bool use_vulkan_rules_;
 };
 
 //
@@ -204,8 +197,7 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     const std::string& preamble,
     const std::string& entry_point,
     const ShaderStage in_shader_stage,
-    const SubroutineMap& func_rebind_map,
-    bool use_vulkan_rules) {
+    const SubroutineMap& func_rebind_map) {
   // These may become function parameters in the future so using constexpr
   // instead of #defines
   constexpr bool dump_AST = false;
@@ -230,10 +222,7 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     shader->setSourceEntryPoint(entry_point.c_str());
   }
 
-  EShMessages messages = EShMsgSpvRules;
-  if (use_vulkan_rules) {
-    messages = (EShMessages)(messages | EShMsgVulkanRules);
-  }
+  EShMessages messages = static_cast<EShMessages>(EShMsgSpvRules | EShMsgVulkanRules);
   if (dump_AST) {
     messages = (EShMessages)(messages | EShMsgAST);
   }
@@ -241,15 +230,8 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   shader->setAutoMapBindings(true);
   shader->setAutoMapLocations(true);
   shader->setEnvInput(
-      glslang::EShSourceGlsl,
-      glslang_shader_stage,
-      use_vulkan_rules ? glslang::EShClientVulkan : glslang::EShClientOpenGL,
-      100);
-  if (use_vulkan_rules) {
-    shader->setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
-  } else {
-    shader->setEnvClient(glslang::EShClientOpenGL, glslang::EShTargetOpenGL_450);
-  }
+      glslang::EShSourceGlsl, glslang_shader_stage, glslang::EShClientVulkan, 100);
+  shader->setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
 #if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
   shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_4);
 #else
@@ -293,7 +275,7 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
     return {rtn_spirv, error_string};
   }
 
-  IoMapResolver io_map_resolver(use_vulkan_rules);
+  IoMapResolver io_map_resolver;
   glslang::TGlslIoMapper glsl_io_mapper;
   if (!program->mapIO(&io_map_resolver, &glsl_io_mapper)) {
     error_string =

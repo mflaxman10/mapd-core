@@ -23,7 +23,7 @@ class ShaderManager : boost::noncopyable {
   using ProcessResult = std::pair<std::string, std::string>;
 
  public:
-  explicit ShaderManager(LibraryUqPtr library, bool use_vulkan_rules);
+  explicit ShaderManager(LibraryUqPtr library);
   ShaderManager() = delete;
   ~ShaderManager();
 
@@ -47,11 +47,7 @@ class ShaderManager : boost::noncopyable {
    * */
   class Builder {
    public:
-    enum class Requires {
-      kNothing = 0,
-      kUseSpirvToGlslCompilePath = 1 << 0,
-      kSaveArtifacts = 1 << 1
-    };
+    enum class Requires { kNothing = 0, kSaveArtifacts = 1 << 0 };
 
     struct ConstructionArgs {
       std::string template_name;
@@ -276,8 +272,6 @@ class ShaderManager : boost::noncopyable {
   GlslangWrapperUqPtr glslang_wrapper_;
 
   ProcessResult processOperators(Builder& builder, SubroutineMap* rebind_map) const;
-
-  bool use_vulkan_rules_;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
   // specialization (OpenGL spirv only, no Vulkan rules yet).

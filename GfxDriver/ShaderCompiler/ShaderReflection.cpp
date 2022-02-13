@@ -6,11 +6,10 @@ namespace gfx {
 
 const ShaderReflection::ItemInfo ShaderReflection::NameToItemInfoMap::kDefaultItemInfo;
 
-ShaderReflection::ShaderReflection() : use_vulkan_rules_{false} {}
+ShaderReflection::ShaderReflection() {}
 
-void ShaderReflection::initialize(bool use_vulkan_rules) {
+void ShaderReflection::initialize() {
   clear();
-  use_vulkan_rules_ = use_vulkan_rules;
 }
 
 void ShaderReflection::clear() {
@@ -31,12 +30,11 @@ ShaderReflection& ShaderReflection::operator=(const ShaderReflection& rhs) {
   shader_storage_buffers_ = rhs.shader_storage_buffers_;
   uniform_buffer_attrs_ = rhs.uniform_buffer_attrs_;
   shader_storage_buffer_attrs_ = rhs.shader_storage_buffer_attrs_;
-  use_vulkan_rules_ = rhs.use_vulkan_rules_;
   return *this;
 }
 
 void ShaderReflection::validateSet(int set) {
-  CHECK((use_vulkan_rules_ && set != -1) || (!use_vulkan_rules_ && set == -1));
+  CHECK_NE(set, -1);
 }
 
 void ShaderReflection::addVertexAttr(std::string_view name,
@@ -147,7 +145,6 @@ int ShaderReflection::getVertexAttrArraySize(std::string_view name) const {
 }
 
 int ShaderReflection::getSamplerSet(std::string_view name) const {
-  CHECK(use_vulkan_rules_);
   return samplers_.find_or_default(name).set;
 }
 
@@ -160,7 +157,6 @@ int ShaderReflection::getSamplerArraySize(std::string_view name) const {
 }
 
 int ShaderReflection::getStorageImageSet(std::string_view name) const {
-  CHECK(use_vulkan_rules_);
   return storage_images_.find_or_default(name).set;
 }
 
@@ -173,7 +169,6 @@ int ShaderReflection::getStorageImageArraySize(std::string_view name) const {
 }
 
 int ShaderReflection::getUniformBufferSet(std::string_view name) const {
-  CHECK(use_vulkan_rules_);
   return uniform_buffers_.find_or_default(name).set;
 }
 
@@ -186,7 +181,6 @@ int ShaderReflection::getUniformBufferBlockSize(std::string_view name) const {
 }
 
 int ShaderReflection::getShaderStorageBufferSet(std::string_view name) const {
-  CHECK(use_vulkan_rules_);
   return shader_storage_buffers_.find_or_default(name).set;
 }
 

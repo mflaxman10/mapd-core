@@ -9,7 +9,7 @@ namespace gfx {
 
 class ShaderRedecorator {
  public:
-  explicit ShaderRedecorator(bool use_vulkan_rules, std::string_view shader_name);
+  explicit ShaderRedecorator(std::string_view shader_name);
   ~ShaderRedecorator() = default;
   ShaderRedecorator() = delete;
 
@@ -59,12 +59,8 @@ class ShaderRedecorator {
                             ResourceType resource_type,
                             const std::string& resource_name);
 
-  bool use_vulkan_rules_;
   std::string shader_name_;
   VulkanReservedBindings reserved_vulkan_bindings_;
-  ReservedBindings reserved_gl_buffer_bindings_;
-  ReservedBindings reserved_gl_sampler_bindings_;
-  ReservedBindings reserved_gl_storage_image_bindings_;
   uint32_t num_vertex_attr_locations_;
 };
 

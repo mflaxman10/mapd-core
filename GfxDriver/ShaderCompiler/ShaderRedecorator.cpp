@@ -13,10 +13,8 @@
 
 namespace gfx {
 
-ShaderRedecorator::ShaderRedecorator(bool use_vulkan_rules, std::string_view shader_name)
-    : use_vulkan_rules_{use_vulkan_rules}
-    , shader_name_{shader_name}
-    , num_vertex_attr_locations_{0} {}
+ShaderRedecorator::ShaderRedecorator(std::string_view shader_name)
+    : shader_name_{shader_name}, num_vertex_attr_locations_{0} {}
 
 namespace {
 
@@ -92,7 +90,7 @@ std::string decoration_to_string(spv::Decoration decoration) {
 void ShaderRedecorator::redecorate(spirv_t& spirv,
                                    ShaderReflection& reflection,
                                    const std::string& template_name) {
-  int set = use_vulkan_rules_ ? 0 : -1;
+  int set = 0;
   try {
     redecorateInternal(spirv, set, reflection);
   } catch (spirv_cross::CompilerError& e) {
@@ -123,7 +121,7 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
       << " words)";
 
   // initialize the reflection
-  reflection.initialize(use_vulkan_rules_);
+  reflection.initialize();
 
   // helper lambdas
   auto check_has_decoration = [&compiler](uint32_t id,
@@ -221,12 +219,8 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
           ResourceType resource_type) {
         for (auto& buffer : buffers) {
           // validate set (Vulkan only) and binding
-          auto const existing_set =
-              use_vulkan_rules_ ? check_has_decoration(buffer.id,
-                                                       resource_type,
-                                                       buffer.name,
-                                                       spv::DecorationDescriptorSet)
-                                : kUninitializedSet;
+          auto const existing_set = check_has_decoration(
+              buffer.id, resource_type, buffer.name, spv::DecorationDescriptorSet);
           auto const existing_binding = check_has_decoration(
               buffer.id, resource_type, buffer.name, spv::DecorationBinding);
 
@@ -235,7 +229,7 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
 
           // allocate new set and binding(s) or keep existing
           uint32_t buffer_set{0U}, buffer_binding{0U};
-          if (use_vulkan_rules_ && existing_set == kUninitializedSet) {
+          if (existing_set == kUninitializedSet) {
             CHECK_GE(set, 0);
             buffer_set = static_cast<uint32_t>(set);
           } else {
@@ -248,14 +242,12 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
             buffer_binding = existing_binding;
           }
 
-          // write the new set (Vulkan only) and binding back to the SPIRV blob
-          if (use_vulkan_rules_) {
-            update_decoration(buffer.id,
-                              resource_type,
-                              buffer.name,
-                              spv::DecorationDescriptorSet,
-                              buffer_set);
-          }
+          // write the new set and binding back to the SPIRV blob
+          update_decoration(buffer.id,
+                            resource_type,
+                            buffer.name,
+                            spv::DecorationDescriptorSet,
+                            buffer_set);
           update_decoration(buffer.id,
                             resource_type,
                             buffer.name,
@@ -268,7 +260,7 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
           uint32_t buffer_member_count = buffer_type.member_types.size();
 
           // and store in reflection
-          int reflection_set = use_vulkan_rules_ ? static_cast<int>(buffer_set) : -1;
+          int reflection_set = static_cast<int>(buffer_set);
           if (resource_type == ResourceType::kShaderStorageBuffer) {
             reflection.addShaderStorageBuffer(
                 buffer.name, reflection_set, buffer_binding, buffer_size);
@@ -373,12 +365,8 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
       [&](const spirv_cross::SmallVector<spirv_cross::Resource>& resources,
           ResourceType resource_type) {
         for (auto& resource : resources) {
-          auto const existing_set =
-              use_vulkan_rules_ ? check_has_decoration(resource.id,
-                                                       resource_type,
-                                                       resource.name,
-                                                       spv::DecorationDescriptorSet)
-                                : kUninitializedSet;
+          auto const existing_set = check_has_decoration(
+              resource.id, resource_type, resource.name, spv::DecorationDescriptorSet);
           auto const existing_binding = check_has_decoration(
               resource.id, resource_type, resource.name, spv::DecorationBinding);
 
@@ -387,7 +375,7 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
 
           // allocate new set and binding(s) or keep existing
           uint32_t uniform_set{0U}, uniform_binding{0U};
-          if (use_vulkan_rules_ && existing_set == kUninitializedSet) {
+          if (existing_set == kUninitializedSet) {
             CHECK_GE(set, 0);
             uniform_set = static_cast<uint32_t>(set);
           } else {
@@ -407,14 +395,12 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
               << uniform_binding;
 
           // write the new set and binding back to the SPIRV blob
-          if (use_vulkan_rules_) {
-            // update set and binding
-            update_decoration(resource.id,
-                              resource_type,
-                              resource.name,
-                              spv::DecorationDescriptorSet,
-                              uniform_set);
-          }
+          // update set and binding
+          update_decoration(resource.id,
+                            resource_type,
+                            resource.name,
+                            spv::DecorationDescriptorSet,
+                            uniform_set);
           update_decoration(resource.id,
                             resource_type,
                             resource.name,
@@ -422,7 +408,7 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
                             uniform_binding);
 
           // and store in reflection
-          int reflection_set = use_vulkan_rules_ ? static_cast<int>(uniform_set) : -1;
+          int reflection_set = static_cast<int>(uniform_set);
           if (resource_type == ResourceType::kSampledImage) {
             reflection.addSampler(
                 resource.name, reflection_set, uniform_binding, num_bindings);
@@ -459,21 +445,6 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
 ShaderRedecorator::ReservedBindings& ShaderRedecorator::getReservedBindings(
     int set,
     ResourceType resource_type) {
-  if (!use_vulkan_rules_) {
-    // in GL mode, buffers, samplers, and textures all have different maps
-    CHECK_EQ(set, -1);
-    switch (resource_type) {
-      case ResourceType::kUniformBuffer:
-      case ResourceType::kShaderStorageBuffer:
-        return reserved_gl_buffer_bindings_;
-      case ResourceType::kSampledImage:
-        return reserved_gl_sampler_bindings_;
-      case ResourceType::kStorageImage:
-        return reserved_gl_storage_image_bindings_;
-      case ResourceType::kVertexAttr:
-        CHECK(false);
-    }
-  }
   // otherwise we're in in Vulkan mode, and all the bindings are in one map per set
   // find or create an entry for this set and return it
   auto const itr = reserved_vulkan_bindings_.try_emplace(set, ReservedBindings()).first;

@@ -1108,16 +1108,14 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
 
   auto caches_extents_pass = shader_mgr.createCacheVectorFromTemplate(
       {{"DriverTests/fullScreenTriangle.vert"},
-       {"RenderTests/loadStoreTest_extents.frag",
-        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+       {"RenderTests/loadStoreTest_extents.frag"}});
   ASSERT_NE(caches_extents_pass.size(), size_t{0});
   ASSERT_NE(caches_extents_pass[0]->getSpirv().size(), size_t{0});
   ASSERT_NE(caches_extents_pass[1]->getSpirv().size(), size_t{0});
 
   auto caches_stddev_pass = shader_mgr.createCacheVectorFromTemplate(
       {{"DriverTests/fullScreenTriangle.vert"},
-       {"RenderTests/loadStoreTest_stddev.frag",
-        gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+       {"RenderTests/loadStoreTest_stddev.frag"}});
   ASSERT_NE(caches_extents_pass.size(), size_t{0});
   ASSERT_NE(caches_extents_pass[0]->getSpirv().size(), size_t{0});
   ASSERT_NE(caches_extents_pass[1]->getSpirv().size(), size_t{0});

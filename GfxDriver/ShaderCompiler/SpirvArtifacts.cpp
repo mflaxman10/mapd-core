@@ -107,8 +107,7 @@ void write_spirv_artifacts(const std::string& glsl_string,
                            const spirv_t& spv,
                            const spirv_t& opt_spv,
                            const std::string& base_name,
-                           ShaderArtifactTypeBits artifacts,
-                           bool use_vulkan_rules) {
+                           ShaderArtifactTypeBits artifacts) {
   if (shader_artifacts_enabled_in_build()) {
     std::string path = get_artifact_pathname();
     if (path.empty()) {
@@ -176,7 +175,7 @@ void write_spirv_artifacts(const std::string& glsl_string,
               // that changes
               options.version = 450;
               options.es = false;
-              options.vulkan_semantics = use_vulkan_rules;
+              options.vulkan_semantics = true;
               glsl.set_common_options(options);
               file << glsl.compile() << std::endl;
             });

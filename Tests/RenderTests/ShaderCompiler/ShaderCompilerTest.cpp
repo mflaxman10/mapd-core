@@ -123,7 +123,7 @@ class ShaderCompilerTest : public GTEST_BASE {
     library->addFromManifestFile("ShaderManifest.json", g_shaders_path);
 
     // create shader manager
-    shaderMgr = std::make_unique<ShaderManager>(std::move(library), true);
+    shaderMgr = std::make_unique<ShaderManager>(std::move(library));
     ASSERT_NE(nullptr, shaderMgr) << "Failed to create ShaderMgr";
   }
 

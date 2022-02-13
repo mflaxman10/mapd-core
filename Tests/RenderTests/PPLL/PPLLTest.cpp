@@ -149,9 +149,8 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
 
   // Compute pass "material" (reference)
   {
-    auto builders = shader_mgr.createBuilderVector(
-        {{"PPLLTests/countFragmentsTest_reference.comp",
-          gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+    auto builders =
+        shader_mgr.createBuilderVector({{"PPLLTests/countFragmentsTest_reference.comp"}});
     builders[0]->replaceAllTags("workgroupSize", std::to_string(subgroup_size));
     auto caches = shader_mgr.createCacheVector(std::move(builders));
     ASSERT_NE(caches.size(), 0u);
@@ -167,9 +166,8 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
       DeviceCapabilityBits::kSubgroupBallot;
 
   if ((device.getCapabilityBits() & subgroup_required_bits) == subgroup_required_bits) {
-    auto builders = shader_mgr.createBuilderVector(
-        {{"PPLLTests/countFragmentsTest_subgroups.comp",
-          gfx::ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath}});
+    auto builders =
+        shader_mgr.createBuilderVector({{"PPLLTests/countFragmentsTest_subgroups.comp"}});
     builders[0]->replaceAllTags("workgroupSize", std::to_string(subgroup_size));
     auto caches = shader_mgr.createCacheVector(std::move(builders));
     ASSERT_NE(caches.size(), 0u);

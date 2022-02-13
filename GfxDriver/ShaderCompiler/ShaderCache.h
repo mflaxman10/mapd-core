@@ -15,7 +15,6 @@ class ShaderCache : boost::noncopyable {
                        ShaderReflection&& reflection,
                        const ShaderStage shader_stage,
                        std::string&& entry_point,
-                       const bool use_spirv_to_glsl_compile_path,
                        std::string library_item_filename,
                        std::set<std::string_view>&& external_uniform_buffer_names);
 
@@ -34,7 +33,6 @@ class ShaderCache : boost::noncopyable {
   ShaderReflection reflection_;
   const ShaderStage stage_;
   const std::string entry_point_;
-  const bool use_spirv_to_glsl_compile_path_;
   // Used for debugging (when writing out artifacts). Should be derived from library name.
   const std::string library_item_filename_;
   const std::set<std::string_view> external_uniform_buffer_names_;

@@ -35,7 +35,7 @@ class ShaderReflection {
     }
   };
 
-  void initialize(bool use_vulkan_rules);
+  void initialize();
   void clear();
   ShaderReflection& operator=(const ShaderReflection& rhs);
 
@@ -131,8 +131,6 @@ class ShaderReflection {
   NameToItemInfoMap uniform_buffer_attrs_;
   NameToItemInfoMap shader_storage_buffer_attrs_;
   std::set<int> fragment_shader_output_locations_;
-
-  bool use_vulkan_rules_;
 
   void validateSet(int set);
 };

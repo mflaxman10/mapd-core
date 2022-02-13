@@ -632,11 +632,10 @@ spirv_t optimize_spirv(const spirv_t& spirv_in) {
 //
 // ShaderManager
 //
-ShaderManager::ShaderManager(LibraryUqPtr library, bool use_vulkan_rules)
+ShaderManager::ShaderManager(LibraryUqPtr library)
     : library_{std::move(library)}
     , can_save_artifacts_{false}
-    , always_save_artifacts_{ShaderArtifactTypeBits::kNone}
-    , use_vulkan_rules_{use_vulkan_rules} {
+    , always_save_artifacts_{ShaderArtifactTypeBits::kNone} {
   CHECK(library_);
   glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
   library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
@@ -803,8 +802,7 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
                                     spirv_shader_header + local_preamble,
                                     builder.entry_point_,
                                     builder.shader_stage_,
-                                    func_rebind_map,
-                                    use_vulkan_rules_);
+                                    func_rebind_map);
 
   // default reflection
   ShaderReflection reflection;
@@ -860,8 +858,7 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
         serializeBuilder(builder, basename);
       }
 
-      write_spirv_artifacts(
-          glsl, spirv, opt_spirv, basename, artifacts_to_save, use_vulkan_rules_);
+      write_spirv_artifacts(glsl, spirv, opt_spirv, basename, artifacts_to_save);
     }
   }
 
@@ -880,16 +877,12 @@ std::unique_ptr<ShaderCache> ShaderManager::buildSpirv(
   std::cout << "  glsl:     " << builder.cache_.glsl.size() << "\n";
 #endif
 
-  auto const use_spirv_to_glsl_compile_path = any_bits_set(
-      builder.requires_ & ShaderManager::Builder::Requires::kUseSpirvToGlslCompilePath);
-
   return std::make_unique<ShaderCache>(
       std::move(spirv),
       std::move(glsl),
       std::move(reflection),
       builder.shader_stage_,
       builder.entry_point_.empty() ? "main" : std::move(builder.entry_point_),
-      use_spirv_to_glsl_compile_path,
       library_item_to_filename(builder.library_item_),
       std::move(builder.external_uniform_buffer_names_));
 }
@@ -927,8 +920,7 @@ void ShaderManager::saveArtifacts(const Builder& builder,
                             artifact_shader_cache->getSpirv(),
                             spirv_t(),
                             basename,
-                            type,
-                            use_vulkan_rules_);
+                            type);
     }
   }
 }
@@ -945,8 +937,7 @@ void ShaderManager::saveArtifacts(const ShaderCache& artifact_shader_cache,
                             artifact_shader_cache.getSpirv(),
                             spirv_t(),
                             basename,
-                            type,
-                            use_vulkan_rules_);
+                            type);
     }
   }
 }
@@ -963,7 +954,7 @@ ShaderCacheShPtrVector ShaderManager::createCacheVector(BuilderUqPtrVector&& bui
   }
 
   // decorate this vector of shaders for use by a single material
-  ShaderRedecorator shader_redecorator(use_vulkan_rules_, shader_name);
+  ShaderRedecorator shader_redecorator(shader_name);
 
   string_view_unordered_map<std::pair<ShaderReflection::ItemInfo, std::string>>
       ubo_duplicates_map, ssbo_duplicates_map;

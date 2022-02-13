@@ -234,7 +234,6 @@ class CommandListBuilder {
                                                       ShaderReflection(),
                                                       ShaderStage::kVertex,
                                                       std::string(),
-                                                      false,
                                                       "Cache Test",
                                                       std::set<std::string_view>());
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};

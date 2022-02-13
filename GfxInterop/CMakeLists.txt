@@ -15,15 +15,13 @@ if (ENABLE_CUDA)
     Utils/CudaContextUtils.cpp)
 endif()
 
-if(ENABLE_VULKAN)
-  list(APPEND GFXINTEROP_SOURCES
-    Vulkan/StagedHostDeviceMapper.cpp
-    Vulkan/InteropBufferManagerVulkan.cpp)
+list(APPEND GFXINTEROP_SOURCES
+  Vulkan/StagedHostDeviceMapper.cpp
+  Vulkan/InteropBufferManagerVulkan.cpp)
 
-  if (ENABLE_CUDA)
-    list(APPEND GFXINTEROP_SOURCES
-      Vulkan/CudaVulkanInteropMapper.cpp)
-  endif()
+if (ENABLE_CUDA)
+  list(APPEND GFXINTEROP_SOURCES
+    Vulkan/CudaVulkanInteropMapper.cpp)
 endif()
 
 add_library(GfxInterop ${GFXINTEROP_SOURCES})

@@ -93,50 +93,48 @@ list(APPEND GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_LIBS ${SpirvCross_LIBRARIES})
 
-if(ENABLE_VULKAN)
-  add_compile_definitions(VK_INSTANCE_APP_VERS_MAJOR=${MAPD_VERSION_MAJOR})
-  add_compile_definitions(VK_INSTANCE_APP_VERS_MINOR=${MAPD_VERSION_MINOR})
-  add_compile_definitions(VK_INSTANCE_APP_VERS_PATCH=${MAPD_VERSION_PATCH})
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/Vulkan/VulkanDriver.cpp
-    Drivers/Vulkan/VulkanDebugUtils.cpp
-    Drivers/Vulkan/VulkanPlatform.cpp
-    Drivers/Vulkan/VulkanPlatformUtils.cpp
-    Drivers/Vulkan/VulkanResult.cpp
-    Drivers/Vulkan/VulkanPhysicalDevice.cpp
-    Drivers/Vulkan/VulkanQueue.cpp
-    Drivers/Vulkan/VulkanMemoryMgr.cpp
-    Drivers/Vulkan/VulkanDeviceContext.cpp)
+add_compile_definitions(VK_INSTANCE_APP_VERS_MAJOR=${MAPD_VERSION_MAJOR})
+add_compile_definitions(VK_INSTANCE_APP_VERS_MINOR=${MAPD_VERSION_MINOR})
+add_compile_definitions(VK_INSTANCE_APP_VERS_PATCH=${MAPD_VERSION_PATCH})
+list(APPEND GFXDRIVER_SOURCES
+  Drivers/Vulkan/VulkanDriver.cpp
+  Drivers/Vulkan/VulkanDebugUtils.cpp
+  Drivers/Vulkan/VulkanPlatform.cpp
+  Drivers/Vulkan/VulkanPlatformUtils.cpp
+  Drivers/Vulkan/VulkanResult.cpp
+  Drivers/Vulkan/VulkanPhysicalDevice.cpp
+  Drivers/Vulkan/VulkanQueue.cpp
+  Drivers/Vulkan/VulkanMemoryMgr.cpp
+  Drivers/Vulkan/VulkanDeviceContext.cpp)
 
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/Vulkan/Resources/ImageLayoutManager.cpp
-    Drivers/Vulkan/Resources/Utils.cpp
-    Drivers/Vulkan/Resources/VulkanBaseBuffer.cpp
-    Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.cpp
-    Drivers/Vulkan/Resources/VulkanPixelBuffer2d.cpp
-    Drivers/Vulkan/Resources/VulkanRenderPass.cpp
-    Drivers/Vulkan/Resources/VulkanResourceManager.cpp
-    Drivers/Vulkan/Resources/VulkanShaderModule.cpp
-    Drivers/Vulkan/Resources/VulkanTexture.cpp
-    Drivers/Vulkan/Resources/VulkanFramebuffer.cpp)
+list(APPEND GFXDRIVER_SOURCES
+  Drivers/Vulkan/Resources/ImageLayoutManager.cpp
+  Drivers/Vulkan/Resources/Utils.cpp
+  Drivers/Vulkan/Resources/VulkanBaseBuffer.cpp
+  Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.cpp
+  Drivers/Vulkan/Resources/VulkanPixelBuffer2d.cpp
+  Drivers/Vulkan/Resources/VulkanRenderPass.cpp
+  Drivers/Vulkan/Resources/VulkanResourceManager.cpp
+  Drivers/Vulkan/Resources/VulkanShaderModule.cpp
+  Drivers/Vulkan/Resources/VulkanTexture.cpp
+  Drivers/Vulkan/Resources/VulkanFramebuffer.cpp)
 
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/Vulkan/Pipeline/VulkanComputePipeline.cpp
-    Drivers/Vulkan/Pipeline/VulkanMaterial.cpp
-    Drivers/Vulkan/Pipeline/VulkanPipeline.cpp
-    Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)
+list(APPEND GFXDRIVER_SOURCES
+  Drivers/Vulkan/Pipeline/VulkanComputePipeline.cpp
+  Drivers/Vulkan/Pipeline/VulkanMaterial.cpp
+  Drivers/Vulkan/Pipeline/VulkanPipeline.cpp
+  Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)
 
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/Vulkan/Commands/FenceManager.cpp
-    Drivers/Vulkan/Commands/VulkanCommandBuffers.cpp
-    Drivers/Vulkan/Commands/VulkanCommandExecutor.cpp
-    Drivers/Vulkan/Commands/StagingContext.cpp)
+list(APPEND GFXDRIVER_SOURCES
+  Drivers/Vulkan/Commands/FenceManager.cpp
+  Drivers/Vulkan/Commands/VulkanCommandBuffers.cpp
+  Drivers/Vulkan/Commands/VulkanCommandExecutor.cpp
+  Drivers/Vulkan/Commands/StagingContext.cpp)
 
-  # Vulkan required packages
-  find_package(Vulkan REQUIRED)
-  list(APPEND GFXDRIVER_INCLUDE_DIRS ${VULKAN_INCLUDE_DIR})
-  list(APPEND GFXDRIVER_LIBS ${VULKAN_LIBRARY})
-endif()
+# Vulkan required packages
+find_package(Vulkan REQUIRED)
+list(APPEND GFXDRIVER_INCLUDE_DIRS ${VULKAN_INCLUDE_DIR})
+list(APPEND GFXDRIVER_LIBS ${VULKAN_LIBRARY})
 
 # Egl required to enforce static init even with Vulkan
 # See [GFX-116] for explanation

@@ -789,7 +789,6 @@ void CommandLineOptions::fillAdvancedOptions() {
           ->implicit_value(true),
       "Enables/disables using the highest deviceID for render compositing. This can "
       "reduce memory pressure on device 0.");
-#ifdef HAVE_VULKAN
   developer_desc.add_options()("renderer-use-ppll-polys",
                                po::value<bool>(&renderer_use_ppll_polys)
                                    ->default_value(true)
@@ -804,7 +803,6 @@ void CommandLineOptions::fillAdvancedOptions() {
                                    ->default_value(renderer_vulkan_timeout_ms)
                                    ->implicit_value(renderer_vulkan_timeout_ms),
                                "Vulkan command timeout, in milliseconds");
-#endif  // HAVE_VULKAN
 #endif  //  HAVE_RENDERING
   developer_desc.add_options()(
       "enable-calcite-view-optimize",

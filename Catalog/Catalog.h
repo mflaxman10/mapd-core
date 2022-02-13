@@ -472,6 +472,16 @@ class Catalog final {
       const int32_t foreign_server_id);
 
   /**
+   * @brief Get all of the foreign tables for associated with a foreign server id
+   *
+   * @param foreign_server_id - id of foreign server
+   * @return std::vector<const ForeignTable*> a vector containing foreign tables which
+   * use the foreign server
+   */
+  std::vector<const foreign_storage::ForeignTable*> getAllForeignTablesForForeignServer(
+      const int32_t foreign_server_id);
+
+  /**
    * Drops/deletes a user mapping.
    *
    * @param user_id - id of mapped user

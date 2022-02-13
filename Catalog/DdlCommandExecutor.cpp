@@ -1570,9 +1570,18 @@ ExecutionResult DropUserMappingCommand::execute() {
   auto foreign_server = getForeignServer();
   auto user_id = getUserIdAndUserMappingType().first;
   auto& ddl_payload = extractPayload(ddl_data_);
+  auto& catalog = session_ptr_->getCatalog();
+  // refresh foreign data wrappers so that the user mapping can no longer be used
+  auto foreign_tables = catalog.getAllForeignTablesForForeignServer(foreign_server->id);
+  for (const auto& td : foreign_tables) {
+    foreign_storage::refresh_foreign_table(
+        catalog, td->tableName, /*evict_cached_entries=*/true);
+    std::vector<int> table_key = {catalog.getCurrentDB().dbId, td->tableId};
+    size_t table_key_hash = boost::hash_value(table_key);
+    UpdateTriggeredCacheInvalidator::invalidateCachesByTable(table_key_hash);
+  }
 
-  session_ptr_->getCatalog().dropUserMapping(
-      user_id, foreign_server->id, ddl_payload["ifExists"].GetBool());
+  catalog.dropUserMapping(user_id, foreign_server->id, ddl_payload["ifExists"].GetBool());
   return ExecutionResult();
 }
 

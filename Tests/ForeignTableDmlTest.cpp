@@ -1356,6 +1356,37 @@ TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
             table_name + "]"}});
 }
 
+TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
+  if (wrapper_type_ == "sqlite") {
+    GTEST_SKIP() << "User mapping not required to access sqlite contents";
+  }
+
+  sql(createForeignTableQuery(
+      {{"i", "INT"}}, getDataFilesPath() + "two_row_1_2.csv", wrapper_type_));
+  TQueryResult result;
+  sql(result, "SELECT i FROM " + default_table_name + " order by i;");
+  assertResultSetEqual({{i(1)}, {i(2)}}, result);
+  sql("DROP USER MAPPING FOR PUBLIC SERVER temp_odbc;");
+
+  std::regex pattern;
+  if (wrapper_type_ == "postgres") {
+    pattern = "role \".*\" does not exist";
+  } else if (wrapper_type_ == "redshift") {
+    pattern =
+        "Unable to establish connection with data source\\. Missing settings: "
+        "\\{\\[PWD\\] \\[UID\\]\\}";
+  } else {
+    UNREACHABLE();
+  }
+
+  try {
+    sql("SELECT i FROM " + default_table_name + " order by i;");
+  } catch (const TOmniSciException& e) {
+    std::string msg{e.what()};
+    ASSERT_TRUE(std::regex_search(msg, pattern));
+  }
+}
+
 class OdbcDetectColumnTest : public ForeignTableTest,
                              public testing::WithParamInterface<std::string> {
  protected:
@@ -2091,6 +2122,21 @@ TEST_P(S3QueryTest, PrivateBucketWithUnauthorizedPublicUserMapping) {
   createForeignTable("s3_private_server", getExample2FileName());
   queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
                                     getExample2FileName());
+}
+
+TEST_P(S3WithPrivateCredentialsTest, ReloadDataWrapperOnDropUserMapping) {
+  createUserMappingForS3FromEnv();
+  createForeignTable("s3_private_server", getExample2FileName());
+  std::string data_wrapper_type = GetParam();
+  queryAndAssertExample2Result();
+  sql("DROP USER MAPPING FOR PUBLIC SERVER s3_private_server");
+  if (GetParam() == "csv_s3_select") {
+    queryAndAssertException(default_select,
+                            "S3_SELECT access requires a valid User Mapping.");
+  } else {
+    queryAndAssertFileAccessException("omnisci-fsi-test/FsiDataFiles/" +
+                                      getExample2FileName());
+  }
 }
 
 TEST_P(S3WithPrivateCredentialsTest, AuthorizedPublicUserMapping_SingleFile) {

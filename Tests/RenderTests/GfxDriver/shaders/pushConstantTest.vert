@@ -1,10 +1,6 @@
 in vec2 in_position;
 
-#if IS_OPENGL_DRIVER
-layout(std140) uniform PUSH_CONSTANTS {
-#else
 layout(push_constant) uniform PUSH_CONSTANTS {
-#endif
   uint32_t index;
 } pushConstants;
 

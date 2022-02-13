@@ -1,6 +1,6 @@
 layout (location=0) out vec4 color;
 
-layout(<uniformBufferMemoryLayout>) uniform DRAW_FULLSCREEN_FRAG_UBO_TYPE {
+layout(std430) uniform DRAW_FULLSCREEN_FRAG_UBO_TYPE {
   vec2 imageSize;
   int invertY;
   int loopEnd;

@@ -219,19 +219,15 @@ struct Viewport {
   int height;
 };
 
-#if IS_OPENGL_DRIVER
-layout(std140) uniform PUSH_CONSTANTS {
-#else
 layout(push_constant) uniform PUSH_CONSTANTS {
-#endif
   uint32_t currShapeType;
 } pushConstants;
 
-layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
+layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(<uniformBufferMemoryLayout>) uniform SYMBOL_VERT_UBO_TYPE {
+layout(std430) uniform SYMBOL_VERT_UBO_TYPE {
   uint totalNumInstances;
   mat3x2 uViewProjMatrix;
   float uPivotx;
@@ -677,7 +673,7 @@ void processVertex() {
 #if isFillPass == 1 || isCircle == 1
     gl_Position = vec4(
         shape_pt,
-        clamp(float(gl_InstanceID + 1) / float(totalNumInstances), 0.0, 1.0),
+        clamp(float(gl_InstanceIndex + 1) / float(totalNumInstances), 0.0, 1.0),
         1.0);
 
 #if isCircle == 1
@@ -700,7 +696,7 @@ void processVertex() {
     // start stroke output data
     gl_Position = vec4(
         NDCtoScreen(shape_pt),
-        clamp(float(gl_InstanceID + 1) / float(totalNumInstances), 0.0, 1.0),
+        clamp(float(gl_InstanceIndex + 1) / float(totalNumInstances), 0.0, 1.0),
         1.0);
 
     gOpacity = float(getopacity(opacity));

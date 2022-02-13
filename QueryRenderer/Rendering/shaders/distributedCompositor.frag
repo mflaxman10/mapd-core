@@ -12,7 +12,7 @@ uniform usampler2D id2Sampler;
 #define COMP_FUNC_COLOR 0
 #define COMP_FUNC_ID 1
 
-layout(<uniformBufferMemoryLayout>) uniform DISTRIBUTED_COMPOSITOR_FRAG_UBO_TYPE {
+layout(std430) uniform DISTRIBUTED_COMPOSITOR_FRAG_UBO_TYPE {
   int useIdBSampler;
   int functionSelector;
 };

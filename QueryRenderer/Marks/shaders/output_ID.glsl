@@ -4,7 +4,7 @@ layout(location = 2) out uint idB;
 layout(location = 3) out uint resultCacheId;
 
 // table data
-layout(<uniformBufferMemoryLayout>) uniform OUTPUT_ID_UBO_TYPE {
+layout(std430) uniform OUTPUT_ID_UBO_TYPE {
   uint uResultCacheId;
 };
 

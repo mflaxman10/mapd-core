@@ -4,7 +4,7 @@
 #define DO_DEVICE_LOST_TEST_LOOP <doDeviceLostTestLoop>
 
 #if DO_DEVICE_LOST_TEST_LOOP
-layout(<uniformBufferMemoryLayout>) uniform POINT_FRAG_UBO_TYPE {
+layout(std430) uniform POINT_FRAG_UBO_TYPE {
   int uTestLoopEnd;
 };
 #endif

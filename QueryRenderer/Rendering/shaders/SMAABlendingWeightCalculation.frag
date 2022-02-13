@@ -77,16 +77,12 @@
 //-----------------------------------------------------------------------------
 // Global Uniforms
 
-layout(<uniformBufferMemoryLayout>) uniform SMAA_BLENDING_WEIGHT_CALCULATION_FRAG_UBO_TYPE {
+layout(std430) uniform SMAA_BLENDING_WEIGHT_CALCULATION_FRAG_UBO_TYPE {
   vec4 SMAA_RT_METRICS;
   vec4 FULL_SMAA_RT_METRICS;
 };
 
-#if IS_OPENGL_DRIVER == 1
-layout(std140) uniform SMAA_EDGE_DETECT_PUSH_CONSTANTS {
-#else // IS_OPENGL_DRIVER
 layout(push_constant) uniform SMAA_EDGE_DETECT_PUSH_CONSTANTS {
-#endif // IS_OPENGL_DRIVER
   uint32_t subsampleIndicesIndex;
 } pushConstants;
 

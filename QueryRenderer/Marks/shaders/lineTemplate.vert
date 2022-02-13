@@ -100,19 +100,15 @@ struct Viewport
   int height;
 };
 
-#if IS_OPENGL_DRIVER == 1
-layout(std140) uniform LINE_VERT_PUSH_CONSTANTS {
-#else // IS_OPENGL_DRIVER
 layout(push_constant) uniform LINE_VERT_PUSH_CONSTANTS {
-#endif // IS_OPENGL_DRIVER
   uint totalNumItems;
 } pushConstants;
 
-layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
+layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(<uniformBufferMemoryLayout>) uniform LINE_VERT_UBO_TYPE {
+layout(std430) uniform LINE_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 
 #if numid > 1

@@ -13,7 +13,7 @@
 #define DO_SMOOTHING 0
 #define USE_CROSSINGS_TEST 0 // Use crossings instead of winding number
 
-layout(<uniformBufferMemoryLayout>) uniform SYMBOL_DEF_UBO_TYPE {
+layout(std430) uniform SYMBOL_DEF_UBO_TYPE {
   uint uSymbolFlags[NUM_SYMBOL_TYPES];
   uint uVertCounts[NUM_SYMBOL_TYPES];
   uint uVertOffsets[NUM_SYMBOL_TYPES];

@@ -21,7 +21,7 @@ layout(location = 6) flat in vec2 gPointSize[];
 layout(location = 7) flat in float gAngle[];
 #endif // useUangle
 
-layout(<uniformBufferMemoryLayout>) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
+layout(std430) uniform FAST_SYMBOL_GEOM_UBO_TYPE {
   float uPivotx;
   float uPivoty;
   mat3x2 uVPmatrix;

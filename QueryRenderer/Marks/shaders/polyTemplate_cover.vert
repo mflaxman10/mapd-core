@@ -68,11 +68,11 @@ struct Viewport {
   int height;
 };
 
-layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
+layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(<uniformBufferMemoryLayout>) uniform POLY_VERT_UBO_TYPE {
+layout(std430) uniform POLY_VERT_UBO_TYPE {
   uint totalNumPolys;
   mat3x2 uViewProjMatrix;
 
@@ -100,14 +100,10 @@ layout(<uniformBufferMemoryLayout>) uniform POLY_VERT_UBO_TYPE {
 };
 
 #if useSSBO == 1
-#if IS_OPENGL_DRIVER == 1
-layout(std140) uniform POLY_VERT_PUSH_CONSTANTS {
-#else // IS_OPENGL_DRIVER
 layout(push_constant) uniform POLY_VERT_PUSH_CONSTANTS {
-#endif // IS_OPENGL_DRIVER
   int uSSBOIndexBase;
 } pushConstants;
-#endif // useSSBO
+#endif
 
 double projectx(in double x) {
   return x;

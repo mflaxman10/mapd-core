@@ -15,7 +15,7 @@ layout(std430) buffer PPLL_STAT_COUNTERS_SSBO {
   uint32_t maxFragmentCount;
 } stats;
 
-layout(<uniformBufferMemoryLayout>) uniform PPLL_DEBUG_VIS_UBO_TYPE {
+layout(std430) uniform PPLL_DEBUG_VIS_UBO_TYPE {
   uint32_t imageWidth;
   uint32_t imageHeight;
   int visualizeMode;

@@ -60,7 +60,7 @@
 #define SMAA_LOCAL_CONTRAST_ADAPTATION_FACTOR 2.0
 #endif
 
-layout(<uniformBufferMemoryLayout>) uniform SMAA_EDGE_DETECTION_FRAG_UBO_TYPE {
+layout(std430) uniform SMAA_EDGE_DETECTION_FRAG_UBO_TYPE {
   vec4 SMAA_RT_METRICS;
   vec4 FULL_SMAA_RT_METRICS;
 };

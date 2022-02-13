@@ -51,8 +51,7 @@ std::string ProjectionShader::getDecl() const {
 
   // TODO(scb): Builder should handle UBO and tag
   if (uniforms_.size()) {
-    ret += "layout(<uniformBufferMemoryLayout>) uniform PROJECTION_UBO_TYPE_" + name_ +
-           " {\n";
+    ret += "layout(std430) uniform PROJECTION_UBO_TYPE_" + name_ + " {\n";
     for (auto& uniform_str : uniforms_) {
       ret += "  " + uniform_str + "\n";
     }

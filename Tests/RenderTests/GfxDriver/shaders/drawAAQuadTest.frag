@@ -1,6 +1,6 @@
 layout(location = 0) in vec2 fUV;
 
-layout(<uniformBufferMemoryLayout>, binding=0) uniform QUAD_SHADER_UBO_TYPE {
+layout(std430, binding=0) uniform QUAD_SHADER_UBO_TYPE {
   vec2 imageSize;
   vec2 screenOffset;
 };

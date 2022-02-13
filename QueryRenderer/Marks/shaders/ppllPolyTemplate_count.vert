@@ -25,11 +25,11 @@ struct Viewport {
   int height;
 };
 
-layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
+layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(<uniformBufferMemoryLayout>) uniform POLY_COUNT_VERT_UBO_TYPE {
+layout(std430) uniform POLY_COUNT_VERT_UBO_TYPE {
   mat3x2 uViewProjMatrix;
 };
 

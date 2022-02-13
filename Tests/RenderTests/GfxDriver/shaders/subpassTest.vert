@@ -2,20 +2,16 @@
 
 in vec3 in_position;
 
-layout(<uniformBufferMemoryLayout>) uniform SUBPASS_TEST_CONSTANT_UBO_TYPE {
+layout(std430) uniform SUBPASS_TEST_CONSTANT_UBO_TYPE {
   mat4 viewTM;
   float scale;
 };
 
-layout(<uniformBufferMemoryLayout>) uniform SUBPASS_TEST_PER_OBJECT_UBO_TYPE {
+layout(std430) uniform SUBPASS_TEST_PER_OBJECT_UBO_TYPE {
   vec4 objPositions[NUM_OBJECTS];
 };
 
-#if IS_OPENGL_DRIVER
-layout(std140) uniform PUSH_CONSTANTS {
-#else
 layout(push_constant) uniform PUSH_CONSTANTS {
-#endif
   uint32_t object_index;
 } pushConstants;
 

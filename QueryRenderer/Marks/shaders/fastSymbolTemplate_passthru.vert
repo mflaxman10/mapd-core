@@ -212,11 +212,11 @@ struct Viewport {
   int height;
 };
 
-layout(<uniformBufferMemoryLayout>, binding = 0) uniform SHARED_VIEWPORT_UBO {
+layout(std430, binding = 0) uniform SHARED_VIEWPORT_UBO {
   Viewport viewport;
 };
 
-layout(<uniformBufferMemoryLayout>) uniform FAST_SYMBOL_VERT_UBO_TYPE {
+layout(std430) uniform FAST_SYMBOL_VERT_UBO_TYPE {
 #if useUshape == 1
   inTshape shape;
 #endif

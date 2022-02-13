@@ -1,6 +1,6 @@
 in vec3 in_position;
 
-layout(<uniformBufferMemoryLayout>) uniform DRAW_SPHERES_TEST_UBO_TYPE {
+layout(std430) uniform DRAW_SPHERES_TEST_UBO_TYPE {
   vec3 translate;
   float scale;
   mat4 viewTM;

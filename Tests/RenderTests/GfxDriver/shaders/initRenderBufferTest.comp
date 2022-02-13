@@ -2,7 +2,7 @@
 
 layout (local_size_x = WORKGROUP_SIZE, local_size_y = 1, local_size_z = 1) in;
 
-layout(<uniformBufferMemoryLayout>) uniform CLEAR_QUERY_OUTPUT_BUFFER_UBO {
+layout(std430) uniform CLEAR_QUERY_OUTPUT_BUFFER_UBO {
   uint32_t num_values;
 };
 

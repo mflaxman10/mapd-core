@@ -5,7 +5,6 @@
 #include <boost/any.hpp>
 
 #include "GfxDriver/Colors/ColorUnion.h"
-#include "GfxDriver/Drivers/GL/Resources/GLVertexArray.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/Marks/Types.h"

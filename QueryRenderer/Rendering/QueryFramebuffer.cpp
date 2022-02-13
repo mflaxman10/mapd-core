@@ -2,11 +2,11 @@
 
 #include <cstring>
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Drivers/GL/Resources/GLFramebuffer.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
 #include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/Resources/Texture.h"
 #include "QueryRenderer/Rendering/QueryIdMapPixelBuffer.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "Shared/scope.h"
@@ -23,7 +23,6 @@ using ::gfx::ResourceManager;
 using ::gfx::SamplerFilterMode;
 using ::gfx::SamplerWrapMode;
 using ::gfx::Texture;
-using ::gfx::GL::OpenGLContext;
 
 static bool clampWidthAndHeightToSrc(uint32_t start_x,
                                      uint32_t start_y,

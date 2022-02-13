@@ -1,7 +1,5 @@
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
 
-using namespace gl;
-
 namespace gfx {
 
 /*

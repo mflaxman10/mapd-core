@@ -1,5 +1,5 @@
-set(GFXDRIVER_TYPE "OpenGL" CACHE STRING "GfxDriver type")
-set_property(CACHE GFXDRIVER_TYPE PROPERTY STRINGS "OpenGL" "Vulkan")
+set(GFXDRIVER_TYPE "Vulkan" CACHE STRING "GfxDriver type")
+set_property(CACHE GFXDRIVER_TYPE PROPERTY STRINGS "Vulkan")
 
 if(ENABLE_RENDER_LOGGER)
   message(STATUS "Render logging enabled for GfxDriver")
@@ -138,62 +138,10 @@ if(ENABLE_VULKAN)
   list(APPEND GFXDRIVER_LIBS ${VULKAN_LIBRARY})
 endif()
 
-if(${GFXDRIVER_TYPE} STREQUAL "OpenGL")
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/CheckGLError.cpp
-    Drivers/GL/GLResourceManager.cpp
-    Drivers/GL/OpenGLDriver.cpp
-    Drivers/GL/OpenGLContext.cpp
-    Drivers/GL/Types.cpp
-    Drivers/GL/GLProfiler.cpp)
-
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/State/GLBindState.cpp)
-
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/Commands/GLCommandExecutor.cpp)
-
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/Pipeline/GLPipeline.cpp
-    Drivers/GL/Pipeline/GLComputePipeline.cpp
-    Drivers/GL/Pipeline/GLPrimitiveAssembly.cpp
-    Drivers/GL/Pipeline/GLMaterial.cpp)
-
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/Resources/Enums.cpp
-    Drivers/GL/Resources/Utils.cpp
-    Drivers/GL/Resources/GLBaseBuffer.cpp
-    Drivers/GL/Resources/GLFramebuffer.cpp
-    Drivers/GL/Resources/GLHostVisibleBufferWrapper.cpp
-    Drivers/GL/Resources/GLPixelBuffer2d.cpp
-    Drivers/GL/Resources/GLRenderPass.cpp
-    Drivers/GL/Resources/GLShaderProgram.cpp
-    Drivers/GL/Resources/GLTexture2d.cpp
-    Drivers/GL/Resources/GLTexture2dArray.cpp
-    Drivers/GL/Resources/GLVertexArray.cpp)
-
-  find_package(OpenGL REQUIRED COMPONENTS OpenGL EGL)
-  list(APPEND GFXDRIVER_LIBS "OpenGL::EGL")
-
-  list(APPEND GFXDRIVER_SOURCES
-    Drivers/GL/egl/EglError.cpp
-    Drivers/GL/egl/EglPlatform.cpp
-    Drivers/GL/egl/EglContext.cpp)
-
-  if (TARGET "OpenGL::OpenGL")
-    # use GLVND
-    list(APPEND GFXDRIVER_LIBS "OpenGL::OpenGL")
-  else()
-    # use legacy GL
-    list(APPEND GFXDRIVER_LIBS "OpenGL::GL")
-  endif()
-
-  list(APPEND GFXDRIVER_DEFS "-DOMNISCI_GL")
-
-  find_package(GLBinding REQUIRED)
-  list(APPEND GFXDRIVER_INCLUDE_DIRS "${glbinding_INCLUDE_DIR}")
-  list(APPEND GFXDRIVER_LIBS glbinding::glbinding glbinding::glbinding-aux)
-endif()
+# Egl required to enforce static init even with Vulkan
+# See [GFX-116] for explanation
+find_package(OpenGL REQUIRED COMPONENTS EGL)
+list(APPEND GFXDRIVER_LIBS "OpenGL::EGL")
 
 # only enable shader compiler artifacts during development (pre-release candidate)
 if("${MAPD_VERSION_EXTRA}" STREQUAL "dev")
@@ -208,4 +156,3 @@ target_compile_definitions(GfxDriver PRIVATE ${GFXDRIVER_DEFS})
 # expose the definitions to the parent
 set(GFXDRIVER_INCLUDE_DIRS ${GFXDRIVER_INCLUDE_DIRS} PARENT_SCOPE)
 set(GFXDRIVER_DEFS ${GFXDRIVER_DEFS} PARENT_SCOPE)
-set(_OMNISCI_GL_EGL ${_OMNISCI_GL_EGL} PARENT_SCOPE)

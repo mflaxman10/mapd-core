@@ -1,6 +1,5 @@
 #pragma once
 
-#include "GfxDriver/Drivers/GL/Resources/Enums.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 
 namespace gfx {

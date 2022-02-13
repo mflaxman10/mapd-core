@@ -7,7 +7,6 @@
 #include <boost/multi_index/random_access_index.hpp>
 #include <boost/multi_index_container.hpp>
 
-#include "GfxDriver/Drivers/GL/Types.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/TypeGLSL.h"
 #include "GfxDriver/Types.h"

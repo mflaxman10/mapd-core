@@ -1,7 +1,6 @@
 #include "QueryRenderer/Interop/QueryBuffer.h"
 
-#include "GfxDriver/Drivers/GL/OpenGLContext.h"
-#include "GfxDriver/Drivers/GL/Resources/GLBaseBuffer.h"
+#include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxInterop/InteropBufferManager.h"
 #include "Shared/scope.h"

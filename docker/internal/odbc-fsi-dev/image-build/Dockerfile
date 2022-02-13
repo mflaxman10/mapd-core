@@ -7,10 +7,14 @@ RUN apt-get update && \
   sqlite3 \
   gdb \
   vim \
+  unixodbc \
   && rm -rf /var/lib/apt/lists/*
 
 RUN wget https://s3.amazonaws.com/redshift-downloads/drivers/odbc/1.4.45.1000/AmazonRedshiftODBC-64-bit-1.4.45.1000-1.x86_64.deb
 RUN sudo dpkg -i ./AmazonRedshiftODBC-64-bit-1.4.45.1000-1.x86_64.deb
+
+RUN wget https://sfc-repo.snowflakecomputing.com/odbc/linux/2.24.5/snowflake-odbc-2.24.5.x86_64.deb
+RUN sudo dpkg -i ./snowflake-odbc-2.24.5.x86_64.deb
 
 RUN mkdir -p /usr/lib/odbc-drivers
 
@@ -19,6 +23,8 @@ RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/libsqlite3odbc.so /usr/lib/odbc-drivers
 RUN ln -s /usr/lib/x86_64-linux-gnu/odbc/psqlodbca.so /usr/lib/odbc-drivers/libpgodbc.so
 
 RUN ln -s /opt/amazon/redshiftodbc/lib/64/libamazonredshiftodbc64.so /usr/lib/odbc-drivers/libamazonredshiftodbc64.so
+
+RUN ln -s /usr/lib/snowflake/odbc/lib/libSnowflake.so /usr/lib/odbc-drivers/libSnowflake.so
 
 # TODO: Uncomment below COPY and update setup documentation with instructions
 # on how to download OmniSci ODBC driver when the ODBC driver issue is fixed

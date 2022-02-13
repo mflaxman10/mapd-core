@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 OmniSci, Inc.
+f* Copyright 2020 OmniSci, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -94,14 +94,30 @@ static const std::vector<WrapperType> s3_wrappers{"csv",
                                                   "csv_s3_select",
                                                   "regex_parser"};
 static const std::vector<WrapperType> csv_s3_wrappers{"csv", "csv_s3_select"};
-static const std::vector<WrapperType> odbc_wrappers{"sqlite", "postgres", "redshift"};
+static const std::vector<WrapperType> odbc_wrappers{"snowflake",
+                                                    "sqlite",
+                                                    "postgres",
+                                                    "redshift"};
+
 static const std::map<std::string, std::pair<std::string, std::string>>
     odbc_credentials_environment{
-        {"redshift", {"redshift_username", "redshift_password"}}};
+        {"redshift", {"redshift_username", "redshift_password"}},
+        {"snowflake", {"snowflake_username", "snowflake_password"}},
+    };
 
 static const std::string default_table_name = "test_foreign_table";
 static const std::string default_table_name_2 = "test_foreign_table_2";
 static const std::string default_file_name = "temp_file";
+
+std::string if_snowflake_add_qualifier(const std::string& table_name,
+                                       const std::string& odbc_wrapper) {
+  // Setting dn and schema in the odnc ini file for snowflake doesn't seem to work,
+  // Some traces on the internet indicate this is a snowflake bug.
+  // We should remove this function if/when the odbc ini file working
+  static const std::string default_snowflake_name_qualifier = "odbc_fsi_bench.public.";
+  return (odbc_wrapper == "snowflake") ? default_snowflake_name_qualifier + table_name
+                                       : table_name;
+}
 
 static const std::string default_select = "SELECT * FROM " + default_table_name + ";";
 
@@ -236,10 +252,9 @@ class TempDirManager {
 /**
  * Helper class for creating foreign tables
  */
+using NameTypePair = std::pair<std::string, std::string>;
 class ForeignTableTest : public DBHandlerTestFixture {
  protected:
-  using NameTypePair = std::pair<std::string, std::string>;
-
   inline static const std::string DEFAULT_ODBC_SERVER_NAME_ = "temp_odbc";
 
   std::string wrapper_type_ = "csv";
@@ -438,6 +453,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
                                     const std::string& data_wrapper_type,
                                     const bool is_odbc_geo = false) {
 #ifdef EE_FSI_ODBC
+    // use_dsn_credentials = true;
     // Import a csv file into an odbc table.
     auto odbc_connection = createODBCConnection(data_wrapper_type);
     try {
@@ -501,16 +517,19 @@ class ForeignTableTest : public DBHandlerTestFixture {
     ss << "CREATE FOREIGN TABLE " << table_name << " ";
     std::string schema = DBHandlerTestFixture::createSchemaString(column_pairs);
     ss << schema;
-
     if (is_odbc(data_wrapper_type)) {
       const auto& stored_column_pairs =
           (db_specific_column_pairs.empty()) ? column_pairs : db_specific_column_pairs;
       std::string db_specific_schema = DBHandlerTestFixture::createSchemaString(
           stored_column_pairs, data_wrapper_type);
+      std::string qualified_table_name =
+          if_snowflake_add_qualifier(table_name, data_wrapper_type);
       ss << "SERVER temp_odbc WITH (sql_select = 'select ";
       size_t i = 0;
       for (auto [name, type] : stored_column_pairs) {
-        ss << name << ((++i < stored_column_pairs.size()) ? ", " : " from " + table_name);
+        ss << name
+           << ((++i < stored_column_pairs.size()) ? ", "
+                                                  : " from " + qualified_table_name);
       }
       if (order_by_column_index >= 0) {
         CHECK_LT(static_cast<size_t>(order_by_column_index), stored_column_pairs.size());
@@ -518,8 +537,12 @@ class ForeignTableTest : public DBHandlerTestFixture {
       } else {
         ss << "'";
       }
-      createODBCSourceTable(
-          table_name, db_specific_schema, src_path, data_wrapper_type, is_odbc_geo);
+      createODBCSourceTable(qualified_table_name,
+                            db_specific_schema,
+                            src_path,
+                            data_wrapper_type,
+                            is_odbc_geo);
+
     } else {
       ss << "SERVER omnisci_local_" + data_wrapper_type;
       ss << " WITH (file_path = '";
@@ -635,6 +658,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
 class SelectQueryTest : public ForeignTableTest {
  protected:
   void SetUp() override {
+    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
     ForeignTableTest::SetUp();
     import_export::delimited_parser::set_max_buffer_resize(max_buffer_resize_);
     sqlDropForeignTable();
@@ -1153,6 +1177,7 @@ class OdbcSelectTest : public SelectQueryTest,
                        public ::testing::WithParamInterface<WrapperType> {
  protected:
   void SetUp() override {
+    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
     wrapper_type_ = GetParam();
     skipIfOdbcDisabled();
     SelectQueryTest::SetUp();
@@ -1209,6 +1234,9 @@ TEST_P(OdbcSelectTest, AppendModeWithoutOrderBy) {
 }
 
 TEST_P(OdbcSelectTest, WithBufferSizeOption) {
+  if (GetParam() == "snowflake") {
+    GTEST_SKIP() << "Test expects INTEGER size of 4 rather than snowflake's 38";
+  }
   sql(createForeignTableQuery({{"i", "INT"}},
                               getDataFilesPath() + "two_row_1_2.csv",
                               GetParam(),
@@ -1225,6 +1253,9 @@ TEST_P(OdbcSelectTest, WithBufferSizeOption) {
 }
 
 TEST_P(OdbcSelectTest, WithBufferSizeLessThanRowSize) {
+  if (GetParam() == "snowflake") {
+    GTEST_SKIP() << "Test expects INTEGER size of 4 rather than snowflake's 38";
+  }
   sql(createForeignTableQuery({{"i", "INT"}},
                               getDataFilesPath() + "two_row_1_2.csv",
                               GetParam(),
@@ -1282,7 +1313,8 @@ TEST_P(OdbcSelectTest, OdbcSqlSelectWithQuoteEscape) {
       getDataFilesPath() + "trips_mq03.csv",
       GetParam(),
       {{"sql_select",
-        "select pickup_datetime, passenger_count from " + default_table_name +
+        "select pickup_datetime, passenger_count from " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) +
             " where pickup_datetime > ''2011-06-19 00:00:00'' AND pickup_datetime < "
             "''2011-06-28 00:00:00''"}}));
 
@@ -1308,6 +1340,9 @@ TEST_P(OdbcSelectTest, OdbcWithMaxBufferSizeOptionLessThanRowSizeAndStringData) 
 }
 
 TEST_P(OdbcSelectTest, OdbcColumnTypeMismatch) {
+  if (GetParam() == "snowflake") {
+    GTEST_SKIP() << "Test expects column name as txt snowflake provides TXT";
+  }
   sql(createForeignTableQuery({{"i", "INT"}},
                               getDataFilesPath() + "1" + wrapper_ext(GetParam()),
                               GetParam(),
@@ -1326,6 +1361,9 @@ TEST_P(OdbcSelectTest, OdbcColumnTypeMismatch) {
 }
 
 TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
+  if (GetParam() == "snowflake") {
+    GTEST_SKIP() << "snowflake error msg not implemented";
+  }
   const std::string& table_name = default_table_name;
   sql(createForeignTableQuery(
       {{"t", "TEXT"}, {"i", "BIGINT"}, {"f", "DOUBLE"}},
@@ -1409,7 +1447,11 @@ class OdbcDetectColumnTest : public ForeignTableTest,
                          bool is_odbc_geo = false) {
     auto schema =
         DBHandlerTestFixture::createSchemaString(column_pairs, data_wrapper_type);
-    createODBCSourceTable(table_name, schema, file_path, data_wrapper_type, is_odbc_geo);
+    createODBCSourceTable(if_snowflake_add_qualifier(table_name, data_wrapper_type),
+                          schema,
+                          file_path,
+                          data_wrapper_type,
+                          is_odbc_geo);
   }
 
   TDetectResult detect(const std::string& sql_select, const std::string& dsn) {
@@ -1579,6 +1621,7 @@ class OdbcDetectColumnTest : public ForeignTableTest,
   }
 
   static std::string getSqlQuery(const std::vector<NameTypePair>& column_types) {
+    auto dsn = GetParam();
     std::string columns_str;
     for (const auto& [name, type] : column_types) {
       if (!columns_str.empty()) {
@@ -1586,7 +1629,8 @@ class OdbcDetectColumnTest : public ForeignTableTest,
       }
       columns_str += name;
     }
-    return "SELECT " + columns_str + " FROM " + default_table_name + ";";
+    return "SELECT " + columns_str + " FROM " +
+           if_snowflake_add_qualifier(default_table_name, dsn) + ";";
   }
 
   static std::vector<std::string> getColumnNames(
@@ -1746,6 +1790,10 @@ class OdbcDetectColumnTestParamaterized : public OdbcDetectColumnTest {
       GTEST_SKIP() << "Environment credentials not set for data source name \""
                    << GetParam() << "\".";
     }
+    if ("snowflake" == GetParam()) {
+      GTEST_SKIP() << "Upper case names and mismatching types returned by source \""
+                   << GetParam() << "\".";
+    }
     OdbcDetectColumnTest::SetUp();
   }
 };
@@ -1794,6 +1842,256 @@ INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
                          OdbcDetectColumnTestParamaterized,
                          testing::ValuesIn(odbc_wrappers),
                          [](const auto& param_info) { return param_info.param; });
+
+struct CoercionColumnTypes {
+  std::vector<NameTypePair> remote_column_def;
+  std::vector<NameTypePair> local_column_def;
+};
+
+// clang-format off
+std::vector<CoercionColumnTypes> numeric_coercion_source{
+// This vector parameterizes coercions from Integral and DECIMAL types to
+// all versions of BIGINT, INTEGER, SMALLINT and TINYINT
+// because of the way sqlite stores decimal and bigint, and to allow it to
+// be included in some of the tests, text fields are used in some records
+    {
+      { {"dec_d", "DECIMAL(38)"}, {"dec_d32", "DECIMAL(37)"}, {"dec_d16", "DECIMAL(36)"}, {"dec_d8", "DECIMAL(35)"} },
+      { {"i64", "BIGINT"}, {"i32", "BIGINT ENCODING FIXED (32)"}, {"i16", "BIGINT ENCODING FIXED (16)"}, {"i8", "BIGINT ENCODING FIXED (8)"} },
+    },
+    {
+      { {"dec_ignore", "DECIMAL(38)"}, {"dec_d32", "DECIMAL(34)"}, {"dec_d16", "DECIMAL(33)"}, {"dec_d8", "DECIMAL(32)"} },
+      { {"i64", "BIGINT"}, {"i32", "INTEGER"}, {"i16", "INTEGER ENCODING FIXED (16)"}, {"i8", "INTEGER ENCODING FIXED (8)"} },
+    },
+    {
+      { {"dec_ignore", "DECIMAL(38)"}, {"dec_d32_ignore", "DECIMAL(31)"}, {"dec_d16", "DECIMAL(30)"}, {"dec_d8", "DECIMAL(29)"} },
+      { {"i64", "BIGINT"}, {"i32", "INTEGER"}, {"i16", "SMALLINT"}, {"i8", "SMALLINT ENCODING FIXED (8)"} },
+    },
+    {
+      { {"dec_ignore", "DECIMAL(38)"}, {"dec_d32_ignore", "DECIMAL(10)"}, {"dec_d16_ignore", "DECIMAL(9)"}, {"dec_d8", "DECIMAL(8)"} },
+      { {"i64", "BIGINT"}, {"i32", "INTEGER"}, {"i16", "SMALLINT"}, {"i8", "TINYINT"} },
+    },
+    {
+        { {"bi", "BIGINT"}, {"bi_d32", "BIGINT"}, {"bi_d16", "BIGINT"}, {"bi_d8", "BIGINT"} } ,
+        { {"i64", "BIGINT"}, {"i32", "INTEGER"}, {"i16", "SMALLINT"}, {"i8", "TINYINT"} }
+    },
+    {
+       // bigint as text allows sqlite to be tests
+       { {"bi_ignore", "TEXT"}, {"bi_d32", "INTEGER"}, {"bi_d16", "INTEGER"}, {"bi_d8", "INTEGER"} } ,
+       { {"i64", "TEXT"}, {"i32", "INTEGER"}, {"i16", "SMALLINT"}, {"i8", "TINYINT"} }
+    },
+    {
+       { {"bi_ignore", "TEXT"}, {"bi_d32_ignore", "INTEGER"}, {"bi_d16", "SMALLINT"}, {"bi_d8", "SMALLINT"} } ,
+       { {"i64", "TEXT"}, {"i32", "INTEGER"}, {"i16", "SMALLINT"}, {"i8", "TINYINT"} }
+    },
+    {
+       // Note our postgres preprocessing will convert bi_d8 TINYINT to a SMALLINT
+       { {"bi_ignore", "TEXT"}, {"bi_d32_ignore", "INTEGER"}, {"bi_d16_ignore", "SMALLINT"}, {"bi_d8", "TINYINT"} } ,
+       { {"i64", "TEXT"}, {"i32", "INTEGER"}, {"i16", "SMALLINT"}, {"i8", "TINYINT"} }
+    },
+  };
+// clang-format on
+
+class OdbcCoercionSelectTest
+    : public SelectQueryTest,
+      public ::testing::WithParamInterface<std::tuple<CoercionColumnTypes, WrapperType>> {
+  void SetUp() override {
+    skipIfOdbcDisabled();
+    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+    wrapper_type_ = std::get<std::string>(GetParam());
+    SelectQueryTest::SetUp();
+  }
+
+ protected:
+  std::vector<std::vector<NullableTargetValue>> getExpectedResultSet(
+      const std::string& result_type) {
+    if (result_type == "TEXT") {
+      // clang-format off
+      std::vector<std::vector<NullableTargetValue>> expected_result_set{
+          { "-9223372036854775807", i(-2147483647), i(-32767), i(-127), },
+          { "12", i(12), i(12), i(12), },
+          { "9223372036854775807", i(2147483647), i(32767), i(127), }
+      };
+      // clang-format on
+      return expected_result_set;
+    }
+    // clang-format off
+    std::vector<std::vector<NullableTargetValue>> expected_result_set{
+        { i(-9223372036854775807), i(-2147483647), i(-32767), i(-127), },
+        { i(12), i(12), i(12), i(12), },
+        { i(9223372036854775807), i(2147483647), i(32767), i(127), }
+    };
+    // clang-format on
+    return expected_result_set;
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(OdbcCoercionDecimalSelect,
+                         OdbcCoercionSelectTest,
+                         ::testing::Combine(::testing::ValuesIn(numeric_coercion_source),
+                                            ::testing::ValuesIn(odbc_wrappers)));
+
+TEST_P(OdbcCoercionSelectTest, NumericConversion) {
+  const auto& ct = std::get<CoercionColumnTypes>(GetParam());
+  auto remote_column_def = ct.remote_column_def;
+  if (wrapper_type_ == "sqlite") {
+    if (ct.remote_column_def[0].second != "TEXT") {
+      GTEST_SKIP() << " Data wrapper = [" << wrapper_type_ << "]";
+    }
+  }
+  if (wrapper_type_ == "snowflake" && remote_column_def[0].second == "DECIMAL(38)") {
+    // In snowflake an INTEGER column is actually implemented as DECIMAL(38,0)
+    remote_column_def[0].second = "INTEGER";
+  }
+  auto local_column_def = ct.local_column_def;
+
+  sql(createForeignTableQuery(local_column_def,
+                              getDataFilesPath() + "ints.csv",
+                              wrapper_type_,
+                              {},
+                              default_table_name,
+                              remote_column_def));
+  TQueryResult result;
+  sql(result, "SELECT i64, i32, i16, i8 from " + default_table_name + " ORDER BY i64;");
+
+  std::vector<std::vector<NullableTargetValue>> ex =
+      getExpectedResultSet(ct.remote_column_def[0].second);
+  assertResultSetEqual(ex, result);
+}
+
+struct OdbcColumnDefinitionCoercionRangeErr {
+  std::string column_type;
+  std::string column_name;
+  std::string file_name;
+  std::string remote_column_type;
+};
+
+static std::vector<OdbcColumnDefinitionCoercionRangeErr> odbc_definitions_for_range_err{
+    {"BIGINT", "COERCION_BIGINT", "int64_err.csv", "DECIMAL (38)"},
+    {"BIGINT ENCODING FIXED(32) ", "COERCION_BIGINT32", "int32_err.csv", "DECIMAL (38)"},
+    {"BIGINT ENCODING FIXED(16) ", "COERCION_BIGINT16", "int16_err.csv", "DECIMAL (38)"},
+    {"BIGINT ENCODING FIXED(8) ", "COERCION_BIGINT8", "int8_err.csv", "DECIMAL (38)"},
+
+    {"INTEGER", "COERCION_INTEGER", "int32_err.csv", "DECIMAL (38)"},
+    {"INTEGER ENCODING FIXED(16)", "COERCION_INTEGER16", "int16_err.csv", "DECIMAL (38)"},
+    {"INTEGER ENCODING FIXED(8)", "COERCION_INTEGER8", "int8_err.csv", "DECIMAL (38)"},
+    {"BIGINT ENCODING FIXED(16) ", "COERCION_BIGINT16", "int16_err.csv", "INTEGER"},
+    {"BIGINT ENCODING FIXED(8) ", "COERCION_BIGINT8", "int8_err.csv", "INTEGER"},
+    {"INTEGER ENCODING FIXED(16)", "COERCION_INTEGER16", "int16_err.csv", "INTEGER"},
+    {"INTEGER ENCODING FIXED(8)", "COERCION_INTEGER8", "int8_err.csv", "INTEGER"},
+};
+
+class OdbcCoercionSelectTestRangeExceeded
+    : public SelectQueryTest,
+      public ::testing::WithParamInterface<
+          std::tuple<OdbcColumnDefinitionCoercionRangeErr, WrapperType>> {
+  void SetUp() override {
+    skipIfOdbcDisabled();
+    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
+    wrapper_type_ = std::get<std::string>(GetParam());
+    SelectQueryTest::SetUp();
+  }
+
+ protected:
+  std::string decorateMessage(const std::string& encountered_value) {
+    return "TException - service has thrown: TOmniSciException(error_msg=" +
+           encountered_value + ")";
+  }
+
+  std::string getExceptionMessage(std::string column_name, std::string column_type) {
+    static const std::map<std::pair<std::string, std::string>, std::string>
+        possible_values{
+            {{"COERCION_BIGINT", "DECIMAL (38)"},
+             "Integer 9223372036854775808 is out of range for BIGINT"},
+            {{"COERCION_BIGINT32", "DECIMAL (38)"},
+             "Integer -2147483648 exceeds minimum value for nullable BIGINT(32)"},
+            {{"COERCION_BIGINT16", "DECIMAL (38)"},
+             "Integer 32768 exceeds maximum value for BIGINT(16)"},
+            {{"COERCION_BIGINT8", "DECIMAL (38)"},
+             "Integer -128 exceeds minimum value for nullable BIGINT(8)"},
+            {{"COERCION_INTEGER", "DECIMAL (38)"},
+             "Integer -2147483648 exceeds minimum value for nullable INTEGER(32)"},
+            {{"COERCION_INTEGER16", "DECIMAL (38)"},
+             "Integer 32768 exceeds maximum value for INTEGER(16)"},
+            {{"COERCION_INTEGER8", "DECIMAL (38)"},
+             "Integer -128 exceeds minimum value for nullable INTEGER(8)"},
+
+            {{"COERCION_BIGINT16", "INTEGER"},
+             "ODBC column contains values that are outside the range of the OmniSci "
+             "column type BIGINT. Min allowed value: -32767. Max allowed value: 32767. "
+             "Encountered value: -32768."},
+            {{"COERCION_BIGINT8", "INTEGER"},
+             "ODBC column contains values that are outside the range of the OmniSci "
+             "column type BIGINT. Min allowed value: \x81. Max allowed value: \x7F. "
+             "Encountered value: \x80."},
+
+            {{"COERCION_INTEGER16", "INTEGER"},
+             "ODBC column contains values that are outside the range of the OmniSci "
+             "column type INTEGER. Min allowed value: -32767. Max allowed value: 32767. "
+             "Encountered value: -32768."},
+            {{"COERCION_INTEGER8", "INTEGER"},
+             "ODBC column contains values that are outside the range of the OmniSci "
+             "column type INTEGER. Min allowed value: \x81. Max allowed value: \x7F. "
+             "Encountered value: \x80."},
+        };
+
+    auto idx = possible_values.find({column_name, column_type});
+    CHECK(idx != possible_values.end()) << column_name << ":" << column_type;
+    static const std::map<std::pair<std::string, std::string>, std::string>
+        snowflake_addendum{
+            {{"COERCION_INTEGER16", "INTEGER"},
+             "Integer 32768 exceeds maximum value for INTEGER(16)"},
+            {{"COERCION_INTEGER8", "INTEGER"},
+             "Integer -128 exceeds minimum value for nullable INTEGER(8)"},
+            {{"COERCION_BIGINT16", "INTEGER"},
+             "Integer 32768 exceeds maximum value for BIGINT(16)"},
+            {{"COERCION_BIGINT8", "INTEGER"},
+             "Integer -128 exceeds minimum value for nullable BIGINT(8)"},
+        };
+    if (wrapper_type_ == "snowflake") {
+      if (auto s_idx = snowflake_addendum.find({column_name, column_type});
+          s_idx != snowflake_addendum.end()) {
+        idx = s_idx;
+      }
+    }
+    return decorateMessage(idx->second);
+  }
+};
+
+INSTANTIATE_TEST_SUITE_P(
+    OdbcCoercionSelecRangeErrorFromDecimal,
+    OdbcCoercionSelectTestRangeExceeded,
+    ::testing::Combine(::testing::ValuesIn(odbc_definitions_for_range_err),
+                       ::testing::ValuesIn(odbc_wrappers)));
+
+TEST_P(OdbcCoercionSelectTestRangeExceeded, RangeErrorTest) {
+  const auto& test_column_definition =
+      std::get<OdbcColumnDefinitionCoercionRangeErr>(GetParam());
+  if (wrapper_type_ == "sqlite" &&
+      test_column_definition.remote_column_type == "DECIMAL (38)") {
+    GTEST_SKIP() << " Data wrapper = [" << wrapper_type_ << "]";
+  }
+  const auto& file_name = getDataFilesPath() + test_column_definition.file_name;
+  sql(createForeignTableQuery(
+      {{test_column_definition.column_name, test_column_definition.column_type}},
+      file_name,
+      wrapper_type_,
+      {},
+      default_table_name,
+      {{test_column_definition.column_name, test_column_definition.remote_column_type}}));
+  std::string query = "SELECT " + test_column_definition.column_name + " from " +
+                      default_table_name + ";";
+  TQueryResult result;
+
+  try {
+    sql(result, query);
+    FAIL() << "An exception should have been thrown for this test case.";
+  } catch (apache::thrift::TException& e) {
+    assertExceptionMessage(
+        e,
+        getExceptionMessage(test_column_definition.column_name,
+                            test_column_definition.remote_column_type));
+  }
+}
 
 #endif
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
@@ -7664,8 +7962,10 @@ class DifferentTableSchemaOdbcTest : public SchemaMismatchTest {
                    const std::string& table_schema) override {
     SchemaMismatchTest::setTestFile(file_name, ext, table_schema);
     if (is_odbc(GetParam())) {
-      createODBCSourceTable(
-          default_table_name, table_schema, test_temp_dir + TEMP_FILE + ext, GetParam());
+      createODBCSourceTable(if_snowflake_add_qualifier(default_table_name, wrapper_type_),
+                            table_schema,
+                            test_temp_dir + TEMP_FILE + ext,
+                            GetParam());
     }
   }
 };
@@ -7678,17 +7978,21 @@ INSTANTIATE_TEST_SUITE_P(DataWrapperParameterization,
 TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Create) {
   // This case is legal in odbc and illegal (currently) for csv/parquet.
   createODBCSourceTable(
-      default_table_name,
+      if_snowflake_add_qualifier(default_table_name, wrapper_type_),
       DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}),
       getDataFilesPath() + "two_col_1_2" + ext_,
       wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT) SERVER temp_odbc WITH (sql_select = 'select i from " +
-      default_table_name + "');");
+      if_snowflake_add_qualifier(default_table_name, wrapper_type_) + "');");
   sqlAndCompareResult("SELECT * FROM "s + default_table_name, {{i(1)}});
 }
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
+  if (GetParam() == "snowflake") {
+    GTEST_SKIP() << "Test snowflake err required";
+  }
+
   createODBCSourceTable(default_table_name,
                         DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}),
                         getDataFilesPath() + "0" + ext_,
@@ -7696,7 +8000,7 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT, i2 BIGINT) SERVER temp_odbc WITH (sql_select "
       "= 'select i, i2 from " +
-      default_table_name + "');");
+      if_snowflake_add_qualifier(default_table_name, wrapper_type_) + "');");
 
   queryAndAssertExceptionWithParam(
       "SELECT * FROM "s + default_table_name,
@@ -7728,17 +8032,20 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Refresh) {
       ext_,
       DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}));
   createODBCSourceTable(
-      default_table_name,
+      if_snowflake_add_qualifier(default_table_name, GetParam()),
       DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}, {"i2", "BIGINT"}}),
       test_temp_dir + TEMP_FILE + ext_,
       wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT) SERVER temp_odbc WITH (sql_select = 'select i from " +
-      default_table_name + "');");
+      if_snowflake_add_qualifier(default_table_name, GetParam()) + "');");
   sqlAndCompareResult("SELECT * FROM "s + default_table_name, {{i(1)}});
 }
 
 TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
+  if (GetParam() == "snowflake") {
+    GTEST_SKIP() << "Test snowflake err required";
+  }
   setTestFile("0", ext_, DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}));
   createODBCSourceTable(default_table_name,
                         DBHandlerTestFixture::createSchemaString({{"i", "BIGINT"}}),

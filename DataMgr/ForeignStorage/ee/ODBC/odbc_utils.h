@@ -32,6 +32,12 @@ class OdbcDriversConfigException : public ForeignStorageException {
 struct RemoteData {
   int8_t* data_ptr;
   std::vector<std::optional<size_t>> null_or_strlen;
+
+  // Note: odbc_base_type holds the integral value corresponding to
+  // the underlying odbc type.  In the ODBC API this is defined
+  // as a SQLSMALLINT. As this level of abstraction doesn't have
+  // access to the ODBC macros its defined as a int16_t
+  int16_t odbc_base_type;
 };
 
 std::string create_schema_string(const std::string& schema,
@@ -51,11 +57,17 @@ using ResultSetProcessor = std::function<
 struct RemoteColumnDescription {
   SQLTypes omnisci_type;
   int32_t decimal_digits;
-  int32_t data_size;
+  int32_t odbc_octet_transfer_size;
   std::string omnisci_type_name;
   std::string column_name;
   int omnisci_column_id;
 
+  // To support type coercion, it's
+  // necessary  to record the base
+  // odbc type.
+  int32_t odbc_base_type;
+
+ public:
   inline bool isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo) {
     if (omnisci_typeinfo.get_type() != omnisci_type) {
       return false;
@@ -125,4 +137,5 @@ class OdbcConnection {
   static size_t max_buffer_resize_limit_;
 };
 
+bool is_decimal_odbc_type(int16_t sqltype);
 }  // namespace foreign_storage

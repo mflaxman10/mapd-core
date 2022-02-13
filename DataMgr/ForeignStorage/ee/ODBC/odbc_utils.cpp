@@ -185,6 +185,9 @@ std::string temporal_to_string(int8_t const* data_buffer_ptr,
   }
   return value;
 }
+bool is_decimal_odbc_type(int16_t sqltype) {
+  return (sqltype == SQL_DECIMAL || sqltype == SQL_NUMERIC);
+}
 }  // namespace foreign_storage
 
 namespace {
@@ -201,23 +204,10 @@ struct OdbcColumnDesc {
   // NOTE postgres behaves this way, while sqlite does not.
   std::string col_name = std::string(2048, '\0');
   SQLSMALLINT col_type = 0;
-  SQLULEN data_size = 0;
+  SQLULEN column_size = 0;
   SQLSMALLINT decimal_digits = 0;
   SQLSMALLINT nullable = 0;
 
-  void updateRemoteColumnDetails(foreign_storage::RemoteColumnDescription& rcd) {
-    rcd.column_name = col_name;
-    // If a predefined size wasn't provided.
-    if (rcd.data_size == 0) {
-      rcd.data_size = data_size;
-      // For type DECIMAL the length returned  will not have room
-      // for the decimal place and a null terminator; hence the add 2 to size.
-      if (rcd.omnisci_type == SQLTypes::kDECIMAL) {
-        rcd.data_size += 2;
-      }
-    }
-    rcd.decimal_digits = decimal_digits;
-  }
   operator std::string() const {
     std::stringstream ss;
     ss << "Column name [" << col_name << "], dimension [" << decimal_digits << "], type ["
@@ -225,6 +215,47 @@ struct OdbcColumnDesc {
     return ss.str();
   }
 };
+
+void updateRemoteColumnDetails(foreign_storage::RemoteColumnDescription& rcd,
+                               const OdbcColumnDesc& odbc_cd) {
+  static const std::map<SQLSMALLINT, SQLLEN> octet_size_lookup{
+      // Note variable length types are note included,
+      {SQL_BIT, 1},
+      {SQL_TINYINT, 1},
+      {SQL_SMALLINT, 2},
+      {SQL_INTEGER, 4},
+      {SQL_REAL, 4},
+      {SQL_BIGINT, 8},
+      {SQL_DOUBLE, 8},
+      {SQL_FLOAT, 8},
+      {SQL_TYPE_TIME, 6},
+      {SQL_TYPE_DATE, 6},
+      {SQL_TYPE_TIMESTAMP, 16},
+      // clang-off
+      // Based on
+      // https://docs.microsoft.com/en-us/sql/odbc/reference/appendixes/transfer-octet-length?view=sql-server-ver15
+      // clang-on
+  };
+
+  rcd.column_name = odbc_cd.col_name;
+  rcd.odbc_base_type = odbc_cd.col_type;
+  // Some db odbc drivers do not accurately report the
+  // transfer size of their columns (notably sqlite).
+  // The size is well documented and is defined in octet_size_lookup
+  if (auto iter = octet_size_lookup.find(rcd.odbc_base_type);
+      iter != octet_size_lookup.end()) {
+    // Note the lookup is the base ODBC type.  This is particularly important
+    // in the case where one type of column is coerced to a different type.
+    rcd.odbc_octet_transfer_size = iter->second;
+  } else {
+    rcd.odbc_octet_transfer_size = odbc_cd.column_size;
+    if (rcd.odbc_base_type == SQL_DECIMAL || rcd.odbc_base_type == SQL_NUMERIC) {
+      // add space for decimal point and null terminator
+      rcd.odbc_octet_transfer_size += 2;
+    }
+  }
+  rcd.decimal_digits = odbc_cd.decimal_digits;
+}
 
 std::string stringifyCatDescriptor(const ColumnDescriptor* const cd) {
   std::stringstream ss;
@@ -459,25 +490,27 @@ RETCODE data_binder(int8_t* datablock,
 }
 
 static const std::map<
-    SQLTypes,
+    int16_t,
     std::function<RETCODE(int8_t*, SQLPOINTER, SQLSMALLINT, size_t, SQLLEN*)>>
-    data_binding_function_map = {
-        {SQLTypes::kDECIMAL, &data_binder<SQL_C_CHAR>},
-        {SQLTypes::kDATE, &data_binder<SQL_C_TYPE_DATE>},
-        {SQLTypes::kTIME, &data_binder<SQL_C_TYPE_TIME>},
-        {SQLTypes::kTIMESTAMP, &data_binder<SQL_C_TYPE_TIMESTAMP>},
-        {SQLTypes::kINT, &data_binder<SQL_INTEGER>},
-        {SQLTypes::kSMALLINT, &data_binder<SQL_SMALLINT>},
-        {SQLTypes::kTINYINT, &data_binder<SQL_TINYINT>},
-        {SQLTypes::kBIGINT, &data_binder<SQL_C_SBIGINT>},
-        {SQLTypes::kDOUBLE, &data_binder<SQL_DOUBLE>},
-        {SQLTypes::kTEXT, &data_binder<SQL_C_CHAR>},
-        {SQLTypes::kPOINT, &data_binder<SQL_C_CHAR>},
-        {SQLTypes::kLINESTRING, &data_binder<SQL_C_CHAR>},
-        {SQLTypes::kPOLYGON, &data_binder<SQL_C_CHAR>},
-        {SQLTypes::kMULTIPOLYGON, &data_binder<SQL_C_CHAR>},
-        {SQLTypes::kBOOLEAN, &data_binder<SQL_C_BIT>},
-        {SQLTypes::kFLOAT, data_binder<SQL_REAL>}};
+    data_binding_function_map = {{SQL_DECIMAL, &data_binder<SQL_C_CHAR>},
+                                 {SQL_NUMERIC, &data_binder<SQL_C_CHAR>},
+                                 {SQL_TYPE_DATE, &data_binder<SQL_C_TYPE_DATE>},
+                                 {SQL_TYPE_TIME, &data_binder<SQL_C_TYPE_TIME>},
+                                 {SQL_TYPE_TIMESTAMP, &data_binder<SQL_C_TYPE_TIMESTAMP>},
+                                 {SQL_INTEGER, &data_binder<SQL_INTEGER>},
+                                 {SQL_SMALLINT, &data_binder<SQL_SMALLINT>},
+                                 {SQL_TINYINT, &data_binder<SQL_TINYINT>},
+                                 {SQL_BIGINT, &data_binder<SQL_C_SBIGINT>},
+                                 {SQL_DOUBLE, &data_binder<SQL_DOUBLE>},
+                                 {SQL_CHAR, &data_binder<SQL_C_CHAR>},
+                                 {SQL_WCHAR, &data_binder<SQL_C_CHAR>},
+                                 {SQL_VARCHAR, &data_binder<SQL_C_CHAR>},
+                                 {SQL_WVARCHAR, &data_binder<SQL_C_CHAR>},
+                                 {SQL_LONGVARCHAR, &data_binder<SQL_C_CHAR>},
+                                 {SQL_WLONGVARCHAR, &data_binder<SQL_C_CHAR>},
+                                 {SQL_BIT, &data_binder<SQL_C_BIT>},
+                                 {SQL_REAL, &data_binder<SQL_REAL>},
+                                 {SQL_FLOAT, data_binder<SQL_DOUBLE>}};
 
 /*
  ***  OdbcSelectHandle ***
@@ -495,13 +528,14 @@ class OdbcSelectHandle : public OdbcBaseHandle {
   OdbcSelectHandle(OdbcDatabaseHandle& parent_environment_handle)
       : OdbcBaseHandle(SQL_HANDLE_STMT, parent_environment_handle.getRawHandle()) {}
 
-  void bindColumnData(SQLTypes omnisci_column_type,
+  void bindColumnData(SQLSMALLINT odbc_column_type,
                       int8_t* datablock,
                       SQLSMALLINT column_index,
                       size_t bind_size,
                       SQLLEN* strlen_or_indptr) {
-    auto function_itr = data_binding_function_map.find(omnisci_column_type);
-    CHECK(function_itr != data_binding_function_map.end());
+    auto function_itr = data_binding_function_map.find(odbc_column_type);
+    CHECK(function_itr != data_binding_function_map.end())
+        << "For ODBC type " << odbc_column_type;
     CHECK_STATUS(sqlCallValidation(function_itr->second(
         datablock, getRawHandle(), column_index, bind_size, strlen_or_indptr)));
   }
@@ -524,6 +558,13 @@ class OdbcSelectHandle : public OdbcBaseHandle {
   OdbcColumnDesc describeCol(SQLSMALLINT column_index) {
     OdbcColumnDesc cd;
     SQLSMALLINT actual_column_name_len = 0;
+    // SQLDescribeCol returns the display size of a column
+    // (which isn't needed) rather than its size in bytes
+    // or the octet_transfer_size.  To get the size in bytes
+    //  make an extra call to SQLColAttribute using SQL_DESC_OCTET.
+    //  However, some drivers don't honour this call (sqlite) returning
+    //  the display size.  For the moment a hardwired table is used
+    // instead
     CHECK_STATUS(sqlCallValidation(
         SQLDescribeCol(getRawHandle(),
                        column_index,  // Note Odbc columns start numbering from 1
@@ -531,7 +572,7 @@ class OdbcSelectHandle : public OdbcBaseHandle {
                        cd.col_name.length(),
                        &actual_column_name_len,
                        &(cd.col_type),
-                       &(cd.data_size),
+                       &(cd.column_size),
                        &(cd.decimal_digits),
                        &(cd.nullable))));
 
@@ -609,13 +650,15 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
       int8_t* results,
       SQLLEN* null_or_strlen_ptr,
       size_t data_size,
-      int64_t row_offset) {
+      int64_t row_offset,
+      const foreign_storage::RemoteColumnDescription& remote_column_descriptor) {
     execDirectSql(sql_command);
 
     size_t total_num_rows_fetched = 0;
 
     foreign_storage::RemoteData remote_data;
     remote_data.data_ptr = results;
+    remote_data.odbc_base_type = remote_column_descriptor.odbc_base_type;
     RETCODE ret;
     while ((ret = SQLFetchScroll(getRawHandle(), SQL_FETCH_NEXT, 0)) != SQL_NO_DATA) {
       THROW_STATUS(sqlCallValidation(ret));  // check return code
@@ -727,24 +770,70 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
               {SQLTypes::kPOLYGON, 0, 0, "kPOLYGON"},
               {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON"},
           }},
-         {{SQL_NUMERIC}, {{SQLTypes::kDECIMAL, 0, 0, "kDECIMAL"}}},
-         {{SQL_DECIMAL}, {{SQLTypes::kDECIMAL, 0, 0, "kDECIMAL"}}},
-         {{SQL_TYPE_DATE}, {{SQLTypes::kDATE, 0, 6, "kDATE"}}},
-         {{SQL_TYPE_TIME}, {{SQLTypes::kTIME, 0, 6, "kTIME"}}},
-         {{SQL_TYPE_TIMESTAMP}, {{SQLTypes::kTIMESTAMP, 0, 16, "kTIMESTAMP"}}},
-         {{SQL_BIGINT}, {{SQLTypes::kBIGINT, 0, 8, "kBIGINT"}}},
-         {{SQL_SMALLINT}, {{SQLTypes::kSMALLINT, 0, 2, "kSMALLINT"}}},
-         {{SQL_INTEGER}, {{SQLTypes::kINT, 0, 4, "kINT"}}},
-         {{SQL_TINYINT}, {{SQLTypes::kTINYINT, 0, 1, "kTINYINT"}}},
-         {{SQL_DOUBLE}, {{SQLTypes::kDOUBLE, 0, 8, "kDOUBLE"}}},
-         {{SQL_REAL}, {{SQLTypes::kFLOAT, 0, 4, "kFLOAT"}}},
+         {{SQL_NUMERIC},
+
+          {
+              {SQLTypes::kDECIMAL, 0, 0, "kDECIMAL", ""},
+              {SQLTypes::kTINYINT, 0, 1, "kTINYINT", ""},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
+              {SQLTypes::kINT, 0, 0, "kINT", ""},
+              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+          }},
+
+         {{SQL_DECIMAL},
+
+          {
+              {SQLTypes::kDECIMAL, 0, 0, "kDECIMAL", ""},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
+              {SQLTypes::kINT, 0, 0, "kDECIMAL", ""},
+              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+          }},
+
+         {{SQL_TYPE_DATE}, {{SQLTypes::kDATE, 0, 0, "kDATE", ""}}},
+         {{SQL_TYPE_TIME}, {{SQLTypes::kTIME, 0, 0, "kTIME", ""}}},
+         {{SQL_TYPE_TIMESTAMP}, {{SQLTypes::kTIMESTAMP, 0, 0, "kTIMESTAMP", ""}}},
+         {{SQL_BIGINT},
+          {
+              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
+              {SQLTypes::kINT, 0, 0, "kINT", ""},
+          }},
+         {{SQL_SMALLINT},
+          {
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
+              {SQLTypes::kINT, 0, 0, "kINT", ""},
+              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+          }},
+         {{SQL_INTEGER},
+          {
+              {SQLTypes::kINT, 0, 0, "kINT", ""},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
+              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+          }},
+         {{SQL_TINYINT},
+          {
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
+              {SQLTypes::kINT, 0, 0, "kINT", ""},
+              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+          }},
+         {{SQL_DOUBLE},
+          {
+              {SQLTypes::kDOUBLE, 0, 0, "kDOUBLE", ""},
+              {SQLTypes::kFLOAT, 0, 0, "kFLOAT", ""},
+          }},
+         {{SQL_REAL}, {{SQLTypes::kFLOAT, 0, 0, "kFLOAT", ""}}},
          {{SQL_FLOAT},
-          {{SQLTypes::kFLOAT, 0, 8, "kFLOAT"}, {SQLTypes::kDOUBLE, 0, 8, "kDOUBLE"}}},
-         {{SQL_C_BIT}, {{SQLTypes::kBOOLEAN, 0, 1, "kBOOLEAN"}}},
+          {{SQLTypes::kFLOAT, 0, 0, "kFLOAT"}, {SQLTypes::kDOUBLE, 0, 0, "kDOUBLE"}}},
          {{SQL_CHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
          {{SQL_WCHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
          {{SQL_WVARCHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
-         {{SQL_WLONGVARCHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}}}};
+         {{SQL_WLONGVARCHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
+         {{SQL_BIT}, {{SQLTypes::kBOOLEAN, 0, 0, "kBOOLEAN", ""}}}}};
 }  // namespace
 
 namespace foreign_storage {
@@ -920,7 +1009,7 @@ void OdbcConnectionImpl::getChunkStats(
       remote_column_descriptor.column_name + " IS NOT NULL ;");
   size_t num_non_null_rows = 0;
   SQLLEN null_or_strlen;
-  count_statement_handle.bindColumnData(SQLTypes::kINT,
+  count_statement_handle.bindColumnData(SQL_INTEGER,
                                         reinterpret_cast<int8_t*>(&num_non_null_rows),
                                         1,
                                         sizeof(size_t),
@@ -941,21 +1030,25 @@ void OdbcConnectionImpl::getChunkStats(
     if (remote_column_descriptor.omnisci_type == kDECIMAL ||
         remote_column_descriptor.omnisci_type == kNUMERIC) {
       CHECK(!has_variable_length_input(column->columnType));
-      auto min_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
-      auto max_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
+      auto min_data =
+          std::make_unique<int8_t[]>(remote_column_descriptor.odbc_octet_transfer_size);
+      auto max_data =
+          std::make_unique<int8_t[]>(remote_column_descriptor.odbc_octet_transfer_size);
       SQLLEN max_strlen;
       SQLLEN min_strlen;
 
-      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
-                                             max_data.get(),
-                                             1,
-                                             remote_column_descriptor.data_size,
-                                             &max_strlen);
-      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
-                                             min_data.get(),
-                                             2,
-                                             remote_column_descriptor.data_size,
-                                             &min_strlen);
+      minmax_statement_handle.bindColumnData(
+          remote_column_descriptor.odbc_base_type,
+          max_data.get(),
+          1,
+          remote_column_descriptor.odbc_octet_transfer_size,
+          &max_strlen);
+      minmax_statement_handle.bindColumnData(
+          remote_column_descriptor.odbc_base_type,
+          min_data.get(),
+          2,
+          remote_column_descriptor.odbc_octet_transfer_size,
+          &min_strlen);
       minmax_statement_handle.execDirectSql(min_max_command);
       minmax_statement_handle.fetchRecord();
 
@@ -979,16 +1072,18 @@ void OdbcConnectionImpl::getChunkStats(
 
     } else if (IS_NUMBER(remote_column_descriptor.omnisci_type)) {
       CHECK(!has_variable_length_input(column->columnType));
-      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
-                                             reinterpret_cast<int8_t*>(&stats.max),
-                                             1,
-                                             remote_column_descriptor.data_size,
-                                             &null_or_strlen);
-      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
-                                             reinterpret_cast<int8_t*>(&stats.min),
-                                             2,
-                                             remote_column_descriptor.data_size,
-                                             &null_or_strlen);
+      minmax_statement_handle.bindColumnData(
+          remote_column_descriptor.odbc_base_type,
+          reinterpret_cast<int8_t*>(&stats.max),
+          1,
+          remote_column_descriptor.odbc_octet_transfer_size,
+          &null_or_strlen);
+      minmax_statement_handle.bindColumnData(
+          remote_column_descriptor.odbc_base_type,
+          reinterpret_cast<int8_t*>(&stats.min),
+          2,
+          remote_column_descriptor.odbc_octet_transfer_size,
+          &null_or_strlen);
 
       minmax_statement_handle.execDirectSql(min_max_command);
       minmax_statement_handle.fetchRecord();
@@ -1001,9 +1096,9 @@ void OdbcConnectionImpl::getChunkStats(
                         std::to_string(table_row_offset) + ") as alias_name;";
       int32_t min = 0, max = 0;
       minmax_statement_handle.bindColumnData(
-          SQLTypes::kINT, reinterpret_cast<int8_t*>(&max), 1, 4, &null_or_strlen);
+          SQL_INTEGER, reinterpret_cast<int8_t*>(&max), 1, 4, &null_or_strlen);
       minmax_statement_handle.bindColumnData(
-          SQLTypes::kINT, reinterpret_cast<int8_t*>(&min), 2, 4, &null_or_strlen);
+          SQL_INTEGER, reinterpret_cast<int8_t*>(&min), 2, 4, &null_or_strlen);
 
       minmax_statement_handle.execDirectSql(min_max_command);
       minmax_statement_handle.fetchRecord();
@@ -1014,18 +1109,22 @@ void OdbcConnectionImpl::getChunkStats(
                remote_column_descriptor.omnisci_type == kTIMESTAMP ||
                remote_column_descriptor.omnisci_type == kDATE) {
       CHECK(!has_variable_length_input(column->columnType));
-      auto min_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
-      auto max_data = std::make_unique<int8_t[]>(remote_column_descriptor.data_size);
-      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
-                                             max_data.get(),
-                                             1,
-                                             remote_column_descriptor.data_size,
-                                             &null_or_strlen);
-      minmax_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
-                                             min_data.get(),
-                                             2,
-                                             remote_column_descriptor.data_size,
-                                             &null_or_strlen);
+      auto min_data =
+          std::make_unique<int8_t[]>(remote_column_descriptor.odbc_octet_transfer_size);
+      auto max_data =
+          std::make_unique<int8_t[]>(remote_column_descriptor.odbc_octet_transfer_size);
+      minmax_statement_handle.bindColumnData(
+          remote_column_descriptor.odbc_base_type,
+          max_data.get(),
+          1,
+          remote_column_descriptor.odbc_octet_transfer_size,
+          &null_or_strlen);
+      minmax_statement_handle.bindColumnData(
+          remote_column_descriptor.odbc_base_type,
+          min_data.get(),
+          2,
+          remote_column_descriptor.odbc_octet_transfer_size,
+          &null_or_strlen);
 
       minmax_statement_handle.execDirectSql(min_max_command);
       minmax_statement_handle.fetchRecord();
@@ -1045,7 +1144,7 @@ size_t OdbcConnectionImpl::getMaxStringLength(
   OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
   size_t max_length = 0;
   SQLLEN null_or_strlen;
-  query_statement_handle.bindColumnData(SQLTypes::kINT,
+  query_statement_handle.bindColumnData(SQL_INTEGER,
                                         reinterpret_cast<int8_t*>(&max_length),
                                         1,
                                         sizeof(size_t),
@@ -1073,7 +1172,7 @@ size_t OdbcConnectionImpl::getRecordCnt(const std::string& sql_select) {
   OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
   size_t num_rows = 0;
   query_statement_handle.bindColumnData(
-      SQLTypes::kINT, reinterpret_cast<int8_t*>(&num_rows), 1, sizeof(size_t), nullptr);
+      SQL_INTEGER, reinterpret_cast<int8_t*>(&num_rows), 1, sizeof(size_t), nullptr);
   query_statement_handle.execDirectSql(sql_counter);
 
   query_statement_handle.fetchRecord();
@@ -1155,9 +1254,9 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
     CHECK(remote_column_definition_omnisci_types_ptr);
     foreign_storage::RemoteColumnDescription remote_column_definition_omnisci_types =
         *remote_column_definition_omnisci_types_ptr;
-    column_definition_in_odbc_types.updateRemoteColumnDetails(
-        remote_column_definition_omnisci_types);
-    // track the OmniSci column id for lookup purposes later
+
+    updateRemoteColumnDetails(remote_column_definition_omnisci_types,
+                              column_definition_in_odbc_types);
     remote_column_definition_omnisci_types.omnisci_column_id = desc.value()->columnId;
 
     // validate that the details returned from the remote db match the omnisci column
@@ -1193,12 +1292,15 @@ std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(
     const std::string& db_select,
     const RemoteColumnDescription& remote_column_detail) {
   size_t data_size;
+  // Note this makes a decision based on the target db column being
+  // variable length rather than the source column and assumes we're
+  //  map variable length columns to variable length columns
   if (has_variable_length_input(column_descriptor->columnType)) {
     data_size = getMaxStringLength(
         remote_starting_row, num_rows, db_select, remote_column_detail);
   } else {
-    CHECK_GT(remote_column_detail.data_size, 0);
-    data_size = remote_column_detail.data_size;
+    CHECK_GT(remote_column_detail.odbc_octet_transfer_size, 0);
+    data_size = remote_column_detail.odbc_octet_transfer_size;
   }
 
   size_t batch_size = buffer_byte_size / data_size;
@@ -1238,12 +1340,13 @@ void OdbcConnectionImpl::runSelectCmd(
                                  OdbcConnection::max_buffer_resize_limit_,
                                  select_command,
                                  remote_column_descriptor);
+
   CHECK_GT(batch_size, 0UL);
   OdbcMultipleRecordSelectHandle query_statement_handle(db_connectionHandle_, batch_size);
 
   auto data_buffer_ptr = std::make_unique<int8_t[]>(data_size * batch_size);
   auto strlen_or_indptr = std::make_unique<SQLLEN[]>(batch_size);
-  query_statement_handle.bindColumnData(remote_column_descriptor.omnisci_type,
+  query_statement_handle.bindColumnData(remote_column_descriptor.odbc_base_type,
                                         data_buffer_ptr.get(),
                                         1,
                                         data_size,
@@ -1258,12 +1361,14 @@ void OdbcConnectionImpl::runSelectCmd(
 
   query_statement_handle.setStmtAttrRowStatusPtr(batch_size);
   auto total_num_rows_fetched =
-      query_statement_handle.execDirectSqlAndFetchRecordsInBatches(augmented_select_cmd,
-                                                                   result_set_processor,
-                                                                   data_buffer_ptr.get(),
-                                                                   strlen_or_indptr.get(),
-                                                                   data_size,
-                                                                   table_row_offset);
+      query_statement_handle.execDirectSqlAndFetchRecordsInBatches(
+          augmented_select_cmd,
+          result_set_processor,
+          data_buffer_ptr.get(),
+          strlen_or_indptr.get(),
+          data_size,
+          table_row_offset,
+          remote_column_descriptor);
 
   CHECK_EQ(total_num_rows_fetched, num_rows_to_select);
 }
@@ -1284,11 +1389,13 @@ void set_column_metadata(std::vector<ColumnRemoteData>& column_remote_data_vec,
           "Column \"" + column_name +
           "\" cannot be mapped to a valid database column type.");
     }
-
+    // TODO the allocation of omnisci_ref_type->second presumes that
+    // first value in the returned vector is the correct value.  This may
+    // not be the case.
     foreign_storage::RemoteColumnDescription remote_column_definition_omnisci_types =
         omnisci_ref_type->second.front();
-    column_definition_in_odbc_types.updateRemoteColumnDetails(
-        remote_column_definition_omnisci_types);
+    updateRemoteColumnDetails(remote_column_definition_omnisci_types,
+                              column_definition_in_odbc_types);
     column_remote_data_vec.emplace_back();
     column_remote_data_vec.back().remote_column_description =
         remote_column_definition_omnisci_types;
@@ -1303,12 +1410,13 @@ void fetch_rows(const std::string& select_command,
                                                                row_count);
   std::vector<std::unique_ptr<SQLLEN[]>> strlen_or_ind_ptrs;
   for (size_t i = 0; i < column_remote_data_vec.size(); i++) {
-    auto data_size = column_remote_data_vec[i].remote_column_description.data_size;
+    auto data_size =
+        column_remote_data_vec[i].remote_column_description.odbc_octet_transfer_size;
     auto& data_ptr = column_remote_data_vec[i].data_ptr;
     data_ptr = std::make_unique<int8_t[]>(data_size * row_count);
     strlen_or_ind_ptrs.emplace_back(std::make_unique<SQLLEN[]>(row_count));
     multiple_record_select_handle.bindColumnData(
-        column_remote_data_vec[i].remote_column_description.omnisci_type,
+        column_remote_data_vec[i].remote_column_description.odbc_base_type,
         data_ptr.get(),
         i + 1,
         data_size,

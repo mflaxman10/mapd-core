@@ -222,11 +222,13 @@ void json_extract_column_descriptions(
   for (auto& cd : array) {
     foreign_storage::RemoteColumnDescription rcd;
     rcd.column_name = cd.FindMember("column_name")->value.GetString();
-    rcd.data_size = cd.FindMember("data_size")->value.GetInt64();
+    rcd.odbc_octet_transfer_size =
+        cd.FindMember("odbc_octet_transfer_size")->value.GetInt64();
     rcd.decimal_digits = cd.FindMember("decimal_digits")->value.GetInt64();
     rcd.omnisci_type = (SQLTypes)cd.FindMember("omnisci_type")->value.GetInt();
     rcd.omnisci_type_name = cd.FindMember("omnisci_type_name")->value.GetString();
     rcd.omnisci_column_id = cd.FindMember("omnisci_column_id")->value.GetInt();
+    rcd.odbc_base_type = cd.FindMember("odbc_base_type")->value.GetInt();
     remote_column_detail.insert({rcd.omnisci_column_id, rcd});
   }
 }
@@ -239,13 +241,15 @@ void json_add_column_descriptions(
   for (auto& [_, cd] : remote_column_detail) {
     rapidjson::Value column_value(rapidjson::kObjectType);
     column_value.AddMember("column_name", cd.column_name, document.GetAllocator());
-    column_value.AddMember("data_size", cd.data_size, document.GetAllocator());
+    column_value.AddMember(
+        "odbc_octet_transfer_size", cd.odbc_octet_transfer_size, document.GetAllocator());
     column_value.AddMember("decimal_digits", cd.decimal_digits, document.GetAllocator());
     column_value.AddMember("omnisci_type", cd.omnisci_type, document.GetAllocator());
     column_value.AddMember(
         "omnisci_column_id", cd.omnisci_column_id, document.GetAllocator());
     column_value.AddMember(
         "omnisci_type_name", cd.omnisci_type_name, document.GetAllocator());
+    column_value.AddMember("odbc_base_type", cd.odbc_base_type, document.GetAllocator());
     column_values.PushBack(column_value, document.GetAllocator());
   }
   document.AddMember("column_values", column_values, document.GetAllocator());
@@ -770,8 +774,13 @@ void OdbcDataWrapper::processChunkbuffer(
       load_decimals_into_data_block(
           remote_data, num_rows, data_size, column_descriptor, *data_block);
     } else {
-      load_numerics_into_data_block(
-          remote_data, column_descriptor->columnType, *data_block);
+      if (foreign_storage::is_decimal_odbc_type(remote_data.odbc_base_type)) {
+        load_decimals_into_data_block(
+            remote_data, num_rows, data_size, column_descriptor, *data_block);
+      } else {
+        load_numerics_into_data_block(
+            remote_data, column_descriptor->columnType, *data_block);
+      }
     }
   };
   processRemoteDataWithThreads(
@@ -991,7 +1000,8 @@ void set_column_data(SampleRows& sample_rows,
     if (!column_remote_data.null_or_strlen[row_index].has_value()) {
       sample_rows[row_index][column_index] = "NULL";
     } else {
-      const auto data_size = column_remote_data.remote_column_description.data_size;
+      const auto data_size =
+          column_remote_data.remote_column_description.odbc_octet_transfer_size;
       const auto data_ptr = column_remote_data.data_ptr.get() + (row_index * data_size);
       const auto type = column_remote_data.remote_column_description.omnisci_type;
       if (type == kTIME || type == kTIMESTAMP || type == kDATE) {
@@ -1091,7 +1101,7 @@ DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
       }
     } else if (type_info.is_decimal()) {
       // Remove added size for decimal place and null terminator.
-      type_info.set_precision(remote_column_description.data_size - 2);
+      type_info.set_precision(remote_column_description.odbc_octet_transfer_size - 2);
       type_info.set_scale(remote_column_description.decimal_digits);
     }
   }

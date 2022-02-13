@@ -546,16 +546,19 @@ void KafkaMgr::create_table(const rapidjson::Document& document) {
       row_desc.push_back(t);
     }
 
-    TFileType::type file_type =
-        static_cast<TFileType::type>(document[K_TABLE_TYPE].GetInt());
+    TSourceType::type source_type =
+        static_cast<TSourceType::type>(document[K_TABLE_TYPE].GetInt());
 
     TCreateParams create_params;
     create_params = deserializeThrift(document[K_TCREATEPARAMS].GetString(),
                                       document[K_TCREATEPARAMS].GetStringLength(),
                                       create_params);
 
-    mapd_handler_->create_table(
-        session, document[K_TABLE_NAME].GetString(), row_desc, file_type, create_params);
+    mapd_handler_->create_table(session,
+                                document[K_TABLE_NAME].GetString(),
+                                row_desc,
+                                source_type,
+                                create_params);
 
     mapd_handler_->disconnect(session);
   } catch (TOmniSciException& e) {

@@ -1946,7 +1946,6 @@ class OdbcDetectColumnTest : public ForeignTableTest,
                                        const std::string& username = "admin",
                                        const std::string& password = "HyperInteractive") {
     TCopyParams copy_params;
-    copy_params.use_source_type = true;
     copy_params.source_type = TSourceType::ODBC;
     copy_params.odbc_sql_select = sql_select;
     copy_params.odbc_username = username;

@@ -46,10 +46,6 @@ void RenderCmdQueue::submit(RenderFunc render_func, CleanupFunc clean_func) {
       if (clean_func) {
         clean_func();
       }
-      auto curr_device = gfx::DeviceContext::getCurrentThreadDevice();
-      if (curr_device) {
-        curr_device->makeInactive();
-      }
     };
     render_func();
   } else {
@@ -96,10 +92,6 @@ void RenderCmdQueue::runNextRenderCommand() {
       ScopeGuard unset_renderer = [&command] {
         if (command.clean_func) {
           command.clean_func();
-        }
-        auto curr_device = gfx::DeviceContext::getCurrentThreadDevice();
-        if (curr_device) {
-          curr_device->makeInactive();
         }
       };
       command.render_func();

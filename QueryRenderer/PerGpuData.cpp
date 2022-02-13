@@ -84,15 +84,6 @@ RootPerGpuData::RootPerGpuData(gfx::DeviceContextUqPtr&& device_ctx)
     , interop_buffer_mgr_(
           gfx::InteropBufferManager::createInteropBufferManager(*device_ctx_)) {}
 
-RootPerGpuData::~RootPerGpuData() {
-  // need to make active to properly destroy gpu resources
-  // TODO(croot): reset to previously active renderer?
-
-  // TODO(scb): explictly null shared pointers so we can
-  // bind and lock the context during shutdown
-  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), false);
-}
-
 GpuId RootPerGpuData::getGpuId() const {
   return getDeviceContext().getGpuId();
 }
@@ -112,7 +103,6 @@ gfx::CommandList& RootPerGpuData::getCommandList() const {
 
 void RootPerGpuData::prepareRenderTargets(uint32_t width, uint32_t height) {
   RENDER_LOG_SCOPE_P(getGpuId());
-  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
   CHECK(ms_framebuffer_);
   ms_framebuffer_->resize(width, height);
 
@@ -127,7 +117,6 @@ void RootPerGpuData::prepareAccumTextureArray(uint32_t width,
                                               uint32_t height,
                                               uint32_t depth) {
   RENDER_LOG_SCOPE_P(getGpuId());
-  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
   if (accum_tx_array_) {
     accum_tx_array_->resize(width, height, depth);
   } else {
@@ -149,7 +138,6 @@ void RootPerGpuData::prepareAccumTextureArray(uint32_t width,
 
 void RootPerGpuData::destroyAccumTextureArray() {
   RENDER_LOG_SCOPE_P(getGpuId());
-  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
   if (accum_tx_array_) {
     getResourceManager().destroyTexture(std::move(accum_tx_array_));
   }
@@ -178,7 +166,6 @@ void RootPerGpuData::updateAccumIDPassResources() {
 
 void RootPerGpuData::prepareFragmentBuffer(uint64_t size) {
   RENDER_LOG_SCOPE_P(getGpuId());
-  gfx::DeviceContext::ContextGuard ctx_guard(device_ctx_.get(), true);
   if (ppll_resources_->fragment_buffer) {
     if (ppll_resources_->fragment_buffer->getNumBytes() < size) {
       ppll_resources_->fragment_buffer->rebuild(nullptr, size);
@@ -354,8 +341,6 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
 }
 
 void RootPerGpuData::clearResources() {
-  gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
-
   tmp_line_buffer_wk_ptr_map_.clear();
   tmp_poly_buffer_wk_ptr_map_.clear();
   indibo_buffer_pool_.reset();

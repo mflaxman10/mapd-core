@@ -1,11 +1,8 @@
 #include "QueryRenderer/Rendering/TextureTransferContext.h"
 
 #ifdef HAVE_CUDA
-#include "QueryRenderer/Rendering/GL/GLTextureTransferContext.h"
-#ifdef HAVE_VULKAN
 #include "QueryRenderer/Rendering/Vulkan/VulkanTextureTransferContext.h"
-#endif  // HAVE_VULKAN
-#endif  // HAVE_CUDA
+#endif
 
 namespace QueryRenderer {
 
@@ -15,12 +12,8 @@ std::unique_ptr<TextureTransferContext> TextureTransferContext::create(
     const gfx::DeviceContext& device_ctx,
     std::string_view name) {
 #ifdef HAVE_CUDA
-  switch (device_ctx.getDriverType()) {
-    case gfx::DriverType::kVulkan:
-      return std::make_unique<VulkanTextureTransferContext>(
-          global_ctx, cuda_mgr, device_ctx, name);
-  }
-  UNREACHABLE();
+  return std::make_unique<VulkanTextureTransferContext>(
+      global_ctx, cuda_mgr, device_ctx, name);
 #else
   LOG(FATAL) << "TextureTransferContext not supported in Cuda disabled builds";
 #endif

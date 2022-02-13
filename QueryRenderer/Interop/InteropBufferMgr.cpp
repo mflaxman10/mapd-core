@@ -36,9 +36,7 @@ InteropBufferMgr::~InteropBufferMgr() {
   auto& cuda_ctx_vector = cuda_mgr_->getDeviceContexts();
 #endif  // HAVE_CUDA
 
-  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& [gpu_idx, layout_descriptor_map] : mapped_buffers_) {
-    bool device_active = false;
 #ifdef HAVE_CUDA
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_idx]), gpu_idx);
 #endif
@@ -48,12 +46,6 @@ InteropBufferMgr::~InteropBufferMgr() {
       // something else handle the unmapping
       if (buffer_layout && !initial_buffer_state.initially_mapped &&
           initial_buffer_state.mapped_buffer_descriptor.handle) {
-        if (!device_active) {
-          auto buffer_wrapper = buffer_layout->getBufferWrapper();
-          auto const& device_context = buffer_wrapper->getDeviceContext();
-          ctx_guard.activate(&device_context);
-          device_active = true;
-        }
         buffer_layout->unmap();
       }
     }
@@ -108,9 +100,6 @@ InteropBufferMgr::InteropBufferAttrSet InteropBufferMgr::getThrustBuffersForAttr
               auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
               auto per_gpu_itr = qrm_per_gpu_data.find(gpu_id);
               CHECK(per_gpu_itr != qrm_per_gpu_data.end());
-              // TODO(scb) pull this out and capture in the lambda instead?
-              gfx::DeviceContext::ContextGuard ctx_guard(
-                  &(*per_gpu_itr)->getDeviceContext(), false);
               auto const initially_mapped = buffer_layout->isMapped();
               auto interop_handle = buffer_layout->getHandleForInteropUse();
               auto insert = layout_to_interop_handle_map.insert(

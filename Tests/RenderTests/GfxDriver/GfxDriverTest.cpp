@@ -220,7 +220,6 @@ INSTANTIATE_TEST_SUITE_P(AllocateVulkanMemory,
 TYPED_TEST(TypedDeviceContextTest, CanCreateVertexBuffer) {
   constexpr uint64_t buffer_size = 1024;
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
     BufferWrapperUqPtr vertex_buffer;
     std::string tracking_string("TestCanCreateVertexBuffer");
@@ -242,7 +241,6 @@ TYPED_TEST(TypedDeviceContextTest, CopyAndFillBufferTest) {
   constexpr uint64_t kNumValues = 1024;
   constexpr uint64_t kBufferSize = kNumValues * sizeof(uint32_t);
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     std::vector<uint32_t> host_src_values(kNumValues, 0u);
     std::vector<uint32_t> host_dst_values(kNumValues, 0u);
     std::iota(host_src_values.begin(), host_src_values.end(), 0u);
@@ -318,7 +316,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateHostVisibleBuffers) {
       BufferType::kShaderStorageBuffer};
   constexpr uint64_t buffer_size = 1024;
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
 
     for (auto buffer_type : generic_buffer_types) {
@@ -408,7 +405,6 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
       BufferType::kShaderStorageBuffer};
   constexpr uint64_t buffer_size = 1024;
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
 
@@ -473,8 +469,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
   constexpr uint32_t width = 512;
   constexpr uint32_t height = 386;  // test non-power of 2
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
-
     bool device_supports_export = false;
     if constexpr (std::is_same_v<TypeParam, VulkanDriver>) {  // NOLINT
       device_supports_export = any_bits_set(device->getCapabilityBits() &
@@ -617,7 +611,6 @@ TYPED_TEST(TypedDeviceContextTest, FramebufferAttachmentClear) {
   static constexpr PixelFormat kColorFormat = PixelFormat::kRGBA8;
 
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
 
     // Create AttachmentManager and Textures
@@ -706,7 +699,6 @@ TYPED_TEST(TypedDeviceContextTest, TextureSetGetAndClear) {
   static constexpr uint32_t kFullHeight = 512;
   static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
 
     resource_ptr<Texture> texture;
@@ -767,7 +759,6 @@ TYPED_TEST(TypedDeviceContextTest, TextureArraySetGetAndClear) {
   static constexpr uint32_t kLayerCount = 4;
   static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
 
     resource_ptr<Texture> texture_array;
@@ -888,7 +879,6 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateAndResizeFramebuffer) {
   constexpr uint32_t size_1 = 256;
   constexpr uint32_t size_2 = 300;
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
     auto initial_resource_stats = resource_mgr.getStats();
     AttachmentManager attachment_mgr;
@@ -1369,7 +1359,6 @@ TEST_F(VulkanDeviceContextTest, TextureGetMS) {
   static constexpr uint32_t kFullHeight = 512;
   static constexpr PixelFormat kPixelFormat = PixelFormat::kRGBA8;
   for (auto& device : this->device_contexts_) {
-    DeviceContext::ContextGuard ctx_guard(device.get(), false);
     auto& resource_mgr = device->getResourceManager();
 
     resource_ptr<Texture> ms_texture;
@@ -1565,7 +1554,6 @@ TEST(SinkedPtrTests, SinkedPtrTest) {
 TYPED_TEST(TypedDeviceContextTest, ResourcePtrLeakTest) {
   constexpr uint64_t buffer_size = 1024;
   auto* device = this->device_contexts_[0].get();
-  DeviceContext::ContextGuard ctx_guard(device);
 
   LogCapture log_capture;
   static constexpr std::string_view compare_str(

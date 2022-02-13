@@ -88,7 +88,6 @@ void CommandList::execute(std::string_view name,
                           const std::vector<SemaphoreHandle>& signal_semaphores) {
   CommandListIterator itr(*this);
   executor_.beginCommandSequence();
-  DeviceContext::ContextGuard ctx_guard(&executor_.getDeviceContext(), true);
   try {
     while (itr.hasCommandsRemaining()) {
       auto* command = itr.getNextCommand();

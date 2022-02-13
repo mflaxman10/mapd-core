@@ -1338,7 +1338,6 @@ DataColumnShPtr LineDataTable::getLineDataColumn() const {
 void LineDataTable::initBuffers(BaseQueryLineDataTable::PerGpuData& gpu_data) const {
   if (gpu_data.vbo == nullptr) {
     const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
-    gfx::DeviceContext::ContextGuard ctx_guard(&qrm_gpu_data.getDeviceContext(), false);
     auto& interop_buffer_mgr = qrm_gpu_data.getInteropBufferMgr();
 
     // TODO(adb): flag whether or not to use index buffer

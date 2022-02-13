@@ -1748,7 +1748,6 @@ DataColumnShPtr PolyDataTable::getPolyDataColumn() const {
 void PolyDataTable::initBuffers(BaseQueryPolyDataTable::PerGpuData& gpu_data) const {
   if (gpu_data.vbo == nullptr) {
     const auto& qrm_gpu_data = gpu_data.getRootPerGpuData();
-    gfx::DeviceContext::ContextGuard ctx_guard(&qrm_gpu_data.getDeviceContext(), false);
     auto& interop_buffer_mgr = qrm_gpu_data.getInteropBufferMgr();
 
     auto vbo_data = createVBOData(gpu_data.poly_draw_batch_info);

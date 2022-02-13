@@ -195,7 +195,6 @@ gfx::InteropMappedBufferDescriptor QueryRenderManager::getQueryOutputBufferDescr
   if (query_result_buffer) {
     command_queue_->submit([&] {
       setCudaContext(gpu_index);
-      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
       query_result_buffer->reset();
       gpu_data.clearQueryOutputBuffer();
       rtn = query_result_buffer->getHandleForInteropUse();
@@ -217,7 +216,6 @@ void QueryRenderManager::releaseQueryOutputBufferDescriptor(
   if (query_result_buffer) {
     command_queue_->submit([&] {
       setCudaContext(gpu_index);
-      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
       if (vert_layout) {
         query_result_buffer->setQueryDataLayout(vert_layout, num_used_bytes);
@@ -239,7 +237,6 @@ void QueryRenderManager::bufferVboData(int8_t* data,
   auto query_result_vbo = gpu_data.getQueryResultBuffer();
   if (query_result_vbo) {
     command_queue_->submit([&] {
-      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
       query_result_vbo->updateSubDataWithLayout(
           reinterpret_cast<void*>(data), num_data_bytes, vbo_buffer_offset, nullptr);
     });

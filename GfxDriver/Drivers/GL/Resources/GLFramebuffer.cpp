@@ -514,7 +514,6 @@ void GLFramebuffer::copyToPixelBuffer(PixelBuffer2d& dst_pbo,
 void GLFramebuffer::resize(uint32_t width, uint32_t height) {
   width_ = width;
   height_ = height;
-  DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), true);
   if (attachment_mgr_.is_empty()) {
     setEmptyFramebufferDefaults();
   } else {

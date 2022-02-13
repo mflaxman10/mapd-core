@@ -27,7 +27,6 @@ class Resource : boost::noncopyable {
 
   bool isUsable() const;
   void isUsable(const char* filename, int lineno) const;
-  bool isUsableOnThread() const;
   void validateUsability(const char* filename,
                          int lineno,
                          bool check_thread = true) const;

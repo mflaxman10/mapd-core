@@ -135,10 +135,6 @@ list(APPEND QUERY_RENDERER_SOURCES
   Rendering/AccumRenderer.cpp)
 
 if (ENABLE_CUDA)
-  list(APPEND QUERY_RENDERER_SOURCES
-    Rendering/GL/GLTransferContextCudaUtils.cpp
-    Rendering/GL/GLTextureTransferContext.cpp)
-
   if (ENABLE_VULKAN)
     list(APPEND QUERY_RENDERER_SOURCES
       Rendering/Vulkan/VulkanTextureTransferContext.cpp

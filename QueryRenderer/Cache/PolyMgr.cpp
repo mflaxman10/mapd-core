@@ -119,7 +119,6 @@ PolyBufferPtrs PolyMgr::createPolyTableInSituBuffers(
     std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
     auto& gpu_data = global_context_.getGpuDataFromIndex(gpu_index);
     internal_set_cuda_context(cuda_mgr_, gpu_index);
-    gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     rtn = create_the_poly_table_buffers(poly_table_name, init_table_data, gpu_data);
   });
   return rtn;
@@ -133,8 +132,6 @@ PolyInteropBufferHandles PolyMgr::getPolyTableInSituBuffersCudaHandles(
   command_queue_.submit([&] {
     std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
     internal_set_cuda_context(cuda_mgr_, gpu_index);
-    gfx::DeviceContext::ContextGuard ctx_guard(
-        &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     if (buffers.verts) {
       rtn.vbo_handle = buffers.verts->getHandleForInteropUse();
     }
@@ -177,8 +174,6 @@ void PolyMgr::releasePolyTableInSituBuffersForRendering(
   command_queue_.submit([&] {
     std::lock_guard<std::mutex> render_lock(insitu_poly_mutex_);
     internal_set_cuda_context(cuda_mgr_, gpu_index);
-    gfx::DeviceContext::ContextGuard ctx_guard(
-        &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     set_the_poly_table_buffer_ready_for_render(buffers, vert_layout, ssbo_layout);
   });
 }

@@ -91,7 +91,6 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
     for (auto gpu_id : used_gpus) {
       auto& gpu_data = global_context_.getGpuData(gpu_id);
       auto const& device_context = gpu_data.getDeviceContext();
-      DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
       if (accumulator_index == 0 && active_accum_render_state) {
         gpu_data.getAccumTextureArray()->clearPixels();
@@ -153,7 +152,6 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
       for (auto gpu_id : pass_gpus) {
         auto& gpu_data = global_context_.getGpuData(gpu_id);
         auto const& device_context = gpu_data.getDeviceContext();
-        DeviceContext::ContextGuard ctx_guard(&device_context, false);
         per_pass_gpu_callback(device_context,
                               use_ss_framebuffer ? *gpu_data.getAntiAliasingFramebuffer()
                                                  : *gpu_data.getRenderFramebuffer(),
@@ -474,9 +472,6 @@ auto render_raw_pass_complete_multi(RootPerGpuData* comp_gpu_data,
              int pass_index,
              ScaleAccumRenderState* scale_accum_render_state) {
     if (!pass_used_gpus.empty()) {
-      auto const& device_context = compositor->getDeviceContext();
-      DeviceContext::ContextGuard ctx_guard(&device_context, false);
-
       auto& comp_fbo = compositor->getFramebuffer();
 
       auto width = render_context.getWidth();
@@ -739,8 +734,6 @@ RenderPixels Renderer::renderToPixels(QueryRendererContext& ctx) const {
         RENDER_LOG() << "Reading color buffer from compositor's gpu "
                      << device_context.getGpuId();
 
-        DeviceContext::ContextGuard ctx_guard(&device_context, true);
-
         auto* antialiasing_fbo = comp_gpu_data.getAntiAliasingFramebuffer();
         if (antialiasing_fbo) {
           RENDER_LOG() << "using global antialiasing framebuffer";
@@ -755,8 +748,6 @@ RenderPixels Renderer::renderToPixels(QueryRendererContext& ctx) const {
         if (!antialiasing_fbo) {
           antialiasing_fbo = gpu_data.getRenderFramebuffer();
         }
-
-        DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
 
         pixels = antialiasing_fbo->readColorBuffer(0, 0, width, height);
       }
@@ -848,8 +839,6 @@ RenderPixels Renderer::compositeRenderDataToPixels(
     }
 
     auto& gpu_data = global_context_.getGpuData(device_context.getGpuId());
-
-    DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
     // get the FBO the compositor is rendering into
     auto* fbo = dist_compositor->getFramebuffer();

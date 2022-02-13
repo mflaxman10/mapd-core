@@ -50,13 +50,10 @@ DistributedCompositor::DistributedCompositor(const GlobalRenderContext& global_c
 }
 
 DistributedCompositor::~DistributedCompositor() {
-  DeviceContext::ContextGuard ctx_guard(&device_context_, false);
   destroyResources();
 }
 
 void DistributedCompositor::initResources() {
-  DeviceContext::ContextGuard ctx_guard(&device_context_, true);
-
   auto& resource_mgr = device_context_.getResourceManager();
   auto& shader_mgr = resource_mgr.getShaderManager();
 
@@ -137,7 +134,6 @@ void DistributedCompositor::initResources() {
 }
 
 void DistributedCompositor::destroyResources() {
-  DeviceContext::ContextGuard ctx_guard(&device_context_, true);
   auto& resource_mgr = device_context_.getResourceManager();
 
   if (rgba_texture_array_) {
@@ -319,9 +315,6 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
                                    const std::vector<RawRenderData>& pixel_data,
                                    const uint32_t width,
                                    const uint32_t height) {
-  // TODO(scb): restore state?
-  DeviceContext::ContextGuard ctx_guard(&device_context_, false);
-
   bool do_hit_test = ctx.doHitTest();
 
   // if the render is intentionally blank, this will capture nothing

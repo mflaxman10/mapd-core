@@ -126,7 +126,6 @@ void LineMgr::bufferLineData(
 
   command_queue_.submit([&] {
     internal_set_cuda_context(cuda_mgr_, gpu_index);
-    gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
 
     auto line_data_buffers =
         create_the_line_table_buffers(vega_data_table_name, line_byte_data, gpu_data);
@@ -212,7 +211,6 @@ LineBufferPtrs LineMgr::createLineTableInSituBuffers(
   // creating GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     internal_set_cuda_context(cuda_mgr_, gpu_index);
-    gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     rtn = create_the_line_table_buffers(line_table_name, init_table_data, gpu_data);
   });
   return rtn;
@@ -227,8 +225,6 @@ LineInteropBufferHandles LineMgr::getLineTableInSituBuffersCudaHandles(
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     internal_set_cuda_context(cuda_mgr_, gpu_index);
-    gfx::DeviceContext::ContextGuard ctx_guard(
-        &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     if (line_buffers.verts) {
       rtn.vbo_handle = line_buffers.verts->getHandleForInteropUse();
     }
@@ -253,8 +249,6 @@ void LineMgr::releaseLineTableInSituBuffersForRendering(
   // accessing GPU resources, so must run on the render thread
   command_queue_.submit([&] {
     internal_set_cuda_context(cuda_mgr_, gpu_index);
-    gfx::DeviceContext::ContextGuard ctx_guard(
-        &global_context_.getGpuDataFromIndex(gpu_index).getDeviceContext(), false);
     set_the_line_table_buffers_ready_for_render(line_buffers, vert_layout, ssbo_layout);
   });
 }

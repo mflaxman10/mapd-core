@@ -116,12 +116,10 @@ HostVisibleBufferWrapperUqPtr ResourceManager::convertToHostVisibleBuffer(
 }
 
 void ResourceManager::destroyTexture(resource_ptr<Texture> tex) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(tex), ResourceType::kTexture);
 }
 
 void ResourceManager::destroyBaseBuffer(resource_ptr<Buffer> buffer) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(buffer), buffer->getResourceType());
 }
 
@@ -143,12 +141,10 @@ void ResourceManager::destroyHostVisibleBuffer(
 }
 
 void ResourceManager::destroyPipeline(resource_ptr<Pipeline> pipeline) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(pipeline), ResourceType::kPipeline);
 }
 
 void ResourceManager::destroyRenderPass(resource_ptr<RenderPass> render_pass) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(render_pass), ResourceType::kRenderPass);
 }
 

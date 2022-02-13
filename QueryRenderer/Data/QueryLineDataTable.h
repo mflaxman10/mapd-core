@@ -55,11 +55,7 @@ class BaseQueryLineDataTable : public BaseQueryDataTable {
         , ind_vbo{ind_vbo}
         , ind_ibo{ind_ibo} {}
 
-    ~PerGpuData() override {
-      // need to make active to properly delete gpu resources
-      // TODO(croot): reset to previously active renderer?
-      gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
-    }
+    ~PerGpuData() override = default;
   };
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 

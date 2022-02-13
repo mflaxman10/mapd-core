@@ -26,20 +26,5 @@ EglContext::~EglContext() {
   }
 }
 
-void EglContext::makeActiveOnCurrentThreadImpl() {
-  CHECK(device_info_.context);
-  CHECK_EGL_ERROR(eglMakeCurrent(device_info_.display,
-                                 device_info_.surface,
-                                 device_info_.surface,
-                                 device_info_.context));
-
-  ::glbinding::Binding::useCurrentContext();
-}
-
-void EglContext::makeInactiveImpl() {
-  CHECK_EGL_ERROR(eglMakeCurrent(
-      device_info_.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT));
-}
-
 }  // namespace GL
 }  // namespace gfx

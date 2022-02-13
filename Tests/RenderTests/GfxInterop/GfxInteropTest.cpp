@@ -160,7 +160,6 @@ struct InteropBufferFactoryTestExecutor {
                           const gfx::InteropType interop_type,
                           PostMappableBufferCreateCallback post_buffer_create_callback) {
     for (auto& device : device_contexts) {
-      DeviceContext::ContextGuard ctx_guard(device.get(), false);
       auto interop_buffer_mgr(
           gfx::InteropBufferManager::createInteropBufferManager(*device));
 
@@ -270,7 +269,6 @@ struct DrawOneInteropTriangleExecutor {
 
     for (auto& device : device_contexts) {
       // begin_renderdoc_vulkan_capture();
-      DeviceContext::ContextGuard ctx_guard(device.get(), false);
 
       auto& resource_mgr = device->getResourceManager();
       auto interop_buffer_mgr(

@@ -20,9 +20,6 @@ class EglContext : public OpenGLContext {
   const DeviceLimits& getLimits() const final { return device_info_.limits; }
 
  private:
-  void makeActiveOnCurrentThreadImpl() final;
-  void makeInactiveImpl() final;
-
   EglPlatform& platform_;
   EglDeviceInfo& device_info_;
 

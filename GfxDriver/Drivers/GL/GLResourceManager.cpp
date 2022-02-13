@@ -48,7 +48,6 @@ resource_ptr<GLShaderProgram> GLResourceManager::cloneShaderProgramFrom(
 
 void GLResourceManager::destroyShaderProgram(
     resource_ptr<GLShaderProgram> shader_program) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(shader_program), ResourceType::kShaderProgram);
 }
 
@@ -182,7 +181,6 @@ BufferWrapperUqPtr GLResourceManager::createPixelBuffer(
 }
 
 void GLResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundFramebuffer() ==
       framebuffer.get()) {
     LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
@@ -194,7 +192,6 @@ void GLResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebuffer
 }
 
 void GLResourceManager::destroyVertexArray(resource_ptr<GLVertexArray> vao) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   if (OpenGLContext::getGLFromDevice(device_ctx_)->getBoundVertexArray() == vao.get()) {
     LOG_IF(WARNING, DEBUG_BOUND_DESTRUCTIONS)
         << "Destroying currently-bound VAO '" << vao->getTrackingData().origin << "'";

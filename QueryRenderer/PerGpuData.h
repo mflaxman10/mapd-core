@@ -148,7 +148,7 @@ enum class CommonRenderPassTypeBits : uint32_t {
 class RootPerGpuData : private boost::noncopyable {
  public:
   RootPerGpuData(gfx::DeviceContextUqPtr&& deviceContext);
-  ~RootPerGpuData();
+  ~RootPerGpuData() = default;
 
   GpuId getGpuId() const;
   const gfx::DeviceContext& getDeviceContext() const;

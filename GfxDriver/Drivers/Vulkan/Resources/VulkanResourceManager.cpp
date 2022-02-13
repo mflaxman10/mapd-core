@@ -41,7 +41,6 @@ resource_ptr<VulkanShaderModule> VulkanResourceManager::cloneShaderModuleFrom(
 
 void VulkanResourceManager::destroyShaderModule(
     resource_ptr<VulkanShaderModule> shader_module) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(shader_module), ResourceType::kShaderModule);
 }
 
@@ -82,7 +81,6 @@ resource_ptr<Framebuffer> VulkanResourceManager::createFramebuffer(
 }
 
 void VulkanResourceManager::destroyFramebuffer(resource_ptr<Framebuffer> framebuffer) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, true);
   removeResource(unlockResourcePtr(framebuffer), ResourceType::kFramebuffer);
 }
 

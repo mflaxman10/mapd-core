@@ -139,7 +139,6 @@ void HitTestBuffers::updateFromFramebuffer(QueryFramebuffer& fbo) {
   // copy row/table id data over to the pbos for lazy device->host transfer
   CHECK(id_1a_pixels_ && id_2_pixels_ && pbo_1a_ && pbo_2_ &&
         device_context.getGpuId() == pbo_gpu_);
-  DeviceContext::ContextGuard ctx_guard(&device_context, false);
 
   // Initiate async transfer via PBOs
   fbo.copyRowIdBufferToPbo(pbo_1a_, true);
@@ -168,8 +167,6 @@ void HitTestBuffers::createPbo(const GpuId final_render_gpu_id, int width, int h
   if (!pbo_1a_ || !pbo_1b_ || !pbo_2_) {
     auto& gpu_data = ctx_.getGlobalContext().getGpuData(final_render_gpu_id);
 
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
-
     auto width_to_use = (width < 0 ? ctx_.getWidth() : width);
     auto height_to_use = (height < 0 ? ctx_.getHeight() : height);
     pbo_1a_wk_ = gpu_data.getInactiveIdMapPbo(width_to_use, height_to_use);
@@ -186,7 +183,6 @@ void HitTestBuffers::createPbo(const GpuId final_render_gpu_id, int width, int h
 void HitTestBuffers::releasePbo() {
   if (pbo_1a_ || pbo_1b_ || pbo_2_) {
     auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
 
     if (pbo_1a_) {
       pbo_1a_ = nullptr;
@@ -218,8 +214,6 @@ bool HitTestBuffers::updateCpuCache() {
       if (pbo_gpu_ != gfx::NullDeviceId) {
         uint32_t* raw_ids_1a = id_1a_pixels_->getDataPtr();
         uint32_t* raw_ids_2 = id_2_pixels_->getDataPtr();
-        auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
-        DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
         pbo_1a_->readIdBuffer(width, height, raw_ids_1a);
         if (id_1b_pixels_ && pbo_1b_) {
           auto raw_ids_1b = id_1b_pixels_->getDataPtr();
@@ -260,9 +254,6 @@ void HitTestBuffers::resize(uint32_t width, uint32_t height) {
 
   if (pbo_1a_) {
     CHECK(pbo_2_);
-    auto& gpu_data = ctx_.getGlobalContext().getGpuData(pbo_gpu_);
-
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), false);
     pbo_1a_->resize(width, height);
     if (pbo_1b_) {
       pbo_1b_->resize(width, height);

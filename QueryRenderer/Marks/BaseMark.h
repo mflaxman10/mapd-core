@@ -182,9 +182,6 @@ class BaseMark {
     explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
 
     ~PerGpuData() override {
-      // need to make active to properly delete all GL resources
-      // TODO(croot): reset to previously active device?
-      gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
       if (instanced_geom_vbo) {
         getDeviceContext().getResourceManager().destroyBuffer(
             std::move(instanced_geom_vbo));

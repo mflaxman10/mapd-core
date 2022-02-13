@@ -47,10 +47,6 @@ void Resource::isUsable(const char* filename, int lineno) const {
           "was cleaned up or flagged unusable by an outside source.");
 }
 
-bool Resource::isUsableOnThread() const {
-  return (isUsable() && device_ctx_.isActiveOnCurrentThread());
-}
-
 void Resource::validateUsability(const char* filename,
                                  int lineno,
                                  bool check_thread) const {
@@ -63,14 +59,8 @@ const ResourceTrackingData& Resource::getTrackingData() const {
 }
 
 void Resource::cleanupResource() {
-  if (isUsableOnThread()) {
+  if (isUsable()) {
     cleanupResourceBase();
-  } else if (isUsable()) {
-    // TODO(croot): do we automatically put the context on the current thread
-    // to do a proper cleanup?
-    THROW_RUNTIME_EX(
-        "Trying to clean up resource, but DeviceContext isn't activated on the current "
-        "thread.");
   } else {
     makeEmpty();
   }

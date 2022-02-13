@@ -155,11 +155,7 @@ class BaseRenderProperty {
                         const QueryShaderStorageBufferShPtr& ssbo = nullptr)
         : BasePerGpuData{root_data}, vbo{vbo}, ssbo{ssbo} {}
 
-    ~PerGpuData() override {
-      // need to make active to properly delete GL resources per-gpu
-      // TODO(croot): reset to previously active renderer?
-      gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
-    }
+    ~PerGpuData() override = default;
   };
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 

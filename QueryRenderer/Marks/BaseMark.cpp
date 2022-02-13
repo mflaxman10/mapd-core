@@ -1041,8 +1041,6 @@ void BaseMark::updateUniformProperties() {
   RENDER_LOG_SCOPE();
   for (auto& itr : per_gpu_data_) {
     auto& mark_gpu_data = itr.second;
-    auto const& device_ctx = mark_gpu_data.getDeviceContext();
-    gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
     setUniformAttributes(mark_gpu_data);
   }
   uniforms_dirty_ = false;
@@ -1059,8 +1057,6 @@ void BaseMark::updatePrimitiveAssemblies(
   // TODO(croot): make thread safe?
   for (auto& itr : per_gpu_data_) {
     auto& mark_gpu_data = itr.second;
-    auto const& device_ctx = mark_gpu_data.getDeviceContext();
-    gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
 
     if (mark_gpu_data.fill_materials.empty()) {
       mark_gpu_data.fill_primitive_assemblies.clear();
@@ -1096,8 +1092,6 @@ void BaseMark::updatePipelines() {
   // per-GPU stuff
   for (auto& itr : per_gpu_data_) {
     auto& mark_gpu_data = itr.second;
-    auto const& device_ctx = mark_gpu_data.getDeviceContext();
-    gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
     buildPipelines(mark_gpu_data);
   }
 
@@ -1109,14 +1103,12 @@ void BaseMark::buildMaterials(const MarkGpuResourceSlot slot,
                               gfx::ShaderCacheShPtrVector& caches,
                               const std::vector<GpuId>& gpus) {
   RENDER_LOG_SCOPE_P(gpus);
-  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
 
   for (auto gpu_id : gpus) {
     auto gpu_data_itr = per_gpu_data_.find(gpu_id);
     CHECK(gpu_data_itr != per_gpu_data_.end());
     auto& gpu_data = gpu_data_itr->second;
     auto& root_gpu_data = gpu_data.getRootPerGpuData();
-    ctx_guard.activate(&root_gpu_data.getDeviceContext());
     auto material = root_gpu_data.getResourceManager().createMaterial(
         resource_tracking_string, caches);
 
@@ -1239,9 +1231,6 @@ void BaseMark::buildResourcesOnNewGpus() {
     auto itr = per_gpu_data_.find(gpu_id);
     CHECK(itr != per_gpu_data_.end());
     auto& mark_gpu_data = itr->second;
-
-    auto const& device_ctx = mark_gpu_data.getDeviceContext();
-    gfx::DeviceContext::ContextGuard ctx_guard(&device_ctx, false);
 
     if (!mark_gpu_data.fill_materials.empty()) {
       buildFillPrimitiveAssemblies(mark_gpu_data);

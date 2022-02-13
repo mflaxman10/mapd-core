@@ -208,7 +208,6 @@ void GLShaderProgram::initResource(const ShaderCacheShPtrVector& caches) {
 
 void GLShaderProgram::cloneTo(GLShaderProgram& dest) const {
   CHECK_GT(caches_.size(), 0u);
-  DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
   dest.initResource(caches_);
 }
 

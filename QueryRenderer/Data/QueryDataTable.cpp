@@ -658,7 +658,6 @@ DataColumnShPtr DataTable::getColumn(const std::string& column_name) {
 void DataTable::initBuffers(BaseQueryDataTableVBO::PerGpuData& per_gpu_data) const {
   if (per_gpu_data.vbo == nullptr) {
     auto const& root_gpu_data = per_gpu_data.getRootPerGpuData();
-    gfx::DeviceContext::ContextGuard ctx_guard(&root_gpu_data.getDeviceContext(), false);
 
     std::pair<BufferLayoutShPtr, std::pair<std::unique_ptr<char[]>, size_t>> vbo_data =
         createVBOData();

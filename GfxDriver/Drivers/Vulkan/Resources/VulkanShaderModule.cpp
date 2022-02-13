@@ -39,7 +39,6 @@ void VulkanShaderModule::initResource(const ShaderCacheShPtr& cache) {
 }
 
 void VulkanShaderModule::cloneTo(VulkanShaderModule& dest) const {
-  DeviceContext::ContextGuard ctx_guard(&dest.getDeviceContext(), true);
   dest.initResource(cache_);
 }
 

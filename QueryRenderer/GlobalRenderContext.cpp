@@ -79,8 +79,6 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
   auto const& device_group =
       cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
   for (auto const& device_info : device_group) {
-    DeviceContext::ContextGuard ctx_guard(nullptr, true);
-
     gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
         gfx_driver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
   }
@@ -102,7 +100,6 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
 
   // scoping so the context guard is cleared after the device context is created
   {
-    DeviceContext::ContextGuard ctx_guard(nullptr, true);
     const auto inserted =
         gpu_data_map_
             .insert(std::make_unique<RootPerGpuData>(gfx_driver.createDeviceContext(
@@ -128,9 +125,6 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
 void GlobalRenderContext::initCachesAndResources(
     const omnisci::DeviceGroup& device_group) {
   RENDER_LOG_SCOPE();
-  // deactivate renderer after initialization
-  DeviceContext::ContextGuard ctx_guard(nullptr, true);
-
   auto const& shader_mgr = gfx_context_.getShaderManager();
 
   // Subgroup size for compute shaders
@@ -233,7 +227,6 @@ void GlobalRenderContext::initCachesAndResources(
     auto const& device_context = gpu_data->getDeviceContext();
     auto& rsrc_mgr = gpu_data->getResourceManager();
     auto& interop_buffer_mgr = gpu_data->getInteropBufferMgr();
-    DeviceContext::ContextGuard ctx_guard(&device_context, true);
 
     // create a multi-sampled framebuffer
     QueryFramebuffer::CreateFlags framebuffer_flags =

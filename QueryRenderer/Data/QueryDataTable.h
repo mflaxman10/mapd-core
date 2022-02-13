@@ -38,10 +38,7 @@ class BaseQueryDataTableVBO : public BaseQueryDataTable {
     explicit PerGpuData(RootPerGpuData& root_data, QueryVertexBufferShPtr vbo = nullptr)
         : BasePerGpuData(root_data), vbo(vbo) {}
 
-    ~PerGpuData() override {
-      // TODO(scb) explcit resource destruction
-      gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
-    }
+    ~PerGpuData() override = default;
   };
 
   // Using std::map ensures GpuIds are sorted when returning the vector from

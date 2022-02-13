@@ -311,8 +311,6 @@ void QueryRendererContext::buildMarkShaders(
     const std::string& resource_tracking_string,
     gfx::ShaderManager::BuilderUqPtrVector builders) const {
   RENDER_LOG_SCOPE();
-  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
-
   if (vega_meta_data_ &&
       (vega_meta_data_->shader_artifacts_to_save != gfx::ShaderArtifactTypeBits::kNone)) {
     for (auto const& builder : builders) {
@@ -337,11 +335,8 @@ void QueryRendererContext::buildMarkShaders(
 }
 
 void QueryRendererContext::clearMarkShaders(BaseMark& mark) const {
-  gfx::DeviceContext::ContextGuard ctx_guard(nullptr, false);
   for (auto& itr : mark.per_gpu_data_) {
     auto& mark_per_gpu_data = itr.second;
-    auto& root_per_gpu_data = mark_per_gpu_data.getRootPerGpuData();
-    ctx_guard.activate(&root_per_gpu_data.getDeviceContext());
     mark_per_gpu_data.fill_materials.clear();
     mark_per_gpu_data.stroke_materials.clear();
   }
@@ -423,7 +418,6 @@ void QueryRendererContext::releaseLineOrPolyBuffers() {
   // and forget the buffer pointers completely
   auto& qrm_per_gpu_data = global_context_.getRootPerGpuData();
   for (auto& gpu_data : qrm_per_gpu_data) {
-    gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data->getDeviceContext(), false);
     gpu_data->releaseLineAndPolyBuffers();
   }
 }

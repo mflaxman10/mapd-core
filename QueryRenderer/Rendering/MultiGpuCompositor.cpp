@@ -87,8 +87,6 @@ QueryFramebuffer& MultiGpuCompositor::getFramebuffer() {
 
 void MultiGpuCompositor::destroyBaseTextureArrays() {
   gpu_id_to_texture_array_index_map_.clear();
-  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
-
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   for (auto& rgba_texture_array : rgba_texture_arrays_) {
@@ -104,8 +102,6 @@ void MultiGpuCompositor::destroyBaseTextureArrays() {
 }
 
 void MultiGpuCompositor::destroyAccumTextureArrays() {
-  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
-
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   if (accumulation_copy_texture_) {
@@ -366,8 +362,6 @@ void MultiGpuCompositor::initTransferContexts(
 }
 
 void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
-  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
-
   rgba_texture_arrays_.resize(num_samples_);
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
@@ -422,7 +416,6 @@ void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
 }
 
 void MultiGpuCompositor::createAccumTexture() {
-  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   accumulation_copy_texture_ = resource_mgr.createTexture(
@@ -457,7 +450,6 @@ void MultiGpuCompositor::initMaterialResources() {
     auto caches = shader_mgr.createCacheVector(std::move(builders));
 
     // Create the compositing material
-    gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
     compositor_material_ =
         comp_device_ctx_.getResourceManager().createMaterial("Multi GPU Comp", caches);
   }
@@ -652,8 +644,6 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
     auto const is_peer_gpu = src_gpu_id != comp_device_ctx_.getGpuId();
     auto const* src_texture_array = src_gpu_data.getAccumTextureArray();
 
-    gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
-
     // Update descriptors to use either the local accumulation texture array or the copy
     // from the transfer context
     // TODO: use two materials, one for peer and one for local and move
@@ -752,7 +742,6 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
                                        const int pass_index,
                                        ScaleAccumRenderState* scale_accum_render_state) {
   RENDER_LOG_SCOPE_P(pass_used_gpus) << " pass_index: " << pass_index;
-  gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_);
 
   auto viewport_width = render_context.getWidth();
   auto viewport_height = render_context.getHeight();
@@ -864,7 +853,6 @@ void MultiGpuCompositor::render(const QueryRendererContext& ctx,
   pass_complete_override_cb_ = pass_complete_override_cb;
 
   if (ctx.getNumRequiredAccumulatorTextures()) {
-    gfx::DeviceContext::ContextGuard ctx_guard(&comp_device_ctx_, true);
     comp_gpu_data_.getAccumTextureArray()->clearPixels();
   }
 

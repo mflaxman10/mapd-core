@@ -43,7 +43,6 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
     uint32_t height,
     uint32_t num_samples,
     gfx::AttachmentManager& aa_fb_attachment_mgr) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
 
   // Edge and weight RenderPass and Framebuffer
@@ -168,7 +167,6 @@ void QueryRenderSMAAPass::GpuData::prepareRenderTargets(
 }
 
 void QueryRenderSMAAPass::GpuData::destroyResources() {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
 
   // destroy renderpasses
@@ -339,7 +337,6 @@ void QueryRenderSMAAPass::initBaseResources() {
   // initialize GpuData map, creating the GpuData classes and materials
   //
   auto& root_gpu_data_map = global_ctx_.getRootPerGpuData();
-  DeviceContext::ContextGuard ctx_guard(nullptr, false);
   for (auto& root_gpu_data_itr : root_gpu_data_map) {
     auto const& device_ctx = root_gpu_data_itr->getDeviceContext();
     auto [gpu_data_itr, result] =
@@ -347,7 +344,6 @@ void QueryRenderSMAAPass::initBaseResources() {
     CHECK(result) << "Failed to create GpuData for SMAA pass";
     auto& gpu_data = gpu_data_itr->second;
 
-    ctx_guard.activate(&device_ctx);
     auto& resource_mgr = device_ctx.getResourceManager();
 
     gpu_data.edge_detection_material_ =
@@ -474,7 +470,6 @@ void QueryRenderSMAAPass::postPrepareRenderTargets() {
   // Update descriptors
   for (auto& gpu_data_itr : gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
-    gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.device_ctx_, false);
 
     auto const& input_texture =
         separate_multisample_pass->getTexture(gpu_data.device_ctx_.getGpuId());
@@ -542,10 +537,6 @@ void QueryRenderSMAAPass::runPass(uint32_t viewport_width,
   // Single-sampling support will return once everything flows through the compositor
   auto* separate_multisample_pass = global_ctx_.getSeparateMultiSamplesPass();
   CHECK(separate_multisample_pass);
-
-  // Required to set uniforms
-  // Do not restore original context
-  gfx::DeviceContext::ContextGuard ctx_guard(&gpu_data.device_ctx_, false);
 
   // Viewport
   updateViewportUniforms(viewport_width, viewport_height, gpu_data);

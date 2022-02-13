@@ -97,7 +97,6 @@ TYPED_TEST(TypedExperimentalTest, MeshShaderDrawTriangleTest) {
 TEST_F(ExperimentalTest, MeshShaderDrawTriangleTest) {
 #endif
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   if (!any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kMeshShaders)) {
     GTEST_SKIP() << "Device does not support mesh shaders";
@@ -178,7 +177,6 @@ TYPED_TEST(TypedExperimentalTest, MeshShaderWorkgroupIDTest) {
 TEST_F(ExperimentalTest, MeshShaderWorkgroupIDTest) {
 #endif
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   if (!any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kMeshShaders)) {
     GTEST_SKIP() << "Device does not support mesh shaders";
@@ -281,7 +279,6 @@ TYPED_TEST(TypedExperimentalTest, TaskShaderTest) {
 TEST_F(ExperimentalTest, TaskShaderTest) {
 #endif
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   if (!any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kTaskShaders)) {
     GTEST_SKIP() << "Device does not support task shaders";

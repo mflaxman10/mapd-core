@@ -44,8 +44,6 @@ OpenGLContext::~OpenGLContext() {
 }
 
 void OpenGLContext::init() {
-  DeviceContext::ContextGuard ctx_guard(this, true);
-
   // Set clipping to be consistent with Vulkan / Direct X
   CHECK_GL_ERROR(glClipControl(GL_LOWER_LEFT, GL_ZERO_TO_ONE));
 
@@ -363,17 +361,6 @@ void OpenGLContext::createCommandList() {
 }
 
 void OpenGLContext::cleanupResources() {
-  ScopeGuard enforce_ctx_deactivate = [this] {
-    // since this method should only be called during destruction,
-    // we need to make sure that this context is deactivated on the
-    // thread once all the resources are destroyed.
-    if (isActiveOnCurrentThread()) {
-      makeInactive();
-    }
-  };
-  // need to make ourselves current to cleanup resources
-  DeviceContext::ContextGuard ctx_guard(this, true);
-
   // destroy empty VAO (with this context active)
   if (empty_vao_) {
     CHECK_GL_ERROR(glDeleteVertexArrays(1, &empty_vao_));

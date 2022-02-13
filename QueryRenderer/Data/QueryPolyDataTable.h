@@ -60,11 +60,7 @@ class BaseQueryPolyDataTable : public BaseQueryDataTable {
         , ivbo_bounds{ivbo_bounds}
         , poly_rowids{poly_rowids} {}
 
-    ~PerGpuData() override {
-      // need to make active to properly delete gpu resources
-      // TODO(croot): reset to previously active renderer?
-      gfx::DeviceContext::ContextGuard ctx_guard(&getDeviceContext(), false);
-    }
+    ~PerGpuData() override = default;
   };
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
 

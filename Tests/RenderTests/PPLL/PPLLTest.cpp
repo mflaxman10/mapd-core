@@ -121,8 +121,6 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   auto& resource_mgr = device.getResourceManager();
   auto& shader_mgr = this->gfx_context_->getShaderManager();
 
-  DeviceContext::ContextGuard ctx_guard(&device, false);
-
   static constexpr uint32_t kWidth = 2048;
   static constexpr uint32_t kHeight = 1200;
   static constexpr uint32_t kNumSpheres = 5000;
@@ -408,8 +406,6 @@ TEST_F(UntypedPPLLTest, StencilThenCoverTest) {
 
   auto& device = *this->device_contexts_[0];
   auto& resource_mgr = device.getResourceManager();
-
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   static constexpr uint32_t kWidth = 320;
   static constexpr uint32_t kHeight = 240;

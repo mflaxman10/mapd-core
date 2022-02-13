@@ -38,7 +38,6 @@ SeparateMultiSamplesPass::GpuData::~GpuData() {
 void SeparateMultiSamplesPass::GpuData::prepareRenderTargets(uint32_t width,
                                                              uint32_t height,
                                                              bool enable_api_export) {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
 
   // Create or resize Framebuffer and RenderPass
@@ -130,7 +129,6 @@ void SeparateMultiSamplesPass::GpuData::postPrepareRenderTargets(
 }
 
 void SeparateMultiSamplesPass::GpuData::destroyResources() {
-  DeviceContext::ContextGuard ctx_guard(&device_ctx_, false);
   auto& resource_mgr = device_ctx_.getResourceManager();
   if (render_pass_shader_read_) {
     resource_mgr.destroyRenderPass(std::move(render_pass_shader_read_));
@@ -189,7 +187,6 @@ void SeparateMultiSamplesPass::initBaseResources() {
   // initialize GpuData map
   //
   auto& root_gpu_data_map = global_ctx_.getRootPerGpuData();
-  DeviceContext::ContextGuard ctx_guard(nullptr, false);
   for (auto& root_gpu_data_itr : root_gpu_data_map) {
     auto const& device_ctx = root_gpu_data_itr->getDeviceContext();
     auto [gpu_data_itr, result] =
@@ -197,7 +194,6 @@ void SeparateMultiSamplesPass::initBaseResources() {
     CHECK(result) << "Failed to create GpuData for SeparateMultiSamplesPass";
     auto& gpu_data = gpu_data_itr->second;
 
-    ctx_guard.activate(&device_ctx);
     auto& resource_mgr = device_ctx.getResourceManager();
 
     gpu_data.resources_rndr_.material = resource_mgr.createMaterial(

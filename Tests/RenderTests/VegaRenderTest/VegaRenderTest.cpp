@@ -614,8 +614,8 @@ int main(int argc, char* argv[]) {
   // setup a custom log dir?
   // FLAGS_log_dir = "./LOGS";
 
-  const bool use_vulkan_driver = false;
 #ifdef HAVE_CUDA
+  const bool use_vulkan_driver = false;
   auto tmp_name = boost::filesystem::temp_directory_path();
   tmp_name /= boost::filesystem::unique_path("VegaRenderTest-%%%%");
   std::cerr << "CROOT - tmp data path to appease datamgr: " << tmp_name << std::endl;

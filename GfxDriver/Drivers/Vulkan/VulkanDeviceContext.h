@@ -116,11 +116,6 @@ class VulkanDeviceContext : public DeviceContext {
                         const void* object_handle,
                         const std::string& object_name) const;
 
- protected:
-  // DeviceContext methods to support GL context switching
-  void makeActiveOnCurrentThreadImpl() final {}
-  void makeInactiveImpl() final {}
-
  private:
   void createResourceManager(const ShaderManager& shader_mgr) final;
   void createCommandList() final;

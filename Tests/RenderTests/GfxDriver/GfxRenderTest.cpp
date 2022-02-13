@@ -98,7 +98,6 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -179,7 +178,6 @@ TEST_F(RenderTest, DrawOneTriangle) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -288,7 +286,6 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto builders1 = this->gfx_context_->getShaderManager().createBuilderVector(
@@ -464,7 +461,6 @@ TEST_F(RenderTest, PushConstantTest) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -571,7 +567,6 @@ TEST_F(RenderTest, DepthTest) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -725,7 +720,6 @@ TEST_F(RenderTest, SubpassTest) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // When changing kNumSpheres, change the #define in subpassTest.vert too!
   static constexpr int kNumSpheres = 7;
@@ -1003,7 +997,6 @@ TYPED_TEST(TypedRenderTest, CanUseEmptyFramebufferTest) {
 TEST_F(RenderTest, CanUseEmptyFramebufferTest) {
 #endif
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -1101,7 +1094,6 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
 #endif
   // begin_renderdoc_vulkan_capture();
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   static constexpr uint32_t kRenderWidth = 640;
   static constexpr uint32_t kRenderHeight = 640;
@@ -1426,7 +1418,6 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
 //
 TEST_F(VulkanRenderTest, DISABLED_ComputeTest) {
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // shader
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -1503,7 +1494,6 @@ TYPED_TEST(TypedRenderTest, InitRenderBufferTest) {
 TEST_F(RenderTest, InitRenderBufferTest) {
 #endif
   auto& device = *this->device_contexts_[0];
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // shader
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -1621,7 +1611,6 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
   PipelineDescriptor pipeline_desc;
   {
     auto& device = *this->device_contexts_[0];
-    DeviceContext::ContextGuard ctx_guard(&device, false);
 
     // Generate spirv
     auto timeout_caches =
@@ -1697,7 +1686,6 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
   // Verify that we reinitialized and can render successfully
   {
     auto& device = *this->device_contexts_[0];
-    DeviceContext::ContextGuard ctx_guard(&device, false);
 
     auto render_caches =
         this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(

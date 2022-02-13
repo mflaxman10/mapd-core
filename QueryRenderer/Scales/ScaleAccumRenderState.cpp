@@ -175,7 +175,6 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
 
     for (auto& gpu_data_itr : per_gpu_data_map_) {
       auto& gpu_data = gpu_data_itr.second;
-      DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
       gpu_data.accum_2nd_pass_material =
           gpu_data.getResourceManager().createMaterial("Accum 2nd Pass", caches);
       gpu_data.pipeline = gpu_data.getResourceManager().createPipeline(
@@ -192,7 +191,6 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
 }
 
 void ScaleAccumRenderState::clearResources() {
-  DeviceContext::ContextGuard ctx_guard(nullptr, true);
   for (auto& gpu_data_itr : per_gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
     gpu_data.accum_2nd_pass_material = nullptr;
@@ -202,7 +200,6 @@ void ScaleAccumRenderState::clearResources() {
 void ScaleAccumRenderState::destroyPipelines() {
   for (auto& gpu_data_itr : per_gpu_data_map_) {
     auto& gpu_data = gpu_data_itr.second;
-    DeviceContext::ContextGuard ctx_guard(&gpu_data.getDeviceContext(), true);
     if (gpu_data.pipeline) {
       gpu_data.getResourceManager().destroyPipeline(std::move(gpu_data.pipeline));
     }

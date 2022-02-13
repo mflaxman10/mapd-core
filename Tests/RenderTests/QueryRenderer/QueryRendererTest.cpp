@@ -96,7 +96,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
 
   auto& gpu_data = this->global_ctx_->getGpuData(0);
   auto const& device = gpu_data.getDeviceContext();
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -199,7 +198,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
 
   auto& gpu_data = this->global_ctx_->getGpuData(0);
   auto const& device = gpu_data.getDeviceContext();
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -385,7 +383,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
 
   auto& gpu_data = global_ctx.getGpuData(kGpuId);
   auto const& device = gpu_data.getDeviceContext();
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Build shaders and generate spirv. This sets the programmatic #defines
   // defines are used instead of conditionals for both speed, and because
@@ -559,7 +556,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
 
   auto& gpu_data = this->global_ctx_->getGpuData(0);
   auto const& device = gpu_data.getDeviceContext();
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
@@ -691,7 +687,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
 
   auto& gpu_data = this->global_ctx_->getGpuData(0);
   auto const& device = gpu_data.getDeviceContext();
-  DeviceContext::ContextGuard ctx_guard(&device, false);
 
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(

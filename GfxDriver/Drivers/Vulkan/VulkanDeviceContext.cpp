@@ -169,10 +169,6 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
 }
 
 void VulkanDeviceContext::destroyDevice() {
-  // We need to set the active context or we get a Resource isUsable error
-  // when shutting down ResourceManager during a leak situation
-  ContextGuard ctx_guard(this, true);
-
   // Destroy everything in reverse order
 
   // Explicitly call cleanupResources, as setting nullptr clears the

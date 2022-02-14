@@ -129,8 +129,11 @@ namespace {
   }
 
 bool is_odbc(const std::string& wrapper_type) {
-  return std::find(odbc_wrappers.begin(), odbc_wrappers.end(), wrapper_type) !=
-         odbc_wrappers.end();
+  // TODO(andrew) : remove snowflake clause once it's been properly added to all odbc
+  // tests
+  return (std::find(odbc_wrappers.begin(), odbc_wrappers.end(), wrapper_type) !=
+              odbc_wrappers.end() ||
+          wrapper_type == "snowflake");
 }
 
 bool is_regex(const std::string& wrapper_type) {
@@ -447,7 +450,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
 
 #endif
 
-  static void createODBCSourceTable(const std::string table_name,
+  static void createODBCSourceTable(const std::string& table_name,
                                     const std::string& table_schema,
                                     const std::string& src_file,
                                     const std::string& data_wrapper_type,
@@ -1303,11 +1306,6 @@ TEST_P(OdbcSelectTest, WithBufferSizeOptionLessThanRowSizeAndStringData) {
 }
 
 TEST_P(OdbcSelectTest, OdbcSqlSelectWithQuoteEscape) {
-  if (wrapper_type_ == "redshift") {
-    // TODO: redshift only supports timestamp(6), [SIO-921] will introduce timestamp
-    // coercions
-    GTEST_SKIP();
-  }
   sql(createForeignTableQuery(
       {{"pickup_datetime", "TIMESTAMP (0)"}, {"passenger_count", "INT"}},
       getDataFilesPath() + "trips_mq03.csv",
@@ -1413,6 +1411,8 @@ TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
     pattern =
         "Unable to establish connection with data source\\. Missing settings: "
         "\\{\\[PWD\\] \\[UID\\]\\}";
+  } else if (wrapper_type_ == "snowflake") {
+    pattern = "Required setting 'UID' is not present in the connection settings.";
   } else {
     UNREACHABLE();
   }
@@ -1424,6 +1424,444 @@ TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
     ASSERT_TRUE(std::regex_search(msg, pattern));
   }
 }
+
+class OdbcSelectTimeTest : public SelectQueryTest,
+                           public ::testing::WithParamInterface<WrapperType> {
+ protected:
+  void SetUp() override {
+    wrapper_type_ = GetParam();
+    skipIfOdbcDisabled();
+    SelectQueryTest::SetUp();
+  }
+
+  bool hasTimestamp9() { return wrapper_type_ == "snowflake"; }
+
+  void testInvalidCoercions(const std::string& source_precision,
+                            const std::string& target_precision,
+                            const std::string& test_file,
+                            const std::vector<NameTypePair>& remote_schema) {
+    sqlDropForeignTable();
+    sql(createForeignTableQuery(
+        {{"t_" + source_precision, "TIMESTAMP(" + target_precision + ")"}},
+        test_file,
+        wrapper_type_,
+        {{"sql_select",
+          "SELECT t_" + source_precision + " FROM " +
+              if_snowflake_add_qualifier(default_table_name, wrapper_type_) +
+              " ORDER BY t_" + source_precision + ";"}},
+        default_table_name,
+        remote_schema));
+
+    std::string t_ = wrapper_type_ == "snowflake" ? "T_" : "t_";
+    std::string timestamp_type =
+        wrapper_type_ == "snowflake" ? "TYPE_TIMESTAMP" : "timestamp without time zone";
+
+    queryAndAssertException(
+        "SELECT * FROM " + default_table_name + " ORDER BY t_" + source_precision + ";",
+        "Error. Remote db type or configuration mismatch.  Remote column Column name "
+        "[" +
+            t_ + source_precision + "], dimension [" + source_precision +
+            "], type [93][" + timestamp_type +
+            "] does not match Omnisci Catalog: "
+            "column name [t_" +
+            source_precision + "], type [TIMESTAMP(" + target_precision +
+            ")], type code [TIMESTAMP], dimension [" + target_precision + "]");
+  }
+
+  // Remote Schemas for test files
+  inline static const std::vector<NameTypePair> timestamp_range_validation_schema_ = {
+      {"t_32fixed", "TIMESTAMP(0)"},
+      {"t_0", "TIMESTAMP(0)"},
+      {"t_1", "TIMESTAMP(1)"},
+      {"t_2", "TIMESTAMP(2)"},
+      {"t_3", "TIMESTAMP(3)"},
+      {"t_4", "TIMESTAMP(4)"},
+      {"t_5", "TIMESTAMP(5)"},
+      {"t_6", "TIMESTAMP(6)"}};
+  inline static const std::vector<NameTypePair> timestamp_coercion_32fixed_schema_ = {
+      {"t_0", "TIMESTAMP(0)"},
+      {"t_1", "TIMESTAMP(1)"},
+      {"t_2", "TIMESTAMP(2)"},
+      {"t_3", "TIMESTAMP(3)"},
+      {"t_4", "TIMESTAMP(4)"},
+      {"t_5", "TIMESTAMP(5)"},
+      {"t_6", "TIMESTAMP(6)"}};
+  inline static const std::vector<NameTypePair> extended_schema_ = {
+      {"t_7", "TIMESTAMP(7)"},
+      {"t_8", "TIMESTAMP(8)"},
+      {"t_9", "TIMESTAMP(9)"}};
+};
+
+TEST_P(OdbcSelectTimeTest, TimestampRangeValidation) {
+  sql(createForeignTableQuery(
+      {{"t_32fixed", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_0", "TIMESTAMP(0)"},
+       {"t_3", "TIMESTAMP(3)"},
+       {"t_6", "TIMESTAMP(6)"}},
+      getDataFilesPath() + "timestamp_range_validation.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_32fixed, t_0, t_3, t_6 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      timestamp_range_validation_schema_));
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY t_32fixed;",
+                      {{"1901-12-13 20:45:53",
+                        "1000-01-01 00:00:00",
+                        "1000-01-01 00:00:00.000",
+                        "1000-01-01 00:00:00.000000"},
+                       {"2038-01-19 03:14:07",
+                        "2900-12-31 23:59:59",
+                        "2900-12-31 23:59:59.999",
+                        "2900-12-31 23:59:59.999999"}});
+}
+
+TEST_P(OdbcSelectTimeTest, CoercionToTimestamp32fixed) {
+  sql(createForeignTableQuery(
+      {{"t_0", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_1", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_2", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_3", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_4", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_5", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_6", "TIMESTAMP ENCODING FIXED(32)"}},
+      getDataFilesPath() + "timestamp_coercion_32fixed.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_0, t_1, t_2, t_3, t_4, t_5, t_6 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      timestamp_coercion_32fixed_schema_));
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY t_0;",
+                      {{"1901-12-13 20:45:53",
+                        "1901-12-13 20:45:53",
+                        "1901-12-13 20:45:53",
+                        "1901-12-13 20:45:53",
+                        "1901-12-13 20:45:53",
+                        "1901-12-13 20:45:53",
+                        "1901-12-13 20:45:53"},
+                       {"2038-01-19 03:14:07",
+                        "2038-01-19 03:14:07",
+                        "2038-01-19 03:14:07",
+                        "2038-01-19 03:14:07",
+                        "2038-01-19 03:14:07",
+                        "2038-01-19 03:14:07",
+                        "2038-01-19 03:14:07"}});
+}
+
+TEST_P(OdbcSelectTimeTest, CoercionToTimestamp0) {
+  sql(createForeignTableQuery(
+      {{"t_1", "TIMESTAMP(0)"},
+       {"t_2", "TIMESTAMP(0)"},
+       {"t_3", "TIMESTAMP(0)"},
+       {"t_4", "TIMESTAMP(0)"},
+       {"t_5", "TIMESTAMP(0)"},
+       {"t_6", "TIMESTAMP(0)"}},
+      getDataFilesPath() + "timestamp_range_validation.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_1, t_2, t_3, t_4, t_5, t_6 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      timestamp_range_validation_schema_));
+
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY t_1;",
+                      {{"1000-01-01 00:00:00",
+                        "1000-01-01 00:00:00",
+                        "1000-01-01 00:00:00",
+                        "1000-01-01 00:00:00",
+                        "1000-01-01 00:00:00",
+                        "1000-01-01 00:00:00"},
+                       {"2900-12-31 23:59:59",
+                        "2900-12-31 23:59:59",
+                        "2900-12-31 23:59:59",
+                        "2900-12-31 23:59:59",
+                        "2900-12-31 23:59:59",
+                        "2900-12-31 23:59:59"}});
+}
+
+TEST_P(OdbcSelectTimeTest, TimestampRangeValidationExtended) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP();
+  }
+  sql(createForeignTableQuery(
+      {{"t_9", "TIMESTAMP(9)"}},
+      getDataFilesPath() + "timestamp_range_validation_extended.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_9 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      extended_schema_));
+  sqlAndCompareResult(
+      "SELECT * FROM " + default_table_name + " ORDER BY t_9;",
+      {{"1677-09-21 00:12:43.145224193"}, {"2262-11-04 23:47:16.854775807"}});
+}
+
+TEST_P(OdbcSelectTimeTest, CoercionToTimestamp32fixedExtended) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP();
+  }
+  sql(createForeignTableQuery(
+      {{"t_7", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_8", "TIMESTAMP ENCODING FIXED(32)"},
+       {"t_9", "TIMESTAMP ENCODING FIXED(32)"}},
+      getDataFilesPath() + "timestamp_coercion_32fixed_extended.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_7, t_8, t_9 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      extended_schema_));
+  sqlAndCompareResult(
+      "SELECT * FROM " + default_table_name + " ORDER BY t_7;",
+      {{"1901-12-13 20:45:53", "1901-12-13 20:45:53", "1901-12-13 20:45:53"},
+       {"2038-01-19 03:14:07", "2038-01-19 03:14:07", "2038-01-19 03:14:07"}});
+}
+
+TEST_P(OdbcSelectTimeTest, CoercionToTimestamp0Extended) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP();
+  }
+  sql(createForeignTableQuery(
+      {{"t_7", "TIMESTAMP(0)"}, {"t_8", "TIMESTAMP(0)"}, {"t_9", "TIMESTAMP(0)"}},
+      getDataFilesPath() + "timestamp_range_validation_extended.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_7, t_8, t_9 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      extended_schema_));
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY t_7;",
+                      {{"1677-09-21 00:12:43.1452241",
+                        "1677-09-21 00:12:43.14522419",
+                        "1677-09-21 00:12:43.145224193"},
+                       {"2262-11-04 23:47:16.8547758",
+                        "2262-11-04 23:47:16.85477580",
+                        "2262-11-04 23:47:16.854775807"}});
+}
+
+TEST_P(OdbcSelectTimeTest, CoercionToTimestamp3) {
+  sql(createForeignTableQuery(
+      {{"t_1", "TIMESTAMP(3)"}, {"t_2", "TIMESTAMP(3)"}},
+      getDataFilesPath() + "timestamp_range_validation.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_1, t_2 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      timestamp_range_validation_schema_));
+
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY t_1;",
+                      {{"1000-01-01 00:00:00.000", "1000-01-01 00:00:00.000"},
+                       {"2900-12-31 23:59:59.900", "2900-12-31 23:59:59.990"}});
+}
+
+TEST_P(OdbcSelectTimeTest, CoercionToTimestamp6) {
+  sql(createForeignTableQuery(
+      {{"t_4", "TIMESTAMP(6)"}, {"t_5", "TIMESTAMP(6)"}},
+      getDataFilesPath() + "timestamp_range_validation.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_4, t_5 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      timestamp_range_validation_schema_));
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY t_4;",
+                      {{"1000-01-01 00:00:00.000000", "1000-01-01 00:00:00.000000"},
+                       {"2900-12-31 23:59:59.999900", "2900-12-31 23:59:59.999990"}});
+}
+
+TEST_P(OdbcSelectTimeTest, CoercionToTimestamp9) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP() << "Currently, only snowflake supports timestamp precision > 6";
+  }
+  sql(createForeignTableQuery(
+      {{"t_7", "TIMESTAMP(9)"}, {"t_8", "TIMESTAMP(9)"}},
+      getDataFilesPath() + "timestamp_range_validation_extended.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT t_7, t_8 FROM " +
+            if_snowflake_add_qualifier(default_table_name, wrapper_type_) + ";"}},
+      default_table_name,
+      extended_schema_));
+  sqlAndCompareResult(
+      "SELECT * FROM " + default_table_name + " ORDER BY t_7;",
+      {{"2262-11-04 23:47:16.854775800", "2262-11-04 23:47:16.854775800"},
+       {"1677-09-21 00:12:43.145224100", "1677-09-21 00:12:43.145224190"}});
+}
+
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion0To3) {
+  testInvalidCoercions("0",
+                       "3",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion4To3) {
+  testInvalidCoercions("4",
+                       "3",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion5To3) {
+  testInvalidCoercions("5",
+                       "3",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion6To3) {
+  testInvalidCoercions("6",
+                       "3",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion7To3) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP() << "Currently, only snowflake supports timestamp precision > 6";
+  }
+  testInvalidCoercions("7",
+                       "3",
+                       getDataFilesPath() + "timestamp_range_validation_extended.csv",
+                       extended_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion8To3) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP() << "Currently, only snowflake supports timestamp precision > 6";
+  }
+  testInvalidCoercions("8",
+                       "3",
+                       getDataFilesPath() + "timestamp_range_validation_extended.csv",
+                       extended_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion9To3) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP() << "Currently, only snowflake supports timestamp precision > 6";
+  }
+  testInvalidCoercions("9",
+                       "3",
+                       getDataFilesPath() + "timestamp_range_validation_extended.csv",
+                       extended_schema_);
+}
+
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion0To6) {
+  testInvalidCoercions("0",
+                       "6",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion1To6) {
+  testInvalidCoercions("1",
+                       "6",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion2To6) {
+  testInvalidCoercions("2",
+                       "6",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion3To6) {
+  testInvalidCoercions("3",
+                       "6",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion7To6) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP() << "Currently, only snowflake supports timestamp precision > 6";
+  }
+  testInvalidCoercions("7",
+                       "6",
+                       getDataFilesPath() + "timestamp_range_validation_extended.csv",
+                       extended_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion8To6) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP() << "Currently, only snowflake supports timestamp precision > 6";
+  }
+  testInvalidCoercions("8",
+                       "6",
+                       getDataFilesPath() + "timestamp_range_validation_extended.csv",
+                       extended_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion9To6) {
+  if (!hasTimestamp9()) {
+    GTEST_SKIP() << "Currently, only snowflake supports timestamp precision > 6";
+  }
+  testInvalidCoercions("9",
+                       "6",
+                       getDataFilesPath() + "timestamp_range_validation_extended.csv",
+                       extended_schema_);
+}
+
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion0To9) {
+  testInvalidCoercions("0",
+                       "9",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion1To9) {
+  testInvalidCoercions("1",
+                       "9",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion2To9) {
+  testInvalidCoercions("2",
+                       "9",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion3To9) {
+  testInvalidCoercions("3",
+                       "9",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion4To9) {
+  testInvalidCoercions("4",
+                       "9",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion5To9) {
+  testInvalidCoercions("5",
+                       "9",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+TEST_P(OdbcSelectTimeTest, InvalidTimestampCoercion6To9) {
+  testInvalidCoercions("6",
+                       "9",
+                       getDataFilesPath() + "timestamp_range_validation.csv",
+                       timestamp_range_validation_schema_);
+}
+
+TEST_P(OdbcSelectTimeTest, DateRangeValidation) {
+  // Odbc seems to follow ISO-8601 with a minimum of 4 year digits, more digits could be
+  // specified but this must be a agreed upon fixed value between sender/reciever.
+  if (wrapper_type_ == "snowflake") {
+    // TODO (andrew-do): investigate [SIO-1013]
+    GTEST_SKIP() << "snowflake seems to follow a different encoding for B.C. dates.";
+  }
+  sql(createForeignTableQuery(
+      {{"d_16", "DATE ENCODING DAYS(16)"}, {"d_32", "DATE ENCODING DAYS(32)"}},
+      getDataFilesPath() + "date_range_validation.csv",
+      wrapper_type_,
+      {{"sql_select",
+        "SELECT * FROM " + if_snowflake_add_qualifier(default_table_name, wrapper_type_) +
+            ";"}},
+      default_table_name,
+      {{"d_16", "DATE"}, {"d_32", "DATE"}}));
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + ";",
+                      {{"1880-04-15", "4713-01-01 BC"}, {"2059-09-08", "9999-12-31"}});
+}
+
+INSTANTIATE_TEST_SUITE_P(OdbcSelectTimeTest,
+                         OdbcSelectTimeTest,
+                         testing::Values("postgres", "snowflake"),
+                         [](const auto& param_info) { return param_info.param; });
 
 class OdbcDetectColumnTest : public ForeignTableTest,
                              public testing::WithParamInterface<std::string> {

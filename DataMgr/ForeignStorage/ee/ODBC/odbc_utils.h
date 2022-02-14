@@ -40,12 +40,6 @@ struct RemoteData {
   int16_t odbc_base_type;
 };
 
-std::string create_schema_string(const std::string& schema,
-                                 const std::string& dbms_type = "");
-std::string create_schema_string(
-    const std::vector<std::pair<std::string, std::string>>& column_pairs,
-    const std::string& dbms_type = "");
-
 using ResultSetProcessor = std::function<
     void(size_t num_rows, size_t data_size, size_t row_offset, RemoteData& remote_data)>;
 
@@ -72,10 +66,34 @@ struct RemoteColumnDescription {
     if (omnisci_typeinfo.get_type() != omnisci_type) {
       return false;
     }
+    if (omnisci_type == SQLTypes::kTIMESTAMP) {
+      if (omnisci_typeinfo.get_dimension() == 0) {
+        return true;
+      }
+      int32_t to_precision;
+      switch (decimal_digits) {
+        case 1:
+        case 2:
+        case 3:
+          to_precision = 3;
+          break;
+        case 4:
+        case 5:
+        case 6:
+          to_precision = 6;
+          break;
+        case 7:
+        case 8:
+        case 9:
+          to_precision = 9;
+          break;
+        default:
+          return false;
+      }
+      return omnisci_typeinfo.get_dimension() == to_precision;
+    }
     if (decimal_digits > omnisci_typeinfo.get_dimension()) {
-      // For timestamps if the possible number of decimal places
-      // is less in the remote db, the conversion to omnisci still
-      // works.  TODO need to validate this approch for DECIMALS
+      // TODO need to validate this approch for DECIMALS
       return false;
     }
     return true;

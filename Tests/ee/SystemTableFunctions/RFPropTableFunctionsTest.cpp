@@ -1410,8 +1410,7 @@ TEST_F(RFPropTFs, RecyclingTableFunctionsResultset) {
 
   // first, keep the table function's resultset
   perform_tests(true, ExecutorDeviceType::CPU);
-  auto executor = QR::get()->getExecutor();
-  auto& recycler_holder = QR::get()->getExecutor()->getRecultSetRecyclerHolder();
+  auto& recycler_holder = executor->getRecultSetRecyclerHolder();
   auto resultset_recycler = recycler_holder.getResultSetRecycler();
   CHECK(resultset_recycler);
   auto num_cached_resultset = resultset_recycler->getCurrentNumCachedItems(

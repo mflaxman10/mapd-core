@@ -133,10 +133,10 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
   // FROM   zipcodes_2017,
   //        colors
   // WHERE  ( zipcodes_2017.zcta5ce10 = colors.key0 )
-  //        AND ( St_xmax(zipcodes_2017.omnisci_geo) >= -91.61283200628863
-  //              AND St_xmin(zipcodes_2017.omnisci_geo) <= -90.65098959724764
-  //              AND St_ymax(zipcodes_2017.omnisci_geo) >= 47.14437950997379
-  //              AND St_ymin(zipcodes_2017.omnisci_geo) <= 47.817651039293935 );
+  //        AND ( St_xmax(zipcodes_2017.geo_column) >= -91.61283200628863
+  //              AND St_xmin(zipcodes_2017.geo_column) <= -90.65098959724764
+  //              AND St_ymax(zipcodes_2017.geo_column) >= 47.14437950997379
+  //              AND St_ymin(zipcodes_2017.geo_column) <= 47.817651039293935 );
   //
   // We now need to handle the WITH clause appropriately.
   //
@@ -191,12 +191,12 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
       // with the target_expr of the poly column in hand, iterate through the expression
       // hierarchy to get at all the ColumnVar Expr objects. We need this to extract the
       // original column name from the table. For instance, we need to handle this
-      // projection statement: 'SELECT omnisci_geo as poly_column FROM ...' and need to be
-      // able to get the omnisci_geo column name from the table. This is easier to do
+      // projection statement: 'SELECT geo_column as poly_column FROM ...' and need to be
+      // able to get the geo_column column name from the table. This is easier to do
       // iterating through the Expr hierarchy rather than additional regexes.
       //
       // NOTE: for now we will not include columns in aggregate functions.
-      // TODO(croot): support aggregate functions? i.e. SAMPLE(omnisci_geo)
+      // TODO(croot): support aggregate functions? i.e. SAMPLE(geo_column)
       const auto include_aggs{true};
       std::set<const Analyzer::ColumnVar*,
                bool (*)(const Analyzer::ColumnVar*, const Analyzer::ColumnVar*)>

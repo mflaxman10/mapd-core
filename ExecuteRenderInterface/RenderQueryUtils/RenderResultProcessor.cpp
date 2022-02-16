@@ -2060,9 +2060,9 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
     // Here's an example query using the default render test data that triggers a
     // device_id > 0 with a multi-gpu-configured server:
     //
-    // SELECT contributor_state   AS key0,
-    //        Sum(amount)         AS color,
-    //        Sample(omnisci_geo) AS omnisci_geo
+    // SELECT contributor_state  AS key0,
+    //        Sum(amount)        AS color,
+    //        Sample(geo_column) AS geo_column
     // FROM   contributions,
     //        us_states
     // WHERE  ( contributions.contributor_state = us_states.stusps )

@@ -34,6 +34,11 @@ add_executable(QueryRendererTest
   Utils/GoldenImage.cpp
   Utils/MeshUtils.cpp)
 
+add_executable(GfxWSITest
+  GfxWSI/WSIAppBase.cpp
+  GfxWSI/GfxWSITest.cpp
+  Utils/AttachmentUtils.cpp)
+
 # Path to tests for data file loading
 add_compile_definitions(RENDER_TESTS_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
 
@@ -58,6 +63,8 @@ target_link_libraries(PPLLTest gtest GfxDriver Shared ${CMAKE_DL_LIBS})
 
 set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES})
 target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})
+
+target_link_libraries(GfxWSITest GfxDriver Shared ${CMAKE_DL_LIBS})
 
 set(TEST_ARGS "--gtest_output=xml:../../")
 add_test(ShaderCompilerTest ShaderCompilerTest ${TEST_ARGS})
@@ -114,6 +121,11 @@ add_custom_target(gfx_experimental_tests
 add_custom_target(ppll_tests
   COMMAND ${TEST_COMMAND} --tests-regex "\"(PPLLTest)\""
   DEPENDS PPLLTest
+  USES_TERMINAL)
+
+add_custom_target(wsi_test
+  COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/GfxWSITest
+  DEPENDS GfxWSITest
   USES_TERMINAL)
 
 # Symlink to build/QueryEngine to enable locating runtime files for native codegen and cuda (.bc and .fatbin)

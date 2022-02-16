@@ -104,7 +104,7 @@ TEST_F(DashboardBasicTest, CreateReplaceDelete) {
 TEST_F(DashboardBasicTest, ReplaceWithTableChange) {
   const auto& [db_handler, session_id] = getDbHandlerAndSessionId();
   auto db_id = db_handler->create_dashboard(
-      session_id, "testdb", "state", "image", "\"table\":\"omnisci_states\"");
+      session_id, "testdb", "state", "image", "\"table\":\"heavyai_us_states\"");
 
   db_handler->replace_dashboard(session_id,
                                 db_id,
@@ -112,7 +112,7 @@ TEST_F(DashboardBasicTest, ReplaceWithTableChange) {
                                 "test_user",
                                 "state",
                                 "image",
-                                "\"table\":\"omnisci_counties\"");
+                                "\"table\":\"heavyai_us_counties\"");
 
   db_handler->delete_dashboard(session_id, db_id);
 }

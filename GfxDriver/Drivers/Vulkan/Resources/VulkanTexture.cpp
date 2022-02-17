@@ -464,8 +464,13 @@ void VulkanTexture::getPixels(const uint32_t width,
                                                      usage_bits_,
                                                      TextureSamplerState());
     auto const& temp_vulkan_texture = static_cast<const VulkanTexture&>(*temp_texture);
-    staging.copyOrResolvePixels(
-        *this, temp_vulkan_texture, width, height, pixel_format, true);
+    staging.copyOrResolvePixels(vk_image_,
+                                temp_vulkan_texture.getImage(),
+                                width,
+                                height,
+                                pixel_format,
+                                num_samples_,
+                                true);
     staging.getPixels(temp_vulkan_texture.getImage(),
                       width,
                       height,

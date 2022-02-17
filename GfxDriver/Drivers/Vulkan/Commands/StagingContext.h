@@ -1,5 +1,7 @@
 #pragma once
 
+#include <optional>
+
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
 
@@ -27,12 +29,16 @@ class StagingContext : boost::noncopyable {
                  const uint64_t pixel_data_size,
                  const bool invert_y = false);
 
-  void copyOrResolvePixels(const VulkanTexture& src_texture,
-                           const VulkanTexture& dst_texture,
+  // Destination image must not be multi-sampled
+  void copyOrResolvePixels(const VkImage src_image,
+                           const VkImage dst_image,
                            const uint32_t width,
                            const uint32_t height,
                            const PixelFormat pixel_format,
-                           const bool wait_for_completion);
+                           const uint32_t src_num_samples,
+                           const bool wait_for_completion,
+                           std::optional<SemaphoreHandle> signal_semaphore = std::nullopt,
+                           std::optional<ImageLayout> dst_final_layout = std::nullopt);
 
   void copyTextureToPixelBufferStart(const VulkanTexture& texture,
                                      PixelBuffer2d& pbo,
@@ -63,10 +69,12 @@ class StagingContext : boost::noncopyable {
   enum class SubmitQueue { kGraphics, kTransfer };
 
   VulkanCommandBuffer* beginCommandRecording(SubmitQueue submit_queue);
-  void submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
-                             SubmitQueue submit_queue,
-                             std::string_view submit_name,
-                             bool do_wait_complete);
+  void submitCommandSequence(
+      VulkanCommandBuffer* cmd_buffer,
+      SubmitQueue submit_queue,
+      std::string_view submit_name,
+      bool do_wait_complete,
+      std::optional<SemaphoreHandle> signal_semaphore = std::nullopt);
   void waitForCommandSequence(SubmitQueue submit_queue);
 
   // Caller must perform range checking to ensure source and dest can accomodate size

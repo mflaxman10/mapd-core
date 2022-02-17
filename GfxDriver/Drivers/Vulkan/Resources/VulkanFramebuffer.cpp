@@ -210,11 +210,12 @@ void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
   CHECK_EQ(filter, SamplerFilterMode::kNearest);
 
   auto& staging = vk_device_.getStagingContext();
-  staging.copyOrResolvePixels(*static_cast<VulkanTexture*>(src_texture),
-                              *static_cast<VulkanTexture*>(dst_texture),
+  staging.copyOrResolvePixels(static_cast<VulkanTexture*>(src_texture)->getImage(),
+                              static_cast<VulkanTexture*>(dst_texture)->getImage(),
                               src_width,
                               src_height,
                               src_pixel_format,
+                              src_texture->getNumSamples(),
                               true);
 }
 
@@ -252,11 +253,12 @@ void VulkanFramebuffer::copyToFramebuffer(Framebuffer& dst_fbo,
 
     CHECK_EQ(dst_texture->getNumSamples(), 1U);
 
-    staging.copyOrResolvePixels(*static_cast<VulkanTexture*>(src_texture),
-                                *static_cast<VulkanTexture*>(dst_texture),
+    staging.copyOrResolvePixels(static_cast<VulkanTexture*>(src_texture)->getImage(),
+                                static_cast<VulkanTexture*>(dst_texture)->getImage(),
                                 src_width,
                                 src_height,
                                 src_pixel_format,
+                                src_texture->getNumSamples(),
                                 false);
   }
 

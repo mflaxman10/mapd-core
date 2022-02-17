@@ -123,15 +123,15 @@ void StagingContext::getPixels(VkImage src_image,
   }
 }
 
-void StagingContext::copyOrResolvePixels(const VulkanTexture& src_texture,
-                                         const VulkanTexture& dst_texture,
+void StagingContext::copyOrResolvePixels(const VkImage src_image,
+                                         const VkImage dst_image,
                                          const uint32_t width,
                                          const uint32_t height,
                                          const PixelFormat pixel_format,
-                                         const bool wait_for_completion) {
-  auto src_image = src_texture.getImage();
-  auto dst_image = dst_texture.getImage();
-
+                                         const uint32_t src_num_samples,
+                                         const bool wait_for_completion,
+                                         std::optional<SemaphoreHandle> signal_semaphore,
+                                         std::optional<ImageLayout> dst_final_layout) {
   static constexpr uint32_t layer_count = 1;
 
   VkImageSubresourceRange subresource_range{
@@ -165,7 +165,7 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture& src_texture,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
                                       subresource_range);
 
-  if (src_texture.getNumSamples() != 1) {
+  if (src_num_samples > 1) {
     VkImageResolve resolve_region{};
     resolve_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
     resolve_region.srcSubresource.layerCount = layer_count;
@@ -201,9 +201,21 @@ void StagingContext::copyOrResolvePixels(const VulkanTexture& src_texture,
                    &copy_region);
   }
 
+  if (dst_final_layout) {
+    image_layout_mgr.transitionToLayout(dst_image,
+                                        *dst_final_layout,
+                                        *cmd_buffer,
+                                        VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                        get_stage_mask_for_layout(*dst_final_layout),
+                                        subresource_range);
+  }
+
   // Make it so!
-  submitCommandSequence(
-      cmd_buffer, SubmitQueue::kGraphics, "Staging copy or resolve", wait_for_completion);
+  submitCommandSequence(cmd_buffer,
+                        SubmitQueue::kGraphics,
+                        "Staging copy or resolve",
+                        wait_for_completion,
+                        signal_semaphore);
 }
 
 void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture& texture,
@@ -432,14 +444,21 @@ VulkanCommandBuffer* StagingContext::beginCommandRecording(
   return cmd_buffer;
 }
 
-void StagingContext::submitCommandSequence(VulkanCommandBuffer* cmd_buffer,
-                                           SubmitQueue submit_queue,
-                                           std::string_view submit_name,
-                                           bool do_wait_complete) {
+void StagingContext::submitCommandSequence(
+    VulkanCommandBuffer* cmd_buffer,
+    SubmitQueue submit_queue,
+    std::string_view submit_name,
+    bool do_wait_complete,
+    std::optional<SemaphoreHandle> signal_semaphore) {
   VulkanCommandPool& pool_to_use = submit_queue == SubmitQueue::kGraphics
                                        ? graphics_command_pool_
                                        : transfer_command_pool_;
-  pool_to_use.submitBuffer(cmd_buffer, submit_name);
+  if (signal_semaphore) {
+    auto vk_semaphore = reinterpret_cast<VkSemaphore>(*signal_semaphore);
+    pool_to_use.submitBuffer(cmd_buffer, submit_name, 0, nullptr, {}, 1, &vk_semaphore);
+  } else {
+    pool_to_use.submitBuffer(cmd_buffer, submit_name);
+  }
   if (do_wait_complete) {
     bool result = pool_to_use.waitForPendingBuffers();
     RUNTIME_EX_ASSERT(result, "Staging context command buffer timeout");

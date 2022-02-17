@@ -75,6 +75,7 @@ std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
   }
   return {access_mask, image_layout};
 }
+}  // namespace
 
 VkPipelineStageFlags get_stage_mask_for_layout(const ImageLayout layout) {
   switch (layout) {
@@ -115,8 +116,6 @@ VkPipelineStageFlags get_stage_mask_for_vk_layout(const VkImageLayout layout) {
   UNREACHABLE();
   return VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
 }
-
-}  // namespace
 
 void ImageLayoutManager::transitionToLayout(
     const VkImage image,

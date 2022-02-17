@@ -12,6 +12,10 @@
 
 namespace gfx {
 
+VkPipelineStageFlags get_stage_mask_for_layout(const ImageLayout layout);
+
+VkPipelineStageFlags get_stage_mask_for_vk_layout(const VkImageLayout layout);
+
 class ImageLayoutManager : boost::noncopyable {
  public:
   using ImageAndFormat = std::pair<VkImage, PixelFormat>;

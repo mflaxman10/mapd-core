@@ -125,6 +125,39 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                                  pg_shim(query_str),
                                                  calciteQueryParsingOption,
                                                  calciteOptimizationOption);
+      if (pw.getDMLType() == ParserWrapper::DMLType::Insert) {
+        rapidjson::Document ddl_query;
+        ddl_query.Parse(query_ra.plan_result);
+        CHECK(ddl_query.HasMember("payload"));
+        CHECK(ddl_query["payload"].IsObject());
+        rapidjson::Value payload = ddl_query["payload"].GetObject();
+        Parser::InsertValuesStmt insert_stmt(payload);
+
+        const auto td =
+            session_info_->getCatalog().getMetadataForTable(*insert_stmt.get_table());
+        CHECK(td);
+
+        auto db_id = session_info_->getCatalog().getDatabaseId();
+        auto table_epochs =
+            leaf_aggregator_->getLeafTableEpochs(*session_info_, db_id, td->tableId);
+        try {
+          if (td->partitions == "REPLICATED") {
+            // This is just a placeholder, we need real replication.
+            auto all_results =
+                leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
+          } else {
+            auto leaf_idx = insert_stmt.determineLeafIndex(session_info_->getCatalog(),
+                                                           leaf_aggregator_->leafCount());
+
+            leaf_aggregator_->forwardQueryToLeaf(*session_info_, query_str, leaf_idx);
+          }
+        } catch (...) {
+          leaf_aggregator_->setLeafTableEpochs(*session_info_, db_id, table_epochs);
+          throw;
+        }
+        leaf_aggregator_->checkpointLeaves(*session_info_, td->tableId);
+        return nullptr;
+      }
       if (pw.isCalciteDdl()) {
         if (pw.is_copy) {
           // COPY TABLE requires special execution handling via runImport()
@@ -182,41 +215,6 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                                       pw.isUpdateDelete());
         return result.rs;
       }
-    } else if (pw.is_update_dml) {
-      SQLParser parser;
-      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-      std::string last_parsed;
-      CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
-      CHECK_EQ(parse_trees.size(), size_t(1));
-      auto stmt = parse_trees.front().get();
-      Parser::InsertValuesStmt* insert_stmt =
-          dynamic_cast<Parser::InsertValuesStmt*>(stmt);
-      CHECK(insert_stmt);
-
-      const auto td =
-          session_info_->getCatalog().getMetadataForTable(*insert_stmt->get_table());
-      CHECK(td);
-
-      auto db_id = session_info_->getCatalog().getDatabaseId();
-      auto table_epochs =
-          leaf_aggregator_->getLeafTableEpochs(*session_info_, db_id, td->tableId);
-      try {
-        if (td->partitions == "REPLICATED") {
-          // This is just a placeholder, we need real replication.
-          auto all_results =
-              leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
-        } else {
-          auto leaf_idx = insert_stmt->determineLeafIndex(session_info_->getCatalog(),
-                                                          leaf_aggregator_->leafCount());
-
-          leaf_aggregator_->forwardQueryToLeaf(*session_info_, query_str, leaf_idx);
-        }
-      } catch (...) {
-        leaf_aggregator_->setLeafTableEpochs(*session_info_, db_id, table_epochs);
-        throw;
-      }
-      leaf_aggregator_->checkpointLeaves(*session_info_, td->tableId);
-      return nullptr;
     } else if (pw.is_ddl) {
       SQLParser parser;
       std::list<std::unique_ptr<Parser::Stmt>> parse_trees;

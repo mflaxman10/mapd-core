@@ -579,7 +579,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   ParserWrapper pw{query_str};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
 
-  if (pw.isCalcitePathPermissable() && !pw.is_itas && !pw.is_ctas) {
+  if (pw.isCalcitePathPermissable() && !pw.is_itas && !pw.is_ctas &&
+      pw.getDMLType() != ParserWrapper::DMLType::Insert) {
     if (pw.isCalciteExplain()) {
       const auto query_ra =
           mapd_handler_
@@ -730,22 +731,25 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                            column_format,
                            first_n,
                            at_most_n);
-  } else if (pw.is_update_dml && !pw.is_itas && !pw.is_ctas) {
+  } else if (pw.getDMLType() == ParserWrapper::DMLType::Insert && !pw.is_itas) {
     {
       mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
       leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
     }
-
-    std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-    DBHandler::parser_with_error_handler(query_str, parse_trees);
-
-    auto stmt = parse_trees.front().get();
-    Parser::InsertValuesStmt* insert_stmt = dynamic_cast<Parser::InsertValuesStmt*>(stmt);
-    CHECK(insert_stmt);
+    const auto query_ra =
+        mapd_handler_
+            ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
+            .first.plan_result;
+    rapidjson::Document ddl_query;
+    ddl_query.Parse(query_ra);
+    CHECK(ddl_query.HasMember("payload"));
+    CHECK(ddl_query["payload"].IsObject());
+    rapidjson::Value payload = ddl_query["payload"].GetObject();
+    Parser::InsertValuesStmt insert_stmt(payload);
 
     const auto td_with_lock =
         lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>::acquireTableDescriptor(
-            session_ptr->getCatalog(), *insert_stmt->get_table());
+            session_ptr->getCatalog(), *insert_stmt.get_table());
     const auto td = td_with_lock();
     CHECK(td);
 
@@ -758,7 +762,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
         _return = aggregate_execution_times(all_results);
       } else {
-        auto leaf_idx = insert_stmt->determineLeafIndex(
+        auto leaf_idx = insert_stmt.determineLeafIndex(
             session_ptr->getCatalog(), mapd_handler_->leaf_aggregator_.leafCount());
 
         _return = leaf_aggregator.forwardQueryToLeaf(*session_ptr, query_str, leaf_idx);

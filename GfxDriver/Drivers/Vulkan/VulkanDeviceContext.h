@@ -14,6 +14,8 @@ class StagingContext;
 class FenceManager;
 class VulkanCommandPool;
 class VulkanDebugUtils;
+class VulkanSwapchain;
+class VulkanWSI;
 
 struct VulkanDeviceFunctions {
   explicit VulkanDeviceFunctions(const VkDevice vk_device,
@@ -61,13 +63,14 @@ class VulkanDeviceContext : public DeviceContext {
   void createDevice(const CStrVector& enabled_extensions,
                     const VkPhysicalDeviceFeatures2& enabled_features,
                     DeviceCapabilityBits use_capabilities,
-                    uint32_t command_timeout_ms);
+                    uint32_t command_timeout_ms,
+                    VulkanWSI* wsi = nullptr);
 
   // Destroy the logical device and clean up
   void destroyDevice();
 
   // Only valid after createDevice
-  void waitIdle();
+  void waitIdle() override;
 
   // Set device lost state for all Queues and Fences then throw
   void handleDeviceLost(bool is_timeout);
@@ -93,6 +96,9 @@ class VulkanDeviceContext : public DeviceContext {
   // Optional dedicated compute and transfer queues
   VulkanQueue* getComputeQueue() const { return compute_queue_.get(); }
   VulkanQueue* getTransferQueue() const { return transfer_queue_.get(); }
+
+  // Swapchain if presentation is supported on device (may be null)
+  VulkanSwapchain* getSwapchain() const { return swapchain_.get(); }
 
   //
   // Command pools
@@ -133,6 +139,9 @@ class VulkanDeviceContext : public DeviceContext {
   std::unique_ptr<VulkanQueue> graphics_queue_;
   std::unique_ptr<VulkanQueue> compute_queue_;
   std::unique_ptr<VulkanQueue> transfer_queue_;
+
+  VulkanWSI* wsi_;
+  std::unique_ptr<VulkanSwapchain> swapchain_;
 
   std::vector<std::unique_ptr<VulkanCommandPool>> command_pools_;
 

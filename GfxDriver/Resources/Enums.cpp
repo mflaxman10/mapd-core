@@ -49,6 +49,8 @@ std::string to_string(const PixelFormat value) {
       return "RG8";
     case PixelFormat::kRGBA8:
       return "RGBA8";
+    case PixelFormat::kBGRA8:
+      return "BGRA8";
     case PixelFormat::kR32UI:
       return "R32UI";
     case PixelFormat::kR32I:
@@ -101,6 +103,8 @@ std::string to_string(const ImageLayout value) {
       return "MapRead";
     case ImageLayout::kMapWrite:
       return "MapWrite";
+    case ImageLayout::kPresentSrc:
+      return "PresentSrc";
   }
   UNREACHABLE();
   return "";
@@ -349,6 +353,7 @@ uint32_t pixelFormatDataSize(const PixelFormat value) {
     case PixelFormat::kRG8:
       return 2;
     case PixelFormat::kRGBA8:
+    case PixelFormat::kBGRA8:
       return 4;
     case PixelFormat::kR32UI:
       return 4;
@@ -375,6 +380,7 @@ bool is_color_pixel_format(const PixelFormat value) {
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
     case PixelFormat::kRGBA8:
+    case PixelFormat::kBGRA8:
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
       return true;
@@ -394,6 +400,7 @@ bool is_blendable_pixel_format(PixelFormat pixel_format) {
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
     case PixelFormat::kRGBA8:
+    case PixelFormat::kBGRA8:
       return true;
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:

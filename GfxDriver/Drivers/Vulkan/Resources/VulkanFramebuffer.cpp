@@ -83,6 +83,9 @@ void VulkanFramebuffer::destroyResource() {
 }
 
 void VulkanFramebuffer::resize(uint32_t width, uint32_t height) {
+  // Ensure no device activity is pending
+  vk_device_.waitIdle();
+
   // need to recreate the framebuffer since resize will invalidate all the imageviews
   destroyResource();
   width_ = width;

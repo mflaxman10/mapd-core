@@ -10,6 +10,7 @@ VkClearValue pixel_format_to_vk_clear_value(PixelFormat pixel_format) {
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
     case PixelFormat::kRGBA8:
+    case PixelFormat::kBGRA8:
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
       rtn.color = {{0, 0, 0, 0}};
@@ -32,6 +33,7 @@ VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_forma
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
     case PixelFormat::kRGBA8:
+    case PixelFormat::kBGRA8:
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
       return VK_IMAGE_ASPECT_COLOR_BIT;
@@ -51,6 +53,34 @@ VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_forma
   }
   UNREACHABLE();
   return VkImageAspectFlags{};
+}
+
+PixelFormat vk_format_to_pixel_format(VkFormat vk_format) {
+  switch (vk_format) {
+    case VK_FORMAT_R8_UNORM:
+      return PixelFormat::kR8;
+    case VK_FORMAT_R8G8_UNORM:
+      return PixelFormat::kRG8;
+    case VK_FORMAT_R8G8B8A8_UNORM:
+      return PixelFormat::kRGBA8;
+    case VK_FORMAT_B8G8R8A8_UNORM:
+      return PixelFormat::kBGRA8;
+    case VK_FORMAT_R32_UINT:
+      return PixelFormat::kR32UI;
+    case VK_FORMAT_R32_SINT:
+      return PixelFormat::kR32I;
+    case VK_FORMAT_X8_D24_UNORM_PACK32:
+      return PixelFormat::kDepth;
+    case VK_FORMAT_D32_SFLOAT:
+      return PixelFormat::kDepthHighP;
+    case VK_FORMAT_D24_UNORM_S8_UINT:
+      return PixelFormat::kDepthStencil;
+    case VK_FORMAT_D32_SFLOAT_S8_UINT:
+      return PixelFormat::kDepthStencilHighP;
+    default:
+      CHECK(false) << "Cannot convert VkFormat to PixelFormat";
+  }
+  return PixelFormat::kCOUNT;
 }
 
 VkImageUsageFlagBits image_usage_bits_to_vk_image_usage_bits(ImageUsageBits bits) {
@@ -211,6 +241,8 @@ VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,
     case ImageLayout::kMapWrite:
     case ImageLayout::kGeneral:
       return VK_IMAGE_LAYOUT_GENERAL;
+    case ImageLayout::kPresentSrc:
+      return VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
   }
   UNREACHABLE();
   return VK_IMAGE_LAYOUT_UNDEFINED;

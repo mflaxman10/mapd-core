@@ -27,7 +27,8 @@ static std::array<std::string_view, 5> g_device_type_to_string = {"Other",
 
 }  // namespace
 
-VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
+VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
+                                           const VkSurfaceKHR surface)
     : vk_physical_device_{device}
     , are_extensions_enumerated_{false}
     , capability_bits_{0}
@@ -173,7 +174,7 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
   driver_uuid_ = heavyai::UUID(properties_.id_props.driverUUID);
 
   queryExternalObjectSupport();
-  findQueueFamilies();
+  findQueueFamilies(surface);
 
   //
   // Limits
@@ -362,7 +363,7 @@ void VulkanPhysicalDevice::queryExtensionSupport() {
   are_extensions_enumerated_ = true;
 }
 
-void VulkanPhysicalDevice::findQueueFamilies() {
+void VulkanPhysicalDevice::findQueueFamilies(const VkSurfaceKHR surface) {
   uint32_t queue_family_count = 0;
   vkGetPhysicalDeviceQueueFamilyProperties(
       vk_physical_device_, &queue_family_count, nullptr);
@@ -379,6 +380,19 @@ void VulkanPhysicalDevice::findQueueFamilies() {
           (queue_family.queueFlags & VK_QUEUE_TRANSFER_BIT)) {
         // Found conformant graphics queue
         queue_family_indices_.graphics = i;
+
+        // Only allow present on the graphics queue for now
+        VkBool32 present_supported = false;
+        if (surface != VK_NULL_HANDLE) {
+          vkGetPhysicalDeviceSurfaceSupportKHR(
+              vk_physical_device_, i, surface, &present_supported);
+          if (present_supported) {
+            capability_bits_ |= DeviceCapabilityBits::kCanPresent;
+          }
+        }
+        if (present_supported) {
+          queue_family_indices_.present = i;
+        }
       } else if (queue_family.queueFlags & VK_QUEUE_COMPUTE_BIT) {
         // Found dedicated compute queue
         queue_family_indices_.compute = i;

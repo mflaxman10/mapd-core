@@ -9,6 +9,8 @@ namespace gfx {
 
 VkImageAspectFlags pixel_format_to_vk_image_aspect_flags(PixelFormat pixel_format);
 
+PixelFormat vk_format_to_pixel_format(VkFormat vk_format);
+
 VkImageUsageFlagBits image_usage_bits_to_vk_image_usage_bits(ImageUsageBits bits);
 
 VkClearValue pixel_format_to_vk_clear_value(PixelFormat pixel_format);

@@ -434,6 +434,7 @@ ImageUsageBits pixel_format_to_image_usage_bits(PixelFormat format) {
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
     case PixelFormat::kRGBA8:
+    case PixelFormat::kBGRA8:
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:
       return ImageUsageBits::kColorAttachmentBit;
@@ -456,6 +457,7 @@ TYPED_TEST(TypedDeviceContextTest, CanCreateTextureTest) {
       pixel_formats{{PixelFormat::kR8,
                      PixelFormat::kRG8,
                      PixelFormat::kRGBA8,
+                     PixelFormat::kBGRA8,
                      PixelFormat::kR32UI,
                      PixelFormat::kR32I,
                      PixelFormat::kDepth,

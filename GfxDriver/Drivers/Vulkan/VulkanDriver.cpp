@@ -5,8 +5,10 @@
 
 namespace gfx {
 
-VulkanDriver::VulkanDriver(GfxUsage usage, uint32_t command_timeout)
-    : platform_(std::make_unique<VulkanPlatform>(*this, usage, command_timeout)) {
+VulkanDriver::VulkanDriver(GfxUsage usage,
+                           uint32_t command_timeout,
+                           const WindowSystemCreateInfo* wsi_ci)
+    : platform_(std::make_unique<VulkanPlatform>(*this, usage, command_timeout, wsi_ci)) {
   CHECK(platform_);
 }
 
@@ -34,6 +36,10 @@ const DeviceLimits& VulkanDriver::getLimits() const {
 DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(const heavyai::UUID& uuid,
                                                              const DeviceId gpu_id) {
   return platform_->createDeviceContext(uuid, gpu_id);
+}
+
+WindowSystemIntegration* VulkanDriver::getWSI() const {
+  return platform_->getWSI();
 }
 
 VulkanDebugUtils& VulkanDriver::getDebugUtils() const {

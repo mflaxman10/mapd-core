@@ -12,6 +12,9 @@
 #include "GfxDriver/RenderDoc/RenderDoc.h"
 #include "GfxDriver/RenderError.h"
 #include "Shared/StringTransform.h"
+#ifdef HAVE_GLFW
+#include "GfxDriver/Drivers/Vulkan/WSI/VulkanWSI_GLFW.h"
+#endif
 
 //
 // Validation behavior for release builds is now controlled by the
@@ -57,8 +60,10 @@ static const CStrVector g_interop_required_device_extensions = {
     VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
     VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
     VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
-    VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME,
-};
+    VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME};
+
+static const CStrVector g_present_required_device_extensions = {
+    VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
 // Struct to pair DeviceCapabilityBit with extensions required to support it
 // These are used to enable a capability after support has been detected
@@ -87,19 +92,43 @@ static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_info
 //
 VulkanPlatform::VulkanPlatform(const BaseDriver& driver,
                                GfxUsage usage,
-                               uint32_t command_timeout)
+                               uint32_t command_timeout,
+                               const WindowSystemCreateInfo* wsi_ci)
     : loader_{}
     , driver_{driver}
     , vk_instance_{VK_NULL_HANDLE}
     , capability_bits_{0}
     , command_timeout_{command_timeout} {
+  // Initialize the Vulkan loader
   initLoader();
+
+  // Create WSI, as we need the required Instance extensions immediately
+  if (wsi_ci) {
+#ifdef HAVE_GLFW
+    wsi_ = std::make_unique<VulkanWSI_GLFW>(*wsi_ci);
+#else
+    CHECK(false) << "GLFW not found, WSI not supported";
+#endif
+  }
+
+  // Create the VkInstance, initializing the Vulkan API
   createInstance();
-  enumerateDevices(usage);
+
+  // If using WSI, create the VkSurface for the window, which is required
+  // to properly enumerate the physical devices
+  if (wsi_) {
+    wsi_->createSurface(vk_instance_);
+  }
+
+  // Enumerate all the Vulkan physical devices
+  enumerateDevices(usage, wsi_ ? wsi_->getSurface() : VK_NULL_HANDLE);
+
+  // Initialize VulkanDebugUtils
   createDebugUtils();
 }
 
 VulkanPlatform::~VulkanPlatform() {
+  wsi_ = nullptr;
   destroyDebugUtils();
   destroyInstance();
   shutdownLoader();
@@ -204,9 +233,14 @@ void VulkanPlatform::createInstance() {
   create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   create_info.pApplicationInfo = &app_info;
 
-  create_info.enabledExtensionCount =
-      static_cast<uint32_t>(g_req_instance_extensions.size());
-  create_info.ppEnabledExtensionNames = g_req_instance_extensions.data();
+  CStrVector instance_extensions = g_req_instance_extensions;
+  if (wsi_) {
+    auto wsi_extensions = wsi_->getRequiredInstanceExtensions();
+    instance_extensions.insert(
+        instance_extensions.end(), wsi_extensions.begin(), wsi_extensions.end());
+  }
+  create_info.enabledExtensionCount = static_cast<uint32_t>(instance_extensions.size());
+  create_info.ppEnabledExtensionNames = instance_extensions.data();
 
 #if NDEBUG
   // validation mode defaults to disabled, override with env var
@@ -305,7 +339,7 @@ void VulkanPlatform::logDeviceGroups() {
   }
 }
 
-void VulkanPlatform::enumerateDevices(GfxUsage usage) {
+void VulkanPlatform::enumerateDevices(GfxUsage usage, VkSurfaceKHR surface) {
   CHECK(physical_devices_.empty());
   uint32_t device_count = 0;
   enable_extensions_ = g_base_required_device_extensions;
@@ -344,7 +378,7 @@ void VulkanPlatform::enumerateDevices(GfxUsage usage) {
   // filtering by type
   std::multimap<DeviceType, heavyai::UUID> devices_by_type_map;
   for (auto const& vk_device : vk_devices) {
-    auto physical_device_ptr = std::make_unique<VulkanPhysicalDevice>(vk_device);
+    auto physical_device_ptr = std::make_unique<VulkanPhysicalDevice>(vk_device, surface);
     CHECK(physical_device_ptr);
     if (isDeviceSuitable(*physical_device_ptr, usage, enable_extensions_)) {
       auto uuid = physical_device_ptr->getUUID();
@@ -408,6 +442,10 @@ void VulkanPlatform::enumerateDevices(GfxUsage usage) {
     for (auto const& itr : physical_devices_) {
       LOG(INFO) << "  " << itr.second->getName() << " [UUID:" << itr.second->getUUID()
                 << "]";
+      if (any_bits_set(itr.second->getCapabilityBits() &
+                       DeviceCapabilityBits::kCanPresent)) {
+        LOG(INFO) << "    supports presentation";
+      }
     }
   }
 
@@ -645,8 +683,27 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
     }
 
     // Create the VkDevice
-    device->createDevice(
-        enable_extensions_, enable_features, capability_bits_, command_timeout_);
+    // Normally we use the homogenous capabilities to handle extension enabling,
+    // Presentation is typically not homogenous so we need to handle it on a per
+    // device basis
+    CStrVector enable_extensions = enable_extensions_;
+    DeviceCapabilityBits capability_bits_to_use = capability_bits_;
+
+    bool using_presentation =
+        any_bits_set(capability_bits & DeviceCapabilityBits::kCanPresent);
+
+    if (using_presentation) {
+      capability_bits_to_use |= DeviceCapabilityBits::kCanPresent;
+      enable_extensions.insert(enable_extensions.end(),
+                               g_present_required_device_extensions.begin(),
+                               g_present_required_device_extensions.end());
+    }
+
+    device->createDevice(enable_extensions,
+                         enable_features,
+                         capability_bits_to_use,
+                         command_timeout_,
+                         using_presentation ? wsi_.get() : nullptr);
 
 #if ENABLE_RENDERDOC
     renderdoc::set_vulkan_device(vk_instance_);
@@ -663,6 +720,10 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
     THROW_RUNTIME_EX("Unable to find Vulkan device matching requested device UUID.");
     return nullptr;
   }
+}
+
+WindowSystemIntegration* VulkanPlatform::getWSI() const {
+  return wsi_.get();
 }
 
 void VulkanPlatform::debugCallback() const {

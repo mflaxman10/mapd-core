@@ -26,6 +26,9 @@ class VulkanQueue : boost::noncopyable {
               VkSubmitInfo* submit_info,
               VkFence fence,
               const std::string_view label);
+  // present returns true if successful
+  // false if swapchain needs to be rebuilt
+  bool present(VkPresentInfoKHR* present_info);
   void waitIdle();
 
   uint32_t getFamilyIndex() const { return family_index_; }
@@ -36,6 +39,8 @@ class VulkanQueue : boost::noncopyable {
   VkQueue vk_queue_;
   uint32_t family_index_;
   bool is_device_lost_;
+
+  void checkForDeviceLost(VkResult result);
 };
 
 }  // namespace gfx

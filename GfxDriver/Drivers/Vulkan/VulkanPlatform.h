@@ -8,6 +8,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/VulkanDebugUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/WSI/VulkanWSI.h"
 #include "GfxDriver/Enums.h"
 #include "GfxDriver/Types.h"
 #include "Shared/uuid.h"
@@ -30,7 +31,8 @@ class VulkanPlatform : boost::noncopyable {
  public:
   explicit VulkanPlatform(const BaseDriver& driver,
                           GfxUsage usage,
-                          uint32_t commmand_timeout);
+                          uint32_t commmand_timeout,
+                          const WindowSystemCreateInfo* wsi_ci);
   VulkanPlatform() = delete;
   ~VulkanPlatform();
 
@@ -43,6 +45,8 @@ class VulkanPlatform : boost::noncopyable {
   // Find the VulkanPhysicalDevice that corresponds to the specified UUID and configure it
   // for rendering (provided it is suitable)
   DeviceContextUqPtr createDeviceContext(const heavyai::UUID uuid, const DeviceId gpu_id);
+
+  WindowSystemIntegration* getWSI() const;
 
   // Debugging (public for access by callback)
   void debugCallback() const;
@@ -81,6 +85,9 @@ class VulkanPlatform : boost::noncopyable {
   std::unique_ptr<VulkanDebugUtils> debug_utils_;
   std::vector<VulkanDeviceContext*> all_device_contexts_;
 
+  // Window system integration
+  std::unique_ptr<VulkanWSI> wsi_;
+
   // Vulkan loader
   void initLoader();
   void shutdownLoader();
@@ -94,7 +101,7 @@ class VulkanPlatform : boost::noncopyable {
   void destroyDebugUtils();
 
   // Physical device management
-  void enumerateDevices(GfxUsage usage);
+  void enumerateDevices(GfxUsage usage, VkSurfaceKHR surface);
   bool isDeviceSuitable(const VulkanPhysicalDevice& device,
                         GfxUsage usage,
                         const CStrVector& required_extensions) const;

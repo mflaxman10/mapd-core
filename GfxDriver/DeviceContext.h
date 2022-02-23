@@ -44,6 +44,10 @@ class DeviceContext : boost::noncopyable {
   CommandExecutor& getCommandExecutor() const;
   virtual void resetCommandPools() const = 0;
 
+  // Wait until all queues are drained
+  // Only valid after logical device has been initialized
+  virtual void waitIdle() = 0;
+
  protected:
   const BaseDriver& driver_;
   CommandExecutorUqPtr command_executor_;

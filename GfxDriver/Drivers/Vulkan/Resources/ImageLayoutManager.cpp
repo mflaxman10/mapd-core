@@ -72,6 +72,11 @@ std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
       access_mask = VK_ACCESS_MEMORY_WRITE_BIT;
       image_layout = VK_IMAGE_LAYOUT_GENERAL;
       break;
+    case ImageLayout::kPresentSrc:
+      // according to spec docs for VkPresentInfoKHR
+      access_mask = 0;
+      image_layout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+      break;
   }
   return {access_mask, image_layout};
 }
@@ -86,6 +91,8 @@ VkPipelineStageFlags get_stage_mask_for_layout(const ImageLayout layout) {
     case ImageLayout::kTransferSrc:
     case ImageLayout::kTransferDst:
       return VK_PIPELINE_STAGE_TRANSFER_BIT;
+    case ImageLayout::kPresentSrc:
+      return VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
     case ImageLayout::kUndefined:
     case ImageLayout::kGeneral:
     case ImageLayout::kMapRead:

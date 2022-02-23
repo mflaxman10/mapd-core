@@ -12,6 +12,14 @@ VulkanQueue::VulkanQueue(VulkanDeviceContext& device_ctx)
     , family_index_{0}
     , is_device_lost_{false} {}
 
+void VulkanQueue::checkForDeviceLost(VkResult result) {
+  if (result == VK_ERROR_DEVICE_LOST) {
+    is_device_lost_ = true;
+    // Pass to device context which will throw
+    device_ctx_.handleDeviceLost(false);
+  }
+}
+
 void VulkanQueue::submit(uint32_t submit_count,
                          VkSubmitInfo* submit_info,
                          VkFence fence,
@@ -21,25 +29,30 @@ void VulkanQueue::submit(uint32_t submit_count,
     device_ctx_.getDebugUtils().beginQueueLabel(vk_queue_, name);
     auto result = vkQueueSubmit(vk_queue_, submit_count, submit_info, fence);
     device_ctx_.getDebugUtils().endQueueLabel(vk_queue_);
-    if (result == VK_ERROR_DEVICE_LOST) {
-      is_device_lost_ = true;
-      device_ctx_.handleDeviceLost(false);
+    checkForDeviceLost(result);
+    CHECK_VKRESULT(result, "Error submitting command buffers");
+  }
+}
+
+bool VulkanQueue::present(VkPresentInfoKHR* present_info) {
+  if (!is_device_lost_) {
+    auto result = vkQueuePresentKHR(vk_queue_, present_info);
+    checkForDeviceLost(result);
+    if (result == VK_ERROR_OUT_OF_DATE_KHR || result == VK_SUBOPTIMAL_KHR) {
+      return false;
     } else {
-      CHECK_VKRESULT(result, "Error submitting command buffers");
+      CHECK_VKRESULT(result, "Error presenting image");
     }
   }
+  return true;
 }
 
 void VulkanQueue::waitIdle() {
   CHECK(vk_queue_);
   if (!is_device_lost_) {
     VkResult result = vkQueueWaitIdle(vk_queue_);
-    if (result == VK_ERROR_DEVICE_LOST) {
-      is_device_lost_ = true;
-      device_ctx_.handleDeviceLost(false);
-    } else {
-      CHECK_VKRESULT(result, "Error waiting for queue to idle");
-    }
+    checkForDeviceLost(result);
+    CHECK_VKRESULT(result, "Error waiting for queue to idle");
   }
 }
 

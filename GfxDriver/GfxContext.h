@@ -16,7 +16,8 @@ class GfxContext : boost::noncopyable {
   explicit GfxContext(DriverType primary_driver,
                       GfxUsage usage,
                       LibraryUqPtr shader_library,
-                      uint32_t command_timeout_ms);
+                      uint32_t command_timeout_ms,
+                      const WindowSystemCreateInfo* wsi_ci = nullptr);
   GfxContext() = delete;
   ~GfxContext();
 
@@ -26,15 +27,12 @@ class GfxContext : boost::noncopyable {
   // Non-device bound system components
   const ShaderManager& getShaderManager() const;
 
+  // Window system integration
+  WindowSystemIntegration* getWSI() const;
+
   uint32_t getCommandTimeout() const;
 
   const DeviceLimits& getDeviceLimits() const;
-
-  // Retrieve a specific driver, created on demand (DO NOT USE)
-  // ShaderManager generated shaders currently only work with the primary driver
-  // This is for use in interop testing only and should NOT be used for general
-  // development
-  const DriverInstance& getDriver(DriverType driver_selector, GfxUsage usage);
 
  private:
   ShaderManagerUqPtr shader_mgr_;

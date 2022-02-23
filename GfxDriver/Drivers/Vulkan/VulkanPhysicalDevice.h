@@ -23,15 +23,15 @@ struct QueueFamilyIndices {
   int32_t graphics = kUnitialized;
   int32_t compute = kUnitialized;
   int32_t transfer = kUnitialized;
+  int32_t present = kUnitialized;
 };
 
 class VulkanPhysicalDevice : boost::noncopyable {
  public:
-  explicit VulkanPhysicalDevice(const VkPhysicalDevice device);
+  explicit VulkanPhysicalDevice(const VkPhysicalDevice device,
+                                const VkSurfaceKHR surface);
   VulkanPhysicalDevice() = delete;
   ~VulkanPhysicalDevice() = default;
-
-  void init(VkPhysicalDevice device, VkSurfaceKHR surface);
 
   // Identifiers and feature support
   const VkPhysicalDevice getHandle() const { return vk_physical_device_; }
@@ -120,7 +120,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
     VkPhysicalDeviceMeshShaderPropertiesNV mesh_shader_props_nv;
   } properties_;
 
-  void findQueueFamilies();
+  void findQueueFamilies(const VkSurfaceKHR surface);
 
   void queryExtensionSupport();
   void queryExternalObjectSupport();

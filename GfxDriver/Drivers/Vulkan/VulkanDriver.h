@@ -11,7 +11,9 @@ namespace gfx {
  * */
 class VulkanDriver : public BaseDriver {
  public:
-  explicit VulkanDriver(GfxUsage usage, uint32_t command_timeout);
+  explicit VulkanDriver(GfxUsage usage,
+                        uint32_t command_timeout,
+                        const WindowSystemCreateInfo* wsi_ci);
   ~VulkanDriver() override;
 
   // from BaseDriver
@@ -30,6 +32,8 @@ class VulkanDriver : public BaseDriver {
 
   DeviceContextUqPtr createDeviceContextInternal(const heavyai::UUID& uuid,
                                                  const DeviceId gpu_id) final;
+
+  WindowSystemIntegration* getWSI() const final;
 
   std::unique_ptr<VulkanPlatform> platform_;
 };

@@ -37,6 +37,7 @@ enum class PixelFormat : uint8_t {
   kR8,
   kRG8,
   kRGBA8,
+  kBGRA8,
   kR32UI,
   kR32I,
   kDepth,
@@ -73,7 +74,8 @@ enum class ImageLayout {
   kTransferSrc,
   kTransferDst,
   kMapRead,
-  kMapWrite
+  kMapWrite,
+  kPresentSrc
 };
 
 /**

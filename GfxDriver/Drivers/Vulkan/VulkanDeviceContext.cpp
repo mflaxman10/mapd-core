@@ -20,7 +20,8 @@ VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
     , gpu_id_{gpu_id}
     , physical_device_{physical_device}
     , vk_device_{VK_NULL_HANDLE}
-    , enabled_capabilities_{DeviceCapabilityBits::kNone} {
+    , enabled_capabilities_{DeviceCapabilityBits::kNone}
+    , wsi_{nullptr} {
   // reset global device_lost_ flag
   is_device_lost_ = false;
 }
@@ -41,6 +42,8 @@ std::vector<VkFormat> pixel_format_to_preferred_vk_formats(PixelFormat pixel_for
       return {VK_FORMAT_R8G8_UNORM};
     case PixelFormat::kRGBA8:
       return {VK_FORMAT_R8G8B8A8_UNORM};
+    case PixelFormat::kBGRA8:
+      return {VK_FORMAT_B8G8R8A8_UNORM};
     case PixelFormat::kR32UI:
       return {VK_FORMAT_R32_UINT};
     case PixelFormat::kR32I:
@@ -67,7 +70,9 @@ std::vector<VkFormat> pixel_format_to_preferred_vk_formats(PixelFormat pixel_for
 void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
                                        const VkPhysicalDeviceFeatures2& enabled_features,
                                        DeviceCapabilityBits use_capabilities,
-                                       uint32_t command_timeout_ms) {
+                                       uint32_t command_timeout_ms,
+                                       VulkanWSI* wsi) {
+  wsi_ = wsi;
   enabled_capabilities_ = use_capabilities;
   //
   // Init queue create infos
@@ -144,6 +149,14 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
   }
   staging_context_ = std::make_unique<StagingContext>(*this);
 
+  // Swapchain if supported
+  if (wsi_) {
+    if (any_bits_set(use_capabilities & DeviceCapabilityBits::kCanPresent)) {
+      swapchain_ = std::make_unique<VulkanSwapchain>(*this, *wsi_, command_timeout_ms);
+    }
+    wsi_->setPresentDevice(*this);
+  }
+
   // populate pixel format to vk format cache
   // we only create textures with TILING_OPTIMAL so only need to check those features
   for (uint32_t i = 0; i < static_cast<uint32_t>(PixelFormat::kCOUNT); i++) {
@@ -170,6 +183,12 @@ void VulkanDeviceContext::createDevice(const CStrVector& enabled_extensions,
 
 void VulkanDeviceContext::destroyDevice() {
   // Destroy everything in reverse order
+
+  // Shutdown window system first
+  if (wsi_) {
+    wsi_->shutdown();
+  }
+  swapchain_ = nullptr;
 
   // Explicitly call cleanupResources, as setting nullptr clears the
   // pointer before calling the ResourceManager destructor, and any

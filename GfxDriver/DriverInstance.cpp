@@ -16,7 +16,8 @@ const std::thread::id DriverInstance::main_thread_id_ = std::this_thread::get_id
 
 DriverInstance::DriverInstance(DriverType type,
                                GfxUsage usage,
-                               const GfxContext& gfx_context)
+                               const GfxContext& gfx_context,
+                               const WindowSystemCreateInfo* wsi_ci)
     : driver_{nullptr}, gfx_context_{gfx_context} {
   // TODO(scb): can we lift this restriction?
   if (std::this_thread::get_id() != main_thread_id_) {
@@ -26,7 +27,8 @@ DriverInstance::DriverInstance(DriverType type,
   switch (type) {
     case DriverType::kVulkan:
       LOG(INFO) << "Using GfxDriver: Vulkan";
-      driver_ = std::make_unique<VulkanDriver>(usage, gfx_context_.getCommandTimeout());
+      driver_ =
+          std::make_unique<VulkanDriver>(usage, gfx_context_.getCommandTimeout(), wsi_ci);
       break;
     default:
       CHECK(false);
@@ -85,6 +87,10 @@ DeviceContextUqPtr DriverInstance::createDeviceContext(const heavyai::UUID& uuid
   device_context->createCommandList();
 
   return device_context;
+}
+
+WindowSystemIntegration* DriverInstance::getWSI() const {
+  return driver_->getWSI();
 }
 
 }  // namespace gfx

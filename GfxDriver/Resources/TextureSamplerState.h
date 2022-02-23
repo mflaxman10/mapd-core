@@ -57,6 +57,7 @@ static constexpr TextureSamplerState get_default_sampler_state_for_format(
     case PixelFormat::kR8:
     case PixelFormat::kRG8:
     case PixelFormat::kRGBA8:
+    case PixelFormat::kBGRA8:
       return default_texture_sampler_state_linear;
     case PixelFormat::kR32UI:
     case PixelFormat::kR32I:

@@ -31,7 +31,10 @@ constexpr uint32_t g_max_num_render_devices = 32;
  */
 class DriverInstance : boost::noncopyable {
  public:
-  explicit DriverInstance(DriverType type, GfxUsage usage, const GfxContext& gfx_context);
+  explicit DriverInstance(DriverType type,
+                          GfxUsage usage,
+                          const GfxContext& gfx_context,
+                          const WindowSystemCreateInfo* wsi_ci);
   DriverInstance() = delete;
   ~DriverInstance() = default;
 
@@ -54,6 +57,8 @@ class DriverInstance : boost::noncopyable {
   DeviceContextUqPtr createDeviceContext(
       const heavyai::UUID& uuid,     //!< Hardware UUID for API pairing
       const DeviceId gpu_id) const;  //!< Currently the Cuda ID for fallback pairing
+
+  WindowSystemIntegration* getWSI() const;
 
  private:
   static const std::thread::id main_thread_id_;
@@ -89,6 +94,8 @@ class BaseDriver : boost::noncopyable {
 
   virtual DeviceContextUqPtr createDeviceContextInternal(const heavyai::UUID& uuid,
                                                          const DeviceId gpu_id) = 0;
+
+  virtual WindowSystemIntegration* getWSI() const = 0;
 
   friend class DriverInstance;
 };

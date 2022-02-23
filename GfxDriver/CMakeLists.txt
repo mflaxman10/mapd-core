@@ -15,6 +15,9 @@ set(GFXDRIVER_SOURCES
   TypeGLSL.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
+  WSI/Enums.cpp)
+
+list(APPEND GFXDRIVER_SOURCES
   Resources/AttachmentManager.cpp
   Resources/Buffer.cpp
   Resources/BufferLayout.cpp
@@ -130,6 +133,18 @@ list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/Commands/VulkanCommandBuffers.cpp
   Drivers/Vulkan/Commands/VulkanCommandExecutor.cpp
   Drivers/Vulkan/Commands/StagingContext.cpp)
+
+list(APPEND GFXDRIVER_SOURCES
+  Drivers/Vulkan/WSI/VulkanSwapchain.cpp
+  Drivers/Vulkan/WSI/VulkanWSI.cpp)
+
+find_package(GLFW3)
+if (GLFW_FOUND)
+  list(APPEND GFXDRIVER_LIBS ${GLFW_LIBRARIES})
+  list(APPEND GFXDRIVER_DEFS "-DHAVE_GLFW")
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/WSI/VulkanWSI_GLFW.cpp)
+endif()
 
 # Vulkan required packages
 find_package(Vulkan REQUIRED)

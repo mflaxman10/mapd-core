@@ -28,6 +28,9 @@ constexpr DeviceId NullDeviceId = std::numeric_limits<DeviceId>::max();
 class DeviceContext;
 using DeviceContextUqPtr = std::unique_ptr<DeviceContext>;
 
+class WindowSystemIntegration;
+struct WindowSystemCreateInfo;
+
 class ResourceManager;
 using ResourceManagerUqPtr = std::unique_ptr<ResourceManager>;
 

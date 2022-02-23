@@ -232,6 +232,36 @@ std::string get_line_geo_regex(size_t column_count) {
   return repeat_regex(column_count,
                       "\"?((?:POINT|LINESTRING|POLYGON|MULTIPOLYGON)[^\"]+|\\\\N)\"?");
 }
+
+std::string get_default_server(const std::string& data_wrapper_type) {
+  std::string suffix;
+  if (data_wrapper_type == "parquet") {
+    suffix = "parquet";
+  } else if (data_wrapper_type == "csv") {
+    suffix = "delimited";
+  } else if (data_wrapper_type == "regex_parser") {
+    suffix = "regex_parsed";
+  } else {
+    UNREACHABLE() << "Unexpected default server data wrapper type: " << data_wrapper_type;
+  }
+  return "default_local_" + suffix;
+}
+
+std::string get_data_wrapper_name(const std::string& data_wrapper_type) {
+  std::string data_wrapper;
+  if (is_regex(data_wrapper_type)) {
+    data_wrapper = "regex_parsed_file";
+  } else if (data_wrapper_type == "csv" || data_wrapper_type == "csv_s3_select") {
+    data_wrapper = "delimited_file";
+  } else if (data_wrapper_type == "parquet") {
+    data_wrapper = "parquet_file";
+  } else if (is_odbc(data_wrapper_type)) {
+    data_wrapper = "odbc";
+  } else {
+    UNREACHABLE() << "Unexpected data wrapper type: " << data_wrapper_type;
+  }
+  return data_wrapper;
+}
 }  // namespace
 
 /**
@@ -299,8 +329,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
   void createLocalODBCServer(const std::string& dsn_name) {
     dropLocalODBCServerIfExists();
     sql("CREATE SERVER " + DEFAULT_ODBC_SERVER_NAME_ +
-        " FOREIGN DATA WRAPPER omnisci_odbc WITH (DATA_SOURCE_NAME = '" + dsn_name +
-        "');");
+        " FOREIGN DATA WRAPPER odbc WITH (DATA_SOURCE_NAME = '" + dsn_name + "');");
   }
 
   void createODBCUserMapping(const std::string& dsn_name) {
@@ -349,7 +378,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
       filename += "." + extension;
     }
 
-    query += " " + columns + " SERVER omnisci_local_" + data_wrapper_type +
+    query += " " + columns + " SERVER " + get_default_server(data_wrapper_type) +
              " WITH (file_path = '" + source_dir + filename + "'";
     for (auto& [key, value] : options) {
       query += ", " + key + " = '" + value + "'";
@@ -547,7 +576,7 @@ class ForeignTableTest : public DBHandlerTestFixture {
                             is_odbc_geo);
 
     } else {
-      ss << "SERVER omnisci_local_" + data_wrapper_type;
+      ss << "SERVER " + get_default_server(data_wrapper_type);
       ss << " WITH (file_path = '";
       ss << src_path << "'";
     }
@@ -944,7 +973,7 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
   inline static const std::string USER_PASSWORD_ = "odbc_auth_test_user_password";
 
   inline static const std::string SERVER_NAME_ = "odbc_server";
-  inline static const std::string DATA_WRAPPER_NAME_ = "omnisci_odbc";
+  inline static const std::string DATA_WRAPPER_NAME_ = "odbc";
 
   static void SetUpTestSuite() {
     if (!g_run_odbc) {
@@ -2574,17 +2603,8 @@ class S3QueryTest : public RecoverCacheQueryTest,
   void createServer(const std::string& server_name,
                     const std::string& bucket_name,
                     const std::string& base_path = "") {
-    std::string data_wrapper;
+    std::string data_wrapper = get_data_wrapper_name(wrapper_type_);
     std::string file_type = getFileType();
-    if (is_regex(wrapper_type_)) {
-      data_wrapper = "omnisci_regex_parser";
-    } else if (wrapper_type_ == "csv" || wrapper_type_ == "csv_s3_select") {
-      data_wrapper = "omnisci_csv";
-    } else if (wrapper_type_ == "parquet") {
-      data_wrapper = "omnisci_parquet";
-    } else {
-      UNREACHABLE() << "Unexpected data wrapper type: " << wrapper_type_;
-    }
     std::string base_path_option;
     if (base_path.size() > 0) {
       base_path_option = ", BASE_PATH = '" + base_path + "'";
@@ -3593,7 +3613,7 @@ class RowGroupAndFragmentSizeSelectQueryTest
 };
 
 TEST_P(CacheControllingSelectQueryTest, CustomServer) {
-  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "s +
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER delimited_file "s +
       "WITH (storage_type = 'LOCAL_FILE', base_path = '" + getDataFilesPath() + "');");
   sql("CREATE FOREIGN TABLE " + default_table_name +
       " (t TEXT, i INTEGER[]) "
@@ -3609,7 +3629,7 @@ TEST_P(CacheControllingSelectQueryTest, CustomServer) {
 TEST_P(CacheControllingSelectQueryTest, DefaultLocalCsvServer) {
   std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                       " (t TEXT, i INTEGER[]) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" +
+                      "SERVER default_local_delimited WITH (file_path = '" +
                       getDataFilesPath() + "/example_1.csv');";
   sql(query);
   TQueryResult result;
@@ -3623,7 +3643,7 @@ TEST_P(CacheControllingSelectQueryTest, DefaultLocalCsvServer) {
 TEST_P(CacheControllingSelectQueryTest, DefaultLocalParquetServer) {
   std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                       " (t TEXT, i BIGINT, f DOUBLE) "s +
-                      "SERVER omnisci_local_parquet WITH (file_path = '" +
+                      "SERVER default_local_parquet WITH (file_path = '" +
                       getDataFilesPath() + "/example_2.parquet');";
   sql(query);
   queryAndAssertExample2Result();
@@ -3710,7 +3730,8 @@ TEST_P(CacheControllingSelectQueryTest, RefreshDisabledCache) {
   bf::copy_file(
       getDataFilesPath() + "0.csv", temp_file, bf::copy_option::overwrite_if_exists);
   std::string query = "CREATE FOREIGN TABLE " + default_table_name + " (i INTEGER) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" + temp_file + "');";
+                      "SERVER default_local_delimited WITH (file_path = '" + temp_file +
+                      "');";
   sql(query);
   TQueryResult pre_refresh_result;
   sql(pre_refresh_result, default_select);
@@ -4042,7 +4063,7 @@ TEST_F(SelectQueryTest, ParquetDateDays32Encoding) {
 
 TEST_F(SelectQueryTest, DirectoryWithDifferentSchema_SameNumberOfColumns) {
   std::string query = "CREATE FOREIGN TABLE " + default_table_name + " (t TIMESTAMP) "s +
-                      "SERVER omnisci_local_parquet WITH (file_path = '" +
+                      "SERVER default_local_parquet WITH (file_path = '" +
                       getDataFilesPath() + "/different_parquet_schemas_1');";
   sql(query);
   queryAndAssertException(default_select,
@@ -4060,7 +4081,7 @@ TEST_F(SelectQueryTest, DirectoryWithDifferentSchema_SameNumberOfColumns) {
 
 TEST_F(SelectQueryTest, DirectoryWithDifferentSchema_DifferentNumberOfColumns) {
   std::string query = "CREATE FOREIGN TABLE " + default_table_name + " (i BIGINT) "s +
-                      "SERVER omnisci_local_parquet WITH (file_path = '" +
+                      "SERVER default_local_parquet WITH (file_path = '" +
                       getDataFilesPath() + "/different_parquet_schemas_2');";
   sql(query);
   queryAndAssertException(
@@ -4100,7 +4121,7 @@ TEST_F(SelectQueryTest, ParseError) {
 
 TEST_F(SelectQueryTest, ExistingTableWithFsiDisabled) {
   std::string query = "CREATE FOREIGN TABLE " + default_table_name + " (i INTEGER) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" +
+                      "SERVER default_local_delimited WITH (file_path = '" +
                       getDataFilesPath() + "/1.csv');";
   sql(query);
   g_enable_fsi = false;
@@ -4434,7 +4455,8 @@ TEST_P(DataWrapperSelectQueryTest, FilePathWithLeadingSlash) {
   if (is_odbc(GetParam())) {
     GTEST_SKIP() << "Not a valid test case for ODBC wrappers";
   }
-  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_" + wrapper_type_ +
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER " +
+      get_data_wrapper_name(wrapper_type_) +
       " WITH (storage_type = 'LOCAL_FILE', base_path = '" + getDataFilesPath() + "');");
   std::string options{"file_path = '/1" + wrapper_ext(wrapper_type_) + "'"};
   if (wrapper_type_ == "regex_parser") {
@@ -4729,7 +4751,7 @@ INSTANTIATE_TEST_SUITE_P(
 TEST_P(CSVFileTypeTests, SelectCSV) {
   std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                       " (t TEXT, i INTEGER[]) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" +
+                      "SERVER default_local_delimited WITH (file_path = '" +
                       getDataFilesPath() + "/" + GetParam().first + "');";
   sql(query);
   TQueryResult result;
@@ -4808,7 +4830,7 @@ TEST_P(CacheControllingSelectQueryTest, CSV_CustomDelimiters) {
 TEST_P(CacheControllingSelectQueryTest, CsvEmptyArchive) {
   std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                       " (t TEXT, i INTEGER[]) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" +
+                      "SERVER default_local_delimited WITH (file_path = '" +
                       getDataFilesPath() + "/" + "example_1_empty.zip" + "');";
   sql(query);
   TQueryResult result;
@@ -4819,7 +4841,7 @@ TEST_P(CacheControllingSelectQueryTest, CsvEmptyArchive) {
 TEST_P(CacheControllingSelectQueryTest, CsvArchiveInvalidFile) {
   std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                       " (t TEXT, i INTEGER[]) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" +
+                      "SERVER default_local_delimited WITH (file_path = '" +
                       getDataFilesPath() + "/" + "example_1_invalid_file.zip" + "');";
   sql(query);
   queryAndAssertException("SELECT * FROM " + default_table_name + "  ORDER BY t;",
@@ -5455,7 +5477,7 @@ class RefreshTests : public ForeignTableTest, public TempDirManager {
 TEST_F(RefreshTests, InvalidRefreshMode) {
   std::string filename = "archive_delete_file.zip";
   std::string query = "CREATE FOREIGN TABLE " + default_table_name + " (i INTEGER) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" +
+                      "SERVER default_local_delimited WITH (file_path = '" +
                       getDataFilesPath() + "append_before/" + filename +
                       "', fragment_size = '1' " + ", REFRESH_UPDATE_TYPE = 'INVALID');";
   queryAndAssertException(query,
@@ -5980,8 +6002,9 @@ TEST_F(AppendRefreshTestCSV, MissingFileArchive) {
   std::string filename = "archive_delete_file.zip";
 
   std::string query = "CREATE FOREIGN TABLE " + default_table_name + " (i INTEGER) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" + test_temp_dir +
-                      filename + "', fragment_size = '" + std::to_string(fragment_size) +
+                      "SERVER default_local_delimited WITH (file_path = '" +
+                      test_temp_dir + filename + "', fragment_size = '" +
+                      std::to_string(fragment_size) +
                       "', REFRESH_UPDATE_TYPE = 'APPEND');";
   sql(query);
 
@@ -6606,7 +6629,7 @@ TEST_F(SelectQueryTest, CsvArrayEmptyText) {
 TEST_F(SelectQueryTest, CsvMultipleFilesWithExpectedAndMismatchedColumns) {
   auto file_path = getDataFilesPath() + "different_cols";
   sql("CREATE FOREIGN TABLE " + default_table_name +
-      " (t TEXT, i1 BIGINT) SERVER omnisci_local_csv WITH ("
+      " (t TEXT, i1 BIGINT) SERVER default_local_delimited WITH ("
       "file_path = '" +
       file_path + "');");
   queryAndAssertException("SELECT * FROM " + default_table_name + ";",
@@ -7550,7 +7573,7 @@ TEST_F(RecoverCacheQueryTest, RecoverWithoutWrappers) {
 
   std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                       " (t TEXT, i BIGINT[]) "s +
-                      "SERVER omnisci_local_csv WITH (file_path = '" +
+                      "SERVER default_local_delimited WITH (file_path = '" +
                       getDataFilesPath() + "/" + "example_1_dir_archives/');";
   sql(query);
   auto td = cat_->getMetadataForTable(default_table_name, false);
@@ -7903,7 +7926,7 @@ class ScheduledRefreshTest : public RefreshTests {
     auto test_file_path = boost::filesystem::canonical(REFRESH_TEST_DIR) / "test.csv";
     std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                         " (i INTEGER) server "
-                        "omnisci_local_csv with (file_path = '" +
+                        "default_local_delimited with (file_path = '" +
                         test_file_path.string() + "', refresh_update_type = '" +
                         update_type + "', refresh_timing_type = '" + timing_type +
                         "', refresh_start_date_time = '" + start_date_time + "'";
@@ -8030,7 +8053,7 @@ TEST_F(ScheduledRefreshTest, MissingStartDateTime) {
   auto test_file_path = boost::filesystem::canonical(REFRESH_TEST_DIR) / "test.csv";
   std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                       " (i INTEGER) "
-                      "server omnisci_local_csv with (file_path = '" +
+                      "server default_local_delimited with (file_path = '" +
                       test_file_path.string() +
                       "', "
                       "refresh_timing_type = 'scheduled');";
@@ -8044,7 +8067,7 @@ TEST_F(ScheduledRefreshTest, InvalidStartDateTime) {
   auto test_file_path = boost::filesystem::canonical(REFRESH_TEST_DIR) / "test.csv";
   std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                       " (i INTEGER) "
-                      "server omnisci_local_csv with (file_path = '" +
+                      "server default_local_delimited with (file_path = '" +
                       test_file_path.string() +
                       "', "
                       "refresh_timing_type = 'scheduled', refresh_start_date_time = "
@@ -8172,7 +8195,7 @@ class QueryEngineCacheInvalidationTest
     auto test_file_path = boost::filesystem::canonical(REFRESH_TEST_DIR);
     std::string query = "CREATE FOREIGN TABLE " + table_name +
                         " (txt TEXT) server "
-                        "omnisci_local_parquet with (file_path = '" +
+                        "default_local_parquet with (file_path = '" +
                         test_file_path.string() +
                         "', refresh_update_type = 'append', refresh_timing_type = "
                         "'scheduled', refresh_start_date_time = '" +
@@ -8185,7 +8208,7 @@ class QueryEngineCacheInvalidationTest
     auto test_file_path = boost::filesystem::canonical(REFRESH_TEST_DIR);
     std::string query = "CREATE FOREIGN TABLE " + table_name +
                         " (txt TEXT) server "
-                        "omnisci_local_parquet with (file_path = '" +
+                        "default_local_parquet with (file_path = '" +
                         test_file_path.string() + "', refresh_update_type = 'append'," +
                         "fragment_size = 2);";
     return query;
@@ -8533,7 +8556,7 @@ class AlterForeignTableTest : public ScheduledRefreshTest {
     auto test_file_path = boost::filesystem::canonical(REFRESH_TEST_DIR) / "test.csv";
     std::string query = "CREATE FOREIGN TABLE " + default_table_name +
                         " (i INTEGER) server "
-                        "omnisci_local_csv with (file_path = '" +
+                        "default_local_delimited with (file_path = '" +
                         test_file_path.string() + "'";
     if (!update_type.empty()) {
       query += ", refresh_update_type = '" + update_type + "'";
@@ -8756,7 +8779,7 @@ TEST_F(AlterForeignTableTest, RefreshStartDateTimeScheduledInPastError) {
 
 TEST_F(AlterForeignTableTest, CsvBufferSizeOption) {
   sql("CREATE FOREIGN TABLE " + default_table_name +
-      " (i INTEGER) SERVER omnisci_local_csv WITH "
+      " (i INTEGER) SERVER default_local_delimited WITH "
       "(file_path='" +
       getDataFilesPath() + "/1.csv');");
   populateForeignTable();
@@ -8766,7 +8789,7 @@ TEST_F(AlterForeignTableTest, CsvBufferSizeOption) {
 
 #ifdef EE_FSI_ODBC
 TEST_F(AlterForeignTableTest, ODBCAppend) {
-  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   sql("CREATE FOREIGN TABLE " + default_table_name +
       " (i INTEGER) SERVER test_server WITH "
@@ -8777,7 +8800,7 @@ TEST_F(AlterForeignTableTest, ODBCAppend) {
 
 TEST_F(AlterForeignTableTest, ODBCBufferSizeOption) {
   sql("DROP SERVER IF EXISTS test_server");
-  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   sql("CREATE FOREIGN TABLE " + default_table_name +
       " (i INTEGER) SERVER test_server WITH "
@@ -8788,7 +8811,7 @@ TEST_F(AlterForeignTableTest, ODBCBufferSizeOption) {
 }
 
 TEST_F(AlterForeignTableTest, ODBCInvalidBufferSizeOption) {
-  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_odbc "
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   sql("CREATE FOREIGN TABLE " + default_table_name +
       " (i INTEGER) SERVER test_server WITH "
@@ -9754,7 +9777,7 @@ class RegexParserSelectQueryTest : public SelectQueryTest,
                           const std::string& line_regex = {}) {
     std::string query{"CREATE FOREIGN TABLE " + default_table_name +
                       " (t TIMESTAMP, txt TEXT)"
-                      " SERVER omnisci_local_regex_parser"
+                      " SERVER default_local_regex_parsed"
                       " WITH (file_path = '" +
                       getFilePath(file_name) + "', buffer_size = " +
                       std::to_string(buffer_size) + ", HEADER = false"};

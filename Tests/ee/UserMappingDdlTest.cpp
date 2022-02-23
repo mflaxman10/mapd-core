@@ -101,7 +101,7 @@ class UserMappingTest : public DBHandlerTestFixture {
 
   static int createTestS3Server(const std::string& server_name) {
     sql("CREATE SERVER " + server_name +
-        " FOREIGN DATA WRAPPER omnisci_csv "
+        " FOREIGN DATA WRAPPER delimited_file "
         "WITH (storage_type = 'AWS_S3', s3_bucket = 'test_bucket', aws_region = "
         "'test_region');");
     return getCatalog().getForeignServer(server_name)->id;
@@ -109,7 +109,7 @@ class UserMappingTest : public DBHandlerTestFixture {
 
   static int createTestLocalServer(const std::string& server_name) {
     sql("CREATE SERVER " + server_name +
-        " FOREIGN DATA WRAPPER omnisci_csv "
+        " FOREIGN DATA WRAPPER delimited_file "
         "WITH (storage_type = 'LOCAL_FILE', base_path = '/test_path/');");
     return getCatalog().getForeignServer(server_name)->id;
   }
@@ -260,7 +260,7 @@ TEST_F(S3CreateUserMappingTest, LocalFileStorage) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_local_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "User mapping for the \"OMNISCI_CSV\" data wrapper can only be created "
+      "User mapping for the \"DELIMITED_FILE\" data wrapper can only be created "
       "for "
       "AWS S3 backed foreign servers.");
 }
@@ -366,14 +366,14 @@ class OdbcUserMappingTests : public UserMappingTest {
  protected:
   static int createOdbcDsnServer() {
     const auto queryString =
-        "CREATE SERVER odbc_mapping_test_server FOREIGN DATA WRAPPER omnisci_odbc WITH (DATA_SOURCE_NAME='sqlite');"s;
+        "CREATE SERVER odbc_mapping_test_server FOREIGN DATA WRAPPER odbc WITH (DATA_SOURCE_NAME='sqlite');"s;
     sql(queryString);
     return getCatalog().getForeignServer("odbc_mapping_test_server")->id;
   }
 
   static int createOdbcCnstrServer() {
     const auto queryString =
-        "CREATE SERVER odbc_mapping_test_server FOREIGN DATA WRAPPER omnisci_odbc WITH (CONNECTION_STRING='DSN=sqlite');"s;
+        "CREATE SERVER odbc_mapping_test_server FOREIGN DATA WRAPPER odbc WITH (CONNECTION_STRING='DSN=sqlite');"s;
     sql(queryString);
     return getCatalog().getForeignServer("odbc_mapping_test_server")->id;
   }

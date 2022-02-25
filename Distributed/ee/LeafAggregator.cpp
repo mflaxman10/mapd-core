@@ -80,40 +80,32 @@ LeafAggregator::LeafAggregator(const std::vector<LeafHostInfo>& leaves) {
   executor_locked_ = false;
 }
 
-bool LeafAggregator::queryShouldRunOnLeaves(const ParserWrapper& pw,
-                                            const std::string& query_str) {
+bool LeafAggregator::queryShouldRunOnLeaves(
+    const ParserWrapper& pw,
+    const std::string& query_str,
+    const Catalog_Namespace::SessionInfo& session_info) {
   if (pw.is_itas) {
     return true;
   }
   if (pw.is_ctas) {
     return true;
   }
-  SQLParser parser;
-  std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-  std::string last_parsed;
-  const auto num_parse_errors = parser.parse(query_str, parse_trees, last_parsed);
-  if (num_parse_errors > 0) {
-    throw std::runtime_error("Syntax error at: " + last_parsed);
-  }
-  if (parse_trees.size() != 1) {
-    throw std::runtime_error("Can only parse a single query at a time.");
-  }
+  std::unique_ptr<Parser::Stmt> stmt =
+      Parser::create_stmt_for_query(query_str, session_info);
 
-  Parser::Stmt* stmt = parse_trees.front().get();
-  if (auto grant_stmt = dynamic_cast<Parser::GrantPrivilegesStmt*>(stmt)) {
+  if (auto grant_stmt = dynamic_cast<Parser::GrantPrivilegesStmt*>(stmt.get())) {
     if (grant_stmt->get_object_type() == "DASHBOARD") {
       return false;
     }
   }
-  if (auto revoke_stmt = dynamic_cast<Parser::RevokePrivilegesStmt*>(stmt)) {
+  if (auto revoke_stmt = dynamic_cast<Parser::RevokePrivilegesStmt*>(stmt.get())) {
     if (revoke_stmt->get_object_type() == "DASHBOARD") {
       return false;
     }
   }
-  if (dynamic_cast<Parser::ShowCreateTableStmt*>(stmt)) {
+  if (dynamic_cast<Parser::ShowCreateTableStmt*>(stmt.get())) {
     return false;
   }
-
   return true;
 }
 

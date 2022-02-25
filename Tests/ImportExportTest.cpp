@@ -44,7 +44,6 @@
 #include "Geospatial/Types.h"
 #include "ImportExport/DelimitedParserUtils.h"
 #include "ImportExport/Importer.h"
-#include "Parser/parser.h"
 #include "QueryEngine/ResultSet.h"
 #ifdef MAPD_EDITION_EE
 #include "Shared/ee/Encryption.h"

@@ -57,7 +57,8 @@ class LeafAggregator {
                            std::vector<std::vector<size_t>> outer_fragment_indices = {});
 
   static bool queryShouldRunOnLeaves(const ParserWrapper& pw,
-                                     const std::string& query_str);
+                                     const std::string& query_str,
+                                     const Catalog_Namespace::SessionInfo& session_info);
 
 #ifdef HAVE_RENDERING
   QueryRenderer::RenderRequestInfo render(

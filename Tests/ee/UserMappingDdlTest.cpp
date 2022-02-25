@@ -231,7 +231,7 @@ TEST_F(CreateUserMappingTest, FsiDisabled) {
   queryAndAssertException(
       "CREATE USER MAPPING FOR PUBLIC SERVER test_s3_server WITH (S3_ACCESS_KEY = "
       "'test_value_1', S3_SECRET_KEY = 'test_value_2');",
-      "Unsupported DDL command");
+      "Unsupported command: CREATE USER MAPPING");
 }
 
 class S3CreateUserMappingTest : public UserMappingTest {};
@@ -347,7 +347,7 @@ TEST_F(DropUserMappingTest, DropServer) {
 TEST_F(DropUserMappingTest, FsiDisabled) {
   g_enable_fsi = false;
   queryAndAssertException("DROP USER MAPPING FOR PUBLIC SERVER test_s3_server;",
-                          "Unsupported DDL command");
+                          "Unsupported command: DROP USER MAPPING");
 }
 #endif  // HAVE_AWS_S3
 

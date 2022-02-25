@@ -10,6 +10,8 @@
 #include "gen-cpp/serialized_result_set_types.h"
 
 #include "Catalog/DdlCommandExecutor.h"
+#include "Fragmenter/InsertDataLoader.h"
+#include "Parser/ParserNode.h"
 #include "QueryEngine/ErrorHandling.h"
 #include "QueryEngine/PendingExecutionClosure.h"
 #include "QueryEngine/ThriftSerializers.h"
@@ -368,7 +370,7 @@ void rollback_leaves(const Catalog_Namespace::SessionInfo& parent_session_info,
 }  // namespace
 
 void MapDAggHandler::cluster_execute(TQueryResult& _return,
-                                     QueryStateProxy query_state_proxy,
+                                     query_state::QueryStateProxy query_state_proxy,
                                      const std::string& query_str,
                                      const bool column_format,
                                      const std::string& nonce,
@@ -448,7 +450,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         return result;
       };
 
-  struct ThriftDistributedItasLeafConnector : public DistributedConnector {
+  struct ThriftDistributedItasLeafConnector : public Parser::DistributedConnector {
    public:
     ThriftDistributedItasLeafConnector(
         DBHandler* handler,
@@ -456,7 +458,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         : mapd_handler_(handler), execute_calcite_permissable_query_(execute_query){};
     ~ThriftDistributedItasLeafConnector() override{};
 
-    size_t getOuterFragmentCount(QueryStateProxy query_state_proxy,
+    size_t getOuterFragmentCount(query_state::QueryStateProxy query_state_proxy,
                                  std::string& sql_query_string) override {
       auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
       current_query_ = sql_query_string;
@@ -489,7 +491,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       return {0, count};
     }
 
-    std::vector<AggregatedResult> query(QueryStateProxy query_state_proxy,
+    std::vector<AggregatedResult> query(query_state::QueryStateProxy query_state_proxy,
                                         std::string& sql_query_string,
                                         std::vector<size_t> outer_frag_indices,
                                         bool allow_interrupt) override {
@@ -617,7 +619,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                           calciteQueryParsingOption,
                                           calciteOptimizationOption)
                                 .plan_result;
-      std::unique_ptr<Parser::DDLStmt> stmt = create_ddl_from_calcite(query_ra);
+      std::unique_ptr<Parser::Stmt> stmt =
+          Parser::create_stmt_for_query(query_str, *session_ptr);
       Parser::ExportQueryStmt* export_stmt =
           dynamic_cast<Parser::ExportQueryStmt*>(stmt.get());
       CHECK(export_stmt);
@@ -652,7 +655,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       _return = local_execute_and_return();
       return;
 
-    } else if (pw.isCalciteDdl()) {
+    } else if (pw.isDdl()) {
       const auto query_ra =
           mapd_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
@@ -781,7 +784,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
       std::future<TQueryResult> aggregator_future{
           std::async(std::launch::async, local_execute_and_return)};
-      if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str)) {
+      if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str, *session_ptr)) {
         auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
         all_results.insert({-1, aggregator_future.get()});
         _return = aggregate_execution_times(all_results);

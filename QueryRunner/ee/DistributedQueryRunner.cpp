@@ -6,8 +6,8 @@
 #include "Catalog/Catalog.h"
 #include "Catalog/DdlCommandExecutor.h"
 #include "LeafAggregator.h"
+#include "Parser/ParserNode.h"
 #include "Parser/ParserWrapper.h"
-#include "Parser/parser.h"
 #include "QueryEngine/CalciteAdapter.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "gen-cpp/CalciteServer.h"
@@ -113,7 +113,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                          to_execute_mode(device_type));
 
     if (pw.isCalcitePathPermissable(false) ||
-        (!pw.is_ddl && !pw.is_update_dml && !pw.isOtherExplain())) {
+        (!pw.isDdl() && !pw.is_update_dml && !pw.isOtherExplain())) {
       const auto& cat = session_info_->getCatalog();
       auto calcite_mgr = cat.getCalciteMgr();
       const auto calciteQueryParsingOption =
@@ -158,11 +158,11 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
         leaf_aggregator_->checkpointLeaves(*session_info_, td->tableId);
         return nullptr;
       }
-      if (pw.isCalciteDdl()) {
+      if (pw.isDdl()) {
         if (pw.is_copy) {
           // COPY TABLE requires special execution handling via runImport()
-          std::unique_ptr<Parser::DDLStmt> stmt =
-              create_ddl_from_calcite(query_ra.plan_result);
+          std::unique_ptr<Parser::Stmt> stmt =
+              Parser::create_stmt_for_json(query_ra.plan_result);
           const auto import_stmt = dynamic_cast<Parser::CopyTableStmt*>(stmt.get());
           if (import_stmt) {
             runImport(import_stmt);
@@ -170,9 +170,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
           }
         }
 
-        // TODO:  which would be better
-        //    (Parser::execute_ddl_from_calcite() or DdlCommandExecutor::execute()) ?
-        Parser::execute_ddl_from_calcite(query_ra.plan_result, session_info_);
+        Parser::execute_stmt_for_json(query_ra.plan_result, session_info_);
         DdlCommandExecutor executor =
             DdlCommandExecutor(query_ra.plan_result, session_info_);
         auto execution_details = executor.getDistributedExecutionDetails();
@@ -215,22 +213,17 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
                                                       pw.isUpdateDelete());
         return result.rs;
       }
-    } else if (pw.is_ddl) {
-      SQLParser parser;
-      std::list<std::unique_ptr<Parser::Stmt>> parse_trees;
-      std::string last_parsed;
-      CHECK_EQ(parser.parse(query_str, parse_trees, last_parsed), 0);
-      CHECK_EQ(parse_trees.size(), size_t(1));
-      auto stmt = parse_trees.front().get();
-      Parser::DDLStmt* ddl = dynamic_cast<Parser::DDLStmt*>(stmt);
-      CHECK(ddl);
+    } else if (pw.isDdl()) {
+      std::unique_ptr<Parser::Stmt> stmt =
+          Parser::create_stmt_for_query(query_str, *session_info_);
+      Parser::DDLStmt* ddl = dynamic_cast<Parser::DDLStmt*>(stmt.get());
       const auto import_stmt = dynamic_cast<Parser::CopyTableStmt*>(ddl);
       if (import_stmt) {
         runImport(import_stmt);
         return nullptr;
       }
       ddl->execute(*session_info_);
-      if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str)) {
+      if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str, *session_info_)) {
         leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
       }
       return nullptr;

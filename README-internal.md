@@ -30,7 +30,6 @@ MapD has the following dependencies:
 - [GCC 4.9+](http://gcc.gnu.org/): not required if building with Clang
 - [Boost 1.5.7+](http://www.boost.org/)
 - [Thrift 0.9.2+](https://thrift.apache.org/)
-- [bison++](https://code.google.com/p/flexpp-bisonpp/)
 - [Google glog](https://github.com/google/glog)
 - [Go 1.5+](https://golang.org/)
 - [OpenJDK](http://openjdk.java.net/)
@@ -148,8 +147,6 @@ Most build dependencies are available via APT. Thrift is the one exception and m
     make install
     popd
 
-    apt-get install bison++
-
     VERS=1.11.3
     wget --continue https://github.com/Blosc/c-blosc/archive/v$VERS.tar.gz
     tar xvf v$VERS.tar.gz
@@ -212,10 +209,6 @@ CUDA and mapd-deps need to be added to `LD_LIBRARY_PATH`; CUDA and mapd-deps als
 Assuming you already have [yaourt](https://wiki.archlinux.org/index.php/Yaourt) or some other manager that supports the AUR installed:
 
     yaourt -S git cmake boost google-glog extra/jdk8-openjdk clang llvm thrift go cuda nvidia libpng
-    wget https://flexpp-bisonpp.googlecode.com/files/bisonpp-1.21-45.tar.gz
-    tar xvf bisonpp-1.21-45.tar.gz
-    cd bison++-1.21
-    ./configure && make && make install
 
 ### CUDA
 

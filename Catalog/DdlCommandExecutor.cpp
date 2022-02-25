@@ -476,9 +476,9 @@ ExecutionResult DdlCommandExecutor::execute() {
   } else if (ddl_command_ == "DROP_FOREIGN_TABLE") {
     result = DropForeignTableCommand{*ddl_data_, session_ptr_}.execute();
 #if defined(MAPD_EDITION_EE)
-  } else if (g_enable_fsi && ddl_command_ == "CREATE_USER_MAPPING") {
+  } else if (ddl_command_ == "CREATE_USER_MAPPING") {
     result = CreateUserMappingCommand{*ddl_data_, session_ptr_}.execute();
-  } else if (g_enable_fsi && ddl_command_ == "DROP_USER_MAPPING") {
+  } else if (ddl_command_ == "DROP_USER_MAPPING") {
     result = DropUserMappingCommand{*ddl_data_, session_ptr_}.execute();
 #endif  //  defined(MAPD_EDITION_EE)
   } else if (ddl_command_ == "SHOW_TABLES") {
@@ -646,6 +646,9 @@ CreateForeignServerCommand::CreateForeignServerCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
     : DdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: CREATE FOREIGN SERVER");
+  }
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("serverName"));
   CHECK(ddl_payload["serverName"].IsString());
@@ -705,6 +708,9 @@ AlterForeignServerCommand::AlterForeignServerCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<const Catalog_Namespace::SessionInfo> session_ptr)
     : DdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: ALTER FOREIGN SERVER");
+  }
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("serverName"));
   CHECK(ddl_payload["serverName"].IsString());
@@ -856,6 +862,9 @@ DropForeignServerCommand::DropForeignServerCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
     : DdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: DROP FOREIGN SERVER");
+  }
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("serverName"));
   CHECK(ddl_payload["serverName"].IsString());
@@ -1040,6 +1049,9 @@ CreateForeignTableCommand::CreateForeignTableCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
     : DdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: CREATE FOREIGN TABLE");
+  }
   auto& ddl_payload = extractPayload(ddl_data);
   CHECK(ddl_payload.HasMember("serverName"));
   CHECK(ddl_payload["serverName"].IsString());
@@ -1184,6 +1196,9 @@ DropForeignTableCommand::DropForeignTableCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
     : DdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: DROP FOREIGN TABLE");
+  }
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("tableName"));
   CHECK(ddl_payload["tableName"].IsString());
@@ -1477,6 +1492,9 @@ RefreshForeignTablesCommand::RefreshForeignTablesCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
     : DdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: REFRESH FOREIGN TABLE");
+  }
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("tableNames"));
   CHECK(ddl_payload["tableNames"].IsArray());
@@ -1545,6 +1563,9 @@ CreateUserMappingCommand::CreateUserMappingCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
     : UserMappingDdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: CREATE USER MAPPING");
+  }
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("serverName"));
   CHECK(ddl_payload["serverName"].IsString());
@@ -1583,6 +1604,9 @@ DropUserMappingCommand::DropUserMappingCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<Catalog_Namespace::SessionInfo const> session_ptr)
     : UserMappingDdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: DROP USER MAPPING");
+  }
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("serverName"));
   CHECK(ddl_payload["serverName"].IsString());
@@ -1655,6 +1679,9 @@ AlterForeignTableCommand::AlterForeignTableCommand(
     const DdlCommandData& ddl_data,
     std::shared_ptr<const Catalog_Namespace::SessionInfo> session_ptr)
     : DdlCommand(ddl_data, session_ptr) {
+  if (!g_enable_fsi) {
+    throw std::runtime_error("Unsupported command: ALTER FOREIGN TABLE");
+  }
   auto& ddl_payload = extractPayload(ddl_data_);
   CHECK(ddl_payload.HasMember("tableName"));
   CHECK(ddl_payload["tableName"].IsString());

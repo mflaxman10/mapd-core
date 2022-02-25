@@ -144,17 +144,17 @@ The last command generates a `.tar.gz` package. The `TGZ` can be replaced with, 
 
 # Using
 
-The [`startomnisci`](startomnisci) wrapper script may be used to start OmniSciDB in a testing environment. This script performs the following tasks:
+The [`startheavy`](startheavy) wrapper script may be used to start OmniSciDB in a testing environment. This script performs the following tasks:
 
-- initializes the `data` storage directory via `initdb`, if required
-- starts the main OmniSciDB server, `omnisci_server`
-- starts the OmniSci web server, `omnisci_web_server`, for serving OmniSci Immerse
+- initializes the `data` storage directory via `initheavy`, if required
+- starts the main OmniSciDB server, `heavydb`
+- starts the Heavy.ai web server, `heavy_web_server`, for serving OmniSci Immerse
 - offers to download and import a sample dataset using the `insert_sample_data` script if flag `--sample-data` is provided
 - attempts to open OmniSci Immerse in your web browser
 
-Assuming you are in the `build` directory, and it is a subdirectory of the `omniscidb` repository, `startomnisci` may be run by:
+Assuming you are in the `build` directory, and it is a subdirectory of the `omniscidb` repository, `startheavy` may be run by:
 
-    ../startomnisci
+    ../startheavy
 
 ## Starting Manually
 
@@ -162,23 +162,23 @@ It is assumed that the following commands are run from inside the `build` direct
 
 Initialize the `data` storage directory. This command only needs to be run once.
 
-    mkdir data && ./bin/initdb data
+    mkdir data && ./bin/initheavy data
 
 Start the OmniSciDB server:
 
-    ./bin/omnisci_server
+    ./bin/heavydb
 
 In a new terminal, start the OmniSci web server:
 
-    ./bin/omnisci_web_server
+    ./bin/heavy_web_server
 
 If desired, insert a sample dataset by running the `insert_sample_data` script in a new terminal:
 
     ../insert_sample_data
 
-You can now start using the database. The `omnisql` utility may be used to interact with the database from the command line:
+You can now start using the database. The `heavysql` utility may be used to interact with the database from the command line:
 
-    ./bin/omnisql -p HyperInteractive
+    ./bin/heavysql -p HyperInteractive
 
 where `HyperInteractive` is the default password. The default user `mapd` is assumed if not provided.
 
@@ -228,8 +228,6 @@ OmniSciDB has the following dependencies:
 | [gperftools](https://github.com/gperftools/gperftools) | | yes |
 | [gdal](http://gdal.org/) | 2.4.2 | yes |
 | [Arrow](https://arrow.apache.org/) | 3.0.0 | yes |
-
-Dependencies for `omnisci_web_server` and other Go utils are in [`ThirdParty/go`](ThirdParty/go). See [`ThirdParty/go/src/mapd/vendor/README.md`](ThirdParty/go/src/mapd/vendor/README.md) for instructions on how to add new deps.
 
 ## CentOS 7
 

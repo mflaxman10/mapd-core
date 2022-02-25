@@ -40,8 +40,6 @@ MapD has the following dependencies:
 - [gperftools](https://github.com/gperftools/gperftools)
 - [gdal](http://gdal.org/)
 
-Dependencies for `omnisci_web_server` and other Go utils are in [`ThirdParty/go`](ThirdParty/go). See [`ThirdParty/go/src/mapd/vendor/README.md`](ThirdParty/go/src/mapd/vendor/README.md) for instructions on how to add new deps.
-
 ## CentOS 6/7
 
 [scripts/mapd-deps-centos.sh](scripts/mapd-deps-centos.sh) is provided that will automatically download, build, and install most dependencies. Before running this script, make sure you have the basic build tools installed:

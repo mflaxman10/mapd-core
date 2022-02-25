@@ -37,12 +37,12 @@ if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
     add_library(StringDictionaryThread StringDictionaryServer.cpp)
     target_link_libraries(StringDictionaryThread StringDictionary)
     execute_process(
-      COMMAND ln -sf omnisci_server omnisci_sd_server
+      COMMAND ln -sf heavydb heavydb_sd_server
       WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
   else()
-    add_executable(omnisci_sd_server StringDictionaryServer.cpp)
-    target_link_libraries(omnisci_sd_server StringDictionary Shared ${CMAKE_DL_LIBS})
-    install(TARGETS omnisci_sd_server DESTINATION bin)
+    add_executable(heavydb_sd_server StringDictionaryServer.cpp)
+    target_link_libraries(heavydb_sd_server StringDictionary Shared ${CMAKE_DL_LIBS})
+    install(TARGETS heavydb_sd_server DESTINATION bin)
   endif()
 endif()

@@ -23,7 +23,7 @@ using DQR = QueryRunner::DistributedQueryRunner;
 
 const std::string ClusterTester::conf_file_name_prefix("unittest_dist50");
 const std::string ClusterTester::data_dir_base("../data.unittest.dist.5_0/");
-const std::string ClusterTester::executable_name("../bin/omnisci_server");
+const std::string ClusterTester::executable_name("../bin/heavydb");
 
 ClusterTester::~ClusterTester() {
   if (node_procs.size() > 0) {

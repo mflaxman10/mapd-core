@@ -309,7 +309,8 @@ class ServerCluster : public Distributed::Cluster {
     if (argc > 0) {
       std::string argv0(argv[0]);
       if (boost::algorithm::ends_with(argv0, "StringDictionaryServer") ||
-          boost::algorithm::ends_with(argv0, "omnisci_sd_server")) {
+          boost::algorithm::ends_with(argv0, "omnisci_sd_server") ||
+          boost::algorithm::ends_with(argv0, "heavydb_sd_server")) {
         return true;
       }
     }

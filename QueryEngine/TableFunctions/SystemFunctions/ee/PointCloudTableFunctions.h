@@ -19,7 +19,7 @@
 #ifdef HAVE_POINT_CLOUD_TFS
 #ifndef __CUDACC__
 
-#include "QueryEngine/OmniSciTypes.h"
+#include "QueryEngine/heavydbTypes.h"
 
 // clang-format off
 /*

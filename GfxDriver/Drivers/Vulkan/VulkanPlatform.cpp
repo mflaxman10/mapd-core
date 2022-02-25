@@ -194,9 +194,9 @@ void VulkanPlatform::createInstance() {
   app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
   // TODO(scb): There is no actual core string for the application name. We need to decide
   // on app name versus engine name as well.
-  app_info.pApplicationName = "omnisci_server";
+  app_info.pApplicationName = "heavydb";
   app_info.applicationVersion = app_version;
-  app_info.pEngineName = "omnisci_server";
+  app_info.pEngineName = "heavydb";
   app_info.engineVersion = app_version;
   app_info.apiVersion = VK_API_VERSION_1_1;
 

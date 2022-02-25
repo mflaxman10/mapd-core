@@ -1,0 +1,14 @@
+[Unit]
+Description=HEAVY.AI StringDictionary Server
+After=network.target remote-fs.target
+
+[Service]
+User=@HEAVYAI_USER@
+Group=@HEAVYAI_GROUP@
+WorkingDirectory=@HEAVYAI_PATH@
+ExecStart=@HEAVYAI_PATH@/bin/heavydb_sd_server --config @HEAVYAI_STORAGE@/heavy-sds.conf
+LimitNOFILE=65536
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

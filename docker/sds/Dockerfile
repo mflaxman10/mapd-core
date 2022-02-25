@@ -58,4 +58,4 @@ WORKDIR /omnisci
 
 EXPOSE 6277
 
-CMD /omnisci/bin/omnisci_sd_server --port 6277 --path /omnisci-storage/sds
+CMD /omnisci/bin/heavydb_sd_server --port 6277 --path /var/lib/heavyai/sds

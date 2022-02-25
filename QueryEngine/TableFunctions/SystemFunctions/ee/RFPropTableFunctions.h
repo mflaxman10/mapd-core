@@ -10,7 +10,7 @@
 
 #include <mutex>
 #include <vector>
-#include "QueryEngine/OmniSciTypes.h"
+#include "QueryEngine/heavydbTypes.h"
 
 double get_min_distance_for_power_frequency(const double receiver_power_threshold,
                                             const double source_power,

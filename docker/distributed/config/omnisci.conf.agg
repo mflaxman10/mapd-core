@@ -1,10 +1,10 @@
 port = 6274
 http-port = 6278
 calcite-port = 6279
-data = "/omnisci-storage/data"
+data = "/var/lib/heavyai/data"
 read-only = false
 verbose = false
-cluster = "/omnisci-storage/cluster.conf"
+cluster = "/var/lib/heavyai/cluster.conf"
 
 [web]
 port = 6273

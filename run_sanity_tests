@@ -2,7 +2,7 @@
 
 cd build
 mkdir -p Tests/tmp
-bin/initdb -f Tests/tmp
+bin/initheavy -f Tests/tmp
 cd -
 
 result="success"

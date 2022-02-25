@@ -45,16 +45,16 @@ if $INITDB ; then
   echo "Initialising DBs...."
   rm -rf Tests/tmp
   mkdir Tests/tmp
-  ./bin/initdb -f --skip-geo --data Tests/tmp
+  ./bin/initheavy -f --skip-geo --data Tests/tmp
 
   rm -rf unittest_cluster_data
 
   mkdir unittest_cluster_data
   mkdir unittest_cluster_data/leaf1
-  ./bin/initdb -f --skip-geo --data unittest_cluster_data/leaf1
+  ./bin/initheavy -f --skip-geo --data unittest_cluster_data/leaf1
 
   mkdir unittest_cluster_data/leaf2
-  ./bin/initdb -f --skip-geo --data unittest_cluster_data/leaf2
+  ./bin/initheavy -f --skip-geo --data unittest_cluster_data/leaf2
 
   mkdir unittest_cluster_data/sds
 fi
@@ -127,20 +127,20 @@ if [ "$EXTRA_OPTIONS" != "" ] ; then
   echo
 fi
 
-./bin/omnisci_sd_server --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/sds1> /' | tee unittest_cluster_data/sds.log) &
+./bin/heavydb_sd_server --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/sds1> /' | tee unittest_cluster_data/sds.log) &
 MAPD_SDS1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-fsi --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --enable-union=1 --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
+./bin/heavydb unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-fsi --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --enable-union=1 --port 9191 --http-port 9190 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
 MAPD_LEAD1_PID=$!
 
-./bin/omnisci_server unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-fsi --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --enable-union=1 --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
+./bin/heavydb unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-fsi --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --enable-union=1 --port 9291 --http-port 9290 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
 MAPD_LEAD2_PID=$!
 
 # Note: For the tests that do not specify an aggregator (no -a option) the test executable itself will assume the role of an aggregator through the test interface; otherwise we create one here.
 if $AGGREGATOR ; then
-  ./bin/omnisci_server Tests/tmp $AGG_GPU_ARG --enable-fsi --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --allowed-export-paths='["/"]' --enable-union=1 --port 6274 --http-port 6278 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
+  ./bin/heavydb Tests/tmp $AGG_GPU_ARG --enable-fsi --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --allowed-export-paths='["/"]' --enable-union=1 --port 6274 --http-port 6278 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
   MAPD_AGG_PID=$!
-  ./bin/omnisci_web_server --port 6273 --backend-url "http://localhost:6278"
+  ./bin/heavy_web_server --port 6273 --backend-url "http://localhost:6278"
 else
   MAPD_AGG_PID=$MAPD_LEAD2_PID
 fi

@@ -38,10 +38,10 @@ if $INITDB ; then
   rm -rf Tests/tmp
   rm -rf data.unittest.dist.5_0
   mkdir data.unittest.dist.5_0 data.unittest.dist.5_0/host0.sd0 data.unittest.dist.5_0/host0.leaf0 data.unittest.dist.5_0/host0.leaf1 data.unittest.dist.5_0/host0.agg0
-  bin/initdb --skip-geo -f data.unittest.dist.5_0/host0.sd0
-  bin/initdb --skip-geo -f data.unittest.dist.5_0/host0.leaf0
-  bin/initdb --skip-geo -f data.unittest.dist.5_0/host0.leaf1
-  bin/initdb --skip-geo -f data.unittest.dist.5_0/host0.agg0
+  bin/initheavy --skip-geo -f data.unittest.dist.5_0/host0.sd0
+  bin/initheavy --skip-geo -f data.unittest.dist.5_0/host0.leaf0
+  bin/initheavy --skip-geo -f data.unittest.dist.5_0/host0.leaf1
+  bin/initheavy --skip-geo -f data.unittest.dist.5_0/host0.agg0
   ln -s ../data.unittest.dist.5_0/host0.agg0 ./Tests/tmp
 fi
 

@@ -9,9 +9,9 @@ services:
       - 6274:6274
       - 6273:6273
     volumes:
-      - ./config/cluster.conf:/omnisci-storage/cluster.conf
-      - ./config/omnisci.conf.agg:/omnisci-storage/omnisci.conf
-      - ./data/data-agg:/omnisci-storage/data
+      - ./config/cluster.conf:/var/lib/heavyai/cluster.conf
+      - ./config/heavy.conf.agg:/var/lib/heavyai/heavy.conf
+      - ./data/data-agg:/var/lib/heavyai/data
   leaf-1:
     image: 'omnisci/omnisci-ee-cuda'
     runtime: 'nvidia'
@@ -20,9 +20,9 @@ services:
       - 6274
       - 6273
     volumes:
-      - ./config/cluster.conf:/omnisci-storage/cluster.conf
-      - ./config/omnisci.conf.leaf:/omnisci-storage/omnisci.conf
-      - ./data/data-1:/omnisci-storage/data
+      - ./config/cluster.conf:/var/lib/heavyai/cluster.conf
+      - ./config/heavy.conf.leaf:/var/lib/heavyai/heavy.conf
+      - ./data/data-1:/var/lib/heavyai/data
   leaf-2:
     image: 'omnisci/omnisci-ee-cuda'
     runtime: 'nvidia'
@@ -31,16 +31,16 @@ services:
       - 6274
       - 6273
     volumes:
-      - ./config/cluster.conf:/omnisci-storage/cluster.conf
-      - ./config/omnisci.conf.leaf:/omnisci-storage/omnisci.conf
-      - ./data/data-2:/omnisci-storage/data
+      - ./config/cluster.conf:/var/lib/heavyai/cluster.conf
+      - ./config/heavy.conf.leaf:/var/lib/heavyai/heavy.conf
+      - ./data/data-2:/var/lib/heavyai/data
   sds:
     image: 'omnisci/omnisci-ee-cuda'
     runtime: 'nvidia'
     ports:
       - 6277
     command: |
-      /bin/bash -c "mkdir -p /omnisci-storage/sds &&
-        /omnisci/bin/omnisci_sd_server --path /omnisci-storage/sds"
+      /bin/bash -c "mkdir -p /var/lib/heavyai/sds &&
+        /omnisci/bin/heavydb_sd_server --path /var/lib/heavyai/sds"
     volumes:
-      - ./data/data-sds:/omnisci-storage/sds
+      - ./data/data-sds:/var/lib/heavyai/sds

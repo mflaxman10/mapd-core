@@ -24,7 +24,12 @@ PipelineDescriptor::PipelineDescriptor()
     , blend_color_{{0.0f, 0.0f, 0.0f, 0.0f}}
     , blend_func_src_{BlendFunc::kOne}
     , blend_func_dst_{BlendFunc::kOneMinusSrcAlpha}  // not GL default
+    , alpha_blend_func_src_{BlendFunc::kOne}
+    , alpha_blend_func_dst_{BlendFunc::kOneMinusSrcAlpha}
+    , have_alpha_blend_func_{false}
     , blend_equation_{BlendEquation::kAdd}
+    , alpha_blend_equation_{BlendEquation::kAdd}
+    , have_alpha_blend_equation_{false}
     , stencil_op_sfail_{StencilOp::kKeep}
     , stencil_op_dpfail_{StencilOp::kKeep}
     , stencil_op_dppass_{StencilOp::kKeep}

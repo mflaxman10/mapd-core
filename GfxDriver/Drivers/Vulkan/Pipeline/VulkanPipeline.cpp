@@ -65,10 +65,17 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
       VK_CULL_MODE_FRONT_AND_BACK};
   static constexpr std::array<VkCompareOp, 2> depth_func_to_vk = {
       VK_COMPARE_OP_LESS_OR_EQUAL, VK_COMPARE_OP_GREATER_OR_EQUAL};
-  static constexpr std::array<VkBlendFactor, 5> blend_func_to_vk = {
+  static constexpr std::array<VkBlendFactor, 12> blend_func_to_vk = {
       VK_BLEND_FACTOR_ONE,
       VK_BLEND_FACTOR_ZERO,
+      VK_BLEND_FACTOR_SRC_COLOR,
+      VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR,
+      VK_BLEND_FACTOR_DST_COLOR,
+      VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR,
+      VK_BLEND_FACTOR_SRC_ALPHA,
       VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+      VK_BLEND_FACTOR_DST_ALPHA,
+      VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA,
       VK_BLEND_FACTOR_CONSTANT_ALPHA,
       VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA};
   static constexpr std::array<VkBlendOp, 2> blend_equation_to_vk = {VK_BLEND_OP_ADD,
@@ -135,12 +142,24 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
           blend_func_to_vk[static_cast<int>(pd.blend_func_dst_)];
       color_blend_attachment_state.colorBlendOp =
           blend_equation_to_vk[static_cast<int>(pd.blend_equation_)];
-      color_blend_attachment_state.srcAlphaBlendFactor =
-          blend_func_to_vk[static_cast<int>(pd.blend_func_src_)];
-      color_blend_attachment_state.dstAlphaBlendFactor =
-          blend_func_to_vk[static_cast<int>(pd.blend_func_dst_)];
-      color_blend_attachment_state.alphaBlendOp =
-          blend_equation_to_vk[static_cast<int>(pd.blend_equation_)];
+      if (pd.have_alpha_blend_func_) {
+        color_blend_attachment_state.srcAlphaBlendFactor =
+            blend_func_to_vk[static_cast<int>(pd.alpha_blend_func_src_)];
+        color_blend_attachment_state.dstAlphaBlendFactor =
+            blend_func_to_vk[static_cast<int>(pd.alpha_blend_func_dst_)];
+      } else {
+        color_blend_attachment_state.srcAlphaBlendFactor =
+            blend_func_to_vk[static_cast<int>(pd.blend_func_src_)];
+        color_blend_attachment_state.dstAlphaBlendFactor =
+            blend_func_to_vk[static_cast<int>(pd.blend_func_dst_)];
+      }
+      if (pd.have_alpha_blend_equation_) {
+        color_blend_attachment_state.alphaBlendOp =
+            blend_equation_to_vk[static_cast<int>(pd.alpha_blend_equation_)];
+      } else {
+        color_blend_attachment_state.alphaBlendOp =
+            blend_equation_to_vk[static_cast<int>(pd.blend_equation_)];
+      }
     } else {
       color_blend_attachment_state.blendEnable = VK_FALSE;
     }

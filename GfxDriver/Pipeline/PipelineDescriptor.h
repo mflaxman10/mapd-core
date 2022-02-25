@@ -21,7 +21,14 @@ enum class StencilFunc : uint8_t { kAlways, kEqual, kNotEqual };
 enum class BlendFunc : uint8_t {
   kOne,
   kZero,
+  kSrcColor,
+  kOneMinusSrcColor,
+  kDstColor,
+  kOneMinusDstColor,
+  kSrcAlpha,
   kOneMinusSrcAlpha,
+  kDstAlpha,
+  kOneMinusDstAlpha,
   kConstantAlpha,
   kOneMinusConstantAlpha
 };
@@ -36,8 +43,19 @@ static constexpr std::array<std::string_view, 4> face_cull_mode_to_string = {
 static constexpr std::array<std::string_view, 2> depth_func_to_string = {
     "LESS_OR_EQUAL",
     "GREATER_OR_EQUAL"};
-static constexpr std::array<std::string_view, 5> blend_func_to_string =
-    {"ONE", "ZERO", "ONE_MINUS_SRC_ALPHA", "CONSTANT_ALPHA", "ONE_MINUS_CONSTANT_ALPHA"};
+static constexpr std::array<std::string_view, 12> blend_func_to_string = {
+    "ONE",
+    "ZERO",
+    "SRC_COLOR",
+    "ONE_MINUS_SRC_COLOR",
+    "DST_COLOR",
+    "ONE_MINUS_DST_COLOR",
+    "SRC_ALPHA",
+    "ONE_MINUS_SRC_ALPHA",
+    "DST_ALPHA",
+    "ONE_MINUS_DST_ALPHA"
+    "CONSTANT_ALPHA",
+    "ONE_MINUS_CONSTANT_ALPHA"};
 static constexpr std::array<std::string_view, 2> blend_equation_to_string = {"FUNC_ADD",
                                                                              "MAX"};
 static constexpr std::array<std::string_view, 3> stencil_op_to_string = {"KEEP",
@@ -79,7 +97,16 @@ class PipelineDescriptor {
     blend_func_src_ = src;
     blend_func_dst_ = dst;
   }
+  void setAlphaBlendFunc(BlendFunc src, BlendFunc dst) {
+    alpha_blend_func_src_ = src;
+    alpha_blend_func_dst_ = dst;
+    have_alpha_blend_func_ = true;
+  }
   void setBlendEquation(BlendEquation eqn) { blend_equation_ = eqn; }
+  void setAlphaBlendEquation(BlendEquation eqn) {
+    alpha_blend_equation_ = eqn;
+    have_alpha_blend_equation_ = true;
+  }
   void setStencilOp(StencilOp sfail, StencilOp dpfail, StencilOp dppass) {
     stencil_op_sfail_ = sfail;
     stencil_op_dpfail_ = dpfail;
@@ -124,7 +151,12 @@ class PipelineDescriptor {
   std::array<float, 4> blend_color_;
   BlendFunc blend_func_src_;
   BlendFunc blend_func_dst_;
+  BlendFunc alpha_blend_func_src_;
+  BlendFunc alpha_blend_func_dst_;
+  bool have_alpha_blend_func_;
   BlendEquation blend_equation_;
+  BlendEquation alpha_blend_equation_;
+  bool have_alpha_blend_equation_;
   StencilOp stencil_op_sfail_;
   StencilOp stencil_op_dpfail_;
   StencilOp stencil_op_dppass_;

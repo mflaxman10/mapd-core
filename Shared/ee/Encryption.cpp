@@ -5,6 +5,7 @@
 #include <openssl/pem.h>
 
 #include "Logger/Logger.h"
+#include "Shared/SysDefinitions.h"
 #include "Shared/ee/OpenSSLTypes.h"
 
 #include <boost/filesystem.hpp>
@@ -276,7 +277,7 @@ std::vector<std::string> PkiEncryptor::deserializeEncryptedSegments(
 
 std::string PkiEncryptor::getCertificatePath() {
   CHECK(!key_store_path_.empty());
-  return key_store_path_ + "/omnisci.pem";
+  return key_store_path_ + "/" + shared::kDefaultKeyFileName;
 }
 
 std::string PkiEncryptor::key_store_path_ = {};

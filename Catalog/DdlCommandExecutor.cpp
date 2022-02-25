@@ -37,6 +37,7 @@
 #include "LockMgr/LockMgr.h"
 #include "Parser/ParserNode.h"
 #include "Shared/StringTransform.h"
+#include "Shared/SysDefinitions.h"
 
 #include "QueryEngine/Execute.h"  // Executor::getArenaBlockSize()
 #include "QueryEngine/ExternalCacheInvalidators.h"
@@ -1639,7 +1640,7 @@ std::pair<int32_t, std::string> UserMappingDdlCommand::getUserIdAndUserMappingTy
           "owner of the "
           "server.");
     }
-    user_id = OMNISCI_ROOT_USER_ID;
+    user_id = shared::kRootUserId;
     user_mapping_type = foreign_storage::UserMappingType::PUBLIC;
   } else {
     throw std::runtime_error{"Invalid user '" + user +

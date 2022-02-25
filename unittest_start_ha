@@ -43,20 +43,20 @@ mkdir unittest_ha_data
 mkdir unittest_ha_data/RO1
 ./bin/initdb -f --skip-geo --data unittest_ha_data/RO1
 
-rm -rf unittest_ha_data/RO1/mapd_data
-rm -rf unittest_ha_data/RO1/mapd_catalogs
+rm -rf unittest_ha_data/RO1/data
+rm -rf unittest_ha_data/RO1/catalogs
 
-ln -s  ../../Tests/tmp/mapd_catalogs unittest_ha_data/RO1/mapd_catalogs 
-ln -s  ../../Tests/tmp/mapd_data unittest_ha_data/RO1/mapd_data 
+ln -s  ../../Tests/tmp/catalogs unittest_ha_data/RO1/catalogs
+ln -s  ../../Tests/tmp/data unittest_ha_data/RO1/data
 
 mkdir unittest_ha_data/RO2
 ./bin/initdb -f --skip-geo --data unittest_ha_data/RO2
 
-rm -rf unittest_ha_data/RO2/mapd_data
-rm -rf unittest_ha_data/RO2/mapd_catalogs
+rm -rf unittest_ha_data/RO2/data
+rm -rf unittest_ha_data/RO2/catalogs
 
-ln -s  ../../Tests/tmp/mapd_catalogs unittest_ha_data/RO2/mapd_catalogs 
-ln -s  ../../Tests/tmp/mapd_data unittest_ha_data/RO2/mapd_data 
+ln -s  ../../Tests/tmp/catalogs unittest_ha_data/RO2/catalogs
+ln -s  ../../Tests/tmp/data unittest_ha_data/RO2/data
 
 
 if [ "$EXTRA_OPTIONS" != "" ] ; then

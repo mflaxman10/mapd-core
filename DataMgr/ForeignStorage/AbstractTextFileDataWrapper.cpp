@@ -887,7 +887,7 @@ void AbstractTextFileDataWrapper::populateChunkMetadata(
           foreign_table_->getOption(AbstractFileStorageDataWrapper::FILE_SORT_REGEX_KEY));
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
-      // Public user mappings are always associated with OMNISCI_ROOT_USER_ID
+      // Public user mappings are always associated with the root user id.
       // TODO: Enable use of user specific user mappings when user id/query state
       // is passed down to the data wrappers
       file_reader_ = std::make_unique<MultiS3Reader>(

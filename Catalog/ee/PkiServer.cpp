@@ -7,8 +7,8 @@
 
 #include <boost/algorithm/string.hpp>
 #include <mutex>
-#include "Catalog/SysDefinitions.h"
 #include "Logger/Logger.h"
+#include "Shared/SysDefinitions.h"
 #include "Shared/base64.h"
 #include "Shared/cleanup_global_namespace.h"
 
@@ -198,7 +198,7 @@ void PkiServer::validate_certificate(const std::string& pki_cert,
     throw std::runtime_error("Invalid PKI cert credentials. Unable to extract X509 cert");
   }
   user_name = get_username_from_cert(client_cert.get());
-  if (user_name == OMNISCI_ROOT_USER) {
+  if (user_name == shared::kRootUsername) {
     throw std::runtime_error("PKI authentication not allowed for user " + user_name);
   }
   LOG(INFO) << "PKI authenticating [" << user_name << "]";

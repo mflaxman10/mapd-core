@@ -33,6 +33,7 @@
 #include "ParquetImporter.h"
 #endif
 #include "RegexParserDataWrapper.h"
+#include "Shared/SysDefinitions.h"
 #include "Shared/misc.h"
 
 namespace {
@@ -65,7 +66,7 @@ const foreign_storage::UserMapping* get_user_mapping(
     const int db_id,
     const foreign_storage::ForeignTable* foreign_table) {
   const auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id);
-  return catalog->getUserMapping(OMNISCI_ROOT_USER_ID, foreign_table->foreign_server->id);
+  return catalog->getUserMapping(shared::kRootUserId, foreign_table->foreign_server->id);
 }
 
 bool is_valid_data_wrapper(const std::string& data_wrapper_type) {
@@ -237,7 +238,7 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
   auto user_mapping = std::make_unique<UserMapping>();
   user_mapping->setOptions(options);
   user_mapping->foreign_server_id = -1;
-  user_mapping->user_id = OMNISCI_ROOT_USER_ID;
+  user_mapping->user_id = shared::kRootUserId;
   user_mapping->type = UserMappingType::PUBLIC;
   user_mapping->validate(server);
 

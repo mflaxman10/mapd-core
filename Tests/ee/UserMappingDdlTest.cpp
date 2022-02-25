@@ -24,6 +24,7 @@
 #include "Catalog/OptionsContainer.h"
 #include "DataMgr/ForeignStorage/ForeignDataWrapperFactory.h"
 #include "Shared/StringTransform.h"
+#include "Shared/SysDefinitions.h"
 #include "Shared/ee/Encryption.h"
 #include "Tests/DBHandlerTestHelpers.h"
 #include "Tests/TestHelpers.h"
@@ -79,16 +80,17 @@ class UserMappingTest : public DBHandlerTestFixture {
     g_enable_fsi = true;
     getCatalog().dropUserMapping(test_user_1_id, test_server_id, true);
     getCatalog().dropUserMapping(test_user_2_id, test_server_id, true);
-    getCatalog().dropUserMapping(OMNISCI_ROOT_USER_ID, test_server_id, true);
-    getCatalog().dropUserMapping(OMNISCI_ROOT_USER_ID, test_server_id_2, true);
-    getCatalog().dropUserMapping(OMNISCI_ROOT_USER_ID, test_server_id_user, true);
+    getCatalog().dropUserMapping(shared::kRootUserId, test_server_id, true);
+    getCatalog().dropUserMapping(shared::kRootUserId, test_server_id_2, true);
+    getCatalog().dropUserMapping(shared::kRootUserId, test_server_id_user, true);
     DBHandlerTestFixture::TearDown();
   }
 
   static int32_t createTestUser(const std::string& user_name, const std::string& pass) {
     sql("CREATE USER " + user_name + " (password = '" + pass + "');");
-    sql("GRANT ACCESS ON DATABASE omnisci TO " + user_name + ";");
-    sql("GRANT CREATE SERVER ON DATABASE omnisci TO " + user_name + ";");
+    sql("GRANT ACCESS ON DATABASE " + shared::kDefaultDbName + " TO " + user_name + ";");
+    sql("GRANT CREATE SERVER ON DATABASE " + shared::kDefaultDbName + " TO " + user_name +
+        ";");
     Catalog_Namespace::UserMetadata user_metadata{};
     Catalog_Namespace::SysCatalog::instance().getMetadataForUser(user_name,
                                                                  user_metadata);
@@ -125,10 +127,10 @@ class UserMappingTest : public DBHandlerTestFixture {
       const int server_id,
       const std::map<std::string, std::string>& expected_mapping) {
     auto& catalog = getCatalog();
-    auto user_mapping = catalog.getUserMapping(OMNISCI_ROOT_USER_ID, server_id);
+    auto user_mapping = catalog.getUserMapping(shared::kRootUserId, server_id);
     assertExpectedPublicUserMappingAttributes(user_mapping, server_id, expected_mapping);
     auto user_mapping_from_storage =
-        catalog.getUserMappingFromStorage(OMNISCI_ROOT_USER_ID, server_id);
+        catalog.getUserMappingFromStorage(shared::kRootUserId, server_id);
     assertExpectedPublicUserMappingAttributes(
         user_mapping_from_storage.get(), server_id, expected_mapping);
   }
@@ -139,7 +141,7 @@ class UserMappingTest : public DBHandlerTestFixture {
       const std::map<std::string, std::string>& expected_mapping) {
     ASSERT_NE(nullptr, user_mapping);
     ASSERT_GT(user_mapping->id, 0);
-    ASSERT_EQ(OMNISCI_ROOT_USER_ID, user_mapping->user_id);
+    ASSERT_EQ(shared::kRootUserId, user_mapping->user_id);
     ASSERT_EQ(server_id, user_mapping->foreign_server_id);
     ASSERT_EQ(foreign_storage::UserMappingType::PUBLIC, user_mapping->type);
     assertEncryptedOptions(user_mapping->options, expected_mapping);
@@ -281,9 +283,8 @@ class DropUserMappingTest : public UserMappingTest {
 
   void assertNullPublicUserMapping(const int server_id) {
     auto& catalog = getCatalog();
-    ASSERT_EQ(nullptr, catalog.getUserMapping(OMNISCI_ROOT_USER_ID, server_id));
-    ASSERT_EQ(nullptr,
-              catalog.getUserMappingFromStorage(OMNISCI_ROOT_USER_ID, server_id));
+    ASSERT_EQ(nullptr, catalog.getUserMapping(shared::kRootUserId, server_id));
+    ASSERT_EQ(nullptr, catalog.getUserMappingFromStorage(shared::kRootUserId, server_id));
   }
 };
 

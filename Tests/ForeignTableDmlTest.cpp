@@ -45,6 +45,7 @@ f* Copyright 2020 OmniSci, Inc.
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
 extern bool g_enable_odbc_stats_scan;
 #endif  // def(EE_FSI_ODBC)
+#include "Shared/SysDefinitions.h"
 #include "Shared/enable_assign_render_groups.h"
 #include "Shared/scope.h"
 
@@ -833,7 +834,8 @@ class SelectQueryTest : public ForeignTableTest {
 
 class CacheControllingSelectQueryBaseTest : public SelectQueryTest {
  public:
-  inline static std::string cache_path_ = to_string(BASE_PATH) + "/omnisci_disk_cache";
+  inline static std::string cache_path_ =
+      to_string(BASE_PATH) + "/" + shared::kDefaultDiskCacheDirName;
   File_Namespace::DiskCacheLevel starting_cache_level_;
   File_Namespace::DiskCacheLevel cache_level_;
 
@@ -883,7 +885,8 @@ class CacheControllingSelectQueryTest
 
 class RecoverCacheQueryTest : public ForeignTableTest {
  public:
-  inline static std::string cache_path_ = to_string(BASE_PATH) + "/omnisci_disk_cache";
+  inline static std::string cache_path_ =
+      to_string(BASE_PATH) + "/" + shared::kDefaultDiskCacheDirName;
   Catalog_Namespace::Catalog* cat_;
   PersistentStorageMgr* psm_;
   foreign_storage::ForeignStorageCache* cache_;
@@ -3435,7 +3438,8 @@ class CacheChunkSizeDataWrapperControllingTest
       : CacheControllingSelectQueryBaseTest(std::get<0>(GetParam())) {}
 
   ChunkSizeType chunk_size_;
-  inline static std::string cache_path_ = to_string(BASE_PATH) + "/omnisci_disk_cache";
+  inline static std::string cache_path_ =
+      to_string(BASE_PATH) + "/" + shared::kDefaultDiskCacheDirName;
 
   static std::string getTestName(
       const ::testing::TestParamInfo<
@@ -7564,7 +7568,8 @@ class CacheDefaultTest : public DBHandlerTestFixture {};
 TEST_F(CacheDefaultTest, Path) {
   auto cat = &getCatalog();
   auto cache = cat->getDataMgr().getPersistentStorageMgr()->getDiskCache();
-  ASSERT_EQ(cache->getCacheDirectory(), to_string(BASE_PATH) + "/omnisci_disk_cache");
+  ASSERT_EQ(cache->getCacheDirectory(),
+            to_string(BASE_PATH) + "/" + shared::kDefaultDiskCacheDirName);
 }
 
 TEST_F(RecoverCacheQueryTest, RecoverWithoutWrappers) {
@@ -8856,7 +8861,8 @@ TEST_F(AlterForeignTableTest, NonExistantOption) {
 TEST_F(AlterForeignTableTest, TableDoesNotExist) {
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " RENAME TO renamed_table;",
-      "Table/View " + default_table_name + " for catalog omnisci does not exist");
+      "Table/View " + default_table_name + " for catalog " + shared::kDefaultDbName +
+          " does not exist");
 }
 
 TEST_F(AlterForeignTableTest, Table) {
@@ -9063,7 +9069,7 @@ class AlterForeignTablePermissionTest : public AlterForeignTableTest {
 TEST_F(AlterForeignTablePermissionTest, NoPermission) {
   createScheduledTable("manual", "", "all");
   sql("CREATE USER test_user (password = 'test_pass');");
-  sql("GRANT ACCESS ON DATABASE omnisci TO test_user;");
+  sql("GRANT ACCESS ON DATABASE " + shared::kDefaultDbName + " TO test_user;");
   login("test_user", "test_pass");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name +

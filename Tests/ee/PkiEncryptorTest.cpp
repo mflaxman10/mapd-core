@@ -22,6 +22,7 @@
 #include <gtest/gtest.h>
 #include <boost/filesystem.hpp>
 
+#include "Shared/SysDefinitions.h"
 #include "Shared/ee/Encryption.h"
 #include "Tests/TestHelpers.h"
 
@@ -83,7 +84,7 @@ TEST_F(PkiEncryptorTest, GenerateEncryptionCertificate) {
   PkiEncryptor::setKeyStorePath(GENERATED_KEY_STORE_PATH);
   boost::filesystem::create_directory(GENERATED_KEY_STORE_PATH);
   PkiEncryptor::generateEncryptionCertificateIfNotExists();
-  const auto cert_path = GENERATED_KEY_STORE_PATH + "/omnisci.pem";
+  const auto cert_path = GENERATED_KEY_STORE_PATH + "/" + shared::kDefaultKeyFileName;
   ASSERT_TRUE(boost::filesystem::exists(cert_path));
 
   const auto permissions = boost::filesystem::status(cert_path).permissions();

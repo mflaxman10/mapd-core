@@ -23,6 +23,10 @@ void CmdSetRenderArea::executeImpl(CommandExecutor& executor) {
   executor.setRenderArea(x, y, width, height);
 }
 
+void CmdSetScissor::executeImpl(CommandExecutor& executor) {
+  executor.setScissor(x, y, width, height);
+}
+
 void CmdDrawFullscreenQuad::executeImpl(CommandExecutor& executor) {
   executor.drawFullScreenQuad(pipeline);
 }
@@ -62,6 +66,7 @@ void CmdDrawIndexedSingle::executeImpl(CommandExecutor& executor) {
                        index_buffer,
                        index_count,
                        start_index,
+                       vertex_offset,
                        instance_count,
                        start_instance);
 }
@@ -110,6 +115,10 @@ void CmdBufferMemoryBarrier::executeImpl(CommandExecutor& executor) {
 
 void CmdSetPushConstantUInt32::executeImpl(CommandExecutor& executor) {
   executor.setPushConstantUInt32(pipeline, name, shader_stages, value, offset);
+}
+
+void CmdSetPushConstants::executeImpl(CommandExecutor& executor) {
+  executor.setPushConstants(pipeline, name, shader_stages, values, num_bytes, offset);
 }
 
 void CmdDispatchCompute::executeImpl(CommandExecutor& executor) {

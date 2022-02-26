@@ -627,7 +627,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
     material->setUniformAttribute("scale", scale);
     material->setUniformAttribute("translate", std::array<float, 3>{x, y, z});
     cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
-        .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0)
+        .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices())
         .endRenderPass()
         .flush(kTestFlushName, gfx::CommandList::SubmitType::kWaitComplete);
     // force OpenGL to glFinish to make draw order deterministic (doesn't help)

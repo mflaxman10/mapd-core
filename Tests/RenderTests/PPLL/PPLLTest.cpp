@@ -291,6 +291,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
                    *index_buffer,
                    mesh.numIndices(),
                    0,
+                   0,
                    kNumSpheres)
       .endRenderPass()
       .flush(kFlushName, CommandList::SubmitType::kWaitComplete);

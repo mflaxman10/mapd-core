@@ -123,6 +123,8 @@ class CommandList : boost::noncopyable {
   // Set the RenderArea to use in beginRenderPass calls. Must be manually reset
   CommandList& setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 
+  CommandList& setScissor(int32_t x, int32_t y, uint32_t width, uint32_t height);
+
   //
   // RenderPass commands
   // begin/end and commands that must be issued inside a render pass
@@ -175,6 +177,7 @@ class CommandList : boost::noncopyable {
                            const IndexBuffer& index_buffer,
                            uint32_t index_count,
                            uint32_t start_index = 0u,
+                           int32_t vertex_offset = 0u,
                            uint32_t instance_count = 1u,
                            uint32_t start_instance = 0u);
 
@@ -245,6 +248,15 @@ class CommandList : boost::noncopyable {
                                      ShaderStageBits shader_stages,
                                      uint32_t value,
                                      uint32_t offset = 0);
+
+  // WARNING: data is NOT copied until CommandList::flush is called
+  // values MUST remain valid until flush
+  CommandList& setPushConstants(Pipeline& pipeline,
+                                std::string_view name,
+                                ShaderStageBits shader_stages,
+                                const void* values,
+                                uint32_t num_bytes,
+                                uint32_t offset = 0);
 
   //
   // Compute

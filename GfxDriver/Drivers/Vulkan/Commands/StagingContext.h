@@ -30,15 +30,16 @@ class StagingContext : boost::noncopyable {
                  const bool invert_y = false);
 
   // Destination image must not be multi-sampled
-  void copyOrResolvePixels(const VkImage src_image,
-                           const VkImage dst_image,
-                           const uint32_t width,
-                           const uint32_t height,
-                           const PixelFormat pixel_format,
-                           const uint32_t src_num_samples,
-                           const bool wait_for_completion,
-                           std::optional<SemaphoreHandle> signal_semaphore = std::nullopt,
-                           std::optional<ImageLayout> dst_final_layout = std::nullopt);
+  void copyOrResolvePixels(
+      const VkImage src_image,
+      const VkImage dst_image,
+      const uint32_t width,
+      const uint32_t height,
+      const PixelFormat pixel_format,
+      const uint32_t src_num_samples,
+      const bool wait_for_completion,
+      const std::optional<SemaphoreHandle>& signal_semaphore = std::nullopt,
+      const std::optional<ImageLayout>& dst_final_layout = std::nullopt);
 
   void copyTextureToPixelBufferStart(const VulkanTexture& texture,
                                      PixelBuffer2d& pbo,

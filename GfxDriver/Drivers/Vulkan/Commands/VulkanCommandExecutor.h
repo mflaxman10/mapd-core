@@ -44,6 +44,14 @@ class VulkanCommandExecutor : public CommandExecutor {
   void submitCommandBatch() final;
   void waitForCompletion(bool is_profiling_run) final;
 
+  // Direct command buffer recording
+  // For use with third party APIs like ImGui
+  // call beginCommandSequence() then
+  //  call getActiveCommandBuffer() to check state and record vkCmd* commands
+  //  call VulkanCommandExecutor command functions directly
+  // call submitCommandSequence() when done to submit commands to the queue
+  const VulkanCommandBuffer& getActiveCommandBuffer() const;
+
   //
   // Commands
   //
@@ -52,6 +60,8 @@ class VulkanCommandExecutor : public CommandExecutor {
   void nextSubpass() final;
 
   void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) final;
+
+  void setScissor(int32_t x, int32_t y, uint32_t width, uint32_t height) final;
 
   void drawFullScreenQuad(Pipeline& pipeline) final;
 
@@ -88,6 +98,7 @@ class VulkanCommandExecutor : public CommandExecutor {
                    const IndexBuffer& index_buffer,
                    uint32_t index_count,
                    uint32_t start_index,
+                   int32_t vertex_offset,
                    uint32_t instance_count,
                    uint32_t start_instance) final;
 
@@ -132,6 +143,13 @@ class VulkanCommandExecutor : public CommandExecutor {
                              ShaderStageBits shader_stages,
                              uint32_t value,
                              uint32_t offset) final;
+
+  void setPushConstants(Pipeline& pipeline,
+                        std::string_view name,
+                        ShaderStageBits shader_stages,
+                        const void* values,
+                        uint32_t num_bytes,
+                        uint32_t offset);
 
   void dispatchCompute(Pipeline& pipeline,
                        uint32_t specialization_id,

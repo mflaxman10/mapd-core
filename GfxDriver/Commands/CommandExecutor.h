@@ -63,6 +63,8 @@ class CommandExecutor : boost::noncopyable {
 
   virtual void setViewport(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
 
+  virtual void setScissor(int32_t x, int32_t y, uint32_t width, uint32_t height) = 0;
+
   virtual void drawFullScreenQuad(Pipeline& pipeline) = 0;
 
   virtual void drawVertices(Pipeline& pipeline,
@@ -98,6 +100,7 @@ class CommandExecutor : boost::noncopyable {
                            const IndexBuffer& index_buffer,
                            uint32_t index_count,
                            uint32_t start_index,
+                           int32_t vertex_offset,
                            uint32_t instance_count,
                            uint32_t start_instance) = 0;
 
@@ -143,6 +146,13 @@ class CommandExecutor : boost::noncopyable {
                                      ShaderStageBits shader_stages,
                                      uint32_t value,
                                      uint32_t offset) = 0;
+
+  virtual void setPushConstants(Pipeline& pipeline,
+                                std::string_view name,
+                                ShaderStageBits shader_stages,
+                                const void* values,
+                                uint32_t num_bytes,
+                                uint32_t offset) = 0;
 
   virtual void dispatchCompute(Pipeline& pipeline,
                                uint32_t specialization_id,

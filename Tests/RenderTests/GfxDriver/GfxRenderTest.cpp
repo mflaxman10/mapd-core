@@ -664,8 +664,7 @@ TEST_F(RenderTest, DepthTest) {
 
     cmd_list.beginRenderPass(*pass_to_use, *framebuffer);
 
-    cmd_list
-        .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0)
+    cmd_list.drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices())
         .endRenderPass()
         .flush(kTestFlushName);
   };
@@ -928,7 +927,7 @@ TEST_F(RenderTest, SubpassTest) {
       cmd_list.setPushConstantUInt32(
           draw_pipeline, "object_index", ShaderStageBits::kVertex, i);
       cmd_list.drawIndexed(
-          draw_pipeline, *vertex_buffer, *index_buffer, mesh.numIndices(), 0, 1, 0);
+          draw_pipeline, *vertex_buffer, *index_buffer, mesh.numIndices());
     }
   };
 

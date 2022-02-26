@@ -130,6 +130,14 @@ CommandList& CommandList::setViewport(uint32_t x,
   return *this;
 }
 
+CommandList& CommandList::setScissor(int32_t x,
+                                     int32_t y,
+                                     uint32_t width,
+                                     uint32_t height) {
+  addCommand<CmdSetScissor>(x, y, width, height);
+  return *this;
+}
+
 CommandList& CommandList::beginRenderPass(RenderPass& render_pass,
                                           Framebuffer& framebuffer) {
   CHECK_EQ(is_inside_renderpass_, false)
@@ -233,6 +241,7 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
                                       const IndexBuffer& index_buffer,
                                       uint32_t index_count,
                                       uint32_t start_index,
+                                      int32_t vertex_offset,
                                       uint32_t instance_count,
                                       uint32_t start_instance) {
   CHECK_EQ(is_inside_renderpass_, true)
@@ -244,6 +253,7 @@ CommandList& CommandList::drawIndexed(Pipeline& pipeline,
                                    index_buffer,
                                    index_count,
                                    start_index,
+                                   vertex_offset,
                                    instance_count,
                                    start_instance);
   return *this;
@@ -340,6 +350,17 @@ CommandList& CommandList::setPushConstantUInt32(Pipeline& pipeline,
                                                 uint32_t value,
                                                 uint32_t offset) {
   addCommand<CmdSetPushConstantUInt32>(pipeline, name, shader_stages, value, offset);
+  return *this;
+}
+
+CommandList& CommandList::setPushConstants(Pipeline& pipeline,
+                                           std::string_view name,
+                                           ShaderStageBits shader_stages,
+                                           const void* values,
+                                           uint32_t num_bytes,
+                                           uint32_t offset) {
+  addCommand<CmdSetPushConstants>(
+      pipeline, name, shader_stages, values, num_bytes, offset);
   return *this;
 }
 

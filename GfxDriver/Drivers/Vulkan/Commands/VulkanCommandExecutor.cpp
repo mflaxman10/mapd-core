@@ -60,6 +60,11 @@ void VulkanCommandExecutor::beginCommandSequence() {
   active_buffer_ = command_pool_.acquireBuffer();
 }
 
+const VulkanCommandBuffer& VulkanCommandExecutor::getActiveCommandBuffer() const {
+  CHECK(active_buffer_);
+  return *active_buffer_;
+}
+
 void VulkanCommandExecutor::submitCommandSequence(
     const std::string_view name,
     CommandList::SubmitType submit_type,
@@ -218,6 +223,15 @@ void VulkanCommandExecutor::setViewport(uint32_t x,
   vkCmdSetScissor(active_buffer_->getHandle(), 0, 1, &scissor);
 
   is_viewport_bound_ = true;
+}
+
+void VulkanCommandExecutor::setScissor(int32_t x,
+                                       int32_t y,
+                                       uint32_t width,
+                                       uint32_t height) {
+  CHECK(active_buffer_);
+  VkRect2D scissor{{x, y}, {width, height}};
+  vkCmdSetScissor(active_buffer_->getHandle(), 0, 1, &scissor);
 }
 
 // Internal only
@@ -430,6 +444,7 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
                                         const IndexBuffer& index_buffer,
                                         uint32_t index_count,
                                         uint32_t first_index,
+                                        int32_t vertex_offset,
                                         uint32_t instance_count,
                                         uint32_t first_instance) {
   CHECK(active_buffer_);
@@ -447,8 +462,12 @@ void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
   bindIndexBuffer(vk_cmd_buffer, index_buffer);
 
   // draw
-  vkCmdDrawIndexed(
-      vk_cmd_buffer, index_count, instance_count, first_index, 0, first_instance);
+  vkCmdDrawIndexed(vk_cmd_buffer,
+                   index_count,
+                   instance_count,
+                   first_index,
+                   vertex_offset,
+                   first_instance);
 }
 
 void VulkanCommandExecutor::drawIndexed(Pipeline& pipeline,
@@ -750,6 +769,21 @@ void VulkanCommandExecutor::setPushConstantUInt32(Pipeline& pipeline,
                      offset,
                      sizeof(uint32_t),
                      &value);
+}
+
+void VulkanCommandExecutor::setPushConstants(Pipeline& pipeline,
+                                             std::string_view name,
+                                             ShaderStageBits shader_stages,
+                                             const void* values,
+                                             uint32_t num_bytes,
+                                             uint32_t offset) {
+  CHECK(active_buffer_);
+  vkCmdPushConstants(active_buffer_->getHandle(),
+                     reinterpret_cast<VkPipelineLayout>(pipeline.getLayout()),
+                     shader_stage_bits_to_vk_shader_stage_flag(shader_stages),
+                     offset,
+                     num_bytes,
+                     values);
 }
 
 void VulkanCommandExecutor::dispatchCompute(Pipeline& pipeline,

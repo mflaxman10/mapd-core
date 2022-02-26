@@ -32,6 +32,8 @@ class VulkanQueue : boost::noncopyable {
   void waitIdle();
 
   uint32_t getFamilyIndex() const { return family_index_; }
+  VkQueue getHandle() const { return vk_queue_; }
+
   void setDeviceLostState() { is_device_lost_ = true; }
 
  private:

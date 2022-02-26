@@ -44,6 +44,16 @@ struct CmdSetRenderArea final : public Command<CmdSetRenderArea> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdSetScissor final : public Command<CmdSetScissor> {
+  int32_t x;
+  int32_t y;
+  uint32_t width;
+  uint32_t height;
+  CmdSetScissor(int32_t x, int32_t y, uint32_t width, uint32_t height)
+      : x{x}, y{y}, width{width}, height{height} {};
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdDrawFullscreenQuad final : public Command<CmdDrawFullscreenQuad> {
   Pipeline& pipeline;
   CmdDrawFullscreenQuad(Pipeline& pipeline) : pipeline{pipeline} {}
@@ -144,6 +154,7 @@ struct CmdDrawIndexedSingle final : public Command<CmdDrawIndexedSingle> {
   const IndexBuffer& index_buffer;
   uint32_t index_count;
   uint32_t start_index;
+  int32_t vertex_offset;
   uint32_t instance_count;
   uint32_t start_instance;
   CmdDrawIndexedSingle(Pipeline& pipeline,
@@ -151,6 +162,7 @@ struct CmdDrawIndexedSingle final : public Command<CmdDrawIndexedSingle> {
                        const IndexBuffer& index_buffer,
                        uint32_t index_count,
                        uint32_t start_index,
+                       int32_t vertex_offset,
                        uint32_t instance_count,
                        uint32_t start_instance)
       : pipeline{pipeline}
@@ -158,6 +170,7 @@ struct CmdDrawIndexedSingle final : public Command<CmdDrawIndexedSingle> {
       , index_buffer{index_buffer}
       , index_count{index_count}
       , start_index{start_index}
+      , vertex_offset{vertex_offset}
       , instance_count{instance_count}
       , start_instance{start_instance} {}
   void executeImpl(CommandExecutor& executor);
@@ -287,6 +300,28 @@ struct CmdSetPushConstantUInt32 final : public Command<CmdSetPushConstantUInt32>
       , name{name}
       , shader_stages{shader_stages}
       , value{value}
+      , offset{offset} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
+struct CmdSetPushConstants final : public Command<CmdSetPushConstants> {
+  Pipeline& pipeline;
+  std::string_view name;
+  ShaderStageBits shader_stages;
+  const void* values;
+  uint32_t num_bytes;
+  uint32_t offset;
+  CmdSetPushConstants(Pipeline& pipeline,
+                      std::string_view name,
+                      ShaderStageBits shader_stages,
+                      const void* values,
+                      uint32_t num_bytes,
+                      uint32_t offset)
+      : pipeline{pipeline}
+      , name{name}
+      , shader_stages{shader_stages}
+      , values{values}
+      , num_bytes{num_bytes}
       , offset{offset} {}
   void executeImpl(CommandExecutor& executor);
 };

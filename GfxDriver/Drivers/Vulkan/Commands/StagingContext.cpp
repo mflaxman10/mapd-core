@@ -123,15 +123,16 @@ void StagingContext::getPixels(VkImage src_image,
   }
 }
 
-void StagingContext::copyOrResolvePixels(const VkImage src_image,
-                                         const VkImage dst_image,
-                                         const uint32_t width,
-                                         const uint32_t height,
-                                         const PixelFormat pixel_format,
-                                         const uint32_t src_num_samples,
-                                         const bool wait_for_completion,
-                                         std::optional<SemaphoreHandle> signal_semaphore,
-                                         std::optional<ImageLayout> dst_final_layout) {
+void StagingContext::copyOrResolvePixels(
+    const VkImage src_image,
+    const VkImage dst_image,
+    const uint32_t width,
+    const uint32_t height,
+    const PixelFormat pixel_format,
+    const uint32_t src_num_samples,
+    const bool wait_for_completion,
+    const std::optional<SemaphoreHandle>& signal_semaphore,
+    const std::optional<ImageLayout>& dst_final_layout) {
   static constexpr uint32_t layer_count = 1;
 
   VkImageSubresourceRange subresource_range{

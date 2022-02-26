@@ -18,7 +18,7 @@ uint32_t VulkanDriver::getNumGpus() const {
   return platform_->getNumGpus();
 }
 
-std::vector<omnisci::UUID> VulkanDriver::getUUIDs() const {
+std::vector<heavyai::UUID> VulkanDriver::getUUIDs() const {
   return platform_->getUUIDs();
 }
 
@@ -31,7 +31,7 @@ const DeviceLimits& VulkanDriver::getLimits() const {
 }
 
 // From BaseDriver
-DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(const omnisci::UUID& uuid,
+DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(const heavyai::UUID& uuid,
                                                              const DeviceId gpu_id) {
   return platform_->createDeviceContext(uuid, gpu_id);
 }

@@ -86,7 +86,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
   auto const& global_device_group =
       cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
   CHECK_GT(global_device_group.size(), size_t(0));
-  omnisci::DeviceGroup device_group = {global_device_group[0]};
+  heavyai::DeviceGroup device_group = {global_device_group[0]};
 
   auto const& primary_device_info = device_group[0];
   LOG(INFO) << "CUDA-disabled servers are forced to use a single gpu for rendering. "
@@ -118,7 +118,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
 }
 
 void GlobalRenderContext::initCachesAndResources(
-    const omnisci::DeviceGroup& device_group) {
+    const heavyai::DeviceGroup& device_group) {
   RENDER_LOG_SCOPE();
   auto const& shader_mgr = gfx_context_.getShaderManager();
 

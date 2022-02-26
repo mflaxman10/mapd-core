@@ -55,7 +55,7 @@ class InteropTestBase
         g_golden_images_path, this->driver_->getType(), regenerate_golden_images);
 
 #ifdef HAVE_CUDA
-    std::map<omnisci::UUID, DeviceContext*> uuid_to_device_ctx_map;
+    std::map<heavyai::UUID, DeviceContext*> uuid_to_device_ctx_map;
     for (auto& device_ctx : this->device_contexts_) {
       if (device_ctx->getVendor() == gfx::DeviceVendor::kNvidia) {
         ASSERT_EQ(
@@ -75,7 +75,7 @@ class InteropTestBase
       CUuuid cuda_uuid;
       ASSERT_EQ(cuDeviceGetUuid(&cuda_uuid, cuda_device), CUDA_SUCCESS) << i;
 
-      auto itr = uuid_to_device_ctx_map.find(omnisci::UUID(cuda_uuid.bytes));
+      auto itr = uuid_to_device_ctx_map.find(heavyai::UUID(cuda_uuid.bytes));
       if (itr != uuid_to_device_ctx_map.end()) {
         auto const* device_ctx = itr->second;
         ASSERT_EQ(device_ctx->getVendor(), gfx::DeviceVendor::kNvidia)
@@ -127,7 +127,7 @@ class InteropTestBase
   }
 
 #ifdef HAVE_CUDA
-  std::map<omnisci::UUID, CUcontext> cuda_contexts_;
+  std::map<heavyai::UUID, CUcontext> cuda_contexts_;
 #endif  // HAVE_CUDA
   std::unique_ptr<GoldenImage> golden_image_;
 };

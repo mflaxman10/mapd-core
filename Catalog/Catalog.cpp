@@ -5877,7 +5877,7 @@ void Catalog::initializeSystemTables() {
 namespace {
 DashboardDescriptor get_dashboard_from_file(const std::string& dashboard_file_name) {
   const auto file_path =
-      boost::filesystem::path(omnisci::get_root_abs_path() +
+      boost::filesystem::path(heavyai::get_root_abs_path() +
                               "/Catalog/ee/SystemDashboards/" + dashboard_file_name);
   if (!boost::filesystem::exists(file_path)) {
     throw std::runtime_error{

@@ -26,7 +26,7 @@ class DeviceContext : boost::noncopyable {
   virtual const DeviceId getGpuId() const = 0;
 
   // Physcial device UUID
-  virtual const omnisci::UUID& getGpuUUID() const = 0;
+  virtual const heavyai::UUID& getGpuUUID() const = 0;
 
   virtual ResourceManager& getResourceManager() const = 0;
 

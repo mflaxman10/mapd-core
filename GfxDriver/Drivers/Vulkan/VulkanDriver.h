@@ -26,9 +26,9 @@ class VulkanDriver : public BaseDriver {
 
  private:
   // From BaseDriver
-  std::vector<omnisci::UUID> getUUIDs() const override;
+  std::vector<heavyai::UUID> getUUIDs() const override;
 
-  DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
+  DeviceContextUqPtr createDeviceContextInternal(const heavyai::UUID& uuid,
                                                  const DeviceId gpu_id) final;
 
   std::unique_ptr<VulkanPlatform> platform_;

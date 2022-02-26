@@ -143,7 +143,7 @@ class GlobalRenderContext : private boost::noncopyable {
   uint32_t render_target_height_;
   uint32_t accum_tx_array_depth_;
 
-  void initCachesAndResources(const omnisci::DeviceGroup& device_group);
+  void initCachesAndResources(const heavyai::DeviceGroup& device_group);
   bool areCachesAndResourcesComplete(const bool log_incomplete) const;
 };
 

@@ -270,8 +270,8 @@ uint32_t VulkanPlatform::getNumGpus() const {
   return static_cast<uint32_t>(physical_devices_.size());
 }
 
-std::vector<omnisci::UUID> VulkanPlatform::getUUIDs() const {
-  std::vector<omnisci::UUID> ids;
+std::vector<heavyai::UUID> VulkanPlatform::getUUIDs() const {
+  std::vector<heavyai::UUID> ids;
   for (auto const& device : physical_devices_) {
     ids.emplace_back(device.first);
   }
@@ -342,7 +342,7 @@ void VulkanPlatform::enumerateDevices(GfxUsage usage) {
   // Enumerate the physical devices, sorting them into the persistent device map keyed by
   // UUID (used for pairing), and a temporary multimap keyed by DeviceType for later
   // filtering by type
-  std::multimap<DeviceType, omnisci::UUID> devices_by_type_map;
+  std::multimap<DeviceType, heavyai::UUID> devices_by_type_map;
   for (auto const& vk_device : vk_devices) {
     auto physical_device_ptr = std::make_unique<VulkanPhysicalDevice>(vk_device);
     CHECK(physical_device_ptr);
@@ -380,7 +380,7 @@ void VulkanPlatform::enumerateDevices(GfxUsage usage) {
       device_priority = {DeviceType::kDiscreetGpu, DeviceType::kIntegratedGpu};
     }
 
-    omnisci::UUID use_uuid{};
+    heavyai::UUID use_uuid{};
     bool found{false};
     for (auto type : device_priority) {
       // Get the first available device of type
@@ -571,7 +571,7 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
   return true;
 }
 
-DeviceContextUqPtr VulkanPlatform::createDeviceContext(const omnisci::UUID uuid,
+DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
                                                        const DeviceId gpu_id) {
   auto const& physical_device_itr = physical_devices_.find(uuid);
   if (physical_device_itr != physical_devices_.end()) {

@@ -525,8 +525,8 @@ void QueryRenderManager::clearCpuMemory() {
 //
 
 struct QueryRenderManager::RendererStatusJSONWriter {
-  static omnisci::JSON getRendererStatusJSON(const QueryRenderManager& render_manager) {
-    omnisci::JSON status;
+  static heavyai::JSON getRendererStatusJSON(const QueryRenderManager& render_manager) {
+    heavyai::JSON status;
     // always true
     status["enabled"] = true;
     // Vulkan or OpenGL
@@ -551,7 +551,7 @@ bool QueryRenderManager::validateRendererStatusJSON(
     auto const this_status_doc = RendererStatusJSONWriter::getRendererStatusJSON(*this);
     this_status_json = this_status_doc.stringify();
     // parse JSON doc from the incoming blob (may throw)
-    omnisci::JSON other_status_doc(other_renderer_status_json);
+    heavyai::JSON other_status_doc(other_renderer_status_json);
     // compare elements (may throw)
     for (auto const& element : elements_to_compare) {
       if (this_status_doc[element] != other_status_doc[element]) {

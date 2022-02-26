@@ -38,11 +38,11 @@ class DriverInstance : boost::noncopyable {
   uint32_t getNumGpus() const;
 
   // Get DeviceGroup representing all supported devices in the system
-  const omnisci::DeviceGroup& getDeviceGroup() const;
+  const heavyai::DeviceGroup& getDeviceGroup() const;
 
   // Retrieve a vector of all available device UUIDs. This is useful for allowing
   // DeviceContext creation without Cuda and DeviceGroups
-  std::vector<omnisci::UUID> getUUIDs() const;
+  std::vector<heavyai::UUID> getUUIDs() const;
 
   bool queryCapabilities(DeviceCapabilityBits capabilities) const;
   const DeviceLimits& getLimits() const;
@@ -52,7 +52,7 @@ class DriverInstance : boost::noncopyable {
 
   //! Configure device for rendering.
   DeviceContextUqPtr createDeviceContext(
-      const omnisci::UUID& uuid,     //!< Hardware UUID for API pairing
+      const heavyai::UUID& uuid,     //!< Hardware UUID for API pairing
       const DeviceId gpu_id) const;  //!< Currently the Cuda ID for fallback pairing
 
  private:
@@ -60,7 +60,7 @@ class DriverInstance : boost::noncopyable {
 
   BaseDriverUqPtr driver_;
   const GfxContext& gfx_context_;
-  omnisci::DeviceGroup device_group_;
+  heavyai::DeviceGroup device_group_;
 };
 
 /**
@@ -85,9 +85,9 @@ class BaseDriver : boost::noncopyable {
   virtual uint32_t getNumGpus() const = 0;
 
  private:
-  virtual std::vector<omnisci::UUID> getUUIDs() const = 0;
+  virtual std::vector<heavyai::UUID> getUUIDs() const = 0;
 
-  virtual DeviceContextUqPtr createDeviceContextInternal(const omnisci::UUID& uuid,
+  virtual DeviceContextUqPtr createDeviceContextInternal(const heavyai::UUID& uuid,
                                                          const DeviceId gpu_id) = 0;
 
   friend class DriverInstance;

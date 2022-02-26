@@ -35,7 +35,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
 
   // Identifiers and feature support
   const VkPhysicalDevice getHandle() const { return vk_physical_device_; }
-  const omnisci::UUID& getUUID() const { return uuid_; }
+  const heavyai::UUID& getUUID() const { return uuid_; }
 
   std::string getName() const { return {properties_.base.deviceName}; }
   DeviceType getType() const { return properties_.type; }
@@ -74,8 +74,8 @@ class VulkanPhysicalDevice : boost::noncopyable {
 
  private:
   VkPhysicalDevice vk_physical_device_;
-  omnisci::UUID uuid_;
-  omnisci::UUID driver_uuid_;
+  heavyai::UUID uuid_;
+  heavyai::UUID driver_uuid_;
 
   // extensions
   bool are_extensions_enumerated_;

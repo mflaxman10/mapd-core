@@ -35,14 +35,14 @@ class VulkanPlatform : boost::noncopyable {
   ~VulkanPlatform();
 
   uint32_t getNumGpus() const;
-  std::vector<omnisci::UUID> getUUIDs() const;
+  std::vector<heavyai::UUID> getUUIDs() const;
 
   DeviceCapabilityBits getHomogeneousCapabilityBits() const;
   const DeviceLimits& getHomogenousDeviceLimits() const;
 
   // Find the VulkanPhysicalDevice that corresponds to the specified UUID and configure it
   // for rendering (provided it is suitable)
-  DeviceContextUqPtr createDeviceContext(const omnisci::UUID uuid, const DeviceId gpu_id);
+  DeviceContextUqPtr createDeviceContext(const heavyai::UUID uuid, const DeviceId gpu_id);
 
   // Debugging (public for access by callback)
   void debugCallback() const;
@@ -69,7 +69,7 @@ class VulkanPlatform : boost::noncopyable {
 
   const BaseDriver& driver_;
   VkInstance vk_instance_;
-  std::map<omnisci::UUID, std::unique_ptr<VulkanPhysicalDevice>> physical_devices_;
+  std::map<heavyai::UUID, std::unique_ptr<VulkanPhysicalDevice>> physical_devices_;
   static int32_t suppress_validation_count_;
   static ValidationMode validation_mode_;
 

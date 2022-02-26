@@ -43,7 +43,7 @@ CUcontext CudaContextUtils::validateActiveCudaContext(
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetDevice(&cuda_device), expected_device_ctx.getGpuId());
   CHECK_RENDER_CUDA_ERRORS(cuDeviceGetUuid(&cuda_device_uuid, cuda_device),
                            expected_device_ctx.getGpuId());
-  CHECK_EQ(omnisci::UUID(cuda_device_uuid.bytes), expected_device_ctx.getGpuUUID());
+  CHECK_EQ(heavyai::UUID(cuda_device_uuid.bytes), expected_device_ctx.getGpuUUID());
 
   return cuda_context;
 }

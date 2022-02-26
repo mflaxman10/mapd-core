@@ -269,7 +269,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
   void get_status(TDictStatus& return_) override {
     return_.start_time = start_time_;
-    return_.host_name = omnisci::get_hostname();
+    return_.host_name = heavyai::get_hostname();
     return_.version = MAPD_RELEASE;
   }
 

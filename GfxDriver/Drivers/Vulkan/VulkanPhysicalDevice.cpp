@@ -169,8 +169,8 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device)
     capability_bits_ |= DeviceCapabilityBits::kSubgroupExtendedTypes;
   }
 
-  uuid_ = omnisci::UUID(properties_.id_props.deviceUUID);
-  driver_uuid_ = omnisci::UUID(properties_.id_props.driverUUID);
+  uuid_ = heavyai::UUID(properties_.id_props.deviceUUID);
+  driver_uuid_ = heavyai::UUID(properties_.id_props.driverUUID);
 
   queryExternalObjectSupport();
   findQueueFamilies();

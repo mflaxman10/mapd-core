@@ -93,7 +93,7 @@ TYPED_TEST(TypedDriverTest, CanRecreateDriverAndContexts) {
 
 // DeviceContext creation failure test (bad UUID)
 TYPED_TEST(TypedDriverTest, DeviceContextCreationBadUUIDTest) {
-  EXPECT_ANY_THROW((void)this->driver_->createDeviceContext(omnisci::empty_uuid, 0));
+  EXPECT_ANY_THROW((void)this->driver_->createDeviceContext(heavyai::empty_uuid, 0));
 }
 
 /*

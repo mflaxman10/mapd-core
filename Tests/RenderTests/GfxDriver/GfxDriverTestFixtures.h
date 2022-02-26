@@ -72,7 +72,7 @@
 
 using namespace gfx;
 using DeviceContextVector = std::vector<DeviceContextUqPtr>;
-using UUIDVector = std::vector<omnisci::UUID>;
+using UUIDVector = std::vector<heavyai::UUID>;
 using DeviceIdVector = std::vector<DeviceId>;
 
 namespace GfxDriverTests {

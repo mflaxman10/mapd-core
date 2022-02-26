@@ -65,15 +65,15 @@ uint32_t DriverInstance::getNumGpus() const {
   return driver_->getNumGpus();
 }
 
-const omnisci::DeviceGroup& DriverInstance::getDeviceGroup() const {
+const heavyai::DeviceGroup& DriverInstance::getDeviceGroup() const {
   return device_group_;
 }
 
-std::vector<omnisci::UUID> DriverInstance::getUUIDs() const {
+std::vector<heavyai::UUID> DriverInstance::getUUIDs() const {
   return driver_->getUUIDs();
 }
 
-DeviceContextUqPtr DriverInstance::createDeviceContext(const omnisci::UUID& uuid,
+DeviceContextUqPtr DriverInstance::createDeviceContext(const heavyai::UUID& uuid,
                                                        const DeviceId gpu_id) const {
   auto device_context = driver_->createDeviceContextInternal(uuid, gpu_id);
 

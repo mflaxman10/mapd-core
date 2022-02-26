@@ -2591,7 +2591,9 @@ class S3QueryTest : public RecoverCacheQueryTest,
     dropServers();
     createServer("s3_public_server", "omnisci-fsi-test-public");
     createServer("s3_private_server", "omnisci-fsi-test");
-    createServer("s3_invalid_server", "invalid-bucket");
+    createServer("s3_invalid_server",
+                 "nieph9keegh9chio3Kierieyae7Hoh2chai5ohph8xa1luothohshin4aish2saeWoe1Iet"
+                 "a3zaevo5cahxi6raiphaes4aiS4ea1roh5si9ue5ieju6ioweexioH0ja");
   }
 
   void TearDown() override {
@@ -2860,8 +2862,10 @@ TEST_P(S3WithPublicCredentialsTest, FileMissing) {
 
 TEST_P(S3WithPublicCredentialsTest, InvalidBucket) {
   createForeignTable("s3_invalid_server", getExample2FileName());
-  queryAndAssertFileNotFoundException("invalid-bucket/FsiDataFiles/" +
-                                      getExample2FileName());
+  queryAndAssertFileNotFoundException(
+      "nieph9keegh9chio3Kierieyae7Hoh2chai5ohph8xa1luothohshin4aish2saeWoe1Ieta3zaevo5cah"
+      "xi6raiphaes4aiS4ea1roh5si9ue5ieju6ioweexioH0ja/FsiDataFiles/" +
+      getExample2FileName());
 }
 
 TEST_P(S3WithPrivateCredentialsTest, NoUserMapping) {

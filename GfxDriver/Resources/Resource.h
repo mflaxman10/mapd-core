@@ -1,6 +1,5 @@
 #pragma once
 
-#include <glbinding/gl/types.h>
 #include <boost/noncopyable.hpp>
 
 #include "GfxDriver/RenderError.h"

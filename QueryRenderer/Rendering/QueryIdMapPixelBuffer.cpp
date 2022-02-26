@@ -1,7 +1,6 @@
 #include "QueryIdMapPixelBuffer.h"
 #include <GfxDriver/Enums.h>
 
-using namespace gl;
 using ::gfx::PixelFormat;
 
 namespace QueryRenderer {

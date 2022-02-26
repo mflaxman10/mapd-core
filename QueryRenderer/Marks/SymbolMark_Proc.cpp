@@ -16,8 +16,6 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
 
-using namespace gl;
-
 namespace QueryRenderer {
 
 using ::gfx::ShaderManager;

@@ -85,14 +85,9 @@ VkSemaphore init_vulkan_semaphore(const gfx::VulkanDeviceContext& device_ctx,
   semaphore_export_ci.sType = VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO;
   semaphore_export_ci.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT;
 
-  VkSemaphoreTypeCreateInfo semaphore_type_ci = {};
-  semaphore_type_ci.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO;
-  semaphore_type_ci.semaphoreType = VK_SEMAPHORE_TYPE_BINARY;
-  semaphore_type_ci.pNext = &semaphore_export_ci;
-
   VkSemaphoreCreateInfo semaphore_ci = {};
   semaphore_ci.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
-  semaphore_ci.pNext = &semaphore_type_ci;
+  semaphore_ci.pNext = &semaphore_export_ci;
 
   VkSemaphore vk_semaphore{VK_NULL_HANDLE};
   CHECK_VKRESULT(

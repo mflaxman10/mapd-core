@@ -2,6 +2,7 @@
 
 #include "OSDependent/omnisci_hostname.h"
 #include "StringDictionary.h"
+#include "StringOps/StringOpInfo.h"
 #include "gen-cpp/RemoteStringDictionary.h"
 
 #include <thrift/protocol/TBinaryProtocol.h>
@@ -69,7 +70,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
   }
 
   void drop(const TDictRef& dict_ref) override {
-    mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
+    std::lock_guard<std::shared_mutex> write_lock(string_dictionaries_mutex_);
     auto dict_path = base_path_ / ("DB_" + std::to_string(dict_ref.dbId) + "_DICT_" +
                                    std::to_string(dict_ref.dictId));
     DictRef ref(dict_ref.dbId, dict_ref.dictId);
@@ -171,11 +172,96 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     getStringDictionary(ref)->getOrAddBulk(strings, &_return[0]);
   }
 
-  void build_dictionary_translation_map(TDictTranslationMap& _return_translation_map,
-                                        const int64_t src_generation,
-                                        const int64_t dest_generation,
-                                        const TDictRef& source_dict_ref,
-                                        const TDictRef& dest_dict_ref) override {
+  SqlStringOpKind deserialize_thrift_string_op_kind(
+      const TStringOpKind::type thrift_string_op_kind) {
+    switch (thrift_string_op_kind) {
+      case TStringOpKind::LOWER:
+        return SqlStringOpKind::LOWER;
+      case TStringOpKind::UPPER:
+        return SqlStringOpKind::UPPER;
+      case TStringOpKind::INITCAP:
+        return SqlStringOpKind::INITCAP;
+      case TStringOpKind::SUBSTRING:
+        return SqlStringOpKind::SUBSTRING;
+      case TStringOpKind::REGEXP_REPLACE:
+        return SqlStringOpKind::REGEXP_REPLACE;
+      case TStringOpKind::REGEXP_SUBSTR:
+        return SqlStringOpKind::REGEXP_SUBSTR;
+      case TStringOpKind::SPLIT_PART:
+        return SqlStringOpKind::SPLIT_PART;
+      case TStringOpKind::OVERLAY:
+        return SqlStringOpKind::OVERLAY;
+      case TStringOpKind::REPLACE:
+        return SqlStringOpKind::REPLACE;
+      case TStringOpKind::TRIM:
+        return SqlStringOpKind::TRIM;
+      case TStringOpKind::LTRIM:
+        return SqlStringOpKind::LTRIM;
+      case TStringOpKind::RTRIM:
+        return SqlStringOpKind::RTRIM;
+      case TStringOpKind::LPAD:
+        return SqlStringOpKind::LPAD;
+      case TStringOpKind::RPAD:
+        return SqlStringOpKind::RPAD;
+      case TStringOpKind::REVERSE:
+        return SqlStringOpKind::REVERSE;
+      case TStringOpKind::REPEAT:
+        return SqlStringOpKind::REPEAT;
+      case TStringOpKind::CONCAT:
+        return SqlStringOpKind::CONCAT;
+      case TStringOpKind::RCONCAT:
+        return SqlStringOpKind::RCONCAT;
+      default:
+        UNREACHABLE();
+    }
+    // Not reachable, but makes compiler happy
+    return SqlStringOpKind::INVALID;
+  }
+
+  StringOps_Namespace::LiteralArgMap deserialize_thrift_string_op_literal_args(
+      const std::vector<TStringOpLiteralArg>& thrift_string_op_literal_args) {
+    StringOps_Namespace::LiteralArgMap literal_arg_map;
+    for (const auto& thrift_string_op_literal_arg : thrift_string_op_literal_args) {
+      const size_t literal_idx = thrift_string_op_literal_arg.literal_idx;
+      const SQLTypes literal_sql_type =
+          thrift_string_op_literal_arg.literal_type == TDictionaryDatumType::STR
+              ? kTEXT
+              : kBIGINT;
+      Datum literal_datum;
+      if (literal_sql_type == kTEXT) {
+        literal_datum.stringval =
+            new std::string(thrift_string_op_literal_arg.val.val.str_val);
+      } else {
+        literal_datum.bigintval = thrift_string_op_literal_arg.val.val.int_val;
+      }
+      literal_arg_map.emplace(
+          std::make_pair(literal_idx, std::make_pair(literal_sql_type, literal_datum)));
+    }
+    return literal_arg_map;
+  }
+
+  std::vector<StringOps_Namespace::StringOpInfo> deserialize_thrift_string_op_infos(
+      const std::vector<TStringOpInfo>& thrift_string_op_infos) {
+    std::vector<StringOps_Namespace::StringOpInfo> string_op_infos;
+    string_op_infos.reserve(thrift_string_op_infos.size());
+    for (const auto& thrift_string_op_info : thrift_string_op_infos) {
+      const auto op_kind =
+          deserialize_thrift_string_op_kind(thrift_string_op_info.string_op_kind);
+      const auto literal_arg_map =
+          deserialize_thrift_string_op_literal_args(thrift_string_op_info.literal_args);
+      StringOps_Namespace::StringOpInfo string_op_info(op_kind, literal_arg_map);
+      string_op_infos.emplace_back(string_op_info);
+    }
+    return string_op_infos;
+  }
+
+  void build_dictionary_translation_map(
+      TDictTranslationMap& _return_translation_map,
+      const int64_t src_generation,
+      const int64_t dest_generation,
+      const TDictRef& source_dict_ref,
+      const TDictRef& dest_dict_ref,
+      const std::vector<TStringOpInfo>& thrift_string_op_infos) override {
     const DictRef s_ref(source_dict_ref.dbId, source_dict_ref.dictId);
     const DictRef d_ref(dest_dict_ref.dbId, dest_dict_ref.dictId);
     CHECK_GE(src_generation, 0L);
@@ -201,6 +287,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     // callback
     auto dummy_callback = [](const std::string_view& source_string,
                              const int32_t source_string_id) { return true; };
+    const auto string_op_infos =
+        deserialize_thrift_string_op_infos(thrift_string_op_infos);
 
     const size_t num_non_translated_strings = source_dict->buildDictionaryTranslationMap(
         dest_dict,
@@ -209,7 +297,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         dest_generation,
         false,  // set dest_has_transients to false as we don't do unneccesary proxy
                 // lookup callbacks on remote StringDictionaryServer
-        dummy_callback);
+        dummy_callback,
+        string_op_infos);
     _return_translation_map.num_strings_not_translated =
         static_cast<int64_t>(num_non_translated_strings);
   }
@@ -276,7 +365,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
  private:
   StringDictionary* getStringDictionary(const DictRef& dict_ref) {
     {
-      mapd_shared_lock<mapd_shared_mutex> read_lock(string_dictionaries_mutex_);
+      std::shared_lock<std::shared_mutex> read_lock(string_dictionaries_mutex_);
       const auto it = string_dictionaries_.find(dict_ref);
       if (it != string_dictionaries_.end()) {
         return it->second.get();
@@ -293,7 +382,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
   StringDictionary* createDictionaryFromPath(const DictRef dict_ref,
                                              const boost::filesystem::path& dict_path,
                                              const bool is_temp) {
-    mapd_lock_guard<mapd_shared_mutex> write_lock(string_dictionaries_mutex_);
+    std::lock_guard<std::shared_mutex> write_lock(string_dictionaries_mutex_);
     const auto it = string_dictionaries_.find(dict_ref);
     if (it != string_dictionaries_.end()) {
       return it->second.get();
@@ -321,7 +410,7 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
 
   std::unordered_map<DictRef, std::unique_ptr<StringDictionary>, DictRef>
       string_dictionaries_;
-  mutable mapd_shared_mutex string_dictionaries_mutex_;
+  mutable std::shared_mutex string_dictionaries_mutex_;
 };
 
 }  // namespace

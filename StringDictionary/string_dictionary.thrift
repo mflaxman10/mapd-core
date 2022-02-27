@@ -1,3 +1,71 @@
+enum TDictionaryDatumType {
+  SMALLINT,
+  INT,
+  BIGINT,
+  FLOAT,
+  DECIMAL,
+  DOUBLE,
+  STR,
+  TIME,
+  TIMESTAMP,
+  DATE,
+  BOOL,
+  INTERVAL_DAY_TIME,
+  INTERVAL_YEAR_MONTH,
+  POINT,
+  LINESTRING,
+  POLYGON,
+  MULTIPOLYGON,
+  TINYINT,
+  GEOMETRY,
+  GEOGRAPHY
+}
+
+/* union */ struct TDictionaryDatumVal {
+  1: i64 int_val;
+  2: double real_val;
+  3: string str_val;
+  4: list<TDictionaryDatum> arr_val;
+}
+
+struct TDictionaryDatum {
+  1: TDictionaryDatumVal val;
+  2: bool is_null;
+}
+
+enum TStringOpKind {
+  LOWER,
+  UPPER,
+  INITCAP,
+  SUBSTRING,
+  REGEXP_REPLACE,
+  REGEXP_SUBSTR,
+  SPLIT_PART,
+  OVERLAY,
+  REPLACE,
+  TRIM,
+  LTRIM,
+  RTRIM,
+  LPAD,
+  RPAD,
+  REVERSE,
+  REPEAT,
+  CONCAT,
+  RCONCAT,
+  INVALID
+}
+
+struct TStringOpLiteralArg {
+  1: i64 literal_idx
+  2: TDictionaryDatumType literal_type
+  3: TDictionaryDatum val
+}
+
+struct TStringOpInfo {
+  1: TStringOpKind string_op_kind
+  2: list<TStringOpLiteralArg> literal_args
+}
+
 struct TDictRef {
   1: i32 dbId,
   2: i32 dictId
@@ -30,7 +98,7 @@ service RemoteStringDictionary {
   list<i32> get_bulk(1: list<string> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
   list<i32> get_or_add_bulk(1: list<string> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
   list<list<i32>> get_or_add_bulk_array(1: list<list<string>> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
-  TDictTranslationMap build_dictionary_translation_map(1: i64 src_generation, 2: i64 dest_generation, 3: TDictRef src_dict_ref, 4: TDictRef dest_dict_ref) throws (1: TSDSException e)
+  TDictTranslationMap build_dictionary_translation_map(1: i64 src_generation, 2: i64 dest_generation, 3: TDictRef src_dict_ref, 4: TDictRef dest_dict_ref, 5: list<TStringOpInfo> string_op_infos) throws (1: TSDSException e)
   list<i32> populate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<list<i32>> populate_string_array_ids(1: TDictRef dest_dict_ref, 2: list<list<i32>> source_array_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<i32> translate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_, 4: i32 dest_generation) throws (1: TSDSException e)

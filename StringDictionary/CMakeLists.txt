@@ -22,6 +22,7 @@ add_library(StringDictionary
 target_link_libraries(StringDictionary
   OSDependent
   UtilsStandalone
+  StringOps
   ${Boost_LIBRARIES}
   ${Thrift_LIBRARIES}
   ${PROFILER_LIBS}

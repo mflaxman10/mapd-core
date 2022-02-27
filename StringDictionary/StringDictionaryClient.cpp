@@ -1,6 +1,7 @@
 #include "StringDictionaryClient.h"
 #include "Logger/Logger.h"
 #include "Shared/ThriftClient.h"
+#include "StringOps/StringOpInfo.h"
 
 #include <thrift/protocol/TBinaryProtocol.h>
 #include <thrift/transport/TBufferTransports.h>
@@ -261,10 +262,99 @@ void StringDictionaryClient::get_or_add_bulk_array(
   get_or_add_bulk_array(string_array_ids, materialized_strings_array);
 }
 
+TStringOpKind::type serialize_thrift_string_op_kind(
+    const SqlStringOpKind string_op_kind) {
+  switch (string_op_kind) {
+    case SqlStringOpKind::LOWER:
+      return TStringOpKind::LOWER;
+    case SqlStringOpKind::UPPER:
+      return TStringOpKind::UPPER;
+    case SqlStringOpKind::INITCAP:
+      return TStringOpKind::INITCAP;
+    case SqlStringOpKind::SUBSTRING:
+      return TStringOpKind::SUBSTRING;
+    case SqlStringOpKind::REGEXP_REPLACE:
+      return TStringOpKind::REGEXP_REPLACE;
+    case SqlStringOpKind::REGEXP_SUBSTR:
+      return TStringOpKind::REGEXP_SUBSTR;
+    case SqlStringOpKind::SPLIT_PART:
+      return TStringOpKind::SPLIT_PART;
+    case SqlStringOpKind::OVERLAY:
+      return TStringOpKind::OVERLAY;
+    case SqlStringOpKind::REPLACE:
+      return TStringOpKind::REPLACE;
+    case SqlStringOpKind::TRIM:
+      return TStringOpKind::TRIM;
+    case SqlStringOpKind::LTRIM:
+      return TStringOpKind::LTRIM;
+    case SqlStringOpKind::RTRIM:
+      return TStringOpKind::RTRIM;
+    case SqlStringOpKind::LPAD:
+      return TStringOpKind::LPAD;
+    case SqlStringOpKind::RPAD:
+      return TStringOpKind::RPAD;
+    case SqlStringOpKind::REVERSE:
+      return TStringOpKind::REVERSE;
+    case SqlStringOpKind::REPEAT:
+      return TStringOpKind::REPEAT;
+    case SqlStringOpKind::CONCAT:
+      return TStringOpKind::CONCAT;
+    case SqlStringOpKind::RCONCAT:
+      return TStringOpKind::RCONCAT;
+    default:
+      UNREACHABLE();
+  }
+  // Not reachable, but makes compiler happy
+  return TStringOpKind::INVALID;
+}
+
+std::vector<TStringOpLiteralArg> serialize_thrift_literal_args(
+    const StringOps_Namespace::LiteralArgMap& literal_arg_map) {
+  std::vector<TStringOpLiteralArg> thrift_literal_args;
+  thrift_literal_args.reserve(literal_arg_map.size());
+  for (const auto& literal_arg : literal_arg_map) {
+    TStringOpLiteralArg thrift_literal_arg;
+    thrift_literal_arg.literal_idx = static_cast<int32_t>(literal_arg.first);
+    CHECK(IS_STRING(literal_arg.second.first) || IS_INTEGER(literal_arg.second.first));
+    thrift_literal_arg.literal_type = IS_STRING(literal_arg.second.first)
+                                          ? TDictionaryDatumType::STR
+                                          : TDictionaryDatumType::BIGINT;
+
+    TDictionaryDatum thrift_datum;
+    thrift_literal_arg.val.is_null = false;
+    if (thrift_literal_arg.literal_type == TDictionaryDatumType::STR) {
+      thrift_literal_arg.val.val.str_val = *literal_arg.second.second.stringval;
+    } else {
+      thrift_literal_arg.val.val.int_val = literal_arg.second.second.bigintval;
+    }
+    thrift_literal_args.emplace_back(thrift_literal_arg);
+  }
+  return thrift_literal_args;
+}
+
+std::vector<TStringOpInfo> serialize_thrift_string_op_infos(
+    const std::vector<StringOps_Namespace::StringOpInfo>& string_op_infos) {
+  std::vector<TStringOpInfo> thrift_string_op_infos;
+  thrift_string_op_infos.reserve(string_op_infos.size());
+
+  for (const auto& string_op_info : string_op_infos) {
+    const auto thrift_string_op_kind =
+        serialize_thrift_string_op_kind(string_op_info.getOpKind());
+    const auto thrift_literal_args =
+        serialize_thrift_literal_args(string_op_info.getLiteralArgMap());
+    TStringOpInfo thrift_string_op_info;
+    thrift_string_op_info.string_op_kind = thrift_string_op_kind;
+    thrift_string_op_info.literal_args = thrift_literal_args;
+    thrift_string_op_infos.emplace_back(thrift_string_op_info);
+  }
+  return thrift_string_op_infos;
+}
+
 TDictTranslationMap StringDictionaryClient::build_dictionary_translation_map(
     const DictRef dest_dict_ref,
     const int64_t src_generation,
-    const int64_t dest_generation) {
+    const int64_t dest_generation,
+    const std::vector<StringOps_Namespace::StringOpInfo>& string_op_infos) {
   // We need to pre-set the source generation (if unset)
   // so we know how to size return vector
   CHECK_GE(src_generation, 0L);
@@ -278,13 +368,22 @@ TDictTranslationMap StringDictionaryClient::build_dictionary_translation_map(
   TDictTranslationMap translation_map;
   translation_map.num_strings_not_translated = 0;
   translation_map.translated_ids.reserve(src_generation);
+  const auto thrift_string_op_types = serialize_thrift_string_op_infos(string_op_infos);
   try {
-    client_->build_dictionary_translation_map(
-        translation_map, src_generation, dest_generation, s_ref, d_ref);
+    client_->build_dictionary_translation_map(translation_map,
+                                              src_generation,
+                                              dest_generation,
+                                              s_ref,
+                                              d_ref,
+                                              thrift_string_op_types);
   } catch (const TTransportException&) {
     setupClient();
-    client_->build_dictionary_translation_map(
-        translation_map, src_generation, dest_generation, s_ref, d_ref);
+    client_->build_dictionary_translation_map(translation_map,
+                                              src_generation,
+                                              dest_generation,
+                                              s_ref,
+                                              d_ref,
+                                              thrift_string_op_types);
   }
   return translation_map;
 }

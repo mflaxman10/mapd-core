@@ -99,7 +99,7 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
 
   std::string visitSampleRatio(const Analyzer::SampleRatioExpr* sample_ratio) const final;
 
-  std::string visitLower(const Analyzer::LowerExpr* lower_expr) const final;
+  std::string visitStringOper(const Analyzer::StringOper* string_oper) const final;
 
   std::string visitCardinality(const Analyzer::CardinalityExpr* cardinality) const final;
 

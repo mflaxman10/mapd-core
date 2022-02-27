@@ -239,6 +239,28 @@ std::string ProjHitTestColSqlBuilder::visitCaseExpr(
   THROW_UNSUPPORTED_VISITOR_ERROR(expr);
 }
 
+std::string ProjHitTestColSqlBuilder::visitStringOper(
+    const Analyzer::StringOper* string_oper) const {
+  const auto function_name = toString(string_oper->get_kind());
+  std::string rtn = function_name + "(";
+  const auto arity = string_oper->getArity();
+  if (arity) {
+    size_t i = 0;
+    try {
+      rtn += visit(string_oper->getArg(i++));
+      for (; i < arity; ++i) {
+        rtn += ", " + visit(string_oper->getArg(i));
+      }
+    } catch (std::exception& err) {
+      THROW_VISITOR_ERROR(string_oper,
+                          "Invalid argument " + std::to_string(i) + " in \"" +
+                              string_oper->toString() + "\". Error: " + err.what());
+    }
+  }
+  rtn += ")";
+  return rtn;
+}
+
 std::string ProjHitTestColSqlBuilder::visitFunctionOper(
     const Analyzer::FunctionOper* expr) const {
   using namespace std::literals;
@@ -392,11 +414,6 @@ std::string ProjHitTestColSqlBuilder::visitKeyForString(
 std::string ProjHitTestColSqlBuilder::visitSampleRatio(
     const Analyzer::SampleRatioExpr* sample_ratio) const {
   return "sample_ratio(" + visit(sample_ratio->get_arg()) + ")";
-}
-
-std::string ProjHitTestColSqlBuilder::visitLower(
-    const Analyzer::LowerExpr* lower_expr) const {
-  return "lower(" + visit(lower_expr->get_arg()) + ")";
 }
 
 std::string ProjHitTestColSqlBuilder::visitCardinality(

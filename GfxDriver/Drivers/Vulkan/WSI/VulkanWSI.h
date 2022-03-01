@@ -23,6 +23,9 @@ class VulkanWSI : public WindowSystemIntegration {
   // Device in use for presentation
   void setPresentDevice(VulkanDeviceContext& device);
 
+  // VkInstance (for imgui)
+  const VkInstance getVkInstance() const { return vk_instance_; }
+
   // from WindowSystemIntegration
   virtual void shutdown() override;
   PixelFormat getWindowPixelFormat() const override;
@@ -42,6 +45,9 @@ class VulkanWSI : public WindowSystemIntegration {
  protected:
   VulkanDeviceContext* present_device_;
   VkSemaphore vk_ready_to_present_semaphore_;
+
+ protected:
+  VkInstance vk_instance_;
 };
 
 }  // namespace gfx

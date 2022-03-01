@@ -19,6 +19,8 @@ class VulkanWSI_GLFW : public VulkanWSI {
   VkSurfaceKHR getSurface() const override;
 
   std::pair<uint32_t, uint32_t> getWindowSize() const override;
+  std::pair<float, float> getWindowContentScale() const override;
+
   void setWindowSize(uint32_t width, uint32_t height) override;
   void setWindowVisibility(bool is_visible) const override;
 
@@ -31,9 +33,10 @@ class VulkanWSI_GLFW : public VulkanWSI {
   void setCallback_MouseButton(wsiCallback_MouseButton cb) override;
   void setCallback_CursorPos(wsiCallback_CursorPos cb) override;
 
+  GLFWwindow* getWindow() const { return glfw_window_; }
+
  private:
   GLFWwindow* glfw_window_;
-  VkInstance vk_instance_;
   VkSurfaceKHR vk_surface_;
 
   // WSI callbacks

@@ -1,18 +1,25 @@
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 
+#include <sstream>
+
 RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
                                      const uint32_t width,
                                      const uint32_t height,
-                                     const std::vector<RenderTargetDesc>& target_descs) {
+                                     const std::vector<RenderTargetDesc>& target_descs,
+                                     const std::string& texture_name_base) {
   gfx::AttachmentManager attachment_mgr;
   std::vector<gfx::resource_ptr<gfx::Texture>> textures;
+
+  std::string name_base = texture_name_base.empty() ? "Framebuffer" : texture_name_base;
   for (auto const& [pixel_format, attachment] : target_descs) {
     gfx::ImageUsageBits extra_usage_bits =
         gfx::AttachmentManager::isColorAttachment(attachment)
             ? gfx::ImageUsageBits::kColorAttachmentBit
             : gfx::ImageUsageBits::kDepthStencilAttachmentBit;
+    std::stringstream ss;
+    ss << name_base << " " << attachment;
     textures.emplace_back(resource_mgr.createTexture(
-        "Test",
+        ss.str(),
         width,
         height,
         1,

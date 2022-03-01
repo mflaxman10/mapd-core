@@ -55,6 +55,9 @@ class WindowSystemIntegration {
   // to match the display
   virtual PixelFormat getWindowPixelFormat() const = 0;
 
+  // Get the x and y content scaling for the window (useful with hiDPI displays)
+  virtual std::pair<float, float> getWindowContentScale() const = 0;
+
   // Set window properties
   virtual void setWindowSize(uint32_t width, uint32_t height) = 0;
   virtual void setWindowVisibility(bool is_visible) const = 0;

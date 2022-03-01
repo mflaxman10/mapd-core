@@ -11,7 +11,9 @@
 namespace gfx {
 
 VulkanWSI::VulkanWSI()
-    : present_device_{nullptr}, vk_ready_to_present_semaphore_{VK_NULL_HANDLE} {}
+    : present_device_{nullptr}
+    , vk_ready_to_present_semaphore_{VK_NULL_HANDLE}
+    , vk_instance_{VK_NULL_HANDLE} {}
 
 VulkanWSI::~VulkanWSI() {
   shutdown();

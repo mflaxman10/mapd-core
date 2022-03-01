@@ -9,6 +9,8 @@
 #include "GfxDriver/WSI/Enums.h"
 #include "GfxDriver/WSI/Icons/HeavyAIIcon.h"
 
+#include <iostream>
+
 namespace gfx {
 
 static WSIMouseButton glfw_mouse_button_to_wsi(int32_t glfw_mouse_button) {
@@ -206,7 +208,6 @@ static void glfw_error_callback(int error, const char* description) {
 
 VulkanWSI_GLFW::VulkanWSI_GLFW(const WindowSystemCreateInfo& wsi_ci)
     : glfw_window_{nullptr}
-    , vk_instance_{VK_NULL_HANDLE}
     , vk_surface_{VK_NULL_HANDLE}
     , wsi_window_resized_cb_{nullptr} {
   CHECK_GT(wsi_ci.width, 0u);
@@ -255,6 +256,7 @@ std::vector<const char*> VulkanWSI_GLFW::getRequiredInstanceExtensions() const {
 }
 
 VkSurfaceKHR VulkanWSI_GLFW::createSurface(VkInstance instance) {
+  vk_instance_ = instance;
   if (vk_surface_ != VK_NULL_HANDLE) {
     // TODO: exception? CHECK?
     LOG(WARNING) << "createSurface called when surface already exists.";
@@ -262,7 +264,6 @@ VkSurfaceKHR VulkanWSI_GLFW::createSurface(VkInstance instance) {
     CHECK_VKRESULT(glfwCreateWindowSurface(instance, glfw_window_, nullptr, &vk_surface_),
                    "creating glfw window surface");
   }
-  vk_instance_ = instance;
   return vk_surface_;
 }
 
@@ -281,6 +282,12 @@ std::pair<uint32_t, uint32_t> VulkanWSI_GLFW::getWindowSize() const {
   int width, height;
   glfwGetFramebufferSize(glfw_window_, &width, &height);
   return {static_cast<uint32_t>(width), static_cast<uint32_t>(height)};
+}
+
+std::pair<float, float> VulkanWSI_GLFW::getWindowContentScale() const {
+  float xscale, yscale;
+  glfwGetWindowContentScale(glfw_window_, &xscale, &yscale);
+  return {xscale, yscale};
 }
 
 void VulkanWSI_GLFW::setWindowSize(uint32_t width, uint32_t height) {

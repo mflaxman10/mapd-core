@@ -46,7 +46,16 @@ void write_png_image(const GetPixelsResult& pixel_result, const std::string& fil
 //
 // returns width, height, num channels, and vector of uint8_t pixels
 //
-using ReadImageResult = std::tuple<int, int, int, std::vector<uint8_t>>;
-ReadImageResult read_png_image(const std::string& filename);
+struct ReadImageResult {
+  int width;
+  int height;
+  int num_channels;
+  std::vector<uint8_t> pixels;
+};
+
+ReadImageResult read_png_image(const std::string& filename, const bool is_required);
+
+ReadImageResult read_png_image_from_memory(const unsigned char* array,
+                                           uint32_t array_size);
 
 }  // namespace gfx

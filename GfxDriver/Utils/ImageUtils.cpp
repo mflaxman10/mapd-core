@@ -146,15 +146,32 @@ void write_png_image(const GetPixelsResult& pixel_result, const std::string& fil
 //
 // read_png_image
 //
-ReadImageResult read_png_image(const std::string& filename) {
+ReadImageResult read_png_image(const std::string& filename, const bool is_required) {
   int width;
   int height;
   int num_channels;
-  auto* raw_data = stbi_load(filename.c_str(), &width, &height, &num_channels, 0);
+  if (boost::filesystem::exists(filename)) {
+    auto* raw_data = stbi_load(filename.c_str(), &width, &height, &num_channels, 0);
+    CHECK(raw_data);
+    std::vector<uint8_t> data(raw_data, raw_data + (width * height * num_channels));
+    stbi_image_free(raw_data);
+    return {width, height, num_channels, data};
+  } else if (is_required) {
+    CHECK(false) << "Unable to load png file: " << filename;
+  }
+  return {0, 0, 0, {}};
+}
+
+ReadImageResult read_png_image_from_memory(const unsigned char* array,
+                                           uint32_t array_size) {
+  int width;
+  int height;
+  int num_channels;
+  auto* raw_data =
+      stbi_load_from_memory(array, array_size, &width, &height, &num_channels, 0);
   CHECK(raw_data);
   std::vector<uint8_t> data(raw_data, raw_data + (width * height * num_channels));
   stbi_image_free(raw_data);
   return {width, height, num_channels, data};
 }
-
 }  // namespace gfx

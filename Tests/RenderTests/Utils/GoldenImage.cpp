@@ -129,7 +129,7 @@ testing::AssertionResult GoldenImage::compare(
     auto [golden_image_width,
           golden_image_height,
           golden_image_channels,
-          golden_image_pixels] = read_png_image(png_filename);
+          golden_image_pixels] = read_png_image(png_filename, true);
 
     // Check if golden image exists
     if (!filesystem::exists(png_filename)) {

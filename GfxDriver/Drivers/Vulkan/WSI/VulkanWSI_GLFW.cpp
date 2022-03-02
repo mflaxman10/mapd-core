@@ -5,7 +5,9 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/Drivers/Vulkan/WSI/VulkanSwapchain.h"
+#include "GfxDriver/Utils/ImageUtils.h"
 #include "GfxDriver/WSI/Enums.h"
+#include "GfxDriver/WSI/Icons/HeavyAIIcon.h"
 
 namespace gfx {
 
@@ -220,6 +222,17 @@ VulkanWSI_GLFW::VulkanWSI_GLFW(const WindowSystemCreateInfo& wsi_ci)
 
   glfw_window_ = glfwCreateWindow(
       wsi_ci.width, wsi_ci.height, wsi_ci.window_name.c_str(), nullptr, nullptr);
+
+  // Set window icon
+  auto [icon_png_data, icon_png_data_len] = heavyai::get_heavy_ai_icon();
+  auto image_info = read_png_image_from_memory(icon_png_data, icon_png_data_len);
+  if (!image_info.pixels.empty()) {
+    GLFWimage glfw_image;
+    glfw_image.width = image_info.width;
+    glfw_image.height = image_info.height;
+    glfw_image.pixels = image_info.pixels.data();
+    glfwSetWindowIcon(glfw_window_, 1, &glfw_image);
+  }
 
   glfwSetWindowUserPointer(glfw_window_, this);
   registerGLFWCallbacks();

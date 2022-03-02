@@ -15,7 +15,8 @@ set(GFXDRIVER_SOURCES
   TypeGLSL.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
-  WSI/Enums.cpp)
+  WSI/Enums.cpp
+  WSI/Icons/HeavyAIIcon.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Resources/AttachmentManager.cpp

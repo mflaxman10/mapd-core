@@ -173,10 +173,6 @@ enum class BufferAttrType : uint8_t {
 
 enum class BufferLayoutType : uint8_t { kInterleaved, kSequential, kCustom };
 
-// see: https://www.opengl.org/wiki/Interface_Block_(GLSL)#Memory_layout
-// for a description of the different layout types
-enum class ShaderBlockLayoutType : uint8_t { kStd140, kStd430 };
-
 // Storage qualifiers for interface blocks: see
 // https://www.opengl.org/wiki/Interface_Block_(GLSL)#Syntax
 enum class ShaderBlockStorageQualifierType : uint8_t { kUniform, kBuffer };
@@ -202,7 +198,6 @@ std::string to_string(const SamplerWrapMode value);
 std::string to_string(const BufferLayoutType value);
 std::string to_string_glsl_decl(const BufferAttrType value);
 std::string to_string_gl_enum(const BufferAttrType value);
-std::string to_string(const ShaderBlockLayoutType value);
 std::string to_string(const ShaderBlockStorageQualifierType value);
 std::string to_string(const IndexBufferDataType value);
 std::string to_string(const BufferType value);
@@ -231,7 +226,6 @@ std::ostream& operator<<(std::ostream& os, const SamplerMipmapMode value);
 std::ostream& operator<<(std::ostream& os, const SamplerWrapMode value);
 std::ostream& operator<<(std::ostream& os, const BufferLayoutType value);
 std::ostream& operator<<(std::ostream& os, const BufferAttrType value);
-std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value);
 std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value);
 std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value);
 std::ostream& operator<<(std::ostream& os, const BufferType value);

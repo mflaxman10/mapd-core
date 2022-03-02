@@ -6,13 +6,12 @@ namespace gfx {
 
 class ShaderBlockLayout : public BaseBufferLayout {
  public:
-  ShaderBlockLayout(BufferType buffer_type, ShaderBlockLayoutType layout_type);
+  ShaderBlockLayout(BufferType buffer_type);
   ~ShaderBlockLayout() override;
 
   bool operator==(const ShaderBlockLayout& layout) const;
   bool operator!=(const ShaderBlockLayout& layout) const;
 
-  ShaderBlockLayoutType getLayoutType() const { return layout_type_; }
   uint64_t getNumBytesInBlock() const {
     CHECK(!adding_attrs_) << "Please call the endAddingAttrs() method before calling "
                              "methods requiring the all attributes to be added.";
@@ -28,11 +27,6 @@ class ShaderBlockLayout : public BaseBufferLayout {
   void addAttribute(const std::string& attr_name) {
     CHECK(adding_attrs_)
         << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
-    RUNTIME_EX_ASSERT(layout_type_ == ShaderBlockLayoutType::kStd140 ||
-                          layout_type_ == ShaderBlockLayoutType::kStd430,
-                      "Cannot add attribute " + attr_name +
-                          ". Attributes can only be added to a std140 or std430 shader "
-                          "block layout via this public interface.");
 
     RUNTIME_EX_ASSERT(!hasAttribute(attr_name) && attr_name.length(),
                       "ShaderBlockLayout::addAttribute(): attribute " + attr_name +
@@ -75,7 +69,6 @@ class ShaderBlockLayout : public BaseBufferLayout {
                       const uint32_t num_instances_per_attr = 0) const final;
 
   BufferType buffer_type_;
-  ShaderBlockLayoutType layout_type_;
   bool adding_attrs_;
 };
 

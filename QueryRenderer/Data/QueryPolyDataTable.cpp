@@ -36,7 +36,6 @@ using ::gfx::InterleavedBufferLayout;
 using ::gfx::SequentialBufferLayout;
 using ::gfx::ShaderBlockLayout;
 using ::gfx::ShaderBlockLayoutShPtr;
-using ::gfx::ShaderBlockLayoutType;
 
 namespace {
 std::string build_poly_render_query(const std::string& poly_table_name,
@@ -1882,8 +1881,8 @@ PolyDataTable::createVBOData(PolyDrawBatchInfoUqPtr& poly_draw_batch_info) const
 
 std::tuple<ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
 PolyDataTable::createSSBOData() const {
-  ShaderBlockLayoutShPtr block_layout = std::make_shared<ShaderBlockLayout>(
-      BufferType::kShaderStorageBuffer, ShaderBlockLayoutType::kStd430);
+  ShaderBlockLayoutShPtr block_layout =
+      std::make_shared<ShaderBlockLayout>(BufferType::kShaderStorageBuffer);
 
   ColumnMap::iterator itr;
 
@@ -2079,8 +2078,8 @@ std::vector<IndirectDrawVertexData> PolyDataTable::createBoundsDrawData() const 
 std::pair<ShaderBlockLayoutShPtr, std::vector<uint32_t>>
 PolyDataTable::createPolyRowIDsData() const {
   // layout with a single uint32_t
-  ShaderBlockLayoutShPtr layout = std::make_shared<ShaderBlockLayout>(
-      BufferType::kShaderStorageBuffer, ShaderBlockLayoutType::kStd430);
+  ShaderBlockLayoutShPtr layout =
+      std::make_shared<ShaderBlockLayout>(BufferType::kShaderStorageBuffer);
   layout->beginAddingAttrs();
   layout->addAttribute<unsigned int>("rowid");
   layout->endAddingAttrs();

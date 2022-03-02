@@ -19,7 +19,6 @@ using ::gfx::InterleavedBufferLayout;
 using ::gfx::SequentialBufferLayout;
 using ::gfx::ShaderBlockLayout;
 using ::gfx::ShaderBlockLayoutShPtr;
-using ::gfx::ShaderBlockLayoutType;
 
 const std::string BaseQueryLineDataTable::x_coord_name = "x";
 const std::string BaseQueryLineDataTable::y_coord_name = "y";
@@ -1460,8 +1459,8 @@ LineDataTable::createVBOData() const {
 
 std::tuple<ShaderBlockLayoutShPtr, std::unique_ptr<char[]>, size_t>
 LineDataTable::createSSBOData() const {
-  ShaderBlockLayoutShPtr block_layout = std::make_shared<ShaderBlockLayout>(
-      BufferType::kShaderStorageBuffer, ShaderBlockLayoutType::kStd430);
+  ShaderBlockLayoutShPtr block_layout =
+      std::make_shared<ShaderBlockLayout>(BufferType::kShaderStorageBuffer);
 
   ColumnMap::iterator itr;
 

@@ -145,17 +145,10 @@ struct BufferAttrTypeSelector<BufferAttrType::kMat3x2d> {
 // all shader block layouts must be interleaved, but there are rules for
 // the stride/offset for each layout type, hence the reasoning for
 // a specific shader block layout.
-ShaderBlockLayout::ShaderBlockLayout(BufferType buffer_type,
-                                     ShaderBlockLayoutType layout_type)
+ShaderBlockLayout::ShaderBlockLayout(BufferType buffer_type)
     : BaseBufferLayout(BufferLayoutType::kInterleaved)
     , buffer_type_(buffer_type)
-    , layout_type_(layout_type)
     , adding_attrs_(false) {
-  if (buffer_type == BufferType::kShaderStorageBuffer) {
-    CHECK(layout_type == ShaderBlockLayoutType::kStd430);
-  } else {
-    CHECK(layout_type != ShaderBlockLayoutType::kStd430);
-  }
   item_byte_size_ = 0;
 }
 
@@ -192,8 +185,7 @@ void ShaderBlockLayout::beginAddingAttrs() {
 }
 
 void ShaderBlockLayout::endAddingAttrs() {
-  if (buffer_type_ == BufferType::kUniformBuffer &&
-      layout_type_ == ShaderBlockLayoutType::kStd140) {
+  if (buffer_type_ == BufferType::kUniformBuffer) {
     static const uint64_t byte_alignment = 4 * sizeof(float);
     uint64_t offset;
     if ((offset = item_byte_size_ % byte_alignment) != 0) {
@@ -226,11 +218,6 @@ void ShaderBlockLayout::addAttribute(const std::string& attr_name,
                                      const BufferAttrType type) {
   CHECK(adding_attrs_)
       << "Please call the \"beginAddingAttrs()\" method before adding attributes.";
-  RUNTIME_EX_ASSERT(layout_type_ == ShaderBlockLayoutType::kStd140 ||
-                        layout_type_ == ShaderBlockLayoutType::kStd430,
-                    "Cannot add attribute " + attr_name +
-                        ". Attributes can only be added to a std140 or std430 shader "
-                        "block layout via this public interface.");
 
   RUNTIME_EX_ASSERT(!hasAttribute(attr_name) && attr_name.length(),
                     "ShaderBlockLayout::addAttribute(): attribute " + attr_name +
@@ -369,11 +356,7 @@ std::string ShaderBlockLayout::buildShaderBlockCode(
   std::string rtn;
 
   if (storage_qualifier_type == ShaderBlockStorageQualifierType::kUniform) {
-    // only std140 supported for these
-    CHECK(layout_type_ == ShaderBlockLayoutType::kStd140)
-        << "UBOs only support std140 layout";
-
-    rtn += "layout(std140) uniform " + block_name + " {\n";
+    rtn += "layout(std430) uniform " + block_name + " {\n";
     for (auto& attr_info : attr_map_) {
       rtn += "  " + attr_info.type_info->declString() + " " + attr_info.name + ";\n";
     }
@@ -385,10 +368,6 @@ std::string ShaderBlockLayout::buildShaderBlockCode(
       rtn += ";\n";
     }
   } else if (storage_qualifier_type == ShaderBlockStorageQualifierType::kBuffer) {
-    // only std430 supported for these
-    CHECK(layout_type_ == ShaderBlockLayoutType::kStd430)
-        << "SSBOs only support std430 layout";
-
     // also must have valid instance name
     CHECK_GT(instance_name.length(), 0u) << "SSBOs must have a valid instance name";
 
@@ -411,32 +390,10 @@ std::string ShaderBlockLayout::buildShaderBlockCode(
 
 uint64_t ShaderBlockLayout::_addDataFromSizeInternal(const uint64_t data_size,
                                                      const uint32_t num_components) {
-  uint64_t offset = 0;
-  switch (layout_type_) {
-    case ShaderBlockLayoutType::kStd140:
-      // the rules for how memory is laid out for these types are defined
-      // in section 7.6.2.2. (page 137) of the latest opengl spec:
-      // https://www.opengl.org/registry/doc/glspec45.core.pdf#page=159
-
-      if (num_components == 3) {
-        offset = data_size * 4;
-      } else {
-        offset = data_size * num_components;
-      }
-      break;
-    case ShaderBlockLayoutType::kStd430:
-      // allow std430 for now
-      // @TODO simon.eves verify packing! see above!
-      if (num_components == 3) {
-        offset = data_size * 4;
-      } else {
-        offset = data_size * num_components;
-      }
-      break;
-    default:
-      break;
+  if (num_components == 3) {
+    return data_size * 4;
   }
-  return offset;
+  return data_size * num_components;
 }
 
 void ShaderBlockLayout::bindToMaterial(BindAttributeLambda bind_attribute,

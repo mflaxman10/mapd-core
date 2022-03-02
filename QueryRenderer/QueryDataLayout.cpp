@@ -301,8 +301,8 @@ BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
 
 ShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
   if (!_convertedLayout) {
-    _convertedLayout = std::make_shared<ShaderBlockLayout>(
-        gfx::BufferType::kShaderStorageBuffer, gfx::ShaderBlockLayoutType::kStd430);
+    _convertedLayout =
+        std::make_shared<ShaderBlockLayout>(gfx::BufferType::kShaderStorageBuffer);
     ShaderBlockLayout* layout = dynamic_cast<ShaderBlockLayout*>(_convertedLayout.get());
 
     layout->beginAddingAttrs();

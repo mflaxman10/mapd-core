@@ -298,16 +298,6 @@ std::string to_string_gl_enum(const BufferAttrType value) {
   return "";
 }
 
-std::string to_string(const ShaderBlockLayoutType value) {
-  switch (value) {
-    case ShaderBlockLayoutType::kStd140:
-      return "STD140";
-    case ShaderBlockLayoutType::kStd430:
-      return "STD430";
-  }
-  return "";
-}
-
 std::string to_string(const ShaderBlockStorageQualifierType value) {
   switch (value) {
     case ShaderBlockStorageQualifierType::kUniform:
@@ -487,11 +477,6 @@ std::ostream& operator<<(std::ostream& os, const BufferLayoutType value) {
 
 std::ostream& operator<<(std::ostream& os, const BufferAttrType value) {
   os << to_string_gl_enum(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const ShaderBlockLayoutType value) {
-  os << to_string(value);
   return os;
 }
 

@@ -552,6 +552,7 @@ struct QueryStepExecutor {
             return unserialized_result_set;
           }));
     }
+
     for (auto& leaf_future : leaf_futures) {
       leaf_future.wait();
     }

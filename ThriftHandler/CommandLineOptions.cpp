@@ -1341,10 +1341,6 @@ void CommandLineOptions::overrideFrom(const Distributed::ClusterOptions& options
   }
   g_cluster = true;  // Old code has if statements for it
   string_leaves = only_string_leaves(hosts);
-  if (g_enable_system_tables) {
-    throw std::runtime_error{
-        "System tables are not currently supported for distributed setups."};
-  }
 }
 #endif
 
@@ -1775,10 +1771,6 @@ boost::optional<int> CommandLineOptions::parse_command_line(
       }
       string_leaves = only_string_leaves(all_nodes);
       g_cluster = true;
-      if (g_enable_system_tables) {
-        throw std::runtime_error{
-            "System tables are not currently supported for distributed setups."};
-      }
     }
 
     g_enable_watchdog = enable_watchdog;

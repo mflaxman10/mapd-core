@@ -37,6 +37,7 @@ constexpr void* Null = nullptr;
 constexpr int64_t Null_i = NULL_INT;
 
 using NullableTargetValue = boost::variant<TargetValue, void*>;
+using ExpectedResult = std::vector<std::vector<NullableTargetValue>>;
 namespace po = boost::program_options;
 
 extern size_t g_leaf_count;
@@ -346,8 +347,6 @@ class DBHandlerTestFixture : public testing::Test {
         system_parameters_.aggregator = true;
         g_leaf_count = db_leaves_.size();
         g_cluster = true;
-        // Always disable system tables in distributed mode tests
-        g_enable_system_tables = false;
       }
 
       File_Namespace::DiskCacheLevel cache_level{File_Namespace::DiskCacheLevel::fsi};

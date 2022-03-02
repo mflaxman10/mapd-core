@@ -20,6 +20,8 @@
 #include "Distributed/ee/Cluster.h"
 #endif
 
+extern bool g_enable_system_tables;
+
 namespace {
 
 #ifdef MAPD_EDITION_EE
@@ -583,6 +585,11 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   ParserWrapper pw{query_str};
   auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
 
+  if (!pw.isCalcitePathPermissable(true)) {
+    auto& cat = session_ptr->getCatalog();
+    dbhandler::check_not_info_schema_db(cat.name());
+  }
+
   if (pw.isCalcitePathPermissable() && !pw.is_itas && !pw.is_ctas &&
       pw.getDMLType() != ParserWrapper::DMLType::Insert) {
     if (pw.isCalciteExplain()) {
@@ -689,6 +696,41 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
     std::unique_ptr<AggregatedResult> result{nullptr};
     auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
+
+    // TODO(Misiu): Refactor this into a separate method.  Not done at time of
+    // implementation because it depends on local lambdas which will also need to be
+    // refactored.
+    const auto& cat = session_ptr->getCatalog();
+    if (cat.name() == shared::kInfoSchemaDbName) {
+      // If we are scanning the dashboards system table then we need to execute the query
+      // on the aggregator since that is the only place that the dashboards table lives.
+      const auto query_ra =
+          mapd_handler_
+              ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
+              .first.plan_result;
+      RelAlgExecutor ra_executor(executor, cat, query_ra);
+      bool is_dashboards_query = false;
+      auto physical_table_ids = ra_executor.getPhysicalTableIds();
+      for (auto table_id : physical_table_ids) {
+        // TODO: Logic is similar to that in DBHandler. Move to shared function.
+        auto td = cat.getMetadataForTable(table_id, false);
+        CHECK(td);
+        if (td->is_system_table &&
+            td->tableName == Catalog_Namespace::DASHBOARDS_SYS_TABLE_NAME) {
+          is_dashboards_query = true;
+        }
+      }
+      if (is_dashboards_query) {
+        if (physical_table_ids.size() != 1) {
+          throw std::runtime_error(
+              "Queries involving the 'dashboards' system table with other tables is not "
+              "yet supported in distributed mode.");
+        }
+        _return = local_execute_and_return();
+        return;
+      }
+    }
+
     {
       // TODO(adb): Use database locking to ensure atomicity across concurrent distributed
       // operations
@@ -978,12 +1020,36 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   executor->setCatalog(&cat);
 
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
+  bool is_system_table_query{false};
+  for (auto table_id : ra_executor->getPhysicalTableIds()) {
+    // TODO: Logic is similar to that in DBHandler. Move to shared function.
+    auto td = cat.getMetadataForTable(table_id, false);
+    CHECK(td);
+    if (td->is_system_table) {
+      if (g_enable_system_tables) {
+        // Reset system table fragmenter in order to force chunk metadata refetch.
+        auto table_schema_lock =
+            lockmgr::TableSchemaLockMgr::getWriteLockForTable(cat, td->tableName);
+        auto table_data_lock =
+            lockmgr::TableDataLockMgr::getWriteLockForTable(cat, td->tableName);
+        cat.removeFragmenterForTable(td->tableId);
+        cat.getMetadataForTable(td->tableId, true);
+        is_system_table_query = true;
+      } else {
+        throw std::runtime_error(
+            "Query cannot be executed because use of system tables is currently "
+            "disabled.");
+      }
+    }
+  }
 
   ra_executor->prepareForeignTables();
 
+  bool force_cpu_execution = (mapd_handler_->cpu_mode_only_ || is_system_table_query);
+
   CompilationOptions co = CompilationOptions::defaults(
-      mapd_handler_->cpu_mode_only_ ? ExecutorDeviceType::CPU
-                                    : session_info.get_executor_device_type());
+      force_cpu_execution ? ExecutorDeviceType::CPU
+                          : session_info.get_executor_device_type());
   co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
   ExecutionOptions eo = {false,
                          false,
@@ -1004,6 +1070,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
                          ExecutorType::Native,
                          outer_frags};
   RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
+  ra_executor->prepareForSystemTableExecution(co);
   auto closure = PendingExecutionClosure::create(std::move(ra_executor), cat, ra_eo);
   _return.id = closure->getId();
   _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());

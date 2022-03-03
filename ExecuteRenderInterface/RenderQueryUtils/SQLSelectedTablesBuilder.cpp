@@ -56,17 +56,6 @@ void SQLSelectedTablesBuilder::push_back(const Catalog_Namespace::Catalog& cat,
   }
 }
 
-void SQLSelectedTablesBuilder::push_front(const Catalog_Namespace::Catalog& cat,
-                                          const TableDescriptor& td) {
-  if (td.isView) {
-    auto [view_tables, view_cols] = resolveView(td);
-    handle_multi_index_push_front(
-        referenced_tables.views, td, std::move(view_tables), std::move(view_cols));
-  } else {
-    handle_multi_index_push_front(referenced_tables.phys_tables, td, cat);
-  }
-}
-
 std::pair<SQLSelectedTablesBuilder::ViewUsedTables,
           SQLSelectedTablesBuilder::ViewColumnTargets>
 SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {

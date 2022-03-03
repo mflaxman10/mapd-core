@@ -12,39 +12,6 @@
 
 namespace QueryRenderer {
 
-namespace {
-
-bool is_poly_table(const decltype(TableDescriptor::tableId) table_id,
-                   const Catalog_Namespace::Catalog& cat) {
-  auto table_desc = cat.getMetadataForTable(table_id);
-  if (!table_desc) {
-    return false;
-  }
-
-  // get all column descriptors (public columns only)
-  auto columnDescriptorList =
-      cat.getAllColumnMetadataForTable(table_id, false, false, false);
-
-  // count poly columns
-  // the count may be useful later
-  int numPolyColumns = 0;
-  for (auto it = columnDescriptorList.begin(); it != columnDescriptorList.end(); ++it) {
-    SQLTypes ct = (*it)->columnType.get_type();
-    switch (ct) {
-      case kPOLYGON:
-      case kMULTIPOLYGON:
-        numPolyColumns++;
-      default:
-        break;
-    }
-  }
-
-  // did we find any?
-  return (numPolyColumns > 0);
-}
-
-}  // namespace
-
 RenderQueryRunner::RenderQueryRunner(DBHandler& db_handler,
                                      RenderHandler::Impl& render_handler,
                                      QueryRenderManager& render_manager,
@@ -271,43 +238,10 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
   SQLSelectedTablesBuilder table_builder{*this, referenced_tables};
 
   const auto& cat = render_info_.render_session_key.getSessionInfo().getCatalog();
-  if (render_query_type == RenderQuerySpecialtyType::POLYS) {
-    const TableDescriptor* poly_td = nullptr;
-    for (const auto& table_name : render_info_.table_names) {
-      const auto tablemeta = cat.getMetadataForTable(table_name);
-      CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
-      if (is_poly_table(tablemeta->tableId, cat)) {
-        // NOTE: throwing std::runtime_erros, as this will be caught further up the
-        // call stack and a TOmniSciException thrown instead
-        if (poly_td) {
-          throw std::runtime_error(
-              "There are multiple poly tables referenced in the sql: \"" + query_str +
-              "\". This is not yet supported");
-        }
-        CHECK(!tablemeta->isView);
-        poly_td = tablemeta;
-        continue;
-      }
-
-      table_builder.push_back(cat, *tablemeta);
-    }
-
-    if (!poly_td) {
-      throw std::runtime_error("There are no poly tables referenced in the sql: \"" +
-                               query_str + "\". Cannot render poly.");
-    }
-
-    // make sure the primary poly table is in the first slot. This is necessary for
-    // legacy poly cache rendering
-    //
-    // TODO(croot): remove this requirement if/when legacy poly cache is removed.
-    table_builder.push_front(cat, *poly_td);
-  } else {
-    for (const auto& table_name : render_info_.table_names) {
-      const auto tablemeta = cat.getMetadataForTable(table_name);
-      CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
-      table_builder.push_back(cat, *tablemeta);
-    }
+  for (const auto& table_name : render_info_.table_names) {
+    const auto tablemeta = cat.getMetadataForTable(table_name);
+    CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
+    table_builder.push_back(cat, *tablemeta);
   }
 
   return referenced_tables;

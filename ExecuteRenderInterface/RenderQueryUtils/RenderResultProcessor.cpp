@@ -442,6 +442,41 @@ inline auto buildLinePolyVboLayout(EncodingType coords_encoding,
       QueryDataLayout::sql_type_to_render_type);
 }
 
+template <SQLTypes geo_type, SQLTypes... geo_types>
+inline std::string print_geo_types(const std::string& separator) {
+  return (toString(geo_type) + ... + (separator.data() + toString(geo_types)));
+}
+
+template <SQLTypes... geo_types>
+int get_unique_geo_column_index_from_targets(
+    const std::vector<TargetMetaInfo>& result_targets) {
+  int geo_column_idx{-1};
+  for (auto i = 0u; i < result_targets.size(); ++i) {
+    auto const curr_type = result_targets[i].get_type_info().get_type();
+    auto const is_valid_type = (... || (curr_type == geo_types));
+    if (is_valid_type) {
+      if (geo_column_idx >= 0) {
+        throw std::runtime_error(
+            "Found more than one " + print_geo_types<geo_types...>("/") +
+            " column in query result. This is currently unsupported.");
+      }
+      geo_column_idx = i;
+    }
+  }
+  if (geo_column_idx < 0) {
+    throw std::runtime_error("Query result does not contain a " +
+                             print_geo_types<geo_types...>(" or ") + " column. A " +
+                             print_geo_types<geo_types...>("/") + " column is required.");
+  }
+
+  return geo_column_idx;
+}
+
+auto get_unique_poly_column_index_from_targets =
+    get_unique_geo_column_index_from_targets<kPOLYGON, kMULTIPOLYGON>;
+auto get_unique_line_column_index_from_targets =
+    get_unique_geo_column_index_from_targets<kLINESTRING>;
+
 }  // namespace
 
 void RenderResultProcessor::renderPointsInSitu(const Executor& executor,
@@ -2311,21 +2346,9 @@ void RenderResultProcessor::renderPolygonsNonInSitu(
 
   // get the column index for the poly geo column
   const auto& result_targets = results.getTargetsMeta();
-  int polygeo_idx = -1;
-  for (size_t i = 0; i < result_targets.size(); ++i) {
-    const auto& col_ti = result_targets[i].get_type_info();
-    if (IS_GEO_POLY(col_ti.get_type())) {
-      polygeo_idx = i;
-    }
-  }
+  auto const polygeo_idx =
+      get_unique_poly_column_index_from_targets(results.getTargetsMeta());
 
-  const bool useLegacyCache = polygeo_idx < 0;
-
-  if (useLegacyCache) {
-    THROW_RUNTIME_EX(
-        "Rendering of polygons in cached mode is no longer supported. See the v5.2 "
-        "release notes for details on how to migrate to a dynamic poly render query");
-  }
   renderResultPolygonsNonInsitu(render_manager,
                                 query_str,
                                 rows,
@@ -2360,59 +2383,30 @@ void RenderResultProcessor::renderGeoInSitu(
 
   START_RENDERER_TIMER(total_timer);
 
-  // derive resultTargets from RenderInfo::targets as the ExecutionSet ResultSet is
+  // derive TargetMetaInfo from RenderInfo::targets as the ExecutionSet ResultSet is
   // empty
   // @TODO (croot) the one in the ResultSet should not be empty, so fix that
-  std::vector<TargetMetaInfo> resultTargets;
+  std::vector<TargetMetaInfo> result_targets;
   for (const auto& t : render_info.targets) {
     const std::string& name = t->get_resname();
     const auto& ti = t->get_expr()->get_type_info();
-    resultTargets.emplace_back(name, ti);
+    result_targets.emplace_back(name, ti);
   }
 
   // scan the query result columns for ONE geo column of the appropriate type
-  std::string geo_column_name;
-  SQLTypeInfo geo_column_type_info;
+  int geo_column_index{-1};
   switch (in_situ_geo_render_type) {
     case InSituGeoRenderType::kPOLYGONS:
-      for (const auto& t : resultTargets) {
-        const auto& ti = t.get_type_info();
-        if (ti.get_type() == kPOLYGON || ti.get_type() == kMULTIPOLYGON) {
-          if (geo_column_name.size()) {
-            throw std::runtime_error(
-                "Found more than one POLYGON or MULTIPOLYGON column in query result");
-          } else {
-            geo_column_name = t.get_resname();
-            geo_column_type_info = ti;
-          }
-        }
-      }
-      if (geo_column_name.size() == 0) {
-        throw std::runtime_error(
-            "Query result does not contain a POLYGON or MULTIPOLYGON column");
-      }
+      geo_column_index = get_unique_poly_column_index_from_targets(result_targets);
       break;
     case InSituGeoRenderType::kLINES:
-      for (const auto& t : resultTargets) {
-        const auto ti = t.get_type_info();
-        if (ti.get_type() == kLINESTRING) {
-          if (geo_column_name.size()) {
-            throw std::runtime_error(
-                "Found more than one LINESTRING column in query result");
-          } else {
-            geo_column_name = t.get_resname();
-            geo_column_type_info = ti;
-          }
-        }
-      }
-      if (geo_column_name.size() == 0) {
-        throw std::runtime_error("Query result does not contain a LINESTRING column");
-      }
+      geo_column_index = get_unique_line_column_index_from_targets(result_targets);
       break;
     default:
-      throw std::runtime_error("Unsupported In-Situ Render Type");
-      break;
+      CHECK(false) << toString(in_situ_geo_render_type);
   }
+  auto const geo_column_name = result_targets[geo_column_index].get_resname();
+  auto const geo_column_type_info = result_targets[geo_column_index].get_type_info();
 
   // determine if the coords column is compressed
   // we only support uncompressed and compressed(32) for now
@@ -2449,8 +2443,8 @@ void RenderResultProcessor::renderGeoInSitu(
 
   // first buffer column is 'key' which we skip
   uint32_t buffer_col_idx = 1;
-  for (size_t i = 0; i < resultTargets.size(); i++) {
-    const auto& t = resultTargets[i];
+  for (size_t i = 0; i < result_targets.size(); i++) {
+    const auto& t = result_targets[i];
     const auto& ti = t.get_type_info();
     if (t.get_resname() == geo_column_name) {
       // capture the geo (coords, ring_sizes, and [if multi] poly_rings)
@@ -2528,7 +2522,7 @@ void RenderResultProcessor::renderGeoInSitu(
   uint32_t query_output_buffer_stride = buffer_col_idx * DefaultNumBytesPerColumnType;
 
   // the target column indices we need
-  std::vector<unsigned int> target_column_indices(resultTargets.size());
+  std::vector<unsigned int> target_column_indices(result_targets.size());
   std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
 
   // get destination for per-row shading data
@@ -2555,12 +2549,12 @@ void RenderResultProcessor::renderGeoInSitu(
   }
 
   auto data_query_result =
-      getRenderDataTemplate(resultTargets,
+      getRenderDataTemplate(result_targets,
                             render_info.targets,
                             target_column_indices,
                             target_column_indices_to_ignore,
                             0,  // not allocating buffer so this can be zero
-                            RowIdStatus(resultTargets.size(), render_info),
+                            RowIdStatus(result_targets.size(), render_info),
                             false,   // in-situ render, so does not use a result set
                             false);  // do NOT allocate local per-row buffer
 
@@ -2660,8 +2654,8 @@ void RenderResultProcessor::renderGeoInSitu(
     ScopeGuard chunk_finish = [ra] { ra->markChunkComplete(); };
 
     if (!num_query_output_buffer_bytes) {
-      // This means there was no data written to the buffer via the render allocator so
-      // skip
+      // This means there was no data written to the buffer via the render allocator
+      // so skip
       return;
     }
 

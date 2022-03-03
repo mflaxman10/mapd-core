@@ -63,7 +63,7 @@ set(MAPD_VERSION_PATCH "0")
 set(MAPD_VERSION_EXTRA "dev")
 set(MAPD_VERSION_RAW "${MAPD_VERSION_MAJOR}.${MAPD_VERSION_MINOR}.${MAPD_VERSION_PATCH}${MAPD_VERSION_EXTRA}")
 set(MAPD_IMMERSE_URL "http://builds.mapd.com/frontend/immerse-v2-latest-master-prod.zip")
-set(MAPD_WEBSERVER_BASE_URL "http://builds.mapd.com/frontend/omnisci-webserver/master/")
+set(MAPD_WEBSERVER_BASE_URL "http://builds.mapd.com/frontend/webserver/master/")
 string(TIMESTAMP MAPD_BUILD_DATE "%Y%m%d")
 
 if($ENV{BUILD_NUMBER})

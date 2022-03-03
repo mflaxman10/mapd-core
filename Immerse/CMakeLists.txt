@@ -1,9 +1,9 @@
-set(MAPD_WEBSERVER_URL "${MAPD_WEBSERVER_BASE_URL}${CMAKE_HOST_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-omnisci_web_server.tar.gz" CACHE STRING "URL to download web server binary")
+set(MAPD_WEBSERVER_URL "${MAPD_WEBSERVER_BASE_URL}${CMAKE_HOST_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}-heavy_web_server.tar.gz" CACHE STRING "URL to download web server binary")
 include(ExternalProject)
 externalproject_add(web-server
   URL ${MAPD_WEBSERVER_URL}
   PREFIX external
-  CONFIGURE_COMMAND ${CMAKE_COMMAND} -E rename omnisci_web_server heavy_web_server
+  CONFIGURE_COMMAND ""
   BUILD_COMMAND strip heavy_web_server || true
   INSTALL_COMMAND ""
   LOG_DOWNLOAD on

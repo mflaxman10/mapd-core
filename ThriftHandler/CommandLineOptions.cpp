@@ -28,6 +28,7 @@
 #include "Shared/ee/Encryption.h"
 #endif  // defined(MAPD_EDITION_EE)
 #include <filesystem>
+#include "ImportExport/ForeignDataImporter.h"
 #include "Shared/Compressor.h"
 #include "Shared/SysDefinitions.h"
 #include "Shared/enable_assign_render_groups.h"
@@ -1526,6 +1527,7 @@ void CommandLineOptions::validate() {
                                                shared::kDataDirectoryName);
   ddl_utils::FilePathBlacklist::addToBlacklist(base_path + "/" +
                                                shared::kDefaultLogDirName);
+  import_export::ForeignDataImporter::setDefaultImportPath(base_path);
   g_enable_s3_fsi = false;
 
   if (!g_enable_legacy_delimited_import ||

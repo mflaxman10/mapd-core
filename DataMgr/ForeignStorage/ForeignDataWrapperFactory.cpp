@@ -36,6 +36,13 @@
 #include "Shared/SysDefinitions.h"
 #include "Shared/misc.h"
 
+namespace foreign_storage {
+bool is_s3_uri(const std::string& file_path) {
+  const std::string s3_prefix = "s3://";
+  return file_path.find(s3_prefix) != std::string::npos;
+}
+}  // namespace foreign_storage
+
 namespace {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 std::string get_s3_bucket_from_uri(const std::string& uri) {
@@ -56,11 +63,6 @@ std::string get_s3_key_from_uri(const std::string& uri) {
   return uri.substr(bucket_end_pos + 1);
 }
 #endif
-
-bool is_s3_uri(const std::string& file_path) {
-  const std::string s3_prefix = "s3://";
-  return file_path.find(s3_prefix) != std::string::npos;
-}
 
 const foreign_storage::UserMapping* get_user_mapping(
     const int db_id,

@@ -5499,6 +5499,8 @@ int main(int argc, char** argv) {
   PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
 #endif
 
+  import_export::ForeignDataImporter::setDefaultImportPath(BASE_PATH);
+
   int err{0};
   try {
     testing::AddGlobalTestEnvironment(new DBHandlerTestEnvironment);

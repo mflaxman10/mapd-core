@@ -4143,8 +4143,7 @@ void Catalog::renameColumn(const TableDescriptor* td,
   calciteMgr_->updateMetadata(currentDB_.dbName, td->tableName);
 }
 
-int32_t Catalog::createDashboard(DashboardDescriptor& vd,
-                                 bool skip_system_role_creation) {
+int32_t Catalog::createDashboard(DashboardDescriptor& vd) {
   cat_write_lock write_lock(this);
   cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
@@ -4200,7 +4199,7 @@ int32_t Catalog::createDashboard(DashboardDescriptor& vd,
   addFrontendViewToMap(vd);
   sqlite_lock.unlock();
   write_lock.unlock();
-  if (!skip_system_role_creation) {
+  if (!isInfoSchemaDb()) {
     // NOTE(wamsi): Transactionally unsafe
     createOrUpdateDashboardSystemRole(
         vd.dashboardMetadata, vd.userId, vd.dashboardSystemRoleName);
@@ -4278,9 +4277,11 @@ void Catalog::replaceDashboard(DashboardDescriptor& vd) {
   addFrontendViewToMapNoLock(vd);
   sqlite_lock.unlock();
   write_lock.unlock();
-  // NOTE(wamsi): Transactionally unsafe
-  createOrUpdateDashboardSystemRole(
-      vd.dashboardMetadata, vd.userId, vd.dashboardSystemRoleName);
+  if (!isInfoSchemaDb()) {
+    // NOTE(wamsi): Transactionally unsafe
+    createOrUpdateDashboardSystemRole(
+        vd.dashboardMetadata, vd.userId, vd.dashboardSystemRoleName);
+  }
 }
 
 std::string Catalog::calculateSHA1(const std::string& data) {
@@ -5696,13 +5697,17 @@ void Catalog::restoreOldOwnersInMemory(
 }
 
 void Catalog::conditionallyInitializeSystemObjects() {
-  if (g_enable_system_tables && name() == shared::kInfoSchemaDbName) {
+  if (g_enable_system_tables && isInfoSchemaDb()) {
     initializeSystemServers();
     initializeSystemTables();
 #if defined(MAPD_EDITION_EE)
     initializeSystemDashboards();
 #endif
   }
+}
+
+bool Catalog::isInfoSchemaDb() const {
+  return name() == shared::kInfoSchemaDbName;
 }
 
 void Catalog::initializeSystemServers() {
@@ -5879,9 +5884,9 @@ void Catalog::initializeSystemTables() {
 #if defined(MAPD_EDITION_EE)
 namespace {
 DashboardDescriptor get_dashboard_from_file(const std::string& dashboard_file_name) {
-  const auto file_path =
-      boost::filesystem::path(heavyai::get_root_abs_path() +
-                              "/Catalog/ee/SystemDashboards/" + dashboard_file_name);
+  const auto file_path = boost::filesystem::path(
+      heavyai::get_root_abs_path() + "/Catalog/ee/SystemDashboards/DashboardContent/" +
+      dashboard_file_name);
   if (!boost::filesystem::exists(file_path)) {
     throw std::runtime_error{
         "Unable to load system dashboard. Dashboard file does not exist: " +
@@ -5931,7 +5936,7 @@ void Catalog::initializeSystemDashboards() {
       stored_dashboard = nullptr;
     }
     if (!stored_dashboard) {
-      createDashboard(dashboard, true);
+      createDashboard(dashboard);
     }
   }
 }

@@ -33,8 +33,9 @@ if(ENABLE_KRB5)
   target_link_libraries(krb5_gss ${Boost_LIBRARIES} gssapi_krb5)
 endif()
 
-install(DIRECTORY ${CMAKE_SOURCE_DIR}/Catalog/ee/SystemDashboards DESTINATION "Catalog/ee" COMPONENT "data")
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/Catalog/ee/SystemDashboards/DashboardContent
+        DESTINATION "Catalog/ee/SystemDashboards" COMPONENT "data")
 add_custom_target(system_dashboard_data ALL
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-    "${CMAKE_SOURCE_DIR}/Catalog/ee/SystemDashboards"
-    "${CMAKE_BINARY_DIR}/Catalog/ee/SystemDashboards")
+    "${CMAKE_SOURCE_DIR}/Catalog/ee/SystemDashboards/DashboardContent"
+    "${CMAKE_BINARY_DIR}/Catalog/ee/SystemDashboards/DashboardContent")

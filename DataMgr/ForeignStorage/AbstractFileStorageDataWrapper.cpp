@@ -41,13 +41,19 @@ void AbstractFileStorageDataWrapper::validateServerOptions(
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   if (storage_type == S3_STORAGE_TYPE) {
-    if (options.find(S3_BUCKET_KEY) == options.end()) {
+    auto s3_bucket_itr = options.find(S3_BUCKET_KEY);
+    if (s3_bucket_itr == options.end()) {
       throw std::runtime_error{"Foreign server options must contain \"" + S3_BUCKET_KEY +
                                "\"."};
+    } else if (s3_bucket_itr->second.empty()) {
+      throw std::runtime_error{"Foreign server S3 Bucket option must not be empty."};
     }
-    if (options.find(AWS_REGION_KEY) == options.end()) {
+    auto aws_region_itr = options.find(AWS_REGION_KEY);
+    if (aws_region_itr == options.end()) {
       throw std::runtime_error{"Foreign server options must contain \"" + AWS_REGION_KEY +
                                "\"."};
+    } else if (aws_region_itr->second.empty()) {
+      throw std::runtime_error{"Foreign server S3 Region option must not be empty."};
     }
   }
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)

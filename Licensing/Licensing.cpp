@@ -37,7 +37,7 @@ License::License(const std::string& license_path) {
 void License::setNewClaims(const std::string& token_in,
                            const std::string& base_data_path) {
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
-  license_path_ = boost::filesystem::path(base_data_path) / "omnisci.license";
+  license_path_ = boost::filesystem::path(base_data_path) / "heavyai.license";
   auto token =
       boost::algorithm::erase_all_regex_copy(token_in, boost::regex("[[:space:]]"));
   boost::trim_if(token, boost::is_any_of("."));

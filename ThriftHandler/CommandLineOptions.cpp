@@ -1464,7 +1464,7 @@ void CommandLineOptions::validate() {
     }
   }
   if (license_path.length() == 0) {
-    license_path = base_path + "/omnisci.license";
+    license_path = base_path + "/heavyai.license";
   }
 
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)

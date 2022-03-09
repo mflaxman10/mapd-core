@@ -4,26 +4,23 @@
 
 namespace gfx {
 
-// the values below are all the GL defaults
-// other than the two noted
-// this allows a default PD to be used for
-// most of our render operations
+// these defaults allow a default PD to be used for most of our render operations
 
 PipelineDescriptor::PipelineDescriptor()
     : subpass_index_{0u}
-    , enable_blend_{true}         // not GL default
-    , enable_multisample_{false}  // not GL default
+    , enable_blend_{true}
+    , enable_multisample_{false}
     , enable_depth_test_{false}
     , enable_stencil_test_{false}
     , enable_program_point_size_{false}
     , face_cull_mode_{FaceCullMode::kNone}
-    , depth_func_{DepthFunc::kGreaterOrEqual}  // not GL default
+    , depth_func_{DepthFunc::kGreaterOrEqual}
     , color_mask_{true}
     , depth_mask_{true}
     , stencil_mask_{0xFFFFFFFFU}
     , blend_color_{{0.0f, 0.0f, 0.0f, 0.0f}}
     , blend_func_src_{BlendFunc::kOne}
-    , blend_func_dst_{BlendFunc::kOneMinusSrcAlpha}  // not GL default
+    , blend_func_dst_{BlendFunc::kOneMinusSrcAlpha}
     , alpha_blend_func_src_{BlendFunc::kOne}
     , alpha_blend_func_dst_{BlendFunc::kOneMinusSrcAlpha}
     , have_alpha_blend_func_{false}

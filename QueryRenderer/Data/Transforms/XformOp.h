@@ -142,9 +142,9 @@ class XformOp {
   void setDirty();
   void clearCacheWithoutPropagatingDirtyFlag();
 
-  static void validateNumericGLType(const QueryDataTableShPtr& in_data,
-                                    const LayoutAttrInfoSet& inputs,
-                                    const XformOp* current_op);
+  static void validateNumericAttrType(const QueryDataTableShPtr& in_data,
+                                      const LayoutAttrInfoSet& inputs,
+                                      const XformOp* current_op);
 
   static inline std::string serializeOpType(const OpType op) {
     return std::to_string(static_cast<int>(op));

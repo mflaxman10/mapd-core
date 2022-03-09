@@ -875,7 +875,7 @@ void SymbolMark_Proc::buildPipelineDescriptors() {
   pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
 
   // TODO(scb): this is a fix for visible symbol boundaries when rendering binned queries
-  // (for heatmaps). We switch to using GL_MAX for the blend equation, which prevents the
+  // (for heatmaps). We switch to using kMax for the blend equation, which prevents the
   // alpha channel from becoming too opaque and the color channel from becoming too bright
   // on the edges of symbols. This is actually only a problem when the symbol is not 100%
   // opaque OR if stroke is being used and not accounted for by the query parameters

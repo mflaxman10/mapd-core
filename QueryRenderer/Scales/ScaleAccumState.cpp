@@ -85,9 +85,9 @@ ScaleShaderUpdateFlags ScaleAccumState::updateScaleShaderBuilder(
     CHECK(pct_cat_val &&
           (!pct_margin_val || (pct_cat_val->getType() == pct_margin_val->getType())));
 
-    auto type_gl = get_percent_type_GLSL(pct_cat_val);
-    builder.replaceFirstTag("domainType", type_gl->declString());
-    builder.replaceAllTags("domainTypeEnum", type_gl->enumString());
+    auto glsl_type = get_percent_type_GLSL(pct_cat_val);
+    builder.replaceFirstTag("domainType", glsl_type->declString());
+    builder.replaceAllTags("domainTypeEnum", glsl_type->enumString());
     rtn |= (ScaleShaderUpdateFlags::kDomain | ScaleShaderUpdateFlags::kNumDomains |
             ScaleShaderUpdateFlags::kNumRanges);
   }

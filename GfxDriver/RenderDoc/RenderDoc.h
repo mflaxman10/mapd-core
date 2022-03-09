@@ -13,7 +13,6 @@
 namespace renderdoc {
 
 void load();
-void set_gl_device(void* egl_context);
 void set_vulkan_device(void* vk_instance);
 void begin_frame_capture();
 void end_frame_capture();

@@ -199,7 +199,7 @@ std::string to_string(const SamplerMipmapMode value);
 std::string to_string(const SamplerWrapMode value);
 std::string to_string(const BufferLayoutType value);
 std::string to_string_glsl_decl(const BufferAttrType value);
-std::string to_string_gl_enum(const BufferAttrType value);
+std::string to_string(const BufferAttrType value);
 std::string to_string(const ShaderBlockStorageQualifierType value);
 std::string to_string(const IndexBufferDataType value);
 std::string to_string(const BufferType value);

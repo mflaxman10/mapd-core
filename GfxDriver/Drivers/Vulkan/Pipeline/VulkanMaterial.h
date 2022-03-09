@@ -60,8 +60,6 @@ class VulkanMaterial : public Material {
 
   VkDescriptorSet getDescriptorSet() const;
 
-  // @TODO(scb) better name? deliberately not making virtual with GL version
-  // no unbind equivalent needed
   // call once to add descriptor writes for UBOs
   void bindLocalUniformBuffers();
 

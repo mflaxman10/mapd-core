@@ -175,10 +175,10 @@ SQLTypeInfo SqlQueryDataTableJSON::getAttributeTypeInfo(
 
 QueryDataType SqlQueryDataTableJSON::getAttributeType(
     const std::string& attr_name) const {
-  return convertToQueryDataType(getAttributeGLType(attr_name));
+  return convertToQueryDataType(getAttributeBufferType(attr_name));
 }
 
-BufferAttrType SqlQueryDataTableJSON::getAttributeGLType(
+BufferAttrType SqlQueryDataTableJSON::getAttributeBufferType(
     const std::string& attr_name) const {
   const auto layout = getVboQueryDataLayout();
   RUNTIME_EX_ASSERT(
@@ -190,7 +190,7 @@ BufferAttrType SqlQueryDataTableJSON::getAttributeGLType(
   return layout->getBufferLayout()->getAttributeType(attr_name);
 }
 
-BufferLayoutShPtr SqlQueryDataTableJSON::getAttributeGLDataLayout(
+BufferLayoutShPtr SqlQueryDataTableJSON::getAttributeBufferLayout(
     const std::string& attr_name) {
   auto layout = getVboQueryDataLayout();
   RUNTIME_EX_ASSERT(
@@ -607,7 +607,7 @@ std::set<std::string> DataTable::getAllAttrNames() const {
 }
 
 SQLTypeInfo DataTable::getAttributeTypeInfo(const std::string& attr_name) const {
-  return QueryDataLayout::render_type_to_sql_type(getAttributeGLType(attr_name));
+  return QueryDataLayout::render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
 QueryDataType DataTable::getAttributeType(const std::string& attr_name) const {
@@ -621,7 +621,7 @@ QueryDataType DataTable::getAttributeType(const std::string& attr_name) const {
   return (*itr)->getColumnType();
 }
 
-BufferAttrType DataTable::getAttributeGLType(const std::string& attr_name) const {
+BufferAttrType DataTable::getAttributeBufferType(const std::string& attr_name) const {
   // all vbos should have the same set of columns, so only need to check the first one.
   auto itr = per_gpu_data_.begin();
   CHECK(itr != per_gpu_data_.end());
@@ -629,7 +629,7 @@ BufferAttrType DataTable::getAttributeGLType(const std::string& attr_name) const
   return itr->second.vbo->getAttributeType(attr_name);
 }
 
-BufferLayoutShPtr DataTable::getAttributeGLDataLayout(const std::string& attr_name) {
+BufferLayoutShPtr DataTable::getAttributeBufferLayout(const std::string& attr_name) {
   auto itr = per_gpu_data_.begin();
   CHECK(itr != per_gpu_data_.end());
   initBuffers(itr->second);

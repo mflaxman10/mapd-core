@@ -24,8 +24,7 @@ constexpr uint32_t g_max_num_render_devices = 32;
 /**
  * Public interface for selecting and configuring the graphics driver,
  * including enumerating physical Gpu device count and configuring logical
- * devices for rendering. In OpenGL a logical device corresponds to an OpenGL Context.
- * In Vulkan a Device corresponds to a VkDevice.
+ * devices for rendering. In Vulkan a Device corresponds to a VkDevice.
  *
  * The concrete DriverInstance acts as a public fascade on private implementation classes.
  */

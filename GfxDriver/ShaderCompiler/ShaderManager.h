@@ -274,7 +274,7 @@ class ShaderManager : boost::noncopyable {
   ProcessResult processOperators(Builder& builder, SubroutineMap* rebind_map) const;
 
   // Process operators, invoke glslang, and return a spirv binary suitable for final
-  // specialization (OpenGL spirv only, no Vulkan rules yet).
+  // specialization
   std::unique_ptr<ShaderCache> buildSpirv(Builder& builder,
                                           ShaderRedecorator* shader_redecorator,
                                           bool save_artifacts = false) const;

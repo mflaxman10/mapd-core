@@ -54,12 +54,12 @@ BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
   clearQueryCache();
 }
 
-gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboGLBufferLayout() const {
+gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getVboBufferLayout() const {
   auto layout = getVboQueryDataLayout();
   return layout ? layout->getBufferLayout() : nullptr;
 }
 
-gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboGLBufferLayout() const {
+gfx::BufferLayoutShPtr BaseQueryDataTableSQLJSON::getSsboBufferLayout() const {
   auto layout = getSsboQueryDataLayout();
   return layout ? layout->getBufferLayout() : nullptr;
 }

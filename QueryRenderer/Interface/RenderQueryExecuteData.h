@@ -19,7 +19,7 @@ struct RenderQueryParseData {
 
 struct RenderQueryExecuteData : public RenderQueryParseData {
   std::shared_ptr<ResultSet> result_rows;
-  // true if query results are written directly to gl buffers.
+  // true if query results are written directly to render interop buffers.
   const bool in_situ_data = false;
   // true if the query could be run in-situ. It could be the case where in_situ_data =
   // false but could_run_insitu = true if the render query was forced to run non-insitu

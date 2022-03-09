@@ -439,23 +439,23 @@ gfx::ShaderManager::BuilderShPtr BaseScale::getShaderSubBuilder(
 
   if ((ScaleShaderUpdateFlags::kDomain & updated_flags) ==
       ScaleShaderUpdateFlags::kNone) {
-    auto type_gl_to_use =
+    auto glsl_type_to_use =
         ref != nullptr ? ref->getDomainTypeGLSL() : getDomainTypeGLSL(false);
-    CHECK(type_gl_to_use);
-    auto glsl_type = type_gl_to_use->declString();
+    CHECK(glsl_type_to_use);
+    auto glsl_type = glsl_type_to_use->declString();
     sub_builder->replaceFirstTag("domainType", glsl_type);
-    sub_builder->replaceAllTags("domainTypeEnum", type_gl_to_use->enumString());
+    sub_builder->replaceAllTags("domainTypeEnum", glsl_type_to_use->enumString());
   }
 
   if ((ScaleShaderUpdateFlags::kRange & updated_flags) == ScaleShaderUpdateFlags::kNone) {
     // NOTE(croot): not using the range override data here because it should
     // be the same type as the original range data
-    auto type_gl_to_use =
+    auto glsl_type_to_use =
         ref != nullptr ? ref->getRangeTypeGLSL() : getRangeTypeGLSL(true);
-    CHECK(type_gl_to_use);
-    auto glsl_type = type_gl_to_use->declString();
+    CHECK(glsl_type_to_use);
+    auto glsl_type = glsl_type_to_use->declString();
     sub_builder->replaceFirstTag("rangeType", glsl_type);
-    sub_builder->replaceAllTags("rangeTypeEnum", type_gl_to_use->enumString());
+    sub_builder->replaceAllTags("rangeTypeEnum", glsl_type_to_use->enumString());
   }
 
   if ((ScaleShaderUpdateFlags::kNumDomains & updated_flags) ==

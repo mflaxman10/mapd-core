@@ -129,8 +129,8 @@ class SqlQueryLineDataTableJSON : public BaseQueryLineDataTable,
       const std::string& attr_name) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
   QueryDataType getAttributeType(const std::string& attr_name) const final;
-  gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
-  gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
+  gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
+  gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
   int numRows(const GpuId gpu_id) final;
   QueryDataLayoutShPtr getVboQueryDataLayout() const final;
   QueryDataLayoutShPtr getSsboQueryDataLayout() const final;
@@ -172,8 +172,8 @@ class LineDataTable : public BaseQueryLineDataTable, public BaseQueryDataTableJS
       const std::string& attr_name) final;
   SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const final;
   QueryDataType getAttributeType(const std::string& attr_name) const final;
-  gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const final;
-  gfx::BufferLayoutShPtr getAttributeGLDataLayout(const std::string& attr_name) final;
+  gfx::BufferAttrType getAttributeBufferType(const std::string& attr_name) const final;
+  gfx::BufferLayoutShPtr getAttributeBufferLayout(const std::string& attr_name) final;
   DataColumnShPtr getColumn(const std::string& column_name);
 
  private:

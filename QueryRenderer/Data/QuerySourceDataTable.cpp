@@ -63,16 +63,16 @@ QueryDataType QuerySourceDataTable::getAttributeType(const std::string& attr_nam
   return xform_->getAttributeType(attr_name);
 }
 
-BufferAttrType QuerySourceDataTable::getAttributeGLType(
+BufferAttrType QuerySourceDataTable::getAttributeBufferType(
     const std::string& attr_name) const {
   CHECK(xform_);
-  return xform_->getAttributeGLType(attr_name);
+  return xform_->getAttributeBufferType(attr_name);
 }
 
-BufferLayoutShPtr QuerySourceDataTable::getAttributeGLDataLayout(
+BufferLayoutShPtr QuerySourceDataTable::getAttributeBufferLayout(
     const std::string& attr_name) {
   CHECK(xform_);
-  return xform_->getAttributeGLDataLayout(attr_name);
+  return xform_->getAttributeBufferLayout(attr_name);
 }
 
 std::vector<GpuId> QuerySourceDataTable::getUsedGpuIds() const {

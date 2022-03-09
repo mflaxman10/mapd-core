@@ -29,7 +29,7 @@ void validate_data_layout_for_thrust(const AggOp* curr_op,
       if (attr_info.offset % byte_sz != 0) {
         throw std::runtime_error(
             "An invalid alignment of the data buffer containing the attribute \"" + attr +
-            "\" exists. The attribute's GL type is: " +
+            "\" exists. The attribute's buffer type is: " +
             attr_info.type_info->declString() + " which has a byte size of " +
             std::to_string(byte_sz) + " which does not align with its offset " +
             std::to_string(attr_info.offset) +
@@ -39,7 +39,7 @@ void validate_data_layout_for_thrust(const AggOp* curr_op,
       if (stride % byte_sz != 0) {
         throw std::runtime_error(
             "An invalid alignment of the data buffer containing the attribute \"" + attr +
-            "\" exists. The attribute's GL type is: " +
+            "\" exists. The attribute's buffer type is: " +
             attr_info.type_info->declString() + " which has a byte size of " +
             std::to_string(byte_sz) +
             " which does not align with the stride: " + std::to_string(stride) +
@@ -57,7 +57,7 @@ void validate_data_layout_for_thrust(const AggOp* curr_op,
           if (byte_diff % byte_sz != 0) {
             throw std::runtime_error(
                 "An invalid alignment of the data buffer containing the attribute \"" +
-                attr + "\" exists. The attribute's GL type is: " +
+                attr + "\" exists. The attribute's buffer type is: " +
                 attr_info.type_info->declString() + " which has a byte size of " +
                 std::to_string(byte_sz) + " but it does not align with the attribute \"" +
                 info.name + "\" which has an offset of " + std::to_string(info.offset) +
@@ -125,7 +125,7 @@ SQLTypeInfo AggOp::getOutputType() const {
     return layout->getAttrSQLTypeInfoRef(itr->attr_name);
   }
   return QueryDataLayout::render_type_to_sql_type(
-      in_data->getAttributeGLType(itr->attr_name));
+      in_data->getAttributeBufferType(itr->attr_name));
 }
 
 BufferAttrType AggOp::getOutputBufferAttrType() const {
@@ -143,7 +143,7 @@ BufferAttrType AggOp::getOutputBufferAttrType() const {
     CHECK(layout) << "attr: \"" << itr->attr_name << "\", op: " << to_string(getOpType());
     return layout->getBufferLayout()->getAttributeType(itr->attr_name);
   }
-  return in_data->getAttributeGLType(itr->attr_name);
+  return in_data->getAttributeBufferType(itr->attr_name);
 }
 
 void AggOp::validateInputBuffers() {

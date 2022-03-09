@@ -205,7 +205,7 @@ void GlobalRenderContext::initCachesAndResources(
 
   for (auto const& device_info : device_group) {
     if (cuda_mgr_) {
-      // need to set a cuda context before creating gl/cuda interop buffers
+      // need to set a cuda context before creating interop buffers
       cuda_mgr_->setContext(device_info.index);
     }
 

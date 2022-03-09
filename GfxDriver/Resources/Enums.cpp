@@ -242,7 +242,7 @@ std::string to_string_glsl_decl(const BufferAttrType value) {
   return "";
 }
 
-std::string to_string_gl_enum(const BufferAttrType value) {
+std::string to_string(const BufferAttrType value) {
   switch (value) {
     case BufferAttrType::kUint:
       return "UNSIGNED_INT";
@@ -362,13 +362,8 @@ uint32_t pixelFormatDataSize(const PixelFormat value) {
     case PixelFormat::kDepth:
     case PixelFormat::kDepthHighP:
     case PixelFormat::kDepthStencil:
-      return 4;
     case PixelFormat::kDepthStencilHighP:
-      // This is used to readback images and convert them to RGBA.
-      // Vulkan only returns 4 bytes (either depth OR stencil, depending on
-      // the flag in VkSubresourceRange), but OpenGL returns 8 bytes, with
-      // depth interleaved into stencil. This is brittle
-      return 8;
+      return 4;
     case PixelFormat::kCOUNT:
       CHECK(false);
   }
@@ -427,7 +422,7 @@ BufferAttrType getFloatEquivalentType(const BufferAttrType intype) {
     case BufferAttrType::kDouble:
       return BufferAttrType::kDouble;
     default:
-      THROW_RUNTIME_EX("Converting the GL type " + to_string_gl_enum(intype) +
+      THROW_RUNTIME_EX("Converting the buffer attr type " + to_string(intype) +
                        " to a floating point type is not supported.");
   }
 }
@@ -483,7 +478,7 @@ std::ostream& operator<<(std::ostream& os, const BufferLayoutType value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const BufferAttrType value) {
-  os << to_string_gl_enum(value);
+  os << to_string(value);
   return os;
 }
 

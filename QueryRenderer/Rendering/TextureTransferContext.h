@@ -86,7 +86,7 @@ class TextureTransferContext {
   virtual void waitComplete() { LOG(FATAL) << "Not implemented for this driver"; };
 
   //
-  // Triplet API (OpenGL)
+  // Triplet API
   //
   virtual void setDestinationTextureArrays(std::vector<gfx::Texture*>&& texture_arrays) {
     LOG(FATAL) << "Not implemented for this driver";

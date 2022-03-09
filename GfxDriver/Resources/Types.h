@@ -46,7 +46,7 @@ using InterleavedBufferLayoutShPtr = std::shared_ptr<InterleavedBufferLayout>;
 using SequentialBufferLayoutShPtr = std::shared_ptr<SequentialBufferLayout>;
 using ShaderBlockLayoutShPtr = std::shared_ptr<ShaderBlockLayout>;
 
-// API-agnostic resource API handle type (OpenGL 'name' or Vulkan VkHandle)
+// API-agnostic resource API handle type (e.g. Vulkan VkHandle)
 using ResourceHandle = uint64_t;
 
 // Internal per-context IDs and Device/ID pairs

@@ -36,8 +36,9 @@ class BaseQueryDataTable {
       const std::string& attr_name) = 0;
   virtual SQLTypeInfo getAttributeTypeInfo(const std::string& attr_name) const = 0;
   virtual QueryDataType getAttributeType(const std::string& attr_name) const = 0;
-  virtual gfx::BufferAttrType getAttributeGLType(const std::string& attr_name) const = 0;
-  virtual gfx::BufferLayoutShPtr getAttributeGLDataLayout(
+  virtual gfx::BufferAttrType getAttributeBufferType(
+      const std::string& attr_name) const = 0;
+  virtual gfx::BufferLayoutShPtr getAttributeBufferLayout(
       const std::string& attr_name) = 0;
 
   DataInputFormat getInputFormat() const { return input_format_; }
@@ -133,8 +134,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   virtual QueryDataLayoutShPtr getSsboQueryDataLayout() const {
     return ssbo_query_data_layout_;
   }
-  gfx::BufferLayoutShPtr getVboGLBufferLayout() const;
-  gfx::BufferLayoutShPtr getSsboGLBufferLayout() const;
+  gfx::BufferLayoutShPtr getVboBufferLayout() const;
+  gfx::BufferLayoutShPtr getSsboBufferLayout() const;
   const ResultSet* getResultRows() const { return result_rows_.get(); }
 
   inline bool couldRunInSitu() const { return query_could_run_in_situ_; }

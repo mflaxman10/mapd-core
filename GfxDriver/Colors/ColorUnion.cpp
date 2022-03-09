@@ -341,16 +341,16 @@ std::vector<std::string> ColorUnion::getPackedColorPrefixes() {
   return colorPrefixes;
 }
 
-bool ColorUnion::isValidTypeGLSL(const ::gfx::TypeGLSLShPtr& typeGL) {
+bool ColorUnion::isValidTypeGLSL(const ::gfx::TypeGLSLShPtr& type_glsl) {
   switch (_tag) {
     case ColorType::RGBA:
-      return ColorRGBA::isValidTypeGLSL(typeGL);
+      return ColorRGBA::isValidTypeGLSL(type_glsl);
     case ColorType::HSL:
-      return ColorHSL::isValidTypeGLSL(typeGL);
+      return ColorHSL::isValidTypeGLSL(type_glsl);
     case ColorType::LAB:
-      return ColorLAB::isValidTypeGLSL(typeGL);
+      return ColorLAB::isValidTypeGLSL(type_glsl);
     case ColorType::HCL:
-      return ColorHCL::isValidTypeGLSL(typeGL);
+      return ColorHCL::isValidTypeGLSL(type_glsl);
     case ColorType::INVALID:
       CHECK(_tag == ColorType::INVALID);
   }

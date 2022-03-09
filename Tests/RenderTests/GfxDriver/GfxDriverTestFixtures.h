@@ -13,9 +13,9 @@
  *    compatibility with the gtest infrastructure (most of the test instantiation
  *    macros fail if they contain a template instantiation, use an alias instead.)
  *
- *  - Typed Tests are supported to allow authoring single tests that are automatically
- *    run on both OpenGL and Vulkan. OpenGL support has been removed, but the typed
- *    test mechanism remains for future use
+ *  - Typed Tests are supported to allow authoring single tests that are run on
+ *    multiple drivers. For now, we only have Vulkan, but the typed test mechanism
+ *    remains for future use
  *    https://github.com/google/googletest/blob/release-1.10.0/googletest/docs/advanced.md#typed-tests
  *
  *    Example tests in GfxDriverTest.cpp:
@@ -29,9 +29,9 @@
  *    https://github.com/google/googletest/blob/release-1.10.0/googletest/docs/advanced.md#how-to-write-value-parameterized-tests
  *
  *    Example test in GfxDriverTest.cpp
- *      GLBufferCreateWithSizeTest - instantiates tests for creating multiple buffer sizes
- *      from a single test declaration. (This would benefit from shared test resources -
- *      see TODO note below)
+ *      VulkanMemoryCreateWithUsageBitTest - instantiates tests for allocating buffers
+ *      with various usage bits from a single test declaration. (This would benefit
+ *      from shared test resources - see TODO note below)
  *
  *      ShaderCompilerTest.cpp demonstrates a more complex usage of value-parameterized
  *      tests though it does not require these fixtures.
@@ -115,7 +115,6 @@ struct GfxContextFactory {
     auto library = std::make_unique<Library>();
     SHADER_LIBRARY::init(*library);
     auto driver_type = DriverTypeEnum<DRIVER_TYPE>::type_enum;
-    // Disable eglReleaseThread from being called for test runners
     return std::make_unique<GfxContext>(
         driver_type, kGfxUsage, std::move(library), 60000u);
   }
@@ -188,7 +187,7 @@ template <typename DRIVER_TYPE>
 using TypedDriverTest = DriverTest<::testing::Test, DRIVER_TYPE, EmptyShaderLibrary>;
 
 // Instantiate test fixture using our type list. Any test based on this alias
-// will automatically be instantiated for both OpenGL and Vulkan.
+// will automatically be instantiated for all known driver types.
 TYPED_TEST_SUITE(TypedDriverTest, DriverTypes);
 
 /*
@@ -197,7 +196,7 @@ TYPED_TEST_SUITE(TypedDriverTest, DriverTypes);
  * Setup and Teardown are performed for each test, so the DeviceContexts are pristine.
  *
  * Most tests should be based on this fixture, or one of the driver specific aliases
- * if testing OpenGL or Vulkan specific API
+ * if testing a specific API
  */
 template <typename GTEST_BASE,
           typename DRIVER_TYPE,
@@ -236,7 +235,7 @@ class DeviceContextTest : public DriverTest<GTEST_BASE, DRIVER_TYPE, SHADER_LIBR
  */
 
 // Instantiate test fixture using our type list. Any test based on this alias
-// will automatically be instantiated for both OpenGL and Vulkan.
+// will automatically be instantiated for all driver types.
 template <typename DRIVER_TYPE>
 using TypedDeviceContextTest =
     DeviceContextTest<::testing::Test, DRIVER_TYPE, EmptyShaderLibrary>;

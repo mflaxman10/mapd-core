@@ -23,11 +23,11 @@
 RenderInfo::RenderInfo(const QueryRenderer::RenderSessionKey& in_render_session_key,
                        const RenderQueryOptions& in_render_query_opts,
                        const bool force_non_in_situ_data)
-    : render_session_key(in_render_session_key)
-    , in_situ_data(InSituState::UNSET)
-    , force_non_in_situ_data(force_non_in_situ_data)
-    , buffer_mode_(RendererBufferMode::CUDA)
-    , render_query_opts_(in_render_query_opts) {}
+    : render_session_key{in_render_session_key}
+    , in_situ_data{InSituState::UNSET}
+    , force_non_in_situ_data{force_non_in_situ_data}
+    , cuda_using_buffers_{true}
+    , render_query_opts_{in_render_query_opts} {}
 
 const Catalog_Namespace::SessionInfo& RenderInfo::getSessionInfo() const {
 #ifdef HAVE_RENDERING
@@ -82,11 +82,11 @@ bool RenderInfo::isPotentialInSituRender() const {
 }
 
 bool RenderInfo::useCudaBuffers() const {
-  return buffer_mode_ == RendererBufferMode::CUDA;
+  return cuda_using_buffers_;
 }
 
 void RenderInfo::disableCudaBuffers() {
-  buffer_mode_ = RendererBufferMode::GL;
+  cuda_using_buffers_ = false;
 }
 
 std::shared_ptr<QueryRenderer::QueryDataLayout> RenderInfo::getQueryVboLayout() const {
@@ -130,7 +130,7 @@ void RenderInfo::reset(const RenderQueryOptions& in_query_opts,
   render_query_opts_ = in_query_opts;
   force_non_in_situ_data = in_force_non_in_situ_data;
   in_situ_data = InSituState::UNSET;
-  buffer_mode_ = RendererBufferMode::CUDA;
+  cuda_using_buffers_ = true;
   query_vbo_layout = nullptr;
   query_ssbo_layout = nullptr;
   targets.clear();

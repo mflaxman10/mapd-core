@@ -37,8 +37,9 @@ void validate_parser_with_deps(FormulaXformOp* op,
   }
 }
 
-BufferAttrType get_higher_priority_gl_data_type(const BufferAttrType base_data_type,
-                                                const BufferAttrType check_data_type) {
+BufferAttrType get_higher_priority_buffer_attr_type(
+    const BufferAttrType base_data_type,
+    const BufferAttrType check_data_type) {
   if (base_data_type == check_data_type) {
     return base_data_type;
   }
@@ -111,12 +112,12 @@ BufferAttrType get_higher_priority_gl_data_type(const BufferAttrType base_data_t
   }
 
   THROW_RUNTIME_EX("Determining the higher priority type between " +
-                   to_string_gl_enum(base_data_type) + " and " +
-                   to_string_gl_enum(check_data_type) + " is unsupported");
+                   to_string(base_data_type) + " and " + to_string(check_data_type) +
+                   " is unsupported");
   return base_data_type;
 }
 
-BufferAttrType get_gl_type_from_value_type(const ::mup::Value& val) {
+BufferAttrType get_buffer_attr_type_from_value(const ::mup::Value& val) {
   auto char_type = val.GetType();
   switch (char_type) {
     case 'i':
@@ -124,7 +125,7 @@ BufferAttrType get_gl_type_from_value_type(const ::mup::Value& val) {
     case 'f':
       return BufferAttrType::kDouble;
     default:
-      THROW_RUNTIME_EX("Cannot convert muparserx type to gl type. '" +
+      THROW_RUNTIME_EX("Cannot convert muparserx type to a valid buffer type. '" +
                        std::string(&char_type, 1) + "' is not supported.");
   }
   return BufferAttrType::kInt;
@@ -204,14 +205,14 @@ BufferAttrType FormulaXformOp::getOutputBufferAttrType() const {
     std::for_each(vmap.begin(), vmap.end(), [this, &parent_xform](auto const& item) {
       auto const op = parent_xform->getOutputOp(item.first);
       CHECK(op) << "couldn't find op \"" << item.first << "\"";
-      cached_output_type_ = get_higher_priority_gl_data_type(
+      cached_output_type_ = get_higher_priority_buffer_attr_type(
           cached_output_type_, op->getOutputBufferAttrType());
     });
 
     std::for_each(cmap.begin(), cmap.end(), [this](auto const& item) {
       auto val = (::mup::Value&)(*(item.second));
-      cached_output_type_ = get_higher_priority_gl_data_type(
-          cached_output_type_, get_gl_type_from_value_type(val));
+      cached_output_type_ = get_higher_priority_buffer_attr_type(
+          cached_output_type_, get_buffer_attr_type_from_value(val));
     });
   }
 

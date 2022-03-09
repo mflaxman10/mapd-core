@@ -189,24 +189,6 @@ void ShaderBlockLayout::endAddingAttrs() {
     static const uint64_t byte_alignment = 4 * sizeof(float);
     uint64_t offset;
     if ((offset = item_byte_size_ % byte_alignment) != 0) {
-      // TODO(croot) - this shouldn't happen here. The re-alignment
-      // should be done per attr and needs to match the offset that
-      // would result from a glGetActiveUniformsiv(programId, 1, &attrIdx,
-      // GL_UNIFORM_OFFSET, &attrOffset) call. Would adding dummy attrs in such a case
-      // make sense? If so, here's some code that would do that.
-      //
-      // auto bytesLeft = byteAlignment - offset;
-      // RUNTIME_EX_ASSERT(bytesLeft % 4 == 0,
-      //                   "Cannot re-align ShaderBlockLayout. There are currently " +
-      //                   std::to_string(item_byte_size_) +
-      //                       " bytes in the layout and " + std::to_string(bytesLeft) +
-      //                       " bytes are needed to re-align, but the bytes left need to
-      //                       be a multiple of 4.");
-      // static const std::string dummyPrefix = "_blocklayout_dummy";
-      // for (size_t i = 0; i < bytesLeft / 4; ++i) {
-      //   this->addAttribute<float>(dummyPrefix + std::to_string(i));
-      // }
-
       item_byte_size_ += byte_alignment - offset;
     }
   }
@@ -224,7 +206,7 @@ void ShaderBlockLayout::addAttribute(const std::string& attr_name,
                         " already exists in the layout.");
 
   int enum_val = static_cast<int>(type);
-  BaseTypeGLSL* typeGL = attr_type_info[enum_val].get();
+  BaseTypeGLSL* type_glsl = attr_type_info[enum_val].get();
 
   // TODO(croot): there's a lot to do to make this fully functional,
   // i.e. supporting matrices and structs, and arrays of all types
@@ -342,7 +324,7 @@ void ShaderBlockLayout::addAttribute(const std::string& attr_name,
 
   const auto offset = _addDataFromSizeInternal(data_size, num_components);
 
-  attr_map_.emplace_back(attr_name, type, typeGL, -1, item_byte_size_);
+  attr_map_.emplace_back(attr_name, type, type_glsl, -1, item_byte_size_);
   item_byte_size_ += offset;
 }
 

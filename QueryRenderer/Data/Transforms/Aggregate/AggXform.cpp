@@ -222,7 +222,7 @@ void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_lo
                 std::string(JSONSchema_v1::Xform::kAsProp) +
                 "\" property array must be unique strings."));
 
-    auto attr_data_layout = data_->getAttributeGLDataLayout(col_name);
+    auto attr_data_layout = data_->getAttributeBufferLayout(col_name);
     CHECK(attr_data_layout);
 
     auto const type_info = data_->getAttributeTypeInfo(col_name);

@@ -10,8 +10,7 @@ class VulkanCommandBuffer;
 /*
   PixelBuffers are only used to read back pixels from the gpu (pixel pack buffer).
   Ultimately this class will be subsumed by a more general purpose StagingBuffer
-  class, with PBOs being the OpenGL implementation for asynchronous pixel data
-  transfer. For now we'll keep things as simple as possible for our current usage.
+  class. For now we'll keep things as simple as possible for our current usage.
 */
 class VulkanPixelBuffer2d : public PixelBuffer2d {
  public:

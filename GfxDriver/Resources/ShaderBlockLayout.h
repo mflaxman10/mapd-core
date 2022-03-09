@@ -34,7 +34,7 @@ class ShaderBlockLayout : public BaseBufferLayout {
 
     BufferAttrType type = getBufferAttrType(T(0), num_components);
     int enum_val = static_cast<int>(type);
-    BaseTypeGLSL* type_gl = attr_type_info[enum_val].get();
+    BaseTypeGLSL* type_glsl = attr_type_info[enum_val].get();
 
     // TODO(croot): there's a lot to do to make this fully functional,
     // i.e. supporting matrices and structs, and arrays of all types
@@ -43,7 +43,7 @@ class ShaderBlockLayout : public BaseBufferLayout {
     int data_size = sizeof(T);
     const auto offset = _addDataFromSizeInternal(data_size, num_components);
 
-    attr_map_.emplace_back(attr_name, type, type_gl, -1, item_byte_size_);
+    attr_map_.emplace_back(attr_name, type, type_glsl, -1, item_byte_size_);
     item_byte_size_ += offset;
   }
 

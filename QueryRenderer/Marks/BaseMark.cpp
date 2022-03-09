@@ -1539,11 +1539,12 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
   //      #define outTxEnum <outTxEnum>
   // To look like this (if x is a double without a scale):
   //      #define inTx double
-  //      #define inTxEnum 5130
+  //      #define inTxEnum DOUBLE
   //      #define outTx double
-  //      #define outTxEnum 5130
+  //      #define outTxEnum DOUBLE
   //
-  // The enum is the gl type enum (i.e. GL_DOUBLE) cast as an int
+  // The enum is a string representation of the various internally-supported buffer
+  // attribute types
   for (auto const& prop : props) {
     for (auto& builder : builders) {
       builder->setPropertyInOutTypes(

@@ -80,8 +80,9 @@ BufferAttrType QueryDataLayout::sql_type_to_render_type(const std::string& attr,
   }
 }
 
-SQLTypeInfo QueryDataLayout::render_type_to_sql_type(const BufferAttrType gltype) {
-  switch (gltype) {
+SQLTypeInfo QueryDataLayout::render_type_to_sql_type(
+    const BufferAttrType buffer_attr_type) {
+  switch (buffer_attr_type) {
     case BufferAttrType::kUint:
     case BufferAttrType::kInt:
       return SQLTypeInfo(kINT, true);
@@ -120,7 +121,7 @@ SQLTypeInfo QueryDataLayout::render_type_to_sql_type(const BufferAttrType gltype
     case BufferAttrType::kCOUNT:
       CHECK(false);
   }
-  CHECK(false) << "unsupported gltype: " << gltype;
+  CHECK(false) << buffer_attr_type;
   return SQLTypeInfo();
 }
 
@@ -255,17 +256,18 @@ BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
         InterleavedBufferLayout* layout =
             dynamic_cast<InterleavedBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
-          auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
+          auto buffer_attr_type = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
           if (attrinfo.typeInfo.is_array()) {
-            CHECK(gltype == BufferAttrType::kInt64 || gltype == BufferAttrType::kDouble);
+            CHECK(buffer_attr_type == BufferAttrType::kInt64 ||
+                  buffer_attr_type == BufferAttrType::kDouble);
             layout->addAttribute(attrinfo.attrAlias + "_ptr", BufferAttrType::kUint64);
             layout->addAttribute(attrinfo.attrAlias + "_idx", BufferAttrType::kUint64);
-          } else if (gltype == BufferAttrType::kInt64) {
-            layout->addAttribute(attrinfo.attrAlias, gltype);
-          } else if (gltype == BufferAttrType::kUint64) {
-            layout->addAttribute(attrinfo.attrAlias, gltype);
+          } else if (buffer_attr_type == BufferAttrType::kInt64) {
+            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
+          } else if (buffer_attr_type == BufferAttrType::kUint64) {
+            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
           } else {
-            layout->addAttribute(attrinfo.attrAlias, gltype);
+            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
           }
         }
         break;
@@ -275,17 +277,18 @@ BufferLayoutShPtr QueryDataLayout::convertToBufferLayout() {
         SequentialBufferLayout* layout =
             dynamic_cast<SequentialBufferLayout*>(_convertedLayout.get());
         for (const auto& attrinfo : _aliasInfoMap) {
-          auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
+          auto buffer_attr_type = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
           if (attrinfo.typeInfo.is_array()) {
-            CHECK(gltype == BufferAttrType::kInt64 || gltype == BufferAttrType::kDouble);
+            CHECK(buffer_attr_type == BufferAttrType::kInt64 ||
+                  buffer_attr_type == BufferAttrType::kDouble);
             layout->addAttribute(attrinfo.attrAlias + "_ptr", BufferAttrType::kUint64);
             layout->addAttribute(attrinfo.attrAlias + "_idx", BufferAttrType::kUint64);
-          } else if (gltype == BufferAttrType::kInt64) {
-            layout->addAttribute(attrinfo.attrAlias, gltype);
-          } else if (gltype == BufferAttrType::kUint64) {
-            layout->addAttribute(attrinfo.attrAlias, gltype);
+          } else if (buffer_attr_type == BufferAttrType::kInt64) {
+            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
+          } else if (buffer_attr_type == BufferAttrType::kUint64) {
+            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
           } else {
-            layout->addAttribute(attrinfo.attrAlias, gltype);
+            layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
           }
         }
         break;
@@ -307,14 +310,14 @@ ShaderBlockLayoutShPtr QueryDataLayout::convertToSSBOLayout() {
 
     layout->beginAddingAttrs();
     for (const auto& attrinfo : _aliasInfoMap) {
-      auto gltype = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
+      auto buffer_attr_type = convfunc(attrinfo.attrAlias, attrinfo.typeInfo);
       CHECK(!attrinfo.typeInfo.is_array());
-      if (gltype == BufferAttrType::kInt64) {
+      if (buffer_attr_type == BufferAttrType::kInt64) {
         layout->addAttribute(attrinfo.attrAlias, BufferAttrType::kInt64);
-      } else if (gltype == BufferAttrType::kUint64) {
+      } else if (buffer_attr_type == BufferAttrType::kUint64) {
         layout->addAttribute(attrinfo.attrAlias, BufferAttrType::kUint64);
       } else {
-        layout->addAttribute(attrinfo.attrAlias, gltype);
+        layout->addAttribute(attrinfo.attrAlias, buffer_attr_type);
       }
     }
     layout->endAddingAttrs();

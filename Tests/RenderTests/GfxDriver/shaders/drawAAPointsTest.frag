@@ -42,8 +42,6 @@ void main() {
   float duv = 1.0 / fPointSize;
 #endif
 
-  // This sample offset triggers differences between OpenGL and Vulkan, but
-  // both remain deterministic in multiple runs
 #if DO_SAMPLE_OFFSET == 1
 
   // Use faux sample positions in order to isolate behavior of gl_SamplePosition
@@ -75,9 +73,6 @@ void main() {
 #endif
   } else {
 
-  // The smoothstep edge blend makes OpenGL non-deterministic
-  // Without sample_offset above, the difference is usually < 5 pixels, with
-  // some outlier runs. Combined with sample_offset it's usually ~300 pixels
 #if DO_SMOOTHSTEP == 1
   float a = 1.0 - smoothstep(cutoff_distance - duv, 0.5, d);
 #else

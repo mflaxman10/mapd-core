@@ -29,7 +29,7 @@ class CommandExecutor : boost::noncopyable {
   virtual void resetState(bool abort_on_exception) = 0;
 
   // Persistent render area used for setting RenderPass render regions
-  // in Vulkan and Viewports in both OpenGL and Vulkan
+  // and viewports in Vulkan
   virtual void setRenderArea(uint32_t x, uint32_t y, uint32_t width, uint32_t height) = 0;
 
   // Default viewport to bind to command buffer if no viewport has been set
@@ -51,9 +51,7 @@ class CommandExecutor : boost::noncopyable {
   virtual void submitCommandBatch() = 0;
 
   // Wait for all pending commands
-  // OpenGL ignores this unless is_profiling_run == true, which will
-  // cause a glFinish to be issued
-  // Vulkan always waits on all pending fences
+  // For Vulkan, this waits on all pending fences
   virtual void waitForCompletion(bool is_profiling_run) = 0;
 
   // Commands

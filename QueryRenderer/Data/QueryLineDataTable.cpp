@@ -522,20 +522,21 @@ SQLTypeInfo SqlQueryLineDataTableJSON::getAttributeTypeInfo(
 
 QueryDataType SqlQueryLineDataTableJSON::getAttributeType(
     const std::string& attr_name) const {
-  return convertToQueryDataType(getAttributeGLType(attr_name));
+  return convertToQueryDataType(getAttributeBufferType(attr_name));
 }
 
-BufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
+BufferAttrType SqlQueryLineDataTableJSON::getAttributeBufferType(
     const std::string& attr_name) const {
   const auto vbo_layout = getVboQueryDataLayout();
   const auto ssbo_layout = getSsboQueryDataLayout();
-  const auto gl_layout = (vbo_layout && vbo_layout->hasAttribute(attr_name)
-                              ? vbo_layout->getBufferLayout()
-                              : (ssbo_layout && ssbo_layout->hasAttribute(attr_name)
-                                     ? ssbo_layout->getBufferLayout()
-                                     : nullptr));
-  if (gl_layout) {
-    return gl_layout->getAttributeType(attr_name);
+  const auto attr_buffer_layout =
+      (vbo_layout && vbo_layout->hasAttribute(attr_name)
+           ? vbo_layout->getBufferLayout()
+           : (ssbo_layout && ssbo_layout->hasAttribute(attr_name)
+                  ? ssbo_layout->getBufferLayout()
+                  : nullptr));
+  if (attr_buffer_layout) {
+    return attr_buffer_layout->getAttributeType(attr_name);
   }
 
   RUNTIME_EX_ASSERT(
@@ -548,17 +549,18 @@ BufferAttrType SqlQueryLineDataTableJSON::getAttributeGLType(
   return BufferAttrType::kInt;
 }
 
-BufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeGLDataLayout(
+BufferLayoutShPtr SqlQueryLineDataTableJSON::getAttributeBufferLayout(
     const std::string& attr_name) {
   const auto vbo_layout = getVboQueryDataLayout();
   const auto ssbo_layout = getSsboQueryDataLayout();
-  const auto gl_layout = (vbo_layout && vbo_layout->hasAttribute(attr_name)
-                              ? vbo_layout->getBufferLayout()
-                              : (ssbo_layout && ssbo_layout->hasAttribute(attr_name)
-                                     ? ssbo_layout->getBufferLayout()
-                                     : nullptr));
-  if (gl_layout) {
-    return gl_layout;
+  const auto attr_buffer_layout =
+      (vbo_layout && vbo_layout->hasAttribute(attr_name)
+           ? vbo_layout->getBufferLayout()
+           : (ssbo_layout && ssbo_layout->hasAttribute(attr_name)
+                  ? ssbo_layout->getBufferLayout()
+                  : nullptr));
+  if (attr_buffer_layout) {
+    return attr_buffer_layout;
   }
 
   RUNTIME_EX_ASSERT(vbo_layout || ssbo_layout,
@@ -1146,14 +1148,14 @@ std::map<GpuId, QueryLayoutBufferWkPtr> LineDataTable::getAttributeDataBuffers(
 }
 
 SQLTypeInfo LineDataTable::getAttributeTypeInfo(const std::string& attr_name) const {
-  return QueryDataLayout::render_type_to_sql_type(getAttributeGLType(attr_name));
+  return QueryDataLayout::render_type_to_sql_type(getAttributeBufferType(attr_name));
 }
 
 QueryDataType LineDataTable::getAttributeType(const std::string& attr_name) const {
-  return convertToQueryDataType(getAttributeGLType(attr_name));
+  return convertToQueryDataType(getAttributeBufferType(attr_name));
 }
 
-BufferAttrType LineDataTable::getAttributeGLType(const std::string& attr_name) const {
+BufferAttrType LineDataTable::getAttributeBufferType(const std::string& attr_name) const {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto itr = per_gpu_data_.begin();
@@ -1174,7 +1176,7 @@ BufferAttrType LineDataTable::getAttributeGLType(const std::string& attr_name) c
   return attrType;
 }
 
-BufferLayoutShPtr LineDataTable::getAttributeGLDataLayout(const std::string& attr_name) {
+BufferLayoutShPtr LineDataTable::getAttributeBufferLayout(const std::string& attr_name) {
   // all buffers should have the same set of attributes, so only need to check the first
   // one.
   auto itr = per_gpu_data_.begin();

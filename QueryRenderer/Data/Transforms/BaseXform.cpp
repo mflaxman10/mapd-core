@@ -43,12 +43,13 @@ QueryDataType BaseXform::getAttributeType(const std::string& attr_name) const {
   return convertToQueryDataType(data_layout_->getAttrSQLTypeInfoRef(attr_name));
 }
 
-gfx::BufferAttrType BaseXform::getAttributeGLType(const std::string& attr_name) const {
+gfx::BufferAttrType BaseXform::getAttributeBufferType(
+    const std::string& attr_name) const {
   CHECK(data_layout_);
   return data_layout_->getBufferLayout()->getAttributeType(attr_name);
 }
 
-gfx::BufferLayoutShPtr BaseXform::getAttributeGLDataLayout(const std::string& attr_name) {
+gfx::BufferLayoutShPtr BaseXform::getAttributeBufferLayout(const std::string& attr_name) {
   RUNTIME_EX_ASSERT(data_layout_,
                     "Cannot get the layout for attribute \"" + attr_name +
                         "\". The xform data table has no data.");

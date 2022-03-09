@@ -162,7 +162,7 @@ QueryDataType convertToQueryDataType(const gfx::BufferAttrType attr_type) {
       return QueryDataType::INT64;
     default:
       THROW_RUNTIME_EX(
-          "GL buffer attribute type: " + std::to_string(static_cast<int>(attr_type)) +
+          "Buffer attribute type: " + std::to_string(static_cast<int>(attr_type)) +
           " cannot be converted into a query data type.");
   }
 

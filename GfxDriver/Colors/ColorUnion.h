@@ -108,10 +108,10 @@ class ColorUnion {
   static bool isValidPackedType(const ColorType colorType);
   static std::vector<std::string> getPackedColorPrefixes();
 
-  bool isValidTypeGLSL(const ::gfx::TypeGLSLShPtr& typeGL);
+  bool isValidTypeGLSL(const ::gfx::TypeGLSLShPtr& type_glsl);
 
-  static bool isPackedTypeGLSL(const ::gfx::TypeGLSLShPtr& typeGL) {
-    return ColorRGBA::isPackedTypeGLSL(typeGL);
+  static bool isPackedTypeGLSL(const ::gfx::TypeGLSLShPtr& type_glsl) {
+    return ColorRGBA::isPackedTypeGLSL(type_glsl);
   }
 
   static ::gfx::TypeGLSL<float, 4> getTypeGLSL() { return ::gfx::TypeGLSL<float, 4>(); }

@@ -132,7 +132,8 @@ struct QueryDataLayout {
   // So, bool->bool, int->int, bigint->int64, float->float, etc.
   static ::gfx::BufferAttrType sql_type_to_render_type(const std::string& attr,
                                                        const SQLTypeInfo& ti);
-  static SQLTypeInfo render_type_to_sql_type(const ::gfx::BufferAttrType gltype);
+  static SQLTypeInfo render_type_to_sql_type(
+      const ::gfx::BufferAttrType buffer_attr_type);
 
   // utility function to get the table and column id from an analyzer expr. One way these
   // ids are potentially used is for string id lookups if the column is a dict-encoded str

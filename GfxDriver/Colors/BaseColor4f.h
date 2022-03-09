@@ -17,7 +17,7 @@ namespace gfx {
 
 // TODO(croot): consider making these classes polymorphic. If so, then some changes
 // would be needed in QueryRenderer classes that pack these classes into vectors
-// that are then uploaded for opengl rendering.
+// that are then uploaded for rendering.
 
 class BaseOpacityValidator {
  protected:
@@ -32,9 +32,10 @@ template <class C0Validator = ColorValidators::PassThruValidation<float>,
           class C2Validator = ColorValidators::PassThruValidation<float>>
 class BaseColor4f : BaseOpacityValidator {
  public:
-  static bool isValidTypeGLSL(const TypeGLSLShPtr& typeGL, bool floatArrayOnly = false) {
-    CHECK(typeGL);
-    return typeGL->attrType() == BufferAttrType::kVec4f;
+  static bool isValidTypeGLSL(const TypeGLSLShPtr& type_glsl,
+                              bool floatArrayOnly = false) {
+    CHECK(type_glsl);
+    return type_glsl->attrType() == BufferAttrType::kVec4f;
   }
 
   static TypeGLSL<float, 4> getTypeGLSL() { return TypeGLSL<float, 4>(); }
@@ -163,17 +164,17 @@ template <class C0ConvertToFloatChannel,
 class BaseColorPacked4f : public BaseOpacityConvertToFloat,
                           public BaseColor4f<C0Validator, C1Validator, C2Validator> {
  public:
-  static bool isValidTypeGLSL(const TypeGLSLShPtr& typeGL) {
-    CHECK(typeGL);
-    auto attr_type = typeGL->attrType();
+  static bool isValidTypeGLSL(const TypeGLSLShPtr& type_glsl) {
+    CHECK(type_glsl);
+    auto attr_type = type_glsl->attrType();
     return attr_type == BufferAttrType::kVec4f || attr_type == BufferAttrType::kInt ||
            attr_type == BufferAttrType::kUint || attr_type == BufferAttrType::kInt64 ||
            attr_type == BufferAttrType::kUint64;
   }
 
-  static bool isPackedTypeGLSL(const TypeGLSLShPtr& typeGL) {
-    CHECK(typeGL);
-    auto attr_type = typeGL->attrType();
+  static bool isPackedTypeGLSL(const TypeGLSLShPtr& type_glsl) {
+    CHECK(type_glsl);
+    auto attr_type = type_glsl->attrType();
     return attr_type == BufferAttrType::kInt || attr_type == BufferAttrType::kUint ||
            attr_type == BufferAttrType::kInt64 || attr_type == BufferAttrType::kUint64;
   }

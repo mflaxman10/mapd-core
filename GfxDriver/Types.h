@@ -22,8 +22,7 @@ constexpr DeviceId NullDeviceId = std::numeric_limits<DeviceId>::max();
 /** Logical device and associated data structures configured for rendering.
  *  Usually a single physical device but may be multiple devices depending
  *  on which driver is selected.
- *  For OpenGL this is effectively a wrapper around the OpenGL context. For
- *  Vulkan this wraps the VkDevice object, the active Queues, StagingContext,
+ *  For Vulkan this wraps the VkDevice object, the active Queues, StagingContext,
  *  and CommandContexts **/
 class DeviceContext;
 using DeviceContextUqPtr = std::unique_ptr<DeviceContext>;

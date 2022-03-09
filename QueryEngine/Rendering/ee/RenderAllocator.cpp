@@ -176,7 +176,7 @@ void RenderAllocatorMap::prepForRendering(
   // buffers. If this clear isn't performed, the RenderAllocatorMap destructor would
   // eventually be called which sets the used bytes of the query output buffers to 0 which
   // in turn deletes all the layouts attached. Note: Without cuda, we don't need to unmap
-  // buffers back to opengl so the clear is all that's needed.
+  // buffers back for rendering so the clear is all that's needed.
   render_allocator_map_.clear();
 #endif  // HAVE_RENDERINGG
 }

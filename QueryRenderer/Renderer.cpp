@@ -172,7 +172,6 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
       for (auto gpu_id : pass_gpus) {
         auto& gpu_data = global_context_.getGpuData(gpu_id);
         auto& executor = gpu_data.getDeviceContext().getCommandExecutor();
-        executor.submitCommandBatch();      // call glFlush
         executor.waitForCompletion(false);  // wait for vkFences
       }
     }

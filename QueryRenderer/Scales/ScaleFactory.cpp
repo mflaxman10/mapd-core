@@ -540,8 +540,8 @@ ScaleShPtr createScale(const JSONLocation& json_loc,
       // 1) the inability to get a bool pointer for std::vector<bool>
       //    (i.e. bool* boolptr = &boolvec[0]; // this results in errors)
       // 2) although glsl supports a bool type, setting a uniform boolean array
-      //    requires using the glUniform{2|3|4}{f|i|ui}, which means the booleans need
-      //    to be stored in 32-bit registers when passed as uniforms
+      //    requires that the booleans be stored in 32-bit registers when passed as
+      //    uniforms
       // TODO(croot): one way to possibly avert doing this is to use a
       // ScaleDomainRangeData class template specialization for booleans
       switch (range_type) {

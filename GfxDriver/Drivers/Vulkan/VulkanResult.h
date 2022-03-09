@@ -16,9 +16,9 @@ void handle_vulkan_error(VkResult result,
                          const char* file,
                          int line);
 
-// Unlike OpenGL there is little to no overhead in checking for errors since we're just
-// checking function return status. Robust error checking is handled by validation layers
-// which are disabled in optimized builds.
+// There is little to no overhead in checking for errors since we're just checking
+// function return status. Robust error checking is handled by validation layers which are
+// disabled in optimized builds.
 #define CHECK_VKRESULT(res, msg)                              \
   if (res != VK_SUCCESS) {                                    \
     ::gfx::handle_vulkan_error(res, msg, __FILE__, __LINE__); \

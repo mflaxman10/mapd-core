@@ -633,7 +633,6 @@ void QueryFramebuffer::copyRowIdBufferToPbo(QueryIdMapPixelBufferShPtr& pbo,
                         ". The pbo size needs to be <= the fbo size.");
 
   // TODO(croot): should we initialize the buffer to something? Like all 0s beforehand?
-  // If so, see glClearBufferData()/glClearBufferSubData()
   CHECK(my_width > 0 && my_height > 0);
 
   fbo_->copyToPixelBuffer(pbo->getPixelBuffer2d(),
@@ -671,7 +670,6 @@ void QueryFramebuffer::copyResultCacheIdBufferToPbo(QueryIdMapPixelBufferShPtr& 
                         ". The pbo size needs to be <= the fbo size.");
 
   // TODO(croot): should we initialize the buffer to something? Like all 0s beforehand?
-  // If so, see glClearBufferData()/glClearBufferSubData()
   CHECK(my_width > 0 && my_height > 0);
 
   fbo_->copyToPixelBuffer(pbo->getPixelBuffer2d(),

@@ -309,13 +309,7 @@ class BasePerGpuData {
  public:
   explicit BasePerGpuData(RootPerGpuData& root_per_gpu_data)
       : root_per_gpu_data_{root_per_gpu_data} {}
-  virtual ~BasePerGpuData() {
-    // need to make active to properly destroy gpu resources
-    // TODO(croot): uncomment this if we have GL resources at
-    // this level (i.e. a framebuffer or a compositor per gpu)
-    // TODO(croot): reset to previously active renderer?
-    // makeActiveOnCurrentThread();
-  }
+  virtual ~BasePerGpuData() = default;
 
   GpuId getGpuId() const;
   const RootPerGpuData& getRootPerGpuData() const { return root_per_gpu_data_; }

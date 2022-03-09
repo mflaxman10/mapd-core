@@ -359,7 +359,7 @@ void BaseRenderProperty::addToPrimitiveAssemblyAttrInfo(
   auto const* vertex_buffer = itr->second.vbo.lock()->unmapForDraw();
   auto data = std::dynamic_pointer_cast<BaseQueryDataTableSQLJSON>(data_);
 
-  auto layout = data ? data->getVboGLBufferLayout() : nullptr;
+  auto layout = data ? data->getVboBufferLayout() : nullptr;
   if (attr_info.vbo_and_layout.first) {
     // VBO and layout must be the same for all attrs in this info
     CHECK_EQ(attr_info.vbo_and_layout.first, vertex_buffer);

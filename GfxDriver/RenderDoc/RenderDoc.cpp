@@ -31,15 +31,6 @@ void load() {
   CHECK_EQ(ret, 1);
 }
 
-void set_gl_device(void* egl_context) {
-  CHECK(egl_context);
-  if (rdoc_device_ptr == nullptr) {
-    rdoc_device_ptr = egl_context;
-  } else {
-    LOG(WARNING) << "RenderDoc configured for first GPU only";
-  }
-}
-
 void set_vulkan_device(void* vk_instance) {
   CHECK(vk_instance);
   if (rdoc_device_ptr == nullptr) {

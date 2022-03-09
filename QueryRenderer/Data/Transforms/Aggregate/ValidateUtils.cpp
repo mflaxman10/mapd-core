@@ -27,7 +27,7 @@ void ValidateUtils::validateNumOrDictEncodedStrInput(const QueryDataTableShPtr& 
               to_string(curr_op->getOpType()) + ".");
     }
   } else {
-    XformOp::validateNumericGLType(in_data, inputs, curr_op);
+    XformOp::validateNumericAttrType(in_data, inputs, curr_op);
   }
 }
 

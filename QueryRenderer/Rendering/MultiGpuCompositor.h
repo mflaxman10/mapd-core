@@ -43,8 +43,10 @@ namespace QueryRenderer {
  * Data transfer is handled by 3 separate TextureTransferContext instances. Each
  * instance is responsible for copying N Texture resources from source gpus into
  * texture array resources on the compositing gpu (even if the source and comp gpu are
- * the same). Since OpenGL does not provide peer-to-peer copying, Cuda is used to handle
- * copying resources between devices.
+ * the same). Although vulkan does provide a peer-to-peer copy api, we were stuck with
+ * using Cuda to handle copying resources between devices because Nvidia's vulkan driver
+ * was not enabling device groups, which is required for peer-to-peer operations. This
+ * left no choice but to stick with a cuda-interop approach.
  */
 class MultiGpuCompositor {
  public:
@@ -106,9 +108,9 @@ class MultiGpuCompositor {
   // Transfer contexts
   std::unique_ptr<TextureTransferContext> transfer_ctx_;
 
-  std::unique_ptr<TextureTransferContext> gl_rgba_transfer_ctx_;
-  std::unique_ptr<TextureTransferContext> gl_id_transfer_ctx_;
-  std::unique_ptr<TextureTransferContext> gl_accum_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> rgba_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> id_transfer_ctx_;
+  std::unique_ptr<TextureTransferContext> accum_transfer_ctx_;
 
   //
   // Compositing texture arrays

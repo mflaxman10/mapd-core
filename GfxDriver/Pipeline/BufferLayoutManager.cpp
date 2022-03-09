@@ -53,7 +53,7 @@ TypeGLSLShPtr BufferLayoutManager::getAttributeTypeGLSL(
     const std::string& attr_name,
     const BufferLayoutShPtr& layout) const {
   return getBufferLayoutToUse(layout,
-                              "Cannot get GL attribute type for " + attr_name + ". ")
+                              "Cannot get GLSL attribute type for " + attr_name + ". ")
       ->getAttributeTypeGLSL(attr_name);
 }
 

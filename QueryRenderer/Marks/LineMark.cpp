@@ -308,15 +308,6 @@ void LineMark::updateShader() {
   ctx_.buildMarkShaders(
       *this, MarkGpuResourceSlot::kStroke, "LineMark Stroke", std::move(builders));
 
-  // TODO(croot): should check the shader block layout attached
-  // to the uniform buffer with that in the shader when the GLShader
-  // is fixed to parse the shader code to add uniform interface block
-  // attrs in the order they're defined in the shader because there
-  // doesn't seem to be an opengl api to get those in order.
-
-  // TODO(croot): should I make make the current thread
-  // have an inactive renderer?
-
   shader_dirty_ = false;
 
   // set the props dirty to force a rebind with the new shader

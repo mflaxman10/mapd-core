@@ -50,8 +50,7 @@ void VulkanCommandExecutor::setRenderArea(uint32_t x,
                                           uint32_t height) {
   render_area_ = {{static_cast<int32_t>(x), static_cast<int32_t>(y)}, {width, height}};
   // Expand render area width by 1 pixel to avoid artifacts when multisampling along the
-  // right edge of the image. This is the same artifact that occurs in OpenGL if the
-  // render target is the same size as the viewport
+  // right edge of the image.
   render_area_.extent.width++;
 }
 

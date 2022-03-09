@@ -29,18 +29,18 @@ namespace QueryRenderer {
 using ::gfx::BufferAttrType;
 using ::gfx::BufferLayoutShPtr;
 
-void XformOp::validateNumericGLType(const QueryDataTableShPtr& in_data_ptr,
-                                    const LayoutAttrInfoSet& inputs,
-                                    const XformOp* current_op) {
+void XformOp::validateNumericAttrType(const QueryDataTableShPtr& in_data_ptr,
+                                      const LayoutAttrInfoSet& inputs,
+                                      const XformOp* current_op) {
   for (auto const& input_info : inputs) {
-    auto const attr_type = in_data_ptr->getAttributeGLType(input_info.attr_name);
+    auto const attr_type = in_data_ptr->getAttributeBufferType(input_info.attr_name);
     RUNTIME_EX_ASSERT(
         attr_type == BufferAttrType::kUint || attr_type == BufferAttrType::kInt ||
             attr_type == BufferAttrType::kFloat || attr_type == BufferAttrType::kDouble ||
             attr_type == BufferAttrType::kUint64 || attr_type == BufferAttrType::kInt64,
         "Input \"" + input_info.attr_name + "\" is of type " +
-            ::gfx::to_string_gl_enum(attr_type) +
-            ". Only numeric types are currently supported as generic gl inputs for "
+            ::gfx::to_string(attr_type) +
+            ". Only numeric types are currently supported as generic inputs for "
             "transform operator " +
             to_string(current_op->getOpType()) + ".");
   }
@@ -310,7 +310,7 @@ void XformOp::validateInputs() const {
                             to_string(getOpType()) + ".");
     }
   } else {
-    validateNumericGLType(in_data, inputs_, this);
+    validateNumericAttrType(in_data, inputs_, this);
   }
 }
 

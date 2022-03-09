@@ -1575,7 +1575,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
 // - Enable timer code and printing of results to stdout
 // - Disable stroke pass
 // - Call waitForCompletion before and after the draw loop which will wait on all
-//   pending commands in Vulkan and OpenGL (via glFinish)
+//   pending commands in Vulkan
 #define PROFILE_DRAW_LOOP 0
 
 void PolyMark::drawFillStencilThenCover(const gfx::DeviceContext& device_ctx,
@@ -1706,7 +1706,6 @@ void PolyMark::drawFillStencilThenCover(const gfx::DeviceContext& device_ctx,
   // Ensure all commands have been submitted
   cmd_list.flush("PolyMark Fill final", gfx::CommandList::SubmitType::kImmediateReturn);
 
-// Vulkan always waits, but OpenGL only calls glFinish when profiling
 #if PROFILE_DRAW_LOOP
   device_ctx.getCommandExecutor().waitForCompletion(PROFILE_DRAW_LOOP);
 #endif

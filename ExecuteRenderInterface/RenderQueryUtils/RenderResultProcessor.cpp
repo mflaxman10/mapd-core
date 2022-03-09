@@ -1758,7 +1758,7 @@ class PolyResultBufferInfo {
   }
 
   /**
-   * Releases the poly render buffers for rendering - unmaps from cuda->opengl/vulkan
+   * Releases the poly render buffers for rendering by unmapping the interop buffer.
    * This should be called after runThrustStage2().
    *
    * This is not thread safe until locks in QueryRenderManager are cleaned up.
@@ -1773,7 +1773,7 @@ class PolyResultBufferInfo {
             vega_data_table_name, gpu_idx, std::move(poly_draw_batch_info));
       }
 
-      // map buffers back to GL for rendering
+      // unmap buffers for rendering
       poly_mgr.releasePolyTableInSituBuffersForRendering(
           buffer_ptrs, gpu_idx, vert_layout, ssbo_layout);
     }
@@ -2024,28 +2024,28 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   uint32_t curr_buf_idx = PolyResultBufferInfo::num_qob_geo_slots;
   const auto addSsboMetaData = [&](const std::string& name) {
     auto offset = pSSBOLayout->getAttributeByteOffset(name);
-    auto gl_buffer_attr_type = pSSBOLayout->getAttributeType(name);
+    auto buffer_attr_type = pSSBOLayout->getAttributeType(name);
     if (name == kRowIdColumnName) {
       // capture rowid QOB slot
       qob_rowid_slot = curr_buf_idx;
     }
     per_row_data_buffer_col_idxs.push_back(curr_buf_idx++);
     per_row_data_ssbo_offsets.push_back(offset);
-    switch (gl_buffer_attr_type) {
+    switch (buffer_attr_type) {
       case gfx::BufferAttrType::kInt:
       case gfx::BufferAttrType::kUint:
       case gfx::BufferAttrType::kInt64:
       case gfx::BufferAttrType::kUint64:
       case gfx::BufferAttrType::kFloat:
       case gfx::BufferAttrType::kDouble:
-        per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
+        per_row_data_buffer_col_types.push_back(buffer_attr_type);
         break;
       default:
         // @TODO simon.eves
         // do we need to support any other types?
         throw std::runtime_error(
             "Internal Error: In-Situ Geo SSBO has unsupported attr '" + name +
-            "' of type " + gfx::to_string_gl_enum(gl_buffer_attr_type));
+            "' of type " + gfx::to_string(buffer_attr_type));
     }
   };
 
@@ -2087,13 +2087,13 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   if (is_geo_data_on_device && result_device_id != 0) {
     // this is a fail safe in the event that the device_id is not 0. If the device_id is >
     // 0, illegal memory access crashes occur in stage2 of the thrust poly building code.
-    // Initial debugging seems to point to a GL->cuda device pairing issue or initialize
-    // steps that fail if not on the first device. Stage 1 works fine, which means the
-    // data in the QOB on the render allocator and the result-set data on the gpu is fine.
-    // It crashes in stage2 when writing to buffers allocated from GL. If the server is
-    // forced to be only single-gpu, or the device_id = 0, then this all works fine.
-    // Here's an example query using the default render test data that triggers a
-    // device_id > 0 with a multi-gpu-configured server:
+    // Initial debugging seems to point to a GfxDriver->cuda device pairing issue or
+    // initialize steps that fail if not on the first device. Stage 1 works fine, which
+    // means the data in the QOB on the render allocator and the result-set data on the
+    // gpu is fine. It crashes in stage2 when writing to buffers allocated by
+    // GfxDriver. If the server is forced to be only single-gpu, or the device_id = 0,
+    // then this all works fine. Here's an example query using the default render test
+    // data that triggers a device_id > 0 with a multi-gpu-configured server:
     //
     // SELECT contributor_state  AS key0,
     //        Sum(amount)        AS color,
@@ -2574,24 +2574,24 @@ void RenderResultProcessor::renderGeoInSitu(
     const auto& buffer_col_idx = o.first;
     const auto& name = o.second;
     auto offset = pSSBOLayout->getAttributeByteOffset(name);
-    auto gl_buffer_attr_type = pSSBOLayout->getAttributeType(name);
+    auto buffer_attr_type = pSSBOLayout->getAttributeType(name);
     per_row_data_buffer_col_idxs.push_back(buffer_col_idx);
     per_row_data_ssbo_offsets.push_back(offset);
-    switch (gl_buffer_attr_type) {
+    switch (buffer_attr_type) {
       case gfx::BufferAttrType::kInt:
       case gfx::BufferAttrType::kUint:
       case gfx::BufferAttrType::kInt64:
       case gfx::BufferAttrType::kUint64:
       case gfx::BufferAttrType::kFloat:
       case gfx::BufferAttrType::kDouble:
-        per_row_data_buffer_col_types.push_back(gl_buffer_attr_type);
+        per_row_data_buffer_col_types.push_back(buffer_attr_type);
         break;
       default:
         // @TODO simon.eves
         // do we need to support any other types?
         throw std::runtime_error(
             "Internal Error: In-Situ Geo SSBO has unsupported attr '" + name +
-            "' of type " + gfx::to_string_gl_enum(gl_buffer_attr_type));
+            "' of type " + gfx::to_string(buffer_attr_type));
     }
   }
 

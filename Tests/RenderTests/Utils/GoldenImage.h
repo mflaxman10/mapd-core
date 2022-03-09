@@ -53,8 +53,8 @@ class GoldenImage {
                                  const bool append_driver_suffix = false) const;
 
   // Since Vulkan always runs first, write out the image with Vulkan, but then do a
-  // compare when GL runs. This allows editing the shader and comparing without having to
-  // recompile
+  // compare when the test for a different future driver runs. This allows editing
+  // the shader and comparing without having to recompile
   testing::AssertionResult autoCompareDrivers(
       gfx::Framebuffer& framebuffer,
       const gfx::Framebuffer::Attachment attachment,

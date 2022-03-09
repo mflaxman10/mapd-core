@@ -17,7 +17,7 @@ struct BaseTypeGLSL {
 
   BufferAttrType attrType() const { return attr_type_; }
   BufferAttrType baseType() const;
-  std::string enumString() const { return to_string_gl_enum(attr_type_); }
+  std::string enumString() const { return to_string(attr_type_); }
   std::string declString() const { return to_string_glsl_decl(attr_type_); }
 
   inline friend bool operator==(const BaseTypeGLSL& lhs, const BaseTypeGLSL& rhs) {

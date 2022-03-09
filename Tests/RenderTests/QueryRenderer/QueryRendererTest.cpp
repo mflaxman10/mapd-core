@@ -327,7 +327,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
   // When calculating distance from the center of the pixel to determine if the
   // fragment should discard, optionally offset the pixel center based on
   // gl_SamplePosition
-  // COMPARE FAIL: this causes OpenGL and Vulkan compares to fail
+  // COMPARE FAIL: this causes compares to fail
   static constexpr bool kDoSampleOffset = false;
 
   // Use gl_SampleID and some fixed faux sample positions to test effects at the
@@ -345,7 +345,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
   static constexpr bool kDoDiscard = true;
 
   // Optionally use smoothstep to feather the edges of the point by reducing alpha.
-  // The smoothstep edge blend makes OpenGL non-deterministic
   // Without sample_offset above, the difference is ~5 pixels, with
   // some outlier runs. Combined with sample_offset it's many more pixels, multiplied
   // further with SMAA
@@ -356,8 +355,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
   static constexpr bool kDoColors = true;
 
   // Enable/disable depth clipping
-  // Useful for experimenting with depth on the above behaviors (seems to have no
-  // effect on OpenGL or Vulkan behaviors)
+  // Useful for experimenting with depth on the above behaviors
   static constexpr bool kDoDepthClipping = false;
 
   // Enable auto compare of images
@@ -630,8 +628,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
         .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices())
         .endRenderPass()
         .flush(kTestFlushName, gfx::CommandList::SubmitType::kWaitComplete);
-    // force OpenGL to glFinish to make draw order deterministic (doesn't help)
-    device.getCommandExecutor().waitForCompletion(true);
   };
 
   static constexpr uint32_t kNumSpheres = 500;
@@ -655,15 +651,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
       SeparateMultiSamplesPass::SourceFramebuffer::kRender);
 
   // Image operation (golden-image compare)
-  // OpenGL is non-deterministic in this test requiring large compare tolerances,
-  // so just skip it
-  if (this->global_ctx_->getDriverType() == gfx::DriverType::kVulkan) {
-    EXPECT_TRUE(this->golden_image_->compare(
-        *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_aa_spheres_test"));
-  } else {
-    std::cerr << "Skipping image compare for OpenGL as it is not deterministic"
-              << std::endl;
-  }
+  EXPECT_TRUE(this->golden_image_->compare(
+      *aa_framebuffer, Framebuffer::Attachment::kColor0, "draw_aa_spheres_test"));
 
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));

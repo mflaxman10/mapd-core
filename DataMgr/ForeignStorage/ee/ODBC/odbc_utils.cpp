@@ -207,6 +207,7 @@ struct OdbcColumnDesc {
   SQLULEN column_size = 0;
   SQLSMALLINT decimal_digits = 0;
   SQLSMALLINT nullable = 0;
+  bool is_unsigned = true;
 
   operator std::string() const {
     std::stringstream ss;
@@ -255,6 +256,7 @@ void updateRemoteColumnDetails(foreign_storage::RemoteColumnDescription& rcd,
     }
   }
   rcd.decimal_digits = odbc_cd.decimal_digits;
+  rcd.is_unsigned = odbc_cd.is_unsigned;
 }
 
 std::string stringifyCatDescriptor(const ColumnDescriptor* const cd) {
@@ -510,7 +512,7 @@ static const std::map<
                                  {SQL_WLONGVARCHAR, &data_binder<SQL_C_CHAR>},
                                  {SQL_BIT, &data_binder<SQL_C_BIT>},
                                  {SQL_REAL, &data_binder<SQL_REAL>},
-                                 {SQL_FLOAT, data_binder<SQL_DOUBLE>}};
+                                 {SQL_FLOAT, &data_binder<SQL_DOUBLE>}};
 
 /*
  ***  OdbcSelectHandle ***
@@ -577,6 +579,7 @@ class OdbcSelectHandle : public OdbcBaseHandle {
                        &(cd.nullable))));
 
     cd.col_name.resize(actual_column_name_len);
+    cd.is_unsigned = columnUnsigned(column_index);
     return cd;
   }
 
@@ -597,6 +600,20 @@ class OdbcSelectHandle : public OdbcBaseHandle {
 
     column_type.resize(column_type_length);
     return column_type;
+  }
+
+  bool columnUnsigned(SQLSMALLINT column_index) {
+    int64_t is_unsigned = 0;
+
+    THROW_STATUS(sqlCallValidation(SQLColAttribute(getRawHandle(),
+                                                   column_index,
+                                                   SQL_DESC_UNSIGNED,
+                                                   nullptr,
+                                                   0,
+                                                   nullptr,
+                                                   &is_unsigned)))
+
+    return static_cast<bool>(is_unsigned);
   }
 
   ~OdbcSelectHandle() override = 0;
@@ -659,6 +676,9 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
     foreign_storage::RemoteData remote_data;
     remote_data.data_ptr = results;
     remote_data.odbc_base_type = remote_column_descriptor.odbc_base_type;
+    remote_data.odbc_octet_transfer_size =
+        remote_column_descriptor.odbc_octet_transfer_size;
+    remote_data.is_unsigned = remote_column_descriptor.is_unsigned;
     RETCODE ret;
     while ((ret = SQLFetchScroll(getRawHandle(), SQL_FETCH_NEXT, 0)) != SQL_NO_DATA) {
       THROW_STATUS(sqlCallValidation(ret));  // check return code
@@ -738,6 +758,7 @@ class OdbcSingleRecordSelectHandle final : public OdbcSelectHandle {
  * End of Odbc handle classes.
  */
 
+// clang-format off
 static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription>>
     /* Note the byte size values listed in the reference map below come from
      * https://docs.microsoft.com/en-us/sql/odbc/reference/appendixes/transfer-octet-length?view=sql-server-ver15
@@ -752,7 +773,6 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
      * TODO ensure this works with any new ODBC connections and perhaps look at making it
      * a configuration option based on the db type.
      */
-
     odbc_to_omnisci_reference_map__{
         {{{SQL_LONGVARCHAR},
           {
@@ -771,7 +791,6 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
               {SQLTypes::kMULTIPOLYGON, 0, 0, "kMULTIPOLYGON"},
           }},
          {{SQL_NUMERIC},
-
           {
               {SQLTypes::kDECIMAL, 0, 0, "kDECIMAL", ""},
               {SQLTypes::kTINYINT, 0, 1, "kTINYINT", ""},
@@ -779,9 +798,7 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
               {SQLTypes::kINT, 0, 0, "kINT", ""},
               {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
           }},
-
          {{SQL_DECIMAL},
-
           {
               {SQLTypes::kDECIMAL, 0, 0, "kDECIMAL", ""},
               {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
@@ -789,54 +806,117 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
               {SQLTypes::kINT, 0, 0, "kDECIMAL", ""},
               {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
           }},
-
          {{SQL_TYPE_DATE}, {{SQLTypes::kDATE, 0, 0, "kDATE", ""}}},
          {{SQL_TYPE_TIME}, {{SQLTypes::kTIME, 0, 0, "kTIME", ""}}},
          {{SQL_TYPE_TIMESTAMP}, {{SQLTypes::kTIMESTAMP, 0, 0, "kTIMESTAMP", ""}}},
          {{SQL_BIGINT},
           {
-              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
-              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
-              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
-              {SQLTypes::kINT, 0, 0, "kINT", ""},
-          }},
-         {{SQL_SMALLINT},
-          {
-              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
-              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
-              {SQLTypes::kINT, 0, 0, "kINT", ""},
-              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+              {SQLTypes::kBIGINT, 0, 0, "kBIGINT"},
+              {SQLTypes::kINT, 0, 0, "kINT"},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT"},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT"},
           }},
          {{SQL_INTEGER},
           {
-              {SQLTypes::kINT, 0, 0, "kINT", ""},
-              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
-              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
-              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+              {SQLTypes::kBIGINT, 0, 0, "kBIGINT"},
+              {SQLTypes::kINT, 0, 0, "kINT"},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT"},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT"},
+          }},
+         {{SQL_SMALLINT},
+          {
+              {SQLTypes::kINT, 0, 0, "kINT"},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT"},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT"},
           }},
          {{SQL_TINYINT},
           {
-              {SQLTypes::kTINYINT, 0, 0, "kTINYINT", ""},
-              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT", ""},
-              {SQLTypes::kINT, 0, 0, "kINT", ""},
-              {SQLTypes::kBIGINT, 0, 0, "kBIGINT", ""},
+              {SQLTypes::kSMALLINT, 0, 0, "kSMALLINT"},
+              {SQLTypes::kTINYINT, 0, 0, "kTINYINT"},
           }},
          {{SQL_DOUBLE},
           {
-              {SQLTypes::kDOUBLE, 0, 0, "kDOUBLE", ""},
-              {SQLTypes::kFLOAT, 0, 0, "kFLOAT", ""},
+              {SQLTypes::kDOUBLE, 0, 0, "kDOUBLE"},
+              {SQLTypes::kFLOAT, 0, 0, "kFLOAT"},
           }},
-         {{SQL_REAL}, {{SQLTypes::kFLOAT, 0, 0, "kFLOAT", ""}}},
          {{SQL_FLOAT},
-          {{SQLTypes::kFLOAT, 0, 0, "kFLOAT"}, {SQLTypes::kDOUBLE, 0, 0, "kDOUBLE"}}},
+          {
+              {SQLTypes::kDOUBLE, 0, 0, "kDOUBLE"},
+              {SQLTypes::kFLOAT, 0, 0, "kFLOAT"},
+          }},
+         {{SQL_REAL},
+          {{SQLTypes::kFLOAT, 0, 0, "kFLOAT"}}},
          {{SQL_CHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
          {{SQL_WCHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
          {{SQL_WVARCHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
          {{SQL_WLONGVARCHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
-         {{SQL_BIT}, {{SQLTypes::kBOOLEAN, 0, 0, "kBOOLEAN", ""}}}}};
+         {{SQL_BIT},
+          {{SQLTypes::kBOOLEAN, 0, 0, "kBOOLEAN"}}}}};
+//clang-format on
 }  // namespace
 
 namespace foreign_storage {
+
+bool RemoteColumnDescription::isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo) {
+  if (omnisci_typeinfo.get_type() != omnisci_type) {
+    return false;
+  }
+  if (omnisci_type == SQLTypes::kTIMESTAMP) {
+    if (omnisci_typeinfo.get_dimension() == 0) {
+      return true;
+    }
+    int32_t to_precision;
+    switch (decimal_digits) {
+      case 1:
+      case 2:
+      case 3:
+        to_precision = 3;
+        break;
+      case 4:
+      case 5:
+      case 6:
+        to_precision = 6;
+        break;
+      case 7:
+      case 8:
+      case 9:
+        to_precision = 9;
+        break;
+      default:
+        return false;
+    }
+    return omnisci_typeinfo.get_dimension() == to_precision;
+  }
+  if (IS_INTEGER(omnisci_type)) {
+    // Widening coercions for Integer types only allowed from unsigned integer types
+    switch(odbc_base_type) {
+      case SQL_BIGINT:
+        if (omnisci_type == SQLTypes::kBIGINT && is_unsigned) {
+          return false;
+        }
+        break;
+      case SQL_INTEGER:
+        if (omnisci_type == SQLTypes::kBIGINT && !is_unsigned) {
+          return false;
+        }
+        break;
+      case SQL_SMALLINT:
+        if (omnisci_type == SQLTypes::kINT && !is_unsigned) {
+          return false;
+        }
+        break;
+      case SQL_TINYINT:
+        if (omnisci_type == SQLTypes::kSMALLINT && !is_unsigned) {
+          return false;
+        }
+        break;
+    }
+  }
+  if (decimal_digits > omnisci_typeinfo.get_dimension()) {
+    return false;
+  }
+  return true;
+}
 
 /*
  * OdbcConnectionImpl class.  Manages ODBC api calls.
@@ -1180,6 +1260,20 @@ size_t OdbcConnectionImpl::getRecordCnt(const std::string& sql_select) {
   return num_rows;
 }
 
+namespace {
+inline void throw_unsupported_column_matching(const std::string& remote_col_name,
+                                              const std::string& col_name,
+                                              const std::string& remote_col_details,
+                                              const std::string& col_details) {
+  throw ForeignStorageException("Remote database column '" + remote_col_name +
+                                "' mapped onto OmniSci column '" + col_name +
+                                "' not currently supported by ODBC foreign storage "
+                                "interface. Remote column type = [" +
+                                remote_col_details + "] OmniSci column type = [" +
+                                col_details + "]");
+}
+}
+
 void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
     std::string sql_command,
     std::list<ColumnDescriptor const*>& cat_columns,
@@ -1239,14 +1333,7 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
     // TODO rather than throwing on the first error would be better to check all columns
     // accumulating errors and then throw (if any).
     if (!mapping_found) {
-      throw ForeignStorageException(
-          "Remote database column '" + column_definition_in_odbc_types.col_name +
-          "' mapped onto OmniSci column '" + catalog_column_descriptor->columnName +
-          "' not currently supported by ODBC foreign storage "
-          "interface. Remote column type = [" +
-          static_cast<std::string>(column_definition_in_odbc_types) + "]" +
-          " OmniSci column type = [" + stringifyCatDescriptor(catalog_column_descriptor) +
-          "]");
+      throw_unsupported_column_matching(column_definition_in_odbc_types.col_name, catalog_column_descriptor->columnName, static_cast<std::string>(column_definition_in_odbc_types), stringifyCatDescriptor(catalog_column_descriptor));
     }
 
     // Create a remote column description using omnisci types
@@ -1259,18 +1346,9 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
                               column_definition_in_odbc_types);
     remote_column_definition_omnisci_types.omnisci_column_id = desc.value()->columnId;
 
-    // validate that the details returned from the remote db match the omnisci column
-    // definitions.
     if (!remote_column_definition_omnisci_types.isMappingAllowed(
             catalog_column_descriptor->columnType)) {
-      // Note need to get the remote odbc column type as a separate odbc call.
-      std::string remote_db_column_type =
-          query_statement_handle.columnType(desc.index() + 1);
-      throw ForeignStorageException{
-          "Error. Remote db type or configuration mismatch.  Remote column " +
-          static_cast<std::string>(column_definition_in_odbc_types) + "[" +
-          remote_db_column_type + "] does not match " +
-          stringifyCatDescriptor(catalog_column_descriptor)};
+      throw_unsupported_column_matching(column_definition_in_odbc_types.col_name, catalog_column_descriptor->columnName, static_cast<std::string>(column_definition_in_odbc_types), stringifyCatDescriptor(catalog_column_descriptor));
     }
 
     remote_column_details.emplace_back(remote_column_definition_omnisci_types);

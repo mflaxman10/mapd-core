@@ -691,7 +691,6 @@ class ForeignTableTest : public DBHandlerTestFixture {
 class SelectQueryTest : public ForeignTableTest {
  protected:
   void SetUp() override {
-    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
     ForeignTableTest::SetUp();
     import_export::delimited_parser::set_max_buffer_resize(max_buffer_resize_);
     sqlDropForeignTable();
@@ -1212,7 +1211,6 @@ class OdbcSelectTest : public SelectQueryTest,
                        public ::testing::WithParamInterface<WrapperType> {
  protected:
   void SetUp() override {
-    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
     wrapper_type_ = GetParam();
     skipIfOdbcDisabled();
     SelectQueryTest::SetUp();
@@ -2312,6 +2310,63 @@ INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
                          testing::ValuesIn(odbc_wrappers),
                          [](const auto& param_info) { return param_info.param; });
 
+class OdbcCoercionSelectTest : public SelectQueryTest,
+                               public ::testing::WithParamInterface<WrapperType> {
+ protected:
+  void SetUp() override {
+    wrapper_type_ = GetParam();
+    skipIfOdbcDisabled();
+    SelectQueryTest::SetUp();
+  }
+};
+
+TEST_P(OdbcCoercionSelectTest, CoercionUnsignedIntegersToWiderInteger) {
+  if (wrapper_type_ == "redshift" || wrapper_type_ == "postgres" ||
+      wrapper_type_ == "snowflake") {
+    GTEST_SKIP() << "Data wrapper does not support unsigned integers";
+  }
+
+  sql(createForeignTableQuery({{"u32", "BIGINT"}, {"u16", "INTEGER"}, {"u8", "SMALLINT"}},
+                              getDataFilesPath() + "ints_unsigned_widen_limits.csv",
+                              wrapper_type_,
+                              {},
+                              default_table_name,
+                              {{"u32", "INTEGER UNSIGNED"},
+                               {"u16", "SMALLINT UNSIGNED"},
+                               {"u8", "TINYINT UNSIGNED"}}));
+
+  sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY u32;",
+                      {{i(0), i(0), i(0)}, {i(4294967295), i(65535), i(255)}});
+}
+
+TEST_P(OdbcCoercionSelectTest, CoercionDoubleToFloat) {
+  sql(createForeignTableQuery({{"f", "FLOAT"}},
+                              getDataFilesPath() + "floating_point.csv",
+                              wrapper_type_,
+                              {},
+                              default_table_name,
+                              {{"f", "DOUBLE"}}));
+
+  sqlAndCompareResult("SELECT f FROM " + default_table_name + " ORDER BY f;",
+                      {{10.1f}, {100.12f}, {1000.123f}});
+}
+
+TEST_P(OdbcCoercionSelectTest, CoercionFloatToDouble) {
+  if (wrapper_type_ == "redshift" || wrapper_type_ == "postgres") {
+    GTEST_SKIP() << "Data wrapper does not map floating point to sql_float";
+  }
+
+  sql(createForeignTableQuery({{"d", "DOUBLE"}},
+                              getDataFilesPath() + "floating_point.csv",
+                              wrapper_type_,
+                              {},
+                              default_table_name,
+                              {{"f", "FLOAT"}}));
+
+  sqlAndCompareResult("SELECT d FROM " + default_table_name + " ORDER BY d;",
+                      {{10.1f}, {100.12f}, {1000.123f}});
+}
+
 struct CoercionColumnTypes {
   std::vector<NameTypePair> remote_column_def;
   std::vector<NameTypePair> local_column_def;
@@ -2357,15 +2412,23 @@ std::vector<CoercionColumnTypes> numeric_coercion_source{
        { {"bi_ignore", "TEXT"}, {"bi_d32_ignore", "INTEGER"}, {"bi_d16_ignore", "SMALLINT"}, {"bi_d8", "TINYINT"} } ,
        { {"i64", "TEXT"}, {"i32", "INTEGER"}, {"i16", "SMALLINT"}, {"i8", "TINYINT"} }
     },
+    {
+       { {"i_unsigned", "INTEGER UNSIGNED"}, {"si_unsigned", "SMALLINT UNSIGNED"}, {"ti_unsigned", "TINYINT UNSIGNED"} },
+       { {"i32", "INTEGER "}, {"i16", "SMALLINT "}, {"i8", "TINYINT"} }
+    }
   };
 // clang-format on
 
-class OdbcCoercionSelectTest
+INSTANTIATE_TEST_SUITE_P(OdbcCoercionSelect,
+                         OdbcCoercionSelectTest,
+                         testing::ValuesIn(odbc_wrappers),
+                         [](const auto& param_info) { return param_info.param; });
+
+class OdbcCoercionSelectIntTest
     : public SelectQueryTest,
       public ::testing::WithParamInterface<std::tuple<CoercionColumnTypes, WrapperType>> {
   void SetUp() override {
     skipIfOdbcDisabled();
-    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
     wrapper_type_ = std::get<std::string>(GetParam());
     SelectQueryTest::SetUp();
   }
@@ -2382,6 +2445,14 @@ class OdbcCoercionSelectTest
       };
       // clang-format on
       return expected_result_set;
+    } else if (result_type == "INTEGER UNSIGNED") {
+      // clang-format off
+      std::vector<std::vector<NullableTargetValue>> expected_result_set{
+          { i(12), i(12), i(12), },
+          { i(2147483647), i(32767), i(127), }
+      };
+      // clang-format on
+      return expected_result_set;
     }
     // clang-format off
     std::vector<std::vector<NullableTargetValue>> expected_result_set{
@@ -2394,14 +2465,15 @@ class OdbcCoercionSelectTest
   }
 };
 
-INSTANTIATE_TEST_SUITE_P(OdbcCoercionDecimalSelect,
-                         OdbcCoercionSelectTest,
+INSTANTIATE_TEST_SUITE_P(OdbcCoercionSelect,
+                         OdbcCoercionSelectIntTest,
                          ::testing::Combine(::testing::ValuesIn(numeric_coercion_source),
                                             ::testing::ValuesIn(odbc_wrappers)));
 
-TEST_P(OdbcCoercionSelectTest, NumericConversion) {
+TEST_P(OdbcCoercionSelectIntTest, NumericConversion) {
   const auto& ct = std::get<CoercionColumnTypes>(GetParam());
   auto remote_column_def = ct.remote_column_def;
+  std::string file_path = getDataFilesPath() + "ints.csv";
   if (wrapper_type_ == "sqlite") {
     if (ct.remote_column_def[0].second != "TEXT") {
       GTEST_SKIP() << " Data wrapper = [" << wrapper_type_ << "]";
@@ -2411,10 +2483,17 @@ TEST_P(OdbcCoercionSelectTest, NumericConversion) {
     // In snowflake an INTEGER column is actually implemented as DECIMAL(38,0)
     remote_column_def[0].second = "INTEGER";
   }
+  if (remote_column_def[0].second == "INTEGER UNSIGNED") {
+    if (wrapper_type_ != "sqlite") {
+      GTEST_SKIP() << "Data wrapper does not support unsigned integers";
+    }
+    file_path = getDataFilesPath() + "ints_unsigned.csv";
+  }
+
   auto local_column_def = ct.local_column_def;
 
   sql(createForeignTableQuery(local_column_def,
-                              getDataFilesPath() + "ints.csv",
+                              file_path,
                               wrapper_type_,
                               {},
                               default_table_name,
@@ -2427,11 +2506,162 @@ TEST_P(OdbcCoercionSelectTest, NumericConversion) {
   assertResultSetEqual(ex, result);
 }
 
+struct OdbcInvalidCoercionSelectTestParams {
+  std::string remote_column_type;
+  std::string column_type;
+  std::string test_file;
+};
+
+class OdbcInvalidCoercionSelectTest
+    : public SelectQueryTest,
+      public ::testing::WithParamInterface<
+          std::tuple<OdbcInvalidCoercionSelectTestParams, WrapperType>> {
+ protected:
+  void SetUp() override {
+    skipIfOdbcDisabled();
+    wrapper_type_ = std::get<std::string>(GetParam());
+    SelectQueryTest::SetUp();
+  }
+
+  std::pair<bool, std::string> shouldSkipTest(const std::string& remote_column_type) {
+    if (wrapper_type_ == "snowflake") {
+      return {true,
+              "Data wrapper backs integer types with numeric/decimal, integer coercion "
+              "limitations do not apply."};
+    }
+    if (shared::contains(no_tinyint_, wrapper_type_) && remote_column_type == "TINYINT") {
+      return {true, "Data wrapper does not support tinyint."};
+    }
+    if (shared::contains(no_sqlreal_, wrapper_type_) && remote_column_type == "FLOAT") {
+      return {true,
+              "Data wrapper maps float columns to odbc sql_double/sql_float, this test "
+              "applies only to sql_real."};
+    }
+    if (shared::contains(no_unsigned_, wrapper_type_) &&
+        std::regex_search(remote_column_type, std::regex("UNSIGNED"))) {
+      return {true, "Data wrapper does not support unsigned integer."};
+    }
+    return {false, ""};
+  }
+
+  std::string getSqlTypeDisplayCode(const std::string& odbc_sql_type) {
+    static const std::map<std::string, std::string> sql_type_display_code = {
+        {"TINYINT", "-6"},
+        {"SMALLINT", "5"},
+        {"INTEGER", "4"},
+        {"FLOAT", "7"},
+        {"BIGINT UNSIGNED", "-5"},
+    };
+
+    if (const auto& dc_it = sql_type_display_code.find(odbc_sql_type);
+        dc_it != sql_type_display_code.end()) {
+      return dc_it->second;
+    }
+    return odbc_sql_type;
+  }
+
+  std::string getColTypeCode(const std::string& col_type) {
+    static const std::map<std::string, std::string> col_type_code = {
+        {"INTEGER", "INT"},
+    };
+
+    if (const auto& ct_it = col_type_code.find(col_type); ct_it != col_type_code.end()) {
+      return ct_it->second;
+    }
+    return col_type;
+  }
+
+  std::string getColumnMismatchMessage(const std::string& col_name,
+                                       const std::string& odbc_sql_type,
+                                       const std::string& col_type,
+                                       const std::string& dim = "0") {
+    std::stringstream ss;
+    ss << "Remote database column '" << col_name << "' mapped onto OmniSci column '"
+       << col_name
+       << "' not currently supported by ODBC foreign storage interface. Remote column "
+          "type = [Column name ["
+       << col_name << "], dimension [" << dim << "], type ["
+       << getSqlTypeDisplayCode(odbc_sql_type)
+       << "]] OmniSci column type = [Omnisci Catalog: column name [" << col_name
+       << "], type [" << col_type << "], type code [" << getColTypeCode(col_type)
+       << "], dimension [" << dim << "]]";
+    return ss.str();
+  }
+
+  inline static const std::set<WrapperType> no_tinyint_ = {"postgres", "redshift"};
+  inline static const std::set<WrapperType> no_sqlreal_ = {"sqlite", "snowflake"};
+  inline static const std::set<WrapperType> no_unsigned_ = {"postgres",
+                                                            "redshift",
+                                                            "snowflake"};
+};
+
+TEST_P(OdbcInvalidCoercionSelectTest, InvalidCoercion) {
+  auto test_param = std::get<OdbcInvalidCoercionSelectTestParams>(GetParam());
+  if (auto [should_skip, skip_reason] = shouldSkipTest(test_param.remote_column_type);
+      should_skip) {
+    GTEST_SKIP() << skip_reason;
+  }
+
+  std::string col_name = "col";
+  sql(createForeignTableQuery({{col_name, test_param.column_type}},
+                              getDataFilesPath() + test_param.test_file,
+                              wrapper_type_,
+                              {},
+                              default_table_name,
+                              {{col_name, test_param.remote_column_type}}));
+
+  auto query = "SELECT " + col_name + " from " + default_table_name + ";";
+  auto expected_err = getColumnMismatchMessage(
+      col_name, test_param.remote_column_type, test_param.column_type);
+  queryAndAssertException(query, expected_err, /*i_case=*/true);
+}
+
+const std::vector<OdbcInvalidCoercionSelectTestParams> invalid_coercion_tests = {
+    {"TINYINT", "SMALLINT", "int8.csv"},
+    {"TINYINT", "INTEGER", "int8.csv"},
+    {"TINYINT", "BIGINT", "int8.csv"},
+
+    {"SMALLINT", "INTEGER", "int16.csv"},
+    {"SMALLINT", "BIGINT", "int16.csv"},
+
+    {"INTEGER", "BIGINT", "int32.csv"},
+
+    {"FLOAT", "DOUBLE", "floating_point.csv"},
+
+    // TODO: Remove when fixing odbc unsigned bigint to bigint coercion
+    {"BIGINT UNSIGNED", "BIGINT", "int64.csv"},
+};
+
+INSTANTIATE_TEST_SUITE_P(OdbcCoercionSelect,
+                         OdbcInvalidCoercionSelectTest,
+                         ::testing::Combine(::testing::ValuesIn(invalid_coercion_tests),
+                                            ::testing::ValuesIn(odbc_wrappers)),
+                         [](const auto& info) {
+                           std::stringstream ss;
+                           OdbcInvalidCoercionSelectTestParams obj = {
+                               std::get<0>(info.param)};
+                           ss << obj.remote_column_type << "_to_" << obj.column_type;
+                           ss << "_" << std::get<1>(info.param);
+                           auto str = ss.str();
+                           boost::replace_all(str, " ", "_");
+                           return str;
+                         });
+
 struct OdbcColumnDefinitionCoercionRangeErr {
   std::string column_type;
   std::string column_name;
   std::string file_name;
   std::string remote_column_type;
+
+  std::string toString() {
+    std::stringstream ss;
+    ss << remote_column_type << "_coercion_to_" << column_type;
+    auto contents = ss.str();
+    boost::replace_all(contents, " ", "_");
+    boost::replace_all(contents, "(", "");
+    boost::replace_all(contents, ")", "");
+    return contents;
+  }
 };
 
 static std::vector<OdbcColumnDefinitionCoercionRangeErr> odbc_definitions_for_range_err{
@@ -2443,11 +2673,12 @@ static std::vector<OdbcColumnDefinitionCoercionRangeErr> odbc_definitions_for_ra
     {"INTEGER", "COERCION_INTEGER", "int32_err.csv", "DECIMAL (38)"},
     {"INTEGER ENCODING FIXED(16)", "COERCION_INTEGER16", "int16_err.csv", "DECIMAL (38)"},
     {"INTEGER ENCODING FIXED(8)", "COERCION_INTEGER8", "int8_err.csv", "DECIMAL (38)"},
-    {"BIGINT ENCODING FIXED(16) ", "COERCION_BIGINT16", "int16_err.csv", "INTEGER"},
-    {"BIGINT ENCODING FIXED(8) ", "COERCION_BIGINT8", "int8_err.csv", "INTEGER"},
-    {"INTEGER ENCODING FIXED(16)", "COERCION_INTEGER16", "int16_err.csv", "INTEGER"},
-    {"INTEGER ENCODING FIXED(8)", "COERCION_INTEGER8", "int8_err.csv", "INTEGER"},
-};
+
+    // TODO: Fix odbc unsigned bigint to bigint coercion
+    /*{"BIGINT", "COERCION_UNSIGNED", "int64_err.csv", "BIGINT UNSIGNED"}*/
+    {"INTEGER", "COERCION_UNSIGNED", "int_val_2147483648.csv", "INTEGER UNSIGNED"},
+    {"SMALLINT", "COERCION_UNSIGNED", "int16_err.csv", "SMALLINT UNSIGNED"},
+    {"TINYINT", "COERCION_UNSIGNED", "int_val_128.csv", "TINYINT UNSIGNED"}};
 
 class OdbcCoercionSelectTestRangeExceeded
     : public SelectQueryTest,
@@ -2455,7 +2686,6 @@ class OdbcCoercionSelectTestRangeExceeded
           std::tuple<OdbcColumnDefinitionCoercionRangeErr, WrapperType>> {
   void SetUp() override {
     skipIfOdbcDisabled();
-    PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
     wrapper_type_ = std::get<std::string>(GetParam());
     SelectQueryTest::SetUp();
   }
@@ -2467,55 +2697,50 @@ class OdbcCoercionSelectTestRangeExceeded
   }
 
   std::string getExceptionMessage(std::string column_name, std::string column_type) {
-    static const std::map<std::pair<std::string, std::string>, std::string>
-        possible_values{
-            {{"COERCION_BIGINT", "DECIMAL (38)"},
-             "Integer 9223372036854775808 is out of range for BIGINT"},
-            {{"COERCION_BIGINT32", "DECIMAL (38)"},
-             "Integer -2147483648 exceeds minimum value for nullable BIGINT(32)"},
-            {{"COERCION_BIGINT16", "DECIMAL (38)"},
-             "Integer 32768 exceeds maximum value for BIGINT(16)"},
-            {{"COERCION_BIGINT8", "DECIMAL (38)"},
-             "Integer -128 exceeds minimum value for nullable BIGINT(8)"},
-            {{"COERCION_INTEGER", "DECIMAL (38)"},
-             "Integer -2147483648 exceeds minimum value for nullable INTEGER(32)"},
-            {{"COERCION_INTEGER16", "DECIMAL (38)"},
-             "Integer 32768 exceeds maximum value for INTEGER(16)"},
-            {{"COERCION_INTEGER8", "DECIMAL (38)"},
-             "Integer -128 exceeds minimum value for nullable INTEGER(8)"},
-
-            {{"COERCION_BIGINT16", "INTEGER"},
-             "ODBC column contains values that are outside the range of the OmniSci "
-             "column type BIGINT. Min allowed value: -32767. Max allowed value: 32767. "
-             "Encountered value: -32768."},
-            {{"COERCION_BIGINT8", "INTEGER"},
-             "ODBC column contains values that are outside the range of the OmniSci "
-             "column type BIGINT. Min allowed value: \x81. Max allowed value: \x7F. "
-             "Encountered value: \x80."},
-
-            {{"COERCION_INTEGER16", "INTEGER"},
-             "ODBC column contains values that are outside the range of the OmniSci "
-             "column type INTEGER. Min allowed value: -32767. Max allowed value: 32767. "
-             "Encountered value: -32768."},
-            {{"COERCION_INTEGER8", "INTEGER"},
-             "ODBC column contains values that are outside the range of the OmniSci "
-             "column type INTEGER. Min allowed value: \x81. Max allowed value: \x7F. "
-             "Encountered value: \x80."},
-        };
+    std::map<std::pair<std::string, std::string>, std::string> possible_values{
+        {{"COERCION_BIGINT", "DECIMAL (38)"},
+         "Integer 9223372036854775808 is out of range for BIGINT"},
+        {{"COERCION_BIGINT32", "DECIMAL (38)"},
+         "Integer -2147483648 exceeds minimum value for nullable BIGINT(32)"},
+        {{"COERCION_BIGINT16", "DECIMAL (38)"},
+         "Integer 32768 exceeds maximum value for BIGINT(16)"},
+        {{"COERCION_BIGINT8", "DECIMAL (38)"},
+         "Integer -128 exceeds minimum value for nullable BIGINT(8)"},
+        {{"COERCION_INTEGER", "DECIMAL (38)"},
+         "Integer -2147483648 exceeds minimum value for nullable INTEGER(32)"},
+        {{"COERCION_INTEGER16", "DECIMAL (38)"},
+         "Integer 32768 exceeds maximum value for INTEGER(16)"},
+        {{"COERCION_INTEGER8", "DECIMAL (38)"},
+         "Integer -128 exceeds minimum value for nullable INTEGER(8)"},
+        {{"COERCION_UNSIGNED", "BIGINT UNSIGNED"},
+         "ODBC column contains values that are outside the range of the database column "
+         "type INTEGER. Min allowed value: -9223372036854775808. Max allowed value: "
+         "9223372036854775807. Encountered value: -9223372036854775808."},
+        {{"COERCION_UNSIGNED", "INTEGER UNSIGNED"},
+         "ODBC column contains values that are outside the range of the database column "
+         "type INTEGER. Min allowed value: -2147483647. Max allowed value: 2147483647. "
+         "Encountered value: -2147483648."},
+        {{"COERCION_UNSIGNED", "SMALLINT UNSIGNED"},
+         "ODBC column contains values that are outside the range of the database column "
+         "type SMALLINT. Min allowed value: -32767. Max allowed value: 32767. "
+         "Encountered value: -32768."},
+        {{"COERCION_UNSIGNED", "TINYINT UNSIGNED"},
+         "ODBC column contains values that are outside the range of the database column "
+         "type TINYINT. Min allowed value: -127. Max allowed value: 127. Encountered "
+         "value: -128."}};
 
     auto idx = possible_values.find({column_name, column_type});
     CHECK(idx != possible_values.end()) << column_name << ":" << column_type;
-    static const std::map<std::pair<std::string, std::string>, std::string>
-        snowflake_addendum{
-            {{"COERCION_INTEGER16", "INTEGER"},
-             "Integer 32768 exceeds maximum value for INTEGER(16)"},
-            {{"COERCION_INTEGER8", "INTEGER"},
-             "Integer -128 exceeds minimum value for nullable INTEGER(8)"},
-            {{"COERCION_BIGINT16", "INTEGER"},
-             "Integer 32768 exceeds maximum value for BIGINT(16)"},
-            {{"COERCION_BIGINT8", "INTEGER"},
-             "Integer -128 exceeds minimum value for nullable BIGINT(8)"},
-        };
+    std::map<std::pair<std::string, std::string>, std::string> snowflake_addendum{
+        {{"COERCION_INTEGER16", "INTEGER"},
+         "Integer 32768 exceeds maximum value for INTEGER(16)"},
+        {{"COERCION_INTEGER8", "INTEGER"},
+         "Integer -128 exceeds minimum value for nullable INTEGER(8)"},
+        {{"COERCION_BIGINT16", "INTEGER"},
+         "Integer 32768 exceeds maximum value for BIGINT(16)"},
+        {{"COERCION_BIGINT8", "INTEGER"},
+         "Integer -128 exceeds minimum value for nullable BIGINT(8)"},
+    };
     if (wrapper_type_ == "snowflake") {
       if (auto s_idx = snowflake_addendum.find({column_name, column_type});
           s_idx != snowflake_addendum.end()) {
@@ -2527,18 +2752,29 @@ class OdbcCoercionSelectTestRangeExceeded
 };
 
 INSTANTIATE_TEST_SUITE_P(
-    OdbcCoercionSelecRangeErrorFromDecimal,
+    OdbcCoercionSelectRangeExceeded,
     OdbcCoercionSelectTestRangeExceeded,
     ::testing::Combine(::testing::ValuesIn(odbc_definitions_for_range_err),
-                       ::testing::ValuesIn(odbc_wrappers)));
+                       ::testing::ValuesIn(odbc_wrappers)),
+    [](const auto& info) {
+      std::stringstream ss;
+      OdbcColumnDefinitionCoercionRangeErr obj = {std::get<0>(info.param)};
+      ss << obj.toString() << "_" << std::get<1>(info.param);
+      return ss.str();
+    });
 
 TEST_P(OdbcCoercionSelectTestRangeExceeded, RangeErrorTest) {
   const auto& test_column_definition =
       std::get<OdbcColumnDefinitionCoercionRangeErr>(GetParam());
-  if (wrapper_type_ == "sqlite" &&
-      test_column_definition.remote_column_type == "DECIMAL (38)") {
+
+  const auto& rcd_type = test_column_definition.remote_column_type;
+  if (wrapper_type_ == "sqlite" && rcd_type == "DECIMAL (38)") {
     GTEST_SKIP() << " Data wrapper = [" << wrapper_type_ << "]";
   }
+  if (wrapper_type_ != "sqlite" && std::regex_search(rcd_type, std::regex("UNSIGNED"))) {
+    GTEST_SKIP() << "Data wrapper does not support unsigned integers";
+  }
+
   const auto& file_name = getDataFilesPath() + test_column_definition.file_name;
   sql(createForeignTableQuery(
       {{test_column_definition.column_name, test_column_definition.column_type}},
@@ -4693,7 +4929,7 @@ TEST_P(DataWrapperSelectQueryTest, OutOfRange) {
     queryAndAssertException(
         "SELECT * FROM "s + default_table_name,
         "ODBC column contains values that are outside the range of the "
-        "OmniSci "
+        "database "
         "column type INTEGER. Min allowed value: -2147483647. Max allowed value: "
         "2147483647. Encountered value: -2147483648.");
   }
@@ -10363,10 +10599,6 @@ int main(int argc, char** argv) {
   desc.add_options()("run-odbc-tests", "Run ODBC DML tests.");
   po::variables_map vm = DBHandlerTestFixture::initTestArgs(argc, argv, desc);
   g_run_odbc = (vm.count("run-odbc-tests"));
-
-#ifdef MAPD_EDITION_EE
-  PkiEncryptor::setKeyStorePath("../../Tests/ee/Encryption/ValidCert/");
-#endif
 
   int err{0};
   try {

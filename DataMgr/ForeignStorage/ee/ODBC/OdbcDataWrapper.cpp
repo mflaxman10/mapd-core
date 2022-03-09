@@ -619,31 +619,69 @@ void OdbcDataWrapper::processGeoBuffer(
 namespace {
 // Encode NULL values into data array, also check if reserved NULL value is present in
 // data array and throw exception
-template <typename T>
-void encode_null_values(RemoteData& remote_data,
+template <typename RemoteType, typename Type>
+void encode_null_values(foreign_storage::RemoteData& remote_data,
                         int8_t* dest,
                         const SQLTypeInfo& type_info) {
-  T* data = reinterpret_cast<T*>(remote_data.data_ptr);
-  T* dest_ptr = reinterpret_cast<T*>(dest);
-  T null_value = get_null_value<T>();
+  RemoteType* remote_data_ptr = reinterpret_cast<RemoteType*>(remote_data.data_ptr);
+  Type* dest_ptr = reinterpret_cast<Type*>(dest);
+  auto [min_value, max_value] = foreign_storage::get_min_max_bounds<Type>();
+
   for (size_t i = 0; i < remote_data.null_or_strlen.size(); i++) {
     if (!remote_data.null_or_strlen[i].has_value()) {
       // is null, encode null_value into data array
-      dest_ptr[i] = null_value;
-    } else if (data[i] == null_value) {
-      auto [min_value, max_value] = get_min_max_bounds<T>();
+      dest_ptr[i] = foreign_storage::get_null_value<Type>();
+    } else if (remote_data_ptr[i] < min_value || remote_data_ptr[i] > max_value) {
       std::stringstream error_message;
       error_message << "ODBC column contains values that are outside the range of the "
-                       "OmniSci column type " +
-                           type_info.get_type_name() + ". Min allowed value: "
-                    << min_value << ". Max allowed value: " << max_value
-                    << ". Encountered value: " << data[i] << ".";
-      throw ForeignStorageException(error_message.str());
+                       "database column type "
+                    << type_info.get_type_name() << ". Min allowed value: " << +min_value
+                    << ". Max allowed value: " << +max_value
+                    << ". Encountered value: " << +remote_data_ptr[i] << ".";
+      throw foreign_storage::ForeignStorageException(error_message.str());
     } else {
-      dest_ptr[i] = data[i];
+      dest_ptr[i] = remote_data_ptr[i];
     }
   }
 }
+
+using NumericEncKey =
+    std::pair<int32_t /*odbc_octet_transfer_size*/, int /*type_info_size*/>;
+using NumericEnc = std::function<void(RemoteData&, int8_t*, const SQLTypeInfo&)>;
+const std::map<NumericEncKey, NumericEnc> int_enc_map = {
+    // one-to-one
+    {{8, 8}, &encode_null_values<int64_t, int64_t>},
+    {{4, 4}, &encode_null_values<int32_t, int32_t>},
+    {{2, 2}, &encode_null_values<int16_t, int16_t>},
+    {{1, 1}, &encode_null_values<int8_t, int8_t>},
+
+    // narrowing
+    {{8, 4}, &encode_null_values<int64_t, int32_t>},
+    {{8, 2}, &encode_null_values<int64_t, int16_t>},
+    {{8, 1}, &encode_null_values<int64_t, int8_t>},
+
+    {{4, 2}, &encode_null_values<int32_t, int16_t>},
+    {{4, 1}, &encode_null_values<int32_t, int8_t>},
+
+    {{2, 1}, &encode_null_values<int16_t, int8_t>},
+
+    // widening (unsigned only)
+    {{4, 8}, &encode_null_values<uint32_t, int64_t>},
+    {{2, 4}, &encode_null_values<uint16_t, int32_t>},
+    {{1, 2}, &encode_null_values<uint8_t, int16_t>},
+};
+const std::map<NumericEncKey, NumericEnc> fp_enc_map = {
+    // one-to-one
+    {{8, 8}, &encode_null_values<double_t, double_t>},
+    {{4, 4}, &encode_null_values<float_t, float_t>},
+
+    // narrowing
+    {{8, 4}, &encode_null_values<double_t, float_t>},
+};
+const std::map<NumericEncKey, NumericEnc> bool_enc_map = {
+    // one-to-one
+    {{1, 1}, &encode_null_values<int8_t, int8_t>},
+};
 
 void load_numerics_into_data_block(RemoteData& remote_data,
                                    const SQLTypeInfo& type_info,
@@ -651,46 +689,25 @@ void load_numerics_into_data_block(RemoteData& remote_data,
   result.numeric_types.resize(type_info.get_size() * remote_data.null_or_strlen.size());
   int8_t* dest_ptr = &result.numeric_types[0];
   result.data_block_ptr.numbersPtr = dest_ptr;
+  NumericEncKey key = {remote_data.odbc_octet_transfer_size, type_info.get_size()};
+
   if (type_info.is_integer()) {
-    switch (type_info.get_size()) {
-      case 1: {
-        encode_null_values<int8_t>(remote_data, dest_ptr, type_info);
-        break;
-      }
-      case 2: {
-        encode_null_values<int16_t>(remote_data, dest_ptr, type_info);
-        break;
-      }
-      case 4: {
-        encode_null_values<int32_t>(remote_data, dest_ptr, type_info);
-        break;
-      }
-      case 8: {
-        encode_null_values<int64_t>(remote_data, dest_ptr, type_info);
-        break;
-      }
-      default:
-        CHECK(false) << "Unhandled type: " << type_info.get_type_name();
-    }
+    auto itr = int_enc_map.find(key);
+    CHECK(itr != int_enc_map.end()) << "Unhandled type: " << type_info.get_type_name();
+    itr->second(remote_data, dest_ptr, type_info);
+
   } else if (type_info.is_fp()) {
-    switch (type_info.get_size()) {
-      case 4: {
-        encode_null_values<float_t>(remote_data, dest_ptr, type_info);
-        break;
-      }
-      case 8: {
-        encode_null_values<double_t>(remote_data, dest_ptr, type_info);
-        break;
-      }
-      default:
-        CHECK(false) << "Unhandled type: " << type_info.get_type_name();
-    }
+    auto itr = fp_enc_map.find(key);
+    CHECK(itr != fp_enc_map.end()) << "Unhandled type: " << type_info.get_type_name();
+    itr->second(remote_data, dest_ptr, type_info);
+
   } else if (type_info.is_boolean()) {
     // ensure encode_null_values<int8_t> encodes NULLs as NULL_BOOLEAN
     static_assert(inline_int_null_value<int8_t>() == NULL_BOOLEAN);
-    encode_null_values<int8_t>(remote_data, dest_ptr, type_info);
+    encode_null_values<int8_t, int8_t>(remote_data, dest_ptr, type_info);
+
   } else {
-    CHECK(false) << "Unhandled type: " << type_info.get_type_name();
+    UNREACHABLE() << "Unhandled type: " << type_info.get_type_name();
   }
 }
 

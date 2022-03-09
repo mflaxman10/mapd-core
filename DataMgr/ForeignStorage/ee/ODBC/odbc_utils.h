@@ -38,6 +38,8 @@ struct RemoteData {
   // as a SQLSMALLINT. As this level of abstraction doesn't have
   // access to the ODBC macros its defined as a int16_t
   int16_t odbc_base_type;
+  int32_t odbc_octet_transfer_size;
+  bool is_unsigned;
 };
 
 using ResultSetProcessor = std::function<
@@ -55,6 +57,7 @@ struct RemoteColumnDescription {
   std::string omnisci_type_name;
   std::string column_name;
   int omnisci_column_id;
+  bool is_unsigned;
 
   // To support type coercion, it's
   // necessary  to record the base
@@ -62,42 +65,7 @@ struct RemoteColumnDescription {
   int32_t odbc_base_type;
 
  public:
-  inline bool isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo) {
-    if (omnisci_typeinfo.get_type() != omnisci_type) {
-      return false;
-    }
-    if (omnisci_type == SQLTypes::kTIMESTAMP) {
-      if (omnisci_typeinfo.get_dimension() == 0) {
-        return true;
-      }
-      int32_t to_precision;
-      switch (decimal_digits) {
-        case 1:
-        case 2:
-        case 3:
-          to_precision = 3;
-          break;
-        case 4:
-        case 5:
-        case 6:
-          to_precision = 6;
-          break;
-        case 7:
-        case 8:
-        case 9:
-          to_precision = 9;
-          break;
-        default:
-          return false;
-      }
-      return omnisci_typeinfo.get_dimension() == to_precision;
-    }
-    if (decimal_digits > omnisci_typeinfo.get_dimension()) {
-      // TODO need to validate this approch for DECIMALS
-      return false;
-    }
-    return true;
-  }
+  bool isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo);
 };
 
 struct ColumnRemoteData {

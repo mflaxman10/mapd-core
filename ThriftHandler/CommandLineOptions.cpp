@@ -160,17 +160,17 @@ void CommandLineOptions::fillOptions() {
   if (!dist_v5_) {
     help_desc.add_options()(
         "data",
-        po::value<std::string>(&base_path)->required()->default_value("data"),
-        "Directory path to OmniSci data storage (catalogs, raw data, log files, etc).");
+        po::value<std::string>(&base_path)->required()->default_value("storage"),
+        "Directory path to HeavyDB data storage (catalogs, raw data, log files, etc).");
     positional_options.add("data", 1);
   }
   help_desc.add_options()("db-query-list",
                           po::value<std::string>(&db_query_file),
-                          "Path to file containing OmniSci warmup queries.");
+                          "Path to file containing HeavyDB warmup queries.");
   help_desc.add_options()(
       "exit-after-warmup",
       po::value<bool>(&exit_after_warmup)->default_value(false)->implicit_value(true),
-      "Exit after OmniSci warmup queries.");
+      "Exit after HeavyDB warmup queries.");
   help_desc.add_options()("dynamic-watchdog-time-limit",
                           po::value<unsigned>(&dynamic_watchdog_time_limit)
                               ->default_value(dynamic_watchdog_time_limit)
@@ -435,9 +435,9 @@ void CommandLineOptions::fillOptions() {
   help_desc.add_options()(
       "res-gpu-mem",
       po::value<size_t>(&reserved_gpu_mem)->default_value(reserved_gpu_mem),
-      "Reduces GPU memory available to the OmniSci allocator by this amount. Used for "
+      "Reduces GPU memory available to the HeavyDB allocator by this amount. Used for "
       "compiled code cache and ancillary GPU functions and other processes that may also "
-      "be using the GPU concurrent with OmniSciDB.");
+      "be using the GPU concurrent with HeavyDB.");
 
   help_desc.add_options()("start-gpu",
                           po::value<int>(&system_parameters.start_gpu)
@@ -634,7 +634,7 @@ void CommandLineOptions::fillOptions() {
   help_desc.add_options()(
       "saml-sync-roles",
       po::value<bool>(&authMetadata.samlSyncRoles)->default_value(false),
-      "Enable mapping of SAML groups to OmniSci roles. Enterprise only.");
+      "Enable mapping of SAML groups to HeavyDB roles. Enterprise only.");
   help_desc.add_options()(
       "saml-signed-response",
       po::value<bool>(&authMetadata.samlSignedResponse)->default_value(true),
@@ -731,7 +731,7 @@ void CommandLineOptions::fillOptions() {
       "Location of the High Availability broker servers. Enterprise only.");
   help_desc.add_options()("ha-shared-data",
                           po::value<std::string>(&system_parameters.ha_shared_data),
-                          "Directory path to shared OmniSci directory for High "
+                          "Directory path to shared HeavyDB directory for High "
                           "Availability mode. Enterprise only.");
   if (dist_v5_) {  // Need to add for boost, even though it is checked earlier
     help_desc.add_options()(nodeIds_token.c_str(),
@@ -743,7 +743,7 @@ void CommandLineOptions::fillOptions() {
                           po::value<int64_t>(&g_omni_kafka_seek)
                               ->default_value(g_omni_kafka_seek)
                               ->implicit_value(g_omni_kafka_seek),
-                          "Seek to kafka commit offset for the omnisci server replica. "
+                          "Seek to kafka commit offset for the HeavyDB server replica. "
                           "Used to skip messages which user don't wish to be replayed");
   help_desc.add_options()(
       "stringdict-parallelizm",
@@ -1411,7 +1411,7 @@ void addOptionalFileToBlacklist(std::string& filename) {
 void CommandLineOptions::validate_base_path() {
   boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
   if (!boost::filesystem::exists(base_path)) {
-    throw std::runtime_error("OmniSci base directory does not exist at " + base_path);
+    throw std::runtime_error("HeavyDB base directory does not exist at " + base_path);
   }
 }
 
@@ -1419,7 +1419,7 @@ void CommandLineOptions::validate() {
   boost::algorithm::trim_if(base_path, boost::is_any_of("\"'"));
   const auto data_path = boost::filesystem::path(base_path) / shared::kDataDirectoryName;
   if (!boost::filesystem::exists(data_path)) {
-    throw std::runtime_error("OmniSci data directory does not exist at '" + base_path +
+    throw std::runtime_error("HeavyDB data directory does not exist at '" + base_path +
                              "'");
   }
 
@@ -1439,7 +1439,7 @@ void CommandLineOptions::validate() {
 #ifndef _WIN32
     if (lockf(pid_fd, F_TLOCK, 0) == -1) {
       heavyai::close(pid_fd);
-      auto err = std::string("Another OmniSci Server is using data directory ") +
+      auto err = std::string("Another HeavyDB server is using data directory ") +
                  base_path + ".";
       throw std::runtime_error(err);
     }
@@ -1495,7 +1495,7 @@ void CommandLineOptions::validate() {
 #endif  // HAVE_LICENSING
 
   // add all parameters to be displayed on startup
-  LOG(INFO) << "OmniSci started with data directory at '" << base_path << "'";
+  LOG(INFO) << "HeavyDB started with data directory at '" << base_path << "'";
   if (vm.count("license-path")) {
     LOG(INFO) << "License key path set to '" << license_path << "'";
   }
@@ -1717,7 +1717,7 @@ boost::optional<int> CommandLineOptions::parse_command_line(
       return 0;
     }
     if (vm.count("version")) {
-      std::cout << "OmniSci Version: " << MAPD_RELEASE << std::endl;
+      std::cout << "HeavyDB Version: " << MAPD_RELEASE << std::endl;
       return 0;
     }
     if (!g_enable_union) {
@@ -1844,7 +1844,7 @@ boost::optional<int> CommandLineOptions::parse_command_line(
   time_t current = std::time(0);
   int64_t day_diff = (current - build_day_epoch) / (24 * 60 * 60);
   if (day_diff > day_limit) {
-    std::cerr << "Time limited build - EXPIRED.  Please contact support@omnisci.com for "
+    std::cerr << "Time limited build - EXPIRED.  Please contact support@heavy.ai for "
                  "an extension."
               << std::endl;
     // give users a 5 day grace period
@@ -1856,12 +1856,12 @@ boost::optional<int> CommandLineOptions::parse_command_line(
 
   try {
     if (!validate_server()) {
-      std::cerr << "License validation failed, please contact support@omnisci.com."
+      std::cerr << "License validation failed, please contact support@heavy.ai."
                 << std::endl;
       return 2;
     }
   } catch (const std::exception& e) {
-    std::cerr << "License validation failed, please contact support@omnisci.com: "
+    std::cerr << "License validation failed, please contact support@heavy.ai: "
               << e.what() << std::endl;
     return 2;
   }
@@ -1954,8 +1954,8 @@ boost::optional<int> CommandLineOptions::parse_command_line(
   LOG(INFO) << " Min GPU buffer pool slab size " << system_parameters.min_gpu_slab_size;
   LOG(INFO) << " Max GPU buffer pool slab size " << system_parameters.max_gpu_slab_size;
   LOG(INFO) << " calcite JVM max memory  " << system_parameters.calcite_max_mem;
-  LOG(INFO) << " OmniSci Server Port  " << system_parameters.omnisci_server_port;
-  LOG(INFO) << " OmniSci Calcite Port  " << system_parameters.calcite_port;
+  LOG(INFO) << " HeavyDB Server Port  " << system_parameters.omnisci_server_port;
+  LOG(INFO) << " HeavyDB Calcite Port  " << system_parameters.calcite_port;
   LOG(INFO) << " Enable Calcite view optimize "
             << system_parameters.enable_calcite_view_optimize;
   LOG(INFO) << " Allow Local Auth Fallback: "

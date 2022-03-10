@@ -9,8 +9,6 @@
 #include "GfxDriver/WSI/Enums.h"
 #include "GfxDriver/WSI/Icons/HeavyAIIcon.h"
 
-#include <iostream>
-
 namespace gfx {
 
 static WSIMouseButton glfw_mouse_button_to_wsi(int32_t glfw_mouse_button) {

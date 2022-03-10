@@ -1,0 +1,272 @@
+#include "GfxDriver/Drivers/Vulkan/WSI/ImGuiBridge.h"
+
+#include <filesystem>
+#include <iostream>
+
+#include <GLFW/glfw3.h>
+#include <imgui/backends/imgui_impl_glfw.h>
+
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Drivers/Vulkan/WSI/VulkanWSI_GLFW.h"
+#include "GfxDriver/Resources/RenderPass.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "Logger/Logger.h"
+
+namespace gfx {
+
+namespace po = boost::program_options;
+
+ImGuiOptions::ImGuiOptions() {
+  options_ = std::make_unique<po::options_description>("ImGui");
+  options_->add_options()("font-scale",
+                          po::value<float>(&font_scale),
+                          "Override automatic font scale factor (1.0 = no scaling)");
+}
+
+po::options_description const& ImGuiOptions::getOptions() const {
+  return *options_;
+}
+
+void ImGuiOptions::parseCommandLine(int argc, char const* const* argv) {
+  po::variables_map vm;
+  po::store(
+      po::command_line_parser(argc, argv).options(*options_).allow_unregistered().run(),
+      vm);
+
+  if (vm.count("font-scale")) {
+    use_font_scale = true;
+  }
+
+  po::notify(vm);
+}
+
+ImGuiBridge::ImGuiBridge(const std::string& ini_file,
+                         const DeviceContext& device,
+                         const WindowSystemIntegration& wsi,
+                         ImGuiOptions& options)
+    : is_initialized_{false}
+    , wsi_{wsi}
+    , device_{device}
+    , font_glyph_size_{kFontGlyphSize}
+    , fonts_loaded_{false}
+    , is_recording_{false}
+    , overlay_window_pos_{nullptr} {
+  if (!ini_file.empty()) {
+    ini_filename_ = ini_file + "_UI.ini";
+  }
+
+  // Scale font
+  // Use program option if set
+  // otherwise scale using window content scale (typically 1.0 or 2.0)
+  if (options.use_font_scale) {
+    font_glyph_size_ *= options.font_scale;
+  } else {
+    auto [w_scale, h_scale] = wsi.getWindowContentScale();
+    font_glyph_size_ *= std::max(w_scale, h_scale);
+  }
+
+  // Create an ImGui context
+  ImGui::CreateContext();
+}
+
+ImGuiBridge::~ImGuiBridge() {
+  destroyBackendAndResources();
+  if (ImGui::GetCurrentContext()) {
+    ImGui::DestroyContext();
+  }
+}
+
+void ImGuiBridge::initBackendAndResources(const Framebuffer::Layout& framebuffer_layout) {
+  CHECK(!is_initialized_);
+
+  // Initialize the draw backend
+#if USE_CUSTOM_IMGUI_BACKEND
+  bridge_backend_ = std::make_unique<ImGuiBridge_CustomBackend>(device_);
+#else
+  bridge_backend_ = std::make_unique<ImGuiBridge_DefaultBackend>(device_, wsi_);
+#endif  // !USE_CUSTOM_IMGUI_BACKEND
+
+  // Initialize the ImGui GLFW backend
+  // Automatically captures GLFW input events
+  ImGui_ImplGlfw_InitForVulkan(static_cast<const VulkanWSI_GLFW&>(wsi_).getWindow(),
+                               true);
+
+  ImGuiIO& io = ImGui::GetIO();
+  io.IniFilename = ini_filename_.c_str();
+  io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
+  io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+
+  // Setup style (TODO: program option for Light vs Dark)
+  ImGui::StyleColorsDark();
+
+  //
+  // Load Fonts
+  //
+  // Check if font path exists, if not use the built in default font
+  // If font path exists but font files missing then CHECK
+  std::string font_path(IMGUI_FONT_PATH);
+  if (std::filesystem::exists(font_path)) {
+    auto add_font = [this, &font_path, &io](const std::string& filename) -> ImFont* {
+      auto font_file = font_path + filename;
+      CHECK(std::filesystem::exists(font_file))
+          << "Could not find font file: " << font_file;
+      return io.Fonts->AddFontFromFileTTF(font_file.c_str(), font_glyph_size_);
+    };
+
+    fonts_[Font::kPretty] = add_font("Roboto-Medium.ttf");
+    fonts_[Font::kFixedWidth] = add_font("Cousine-Regular.ttf");
+    fonts_loaded_ = true;
+  } else {
+    LOG(WARNING) << "Using simple font, font path not found: " << font_path;
+    ImFontConfig default_font_config;
+    default_font_config.SizePixels = font_glyph_size_;
+    io.Fonts->AddFontDefault(&default_font_config);
+  }
+
+  //
+  // Renderpass (used by imgui and custom backends)
+  //
+  render_pass_ =
+      device_.getResourceManager().createRenderPass("ImGui",
+                                                    framebuffer_layout,
+                                                    gfx::RenderPass::ClearBits::kNone,
+                                                    ImageLayout::kAttachment,
+                                                    ImageLayout::kAttachment);
+
+  bridge_backend_->init(*render_pass_);
+  is_initialized_ = true;
+}
+
+void ImGuiBridge::destroyBackendAndResources() {
+  if (bridge_backend_) {
+    bridge_backend_->shutdown();
+  }
+  if (render_pass_) {
+    device_.getResourceManager().destroyRenderPass(std::move(render_pass_));
+  }
+  ImGui_ImplGlfw_Shutdown();
+}
+
+void ImGuiBridge::beginRecording() {
+  CHECK(is_initialized_);
+  CHECK(!is_recording_)
+      << "Error recording imGui commands, beginRecording called before endRecording";
+  is_recording_ = true;
+
+  bridge_backend_->newFrame();
+  ImGui_ImplGlfw_NewFrame();
+  ImGui::NewFrame();
+}
+
+void ImGuiBridge::endRecordingAndDraw(Framebuffer& framebuffer) {
+  CHECK(is_initialized_);
+  CHECK(is_recording_)
+      << "Error recording imGui commands, endRecording called before beginRecording";
+  is_recording_ = false;
+  ImGui::Render();
+  ImDrawData* draw_data = ImGui::GetDrawData();
+  if (draw_data->CmdListsCount > 0) {
+    bridge_backend_->draw(draw_data, *render_pass_, framebuffer);
+  }
+}
+
+void ImGuiBridge::pushFont(ImGuiBridge::Font font) {
+  if (fonts_loaded_) {
+    ImGui::PushFont(fonts_[font]);
+  }
+}
+
+void ImGuiBridge::popFont() {
+  if (fonts_loaded_) {
+    ImGui::PopFont();
+  }
+}
+
+void ImGuiBridge::setDisplaySize(uint32_t width, uint32_t height) {
+  ImGui::GetIO().DisplaySize = ImVec2(width, height);
+}
+
+void ImGuiBridge::setNextWindowPos(WindowPos corner,
+                                   float distance,
+                                   ImGuiCond condition /* = 0 */) {
+  ImVec2 window_pos =
+      ImVec2((corner & 1) ? ImGui::GetIO().DisplaySize.x - distance : distance,
+             (corner & 2) ? ImGui::GetIO().DisplaySize.y - distance : distance);
+  ImVec2 window_pos_pivot =
+      ImVec2((corner & 1) ? 1.0f : 0.0f, (corner & 2) ? 1.0f : 0.0f);
+  if (corner != -1) {
+    ImGui::SetNextWindowPos(window_pos, condition, window_pos_pivot);
+  }
+}
+
+void ImGuiBridge::doWindowPosPopup(bool& is_parent_open, WindowPos& pos) {
+  pushFont(Font::kPretty);
+  if (ImGui::BeginPopupContextWindow()) {
+    if (ImGui::MenuItem("Custom", NULL, pos == WindowPos::kCustom)) {
+      pos = WindowPos::kCustom;
+    }
+    if (ImGui::MenuItem("Top-left", NULL, pos == WindowPos::kTopLeft)) {
+      pos = WindowPos::kTopLeft;
+    }
+    if (ImGui::MenuItem("Top-right", NULL, pos == WindowPos::kTopRight)) {
+      pos = WindowPos::kTopRight;
+    }
+    if (ImGui::MenuItem("Bottom-left", NULL, pos == WindowPos::kBottomLeft)) {
+      pos = WindowPos::kBottomLeft;
+    }
+    if (ImGui::MenuItem("Bottom-right", NULL, pos == WindowPos::kBottomRight)) {
+      pos = WindowPos::kBottomRight;
+    }
+    if (is_parent_open && ImGui::MenuItem("Close")) {
+      is_parent_open = false;
+    }
+    ImGui::EndPopup();
+  }
+  popFont();
+}
+
+void ImGuiBridge::HelpMarker(const std::string& text, bool on_same_line) {
+  if (on_same_line) {
+    ImGui::SameLine();
+  }
+  ImGui::TextDisabled("(?)");
+  if (ImGui::IsItemHovered()) {
+    ImGui::BeginTooltip();
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * kHelpMarkerWidth);
+    ImGui::TextUnformatted(text.c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+  }
+}
+
+ImGuiBridge::Overlay::Overlay(ImGuiBridge& bridge,
+                              const std::string& name,
+                              Font font,
+                              WindowPos initial_position,
+                              bool& is_open,
+                              Callback callback)
+    : bridge_{bridge}
+    , name_{name}
+    , font_{font}
+    , position_{initial_position}
+    , is_open_{is_open}
+    , callback_{callback} {}
+
+void ImGuiBridge::Overlay::draw() {
+  static constexpr ImGuiWindowFlags kOverlayWindowFlags =
+      ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+      ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoFocusOnAppearing |
+      ImGuiWindowFlags_NoNav;
+
+  bridge_.setNextWindowPos(position_, 10.0f, ImGuiCond_Always);
+  ImGui::SetNextWindowBgAlpha(0.3f);
+  if (ImGui::Begin(name_.c_str(), &is_open_, kOverlayWindowFlags)) {
+    bridge_.pushFont(font_);
+    callback_();
+    bridge_.doWindowPosPopup(is_open_, position_);
+    bridge_.popFont();
+  }
+  ImGui::End();
+}
+
+}  // namespace gfx

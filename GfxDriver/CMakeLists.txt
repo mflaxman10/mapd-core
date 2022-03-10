@@ -145,6 +145,35 @@ if (GLFW_FOUND)
   list(APPEND GFXDRIVER_DEFS "-DHAVE_GLFW")
   list(APPEND GFXDRIVER_SOURCES
     Drivers/Vulkan/WSI/VulkanWSI_GLFW.cpp)
+
+  # ImGui support (required if GLFW found)
+  find_package(ImGui REQUIRED)
+  add_compile_definitions(IMGUI_FONT_PATH=\"${ImGui_PATH}/misc/fonts/\")
+
+  # Build as a separate library to allow warning suppression
+  set(ImGuiSourceFiles
+    ${ImGui_PATH}/imgui.cpp
+    ${ImGui_PATH}/imgui_draw.cpp
+    ${ImGui_PATH}/imgui_widgets.cpp
+    ${ImGui_PATH}/imgui_tables.cpp
+    ${ImGui_PATH}/imgui_demo.cpp
+    ${ImGui_PATH}/backends/imgui_impl_vulkan.cpp
+    ${ImGui_PATH}/backends/imgui_impl_glfw.cpp)
+
+  add_library(GfxImGui ${ImGuiSourceFiles})
+  target_include_directories(GfxImGui PRIVATE ${ImGui_PATH})
+  if(${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU")
+    target_compile_options(GfxImGui PRIVATE -Wno-class-memaccess)
+  endif()
+
+  list(APPEND GFXDRIVER_INCLUDE_DIRS ${ImGui_PATH})
+  list(APPEND GFXDRIVER_LIBS GfxImGui)
+
+  # Add ImGuiBridge to WSI files
+  list(APPEND GFXDRIVER_SOURCES
+    Drivers/Vulkan/WSI/ImGuiBridge.cpp
+    Drivers/Vulkan/WSI/ImGuiBridge_DefaultBackend.cpp
+    Drivers/Vulkan/WSI/ImGuiBridge_CustomBackend.cpp)
 endif()
 
 # Vulkan required packages

@@ -1,7 +1,14 @@
 #include "Tests/RenderTests/GfxWSI/WSIAppBase.h"
 
+#include <iostream>
+#include <sstream>
+
+#include <imgui/imgui.h>
+#include <glm/vec4.hpp>
+
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/DriverInstance.h"
+#include "GfxDriver/Drivers/Vulkan/WSI/ImGuiBridge.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
@@ -13,8 +20,6 @@
 #include "Logger/Logger.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 
-#include <iostream>
-
 using namespace gfx;
 
 class WSITestApp : public WSIAppBase {
@@ -25,14 +30,13 @@ class WSITestApp : public WSIAppBase {
 
   void shaderLibraryInit(Library& library) override {
     library.addFromManifestFile("ShaderManifest.json",
-                                std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
+                                std::string(RENDER_TESTS_PATH) + "GfxWSI/shaders/");
   }
 
   void appInit() override {
     // Generate spirv
     auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
-        {{"DriverTests/fullScreenTriangle.vert"},
-         {"RenderTests/drawFullScreenTest.frag"}});
+        {{"WSITests/fullScreenTriangle.vert"}, {"WSITests/wsiTestGradient.frag"}});
     CHECK_NE(caches.size(), 0u);
     CHECK_NE(caches[0]->getSpirv().size(), 0u);
     CHECK_NE(caches[1]->getSpirv().size(), 0u);
@@ -40,7 +44,7 @@ class WSITestApp : public WSIAppBase {
     auto& resource_mgr = device_->getResourceManager();
 
     // material
-    material_ = resource_mgr.createMaterial("Test", caches);
+    material_ = resource_mgr.createMaterial("Gradient", caches);
     CHECK(material_.get());
     material_->updateDescriptorSets();
 
@@ -48,35 +52,145 @@ class WSITestApp : public WSIAppBase {
     auto color_format = wsi_->getWindowPixelFormat();
     render_targets_ =
         build_attachments(resource_mgr,
-                          window_width,
-                          window_height,
+                          window_width_,
+                          window_height_,
                           {{color_format, Framebuffer::Attachment::kColor0}});
 
     // renderpass and framebuffer
     render_pass_ =
-        resource_mgr.createRenderPass("Test",
+        resource_mgr.createRenderPass("Gradient",
                                       render_targets_.attachment_mgr.getLayout(),
                                       gfx::RenderPass::ClearBits::kAll,
                                       ImageLayout::kUndefined,
                                       ImageLayout::kAttachment);
     CHECK(render_pass_.get());
-    framebuffer_ = resource_mgr.createFramebuffer("Test",
+    framebuffer_ = resource_mgr.createFramebuffer("Gradient",
                                                   *render_pass_,
                                                   render_targets_.attachment_mgr,
-                                                  window_width,
-                                                  window_height,
+                                                  window_width_,
+                                                  window_height_,
                                                   1u);
     CHECK(framebuffer_.get());
 
     // pipeline
     PipelineDescriptor pipeline_desc;
-    pipeline_ = resource_mgr.createPipeline("Test", &pipeline_desc, material_.get());
+    pipeline_desc.setEnableBlend(true);
+    pipeline_ = resource_mgr.createPipeline("Gradient", &pipeline_desc, material_.get());
     pipeline_->create(*render_pass_);
 
-    updateWindowSize(window_width, window_height);
+    imgui_bridge_->initBackendAndResources(
+        framebuffer_->getAttachmentManager().getLayout());
+
+    appNotify_WindowResize(window_width_, window_height_);
+  }
+
+  void drawUI() {
+    imgui_bridge_->beginRecording();
+
+    //
+    // Main panel
+    //
+    // NOTE: Change ImGui_Once to ImGuiCond_FirstUseEver to restore size/location
+    // from the automatically written .ini file
+    imgui_bridge_->setNextWindowPos(ImGuiBridge::kTopLeft, 5.0f, ImGuiCond_Once);
+    ImGui::SetNextWindowSize(ImVec2(640, 512), ImGuiCond_Once);
+    ImGui::Begin("WSI Test", nullptr);
+
+    if (ImGui::BeginTabBar("Stuff", ImGuiTabBarFlags_None)) {
+      if (ImGui::BeginTabItem("Settings")) {
+        if (ImGui::CollapsingHeader("UI Stuff", ImGuiTreeNodeFlags_DefaultOpen)) {
+          ImGui::Checkbox("Echo Keyboard Events", &echo_keyboard_events_);
+          imgui_bridge_->HelpMarker("Print keyboard events in the console");
+          ImGui::Checkbox("Echo Mouse Events", &echo_mouse_events_);
+          imgui_bridge_->HelpMarker("Print mouse events in the console");
+          ImGui::Checkbox("Echo Mouse Position", &echo_mouse_pos_);
+          imgui_bridge_->HelpMarker("Print mouse position in the console");
+          ImGui::Checkbox("Show ImGui Demo", &show_imgui_demo_);
+          imgui_bridge_->HelpMarker("Show the ImGui demo window (Hotkey: D)");
+          ImGui::Checkbox("Show Overlays", &show_overlays_);
+          imgui_bridge_->HelpMarker("Show the test overlays (Hotkey: O)");
+        }
+        if (ImGui::CollapsingHeader("Colors", ImGuiTreeNodeFlags_DefaultOpen)) {
+          static constexpr ImGuiColorEditFlags color_edit_flags =
+              ImGuiColorEditFlags_Float | ImGuiColorEditFlags_PickerHueWheel |
+              ImGuiColorEditFlags_AlphaPreview | ImGuiColorEditFlags_AlphaBar;
+          uniforms_dirty_ |= ImGui::ColorEdit4(
+              "Gradient Color 1", (float*)&grad_color1, color_edit_flags);
+          uniforms_dirty_ |= ImGui::ColorEdit4(
+              "Gradient Color 2", (float*)&grad_color2, color_edit_flags);
+        }
+        ImGui::EndTabItem();
+      }
+      if (ImGui::BeginTabItem("Memory Summary")) {
+        std::stringstream ss;
+        device_->getResourceManager().logMemorySummary(ss);
+        imgui_bridge_->pushFont(ImGuiBridge::Font::kFixedWidth);
+        ImGui::Text("%s", ss.str().c_str());
+        imgui_bridge_->popFont();
+        ImGui::EndTabItem();
+      }
+      if (ImGui::BeginTabItem("Help")) {
+        ImGui::Text(
+            "Hotkeys:\n[u] = Show UI\n[d] = Show ImGui demo window\n[o] = Show overlays");
+        ImGui::Spacing();
+        ImGui::Text("Available Fonts:");
+        imgui_bridge_->pushFont(ImGuiBridge::Font::kPretty);
+        ImGui::Text("Pretty font");
+        imgui_bridge_->popFont();
+        imgui_bridge_->pushFont(ImGuiBridge::Font::kFixedWidth);
+        ImGui::Text("Fixed-width font");
+        imgui_bridge_->popFont();
+        ImGui::EndTabItem();
+      }
+      ImGui::EndTabBar();
+    }
+    ImGui::End();
+
+    //
+    // Overlays
+    //
+    static ImGuiBridge::Overlay static_overlay(*imgui_bridge_,
+                                               "Static Overlay",
+                                               ImGuiBridge::Font::kFixedWidth,
+                                               ImGuiBridge::WindowPos::kTopRight,
+                                               show_overlays_,
+                                               []() { ImGui::Text("Just some text"); });
+
+    auto cursor_pos_overlay_cb = [this]() {
+      ImGui::Text("CursorPosition");
+      ImGui::Text("X: %d", cursor_x_);
+      ImGui::Text("Y: %d", cursor_y_);
+    };
+    static ImGuiBridge::Overlay cursor_pos_overlay(*imgui_bridge_,
+                                                   "Another Overlay",
+                                                   ImGuiBridge::Font::kPretty,
+                                                   ImGuiBridge::WindowPos::kBottomRight,
+                                                   show_overlays_,
+                                                   cursor_pos_overlay_cb);
+
+    if (show_overlays_) {
+      static_overlay.draw();
+      cursor_pos_overlay.draw();
+    }
+
+    //
+    // ImGui demo window
+    //
+    if (show_imgui_demo_) {
+      ImGui::ShowDemoWindow();
+    }
+
+    imgui_bridge_->endRecordingAndDraw(*framebuffer_);
   }
 
   void render() override {
+    // Update colors
+    if (uniforms_dirty_) {
+      material_->setUniformAttribute("gradColor1", grad_color1);
+      material_->setUniformAttribute("gradColor2", grad_color2);
+      uniforms_dirty_ = false;
+    }
+
     // Draw gradient
     auto& cmd_list = device_->getCommandList();
     cmd_list.beginRenderPass(*render_pass_, *framebuffer_)
@@ -84,82 +198,101 @@ class WSITestApp : public WSIAppBase {
         .endRenderPass()
         .flush("Draw");
 
-    // Copy to swapchain and present
+    if (show_ui_) {
+      drawUI();
+      if (uniforms_dirty_) {
+        setRenderDirty();
+      }
+    }
+
+    // Copy color to swapchain and present
     wsi_->copyAndPresentTexture(*render_targets_.textures[0]);
   }
 
-  void appShutdown() {
+  void appShutdown() override {
     auto& resource_mgr = device_->getResourceManager();
     resource_mgr.destroyPipeline(std::move(pipeline_));
-    material_ = nullptr;
-    resource_mgr.destroyFramebuffer(std::move(framebuffer_));
-    for (auto& texture : render_targets_.textures) {
-      resource_mgr.destroyTexture(std::move(texture));
-    }
     resource_mgr.destroyRenderPass(std::move(render_pass_));
+    material_ = nullptr;
   }
 
   void appNotify_WindowResize(uint32_t width, uint32_t height) override {
-    framebuffer_->resize(width, height);
-    updateWindowSize(width, height);
+    std::array<float, 2> dimensions{static_cast<float>(window_width_),
+                                    static_cast<float>(window_height_)};
+    material_->setUniformAttribute("imageSize", dimensions);
   }
 
   void appNotify_KeyboardAction(WSIKeyboardKey key,
                                 const char* key_name,
                                 WSIKeyboardAction action,
                                 WSIKeyboardModBits mod_bits) override {
-    if (key == WSIKeyboardKey::kUnknown) {
-      std::cout << "Key: Unknown";
-    } else if (key_name) {
-      std::cout << "Key: '" << key_name << "'";
-    } else {
-      std::cout << "WSI code: " << static_cast<int>(key);
+    // Handle keys we care about first
+    if (action == WSIKeyboardAction::kPress) {
+      switch (key) {
+        case WSIKeyboardKey::kU:
+          show_ui_ = !show_ui_;
+          break;
+        case WSIKeyboardKey::kD:
+          show_imgui_demo_ = !show_imgui_demo_;
+          break;
+        case WSIKeyboardKey::kO:
+          show_overlays_ = !show_overlays_;
+          break;
+        default:
+          break;
+      }
     }
-    std::cout << "  action: " << action << "  mods: " << mod_bits << std::endl;
+
+    // Echo all keys to console
+    if (echo_keyboard_events_) {
+      if (key == WSIKeyboardKey::kUnknown) {
+        std::cout << "Key: Unknown";
+      } else if (key_name) {
+        std::cout << "Key: '" << key_name << "'";
+      } else {
+        std::cout << "WSI code: " << static_cast<int>(key);
+      }
+      std::cout << "  action: " << action << "  mods: " << mod_bits << std::endl;
+    }
   }
 
   void appNotify_MouseButton(WSIMouseButton button,
                              WSIMouseAction action,
                              WSIKeyboardModBits mod_bits) override {
-    std::cout << "Button: " << button << "  action: " << action << "  mods: " << mod_bits
-              << std::endl;
+    if (echo_mouse_events_) {
+      std::cout << "Button: " << button << "  action: " << action
+                << "  mods: " << mod_bits << std::endl;
+    }
   }
 
   void appNotify_CursorPos(double x, double y) override {
-    // This is VERY chatty
-    // std::cout << "Cursor (" << x << ", " << y << ")" << std::endl;
+    // Store the cursor position for the overlay
+    cursor_x_ = static_cast<int>(x);
+    cursor_y_ = static_cast<int>(y);
+    if (echo_mouse_pos_) {
+      std::cout << "Cursor (" << x << ", " << y << ")" << std::endl;
+    }
   }
 
  private:
   // Test resources
   resource_ptr<RenderPass> render_pass_;
-  resource_ptr<Framebuffer> framebuffer_;
   resource_ptr<Pipeline> pipeline_;
   std::unique_ptr<Material> material_;
-  RenderTargetReturn render_targets_;
 
-  void updateWindowSize(uint32_t width, uint32_t height) {
-    std::array<float, 2> dimensions{static_cast<float>(window_width),
-                                    static_cast<float>(window_height)};
-    material_->setUniformAttribute("imageSize", dimensions);
-    material_->setUniformAttribute("invertY", 0);
+  // internal state
+  bool show_ui_{true};
+  bool echo_keyboard_events_{true};
+  bool echo_mouse_events_{false};
+  bool echo_mouse_pos_{false};
+  bool show_overlays_{false};
+  bool show_imgui_demo_{false};
+  int cursor_x_{0};
+  int cursor_y_{0};
 
-    device_->getCommandExecutor().setDefaultViewportAndRenderArea(
-        0, 0, window_width, window_height);
-  }
+  bool uniforms_dirty_{true};
+  glm::vec4 grad_color1{1, 0, 0, 1};
+  glm::vec4 grad_color2{0, 1, 0, 1};
 };
 
-// TODO: main abstraction
-int main(int argc, char* argv[]) {
-  logger::LogOptions log_options(argv[0]);
-  log_options.severity_clog_ = logger::Severity::INFO;
-  log_options.max_files_ = 0;  // stderr only by default
-  log_options.set_options();
-  logger::init(log_options);
-
-  auto app = std::make_unique<WSITestApp>();
-  if (!app->run()) {
-    return EXIT_FAILURE;
-  }
-  return EXIT_SUCCESS;
-}
+DECLARE_WSI_APP_MAIN(WSITestApp)

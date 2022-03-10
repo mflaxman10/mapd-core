@@ -528,7 +528,7 @@ void KafkaMgr::load_table(const rapidjson::Document& document) {
     mapd_handler_->load_table(session, document[K_TABLE_NAME].GetString(), rows, {});
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 };
@@ -555,7 +555,7 @@ void KafkaMgr::create_table(const rapidjson::Document& document) {
         session, document[K_TABLE_NAME].GetString(), row_desc, create_params);
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 };
@@ -576,7 +576,7 @@ void KafkaMgr::import_table(const rapidjson::Document& document) {
                                 copy_params);
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 };
@@ -610,7 +610,7 @@ void KafkaMgr::load_table_binary(const rapidjson::Document& document) {
         session, document[K_TABLE_NAME].GetString(), rows, {});
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " :" << e.error_msg;
   }
 };
@@ -629,7 +629,7 @@ void KafkaMgr::sql_execute(const rapidjson::Document& document) {
         tret, session, document[K_QUERY].GetString(), true, "", -1, -1);
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
@@ -696,7 +696,7 @@ void KafkaMgr::create_dashboard(const rapidjson::Document& document) {
                                     document[K_DASHBOARD_METADATA].GetString());
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
@@ -716,7 +716,7 @@ void KafkaMgr::replace_dashboard(const rapidjson::Document& document) {
                                      document[K_DASHBOARD_METADATA].GetString());
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
@@ -734,7 +734,7 @@ void KafkaMgr::deleteDashboards(const rapidjson::Document& document) {
     mapd_handler_->delete_dashboards(session, ids);
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
@@ -772,7 +772,7 @@ void KafkaMgr::shareOrUnshareDashboards(const rapidjson::Document& document,
     }
 
     mapd_handler_->disconnect(session);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
 }
@@ -800,7 +800,7 @@ void KafkaMgr::set_license_key(const rapidjson::Document& document) {
       throw std::runtime_error(
           std::string("No information retrieved for the License key"));
     }
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to" << __func__ << " : " << e.error_msg;
   }
 }

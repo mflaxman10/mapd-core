@@ -47,7 +47,7 @@ inline void doMethodCall(PersistentClient* pC, FUNCTOR_TYPE functor) {
       e_stream << "TTransportException caught Thrift connection, retry "
                   "connection. Error [";
       e_stream << ttE.what() << "]";
-    } catch (TOmniSciException& tmE) {
+    } catch (TDBException& tmE) {
       ULTHROW1(DIAG_GENERAL_ERROR, L"OMThriftException", w_converter(tmE.what()))
       e_stream << tmE.error_msg << "]";
     } catch (TException& tE) {

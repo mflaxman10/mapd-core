@@ -117,7 +117,7 @@ void PersistentClient::connect(const std::string& user,
 void PersistentClient::connect() {
   try {
     m_mapd_client->connect(m_sessionId, m_user, m_passwd, m_dbname);
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMConnectionError", w_converter(e.error_msg));
   } catch (TException& te) {
     // For these two TLS cert errors the underlying Thrift error messages
@@ -153,7 +153,7 @@ void PersistentClient::set_connection() {
   try {
     std::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
     m_mapd_client = std::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     e_stream << " Reason(" << e.what() << ")";
     ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", w_converter(e_stream.str()));
   } catch (TException& te) {
@@ -166,7 +166,7 @@ void PersistentClient::disconnect() {
     m_mapd_client->disconnect(m_sessionId);
 
     // m_transport->close();
-  } catch (TOmniSciException& e) {
+  } catch (TDBException& e) {
     ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMOmniSciException", w_converter(e.error_msg));
   } catch (TException& te) {
     ULTHROW1(DIAG_CLIENT_CANT_CONNECT, L"OMThriftException", w_converter(te.what()));

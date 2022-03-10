@@ -12,7 +12,7 @@
 
 #define THROW_MAPD_EXCEPTION(errstr) \
   {                                  \
-    TOmniSciException ex;            \
+    TDBException ex;                 \
     ex.error_msg = errstr;           \
     LOG(ERROR) << ex.error_msg;      \
     throw ex;                        \
@@ -230,7 +230,7 @@ void HAHandler::connect(TSessionId& session,
   // try to connect to master, if it fails warn but continue and we will connect later
   try {
     connectToMaster(session, username, passwd, dbname);
-  } catch (const TOmniSciException& e) {
+  } catch (const TDBException& e) {
     LOG(WARNING) << e.error_msg;
   } catch (const std::exception& e) {
     LOG(WARNING) << e.what();

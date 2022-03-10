@@ -271,14 +271,14 @@ TEST_F(CreateForeignServerTest, S3StorageTypeWithS3FsiEnabled_NoBucket) {
   EXPECT_THROW(sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
                    "WITH (storage_type = 'AWS_S3', aws_region = 'us-east-1', base_path = "
                    "'TestFiles');"),
-               TOmniSciException);
+               TDBException);
 }
 
 TEST_F(CreateForeignServerTest, S3StorageTypeWithS3FsiEnabled_NoRegion) {
   EXPECT_THROW(sql("CREATE SERVER test_server FOREIGN DATA WRAPPER omnisci_csv "
                    "WITH (storage_type = 'AWS_S3', s3_bucket = 'test_bucket', "
                    "base_path = 'TestFiles');"),
-               TOmniSciException);
+               TDBException);
 }
 
 TEST_F(CreateForeignServerTest, S3StorageTypeWithS3FsiDisabled) {

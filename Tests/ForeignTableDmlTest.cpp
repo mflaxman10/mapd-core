@@ -1107,7 +1107,7 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
   void sqlSelectAndAssertRoleDoesNotExist() {
     try {
       sql("SELECT * FROM foreign_selectable_table;");
-    } catch (const TOmniSciException& e) {
+    } catch (const TDBException& e) {
       std::regex pattern{"role \".*\" does not exist"};
       std::string msg{e.what()};
       ASSERT_TRUE(std::regex_search(msg, pattern));
@@ -1117,9 +1117,9 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
   void sqlSelectAndAssertPermissionDeniedFailure(const std::string& username) {
     try {
       sql("SELECT * FROM foreign_selectable_table;");
-    } catch (const TOmniSciException& e) {
+    } catch (const TDBException& e) {
       std::string expected_errPostgres{
-          "TException - service has thrown: TOmniSciException(error_msg="
+          "TException - service has thrown: TDBException(error_msg="
           "Error: recieved code [-1]. Expected [0] or [1]\n:Type[SQL_ERROR] [Odbc error "
           "SQLSTATE = [42501]. Native Error Code = [1]. Details:\"ERROR: permission "
           "denied for table selectable_table;\nError while executing the query\"] .Extra "
@@ -1449,7 +1449,7 @@ TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
 
   try {
     sql("SELECT i FROM " + default_table_name + " order by i;");
-  } catch (const TOmniSciException& e) {
+  } catch (const TDBException& e) {
     std::string msg{e.what()};
     ASSERT_TRUE(std::regex_search(msg, pattern));
   }
@@ -2692,7 +2692,7 @@ class OdbcCoercionSelectTestRangeExceeded
 
  protected:
   std::string decorateMessage(const std::string& encountered_value) {
-    return "TException - service has thrown: TOmniSciException(error_msg=" +
+    return "TException - service has thrown: TDBException(error_msg=" +
            encountered_value + ")";
   }
 
@@ -3475,7 +3475,7 @@ TEST_P(S3WithPublicCredentialsTest, SortedOnRegexWithoutSortRegex) {
                        "FsiDataFiles/",
                        "i INT");
     FAIL() << "An exception should have been thrown";
-  } catch (const TOmniSciException& e) {
+  } catch (const TDBException& e) {
     assertExceptionMessage(e,
                            "Option \"FILE_SORT_REGEX\" must be set for selected option "
                            "\"FILE_SORT_ORDER_BY='REGEX'\".");

@@ -7,7 +7,9 @@
 // =================================================================================================
 
 // Prevents Windows warning about min/max name conflicts with std::
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include "ULConnection.h"
 #include "PersistentClient.h"
 #undef BOOST_HAS_PRAGMA_DETECT_MISMATCH
@@ -64,7 +66,7 @@ int string_to_numeric(const std::string& port) {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULConnection::ULConnection(IEnvironment* in_environment)
     : DSIConnection(in_environment), m_log(in_environment->GetLog()) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "ULConnection");
+  LOCAL_ENTER(m_log);
   SetConnectionPropertyValues();
 }
 
@@ -205,7 +207,7 @@ bool ULConnection::getAllowAnonynousInd() {
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULConnection::Connect(const DSIConnSettingRequestMap& in_connectionSettings) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "Connect");
+  LOCAL_ENTER(m_log);
   set_text_escape_option(in_connectionSettings);
   set_remove_empty_schema(in_connectionSettings);
   set_lf_escape_option(in_connectionSettings);
@@ -282,7 +284,7 @@ void ULConnection::set_properties(const simba_string& version) {
   SetProperty(DSI_CONN_DBMS_VER,
               AttributeData::MakeNewWStringAttributeData(simba_wstring(version)));
   SetProperty(DSI_CONN_DRIVER_VER,
-              AttributeData::MakeNewWStringAttributeData(OMNISCI_ODBC_VERSION));
+              AttributeData::MakeNewWStringAttributeData(DRIVER_VERSION));
 
   // SetProperty(DSI_CONN_CATALOG_NAME,
   // AttributeData::MakeNewWStringAttributeData("N"));
@@ -475,7 +477,7 @@ void ULConnection::VerifyRequiredSetting(
     const Simba::DSI::DSIConnSettingRequestMap& in_connectionSettings,
     Simba::DSI::DSIConnSettingResponseMap& out_connectionSettings,
     bool in_allowEmpty) {
-  ENTRANCE_LOG(m_log, "Simba::Quickstart", "ULConnection", "VerifyRequiredSettings");
+  LOCAL_ENTER(m_log);
   boost::ignore_unused_variable_warning(out_connectionSettings);
 
   if (in_allowEmpty)
@@ -494,13 +496,13 @@ void ULConnection::VerifyRequiredSetting(
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IStatement* ULConnection::CreateStatement() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "CreateStatement");
+  LOCAL_ENTER(m_log);
   return new ULStatement(this);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULConnection::Disconnect() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "Disconnect");
+  LOCAL_ENTER(m_log);
 
   m_client->disconnect();
   is_connected_ = false;
@@ -521,7 +523,7 @@ bool ULConnection::PromptDialog(DSIConnSettingResponseMap& in_connResponseMap,
                                 DSIConnSettingRequestMap& io_connectionSettings,
                                 HWND in_parentWindow,
                                 PromptType in_promptType) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "PromptDialog");
+  LOCAL_ENTER(m_log);
 
   // Avoid compiler warnings.
   UNUSED(in_connResponseMap);
@@ -548,7 +550,7 @@ bool ULConnection::PromptDialog(DSIConnSettingResponseMap& in_connResponseMap,
 void ULConnection::UpdateConnectionSettings(
     const DSIConnSettingRequestMap& in_connectionSettings,
     DSIConnSettingResponseMap& out_connectionSettings) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULConnection", "UpdateConnectionSettings");
+  LOCAL_ENTER(m_log);
 
   // This function will receive all incoming connection settings as specified in
   // the DSN

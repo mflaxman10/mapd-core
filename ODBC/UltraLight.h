@@ -29,7 +29,21 @@ static const simba_int32 UL_ERROR = 101;
 #define ERROR_MESSAGES_FILE "MDMessages"
 
 // The Windows branding for the driver.
-#define DRIVER_WINDOWS_BRANDING "OmniSci\\ODBC"
+#define DRIVER_WINDOWS_BRANDING "HEAVY.AI\\ODBC"
+
+/*
+ * These three macros are used by the Simba
+ * libraries to find the simba ultralight ini file
+ * which contains the [Driver] config section,
+ * which inturn provides the link to the required
+ * ODBCInstLib
+ *
+ * I've (Jack) experimented with making the value to
+ * odbcinst.ini and adding the [Driver] section to that
+ * file.  This worked and reduced the number of required
+ * config files.  [TODO investigate any issues in
+ * making this change]
+ */
 
 // The Linux branding for the driver.
 #define DRIVER_LINUX_BRANDING "simba.ultralight.ini"
@@ -41,7 +55,7 @@ static const simba_int32 UL_ERROR = 101;
 #define SERVER_LINUX_BRANDING "simbaserver.ultralight.ini"
 
 // The driver vendor name.
-#define DRIVER_VENDOR "OmniSci"
+#define DRIVER_VENDOR "HEAVY.AI"
 
 // Maximum length of a TEXT column 32767 == 0x7fff
 #define MAX_VARCHAR_LEN 0x7fff
@@ -106,7 +120,13 @@ inline std::pair<std::string, std::string> file_path_split(
 ///
 /// Macros to facilitate exception throwing in the UltraLight DSII.
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-
+constexpr const char* logged_namespace = "HEAVY.AI::ODBCDriver";
+#define LOCAL_ENTER(logger)                                                              \
+  if (LOG_TRACE <= (logger)->GetLogLevel()) {                                            \
+    std::string ref(std::string(__func__) + ":" + std::to_string(__LINE__));             \
+    ENTRANCE_LOG(                                                                        \
+        logger, logged_namespace, file_path_split(__FILE__).first.c_str(), ref.c_str()); \
+  }
 // Throw an ErrorException with state key DIAG_GENERAL_ERROR, component id UL_ERROR, and
 // the given message id.  Row number and column number may also be specified.
 #define ULTHROWGEN(...)                                             \

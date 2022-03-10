@@ -165,7 +165,7 @@ ULQueryExecutor::ULQueryExecutor(ILogger* in_log,
     , m_pushedParams()
     , m_results(new DSIResults())
     , conn_(conn) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", __FILE__, std::to_string(__LINE__).c_str());
+  LOCAL_ENTER(m_log);
 
   // sets m_paramCount
   m_paramCount = test_parameterized_number();
@@ -223,7 +223,7 @@ void ULQueryExecutor::add_insert_table_name(const std::string& table_name) {
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::CancelExecute() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "CancelExecute");
+  LOCAL_ENTER(m_log);
 
   // It's not possible to cancel execution in the UltraLight driver, as there is no actual
   // 'execution', everything is already hardcoded within the driver. Note that if you do
@@ -234,12 +234,12 @@ void ULQueryExecutor::CancelExecute() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::ClearCancel() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "ClearCancel");
+  LOCAL_ENTER(m_log);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "PopulateParameters");
+  LOCAL_ENTER(m_log);
 
   IParameterSource* paramSource;
   TTableDetails table_details;
@@ -308,7 +308,7 @@ void ULQueryExecutor::PopulateParameters(IParameterManager* in_parameterManager)
 ///////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
                                     IParameterSource* in_paramSrc) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "PushParamData");
+  LOCAL_ENTER(m_log);
 
   if (in_paramSrc->IsInputDefaultValue()) {
     // Don't allow default values for parameters in this example. Your data source may
@@ -450,8 +450,7 @@ void ULQueryExecutor::PushParamData(simba_unsigned_native in_paramSet,
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULQueryExecutor::FinalizePushedParamData() {
-  ENTRANCE_LOG(
-      m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "FinalizePushedParamData");
+  LOCAL_ENTER(m_log);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -558,7 +557,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   std::regex whiteEx("(\\s)+");
   size_t loc;
 
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute");
+  LOCAL_ENTER(m_log);
 
   /*
   ** MapD doesn't support dynamic parameters other than in binary loads, so for these
@@ -595,11 +594,8 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   if (m_query.length() == 0)
     return;
 
-  DEBUG_LOG(m_log,
-            "OmniSci::ODBCDriver",
-            "ULQueryExecutor",
-            "Execute One query:",
-            m_query.c_str());
+  DEBUG_LOG(
+      m_log, logged_namespace, "ULQueryExecutor", "Execute One query:", m_query.c_str());
 
   std::string query;
   if (conn_->remove_placeholder_schema_) {
@@ -643,7 +639,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   // white space(s) replaced with a single space, spaces around
   // '(', ')' and ',' have been removed.
   DEBUG_LOG(m_log,
-            "OmniSci::ODBCDriver",
+            logged_namespace,
             "ULQueryExecutor",
             "Execute initial query: ",
             query.c_str());
@@ -652,8 +648,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
 
   OmniSci_utils::date_component_fn_translate(query);
 
-  DEBUG_LOG(
-      m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "Execute query: ", query.c_str());
+  DEBUG_LOG(m_log, logged_namespace, "ULQueryExecutor", "Execute query: ", query.c_str());
 
   substitute_parameterized_values(paramVec, query);
 
@@ -714,7 +709,7 @@ void ULQueryExecutor::Execute(IWarningListener* in_warningListener,
   }
 
   DEBUG_LOG(m_log,
-            "OmniSci::ODBCDriver",
+            logged_namespace,
             "ULQueryExecutor",
             "Execute",
             ("converted query: " + query).c_str());
@@ -761,7 +756,7 @@ void ULQueryExecutor::ExecuteBulk(
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 Simba::DSI::IResults* ULQueryExecutor::GetResults() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "GetResults");
+  LOCAL_ENTER(m_log);
 
   // Note that GetResults() will be called BEFORE execution to retrieve metadata. If your
   // data source cannot return metadata before execution, simply create an empty result
@@ -776,7 +771,7 @@ Simba::DSI::IResults* ULQueryExecutor::GetResults() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 simba_uint16 ULQueryExecutor::GetNumParams() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "GetNumParams");
+  LOCAL_ENTER(m_log);
 
   return m_paramCount;
 }
@@ -805,7 +800,7 @@ void ULQueryExecutor::unpack_bulk_parameters(
     int param_count,
     Simba::DSI::IParameterSetStatusSet* in_paramSetStatusSet,
     std::vector<TColumn>& tcolVec) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "unpack_bulk_parameters");
+  LOCAL_ENTER(m_log);
 
   while (in_inputParamSetIter->Next()) {
     IParameterSet* inputParamSet = in_inputParamSetIter->GetParameterSet();
@@ -866,8 +861,7 @@ void ULQueryExecutor::unpack_positional_parameters(
     int param_count,
     Simba::DSI::IParameterSetStatusSet* in_paramSetStatusSet,
     std::vector<MAPD_PARAM>& paramVec) {
-  ENTRANCE_LOG(
-      m_log, "OmniSci::ODBCDriver", "ULQueryExecutor", "unpack_positional_parameters");
+  LOCAL_ENTER(m_log);
   if (!in_inputParamSetIter->Next()) {
     ULTHROW(DIAG_WRONG_NUM_PARAMS, L"MDParseParams");
   }

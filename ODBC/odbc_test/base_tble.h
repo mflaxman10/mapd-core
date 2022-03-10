@@ -49,7 +49,7 @@ class Table_tt1 : public Base_tble {
   void min_bind_data();
   void bind_param(Local_Handle& hstmt, Param_type param_type);
   void bind_col(Local_Handle& hstmt);
-  void add_quote_to_text();
+  void add_special_char_to_text();
 
  private:
   L_connection& dr_conn;
@@ -302,7 +302,9 @@ class Table_sqlprepare : public Base_tble {
   void create_table();
   void create_table(unsigned int index);
   void load_data() {}
-  void load_data(int num_rows = 0) {}
+  [[maybe_unused]] void load_data([[maybe_unused]] int num_rows = 0) {
+    throw std::runtime_error("load_data not implement for this class ");
+  }
   bool test_max_values() { return false; }
   bool test_reference_values();
   bool test_reference_values(unsigned int index,
@@ -310,8 +312,13 @@ class Table_sqlprepare : public Base_tble {
   void zero_bind_data() {}
   void max_bind_data() {}
   void min_bind_data() {}
-  void bind_param(Local_Handle& hstmt, Param_type param_type) {}
-  void bind_col(Local_Handle& hstmt) {}
+  [[maybe_unused]] void bind_param([[maybe_unused]] Local_Handle& hstmt,
+                                   [[maybe_unused]] Param_type param_type) {
+    throw std::runtime_error("bind_param not implement for this class ");
+  }
+  [[maybe_unused]] void bind_col([[maybe_unused]] Local_Handle& hstmt) {
+    throw std::runtime_error("bind_col not implement for this class ");
+  }
 
   // private:
   L_connection& dr_conn;

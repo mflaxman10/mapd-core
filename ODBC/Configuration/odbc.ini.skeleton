@@ -1,8 +1,8 @@
 [ODBC Data Sources]
-OmniSci=OmniSciDriver
+HEAVYAI=HEAVYAIDriver
 
-[OmniSci]
-Description=64-bit OmniSci Driver
+[HEAVYAI]
+Description=64-bit HEAVY.AI Driver
 Driver=<PATH_TO_LIBRARY>
 Locale=en-US
 PWD=<USER_PASSWORD>

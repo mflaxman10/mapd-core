@@ -18,14 +18,14 @@
 #include <vector>
 #include "resource.h"
 
-#define DRIVER32_IMAGE "OmniSciODBC32.dll"
+#define DRIVER32_IMAGE "HEAVYAIODBC32.dll"
 #define MESSAGE_DIRECTORY "\\ErrorMessages\\en-US\\"
-#define ERR_MESSAGE_DIR "C:\\Program Files\\OmniSci\\ODBC\\ErrorMessages\\"
-#define DRIVER_NAME "OmniSciDriver"
+#define ERR_MESSAGE_DIR "C:\\Program Files\\HEAVY.AI\\ODBC\\ErrorMessages\\"
+#define DRIVER_NAME "HEAVYAIODBCDriver"
 #include <string>
 using std::string;
 std::string program_dir = getenv("ProgramFiles");
-std::string default_install_dir = program_dir + std::string("\\OmniSci\\ODBC");
+std::string default_install_dir = program_dir + std::string("\\HEAVY.AI\\ODBC");
 
 BOOL IsElevated() {
   BOOL fRet = FALSE;
@@ -74,7 +74,7 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
   int i;
   char sourcePath[MAX_PATH];
 
-  char* manifest[12] = {"OmniSciODBC64.dll",
+  char* manifest[12] = {"HEAVYAIODBC64.dll",
                         "libcrypto-1_1-x64.dll",
                         "libssl-1_1-x64.dll",
                         "sbicudt53_64.dll",
@@ -174,30 +174,32 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
 
   // Remove all previous versions of the driver, as this is a prerequisite to
   // installation.
-
-  prevUsageCount = UsageCount = 0;
-  while (1) {
-    ret = SQLRemoveDriver("OmniSciDriver", FALSE, &UsageCount);
-    if (!ret)
-      break;
-    else if (!UsageCount)
-      break;
-    else if (prevUsageCount == UsageCount) {
-      MessageBox(hwndDlg,
-                 "Failed to remove existing driver due to lack of administrator "
-                 "privilege or corrupted registry.",
-                 "Installation Failed",
-                 MB_OK);
-      return;
+  std::vector<std::string> previous_drivers{"HEAVYAIODBCDriver", "OmniSciDriver"};
+  for (auto dname : previous_drivers) {
+    prevUsageCount = UsageCount = 0;
+    while (1) {
+      ret = SQLRemoveDriver(dname.c_str(), FALSE, &UsageCount);
+      if (!ret)
+        break;
+      else if (!UsageCount)
+        break;
+      else if (prevUsageCount == UsageCount) {
+        MessageBox(hwndDlg,
+                   "Failed to remove existing driver due to lack of administrator "
+                   "privilege or corrupted registry.",
+                   "Installation Failed",
+                   MB_OK);
+        return;
+      }
+      prevUsageCount = UsageCount;
     }
-    prevUsageCount = UsageCount;
   }
 
   // Install the driver attributes in the registry.
 
   ret = SQLInstallDriverEx(
-      "OmniSciDriver\0Driver=OmniSciODBC64.DLL\0Description=OmniSci ODBC "
-      "Driver\0Setup=OmniSciODBC64.DLL\0APILevel=1\0ConnectFunctions="
+      "HEAVYAIODBCDriver\0Driver=HEAVYAIODBC64.DLL\0Description=HEAVY.AI ODBC "
+      "Driver\0Setup=HEAVYAIODBC64.DLL\0APILevel=1\0ConnectFunctions="
       "YYY\0DriverODBCVer="
       "03."
       "80\0SQLLevel=1\0\0",
@@ -223,7 +225,7 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
   // is the error message path.
 
   errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
-                           "Software\\OmniSci\\ODBC\\Driver",
+                           "Software\\HEAVY.AI\\ODBC\\Driver",
                            0,
                            NULL,
                            REG_OPTION_NON_VOLATILE,
@@ -232,7 +234,7 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
                            &regHandle,
                            NULL);
   if (errCode != ERROR_SUCCESS) {
-    DisplayError(hwndDlg, errCode, "Software\\OmniSci\\ODBC\\Driver");
+    DisplayError(hwndDlg, errCode, "Software\\HEAVY.AI\\ODBC\\Driver");
     return;
   }
 
@@ -256,7 +258,7 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
   }
 
   errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
-                           "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\OmniSciDriver",
+                           "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\HEAVYAIODBCDriver",
                            0,
                            NULL,
                            REG_OPTION_NON_VOLATILE,
@@ -266,7 +268,7 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
                            NULL);
   if (errCode != ERROR_SUCCESS) {
     DisplayError(
-        hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\OmniSciDriver");
+        hwndDlg, errCode, "SOFTWARE\\Wow6432Node\\ODBC\\ODBCINST.INI\\HEAVYAIODBCDriver");
     return;
   }
 
@@ -339,7 +341,7 @@ void InstallDriver(HWND hwndDlg, boost::filesystem::path& path) {
   }
 
   errCode = RegCreateKeyEx(HKEY_LOCAL_MACHINE,
-                           "Software\\Wow6432Node\\OmniSci\\ODBC\\Driver",
+                           "Software\\Wow6432Node\\HEAVY.AI\\ODBC\\Driver",
                            0,
                            NULL,
                            REG_OPTION_NON_VOLATILE,

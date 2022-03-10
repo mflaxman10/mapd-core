@@ -3,15 +3,15 @@ Trace = yes
 TraceFile=<FULL_NAME_ODBC_TRACE_FILE>
 
 [ODCB Drivers]
-OmniSciDriver=Installed
+HEAVYAIDriver=Installed
 
-[OmniSciDriver]
+[HEAVYAIDriver]
 APILevel=1
 DriverODBCVer=04.80
 SQLLevel=1
 ConnectionFunction=YYY
-Description=OmniSciDriver
+Description=HEAVYAIDriver
 Driver=<PATH_TO_LIBRARY>
 LogLevel=6
-LogPath=<PATH_TO_OMNISCI_LOGFILE>
+LogPath=<PATH_TO_HEAVYAI_LOGFILE>
 

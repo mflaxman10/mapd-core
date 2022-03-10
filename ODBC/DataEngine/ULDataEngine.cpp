@@ -38,7 +38,7 @@ using namespace Simba::DSI;
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULDataEngine::ULDataEngine(IStatement* in_statement) : DSIDataEngine(in_statement) {
-  ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULDataEngine", "ULDataEngine");
+  LOCAL_ENTER(GetLog());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -53,7 +53,7 @@ DSIMetadataSource* ULDataEngine::MakeNewMetadataTable(
     const simba_wstring& in_escapeChar,
     const simba_wstring& in_identifierQuoteChar,
     bool in_filterAsIdentifier) {
-  ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULDataEngine", "MakeNewMetadataTable");
+  LOCAL_ENTER(GetLog());
   boost::ignore_unused(in_filterAsIdentifier);
   boost::ignore_unused(in_identifierQuoteChar);
   boost::ignore_unused(in_escapeChar);
@@ -213,7 +213,7 @@ std::string process_insert_tablename(const std::string& table_name,
 }
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IQueryExecutor* ULDataEngine::Prepare(const simba_wstring& in_query) {
-  ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULDataEngine", "Prepare");
+  LOCAL_ENTER(GetLog());
 
   // This is the point where you will send the request to your SQL-enabled data source for
   // query preparation.  You will need to provide your own implementation of

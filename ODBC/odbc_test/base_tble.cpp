@@ -91,9 +91,11 @@ void Table_tt1::max_bind_data() {
   m_output_buffer[x1 - 1] = '\0';
   m_int = (std::numeric_limits<SQLINTEGER>::max)();
 }
-void Table_tt1::add_quote_to_text() {
-  m_output_buffer[5] = '\'';
-  m_output_buffer[10] = '\n';
+void Table_tt1::add_special_char_to_text() {
+  // a single quote
+  m_output_buffer[5] = 0x27;
+  // a line feed
+  m_output_buffer[10] = 0xA;
 }
 void Table_tt1::min_bind_data() {
   std::copy(m_label.begin(), m_label.end(), m_output_buffer.data());

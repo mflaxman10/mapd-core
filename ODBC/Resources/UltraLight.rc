@@ -25,7 +25,7 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 
 IDD_DIALOG_DSN_CONFIG DIALOGEX 0, 0, 299, 314
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "OmniSci ODBC Configuration"
+CAPTION "HEAVY.AI ODBC Configuration"
 FONT 8, "MS Shell Dlg", 400, 0, 0x1
 BEGIN
     EDITTEXT        IDC_EDIT_DSN,92,7,176,14,ES_AUTOHSCROLL
@@ -213,7 +213,7 @@ END
 
 // Icon with lowest ID value placed first to ensure application icon
 // remains consistent on all systems.
-IDI_ICON1               ICON                    "omnisci_large.ico"
+IDI_ICON1               ICON                    "heavy_large.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -241,7 +241,7 @@ BEGIN
     IDS_STATIC_LANGUAGE     "Language:"
     IDS_STATIC_USER         "User:"
     IDS_STATIC_PWD          "Password:"
-    IDS_CONN_MAIN_TITLE     "OmniSci ODBC Driver Connection Dialog"
+    IDS_CONN_MAIN_TITLE     "HEAVY.AI ODBC Driver Connection Dialog"
     IDS_STATIC_LOGNUM       "Max Number Files:"
     IDS_STATIC_LOGSIZE      "Max File Size (MB):"
     IDS_STATIC_ROTATION     "Log Rotation"
@@ -273,7 +273,7 @@ BEGIN
     IDS_BUTTON_LOGGING      "Logging Options..."
     IDS_STATIC_VERSION_32   " (32 bit)"
     IDS_STATIC_VERSION_64   " (64 bit)"
-    IDS_MAIN_TITLE          "OmniSci ODBC Driver DSN Setup"
+    IDS_MAIN_TITLE          "HEAVY.AI ODBC Driver DSN Setup"
     IDS_STATIC_DSN          "Data Source Name:"
     IDS_STATIC_DESC         "Description:"
     IDS_LOGGING_TITLE       "Logging Options"

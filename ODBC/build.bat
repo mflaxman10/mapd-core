@@ -38,63 +38,25 @@ mkdir xxx64
 cd xxx64
 cmake -G "NMake Makefiles" ..
 nmake 
+cpack -G ZIP
 echo Done 64
-call odbcversion.bat
-cd ..
 
-:COPY_PART
-call env.bat 64 %VS_RELEASE% %VST%
+:INSTALLER_PART
+
+rem TODO move to CMake
+rem set KEY_DIR=\users\%USERNAME%\PBIC_KEY
+rem if not EXIST %KEY_DIR% mkdir %KEY_DIR%
+rem copy ..\..\OmniSciPBIC\x509.conf %KEY_DIR%\.
+rem call ..\..\OmniSciPBIC\pqx_signer.bat %KEY_DIR% OmniSciPBIC\.
+rem call ..\..\OmniSciPBIC\pqx_thumbprint.bat OmniSciPBIC\. > OmniSciPBIC\thumbprint.dat
+
+del c:\PROGRA~1\HEAVY.AI\ODBC\libs\HEAVYAIODBC64.dll
+del c:\PROGRA~1\HEAVY.AI\ODBC\libs\HEAVYAIODBC32.dll
+copy ..\xxx32\HEAVYAIODBC32.dll c:\PROGRA~1\HEAVY.AI\ODBC\libs
+copy HEAVYAIODBC64.dll c:\PROGRA~1\HEAVY.AI\ODBC\libs
 cd %1
-cd installer 
-if EXIST xxxInstaller rd/s/q xxxInstaller
-mkdir xxxInstaller
-cd xxxInstaller
-cmake -G "NMake Makefiles" ..
-nmake 
-
-echo Done Installer
-copy ..\..\xxx32\OmniSciODBC32.dll
-copy ..\..\xxx64\OmniSciODBC64.dll
-copy ..\..\xxx64\examples\connection_test.exe
-if EXIST OmniSciPBIC rd/s/q OmniSciPBIC
-mkdir OmniSciPBIC
-copy ..\..\OmniSciPBIC\OmniSciPBIC.mez OmniSciPBIC\.
-set KEY_DIR=\users\%USERNAME%\PBIC_KEY
-if not EXIST %KEY_DIR% mkdir %KEY_DIR%
-copy ..\..\OmniSciPBIC\x509.conf %KEY_DIR%\.
-call ..\..\OmniSciPBIC\pqx_signer.bat %KEY_DIR% OmniSciPBIC\.
-call ..\..\OmniSciPBIC\pqx_thumbprint.bat OmniSciPBIC\. > OmniSciPBIC\thumbprint.dat
-copy ..\..\OmniSciPBIC\PBIC_README.md OmniSciPBIC\.
-copy ..\..\OmniSciPBIC\LICENSE OmniSciPBIC\.
-copy ..\..\OmniSciAlteryx\OmniSciODBC64.lua
-
-echo Copy Simba 3rd party
-copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release64md\bin\libcrypto-1_1-x64.dll
-copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release64md\bin\libssl-1_1-x64.dll
-
-copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release32md\bin\libcrypto-1_1.dll
-copy %SIMBAENGINE_THIRDPARTY_DIR%\openssl\1.1.0\Windows_vs2015\release32md\bin\libssl-1_1.dll
-
-copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release64md\lib\sbicudt53_64.dll
-copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release64md\lib\sbicuin53_64.dll
-copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release64md\lib\sbicuuc53_64.dll
-
-copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicudt53_32.dll
-copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicuin53_32.dll
-copy %SIMBAENGINE_THIRDPARTY_DIR%\icu\53.1.x\Windows_vs2015\release32md\lib\sbicuuc53_32.dll
-copy "%VCToolsRedistDir%"\vcredist_x*.exe
-mkdir ErrorMessages
-xcopy /s ..\..\DataAccessComponents\ErrorMessages ErrorMessages
-del OmniSciInstall_*.zip
-7z a -r OmniSciInstall_%OMNISCI_ODBC_VERSION%.zip -w *.lua *.xml *.dll installer.exe vcredist_x64.exe vcredist_x86.exe connection_test.exe OmniSciPBIC
-
-del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC32.dll
-del c:\PROGRA~1\OmniSci\ODBC\libs\OmniSciODBC64.dll
-copy OmniSciODBC32.dll c:\PROGRA~1\OmniSci\ODBC\libs
-copy OmniSciODBC64.dll c:\PROGRA~1\OmniSci\ODBC\libs
-cd %1
-xxx64\odbc_test\odbc_test --host "forge.mapd.com" --port 9091  --gtest_filter="-*10*"
-xxx32\odbc_test\odbc_test --host "forge.mapd.com" --port 9091  --gtest_filter="-*10*"
+xxx64\odbc_test\odbc_test  --gtest_filter="-*10*"
+xxx32\odbc_test\odbc_test  --gtest_filter="-*10*"
 goto endend
 
 :err

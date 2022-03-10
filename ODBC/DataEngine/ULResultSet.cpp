@@ -38,7 +38,7 @@ using namespace Simba::DSI;
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULResultSet::ULResultSet(ILogger* in_log, TRowSet in_rows)
     : DSISimpleResultSet(), m_log(in_log) {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "ULResultSet");
+  LOCAL_ENTER(m_log);
 
   m_mapd_rows = in_rows;
 
@@ -56,7 +56,7 @@ ULResultSet::~ULResultSet() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 simba_unsigned_native ULResultSet::GetRowCount() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "GetRowCount");
+  LOCAL_ENTER(m_log);
 
   // Return ROW_COUNT_UNKNOWN if HasRowCount() returns false.
   return m_mapd_rows.rows.size();
@@ -64,13 +64,13 @@ simba_unsigned_native ULResultSet::GetRowCount() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IColumns* ULResultSet::GetSelectColumns() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "GetSelectColumns");
+  LOCAL_ENTER(m_log);
   return &m_columns;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULResultSet::HasRowCount() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "HasRowCount");
+  LOCAL_ENTER(m_log);
   if (m_mapd_rows.rows.size() > 0) {
     return true;
   } else {
@@ -83,7 +83,7 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
                                SqlData* in_data,
                                simba_signed_native in_offset,
                                simba_signed_native in_maxSize) {
-  DEBUG_ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "RetrieveData");
+  DEBUG_ENTRANCE_LOG(m_log, logged_namespace, "ULResultSet", "RetrieveData");
 
   // SqlData is a container class for the internal types that map to the SQL types. The
   // type that is contained is determined by the SQL type that was indicated for each
@@ -176,12 +176,12 @@ bool ULResultSet::RetrieveData(simba_uint16 in_column,
 // =======================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULResultSet::DoCloseCursor() {
-  ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "DoCloseCursor");
+  LOCAL_ENTER(m_log);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 bool ULResultSet::MoveToNextRow() {
-  DEBUG_ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "MoveToNextRow");
+  DEBUG_ENTRANCE_LOG(m_log, logged_namespace, "ULResultSet", "MoveToNextRow");
 
   if (0 == GetCurrentRow()) {
     // m_rowItr = m_data.begin();
@@ -197,7 +197,7 @@ bool ULResultSet::MoveToNextRow() {
 // =========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULResultSet::InitializeColumns() {
-  DEBUG_ENTRANCE_LOG(m_log, "OmniSci::ODBCDriver", "ULResultSet", "InitializeColumns");
+  DEBUG_ENTRANCE_LOG(m_log, logged_namespace, "ULResultSet", "InitializeColumns");
 
   simba_int32 colNumber = 0;
   for (const auto& mapd_column : m_mapd_rows.row_desc) {

@@ -35,7 +35,8 @@ goto body
 
 :body
 echo Building for %BITNESS%
-set PATH=%PATH%;c:\opt\thrift\0.11.0\x64\bin;c:\opt\cmake\11\bin;
+rem put cmake bin early to aviod Chocolatey issues
+set PATH=c:\opt\cmake\bin\;%PATH%;c:\opt\thrift\0.11.0\x64\bin;
 set PATH=%PATH%;c:\opt\Python27
 set PATH=%PATH%;c:\opt\7-Zip
 

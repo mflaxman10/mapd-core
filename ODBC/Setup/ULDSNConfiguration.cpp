@@ -313,8 +313,7 @@ void ULDSNConfiguration::Load(const simba_wstring& in_attributeString, bool in_i
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::LoadConnectionSettings(
     const DSIConnSettingRequestMap& in_connectionSettings) {
-  ENTRANCE_LOG(
-      m_logger, "OmniSci::ODBCDriver", "ULDSNConfiguration", "LoadConnectionSettings");
+  LOCAL_ENTER(m_logger);
 
   m_configuration.clear();
 
@@ -342,10 +341,7 @@ void ULDSNConfiguration::LoadDefaults() {
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 void ULDSNConfiguration::RetrieveConnectionSettings(
     DSIConnSettingRequestMap& out_connectionSettings) {
-  ENTRANCE_LOG(m_logger,
-               "OmniSci::ODBCDriver",
-               "ULDSNConfiguration",
-               "RetrieveConnectionSettings");
+  LOCAL_ENTER(m_logger);
 
   out_connectionSettings.clear();
 

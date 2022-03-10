@@ -14,7 +14,7 @@
 ]>
 <Messages>
   <!-- Package ID corresponds to the MD_ERROR constant defined in UltraLight.h -->
-  <Package ID="101" DefaultComponent="OmniSci">
+  <Package ID="101" DefaultComponent="ODBC Configuration">
     <!-- Note on param numbers. The 2 macros ULTHROW1 and ULTTHROW2 which nominally take one and two        -->
     <!-- arguments respectively, actually generate three and four arguments for the messages in this file.  -->
     <!-- The first to args in each case are the filename and line number of where the error was thrown      -->

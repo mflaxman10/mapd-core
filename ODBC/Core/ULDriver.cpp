@@ -17,11 +17,12 @@ using namespace Simba::UltraLight;
 using namespace Simba::DSI;
 using namespace std;
 
+constexpr const char* logfile_name = "HEAVY.AI.log";
 // Public
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
-ULDriver::ULDriver() : Simba::DSI::DSIDriver(), m_driverlog("OmniSci.log") {
-  ENTRANCE_LOG(&m_driverlog, "OmniSci::ODBCDriver", "ULDriver", "ULDriver");
+ULDriver::ULDriver() : Simba::DSI::DSIDriver(), m_driverlog(logfile_name) {
+  LOCAL_ENTER(&m_driverlog);
 
   // This registers the file that is used to look up error messages for the DSII, along
   // with the unique component ID that identifies the DSII. The component ID is also used
@@ -50,7 +51,7 @@ ULDriver::~ULDriver() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IEnvironment* ULDriver::CreateEnvironment() {
-  ENTRANCE_LOG(&m_driverlog, "OmniSci::ODBCDriver", "ULDriver", "CreateEnvironment");
+  LOCAL_ENTER(&m_driverlog);
   return new ULEnvironment(this);
 }
 

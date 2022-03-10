@@ -365,7 +365,7 @@ TEST(ODBCTests, Test02_SQLDriverConnect) {
 
 TEST(ODBCTests, Test03a_SQL_string_insert_select) {
   std::wstring connection_str = Driver_connection::default_connection_str +
-                                L";MAX_ROWS=10;LF_TEXT_ESCAPE=true;QUOTE_TEXT_ESCAPE="
+                                L";MAX_ROWS=10;QUOTE_TEXT_ESCAPE="
                                 L"true;REMOVE_SCHEMA_PLACEHOLDER=true";
   Driver_connection conn(connection_str);
   Table_tt1 bt_tble(conn);
@@ -377,7 +377,11 @@ TEST(ODBCTests, Test03a_SQL_string_insert_select) {
 
     bt_tble.bind_param(hstmt, Param_type::input_output);
     bt_tble.max_bind_data();
-    bt_tble.add_quote_to_text();
+    // adds a single quote and lf processing into the text field
+    // to test their processing.
+    // WRT to driver optionL QUOTE_TEXT_ESCAPE
+    // Note changes in the back end removed the need for the option LF_TEXT_ESCAPE
+    bt_tble.add_special_char_to_text();
 
     RETCODE rc = SQLPrepare(
         hstmt, const_cast<SQLWCHAR*>(Table_tt1::param_insert_stm.c_str()), SQL_NTS);
@@ -677,8 +681,9 @@ void sqlTablePrivileges(Driver_connection& dr_conn, std::string input_table_name
     ++row_count;
   }
   // for no input table name should get more that one table returned;
-  if (input_table_name.length() == 0)
+  if (input_table_name.length() == 0) {
     ASSERT_GT(row_count, 4U);
+  }
 }
 
 enum class DB_FIELDS : unsigned short {
@@ -785,11 +790,12 @@ void sql_columns(Base_tble* bt_tble, Driver_connection& dr_conn) {
   int column_cnt = 0;
   while (true) {
     rc = SQLFetch(hstmt);
-    if (rc == SQL_NO_DATA_FOUND)
+    if (rc == SQL_NO_DATA_FOUND) {
       break;
-    if (rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO)
+    }
+    if (rc != SQL_SUCCESS && rc != SQL_SUCCESS_WITH_INFO) {
       ASSERT_NO_THROW(TEST_AND_THROW(rc, hstmt, SQL_SUCCESS, SQL_SUCCESS_WITH_INFO));
-
+    }
     auto table_name_idx =
         static_cast<std::underlying_type<DB_FIELDS>::type>(DB_FIELDS::tableName) - 1;
     ASSERT_NE(dataBinding[table_name_idx].StrLen_or_Ind, SQL_NULL_DATA);
@@ -1337,7 +1343,7 @@ TEST(ODBCTests, Test16_SQL_array_insert) {
   {
     Local_Handle hstmt(SQL_HANDLE_STMT);
     hstmt.allocate(conn.get_connection());
-    int i = 1;
+    SQLUSMALLINT i = 1U;
     SQL_TIMESTAMP_STRUCT tm3;
     SQLLEN x3 = 0;
     RETCODE rc = SQLBindCol(hstmt, i++, SQL_C_TYPE_TIMESTAMP, &tm3, sizeof(tm3), &x3);
@@ -1413,7 +1419,7 @@ TEST(DISABLED_ODBCTests, run_config_dialog) {
   // Simply runs the configuaration dialog box - makes debugging and testing easier.
   // Should never run in batch.  Enable to test to run during development
   SQLConfigDataSource(
-      GetDesktopWindow(), ODBC_CONFIG_DSN, L"OmniSciDriver", L"DSN=omnisci\0\0");
+      GetDesktopWindow(), ODBC_CONFIG_DSN, L"HEAVYAIODBCDriver", L"DSN=DEFAULTDSN\0\0");
 }
 #endif
 /* main module and arguments processing */
@@ -1433,8 +1439,9 @@ int main(int argc, char* argv[]) {
     //"For DSN configuration see odbcad32.exe or .odbc.ini)\n";
 
     desc.add_options()("help", "help message");
+    // Note the default config is for the db on forge.mapd.com
     desc.add_options()(
-        "host", po::value<std::string>()->default_value("10.0.0.12"), "database host");
+        "host", po::value<std::string>()->default_value("10.0.0.33"), "database host");
     desc.add_options()("port", po::value<int>()->default_value(9091), "database port");
     desc.add_options()(
         "dbname", po::value<std::string>()->default_value("mapd"), "database name");
@@ -1443,6 +1450,11 @@ int main(int argc, char* argv[]) {
     desc.add_options()("password",
                        po::value<std::string>()->default_value("HyperInteractive"),
                        "database user password");
+    desc.add_options()("driver",
+                       po::value<std::string>()->default_value("HEAVYAIODBCDriver"),
+                       "database dll driver");
+    desc.add_options()(
+        "DSN", po::value<std::string>()->default_value("DEFAULTDSN"), "database DSN");
 
     po::parse_command_line(argc, argv, desc);
 
@@ -1455,21 +1467,32 @@ int main(int argc, char* argv[]) {
       return 0;
     }
     // convert to w strings if needed.
-    DSN_connection::default_connection_str = L"omnisci";
     std::wstring port = std::to_wstring(vm["port"].as<int>());
 
     std::string tmp = vm["host"].as<std::string>();
     std::wstring host(tmp.begin(), tmp.end());
+
     tmp = vm["dbname"].as<std::string>();
     std::wstring dbname(tmp.begin(), tmp.end());
+
     tmp = vm["user"].as<std::string>();
     std::wstring user(tmp.begin(), tmp.end());
+
     tmp = vm["password"].as<std::string>();
     std::wstring password(tmp.begin(), tmp.end());
 
-    Driver_connection::default_connection_str =
-        L"DRIVER=OmniSciDriver;HOST=" + host + L";PORT=" + port + L";Database=" + dbname +
-        L";UID=" + user + L";PWD=" + password;
+    tmp = vm["driver"].as<std::string>();
+    std::wstring driver(tmp.begin(), tmp.end());
+
+    std::wstringstream driver_stream;
+    driver_stream << L"DRIVER=" << driver << ";HOST=" << host << L";PORT=" << port
+                  << L";Database=" << dbname << L";UID=" << user << L";PWD=" + password;
+
+    Driver_connection::default_connection_str = driver_stream.str();
+
+    tmp = vm["DSN"].as<std::string>();
+    std::wstring dsn(tmp.begin(), tmp.end());
+    DSN_connection::default_connection_str = dsn;
 
   } catch (const po::error& ex) {
     std::cerr << ex.what() << std::endl;

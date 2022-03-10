@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.16)
+
+if(UNIX AND ENABLE_INI_FILES)
+  message(STATUS "Creating and linking test ini files")
+  set(DRIVER_NAME "${ODBC_TARGET}Driver")
+
+  set(USER_PASSWORD "HyperInteractive")
+  set(USER_ID "mapd")
+  set(SERVER_HOST "forge.mapd.com")
+  set(SERVER_NAME "ERROR_IN_CONFIG")
+  set(SERVER_PORT "9091")
+  set(DATABASE_NAME "mapd")
+  set(PROTOCOL "binary")
+  set(FULL_NAME_ODBC_TRACE_FILE "/tmp/odbc_trace.log")
+  set(PATH_TO_LOGFILE "/tmp")
+  set(PATH_TO_SIMBA_LOGFILE "/tmp")
+  
+  set(PATH_TO_SERVER_CA_CERT "${CMAKE_SOURCE_DIR}/odbc_test/resources/server.crt")
+  set(PATH_TO_LIBRARY "${CMAKE_BINARY_DIR}/lib${ODBC_TARGET}.so")
+  set(PATH_TO_ERRORMESSAGE_DIR "${CMAKE_SOURCE_DIR}/DataAccessComponents/ErrorMessages")
+  
+  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/odbc.ini.test.in" "${CMAKE_CURRENT_BINARY_DIR}/odbc.ini.test")
+  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/odbcinst.ini.in" "${CMAKE_CURRENT_BINARY_DIR}/odbcinst.ini.test")
+  configure_file("${CMAKE_CURRENT_SOURCE_DIR}/simba.ultralight.ini.in" "${CMAKE_CURRENT_BINARY_DIR}/simba.ultralight.ini.test")
+  
+  set(MYHOME "$ENV{HOME}")
+  execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/odbc.ini.test ${MYHOME}/.odbc.ini)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/odbcinst.ini.test ${MYHOME}/.odbcinst.ini)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/simba.ultralight.ini.test ${MYHOME}/.simba.ultralight.ini)
+endif()

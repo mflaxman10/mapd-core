@@ -18,7 +18,7 @@ using namespace Simba::DSI;
 // ==========================================================================================
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ULEnvironment::ULEnvironment(IDriver* in_driver) : DSIEnvironment(in_driver) {
-  ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULEnvironment", "ULEnvironment");
+  LOCAL_ENTER(GetLog());
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -28,6 +28,6 @@ ULEnvironment::~ULEnvironment() {
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 IConnection* ULEnvironment::CreateConnection() {
-  ENTRANCE_LOG(GetLog(), "OmniSci::ODBCDriver", "ULEnvironment", "CreateConnection");
+  LOCAL_ENTER(GetLog());
   return new ULConnection(this);
 }

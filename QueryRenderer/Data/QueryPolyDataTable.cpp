@@ -6,7 +6,6 @@
 #include <boost/dynamic_bitset.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/geometry.hpp>
-#include <boost/regex.hpp>
 
 #include "DataMgr/DataMgr.h"
 #include "GfxDriver/Colors/ColorRGBA.h"
@@ -22,6 +21,7 @@
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/StringUtils.h"
+#include "Shared/clean_boost_regex.hpp"
 #include "Shared/enable_assign_render_groups.h"
 
 namespace QueryRenderer {

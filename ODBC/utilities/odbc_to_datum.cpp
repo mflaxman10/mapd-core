@@ -1,4 +1,3 @@
-#define WIN32_LEAN_AND_MEAN
 #include "odbc_to_datum.h"
 #include <boost/core/ignore_unused.hpp>
 #include <boost/date_time/posix_time/posix_time.hpp>

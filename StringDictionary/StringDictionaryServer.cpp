@@ -15,9 +15,10 @@
 #include <boost/algorithm/string/trim.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/make_unique.hpp>
-
 #include <boost/range/iterator_range.hpp>
-#include <regex>
+
+// TBinaryProtocol.h > TProtocol.h > winsock2.h > windows.h
+#include "Shared/cleanup_global_namespace.h"
 
 #include "Logger/Logger.h"
 #include "MapDRelease.h"
@@ -42,7 +43,6 @@ bool g_enable_thrift_logs{false};
 #else
 extern bool g_enable_thrift_logs;
 #endif
-#include "Shared/cleanup_global_namespace.h"
 namespace {
 
 void throw_sds_exception(const std::string& errstr) {

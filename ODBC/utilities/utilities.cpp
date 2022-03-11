@@ -1,4 +1,3 @@
-#define WIN32_LEAN_AND_MEAN
 #include "utilities.h"
 #include <boost/numeric/conversion/cast.hpp>
 #include <map>

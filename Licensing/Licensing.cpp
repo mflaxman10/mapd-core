@@ -1,20 +1,20 @@
 #include "Licensing/Licensing.h"
-#include <boost/algorithm/string.hpp>
-#include <boost/algorithm/string/regex.hpp>
-#include <boost/filesystem.hpp>
-#include <chrono>
-#include <cstdint>
-#include <fstream>
-#include <iostream>
-#include <string>
 #include "Logger/Logger.h"
 #include "Shared/StringTransform.h"
 #include "Shared/mapd_shared_mutex.h"
 #ifndef _WIN32
 #include "libjwt.hpp"
 #endif
+
 #include "rapidjson/document.h"
 #include "rapidjson/prettywriter.h"
+
+#include <boost/algorithm/string.hpp>
+#include <boost/algorithm/string/regex.hpp>
+#include <chrono>
+#include <fstream>
+#include <iostream>
+#include <vector>
 
 #define CLAIMS_HAS_MEMBER(member, exp) \
   if (document.HasMember(member)) {    \

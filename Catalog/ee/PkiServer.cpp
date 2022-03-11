@@ -10,7 +10,6 @@
 #include "Logger/Logger.h"
 #include "Shared/SysDefinitions.h"
 #include "Shared/base64.h"
-#include "Shared/cleanup_global_namespace.h"
 
 std::string get_subj_from_x509_name(X509_NAME* x509_name) {
   std::stringstream subject;

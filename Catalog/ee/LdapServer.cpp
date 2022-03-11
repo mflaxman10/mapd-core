@@ -8,9 +8,10 @@
 #include "LdapServer.h"
 
 #include <lber.h>
-#include <boost/regex.hpp>
+
 #include "Catalog/Catalog.h"
 #include "Logger/Logger.h"
+#include "Shared/clean_boost_regex.hpp"
 
 namespace Catalog_Namespace {
 extern bool g_log_user_id;

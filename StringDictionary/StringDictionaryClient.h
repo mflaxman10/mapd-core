@@ -17,7 +17,6 @@
 #ifndef STRINGDICTIONARY_STRINGDICTIONARYCLIENT_H
 #define STRINGDICTIONARY_STRINGDICTIONARYCLIENT_H
 
-#include <thrift/transport/TSSLSocket.h>
 #include "DictRef.h"
 #include "LeafHostInfo.h"
 #include "LruCache.hpp"
@@ -25,6 +24,12 @@
 #include "StringDictionary.h"
 #include "StringDictionary/gen-cpp/RemoteStringDictionary.h"
 #include "StringDictionary/gen-cpp/string_dictionary_types.h"
+
+#include <thrift/transport/TSSLSocket.h>
+
+// TSSLSocket.h > TSocket.h > TTransport.h >
+// Thrift.h > PlatformSocket.h > winsock2.h > windows.h
+#include "Shared/cleanup_global_namespace.h"
 
 #include <memory>
 #include <mutex>

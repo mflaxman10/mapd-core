@@ -114,13 +114,25 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   // TODO(croot): could look into lazy initialization.
   initRenderAllocator();
 
-  return executeRenderQueryImpl(render_timer,
-                                query_str,
-                                query_ra,
-                                std::move(query_lock_state),
-                                data_loc,
-                                render_query_type,
-                                query_opts.requiresPhysicalTables());
+  auto render_query_execute_data = executeRenderQueryImpl(render_timer,
+                                                          query_str,
+                                                          query_ra,
+                                                          std::move(query_lock_state),
+                                                          data_loc,
+                                                          render_query_type);
+
+  if (query_opts.requiresPhysicalTables() &&
+      render_query_execute_data.referenced_tables.phys_tables.empty()) {
+    throw std::runtime_error(
+        "Cannot complete render_vega request because physical tables are required, but "
+        "there are no physical tables found in the query \"" +
+        query_str + "\"." +
+        (query_opts.isHitTestingEnabled()
+             ? " Physical tables are required because hit-testing is enabled."
+             : ""));
+  }
+
+  return render_query_execute_data;
 }
 
 std::vector<int32_t> RenderQueryRunner::getStringIds(
@@ -205,8 +217,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
     const std::string& query_ra,
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
-    const RenderQuerySpecialtyType render_query_type,
-    bool requires_physical_tables) {
+    const RenderQuerySpecialtyType render_query_type) {
   // now run the query
   auto rtnData = executeRenderQuery(render_timer,
                                     query_str,
@@ -215,9 +226,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
                                     data_loc,
                                     render_query_type);
 
-  if (requires_physical_tables) {
-    CHECK(!rtnData.referenced_tables.phys_tables.empty());
-  }
   return rtnData;
 }
 

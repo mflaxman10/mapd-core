@@ -192,17 +192,35 @@ class ForceNonInsituClassifier : public RelRexDagVisitor {
     }
   }
 
-  void visit(const RelModify* node) final {
+  void visit(const RelModify*) final {
     // should never get here, but throw an error if these somehow slip in.
     throw std::runtime_error("It is illegal to use modify expressions in render queries");
   }
 
-  void visit(const RexRef* node) final {
+  void visit(const RelTableFunction* node) final {
+    // cursor-less table functions are also going to set non-insitu for now
+    // NOTE: we may want to force this non-insitu instead, or perhaps let it run insitu
+    // (if the table function portion isn't expensive to repeat - could it be cached?)
+    // once we get proper rowid injection working
+    if (!node->getColInputsSize()) {
+      render_info_.setInSituDataIfUnset(false);
+    }
+  }
+
+  void visit(const RexRef*) final {
     // I beleve a RexRef is only possible when referencing an aggregate expression of some
     // kind, so force non-insitu if we ever hit a RexRef
     // TODO(croot): verify that RexRefs are aggregate-only. It looks that way according to
     // RelAlgDagBuilder.cpp:creat_compound(), but I can't be sure.
     render_info_.setForceNonInSituData();
+  }
+
+  void visit(const RexWindowFunctionOperator*) final {
+    // window functions are always going to be non-insitu, for now
+    // NOTE: we may want to force this non-insitu instead, or perhaps let it run insitu
+    // (if the window function portion isn't expensive to repeat - could it be cached?)
+    // once we get proper rowid injection working
+    render_info_.setInSituDataIfUnset(false);
   }
 
   RenderInfo& render_info_;

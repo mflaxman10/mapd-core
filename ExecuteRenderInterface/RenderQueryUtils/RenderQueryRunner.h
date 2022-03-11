@@ -110,8 +110,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const std::string& query_ra,
       RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
-      const RenderQuerySpecialtyType render_query_type,
-      bool requires_physical_tables);
+      const RenderQuerySpecialtyType render_query_type);
 
   void initRenderAllocator();
 

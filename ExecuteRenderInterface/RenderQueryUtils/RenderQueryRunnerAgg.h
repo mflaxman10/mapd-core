@@ -26,8 +26,7 @@ class RenderQueryRunnerAgg : public RenderQueryRunner {
       const std::string& query_ra,
       RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
-      const RenderQuerySpecialtyType render_query_type,
-      bool requires_physical_tables) final;
+      const RenderQuerySpecialtyType render_query_type) final;
 
   RenderQueryExecuteData executeAggRenderQuery(
       RenderQueryExecuteTimer& render_timer,

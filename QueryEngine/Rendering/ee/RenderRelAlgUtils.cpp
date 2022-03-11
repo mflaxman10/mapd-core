@@ -276,6 +276,37 @@ void inject_rowid_into_RA(std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
   }
 }
 
+/**
+ * Handles logic to determine whether the current render query RelAlgNode DAG is able to
+ * have rowid auto injected.
+ * @param nodes A full list of RelAlgNode objects defining a DAG
+ */
+bool is_rowid_injectable_dag(const std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
+  for (auto const& ra_node : nodes) {
+    auto const* ra_node_ptr = ra_node.get();
+    if (auto const* project_node = dynamic_cast<const RelProject*>(ra_node_ptr);
+        project_node != nullptr) {
+      // NOTE: this mirrors the logic in
+      // ForceNonInsituClassifier::visit(const RexWindowFunctionOperator*) in
+      // ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.cpp
+      if (project_node->hasWindowFunctionExpr()) {
+        return false;
+      }
+    } else if (auto const* table_func_node =
+                   dynamic_cast<const RelTableFunction*>(ra_node_ptr);
+               table_func_node != nullptr) {
+      // NOTE: this mirrors the logic in
+      // ForceNonInsituClassifier::visit(const RelTableFunction*) in
+      // ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.cpp
+      if (!table_func_node->getColInputsSize()) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 }  // namespace
 #endif  // HAVE_RENDERING
 
@@ -289,13 +320,49 @@ void inject_rowid_into_RA(std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
 void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
                       const RenderInfo& render_info) {
 #ifdef HAVE_RENDERING
-  auto const& render_opts = render_info.getRenderQueryOptions();
+  auto& render_opts = render_info.getRenderQueryOptions();
   if (!render_opts.shouldAlterRA()) {
     return;
   }
 
   if ((render_opts.injectRowIdForHitTesting() && !render_opts.useLegacyHitTestLogic()) ||
       render_opts.injectRowIdForPPLL()) {
+    // Checking if this DAG is able to have rowid auto-injected. This logic is currently
+    // required as there is some discrepencies with when rowid is currently injected and
+    // other special case handling (i.e. window/table functions). The logic in
+    // "is_rowid_injectable_dag" is similar to that in the ForceNonInsituClassifier class
+    // defined in:
+    // ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.cpp
+    // The main difference is that the logic in ForceNonInsituClassifier sets a non-insitu
+    // flag on the RenderInfo instance instead. So the logic here and the logic in
+    // ForceNonInsituClassifier go hand-in-hand. They both need to run for hit-testing to
+    // work appropriately for window functions because this code is run first before the
+    // ForceNonInsituClassifier code is executed.
+    // NOTE: it is obviously not ideal for interconnected logic like this to live in two
+    // different places, but this is considered a stop-gap for now until a better way to
+    // inject rowid is found an implemented. Right now the two ideas being considered are
+    // injecting rowid after the entire dag has been built (including after optimization,
+    // folding, coerscing steps). If that can be done this logic can move after the
+    // ForceNonInsituClassifier code, in which case we don't have to repeat the logic
+    // here. The other option is to inject rowid at the calcite RA level. That way there's
+    // no need to monkey with the delicate nature of the RelAlgNode graph.
+    if (!is_rowid_injectable_dag(nodes)) {
+      if (render_opts.injectRowIdForPPLL()) {
+        // PPLL poly rendering requires rowid, so if we're unable to inject rowid, then
+        // we have to error. The fallback 'renderer-use-ppll-polys=false' is a workaround
+        // for a limited time.
+        throw std::runtime_error(
+            "Cannot inject rowid into a query that uses window functions or table "
+            "functions without CURSOR inputs. PPLL poly rendering is enabled, which "
+            "requires rowid. You'll need to turn off PPLL rendering to be able to render "
+            "a poly query with a window function or cursorless table fucntion. You can "
+            "try disabling PPLL poly rendering by setting the config flag: "
+            "renderer-use-ppll-polys=false");
+      }
+      // NOTE: just returning here. All cases where rowid is not injectible should be set
+      // non-insitu later on. So hit-testing should work going down the non-insitu route.
+      return;
+    }
     inject_rowid_into_RA(nodes);
   }
 #else

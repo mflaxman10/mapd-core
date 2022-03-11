@@ -1,11 +1,11 @@
 package com.mapd.ee.ldap;
 
-import static com.mapd.tests.MapdAsserts.assertEqual;
-import static com.mapd.tests.MapdAsserts.shouldThrowException;
+import static com.mapd.tests.HeavyDBAsserts.assertEqual;
+import static com.mapd.tests.HeavyDBAsserts.shouldThrowException;
 
 import static java.util.Arrays.asList;
 
-import com.mapd.tests.MapdTestClient;
+import com.mapd.tests.HeavyDBTestClient;
 import com.unboundid.ldap.listener.InMemoryDirectoryServer;
 import com.unboundid.ldap.listener.InMemoryDirectoryServerConfig;
 import com.unboundid.ldap.listener.InMemoryListenerConfig;
@@ -62,7 +62,7 @@ public class LdapLoginTest {
           List<String> roles,
           List<String> tables_selectable,
           List<String> tables_not_selectable) throws Exception {
-    MapdTestClient user = MapdTestClient.getClient(
+    HeavyDBTestClient user = HeavyDBTestClient.getClient(
             "localhost", 6274, "mapd", username, username + "_password");
     assertEqual(new HashSet<Object>(roles), user.get_all_roles_for_user(username));
 
@@ -81,7 +81,7 @@ public class LdapLoginTest {
   void runLdapLoginTest() throws Exception {
     logger.info("runLdapLoginTest()");
 
-    MapdTestClient su = MapdTestClient.getClient(
+    HeavyDBTestClient su = HeavyDBTestClient.getClient(
             "localhost", 6274, "mapd", "mapd", "HyperInteractive");
 
     // create roles

@@ -12,6 +12,7 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/SymbolDefinitions.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
@@ -22,7 +23,7 @@ using ::gfx::ShaderManager;
 using ::gfx::ShaderStage;
 using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
-namespace {
+static SymbolDefinitions g_symbol_defs = {};
 
 // This determines if the shape is constant or scale mapped
 bool isEnumExplicitlyDefined(const EnumRenderProperty& enum_prop, int gpu_id = -1) {
@@ -87,152 +88,6 @@ const RenderProperty<float>* getPropFromCoordType(
   return nullptr;
 }
 
-enum SymbolFlagBits {
-  kNone = 0,
-  kXYSymmetry = 1 << 0,
-  kXSymmetry = 1 << 1,
-  kCircle = 1 << 2,
-  kTriangle = 1 << 3,
-  kUseWindingNumberTest = 1 << 4
-};
-
-namespace glm {
-struct vec2 {
-  constexpr explicit vec2(float x, float y) : x{x}, y{y} {}
-  float x, y;
-};
-}  // namespace glm
-
-struct SymbolDef {
-  uint8_t flags{0u};
-  uint8_t segment_count{0u};
-  std::vector<glm::vec2> vertices;
-};
-
-SymbolDef get_symbol_def(const SymbolShapeType symbol_type) {
-  SymbolDef rtn = {};
-  switch (symbol_type) {
-    case SymbolShapeType::kCircle:
-      rtn.flags = SymbolFlagBits::kCircle;
-      break;
-    case SymbolShapeType::kSquare:
-      rtn.flags = SymbolFlagBits::kXYSymmetry;
-      rtn.vertices = {
-          glm::vec2(0.0f, 1.0f), glm::vec2(1.0f, 1.0f), glm::vec2(1.0f, 0.0f)};
-      break;
-    case SymbolShapeType::kCross:
-      rtn.flags = SymbolFlagBits::kXYSymmetry | SymbolFlagBits::kUseWindingNumberTest;
-      rtn.vertices = {glm::vec2(0.0f, 1.0f),
-                      glm::vec2(0.3333f, 1.0f),
-                      glm::vec2(0.3333f, 0.3333f),
-                      glm::vec2(1.0f, 0.3333f),
-                      glm::vec2(1.0f, 0.0f)};
-      break;
-    case SymbolShapeType::kDiamond:
-      rtn.flags = SymbolFlagBits::kXYSymmetry;
-      rtn.vertices = {glm::vec2(0.0f, 1.0f), glm::vec2(1.0f, 0.0f)};
-      break;
-    case SymbolShapeType::kHexagonHoriz:
-      rtn.flags = SymbolFlagBits::kXYSymmetry;
-      rtn.vertices = {
-          glm::vec2(0.0f, 1.0f), glm::vec2(1.0f, 0.5f), glm::vec2(1.0f, 0.0f)};
-      break;
-    case SymbolShapeType::kHexagonVert:
-      rtn.flags = SymbolFlagBits::kXYSymmetry;
-      rtn.vertices = {
-          glm::vec2(0.0f, 1.0f), glm::vec2(0.5f, 1.0f), glm::vec2(1.0f, 0.0f)};
-      break;
-    case SymbolShapeType::kTriangleUp:
-      rtn.flags = SymbolFlagBits::kTriangle;
-      rtn.vertices = {glm::vec2(0.0f, 1.0f),
-                      glm::vec2(-1.0f, -1.0f),
-                      glm::vec2(1.0f, -1.0f),
-                      glm::vec2(0.0f, 1.0f)};
-      break;
-    case SymbolShapeType::kTriangleDown:
-      rtn.flags = SymbolFlagBits::kTriangle;
-      rtn.vertices = {glm::vec2(0.0f, -1.0f),
-                      glm::vec2(-1.0f, 1.0f),
-                      glm::vec2(1.0f, 1.0f),
-                      glm::vec2(0.0f, -1.0f)};
-      break;
-    case SymbolShapeType::kTriangleLeft:
-      rtn.flags = SymbolFlagBits::kTriangle;
-      rtn.vertices = {glm::vec2(-1.0f, 0.0f),
-                      glm::vec2(1.0f, -1.0f),
-                      glm::vec2(1.0f, 1.0f),
-                      glm::vec2(-1.0f, 0.0f)};
-      break;
-    case SymbolShapeType::kTriangleRight:
-      rtn.flags = SymbolFlagBits::kTriangle;
-      rtn.vertices = {glm::vec2(1.0f, 0.0f),
-                      glm::vec2(-1.0f, 1.0f),
-                      glm::vec2(-1.0f, -1.0f),
-                      glm::vec2(1.0f, 0.0f)};
-      break;
-    case SymbolShapeType::kWedge:
-      rtn.flags = SymbolFlagBits::kTriangle;
-      rtn.vertices = {glm::vec2(0.0f, 1.0f),
-                      glm::vec2(-0.25f, -1.0f),
-                      glm::vec2(0.25f, -1.0f),
-                      glm::vec2(0.0f, 1.0f)};
-      break;
-    case SymbolShapeType::kArrow:
-      rtn.flags = SymbolFlagBits::kXSymmetry | SymbolFlagBits::kUseWindingNumberTest;
-      rtn.vertices = {glm::vec2(0.0f, 1.0f),
-                      glm::vec2(0.4f, 0.1f),
-                      glm::vec2(0.15f, 0.1f),
-                      glm::vec2(0.15f, -1.0f),
-                      glm::vec2(0.0f, -1.0f)};
-      break;
-    case SymbolShapeType::kAirplane:
-      rtn.flags = SymbolFlagBits::kXSymmetry | SymbolFlagBits::kUseWindingNumberTest;
-      rtn.vertices = {glm::vec2(0.0f, 1.0f),
-                      glm::vec2(0.06f, 0.96f),
-                      glm::vec2(0.08f, 0.9f),
-                      glm::vec2(0.1f, 0.8f),
-                      glm::vec2(0.1f, 0.2f),
-                      glm::vec2(1.0f, -0.2f),  // wing tip
-                      glm::vec2(1.0f, -0.36f),
-                      glm::vec2(0.1f, -0.2f),
-                      glm::vec2(0.1f, -0.7f),
-                      glm::vec2(0.4f, -0.9f),  // stabilizer
-                      glm::vec2(0.38f, -0.98f),
-                      glm::vec2(0.0f, -0.92f)};
-      break;
-    case SymbolShapeType::kCOUNT:
-      CHECK(false);
-  }
-  rtn.segment_count = rtn.vertices.size() - 1;
-  return rtn;
-}
-
-static bool g_symbols_defs_initialized = false;
-static std::vector<uint32_t> g_symbol_flags;
-static std::vector<uint32_t> g_segment_counts;
-static std::vector<uint32_t> g_vert_offsets;
-static std::vector<glm::vec2> g_symbol_verts;
-
-void init_symbol_defs() {
-  if (!g_symbols_defs_initialized) {
-    auto num_symbol_types = static_cast<uint32_t>(SymbolShapeType::kCOUNT);
-    g_symbol_flags.resize(num_symbol_types);
-    g_segment_counts.resize(num_symbol_types);
-    g_vert_offsets.resize(num_symbol_types);
-    for (uint32_t type = 0; type < num_symbol_types; ++type) {
-      auto def = get_symbol_def(static_cast<SymbolShapeType>(type));
-      g_symbol_flags[type] = def.flags;
-      g_segment_counts[type] = def.segment_count;
-      g_vert_offsets[type] = g_symbol_verts.size();
-      for (auto v : def.vertices) {
-        g_symbol_verts.push_back(v);
-      }
-    }
-    g_symbols_defs_initialized = true;
-  }
-}
-}  // namespace
-
 SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kSymbols, ctx, obj_loc, DataOutputFormat::kRows, false)
     , shape_(this,
@@ -273,7 +128,7 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   json_path_ = obj_loc.getPathRef();
-  init_symbol_defs();
+  init_symbol_defs(g_symbol_defs);
 }
 
 SymbolMark_Proc::~SymbolMark_Proc() {}
@@ -772,7 +627,8 @@ void SymbolMark_Proc::updateShader() {
   BaseMark::setKeyInShaderBuilder(*builders[0]);
 
   // Set symbol definition vertex count
-  builders[1]->replaceFirstTag("numSymbolVerts", std::to_string(g_symbol_verts.size()));
+  builders[1]->replaceFirstTag("numSymbolVerts",
+                               std::to_string(g_symbol_defs.verts.size()));
   // Set multisampling flag
   // controls use of gl_SamplePosition
   // creates a no-discard zone of 1 pixel from the edge to ensure no contributing samples
@@ -988,10 +844,10 @@ void SymbolMark_Proc::setUniformAttributes(PerGpuData& mark_gpu_data) {
   BaseMark::bindIDPropUniformAttributes(active_material);
   BaseMark::setProjectionUniformAttributes(active_material);
 
-  active_material.setUniformAttribute("uSymbolFlags", g_symbol_flags);
-  active_material.setUniformAttribute("uVertCounts", g_segment_counts);
-  active_material.setUniformAttribute("uVertOffsets", g_vert_offsets);
-  active_material.setUniformAttribute("uSymbolVerts", g_symbol_verts);
+  active_material.setUniformAttribute("uSymbolFlags", g_symbol_defs.flags);
+  active_material.setUniformAttribute("uVertCounts", g_symbol_defs.segment_counts);
+  active_material.setUniformAttribute("uVertOffsets", g_symbol_defs.vert_offsets);
+  active_material.setUniformAttribute("uSymbolVerts", g_symbol_defs.verts);
 
   float pivotx = (pos_dim_types_.x_type == CoordinateType::kCenter ? 0.0f : 0.5f);
   float pivoty = (pos_dim_types_.y_type == CoordinateType::kCenter ? 0.0f : 0.5f);

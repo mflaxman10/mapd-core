@@ -118,6 +118,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/LineMark.cpp
   Marks/SymbolMark.cpp
   Marks/SymbolMark_Proc.cpp
+  Marks/SymbolDefinitions.cpp
   Marks/RenderProperty.cpp
   Marks/Utils.cpp
   Marks/Enums.cpp
@@ -176,6 +177,8 @@ list (APPEND QUERY_RENDERER_SOURCES
   Interface/Distributed/RawRenderPassData.cpp)
 
 find_package(BLOSC)
+
+find_package(GLM REQUIRED)
 
 add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${RENDER_COMPUTE_LIBS})
 target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${GFXDRIVER_INCLUDE_DIRS})

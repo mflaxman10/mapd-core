@@ -122,6 +122,10 @@ extern bool g_allow_s3_server_privileges;
 extern bool g_enable_system_tables;
 bool g_allow_system_dashboard_update{false};
 
+#ifdef MAPD_EDITION_EE
+extern bool g_enable_rf_prop_table_functions;
+#endif  // MAPD_EDITION_EE
+
 using Catalog_Namespace::Catalog;
 using Catalog_Namespace::SysCatalog;
 
@@ -358,6 +362,14 @@ void DBHandler::initialize(const bool is_new_db) {
     }
   }
 #endif
+
+#ifdef HAVE_LICENSING
+#ifdef MAPD_EDITION_EE
+  // Initialize RF functionality flag using value from license_claim
+  g_enable_rf_prop_table_functions = claims.allow_rf_prop;
+#endif
+#endif
+
   if (system_parameters_.cpu_only || system_parameters_.num_gpus == 0) {
     executor_device_type_ = ExecutorDeviceType::CPU;
     cpu_mode_only_ = true;

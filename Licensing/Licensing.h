@@ -22,6 +22,7 @@ struct Claims {
   bool allow_distributed;
   bool allow_ha;
   bool allow_rendering;
+  bool allow_rf_prop;
   std::string json;
   std::string nonce;
   std::string user_id;
@@ -41,6 +42,7 @@ struct Claims {
       , allow_distributed(false)
       , allow_ha(false)
       , allow_rendering(true)
+      , allow_rf_prop(true)
       , json("")
       , nonce("")
       , user_id("") {}

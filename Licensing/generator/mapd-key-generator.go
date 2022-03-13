@@ -58,6 +58,7 @@ type MapDClaims struct {
 	AllowDistributed bool   `json:"allow_distributed"`
 	AllowHA          bool   `json:"allow_ha"`
 	AllowRendering   bool   `json:"allow_rendering"`
+	AllowRfProp      bool   `json:"allow_rf_prop"`
 	ImmerseEdition   string `json:"immerse_edition"`
 	UserID           string `json:"uid"`
 	jwt.StandardClaims

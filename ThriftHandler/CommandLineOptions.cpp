@@ -932,6 +932,17 @@ void CommandLineOptions::fillAdvancedOptions() {
                                    ->implicit_value(true),
                                "Enable dev (test or alpha) table functions. Also "
                                "requires --enable-table-functions to be turned on");
+
+#ifdef MAPD_EDITION_EE
+  developer_desc.add_options()("enable-rf-prop-table-functions",
+                               po::value<bool>(&g_enable_rf_prop_table_functions)
+                                   ->default_value(g_enable_rf_prop_table_functions)
+                                   ->implicit_value(true),
+                               "Enable RF Propagation table functions. Also "
+                               "requires --enable-table-functions to be turned on and "
+                               "for license key with this functionality enabled.");
+#endif  // MAPD_EDITION_EE
+
   developer_desc.add_options()(
       "enable-geo-ops-on-uncompressed-coords",
       po::value<bool>(&g_enable_geo_ops_on_uncompressed_coords)

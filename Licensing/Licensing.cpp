@@ -168,6 +168,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
       "allow_distributed": true,
       "allow_ha": true,
       "allow_rendering": true,
+      "allow_rf_prop": true,
       "immerse_edition": "advanced",
       "nonce": "",
       "user_id": ""
@@ -192,6 +193,10 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   CLAIMS_HAS_MEMBER("allow_ha", claims_.allow_ha = document["allow_ha"].GetBool());
   CLAIMS_HAS_MEMBER("allow_rendering",
                     claims_.allow_rendering = document["allow_rendering"].GetBool());
+  // default: allow_rf_prop to false: if license exists but member is missing
+  claims_.allow_rf_prop = false;
+  CLAIMS_HAS_MEMBER("allow_rf_prop",
+                    claims_.allow_rf_prop = document["allow_rf_prop"].GetBool());
   CLAIMS_HAS_MEMBER("user_id", claims_.user_id = document["user_id"].GetString());
 
   claims_.edition = to_lower(claims_.edition);

@@ -27,6 +27,20 @@
       "internal_path": "WSITests/",
       "language": "glsl",
       "class": "fragment"
+    },
+    {
+      "filename": "multiSymbol_FragMain.glsl",
+      "file_path": ".",
+      "internal_path": "WSITests/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "multiSymbol_Background.frag",
+      "file_path": ".",
+      "internal_path": "WSITests/",
+      "language": "glsl",
+      "class": "fragment"
     }
   ]
 }

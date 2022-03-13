@@ -4,6 +4,7 @@
 
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandBuffers.h"
 #include "GfxDriver/Drivers/Vulkan/Commands/VulkanCommandExecutor.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanQueue.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
@@ -15,7 +16,8 @@ ImGuiBridge_DefaultBackend::ImGuiBridge_DefaultBackend(const DeviceContext& devi
                                                        const WindowSystemIntegration& wsi)
     : is_initialized_{false}, device_{device}, wsi_{wsi} {}
 
-void ImGuiBridge_DefaultBackend::init(const RenderPass& render_pass) {
+void ImGuiBridge_DefaultBackend::init(const RenderPass& render_pass,
+                                      const uint32_t num_samples) {
   auto const& vk_device = static_cast<const VulkanDeviceContext&>(device_);
 
   // InitInfo for the ImGui backend
@@ -34,9 +36,9 @@ void ImGuiBridge_DefaultBackend::init(const RenderPass& render_pass) {
   info.Queue = graphics_queue.getHandle();
   info.PipelineCache = VK_NULL_HANDLE;
   info.Subpass = 0;
-  info.MinImageCount = 2;                    // unused
-  info.ImageCount = 2;                       // unused
-  info.MSAASamples = VK_SAMPLE_COUNT_1_BIT;  // This will need to be configurable
+  info.MinImageCount = 2;  // unused
+  info.ImageCount = 2;     // unused
+  info.MSAASamples = num_samples_to_vk_sample_flag_bits(num_samples);
   info.Allocator = nullptr;
   info.CheckVkResultFn = nullptr;  // TODO: pass function wrapper for CHECK_VKRESULT
 

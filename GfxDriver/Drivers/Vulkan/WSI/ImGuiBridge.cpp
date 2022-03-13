@@ -49,8 +49,7 @@ ImGuiBridge::ImGuiBridge(const std::string& ini_file,
     , device_{device}
     , font_glyph_size_{kFontGlyphSize}
     , fonts_loaded_{false}
-    , is_recording_{false}
-    , overlay_window_pos_{nullptr} {
+    , is_recording_{false} {
   if (!ini_file.empty()) {
     ini_filename_ = ini_file + "_UI.ini";
   }
@@ -58,15 +57,18 @@ ImGuiBridge::ImGuiBridge(const std::string& ini_file,
   // Scale font
   // Use program option if set
   // otherwise scale using window content scale (typically 1.0 or 2.0)
+  float ui_scale = 1.0f;
   if (options.use_font_scale) {
-    font_glyph_size_ *= options.font_scale;
+    ui_scale = options.font_scale;
   } else {
     auto [w_scale, h_scale] = wsi.getWindowContentScale();
-    font_glyph_size_ *= std::max(w_scale, h_scale);
+    ui_scale = std::max(w_scale, h_scale);
   }
+  font_glyph_size_ *= ui_scale;
 
   // Create an ImGui context
   ImGui::CreateContext();
+  ImGui::GetStyle().ScaleAllSizes(ui_scale);
 }
 
 ImGuiBridge::~ImGuiBridge() {
@@ -98,7 +100,6 @@ void ImGuiBridge::initBackendAndResources(const Framebuffer::Layout& framebuffer
 
   // Setup style (TODO: program option for Light vs Dark)
   ImGui::StyleColorsDark();
-
   //
   // Load Fonts
   //
@@ -133,7 +134,9 @@ void ImGuiBridge::initBackendAndResources(const Framebuffer::Layout& framebuffer
                                                     ImageLayout::kAttachment,
                                                     ImageLayout::kAttachment);
 
-  bridge_backend_->init(*render_pass_);
+  bridge_backend_->init(
+      *render_pass_,
+      framebuffer_layout.getAttachmentDesc(Framebuffer::Attachment::kColor0).num_samples);
   is_initialized_ = true;
 }
 
@@ -225,9 +228,9 @@ void ImGuiBridge::doWindowPosPopup(bool& is_parent_open, WindowPos& pos) {
   popFont();
 }
 
-void ImGuiBridge::HelpMarker(const std::string& text, bool on_same_line) {
+void ImGuiBridge::HelpMarker(const std::string& text, bool on_same_line, int spacing) {
   if (on_same_line) {
-    ImGui::SameLine();
+    ImGui::SameLine(0, spacing);
   }
   ImGui::TextDisabled("(?)");
   if (ImGui::IsItemHovered()) {
@@ -259,7 +262,7 @@ void ImGuiBridge::Overlay::draw() {
       ImGuiWindowFlags_NoNav;
 
   bridge_.setNextWindowPos(position_, 10.0f, ImGuiCond_Always);
-  ImGui::SetNextWindowBgAlpha(0.3f);
+  ImGui::SetNextWindowBgAlpha(0.7f);
   if (ImGui::Begin(name_.c_str(), &is_open_, kOverlayWindowFlags)) {
     bridge_.pushFont(font_);
     callback_();

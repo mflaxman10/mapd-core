@@ -72,7 +72,7 @@ void VulkanWSI::copyAndPresentTexture(const Texture& texture) {
       width,
       height,
       PixelFormat::kRGBA8,
-      1,
+      texture.getNumSamples(),
       false,
       reinterpret_cast<SemaphoreHandle>(vk_ready_to_present_semaphore_),
       ImageLayout::kPresentSrc);

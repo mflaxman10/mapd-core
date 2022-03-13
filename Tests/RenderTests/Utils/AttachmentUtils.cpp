@@ -6,7 +6,8 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
                                      const uint32_t width,
                                      const uint32_t height,
                                      const std::vector<RenderTargetDesc>& target_descs,
-                                     const std::string& texture_name_base) {
+                                     const std::string& texture_name_base,
+                                     const uint32_t num_samples) {
   gfx::AttachmentManager attachment_mgr;
   std::vector<gfx::resource_ptr<gfx::Texture>> textures;
 
@@ -24,7 +25,7 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
         height,
         1,
         pixel_format,
-        1,
+        num_samples,
         false,
         extra_usage_bits,
         gfx::get_default_sampler_state_for_format(pixel_format)));

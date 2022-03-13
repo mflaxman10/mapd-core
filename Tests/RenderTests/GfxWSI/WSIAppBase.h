@@ -31,6 +31,31 @@ int AppMain(int argc, char* argv[]) {
   int main(int argc, char* argv[]) { return AppMain<AppClass>(argc, argv); }
 
 //
+// WSIAppOptions class
+//
+static constexpr uint32_t kWindowWidth = 1024;
+static constexpr uint32_t kWindowHeight = 768;
+
+class WSIAppOptions {
+ public:
+  WSIAppOptions();
+  ~WSIAppOptions();
+
+  // Create a new options_description and set defaults to current class values
+  void setOptions();
+
+  // Get the current options_description to add new options or parse command line
+  boost::program_options::options_description& getOptions() const;
+
+  uint32_t window_width{kWindowWidth};
+  uint32_t window_height{kWindowHeight};
+  uint32_t num_samples{1};
+
+ private:
+  std::unique_ptr<boost::program_options::options_description> options_;
+};
+
+//
 // WSIAppBase class
 //
 class WSIAppBase {
@@ -49,8 +74,14 @@ class WSIAppBase {
   // Required and used to set the window title (required)
   virtual std::string_view getAppName() const = 0;
 
+  // Print supplemental help. Will be output prior to program option help
+  virtual void appPrintHelp(std::ostream& os) {}
+
   // Create GfxContext
   virtual void gfxInit();
+
+  // Modify or add program options
+  virtual void addOrModifyProgramOptions(WSIAppOptions& options) {}
 
   // Called from gfxInit just prior to creating the GfxContext
   virtual void shaderLibraryInit(Library& library) {}
@@ -87,6 +118,7 @@ class WSIAppBase {
   // Render targets and framebuffer
   resource_ptr<Framebuffer> framebuffer_;
   RenderTargetReturn render_targets_;
+  uint32_t num_samples_;
 
   // Common state
   uint32_t window_width_;
@@ -94,6 +126,8 @@ class WSIAppBase {
   RenderFrequency render_frequency_;
 
  private:
+  std::unique_ptr<WSIAppOptions> options_;
+
   // Render loop state
   bool render_is_dirty_;
   bool should_exit_;

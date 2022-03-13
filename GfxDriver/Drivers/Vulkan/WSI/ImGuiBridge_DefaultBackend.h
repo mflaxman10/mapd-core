@@ -16,7 +16,7 @@ class ImGuiBridge_DefaultBackend {
   explicit ImGuiBridge_DefaultBackend(const DeviceContext& device,
                                       const WindowSystemIntegration& wsi);
 
-  void init(const RenderPass& render_pass);
+  void init(const RenderPass& render_pass, const uint32_t num_samples);
   void shutdown();
 
   void newFrame();

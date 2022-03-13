@@ -83,8 +83,36 @@ class ImGuiBridge {
   // Show right-click window pos popup window (typically used for overlays)
   void doWindowPosPopup(bool& is_parent_open, WindowPos& pos);
 
-  // Show a question mark with tooltip
-  void HelpMarker(const std::string& text, bool on_same_line = true);
+  // Show a question mark (?) with tooltip
+  // on_same_line will place the marker to the right of the previous widget
+  // spacing adds additional padding when on_same_line = true (units = pixels)
+  void HelpMarker(const std::string& text, bool on_same_line = true, int spacing = 0);
+
+  // Display a combo box populated with strings
+  // T must be convertable to int (typically an enum)
+  // selected is the program state variable for the selected item
+  template <typename T>
+  static bool doComboBox(const std::string& label,
+                         const std::vector<std::string>& strings,
+                         T& selected);
+
+  // Scope guard style helper to automatically disable subsequent widgets within the scope
+  // if b is false
+  class ScopedDisable {
+    bool b_;
+
+   public:
+    explicit ScopedDisable(bool b) : b_{b} {
+      if (!b_) {
+        ImGui::BeginDisabled();
+      }
+    }
+    ~ScopedDisable() {
+      if (!b_) {
+        ImGui::EndDisabled();
+      }
+    }
+  };
 
   // Overlay helper class
   class Overlay {
@@ -117,7 +145,6 @@ class ImGuiBridge {
   float font_glyph_size_;
   bool fonts_loaded_;
   bool is_recording_;
-  WindowPos* overlay_window_pos_;
 
 #if USE_CUSTOM_IMGUI_BACKEND
   std::unique_ptr<ImGuiBridge_CustomBackend> bridge_backend_;
@@ -125,5 +152,27 @@ class ImGuiBridge {
   std::unique_ptr<ImGuiBridge_DefaultBackend> bridge_backend_;
 #endif
 };
+
+template <typename T>
+bool ImGuiBridge::doComboBox(const std::string& label,
+                             const std::vector<std::string>& strings,
+                             T& selected) {
+  bool rtn = false;
+  size_t item_current = static_cast<size_t>(selected);
+  if (ImGui::BeginCombo(label.c_str(), strings[item_current].c_str())) {
+    for (size_t n = 0; n < strings.size(); ++n) {
+      const bool is_selected = (item_current == n);
+      if (ImGui::Selectable(strings[n].c_str())) {
+        selected = static_cast<T>(n);
+        rtn = true;
+      }
+      if (is_selected) {
+        ImGui::SetItemDefaultFocus();
+      }
+    }
+    ImGui::EndCombo();
+  }
+  return rtn;
+}
 
 }  // namespace gfx

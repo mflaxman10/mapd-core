@@ -16,4 +16,5 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
                                      const uint32_t width,
                                      const uint32_t height,
                                      const std::vector<RenderTargetDesc>& target_descs,
-                                     const std::string& texture_name_base = "");
+                                     const std::string& texture_name_base = "",
+                                     const uint32_t num_samples = 1);

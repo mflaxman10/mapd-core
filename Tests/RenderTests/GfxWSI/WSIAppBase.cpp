@@ -3,29 +3,57 @@
 #include <boost/program_options.hpp>
 #include <iostream>
 
-const uint32_t kWidth = 1024;
-const uint32_t kHeight = 768;
-
 namespace gfx {
+
+WSIAppOptions::WSIAppOptions() {
+  setOptions();
+}
+
+WSIAppOptions::~WSIAppOptions() {}
+
+boost::program_options::options_description& WSIAppOptions::getOptions() const {
+  return *options_;
+}
+
+void WSIAppOptions::setOptions() {
+  namespace po = boost::program_options;
+  // Create new options_description
+  // Will overwrite existing options
+  options_ = std::make_unique<po::options_description>("Options");
+  options_->add_options()("help", "print help message");
+  options_->add_options()("render-width,w",
+                          po::value<unsigned>(&window_width)->default_value(window_width),
+                          "Initial image width");
+  options_->add_options()(
+      "render-height,h",
+      po::value<unsigned>(&window_height)->default_value(window_height),
+      "Initial image height");
+  options_->add_options()("samples,s",
+                          po::value<unsigned>(&num_samples)->default_value(num_samples),
+                          "Multisampling sample count");
+}
 
 WSIAppBase::WSIAppBase()
     : wsi_{nullptr}
-    , window_width_{kWidth}
-    , window_height_{kHeight}
+    , num_samples_{1}
+    , window_width_{kWindowWidth}
+    , window_height_{kWindowHeight}
     , render_frequency_{RenderFrequency::kContinuous}
     , render_is_dirty_{true}
     , should_exit_{false} {}
 
 bool WSIAppBase::init(int argc, char* argv[]) {
   namespace po = boost::program_options;
-  po::options_description desc("Options");
-  desc.add_options()("help", "print help message");
-  desc.add_options()("render-width,w",
-                     po::value<unsigned>(&window_width_)->default_value(kWidth),
-                     "Initial image width");
-  desc.add_options()("render-height,h",
-                     po::value<unsigned>(&window_height_)->default_value(kHeight),
-                     "Initial image height");
+
+  // Create options and set defaults
+  options_ = std::make_unique<WSIAppOptions>();
+  options_->setOptions();
+
+  // App options
+  addOrModifyProgramOptions(*options_);
+
+  // Get final app options desc
+  auto& desc = options_->getOptions();
 
   // ImGui options
   ImGuiOptions imgui_options;
@@ -52,6 +80,7 @@ bool WSIAppBase::init(int argc, char* argv[]) {
     imgui_options.parseCommandLine(argc, argv);
 
     if (vm.count("help")) {
+      appPrintHelp(std::cout);
       std::cout << desc << "\n";
       return false;
     }
@@ -63,7 +92,15 @@ bool WSIAppBase::init(int argc, char* argv[]) {
 
   logger::init(log_options);
 
+  // Copy parsed options into class vars
+  window_width_ = options_->window_width;
+  window_height_ = options_->window_height;
+  num_samples_ = options_->num_samples;
+
   try {
+    LOG(INFO) << "Window settings W: " << window_width_ << "  H: " << window_height_
+              << "  samples: " << num_samples_;
+
     // Create GfxContext and create a DeviceContext
     gfxInit();
 
@@ -76,7 +113,6 @@ bool WSIAppBase::init(int argc, char* argv[]) {
     appInit();
     CHECK(framebuffer_);
 
-    // Update everything with window size
     device_->getCommandExecutor().setDefaultViewportAndRenderArea(
         0, 0, window_width_, window_height_);
     imgui_bridge_->setDisplaySize(window_width_, window_height_);

@@ -27,3 +27,7 @@ Unfortunately I don't have an easy way to test on a normal dpi display (1080p). 
 The `GfxWSITest` application serves as a template for building sandbox applications. It can be built and run using the `wsi_test` build target. To specify program options you will need to run `GfxWSITest` directly instead of using this target. Use `--help` to view options (`-h`, is used for image height).
 
 The UI uses a tab panel for `Settings`, `Memory Summary`, and `Help`, and should serve as a starting template
+
+### MultiSymbol app
+
+This application is the procedural symbol rendering sandbox and will build and run automatically using the `multisymbol` build target. It uses the production shader templates directly enabling rapid iteration on changes to the symbol rendering pipeline. It also includes a rudamental symbol definition editor for interactive editing of individual symbol definitions. As is standard, the program option `--help` will list all program options. Once in the app, use the `u` hotkey to open the UI, which has a `Help` tab outlining interactive usage

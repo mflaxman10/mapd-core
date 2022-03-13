@@ -113,18 +113,37 @@ add_custom_target(ppll_tests
   USES_TERMINAL)
 
 find_package(GLFW3)
+
 if (GLFW_FOUND)
+  find_package(GLM REQUIRED)
+
   add_executable(GfxWSITest
     GfxWSI/WSIAppBase.cpp
     GfxWSI/GfxWSITest.cpp
     Utils/AttachmentUtils.cpp)
 
+  add_executable(MultiSymbol
+    GfxWSI/WSIAppBase.cpp
+    GfxWSI/MultiSymbol.cpp
+    Utils/AttachmentUtils.cpp
+    ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/SymbolDefinitions.cpp
+    ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/Enums.cpp
+    ${CMAKE_SOURCE_DIR}/QueryRenderer/Utils/StringUtils.cpp
+    )
+
   target_link_libraries(GfxWSITest GfxDriver Shared ${CMAKE_DL_LIBS})
+  target_link_libraries(MultiSymbol GfxDriver Shared ${CMAKE_DL_LIBS})
 
   add_custom_target(wsi_test
       COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/GfxWSITest
       DEPENDS GfxWSITest
       USES_TERMINAL)
+
+  add_custom_target(multisymbol
+      COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/MultiSymbol
+      DEPENDS MultiSymbol
+      USES_TERMINAL)
+
 endif()
 
 # Symlink to build/QueryEngine to enable locating runtime files for native codegen and cuda (.bc and .fatbin)

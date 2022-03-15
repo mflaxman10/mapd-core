@@ -453,6 +453,20 @@ void ShaderManager::Builder::setPropertyInOutTypes(const std::string& prop_name,
   replaceFirstTag(out_name + "Enum", out_type.enumString());
 }
 
+void ShaderManager::Builder::setAllPropertyTypes(const std::string& name,
+                                                 bool is_uniform,
+                                                 BufferAttrType type) {
+  replaceFirstTag(std::string("useU") + name, (is_uniform ? "1" : "0"));
+
+  std::string in_name("inT" + name);
+  replaceFirstTag(in_name + "Enum", to_string(type));
+  replaceFirstTag(in_name + "Type", to_string_glsl_decl(type));
+
+  std::string out_name("outT" + name);
+  replaceFirstTag(out_name + "Enum", to_string(type));
+  replaceFirstTag(out_name + "Type", to_string_glsl_decl(type));
+}
+
 void ShaderManager::Builder::insertBeforeFunction(std::string search_str,
                                                   std::string new_str) {
   addOperator(OpType::kInsertBeforeFunc, std::move(search_str), std::move(new_str));
@@ -661,6 +675,12 @@ ShaderManager::ShaderManager(LibraryUqPtr library)
 ShaderManager::~ShaderManager() {
   glslang_wrapper_ = nullptr;
   library_ = nullptr;
+}
+
+void ShaderManager::replaceLibrary(LibraryUqPtr library) {
+  library_ = std::move(library);
+  glslang_wrapper_ = std::make_unique<GlslangWrapper>(*library_);
+  library_->add("Marks/typeDefines.glsl", "glsl", "glsl", type_defines_string);
 }
 
 const std::string& ShaderManager::getTemplate(const std::string& internal_path) const {

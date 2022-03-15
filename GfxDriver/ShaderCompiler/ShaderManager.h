@@ -27,6 +27,9 @@ class ShaderManager : boost::noncopyable {
   ShaderManager() = delete;
   ~ShaderManager();
 
+  //! Destroy current library and replace with a new one (hot loading)
+  void replaceLibrary(LibraryUqPtr library);
+
   //! Retrieve a raw template string from the shader library
   const std::string& getTemplate(const std::string& internal_path) const;
 
@@ -146,6 +149,12 @@ class ShaderManager : boost::noncopyable {
     void setPropertyInOutTypes(const std::string& prop_name,
                                const BaseTypeGLSL& in_type,
                                const BaseTypeGLSL& out_type);
+
+    // Replace "<useU'name'>" tags with 0 or 1 to indicate if a the value is a uniform
+    // Replace "Type" and "Enum" tags for input and output properties to in_out_type
+    void setAllPropertyTypes(const std::string& name,
+                             bool is_uniform,
+                             BufferAttrType in_out_type);
 
     // Insert "new_str" before function declaration "func_decl". (eg) Used to inject the
     // projection UBO above the projection functions.

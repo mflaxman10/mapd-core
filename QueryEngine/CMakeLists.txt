@@ -188,7 +188,7 @@ endif()
 find_program(llvm_clangpp_cmd NAME clang++ HINTS ${LLVM_TOOLS_BINARY_DIR})
 
 add_custom_command(
-    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/serialized_result_set.thrift ${CMAKE_SOURCE_DIR}/omnisci.thrift
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/serialized_result_set.thrift ${CMAKE_SOURCE_DIR}/heavy.thrift
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
     COMMAND ${Thrift_EXECUTABLE}
     ARGS -gen cpp -r -I ${CMAKE_SOURCE_DIR} -o ${CMAKE_CURRENT_BINARY_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/serialized_result_set.thrift)

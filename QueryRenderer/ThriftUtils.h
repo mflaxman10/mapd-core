@@ -1,7 +1,7 @@
 #pragma once
 
 #include "QueryRenderer/Interface/AggDataTypes.h"
-#include "gen-cpp/omnisci_types.h"
+#include "gen-cpp/heavy_types.h"
 
 namespace QueryRenderer {
 

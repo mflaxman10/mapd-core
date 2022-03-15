@@ -26,7 +26,7 @@
 #include <sstream>
 #include <string>
 #include "Logger/Logger.h"
-#include "gen-cpp/omnisci_types.h"
+#include "gen-cpp/heavy_types.h"
 
 /*
  * Smart pointer to manage resources allocated by the gssapi function

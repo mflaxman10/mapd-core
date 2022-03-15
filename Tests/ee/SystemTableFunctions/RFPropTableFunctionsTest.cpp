@@ -1504,7 +1504,7 @@ TEST_F(RFPropTFs, RecyclingTableFunctionsResultset) {
   drop_tables();
 }
 
-#endif HAVE_TSAN
+#endif
 
 int main(int argc, char** argv) {
   TestHelpers::init_logger_stderr_only(argc, argv);

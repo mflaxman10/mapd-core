@@ -5,7 +5,7 @@
 
 #include <map>
 #include "BadDefaultParamException.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 /*
  * enum to generate unique type identifies for conversions of data to
  * send to the backend.  Note while integral data in the backend

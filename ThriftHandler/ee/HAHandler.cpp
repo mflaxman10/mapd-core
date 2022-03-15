@@ -99,7 +99,7 @@ HAHandler::HAHandler(const std::vector<LeafHostInfo>& db_leaves,
                                                 system_parameters.ssl_trust_ca_file);
 }
 
-std::unique_ptr<OmniSciClient> HAHandler::getClient() {
+std::unique_ptr<HeavyClient> HAHandler::getClient() {
   for (auto i = 1; i <= MAX_RETRY; i++) {
     try {
       const auto transport =
@@ -121,7 +121,7 @@ std::unique_ptr<OmniSciClient> HAHandler::getClient() {
                                          std::to_string(master_host_->getPort()));
       }
       const auto protocol = std::make_shared<TBinaryProtocol>(transport);
-      return std::make_unique<OmniSciClient>(protocol);
+      return std::make_unique<HeavyClient>(protocol);
     } catch (const std::exception& e) {
       // If we get an error trying to establish a connection for a client we can assume
       // something has gone wrong with master.

@@ -1,7 +1,7 @@
 #ifndef _PERSISTENT_CLIENT_H_
 #define _PERSISTENT_CLIENT_H_
 #include "UltraLight.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 #include "utilities/ODBCThriftClient.h"
 class PersistentClient;
 template <typename FUNCTOR_TYPE>
@@ -59,7 +59,7 @@ class PersistentClient {
 
   void get_license_claims(TLicenseInfo& license_info, const std::string& nonce);
   std::shared_ptr<apache::thrift::transport::TTransport> m_transport;
-  std::shared_ptr<OmniSciClient> m_mapd_client;
+  std::shared_ptr<HeavyClient> m_mapd_client;
 
  private:
   TSessionId m_sessionId;

@@ -27,7 +27,7 @@
 #include "QueryRenderer/Interface/RenderSessionKey.h"
 #endif
 
-class OmniSciClient;
+class HeavyClient;
 class ResultSet;
 class Executor;
 class RenderInfo;

@@ -12,7 +12,7 @@
 #include "ULDriver.h"
 #include "ULEnvironment.h"
 #include "ULStatement.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 
 #include "DSIEmptyMetadataSource.h"
 #include "DSITableTypeOnlyMetadataSource.h"

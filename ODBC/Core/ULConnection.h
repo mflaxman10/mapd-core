@@ -11,7 +11,7 @@
 
 #include "PersistentClient.h"
 #include "UltraLight.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 
 #include "DSIConnection.h"
 #include "DSIDriverProperties.h"

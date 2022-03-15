@@ -23,7 +23,7 @@
 #include "QueryEngine/TargetMetaInfo.h"
 #include "Shared/ThriftClient.h"
 #include "Shared/mapd_shared_mutex.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 
 #include <cstdint>
 #include <memory>
@@ -31,7 +31,7 @@
 #include <string>
 #include <unordered_map>
 
-class OmniSciClient;
+class HeavyClient;
 class ResultSet;
 class Executor;
 class RenderInfo;
@@ -150,7 +150,7 @@ class PersistentLeafClient {
                                         const std::string& sql_query);
 
  private:
-  std::unique_ptr<OmniSciClient> getClient();
+  std::unique_ptr<HeavyClient> getClient();
 
   std::shared_ptr<ThriftClientConnection> connMgr_;
 

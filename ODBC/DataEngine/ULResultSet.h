@@ -13,7 +13,7 @@
 #include "DSISimpleResultSet.h"
 #include "TypedDataWrapperDefns.h"
 #include "UltraLight.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 
 namespace Simba {
 namespace Support {

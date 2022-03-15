@@ -2,7 +2,7 @@
 #include <boost/numeric/conversion/cast.hpp>
 #include <map>
 #include "BadDefaultParamException.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 
 namespace {
 

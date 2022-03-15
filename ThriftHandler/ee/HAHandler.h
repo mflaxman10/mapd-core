@@ -19,7 +19,7 @@
 #include "KafkaMgr.h"
 #include "Shared/SystemParameters.h"
 #include "ThriftHandler/DBHandler.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 
 class HAHandler : public DBHandler {
  public:
@@ -172,7 +172,7 @@ class HAHandler : public DBHandler {
     const std::string dbname;
   };
 
-  std::unique_ptr<OmniSciClient> getClient();
+  std::unique_ptr<HeavyClient> getClient();
   const TSessionId& getMasterSession(const TSessionId& session);
   std::shared_ptr<HAHandler::Credentials> getSessionCredentials(
       const TSessionId& session);

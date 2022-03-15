@@ -10,7 +10,7 @@
 
 #include "Communication_method.h"
 #include "UltraLight.h"
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 #include "utilities/ODBCThriftClient.h"
 
 using namespace Simba;
@@ -152,7 +152,7 @@ void PersistentClient::set_connection() {
   std::stringstream e_stream;
   try {
     std::shared_ptr<TProtocol> protocol = m_thrift_client_connection->get_protocol();
-    m_mapd_client = std::shared_ptr<OmniSciClient>(new OmniSciClient(protocol));
+    m_mapd_client = std::shared_ptr<HeavyClient>(new HeavyClient(protocol));
   } catch (TDBException& e) {
     e_stream << " Reason(" << e.what() << ")";
     ULTHROW1(DIAG_GENERAL_ERROR, L"OMOmniSciException", w_converter(e_stream.str()));

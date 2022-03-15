@@ -82,7 +82,7 @@
 #include "Shared/thread_count.h"
 #include "Utils/ChunkAccessorTable.h"
 
-#include "gen-cpp/OmniSci.h"
+#include "gen-cpp/Heavy.h"
 
 #ifdef MAPD_EDITION_EE
 #include "Distributed/ee/DistributedLoader.h"

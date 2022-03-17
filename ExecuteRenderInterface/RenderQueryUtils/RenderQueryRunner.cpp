@@ -1,6 +1,6 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 
-#include "ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
 #include "LockMgr/LockMgr.h"
@@ -198,14 +198,13 @@ ExecutionResult RenderQueryRunner::executeQuery(
   auto rel_alg_dag = std::make_unique<RelAlgDagBuilder>(
       query_ra, session_info.getCatalog(), &render_info);
 
-  auto const& render_opts = render_info.getRenderQueryOptions();
-  if (!render_info.isForcedNonInSitu() && render_opts.isHitTestingEnabled()) {
-    // hit-testing is enabled so we need to do a scan of the ra tree to determine if
-    // we need to force non-insitu to support hit-tests. The logic here is basically this
-    // : If outer-most node is an aggregate node or if any of the projected output columns
-    // depend on an aggregate node, then force non-insitu for hit-testing
-    ForceQueryNonInsituClassifier::classify(render_info, *rel_alg_dag);
-  }
+  // we need to do a scan of the ra tree to determine if we need to set or force the query
+  // non-insitu. Queries should only be forced non-insitu for the purposes of
+  // hit-testing (rebuilding the query for hit-testing would not work or would otherwise
+  // be slow). There are a handful of cases where queries should run non-insitu regardless
+  // of whether hit-testing is enabled or not (i.e. aggregate queries or queries w/ window
+  // functions or cursor-less table functions)
+  NonInsituQueryClassifier::classify(render_info, *rel_alg_dag);
 
   return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
       .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);

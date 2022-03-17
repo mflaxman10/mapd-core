@@ -1,4 +1,4 @@
-#include "ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.h"
 
 #include <optional>
 #include <variant>
@@ -67,10 +67,7 @@ struct RexScalarAccessor {
 /**
  * Class that traverses the outputs of the top-level (outermost) RelProject or RelCompound
  * node of a RelAlg DAG to determine if it's associated RenderInfo instance should be
- * forced to run non-insitu for the purpose of hit-testing. A render query is forced to
- * run non-insitu if the top-level/outermost node that manages the final output columns of
- * the query is an aggregate node, or if any of the final output columns is dependent on
- * an aggregate query.
+ * set or forced to run non-insitu.
  *
  * NOTE: this class is a derivation of the RelRexDagVisitor class but it's traversal logic
  * is different. We're only concerned with traversing the top-level node that manages the
@@ -83,9 +80,10 @@ struct RexScalarAccessor {
  * stop). This performance hit should not be at all significant in general usage.
  * Code simplification was prioritized over efficiency here initially.
  */
-class ForceNonInsituClassifier : public RelRexDagVisitor {
+template <bool is_hittesting_enabled>
+class NonInsituClassifier : public RelRexDagVisitor {
  public:
-  ForceNonInsituClassifier(RenderInfo& render_info)
+  NonInsituClassifier(RenderInfo& render_info)
       : RelRexDagVisitor(), render_info_{render_info}, active_output_idx_{-1} {}
 
   /**
@@ -115,12 +113,14 @@ class ForceNonInsituClassifier : public RelRexDagVisitor {
       // depend on an aggregate. In which case we know that the query will run non-insitu
       // regardless. We do not need to force non-insitu here.
       render_info_.setInSituDataIfUnset(false);
-    } else if (total_non_null > 0) {
-      // in this case at least one output column, but not all output columns, depend on an
-      // aggregate. In this case we force non-insitu to be able to hit-test the
-      // aggregate-dependent queries, but we allow to hit-test extra columns from the
-      // primary projected tables.
-      render_info_.setForceNonInSituData();
+    } else if constexpr (is_hittesting_enabled) {
+      if (total_non_null > 0) {
+        // in this case at least one output column, but not all output columns, depend on
+        // an aggregate. In this case we force non-insitu to be able to hit-test the
+        // aggregate-dependent queries, but we allow to hit-test extra columns from the
+        // primary projected tables.
+        render_info_.setForceNonInSituData();
+      }
     }
   }
 
@@ -212,7 +212,9 @@ class ForceNonInsituClassifier : public RelRexDagVisitor {
     // kind, so force non-insitu if we ever hit a RexRef
     // TODO(croot): verify that RexRefs are aggregate-only. It looks that way according to
     // RelAlgDagBuilder.cpp:creat_compound(), but I can't be sure.
-    render_info_.setForceNonInSituData();
+    if constexpr (is_hittesting_enabled) {
+      render_info_.setForceNonInSituData();
+    }
   }
 
   void visit(const RexWindowFunctionOperator*) final {
@@ -235,13 +237,17 @@ class ForceNonInsituClassifier : public RelRexDagVisitor {
 
 }  // namespace
 
-void ForceQueryNonInsituClassifier::classify(RenderInfo& render_info,
-                                             const RelAlgDagBuilder& rel_alg_dag) {
+void NonInsituQueryClassifier::classify(RenderInfo& render_info,
+                                        const RelAlgDagBuilder& rel_alg_dag) {
   // find the top-level project or compound node:
   auto const top_level_node =
       get_top_level_project_or_compound_node(&rel_alg_dag.getRootNode());
   if (top_level_node) {
-    ForceNonInsituClassifier{render_info}.classify(*top_level_node);
+    if (render_info.getRenderQueryOptions().isHitTestingEnabled()) {
+      NonInsituClassifier<true>{render_info}.classify(*top_level_node);
+    } else {
+      NonInsituClassifier<false>{render_info}.classify(*top_level_node);
+    }
   }
 }
 

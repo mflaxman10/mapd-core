@@ -13,7 +13,7 @@ list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
 
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
       RenderQueryUtils/HitTesting/ProjHitTestColSqlBuilder.cpp
-      RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.cpp)
+      RenderQueryUtils/NonInsituQueryClassifier.cpp)
 
 if(ENABLE_CUDA)
   list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES

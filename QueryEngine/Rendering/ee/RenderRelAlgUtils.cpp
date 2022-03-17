@@ -287,8 +287,8 @@ bool is_rowid_injectable_dag(const std::vector<std::shared_ptr<RelAlgNode>>& nod
     if (auto const* project_node = dynamic_cast<const RelProject*>(ra_node_ptr);
         project_node != nullptr) {
       // NOTE: this mirrors the logic in
-      // ForceNonInsituClassifier::visit(const RexWindowFunctionOperator*) in
-      // ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.cpp
+      // NonInsituClassifier::visit(const RexWindowFunctionOperator*) in
+      // ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.cpp
       if (project_node->hasWindowFunctionExpr()) {
         return false;
       }
@@ -296,8 +296,8 @@ bool is_rowid_injectable_dag(const std::vector<std::shared_ptr<RelAlgNode>>& nod
                    dynamic_cast<const RelTableFunction*>(ra_node_ptr);
                table_func_node != nullptr) {
       // NOTE: this mirrors the logic in
-      // ForceNonInsituClassifier::visit(const RelTableFunction*) in
-      // ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.cpp
+      // NonInsituClassifier::visit(const RelTableFunction*) in
+      // ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.cpp
       if (!table_func_node->getColInputsSize()) {
         return false;
       }
@@ -330,20 +330,20 @@ void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
     // Checking if this DAG is able to have rowid auto-injected. This logic is currently
     // required as there is some discrepencies with when rowid is currently injected and
     // other special case handling (i.e. window/table functions). The logic in
-    // "is_rowid_injectable_dag" is similar to that in the ForceNonInsituClassifier class
+    // "is_rowid_injectable_dag" is similar to that in the NonInsituClassifier class
     // defined in:
-    // ExecuteRenderInterface/RenderQueryUtils/HitTesting/ForceQueryNonInsituClassifier.cpp
-    // The main difference is that the logic in ForceNonInsituClassifier sets a non-insitu
+    // ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.cpp
+    // The main difference is that the logic in NonInsituClassifier sets a non-insitu
     // flag on the RenderInfo instance instead. So the logic here and the logic in
-    // ForceNonInsituClassifier go hand-in-hand. They both need to run for hit-testing to
+    // NonInsituClassifier go hand-in-hand. They both need to run for hit-testing to
     // work appropriately for window functions because this code is run first before the
-    // ForceNonInsituClassifier code is executed.
+    // NonInsituClassifier code is executed.
     // NOTE: it is obviously not ideal for interconnected logic like this to live in two
     // different places, but this is considered a stop-gap for now until a better way to
     // inject rowid is found an implemented. Right now the two ideas being considered are
     // injecting rowid after the entire dag has been built (including after optimization,
     // folding, coerscing steps). If that can be done this logic can move after the
-    // ForceNonInsituClassifier code, in which case we don't have to repeat the logic
+    // NonInsituClassifier code, in which case we don't have to repeat the logic
     // here. The other option is to inject rowid at the calcite RA level. That way there's
     // no need to monkey with the delicate nature of the RelAlgNode graph.
     if (!is_rowid_injectable_dag(nodes)) {

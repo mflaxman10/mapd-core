@@ -40,6 +40,7 @@ else()
 endif()
 
 if(MSVC)
+  add_compile_definitions("WIN32_LEAN_AND_MEAN")
   set(RC_VERSION_RAW "${VERSION_MAJOR},${VERSION_MINOR},${VERSION_PATCH}")
   configure_file ("${PROJECT_SOURCE_DIR}/ODBCVersion.rc.in" "${PROJECT_BINARY_DIR}//ODBCVersion.rc")
 

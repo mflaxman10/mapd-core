@@ -1440,8 +1440,9 @@ int main(int argc, char* argv[]) {
 
     desc.add_options()("help", "help message");
     // Note the default config is for the db on forge.mapd.com
-    desc.add_options()(
-        "host", po::value<std::string>()->default_value("10.0.0.33"), "database host");
+    desc.add_options()("host",
+                       po::value<std::string>()->default_value("forge.mapd.com"),
+                       "database host");
     desc.add_options()("port", po::value<int>()->default_value(9091), "database port");
     desc.add_options()(
         "dbname", po::value<std::string>()->default_value("mapd"), "database name");

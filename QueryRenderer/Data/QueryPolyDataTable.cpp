@@ -225,7 +225,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
         std::map<std::string, std::string> cols_to_check;
         if (!use_ppll) {
           cols_to_check.insert(
-              {col_name + "_render_group", "OmniSci_Geo_PolyRenderGroup"});
+              {col_name + "_render_group", "HeavyDB_Geo_PolyRenderGroup"});
         }
         bool do_sample = false;
         if (agg_list.size()) {
@@ -262,7 +262,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
           cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
           force_non_insitu = true;
         } else if (generate_bounds || !use_ppll) {
-          cols_to_check.insert({col_name + "_bounds", "OmniSci_Geo_PolyBoundsPtr"});
+          cols_to_check.insert({col_name + "_bounds", "HeavyDB_Geo_PolyBoundsPtr"});
         }
 
         for (auto& item : cols_to_check) {

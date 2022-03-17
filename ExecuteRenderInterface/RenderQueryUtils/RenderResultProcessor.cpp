@@ -1343,7 +1343,7 @@ class PolyResultBufferInfo {
   static inline void applyBoundsPtr(uint8_t* row_data_ptr, const size_t bounds_idx) {
     // add the bounds buffer offset to the QOB
     // TODO(croot): can the bounds data be sitting on the device to retrieve? Could we
-    // use the "OmniSci_Geo_PolyBoundsPtr" extension function to force that?
+    // use the "HeavyDB_Geo_PolyBoundsPtr" extension function to force that?
     auto bounds_offset_ptr =
         reinterpret_cast<int64_t*>(row_data_ptr + qob_geo_bounds_slot_offset);
     *bounds_offset_ptr = static_cast<int64_t>(

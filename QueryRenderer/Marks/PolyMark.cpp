@@ -376,7 +376,7 @@ void PolyMark::updateShader() {
     // PPLL path
     if (use_ppll_for_fill_) {
       auto fragment_count_builders = shader_mgr.createBuilderVector(
-          {{"Marks/ppllPolyTemplate_count.vert"}, {"Marks/ppllPolyTemplate_count.frag"}});
+          {{"Marks/ppllPolyTemplate_count.vert"}, {"Marks/ppllCountFragments.frag"}});
 
       auto fragment_capture_builders =
           shader_mgr.createBuilderVector({{"Marks/ppllPolyTemplate_capture.vert"},
@@ -1041,7 +1041,7 @@ void draw_ppll_stats_visualization(const ColorOutputMode output_mode,
   viz_material.setUniformAttribute(
       "visualizeMode",
       static_cast<int>(output_mode) - static_cast<int>(ColorOutputMode::kBeginStatsVis));
-  viz_material.setImageLoadStoreAttribute("outputImageMS", output_texture);
+  viz_material.setImageLoadStoreAttribute("outputImage", output_texture);
   viz_material.setImageLoadStoreAttribute("fragmentCount",
                                           *ppll_resources.fragment_counts_texture,
                                           ppll_resources.fragment_counts_view_id);

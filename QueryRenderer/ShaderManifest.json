@@ -309,18 +309,18 @@
       "class": "compute"
     },
     {
+      "filename": "ppllCountFragments.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "ppllPolyTemplate_count.vert",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",
       "class": "vertex"
-    },
-    {
-      "filename": "ppllPolyTemplate_count.frag",
-      "file_path": "./Marks/shaders",
-      "internal_path": "Marks/",
-      "language": "glsl",
-      "class": "fragment"
     },
     {
       "filename": "ppllPolyTemplate_capture.vert",

@@ -188,7 +188,7 @@ void GlobalRenderContext::initCachesAndResources(
         shader_mgr.createBuilderVector({{"Marks/ppllDebugVisualizer.comp"}});
     ppll_debug_viz_builder[0]->replaceFirstTag("numSamples",
                                                std::to_string(num_samples_));
-    ppll_debug_viz_builder[0]->replaceAllTags("workgroupSize", subgroup_size_str);
+    ppll_debug_viz_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
     ppll_debug_viz_cache =
         shader_mgr.createCacheVector(std::move(ppll_debug_viz_builder));
   }

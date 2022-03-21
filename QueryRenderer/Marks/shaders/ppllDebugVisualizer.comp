@@ -1,6 +1,7 @@
 #include <Marks/colorConvertSubroutines.glsl>
 
-#define NUM_SAMPLES <numSamples>
+#define numSamples <numSamples>
+#define workgroupSize <workgroupSize>
 
 const int kFragmentDensityMono  = 0;
 const int kFragmentDensityColor = 1;
@@ -22,9 +23,13 @@ layout(std430) uniform PPLL_DEBUG_VIS_UBO_TYPE {
 };
 
 // output
-layout (rgba8) uniform image2DMS outputImageMS;
+#if numSamples == 1
+layout (rgba8) uniform image2D outputImage;
+#else
+layout (rgba8) uniform image2DMS outputImage;
+#endif
 
-layout (local_size_x = <workgroupSize>, local_size_y = <workgroupSize>, local_size_z = 1) in;
+layout (local_size_x = workgroupSize, local_size_y = workgroupSize, local_size_z = 1) in;
 
 void main(void) {
   if (gl_GlobalInvocationID.x >= imageWidth || gl_GlobalInvocationID.y >= imageHeight) {
@@ -58,7 +63,11 @@ void main(void) {
       color = vec4(1,0,1,1);
   }
 
- for (int s = 0; s < NUM_SAMPLES; s++) {
-    imageStore(outputImageMS, P, s, color);
+#if numSamples == 1
+  imageStore(outputImage, P, color);
+#else
+  for (int s = 0; s < numSamples; s++) {
+    imageStore(outputImage, P, s, color);
   }
+#endif
 }

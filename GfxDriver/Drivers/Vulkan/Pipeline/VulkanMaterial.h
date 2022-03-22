@@ -84,6 +84,7 @@ class VulkanMaterial : public Material {
   void createDescriptorResources();
   void destroyDescriptorResources();
 
+  void addOrReplaceDescriptorSetWriter(const VkWriteDescriptorSet& writer);
   void addDescriptorSetWriteForBuffer(const BufferWrapper* buffer, int binding);
   void addDescriptorSetWriteForImage(VkImageView image_view,
                                      VkSampler sampler,

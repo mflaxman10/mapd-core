@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 
+#include <algorithm>
+
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanShaderModule.h"
@@ -388,6 +390,18 @@ void VulkanMaterial::bindLocalUniformBuffers() {
   }
 }
 
+void VulkanMaterial::addOrReplaceDescriptorSetWriter(const VkWriteDescriptorSet& writer) {
+  auto found_itr = std::find_if(
+      descriptor_set_writers_.begin(),
+      descriptor_set_writers_.end(),
+      [&](VkWriteDescriptorSet& d) { return d.dstBinding == writer.dstBinding; });
+  if (found_itr != descriptor_set_writers_.end()) {
+    *found_itr = writer;
+  } else {
+    descriptor_set_writers_.push_back(writer);
+  }
+}
+
 void VulkanMaterial::addDescriptorSetWriteForBuffer(const BufferWrapper* buffer,
                                                     int binding) {
   VkDescriptorBufferInfo buffer_info = {};
@@ -418,7 +432,7 @@ void VulkanMaterial::addDescriptorSetWriteForBuffer(const BufferWrapper* buffer,
   writer.pImageInfo = nullptr;
   writer.pTexelBufferView = nullptr;
 
-  descriptor_set_writers_.push_back(writer);
+  addOrReplaceDescriptorSetWriter(writer);
 }
 
 void VulkanMaterial::addDescriptorSetWriteForImage(VkImageView image_view,
@@ -445,7 +459,7 @@ void VulkanMaterial::addDescriptorSetWriteForImage(VkImageView image_view,
   writer.pImageInfo = &descriptor_set_writer_image_infos_.back();
   writer.pTexelBufferView = nullptr;
 
-  descriptor_set_writers_.push_back(writer);
+  addOrReplaceDescriptorSetWriter(writer);
 }
 
 void VulkanMaterial::addDescriptorSetWriteForTextureVector(
@@ -475,7 +489,7 @@ void VulkanMaterial::addDescriptorSetWriteForTextureVector(
   writer.pImageInfo = &descriptor_set_writer_image_infos_[first_image_info_index];
   writer.pTexelBufferView = nullptr;
 
-  descriptor_set_writers_.push_back(writer);
+  addOrReplaceDescriptorSetWriter(writer);
 }
 
 }  // namespace gfx

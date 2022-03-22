@@ -7,7 +7,8 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
                                      const uint32_t height,
                                      const std::vector<RenderTargetDesc>& target_descs,
                                      const std::string& texture_name_base,
-                                     const uint32_t num_samples) {
+                                     const uint32_t num_samples,
+                                     const gfx::ImageUsageBits extra_color_usage_bits) {
   gfx::AttachmentManager attachment_mgr;
   std::vector<gfx::resource_ptr<gfx::Texture>> textures;
 
@@ -15,7 +16,7 @@ RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
   for (auto const& [pixel_format, attachment] : target_descs) {
     gfx::ImageUsageBits extra_usage_bits =
         gfx::AttachmentManager::isColorAttachment(attachment)
-            ? gfx::ImageUsageBits::kColorAttachmentBit
+            ? gfx::ImageUsageBits::kColorAttachmentBit | extra_color_usage_bits
             : gfx::ImageUsageBits::kDepthStencilAttachmentBit;
     std::stringstream ss;
     ss << name_base << " " << attachment;

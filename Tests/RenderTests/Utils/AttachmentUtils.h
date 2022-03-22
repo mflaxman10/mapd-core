@@ -11,10 +11,14 @@ struct RenderTargetReturn {
 /**
  * Utility to build an attachment manager with associated textures.
  * The returned texture 2d resources need to be destroyed by the caller.
+ * extra_color_usage_bits is useful for adding bits that are not supported
+ * for depth attachments, such as kSampled
  */
-RenderTargetReturn build_attachments(gfx::ResourceManager& resource_mgr,
-                                     const uint32_t width,
-                                     const uint32_t height,
-                                     const std::vector<RenderTargetDesc>& target_descs,
-                                     const std::string& texture_name_base = "",
-                                     const uint32_t num_samples = 1);
+RenderTargetReturn build_attachments(
+    gfx::ResourceManager& resource_mgr,
+    const uint32_t width,
+    const uint32_t height,
+    const std::vector<RenderTargetDesc>& target_descs,
+    const std::string& texture_name_base = "",
+    const uint32_t num_samples = 1,
+    const gfx::ImageUsageBits extra_color_usage_bits = gfx::ImageUsageBits::kNone);

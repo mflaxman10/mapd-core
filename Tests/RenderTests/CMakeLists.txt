@@ -125,6 +125,7 @@ if (GLFW_FOUND)
   add_executable(MultiSymbol
     GfxWSI/WSIAppBase.cpp
     GfxWSI/MultiSymbol.cpp
+    GfxWSI/Background.cpp
     Utils/AttachmentUtils.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/SymbolDefinitions.cpp
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/Enums.cpp

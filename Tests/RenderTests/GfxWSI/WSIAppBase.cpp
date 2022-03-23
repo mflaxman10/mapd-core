@@ -176,6 +176,12 @@ void WSIAppBase::setWSICallbacks() {
     appNotify_CursorPos(std::forward<decltype(args)>(args)...);
   };
   wsi_->setCallback_CursorPos(cursor_pos_cb);
+
+  // Scroll
+  auto scroll_cb = [this](auto&&... args) {
+    appNotify_Scroll(std::forward<decltype(args)>(args)...);
+  };
+  wsi_->setCallback_Scroll(scroll_cb);
 }
 
 void WSIAppBase::baseNotify_WindowResize(uint32_t width, uint32_t height) {

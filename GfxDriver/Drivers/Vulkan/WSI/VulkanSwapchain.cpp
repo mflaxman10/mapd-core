@@ -1,5 +1,7 @@
 #include "GfxDriver/Drivers/Vulkan/WSI/VulkanSwapchain.h"
 
+#include <algorithm>
+
 #include "GfxDriver/Drivers/Vulkan/Resources/ImageLayoutManager.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanResourceManager.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
@@ -246,24 +248,17 @@ VkPresentModeKHR VulkanSwapchain::chooseSwapPresentMode() {
   return VK_PRESENT_MODE_FIFO_KHR;
 }
 
-VkExtent2D VulkanSwapchain::chooseSwapExtent(
-    const VkSurfaceCapabilitiesKHR& capabilities) {
-  if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
+VkExtent2D VulkanSwapchain::chooseSwapExtent(const VkSurfaceCapabilitiesKHR& caps) {
+  if (caps.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
     // normally just match the window size
-    return capabilities.currentExtent;
+    return caps.currentExtent;
   } else {
     // window manager doesn't require matching window size, so select a resolution that
     // best matches the window within the extent bounds
-
     auto [width, height] = vulkan_wsi_.getWindowSize();
-    VkExtent2D actualExtent = {width, height};
-
-    actualExtent.width =
-        std::max(capabilities.minImageExtent.width,
-                 std::min(capabilities.maxImageExtent.width, actualExtent.width));
-    actualExtent.height =
-        std::max(capabilities.minImageExtent.height,
-                 std::min(capabilities.maxImageExtent.height, actualExtent.height));
+    VkExtent2D actualExtent = {
+        std::clamp(width, caps.minImageExtent.width, caps.maxImageExtent.width),
+        std::clamp(height, caps.minImageExtent.height, caps.maxImageExtent.height)};
 
     return actualExtent;
   }

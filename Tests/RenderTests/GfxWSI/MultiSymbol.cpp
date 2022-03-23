@@ -30,7 +30,7 @@ static constexpr uint32_t kMaxRandomSymbols = 1000000;
 static constexpr uint32_t kGridColumns = 5;
 static constexpr uint32_t kGridRows = 3;
 
-static QueryRenderer::SymbolDefinitions g_symbol_defs = {};
+static SymbolDefinitions g_symbol_defs = {};
 static std::vector<std::string> g_shape_strings;
 static std::vector<std::string> g_background_strings = {"None",
                                                         "Solid",
@@ -151,24 +151,6 @@ void inject_into_geometry_shader(ShaderManager::Builder& builder) {
   builder.replaceFirstTag("useUangle", "1");
   builder.replaceFirstTag("doAccumIndex", "0");
   builder.replaceFirstTag("doHeatmapEdgePad", "0");
-}
-
-void MultiSymbol::initBackground() {
-  auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
-      {{"WSITests/fullScreenTriangle.vert"}, {"WSITests/multiSymbol_Background.frag"}});
-
-  auto& resource_mgr = device_->getResourceManager();
-
-  // material
-  material_background_ = resource_mgr.createMaterial("Background", caches);
-  material_background_->updateDescriptorSets();
-
-  // pipeline
-  PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableMultisample(num_samples_ > 1);
-  pipeline_background_ = resource_mgr.createPipeline(
-      "Background", &pipeline_desc, material_background_.get());
-  pipeline_background_->create(*render_pass_);
 }
 
 void MultiSymbol::initMaterialsAndPipelines() {
@@ -298,7 +280,13 @@ void MultiSymbol::appInit() {
 
   initVertexBuffers();
   initMaterialsAndPipelines();
-  initBackground();
+  static std::vector<Background::Type> bg_types{Background::Type::kNone,
+                                                Background::Type::kSolidColor,
+                                                Background::Type::kGridLines,
+                                                Background::Type::kSymbolEdit};
+  background_ = std::make_unique<Background>(*device_, bg_types);
+  background_->init(num_samples_, *render_pass_);
+  background_->setType(Background::Type::kSolidColor);
 
   //
   // Init UI
@@ -473,23 +461,12 @@ void MultiSymbol::updateRandomDistribution() {
   random_distribution_dirty_ = false;
 }
 
-void MultiSymbol::updateBackground() {
-  material_background_->setUniformAttribute("mode", (int)background_type_);
-  material_background_->setUniformAttribute("solidColor", bg_solid_color_);
-  material_background_->setUniformAttribute("gridColor", bg_grid_color_);
-  material_background_->setUniformAttribute("imageSize",
-                                            glm::vec2(window_width_, window_height_));
-  material_background_->setUniformAttribute(
-      "symbolFlags", g_symbol_defs.flags[static_cast<int>(single_symbol_type_)]);
-  background_dirty_ = false;
-}
-
 void MultiSymbol::maybeResetTime() {
   // Reset timing stats if anything changed that would invalidate current totals
   if ((distribution_ == Distribution::kSingle && single_distribution_dirty_) ||
       (distribution_ == Distribution::kGrid && grid_distribution_dirty_) ||
       (distribution_ == Distribution::kRandom && random_distribution_dirty_) ||
-      uniforms_dirty_ || background_dirty_) {
+      uniforms_dirty_) {
     num_renders_ = 0;
     total_time_ms_ = 0.0;
   }
@@ -571,14 +548,10 @@ void MultiSymbol::render() {
   RenderPass* render_pass = render_pass_clear_.get();
 
   // Draw the background if enabled
-  if (background_type_ != BackgroundType::kNone) {
-    if (background_dirty_) {
-      updateBackground();
-    }
-    cmd_list.beginRenderPass(*render_pass, *framebuffer_)
-        .drawFullscreen(*pipeline_background_)
-        .endRenderPass()
-        .flush("Background");
+  if (background_->getType() != Background::Type::kNone) {
+    cmd_list.beginRenderPass(*render_pass, *framebuffer_);
+    background_->draw(cmd_list);
+    cmd_list.endRenderPass().flush("Background");
 
     // Switch to non-clearing RenderPass
     render_pass = render_pass_.get();
@@ -633,6 +606,8 @@ void MultiSymbol::drawUI() {
               if (ImGuiBridge::doComboBox<SymbolShapeType>(
                       "##Shape", g_shape_strings, single_symbol_type_)) {
                 single_distribution_dirty_ = true;
+                background_->setSymbolFlagBits(
+                    g_symbol_defs.flags[static_cast<int>(single_symbol_type_)]);
               }
               ImGui::PopItemWidth();
             }
@@ -718,24 +693,7 @@ void MultiSymbol::drawUI() {
 
         // Background
         if (ImGui::BeginTabItem("Background")) {
-          static constexpr ImGuiColorEditFlags bg_color_edit_flags =
-              ImGuiColorEditFlags_Float | ImGuiColorEditFlags_PickerHueWheel;
-
-          if (ImGuiBridge::doComboBox<BackgroundType>(
-                  "Background Type", g_background_strings, background_type_)) {
-            background_dirty_ = true;
-          }
-          {  // Primary color
-            ImGuiBridge::ScopedDisable guard(background_type_ != BackgroundType::kNone);
-            background_dirty_ |= ImGui::ColorEdit3(
-                "Primary Color", (float*)&bg_solid_color_, bg_color_edit_flags);
-          }
-          {  // Grid color
-            ImGuiBridge::ScopedDisable guard(background_type_ ==
-                                             BackgroundType::kGridLines);
-            background_dirty_ |= ImGui::ColorEdit3(
-                "Grid Color", (float*)&bg_grid_color_, bg_color_edit_flags);
-          }
+          background_->drawUI();
           ImGui::EndTabItem();
         }
 
@@ -799,8 +757,9 @@ void MultiSymbol::drawSymbolEditor() {
     // Buttons
     ImGui::Begin("Editor", &show_editor_, ImGuiWindowFlags_AlwaysAutoResize);
     if (ImGui::Button("Set Edit Mode")) {
-      background_type_ = BackgroundType::kEditor;
-      background_dirty_ = true;
+      background_->setType(Background::Type::kSymbolEdit);
+      background_->setSymbolFlagBits(
+          g_symbol_defs.flags[static_cast<int>(single_symbol_type_)]);
       distribution_ = Distribution::kSingle;
     }
     ImGui::SameLine();
@@ -817,7 +776,8 @@ void MultiSymbol::drawSymbolEditor() {
     if (ImGuiBridge::doComboBox<SymbolShapeType>(
             "##Shape", g_shape_strings, single_symbol_type_)) {
       single_distribution_dirty_ = true;
-      background_dirty_ = true;  // update symmetry flags
+      background_->setSymbolFlagBits(
+          g_symbol_defs.flags[static_cast<int>(single_symbol_type_)]);
     }
     ImGui::PopItemWidth();
 
@@ -872,16 +832,10 @@ void MultiSymbol::destroyMaterialsAndPipelines() {
   material_geom_ = nullptr;
 }
 
-void MultiSymbol::destroyBackground() {
-  if (pipeline_background_) {
-    device_->getResourceManager().destroyPipeline(std::move(pipeline_background_));
-  }
-}
-
 void MultiSymbol::appShutdown() {
   auto& resource_mgr = device_->getResourceManager();
   destroyMaterialsAndPipelines();
-  destroyBackground();
+  background_->shutdown();
   if (render_pass_clear_) {
     resource_mgr.destroyRenderPass(std::move(render_pass_clear_));
   }
@@ -899,7 +853,7 @@ void MultiSymbol::appShutdown() {
 void MultiSymbol::reloadShaders() {
   LOG(INFO) << "Reloading shaders";
   destroyMaterialsAndPipelines();
-  destroyBackground();
+  background_->shutdown();
 
   auto library = std::make_unique<Library>();
   shaderLibraryInit(*library);
@@ -907,10 +861,9 @@ void MultiSymbol::reloadShaders() {
       .replaceLibrary(std::move(library));
 
   initMaterialsAndPipelines();
-  initBackground();
+  background_->init(num_samples_, *render_pass_);
   uniforms_dirty_ = true;
   view_uniforms_dirty_ = true;
-  background_dirty_ = true;
 }
 
 void MultiSymbol::appNotify_WindowResize(uint32_t width, uint32_t height) {
@@ -918,8 +871,8 @@ void MultiSymbol::appNotify_WindowResize(uint32_t width, uint32_t height) {
   grid_distribution_dirty_ = true;
   random_distribution_dirty_ = true;
   uniforms_dirty_ = true;
-  background_dirty_ = true;
   view_uniforms_dirty_ = true;
+  background_->setImageSize(width, height);
 }
 
 void MultiSymbol::appNotify_KeyboardAction(WSIKeyboardKey key,
@@ -930,14 +883,9 @@ void MultiSymbol::appNotify_KeyboardAction(WSIKeyboardKey key,
   if (action == WSIKeyboardAction::kPress) {
     switch (key) {
       // Cycle background
-      case WSIKeyboardKey::kB: {
-        int type = static_cast<int>(background_type_) + 1;
-        if (type >= kNumBackgroundTypes) {
-          type = 0;
-        }
-        background_type_ = static_cast<BackgroundType>(type);
-        background_dirty_ = true;
-      } break;
+      case WSIKeyboardKey::kB:
+        background_->cycleType();
+        break;
 
       // Cycle distribution
       case WSIKeyboardKey::kD: {

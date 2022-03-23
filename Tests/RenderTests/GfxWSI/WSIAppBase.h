@@ -108,6 +108,7 @@ class WSIAppBase {
                                      WSIMouseAction action,
                                      WSIKeyboardModBits mod_bits) {}
   virtual void appNotify_CursorPos(double x, double y) {}
+  virtual void appNotify_Scroll(double x, double y) {}
 
   // System components
   std::unique_ptr<GfxContext> gfx_context_;

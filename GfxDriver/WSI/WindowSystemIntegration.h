@@ -33,6 +33,7 @@ using wsiCallback_KeyboardAction = std::function<
 using wsiCallback_MouseButton =
     std::function<void(WSIMouseButton, WSIMouseAction, WSIKeyboardModBits)>;
 using wsiCallback_CursorPos = std::function<void(double x, double y)>;
+using wsiCallback_Scroll = std::function<void(double x, double y)>;
 
 //
 // WindowSystemIntegration API
@@ -90,6 +91,7 @@ class WindowSystemIntegration {
   virtual void setCallback_KeyboardAction(wsiCallback_KeyboardAction cb) = 0;
   virtual void setCallback_MouseButton(wsiCallback_MouseButton cb) = 0;
   virtual void setCallback_CursorPos(wsiCallback_CursorPos cb) = 0;
+  virtual void setCallback_Scroll(wsiCallback_Scroll cb) = 0;
 };
 
 }  // namespace gfx

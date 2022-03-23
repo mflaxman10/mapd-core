@@ -11,6 +11,7 @@
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "QueryRenderer/Marks/Enums.h"
+#include "Tests/RenderTests/GfxWSI/Background.h"
 
 //
 // MultiSymbol procedural symbol rendering sandbox app
@@ -118,13 +119,7 @@ class MultiSymbol : public gfx::WSIAppBase {
   bool symbol_defs_dirty_{true};
 
   // Background
-  // TODO: Extract to a reusable class
-  enum BackgroundType { kNone, kSolidColor, kGridLines, kEditor };
-  static constexpr int kNumBackgroundTypes{3};
-  BackgroundType background_type_{BackgroundType::kSolidColor};
-  glm::vec3 bg_solid_color_{0.4, 0.4, 0.4};
-  glm::vec3 bg_grid_color_{0.2, 0.2, 0.2};
-  bool background_dirty_{true};
+  std::unique_ptr<Background> background_;
 
   void maybeResetTime();
   void drawUI();
@@ -141,8 +136,4 @@ class MultiSymbol : public gfx::WSIAppBase {
 
   void updateSymbolDefinitionUniforms();
   void updateUniforms();
-
-  void initBackground();
-  void destroyBackground();
-  void updateBackground();
 };

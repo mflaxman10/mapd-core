@@ -1,5 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/WSI/VulkanWSI_GLFW.h"
 
+#include <sstream>
 #include <unordered_map>
 
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
@@ -204,9 +205,18 @@ static void glfw_error_callback(int error, const char* description) {
   LOG(ERROR) << "Error: " << description;
 }
 
+inline std::string make_window_title(const std::string& name,
+                                     uint32_t width,
+                                     uint32_t height) {
+  std::stringstream ss;
+  ss << name << " [" << width << " x " << height << "]";
+  return ss.str();
+}
+
 VulkanWSI_GLFW::VulkanWSI_GLFW(const WindowSystemCreateInfo& wsi_ci)
     : glfw_window_{nullptr}
     , vk_surface_{VK_NULL_HANDLE}
+    , name_{wsi_ci.window_name}
     , wsi_window_resized_cb_{nullptr} {
   CHECK_GT(wsi_ci.width, 0u);
   CHECK_GT(wsi_ci.height, 0u);
@@ -219,8 +229,9 @@ VulkanWSI_GLFW::VulkanWSI_GLFW(const WindowSystemCreateInfo& wsi_ci)
 
   glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
 
-  glfw_window_ = glfwCreateWindow(
-      wsi_ci.width, wsi_ci.height, wsi_ci.window_name.c_str(), nullptr, nullptr);
+  // Use undecorated name here as it will be the app name in the Ubuntu desktop menu bar
+  glfw_window_ =
+      glfwCreateWindow(wsi_ci.width, wsi_ci.height, name_.c_str(), nullptr, nullptr);
 
   // Set window icon
   auto [icon_png_data, icon_png_data_len] = heavyai::get_heavy_ai_icon();
@@ -232,6 +243,11 @@ VulkanWSI_GLFW::VulkanWSI_GLFW(const WindowSystemCreateInfo& wsi_ci)
     glfw_image.pixels = image_info.pixels.data();
     glfwSetWindowIcon(glfw_window_, 1, &glfw_image);
   }
+
+  // Set window title including resolution. This will show up on the window itself and
+  // in the desktop application menu
+  glfwSetWindowTitle(glfw_window_,
+                     make_window_title(name_, wsi_ci.width, wsi_ci.height).c_str());
 
   glfwSetWindowUserPointer(glfw_window_, this);
   registerGLFWCallbacks();
@@ -324,6 +340,9 @@ void VulkanWSI_GLFW::setCallback_MouseButton(wsiCallback_MouseButton cb) {
 void VulkanWSI_GLFW::setCallback_CursorPos(wsiCallback_CursorPos cb) {
   wsi_cursor_pos_cb_ = cb;
 }
+void VulkanWSI_GLFW::setCallback_Scroll(wsiCallback_Scroll cb) {
+  wsi_scroll_cb_ = cb;
+}
 
 void VulkanWSI_GLFW::registerGLFWCallbacks() {
   CHECK(glfw_window_);
@@ -331,6 +350,7 @@ void VulkanWSI_GLFW::registerGLFWCallbacks() {
   glfwSetKeyCallback(glfw_window_, glfw_onKeyPressCallback);
   glfwSetMouseButtonCallback(glfw_window_, glfw_onMouseButtonCallback);
   glfwSetCursorPosCallback(glfw_window_, glfw_onCursorPosCallback);
+  glfwSetScrollCallback(glfw_window_, glfw_onScrollCallback);
 }
 
 void VulkanWSI_GLFW::glfw_onResizeCallback(GLFWwindow* glfw_window,
@@ -344,6 +364,8 @@ void VulkanWSI_GLFW::glfw_onResizeCallback(GLFWwindow* glfw_window,
   if (this_wsi->wsi_window_resized_cb_) {
     this_wsi->wsi_window_resized_cb_(width, height);
   }
+  glfwSetWindowTitle(glfw_window,
+                     make_window_title(this_wsi->name_, width, height).c_str());
 }
 
 void VulkanWSI_GLFW::glfw_onKeyPressCallback(GLFWwindow* glfw_window,
@@ -384,6 +406,15 @@ void VulkanWSI_GLFW::glfw_onCursorPosCallback(GLFWwindow* glfw_window,
   CHECK(this_wsi);
   if (this_wsi->wsi_cursor_pos_cb_) {
     this_wsi->wsi_cursor_pos_cb_(x, y);
+  }
+}
+
+void VulkanWSI_GLFW::glfw_onScrollCallback(GLFWwindow* glfw_window, double x, double y) {
+  VulkanWSI_GLFW* this_wsi =
+      static_cast<VulkanWSI_GLFW*>(glfwGetWindowUserPointer(glfw_window));
+  CHECK(this_wsi);
+  if (this_wsi->wsi_scroll_cb_) {
+    this_wsi->wsi_scroll_cb_(x, y);
   }
 }
 

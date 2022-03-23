@@ -37,7 +37,8 @@ std::optional<TopLevelNodeVariant> get_top_level_project_or_compound_node(
 
   if (dynamic_cast<FilterNodePtr>(curr_node) || dynamic_cast<SortNodePtr>(curr_node)) {
     // Filter/sort preserves input fields, so visit input
-    CHECK_EQ(curr_node->inputCount(), 1ul) << curr_node->toString();
+    CHECK_EQ(curr_node->inputCount(), 1ul)
+        << curr_node->toString(RelRexToStringConfig::defaults());
     return get_top_level_project_or_compound_node(curr_node->getInput(0));
   }
 

@@ -172,7 +172,8 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
   CHECK_LT(crt_query_step_idx_, static_cast<int32_t>(ed_seq_->size()));
 
   VLOG(1) << "Executing query step " << crt_query_step_idx_ << " for sequence "
-          << crt_subquery_idx_ << " : " << crt_desc->getBody()->toString();
+          << crt_subquery_idx_ << " : "
+          << crt_desc->getBody()->toString(RelRexToStringConfig::defaults());
 
   auto result =
       ra_executor_->executeRelAlgQuerySingleStep(*ed_seq_,

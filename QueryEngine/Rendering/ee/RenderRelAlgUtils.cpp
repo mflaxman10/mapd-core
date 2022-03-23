@@ -37,14 +37,16 @@ TableVector get_all_scan_nodes(const RelAlgNode* rel_alg) {
   if (dynamic_cast<const RelProject*>(rel_alg) ||
       dynamic_cast<const RelFilter*>(rel_alg) || dynamic_cast<const RelSort*>(rel_alg)) {
     // Project/Filter/Sort preserves input fields, so visit input
-    CHECK_EQ(rel_alg->inputCount(), size_t(1)) << rel_alg->toString();
+    CHECK_EQ(rel_alg->inputCount(), size_t(1))
+        << rel_alg->toString(RelRexToStringConfig::defaults());
     return get_all_scan_nodes(rel_alg->getInput(0));
   }
 
   if (dynamic_cast<const RelJoin*>(rel_alg)) {
     TableVector result;
     // Join scan nodes from the two join branches
-    CHECK_EQ(rel_alg->inputCount(), size_t(2)) << rel_alg->toString();
+    CHECK_EQ(rel_alg->inputCount(), size_t(2))
+        << rel_alg->toString(RelRexToStringConfig::defaults());
     aggregate_tables(result, get_all_scan_nodes(rel_alg->getInput(0)));
     aggregate_tables(result, get_all_scan_nodes(rel_alg->getInput(1)));
     return result;
@@ -72,13 +74,15 @@ TableIdx get_scan_node_for_input(const RelAlgNode* rel_alg, const size_t input_i
   if (dynamic_cast<const RelProject*>(rel_alg) ||
       dynamic_cast<const RelFilter*>(rel_alg) || dynamic_cast<const RelSort*>(rel_alg)) {
     // Project/Filter/Sort preserves input fields, so visit input
-    CHECK_EQ(rel_alg->inputCount(), size_t(1)) << rel_alg->toString();
+    CHECK_EQ(rel_alg->inputCount(), size_t(1))
+        << rel_alg->toString(RelRexToStringConfig::defaults());
     return get_scan_node_for_input(rel_alg->getInput(0), input_idx);
   }
 
   if (dynamic_cast<const RelJoin*>(rel_alg)) {
     // Join concatenates the outputs from the inputs
-    CHECK_EQ(rel_alg->inputCount(), size_t(2)) << rel_alg->toString();
+    CHECK_EQ(rel_alg->inputCount(), size_t(2))
+        << rel_alg->toString(RelRexToStringConfig::defaults());
     auto lhs = rel_alg->getInput(0);
     if (input_idx < lhs->size()) {
       return get_scan_node_for_input(lhs, input_idx);
@@ -110,7 +114,8 @@ const RelProject* find_top_level_project_node(const RelAlgNode* curr_node) {
   if (dynamic_cast<const RelFilter*>(curr_node) ||
       dynamic_cast<const RelSort*>(curr_node)) {
     // Filter/sort preserves input fields, so visit input
-    CHECK_EQ(curr_node->inputCount(), size_t(1)) << curr_node->toString();
+    CHECK_EQ(curr_node->inputCount(), size_t(1))
+        << curr_node->toString(RelRexToStringConfig::defaults());
     return find_top_level_project_node(curr_node->getInput(0));
   }
 
@@ -131,7 +136,8 @@ void inject_rowid_into_RA(std::vector<std::shared_ptr<RelAlgNode>>& nodes) {
     return;
   }
 
-  CHECK_EQ(const_proj_node->inputCount(), size_t(1)) << const_proj_node->toString();
+  CHECK_EQ(const_proj_node->inputCount(), size_t(1))
+      << const_proj_node->toString(RelRexToStringConfig::defaults());
 
   // stores all projected tables without a projected rowid
   std::unordered_set<const RelScan*> no_rowid_tables;

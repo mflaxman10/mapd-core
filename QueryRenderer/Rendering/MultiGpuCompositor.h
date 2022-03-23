@@ -105,12 +105,8 @@ class MultiGpuCompositor {
   gfx::resource_ptr<gfx::RenderPass> render_pass_id_clear_;
   gfx::Framebuffer* id_only_pass_framebuffer_;
 
-  // Transfer contexts
+  // Transfer context
   std::unique_ptr<TextureTransferContext> transfer_ctx_;
-
-  std::unique_ptr<TextureTransferContext> rgba_transfer_ctx_;
-  std::unique_ptr<TextureTransferContext> id_transfer_ctx_;
-  std::unique_ptr<TextureTransferContext> accum_transfer_ctx_;
 
   //
   // Compositing texture arrays
@@ -154,7 +150,7 @@ class MultiGpuCompositor {
   void destroyRenderPasses();
 
   void initMaterialResources();
-  void initTransferContexts(const QueryRendererContext& render_context);
+  void initTransferContext(const QueryRendererContext& render_context);
   void initMaterialResourceBindingCaches();
 
   void initPipelines();

@@ -48,7 +48,6 @@ class HAHandler : public DBHandler {
             const Licensing::License& license_claims,
             const int idle_session_duration,
             const int max_session_duration,
-            const bool enable_runtime_udf_registration,
             const std::string& udf_filename,
             const std::string& clang_path,
             const std::vector<std::string>& clang_options,

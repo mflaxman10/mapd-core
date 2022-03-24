@@ -464,7 +464,8 @@ TEST_F(UntypedPPLLTest, StencilThenCoverTest) {
   auto [circle_num_verts, circle_first_vert] = mesh.addVertices(circle_data);
   auto [shape_num_verts, shape_first_vert] = mesh.addVertices(shape_data);
 
-  auto [buffer_layout, vertex_buffer_wrapper] = mesh.buildVertexResources(resource_mgr);
+  auto [buffer_layout, vertex_buffer_wrapper] =
+      mesh.buildVertexResources(resource_mgr, "Shape");
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
 
   PrimitiveAssemblyAttrInfo attr_info{{vertex_buffer, buffer_layout},

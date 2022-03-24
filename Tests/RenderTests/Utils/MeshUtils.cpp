@@ -60,4 +60,19 @@ Mesh<3> build_uv_sphere(uint32_t meridians, uint32_t parallels) {
   return mesh;
 }
 
+Mesh<3> build_cube() {
+  static std::vector<float> vertices = {
+      -1.0f, -1.0f, -1.0f, -1.0f, 1.0f, -1.0f, 1.0f,  -1.0f, -1.0f, 1.0f,  1.0f, -1.0f,
+      1.0f,  -1.0f, 1.0f,  1.0f,  1.0f, 1.0f,  -1.0f, -1.0f, 1.0f,  -1.0f, 1.0f, 1.0f};
+
+  static std::vector<uint32_t> indices = {0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5,
+                                          4, 5, 6, 6, 5, 7, 6, 7, 0, 0, 7, 1,
+                                          6, 0, 2, 2, 4, 6, 7, 5, 3, 7, 3, 1};
+  Mesh<3> mesh;
+  mesh.addVertices(vertices);
+  mesh.setIndices(indices);
+  mesh.addAttributes({{"in_position", BufferAttrType::kVec3f}});
+  return mesh;
+}
+
 }  // namespace gfx

@@ -606,23 +606,13 @@ TEST_F(RenderTest, DepthTest) {
       "Test", *render_pass, attachment_mgr, render_width, render_height, 1u);
   ASSERT_NE(framebuffer, nullptr);
 
-  auto mesh = build_uv_sphere(40, 20);
-  auto [buffer_layout, vertex_buffer_wrapper, index_buffer_wrapper] =
-      mesh.buildResources(resource_mgr);
+  auto mesh_data = build_mesh_draw_data<3>(
+      resource_mgr, build_uv_sphere(40, 20), "Sphere", {{"in_position"}}, *material);
 
-  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
-
-  PrimitiveAssemblyAttrInfo attr_info = {{vertex_buffer, buffer_layout},
-                                         {{"in_position", "in_position"}}};
-
-  // pipeline
-  auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
-      "Test", PrimitiveTopology::kTriangleList, *material, attr_info, index_buffer);
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableDepthTest(true);
   auto pipeline = resource_mgr.createPipeline(
-      "Test", &pipeline_desc, material.get(), primitive_assembly.get());
+      "Test", &pipeline_desc, material.get(), mesh_data.pa.get());
 
   pipeline->create(*render_pass);
 
@@ -664,7 +654,7 @@ TEST_F(RenderTest, DepthTest) {
 
     cmd_list.beginRenderPass(*pass_to_use, *framebuffer);
 
-    cmd_list.drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices())
+    cmd_list.drawIndexed(*pipeline, *mesh_data.vbo, *mesh_data.ibo, mesh_data.num_indices)
         .endRenderPass()
         .flush(kTestFlushName);
   };
@@ -697,8 +687,8 @@ TEST_F(RenderTest, DepthTest) {
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));
   material = nullptr;
-  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
-  resource_mgr.destroyBuffer(std::move(index_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(mesh_data.vbo_wrapper));
+  resource_mgr.destroyBuffer(std::move(mesh_data.ibo_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer));
   for (auto& texture : textures) {
     resource_mgr.destroyTexture(std::move(texture));
@@ -785,30 +775,15 @@ TEST_F(RenderTest, SubpassTest) {
                                      1u);
   ASSERT_NE(framebuffer_2passes, nullptr);
 
-  //
-  // Sphere mesh
-  //
-  auto mesh = build_uv_sphere(40, 20);
-  auto [buffer_layout, vertex_buffer_wrapper, index_buffer_wrapper] =
-      mesh.buildResources(resource_mgr);
-
-  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
-
-  PrimitiveAssemblyAttrInfo attr_info = {{vertex_buffer, buffer_layout},
-                                         {{"in_position", "in_position"}}};
+  // Sphere mesh draw data
+  auto mesh_data = build_mesh_draw_data<3>(
+      resource_mgr, build_uv_sphere(40, 20), "Sphere", {{"in_position"}}, *material);
 
   //
   // Pipelines
   // Pipelines are bound to RenderPasses and Subpasses, so we need a Pipeline
   // per subpass
   //
-  auto primitive_assembly =
-      resource_mgr.createPrimitiveAssembly("SubpassTest Mesh",
-                                           PrimitiveTopology::kTriangleList,
-                                           *material,
-                                           attr_info,
-                                           index_buffer);
 
   //
   // 2 pass pipeline (1st pass, stencil write)
@@ -829,7 +804,7 @@ TEST_F(RenderTest, SubpassTest) {
       resource_mgr.createPipeline("SubpassTest subpass 1 Pipeline",
                                   &pipeline_desc_multi_1,
                                   material.get(),
-                                  primitive_assembly.get());
+                                  mesh_data.pa.get());
   pipeline_multi_pass_1->create(*render_pass_2passes);
 
   //
@@ -852,7 +827,7 @@ TEST_F(RenderTest, SubpassTest) {
       resource_mgr.createPipeline("SubpassTest subpass 2 Pipeline",
                                   &pipeline_desc_multi_2,
                                   material.get(),
-                                  primitive_assembly.get());
+                                  mesh_data.pa.get());
   pipeline_multi_pass_2->create(*render_pass_2passes);
 
   //
@@ -874,7 +849,7 @@ TEST_F(RenderTest, SubpassTest) {
       resource_mgr.createPipeline("SubpassTest single pass Pipeline",
                                   &pipeline_desc_single,
                                   material.get(),
-                                  primitive_assembly.get());
+                                  mesh_data.pa.get());
   pipeline_single_pass->create(*render_pass_1pass);
 
   //
@@ -927,7 +902,7 @@ TEST_F(RenderTest, SubpassTest) {
       cmd_list.setPushConstantUInt32(
           draw_pipeline, "object_index", ShaderStageBits::kVertex, i);
       cmd_list.drawIndexed(
-          draw_pipeline, *vertex_buffer, *index_buffer, mesh.numIndices());
+          draw_pipeline, *mesh_data.vbo, *mesh_data.ibo, mesh_data.num_indices);
     }
   };
 
@@ -975,8 +950,8 @@ TEST_F(RenderTest, SubpassTest) {
   resource_mgr.destroyPipeline(std::move(pipeline_multi_pass_1));
   resource_mgr.destroyPipeline(std::move(pipeline_multi_pass_2));
   material = nullptr;
-  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
-  resource_mgr.destroyBuffer(std::move(index_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(mesh_data.vbo_wrapper));
+  resource_mgr.destroyBuffer(std::move(mesh_data.ibo_wrapper));
   resource_mgr.destroyFramebuffer(std::move(framebuffer_1pass));
   resource_mgr.destroyFramebuffer(std::move(framebuffer_2passes));
   for (auto& texture : textures) {

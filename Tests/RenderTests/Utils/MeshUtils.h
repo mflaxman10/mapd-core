@@ -64,6 +64,7 @@ class Mesh {
   }
   const uint32_t* const indexData() { return indices_.data(); }
   const std::vector<uint32_t>& getIndices() const { return indices_; }
+  const std::vector<Attribute>& getAttributes() const { return attrs_; }
 
   void clear() {
     vertices_.clear();
@@ -95,6 +96,8 @@ class Mesh {
 
   void addIndex(uint32_t i) { indices_.emplace_back(i); }
 
+  void setIndices(const std::vector<uint32_t>& indices) { indices_ = indices; }
+
   void addTriangle(uint32_t a, uint32_t b, uint32_t c) {
     indices_.emplace_back(a);
     indices_.emplace_back(b);
@@ -116,9 +119,10 @@ class Mesh {
     }
   }
 
-  VertexResources buildVertexResources(ResourceManager& resource_mgr) const {
+  VertexResources buildVertexResources(ResourceManager& resource_mgr,
+                                       const std::string& name) const {
     auto vertex_buffer_wrapper =
-        resource_mgr.createBuffer("Test",
+        resource_mgr.createBuffer(name + " VBO",
                                   {BufferType::kVertexBuffer,
                                    0,
                                    // because we'll be using the createWithLayout()
@@ -141,10 +145,12 @@ class Mesh {
     return {std::move(buffer_layout), std::move(vertex_buffer_wrapper)};
   }
 
-  IndexedResources buildResources(ResourceManager& resource_mgr) const {
-    auto [buffer_layout, vertex_buffer_wrapper] = buildVertexResources(resource_mgr);
+  IndexedResources buildResources(ResourceManager& resource_mgr,
+                                  const std::string& name = "Test") const {
+    auto [buffer_layout, vertex_buffer_wrapper] =
+        buildVertexResources(resource_mgr, name);
     auto index_buffer_wrapper =
-        resource_mgr.createIndexBuffer("Test", {this->getIndices()});
+        resource_mgr.createIndexBuffer(name + " IBO", {this->getIndices()});
 
     return {std::move(buffer_layout),
             std::move(vertex_buffer_wrapper),
@@ -157,7 +163,64 @@ class Mesh {
   std::vector<Attribute> attrs_;
 };
 
+// Data required to draw the Mesh given a compatible Pipeline
+struct MeshDrawData {
+  gfx::InterleavedBufferLayoutShPtr layout;
+
+  // Buffer resources (must be explicitly destroyed)
+  gfx::BufferWrapperUqPtr vbo_wrapper;
+  gfx::BufferWrapperUqPtr ibo_wrapper;
+  // Convenience pointers
+  gfx::VertexBuffer* vbo{nullptr};
+  gfx::IndexBuffer* ibo{nullptr};
+
+  gfx::PrimitiveAssemblyUqPtr pa;
+  uint32_t num_indices{0};
+};
+
+// Generate all resources required to render mesh using resource_mgr
+// name will serve as a base for Resource names
+// material_attr_names pairs vertex attributes with Mesh attributes in PrimitiveAssembly
+// reference_material MUST consume the named vertex attributes
+// Caller takes ownership of resources and MUST destroy vbo_wrapper and ibo_wrapper
+template <uint32_t NUM_ATTRS>
+MeshDrawData build_mesh_draw_data(ResourceManager& resource_mgr,
+                                  const Mesh<NUM_ATTRS>& mesh,
+                                  const std::string& name,
+                                  const std::vector<std::string>& material_attr_names,
+                                  Material& reference_material) {
+  MeshDrawData mesh_data;
+
+  std::tie(mesh_data.layout, mesh_data.vbo_wrapper, mesh_data.ibo_wrapper) =
+      mesh.buildResources(resource_mgr, name);
+  mesh_data.vbo = static_cast<VertexBuffer*>(mesh_data.vbo_wrapper.get());
+  mesh_data.ibo = static_cast<IndexBuffer*>(mesh_data.ibo_wrapper.get());
+  mesh_data.num_indices = mesh.numIndices();
+
+  // Build mesh / material attribute name pairs
+  auto const& mesh_attrs = mesh.getAttributes();
+  uint32_t num_attrs = mesh_attrs.size();
+  CHECK_EQ(num_attrs, material_attr_names.size());
+  VboAttrToShaderAttrPairs attr_pairs;
+  for (uint32_t i = 0; i < num_attrs; ++i) {
+    attr_pairs.push_back({mesh_attrs[i].first, material_attr_names[i]});
+  }
+
+  PrimitiveAssemblyAttrInfo attr_info = {{mesh_data.vbo, mesh_data.layout},
+                                         std::move(attr_pairs)};
+  mesh_data.pa = resource_mgr.createPrimitiveAssembly(name,
+                                                      PrimitiveTopology::kTriangleList,
+                                                      reference_material,
+                                                      attr_info,
+                                                      mesh_data.ibo);
+
+  return mesh_data;
+}
+
 // UV style sphere mesh builder
 Mesh<3> build_uv_sphere(uint32_t meridians, uint32_t parallels);
+
+// Cube mesh builder
+Mesh<3> build_cube();
 
 }  // namespace gfx

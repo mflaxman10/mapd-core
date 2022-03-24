@@ -574,31 +574,18 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
   auto material = resource_mgr.createMaterial("SpheresTest", caches);
   ASSERT_NE(material, nullptr);
 
-  // vertex buffer, layout, and attr map
-  auto mesh = build_uv_sphere(20, 10);
-  auto [buffer_layout, vertex_buffer_wrapper, index_buffer_wrapper] =
-      mesh.buildResources(resource_mgr);
+  // Sphere mesh draw data
+  auto mesh_data = build_mesh_draw_data<3>(
+      resource_mgr, build_uv_sphere(20, 10), "Sphere", {{"in_position"}}, *material);
 
-  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-  auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
-
-  PrimitiveAssemblyAttrInfo attr_info = {{vertex_buffer, buffer_layout},
-                                         {{"in_position", "in_position"}}};
-
-  // pipeline
-  auto primitive_assembly =
-      resource_mgr.createPrimitiveAssembly("SpheresTest",
-                                           PrimitiveTopology::kTriangleList,
-                                           *material,
-                                           attr_info,
-                                           index_buffer);
+  // Pipeline
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableDepthTest(true);
   pipeline_desc.setFaceCullMode(gfx::FaceCullMode::kBack);
   pipeline_desc.setEnableMultisample(true);
 
   auto pipeline = resource_mgr.createPipeline(
-      "SpheresTest", &pipeline_desc, material.get(), primitive_assembly.get());
+      "SpheresTest", &pipeline_desc, material.get(), mesh_data.pa.get());
 
   pipeline->create(render_pass);
 
@@ -625,7 +612,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
     material->setUniformAttribute("scale", scale);
     material->setUniformAttribute("translate", std::array<float, 3>{x, y, z});
     cmd_list.beginRenderPass(render_pass, *ms_framebuffer)
-        .drawIndexed(*pipeline, *vertex_buffer, *index_buffer, mesh.numIndices())
+        .drawIndexed(*pipeline, *mesh_data.vbo, *mesh_data.ibo, mesh_data.num_indices)
         .endRenderPass()
         .flush(kTestFlushName, gfx::CommandList::SubmitType::kWaitComplete);
   };
@@ -657,8 +644,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
   // destroy resources
   resource_mgr.destroyPipeline(std::move(pipeline));
   material = nullptr;
-  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
-  resource_mgr.destroyBuffer(std::move(index_buffer_wrapper));
+  resource_mgr.destroyBuffer(std::move(mesh_data.vbo_wrapper));
+  resource_mgr.destroyBuffer(std::move(mesh_data.ibo_wrapper));
 }
 
 #if USE_TYPED_TEST

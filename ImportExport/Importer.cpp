@@ -3701,6 +3701,9 @@ foreign_storage::DataPreview get_odbc_data_preview(const CopyParams& copy_params
   CHECK(!copy_params.odbc_sql_select.empty());
   table_options[foreign_storage::OdbcDataWrapper::ODBC_SELECT_KEY] =
       copy_params.odbc_sql_select;
+  CHECK(!copy_params.odbc_sql_order_by.empty());
+  table_options[foreign_storage::OdbcDataWrapper::ODBC_ORDER_BY_KEY] =
+      copy_params.odbc_sql_order_by;
   std::optional<foreign_storage::UserMapping> user_mapping;
   if (!copy_params.odbc_credential_string.empty()) {
     user_mapping = foreign_storage::UserMapping{-1, -1, -1, "", ""};

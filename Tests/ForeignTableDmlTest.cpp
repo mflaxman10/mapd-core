@@ -82,6 +82,7 @@ using DsnType = std::string;
 using FileExtType = std::string;
 using EvictCacheString = std::string;
 using ImportFlag = bool;
+using NameTypePair = std::pair<std::string, std::string>;
 
 // sets of wrappers for parametarized testing
 static const std::vector<WrapperType> local_wrappers{"csv",
@@ -103,8 +104,7 @@ static const std::vector<WrapperType> odbc_wrappers{"snowflake",
 static const std::map<std::string, std::pair<std::string, std::string>>
     odbc_credentials_environment{
         {"redshift", {"redshift_username", "redshift_password"}},
-        {"snowflake", {"snowflake_username", "snowflake_password"}},
-    };
+        {"snowflake", {"snowflake_username", "snowflake_password"}}};
 
 static const std::string default_table_name = "test_foreign_table";
 static const std::string default_table_name_2 = "test_foreign_table_2";
@@ -124,10 +124,30 @@ static const std::string default_select = "SELECT * FROM " + default_table_name 
 
 namespace {
 // Needs to be a macro since GTEST_SKIP() breaks by invoking "return".
+#define SKIP_SETUP_IF_DISTRIBUTED(msg) \
+  if (isDistributedMode()) {           \
+    skip_teardown_ = true;             \
+    GTEST_SKIP() << msg;               \
+  }
+
 #define SKIP_IF_DISTRIBUTED(msg) \
   if (isDistributedMode()) {     \
     GTEST_SKIP() << msg;         \
   }
+
+// These need to be done as macros because GTEST_SKIP() invokes "return" in the function
+// it is called in as well as setting IsSkipped().
+#ifdef EE_FSI_ODBC
+#define SKIP_SETUP_IF_ODBC_DISABLED()                                             \
+  if (!g_run_odbc) {                                                              \
+    skip_teardown_ = true;                                                        \
+    GTEST_SKIP()                                                                  \
+        << "ODBC tests are disabled by default (enable with '--run-odbc-tests')"; \
+  }
+#else
+#define SKIP_SETUP_IF_ODBC_DISABLED() \
+  GTEST_SKIP() << "ODBC tests not supported with this build configuration."
+#endif
 
 bool is_odbc(const std::string& wrapper_type) {
   // TODO(andrew) : remove snowflake clause once it's been properly added to all odbc
@@ -263,6 +283,47 @@ std::string get_data_wrapper_name(const std::string& data_wrapper_type) {
   }
   return data_wrapper;
 }
+
+foreign_storage::OptionsMap add_missing_options_for_wrapper(
+    const foreign_storage::OptionsMap& options,
+    const std::string& data_wrapper_type,
+    const std::vector<NameTypePair>& column_pairs,
+    const std::string& table_name,
+    const std::string& src_path,
+    const int32_t order_by_column_index = 0) {
+  foreign_storage::OptionsMap new_options = options;
+  if (data_wrapper_type == "regex_parser") {
+    if (options.find("LINE_REGEX") == options.end()) {
+      new_options["LINE_REGEX"] = get_line_regex(column_pairs.size());
+    }
+    if (options.find("HEADER") == options.end()) {
+      new_options["HEADER"] = "TRUE";
+    }
+  }
+
+  if (is_odbc(data_wrapper_type)) {
+    if (options.find("SQL_SELECT") == options.end()) {
+      std::stringstream ss;
+      ss << "select ";
+      size_t i = 0;
+      for (auto [name, type] : column_pairs) {
+        ss << name << ((++i < column_pairs.size()) ? ", " : " from " + table_name);
+      }
+      new_options["SQL_SELECT"] = ss.str();
+    }
+    if (options.find("SQL_ORDER_BY") == options.end()) {
+      CHECK_LT(static_cast<size_t>(order_by_column_index), column_pairs.size());
+      std::stringstream ss;
+      ss << column_pairs[order_by_column_index].first;
+      new_options["SQL_ORDER_BY"] = ss.str();
+    }
+  } else {
+    if (options.find("FILE_PATH") == options.end()) {
+      new_options["FILE_PATH"] = src_path;
+    }
+  }
+  return new_options;
+}
 }  // namespace
 
 /**
@@ -286,43 +347,52 @@ class TempDirManager {
 /**
  * Helper class for creating foreign tables
  */
-using NameTypePair = std::pair<std::string, std::string>;
 class ForeignTableTest : public DBHandlerTestFixture {
  protected:
   inline static const std::string DEFAULT_ODBC_SERVER_NAME_ = "temp_odbc";
 
   std::string wrapper_type_ = "csv";
+  bool skip_teardown_ = false;
 
   void SetUp() override {
+    if (is_odbc(wrapper_type_)) {
+      SKIP_SETUP_IF_ODBC_DISABLED();
+    }
     g_enable_fsi = true;
     DBHandlerTestFixture::SetUp();
     setupOdbcIfEnabled();
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     g_enable_fsi = true;
+    teardownOdbcIfEnabled();
     DBHandlerTestFixture::TearDown();
-#ifdef EE_FSI_ODBC
-    dropLocalODBCServerIfExists();
-#endif
   }
 
-  void skipIfOdbcDisabled() {
-#ifdef EE_FSI_ODBC
-    if (g_run_odbc) {
-      createLocalODBCServer(wrapper_type_);
-    } else {
-      GTEST_SKIP() << "ODBC tests not enabled.";
-    }
+  void setupOdbc() {
+    CHECK(is_odbc(wrapper_type_));
+    createLocalODBCServer(wrapper_type_);
     createODBCUserMapping(wrapper_type_);
-#else
-    GTEST_SKIP() << "ODBC tests not supported with this build configuration.";
-#endif
   }
 
   void setupOdbcIfEnabled() {
     if (is_odbc(wrapper_type_)) {
-      skipIfOdbcDisabled();
+      setupOdbc();
+    }
+  }
+
+  void teardownOdbc() {
+    CHECK(is_odbc(wrapper_type_));
+    dropUserMappingIfExists();
+    dropLocalODBCServerIfExists();
+  }
+
+  void teardownOdbcIfEnabled() {
+    if (is_odbc(wrapper_type_)) {
+      teardownOdbc();
     }
   }
 
@@ -345,6 +415,21 @@ class ForeignTableTest : public DBHandlerTestFixture {
 
   void dropLocalODBCServerIfExists() {
     sql("DROP SERVER IF EXISTS " + DEFAULT_ODBC_SERVER_NAME_ + ";");
+  }
+
+  void dropUserMappingIfExists(
+      const std::string& server_name = DEFAULT_ODBC_SERVER_NAME_) {
+    std::string error_msg{"Foreign server with name \"" + server_name +
+                          "\" does not exist."};
+    try {
+      sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER " + server_name + ";");
+    } catch (const TDBException& e) {
+      // If the server does not exist then this request will throw.  This can happen if we
+      // skipped the setup for the test.
+      assertExceptionMessage(e, error_msg);
+    } catch (const std::runtime_error& e) {
+      assertExceptionMessage(e, error_msg);
+    }
   }
 #endif
 
@@ -545,54 +630,40 @@ class ForeignTableTest : public DBHandlerTestFixture {
       const std::string& table_name = default_table_name,
       const std::vector<NameTypePair>& db_specific_column_pairs = {},
       const bool is_odbc_geo = false,
-      const int order_by_column_index = -1) {
+      const int order_by_column_index = 0) {
     std::stringstream ss;
     ss << "CREATE FOREIGN TABLE " << table_name << " ";
     std::string schema = DBHandlerTestFixture::createSchemaString(column_pairs);
     ss << schema;
+    const auto& stored_column_pairs =
+        (db_specific_column_pairs.empty()) ? column_pairs : db_specific_column_pairs;
+    std::string qualified_table_name =
+        if_snowflake_add_qualifier(table_name, data_wrapper_type);
+
     if (is_odbc(data_wrapper_type)) {
-      const auto& stored_column_pairs =
-          (db_specific_column_pairs.empty()) ? column_pairs : db_specific_column_pairs;
       std::string db_specific_schema = DBHandlerTestFixture::createSchemaString(
           stored_column_pairs, data_wrapper_type);
-      std::string qualified_table_name =
-          if_snowflake_add_qualifier(table_name, data_wrapper_type);
-      ss << "SERVER temp_odbc WITH (sql_select = 'select ";
-      size_t i = 0;
-      for (auto [name, type] : stored_column_pairs) {
-        ss << name
-           << ((++i < stored_column_pairs.size()) ? ", "
-                                                  : " from " + qualified_table_name);
-      }
-      if (order_by_column_index >= 0) {
-        CHECK_LT(static_cast<size_t>(order_by_column_index), stored_column_pairs.size());
-        ss << " order by " << stored_column_pairs[order_by_column_index].first << "'";
-      } else {
-        ss << "'";
-      }
       createODBCSourceTable(qualified_table_name,
                             db_specific_schema,
                             src_path,
                             data_wrapper_type,
                             is_odbc_geo);
-
+      ss << "SERVER temp_odbc WITH (";
     } else {
       ss << "SERVER " + get_default_server(data_wrapper_type);
-      ss << " WITH (file_path = '";
-      ss << src_path << "'";
+      ss << " WITH (";
     }
-    if (data_wrapper_type == "regex_parser") {
-      if (options.find("LINE_REGEX") == options.end()) {
-        ss << ", LINE_REGEX = '" + get_line_regex(column_pairs.size()) + "'";
-      }
-      if (options.find("HEADER") == options.end()) {
-        ss << ", HEADER = 'TRUE'";
-      }
+    auto filled_options = add_missing_options_for_wrapper(options,
+                                                          data_wrapper_type,
+                                                          stored_column_pairs,
+                                                          qualified_table_name,
+                                                          src_path,
+                                                          order_by_column_index);
+    size_t i = 0;
+    for (auto& [key, value] : filled_options) {
+      ss << key << " = '" << value << "'"
+         << ((++i < filled_options.size()) ? ", " : ");");
     }
-    for (auto& [key, value] : options) {
-      ss << ", " << key << " = '" << value << "'";
-    }
-    ss << ");";
     return ss.str();
   }
 
@@ -699,6 +770,9 @@ class SelectQueryTest : public ForeignTableTest {
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     g_enable_fsi = true;
     sqlDropForeignTable();
     sqlDropForeignTable(0, default_table_name_2);
@@ -835,7 +909,7 @@ class CacheControllingSelectQueryBaseTest : public SelectQueryTest {
  public:
   inline static std::string cache_path_ =
       to_string(BASE_PATH) + "/" + shared::kDefaultDiskCacheDirName;
-  File_Namespace::DiskCacheLevel starting_cache_level_;
+  std::optional<File_Namespace::DiskCacheLevel> starting_cache_level_;
   File_Namespace::DiskCacheLevel cache_level_;
 
   CacheControllingSelectQueryBaseTest(const File_Namespace::DiskCacheLevel& cache_level)
@@ -853,24 +927,27 @@ class CacheControllingSelectQueryBaseTest : public SelectQueryTest {
   void SetUp() override {
     // Distributed mode doens't handle the resetPersistentStorageMgr appropriately as the
     // leaves don't have a way of being updated, so we skip these tests.
-    SKIP_IF_DISTRIBUTED("Test relies on disk cache");
+    SKIP_SETUP_IF_DISTRIBUTED("Test relies on disk cache");
     // Disable/enable the cache as test param requires
     starting_cache_level_ = getCatalog()
                                 .getDataMgr()
                                 .getPersistentStorageMgr()
                                 ->getDiskCacheConfig()
                                 .enabled_level;
-    if (starting_cache_level_ != cache_level_) {
+    if (starting_cache_level_ && (*starting_cache_level_ != cache_level_)) {
       resetPersistentStorageMgr(cache_level_);
     }
     SelectQueryTest::SetUp();
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     SelectQueryTest::TearDown();
     // Reset cache to pre-test conditions
-    if (starting_cache_level_ != cache_level_) {
-      resetPersistentStorageMgr(starting_cache_level_);
+    if (starting_cache_level_ && (*starting_cache_level_ != cache_level_)) {
+      resetPersistentStorageMgr(*starting_cache_level_);
     }
   }
 };
@@ -888,7 +965,7 @@ class RecoverCacheQueryTest : public ForeignTableTest {
       to_string(BASE_PATH) + "/" + shared::kDefaultDiskCacheDirName;
   Catalog_Namespace::Catalog* cat_;
   PersistentStorageMgr* psm_;
-  foreign_storage::ForeignStorageCache* cache_;
+  foreign_storage::ForeignStorageCache* cache_ = nullptr;
 
  protected:
   void resetPersistentStorageMgr(File_Namespace::DiskCacheConfig cache_config) {
@@ -961,8 +1038,14 @@ class RecoverCacheQueryTest : public ForeignTableTest {
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sqlDropForeignTable();
-    cache_->clear();
+    if (cache_) {
+      // Cache may not exist if SetUp() was skipped.
+      cache_->clear();
+    }
     ForeignTableTest::TearDown();
   }
 };
@@ -1030,14 +1113,14 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
     DBHandlerTestFixture::TearDownTestSuite();
   }
 
-  void SetUp() override {
-    skipIfOdbcDisabled();
-    RecoverCacheQueryTest::SetUp();
-  }
+  void SetUp() override { RecoverCacheQueryTest::SetUp(); }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sql("DROP FOREIGN TABLE IF EXISTS foreign_selectable_table;");
-    sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER " + SERVER_NAME_ + ";");
+    dropUserMappingIfExists(SERVER_NAME_);
     sql("DROP SERVER IF EXISTS " + SERVER_NAME_ + ";");
     RecoverCacheQueryTest::TearDown();
   }
@@ -1095,7 +1178,8 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
         " WITH (" + (use_dsn ? "DATA_SOURCE_NAME='" : "CONNECTION_STRING='DSN=") +
         dsn_name + "');");
     sql("CREATE FOREIGN TABLE foreign_selectable_table(i INTEGER) SERVER " +
-        SERVER_NAME_ + " WITH (sql_select = 'select * from selectable_table');");
+        SERVER_NAME_ +
+        " WITH (sql_select = 'select * from selectable_table', sql_order_by = 'i');");
   }
 
   void sqlSelectAndAssertSuccess() {
@@ -1136,9 +1220,18 @@ class OdbcConnectAuthenticateTest
       public ::testing::WithParamInterface<std::tuple<DsnType, UseDsnFlag>> {
  protected:
   void SetUp() override {
-    OdbcConnectTest::SetUp();
     const auto [dsn_name, use_dsn] = GetParam();
+    wrapper_type_ = dsn_name;
+    SKIP_SETUP_IF_ODBC_DISABLED();
+    OdbcConnectTest::SetUp();
     setupForeignServer(dsn_name, use_dsn);
+  }
+
+  void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
+    OdbcConnectTest::TearDown();
   }
 };
 
@@ -1177,6 +1270,8 @@ class OdbcConnectionStringValidityTest : public OdbcConnectTest,
                                          public ::testing::WithParamInterface<DsnType> {
  protected:
   void SetUp() override {
+    wrapper_type_ = GetParam();
+    SKIP_SETUP_IF_ODBC_DISABLED();
     OdbcConnectTest::SetUp();
     setupForeignServer(GetParam(), false);
   }
@@ -1212,7 +1307,7 @@ class OdbcSelectTest : public SelectQueryTest,
  protected:
   void SetUp() override {
     wrapper_type_ = GetParam();
-    skipIfOdbcDisabled();
+    SKIP_SETUP_IF_ODBC_DISABLED();
     SelectQueryTest::SetUp();
   }
 };
@@ -1254,16 +1349,18 @@ TEST_P(OdbcSelectTest, GroupByQueryHighPrecisionTimestamp) {
   assertResultSetEqual({{1L, 2011L, 4L}, {2L, 2011L, 1L}}, result);
 }
 
-TEST_P(OdbcSelectTest, AppendModeWithoutOrderBy) {
+TEST_P(OdbcSelectTest, WithoutOrderBy) {
   queryAndAssertException(
-      createForeignTableQuery(
-          {{"i", "BIGINT"}},
-          getDataFilesPath() + "two_row_1_2.csv",
-          wrapper_type_,
-          {{"FRAGMENT_SIZE", std::to_string(1)}, {"REFRESH_UPDATE_TYPE", "APPEND"}},
-          "test_table"),
-      "ODBC Foreign Table \"APPEND\" option for \"REFRESH_UPDATE_TYPE\" requires an "
-      "ORDER BY clause in the SELECT statement specified for \"SQL_SELECT\".");
+      "CREATE FOREIGN TABLE " + default_table_name +
+          " (i BIGINT) SERVER temp_odbc WITH (SQL_SELECT = 'select * from table');",
+      "Foreign table options must contain a value for \"SQL_ORDER_BY\".");
+}
+
+TEST_P(OdbcSelectTest, WithoutSqlSelect) {
+  queryAndAssertException(
+      "CREATE FOREIGN TABLE " + default_table_name +
+          " (i BIGINT) SERVER temp_odbc WITH (SQL_ORDER_BY = 'i');",
+      "Foreign table options must contain a value for \"SQL_SELECT\".");
 }
 
 TEST_P(OdbcSelectTest, WithBufferSizeOption) {
@@ -1455,12 +1552,42 @@ TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
   }
 }
 
+TEST_P(OdbcSelectTest, LegacyOrderBy) {
+  sql(createForeignTableQuery(
+      {{"i", "INT"}}, getDataFilesPath() + "two_row_1_2.csv", GetParam()));
+
+  // Need to edit the options directly, since they are validated otherwise.
+  auto cat = &getCatalog();
+  auto td = const_cast<foreign_storage::ForeignTable*>(
+      cat->getForeignTable(default_table_name));
+  td->options.erase("SQL_ORDER_BY");
+
+  queryAndAssertException(
+      "SELECT count(*) FROM " + default_table_name,
+      "Odbc-backed foreign tables require an \"SQL_ORDER_BY\" option to specify the odbc "
+      "result order.  Please add one to table \"" +
+          default_table_name +
+          "\" using the \"ALTER FOREIGN TABLE SET (SQL_ORDER_BY='')\" command.");
+}
+
+TEST_P(OdbcSelectTest, LegacyOrderByAltered) {
+  sql(createForeignTableQuery(
+      {{"i", "INT"}}, getDataFilesPath() + "two_row_1_2.csv", GetParam()));
+  auto cat = &getCatalog();
+  auto td = const_cast<foreign_storage::ForeignTable*>(
+      cat->getForeignTable(default_table_name));
+  td->options.erase("SQL_ORDER_BY");
+
+  sql("ALTER FOREIGN TABLE " + default_table_name + " SET (SQL_ORDER_BY = 'i');");
+  sqlAndCompareResult("SELECT i FROM " + default_table_name, {{i(1)}, {i(2)}});
+}
+
 class OdbcSelectTimeTest : public SelectQueryTest,
                            public ::testing::WithParamInterface<WrapperType> {
  protected:
   void SetUp() override {
     wrapper_type_ = GetParam();
-    skipIfOdbcDisabled();
+    SKIP_SETUP_IF_ODBC_DISABLED();
     SelectQueryTest::SetUp();
   }
 
@@ -1904,6 +2031,9 @@ class OdbcDetectColumnTest : public ForeignTableTest,
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     g_enable_fsi = true;
     ForeignTableTest::TearDown();
   }
@@ -1922,8 +2052,10 @@ class OdbcDetectColumnTest : public ForeignTableTest,
                           is_odbc_geo);
   }
 
-  TDetectResult detect(const std::string& sql_select, const std::string& dsn) {
-    auto copy_params = getOdbcCopyParamsForDsn(sql_select, dsn);
+  TDetectResult detect(const std::string& sql_select,
+                       const std::string& sql_order_by,
+                       const std::string& dsn) {
+    auto copy_params = getOdbcCopyParamsForDsn(sql_select, sql_order_by, dsn);
     copy_params.odbc_dsn = dsn;
     return detect(copy_params);
   }
@@ -1936,19 +2068,23 @@ class OdbcDetectColumnTest : public ForeignTableTest,
   }
 
   static TCopyParams getOdbcCopyParamsForDsn(const std::string& sql_select,
+                                             const std::string& sql_order_by,
                                              const std::string& dsn_name) {
     auto [username, password] = getODBCCredentials(dsn_name);
     CHECK(username.has_value());
     CHECK(password.has_value());
-    return getOdbcCopyParams(sql_select, username.value(), password.value());
+    return getOdbcCopyParams(
+        sql_select, sql_order_by, username.value(), password.value());
   }
 
   static TCopyParams getOdbcCopyParams(const std::string& sql_select,
+                                       const std::string& sql_order_by,
                                        const std::string& username = "admin",
                                        const std::string& password = "HyperInteractive") {
     TCopyParams copy_params;
     copy_params.source_type = TSourceType::ODBC;
     copy_params.odbc_sql_select = sql_select;
+    copy_params.odbc_sql_order_by = sql_order_by;
     copy_params.odbc_username = username;
     copy_params.odbc_password = password;
     return copy_params;
@@ -2191,22 +2327,30 @@ class OdbcDetectColumnTest : public ForeignTableTest,
 };
 
 TEST_F(OdbcDetectColumnTest, MissingSqlSelect) {
-  auto copy_params = getOdbcCopyParams("");
+  auto copy_params = getOdbcCopyParams("", "");
   copy_params.odbc_dsn = "test_dsn";
   detectAndAssertException(
       copy_params,
       "detect_column_types error: ODBC options must contain a SQL select statement.");
 }
 
+TEST_F(OdbcDetectColumnTest, MissingSqlOrderBy) {
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "");
+  copy_params.odbc_dsn = "test_dsn";
+  detectAndAssertException(
+      copy_params,
+      "detect_column_types error: ODBC options must contain a SQL ORDER BY statement.");
+}
+
 TEST_F(OdbcDetectColumnTest, MissingDsnAndConnectionString) {
-  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;");
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   detectAndAssertException(copy_params,
                            "detect_column_types error: ODBC options must contain either "
                            "a data source name or a connection string.");
 }
 
 TEST_F(OdbcDetectColumnTest, DsnAndConnectionStringSet) {
-  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;");
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   copy_params.odbc_dsn = "test_dsn";
   copy_params.odbc_connection_string = getPostgresConnectionString();
   detectAndAssertException(
@@ -2216,7 +2360,7 @@ TEST_F(OdbcDetectColumnTest, DsnAndConnectionStringSet) {
 }
 
 TEST_F(OdbcDetectColumnTest, UsernamePasswordAndCredentialStringSet) {
-  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;");
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   copy_params.odbc_dsn = "test_dsn";
   copy_params.odbc_credential_string = getODBCCredentialString("test_dsn");
   detectAndAssertException(copy_params,
@@ -2225,7 +2369,7 @@ TEST_F(OdbcDetectColumnTest, UsernamePasswordAndCredentialStringSet) {
 }
 
 TEST_F(OdbcDetectColumnTest, DsnAndCredentialStringSet) {
-  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "", "");
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i", "", "");
   copy_params.odbc_dsn = "postgres";
   copy_params.odbc_credential_string = getODBCCredentialString("postgres");
   detectAndAssertException(copy_params,
@@ -2234,7 +2378,7 @@ TEST_F(OdbcDetectColumnTest, DsnAndCredentialStringSet) {
 }
 
 TEST_F(OdbcDetectColumnTest, ConnectionStringAndUsernamePasswordSet) {
-  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;");
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   copy_params.odbc_connection_string = getPostgresConnectionString();
   detectAndAssertException(copy_params,
                            "detect_column_types error: ODBC options must contain a data "
@@ -2243,7 +2387,7 @@ TEST_F(OdbcDetectColumnTest, ConnectionStringAndUsernamePasswordSet) {
 
 TEST_F(OdbcDetectColumnTest, FsiDisabled) {
   g_enable_fsi = false;
-  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;");
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   detectAndAssertException(
       copy_params,
       "detect_column_types error: ODBC source is not supported when FSI is disabled.");
@@ -2270,7 +2414,7 @@ TEST_P(OdbcDetectColumnTestParamaterized, ScalarTypes) {
   const auto column_pairs = getScalarColumnPairs();
   createRemoteTable(
       default_table_name, column_pairs, dsn, getDataFilesPath() + "scalar_types.csv");
-  auto result = detect(getSqlQuery(column_pairs), dsn);
+  auto result = detect(getSqlQuery(column_pairs), "t", dsn);
   assertExpectedColumns(
       result, getColumnNames(column_pairs), getColumnTypes(column_pairs));
   assertExpectedSampleRows(result, getScalarSampleRows());
@@ -2281,7 +2425,7 @@ TEST_P(OdbcDetectColumnTestParamaterized, GeoTypes) {
   const auto column_pairs = getGeoColumnPairs();
   createRemoteTable(
       default_table_name, column_pairs, dsn, getDataFilesPath() + "geo_types.csv", true);
-  auto result = detect(getSqlQuery(column_pairs), dsn);
+  auto result = detect(getSqlQuery(column_pairs), "id", dsn);
   assertExpectedColumns(result, getColumnNames(column_pairs), getGeoColumnTypes());
   assertExpectedSampleRows(result, getGeoSampleRows());
 }
@@ -2289,7 +2433,7 @@ TEST_P(OdbcDetectColumnTestParamaterized, GeoTypes) {
 TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
   auto dsn = GetParam();
   createRemoteTable("test_table", {{"i", "INTEGER"}}, dsn, getDataFilesPath() + "1.csv");
-  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "", "");
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i", "", "");
   if (dsn == "postgres") {
     copy_params.odbc_connection_string = getPostgresConnectionString();
     copy_params.odbc_credential_string = getODBCCredentialString("postgres");
@@ -2315,7 +2459,7 @@ class OdbcCoercionSelectTest : public SelectQueryTest,
  protected:
   void SetUp() override {
     wrapper_type_ = GetParam();
-    skipIfOdbcDisabled();
+    SKIP_SETUP_IF_ODBC_DISABLED();
     SelectQueryTest::SetUp();
   }
 };
@@ -2428,8 +2572,8 @@ class OdbcCoercionSelectIntTest
     : public SelectQueryTest,
       public ::testing::WithParamInterface<std::tuple<CoercionColumnTypes, WrapperType>> {
   void SetUp() override {
-    skipIfOdbcDisabled();
     wrapper_type_ = std::get<std::string>(GetParam());
+    SKIP_SETUP_IF_ODBC_DISABLED();
     SelectQueryTest::SetUp();
   }
 
@@ -2518,8 +2662,8 @@ class OdbcInvalidCoercionSelectTest
           std::tuple<OdbcInvalidCoercionSelectTestParams, WrapperType>> {
  protected:
   void SetUp() override {
-    skipIfOdbcDisabled();
     wrapper_type_ = std::get<std::string>(GetParam());
+    SKIP_SETUP_IF_ODBC_DISABLED();
     SelectQueryTest::SetUp();
   }
 
@@ -2685,8 +2829,8 @@ class OdbcCoercionSelectTestRangeExceeded
       public ::testing::WithParamInterface<
           std::tuple<OdbcColumnDefinitionCoercionRangeErr, WrapperType>> {
   void SetUp() override {
-    skipIfOdbcDisabled();
     wrapper_type_ = std::get<std::string>(GetParam());
+    SKIP_SETUP_IF_ODBC_DISABLED();
     SelectQueryTest::SetUp();
   }
 
@@ -2833,6 +2977,9 @@ class S3QueryTest : public RecoverCacheQueryTest,
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     g_enable_s3_fsi = true;
     sqlDropForeignTable();
     sql("DROP USER MAPPING IF EXISTS FOR PUBLIC SERVER s3_private_server;");
@@ -3756,6 +3903,9 @@ class DataTypeFragmentSizeAndDataWrapperTest
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
 #ifdef EE_FSI_ODBC
     g_enable_odbc_stats_scan = false;
 #endif
@@ -3993,7 +4143,7 @@ TEST_P(CacheControllingSelectQueryTest, RefreshDisabledCache) {
 class SqliteCacheControllingSelectQueryTest : public CacheControllingSelectQueryTest {
   void SetUp() override {
     wrapper_type_ = "sqlite";
-    skipIfOdbcDisabled();
+    SKIP_SETUP_IF_ODBC_DISABLED();
     CacheControllingSelectQueryTest::SetUp();
   }
 };
@@ -5278,6 +5428,9 @@ class FsiImportSelectTest : public SelectQueryTest {
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sql("DROP TABLE IF EXISTS " + default_table_name + ";");
     SelectQueryTest::TearDown();
   }
@@ -5367,6 +5520,9 @@ class FsiImportSelectTest : public SelectQueryTest {
 class FsiImportDecimalTest : public FsiImportSelectTest,
                              public ::testing::WithParamInterface<ImportFlag> {
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     std::string table_type = GetParam() ? "TABLE" : "FOREIGN TABLE";
     sql("DROP " + table_type + " IF EXISTS " + default_table_name + ";");
     SelectQueryTest::TearDown();
@@ -5605,6 +5761,9 @@ class RefreshForeignTableTest : public ForeignTableTest {
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     bf::remove(getDataFilesPath() + table_1_filename + ".csv");
     bf::remove(getDataFilesPath() + table_2_filename + ".csv");
     sqlDropForeignTable(0, table_1_name);
@@ -5627,7 +5786,7 @@ class RefreshTests : public ForeignTableTest, public TempDirManager {
   std::vector<std::string> tmp_file_names_;
   std::vector<std::string> table_names_;
   Catalog_Namespace::Catalog* cat_;
-  foreign_storage::ForeignStorageCache* cache_;
+  foreign_storage::ForeignStorageCache* cache_ = nullptr;
 
   void SetUp() override {
     ForeignTableTest::SetUp();
@@ -5639,6 +5798,9 @@ class RefreshTests : public ForeignTableTest, public TempDirManager {
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     for (auto table_name : table_names_) {
       sqlDropForeignTable(0, table_name);
     }
@@ -5784,11 +5946,16 @@ class RefreshParamTests : public RefreshTests,
                           public ::testing::WithParamInterface<WrapperType> {
  protected:
   void SetUp() override {
-    // Tests need local metadata
-    SKIP_IF_DISTRIBUTED("Test needs local metadata");
-
+    SKIP_SETUP_IF_DISTRIBUTED("Test needs local metadata");
     wrapper_type_ = GetParam();
     RefreshTests::SetUp();
+  }
+
+  void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
+    RefreshTests::TearDown();
   }
 
   void assertExpectedCacheStatePostScan(ChunkKey& chunk_key) {
@@ -6235,6 +6402,9 @@ class AppendRefreshTestCSV : public RecoverCacheQueryTest, public TempDirManager
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sqlDropForeignTable(0, default_table_name);
     RecoverCacheQueryTest::TearDown();
   }
@@ -6282,6 +6452,9 @@ class AppendRefreshBase : public RecoverCacheQueryTest, public TempDirManager {
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sqlDropForeignTable(0, table_name_);
     RecoverCacheQueryTest::TearDown();
   }
@@ -6505,6 +6678,9 @@ class StringDictAppendTest
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sqlDropForeignTable(0, table_name2_);
     AppendRefreshBase::TearDown();
   }
@@ -6704,7 +6880,7 @@ TEST_P(DataWrapperAppendRefreshTest, MissingRows) {
     queryAndAssertException("REFRESH FOREIGN TABLES " + table_name_ + ";",
                             "Refresh of foreign table created with \"APPEND\" update "
                             "type failed as result set of select statement reduced in "
-                            "size: \"select i from refresh_tmp order by i\"");
+                            "size: \"select i from refresh_tmp\"");
   } else {
     queryAndAssertException(
         "REFRESH FOREIGN TABLES " + table_name_ + ";",
@@ -7414,6 +7590,7 @@ class PostGisSelectQueryTest : public SelectQueryTest {
  public:
   void SetUp() override {
     wrapper_type_ = "postgres";
+    SKIP_SETUP_IF_ODBC_DISABLED();
     SelectQueryTest::SetUp();
   }
 };
@@ -7641,13 +7818,16 @@ class ForeignStorageCacheQueryTest : public ForeignTableTest {
   }
 
   void SetUp() override {
+    SKIP_SETUP_IF_DISTRIBUTED("Needs local cache");
     ForeignTableTest::SetUp();
     cache->clear();
     createTestTable();
-    SKIP_IF_DISTRIBUTED("Needs local cache");
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sqlDropForeignTable();
     ForeignTableTest::TearDown();
   }
@@ -8124,7 +8304,7 @@ class ScheduledRefreshTest : public RefreshTests {
   }
 
   void SetUp() override {
-    SKIP_IF_DISTRIBUTED(
+    SKIP_SETUP_IF_DISTRIBUTED(
         "Mock RefreshTimeCalculator does currently work in distributed mode.");
     // Set current time to a fixed value for the tests
     foreign_storage::RefreshTimeCalculator::setMockCurrentTime(getFixedCurrentTime());
@@ -8138,7 +8318,9 @@ class ScheduledRefreshTest : public RefreshTests {
   }
 
   void TearDown() override {
-    SKIP_IF_DISTRIBUTED("");
+    if (skip_teardown_) {
+      return;
+    }
     foreign_storage::RefreshTimeCalculator::resetMockCurrentTime();
 
     sql("DROP FOREIGN TABLE IF EXISTS " + default_table_name + ";");
@@ -8424,6 +8606,9 @@ class QueryEngineCacheInvalidationTest
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sql("DROP FOREIGN TABLE IF EXISTS " + default_table_name + "_1;");
     sql("DROP FOREIGN TABLE IF EXISTS " + default_table_name + "_2;");
     ScheduledRefreshTest::TearDown();
@@ -8545,6 +8730,9 @@ class SchemaMismatchTest : public ForeignTableTest,
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sqlDropForeignTable();
     ForeignTableTest::TearDown();
   }
@@ -8691,7 +8879,8 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Create) {
       wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT) SERVER temp_odbc WITH (sql_select = 'select i from " +
-      if_snowflake_add_qualifier(default_table_name, wrapper_type_) + "');");
+      if_snowflake_add_qualifier(default_table_name, wrapper_type_) +
+      "', sql_order_by = 'i');");
   sqlAndCompareResult("SELECT * FROM "s + default_table_name, {{i(1)}});
 }
 
@@ -8707,7 +8896,8 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Create) {
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT, i2 BIGINT) SERVER temp_odbc WITH (sql_select "
       "= 'select i, i2 from " +
-      if_snowflake_add_qualifier(default_table_name, wrapper_type_) + "');");
+      if_snowflake_add_qualifier(default_table_name, wrapper_type_) +
+      "', sql_order_by = 'i, i2');");
 
   queryAndAssertExceptionWithParam(
       "SELECT * FROM "s + default_table_name,
@@ -8745,7 +8935,8 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasMoreColumns_Refresh) {
       wrapper_type_);
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT) SERVER temp_odbc WITH (sql_select = 'select i from " +
-      if_snowflake_add_qualifier(default_table_name, GetParam()) + "');");
+      if_snowflake_add_qualifier(default_table_name, GetParam()) +
+      "', sql_order_by = 'i');");
   sqlAndCompareResult("SELECT * FROM "s + default_table_name, {{i(1)}});
 }
 
@@ -8762,7 +8953,7 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT, i2 BIGINT) SERVER temp_odbc WITH (sql_select "
       "= 'select i, i2 from " +
-      default_table_name + "');");
+      default_table_name + "', sql_order_by = 'i, i2');");
 
   queryAndAssertExceptionWithParam(
       "SELECT * FROM "s + default_table_name,
@@ -8885,6 +9076,9 @@ class AlterForeignTableTest : public ScheduledRefreshTest {
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sql("DROP FOREIGN TABLE IF EXISTS renamed_table;");
     ScheduledRefreshTest::TearDown();
     sql("DROP SERVER IF EXISTS test_server;");
@@ -9032,39 +9226,71 @@ TEST_F(AlterForeignTableTest, CsvBufferSizeOption) {
 }
 
 #ifdef EE_FSI_ODBC
-TEST_F(AlterForeignTableTest, ODBCAppend) {
+class OdbcAlterForeignTableTest : public AlterForeignTableTest {
+  void SetUp() override {
+    wrapper_type_ = "odbc";
+    AlterForeignTableTest::SetUp();
+  }
+};
+
+TEST_F(OdbcAlterForeignTableTest, Append) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   sql("CREATE FOREIGN TABLE " + default_table_name +
       " (i INTEGER) SERVER test_server WITH "
-      "(sql_select = 'SELECT * from bar ORDER BY col;');");
+      "(sql_select = 'SELECT * from bar', sql_order_by = 'col;');");
   sql("ALTER FOREIGN TABLE " + default_table_name +
       " SET (REFRESH_UPDATE_TYPE = 'APPEND');");
 }
 
-TEST_F(AlterForeignTableTest, ODBCBufferSizeOption) {
+TEST_F(OdbcAlterForeignTableTest, BufferSizeOption) {
   sql("DROP SERVER IF EXISTS test_server");
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   sql("CREATE FOREIGN TABLE " + default_table_name +
       " (i INTEGER) SERVER test_server WITH "
-      "(sql_select = 'SELECT * from bar;');");
+      "(sql_select = 'SELECT * from bar;', sql_order_by = 'i');");
   populateForeignTable();
   sql("ALTER FOREIGN TABLE " + default_table_name + " SET (BUFFER_SIZE = '4');");
   assertOptionEquals("BUFFER_SIZE", "4");
 }
 
-TEST_F(AlterForeignTableTest, ODBCInvalidBufferSizeOption) {
+TEST_F(OdbcAlterForeignTableTest, InvalidBufferSizeOption) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   sql("CREATE FOREIGN TABLE " + default_table_name +
       " (i INTEGER) SERVER test_server WITH "
-      "(sql_select = 'SELECT * from bar;');");
+      "(sql_select = 'SELECT * from bar;', sql_order_by = 'bar');");
   queryAndAssertException(
       "ALTER FOREIGN TABLE " + default_table_name + " SET (BUFFER_SIZE = '-1');",
       "Can not parse string '-1' into a positive integer while validating "
       "option 'BUFFER_SIZE'");
 }
+
+TEST_F(OdbcAlterForeignTableTest, SqlSelect) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  sql("CREATE FOREIGN TABLE " + default_table_name +
+      " (i INTEGER) SERVER test_server WITH "
+      "(sql_select = 'SELECT * from bar;', sql_order_by = 'i');");
+  populateForeignTable();
+  assertOptionEquals("SQL_SELECT", "SELECT * from bar;");
+  sqlAlterForeignTable("SQL_SELECT", "SELECT a FROM bar;");
+  assertOptionEquals("SQL_SELECT", "SELECT a FROM bar;");
+}
+
+TEST_F(OdbcAlterForeignTableTest, SqlOrderBy) {
+  sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
+      "WITH (DATA_SOURCE_NAME = 'dsn_name');");
+  sql("CREATE FOREIGN TABLE " + default_table_name +
+      " (i INTEGER) SERVER test_server WITH "
+      "(sql_select = 'SELECT * from bar;', sql_order_by = 'i');");
+  populateForeignTable();
+  assertOptionEquals("SQL_ORDER_BY", "i");
+  sqlAlterForeignTable("SQL_ORDER_BY", "a");
+  assertOptionEquals("SQL_ORDER_BY", "a");
+}
+
 #endif
 
 // TODO(Misiu): Implement these skeleton tests for full alter foreign table support.
@@ -9299,6 +9525,9 @@ class AlterForeignTablePermissionTest : public AlterForeignTableTest {
     dropTestUserIfExists();
   }
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     loginAdmin();
     dropTestUserIfExists();
     AlterForeignTableTest::TearDown();
@@ -10010,6 +10239,9 @@ class RegexParserSelectQueryTest : public SelectQueryTest,
   void SetUp() override { SelectQueryTest::SetUp(); }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     foreign_storage::RegexFileBufferParser::setMaxBufferResize(
         import_export::max_import_buffer_resize_byte_size);
     SelectQueryTest::TearDown();
@@ -10306,7 +10538,7 @@ class PrefetchLimitTest : public RecoverCacheQueryTest {
   static constexpr size_t cache_size_ = 1ULL << 34;       // 16GB
 
   void SetUp() override {
-    SKIP_IF_DISTRIBUTED("Cache settings are not distributed yet.");
+    SKIP_SETUP_IF_DISTRIBUTED("Cache settings are not distributed yet.");
     // TODO(Misiu): Right now we only test parquet since it prefetches multi-fragment and
     // does not prefetch for metdata scan.
     wrapper_type_ = "parquet";
@@ -10315,7 +10547,9 @@ class PrefetchLimitTest : public RecoverCacheQueryTest {
   }
 
   void TearDown() override {
-    SKIP_IF_DISTRIBUTED("Cache settings are not distributed yet.");
+    if (skip_teardown_) {
+      return;
+    }
     resetPersistentStorageMgr({cache_path_, fn::DiskCacheLevel::fsi});
     RecoverCacheQueryTest::TearDown();
   }
@@ -10566,6 +10800,9 @@ class TableInteractionTest : public ForeignTableTest {
   }
 
   void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
     sql("drop table if exists " + table_name + ";");
     sql("drop foreign table if exists " + default_table_name + ";");
     ForeignTableTest::TearDown();
@@ -10579,6 +10816,36 @@ TEST_F(TableInteractionTest, SharedDictionaryDisabled) {
           default_table_name + "(t));",
       "Attempting to share dictionary with foreign table " + default_table_name +
           ".  Foreign table dictionaries cannot currently be shared.");
+}
+
+class AlterOdbcClearCacheTest : public RefreshTests {
+ protected:
+  void SetUp() override {
+    wrapper_type_ = "sqlite";
+    SKIP_SETUP_IF_ODBC_DISABLED();
+    RefreshTests::SetUp();
+  }
+
+  void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
+    RefreshTests::TearDown();
+  }
+};
+
+TEST_F(AlterOdbcClearCacheTest, AlterOdbcClearCache) {
+  sql(createForeignTableQuery(
+      {{"t", "TEXT"}, {"i", "INTEGER"}, {"d", "DOUBLE"}},
+      getDataFilesPath() + "/example_2.csv",
+      wrapper_type_,
+      {{"SQL_SELECT", "select t, i, d from " + default_table_name},
+       {"SQL_ORDER_BY", "i"}}));
+  ASSERT_EQ(cache_->getNumCachedChunks(), 0U);
+  sql("SELECT * FROM " + default_table_name + ";");
+  ASSERT_GT(cache_->getNumCachedChunks(), 0U);
+  sql("ALTER FOREIGN TABLE " + default_table_name + " SET (SQL_ORDER_BY = 'i');");
+  ASSERT_EQ(cache_->getNumCachedChunks(), 0U);
 }
 
 int main(int argc, char** argv) {

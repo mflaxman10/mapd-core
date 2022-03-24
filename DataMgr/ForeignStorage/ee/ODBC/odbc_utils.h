@@ -86,6 +86,15 @@ struct OdbcConnectionInfo {
   std::optional<std::string> connection_string;
 };
 
+struct OdbcSelectDescriptor {
+  int64_t offset;
+  size_t limit;
+  std::string select_command;
+  std::string order_by_command;
+  const ColumnDescriptor& column;
+  const RemoteColumnDescription& remote_column;
+};
+
 class OdbcConnection {
  public:
   static std::unique_ptr<OdbcConnection> create(
@@ -98,24 +107,17 @@ class OdbcConnection {
       std::vector<foreign_storage::RemoteColumnDescription>& remote_column_details) = 0;
 
   virtual ~OdbcConnection() = 0;
-  virtual void runSelectCmd(int64_t table_row_offset,
-                            uint32_t num_rows_to_select,
-                            const std::string& select_command,
-                            const RemoteColumnDescription& remote_column_descriptor,
-                            const ColumnDescriptor* column_descriptor,
-                            const size_t buffer_byte_size,
-                            ResultSetProcessor result_set_processor) = 0;
+
+  virtual void runSelectCmd(const OdbcSelectDescriptor& select_desc,
+                            size_t buffer_byte_size,
+                            ResultSetProcessor) = 0;
   virtual std::vector<ColumnRemoteData> runMultiColumnSelectCmd(
       const std::string& select_command,
       size_t row_count) = 0;
   virtual void runSql(const std::string& sql) = 0;
 
   // Set min, max and has_nulls on stats object if available, otherwise leave values as is
-  virtual void getChunkStats(int64_t table_row_offset,
-                             uint32_t num_rows_to_select,
-                             const std::string& select_command,
-                             const RemoteColumnDescription& remote_column_descriptor,
-                             const ColumnDescriptor* column,
+  virtual void getChunkStats(const OdbcSelectDescriptor& select_desc,
                              ChunkStats& stats) = 0;
 
   static std::set<std::string> getInstalledDrivers();

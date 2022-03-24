@@ -98,6 +98,9 @@ void validate_odbc_options(const import_export::CopyParams& copy_params) {
   if (copy_params.odbc_sql_select.empty()) {
     throw std::runtime_error{"ODBC options must contain a SQL select statement."};
   }
+  if (copy_params.odbc_sql_order_by.empty()) {
+    throw std::runtime_error{"ODBC options must contain a SQL ORDER BY statement."};
+  }
   if (copy_params.odbc_dsn.empty() && copy_params.odbc_connection_string.empty()) {
     throw std::runtime_error{
         "ODBC options must contain either a data source name or a connection string."};
@@ -357,7 +360,10 @@ std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy
   // setup data source options based on various criteria
   if (copy_params.source_type == import_export::SourceType::kOdbc) {
 #ifdef EE_FSI_ODBC
-    foreign_table->options[OdbcDataWrapper::ODBC_SELECT_KEY] = copy_from_source;
+    foreign_table->options[OdbcDataWrapper::ODBC_SELECT_KEY] =
+        copy_params.odbc_sql_select;
+    foreign_table->options[OdbcDataWrapper::ODBC_ORDER_BY_KEY] =
+        copy_params.odbc_sql_order_by;
     foreign_table->options[OdbcDataWrapper::ODBC_BUFFER_SIZE_KEY] =
         std::to_string(copy_params.buffer_size);
 #endif

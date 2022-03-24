@@ -1487,10 +1487,11 @@ TEST_F(CreateForeignTableTest, ODBCAppend) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   sql("CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
-      "(sql_select = 'SELECT * FROM bar ORDER BY some_column;', REFRESH_UPDATE_TYPE = "
-      "'APPEND');");
+      "(sql_select = 'SELECT * FROM bar', sql_order_by = 'some_column;', "
+      "REFRESH_UPDATE_TYPE = 'APPEND');");
   assertOptionEquals("REFRESH_UPDATE_TYPE", "APPEND");
-  assertOptionEquals("SQL_SELECT", "SELECT * FROM bar ORDER BY some_column;");
+  assertOptionEquals("SQL_SELECT", "SELECT * FROM bar");
+  assertOptionEquals("SQL_ORDER_BY", "some_column;");
 }
 
 TEST_F(CreateForeignTableTest, ODBCNoSql) {
@@ -1505,7 +1506,8 @@ TEST_F(CreateForeignTableTest, ODBCWithBufferSizeOption) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   sql("CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
-      "(sql_select = 'SELECT * from bar', buffer_size = '4');");
+      "(sql_select = 'SELECT * from bar', sql_order_by = 'some_column', "
+      "buffer_size = '4');");
   assertOptionEquals("BUFFER_SIZE", "4");
 }
 
@@ -1514,7 +1516,8 @@ TEST_F(CreateForeignTableTest, ODBCWithInvalidBufferSizeOption) {
       "WITH (DATA_SOURCE_NAME = 'dsn_name');");
   queryAndAssertException(
       "CREATE FOREIGN TABLE test_foreign_table (i INTEGER) SERVER test_server WITH "
-      "(sql_select = 'SELECT * from bar', buffer_size = '-1');",
+      "(sql_select = 'SELECT * from bar', sql_order_by = 'some_column', "
+      "buffer_size = '-1');",
       "Can not parse string '-1' into a positive integer while validating "
       "option 'BUFFER_SIZE'");
 }

@@ -56,6 +56,8 @@ class OdbcDataWrapper : public ForeignDataWrapper {
 
   const std::set<std::string_view>& getSupportedTableOptions() const override;
 
+  const std::set<std::string> getAlterableTableOptions() const override;
+
   void validateUserMappingOptions(const UserMapping* user_mapping,
                                   const ForeignServer* foreign_server) const override;
 
@@ -78,6 +80,7 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   inline static const std::string ODBC_CONNECTION_KEY = "CONNECTION_STRING";
   inline static const std::string ODBC_SELECT_KEY = "SQL_SELECT";
   inline static const std::string ODBC_BUFFER_SIZE_KEY = "BUFFER_SIZE";
+  inline static const std::string ODBC_ORDER_BY_KEY = "SQL_ORDER_BY";
   constexpr static size_t DEFAULT_BUFFER_SIZE = 8 * 1024 * 1024;
 
   // user mappings for DATA_SOURCE_NAME option

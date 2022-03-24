@@ -143,6 +143,48 @@ class TemporalConverter {
   int precision_ = 0;
 };
 
+using namespace foreign_storage;
+std::string get_select_stmt(const OdbcSelectDescriptor& select_desc) {
+  const auto& [offset, limit, select, order_by, column, remote_column] = select_desc;
+  return std::string("select " + remote_column.column_name + " from (" + select +
+                     ") as alias_name order by " + order_by + " limit " +
+                     std::to_string(limit) + " offset " + std::to_string(offset) + ";");
+}
+
+std::string get_select_max_length_stmt(const OdbcSelectDescriptor& select_desc) {
+  const auto& [offset, limit, select, order_by, column, remote_column] = select_desc;
+  return std::string("select MAX(LENGTH(" + remote_column.column_name + ")) from (" +
+                     select + " order by " + order_by + " limit " +
+                     std::to_string(limit) + " offset " + std::to_string(offset) +
+                     ") as alias_name;");
+}
+
+std::string get_count_not_null_stmt(const OdbcSelectDescriptor& select_desc) {
+  const auto& [offset, limit, select, order_by, column, remote_column] = select_desc;
+  return std::string("select COUNT(" + remote_column.column_name + ")  from (" + select +
+                     " limit " + std::to_string(limit) + " offset " +
+                     std::to_string(offset) + ") as alias_name WHERE " +
+                     remote_column.column_name + " IS NOT NULL order by " + order_by +
+                     ";");
+}
+
+std::string get_min_max_stmt(const OdbcSelectDescriptor& select_desc) {
+  const auto& [offset, limit, select, order_by, column, remote_column] = select_desc;
+  return std::string("select MAX(" + remote_column.column_name + "),  MIN(" +
+                     remote_column.column_name + ")  from (" + select + " limit " +
+                     std::to_string(limit) + " offset " + std::to_string(offset) +
+                     ") as alias_name order by " + order_by + ";");
+}
+
+std::string get_min_max_as_int_stmt(const OdbcSelectDescriptor& select_desc) {
+  const auto& [offset, limit, select, order_by, column, remote_column] = select_desc;
+  return std::string("select MAX(CAST(" + remote_column.column_name +
+                     " AS INT)),  MIN(CAST(" + remote_column.column_name +
+                     " AS INT))  from (" + select + " limit " + std::to_string(limit) +
+                     " offset " + std::to_string(offset) + ") as alias_name order by " +
+                     order_by + ";");
+}
+
 }  // namespace
 namespace foreign_storage {
 int64_t temporal_conversion_utility(int8_t const* data_buffer_ptr,
@@ -852,7 +894,7 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
          {{SQL_WLONGVARCHAR}, {{SQLTypes::kTEXT, 0, 0, "kTEXT"}}},
          {{SQL_BIT},
           {{SQLTypes::kBOOLEAN, 0, 0, "kBOOLEAN"}}}}};
-//clang-format on
+// clang-format on
 }  // namespace
 
 namespace foreign_storage {
@@ -889,7 +931,7 @@ bool RemoteColumnDescription::isMappingAllowed(const SQLTypeInfo& omnisci_typein
   }
   if (IS_INTEGER(omnisci_type)) {
     // Widening coercions for Integer types only allowed from unsigned integer types
-    switch(odbc_base_type) {
+    switch (odbc_base_type) {
       case SQL_BIGINT:
         if (omnisci_type == SQLTypes::kBIGINT && is_unsigned) {
           return false;
@@ -936,19 +978,11 @@ class OdbcConnectionImpl : public OdbcConnection {
       override;
 
   std::pair<size_t, size_t> getColumnWidthAndBatchSize(
-      int64_t remote_starting_row,
-      const int32_t num_rows,
-      const ColumnDescriptor* column_descriptor,
+      const OdbcSelectDescriptor& select_desc,
       const int64_t buffer_byte_size,
-      const size_t max_buffer_size,
-      const std::string& db_select,
-      const RemoteColumnDescription& remote_column_detail);
+      const size_t max_buffer_size);
 
-  void runSelectCmd(int64_t table_row_offset,
-                    uint32_t num_rows_to_select,
-                    const std::string& select_command,
-                    const RemoteColumnDescription& remote_column_descriptor,
-                    const ColumnDescriptor* column_descriptor,
+  void runSelectCmd(const OdbcSelectDescriptor& select_desc,
                     const size_t buffer_byte_size,
                     ResultSetProcessor result_set_processor) override;
 
@@ -960,31 +994,13 @@ class OdbcConnectionImpl : public OdbcConnection {
 
   ~OdbcConnectionImpl() override {}
 
-  size_t getMaxStringLength(int64_t table_row_offset,
-                            uint32_t num_rows_to_select,
-                            const std::string& select_command,
-                            const RemoteColumnDescription& remote_column_descriptor);
+  size_t getMaxStringLength(const OdbcSelectDescriptor& select_desc);
 
-  void getChunkStats(int64_t table_row_offset,
-                     uint32_t num_rows_to_select,
-                     const std::string& select_command,
-                     const RemoteColumnDescription& remote_column_descriptor,
-                     const ColumnDescriptor* column,
-                     ChunkStats& stats) override;
+  void getChunkStats(const OdbcSelectDescriptor& select_desc, ChunkStats& stats) override;
 
   static std::set<std::string> getInstalledDrivers();
 
  private:
-  std::string augmentSelectCmd(
-      int64_t table_row_offset,
-      uint32_t num_rows_to_select,
-      const foreign_storage::RemoteColumnDescription& remote_column_descriptor,
-      const std::string& select_command);
-  std::string augmentSelectCmdForMaxLengthString(
-      int64_t table_row_offset,
-      uint32_t num_rows_to_select,
-      const foreign_storage::RemoteColumnDescription& remote_column_descriptor,
-      const std::string& select_command);
   OdbcEnvironmentHandle environment_handle_{};
   OdbcDatabaseHandle db_connectionHandle_;
   std::string dbms_type_name_{};  // will be set to something like SQLite, PostgreSQL
@@ -1049,44 +1065,15 @@ OdbcConnectionImpl::OdbcConnectionImpl(OdbcConnectionInfo connection_info,
   dbms_type_name_ = db_connectionHandle_.getDBMSType();
 }
 
-std::string OdbcConnectionImpl::augmentSelectCmd(
-    int64_t table_row_offset,
-    uint32_t num_rows_to_select,
-    const foreign_storage::RemoteColumnDescription& remote_column_descriptor,
-    const std::string& select_command) {
-  return std::string("select " + remote_column_descriptor.column_name + " from (" +
-                     select_command + ") as alias_name limit " +
-                     std::to_string(num_rows_to_select) + " offset " +
-                     std::to_string(table_row_offset) + ";");
-}
-
-std::string OdbcConnectionImpl::augmentSelectCmdForMaxLengthString(
-    int64_t table_row_offset,
-    uint32_t num_rows_to_select,
-    const foreign_storage::RemoteColumnDescription& remote_column_descriptor,
-    const std::string& select_command) {
-  return std::string("select MAX(LENGTH(" + remote_column_descriptor.column_name +
-                     ")) from (" + select_command + " limit " +
-                     std::to_string(num_rows_to_select) + " offset " +
-                     std::to_string(table_row_offset) + ") as alias_name;");
-}
-
-void OdbcConnectionImpl::getChunkStats(
-    int64_t table_row_offset,
-    uint32_t num_rows_to_select,
-    const std::string& select_command,
-    const RemoteColumnDescription& remote_column_descriptor,
-    const ColumnDescriptor* column,
-    ChunkStats& stats) {
+void OdbcConnectionImpl::getChunkStats(const OdbcSelectDescriptor& select_desc,
+                                       ChunkStats& stats) {
+  auto remote_column_descriptor = select_desc.remote_column;
+  auto column = select_desc.column;
   // Do an initial count to determine the number of NULLs and if there are any valid
   // entries
   OdbcSingleRecordSelectHandle count_statement_handle(db_connectionHandle_);
 
-  auto count_command = std::string(
-      "select COUNT(" + remote_column_descriptor.column_name + ")  from (" +
-      select_command + " limit " + std::to_string(num_rows_to_select) + " offset " +
-      std::to_string(table_row_offset) + ") as alias_name WHERE " +
-      remote_column_descriptor.column_name + " IS NOT NULL ;");
+  auto count_command = get_count_not_null_stmt(select_desc);
   size_t num_non_null_rows = 0;
   SQLLEN null_or_strlen;
   count_statement_handle.bindColumnData(SQL_INTEGER,
@@ -1097,19 +1084,15 @@ void OdbcConnectionImpl::getChunkStats(
   count_statement_handle.execDirectSql(count_command);
   count_statement_handle.fetchRecord();
 
-  stats.has_nulls = num_rows_to_select > num_non_null_rows;
+  stats.has_nulls = select_desc.limit > num_non_null_rows;
   // Only calculate max/min if there are valid entries
   if (num_non_null_rows > 0) {
-    std::string min_max_command = "select MAX(" + remote_column_descriptor.column_name +
-                                  "),  MIN(" + remote_column_descriptor.column_name +
-                                  ")  from (" + select_command + " limit " +
-                                  std::to_string(num_rows_to_select) + " offset " +
-                                  std::to_string(table_row_offset) + ") as alias_name;";
+    auto min_max_command = get_min_max_stmt(select_desc);
 
     OdbcSingleRecordSelectHandle minmax_statement_handle(db_connectionHandle_);
     if (remote_column_descriptor.omnisci_type == kDECIMAL ||
         remote_column_descriptor.omnisci_type == kNUMERIC) {
-      CHECK(!has_variable_length_input(column->columnType));
+      CHECK(!has_variable_length_input(column.columnType));
       auto min_data =
           std::make_unique<int8_t[]>(remote_column_descriptor.odbc_octet_transfer_size);
       auto max_data =
@@ -1138,7 +1121,7 @@ void OdbcConnectionImpl::getChunkStats(
                                             static_cast<size_t>(max_strlen)},
                                 ti);
         stats.max.bigintval =
-            convert_decimal_value_to_scale(d.bigintval, ti, column->columnType);
+            convert_decimal_value_to_scale(d.bigintval, ti, column.columnType);
       }
 
       {
@@ -1147,11 +1130,11 @@ void OdbcConnectionImpl::getChunkStats(
                                             static_cast<size_t>(min_strlen)},
                                 ti);
         stats.min.bigintval =
-            convert_decimal_value_to_scale(d.bigintval, ti, column->columnType);
+            convert_decimal_value_to_scale(d.bigintval, ti, column.columnType);
       }
 
     } else if (IS_NUMBER(remote_column_descriptor.omnisci_type)) {
-      CHECK(!has_variable_length_input(column->columnType));
+      CHECK(!has_variable_length_input(column.columnType));
       minmax_statement_handle.bindColumnData(
           remote_column_descriptor.odbc_base_type,
           reinterpret_cast<int8_t*>(&stats.max),
@@ -1169,11 +1152,7 @@ void OdbcConnectionImpl::getChunkStats(
       minmax_statement_handle.fetchRecord();
     } else if (remote_column_descriptor.omnisci_type == kBOOLEAN) {
       // Some DBMS do not support MAX/MIN for boolean types so cast to int
-      min_max_command = "select MAX(CAST(" + remote_column_descriptor.column_name +
-                        " AS INT)),  MIN(CAST(" + remote_column_descriptor.column_name +
-                        " AS INT))  from (" + select_command + " limit " +
-                        std::to_string(num_rows_to_select) + " offset " +
-                        std::to_string(table_row_offset) + ") as alias_name;";
+      min_max_command = get_min_max_as_int_stmt(select_desc);
       int32_t min = 0, max = 0;
       minmax_statement_handle.bindColumnData(
           SQL_INTEGER, reinterpret_cast<int8_t*>(&max), 1, 4, &null_or_strlen);
@@ -1188,7 +1167,7 @@ void OdbcConnectionImpl::getChunkStats(
     } else if (remote_column_descriptor.omnisci_type == kTIME ||
                remote_column_descriptor.omnisci_type == kTIMESTAMP ||
                remote_column_descriptor.omnisci_type == kDATE) {
-      CHECK(!has_variable_length_input(column->columnType));
+      CHECK(!has_variable_length_input(column.columnType));
       auto min_data =
           std::make_unique<int8_t[]>(remote_column_descriptor.odbc_octet_transfer_size);
       auto max_data =
@@ -1209,18 +1188,14 @@ void OdbcConnectionImpl::getChunkStats(
       minmax_statement_handle.execDirectSql(min_max_command);
       minmax_statement_handle.fetchRecord();
       stats.min.bigintval =
-          temporal_conversion_utility(min_data.get(), column->columnType);
+          temporal_conversion_utility(min_data.get(), column.columnType);
       stats.max.bigintval =
-          temporal_conversion_utility(max_data.get(), column->columnType);
+          temporal_conversion_utility(max_data.get(), column.columnType);
     }
   }
 };
 
-size_t OdbcConnectionImpl::getMaxStringLength(
-    int64_t table_row_offset,
-    uint32_t num_rows_to_select,
-    const std::string& select_command,
-    const RemoteColumnDescription& remote_column_descriptor) {
+size_t OdbcConnectionImpl::getMaxStringLength(const OdbcSelectDescriptor& select_desc) {
   OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
   size_t max_length = 0;
   SQLLEN null_or_strlen;
@@ -1230,9 +1205,7 @@ size_t OdbcConnectionImpl::getMaxStringLength(
                                         sizeof(size_t),
                                         &null_or_strlen);
 
-  auto augmented_select_cmd = augmentSelectCmdForMaxLengthString(
-      table_row_offset, num_rows_to_select, remote_column_descriptor, select_command);
-  query_statement_handle.execDirectSql(augmented_select_cmd);
+  query_statement_handle.execDirectSql(get_select_max_length_stmt(select_desc));
 
   query_statement_handle.fetchRecord();
 
@@ -1272,7 +1245,7 @@ inline void throw_unsupported_column_matching(const std::string& remote_col_name
                                 remote_col_details + "] OmniSci column type = [" +
                                 col_details + "]");
 }
-}
+}  // namespace
 
 void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
     std::string sql_command,
@@ -1333,7 +1306,11 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
     // TODO rather than throwing on the first error would be better to check all columns
     // accumulating errors and then throw (if any).
     if (!mapping_found) {
-      throw_unsupported_column_matching(column_definition_in_odbc_types.col_name, catalog_column_descriptor->columnName, static_cast<std::string>(column_definition_in_odbc_types), stringifyCatDescriptor(catalog_column_descriptor));
+      throw_unsupported_column_matching(
+          column_definition_in_odbc_types.col_name,
+          catalog_column_descriptor->columnName,
+          static_cast<std::string>(column_definition_in_odbc_types),
+          stringifyCatDescriptor(catalog_column_descriptor));
     }
 
     // Create a remote column description using omnisci types
@@ -1348,7 +1325,11 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
 
     if (!remote_column_definition_omnisci_types.isMappingAllowed(
             catalog_column_descriptor->columnType)) {
-      throw_unsupported_column_matching(column_definition_in_odbc_types.col_name, catalog_column_descriptor->columnName, static_cast<std::string>(column_definition_in_odbc_types), stringifyCatDescriptor(catalog_column_descriptor));
+      throw_unsupported_column_matching(
+          column_definition_in_odbc_types.col_name,
+          catalog_column_descriptor->columnName,
+          static_cast<std::string>(column_definition_in_odbc_types),
+          stringifyCatDescriptor(catalog_column_descriptor));
     }
 
     remote_column_details.emplace_back(remote_column_definition_omnisci_types);
@@ -1362,20 +1343,17 @@ void OdbcConnectionImpl::runSql(const std::string& sql) {
 }
 
 std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(
-    int64_t remote_starting_row,
-    const int32_t num_rows,
-    const ColumnDescriptor* column_descriptor,
+    const OdbcSelectDescriptor& select_desc,
     const int64_t buffer_byte_size,
-    const size_t max_buffer_size,
-    const std::string& db_select,
-    const RemoteColumnDescription& remote_column_detail) {
+    const size_t max_buffer_size) {
+  auto remote_column_detail = select_desc.remote_column;
+  auto column_descriptor = select_desc.column;
   size_t data_size;
   // Note this makes a decision based on the target db column being
   // variable length rather than the source column and assumes we're
   //  map variable length columns to variable length columns
-  if (has_variable_length_input(column_descriptor->columnType)) {
-    data_size = getMaxStringLength(
-        remote_starting_row, num_rows, db_select, remote_column_detail);
+  if (has_variable_length_input(column_descriptor.columnType)) {
+    data_size = getMaxStringLength(select_desc);
   } else {
     CHECK_GT(remote_column_detail.odbc_octet_transfer_size, 0);
     data_size = remote_column_detail.odbc_octet_transfer_size;
@@ -1383,7 +1361,7 @@ std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(
 
   size_t batch_size = buffer_byte_size / data_size;
   // for columns with variable length inputs, attempt resizing buffer up to a limit
-  if (has_variable_length_input(column_descriptor->columnType) && batch_size < 1 &&
+  if (has_variable_length_input(column_descriptor.columnType) && batch_size < 1 &&
       data_size <= max_buffer_size) {
     batch_size = 1;
   }
@@ -1392,32 +1370,22 @@ std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(
         "`BUFFER_SIZE` specified is too small to fetch at least one element of required "
         "size " +
         std::to_string(data_size) + " bytes in OmniSci column '" +
-        column_descriptor->columnName +
+        column_descriptor.columnName +
         "', please specify larger `BUFFER_SIZE` currently it is " +
         std::to_string(buffer_byte_size) + " bytes");
   }
 
-  batch_size = std::min<size_t>(batch_size, num_rows);
+  batch_size = std::min<size_t>(batch_size, select_desc.limit);
 
   return {data_size, batch_size};
 }
 
-void OdbcConnectionImpl::runSelectCmd(
-    int64_t table_row_offset,
-    uint32_t num_rows_to_select,
-    const std::string& select_command,
-    const RemoteColumnDescription& remote_column_descriptor,
-    const ColumnDescriptor* column_descriptor,
-    const size_t buffer_byte_size,
-    ResultSetProcessor result_set_processor) {
-  auto [data_size, batch_size] =
-      getColumnWidthAndBatchSize(table_row_offset,
-                                 num_rows_to_select,
-                                 column_descriptor,
-                                 buffer_byte_size,
-                                 OdbcConnection::max_buffer_resize_limit_,
-                                 select_command,
-                                 remote_column_descriptor);
+void OdbcConnectionImpl::runSelectCmd(const OdbcSelectDescriptor& select_desc,
+                                      size_t buffer_byte_size,
+                                      ResultSetProcessor result_set_processor) {
+  auto remote_column_descriptor = select_desc.remote_column;
+  auto [data_size, batch_size] = getColumnWidthAndBatchSize(
+      select_desc, buffer_byte_size, OdbcConnection::max_buffer_resize_limit_);
 
   CHECK_GT(batch_size, 0UL);
   OdbcMultipleRecordSelectHandle query_statement_handle(db_connectionHandle_, batch_size);
@@ -1434,8 +1402,7 @@ void OdbcConnectionImpl::runSelectCmd(
   // get back consistent record sets as in records 0 - 32k, 32k to 64k etc, which is why
   // the limit statements are added.  However, for this to work the base sql command must
   // have an order by on a unique set of fields in the records returned.
-  auto augmented_select_cmd = augmentSelectCmd(
-      table_row_offset, num_rows_to_select, remote_column_descriptor, select_command);
+  auto augmented_select_cmd = get_select_stmt(select_desc);
 
   query_statement_handle.setStmtAttrRowStatusPtr(batch_size);
   auto total_num_rows_fetched =
@@ -1445,10 +1412,10 @@ void OdbcConnectionImpl::runSelectCmd(
           data_buffer_ptr.get(),
           strlen_or_indptr.get(),
           data_size,
-          table_row_offset,
+          select_desc.offset,
           remote_column_descriptor);
 
-  CHECK_EQ(total_num_rows_fetched, num_rows_to_select);
+  CHECK_EQ(total_num_rows_fetched, select_desc.limit);
 }
 
 namespace {

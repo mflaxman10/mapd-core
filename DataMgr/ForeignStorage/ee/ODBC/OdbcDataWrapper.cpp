@@ -37,20 +37,6 @@
 bool g_enable_odbc_stats_scan{false};
 extern size_t g_max_import_threads;
 namespace {
-void validate_append_mode_select_statement(const std::string& select_statement,
-                                           const std::string& select_statement_key) {
-  auto select_statement_lower = to_lower(select_statement);
-  static std::regex order_by_regex("order\\s+by");
-  std::smatch regex_match;
-  if (!std::regex_search(select_statement_lower, regex_match, order_by_regex)) {
-    throw foreign_storage::ForeignStorageException{
-        "ODBC Foreign Table \"APPEND\" option for \"REFRESH_UPDATE_TYPE\" requires an "
-        "ORDER BY clause in "
-        "the SELECT statement specified for \"" +
-        select_statement_key + "\"."};
-  }
-}
-
 struct RowSetResult {
   size_t num_rows;
   DataBlockPtr data_block_ptr;
@@ -302,9 +288,10 @@ void OdbcDataWrapper::validateTableOptions(const ForeignTable* foreign_table) co
     throw ForeignStorageException{"Foreign table options must contain a value for \"" +
                                   std::string(ODBC_SELECT_KEY) + "\"."};
   }
-  if (foreign_table->isAppendMode()) {
-    validate_append_mode_select_statement(
-        foreign_table->options.find(ODBC_SELECT_KEY)->second, ODBC_SELECT_KEY);
+  if (foreign_table->options.find(ODBC_ORDER_BY_KEY) == foreign_table->options.end() ||
+      foreign_table->options.find(ODBC_ORDER_BY_KEY)->second.empty()) {
+    throw ForeignStorageException{"Foreign table options must contain a value for \"" +
+                                  std::string(ODBC_ORDER_BY_KEY) + "\"."};
   }
   validate_odbc_buffer_byte_size(foreign_table->options);
 }
@@ -392,6 +379,16 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       OdbcConnection::create(getDbConnectionInfo(), user_mapping_);
 
   auto db_select = getDbSelect();
+  auto db_order_by = foreign_table_->getOption(ODBC_ORDER_BY_KEY);
+  if (!db_order_by.has_value()) {
+    // Legacy foreign tables may not have this option set.  If this is the case then we
+    // should prompt the user to update the table.
+    throw std::runtime_error{
+        "Odbc-backed foreign tables require an \"SQL_ORDER_BY\" option to specify the "
+        "odbc result order.  Please add one to table \"" +
+        foreign_table_->tableName +
+        "\" using the \"ALTER FOREIGN TABLE SET (SQL_ORDER_BY='')\" command."};
+  }
 
   std::vector<foreign_storage::RemoteColumnDescription> remote_column_details;
   odbc_connection->getRemoteColumnDetailsValidateRemoteMetaData(
@@ -455,12 +452,16 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
                                : metadata->numElements * column->columnType.get_size();
       if (g_enable_odbc_stats_scan &&
           !is_geometry_column(schema.getLogicalColumn(column->columnId))) {
-        odbc_connection->getChunkStats(fragment_remote_db_rownumber_start_[frag_num],
-                                       num_elements_this_fragment,
-                                       db_select,
-                                       remote_column_details_[column->columnId],
-                                       column,
-                                       metadata->chunkStats);
+        // TODO(Misiu): Refactor this code to remove "int"s into size_t since they all use
+        // absolute values.  This will remove the need for the size_t cast below.
+        CHECK_GE(num_elements_this_fragment, 0);
+        OdbcSelectDescriptor select_desc{fragment_remote_db_rownumber_start_[frag_num],
+                                         static_cast<size_t>(num_elements_this_fragment),
+                                         db_select,
+                                         *db_order_by,
+                                         *column,
+                                         remote_column_details_[column->columnId]};
+        odbc_connection->getChunkStats(select_desc, metadata->chunkStats);
       }
 
       chunk_metadata_vector.emplace_back(chunk_key, metadata);
@@ -495,14 +496,16 @@ void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
     odbc_connection = OdbcConnection::create(getDbConnectionInfo(), user_mapping_);
   }
   auto db_select = getDbSelect();
+  auto db_order_by = foreign_table_->getOption(ODBC_ORDER_BY_KEY).value();
 
-  odbc_connection->runSelectCmd(remote_starting_row,
-                                num_rows,
-                                db_select,
-                                remote_column_detail,
-                                column_descriptor,
-                                buffer_byte_size,
-                                result_set_processor);
+  CHECK_GE(num_rows, 0);
+  OdbcSelectDescriptor select_desc{remote_starting_row,
+                                   static_cast<size_t>(num_rows),
+                                   db_select,
+                                   db_order_by,
+                                   *column_descriptor,
+                                   remote_column_detail};
+  odbc_connection->runSelectCmd(select_desc, buffer_byte_size, result_set_processor);
 }
 
 std::list<Chunk_NS::Chunk> OdbcDataWrapper::initializeGeoChunks(
@@ -1131,7 +1134,8 @@ std::set<std::string> OdbcDataWrapper::getSupportedSubDatasourceTypes() const {
 
 const std::set<std::string_view> OdbcDataWrapper::supported_table_options_{
     ODBC_SELECT_KEY,
-    ODBC_BUFFER_SIZE_KEY};
+    ODBC_BUFFER_SIZE_KEY,
+    ODBC_ORDER_BY_KEY};
 const std::set<std::string_view> OdbcDataWrapper::supported_server_options_{
     ODBC_DSN_KEY,
     ODBC_CONNECTION_KEY};
@@ -1161,6 +1165,10 @@ void OdbcDataWrapper::createRenderGroupAnalyzers() {
                 .second);
     }
   }
+}
+
+const std::set<std::string> OdbcDataWrapper::getAlterableTableOptions() const {
+  return {ODBC_ORDER_BY_KEY, ODBC_SELECT_KEY};
 }
 
 }  // namespace foreign_storage

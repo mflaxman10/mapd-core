@@ -360,7 +360,9 @@ class ForeignTableTest : public DBHandlerTestFixture {
     }
     g_enable_fsi = true;
     DBHandlerTestFixture::SetUp();
+#ifdef EE_FSI_ODBC
     setupOdbcIfEnabled();
+#endif
   }
 
   void TearDown() override {
@@ -368,10 +370,13 @@ class ForeignTableTest : public DBHandlerTestFixture {
       return;
     }
     g_enable_fsi = true;
+#ifdef EE_FSI_ODBC
     teardownOdbcIfEnabled();
+#endif
     DBHandlerTestFixture::TearDown();
   }
 
+#ifdef EE_FSI_ODBC
   void setupOdbc() {
     CHECK(is_odbc(wrapper_type_));
     createLocalODBCServer(wrapper_type_);
@@ -396,7 +401,6 @@ class ForeignTableTest : public DBHandlerTestFixture {
     }
   }
 
-#ifdef EE_FSI_ODBC
   void createLocalODBCServer(const std::string& dsn_name) {
     dropLocalODBCServerIfExists();
     sql("CREATE SERVER " + DEFAULT_ODBC_SERVER_NAME_ +

@@ -1398,7 +1398,7 @@ TEST_P(OdbcSelectTest, WithBufferSizeLessThanRowSize) {
   queryAndAssertException(
       "SELECT i FROM " + default_table_name + " order by i;",
       "`BUFFER_SIZE` specified is too small to fetch at "
-      "least one element of required size 4 bytes in OmniSci column 'i', please specify "
+      "least one element of required size 4 bytes in HeavyDB column 'i', please specify "
       "larger `BUFFER_SIZE` currently it is 1 bytes");
 }
 
@@ -1463,7 +1463,7 @@ TEST_P(OdbcSelectTest, OdbcWithMaxBufferSizeOptionLessThanRowSizeAndStringData) 
 
   queryAndAssertException("SELECT * FROM " + default_table_name + " ORDER BY txt;",
                           "`BUFFER_SIZE` specified is too small to fetch at "
-                          "least one element of required size 7 bytes in OmniSci column "
+                          "least one element of required size 7 bytes in HeavyDB column "
                           "'txt', please specify "
                           "larger `BUFFER_SIZE` currently it is 1 bytes");
 }
@@ -1479,12 +1479,12 @@ TEST_P(OdbcSelectTest, OdbcColumnTypeMismatch) {
                               default_table_name,
                               {{"txt", "TEXT"}}));
   std::string msg =
-      "Remote database column 'txt' mapped onto OmniSci column 'i' not "
+      "Remote database column 'txt' mapped onto HeavyDB column 'i' not "
       "currently supported by ODBC foreign storage interface. Remote column type = "
       "[Column name [txt], dimension [0], type [";
   msg += wrapper_type_ == "redshift" ? "-10" : "-1";
   msg +=
-      "]] OmniSci column type = [Omnisci Catalog: column name [i], type [INTEGER], type "
+      "]] HeavyDB column type = [HeavyDB Catalog: column name [i], type [INTEGER], type "
       "code [INT], dimension [0]]";
   queryAndAssertException("SELECT * FROM " + default_table_name + ";", msg);
 }
@@ -1623,7 +1623,7 @@ class OdbcSelectTimeTest : public SelectQueryTest,
         "[" +
             t_ + source_precision + "], dimension [" + source_precision +
             "], type [93][" + timestamp_type +
-            "] does not match Omnisci Catalog: "
+            "] does not match HeavyDB Catalog: "
             "column name [t_" +
             source_precision + "], type [TIMESTAMP(" + target_precision +
             ")], type code [TIMESTAMP], dimension [" + target_precision + "]");
@@ -2724,13 +2724,13 @@ class OdbcInvalidCoercionSelectTest
                                        const std::string& col_type,
                                        const std::string& dim = "0") {
     std::stringstream ss;
-    ss << "Remote database column '" << col_name << "' mapped onto OmniSci column '"
+    ss << "Remote database column '" << col_name << "' mapped onto HeavyDB column '"
        << col_name
        << "' not currently supported by ODBC foreign storage interface. Remote column "
           "type = [Column name ["
        << col_name << "], dimension [" << dim << "], type ["
        << getSqlTypeDisplayCode(odbc_sql_type)
-       << "]] OmniSci column type = [Omnisci Catalog: column name [" << col_name
+       << "]] HeavyDB column type = [HeavyDB Catalog: column name [" << col_name
        << "], type [" << col_type << "], type code [" << getColTypeCode(col_type)
        << "], dimension [" << dim << "]]";
     return ss.str();
@@ -5073,7 +5073,7 @@ TEST_P(DataWrapperSelectQueryTest, OutOfRange) {
     queryAndAssertException(
         "SELECT * FROM "s + default_table_name,
         "Parquet column contains values that are outside the range of the "
-        "OmniSci column type. Consider using a wider column type. Min allowed value: "
+        "HeavyDB column type. Consider using a wider column type. Min allowed value: "
         "-2147483647. Max allowed value: 2147483647. Encountered value: -2147483648. "
         "Error validating statistics of Parquet column 'numeric' in row group 0 of "
         "Parquet file '" +
@@ -5367,9 +5367,9 @@ TEST_F(SelectQueryTest, UnsupportedColumnMapping) {
   sql(query);
   queryAndAssertException(default_select,
                           "Conversion from Parquet type "
-                          "\"DOUBLE\" to OmniSci type \"INTEGER\" is "
+                          "\"DOUBLE\" to HeavyDB type \"INTEGER\" is "
                           "not allowed. Please use an appropriate column type. Parquet "
-                          "column: double, OmniSci column: f, Parquet file: " +
+                          "column: double, HeavyDB column: f, Parquet file: " +
                               getDataFilesPath() + +"example_2.parquet.");
 }
 
@@ -7075,7 +7075,7 @@ TEST_F(SelectQueryTest, ParquetArrayInt8EmptyWithFixedLengthArray) {
   queryAndAssertException(
       default_select,
 
-      "Detected an empty array being loaded into OmniSci column "
+      "Detected an empty array being loaded into HeavyDB column "
       "'tinyint_arr_empty' which has a fixed length array type, expecting 1 elements. "
       "Row group: 0, Parquet column: 'tinyint_arr_empty.list.item', Parquet file: '" +
           getDataFilesPath() + "int8_empty_array.parquet'");
@@ -7142,7 +7142,7 @@ TEST_F(SelectQueryTest, ParquetFixedLengthArrayMalformed) {
   TQueryResult result;
   queryAndAssertException(
       default_select,
-      "Detected a row with 2 elements being loaded into OmniSci column "
+      "Detected a row with 2 elements being loaded into HeavyDB column "
       "'bigint_array' which has a fixed length array type, expecting 3 elements. Row "
       "group: 2, Parquet column: 'i64.list.item', Parquet file: '" +
           getDataFilesPath() + "array_fixed_len_malformed.parquet'");
@@ -7347,7 +7347,7 @@ TEST_F(SelectQueryTest, ParquetMalformedGeoPoint) {
 
   TQueryResult result;
   queryAndAssertException(default_select,
-                          "Failed to extract valid geometry in OmniSci column 'p'. Row "
+                          "Failed to extract valid geometry in HeavyDB column 'p'. Row "
                           "group: 0, Parquet column: 'point', Parquet file: '" +
                               getDataFilesPath() + "geo_point_malformed.parquet'");
 }
@@ -7360,7 +7360,7 @@ TEST_F(SelectQueryTest, ParquetWrongGeoType) {
   TQueryResult result;
   queryAndAssertException(
       default_select,
-      "Imported geometry doesn't match the geospatial type of OmniSci column "
+      "Imported geometry doesn't match the geospatial type of HeavyDB column "
       "'p'. Row group: 0, Parquet column: 'point', Parquet file: '" +
           getDataFilesPath() + "geo_point.parquet'");
 }
@@ -9568,7 +9568,7 @@ class ParquetCoercionTest : public SelectQueryTest {
                                    const std::string& base_file_name) {
     const std::string file_name = getDataFilesPath() + base_file_name + ".parquet";
     return "Parquet column contains values that are outside the range of the "
-           "OmniSci "
+           "HeavyDB "
            "column type. Consider using a wider column type. Min allowed value: " +
            min_allowed_value +
            ". Max allowed "
@@ -10186,7 +10186,7 @@ TEST_F(SelectQueryTest, ParquetNotNullWithoutNullOutOfRange) {
   queryAndAssertException(
       "SELECT * FROM " + default_table_name,
       "Parquet column contains values that are outside the range of the "
-      "OmniSci "
+      "HeavyDB "
       "column type. Consider using a wider column type. Min allowed value: -127"
       ". Max allowed "
       "value: 127. Encountered value: -128"
@@ -10211,7 +10211,7 @@ TEST_F(SelectQueryTest, ParquetNotNullWithNull) {
   sql(query);
   queryAndAssertException(
       default_select,
-      "A null value was detected in Parquet column 'tinyint' but OmniSci "
+      "A null value was detected in Parquet column 'tinyint' but HeavyDB "
       "column is set to not null in row group 1 of Parquet file '" +
           file_name + "'.");
 }

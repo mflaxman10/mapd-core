@@ -86,7 +86,7 @@ HAHandler::HAHandler(const std::vector<LeafHostInfo>& db_leaves,
 #endif
                 disk_cache_config,
                 is_new_db) {
-  LOG(INFO) << " OmniSci server running as HAHandler";
+  LOG(INFO) << " HeavyDB server running as HAHandler";
   connMgr_ = std::make_shared<ThriftClientConnection>();
   master_host_ = std::make_shared<LeafHostInfo>(system_parameters.master_address,
                                                 system_parameters.master_port,

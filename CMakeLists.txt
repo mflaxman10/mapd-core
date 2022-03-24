@@ -1134,9 +1134,9 @@ if(NOT "${CMAKE_BUILD_TYPE_LOWER}" STREQUAL "debug" AND NOT "${CMAKE_BUILD_TYPE_
 else()
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-debug")
 endif()
-set(CPACK_PACKAGE_VENDOR "OmniSci, Inc.")
-set(CPACK_PACKAGE_CONTACT "support@omnisci.com")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "OmniSci Core Database")
+set(CPACK_PACKAGE_VENDOR "HEAVY.AI, Inc.")
+set(CPACK_PACKAGE_CONTACT "support@heavy.ai")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "HeavyDB Database")
 set(CPACK_PROJECT_CONFIG_FILE ${CMAKE_SOURCE_DIR}/CMakePackaging.txt)
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "default-jre-headless | openjdk-8-jre-headless | java8-runtime-headless, bsdmainutils, curl | wget")
 set(CPACK_RPM_PACKAGE_REQUIRES "java-headless, util-linux, curl")
@@ -1160,7 +1160,7 @@ install(FILES Shared/InlineNullValues.h DESTINATION "Shared/" COMPONENT "include
 install(FILES Logger/Logger.h DESTINATION "Logger/" COMPONENT "include")
 
 # Frontend
-option(MAPD_IMMERSE_DOWNLOAD "Download OmniSci Immerse for packaging" ON)
+option(MAPD_IMMERSE_DOWNLOAD "Download HEAVY.AI Immerse for packaging" ON)
 set(MAPD_IMMERSE_URL ${MAPD_IMMERSE_URL} CACHE STRING "URL to bundled frontend")
 if(MAPD_IMMERSE_DOWNLOAD)
   include(ExternalProject)

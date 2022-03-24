@@ -453,7 +453,7 @@ void start_string_dictionary_server(const std::string& base_path,
     server_socket =
         std::shared_ptr<TServerSocket>(new TSSLServerSocket(port, sslSocketFactory));
     LOG(INFO)
-        << " OmniSci string dictionary server is using encrypted connection. Cert file ["
+        << " HeavyDB string dictionary server is using encrypted connection. Cert file ["
         << ssl_cert_file << "], key file [" << ssl_key_file << "]";
   }
   TThreadedServer server(processor, server_socket, transport_factory, protocol_factory);

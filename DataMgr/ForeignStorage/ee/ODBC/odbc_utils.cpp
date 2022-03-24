@@ -303,7 +303,7 @@ void updateRemoteColumnDetails(foreign_storage::RemoteColumnDescription& rcd,
 
 std::string stringifyCatDescriptor(const ColumnDescriptor* const cd) {
   std::stringstream ss;
-  ss << "Omnisci Catalog: column name [" << cd->columnName
+  ss << "HeavyDB Catalog: column name [" << cd->columnName
      << "], type [" + cd->columnType.get_type_name() + "]"
      << ", type code [" << cd->columnType.get_type() << "], dimension ["
      << cd->columnType.get_dimension() << "]";
@@ -1239,10 +1239,10 @@ inline void throw_unsupported_column_matching(const std::string& remote_col_name
                                               const std::string& remote_col_details,
                                               const std::string& col_details) {
   throw ForeignStorageException("Remote database column '" + remote_col_name +
-                                "' mapped onto OmniSci column '" + col_name +
+                                "' mapped onto HeavyDB column '" + col_name +
                                 "' not currently supported by ODBC foreign storage "
                                 "interface. Remote column type = [" +
-                                remote_col_details + "] OmniSci column type = [" +
+                                remote_col_details + "] HeavyDB column type = [" +
                                 col_details + "]");
 }
 }  // namespace
@@ -1265,7 +1265,7 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
     throw ForeignStorageException{"Error.  Number of columns [" +
                                   std::to_string(num_columns) +
                                   "] returned for remote db query [" + sql_command +
-                                  "] does not match OmniSci catalog column size of " +
+                                  "] does not match HeavyDB catalog column size of " +
                                   std::to_string(num_logical_columns)};
   }
 
@@ -1369,7 +1369,7 @@ std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(
     throw ForeignStorageException(
         "`BUFFER_SIZE` specified is too small to fetch at least one element of required "
         "size " +
-        std::to_string(data_size) + " bytes in OmniSci column '" +
+        std::to_string(data_size) + " bytes in HeavyDB column '" +
         column_descriptor.columnName +
         "', please specify larger `BUFFER_SIZE` currently it is " +
         std::to_string(buffer_byte_size) + " bytes");

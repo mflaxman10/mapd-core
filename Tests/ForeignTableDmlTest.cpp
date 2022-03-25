@@ -42,6 +42,7 @@ f* Copyright 2020 OmniSci, Inc.
 #include "Geospatial/Types.h"
 #include "TestHelpers.h"
 #ifdef EE_FSI_ODBC
+#include "DataMgr/ForeignStorage/ee/ODBC/OdbcDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
 extern bool g_enable_odbc_stats_scan;
 #endif  // def(EE_FSI_ODBC)
@@ -57,6 +58,7 @@ extern bool g_enable_fsi;
 extern bool g_enable_s3_fsi;
 extern bool g_enable_seconds_refresh;
 extern bool g_allow_s3_server_privileges;
+extern std::optional<size_t> g_detect_test_sample_size;
 
 std::string test_binary_file_path;
 std::string test_temp_dir;
@@ -2024,75 +2026,20 @@ INSTANTIATE_TEST_SUITE_P(OdbcSelectTimeTest,
                          testing::Values("postgres", "snowflake"),
                          [](const auto& param_info) { return param_info.param; });
 
-class OdbcDetectColumnTest : public ForeignTableTest,
-                             public testing::WithParamInterface<std::string> {
+class DetectColumnTest : public ForeignTableTest {
  protected:
-  void SetUp() override {
-    if (!g_run_odbc) {
-      GTEST_SKIP() << "ODBC tests are disabled.";
-    }
-    ForeignTableTest::SetUp();
-  }
+  void SetUp() override { ForeignTableTest::SetUp(); }
 
-  void TearDown() override {
-    if (skip_teardown_) {
-      return;
-    }
-    g_enable_fsi = true;
-    ForeignTableTest::TearDown();
-  }
+  void TearDown() override { ForeignTableTest::TearDown(); }
 
-  void createRemoteTable(const std::string& table_name,
-                         const std::vector<NameTypePair>& column_pairs,
-                         const std::string& data_wrapper_type,
-                         const std::string& file_path,
-                         bool is_odbc_geo = false) {
-    auto schema =
-        DBHandlerTestFixture::createSchemaString(column_pairs, data_wrapper_type);
-    createODBCSourceTable(if_snowflake_add_qualifier(table_name, data_wrapper_type),
-                          schema,
-                          file_path,
-                          data_wrapper_type,
-                          is_odbc_geo);
-  }
-
-  TDetectResult detect(const std::string& sql_select,
-                       const std::string& sql_order_by,
-                       const std::string& dsn) {
-    auto copy_params = getOdbcCopyParamsForDsn(sql_select, sql_order_by, dsn);
-    copy_params.odbc_dsn = dsn;
-    return detect(copy_params);
-  }
-
-  TDetectResult detect(const TCopyParams& copy_params) {
+  TDetectResult detect(const std::string& filename, const TCopyParams& copy_params) {
     auto [db_handler, session_id] = getDbHandlerAndSessionId();
     TDetectResult result;
-    db_handler->detect_column_types(result, session_id, "", copy_params);
+    db_handler->detect_column_types(result, session_id, filename, copy_params);
     return result;
   }
 
-  static TCopyParams getOdbcCopyParamsForDsn(const std::string& sql_select,
-                                             const std::string& sql_order_by,
-                                             const std::string& dsn_name) {
-    auto [username, password] = getODBCCredentials(dsn_name);
-    CHECK(username.has_value());
-    CHECK(password.has_value());
-    return getOdbcCopyParams(
-        sql_select, sql_order_by, username.value(), password.value());
-  }
-
-  static TCopyParams getOdbcCopyParams(const std::string& sql_select,
-                                       const std::string& sql_order_by,
-                                       const std::string& username = "admin",
-                                       const std::string& password = "HyperInteractive") {
-    TCopyParams copy_params;
-    copy_params.source_type = TSourceType::ODBC;
-    copy_params.odbc_sql_select = sql_select;
-    copy_params.odbc_sql_order_by = sql_order_by;
-    copy_params.odbc_username = username;
-    copy_params.odbc_password = password;
-    return copy_params;
-  }
+  TDetectResult detect(const TCopyParams& copy_params) { return detect("", copy_params); }
 
   static void assertExpectedColumns(const TDetectResult& result,
                                     const std::vector<std::string>& column_names,
@@ -2105,13 +2052,19 @@ class OdbcDetectColumnTest : public ForeignTableTest,
       EXPECT_EQ(column_types[i].get_precision(), row_desc[i].col_type.precision);
       EXPECT_EQ(column_types[i].get_scale(), row_desc[i].col_type.scale);
       EXPECT_EQ(column_types[i].get_comp_param(), row_desc[i].col_type.comp_param);
-      assertEqualColumnType(column_types[i].get_type(), row_desc[i].col_type.type);
+      assertEqualColumnType(column_types[i], row_desc[i].col_type);
       assertEqualEncoding(column_types[i].get_compression(),
                           row_desc[i].col_type.encoding);
     }
   }
 
-  static void assertEqualColumnType(SQLTypes sql_type, TDatumType::type datum_type) {
+  static void assertEqualColumnType(SQLTypeInfo sql_type_info, TTypeInfo type) {
+    auto datum_type = type.type;
+    auto sql_type = sql_type_info.is_array() ? sql_type_info.get_elem_type().get_type()
+                                             : sql_type_info.get_type();
+    if (sql_type_info.is_array()) {
+      ASSERT_TRUE(type.is_array);
+    }
     auto it = sql_type_to_tdatum_type_.find(sql_type);
     ASSERT_TRUE(it != sql_type_to_tdatum_type_.end());
     EXPECT_EQ(it->second, datum_type);
@@ -2138,6 +2091,132 @@ class OdbcDetectColumnTest : public ForeignTableTest,
             << "At row: " << row_index << ", column: " << col_index;
       }
     }
+  }
+
+  SQLTypeInfo getSqlType(
+      SQLTypes type,
+      EncodingType encoding_type = kENCODING_NONE,
+      std::optional<std::pair<int, int>> precision_scale = std::nullopt,
+      std::optional<int> comp_param = std::nullopt) {
+    SQLTypeInfo sql_type;
+    sql_type.set_type(type);
+    if (precision_scale.has_value()) {
+      sql_type.set_precision(precision_scale.value().first);
+      sql_type.set_scale(precision_scale.value().second);
+    }
+    sql_type.set_compression(encoding_type);
+    if (comp_param.has_value()) {
+      sql_type.set_comp_param(comp_param.value());
+    }
+    sql_type.set_fixed_size();
+    return sql_type;
+  }
+
+  SQLTypeInfo getArrayType(
+      SQLTypes type,
+      EncodingType encoding_type = kENCODING_NONE,
+      std::optional<std::pair<int, int>> precision_scale = std::nullopt,
+      std::optional<int> comp_param = std::nullopt) {
+    return getSqlType(type, encoding_type, precision_scale, comp_param).get_array_type();
+  }
+
+  SQLTypeInfo getGeoColumnType(SQLTypes type) {
+    import_export::CopyParams copy_params;
+    return {type,
+            copy_params.geo_coords_type,
+            copy_params.geo_coords_srid,
+            false,
+            copy_params.geo_coords_encoding,
+            copy_params.geo_coords_comp_param,
+            kNULLT};
+  }
+
+  inline static const std::map<SQLTypes, TDatumType::type> sql_type_to_tdatum_type_{
+      {kTINYINT, TDatumType::TINYINT},
+      {kSMALLINT, TDatumType::SMALLINT},
+      {kINT, TDatumType::INT},
+      {kBIGINT, TDatumType::BIGINT},
+      {kFLOAT, TDatumType::FLOAT},
+      {kDECIMAL, TDatumType::DECIMAL},
+      {kDOUBLE, TDatumType::DOUBLE},
+      {kTEXT, TDatumType::STR},
+      {kTIME, TDatumType::TIME},
+      {kTIMESTAMP, TDatumType::TIMESTAMP},
+      {kDATE, TDatumType::DATE},
+      {kBOOLEAN, TDatumType::BOOL},
+      {kPOINT, TDatumType::POINT},
+      {kLINESTRING, TDatumType::LINESTRING},
+      {kPOLYGON, TDatumType::POLYGON},
+      {kMULTIPOLYGON, TDatumType::MULTIPOLYGON}};
+
+  inline static const std::map<EncodingType, TEncodingType::type>
+      sql_encoding_to_tencoding_{{kENCODING_NONE, TEncodingType::NONE},
+                                 {kENCODING_DICT, TEncodingType::DICT},
+                                 {kENCODING_GEOINT, TEncodingType::GEOINT},
+                                 {kENCODING_DATE_IN_DAYS, TEncodingType::DATE_IN_DAYS}};
+};
+
+class OdbcDetectColumnTest : public DetectColumnTest,
+                             public testing::WithParamInterface<std::string> {
+ protected:
+  void SetUp() override {
+    if (!g_run_odbc) {
+      GTEST_SKIP() << "ODBC tests are disabled.";
+    }
+    DetectColumnTest::SetUp();
+  }
+
+  void TearDown() override {
+    if (skip_teardown_) {
+      return;
+    }
+    g_enable_fsi = true;
+    DetectColumnTest::TearDown();
+  }
+
+  void createRemoteTable(const std::string& table_name,
+                         const std::vector<NameTypePair>& column_pairs,
+                         const std::string& data_wrapper_type,
+                         const std::string& file_path,
+                         bool is_odbc_geo = false) {
+    auto schema =
+        DBHandlerTestFixture::createSchemaString(column_pairs, data_wrapper_type);
+    createODBCSourceTable(if_snowflake_add_qualifier(table_name, data_wrapper_type),
+                          schema,
+                          file_path,
+                          data_wrapper_type,
+                          is_odbc_geo);
+  }
+
+  TDetectResult detect(const std::string& sql_select,
+                       const std::string& sql_order_by,
+                       const std::string& dsn) {
+    auto copy_params = getOdbcCopyParamsForDsn(sql_select, sql_order_by, dsn);
+    copy_params.odbc_dsn = dsn;
+    return DetectColumnTest::detect(copy_params);
+  }
+
+  static TCopyParams getOdbcCopyParamsForDsn(const std::string& sql_select,
+                                             const std::string& sql_order_by,
+                                             const std::string& dsn_name) {
+    auto [username, password] = getODBCCredentials(dsn_name);
+    CHECK(username.has_value());
+    CHECK(password.has_value());
+    return getOdbcCopyParams(
+        sql_select, sql_order_by, username.value(), password.value());
+  }
+
+  static TCopyParams getOdbcCopyParams(const std::string& sql_select,
+                                       const std::string& sql_order_by,
+                                       const std::string& username = "admin",
+                                       const std::string& password = "HyperInteractive") {
+    TCopyParams copy_params;
+    copy_params.source_type = TSourceType::ODBC;
+    copy_params.odbc_sql_select = sql_select;
+    copy_params.odbc_sql_order_by = sql_order_by;
+    copy_params.odbc_username = username;
+    copy_params.odbc_password = password;
+    return copy_params;
   }
 
   std::vector<NameTypePair> getScalarColumnPairs() {
@@ -2191,17 +2270,6 @@ class OdbcDetectColumnTest : public ForeignTableTest,
       {"multipoly", "TEXT"}
     };
     // clang-format on
-  }
-
-  SQLTypeInfo getGeoColumnType(SQLTypes type) {
-    import_export::CopyParams copy_params;
-    return {type,
-            copy_params.geo_coords_type,
-            copy_params.geo_coords_srid,
-            false,
-            copy_params.geo_coords_encoding,
-            copy_params.geo_coords_comp_param,
-            kNULLT};
   }
 
   std::vector<SQLTypeInfo> getGeoColumnTypes() {
@@ -2277,7 +2345,8 @@ class OdbcDetectColumnTest : public ForeignTableTest,
 
   void detectAndAssertException(const TCopyParams& copy_params,
                                 const std::string& error_message) {
-    executeLambdaAndAssertException([&, this] { detect(copy_params); }, error_message);
+    executeLambdaAndAssertException([&, this] { DetectColumnTest::detect(copy_params); },
+                                    error_message);
   }
 
   std::string getPostgresConnectionString() {
@@ -2287,29 +2356,6 @@ class OdbcDetectColumnTest : public ForeignTableTest,
   std::string getSqliteConnectionString() {
     return "Driver=SQLite;Database=/odbc-fsi-src/Tests/FsiDataFiles/sqlite.db";
   }
-
-  inline static const std::map<SQLTypes, TDatumType::type> sql_type_to_tdatum_type_{
-      {kTINYINT, TDatumType::TINYINT},
-      {kSMALLINT, TDatumType::SMALLINT},
-      {kINT, TDatumType::INT},
-      {kBIGINT, TDatumType::BIGINT},
-      {kFLOAT, TDatumType::FLOAT},
-      {kDECIMAL, TDatumType::DECIMAL},
-      {kDOUBLE, TDatumType::DOUBLE},
-      {kTEXT, TDatumType::STR},
-      {kTIME, TDatumType::TIME},
-      {kTIMESTAMP, TDatumType::TIMESTAMP},
-      {kDATE, TDatumType::DATE},
-      {kBOOLEAN, TDatumType::BOOL},
-      {kPOINT, TDatumType::POINT},
-      {kLINESTRING, TDatumType::LINESTRING},
-      {kPOLYGON, TDatumType::POLYGON},
-      {kMULTIPOLYGON, TDatumType::MULTIPOLYGON}};
-
-  inline static const std::map<EncodingType, TEncodingType::type>
-      sql_encoding_to_tencoding_{{kENCODING_NONE, TEncodingType::NONE},
-                                 {kENCODING_DICT, TEncodingType::DICT},
-                                 {kENCODING_GEOINT, TEncodingType::GEOINT}};
 
   inline static const std::map<std::string, SQLTypes> sql_type_name_to_type_{
       {"TINYINT", kTINYINT},
@@ -2448,7 +2494,7 @@ TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
   } else {
     FAIL() << "Unexpected DSN: " << dsn;
   }
-  auto result = detect(copy_params);
+  auto result = DetectColumnTest::detect(copy_params);
   assertExpectedColumns(result, {"i"}, {{kINT}});
   assertExpectedSampleRows(result, {{"1"}});
 }
@@ -4189,6 +4235,216 @@ TEST_P(SqliteCacheControllingSelectQueryTest, NoDanglingChunkBuffersOnTableRecre
   }
   sql(drop_table);
 }
+
+class ParquetDetectColumnTest : public DetectColumnTest,
+                                public testing::WithParamInterface<std::string> {
+ protected:
+#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+  static void SetUpTestSuite() { omnisci_aws_sdk::init_sdk(); }
+
+  static void TearDownTestSuite() { omnisci_aws_sdk::shutdown_sdk(); }
+#endif
+
+  void SetUp() override { DetectColumnTest::SetUp(); }
+
+  void TearDown() override { DetectColumnTest::TearDown(); }
+
+  TDetectResult detectParquet(const std::string& filename) {
+    TCopyParams copy_params;
+    copy_params.source_type = TSourceType::PARQUET_FILE;
+    std::string filename_to_load;
+    if (GetParam() == "s3_public") {
+      const std::string public_test_bucket = "s3://omnisci-fsi-test-public/FsiDataFiles/";
+      filename_to_load = public_test_bucket + filename;
+      copy_params.s3_region = "us-west-1";
+    } else {
+      CHECK_EQ(GetParam(), "local");
+      filename_to_load = getDataFilesPath() + "/" + filename;
+    }
+    return detect(filename_to_load, copy_params);
+  }
+};
+
+TEST_P(ParquetDetectColumnTest, GeoTypes) {
+  auto result = detectParquet("geo_types.parquet");
+
+  assertExpectedColumns(result,
+                        {"index", "point_", "linestring_", "polygon_", "multipolygon_"},
+                        {{kBIGINT},
+                         getGeoColumnType(kPOINT),
+                         getGeoColumnType(kLINESTRING),
+                         getGeoColumnType(kPOLYGON),
+                         getGeoColumnType(kMULTIPOLYGON)});
+  // clang-format off
+  assertExpectedSampleRows(result,
+    {
+      {"1", " POINT (0 0)", " LINESTRING (0 0,0 0)", " POLYGON ((0 0,1 0,0 1,1 1,0 0))",
+       " MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"},
+      {"2", "NULL", "NULL", "NULL", "NULL"},
+      {"3", " POINT (1 1)", " LINESTRING (1 1,2 2,3 3)", " POLYGON ((5 4,7 4,6 5,5 4))",
+       " MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"},
+      {"4", " POINT (2 2)", " LINESTRING (2 2,3 3)", " POLYGON ((1 1,3 1,2 3,1 1))",
+       " MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"},
+      {"5", "NULL", "NULL", "NULL", "NULL"}
+    }
+    );
+  // clang-format on
+}
+
+TEST_P(ParquetDetectColumnTest, NumSampleRowsLessThanRowGroup) {
+  g_detect_test_sample_size = 1;
+  auto result = detectParquet("example_2.parquet");
+
+  assertExpectedColumns(
+      result,
+      {"text_", "int_", "double_"},
+      {getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 32), {kBIGINT}, {kDOUBLE}});
+  // clang-format off
+  assertExpectedSampleRows(result,
+    {
+      {"a","1","1.100000"},
+    }
+    );
+  // clang-format on
+  g_detect_test_sample_size = std::nullopt;
+}
+
+TEST_P(ParquetDetectColumnTest, ArrayTypes) {
+  auto result = detectParquet("array_types.parquet");
+
+  assertExpectedColumns(
+      result,
+      {"index",
+       "boolean_array",
+       "tinyint_array",
+       "smallint_array",
+       "int_array",
+       "bigint_array",
+       "float_array",
+       "time_array",
+       "timestamp_array",
+       "date_array",
+       "text_array",
+       "fixedpoint_array"},
+      {{kINT},
+       getArrayType(kBOOLEAN),
+       getArrayType(kTINYINT),
+       getArrayType(kSMALLINT),
+       getArrayType(kINT),
+       getArrayType(kBIGINT),
+       getArrayType(kFLOAT),
+       getArrayType(kTIME),
+       getArrayType(kTIMESTAMP, kENCODING_NONE, std::pair<int, int>{3, 0}),
+       getArrayType(kDATE),
+       getArrayType(kTEXT, kENCODING_DICT, std::nullopt, 32),
+       getArrayType(kDECIMAL, kENCODING_NONE, std::pair<int, int>{10, 5})});
+  // clang-format off
+  assertExpectedSampleRows(result,
+      {{"1", "{t}", "{50,100}", "{30000,20000}", "{2000000000}", "{9000000000000000000}",
+        "{10.100000,11.100000}", "{00:00:10}",
+        "{2000-01-01 00:00:59.000,2010-01-01 00:00:59.000}", "{2000-01-01,2000-02-02}",
+        "{text_1}", "{   1.23000,   2.34000}"},
+       {"2", "{f,t}", "{110}", "{30500}", "{2000500000}", "{9000000050000000000}",
+        "{100.120003}", "{00:10:00,00:20:00}", "{2020-06-15 00:59:59.000}",
+        "{2020-06-15}", "{text_2,text_3}", "{   3.45600,   4.50000,   5.60000}"},
+       {"3", "{t}", "{120}", "{31000}", "{2100000000,200000000}",
+        "{9100000000000000000,9200000000000000000}", "{1000.122986}", "{10:00:00}",
+        "{2500-12-31 23:59:59.000}", "{2500-12-31}", "{text_4}", "{   6.78000}"}});
+  // clang-format on
+}
+
+TEST_P(ParquetDetectColumnTest, ScalarTypes) {
+  auto result = detectParquet("scalar_types.parquet");
+
+  std::vector<std::string> column_names;
+  if (GetParam() == "s3_public") {
+    column_names = {
+        "boolean_",
+        "tiny_int",
+        "small_int",
+        "int_",
+        "big_int",
+        "float_",
+        "decimal_",
+        "time_",
+        "timestamp_",
+        "date_",
+        "text_",
+        "quoted_text",
+    };
+  } else {
+    CHECK_EQ(GetParam(), "local");
+    column_names = {
+        "boolean_",
+        "tinyint_",
+        "smallint_",
+        "int_",
+        "bigint_",
+        "float_",
+        "fixedpoint",
+        "time_",
+        "timestamp_",
+        "date_",
+        "string1",
+        "string2",
+    };
+  }
+
+  // clang-format off
+  std::vector<std::vector<std::string>> sample_rows =
+      {{"t", "100", "30000", "2000000000", "9000000000000000000", "10.100000",
+       " 100.12340", "00:00:10", "2000-01-01 00:00:59.000", "2000-01-01", "text_1",
+       "quoted text"},
+      {"f", "110", "30500", "2000500000", "9000000050000000000", "100.120003", 
+      "   2.12340", "00:10:00", "2020-06-15 00:59:59.000", "2020-06-15", "text_2",
+      "quoted text 2"},
+      {"t", "120", "31000", "2100000000", "9100000000000000000", "1000.122986",
+       " 100.10000", "10:00:00", "2500-12-31 23:59:59.000", "2500-12-31", "text_3",
+       "quoted text 3"}};
+  // clang-format on
+
+  if (GetParam() == "local") {
+    sample_rows.push_back({"NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL",
+                           "NULL"});
+  }
+
+  assertExpectedColumns(
+      result,
+      column_names,
+      {{kBOOLEAN},
+       {kTINYINT},
+       {kSMALLINT},
+       {kINT},
+       {kBIGINT},
+       {kFLOAT},
+       getSqlType(kDECIMAL, kENCODING_NONE, std::pair<int, int>{10, 5}),
+       {kTIME},
+       getSqlType(kTIMESTAMP, kENCODING_NONE, std::pair<int, int>{3, 0}),
+       getSqlType(kDATE),
+       getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 32),
+       getSqlType(kTEXT, kENCODING_DICT, std::nullopt, 32)});
+
+  // clang-format off
+  assertExpectedSampleRows(result,
+      sample_rows
+      );
+  // clang-format on
+}
+
+INSTANTIATE_TEST_SUITE_P(DifferentDataSources,
+                         ParquetDetectColumnTest,
+                         testing::Values("local", "s3_public"),
+                         [](const auto& param_info) { return param_info.param; });
 
 TEST_F(SelectQueryTest, ParquetStringsAllNullPlacementPermutations) {
   const auto& query = getCreateForeignTableQuery(

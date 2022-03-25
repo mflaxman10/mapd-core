@@ -19,16 +19,11 @@
 #include <map>
 #include <vector>
 
+#include "DataMgr/ForeignStorage/DataPreview.h"
 #include "DataMgr/ForeignStorage/ForeignDataWrapper.h"
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
 
 namespace foreign_storage {
-using SampleRows = std::vector<std::vector<std::string>>;
-struct DataPreview {
-  std::vector<std::string> column_names;
-  std::vector<SQLTypeInfo> column_types;
-  SampleRows sample_rows;
-};
 
 class OdbcDataWrapper : public ForeignDataWrapper {
  public:

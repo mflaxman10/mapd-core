@@ -1060,32 +1060,6 @@ void set_column_data(SampleRows& sample_rows,
   }
 }
 
-std::optional<SQLTypes> get_geo_type(const SampleRows& sample_rows, size_t column_index) {
-  for (const auto& row : sample_rows) {
-    static std::regex geo_regex{
-        "\\s*(POINT|LINESTRING|POLYGON|MULTIPOLYGON)\\s*\\(.+\\)\\s*"};
-    std::smatch match;
-    CHECK_LT(column_index, row.size());
-    if (std::regex_match(row[column_index], match, geo_regex)) {
-      CHECK_EQ(match.size(), static_cast<size_t>(2));
-      SQLTypes geo_type{kNULLT};
-      const auto& geo_type_str = match[1];
-      if (geo_type_str == "POINT") {
-        geo_type = kPOINT;
-      } else if (geo_type_str == "LINESTRING") {
-        geo_type = kLINESTRING;
-      } else if (geo_type_str == "POLYGON") {
-        geo_type = kPOLYGON;
-      } else if (geo_type_str == "MULTIPOLYGON") {
-        geo_type = kMULTIPOLYGON;
-      } else {
-        UNREACHABLE() << "Unexpected geo type match: " << geo_type_str;
-      }
-      return geo_type;
-    }
-  }
-  return {};
-}
 }  // namespace
 
 DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
@@ -1113,7 +1087,7 @@ DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
         preview.sample_rows, column_remote_data_vec[column_index], column_index);
     auto& type_info = preview.column_types.back();
     if (type_info.is_string()) {
-      auto geo_type = get_geo_type(preview.sample_rows, column_index);
+      auto geo_type = foreign_storage::detect_geo_type(preview.sample_rows, column_index);
       if (geo_type.has_value()) {
         type_info.set_type(geo_type.value());
       } else {

@@ -22,7 +22,7 @@
 
 #include "Catalog/Catalog.h"
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-#include "ee/ParquetS3FileSystem.h"
+#include "ParquetS3FileSystem.h"
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "ForeignStorageException.h"
 #include "FsiChunkUtils.h"
@@ -78,6 +78,19 @@ void reduce_metadata(std::shared_ptr<ChunkMetadata> reduce_to,
 ParquetDataWrapper::ParquetDataWrapper()
     : do_metadata_stats_validation_(true), db_id_(-1), foreign_table_(nullptr) {}
 
+ParquetDataWrapper::ParquetDataWrapper(const ForeignTable* foreign_table,
+                                       std::shared_ptr<arrow::fs::FileSystem> file_system)
+    : do_metadata_stats_validation_(false)
+    , db_id_(-1)
+    , foreign_table_(foreign_table)
+    , last_fragment_index_(0)
+    , last_fragment_row_count_(0)
+    , total_row_count_(0)
+    , last_row_group_(0)
+    , is_restored_(false)
+    , file_system_(file_system)
+    , file_reader_cache_(std::make_unique<FileReaderMap>()) {}
+
 ParquetDataWrapper::ParquetDataWrapper(const int db_id,
                                        const ForeignTable* foreign_table,
                                        const UserMapping* user_mapping,
@@ -97,38 +110,6 @@ ParquetDataWrapper::ParquetDataWrapper(const int db_id,
     file_system_ = std::make_shared<arrow::fs::LocalFileSystem>();
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
-    file_system_ =
-        ParquetS3FileSystem::create(foreign_table->foreign_server, user_mapping);
-#endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  } else {
-    UNREACHABLE();
-  }
-}
-
-ParquetDataWrapper::ParquetDataWrapper(const int db_id, const ForeignTable* foreign_table)
-    : do_metadata_stats_validation_(true)
-    , db_id_(db_id)
-    , foreign_table_(foreign_table)
-    , last_fragment_index_(0)
-    , last_fragment_row_count_(0)
-    , total_row_count_(0)
-    , last_row_group_(0)
-    , is_restored_(false)
-    , schema_(std::make_unique<ForeignTableSchema>(db_id, foreign_table))
-    , file_reader_cache_(std::make_unique<FileReaderMap>()) {
-  auto& server_options = foreign_table->foreign_server->options;
-  if (server_options.find(STORAGE_TYPE_KEY)->second == LOCAL_FILE_STORAGE_TYPE) {
-    file_system_ = std::make_shared<arrow::fs::LocalFileSystem>();
-#if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
-    const auto catalog = Catalog_Namespace::SysCatalog::instance().getCatalog(db_id_);
-    CHECK(catalog);
-
-    // Public user mappings are always associated with the root user id.
-    // TODO: Enable use of user specific user mappings when user id/query state
-    // is passed down to the data wrappers
-    auto user_mapping =
-        catalog->getUserMapping(shared::kRootUserId, foreign_table->foreign_server->id);
     file_system_ =
         ParquetS3FileSystem::create(foreign_table->foreign_server, user_mapping);
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
@@ -666,6 +647,12 @@ void ParquetDataWrapper::restoreDataWrapperInternals(
 
 bool ParquetDataWrapper::isRestored() const {
   return is_restored_;
+}
+
+DataPreview ParquetDataWrapper::getDataPreview(const size_t num_rows) {
+  LazyParquetChunkLoader chunk_loader(
+      file_system_, file_reader_cache_.get(), &render_group_analyzer_map_);
+  return chunk_loader.previewFiles(getAllFilePaths(), num_rows);
 }
 
 // declared in three derived classes to avoid

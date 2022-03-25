@@ -144,6 +144,57 @@ thread_local ClientProtocol TrackingProcessor::client_protocol;
 
 namespace {
 
+std::unique_ptr<import_export::AbstractImporter> create_distributed_importer(
+    const Catalog& catalog,
+    const TableDescriptor* td,
+    const std::string& copy_from_source,
+    const import_export::CopyParams& copy_params,
+    LeafAggregator* leaf_aggregator,
+    const Catalog_Namespace::SessionInfo& session_info) {
+  if (copy_params.source_type == import_export::SourceType::kParquetFile) {
+#ifdef ENABLE_IMPORT_PARQUET
+    if (!g_enable_legacy_parquet_import) {
+      return std::make_unique<distributed::DistributedForeignDataImporter>(
+          copy_from_source, copy_params, td, leaf_aggregator);
+    }
+#else
+    throw std::runtime_error("Parquet not supported!");
+#endif
+  }
+
+  if (copy_params.source_type == import_export::SourceType::kDelimitedFile &&
+      !g_enable_legacy_delimited_import) {
+    return std::make_unique<distributed::DistributedForeignDataImporter>(
+        copy_from_source, copy_params, td, leaf_aggregator);
+  }
+
+#ifdef EE_FSI_ODBC
+  if (copy_params.source_type == import_export::SourceType::kOdbc) {
+    if (g_enable_fsi_odbc_import) {
+      return std::make_unique<distributed::DistributedForeignDataImporter>(
+          copy_from_source, copy_params, td, leaf_aggregator);
+    } else {
+      throw std::runtime_error("ODBC import only supported using 'fsi-odbc-import' flag");
+    }
+  }
+#endif
+
+  if (copy_params.source_type == import_export::SourceType::kRegexParsedFile) {
+    if (g_enable_fsi_regex_import) {
+      return std::make_unique<distributed::DistributedForeignDataImporter>(
+          copy_from_source, copy_params, td, leaf_aggregator);
+    } else {
+      throw std::runtime_error(
+          "Regex parsed import only supported using 'fsi-regex-import' flag");
+    }
+  }
+
+  return std::make_unique<import_export::Importer>(
+      new DistributedLoader(session_info, td, leaf_aggregator),
+      copy_from_source,
+      copy_params);
+}
+
 bool dashboard_exists(const Catalog_Namespace::Catalog& cat,
                       const int32_t user_id,
                       const std::string& dashboard_name) {
@@ -5349,15 +5400,12 @@ void DBHandler::import_table(const TSessionId& session,
 
     const auto insert_data_lock = lockmgr::InsertDataLockMgr::getWriteLockForTable(
         session_ptr->getCatalog(), table_name);
-    std::unique_ptr<import_export::Importer> importer;
+    std::unique_ptr<import_export::AbstractImporter> importer;
     if (leaf_aggregator_.leafCount() > 0) {
-      importer.reset(new import_export::Importer(
-          new DistributedLoader(*session_ptr, td, &leaf_aggregator_),
-          file_path.string(),
-          copy_params));
+      importer = create_distributed_importer(
+          cat, td, file_path.string(), copy_params, &leaf_aggregator_, *session_ptr);
     } else {
-      importer.reset(
-          new import_export::Importer(cat, td, file_path.string(), copy_params));
+      importer = import_export::create_importer(cat, td, file_path.string(), copy_params);
     }
     auto ms = measure<>::execution([&]() { importer->import(session_ptr.get()); });
     LOG(INFO) << "Total Import Time: " << (double)ms / 1000.0 << " Seconds.";
@@ -6855,49 +6903,8 @@ void DBHandler::execute_distributed_copy_statement(
                               const std::string& copy_from_source,
                               const import_export::CopyParams& copy_params)
       -> std::unique_ptr<import_export::AbstractImporter> {
-    if (copy_params.source_type == import_export::SourceType::kParquetFile) {
-#ifdef ENABLE_IMPORT_PARQUET
-      if (!g_enable_legacy_parquet_import) {
-        return std::make_unique<distributed::DistributedForeignDataImporter>(
-            copy_from_source, copy_params, td, &leaf_aggregator_);
-      }
-#else
-      throw std::runtime_error("Parquet not supported!");
-#endif
-    }
-
-    if (copy_params.source_type == import_export::SourceType::kDelimitedFile &&
-        !g_enable_legacy_delimited_import) {
-      return std::make_unique<distributed::DistributedForeignDataImporter>(
-          copy_from_source, copy_params, td, &leaf_aggregator_);
-    }
-
-#ifdef EE_FSI_ODBC
-    if (copy_params.source_type == import_export::SourceType::kOdbc) {
-      if (g_enable_fsi_odbc_import) {
-        return std::make_unique<distributed::DistributedForeignDataImporter>(
-            copy_from_source, copy_params, td, &leaf_aggregator_);
-      } else {
-        throw std::runtime_error(
-            "ODBC import only supported using 'fsi-odbc-import' flag");
-      }
-    }
-#endif
-
-    if (copy_params.source_type == import_export::SourceType::kRegexParsedFile) {
-      if (g_enable_fsi_regex_import) {
-        return std::make_unique<distributed::DistributedForeignDataImporter>(
-            copy_from_source, copy_params, td, &leaf_aggregator_);
-      } else {
-        throw std::runtime_error(
-            "Regex parsed import only supported using 'fsi-regex-import' flag");
-      }
-    }
-
-    return std::make_unique<import_export::Importer>(
-        new DistributedLoader(session_info, td, &leaf_aggregator_),
-        copy_from_source,
-        copy_params);
+    return create_distributed_importer(
+        catalog, td, copy_from_source, copy_params, &leaf_aggregator_, session_info);
   };
   copy_stmt->execute(session_info, importer_factory);
 }

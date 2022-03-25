@@ -1,6 +1,7 @@
 #include "Licensing/Licensing.h"
 #include "Logger/Logger.h"
 #include "Shared/StringTransform.h"
+#include "Shared/SysDefinitions.h"
 #include "Shared/mapd_shared_mutex.h"
 #ifndef _WIN32
 #include "libjwt.hpp"
@@ -37,7 +38,8 @@ License::License(const std::string& license_path) {
 void License::setNewClaims(const std::string& token_in,
                            const std::string& base_data_path) {
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
-  license_path_ = boost::filesystem::path(base_data_path) / "heavyai.license";
+  license_path_ =
+      boost::filesystem::path(base_data_path) / shared::kDefaultLicenseFileName;
   auto token =
       boost::algorithm::erase_all_regex_copy(token_in, boost::regex("[[:space:]]"));
   boost::trim_if(token, boost::is_any_of("."));

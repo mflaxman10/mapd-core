@@ -29,6 +29,7 @@
 #endif  // defined(MAPD_EDITION_EE)
 #include <filesystem>
 #include "ImportExport/ForeignDataImporter.h"
+#include "MigrationMgr/MigrationMgr.h"
 #include "Shared/Compressor.h"
 #include "Shared/SysDefinitions.h"
 #include "Shared/enable_assign_render_groups.h"
@@ -1489,7 +1490,7 @@ void CommandLineOptions::validate() {
     }
   }
   if (license_path.length() == 0) {
-    license_path = base_path + "/heavyai.license";
+    license_path = base_path + "/" + shared::kDefaultLicenseFileName;
   }
 
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
@@ -1600,16 +1601,29 @@ void CommandLineOptions::validate() {
           "delete the default key store."};
     }
 
+    bool create_key_store_symlink{false};
     if (!boost::filesystem::exists(encryption_key_store_path)) {
       boost::filesystem::create_directory(encryption_key_store_path);
       boost::filesystem::permissions(encryption_key_store_path,
                                      boost::filesystem::perms::group_all |
                                          boost::filesystem::perms::others_all |
                                          boost::filesystem::perms::remove_perms);
+      // Create a symlink with the legacy key store directory and file name, if a new key
+      // store is created and the default path is used.
+      if (encryption_key_store_path == default_key_store_path) {
+        create_key_store_symlink = true;
+      }
     }
     PkiEncryptor::setKeyStorePath(encryption_key_store_path);
     PkiEncryptor::generateEncryptionCertificateIfNotExists();
     ddl_utils::FilePathBlacklist::addToBlacklist(encryption_key_store_path);
+    if (create_key_store_symlink) {
+      auto path = boost::filesystem::canonical(base_path);
+      path /= "omnisci_key_store";
+      boost::filesystem::create_symlink(shared::kDefaultKeyStoreDirName, path);
+      path /= "omnisci.pem";
+      boost::filesystem::create_symlink(shared::kDefaultKeyFileName, path);
+    }
   }
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 
@@ -1762,6 +1776,9 @@ boost::optional<int> CommandLineOptions::parse_command_line(
              "Please remove use of this option, as it may be disabled in the future."
           << std::endl;
     }
+
+    // Execute rebrand migration before accessing any system files.
+    migrations::MigrationMgr::executeRebrandMigration(base_path);
 
     if (!vm["enable-runtime-udf"].defaulted()) {
       if (!vm["enable-runtime-udfs"].defaulted()) {

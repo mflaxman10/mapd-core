@@ -2026,6 +2026,8 @@ INSTANTIATE_TEST_SUITE_P(OdbcSelectTimeTest,
                          testing::Values("postgres", "snowflake"),
                          [](const auto& param_info) { return param_info.param; });
 
+#endif
+
 class DetectColumnTest : public ForeignTableTest {
  protected:
   void SetUp() override { ForeignTableTest::SetUp(); }
@@ -2155,6 +2157,8 @@ class DetectColumnTest : public ForeignTableTest {
                                  {kENCODING_GEOINT, TEncodingType::GEOINT},
                                  {kENCODING_DATE_IN_DAYS, TEncodingType::DATE_IN_DAYS}};
 };
+
+#ifdef EE_FSI_ODBC
 
 class OdbcDetectColumnTest : public DetectColumnTest,
                              public testing::WithParamInterface<std::string> {

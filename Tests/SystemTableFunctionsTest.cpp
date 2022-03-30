@@ -548,6 +548,228 @@ TEST_F(SystemTFs, GeoRasterize) {
   }
 }
 
+TEST_F(SystemTFs, ComputeDwellTimes) {
+  // We currently crash when using TIMESTAMP values directly in a logical
+  // values statement, so use integer values and TIMESTAMPADD as a workaround
+  // until that can be fixed.
+  // constexpr const int32_t null_int32_t = std::numeric_limits<int32_t>::lowest();
+  constexpr const int64_t null_int64_t = std::numeric_limits<int64_t>::lowest();
+  const std::string event_values_sql =
+      "CURSOR(SELECT CAST(i AS BIGINT), cast(s AS BIGINT), TIMESTAMPADD(SECOND, t, "
+      "TIMESTAMP(0) '2021-07-01 12:00:00') "
+      "FROM(SELECT * FROM (VALUES (1, 100, 0), (2, 101, 60), (1, 100, -60), (3, 100, 0), "
+      "(2, 101, -60), (1, 101, 240), (2, 102, 240), (2, 102, 300)) AS t(i, s, t)))";
+
+  for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
+    SKIP_NO_GPU();
+    // tf_compute_dwell_times requires min_dwell_points to be > 0
+    {
+      EXPECT_THROW(
+          run_multiple_agg("SELECT * FROM TABLE(tf_compute_dwell_times(data => " +
+                               event_values_sql +
+                               ", min_dwell_points => 0, min_dwell_seconds => "
+                               "10, max_inactive_seconds => 300));",
+                           dt),
+          TableFunctionError);
+    }
+    // tf_compute_dwell_times requires min_dwell_seconds to be >= 0
+    {
+      EXPECT_THROW(
+          run_multiple_agg("SELECT * FROM TABLE(tf_compute_dwell_times(data => " +
+                               event_values_sql +
+                               ", min_dwell_points => 1, min_dwell_seconds => "
+                               "-1, max_inactive_seconds => 300));",
+                           dt),
+          TableFunctionError);
+    }
+    // tf_compute_dwell_times requires max_inactive_seconds to be >= 1
+    {
+      EXPECT_THROW(
+          run_multiple_agg("SELECT * FROM TABLE(tf_compute_dwell_times(data => " +
+                               event_values_sql +
+                               ", min_dwell_points => 1, min_dwell_seconds => "
+                               "10, max_inactive_seconds => 0));",
+                           dt),
+          TableFunctionError);
+    }
+    {
+      const auto rows = run_multiple_agg(
+          "SELECT * FROM TABLE(tf_compute_dwell_times(data => " + event_values_sql +
+              ", min_dwell_points => 1, min_dwell_seconds => "
+              "0, max_inactive_seconds => 300)) ORDER BY entity_id, ts ASC;",
+          dt);
+
+      std::vector<int64_t> expected_ids = {1, 1, 2, 2, 3};
+      std::vector<int64_t> expected_site_ids = {100, 101, 101, 102, 100};
+      std::vector<int64_t> expected_prev_site_ids = {
+          null_int64_t, 100, null_int64_t, 101, null_int64_t};
+      std::vector<int64_t> expected_next_site_ids = {
+          101, null_int64_t, 102, null_int64_t, null_int64_t};
+      std::vector<int64_t> expected_session_ids = {1, 2, 1, 2, 1};
+      std::vector<int64_t> expected_start_seq_ids = {1, 3, 1, 3, 1};
+      std::vector<int64_t> expected_start_ts = {1625140740000000000,
+                                                1625141040000000000,
+                                                1625140740000000000,
+                                                1625141040000000000,
+                                                1625140800000000000};
+      std::vector<int64_t> expected_dwell_times_sec = {60, 0, 120, 60, 0};
+      std::vector<int64_t> expected_num_dwell_points = {2, 1, 2, 2, 1};
+
+      ASSERT_EQ(rows->rowCount(), 5UL);
+      ASSERT_EQ(rows->colCount(), 9UL);
+      for (size_t row_idx = 0; row_idx < rows->rowCount(); ++row_idx) {
+        auto crt_row = rows->getNextRow(false, false);
+        EXPECT_EQ(expected_ids[row_idx], TestHelpers::v<int64_t>(crt_row[0]));
+        EXPECT_EQ(expected_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[1]));
+        EXPECT_EQ(expected_prev_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[2]));
+        EXPECT_EQ(expected_next_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[3]));
+        EXPECT_EQ(expected_session_ids[row_idx], TestHelpers::v<int64_t>(crt_row[4]));
+        EXPECT_EQ(expected_start_seq_ids[row_idx], TestHelpers::v<int64_t>(crt_row[5]));
+        EXPECT_EQ(expected_start_ts[row_idx], TestHelpers::v<int64_t>(crt_row[6]));
+        EXPECT_EQ(expected_dwell_times_sec[row_idx], TestHelpers::v<int64_t>(crt_row[7]));
+        EXPECT_EQ(expected_num_dwell_points[row_idx],
+                  TestHelpers::v<int64_t>(crt_row[8]));
+      }
+    }
+    // Test max_inactive_time
+    {
+      const auto rows = run_multiple_agg(
+          "SELECT * FROM TABLE(tf_compute_dwell_times(data => " + event_values_sql +
+              ", min_dwell_points => 1, min_dwell_seconds => "
+              "0, max_inactive_seconds => 60)) ORDER BY entity_id, ts ASC;",
+          dt);
+
+      std::vector<int64_t> expected_ids = {1, 1, 2, 2, 2, 3};
+      std::vector<int64_t> expected_site_ids = {100, 101, 101, 101, 102, 100};
+      std::vector<int64_t> expected_prev_site_ids = {
+          null_int64_t, 100, null_int64_t, 101, 101, null_int64_t};
+      std::vector<int64_t> expected_next_site_ids = {
+          101, null_int64_t, 101, 102, null_int64_t, null_int64_t};
+      std::vector<int64_t> expected_session_ids = {1, 2, 1, 2, 3, 1};
+      std::vector<int64_t> expected_start_seq_ids = {1, 3, 1, 2, 3, 1};
+      std::vector<int64_t> expected_start_ts = {1625140740000000000,
+                                                1625141040000000000,
+                                                1625140740000000000,
+                                                1625140860000000000,
+                                                1625141040000000000,
+                                                1625140800000000000};
+      std::vector<int64_t> expected_dwell_times_sec = {60, 0, 0, 0, 60, 0};
+      std::vector<int64_t> expected_num_dwell_points = {2, 1, 1, 1, 2, 1};
+
+      ASSERT_EQ(rows->rowCount(), 6UL);
+      ASSERT_EQ(rows->colCount(), 9UL);
+      for (size_t row_idx = 0; row_idx < rows->rowCount(); ++row_idx) {
+        auto crt_row = rows->getNextRow(false, false);
+        EXPECT_EQ(expected_ids[row_idx], TestHelpers::v<int64_t>(crt_row[0]));
+        EXPECT_EQ(expected_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[1]));
+        EXPECT_EQ(expected_prev_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[2]));
+        EXPECT_EQ(expected_next_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[3]));
+        EXPECT_EQ(expected_session_ids[row_idx], TestHelpers::v<int64_t>(crt_row[4]));
+        EXPECT_EQ(expected_start_seq_ids[row_idx], TestHelpers::v<int64_t>(crt_row[5]));
+        EXPECT_EQ(expected_start_ts[row_idx], TestHelpers::v<int64_t>(crt_row[6]));
+        EXPECT_EQ(expected_dwell_times_sec[row_idx], TestHelpers::v<int64_t>(crt_row[7]));
+        EXPECT_EQ(expected_num_dwell_points[row_idx],
+                  TestHelpers::v<int64_t>(crt_row[8]));
+      }
+    }
+    // Test min_dwell_points and min_dwell_seconds (both should give same result
+    // with provided parameters)
+    {
+      const std::string min_dwell_points_query =
+          "SELECT * FROM TABLE(tf_compute_dwell_times(data => " + event_values_sql +
+          ", min_dwell_points => 2, min_dwell_seconds => 0, "
+          "max_inactive_seconds => 300)) ORDER BY entity_id, ts ASC;";
+      const std::string min_dwell_seconds_query =
+          "SELECT * FROM TABLE(tf_compute_dwell_times(data => " + event_values_sql +
+          ", min_dwell_points => 1, min_dwell_seconds => 60, "
+          "max_inactive_seconds => 300)) ORDER BY entity_id, ts ASC;";
+
+      std::vector<int64_t> expected_ids = {1, 2, 2};
+      std::vector<int64_t> expected_site_ids = {100, 101, 102};
+      std::vector<int64_t> expected_prev_site_ids = {null_int64_t, null_int64_t, 101};
+      std::vector<int64_t> expected_next_site_ids = {null_int64_t, 102, null_int64_t};
+      std::vector<int64_t> expected_session_ids = {1, 1, 2};
+      std::vector<int64_t> expected_start_seq_ids = {1, 1, 3};
+      std::vector<int64_t> expected_start_ts = {
+          1625140740000000000, 1625140740000000000, 1625141040000000000};
+      std::vector<int64_t> expected_dwell_times_sec = {60, 120, 60};
+      std::vector<int64_t> expected_num_dwell_points = {2, 2, 2};
+
+      for (auto query : {min_dwell_points_query, min_dwell_seconds_query}) {
+        const auto rows = run_multiple_agg(query, dt);
+        ASSERT_EQ(rows->rowCount(), 3UL);
+        ASSERT_EQ(rows->colCount(), 9UL);
+
+        for (size_t row_idx = 0; row_idx < rows->rowCount(); ++row_idx) {
+          auto crt_row = rows->getNextRow(false, false);
+          EXPECT_EQ(expected_ids[row_idx], TestHelpers::v<int64_t>(crt_row[0]));
+          EXPECT_EQ(expected_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[1]));
+          EXPECT_EQ(expected_prev_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[2]));
+          EXPECT_EQ(expected_next_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[3]));
+          EXPECT_EQ(expected_session_ids[row_idx], TestHelpers::v<int64_t>(crt_row[4]));
+          EXPECT_EQ(expected_start_seq_ids[row_idx], TestHelpers::v<int64_t>(crt_row[5]));
+          EXPECT_EQ(expected_start_ts[row_idx], TestHelpers::v<int64_t>(crt_row[6]));
+          EXPECT_EQ(expected_dwell_times_sec[row_idx],
+                    TestHelpers::v<int64_t>(crt_row[7]));
+          EXPECT_EQ(expected_num_dwell_points[row_idx],
+                    TestHelpers::v<int64_t>(crt_row[8]));
+        }
+      }
+    }
+    // Test interspersed null entity_ids and site_ids
+    {
+      const std::string event_values_with_nulls_sql =
+          "CURSOR(SELECT CAST(i AS BIGINT), cast(s AS BIGINT), TIMESTAMPADD(SECOND, t, "
+          "TIMESTAMP(0) '2021-07-01 "
+          "12:00:00') "
+          "FROM(SELECT * FROM (VALUES (1, 100, 0), (2, 101, 60), (1, 100, -60), (3, 100, "
+          "0), "
+          "(2, 101, -60), (NULL, 101, -30), (2, NULL, -30), (1, 101, 240), (2, 102, "
+          "240), "
+          "(2, 102, 300)) AS t(i, s, t)))";
+      const auto rows = run_multiple_agg(
+          "SELECT * FROM TABLE(tf_compute_dwell_times(data => " +
+              event_values_with_nulls_sql +
+              ", min_dwell_points => 1, min_dwell_seconds => "
+              "0, max_inactive_seconds => 300)) ORDER BY entity_id, ts ASC;",
+          dt);
+
+      std::vector<int64_t> expected_ids = {1, 1, 2, 2, 2, 3};
+      std::vector<int64_t> expected_site_ids = {100, 101, 101, 101, 102, 100};
+      std::vector<int64_t> expected_prev_site_ids = {
+          null_int64_t, 100, null_int64_t, 101, 101, null_int64_t};
+      std::vector<int64_t> expected_next_site_ids = {
+          101, null_int64_t, 101, 102, null_int64_t, null_int64_t};
+      std::vector<int64_t> expected_session_ids = {1, 2, 1, 2, 3, 1};
+      std::vector<int64_t> expected_start_seq_ids = {1, 3, 1, 3, 4, 1};
+      std::vector<int64_t> expected_start_ts = {1625140740000000000,
+                                                1625141040000000000,
+                                                1625140740000000000,
+                                                1625140860000000000,
+                                                1625141040000000000,
+                                                1625140800000000000};
+      std::vector<int64_t> expected_dwell_times_sec = {60, 0, 0, 0, 60, 0};
+      std::vector<int64_t> expected_num_dwell_points = {2, 1, 1, 1, 2, 1};
+
+      ASSERT_EQ(rows->rowCount(), 6UL);
+      ASSERT_EQ(rows->colCount(), 9UL);
+      for (size_t row_idx = 0; row_idx < rows->rowCount(); ++row_idx) {
+        auto crt_row = rows->getNextRow(false, false);
+        EXPECT_EQ(expected_ids[row_idx], TestHelpers::v<int64_t>(crt_row[0]));
+        EXPECT_EQ(expected_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[1]));
+        EXPECT_EQ(expected_prev_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[2]));
+        EXPECT_EQ(expected_next_site_ids[row_idx], TestHelpers::v<int64_t>(crt_row[3]));
+        EXPECT_EQ(expected_session_ids[row_idx], TestHelpers::v<int64_t>(crt_row[4]));
+        EXPECT_EQ(expected_start_seq_ids[row_idx], TestHelpers::v<int64_t>(crt_row[5]));
+        EXPECT_EQ(expected_start_ts[row_idx], TestHelpers::v<int64_t>(crt_row[6]));
+        EXPECT_EQ(expected_dwell_times_sec[row_idx], TestHelpers::v<int64_t>(crt_row[7]));
+        EXPECT_EQ(expected_num_dwell_points[row_idx],
+                  TestHelpers::v<int64_t>(crt_row[8]));
+      }
+    }
+  }
+}
+
 #ifdef MAPD_EDITION_EE
 #ifdef HAVE_POINT_CLOUD_TFS
 

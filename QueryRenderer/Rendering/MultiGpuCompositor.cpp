@@ -648,6 +648,9 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
   comp_device_ctx_.getCommandExecutor().setDefaultViewportAndRenderArea(
       0, 0, viewport_width, viewport_height);
 
+  // clear on first pass, or always on a distributed leaf
+  const bool should_clear = render_context.isLeafRender() || (pass_index == 0);
+
   if (pass_used_gpus.size() > 0) {
     if (scale_accum_render_state) {
       if (!pass_complete_override_cb_) {
@@ -680,16 +683,22 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       auto& material =
           scale_accum_render_state ? *compositor_id_material_ : *compositor_material_;
 
-      // scope for this actual render pass
-      material.setUniformAttribute(
-          "usedIndexRangeStart",
-          static_cast<int32_t>(
-              gpu_id_to_texture_array_index_map_[*pass_used_gpus.begin()]));
+      auto const start_texture_idx = static_cast<int32_t>(
+          gpu_id_to_texture_array_index_map_[*pass_used_gpus.begin()]);
 
-      material.setUniformAttribute(
-          "usedIndexRangeEnd",
-          static_cast<int32_t>(
-              gpu_id_to_texture_array_index_map_[*pass_used_gpus.rbegin()]));
+      auto const end_texture_idx = static_cast<int32_t>(
+          gpu_id_to_texture_array_index_map_[*pass_used_gpus.rbegin()]);
+
+      RUNTIME_EX_ASSERT(
+          start_texture_idx >= 0 && end_texture_idx >= start_texture_idx &&
+              static_cast<uint32_t>(end_texture_idx - start_texture_idx) <
+                  global_context_.getRootPerGpuData().size(),
+          "Invalid compositor texture range: " + std::to_string(start_texture_idx) + ":" +
+              std::to_string(end_texture_idx));
+
+      // scope for this actual render pass
+      material.setUniformAttribute("usedIndexRangeStart", start_texture_idx);
+      material.setUniformAttribute("usedIndexRangeEnd", end_texture_idx);
 
       uint32_t used_texture_array_bitmap{0u};
       for (auto id : pass_used_gpus) {
@@ -710,8 +719,6 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
 
       auto& cmd_list = comp_device_ctx_.getCommandList();
       cmd_list.pushLabel("GpuComp comp pass");
-      // clear on first pass, or always on a distributed leaf
-      const bool should_clear = render_context.isLeafRender() || (pass_index == 0);
       if (scale_accum_render_state) {
         // clear/render IDs only
         auto& rp = should_clear ? *render_pass_id_clear_ : *render_pass_id_;
@@ -725,6 +732,17 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
       }
       cmd_list.endRenderPass().popLabel().flush("MultiGpuComp comp pass");
     }
+  } else if (should_clear) {
+    auto& cmd_list = comp_device_ctx_.getCommandList();
+    cmd_list.pushLabel("GpuComp clear empty pass");
+    if (scale_accum_render_state) {
+      // clear/render IDs only
+      cmd_list.beginRenderPass(*render_pass_id_clear_, *id_only_pass_framebuffer_);
+    } else {
+      // clear/render all
+      cmd_list.beginRenderPass(*render_pass_clear_, *framebuffer_->getFramebuffer());
+    }
+    cmd_list.endRenderPass().popLabel().flush("MultiGpuComp clear empty pass");
   }
 
   if (pass_complete_override_cb_) {

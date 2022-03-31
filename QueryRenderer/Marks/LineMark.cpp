@@ -507,7 +507,7 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
 
   // draw lines
   if (mark_gpu_data.stroke_materials.empty()) {
-    return true;
+    return false;
   }
   CHECK(!mark_gpu_data.stroke_primitive_assemblies.empty());
 

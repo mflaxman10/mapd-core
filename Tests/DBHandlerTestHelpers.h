@@ -21,6 +21,10 @@
 #endif
 
 #include "Catalog/Catalog.h"
+#ifdef EE_FSI_ODBC
+#include "DataMgr/ForeignStorage/ee/ODBC/OdbcDataWrapper.h"
+#include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
+#endif  // EE_FSI_ODBC
 #include "QueryRunner/TestProcessSignalHandler.h"
 #include "Shared/clean_boost_regex.hpp"
 #include "ThriftHandler/DBHandler.h"
@@ -63,6 +67,7 @@ std::vector<ColumnPair> schema_string_to_pairs(const std::string& schema) {
         tokens[1].substr(0, 3) == "key") {  // skip `shard key` specifier
       continue;
     }
+    CHECK(tokens.size() >= 2);
     result.push_back({tokens[0], tokens[1]});
   }
   return result;
@@ -73,31 +78,42 @@ boost::regex make_regex(const std::string& pattern) {
   return boost::regex(whitespace_wrapper, boost::regex::icase);
 }
 
-void substitute_rdms_column_types(const std::string& dbms_type, std::string& type) {
-  static const std::map<std::string, std::map<boost::regex, std::string>>
-      substitutions_by_dbms = {
-          {"sqlite",
-           {{make_regex("DECIMAL\\s*\\(\\d+,\\s*\\d+\\)\\s*\\[\\d*\\]"), "double"}}},
-          {"postgres",
-           {{make_regex("FLOAT"), "real"},
-            {make_regex("DOUBLE"), "double precision"},
-            {make_regex("TINYINT"), "smallint"},
-            {make_regex("TIME"), "time(0)"},
-            {make_regex("TIMESTAMP"), "timestamp(0)"},
-            {make_regex("TIMESTAMP\\s*\\(6\\)"), "timestamp"},
-            {make_regex("POINT"), "geometry"},
-            {make_regex("LINESTRING"), "geometry"},
-            {make_regex("POLYGON"), "geometry"},
-            {make_regex("MULTIPOLYGON"), "geometry"}}},
-          {"redshift",
-           {{make_regex("FLOAT"), "real"},
-            {make_regex("DOUBLE"), "double precision"},
-            {make_regex("TIMESTAMP\\s*\\(\\d+\\)"), "timestamp"},
-            {make_regex("TINYINT"), "smallint"}}}};
+const std::map<std::string, std::map<boost::regex, std::string>>
+    k_rdms_column_type_substitutes = {
+        {"sqlite",
+         {{make_regex("DECIMAL\\s*\\(\\d+,\\s*\\d+\\)\\s*(\\[\\d*\\])?"), "double"},
+          {make_regex("FLOAT"), "double"}}},
+        {"postgres",
+         {{make_regex("FLOAT"), "real"},
+          {make_regex("DOUBLE"), "double precision"},
+          {make_regex("TINYINT"), "smallint"},
+          {make_regex("TIME\\b"), "time(0)"},
+          {make_regex("TIMESTAMP"), "timestamp(0)"},
+          {make_regex("TIMESTAMP\\s*\\(6\\)"), "timestamp"},
+          {make_regex("POINT"), "geometry"},
+          {make_regex("LINESTRING"), "geometry"},
+          {make_regex("POLYGON"), "geometry"},
+          {make_regex("MULTIPOLYGON"), "geometry"}}},
+        {"redshift",
+         {{make_regex("FLOAT"), "real"},
+          {make_regex("DOUBLE"), "double precision"},
+          {make_regex("TIMESTAMP\\s*\\(\\d+\\)"), "timestamp"},
+          {make_regex("TINYINT"), "smallint"},
+          {make_regex("POINT"), "geometry"},
+          {make_regex("LINESTRING"), "geometry"},
+          {make_regex("POLYGON"), "geometry"},
+          {make_regex("MULTIPOLYGON"), "geometry"}}},
+        {"snowflake",
+         {{make_regex("TIME\\b"), "time(0)"},
+          {make_regex("POINT"), "geography"},
+          {make_regex("LINESTRING"), "geography"},
+          {make_regex("POLYGON"), "geography"},
+          {make_regex("MULTIPOLYGON"), "geography"}}}};
 
-  if (const auto& dbms_it = substitutions_by_dbms.find(dbms_type);
-      dbms_it != substitutions_by_dbms.end()) {
-    for (const auto& substitute : dbms_it->second) {
+void substitute_rdms_column_types(const std::string& rdms_type, std::string& type) {
+  if (const auto& rdms_it = k_rdms_column_type_substitutes.find(rdms_type);
+      rdms_it != k_rdms_column_type_substitutes.end()) {
+    for (const auto& substitute : rdms_it->second) {
       if (boost::regex_match(type, substitute.first)) {
         type = substitute.second;
         return;
@@ -273,6 +289,32 @@ class DBHandlerTestFixture : public testing::Test {
                            const std::vector<LeafHostInfo>& leaf_servers) {
     string_leaves_ = string_servers;
     db_leaves_ = leaf_servers;
+  }
+
+  static bool isOdbc(const std::string& data_wrapper_type) {
+    static const std::vector<std::string> odbc_wrappers{
+        "sqlite", "postgres", "redshift", "snowflake"};
+    return std::find(odbc_wrappers.begin(), odbc_wrappers.end(), data_wrapper_type) !=
+           odbc_wrappers.end();
+  }
+
+  static std::string getOdbcTableName(const std::string& table_name,
+                                      const std::string& data_wrapper_type) {
+#ifdef EE_FSI_ODBC
+    if (data_wrapper_type == "postgres" || data_wrapper_type == "redshift") {
+      auto schema_name = getOdbcSchemaName(data_wrapper_type);
+      return schema_name + "." + table_name;
+    }
+    if (data_wrapper_type == "snowflake") {
+      auto schema_name = getOdbcSchemaName(data_wrapper_type);
+      std::string database_name = "odbc_fsi_test";
+      return database_name + "." + schema_name + "." + table_name;
+    }
+    return table_name;
+#else
+    CHECK(false);
+    return "";
+#endif
   }
 
  protected:
@@ -496,6 +538,142 @@ class DBHandlerTestFixture : public testing::Test {
       schema_stream << ((++i < column_pairs.size()) ? ", " : ") ");
     }
     return schema_stream.str();
+  }
+
+#ifdef EE_FSI_ODBC
+  static std::pair<std::string, std::string> getODBCCredentials(
+      const std::string& data_wrapper_type) {
+    CHECK(data_wrapper_type.size());
+    static const std::map<std::string, std::pair<std::string, std::string>>
+        odbc_credentials_environment{{"redshift",
+                                      { "redshift_username",
+                                        "redshift_password" }},
+                                     { "snowflake",
+                                       { "snowflake_username",
+                                         "snowflake_password" } }};
+
+    if (auto it = odbc_credentials_environment.find(data_wrapper_type);
+        it != odbc_credentials_environment.end()) {
+      auto [username_environment, password_environment] = it->second;
+      auto username_ptr = std::getenv(username_environment.c_str());
+      auto password_ptr = std::getenv(password_environment.c_str());
+      if (!username_ptr || !password_ptr) {
+        return {"", ""};
+      }
+      return {std::string(username_ptr), std::string(password_ptr)};
+    }
+    return {"admin", "HyperInteractive"};
+  }
+
+  static auto getODBCCredentialString(const std::string& data_wrapper_type) {
+    auto [username, password] = getODBCCredentials(data_wrapper_type);
+    std::string credential_string = "Username=" + username + ";Password=" + password;
+    return credential_string;
+  }
+
+  static auto createODBCConnection(const std::string& data_wrapper_type) {
+    auto [username, password] = getODBCCredentials(data_wrapper_type);
+    foreign_storage::UserMapping user_mapping{};
+    user_mapping.setOptions({{foreign_storage::OdbcDataWrapper::ODBC_USERNAME, username},
+                             { foreign_storage::OdbcDataWrapper::ODBC_PASSWORD,
+                               password }});
+    return foreign_storage::OdbcConnection::create({data_wrapper_type, std::nullopt},
+                                                   &user_mapping);
+  }
+
+  static std::string getOdbcSchemaName(const std::string& data_wrapper_type) {
+    CHECK(data_wrapper_type != "sqlite");
+    auto [username, _] = getODBCCredentials(data_wrapper_type);
+    boost::regex dot("\\.");
+    username = boost::regex_replace(username, dot, "_");
+    return username;
+  }
+
+  static void dropODBCSchema(const std::string& data_wrapper_type) {
+    if (data_wrapper_type == "sqlite") {
+      return;
+    }
+    auto odbc_connection = createODBCConnection(data_wrapper_type);
+    auto schema_name = getOdbcSchemaName(data_wrapper_type);
+    try {
+      odbc_connection->runSql("DROP SCHEMA " + schema_name + " CASCADE;");
+    } catch (foreign_storage::ForeignStorageException& fes) {
+      std::string msg = fes.what();
+      boost::regex e_msg("(drop cascades to |schema (\"" + schema_name +
+                             "\"|'odbc_fsi_test." + schema_name + "') does not exist)",
+                         boost::regex::icase);
+      if (!boost::regex_search(msg, e_msg)) {
+        throw fes;
+      }
+    }
+  }
+
+  static void createODBCSchema(const std::string& data_wrapper_type) {
+    if (data_wrapper_type == "sqlite") {
+      return;
+    }
+    dropODBCSchema(data_wrapper_type);
+    auto odbc_connection = createODBCConnection(data_wrapper_type);
+    auto schema_name = getOdbcSchemaName(data_wrapper_type);
+    odbc_connection->runSql("CREATE SCHEMA " + schema_name + ";");
+  }
+#endif
+
+  static void createODBCSourceTable(const std::string& table_name,
+                                    const std::string& table_schema,
+                                    const std::string& src_file,
+                                    const std::string& data_wrapper_type,
+                                    const bool is_odbc_geo = false) {
+#ifdef EE_FSI_ODBC
+    // Import a csv file into an odbc table.
+    auto odbc_connection = createODBCConnection(data_wrapper_type);
+    auto schema_name_table_name = getOdbcTableName(table_name, data_wrapper_type);
+    try {
+      odbc_connection->runSql("drop table if exists " + schema_name_table_name + ";");
+    } catch (foreign_storage::ForeignStorageException& fes) {
+      std::string msg = fes.what();
+      boost::regex e_msg("table \"("s + schema_name_table_name + "|" + table_name +
+                             ")\" does not exist"s,
+                         boost::regex::icase);
+      if (!boost::regex_search(msg, e_msg)) {
+        throw fes;
+      }
+    }
+    odbc_connection->runSql("create table " + schema_name_table_name + " " +
+                            table_schema + ";");
+    if (data_wrapper_type == "postgres") {
+      odbc_connection->runSql("SET datestyle TO \"SQL, MDY\";");
+    }
+    std::ifstream csv_file(src_file);
+    uint32_t line_num = 0;
+    for (std::string line; std::getline(csv_file, line);) {
+      if (line_num++ == 0) {
+        // skip header
+        continue;
+      }
+      // Wrap all elements in quotes.
+      if (is_odbc_geo) {
+        boost::replace_all(line, "\"", "'");
+      } else {
+        // Wrap all elements in quotes.
+        boost::replace_all(line, ",", "','");
+        line = "'" + line + "'";
+      }
+      if (isOdbc(data_wrapper_type)) {
+        boost::replace_all(line, "\\N", "NULL");
+      }
+
+      // Replace empty values with NULL
+      boost::replace_all(line, "''", "Null");
+
+      // Remove double quotes from strings
+      boost::replace_all(line, "'\"", "'");
+      boost::replace_all(line, "\"'", "'");
+
+      odbc_connection->runSql("insert into " + schema_name_table_name + " values (" +
+                              line + ");");
+    }
+#endif
   }
 
   static const std::vector<LeafHostInfo>& getDbLeaves() { return db_leaves_; }

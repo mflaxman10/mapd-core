@@ -2990,7 +2990,9 @@ TEST_F(ShowSupportedDataSourcesTest, FsiEnabled) {
 #if defined(EE_FSI_ODBC)
     ,
     {"RDMS", "ODBC", "PostgreSQL"},
-    {"RDMS", "ODBC", "SQLite"}
+    {"RDMS", "ODBC", "Redshift"},
+    {"RDMS", "ODBC", "SQLite"},
+    {"RDMS", "ODBC", "SnowFlake"}
 #endif
   });
   // clang-format on

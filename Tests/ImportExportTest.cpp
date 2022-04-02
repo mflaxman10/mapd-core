@@ -721,14 +721,15 @@ class OdbcImportConfigurationErrorHandling : public ImportConfigurationErrorHand
 TEST_F(OdbcImportConfigurationErrorHandling, NoDsnOrConfigurationString) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
-      "(source_type='odbc');",
+      "(source_type='odbc', odbc_sql_order_by='t');",
       "ODBC options must contain either a data source name or a connection string.");
 }
 
 TEST_F(OdbcImportConfigurationErrorHandling, OnlyDsnOrConfigurationString) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH (source_type='odbc',"
-      "odbc_connection_string='odbc_database;',odbc_dsn='odbc_database');",
+      "odbc_connection_string='odbc_database;',odbc_dsn='odbc_database', "
+      "odbc_sql_order_by='t');",
       "ODBC options must contain only one of data source name or connection string.");
 }
 
@@ -736,7 +737,7 @@ TEST_F(OdbcImportConfigurationErrorHandling, OnlyUsernameOrCredentialString) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
       "(source_type='odbc',odbc_dsn='odbc_database',odbc_username='user',odbc_"
-      "credential_string='passwd');",
+      "credential_string='passwd', odbc_sql_order_by='t');",
       "ODBC options must contain only one of username/password or credential string.");
 }
 
@@ -744,7 +745,7 @@ TEST_F(OdbcImportConfigurationErrorHandling, UsernameRequiresDsn) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
       "(source_type='odbc',odbc_username='user',odbc_connection_string='odbc_"
-      "database');",
+      "database', odbc_sql_order_by='t');",
       "ODBC options must contain a data source name when username/password is used.");
 }
 
@@ -752,7 +753,7 @@ TEST_F(OdbcImportConfigurationErrorHandling, CredentialStringRequiresConnectionS
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
       "(source_type='odbc',odbc_credential_string='passwd',odbc_dsn='odbc_database'"
-      ");",
+      ", odbc_sql_order_by='t');",
       "ODBC options must contain a connection string when a credential string is used.");
 }
 
@@ -760,7 +761,7 @@ TEST_F(OdbcImportConfigurationErrorHandling, OrderBy) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
       "(source_type='odbc', odbc_dsn='odbc_database');",
-      "ODBC options must contain a SQL ORDER BY statement.");
+      "Option \"SQL ORDER BY\" must be specified when copying from an ODBC source.");
 }
 
 #endif
@@ -957,64 +958,6 @@ class ImportAndSelectTest
   std::string import_id_;
   std::string copy_from_result_;
 
-  static bool isOdbc(const std::string& import_type) {
-    return (import_type == "sqlite" || import_type == "postgres");
-  }
-
-  static void createODBCSourceTable(const std::string& table_name,
-                                    const std::string& table_schema,
-                                    const std::string& src_file,
-                                    const std::string& import_type,
-                                    const bool is_odbc_geo = false) {
-#ifdef EE_FSI_ODBC
-    // Import a csv file into an odbc table.
-    auto odbc_connection =
-        foreign_storage::OdbcConnection::create({import_type, std::nullopt});
-    try {
-      odbc_connection->runSql("drop table if exists " + table_name + ";");
-    } catch (const std::exception& fes) {
-      //  The postgres odbc driver returns and error for  drop if exists
-      std::string msg = fes.what();
-      if (std::string::npos == msg.find("Details:\"NOTICE: table \"" + table_name +
-                                        "\" does not exist, skipping\"")) {
-        throw;
-      }
-    }
-    odbc_connection->runSql("create table " + table_name + " " + table_schema + ";");
-    if (import_type == "postgres") {
-      odbc_connection->runSql("SET datestyle TO \"SQL, MDY\";");
-    }
-    std::ifstream csv_file(src_file);
-    uint32_t line_num = 0;
-    for (std::string line; std::getline(csv_file, line);) {
-      if (line_num++ == 0) {
-        // skip header
-        continue;
-      }
-      // Wrap all elements in quotes.
-      if (is_odbc_geo) {
-        boost::replace_all(line, "\"", "'");
-      } else {
-        // Wrap all elements in quotes.
-        boost::replace_all(line, ",", "','");
-        line = "'" + line + "'";
-      }
-      if (isOdbc(import_type)) {
-        boost::replace_all(line, "\\N", "NULL");
-      }
-
-      // Replace empty values with NULL
-      boost::replace_all(line, "''", "Null");
-
-      // Remove double quotes from strings
-      boost::replace_all(line, "'\"", "'");
-      boost::replace_all(line, "\"'", "'");
-
-      odbc_connection->runSql("insert into " + table_name + " values (" + line + ");");
-    }
-#endif
-  }
-
   static void SetUpTestSuite() {
     FsiImportTest::setupS3();
     ImportExportTestBase::SetUpTestSuite();
@@ -1030,12 +973,25 @@ class ImportAndSelectTest
              param_.data_source_type,
              param_.fragment_size,
              param_.num_elements_per_chunk) = GetParam();
+    if (testShouldBeSkipped()) {
+      GTEST_SKIP();
+    }
     enableAllFsiImportCodePaths();
     ImportExportTestBase::SetUp();
     ASSERT_NO_THROW(sql("DROP TABLE IF EXISTS import_test_new;"));
+    if (g_run_odbc && isOdbc(param_.import_type)) {
+#ifdef EE_FSI_ODBC
+      createODBCSchema(param_.import_type);
+#endif  // EE_FSI_ODBC
+    }
   }
 
   void TearDown() override {
+    if (g_run_odbc && isOdbc(param_.import_type)) {
+#ifdef EE_FSI_ODBC
+      dropODBCSchema(param_.import_type);
+#endif  // EE_FSI_ODBC
+    }
     ASSERT_NO_THROW(sql("DROP TABLE IF EXISTS import_test_new;"));
     ImportExportTestBase::TearDown();
     restoreAllImportCodePaths();
@@ -1133,6 +1089,11 @@ class ImportAndSelectTest
     std::string extension =
         isOdbc(import_type) || import_type == "regex_parser" ? "csv" : import_type;
     std::string base_name = file_name_base + "." + extension;
+    if (is_odbc_geo && import_type == "redshift") {
+      // redshift geo types require the inclusion of ST_GeomFromText when inserting
+      // geometry values
+      base_name = file_name_base + "_redshift." + extension;
+    }
     if (is_dir) {
       base_name = file_name_base + "_" + extension + "_dir";
     }
@@ -1231,8 +1192,13 @@ class ImportAndSelectTest
       options.emplace_back("source_type='parquet_file'");
     }
     if (isOdbc(import_type)) {
+#ifdef EE_FSI_ODBC
       options.emplace_back("source_type='odbc'");
       options.emplace_back("odbc_dsn='" + import_type + "'");
+      auto [username, password] = getODBCCredentials(import_type);
+      options.emplace_back("odbc_username='" + username + "'");
+      options.emplace_back("odbc_password='" + password + "'");
+#endif  // EE_FSI_ODBC
     }
     if (data_source_type == "s3_public" || data_source_type == "s3_private") {
       options.emplace_back("s3_region='us-west-1'");
@@ -1293,20 +1259,24 @@ class ImportAndSelectTest
 };
 
 TEST_P(ImportAndSelectTest, GeoTypes) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (param_.import_type == "sqlite") {
     GTEST_SKIP() << "sqlite does not support geometry types";
   }
+
+  std::string sql_select_stmt =
+#ifdef EE_FSI_ODBC
+      "'SELECT index, ST_AsText(p) as p, ST_AsText(l) as l, ST_AsText(poly) as poly, ST_AsText(multipoly) as multipoly FROM "s +
+      DBHandlerTestFixture::getOdbcTableName("import_test", param_.import_type) + ";'";
+#else
+      "";
+#endif
   auto query = createTableCopyFromAndSelect(
       "index int, p POINT, l LINESTRING, poly POLYGON, multipoly MULTIPOLYGON",
-      "geo_types",
+      "geo_types_valid",
       "SELECT * FROM import_test_new ORDER BY index;",
       "(\\d+),\\s*" + get_line_geo_regex(4),
       256,
-      "'SELECT index, ST_AsText(p) as p, ST_AsText(l) as l, ST_AsText(poly) as poly, "
-      "ST_AsText(multipoly) as multipoly FROM import_test;'",
+      sql_select_stmt,
       "index",
       {},
       false,
@@ -1314,7 +1284,7 @@ TEST_P(ImportAndSelectTest, GeoTypes) {
   // clang-format off
     assertResultSetEqual({
     {
-      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,0 1,1 1,0 0))",
+      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
       "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
     },
     {
@@ -1337,9 +1307,6 @@ TEST_P(ImportAndSelectTest, GeoTypes) {
 }
 
 TEST_P(ImportAndSelectTest, GeoTypesRenderGroups) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   // we only need to run this test for one of these combos, skip all others
   if (param_.fragment_size != 1 || param_.num_elements_per_chunk != 1) {
     GTEST_SKIP() << "Skipping test for duplicate ignored values";
@@ -1363,9 +1330,6 @@ TEST_P(ImportAndSelectTest, GeoTypesRenderGroups) {
 }
 
 TEST_P(ImportAndSelectTest, ArrayTypes) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (isOdbc(param_.import_type)) {
     GTEST_SKIP() << " array types are not supported for ODBC";
   }
@@ -1393,7 +1357,7 @@ TEST_P(ImportAndSelectTest, ArrayTypes) {
     },
     {
       3L, array({True}), array({120L}), array({31000L}), array({2100000000L, 200000000L}),
-      array({9100000000000000000L, 9200000000000000000L}), array({1000.123f}), array({"10:00:00"}),
+      array({9100000000000000000L, 9200000000000000000L}), array({(param_.import_type == "redshift" ? 1000.12f : 1000.123f)}), array({"10:00:00"}),
       array({"12/31/2500 23:59:59"}), array({"12/31/2500"}),
       array({"text_4"}),array({6.78})
     }},
@@ -1403,9 +1367,6 @@ TEST_P(ImportAndSelectTest, ArrayTypes) {
 }
 
 TEST_P(ImportAndSelectTest, FixedLengthArrayTypes) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (isOdbc(param_.import_type)) {
     GTEST_SKIP() << " array types are not supported for ODBC";
   }
@@ -1433,7 +1394,7 @@ TEST_P(ImportAndSelectTest, FixedLengthArrayTypes) {
     },
     {
       3L, array({True,True}), array({120L,44L}), array({31000L,8123L}), array({2100000000L, 200000000L}),
-      array({9100000000000000000L, 9200000000000000000L}), array({1000.123f,1392.22f}), array({"10:00:00","20:00:00"}),
+      array({9100000000000000000L, 9200000000000000000L}), array({(param_.import_type == "redshift" ? 1000.12f : 1000.123f),1392.22f}), array({"10:00:00","20:00:00"}),
       array({"12/31/2500 23:59:59","1/1/2500 23:59:59"}), array({"12/31/2500","1/1/2500"}),
       array({"text_5","text_6"}),array({6.78,5.6})
     }},
@@ -1443,9 +1404,13 @@ TEST_P(ImportAndSelectTest, FixedLengthArrayTypes) {
 }
 
 TEST_P(ImportAndSelectTest, ScalarTypes) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
+  std::string sql_select_stmt =
+#ifdef EE_FSI_ODBC
+      "'SELECT b, t, s, i, bi, f, dc, tm, tp, d, txt, txt_2 FROM " +
+      DBHandlerTestFixture::getOdbcTableName("import_test", param_.import_type) + ";'";
+#else
+      "";
+#endif
   auto query = createTableCopyFromAndSelect(
       "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
       "dc DECIMAL(10,5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
@@ -1454,7 +1419,7 @@ TEST_P(ImportAndSelectTest, ScalarTypes) {
       "SELECT * FROM import_test_new ORDER BY s;",
       get_line_regex(12),
       14,
-      "'SELECT b, t, s, i, bi, f, dc, tm, tp, d, txt, txt_2 FROM import_test;'",
+      sql_select_stmt,
       "s");
 
   // clang-format off
@@ -1463,7 +1428,7 @@ TEST_P(ImportAndSelectTest, ScalarTypes) {
         "00:00:10", "1/1/2000 00:00:59", "1/1/2000", "text_1", "quoted text"},
       {False, 110L, 30500L, 2000500000L, 9000000050000000000L, 100.12f, 2.1234,
         "00:10:00", "6/15/2020 00:59:59", "6/15/2020", "text_2", "quoted text 2"},
-      {True, 120L, 31000L, 2100000000L, 9100000000000000000L, 1000.123f, 100.1,
+      {True, 120L, 31000L, 2100000000L, 9100000000000000000L, (param_.import_type == "redshift" ? 1000.12f : 1000.123f), 100.1,
         "10:00:00", "12/31/2500 23:59:59", "12/31/2500", "text_3", "quoted text 3"},
   };
   // clang-format on
@@ -1479,9 +1444,13 @@ TEST_P(ImportAndSelectTest, ScalarTypes) {
 }
 
 TEST_P(ImportAndSelectTest, Sharded) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
+  std::string sql_select_stmt =
+#ifdef EE_FSI_ODBC
+      "'SELECT b, t, s, i, bi, f, dc, tm, tp, d, txt, txt_2 FROM "s +
+      DBHandlerTestFixture::getOdbcTableName("import_test", param_.import_type) + ";'";
+#else
+      "";
+#endif
   auto query = createTableCopyFromAndSelect(
       "b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
       "dc DECIMAL(10,5), tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
@@ -1490,7 +1459,7 @@ TEST_P(ImportAndSelectTest, Sharded) {
       "SELECT * FROM import_test_new ORDER BY s;",
       get_line_regex(12),
       14,
-      "'SELECT b, t, s, i, bi, f, dc, tm, tp, d, txt, txt_2 FROM import_test;'",
+      sql_select_stmt,
       "s",
       "SHARD_COUNT=2");
 
@@ -1500,7 +1469,7 @@ TEST_P(ImportAndSelectTest, Sharded) {
         "00:00:10", "1/1/2000 00:00:59", "1/1/2000", "text_1", "quoted text"},
       {False, 110L, 30500L, 2000500000L, 9000000050000000000L, 100.12f, 2.1234,
         "00:10:00", "6/15/2020 00:59:59", "6/15/2020", "text_2", "quoted text 2"},
-      {True, 120L, 31000L, 2100000000L, 9100000000000000000L, 1000.123f, 100.1,
+      {True, 120L, 31000L, 2100000000L, 9100000000000000000L, (param_.import_type == "redshift" ? 1000.12f : 1000.123f), 100.1,
         "10:00:00", "12/31/2500 23:59:59", "12/31/2500", "text_3", "quoted text 3"},
   };
   // clang-format on
@@ -1519,9 +1488,6 @@ TEST_P(ImportAndSelectTest, Sharded) {
 }
 
 TEST_P(ImportAndSelectTest, Multifile) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (isOdbc(param_.import_type)) {
     GTEST_SKIP() << " multifile support not tested for ODBC";
   }
@@ -1549,9 +1515,6 @@ TEST_P(ImportAndSelectTest, Multifile) {
 }
 
 TEST_P(ImportAndSelectTest, InvalidGeoTypesRecord) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
         param_.import_type == "parquet")) {
     GTEST_SKIP() << "only CSV, regex_parser, & parquet currently supported for error "
@@ -1593,7 +1556,7 @@ TEST_P(ImportAndSelectTest, InvalidGeoTypesRecord) {
 TEST_P(ImportAndSelectTest, NotNullGeoTypeColumns) {
   // Skip non local test cases for NOT NULL columns since other cases add no additional
   // coverage
-  if (testShouldBeSkipped() || param_.data_source_type != "local") {
+  if (param_.data_source_type != "local") {
     GTEST_SKIP();
   }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
@@ -1626,9 +1589,6 @@ TEST_P(ImportAndSelectTest, NotNullGeoTypeColumns) {
 }
 
 TEST_P(ImportAndSelectTest, InvalidArrayTypesRecord) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (isOdbc(param_.import_type)) {
     GTEST_SKIP() << " array types are not supported for ODBC";
   }
@@ -1656,7 +1616,7 @@ TEST_P(ImportAndSelectTest, InvalidArrayTypesRecord) {
     },
     {
       3L, array({True}), array({120L}), array({31000L}), array({2100000000L, 200000000L}),
-      array({9100000000000000000L, 9200000000000000000L}), array({1000.123f}), array({"10:00:00"}),
+      array({9100000000000000000L, 9200000000000000000L}), array({(param_.import_type == "redshift" ? 1000.12f : 1000.123f)}), array({"10:00:00"}),
       array({"12/31/2500 23:59:59"}), array({"12/31/2500"}),
       array({"text_4"}),array({6.78})
     }},
@@ -1668,7 +1628,7 @@ TEST_P(ImportAndSelectTest, InvalidArrayTypesRecord) {
 TEST_P(ImportAndSelectTest, NotNullArrayTypeColumns) {
   // Skip non local test cases for NOT NULL columns since other cases add no additional
   // coverage
-  if (testShouldBeSkipped() || param_.data_source_type != "local") {
+  if (param_.data_source_type != "local") {
     GTEST_SKIP();
   }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
@@ -1703,9 +1663,6 @@ TEST_P(ImportAndSelectTest, NotNullArrayTypeColumns) {
 }
 
 TEST_P(ImportAndSelectTest, InvalidFixedLengthArrayTypesRecord) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (isOdbc(param_.import_type)) {
     GTEST_SKIP() << " array types are not supported for ODBC";
   }
@@ -1733,7 +1690,7 @@ TEST_P(ImportAndSelectTest, InvalidFixedLengthArrayTypesRecord) {
     },
     {
       3L, array({True,True}), array({120L,44L}), array({31000L,8123L}), array({2100000000L, 200000000L}),
-      array({9100000000000000000L, 9200000000000000000L}), array({1000.123f,1392.22f}), array({"10:00:00","20:00:00"}),
+      array({9100000000000000000L, 9200000000000000000L}), array({(param_.import_type == "redshift" ? 1000.12f : 1000.123f),1392.22f}), array({"10:00:00","20:00:00"}),
       array({"12/31/2500 23:59:59","1/1/2500 23:59:59"}), array({"12/31/2500","1/1/2500"}),
       array({"text_5","text_6"}),array({6.78,5.6})
     }},
@@ -1745,7 +1702,7 @@ TEST_P(ImportAndSelectTest, InvalidFixedLengthArrayTypesRecord) {
 TEST_P(ImportAndSelectTest, NotNullFixedLengthArrayTypeColumns) {
   // Skip non local test cases for NOT NULL columns since other cases add no additional
   // coverage
-  if (testShouldBeSkipped() || param_.data_source_type != "local") {
+  if (param_.data_source_type != "local") {
     GTEST_SKIP();
   }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
@@ -1779,9 +1736,6 @@ TEST_P(ImportAndSelectTest, NotNullFixedLengthArrayTypeColumns) {
 }
 
 TEST_P(ImportAndSelectTest, InvalidScalarTypesRecord) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
         param_.import_type == "parquet")) {
     GTEST_SKIP() << "only CSV, regex_parser, & parquet currently supported for error "
@@ -1802,7 +1756,7 @@ TEST_P(ImportAndSelectTest, InvalidScalarTypesRecord) {
   auto expected_values = std::vector<std::vector<NullableTargetValue>>{
       {True, 100L, 30000L, 2000000000L, 9000000000000000000L, 10.1f, 100.1234,
         "00:00:10", "1/1/2000 00:00:59", "1/1/2000", "text_1", "quoted text"},
-      {True, 120L, 31000L, 2100000000L, 9100000000000000000L, 1000.123f, 100.1,
+      {True, 120L, 31000L, 2100000000L, 9100000000000000000L, (param_.import_type == "redshift" ? 1000.12f : 1000.123f), 100.1,
         "10:00:00", "12/31/2500 23:59:59", "12/31/2500", "text_3", "quoted text 3"},
     {Null, Null, Null, Null, Null, Null, Null, Null, Null, Null, Null, Null}
   };
@@ -1815,7 +1769,7 @@ TEST_P(ImportAndSelectTest, InvalidScalarTypesRecord) {
 TEST_P(ImportAndSelectTest, NotNullScalarTypeColumns) {
   // Skip non local test cases for NOT NULL columns since other cases add no additional
   // coverage
-  if (testShouldBeSkipped() || param_.data_source_type != "local") {
+  if (param_.data_source_type != "local") {
     GTEST_SKIP();
   }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
@@ -1855,9 +1809,6 @@ TEST_P(ImportAndSelectTest, NotNullScalarTypeColumns) {
 }
 
 TEST_P(ImportAndSelectTest, ShardedWithInvalidRecord) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
         param_.import_type == "parquet")) {
     GTEST_SKIP() << "only CSV, regex_parser, & parquet currently supported for error "
@@ -1879,7 +1830,7 @@ TEST_P(ImportAndSelectTest, ShardedWithInvalidRecord) {
   auto expected_values = std::vector<std::vector<NullableTargetValue>>{
       {True, 100L, 30000L, 2000000000L, 9000000000000000000L, 10.1f, 100.1234,
         "00:00:10", "1/1/2000 00:00:59", "1/1/2000", "text_1", "quoted text"},
-      {True, 120L, 31000L, 2100000000L, 9100000000000000000L, 1000.123f, 100.1,
+      {True, 120L, 31000L, 2100000000L, 9100000000000000000L, (param_.import_type == "redshift" ? 1000.12f : 1000.123f), 100.1,
         "10:00:00", "12/31/2500 23:59:59", "12/31/2500", "text_3", "quoted text 3"},
     {Null, Null, Null, Null, Null, Null, Null, Null, Null, Null, Null, Null}
   };
@@ -1890,9 +1841,6 @@ TEST_P(ImportAndSelectTest, ShardedWithInvalidRecord) {
 }
 
 TEST_P(ImportAndSelectTest, MaxRejectReached) {
-  if (testShouldBeSkipped()) {
-    GTEST_SKIP();
-  }
   if (!(param_.import_type == "csv" || param_.import_type == "regex_parser" ||
         param_.import_type == "parquet")) {
     GTEST_SKIP() << "only CSV, regex_parser, & parquet currently supported for error "
@@ -1944,7 +1892,9 @@ INSTANTIATE_TEST_SUITE_P(FileAndDataSourceTypes,
 #ifdef EE_FSI_ODBC
                                                               ,
                                                               "postgres",
-                                                              "sqlite"
+                                                              "sqlite",
+                                                              "redshift",
+                                                              "snowflake"
 #endif
                                                               ),
                                             ::testing::Values("local"

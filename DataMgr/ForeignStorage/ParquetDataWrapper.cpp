@@ -22,7 +22,7 @@
 
 #include "Catalog/Catalog.h"
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-#include "ParquetS3FileSystem.h"
+#include "ee/ParquetS3FileSystem.h"
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "ForeignStorageException.h"
 #include "FsiChunkUtils.h"

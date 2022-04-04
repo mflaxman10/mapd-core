@@ -1097,7 +1097,11 @@ extern "C" {
 # define SQLITE_EXTERN extern
 #endif
 #ifndef SQLITE_API
+#if defined(_WIN32) && defined(CONDA_BUILD)
+# define SQLITE_API __declspec(dllexport)
+#else
 # define SQLITE_API
+#endif
 #endif
 #ifndef SQLITE_CDECL
 # define SQLITE_CDECL

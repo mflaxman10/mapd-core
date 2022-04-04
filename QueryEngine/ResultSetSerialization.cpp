@@ -169,6 +169,20 @@ struct GeoTargetValueVistor : public boost::static_visitor<void> {
       varlen_buf.emplace_back(coords_ptr, coords_ptr + linestring_tv.coords_data->length);
     }
   }
+  void operator()(const GeoMultiLineStringTargetValuePtr& multilinestring_tv) {
+    if (multilinestring_tv.coords_data && multilinestring_tv.linestring_sizes_data) {
+      auto coords_ptr =
+          reinterpret_cast<const char*>(multilinestring_tv.coords_data->pointer);
+      varlen_buf.emplace_back(coords_ptr,
+                              coords_ptr + multilinestring_tv.coords_data->length);
+
+      auto linestring_sizes_ptr = reinterpret_cast<const char*>(
+          multilinestring_tv.linestring_sizes_data->pointer);
+      auto linestring_sizes_length = multilinestring_tv.linestring_sizes_data->length;
+      varlen_buf.emplace_back(linestring_sizes_ptr,
+                              linestring_sizes_ptr + linestring_sizes_length);
+    }
+  }
   void operator()(const GeoPolyTargetValuePtr& poly_tv) {
     if (poly_tv.coords_data && poly_tv.ring_sizes_data) {
       auto coords_ptr = reinterpret_cast<const char*>(poly_tv.coords_data->pointer);

@@ -307,6 +307,8 @@ TStringOpKind::type serialize_thrift_string_op_kind(
       return TStringOpKind::BASE64_ENCODE;
     case SqlStringOpKind::BASE64_DECODE:
       return TStringOpKind::BASE64_DECODE;
+    case SqlStringOpKind::TRY_STRING_CAST:
+      return TStringOpKind::TRY_STRING_CAST;
     default:
       UNREACHABLE();
   }
@@ -338,6 +340,61 @@ std::vector<TStringOpLiteralArg> serialize_thrift_literal_args(
   return thrift_literal_args;
 }
 
+TDictionaryDatumSqlType serialize_thrift_string_op_datum_type(const SQLTypeInfo& ti) {
+  TDictionaryDatumSqlType thrift_datum_sql_type;
+  thrift_datum_sql_type.dim = 0;
+  thrift_datum_sql_type.scale = 0;
+  switch (ti.get_type()) {
+    case kBOOLEAN:
+      thrift_datum_sql_type.type = TDictionaryDatumType::BOOL;
+      break;
+    case kTINYINT:
+      thrift_datum_sql_type.type = TDictionaryDatumType::TINYINT;
+      break;
+    case kSMALLINT:
+      thrift_datum_sql_type.type = TDictionaryDatumType::SMALLINT;
+      break;
+    case kINT:
+      thrift_datum_sql_type.type = TDictionaryDatumType::INT;
+      break;
+    case kBIGINT:
+      thrift_datum_sql_type.type = TDictionaryDatumType::BIGINT;
+      break;
+    case kFLOAT:
+      thrift_datum_sql_type.type = TDictionaryDatumType::FLOAT;
+      break;
+    case kDOUBLE:
+      thrift_datum_sql_type.type = TDictionaryDatumType::DOUBLE;
+      break;
+    case kDECIMAL:
+    case kNUMERIC:
+      thrift_datum_sql_type.type = TDictionaryDatumType::DECIMAL;
+      thrift_datum_sql_type.dim = ti.get_precision();
+      thrift_datum_sql_type.scale = ti.get_scale();
+      break;
+    case kTIME:
+      thrift_datum_sql_type.type = TDictionaryDatumType::TIME;
+      thrift_datum_sql_type.dim = ti.get_dimension();
+      break;
+    case kDATE:
+      thrift_datum_sql_type.type = TDictionaryDatumType::DATE;
+      thrift_datum_sql_type.dim = ti.get_dimension();
+      break;
+    case kTIMESTAMP:
+      thrift_datum_sql_type.type = TDictionaryDatumType::TIMESTAMP;
+      thrift_datum_sql_type.dim = ti.get_dimension();
+      break;
+    case kTEXT:
+    case kVARCHAR:
+      thrift_datum_sql_type.type = TDictionaryDatumType::STR;
+      break;
+    default: {
+      throw std::runtime_error("Unsupported distributed dictionary datum type");
+    }
+  }
+  return thrift_datum_sql_type;
+}
+
 std::vector<TStringOpInfo> serialize_thrift_string_op_infos(
     const std::vector<StringOps_Namespace::StringOpInfo>& string_op_infos) {
   std::vector<TStringOpInfo> thrift_string_op_infos;
@@ -348,9 +405,12 @@ std::vector<TStringOpInfo> serialize_thrift_string_op_infos(
         serialize_thrift_string_op_kind(string_op_info.getOpKind());
     const auto thrift_literal_args =
         serialize_thrift_literal_args(string_op_info.getLiteralArgMap());
+    const auto thrift_return_ti =
+        serialize_thrift_string_op_datum_type(string_op_info.getReturnType());
     TStringOpInfo thrift_string_op_info;
     thrift_string_op_info.string_op_kind = thrift_string_op_kind;
     thrift_string_op_info.literal_args = thrift_literal_args;
+    thrift_string_op_info.return_type = thrift_return_ti;
     thrift_string_op_infos.emplace_back(thrift_string_op_info);
   }
   return thrift_string_op_infos;
@@ -374,14 +434,14 @@ TDictTranslationMap StringDictionaryClient::build_dictionary_translation_map(
   TDictTranslationMap translation_map;
   translation_map.num_strings_not_translated = 0;
   translation_map.translated_ids.reserve(src_generation);
-  const auto thrift_string_op_types = serialize_thrift_string_op_infos(string_op_infos);
+  const auto thrift_string_op_infos = serialize_thrift_string_op_infos(string_op_infos);
   try {
     client_->build_dictionary_translation_map(translation_map,
                                               src_generation,
                                               dest_generation,
                                               s_ref,
                                               d_ref,
-                                              thrift_string_op_types);
+                                              thrift_string_op_infos);
   } catch (const TTransportException&) {
     setupClient();
     client_->build_dictionary_translation_map(translation_map,
@@ -389,9 +449,35 @@ TDictTranslationMap StringDictionaryClient::build_dictionary_translation_map(
                                               dest_generation,
                                               s_ref,
                                               d_ref,
-                                              thrift_string_op_types);
+                                              thrift_string_op_infos);
   }
   return translation_map;
+}
+
+std::vector<TDictionaryDatum>
+StringDictionaryClient::build_dictionary_numeric_translation_map(
+    const int64_t src_generation,
+    const std::vector<StringOps_Namespace::StringOpInfo>& string_op_infos) {
+  // We need to pre-set the source generation (if unset)
+  // so we know how to size return vector
+  CHECK_GE(src_generation, 0L);
+  std::lock_guard<std::mutex> lock(client_mutex_);
+  TDictRef s_ref;
+  s_ref.dbId = dict_ref_.dbId;
+  s_ref.dictId = dict_ref_.dictId;
+  std::vector<TDictionaryDatum> translated_ids;
+  translated_ids.reserve(src_generation);
+  const auto thrift_string_op_infos = serialize_thrift_string_op_infos(string_op_infos);
+  CHECK_NE(thrift_string_op_infos.back().return_type.type, TDictionaryDatumType::STR);
+  try {
+    client_->build_dictionary_numeric_translation_map(
+        translated_ids, src_generation, s_ref, thrift_string_op_infos);
+  } catch (const TTransportException&) {
+    setupClient();
+    client_->build_dictionary_numeric_translation_map(
+        translated_ids, src_generation, s_ref, thrift_string_op_infos);
+  }
+  return translated_ids;
 }
 
 void StringDictionaryClient::populate_string_ids(std::vector<int32_t>& dest_ids,

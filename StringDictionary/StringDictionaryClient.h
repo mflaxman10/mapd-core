@@ -88,6 +88,10 @@ class StringDictionaryClient {
       const int64_t dest_generation,
       const std::vector<StringOps_Namespace::StringOpInfo>& string_op_infos);
 
+  std::vector<TDictionaryDatum> build_dictionary_numeric_translation_map(
+      const int64_t src_generation,
+      const std::vector<StringOps_Namespace::StringOpInfo>& string_op_infos);
+
   void populate_string_ids(std::vector<int32_t>& dest_ids,
                            const DictRef dest_dict_ref,
                            const std::vector<int32_t>& source_ids,

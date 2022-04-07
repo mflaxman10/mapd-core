@@ -23,6 +23,12 @@ enum TDictionaryDatumType {
   MULTIPOINT
 }
 
+struct TDictionaryDatumSqlType {
+  1: TDictionaryDatumType type;
+  2: i64 dim;
+  3: i64 scale;
+}
+
 /* union */ struct TDictionaryDatumVal {
   1: i64 int_val;
   2: double real_val;
@@ -57,6 +63,7 @@ enum TStringOpKind {
   JSON_VALUE,
   BASE64_ENCODE,
   BASE64_DECODE,
+  TRY_STRING_CAST,
   INVALID
 }
 
@@ -69,6 +76,7 @@ struct TStringOpLiteralArg {
 struct TStringOpInfo {
   1: TStringOpKind string_op_kind
   2: list<TStringOpLiteralArg> literal_args
+  3: TDictionaryDatumSqlType return_type
 }
 
 struct TDictRef {
@@ -104,6 +112,7 @@ service RemoteStringDictionary {
   list<i32> get_or_add_bulk(1: list<string> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
   list<list<i32>> get_or_add_bulk_array(1: list<list<string>> strings, 2: TDictRef dict_ref) throws (1: TSDSException e)
   TDictTranslationMap build_dictionary_translation_map(1: i64 src_generation, 2: i64 dest_generation, 3: TDictRef src_dict_ref, 4: TDictRef dest_dict_ref, 5: list<TStringOpInfo> string_op_infos) throws (1: TSDSException e)
+  list<TDictionaryDatum> build_dictionary_numeric_translation_map(1: i64 src_generation, 2: TDictRef src_dict_ref, 3: list<TStringOpInfo> string_op_infos) throws (1: TSDSException e)
   list<i32> populate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<list<i32>> populate_string_array_ids(1: TDictRef dest_dict_ref, 2: list<list<i32>> source_array_ids, 3: TDictRef source_dict_) throws (1: TSDSException e)
   list<i32> translate_string_ids(1: TDictRef dest_dict_ref, 2: list<i32> source_ids, 3: TDictRef source_dict_, 4: i32 dest_generation) throws (1: TSDSException e)

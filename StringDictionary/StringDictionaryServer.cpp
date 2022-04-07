@@ -217,6 +217,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         return SqlStringOpKind::BASE64_ENCODE;
       case TStringOpKind::BASE64_DECODE:
         return SqlStringOpKind::BASE64_DECODE;
+      case TStringOpKind::TRY_STRING_CAST:
+        return SqlStringOpKind::TRY_STRING_CAST;
       default:
         UNREACHABLE();
     }
@@ -246,6 +248,42 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
     return literal_arg_map;
   }
 
+  SQLTypeInfo deserialize_thrift_string_op_datum_type(
+      const TDictionaryDatumSqlType& thrift_datum_type) {
+    switch (thrift_datum_type.type) {
+      case TDictionaryDatumType::BOOL:
+        return SQLTypeInfo(kBOOLEAN);
+      case TDictionaryDatumType::TINYINT:
+        return SQLTypeInfo(kTINYINT);
+      case TDictionaryDatumType::SMALLINT:
+        return SQLTypeInfo(kSMALLINT);
+      case TDictionaryDatumType::INT:
+        return SQLTypeInfo(kINT);
+      case TDictionaryDatumType::BIGINT:
+        return SQLTypeInfo(kBIGINT);
+      case TDictionaryDatumType::FLOAT:
+        return SQLTypeInfo(kFLOAT);
+      case TDictionaryDatumType::DOUBLE:
+        return SQLTypeInfo(kDOUBLE);
+      case TDictionaryDatumType::DECIMAL:
+        return SQLTypeInfo(kDECIMAL, thrift_datum_type.dim, thrift_datum_type.scale);
+      case TDictionaryDatumType::TIME:
+        return SQLTypeInfo(kTIME, thrift_datum_type.dim, thrift_datum_type.scale);
+      case TDictionaryDatumType::DATE:
+        return SQLTypeInfo(kDATE, thrift_datum_type.dim, thrift_datum_type.scale);
+      case TDictionaryDatumType::TIMESTAMP:
+        return SQLTypeInfo(kTIMESTAMP, thrift_datum_type.dim, thrift_datum_type.scale);
+      case TDictionaryDatumType::STR:
+        return SQLTypeInfo(kTEXT);
+      default: {
+        // Arguably should CHECK here, but want to understand
+        // the implications of CHECKING in StringDictionaryServer
+        throw std::runtime_error("Unsupported remote string dictionary type");
+        return SQLTypeInfo(kTEXT);
+      }
+    }
+  }
+
   std::vector<StringOps_Namespace::StringOpInfo> deserialize_thrift_string_op_infos(
       const std::vector<TStringOpInfo>& thrift_string_op_infos) {
     std::vector<StringOps_Namespace::StringOpInfo> string_op_infos;
@@ -255,7 +293,10 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
           deserialize_thrift_string_op_kind(thrift_string_op_info.string_op_kind);
       const auto literal_arg_map =
           deserialize_thrift_string_op_literal_args(thrift_string_op_info.literal_args);
-      StringOps_Namespace::StringOpInfo string_op_info(op_kind, literal_arg_map);
+      const auto return_ti =
+          deserialize_thrift_string_op_datum_type(thrift_string_op_info.return_type);
+      StringOps_Namespace::StringOpInfo string_op_info(
+          op_kind, return_ti, literal_arg_map);
       string_op_infos.emplace_back(string_op_info);
     }
     return string_op_infos;
@@ -307,6 +348,84 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         string_op_infos);
     _return_translation_map.num_strings_not_translated =
         static_cast<int64_t>(num_non_translated_strings);
+  }
+
+  void translate_datums_to_thrift_datums(const std::vector<Datum>& datums,
+                                         const SQLTypeInfo& datum_type,
+                                         std::vector<TDictionaryDatum>& thrift_datums) {
+    const size_t num_datums = datums.size();
+    const auto sql_type = datum_type.get_type();
+    for (size_t i = 0; i < num_datums; ++i) {
+      const Datum& datum = datums[i];
+      if (IsNullDatum(datum, datum_type)) {
+        thrift_datums[i].is_null = true;
+        continue;
+      }
+      switch (sql_type) {
+        case kBOOLEAN: {
+          thrift_datums[i].val.int_val = datum.boolval;
+          break;
+        }
+        case kTINYINT: {
+          thrift_datums[i].val.int_val = datum.tinyintval;
+          break;
+        }
+        case kSMALLINT: {
+          thrift_datums[i].val.int_val = datum.smallintval;
+          break;
+        }
+        case kINT: {
+          thrift_datums[i].val.int_val = datum.intval;
+          break;
+        }
+        case kBIGINT:
+        case kDECIMAL:
+        case kNUMERIC:
+        case kTIME:
+        case kTIMESTAMP:
+        case kDATE: {
+          thrift_datums[i].val.int_val = datum.bigintval;
+          break;
+        }
+        case kFLOAT: {
+          thrift_datums[i].val.real_val = datum.floatval;
+          break;
+        }
+        case kDOUBLE: {
+          thrift_datums[i].val.real_val = datum.doubleval;
+          break;
+        }
+        default: {
+          break;
+        }
+      }
+    }
+  }
+
+  void build_dictionary_numeric_translation_map(
+      std::vector<TDictionaryDatum>& _return_translated_datums,
+      const int64_t src_generation,
+      const TDictRef& source_dict_ref,
+      const std::vector<TStringOpInfo>& thrift_string_op_infos) override {
+    const DictRef s_ref(source_dict_ref.dbId, source_dict_ref.dictId);
+    CHECK_GE(src_generation, 0L);
+    _return_translated_datums.resize(src_generation);
+
+    if (src_generation == 0L) {
+      return;
+    }
+    auto source_dict = getStringDictionary(s_ref);
+    const auto string_op_infos =
+        deserialize_thrift_string_op_infos(thrift_string_op_infos);
+    std::vector<Datum> translated_datums(src_generation);
+
+    source_dict->buildDictionaryNumericTranslationMap(
+        reinterpret_cast<Datum*>(translated_datums.data()),
+        src_generation,
+        string_op_infos);
+    const auto& return_ti = string_op_infos.back().getReturnType();
+    translate_datums_to_thrift_datums(
+        translated_datums, return_ti, _return_translated_datums);
   }
 
   void populate_string_ids(std::vector<int32_t>& dest_ids,

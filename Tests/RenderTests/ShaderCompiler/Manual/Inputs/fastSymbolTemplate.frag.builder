@@ -16,7 +16,55 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "usingGeomShader",
-      "string2": "0",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTangleType",
+      "string2": "int64_t",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTangleEnum",
+      "string2": "INT64_ARB",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTangleType",
+      "string2": "int",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTangleEnum",
+      "string2": "INT",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTangleUnitType",
+      "string2": "int",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "inTangleUnitEnum",
+      "string2": "INT",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTangleUnitType",
+      "string2": "int",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "outTangleUnitEnum",
+      "string2": "INT",
       "required": false
     },
     {
@@ -238,13 +286,13 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "inTxType",
-      "string2": "double",
+      "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
       "string1": "inTxEnum",
-      "string2": "DOUBLE",
+      "string2": "FLOAT",
       "required": false
     },
     {
@@ -286,13 +334,13 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "inTxcType",
-      "string2": "float",
+      "string2": "double",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
       "string1": "inTxcEnum",
-      "string2": "FLOAT",
+      "string2": "DOUBLE",
       "required": false
     },
     {
@@ -310,13 +358,13 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "inTyType",
-      "string2": "double",
+      "string2": "float",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
       "string1": "inTyEnum",
-      "string2": "DOUBLE",
+      "string2": "FLOAT",
       "required": false
     },
     {
@@ -358,13 +406,13 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "inTycType",
-      "string2": "float",
+      "string2": "double",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
       "string1": "inTycEnum",
-      "string2": "FLOAT",
+      "string2": "DOUBLE",
       "required": false
     },
     {
@@ -382,6 +430,12 @@
     {
       "name": "kReplaceFirstTag",
       "string1": "useSSBO",
+      "string2": "0",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUangle",
       "string2": "0",
       "required": false
     },
@@ -423,14 +477,20 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUx",
+      "string1": "useUxc",
       "string2": "0",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUy",
+      "string1": "useUyc",
       "string2": "0",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "useUangleUnit",
+      "string2": "1",
       "required": false
     },
     {
@@ -465,13 +525,19 @@
     },
     {
       "name": "kReplaceFirstTag",
+      "string1": "useUx",
+      "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
       "string1": "useUx2",
       "string2": "1",
       "required": false
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUxc",
+      "string1": "useUy",
       "string2": "1",
       "required": false
     },
@@ -483,14 +549,79 @@
     },
     {
       "name": "kReplaceFirstTag",
-      "string1": "useUyc",
+      "string1": "numid",
       "string2": "1",
       "required": false
     },
     {
-      "name": "kReplaceFirstTag",
-      "string1": "numid",
-      "string2": "1",
+      "name": "kReplaceWithSubBuilder",
+      "string1": "getangle",
+      "string2": "",
+      "sub_builder": {
+        "baseTemplate": "Scales/quantitativeScaleTemplate.vert",
+        "operators": [
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "domainType",
+            "string2": "int64_t",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "domainTypeEnum",
+            "string2": "INT64_ARB",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "rangeType",
+            "string2": "float",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "rangeTypeEnum",
+            "string2": "FLOAT",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "numDomains",
+            "string2": "2",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "numRanges",
+            "string2": "2",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "doAccum",
+            "string2": "0",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "name",
+            "string2": "symbol_angle_angle",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "useClamp",
+            "string2": "0",
+            "required": false
+          }
+        ]
+      },
+      "required": false
+    },
+    {
+      "name": "kReplaceAll",
+      "string1": "getangle(angle)",
+      "string2": "evalQuantitativeScale_symbol_angle_angle(domainType_symbol_angle_angle(angle))",
       "required": false
     },
     {
@@ -760,74 +891,9 @@
       "required": false
     },
     {
-      "name": "kReplaceWithSubBuilder",
-      "string1": "getx",
-      "string2": "",
-      "sub_builder": {
-        "baseTemplate": "Scales/quantitativeScaleTemplate.vert",
-        "operators": [
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "domainType",
-            "string2": "double",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "domainTypeEnum",
-            "string2": "DOUBLE",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "rangeType",
-            "string2": "float",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "rangeTypeEnum",
-            "string2": "FLOAT",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "numDomains",
-            "string2": "2",
-            "required": false
-          },
-          {
-            "name": "kReplaceFirstTag",
-            "string1": "numRanges",
-            "string2": "2",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "doAccum",
-            "string2": "0",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "name",
-            "string2": "x_x",
-            "required": false
-          },
-          {
-            "name": "kReplaceAllTags",
-            "string1": "useClamp",
-            "string2": "0",
-            "required": false
-          }
-        ]
-      },
-      "required": false
-    },
-    {
       "name": "kReplaceAll",
-      "string1": "getx(projectx(x))",
-      "string2": "evalQuantitativeScale_x_x(x)",
+      "string1": "projectx(x)",
+      "string2": "x",
       "required": false
     },
     {
@@ -837,14 +903,8 @@
       "required": false
     },
     {
-      "name": "kReplaceAll",
-      "string1": "projectxc(xc)",
-      "string2": "xc",
-      "required": false
-    },
-    {
       "name": "kReplaceWithSubBuilder",
-      "string1": "gety",
+      "string1": "getxc",
       "string2": "",
       "sub_builder": {
         "baseTemplate": "Scales/quantitativeScaleTemplate.vert",
@@ -894,7 +954,7 @@
           {
             "name": "kReplaceAllTags",
             "string1": "name",
-            "string2": "y_y",
+            "string2": "x_xc",
             "required": false
           },
           {
@@ -909,8 +969,14 @@
     },
     {
       "name": "kReplaceAll",
-      "string1": "gety(projecty(y))",
-      "string2": "evalQuantitativeScale_y_y(y)",
+      "string1": "getxc(projectxc(xc))",
+      "string2": "evalQuantitativeScale_x_xc(xc)",
+      "required": false
+    },
+    {
+      "name": "kReplaceAll",
+      "string1": "projecty(y)",
+      "string2": "y",
       "required": false
     },
     {
@@ -920,9 +986,74 @@
       "required": false
     },
     {
+      "name": "kReplaceWithSubBuilder",
+      "string1": "getyc",
+      "string2": "",
+      "sub_builder": {
+        "baseTemplate": "Scales/quantitativeScaleTemplate.vert",
+        "operators": [
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "domainType",
+            "string2": "double",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "domainTypeEnum",
+            "string2": "DOUBLE",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "rangeType",
+            "string2": "float",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "rangeTypeEnum",
+            "string2": "FLOAT",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "numDomains",
+            "string2": "2",
+            "required": false
+          },
+          {
+            "name": "kReplaceFirstTag",
+            "string1": "numRanges",
+            "string2": "2",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "doAccum",
+            "string2": "0",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "name",
+            "string2": "y_yc",
+            "required": false
+          },
+          {
+            "name": "kReplaceAllTags",
+            "string1": "useClamp",
+            "string2": "0",
+            "required": false
+          }
+        ]
+      },
+      "required": false
+    },
+    {
       "name": "kReplaceAll",
-      "string1": "projectyc(yc)",
-      "string2": "yc",
+      "string1": "getyc(projectyc(yc))",
+      "string2": "evalQuantitativeScale_y_yc(yc)",
       "required": false
     },
     {

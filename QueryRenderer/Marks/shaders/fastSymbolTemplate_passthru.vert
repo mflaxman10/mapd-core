@@ -548,13 +548,11 @@ void processVertex() {
 
   gFillColor = transformfillColorToRGB(getfillColor(fillColor));
   gFillColor.a *= float(getopacity(opacity)) * float(getfillOpacity(fillOpacity));
-  gFillColor = vec4(gFillColor.rgb * gFillColor.a, gFillColor.a);
 
   gStrokeWidth = float(getstrokeWidth(strokeWidth));
 
   gStrokeColor = transformstrokeColorToRGB(getstrokeColor(strokeColor));
   gStrokeColor.a *= float(getopacity(opacity)) * float(getstrokeOpacity(strokeOpacity));
-  gStrokeColor = vec4(gStrokeColor.rgb * gStrokeColor.a, gStrokeColor.a);
 }
 
 void main() {

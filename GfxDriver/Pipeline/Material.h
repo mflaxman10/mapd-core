@@ -96,9 +96,4 @@ class Material {
       std::string_view storage_image_name) const;
 };
 
-// specialization declaration of setUniformAttribute<float, 6>
-template <>
-void Material::setUniformAttribute<float, 6>(std::string_view attr_name,
-                                             const std::array<float, 6>& attr_value);
-
 };  // namespace gfx

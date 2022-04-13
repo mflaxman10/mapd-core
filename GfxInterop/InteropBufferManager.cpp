@@ -9,11 +9,7 @@ namespace gfx {
 
 std::unique_ptr<InteropBufferManager> InteropBufferManager::createInteropBufferManager(
     DeviceContext& device_ctx) {
-  if (device_ctx.getDriverType() == DriverType::kVulkan) {
-    return std::make_unique<InteropBufferManagerVulkan>(device_ctx);
-  }
-  UNREACHABLE();
-  return nullptr;
+  return std::make_unique<InteropBufferManagerVulkan>(device_ctx);
 }
 
 InteropBufferManager::InteropBufferManager(DeviceContext& device_ctx)

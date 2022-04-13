@@ -199,9 +199,7 @@ void GlobalRenderContext::initCachesAndResources(
   // The multi-gpu compositor requires cuda / vulkan interop when rendering with
   // vulkan on multiple gpus. The ms_framebuffer attachments must be backed by
   // exportable memory
-  bool require_api_export_for_compositing =
-      (gfx_context_.getPrimaryDriver().getType() == gfx::DriverType::kVulkan) &&
-      (device_group.size() > 1) && (cuda_mgr_);
+  bool require_api_export_for_compositing = (device_group.size() > 1) && (cuda_mgr_);
 
   for (auto const& device_info : device_group) {
     if (cuda_mgr_) {

@@ -1958,7 +1958,10 @@ std::vector<size_t> LeafAggregator::query_get_outer_fragment_counts(
 }
 
 // For testing purposes only
-void LeafAggregator::setLeafClient(size_t index,
-                                   std::unique_ptr<PersistentLeafClient> client) {
+void LeafAggregator::setLeafClient(
+    size_t index,
+    std::unique_ptr<PersistentLeafClient> client,
+    std::unique_ptr<PersistentLeafClient> client_no_timeout) {
   leaves_[index] = std::move(client);
+  leaves_no_timeout_[index] = std::move(client_no_timeout);
 }

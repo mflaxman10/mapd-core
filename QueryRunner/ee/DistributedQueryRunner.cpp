@@ -1,10 +1,10 @@
 #include "../QueryRunner.h"
 
-#include "DistributedLoader.h"
-
 #include "Calcite/Calcite.h"
 #include "Catalog/Catalog.h"
 #include "Catalog/DdlCommandExecutor.h"
+#include "DistributedInsertConnector.h"
+#include "DistributedLoader.h"
 #include "LeafAggregator.h"
 #include "Parser/ParserNode.h"
 #include "Parser/ParserWrapper.h"
@@ -132,30 +132,10 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
         CHECK(ddl_query["payload"].IsObject());
         rapidjson::Value payload = ddl_query["payload"].GetObject();
         Parser::InsertValuesStmt insert_stmt(payload);
-
-        const auto td =
-            session_info_->getCatalog().getMetadataForTable(*insert_stmt.get_table());
-        CHECK(td);
-
-        auto db_id = session_info_->getCatalog().getDatabaseId();
-        auto table_epochs =
-            leaf_aggregator_->getLeafTableEpochs(*session_info_, db_id, td->tableId);
-        try {
-          if (td->partitions == "REPLICATED") {
-            // This is just a placeholder, we need real replication.
-            auto all_results =
-                leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
-          } else {
-            auto leaf_idx = insert_stmt.determineLeafIndex(session_info_->getCatalog(),
-                                                           leaf_aggregator_->leafCount());
-
-            leaf_aggregator_->forwardQueryToLeaf(*session_info_, query_str, leaf_idx);
-          }
-        } catch (...) {
-          leaf_aggregator_->setLeafTableEpochs(*session_info_, db_id, table_epochs);
-          throw;
-        }
-        leaf_aggregator_->checkpointLeaves(*session_info_, td->tableId);
+        Fragmenter_Namespace::DistributedInsertConnector insert_connector(
+            leaf_aggregator_.get());
+        insert_stmt.leafs_connector_ = &insert_connector;
+        insert_stmt.execute(*session_info_);
         return nullptr;
       }
       if (pw.isDdl()) {

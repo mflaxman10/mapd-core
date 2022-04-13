@@ -70,7 +70,8 @@ class PersistentLeafClient {
                                  const TQueryId query_id,
                                  const TSubqueryId subquery_id,
                                  const bool is_final_subquery_result);
-  void insert_data(const TSessionId session, const TInsertData& thrift_insert_data);
+  virtual void insert_data(const TSessionId session,
+                           const TInsertData& thrift_insert_data);
   void insert_chunks(const TSessionId session, const TInsertChunks& thrift_insert_chunks);
   virtual void checkpoint(const TSessionId session, const int32_t table_id);
   int32_t get_table_epoch(const TSessionId session,

@@ -177,7 +177,9 @@ class LeafAggregator {
       std::string& sql_query);
 
   // For testing purposes only
-  void setLeafClient(size_t index, std::unique_ptr<PersistentLeafClient> client);
+  void setLeafClient(size_t index,
+                     std::unique_ptr<PersistentLeafClient> client,
+                     std::unique_ptr<PersistentLeafClient> client_no_timeout);
 
   // Workaround to disable distributed if the license disallows it.
   void clear() { leaves_.clear(); }

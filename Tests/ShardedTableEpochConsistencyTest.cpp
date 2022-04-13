@@ -196,8 +196,8 @@ class MockFileMgr : public CheckpointFailureMock, public File_Namespace::FileMgr
 class MockPersistentLeafClient : public CheckpointFailureMock,
                                  public PersistentLeafClient {
  public:
-  MockPersistentLeafClient(const LeafHostInfo& leaf_host)
-      : PersistentLeafClient(leaf_host, false, 1, 2), throw_on_sql_execute_(false) {}
+  MockPersistentLeafClient(const LeafHostInfo& leaf_host, bool with_timeout)
+      : PersistentLeafClient(leaf_host, with_timeout, 1, 2), throw_on_insert_(false) {}
 
   void checkpoint(const TSessionId session, const int32_t table_id) override {
     if (throw_on_checkpoint_) {
@@ -207,25 +207,19 @@ class MockPersistentLeafClient : public CheckpointFailureMock,
     }
   }
 
-  void sql_execute(TQueryResult& _return,
-                   const TSessionId session,
-                   const std::string& query_str,
-                   const bool column_format,
-                   const std::string& nonce) override {
-    if (throw_on_sql_execute_) {
-      throw std::runtime_error{"Mock sql_execute exception"};
+  void insert_data(const TSessionId session,
+                   const TInsertData& thrift_insert_data) override {
+    if (throw_on_insert_) {
+      throw std::runtime_error{"Mock insert_data exception"};
     } else {
-      PersistentLeafClient::sql_execute(
-          _return, session, query_str, column_format, nonce);
+      PersistentLeafClient::insert_data(session, thrift_insert_data);
     }
   }
 
-  void throwOnSqlExecute(bool throw_on_sql_execute) {
-    throw_on_sql_execute_ = throw_on_sql_execute;
-  }
+  void throwOnInsertData(bool throw_on_insert) { throw_on_insert_ = throw_on_insert; }
 
  private:
-  bool throw_on_sql_execute_;
+  bool throw_on_insert_;
 };
 
 class EpochRollbackTest : public EpochConsistencyTest,
@@ -300,16 +294,23 @@ class EpochRollbackTest : public EpochConsistencyTest,
       // `sql_execute` API call for one of the leaf nodes in order to simulate a
       // use case where data on the leaf tables would be inconsistent (due to
       // failure to execute query on one of the leaves) without a rollback
-      auto mock_client = std::make_unique<MockPersistentLeafClient>(getDbLeaves()[0]);
+      auto mock_client =
+          std::make_unique<MockPersistentLeafClient>(getDbLeaves()[0], true);
       auto db_handler = getDbHandlerAndSessionId().first;
       auto mock_client_ptr = mock_client.get();
-      db_handler->leaf_aggregator_.setLeafClient(0, std::move(mock_client));
-      mock_client_ptr->throwOnSqlExecute(true);
+      auto mock_client_no_to =
+          std::make_unique<MockPersistentLeafClient>(getDbLeaves()[0], false);
+      auto mock_client_no_to_ptr = mock_client_no_to.get();
+      db_handler->leaf_aggregator_.setLeafClient(
+          0, std::move(mock_client), std::move(mock_client_no_to));
+      mock_client_ptr->throwOnInsertData(true);
+      mock_client_no_to_ptr->throwOnInsertData(true);
 
       queryAndAssertException("insert into test_table values (1, 110, 'test_110');",
-                              "Mock sql_execute exception");
+                              "Mock insert_data exception");
 
-      mock_client_ptr->throwOnSqlExecute(false);
+      mock_client_ptr->throwOnInsertData(false);
+      mock_client_no_to_ptr->throwOnInsertData(false);
     } else {
       sendFailedInsertQuery();
     }
@@ -363,10 +364,16 @@ class EpochRollbackTest : public EpochConsistencyTest,
 
   void initializeCheckpointFailureMock() {
     if (isDistributedMode()) {
-      auto mock_client = std::make_unique<MockPersistentLeafClient>(getDbLeaves()[0]);
+      auto mock_client =
+          std::make_unique<MockPersistentLeafClient>(getDbLeaves()[0], true);
+      auto mock_client_no_to =
+          std::make_unique<MockPersistentLeafClient>(getDbLeaves()[0], false);
       checkpoint_failure_mock_ = mock_client.get();
+      checkpoint_failure_no_to_mock_ = mock_client_no_to.get();
+      checkpoint_failure_no_to_mock_->throwOnCheckpoint(true);
       auto db_handler = getDbHandlerAndSessionId().first;
-      db_handler->leaf_aggregator_.setLeafClient(0, std::move(mock_client));
+      db_handler->leaf_aggregator_.setLeafClient(
+          0, std::move(mock_client), std::move(mock_client_no_to));
     } else {
       const auto& catalog = getCatalog();
       auto global_file_mgr = catalog.getDataMgr().getGlobalFileMgr();
@@ -386,6 +393,7 @@ class EpochRollbackTest : public EpochConsistencyTest,
   void resetCheckpointFailureMock() {
     if (isDistributedMode()) {
       checkpoint_failure_mock_->throwOnCheckpoint(false);
+      checkpoint_failure_no_to_mock_->throwOnCheckpoint(false);
     } else {
       // GlobalFileMgr resets the file mgr for the table on rollback
       // and so the assertion here is to ensure that the mock file
@@ -418,6 +426,7 @@ class EpochRollbackTest : public EpochConsistencyTest,
   }
 
   CheckpointFailureMock* checkpoint_failure_mock_;
+  CheckpointFailureMock* checkpoint_failure_no_to_mock_;
 };
 
 TEST_P(EpochRollbackTest, Import) {

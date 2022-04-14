@@ -756,9 +756,9 @@ void CommandLineOptions::fillOptions() {
   }
 #endif  //  MAPD_EDITION_EE
   help_desc.add_options()("seek-kafka-commit",
-                          po::value<int64_t>(&g_omni_kafka_seek)
-                              ->default_value(g_omni_kafka_seek)
-                              ->implicit_value(g_omni_kafka_seek),
+                          po::value<int64_t>(&g_heavydb_kafka_seek)
+                              ->default_value(g_heavydb_kafka_seek)
+                              ->implicit_value(g_heavydb_kafka_seek),
                           "Seek to kafka commit offset for the HeavyDB server replica. "
                           "Used to skip messages which user don't wish to be replayed");
   help_desc.add_options()(

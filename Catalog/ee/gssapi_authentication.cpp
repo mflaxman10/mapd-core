@@ -51,10 +51,10 @@ class LGSS {
 
 // TODO: this is copied from DBHandler
 // should be moved to a common include.
-#define THROW_MAPD_EXCEPTION(errstr) \
-  TDBException ex;                   \
-  ex.error_msg = errstr;             \
-  LOG(ERROR) << ex.error_msg;        \
+#define THROW_DB_EXCEPTION(errstr) \
+  TDBException ex;                 \
+  ex.error_msg = errstr;           \
+  LOG(ERROR) << ex.error_msg;      \
   throw ex
 
 /** L_Gss_string_buffer **/
@@ -179,8 +179,8 @@ static Name_ptr get_name(const std::string& name, gss_OID type) {
   gss_name_struct* gss_user_name = GSS_C_NO_NAME;
   if ((maj_stat = gss_import_name(
            &min_stat, &gss_buffer_user_name, type, &gss_user_name)) != GSS_S_COMPLETE) {
-    THROW_MAPD_EXCEPTION("ERROR Gss Import name [" + name + "].\nDetails [" +
-                         get_gssapi_status(maj_stat, min_stat) + "]");
+    THROW_DB_EXCEPTION("ERROR Gss Import name [" + name + "].\nDetails [" +
+                       get_gssapi_status(maj_stat, min_stat) + "]");
   }
   return Name_ptr(gss_user_name, gss_name_deleter);
 }
@@ -205,8 +205,8 @@ GSS_Client::GSS_Client(const std::string& user_name, const std::string& service)
       &min_stat, client_name.get(), 0, mp, GSS_C_INITIATE, &cred, NULL, NULL);
   lgss_->xcred_ = Cred_ptr(cred, gss_cred_deleter);
   if (maj_stat != GSS_S_COMPLETE) {
-    THROW_MAPD_EXCEPTION("ERROR Gss aquire cred [" + user_name + "].\nDetails [" +
-                         get_gssapi_status(maj_stat, min_stat) + "]");
+    THROW_DB_EXCEPTION("ERROR Gss aquire cred [" + user_name + "].\nDetails [" +
+                       get_gssapi_status(maj_stat, min_stat) + "]");
   }
   lgss_->gss_service_name_ = get_name(service, gss_nt_service_name);
   LOG(INFO) << "gss_service_name |" << service << "| imported";
@@ -245,8 +245,8 @@ GSS_Client::Gss_state GSS_Client::init_context(const std::string& in, std::strin
     Buffer_ptr buff(&b, gss_buffer_deleter);
     gss_OID outOID;
     gss_display_name(&min_stat, lgss_->gss_service_name_.get(), buff.get(), &outOID);
-    THROW_MAPD_EXCEPTION("ERROR Gss init sec[" + std::string((char*)buff->value) +
-                         "].\nDetails [" + get_gssapi_status(maj_stat, min_stat) + "]");
+    THROW_DB_EXCEPTION("ERROR Gss init sec[" + std::string((char*)buff->value) +
+                       "].\nDetails [" + get_gssapi_status(maj_stat, min_stat) + "]");
   }
 
   if (maj_stat == GSS_S_CONTINUE_NEEDED) {
@@ -268,8 +268,8 @@ GSS_Server::GSS_Server(const AuthMetadata& authMetadata)
   initialize_ = true;
 
   if (krb5_gss_register_acceptor_identity(authMetadata.krb5Keytable.c_str())) {
-    THROW_MAPD_EXCEPTION("ERROR GSS_SERVER krb5_register_acceptor_identity.  Key tab[" +
-                         authMetadata.krb5Keytable + "]");
+    THROW_DB_EXCEPTION("ERROR GSS_SERVER krb5_register_acceptor_identity.  Key tab[" +
+                       authMetadata.krb5Keytable + "]");
   }
   L_Gss_string_buffer name(authMetadata.krb5ServiceName);
   lgss_->gss_service_name_ = get_name(authMetadata.krb5ServiceName, gss_nt_service_name);
@@ -288,8 +288,8 @@ GSS_Server::GSS_Server(const AuthMetadata& authMetadata)
                               NULL);
   lgss_->xcred_ = Cred_ptr(cred, gss_cred_deleter);
   if (maj_stat != GSS_S_COMPLETE) {
-    THROW_MAPD_EXCEPTION("ERROR Gss aquire cred [" + authMetadata.krb5ServiceName +
-                         "].\nDetails [" + get_gssapi_status(maj_stat, min_stat) + "]");
+    THROW_DB_EXCEPTION("ERROR Gss aquire cred [" + authMetadata.krb5ServiceName +
+                       "].\nDetails [" + get_gssapi_status(maj_stat, min_stat) + "]");
   }
 }
 
@@ -325,8 +325,8 @@ bool GSS_Server::init_context(const std::string& in,
     out.assign((char*)out_token->value, (char*)out_token->value + out_token->length);
   }
   if (maj_stat != GSS_S_COMPLETE) {
-    THROW_MAPD_EXCEPTION("ERROR Gss accept context.\nDetails [" +
-                         get_gssapi_status(maj_stat, min_stat) + "]");
+    THROW_DB_EXCEPTION("ERROR Gss accept context.\nDetails [" +
+                       get_gssapi_status(maj_stat, min_stat) + "]");
   }
 
   gss_OID outOID;

@@ -31,7 +31,7 @@
 #include "rapidjson/stringbuffer.h"
 #include "rapidjson/writer.h"
 
-int64_t g_omni_kafka_seek = 0;
+int64_t g_heavydb_kafka_seek = 0;
 
 static bool run = true;
 static bool exit_eof = false;
@@ -53,8 +53,8 @@ inline K deserializeThrift(const char* cstr, size_t len, K obj) {
 KafkaMgr::KafkaMgr(std::string topic,
                    std::string group_id,
                    std::string broker,
-                   std::shared_ptr<DBHandler>& mapd_handler)
-    : topic_(topic), group_id_(group_id), brokers_(broker), mapd_handler_(mapd_handler) {
+                   std::shared_ptr<DBHandler>& db_handler)
+    : topic_(topic), group_id_(group_id), brokers_(broker), db_handler_(db_handler) {
   create_producer();
 };
 
@@ -253,11 +253,11 @@ class RebalanceCb : public RdKafka::RebalanceCb {
 
     auto seek_consumer = [](RdKafka::KafkaConsumer* consumer,
                             std::vector<RdKafka::TopicPartition*>& partitions) {
-      if (g_omni_kafka_seek > 0) {
+      if (g_heavydb_kafka_seek > 0) {
         CHECK_EQ(partitions.size(), size_t(1));
         LOG(INFO) << "Seeking consumer from " << partitions.front()->offset() << " to "
-                  << g_omni_kafka_seek;
-        partitions.front()->set_offset(g_omni_kafka_seek);
+                  << g_heavydb_kafka_seek;
+        partitions.front()->set_offset(g_heavydb_kafka_seek);
       }
     };
 
@@ -516,7 +516,7 @@ void KafkaMgr::load_table(const rapidjson::Document& document) {
     auto user_name = document[K_USER_NAME].GetString();
     auto db_name = document[K_DB_NAME].GetString();
 
-    mapd_handler_->internal_connect(session, user_name, db_name);
+    db_handler_->internal_connect(session, user_name, db_name);
     std::vector<TStringRow> rows;
     for (auto& v : document[K_TSTRINGROW_VECTOR].GetArray()) {
       v.GetString();
@@ -525,9 +525,9 @@ void KafkaMgr::load_table(const rapidjson::Document& document) {
       rows.push_back(t);
     }
 
-    mapd_handler_->load_table(session, document[K_TABLE_NAME].GetString(), rows, {});
+    db_handler_->load_table(session, document[K_TABLE_NAME].GetString(), rows, {});
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
@@ -536,7 +536,7 @@ void KafkaMgr::load_table(const rapidjson::Document& document) {
 void KafkaMgr::create_table(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(
+    db_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     TRowDescriptor row_desc;
     for (auto& v : document[K_TROWDESCRIPTOR].GetArray()) {
@@ -551,10 +551,10 @@ void KafkaMgr::create_table(const rapidjson::Document& document) {
                                       document[K_TCREATEPARAMS].GetStringLength(),
                                       create_params);
 
-    mapd_handler_->create_table(
+    db_handler_->create_table(
         session, document[K_TABLE_NAME].GetString(), row_desc, create_params);
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
@@ -563,19 +563,19 @@ void KafkaMgr::create_table(const rapidjson::Document& document) {
 void KafkaMgr::import_table(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(
+    db_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     TCopyParams copy_params;
     copy_params = deserializeThrift(document[K_TCOPYPARAMS].GetString(),
                                     document[K_TCOPYPARAMS].GetStringLength(),
                                     copy_params);
 
-    mapd_handler_->import_table(session,
-                                document[K_TABLE_NAME].GetString(),
-                                document[K_FILE_NAME].GetString(),
-                                copy_params);
+    db_handler_->import_table(session,
+                              document[K_TABLE_NAME].GetString(),
+                              document[K_FILE_NAME].GetString(),
+                              copy_params);
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
@@ -584,19 +584,19 @@ void KafkaMgr::import_table(const rapidjson::Document& document) {
 void KafkaMgr::create_link(const rapidjson::Document& document) {
   TSessionId session;
   std::string _return;
-  mapd_handler_->internal_connect(
+  db_handler_->internal_connect(
       session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
-  mapd_handler_->create_link(_return,
-                             session,
-                             document[K_VIEW_STATE].GetString(),
-                             document[K_VIEW_METADATA].GetString());
-  mapd_handler_->disconnect(session);
+  db_handler_->create_link(_return,
+                           session,
+                           document[K_VIEW_STATE].GetString(),
+                           document[K_VIEW_METADATA].GetString());
+  db_handler_->disconnect(session);
 }
 
 void KafkaMgr::load_table_binary(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(
+    db_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     std::vector<TRow> rows;
     for (auto& v : document[K_TROW_VECTOR].GetArray()) {
@@ -606,10 +606,9 @@ void KafkaMgr::load_table_binary(const rapidjson::Document& document) {
       rows.push_back(t);
     }
 
-    mapd_handler_->load_table_binary(
-        session, document[K_TABLE_NAME].GetString(), rows, {});
+    db_handler_->load_table_binary(session, document[K_TABLE_NAME].GetString(), rows, {});
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " :" << e.error_msg;
   }
@@ -622,13 +621,13 @@ void KafkaMgr::import_geo_table(const rapidjson::Document& document) {
 void KafkaMgr::sql_execute(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(
+    db_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
     TQueryResult tret;
-    mapd_handler_->sql_execute(
+    db_handler_->sql_execute(
         tret, session, document[K_QUERY].GetString(), true, "", -1, -1);
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
@@ -686,16 +685,16 @@ void KafkaMgr::process_message(const rapidjson::Document& document) {
 void KafkaMgr::create_dashboard(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(
+    db_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
 
-    mapd_handler_->create_dashboard(session,
-                                    document[K_DASHBOARD_NAME].GetString(),
-                                    document[K_DASHBOARD_STATE].GetString(),
-                                    document[K_IMAGE_HASH].GetString(),
-                                    document[K_DASHBOARD_METADATA].GetString());
+    db_handler_->create_dashboard(session,
+                                  document[K_DASHBOARD_NAME].GetString(),
+                                  document[K_DASHBOARD_STATE].GetString(),
+                                  document[K_IMAGE_HASH].GetString(),
+                                  document[K_DASHBOARD_METADATA].GetString());
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
@@ -704,18 +703,18 @@ void KafkaMgr::create_dashboard(const rapidjson::Document& document) {
 void KafkaMgr::replace_dashboard(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(
+    db_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
 
-    mapd_handler_->replace_dashboard(session,
-                                     document[K_DASHBOARD_ID].GetInt(),
-                                     document[K_DASHBOARD_NAME].GetString(),
-                                     document[K_DASHBOARD_OWNER].GetString(),
-                                     document[K_DASHBOARD_STATE].GetString(),
-                                     document[K_IMAGE_HASH].GetString(),
-                                     document[K_DASHBOARD_METADATA].GetString());
+    db_handler_->replace_dashboard(session,
+                                   document[K_DASHBOARD_ID].GetInt(),
+                                   document[K_DASHBOARD_NAME].GetString(),
+                                   document[K_DASHBOARD_OWNER].GetString(),
+                                   document[K_DASHBOARD_STATE].GetString(),
+                                   document[K_IMAGE_HASH].GetString(),
+                                   document[K_DASHBOARD_METADATA].GetString());
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
@@ -724,16 +723,16 @@ void KafkaMgr::replace_dashboard(const rapidjson::Document& document) {
 void KafkaMgr::deleteDashboards(const rapidjson::Document& document) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(
+    db_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
 
     std::vector<int> ids;
     for (const auto& id : document[K_DASHBOARD_IDS].GetArray()) {
       ids.emplace_back(id.GetInt());
     }
-    mapd_handler_->delete_dashboards(session, ids);
+    db_handler_->delete_dashboards(session, ids);
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
@@ -743,7 +742,7 @@ void KafkaMgr::shareOrUnshareDashboards(const rapidjson::Document& document,
                                         const bool do_share) {
   TSessionId session;
   try {
-    mapd_handler_->internal_connect(
+    db_handler_->internal_connect(
         session, document[K_USER_NAME].GetString(), document[K_DB_NAME].GetString());
 
     std::vector<int32_t> dashboard_ids;
@@ -766,12 +765,12 @@ void KafkaMgr::shareOrUnshareDashboards(const rapidjson::Document& document,
     permissions.edit_ = itr++->GetBool();
 
     if (do_share) {
-      mapd_handler_->share_dashboards(session, dashboard_ids, groups, permissions);
+      db_handler_->share_dashboards(session, dashboard_ids, groups, permissions);
     } else {
-      mapd_handler_->unshare_dashboards(session, dashboard_ids, groups, permissions);
+      db_handler_->unshare_dashboards(session, dashboard_ids, groups, permissions);
     }
 
-    mapd_handler_->disconnect(session);
+    db_handler_->disconnect(session);
   } catch (TDBException& e) {
     LOG(ERROR) << "HA-ERR FAILED to " << __func__ << " : " << e.error_msg;
   }
@@ -780,19 +779,19 @@ void KafkaMgr::shareOrUnshareDashboards(const rapidjson::Document& document,
 void KafkaMgr::set_license_key(const rapidjson::Document& document) {
   try {
     TLicenseInfo _return;
-    if (mapd_handler_->license_claims_.inStandardPeriod()) {
+    if (db_handler_->license_claims_.inStandardPeriod()) {
       TSessionId session;
       const auto user_name = document[K_USER_NAME].GetString();
       const auto db_name = document[K_DB_NAME].GetString();
 
-      mapd_handler_->internal_connect(session, user_name, db_name);
-      mapd_handler_->set_license_key(
+      db_handler_->internal_connect(session, user_name, db_name);
+      db_handler_->set_license_key(
           _return, session, document[K_LICENSE_KEY].GetString(), "");
     } else {
       // if license is not in valid period we simply set the license without
       // checking/validating user and return
-      mapd_handler_->license_claims_.setNewClaims(document[K_LICENSE_KEY].GetString(),
-                                                  mapd_handler_->base_data_path_);
+      db_handler_->license_claims_.setNewClaims(document[K_LICENSE_KEY].GetString(),
+                                                db_handler_->base_data_path_);
       return;
     }
 

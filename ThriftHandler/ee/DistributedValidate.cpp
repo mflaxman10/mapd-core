@@ -1,5 +1,5 @@
 /*
- * Copyright 2019 OmniSci, Inc.
+ * Copyright 2022 HEAVY.AI, Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,7 +28,7 @@ std::string DistributedValidate::validate(
   std::vector<TTableMeta> v_table_meta;
   // the caller (sql_execute) will take appropriate server locks
   // TODO(adb): revisit this assumption when per-database locking is in place
-  mapd_handler_.get_tables_meta_impl(
+  db_handler_.get_tables_meta_impl(
       v_table_meta, query_state_proxy, session_info_, /*with_table_locks=*/false);
   for (auto table_meta : v_table_meta) {
     m_table_meta.insert(std::pair<int32_t, TTableMeta>(table_meta.table_id, table_meta));
@@ -99,7 +99,7 @@ std::string DistributedValidate::validate(
         // grab column info for local table
         // Use internal API in order to avoid attempting to acquire ExecutorOuterLock
         // again
-        mapd_handler_.get_internal_table_details(
+        db_handler_.get_internal_table_details(
             table_details, session, table_meta.table_name, false);
       }
 

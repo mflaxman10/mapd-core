@@ -10,12 +10,12 @@
 
 #include "HAHandler.h"
 
-#define THROW_MAPD_EXCEPTION(errstr) \
-  {                                  \
-    TDBException ex;                 \
-    ex.error_msg = errstr;           \
-    LOG(ERROR) << ex.error_msg;      \
-    throw ex;                        \
+#define THROW_DB_EXCEPTION(errstr) \
+  {                                \
+    TDBException ex;               \
+    ex.error_msg = errstr;         \
+    LOG(ERROR) << ex.error_msg;    \
+    throw ex;                      \
   }
 
 HAHandler::HAHandler(const std::vector<LeafHostInfo>& db_leaves,
@@ -150,7 +150,7 @@ std::shared_ptr<HAHandler::Credentials> HAHandler::getSessionCredentials(
                         .end()) {  // should be impossible not to have credentials
     return session_it->second;
   } else {
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not find credentials for session, should not be possible, is "
                     "load balancing being used without sticky sessions"));
   }
@@ -165,8 +165,8 @@ void HAHandler::connectToMaster(const TSessionId& session,
     auto client = getClient();
     client->connect(session1, username, passwd, dbname);
   } catch (const std::exception& e) {
-    THROW_MAPD_EXCEPTION(std::string("Could not Connect to master node.  Issue was ") +
-                         e.what());
+    THROW_DB_EXCEPTION(std::string("Could not Connect to master node.  Issue was ") +
+                       e.what());
   }
   mapd_unique_lock<mapd_shared_mutex> write_lock(master_session_map_mutex_);
   master_session_map_[session] = session1;
@@ -208,7 +208,7 @@ const TSessionId& HAHandler::getMasterSession(const TSessionId& session) {
   if (it != master_session_map_.end()) {
     return it->second;
   } else {
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not connect to master node. No session in map"));
   }
 }
@@ -292,7 +292,7 @@ void HAHandler::get_server_status(TServerStatus& _return, const TSessionId& sess
     getClient()->get_server_status(_return, getMasterSession(session));
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not get_server_status from master node.  Issue was ") +
         e.what());
   }
@@ -306,8 +306,8 @@ void HAHandler::get_status(std::vector<TServerStatus>& _return,
     getClient()->get_status(_return, getMasterSession(session));
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
-        std::string("Could not get_status from master node.  Issue was ") + e.what());
+    THROW_DB_EXCEPTION(std::string("Could not get_status from master node.  Issue was ") +
+                       e.what());
   }
 }
 
@@ -320,7 +320,7 @@ void HAHandler::get_dashboard(TDashboard& _return,
     getClient()->get_dashboard(_return, getMasterSession(session), dashboard_id);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not get_dashboard from master node.  Issue was ") + e.what());
   }
 }
@@ -333,7 +333,7 @@ void HAHandler::get_dashboards(std::vector<TDashboard>& _return,
     getClient()->get_dashboards(_return, getMasterSession(session));
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not get_dashboards from master node.  Issue was ") + e.what());
   }
 }
@@ -353,7 +353,7 @@ int32_t HAHandler::create_dashboard(const TSessionId& session,
                                          dashboard_metadata);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not create_dashboard from master node.  Issue was ") +
         e.what());
   }
@@ -377,7 +377,7 @@ void HAHandler::replace_dashboard(const TSessionId& session,
                                    dashboard_metadata);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not replace_dashboard from master node.  Issue was ") +
         e.what());
   }
@@ -390,7 +390,7 @@ void HAHandler::delete_dashboard(const TSessionId& session, const int32_t dashbo
     getClient()->delete_dashboard(getMasterSession(session), dashboard_id);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not delete_dashboard from master node.  Issue was ") +
         e.what());
   }
@@ -407,7 +407,7 @@ void HAHandler::share_dashboards(const TSessionId& session,
         getMasterSession(session), dashboard_ids, groups, permissions);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not share_dashboards from master node.  Issue was ") +
         e.what());
   }
@@ -421,7 +421,7 @@ void HAHandler::delete_dashboards(const TSessionId& session,
     getClient()->delete_dashboards(getMasterSession(session), dashboard_ids);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not delete_dashboards from master node.  Issue was ") +
         e.what());
   }
@@ -444,7 +444,7 @@ void HAHandler::share_dashboard(const TSessionId& session,
                                  grant_role);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not share_dashboard from master node.  Issue was ") +
         e.what());
   }
@@ -461,7 +461,7 @@ void HAHandler::unshare_dashboards(const TSessionId& session,
         getMasterSession(session), dashboard_ids, groups, permissions);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not unshare_dashboards from master node.  Issue was ") +
         e.what());
   }
@@ -479,7 +479,7 @@ void HAHandler::unshare_dashboard(const TSessionId& session,
         getMasterSession(session), dashboard_id, groups, objects, permissions);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not unshare_dashboard from master node.  Issue was ") +
         e.what());
   }
@@ -494,7 +494,7 @@ void HAHandler::get_dashboard_grantees(std::vector<TDashboardGrantees>& _return,
     getClient()->get_dashboard_grantees(_return, getMasterSession(session), dashboard_id);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not get_dashboard_grantees from master node.  Issue was ") +
         e.what());
   }
@@ -511,7 +511,7 @@ void HAHandler::get_db_object_privs(std::vector<TDBObject>& TDBObjects,
         TDBObjects, getMasterSession(sessionId), objectName, type);
   } catch (const std::exception& e) {
     resetMasterSession(sessionId);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not get_db_object_privs from master node.  Issue was ") +
         e.what());
   }
@@ -525,7 +525,7 @@ void HAHandler::get_queries_info(std::vector<TQueryInfo>& _return,
     getClient()->get_queries_info(_return, getMasterSession(session));
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not get_queries_info from master node.  Issue was ") +
         e.what());
   }
@@ -540,7 +540,7 @@ int32_t HAHandler::create_custom_expression(const TSessionId& session,
                                                  custom_expression);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not create_custom_expression from master node.  Issue was ") +
         e.what());
   }
@@ -554,7 +554,7 @@ void HAHandler::get_custom_expressions(std::vector<TCustomExpression>& _return,
     getClient()->get_custom_expressions(_return, getMasterSession(session));
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not get_custom_expressions from master node.  Issue was ") +
         e.what());
   }
@@ -569,7 +569,7 @@ void HAHandler::update_custom_expression(const TSessionId& session,
     getClient()->update_custom_expression(getMasterSession(session), id, expression_json);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not update_custom_expression from master node.  Issue was ") +
         e.what());
   }
@@ -586,7 +586,7 @@ void HAHandler::delete_custom_expressions(
         getMasterSession(session), custom_expression_ids, do_soft_delete);
   } catch (const std::exception& e) {
     resetMasterSession(session);
-    THROW_MAPD_EXCEPTION(
+    THROW_DB_EXCEPTION(
         std::string("Could not delete_custom_expressions from master node.  Issue was ") +
         e.what());
   }

@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 OmniSci, Inc
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 #include "DistributedHandler.h"
@@ -203,14 +203,14 @@ void throw_distributed_disabled() {
 
 }  // namespace
 
-void MapDAggHandler::cluster_execute(TQueryResult& _return,
-                                     query_state::QueryStateProxy query_state_proxy,
-                                     const std::string& query_str,
-                                     const bool column_format,
-                                     const std::string& nonce,
-                                     const int32_t first_n,
-                                     const int32_t at_most_n,
-                                     const SystemParameters& system_parameters) {
+void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
+                                        query_state::QueryStateProxy query_state_proxy,
+                                        const std::string& query_str,
+                                        const bool column_format,
+                                        const std::string& nonce,
+                                        const int32_t first_n,
+                                        const int32_t at_most_n,
+                                        const SystemParameters& system_parameters) {
 #ifdef MAPD_EDITION_EE
 
 #if defined(HAVE_DISTRIBUTED_5_0)
@@ -237,7 +237,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           const ParserWrapper& pw,
           std::vector<std::vector<size_t>> outer_fragment_indices,
           bool allow_interrupt = false) {
-        auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
+        auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
         mapd_shared_lock<mapd_shared_mutex> execute_read_lock;
         if (acquire_locks) {
@@ -248,22 +248,22 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
         TPlanResult parse_result;
         lockmgr::LockedTableDescriptors locks;
-        std::tie(parse_result, locks) = mapd_handler_->parse_to_ra(
+        std::tie(parse_result, locks) = db_handler_->parse_to_ra(
             query_state_proxy, query_str, {}, acquire_locks, system_parameters);
         const auto query_ra = parse_result.plan_result;
         ExecutionOptions eo = {false,
                                false,
-                               mapd_handler_->allow_multifrag_,
+                               db_handler_->allow_multifrag_,
                                pw.isIRExplain(),
-                               mapd_handler_->allow_loop_joins_,
+                               db_handler_->allow_loop_joins_,
                                g_enable_watchdog,
-                               mapd_handler_->jit_debug_,
+                               db_handler_->jit_debug_,
                                false,
                                g_enable_dynamic_watchdog,
                                g_dynamic_watchdog_time_limit,
                                false,
                                false,
-                               mapd_handler_->system_parameters_.gpu_input_mem_limit,
+                               db_handler_->system_parameters_.gpu_input_mem_limit,
                                allow_runtime_query_interrupt,
                                g_running_query_interrupt_freq,
                                g_pending_query_interrupt_freq};
@@ -292,7 +292,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         DBHandler* handler,
         decltype(execute_calcite_permissable_query) execute_query)
         : DistributedInsertConnector(&handler->leaf_aggregator_)
-        , mapd_handler_(handler)
+        , db_handler_(handler)
         , execute_calcite_permissable_query_(execute_query) {}
 
     size_t getOuterFragmentCount(query_state::QueryStateProxy query_state_proxy,
@@ -300,8 +300,8 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
       current_query_ = sql_query_string;
       outer_fragment_counts_ =
-          mapd_handler_->leaf_aggregator_.query_get_outer_fragment_counts(
-              *session_ptr, sql_query_string);
+          db_handler_->leaf_aggregator_.query_get_outer_fragment_counts(*session_ptr,
+                                                                        sql_query_string);
 
       size_t count = 0;
       for (auto leaf_count : outer_fragment_counts_) {
@@ -361,7 +361,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
           leaf_outer_fragment_indices,
           allow_interrupt)};
     }
-    size_t leafCount() override { return mapd_handler_->leaf_aggregator_.leafCount(); }
+    size_t leafCount() override { return db_handler_->leaf_aggregator_.leafCount(); }
     void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,
                           const size_t leaf_idx,
                           Fragmenter_Namespace::InsertData& insert_data) override {
@@ -387,7 +387,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
     }
 
    private:
-    DBHandler* mapd_handler_;
+    DBHandler* db_handler_;
     decltype(execute_calcite_permissable_query) execute_calcite_permissable_query_;
     std::string current_query_;
     std::vector<size_t> outer_fragment_counts_;
@@ -403,14 +403,14 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
                                    at_most_n]() {
     ExecutionResult result;
     lockmgr::LockedTableDescriptors locks;
-    mapd_handler_->sql_execute_impl(result,
-                                    query_state_proxy,
-                                    column_format,
-                                    session_ptr->get_executor_device_type(),
-                                    first_n,
-                                    at_most_n,
-                                    /*use_calcite=*/true,
-                                    locks);
+    db_handler_->sql_execute_impl(result,
+                                  query_state_proxy,
+                                  column_format,
+                                  session_ptr->get_executor_device_type(),
+                                  first_n,
+                                  at_most_n,
+                                  /*use_calcite=*/true,
+                                  locks);
     TQueryResult ret;
     DBHandler::convertData(
         ret, result, query_state_proxy, query_str, column_format, first_n, at_most_n);
@@ -418,7 +418,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
   };
 
   ParserWrapper pw{query_str};
-  auto& leaf_aggregator = mapd_handler_->leaf_aggregator_;
+  auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
   if (!pw.isCalcitePathPermissable(true)) {
     auto& cat = session_ptr->getCatalog();
@@ -429,7 +429,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       pw.getDMLType() != ParserWrapper::DMLType::Insert) {
     if (pw.isCalciteExplain()) {
       const auto query_ra =
-          mapd_handler_
+          db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       // return the ra as the result
@@ -437,7 +437,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       return;
     } else if (pw.isPlanExplain()) {
       const auto query_ra =
-          mapd_handler_
+          db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       auto& cat = session_ptr->getCatalog();
@@ -474,7 +474,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       // other queries.
       mapd_unique_lock<mapd_shared_mutex> leaf_flow_lock(leafFlowMutex_);
       // using thrift distributed leafs connector
-      ThriftDistributedItasLeafConnector connector(mapd_handler_,
+      ThriftDistributedItasLeafConnector connector(db_handler_,
                                                    execute_calcite_permissable_query);
       export_stmt->leafs_connector_ = &connector;
       const auto clock_begin = timer_start();
@@ -501,7 +501,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
     } else if (pw.isDdl()) {
       const auto query_ra =
-          mapd_handler_
+          db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       auto execution_details =
@@ -511,7 +511,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         // need to guarantee order here so commands dont get interspersed at leaves
         mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
         results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
-        mapd_handler_->executeDdl(_return, query_ra, session_ptr);
+        db_handler_->executeDdl(_return, query_ra, session_ptr);
         results.insert({-1, _return});
       }
       if (execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
@@ -520,7 +520,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
       }
       if (execution_details.execution_location == ExecutionLocation::AGGREGATOR_ONLY) {
-        mapd_handler_->executeDdl(_return, query_ra, session_ptr);
+        db_handler_->executeDdl(_return, query_ra, session_ptr);
         results.insert({-1, _return});
       }
       if (execution_details.aggregation_type == AggregationType::UNION) {
@@ -540,7 +540,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       // If we are scanning the dashboards system table then we need to execute the query
       // on the aggregator since that is the only place that the dashboards table lives.
       const auto query_ra =
-          mapd_handler_
+          db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       RelAlgExecutor ra_executor(executor, cat, query_ra);
@@ -619,7 +619,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
       leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
     }
     const auto query_ra =
-        mapd_handler_
+        db_handler_
             ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
             .first.plan_result;
     rapidjson::Document ddl_query;
@@ -658,7 +658,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
       if (pw.is_itas) {
         const auto query_ra =
-            mapd_handler_
+            db_handler_
                 ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
                 .first.plan_result;
 
@@ -672,7 +672,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 
       } else if (pw.is_ctas) {
         const auto query_ra =
-            mapd_handler_
+            db_handler_
                 ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
                 .first.plan_result;
 
@@ -692,7 +692,7 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
         // the exception is thrown during ITAS/CTAS, i.e., interruption
         mapd_unique_lock<mapd_shared_mutex> leaf_flow_lock(leafFlowMutex_);
         // using thrift distributed leafs connector
-        ThriftDistributedItasLeafConnector connector(mapd_handler_,
+        ThriftDistributedItasLeafConnector connector(db_handler_,
                                                      execute_calcite_permissable_query);
         tas->leafs_connector_ = &connector;
         const auto clock_begin = timer_start();
@@ -728,10 +728,11 @@ void MapDAggHandler::cluster_execute(TQueryResult& _return,
 #endif  // MAPD_EDITION_EE
 }
 
-int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& session,
-                                                        const std::string& select_query) {
+int64_t HeavyDBLeafHandler::query_get_outer_fragment_count(
+    const TSessionId& session,
+    const std::string& select_query) {
 #ifdef MAPD_EDITION_EE
-  const auto session_info = mapd_handler_->get_session_copy(session);
+  const auto session_info = db_handler_->get_session_copy(session);
   const auto& catalog = session_info.getCatalog();
 
   auto session_copy = session_info;
@@ -779,11 +780,11 @@ int64_t MapDLeafHandler::query_get_outer_fragment_count(const TSessionId& sessio
 #endif  // MAPD_EDITION_EE
 };
 
-void MapDLeafHandler::check_table_consistency(TTableMeta& _return,
-                                              const TSessionId& session,
-                                              const int32_t table_id) {
+void HeavyDBLeafHandler::check_table_consistency(TTableMeta& _return,
+                                                 const TSessionId& session,
+                                                 const int32_t table_id) {
 #ifdef MAPD_EDITION_EE
-  const auto session_info = mapd_handler_->get_session_copy(session);
+  const auto session_info = db_handler_->get_session_copy(session);
   const auto& cat = session_info.getCatalog();
 
   const auto td = cat.getMetadataForTable(table_id);
@@ -811,24 +812,24 @@ void MapDLeafHandler::check_table_consistency(TTableMeta& _return,
 #endif  // MAPD_EDITION_EE
 }
 
-void MapDLeafHandler::start_query(TPendingQuery& _return,
-                                  const TSessionId& leaf_session,
-                                  const TSessionId& parent_session,
-                                  const std::string& query_ra,
-                                  const std::string& start_time_str,
-                                  const bool just_explain,
-                                  const std::vector<int64_t>& outer_fragment_indices) {
+void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
+                                     const TSessionId& leaf_session,
+                                     const TSessionId& parent_session,
+                                     const std::string& query_ra,
+                                     const std::string& start_time_str,
+                                     const bool just_explain,
+                                     const std::vector<int64_t>& outer_fragment_indices) {
 #ifdef MAPD_EDITION_EE
-  const auto session_info = mapd_handler_->get_session_copy(leaf_session);
+  const auto session_info = db_handler_->get_session_copy(leaf_session);
   const auto& cat = session_info.getCatalog();
   std::vector<size_t> outer_frags;
   for (auto idx : outer_fragment_indices) {
     outer_frags.push_back(static_cast<size_t>(idx));
   }
   auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
-                                        mapd_handler_->jit_debug_ ? "/tmp" : "",
-                                        mapd_handler_->jit_debug_ ? "mapdquery" : "",
-                                        mapd_handler_->system_parameters_);
+                                        db_handler_->jit_debug_ ? "/tmp" : "",
+                                        db_handler_->jit_debug_ ? "mapdquery" : "",
+                                        db_handler_->system_parameters_);
   executor->setCatalog(&cat);
 
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
@@ -857,7 +858,7 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
 
   ra_executor->prepareForeignTables();
 
-  bool force_cpu_execution = (mapd_handler_->cpu_mode_only_ || is_system_table_query);
+  bool force_cpu_execution = (db_handler_->cpu_mode_only_ || is_system_table_query);
 
   CompilationOptions co = CompilationOptions::defaults(
       force_cpu_execution ? ExecutorDeviceType::CPU
@@ -865,17 +866,17 @@ void MapDLeafHandler::start_query(TPendingQuery& _return,
   co.with_dynamic_watchdog = g_enable_dynamic_watchdog;
   ExecutionOptions eo = {false,
                          false,
-                         mapd_handler_->allow_multifrag_,
+                         db_handler_->allow_multifrag_,
                          just_explain,
-                         mapd_handler_->allow_loop_joins_,
+                         db_handler_->allow_loop_joins_,
                          g_enable_watchdog,
-                         mapd_handler_->jit_debug_,
+                         db_handler_->jit_debug_,
                          false,
                          g_enable_dynamic_watchdog,
                          g_dynamic_watchdog_time_limit,
                          false,
                          false,
-                         mapd_handler_->system_parameters_.gpu_input_mem_limit,
+                         db_handler_->system_parameters_.gpu_input_mem_limit,
                          g_enable_runtime_query_interrupt,
                          g_running_query_interrupt_freq,
                          g_pending_query_interrupt_freq,
@@ -908,10 +909,10 @@ TableGenerations table_generations_from_thrift(
 }
 #endif  // MAPD_EDITION_EE
 
-void MapDLeafHandler::execute_query_step(TStepResult& _return,
-                                         const TPendingQuery& pending_query,
-                                         const TSubqueryId subquery_id,
-                                         const std::string& start_time_str) {
+void HeavyDBLeafHandler::execute_query_step(TStepResult& _return,
+                                            const TPendingQuery& pending_query,
+                                            const TSubqueryId subquery_id,
+                                            const std::string& start_time_str) {
 #ifdef MAPD_EDITION_EE
   auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
   if (g_enable_runtime_query_interrupt) {
@@ -975,11 +976,11 @@ create_distributed_insert_connector(LeafAggregator* leaf_aggregator) {
       leaf_aggregator);
 }
 
-void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,
-                                                const TRowDescriptor& row_desc,
-                                                const TQueryId query_id,
-                                                const TSubqueryId subquery_id,
-                                                const bool is_final_subquery_result) {
+void HeavyDBLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialized_rows,
+                                                   const TRowDescriptor& row_desc,
+                                                   const TQueryId query_id,
+                                                   const TSubqueryId subquery_id,
+                                                   const bool is_final_subquery_result) {
 #ifdef MAPD_EDITION_EE
 
   std::unique_ptr<ResultSet> unserialized_result_set;
@@ -999,9 +1000,9 @@ void MapDLeafHandler::broadcast_serialized_rows(const TSerializedRows& serialize
 #endif  // MAPD_EDITION_EE
 }
 
-void MapDLeafHandler::flush_queue() {
+void HeavyDBLeafHandler::flush_queue() {
 #ifdef MAPD_EDITION_EE
-  if (g_cluster && !mapd_handler_->leaf_aggregator_.leafCount()) {
+  if (g_cluster && !db_handler_->leaf_aggregator_.leafCount()) {
     // check if there is a distributed query running already
     // this will remove it if it is once lock is available
     PendingExecutionClosure::flush();

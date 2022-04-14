@@ -65,7 +65,7 @@ class KafkaMgr {
   KafkaMgr(std::string topic,
            std::string client_id,
            std::string broker,
-           std::shared_ptr<DBHandler>& mapd_handler);
+           std::shared_ptr<DBHandler>& db_handler);
   virtual ~KafkaMgr();
   void start_consumer();
   bool send_message_confirm_local_receipt(const std::string uuid, const std::string msg);
@@ -104,7 +104,7 @@ class KafkaMgr {
   RdKafka::Producer* producer_;
   int32_t partition_ = 0;
 
-  std::shared_ptr<DBHandler>& mapd_handler_;
+  std::shared_ptr<DBHandler>& db_handler_;
 };
 
 #endif /* KAFKA_H */

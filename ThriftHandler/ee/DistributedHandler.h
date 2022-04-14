@@ -1,5 +1,5 @@
 /*
- * Copyright 2020 OmniSci, Inc.
+ * Copyright 2022 HEAVY.AI, Inc.
  *
  */
 
@@ -7,13 +7,13 @@
 
 #include "ThriftHandler/DBHandler.h"
 
-class MapDAggHandler {
+class HeavyDBAggHandler {
  public:
-  ~MapDAggHandler() {}
+  ~HeavyDBAggHandler() {}
 
  private:
-  MapDAggHandler(DBHandler* mapd_handler) : mapd_handler_(mapd_handler) {
-    CHECK(mapd_handler_ && mapd_handler_->leaf_aggregator_.leafCount() > 0);
+  HeavyDBAggHandler(DBHandler* db_handler) : db_handler_(db_handler) {
+    CHECK(db_handler_ && db_handler_->leaf_aggregator_.leafCount() > 0);
   }
 
   void cluster_execute(TQueryResult& _return,
@@ -25,7 +25,7 @@ class MapDAggHandler {
                        const int32_t at_most_n,
                        const SystemParameters& system_parameters);
 
-  DBHandler* mapd_handler_;
+  DBHandler* db_handler_;
   friend class DBHandler;
   mapd_shared_mutex leafFlowMutex_;
 };
@@ -33,13 +33,13 @@ class MapDAggHandler {
 std::unique_ptr<Fragmenter_Namespace::InsertDataLoader::InsertConnector>
 create_distributed_insert_connector(LeafAggregator* leaf_aggregator);
 
-class MapDLeafHandler {
+class HeavyDBLeafHandler {
  public:
-  ~MapDLeafHandler() {}
+  ~HeavyDBLeafHandler() {}
 
  private:
-  MapDLeafHandler(DBHandler* mapd_handler) : mapd_handler_(mapd_handler) {
-    CHECK(g_cluster && mapd_handler_ && mapd_handler_->leaf_aggregator_.leafCount() == 0);
+  HeavyDBLeafHandler(DBHandler* db_handler) : db_handler_(db_handler) {
+    CHECK(g_cluster && db_handler_ && db_handler_->leaf_aggregator_.leafCount() == 0);
   }
 
   int64_t query_get_outer_fragment_count(const TSessionId& session,
@@ -70,6 +70,6 @@ class MapDLeafHandler {
 
   void flush_queue();
 
-  DBHandler* mapd_handler_;
+  DBHandler* db_handler_;
   friend class DBHandler;
 };

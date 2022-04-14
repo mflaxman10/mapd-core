@@ -52,7 +52,7 @@ using namespace Simba::DSI;
 int string_to_numeric(const std::string& port) {
   try {
     return std::stoi(port);
-  } catch (std::out_of_range) {
+  } catch (std::out_of_range&) {
     std::stringstream err_msg;
     err_msg << "Value [" << port << "]";
     ULTHROW1(DIAG_INVALID_AUTH_SPEC,
@@ -580,7 +580,7 @@ void ULConnection::UpdateConnectionSettings(
   try {
     VerifyRequiredSetting(
         UL_SERVER_KEY, in_connectionSettings, out_connectionSettings, FALSE);
-  } catch (Simba::Support::ErrorException e) {
+  } catch (Simba::Support::ErrorException& e) {
     VerifyRequiredSetting(
         UL_HOST_KEY, in_connectionSettings, out_connectionSettings, FALSE);
   }
@@ -718,7 +718,7 @@ bool ULConnection::validate_ee_connection() {
   m_client->get_license_claims(license_info, nonce);
   try {
     return validate_jwt(license_info.claims, nonce, m_log);
-  } catch (std::runtime_error rE) {
+  } catch (std::runtime_error& rE) {
     throw rE;
   }
 }

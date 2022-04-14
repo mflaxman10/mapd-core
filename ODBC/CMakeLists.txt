@@ -44,67 +44,62 @@ if(MSVC)
   set(RC_VERSION_RAW "${VERSION_MAJOR},${VERSION_MINOR},${VERSION_PATCH}")
   configure_file ("${PROJECT_SOURCE_DIR}/ODBCVersion.rc.in" "${PROJECT_BINARY_DIR}//ODBCVersion.rc")
 
-  # RELEASE_TYPE used in FindSimba
+  # RELEASE_TYPE used in FindSimba on windows
   # to find the correct libraries to link with
   set(RELEASE_TYPE "${CMAKE_BUILD_TYPE_LOWER}")
   set(ODBC_TARGET "${ODBC_TARGET}${BITNESS}")
 endif()
-# RapidJSON
-include_directories(../ThirdParty/rapidjson)
-add_definitions(-DRAPIDJSON_HAS_STDSTRING)
 
 
 find_package(Simba REQUIRED)
+
+set(OPENSSL_USE_STATIC_LIBS ON)
 find_package(OpenSSL REQUIRED)
-include_directories(${OPENSSL_INCLUDE_DIR})
+
 if(MSVC)
   add_definitions(-DNOMINMAX)
   file(TO_CMAKE_PATH $ENV{THRIFT_LIB_ROOT} THRIFT_ROOT)
+  message(STATUS "THRIFT_ROOT ${THRIFT_ROOT} and RELEASE_TYPE ${RELEASE_TYPE}")
   # A bit cheeky on windows, but FindTHRIFT will use LD_LIBRARY_PATH
   set(ENV{LD_LIBRARY_PATH} ${THRIFT_ROOT}/${RELEASE_TYPE})
   SET(CMAKE_FIND_LIBRARY_PREFIXES "lib")
   find_package(Thrift REQUIRED)
   find_package(Boost REQUIRED)
   SET(CMAKE_FIND_LIBRARY_PREFIXES "")
-  find_package(OpenSSL REQUIRED)
+  #find_package(OpenSSL REQUIRED)
 else()
-  find_package(Boost  COMPONENTS filesystem program_options regex thread system timer REQUIRED)
+  set(Thrift_USE_STATIC_LIBS ON)
   find_package(Thrift REQUIRED)
+  set(Boost_USE_STATIC_LIBS ON)
+  find_package(Boost  COMPONENTS filesystem program_options regex thread system timer REQUIRED)
 endif()
+
+
+set(gen_cpp_files
+    ${CMAKE_BINARY_DIR}/gen-cpp/Heavy.cpp
+    ${CMAKE_BINARY_DIR}/gen-cpp/Heavy.h
+    ${CMAKE_BINARY_DIR}/gen-cpp/heavy_types.cpp
+    ${CMAKE_BINARY_DIR}/gen-cpp/common_types.cpp
+    ${CMAKE_BINARY_DIR}/gen-cpp/completion_hints_types.cpp
+    ${CMAKE_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
+    ${CMAKE_BINARY_DIR}/gen-cpp/extension_functions_types.cpp
+    ${CMAKE_BINARY_DIR}/gen-cpp/extension_functions_types.h
+)
 
 add_custom_command(
     DEPENDS ${CMAKE_SOURCE_DIR}/../heavy.thrift
     DEPENDS ${CMAKE_SOURCE_DIR}/../QueryEngine/serialized_result_set.thrift
     DEPENDS ${CMAKE_SOURCE_DIR}/../QueryEngine/extension_functions.thrift
-    OUTPUT
-        ${CMAKE_BINARY_DIR}/gen-cpp/Heavy.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/Heavy.h
-        ${CMAKE_BINARY_DIR}/gen-cpp/heavy_constants.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/heavy_types.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/completion_hints_constants.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/completion_hints_types.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/common_constants.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/common_types.cpp
-        ${CMAKE_BINARY_DIR}/gen-cpp/extension_functions_types.cpp
+    OUTPUT ${gen_cpp_files}
     COMMAND ${Thrift_EXECUTABLE}
     ARGS -gen cpp -r -o ${CMAKE_BINARY_DIR} ${CMAKE_SOURCE_DIR}/../heavy.thrift)
+
 list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/gen-cpp/)
 
-add_library(omnisci_thrift
-    ${CMAKE_BINARY_DIR}/gen-cpp/Heavy.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/Heavy.h
-    ${CMAKE_BINARY_DIR}/gen-cpp/heavy_constants.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/heavy_types.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/completion_hints_constants.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/completion_hints_types.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/completion_hints_types.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/serialized_result_set_constants.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/serialized_result_set_types.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/common_constants.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/common_types.cpp
-    ${CMAKE_BINARY_DIR}/gen-cpp/extension_functions_types.cpp)
+add_custom_target(thrift_gen DEPENDS ${gen_cpp_files})
+add_library(omnisci_thrift ${gen_cpp_files})
+add_dependencies(omnisci_thrift thrift_gen)
+
 if(UNIX)
   target_compile_options(omnisci_thrift PRIVATE -fPIC)
 endif()
@@ -171,7 +166,6 @@ if(MSVC)
       Setup/ULResourceHelper.cpp
       Setup/ULSetupException.cpp
       Setup/ULTestResultDialog.cpp)
-  include_directories(Setup Resources)
   set(SIMBA_WHOLE ${Simba_LIBRARIES})
   set(CMAKE_RC_FLAGS "/D _UNICODE /D UNICODE /l 0x0409")
   set(WINDOW_CRYPTO_LIB crypt32.lib cryptui.lib)
@@ -181,21 +175,21 @@ else()
 endif()
 
 add_library(${ODBC_TARGET} SHARED ${odbc_source_files})
+target_include_directories(${ODBC_TARGET} PRIVATE ${OPENSSL_INCLUDE_DIR} ../ThirdParty/rapidjson)
+target_compile_definitions(${ODBC_TARGET} PRIVATE -DRAPIDJSON_HAS_STDSTRING)
 
 if(MSVC)
+  target_include_directories(${ODBC_TARGET} PRIVATE Setup Resources)
   target_compile_definitions(${ODBC_TARGET} PRIVATE -DUNICODE -D_UNICODE -DSIMBA -DNDEBUG -D_LIB -DSIMBA)
   target_compile_options(${ODBC_TARGET} PRIVATE /W3)
 else()
-  add_definitions( -DICU_STATIC=1 -DSQL_ASYNC_DBC_NOT_CAPABLE=0 -DSQL_ASYNC_DBC_CAPABLE=1 -DSIZEOF_LONG_INT=8)
-  add_compile_options(-Wall -Wextra -Wpedantic)
+  target_compile_options(${ODBC_TARGET} PRIVATE -DICU_STATIC=1 -DSQL_ASYNC_DBC_NOT_CAPABLE=0 -DSQL_ASYNC_DBC_CAPABLE=1 -DSIZEOF_LONG_INT=8)
+  target_compile_options(${ODBC_TARGET} PRIVATE -Wall -Wextra) # -Wpedantic)
   set(CMAKE_FIND_LIBRARY_SUFFIXES .lib .a ${CMAKE_FIND_LIBRARY_SUFFIXES})
-  set(Boost_USE_STATIC_LIBS ON)
-  set(OPENSSL_USE_STATIC_LIBS ON)
-  set(Thrift_USE_STATIC_LIBS ON)
   if(${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -static-libgcc -static-libstdc++")
   endif()
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wno-unused-local-typedefs -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_1=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_2=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_8=1 -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS")
+  target_compile_options(${ODBC_TARGET} PRIVATE -Wno-unused-local-typedefs -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_1=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_2=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_4=1 -D__GCC_HAVE_SYNC_COMPARE_AND_SWAP_8=1 -D__STDC_LIMIT_MACROS -D__STDC_CONSTANT_MACROS)
 endif()
 
 target_link_directories(${ODBC_TARGET} PRIVATE ${Boost_LIBRARY_DIRS})

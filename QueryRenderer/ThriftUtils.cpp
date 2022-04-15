@@ -9,7 +9,7 @@ namespace QueryRenderer {
 namespace {
 std::shared_ptr<AnyDataType> convert_value_renderdatum_to_anydatatype(
     const TRenderDatum& data) {
-  CHECK_EQ(data.cnt, 0);
+  CHECK_EQ(data.cnt, -1);
 
   switch (data.type) {
     case TDatumType::SMALLINT:
@@ -40,7 +40,7 @@ std::shared_ptr<AnyDataType> convert_value_renderdatum_to_anydatatype(
 
 std::shared_ptr<AnyDataType> convert_vector_renderdatum_to_anydatatype(
     const TRenderDatum& data) {
-  CHECK_GE(data.cnt, 1);
+  CHECK_GE(data.cnt, 0);
   const auto compressor = BloscCompressor::getCompressor();
   switch (data.type) {
     case TDatumType::SMALLINT:
@@ -90,8 +90,8 @@ TRenderDatum convert_value_anydatatype_to_thrift(
   CHECK(value);
   CHECK(!value->isVector());
   TRenderDatum rtn;
-  rtn.cnt = 0;  // NOTE: 0 is a special value to indicate a singular value. Any cnt > 0
-                // will indicate an array
+  rtn.cnt = -1;  // NOTE: -1 is a special value to indicate a singular value. Any cnt >= 0
+                 // will indicate an array
   switch (value->getType()) {
     case QueryDataType::INT: {
       rtn.type = TDatumType::INT;
@@ -259,8 +259,8 @@ AggDataList convert_renderdatum_array_to_anydatatype_array(
     const std::vector<TRenderDatum>& renderdatum_array) {
   AggDataList rtn(renderdatum_array.size());
   for (size_t i = 0; i < renderdatum_array.size(); ++i) {
-    CHECK_GE(renderdatum_array[i].cnt, 0);
-    if (renderdatum_array[i].cnt == 0) {
+    CHECK_GE(renderdatum_array[i].cnt, -1);
+    if (renderdatum_array[i].cnt < 0) {
       rtn[i] = convert_value_renderdatum_to_anydatatype(renderdatum_array[i]);
     } else {
       rtn[i] = convert_vector_renderdatum_to_anydatatype(renderdatum_array[i]);

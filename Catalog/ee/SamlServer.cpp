@@ -306,7 +306,7 @@ bool SamlServer::authenticate_user(std::string& user_name,
     }
 
     {
-      mapd_unique_lock<mapd_shared_mutex> policy_lock(policy_mutex_);
+      heavyai::unique_lock<heavyai::shared_mutex> policy_lock(policy_mutex_);
       policy_->reset();
       policy_->setTime(time(nullptr));
       policy_->evaluate(*assertion);

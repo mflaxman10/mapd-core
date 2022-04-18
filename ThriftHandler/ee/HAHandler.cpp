@@ -125,7 +125,7 @@ std::unique_ptr<HeavyClient> HAHandler::getClient() {
       // something has gone wrong with master.
       // we will clear the session connection map and force them to reconnect
       {
-        mapd_unique_lock<mapd_shared_mutex> write_lock(master_session_map_mutex_);
+        heavyai::unique_lock<heavyai::shared_mutex> write_lock(master_session_map_mutex_);
         master_session_map_.clear();
       }
       if (i != (MAX_RETRY)) {
@@ -144,7 +144,7 @@ std::unique_ptr<HeavyClient> HAHandler::getClient() {
 
 std::shared_ptr<HAHandler::Credentials> HAHandler::getSessionCredentials(
     const TSessionId& session) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(master_session_map_mutex_);
+  heavyai::shared_lock<heavyai::shared_mutex> read_lock(master_session_map_mutex_);
   auto session_it = master_session_credentials_map_.find(session);
   if (session_it != master_session_credentials_map_
                         .end()) {  // should be impossible not to have credentials
@@ -168,7 +168,7 @@ void HAHandler::connectToMaster(const TSessionId& session,
     THROW_DB_EXCEPTION(std::string("Could not Connect to master node.  Issue was ") +
                        e.what());
   }
-  mapd_unique_lock<mapd_shared_mutex> write_lock(master_session_map_mutex_);
+  heavyai::unique_lock<heavyai::shared_mutex> write_lock(master_session_map_mutex_);
   master_session_map_[session] = session1;
 }
 
@@ -177,7 +177,7 @@ void HAHandler::connectToMaster(const TSessionId& session,
 // have valid session, but we dont want to do it to all sessions, as some already
 // may be connected to new server
 void HAHandler::resetMasterSession(const TSessionId& session) {
-  mapd_unique_lock<mapd_shared_mutex> write_lock(master_session_map_mutex_);
+  heavyai::unique_lock<heavyai::shared_mutex> write_lock(master_session_map_mutex_);
   auto it = master_session_map_.find(session);
   if (it != master_session_map_.end()) {
     try {
@@ -191,7 +191,7 @@ void HAHandler::resetMasterSession(const TSessionId& session) {
 
 const TSessionId& HAHandler::getMasterSession(const TSessionId& session) {
   {
-    mapd_shared_lock<mapd_shared_mutex> read_lock(master_session_map_mutex_);
+    heavyai::shared_lock<heavyai::shared_mutex> read_lock(master_session_map_mutex_);
     auto it = master_session_map_.find(session);
     if (it != master_session_map_.end()) {
       return it->second;
@@ -203,7 +203,7 @@ const TSessionId& HAHandler::getMasterSession(const TSessionId& session) {
   auto creds = getSessionCredentials(session);
   connectToMaster(session, creds->user, creds->passwd, creds->dbname);
   // if we get to here we didnt get exception so check the map for session
-  mapd_shared_lock<mapd_shared_mutex> read_lock(master_session_map_mutex_);
+  heavyai::shared_lock<heavyai::shared_mutex> read_lock(master_session_map_mutex_);
   auto it = master_session_map_.find(session);
   if (it != master_session_map_.end()) {
     return it->second;
@@ -220,7 +220,7 @@ void HAHandler::connect(TSessionId& session,
   DBHandler::connect(session, username, passwd, dbname);
   // now capture the session details and also connect to the master node
   {
-    mapd_unique_lock<mapd_shared_mutex> write_lock(master_session_map_mutex_);
+    heavyai::unique_lock<heavyai::shared_mutex> write_lock(master_session_map_mutex_);
     master_session_credentials_map_[session] =
         std::make_shared<Credentials>(username, passwd, dbname);
   }
@@ -239,7 +239,7 @@ void HAHandler::disconnect(const TSessionId& session) {
   // make sure we remove the entries
   // and disconnect from master regardless of issue locally
   ScopeGuard session_guard = [&] {
-    mapd_unique_lock<mapd_shared_mutex> write_lock(master_session_map_mutex_);
+    heavyai::unique_lock<heavyai::shared_mutex> write_lock(master_session_map_mutex_);
     auto credential_it = master_session_credentials_map_.find(session);
     if (credential_it != master_session_credentials_map_.end()) {
       master_session_credentials_map_.erase(credential_it);

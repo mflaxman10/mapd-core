@@ -1,6 +1,6 @@
 #include "Shared/File.h"
 
-#include "OSDependent/omnisci_hostname.h"
+#include "OSDependent/heavyai_hostname.h"
 #include "StringDictionary.h"
 #include "StringOps/StringOpInfo.h"
 #include "gen-cpp/RemoteStringDictionary.h"

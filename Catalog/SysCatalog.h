@@ -65,7 +65,7 @@
 #include "Shared/ee/Restriction.h"
 #endif /* GRANTEE_H */
 #include "Shared/SysDefinitions.h"
-#include "Shared/mapd_shared_mutex.h"
+#include "Shared/heavyai_shared_mutex.h"
 #if defined(MAPD_EDITION_EE) && defined(OMNISCI_KRB5)
 #include "gssapi_authentication.h"
 #endif
@@ -561,7 +561,7 @@ class SysCatalog : private CommonFileOperations {
 
  public:
   mutable std::mutex sqliteMutex_;
-  mutable mapd_shared_mutex sharedMutex_;
+  mutable heavyai::shared_mutex sharedMutex_;
   mutable std::atomic<std::thread::id> thread_holding_sqlite_lock;
   mutable std::atomic<std::thread::id> thread_holding_write_lock;
   static thread_local bool thread_holds_read_lock;

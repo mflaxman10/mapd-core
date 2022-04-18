@@ -22,7 +22,7 @@
 #include "LeafHostInfo.h"
 #include "QueryEngine/TargetMetaInfo.h"
 #include "Shared/ThriftClient.h"
-#include "Shared/mapd_shared_mutex.h"
+#include "Shared/heavyai_shared_mutex.h"
 #include "gen-cpp/Heavy.h"
 
 #include <cstdint>

@@ -86,7 +86,7 @@ class PendingExecutionClosure {
   // TableStepLocks are high-level locks taken before the executor lock during each query
   // step. These locks mimic the locking process in DBHandler::sql_execute_impl
   struct TableStepLocks {
-    std::unique_ptr<mapd_shared_lock<mapd_shared_mutex>> execute_read_lock_;
+    std::unique_ptr<heavyai::shared_lock<heavyai::shared_mutex>> execute_read_lock_;
     lockmgr::LockedTableDescriptors table_locks_;
 
     TableStepLocks(const RelAlgNode& ra_root, const Catalog_Namespace::Catalog& cat);

@@ -239,10 +239,10 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
           bool allow_interrupt = false) {
         auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
-        mapd_shared_lock<mapd_shared_mutex> execute_read_lock;
+        heavyai::shared_lock<heavyai::shared_mutex> execute_read_lock;
         if (acquire_locks) {
-          execute_read_lock = mapd_shared_lock<mapd_shared_mutex>(
-              *legacylockmgr::LockMgr<mapd_shared_mutex, bool>::getMutex(
+          execute_read_lock = heavyai::shared_lock<heavyai::shared_mutex>(
+              *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
                   legacylockmgr::ExecutorOuterLock, true));
         }
 
@@ -472,7 +472,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
       // A leaf flow lock is acquired here in order to ensure that leaf requests that are
       // happening as part of the export query are not interspersed with requests from
       // other queries.
-      mapd_unique_lock<mapd_shared_mutex> leaf_flow_lock(leafFlowMutex_);
+      heavyai::unique_lock<heavyai::shared_mutex> leaf_flow_lock(leafFlowMutex_);
       // using thrift distributed leafs connector
       ThriftDistributedItasLeafConnector connector(db_handler_,
                                                    execute_calcite_permissable_query);
@@ -488,14 +488,14 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
       {
         // we need the flow lock here to confirm we are consistency checking on
         // a 'completed' system ie no indispersed DDL in flight
-        mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+        heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
         leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
       }
       _return = local_execute_and_return();
       return;
 
     } else if (pw.is_validate) {
-      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
       _return = local_execute_and_return();
       return;
 
@@ -509,14 +509,14 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
       std::map<size_t, TQueryResult> results;
       if (execution_details.execution_location == ExecutionLocation::ALL_NODES) {
         // need to guarantee order here so commands dont get interspersed at leaves
-        mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+        heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
         results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
         db_handler_->executeDdl(_return, query_ra, session_ptr);
         results.insert({-1, _return});
       }
       if (execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
         // need to guarantee order here so commands dont get interspersed at leaves
-        mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+        heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
         results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
       }
       if (execution_details.execution_location == ExecutionLocation::AGGREGATOR_ONLY) {
@@ -601,7 +601,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
       // get "leafFlowMutex_" lock
       // We should "only" a shared lock here as protection from DDL overlap is what
       // we are checking for
-      mapd_shared_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      heavyai::shared_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
       result = std::make_unique<AggregatedResult>(execute_calcite_permissable_query(
           _return, session_ptr, query_str, query_start_time_str, true, pw, {}));
     }
@@ -615,7 +615,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
                            at_most_n);
   } else if (pw.getDMLType() == ParserWrapper::DMLType::Insert && !pw.is_itas) {
     {
-      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
       leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
     }
     const auto query_ra =
@@ -637,7 +637,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
   } else {
     {
       // lock is required to confirm the leaf and aggr executions all happen in same order
-      mapd_unique_lock<mapd_shared_mutex> leafFlowLock(leafFlowMutex_);
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
 
       std::future<TQueryResult> aggregator_future{
           std::async(std::launch::async, local_execute_and_return)};
@@ -690,7 +690,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
         // Previously we lock the leaf_flow at the outside of this try-catch clause
         // but we need to grab the lock in here to avoid deadlock when
         // the exception is thrown during ITAS/CTAS, i.e., interruption
-        mapd_unique_lock<mapd_shared_mutex> leaf_flow_lock(leafFlowMutex_);
+        heavyai::unique_lock<heavyai::shared_mutex> leaf_flow_lock(leafFlowMutex_);
         // using thrift distributed leafs connector
         ThriftDistributedItasLeafConnector connector(db_handler_,
                                                      execute_calcite_permissable_query);

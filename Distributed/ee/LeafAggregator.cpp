@@ -681,7 +681,7 @@ AggregatedResult LeafAggregator::execute(
     pending_query.parent_session_id = parent_session_info.get_session_id();
   }
 
-  mapd_unique_lock<mapd_shared_mutex> executor_lock(executor->execute_mutex_);
+  heavyai::unique_lock<heavyai::shared_mutex> executor_lock(executor->execute_mutex_);
   if (allow_runtime_query_interrupt) {
     executor->updateQuerySessionStatus(
         parent_session_info.get_session_id(),
@@ -1542,7 +1542,7 @@ void LeafAggregator::updateLeaf(const LeafHostInfo& new_leaf) {
 void LeafAggregator::updateLeaf(
     const LeafHostInfo& new_leaf,
     const Catalog_Namespace::SessionInfo& parent_session_info) {
-  mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
+  heavyai::lock_guard<heavyai::shared_mutex> write_lock(leaf_sessions_mutex_);
   auto session_id = parent_session_info.get_session_id();
 
   auto session_it = get_leaf_session_from_map(session_id, leaf_sessions_);
@@ -1584,7 +1584,7 @@ void LeafAggregator::connect(const Catalog_Namespace::SessionInfo& parent_sessio
                              const std::string& user,
                              const std::string& passwd,
                              const std::string& dbname) {
-  mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
+  heavyai::lock_guard<heavyai::shared_mutex> write_lock(leaf_sessions_mutex_);
   std::vector<TSessionId> leaf_session_ids;
   for (const auto& leaf : leaves_) {
     leaf_session_ids.push_back(leaf->connect(user, passwd, dbname));
@@ -1602,7 +1602,7 @@ void LeafAggregator::connect(const Catalog_Namespace::SessionInfo& parent_sessio
 }
 
 void LeafAggregator::disconnect(const TSessionId session) {
-  mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
+  heavyai::lock_guard<heavyai::shared_mutex> write_lock(leaf_sessions_mutex_);
   auto session_it = get_leaf_session_from_map(session, leaf_sessions_);
   const auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
@@ -1627,7 +1627,7 @@ void LeafAggregator::disconnect(const TSessionId session) {
 
 void LeafAggregator::switch_database(const TSessionId session,
                                      const std::string& dbname) {
-  mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
+  heavyai::lock_guard<heavyai::shared_mutex> write_lock(leaf_sessions_mutex_);
   auto session_it = get_leaf_session_from_map(session, leaf_sessions_);
   const auto& leaf_session_ids = session_it->second;
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
@@ -1638,7 +1638,7 @@ void LeafAggregator::switch_database(const TSessionId session,
 }
 
 void LeafAggregator::clone_session(const TSessionId session1, const TSessionId session2) {
-  mapd_lock_guard<mapd_shared_mutex> write_lock(leaf_sessions_mutex_);
+  heavyai::lock_guard<heavyai::shared_mutex> write_lock(leaf_sessions_mutex_);
 
   auto session1_it = get_leaf_session_from_map(session1, leaf_sessions_);
   const auto& leaf_session1_ids = session1_it->second;
@@ -1898,14 +1898,14 @@ void LeafAggregator::broadcastResultSet(
 }
 
 std::vector<TSessionId> LeafAggregator::getClientSessionIds(const TSessionId& sessionId) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
+  heavyai::shared_lock<heavyai::shared_mutex> read_lock(leaf_sessions_mutex_);
   auto session_it = get_leaf_session_from_map(sessionId, leaf_sessions_);
   return session_it->second;
 }
 
 LeafAggregator::Credentials LeafAggregator::getSessionCredentials(
     const Catalog_Namespace::SessionInfo& parent_session_info) {
-  mapd_shared_lock<mapd_shared_mutex> read_lock(leaf_sessions_mutex_);
+  heavyai::shared_lock<heavyai::shared_mutex> read_lock(leaf_sessions_mutex_);
   auto session_it = session_credentials_.find(parent_session_info.get_session_id());
   if (session_it == session_credentials_.end()) {
     TDBException ex;

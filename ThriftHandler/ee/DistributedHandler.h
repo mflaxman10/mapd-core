@@ -27,7 +27,7 @@ class HeavyDBAggHandler {
 
   DBHandler* db_handler_;
   friend class DBHandler;
-  mapd_shared_mutex leafFlowMutex_;
+  heavyai::shared_mutex leafFlowMutex_;
 };
 
 std::unique_ptr<Fragmenter_Namespace::InsertDataLoader::InsertConnector>

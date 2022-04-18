@@ -184,7 +184,7 @@ class HAHandler : public DBHandler {
   std::shared_ptr<ThriftClientConnection> connMgr_;
   std::shared_ptr<LeafHostInfo> master_host_;
   std::unordered_map<TSessionId, TSessionId> master_session_map_;
-  mapd_shared_mutex master_session_map_mutex_;
+  heavyai::shared_mutex master_session_map_mutex_;
   std::unordered_map<TSessionId, std::shared_ptr<Credentials>>
       master_session_credentials_map_;
 };

@@ -2,7 +2,7 @@
 #include "Logger/Logger.h"
 #include "Shared/StringTransform.h"
 #include "Shared/SysDefinitions.h"
-#include "Shared/mapd_shared_mutex.h"
+#include "Shared/heavyai_shared_mutex.h"
 #ifndef _WIN32
 #include "libjwt.hpp"
 #endif
@@ -25,7 +25,7 @@
 namespace Licensing {
 
 #ifndef _WIN32
-static mapd_shared_mutex claims_mutex_;
+static heavyai::shared_mutex claims_mutex_;
 #endif
 
 License::License(const std::string& license_path) {
@@ -121,7 +121,7 @@ void License::updateClaimsFromPath(const std::string& license_path,
 
 void License::updateClaims(const std::string& token, bool ignore_expiration) {
 #ifndef _WIN32
-  mapd_lock_guard<mapd_shared_mutex> write_lock(claims_mutex_);
+  heavyai::lock_guard<heavyai::shared_mutex> write_lock(claims_mutex_);
 #endif
   rapidjson::Document document;
 
@@ -219,7 +219,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
 
 Claims License::getClaims() {
 #ifndef _WIN32
-  mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
+  heavyai::shared_lock<heavyai::shared_mutex> read_lock(claims_mutex_);
 #endif
   return claims_;
 }
@@ -236,7 +236,7 @@ std::string License::getSignedClaims(const std::string& nonce) {
     return "";
   }
 #endif  // HAVE_LICENSING
-  mapd_shared_lock<mapd_shared_mutex> read_lock(claims_mutex_);
+  heavyai::shared_lock<heavyai::shared_mutex> read_lock(claims_mutex_);
   GoInt nonce_len = nonce.size();
   GoString nonce_str = {nonce.c_str(), nonce_len};
   GoInt json_len = claims_.json.size();

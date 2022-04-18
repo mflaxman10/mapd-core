@@ -19,7 +19,7 @@
 #include "DataMgr/MemoryLevel.h"
 #include "Distributed/AggregatedResult.h"
 #include "QueryEngine/TargetMetaInfo.h"
-#include "Shared/mapd_shared_mutex.h"
+#include "Shared/heavyai_shared_mutex.h"
 
 #ifdef HAVE_RENDERING
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
@@ -222,7 +222,7 @@ class LeafAggregator {
   std::vector<std::unique_ptr<PersistentLeafClient>> leaves_no_timeout_;
   LeafSessionMap leaf_sessions_;  // map from aggregator session to leaf sessions
   std::unordered_map<TSessionId, Credentials> session_credentials_;
-  mapd_shared_mutex leaf_sessions_mutex_;
+  heavyai::shared_mutex leaf_sessions_mutex_;
   std::mutex execution_mutex_;
   std::mutex pending_query_mutex_;
   bool executor_locked_;

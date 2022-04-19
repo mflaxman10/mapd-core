@@ -14,20 +14,19 @@ class TopBottomKOpEvaluator : public ThrustDepResultOpEvaluator {
                         const uint16_t k);
 
   OpType getOpType() const final;
-  static OpEvaluatorShPtr mergeEvaluators(std::vector<OpEvaluatorShPtr>& evaluator_data);
-  static void validateData(const AggDataList& data);
-
- private:
-  void runOpFromDepResults(const OpEvaluatorShPtr& distinct_histogram_op) final;
+  void mergeAndApplyResults(std::vector<AggDataList>&& evaluator_results) final;
 
   void initWithEmptyData(const QueryDataType data_type) final;
   void initWithNullData(const QueryDataType data_type) final;
 
+  AggDataList runOpFromDepResults(DataMgrThrustContext& thrust_context,
+                                  const OpEvaluatorShPtr& distinct_histogram_op) final;
+
+ private:
+  void validateResults() const final;
+
   const bool asc_;
   const uint16_t k_;
-
-  friend class OpEvaluator;
-  friend class ThrustDepResultOpEvaluator;
 };
 
 }  // namespace QueryRenderer

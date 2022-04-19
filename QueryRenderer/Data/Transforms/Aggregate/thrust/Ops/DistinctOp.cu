@@ -121,13 +121,14 @@ AggDataList DistinctEval<int64_t>::getReturnVal(
 }
 }  // namespace
 
-void DistinctOpEvaluator::runOp(
+AggDataList DistinctOpEvaluator::runOp(
+    DataMgrThrustContext& thrust_context,
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,
     const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
-  ThrustOpEvaluator::runMultiTypeOp<DistinctEval>(
-      column_data_type, interop_buffer_info, input_info, key_col);
+  return ThrustOpEvaluator::runMultiTypeOp<DistinctEval>(
+      thrust_context, column_data_type, interop_buffer_info, input_info, key_col);
 }
 
 }  // namespace QueryRenderer

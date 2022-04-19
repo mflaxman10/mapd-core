@@ -392,13 +392,14 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
 }
 }  // namespace
 
-void DistinctHistogramOpEvaluator::runOp(
+AggDataList DistinctHistogramOpEvaluator::runOp(
+    DataMgrThrustContext& thrust_context,
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,
     const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
-  ThrustOpEvaluator::runMultiTypeOp<DistinctHistogramEval>(
-      column_data_type, interop_buffer_info, input_info, key_col, props_);
+  return ThrustOpEvaluator::runMultiTypeOp<DistinctHistogramEval>(
+      thrust_context, column_data_type, interop_buffer_info, input_info, key_col, props_);
 }
 
 }  // namespace QueryRenderer

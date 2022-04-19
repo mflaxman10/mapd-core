@@ -112,9 +112,11 @@ struct QuantileEval {
   }
 };
 }  // namespace
-void QuantileOpEvaluator::runOpFromHistogramResults(
+AggDataList QuantileOpEvaluator::runOpFromHistogramResults(
+    DataMgrThrustContext& thrust_context,
     const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results) {
-  ThrustDepResultOpEvaluator::runMultiTypeOp<QuantileEval>(
+  return ThrustDepResultOpEvaluator::runMultiTypeOp<QuantileEval>(
+      thrust_context,
       distinct_histogram_results[0]->getType(),
       props_,
       *distinct_histogram_results[0],

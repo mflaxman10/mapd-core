@@ -14,19 +14,17 @@ class SqDiffSumOpEvaluator : public ThrustSumOpEvaluator {
 
   OpType getOpType() const final;
 
- private:
-  void runOp(const InteropBufferInfo& interop_buffer_info,
-             const LayoutAttrInfo& input_info,
-             const QueryDataType column_data_type,
-             const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) final;
-
   void initWithNullData(const QueryDataType data_type) final;
   void initWithEmptyData(const QueryDataType data_type) final;
 
-  std::shared_ptr<AnyDataType> avg_result_;
+ private:
+  AggDataList runOp(DataMgrThrustContext& thrust_context,
+                    const InteropBufferInfo& interop_buffer_info,
+                    const LayoutAttrInfo& input_info,
+                    const QueryDataType column_data_type,
+                    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) final;
 
-  friend class OpEvaluator;
-  friend class ThrustOpEvaluator;
+  std::shared_ptr<AnyDataType> avg_result_;
 };
 
 }  // namespace QueryRenderer

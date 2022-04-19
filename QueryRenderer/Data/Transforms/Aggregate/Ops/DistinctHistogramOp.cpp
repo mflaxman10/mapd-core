@@ -19,15 +19,17 @@ const XformOp::EvalResult DistinctHistogramOp::evaluateOp(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
     const EvaluatedDepOpMap& dependency_results) {
-  return EvaluateUtils::evaluateThrustOperator(this,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               false,
-                                               props_);
+  auto op_evaluator = std::make_shared<Evaluator>(this, props_);
+  return {EvaluateUtils::evaluateThrustOperator(*this,
+                                                *op_evaluator,
+                                                parent_xform_.lock(),
+                                                inputs_,
+                                                getDataMgr(),
+                                                getRenderContextNonConst(),
+                                                evaluator_name,
+                                                mapped_buffers,
+                                                false),
+          op_evaluator};
 }
 
 void DistinctHistogramOp::serializePropsFromJSONObj(std::stringstream& ss,

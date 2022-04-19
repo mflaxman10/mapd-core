@@ -15,15 +15,13 @@ OpType TopBottomKOpEvaluator::getOpType() const {
   return TopBottomKOp::operatorType(asc_);
 }
 
-OpEvaluatorShPtr TopBottomKOpEvaluator::mergeEvaluators(
-    std::vector<OpEvaluatorShPtr>& evaluator_data) {
+void TopBottomKOpEvaluator::mergeAndApplyResults(std::vector<AggDataList>&&) {
   THROW_RUNTIME_EX("TopK/BottomK merging is to be implemented.");
-  return nullptr;
 }
 
-void TopBottomKOpEvaluator::validateData(const AggDataList& data) {
-  ThrustOpEvaluatorUtils::checkSingleValueResults(data);
-  CHECK(data[0]->isVector());
+void TopBottomKOpEvaluator::validateResults() const {
+  ThrustOpEvaluatorUtils::checkSingleValueResults(results_);
+  CHECK(results_[0]->isVector());
 }
 
 void TopBottomKOpEvaluator::initWithEmptyData(const QueryDataType data_type) {

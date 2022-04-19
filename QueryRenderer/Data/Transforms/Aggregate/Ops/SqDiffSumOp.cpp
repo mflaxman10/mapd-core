@@ -19,15 +19,17 @@ const XformOp::EvalResult SqDiffSumOp::evaluateOp(
       dependency_results.find(dep_outputs.at(XformOp::serializeOpType(OpType::kAvg)));
   CHECK(avg_itr != dependency_results.end());
   CHECK(avg_itr->second);
-  return EvaluateUtils::evaluateThrustOperator(this,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               false,
-                                               avg_itr->second);
+  auto op_evaluator = std::make_shared<Evaluator>(this, avg_itr->second);
+  return {EvaluateUtils::evaluateThrustOperator(*this,
+                                                *op_evaluator,
+                                                parent_xform_.lock(),
+                                                inputs_,
+                                                getDataMgr(),
+                                                getRenderContextNonConst(),
+                                                evaluator_name,
+                                                mapped_buffers,
+                                                false),
+          op_evaluator};
 }
 
 /*********************** dependency info ***********************/

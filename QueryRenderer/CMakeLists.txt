@@ -45,6 +45,7 @@ set(QUERY_RENDERER_SOURCES
   Data/Transforms/Aggregate/AggXform.cpp
   Data/Transforms/Aggregate/AggXformOp.cpp
   Data/Transforms/Aggregate/ValidateUtils.cpp
+  Data/Transforms/Aggregate/EvaluateUtils.cpp
   Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.cpp
   Data/Transforms/Formula/FormulaXform.cpp
   Data/Transforms/Formula/FormulaXformOp.cpp)

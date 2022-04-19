@@ -5,29 +5,27 @@
 namespace QueryRenderer {
 
 template <>
-void MinMaxOpEvaluator<MinOp>::merge(const OpEvaluator& op) {
-  auto const& op_results = op.getResults();
-  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(results_, op_results);
-  *(results_[0]) = std::min(*(results_[0]), *(op_results[0]), AnyDataType::minCompare);
+void MinMaxOpEvaluator<MinOp>::mergeResults(const AggDataList& results) {
+  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(results_, results);
+  *(results_[0]) = std::min(*(results_[0]), *(results[0]), AnyDataType::minCompare);
 }
 
 template <>
-void MinMaxOpEvaluator<MinOp>::validateData(const AggDataList& data) {
-  ThrustOpEvaluatorUtils::checkSingleValueResults(data);
-  CHECK(!data[0]->isVector());
+void MinMaxOpEvaluator<MinOp>::validateResults() const {
+  ThrustOpEvaluatorUtils::checkSingleValueResults(results_);
+  CHECK(!results_[0]->isVector());
 }
 
 template <>
-void MinMaxOpEvaluator<MaxOp>::merge(const OpEvaluator& op) {
-  auto const& op_results = op.getResults();
-  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(results_, op_results);
-  *(results_[0]) = std::max(*(results_[0]), *(op_results[0]), AnyDataType::maxCompare);
+void MinMaxOpEvaluator<MaxOp>::mergeResults(const AggDataList& results) {
+  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(results_, results);
+  *(results_[0]) = std::max(*(results_[0]), *(results[0]), AnyDataType::maxCompare);
 }
 
 template <>
-void MinMaxOpEvaluator<MaxOp>::validateData(const AggDataList& data) {
-  ThrustOpEvaluatorUtils::checkSingleValueResults(data);
-  CHECK(!data[0]->isVector());
+void MinMaxOpEvaluator<MaxOp>::validateResults() const {
+  ThrustOpEvaluatorUtils::checkSingleValueResults(results_);
+  CHECK(!results_[0]->isVector());
 }
 
 }  // namespace QueryRenderer

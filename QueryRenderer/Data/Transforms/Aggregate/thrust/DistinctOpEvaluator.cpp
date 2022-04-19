@@ -14,7 +14,7 @@ OpType DistinctOpEvaluator::getOpType() const {
 namespace {
 template <typename T>
 struct DistinctResultsUnion {
-  static std::vector<T> apply(std::vector<OpEvaluatorShPtr>& evaluator_data,
+  static std::vector<T> apply(std::vector<AggDataList>& evaluator_results,
                               AnyDataType& curr_val) {
     std::vector<T> tmp_vec1, tmp_vec2;
     std::vector<T>*result_ptr = &tmp_vec1, *prev_result_ptr = &tmp_vec2;
@@ -22,11 +22,9 @@ struct DistinctResultsUnion {
     CHECK(curr_val.isVector());
     auto& curr_result_vec = curr_val.getVectorRef<T>();
 
-    auto curr_elem_itr = evaluator_data.begin();
-    if (++curr_elem_itr != evaluator_data.end()) {
-      auto op_ptr = curr_elem_itr->get();
-      CHECK(op_ptr);
-      auto const& results = op_ptr->getResults();
+    auto curr_elem_itr = evaluator_results.begin();
+    if (++curr_elem_itr != evaluator_results.end()) {
+      auto const& results = *curr_elem_itr;
       CHECK_EQ(results.size(), 1u);
       auto const val = results[0];
       CHECK(val);
@@ -40,12 +38,10 @@ struct DistinctResultsUnion {
                      distinct_result_vec.end(),
                      std::back_inserter(*result_ptr));
 
-      while (++curr_elem_itr != evaluator_data.end()) {
+      while (++curr_elem_itr != evaluator_results.end()) {
         // swap, but handle the original results - doing this to avoid a copy
         std::swap(result_ptr, prev_result_ptr);
-        op_ptr = curr_elem_itr->get();
-        CHECK(op_ptr);
-        auto const& results = op_ptr->getResults();
+        auto const& results = *curr_elem_itr;
         CHECK_EQ(results.size(), 1u);
         auto const val = results[0];
         CHECK(val);
@@ -68,56 +64,58 @@ struct DistinctResultsUnion {
 
 }  // namespace
 
-OpEvaluatorShPtr DistinctOpEvaluator::mergeEvaluators(
-    std::vector<OpEvaluatorShPtr>& evaluator_data) {
-  auto elem_itr = evaluator_data.begin();
-  auto op_eval = *elem_itr;
-  CHECK(op_eval);
+void DistinctOpEvaluator::mergeAndApplyResults(
+    std::vector<AggDataList>&& evaluator_results) {
+  // NOTE: the input result vector will be destroyed on exit
+  auto local_results = std::move(evaluator_results);
+  CHECK_GT(local_results.size(), 0u);
+
   // NOTE: a valid result in op will be checked in op.getResult()
-  auto op_results = op_eval->getResults();
+  auto& op_results = local_results[0];
   CHECK_EQ(op_results.size(), 1u);
   CHECK(op_results[0]);
   switch (op_results[0]->getType()) {
     case QueryDataType::INT:
       op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::INT>::type>::apply(
-              evaluator_data, *(op_results[0])));
+              local_results, *(op_results[0])));
       break;
     case QueryDataType::UINT:
       op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::UINT>::type>::apply(
-              evaluator_data, *(op_results[0])));
+              local_results, *(op_results[0])));
       break;
     case QueryDataType::FLOAT:
       op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::FLOAT>::type>::apply(
-              evaluator_data, *(op_results[0])));
+              local_results, *(op_results[0])));
       break;
     case QueryDataType::DOUBLE:
       op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::DOUBLE>::type>::apply(
-              evaluator_data, *(op_results[0])));
+              local_results, *(op_results[0])));
       break;
     case QueryDataType::UINT64:
       op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::UINT64>::type>::apply(
-              evaluator_data, *(op_results[0])));
+              local_results, *(op_results[0])));
       break;
     case QueryDataType::INT64:
       op_results[0]->set(
           DistinctResultsUnion<QueryDataTypeSelector<QueryDataType::INT64>::type>::apply(
-              evaluator_data, *(op_results[0])));
+              local_results, *(op_results[0])));
       break;
     default:
       CHECK(false) << op_results[0]->getType();
       break;
   }
-  return op_eval;
+
+  takeOwnershipOfResults(std::move(op_results));
 }
 
-void DistinctOpEvaluator::validateData(const AggDataList& data) {
-  ThrustOpEvaluatorUtils::checkSingleValueResults(data);
-  CHECK(data[0]->isVector());
+void DistinctOpEvaluator::validateResults() const {
+  ThrustOpEvaluatorUtils::checkSingleValueResults(results_);
+  CHECK(results_[0]->isVector());
 }
 
 void DistinctOpEvaluator::initWithEmptyData(const QueryDataType data_type) {

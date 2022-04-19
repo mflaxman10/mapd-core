@@ -86,7 +86,7 @@ struct DistinctHistogramResultsUnion {
   }
 
   static std::pair<std::vector<T>, std::vector<uint32_t>> apply_union(
-      std::vector<OpEvaluatorShPtr>& evaluator_data,
+      std::vector<AggDataList>& evaluator_results,
       AnyDataType& curr_val,
       AnyDataType& curr_cnt) {
     std::vector<T> tmp_vec1, tmp_vec2;
@@ -108,11 +108,10 @@ struct DistinctHistogramResultsUnion {
     // TODO(croot): find a faster merge routine, either multi-threaded
     // or using GPU (via thrust presumably)
 
-    auto curr_elem_itr = evaluator_data.begin();
-    if (++curr_elem_itr != evaluator_data.end()) {
-      auto op_ptr = *curr_elem_itr;
-      CHECK(op_ptr);
-      auto const& results = op_ptr->getResults();
+    auto curr_elem_itr = evaluator_results.begin();
+    if (++curr_elem_itr != evaluator_results.end()) {
+      auto const& results = *curr_elem_itr;
+
       CHECK_EQ(results.size(), 2u);
       auto const val = results[0];
       auto const cnt = results[1];
@@ -137,13 +136,11 @@ struct DistinctHistogramResultsUnion {
                          std::back_inserter(*result_ptr),
                          std::back_inserter(*result_cnt_ptr));
 
-      while (++curr_elem_itr != evaluator_data.end()) {
+      while (++curr_elem_itr != evaluator_results.end()) {
         // swap, but handle the original results - doing this to avoid a copy
         std::swap(result_ptr, prev_result_ptr);
         std::swap(result_cnt_ptr, prev_result_cnt_ptr);
-        op_ptr = *curr_elem_itr;
-        CHECK(op_ptr);
-        auto const& results = op_ptr->getResults();
+        auto const& results = *curr_elem_itr;
         CHECK_EQ(results.size(), 2u);
         auto const val = results[0];
         auto const cnt = results[1];
@@ -177,13 +174,16 @@ struct DistinctHistogramResultsUnion {
 };
 }  // namespace
 
-OpEvaluatorShPtr DistinctHistogramOpEvaluator::mergeEvaluators(
-    std::vector<OpEvaluatorShPtr>& evaluator_data) {
-  auto elem_itr = evaluator_data.begin();
-  auto op_eval = *elem_itr;
-  CHECK(op_eval);
-  // NOTE: a valid result in op will be checked in op.getResult()
-  auto op_results = op_eval->getResults();
+void DistinctHistogramOpEvaluator::mergeAndApplyResults(
+    std::vector<AggDataList>&& evaluator_results) {
+  // NOTE: the input results array will be deleted on exit. The op should
+  // have taken ownership of the merged results on successful exit.
+  auto local_results = std::move(evaluator_results);
+
+  // TODO(croot): validate results?
+  CHECK_GT(local_results.size(), 0u);
+  auto& op_results = *local_results.begin();
+
   CHECK_EQ(op_results.size(), 2u);
   CHECK(op_results[0]);
   CHECK(op_results[1]);
@@ -192,7 +192,7 @@ OpEvaluatorShPtr DistinctHistogramOpEvaluator::mergeEvaluators(
   switch (op_results[0]->getType()) {
     case QueryDataType::INT: {
       auto const result = DistinctHistogramResultsUnion<
-          QueryDataTypeSelector<QueryDataType::INT>::type>::apply_union(evaluator_data,
+          QueryDataTypeSelector<QueryDataType::INT>::type>::apply_union(local_results,
                                                                         *op_results[0],
                                                                         *op_results[1]);
       op_results[0]->set(std::move(result.first));
@@ -201,7 +201,7 @@ OpEvaluatorShPtr DistinctHistogramOpEvaluator::mergeEvaluators(
     }
     case QueryDataType::UINT: {
       auto const result = DistinctHistogramResultsUnion<
-          QueryDataTypeSelector<QueryDataType::UINT>::type>::apply_union(evaluator_data,
+          QueryDataTypeSelector<QueryDataType::UINT>::type>::apply_union(local_results,
                                                                          *op_results[0],
                                                                          *op_results[1]);
       op_results[0]->set(std::move(result.first));
@@ -210,7 +210,7 @@ OpEvaluatorShPtr DistinctHistogramOpEvaluator::mergeEvaluators(
     }
     case QueryDataType::FLOAT: {
       auto const result = DistinctHistogramResultsUnion<
-          QueryDataTypeSelector<QueryDataType::FLOAT>::type>::apply_union(evaluator_data,
+          QueryDataTypeSelector<QueryDataType::FLOAT>::type>::apply_union(local_results,
                                                                           *op_results[0],
                                                                           *op_results[1]);
       op_results[0]->set(std::move(result.first));
@@ -219,7 +219,7 @@ OpEvaluatorShPtr DistinctHistogramOpEvaluator::mergeEvaluators(
     }
     case QueryDataType::DOUBLE: {
       auto const result = DistinctHistogramResultsUnion<QueryDataTypeSelector<
-          QueryDataType::DOUBLE>::type>::apply_union(evaluator_data,
+          QueryDataType::DOUBLE>::type>::apply_union(local_results,
                                                      *op_results[0],
                                                      *op_results[1]);
       op_results[0]->set(std::move(result.first));
@@ -228,7 +228,7 @@ OpEvaluatorShPtr DistinctHistogramOpEvaluator::mergeEvaluators(
     }
     case QueryDataType::UINT64: {
       auto const result = DistinctHistogramResultsUnion<QueryDataTypeSelector<
-          QueryDataType::UINT64>::type>::apply_union(evaluator_data,
+          QueryDataType::UINT64>::type>::apply_union(local_results,
                                                      *op_results[0],
                                                      *op_results[1]);
       op_results[0]->set(std::move(result.first));
@@ -237,7 +237,7 @@ OpEvaluatorShPtr DistinctHistogramOpEvaluator::mergeEvaluators(
     }
     case QueryDataType::INT64: {
       auto const result = DistinctHistogramResultsUnion<
-          QueryDataTypeSelector<QueryDataType::INT64>::type>::apply_union(evaluator_data,
+          QueryDataTypeSelector<QueryDataType::INT64>::type>::apply_union(local_results,
                                                                           *op_results[0],
                                                                           *op_results[1]);
       op_results[0]->set(std::move(result.first));
@@ -248,18 +248,19 @@ OpEvaluatorShPtr DistinctHistogramOpEvaluator::mergeEvaluators(
       CHECK(false) << op_results[0]->getType();
       break;
   }
-  return op_eval;
+
+  takeOwnershipOfResults(std::move(op_results));
 }
 
-void DistinctHistogramOpEvaluator::validateData(const AggDataList& data) {
-  CHECK_EQ(data.size(), 2u);
-  CHECK(data[0] != nullptr);
-  CHECK(data[1] != nullptr);
-  CHECK(data[0]->isVector());
-  CHECK(data[1]->isVector());
-  CHECK(data[1]->getType() == QueryDataType::UINT ||
-        data[1]->getType() == QueryDataType::INT)
-      << data[1]->getType();
+void DistinctHistogramOpEvaluator::validateResults() const {
+  CHECK_EQ(results_.size(), 2u);
+  CHECK(results_[0] != nullptr);
+  CHECK(results_[1] != nullptr);
+  CHECK(results_[0]->isVector());
+  CHECK(results_[1]->isVector());
+  CHECK(results_[1]->getType() == QueryDataType::UINT ||
+        results_[1]->getType() == QueryDataType::INT)
+      << results_[1]->getType();
 }
 
 void DistinctHistogramOpEvaluator::initWithEmptyData(const QueryDataType data_type) {

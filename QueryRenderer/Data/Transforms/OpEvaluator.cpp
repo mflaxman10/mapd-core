@@ -37,21 +37,32 @@ const AggDataList& OpEvaluator::getResults() const {
   return results_;
 }
 
-void OpEvaluator::merge(const OpEvaluator& op) {
-  CHECK(false) << "distributed merging for operator is unsupported.";
+void OpEvaluator::initWithCopyOfResults(AggDataList results) {
+  takeOwnershipOfResults(std::move(results));
 }
 
-OpEvaluatorShPtr OpEvaluator::mergeEvaluators(
-    std::vector<OpEvaluatorShPtr>& evaluator_data) {
-  CHECK(!evaluator_data.empty());
-  auto elem_itr = evaluator_data.begin();
-  auto op_eval = *elem_itr;
-  CHECK(op_eval);
-  while (++elem_itr != evaluator_data.end()) {
-    CHECK(*elem_itr);
-    op_eval->merge(**elem_itr);
+void OpEvaluator::takeOwnershipOfResults(AggDataList&& results) {
+  CHECK_EQ(results_.size(), 0u);
+  CHECK_GT(results.size(), 0u);
+
+  results_ = std::move(results);
+  validateResults();
+}
+
+void OpEvaluator::mergeResults(const AggDataList& result) {
+  CHECK(false) << "mergeResults() not overwritten: " << getOpType();
+}
+
+void OpEvaluator::mergeAndApplyResults(std::vector<AggDataList>&& evaluator_results) {
+  // results vector will be destroyed on exit. All results should have been merged into
+  // the operator at that point.
+  auto local_results = std::move(evaluator_results);
+  CHECK_GT(local_results.size(), 0u);
+  auto results_itr = local_results.begin();
+  takeOwnershipOfResults(std::move(*results_itr));
+  while (++results_itr != local_results.end()) {
+    mergeResults(*results_itr);
   }
-  return op_eval;
 }
 
 namespace {
@@ -62,22 +73,21 @@ OpEvaluatorShPtr merge_ops(const std::string& evaluator_name,
                            const std::string& op_type,
                            const std::vector<TRenderStepResult>& leaf_render_steps_data,
                            Targs&&... Fargs) {
-  std::vector<OpEvaluatorShPtr> ops_to_merge;
-  std::transform(
-      leaf_render_steps_data.begin(),
-      leaf_render_steps_data.end(),
-      std::back_inserter(ops_to_merge),
-      [&](auto const& leaf_data) {
-        return OpEvaluator::createEvaluatorFromData<typename OpSelector<MyOpType>::type>(
-            nullptr,
-            convert_renderdatum_array_to_anydatatype_array(
-                leaf_data.merge_data.at(evaluator_name)
-                    .at(data_table_name)
-                    .at(attr_name)
-                    .at(op_type)),
-            Fargs...);
-      });
-  return OpSelector<MyOpType>::type::Evaluator::mergeEvaluators(ops_to_merge);
+  using OperatorEvaluator = typename OpSelector<MyOpType>::type::Evaluator;
+  std::vector<AggDataList> op_results_to_merge;
+  auto op = std::make_shared<OperatorEvaluator>(nullptr, Fargs...);
+  std::transform(leaf_render_steps_data.begin(),
+                 leaf_render_steps_data.end(),
+                 std::back_inserter(op_results_to_merge),
+                 [&](auto const& leaf_data) {
+                   return convert_renderdatum_array_to_anydatatype_array(
+                       leaf_data.merge_data.at(evaluator_name)
+                           .at(data_table_name)
+                           .at(attr_name)
+                           .at(op_type));
+                 });
+  op->mergeAndApplyResults(std::move(op_results_to_merge));
+  return op;
 }
 
 }  // namespace

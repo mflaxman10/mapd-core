@@ -26,19 +26,17 @@ const XformOp::EvalResult TopBottomKOp::evaluateOp(
   CHECK(distinct_hist_itr != dependency_results.end());
 
   CHECK(distinct_hist_itr->second);
-  auto const& distinct_results = distinct_hist_itr->second->getResults();
-  DistinctHistogramOpEvaluator::validateData(distinct_results);
-
-  return EvaluateUtils::evaluateThrustOperatorFromDepResults(this,
-                                                             parent_xform_.lock(),
-                                                             inputs_,
-                                                             getDataMgr(),
-                                                             getRenderContextNonConst(),
-                                                             evaluator_name,
-                                                             false,
-                                                             distinct_hist_itr->second,
-                                                             asc_,
-                                                             k_);
+  auto op_evaluator = std::make_shared<Evaluator>(this, asc_, k_);
+  return {EvaluateUtils::evaluateThrustOperatorFromDepResults(*this,
+                                                              *op_evaluator,
+                                                              parent_xform_.lock(),
+                                                              inputs_,
+                                                              getDataMgr(),
+                                                              getRenderContextNonConst(),
+                                                              evaluator_name,
+                                                              false,
+                                                              distinct_hist_itr->second),
+          op_evaluator};
 }
 
 /********************* dependency info ********************/

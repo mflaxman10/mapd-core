@@ -3,7 +3,7 @@
 #include <exception>
 #include <string>
 
-#include "QueryRenderer/Data/Transforms/XformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
 
 namespace QueryRenderer {
 
@@ -13,7 +13,7 @@ namespace QueryRenderer {
  * std::exception_ptr) to capture std::exception objects and grabs the error strings via
  * the std::exception::what() method.
  */
-inline void log_agg_info_and_throw(const XformOp& op,
+inline void log_agg_info_and_throw(const AggOp& op,
                                    const std::string& file,
                                    const int lineno,
                                    std::exception_ptr eptr) {

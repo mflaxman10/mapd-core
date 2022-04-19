@@ -58,13 +58,14 @@ struct MissingEval {
 
 }  // namespace
 
-void MissingOpEvaluator::runOp(
+AggDataList MissingOpEvaluator::runOp(
+    DataMgrThrustContext& thrust_context,
     const InteropBufferInfo& interop_buffer_info,
     const LayoutAttrInfo& input_info,
     const QueryDataType column_data_type,
     const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
-  ThrustOpEvaluator::runMultiTypeOp<MissingEval>(
-      column_data_type, interop_buffer_info, input_info, key_col);
+  return ThrustOpEvaluator::runMultiTypeOp<MissingEval>(
+      thrust_context, column_data_type, interop_buffer_info, input_info, key_col);
 }
 
 }  // namespace QueryRenderer

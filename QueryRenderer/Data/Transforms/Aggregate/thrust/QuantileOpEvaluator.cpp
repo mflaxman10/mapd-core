@@ -182,9 +182,10 @@ OpEvaluatorShPtr QuantileOpEvaluator::create(
     // Defaulting to the first for now.
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[0]), 0);
 #endif  // HAVE_CUDA
-    eval_op->setExecutionContext(
-        std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0)));
-    eval_op->runOpFromHistogramResults(distinct_result);
+    auto thrust_context =
+        std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0));
+    eval_op->takeOwnershipOfResults(
+        eval_op->runOpFromHistogramResults(*thrust_context, distinct_result));
   } else {
     eval_op->results_ =
         buildQuantileResultFromDistinctHistogramResults(distinct_result, props);

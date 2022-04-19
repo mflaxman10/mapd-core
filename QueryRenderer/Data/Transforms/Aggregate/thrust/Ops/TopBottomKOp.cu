@@ -99,14 +99,15 @@ struct TopBottomKEval {
 };
 }  // namespace
 
-void TopBottomKOpEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
+AggDataList TopBottomKOpEvaluator::runOpFromDepResults(
+    DataMgrThrustContext& thrust_context,
+    const OpEvaluatorShPtr& dep_op) {
   // Note: dep_op should have already been properly validated by the time we get here
   CHECK(dep_op);
   CHECK(dep_op->getOpType() == OpType::kDistinctHistogram);
   auto const& results = dep_op->getResults();
-  DistinctHistogramOpEvaluator::validateData(results);
-  ThrustDepResultOpEvaluator::runMultiTypeOp<TopBottomKEval>(
-      results[0]->getType(), asc_, k_, *results[0], *results[1]);
+  return ThrustDepResultOpEvaluator::runMultiTypeOp<TopBottomKEval>(
+      thrust_context, results[0]->getType(), asc_, k_, *results[0], *results[1]);
 }
 
 }  // namespace QueryRenderer

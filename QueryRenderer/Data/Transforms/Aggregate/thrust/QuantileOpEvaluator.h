@@ -17,6 +17,9 @@ class QuantileOpEvaluator : public ThrustDepResultOpEvaluator {
       const std::string& distinct_histogram_attr,
       const QuantileProps& props);
 
+  void initWithEmptyData(const QueryDataType data_type) final;
+  void initWithNullData(const QueryDataType data_type) final;
+
  protected:
   QuantileOpEvaluator(const QuantileOp* parent_xform_op);
   QuantileOpEvaluator(const QuantileOp* parent_xform_op, const QuantileProps& props);
@@ -24,11 +27,9 @@ class QuantileOpEvaluator : public ThrustDepResultOpEvaluator {
  private:
   const QuantileProps props_;
 
-  void runOpFromHistogramResults(
+  AggDataList runOpFromHistogramResults(
+      DataMgrThrustContext& thrust_context,
       const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results);
-
-  void initWithEmptyData(const QueryDataType data_type) final;
-  void initWithNullData(const QueryDataType data_type) final;
 };
 
 }  // namespace QueryRenderer

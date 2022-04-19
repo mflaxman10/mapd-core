@@ -119,10 +119,10 @@ AggDataList BaseThrustOpEvaluator::createSingularValueFromType(
 ThrustOpEvaluator::ThrustOpEvaluator(const XformOp* parent_xform_op)
     : BaseThrustOpEvaluator(parent_xform_op) {}
 
-void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
-                              InteropBufferInfo interop_buffer_info,
-                              const LayoutAttrInfo& input_info) {
-  CHECK(op_evaluator);
+AggDataList ThrustOpEvaluator::runOp(DataMgrThrustContext& thrust_context,
+                                     ThrustOpEvaluator& op_evaluator,
+                                     InteropBufferInfo interop_buffer_info,
+                                     const LayoutAttrInfo& input_info) {
   auto const dataType = LayoutAttrInfo::getTypeFromLayoutAttr(input_info);
 
   auto* layout_buffer = interop_buffer_info.layout_buffer;
@@ -140,7 +140,8 @@ void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
   }
 
   try {
-    op_evaluator->runOp(interop_buffer_info, input_info, dataType, key_col);
+    return op_evaluator.runOp(
+        thrust_context, interop_buffer_info, input_info, dataType, key_col);
   } catch (std::bad_alloc& err) {
     throw gfx::OutOfGpuMemoryError(err.what());
   } catch (::thrust::system_error& err) {
@@ -148,24 +149,14 @@ void ThrustOpEvaluator::runOp(std::shared_ptr<ThrustOpEvaluator>& op_evaluator,
   }
 }
 
-void ThrustOpEvaluator::runOp(
-    const InteropBufferInfo& interop_buffer_info,
-    const LayoutAttrInfo& input_info,
-    const QueryDataType column_data_type,
-    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) {
-  CHECK(false) << "Thrust op evaluation for operator " << getOpType() << " on column \""
-               << input_info.attr_name << " is not supported.";
+void ThrustCountOpEvaluator::mergeResults(const AggDataList& results) {
+  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(results_, results);
+  *(results_[0]) += *(results[0]);
 }
 
-void ThrustCountOpEvaluator::merge(const OpEvaluator& op) {
-  auto const& op_results = op.getResults();
-  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(results_, op_results);
-  *(results_[0]) += *(op_results[0]);
-}
-
-void ThrustCountOpEvaluator::validateData(const AggDataList& data) {
-  ThrustOpEvaluatorUtils::checkSingleValueResults(data);
-  CHECK(!data[0]->isVector());
+void ThrustCountOpEvaluator::validateResults() const {
+  ThrustOpEvaluatorUtils::checkSingleValueResults(results_);
+  CHECK(!results_[0]->isVector());
 }
 
 ThrustCountOpEvaluator::ThrustCountOpEvaluator(const XformOp* parent_xform_op)
@@ -193,10 +184,13 @@ void ThrustSumOpEvaluator::initWithEmptyData(const QueryDataType data_type) {
 ThrustDepResultOpEvaluator::ThrustDepResultOpEvaluator(const XformOp* parent_xform_op)
     : BaseThrustOpEvaluator(parent_xform_op) {}
 
-void ThrustDepResultOpEvaluator::runOpFromDepResults(const OpEvaluatorShPtr& dep_op) {
+AggDataList ThrustDepResultOpEvaluator::runOpFromDepResults(
+    DataMgrThrustContext& thrust_context,
+    const OpEvaluatorShPtr& dep_op) {
   CHECK(dep_op);
   CHECK(false) << "Thrust op evaluation for operator " << getOpType()
                << " with dependency " << dep_op->getOpType() << "is not supported.";
+  return {};
 }
 
 }  // namespace QueryRenderer

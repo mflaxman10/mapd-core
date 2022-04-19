@@ -254,7 +254,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
         ExecutionOptions eo = {false,
                                false,
                                db_handler_->allow_multifrag_,
-                               pw.isIRExplain(),
+                               ExplainInfo(query_str).isIRExplain(),
                                db_handler_->allow_loop_joins_,
                                g_enable_watchdog,
                                db_handler_->jit_debug_,
@@ -420,114 +420,240 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
   ParserWrapper pw{query_str};
   auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
-  if (!pw.isCalcitePathPermissable(true)) {
+  // test to see if db/catalog is writable before execution of a writable SQL/DDL command
+  //   TODO: move to execute() (?)
+  //      instead of pre-filtering here based upon incomplete info ?
+  if (pw.getQueryType() != ParserWrapper::QueryType::Read &&
+      pw.getQueryType() != ParserWrapper::QueryType::SchemaRead) {
     auto& cat = session_ptr->getCatalog();
     dbhandler::check_not_info_schema_db(cat.name());
   }
 
-  if (pw.isCalcitePathPermissable() && !pw.is_itas && !pw.is_ctas &&
-      pw.getDMLType() != ParserWrapper::DMLType::Insert) {
-    if (pw.isCalciteExplain()) {
+  ExplainInfo explain{query_str};
+  if (explain.isCalciteExplain()) {
+    const auto query_ra =
+        db_handler_
+            ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
+            .first.plan_result;
+    // return the ra as the result
+    DBHandler::convertExplain(_return, ResultSet(query_ra), true);
+    return;
+
+  } else if (explain.isPlanExplain()) {
+    const auto query_ra =
+        db_handler_
+            ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
+            .first.plan_result;
+    auto& cat = session_ptr->getCatalog();
+    auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
+    RelAlgExecutor ra_executor(executor.get(), cat, query_ra);
+    auto result = ra_executor.executeRelAlgQuery(CompilationOptions::defaults(),
+                                                 ExecutionOptions::defaults(),
+                                                 /*just_explain_plan=*/true,
+                                                 nullptr);
+    DBHandler::convertExplain(_return, *result.getDataPtr(), true);
+    return;
+
+  } else if (explain.isOtherExplain()) {
+    // VERIFY that this is not expected
+    return;
+
+  } else if (pw.is_copy_to) {
+    const auto& cat = session_ptr->getCatalog();
+    auto calcite_mgr = cat.getCalciteMgr();
+    const auto calciteQueryParsingOption =
+        calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+    const auto calciteOptimizationOption =
+        calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
+    const auto query_ra = calcite_mgr
+                              ->process(query_state_proxy,
+                                        pg_shim(query_str),
+                                        calciteQueryParsingOption,
+                                        calciteOptimizationOption)
+                              .plan_result;
+    std::unique_ptr<Parser::Stmt> stmt =
+        Parser::create_stmt_for_query(query_str, *session_ptr);
+    Parser::ExportQueryStmt* export_stmt =
+        dynamic_cast<Parser::ExportQueryStmt*>(stmt.get());
+    CHECK(export_stmt);
+
+    // A leaf flow lock is acquired here in order to ensure that leaf requests that are
+    // happening as part of the export query are not interspersed with requests from
+    // other queries.
+    heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
+    // using thrift distributed leafs connector
+    ThriftDistributedItasLeafConnector connector(db_handler_,
+                                                 execute_calcite_permissable_query);
+    export_stmt->leafs_connector_ = &connector;
+    const auto clock_begin = timer_start();
+    export_stmt->execute(*session_ptr, false /* read only */);
+    _return.total_time_ms += timer_stop(clock_begin);
+    _return.execution_time_ms = _return.total_time_ms;
+    return;
+
+  } else if (pw.is_copy) {
+    // is_copy_to handled earlier as
+    //   both (is_copy and is_copy_to) flags may be set
+    {
+      // we need the flow lock here to confirm we are consistency checking on
+      // a 'completed' system ie no indispersed DDL in flight
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
+      leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
+    }
+    _return = local_execute_and_return();
+    return;
+
+  } else if (pw.is_validate) {
+    heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
+    _return = local_execute_and_return();
+    return;
+
+  } else if (pw.is_itas || pw.is_ctas) {
+    {
+      // lock is required to confirm the leaf and aggr executions all happen in same order
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
+
+      std::future<TQueryResult> aggregator_future{
+          std::async(std::launch::async, local_execute_and_return)};
+      if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str, *session_ptr)) {
+        auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
+        all_results.insert({-1, aggregator_future.get()});
+        _return = aggregate_execution_times(all_results);
+      } else {
+        _return = aggregator_future.get();
+      }
+    }
+
+    // the step above created the target table on all nodes
+    // now the table needs data population
+    // tas used by both ctas and itas
+    std::unique_ptr<Parser::InsertIntoTableAsSelectStmt> tas = NULL;
+
+    if (pw.is_itas) {
       const auto query_ra =
           db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
-      // return the ra as the result
-      DBHandler::convertExplain(_return, ResultSet(query_ra), true);
-      return;
-    } else if (pw.isPlanExplain()) {
+
+      rapidjson::Document ddl_query;
+      ddl_query.Parse(query_ra);
+      CHECK(ddl_query.HasMember("payload"));
+      CHECK(ddl_query["payload"].IsObject());
+      rapidjson::Value payload = ddl_query["payload"].GetObject();
+      tas = std::make_unique<Parser::InsertIntoTableAsSelectStmt>(
+          Parser::InsertIntoTableAsSelectStmt(payload));
+
+    } else if (pw.is_ctas) {
       const auto query_ra =
           db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
-      auto& cat = session_ptr->getCatalog();
-      auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
-      RelAlgExecutor ra_executor(executor.get(), cat, query_ra);
-      auto result = ra_executor.executeRelAlgQuery(CompilationOptions::defaults(),
-                                                   ExecutionOptions::defaults(),
-                                                   /*just_explain_plan=*/true,
-                                                   nullptr);
-      DBHandler::convertExplain(_return, *result.getDataPtr(), true);
-      return;
 
-    } else if (pw.is_copy_to) {
-      const auto& cat = session_ptr->getCatalog();
-      auto calcite_mgr = cat.getCalciteMgr();
-      const auto calciteQueryParsingOption =
-          calcite_mgr->getCalciteQueryParsingOption(true, false, true);
-      const auto calciteOptimizationOption =
-          calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
-      const auto query_ra = calcite_mgr
-                                ->process(query_state_proxy,
-                                          pg_shim(query_str),
-                                          calciteQueryParsingOption,
-                                          calciteOptimizationOption)
-                                .plan_result;
-      std::unique_ptr<Parser::Stmt> stmt =
-          Parser::create_stmt_for_query(query_str, *session_ptr);
-      Parser::ExportQueryStmt* export_stmt =
-          dynamic_cast<Parser::ExportQueryStmt*>(stmt.get());
-      CHECK(export_stmt);
+      rapidjson::Document ddl_query;
+      ddl_query.Parse(query_ra);
+      CHECK(ddl_query.HasMember("payload"));
+      CHECK(ddl_query["payload"].IsObject());
+      rapidjson::Value payload = ddl_query["payload"].GetObject();
+      tas = std::make_unique<Parser::CreateTableAsSelectStmt>(
+          Parser::CreateTableAsSelectStmt(payload));
+    }
+    CHECK(tas);
 
-      // A leaf flow lock is acquired here in order to ensure that leaf requests that are
-      // happening as part of the export query are not interspersed with requests from
-      // other queries.
-      heavyai::unique_lock<heavyai::shared_mutex> leaf_flow_lock(leafFlowMutex_);
+    try {
+      // Previously we lock the leaf_flow at the outside of this try-catch clause
+      // but we need to grab the lock in here to avoid deadlock when
+      // the exception is thrown during ITAS/CTAS, i.e., interruption
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
       // using thrift distributed leafs connector
       ThriftDistributedItasLeafConnector connector(db_handler_,
                                                    execute_calcite_permissable_query);
-      export_stmt->leafs_connector_ = &connector;
+      tas->leafs_connector_ = &connector;
       const auto clock_begin = timer_start();
-      export_stmt->execute(*session_ptr);
+      tas->execute(*session_ptr, false /* read only */);
       _return.total_time_ms += timer_stop(clock_begin);
       _return.execution_time_ms = _return.total_time_ms;
-      return;
+    } catch (...) {
+      try {
+        // drop the created table in case of an error...
+        if (pw.is_ctas) {
+          VLOG(1) << "CTAS Failed, drop the table (" << tas->get_table() << ")";
+          std::string drop_stmt = "DROP TABLE " + tas->get_table() + ";";
+          TQueryResult drop_result;
+          cluster_execute(drop_result,
+                          query_state_proxy,
+                          drop_stmt,
+                          false,
+                          "",
+                          -1,
+                          -1,
+                          system_parameters);
+        }
+      } catch (...) {
+        // eat it
+      }
 
-    } else if (pw.is_copy) {
-      // dont stop on validate or else we will not see the issues
-      {
-        // we need the flow lock here to confirm we are consistency checking on
-        // a 'completed' system ie no indispersed DDL in flight
-        heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
-        leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
-      }
-      _return = local_execute_and_return();
-      return;
-
-    } else if (pw.is_validate) {
-      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
-      _return = local_execute_and_return();
-      return;
-
-    } else if (pw.isDdl()) {
-      const auto query_ra =
-          db_handler_
-              ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
-              .first.plan_result;
-      auto execution_details =
-          DdlCommandExecutor(query_ra, session_ptr).getDistributedExecutionDetails();
-      std::map<size_t, TQueryResult> results;
-      if (execution_details.execution_location == ExecutionLocation::ALL_NODES) {
-        // need to guarantee order here so commands dont get interspersed at leaves
-        heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
-        results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
-        db_handler_->executeDdl(_return, query_ra, session_ptr);
-        results.insert({-1, _return});
-      }
-      if (execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
-        // need to guarantee order here so commands dont get interspersed at leaves
-        heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
-        results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
-      }
-      if (execution_details.execution_location == ExecutionLocation::AGGREGATOR_ONLY) {
-        db_handler_->executeDdl(_return, query_ra, session_ptr);
-        results.insert({-1, _return});
-      }
-      if (execution_details.aggregation_type == AggregationType::UNION) {
-        _return = aggregate_result_union(results);
-      }
-      return;
+      throw;
     }
+    return;
+
+  } else if (pw.getDMLType() == ParserWrapper::DMLType::Insert) {
+    // is_itas was completed earlier
+
+    {
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
+      leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
+    }
+    const auto query_ra =
+        db_handler_
+            ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
+            .first.plan_result;
+    rapidjson::Document ddl_query;
+    ddl_query.Parse(query_ra);
+    CHECK(ddl_query.HasMember("payload"));
+    CHECK(ddl_query["payload"].IsObject());
+    rapidjson::Value payload = ddl_query["payload"].GetObject();
+    Parser::InsertValuesStmt insert_stmt(payload);
+
+    auto connector = create_distributed_insert_connector(&leaf_aggregator);
+    insert_stmt.leafs_connector_ = connector.get();
+    const auto clock_begin = timer_start();
+    insert_stmt.execute(*session_ptr, false /* read only */);
+    _return.total_time_ms += timer_stop(clock_begin);
+    _return.execution_time_ms = _return.total_time_ms;
+    return;
+
+  } else if (pw.is_ddl) {
+    const auto query_ra =
+        db_handler_
+            ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
+            .first.plan_result;
+    auto execution_details =
+        DdlCommandExecutor(query_ra, session_ptr).getDistributedExecutionDetails();
+    std::map<size_t, TQueryResult> results;
+    if (execution_details.execution_location == ExecutionLocation::ALL_NODES) {
+      // need to guarantee order here so commands dont get interspersed at leaves
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
+      results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
+      db_handler_->executeDdl(_return, query_ra, session_ptr);
+      results.insert({-1, _return});
+    }
+    if (execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
+      // need to guarantee order here so commands dont get interspersed at leaves
+      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
+      results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
+    }
+    if (execution_details.execution_location == ExecutionLocation::AGGREGATOR_ONLY) {
+      db_handler_->executeDdl(_return, query_ra, session_ptr);
+      results.insert({-1, _return});
+    }
+    if (execution_details.aggregation_type == AggregationType::UNION) {
+      _return = aggregate_result_union(results);
+    }
+    return;
+
+  } else {
+    // included: DMLType::Delete  & DMLType::Update
+    //   and anything else that wasn't handled about (ex: SELECT ...)
 
     std::unique_ptr<AggregatedResult> result{nullptr};
     auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID).get();
@@ -613,115 +739,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
                            column_format,
                            first_n,
                            at_most_n);
-  } else if (pw.getDMLType() == ParserWrapper::DMLType::Insert && !pw.is_itas) {
-    {
-      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
-      leaf_aggregator.leafCatalogConsistencyCheck(*session_ptr);
-    }
-    const auto query_ra =
-        db_handler_
-            ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
-            .first.plan_result;
-    rapidjson::Document ddl_query;
-    ddl_query.Parse(query_ra);
-    CHECK(ddl_query.HasMember("payload"));
-    CHECK(ddl_query["payload"].IsObject());
-    rapidjson::Value payload = ddl_query["payload"].GetObject();
-    Parser::InsertValuesStmt insert_stmt(payload);
-    auto connector = create_distributed_insert_connector(&leaf_aggregator);
-    insert_stmt.leafs_connector_ = connector.get();
-    const auto clock_begin = timer_start();
-    insert_stmt.execute(*session_ptr);
-    _return.total_time_ms += timer_stop(clock_begin);
-    _return.execution_time_ms = _return.total_time_ms;
-  } else {
-    {
-      // lock is required to confirm the leaf and aggr executions all happen in same order
-      heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
-
-      std::future<TQueryResult> aggregator_future{
-          std::async(std::launch::async, local_execute_and_return)};
-      if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str, *session_ptr)) {
-        auto all_results = leaf_aggregator.forwardQueryToLeaves(*session_ptr, query_str);
-        all_results.insert({-1, aggregator_future.get()});
-        _return = aggregate_execution_times(all_results);
-      } else {
-        _return = aggregator_future.get();
-      }
-    }
-
-    // the step above created the target table on all nodes
-    // now the table needs data population
-    if (pw.is_ctas || pw.is_itas) {
-      // tas used by both ctas and itas
-      std::unique_ptr<Parser::InsertIntoTableAsSelectStmt> tas = NULL;
-
-      if (pw.is_itas) {
-        const auto query_ra =
-            db_handler_
-                ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
-                .first.plan_result;
-
-        rapidjson::Document ddl_query;
-        ddl_query.Parse(query_ra);
-        CHECK(ddl_query.HasMember("payload"));
-        CHECK(ddl_query["payload"].IsObject());
-        rapidjson::Value payload = ddl_query["payload"].GetObject();
-        tas = std::make_unique<Parser::InsertIntoTableAsSelectStmt>(
-            Parser::InsertIntoTableAsSelectStmt(payload));
-
-      } else if (pw.is_ctas) {
-        const auto query_ra =
-            db_handler_
-                ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
-                .first.plan_result;
-
-        rapidjson::Document ddl_query;
-        ddl_query.Parse(query_ra);
-        CHECK(ddl_query.HasMember("payload"));
-        CHECK(ddl_query["payload"].IsObject());
-        rapidjson::Value payload = ddl_query["payload"].GetObject();
-        tas = std::make_unique<Parser::CreateTableAsSelectStmt>(
-            Parser::CreateTableAsSelectStmt(payload));
-      }
-      CHECK(tas);
-
-      try {
-        // Previously we lock the leaf_flow at the outside of this try-catch clause
-        // but we need to grab the lock in here to avoid deadlock when
-        // the exception is thrown during ITAS/CTAS, i.e., interruption
-        heavyai::unique_lock<heavyai::shared_mutex> leaf_flow_lock(leafFlowMutex_);
-        // using thrift distributed leafs connector
-        ThriftDistributedItasLeafConnector connector(db_handler_,
-                                                     execute_calcite_permissable_query);
-        tas->leafs_connector_ = &connector;
-        const auto clock_begin = timer_start();
-        tas->execute(*session_ptr);
-        _return.total_time_ms += timer_stop(clock_begin);
-        _return.execution_time_ms = _return.total_time_ms;
-      } catch (...) {
-        try {
-          // drop the created table in case of an error...
-          if (pw.is_ctas) {
-            VLOG(1) << "CTAS Failed, drop the table (" << tas->get_table() << ")";
-            std::string drop_stmt = "DROP TABLE " + tas->get_table() + ";";
-            TQueryResult drop_result;
-            cluster_execute(drop_result,
-                            query_state_proxy,
-                            drop_stmt,
-                            false,
-                            "",
-                            -1,
-                            -1,
-                            system_parameters);
-          }
-        } catch (...) {
-          // eat it
-        }
-
-        throw;
-      }
-    }
+    return;
   }
 #else
   throw_distributed_disabled();

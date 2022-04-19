@@ -108,110 +108,90 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::runSQL(
 
   try {
     ParserWrapper pw{query_str};
+    ExplainInfo explain{query_str};
 
     leaf_aggregator_->set_execution_mode(session_info_->get_session_id(),
                                          to_execute_mode(device_type));
 
-    if (pw.isCalcitePathPermissable(false) ||
-        (!pw.isDdl() && !pw.is_update_dml && !pw.isOtherExplain())) {
-      const auto& cat = session_info_->getCatalog();
-      auto calcite_mgr = cat.getCalciteMgr();
-      const auto calciteQueryParsingOption =
-          calcite_mgr->getCalciteQueryParsingOption(true, false, true);
-      const auto calciteOptimizationOption =
-          calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
+    if (explain.isOtherExplain()) {
+      CHECK(false);  // not supported
+      return nullptr;
+    }
 
-      const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
-                                                 pg_shim(query_str),
-                                                 calciteQueryParsingOption,
-                                                 calciteOptimizationOption);
-      if (pw.getDMLType() == ParserWrapper::DMLType::Insert) {
-        rapidjson::Document ddl_query;
-        ddl_query.Parse(query_ra.plan_result);
-        CHECK(ddl_query.HasMember("payload"));
-        CHECK(ddl_query["payload"].IsObject());
-        rapidjson::Value payload = ddl_query["payload"].GetObject();
-        Parser::InsertValuesStmt insert_stmt(payload);
-        Fragmenter_Namespace::DistributedInsertConnector insert_connector(
-            leaf_aggregator_.get());
-        insert_stmt.leafs_connector_ = &insert_connector;
-        insert_stmt.execute(*session_info_);
-        return nullptr;
-      }
-      if (pw.isDdl()) {
-        if (pw.is_copy) {
-          // COPY TABLE requires special execution handling via runImport()
-          std::unique_ptr<Parser::Stmt> stmt =
-              Parser::create_stmt_for_json(query_ra.plan_result);
-          const auto import_stmt = dynamic_cast<Parser::CopyTableStmt*>(stmt.get());
-          if (import_stmt) {
-            runImport(import_stmt);
-            return nullptr;
-          }
+    const auto& cat = session_info_->getCatalog();
+    auto calcite_mgr = cat.getCalciteMgr();
+    const auto calciteQueryParsingOption =
+        calcite_mgr->getCalciteQueryParsingOption(true, false, true);
+    const auto calciteOptimizationOption =
+        calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
+    const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
+                                               pg_shim(query_str),
+                                               calciteQueryParsingOption,
+                                               calciteOptimizationOption);
+
+    if (pw.getDMLType() == ParserWrapper::DMLType::Insert) {
+      rapidjson::Document ddl_query;
+      ddl_query.Parse(query_ra.plan_result);
+      CHECK(ddl_query.HasMember("payload"));
+      CHECK(ddl_query["payload"].IsObject());
+      rapidjson::Value payload = ddl_query["payload"].GetObject();
+      Parser::InsertValuesStmt insert_stmt(payload);
+      Fragmenter_Namespace::DistributedInsertConnector insert_connector(
+          leaf_aggregator_.get());
+      insert_stmt.leafs_connector_ = &insert_connector;
+      insert_stmt.execute(*session_info_, false /* read only */);
+      return nullptr;
+    }
+
+    if (pw.is_ddl) {
+      if (pw.is_copy) {
+        // COPY TABLE requires special execution handling via runImport()
+        std::unique_ptr<Parser::Stmt> stmt =
+            Parser::create_stmt_for_json(query_ra.plan_result);
+        const auto import_stmt = dynamic_cast<Parser::CopyTableStmt*>(stmt.get());
+        if (import_stmt) {
+          runImport(import_stmt);
+          return nullptr;
         }
-
-        Parser::execute_stmt_for_json(query_ra.plan_result, session_info_);
-        DdlCommandExecutor executor =
-            DdlCommandExecutor(query_ra.plan_result, session_info_);
-        auto execution_details = executor.getDistributedExecutionDetails();
-        if (execution_details.execution_location == ExecutionLocation::ALL_NODES ||
-            execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
-          leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
-        }
-      } else {
-        ExecutionOptions eo = {g_enable_columnar_output,
-                               false,
-                               true,
-                               false,
-                               allow_loop_joins,
-                               false,
-                               false,
-                               false,
-                               false,
-                               10000,
-                               false,
-                               false,
-                               g_gpu_mem_limit_percent,
-                               false};
-
-        const auto calciteQueryParsingOption =
-            calcite_mgr->getCalciteQueryParsingOption(true, false, true);
-        const auto calciteOptimizationOption =
-            calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
-
-        const auto query_ra = calcite_mgr->process(query_state->createQueryStateProxy(),
-                                                   pg_shim(query_str),
-                                                   calciteQueryParsingOption,
-                                                   calciteOptimizationOption);
-        auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
-        const auto result = leaf_aggregator_->execute(executor.get(),
-                                                      *session_info_,
-                                                      query_ra.plan_result,
-                                                      query_str,
-                                                      query_start_time_str,
-                                                      eo,
-                                                      pw.isUpdateDelete());
-        return result.rs;
       }
-    } else if (pw.isDdl()) {
-      std::unique_ptr<Parser::Stmt> stmt =
-          Parser::create_stmt_for_query(query_str, *session_info_);
-      Parser::DDLStmt* ddl = dynamic_cast<Parser::DDLStmt*>(stmt.get());
-      const auto import_stmt = dynamic_cast<Parser::CopyTableStmt*>(ddl);
-      if (import_stmt) {
-        runImport(import_stmt);
-        return nullptr;
-      }
-      ddl->execute(*session_info_);
-      if (LeafAggregator::queryShouldRunOnLeaves(pw, query_str, *session_info_)) {
+
+      Parser::execute_stmt_for_json(
+          query_ra.plan_result, session_info_, false /* read only */);
+      DdlCommandExecutor executor =
+          DdlCommandExecutor(query_ra.plan_result, session_info_);
+      auto execution_details = executor.getDistributedExecutionDetails();
+      if (execution_details.execution_location == ExecutionLocation::ALL_NODES ||
+          execution_details.execution_location == ExecutionLocation::LEAVES_ONLY) {
         leaf_aggregator_->forwardQueryToLeaves(*session_info_, query_str);
       }
       return nullptr;
-
-    } else {
-      CHECK(false);  // not supported
     }
-    return nullptr;
+
+    ExecutionOptions eo = {g_enable_columnar_output,
+                           false,
+                           true,
+                           false,
+                           allow_loop_joins,
+                           false,
+                           false,
+                           false,
+                           false,
+                           10000,
+                           false,
+                           false,
+                           g_gpu_mem_limit_percent,
+                           false};
+
+    auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
+    const auto result = leaf_aggregator_->execute(executor.get(),
+                                                  *session_info_,
+                                                  query_ra.plan_result,
+                                                  query_str,
+                                                  query_start_time_str,
+                                                  eo,
+                                                  pw.isUpdateDelete());
+    return result.rs;
+
   } catch (apache::thrift::TException& e) {
     throw std::runtime_error(e.what());
   }
@@ -249,7 +229,7 @@ void DistributedQueryRunner::runImport(Parser::CopyTableStmt* import_stmt) {
         file_path,
         copy_params);
   };
-  import_stmt->execute(*session_info_, importer);
+  import_stmt->execute(*session_info_, false /*read only*/, importer);
   return;
 }
 

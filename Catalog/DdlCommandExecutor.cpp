@@ -543,6 +543,36 @@ bool DdlCommandExecutor::isAlterSystemClear() {
   return (ddl_command_ == "ALTER_SYSTEM_CLEAR");
 }
 
+bool DdlCommandExecutor::isAlterSessionSet() {
+  return (ddl_command_ == "ALTER_SESSION_SET");
+}
+
+std::pair<std::string, std::string> DdlCommandExecutor::getSessionParameter() {
+  enum SetParameterType { String_t, Numeric_t };
+  static const std::unordered_map<std::string, SetParameterType>
+      session_set_parameters_map = {{"EXECUTOR_DEVICE", SetParameterType::String_t}};
+
+  auto& ddl_payload = extractPayload(*ddl_data_);
+  CHECK(ddl_payload.HasMember("sessionParameter"));
+  CHECK(ddl_payload["sessionParameter"].IsString());
+  CHECK(ddl_payload.HasMember("parameterValue"));
+  CHECK(ddl_payload["parameterValue"].IsString());
+  std::string parameter_name = to_upper(ddl_payload["sessionParameter"].GetString());
+  std::string parameter_value = ddl_payload["parameterValue"].GetString();
+
+  const auto param_it = session_set_parameters_map.find(parameter_name);
+  if (param_it == session_set_parameters_map.end()) {
+    throw std::runtime_error(parameter_name + " is not a settable session parameter.");
+  }
+  if (param_it->second == SetParameterType::Numeric_t) {
+    if (!std::regex_match(parameter_value, std::regex("[(-|+)|][0-9]+"))) {
+      throw std::runtime_error("The value of session parameter " + param_it->first +
+                               " should be a numeric.");
+    }
+  }
+  return {parameter_name, parameter_value};
+}
+
 std::string DdlCommandExecutor::returnCacheType() {
   CHECK(ddl_command_ == "ALTER_SYSTEM_CLEAR");
   auto& ddl_payload = extractPayload(*ddl_data_);
@@ -2217,7 +2247,7 @@ ExecutionResult CreatePolicyCommand::execute(bool read_only_mode) {
   std::vector<std::string> column_name_components;
   for (auto& s : ddl_payload["columnName"].GetArray()) {
     CHECK(s.IsString()) << "unexpected SQL name formatting for table.column";
-    column_name_components.push_back(s.GetString());
+    column_name_components.emplace_back(s.GetString());
     if (column_name_components.back().empty()) {
       throw std::runtime_error("blank table.column name not allowed");
     }
@@ -2233,7 +2263,7 @@ ExecutionResult CreatePolicyCommand::execute(bool read_only_mode) {
     CHECK(s.IsString()) << "expected only string VALUES() for CREATE POLICY";
     // NOTE: The JSON strings in ddl_payload["valuesList"] may be wrapped in single
     // quotes for SQL strings or stored with no quotes for SQL numbers.
-    values_list.push_back(s.GetString());
+    values_list.emplace_back(s.GetString());
   }
 
   auto& catalog = session_ptr_->getCatalog();
@@ -2355,7 +2385,7 @@ ExecutionResult DropPolicyCommand::execute(bool read_only_mode) {
   std::vector<std::string> column_name_components;
   for (auto& s : ddl_payload["columnName"].GetArray()) {
     CHECK(s.IsString()) << "unexpected SQL name formatting for table.column";
-    column_name_components.push_back(s.GetString());
+    column_name_components.emplace_back(s.GetString());
   }
   if (column_name_components.size() != 2) {
     throw std::runtime_error("table.column name is required");

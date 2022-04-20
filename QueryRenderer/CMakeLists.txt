@@ -177,6 +177,33 @@ list (APPEND QUERY_RENDERER_SOURCES
   Interface/Distributed/RawRenderData.cpp
   Interface/Distributed/RawRenderPassData.cpp)
 
+if(ENABLE_CUDA)
+  # /opt/cuda/include/cub/detail/device_synchronize.cuh:33: warning: ignoring ‘#pragma nv_exec_check_disable ’
+  set_source_files_properties(Data/Transforms/OpEvaluator.cpp
+                              Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.cpp
+                              Data/Transforms/Aggregate/EvaluateUtils.cpp
+                              Data/Transforms/Aggregate/Ops/CountOp.cpp
+                              Data/Transforms/Aggregate/Ops/DistinctOp.cpp
+                              Data/Transforms/Aggregate/Ops/MinMaxOp.cpp
+                              Data/Transforms/Aggregate/Ops/DistinctHistogramOp.cpp
+                              Data/Transforms/Aggregate/Ops/MissingOp.cpp
+                              Data/Transforms/Aggregate/Ops/QuantileOp.cpp
+                              Data/Transforms/Aggregate/Ops/SumOp.cpp
+                              Data/Transforms/Aggregate/Ops/SqDiffSumOp.cpp
+                              Data/Transforms/Aggregate/thrust/MinMaxOpEvaluator.cpp
+                              Data/Transforms/Aggregate/Ops/ValidOp.cpp
+                              Data/Transforms/Aggregate/Ops/TopBottomKOp.cpp
+                              Data/Transforms/Aggregate/thrust/CountOpEvaluator.cpp
+                              Data/Transforms/Aggregate/thrust/MissingOpEvaluator.cpp
+                              Data/Transforms/Aggregate/thrust/DistinctOpEvaluator.cpp
+                              Data/Transforms/Aggregate/thrust/SumOpEvaluator.cpp
+                              Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.cpp
+                              Data/Transforms/Aggregate/thrust/SqDiffSumOpEvaluator.cpp
+                              Data/Transforms/Aggregate/thrust/ValidOpEvaluator.cpp
+                              Data/Transforms/Aggregate/thrust/QuantileOpEvaluator.cpp
+                              PROPERTIES COMPILE_OPTIONS "-Wno-unknown-pragmas")
+endif()
+
 find_package(BLOSC)
 
 find_package(GLM REQUIRED)

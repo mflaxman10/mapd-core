@@ -40,6 +40,11 @@ else()
   list(APPEND EXECUTE_RENDER_INTERFACE_INCLUDE_DIRS ${THRUST_INCLUDE_DIR})
 endif()
 
+if(ENABLE_CUDA)
+  # /opt/cuda/include/cub/detail/device_synchronize.cuh:33: warning: ignoring ‘#pragma nv_exec_check_disable ’
+  set_source_files_properties(RenderQueryUtils/RenderResultProcessor.cpp PROPERTIES COMPILE_OPTIONS "-Wno-unknown-pragmas")
+endif()
+
 if(EXECUTE_RENDER_INTERFACE_DEPS)
   add_dependencies(ExecuteRenderInterface ${EXECUTE_RENDER_INTERFACE_DEPS})
 endif()

@@ -67,7 +67,6 @@ class PendingRenderClosure {
   const RenderSession& render_session_;
   QueryRenderManager* render_manager_;
   std::shared_ptr<RenderQueryExecuteTimer> render_timer_;
-  std::unique_ptr<std::lock_guard<std::mutex>> render_lock_;
   std::unique_ptr<ScopeGuard> leaf_render_cleanup_;
   std::mutex current_step_mutex_;  // a closure cannot be safely destroyed during
                                    // executeNextRenderStep

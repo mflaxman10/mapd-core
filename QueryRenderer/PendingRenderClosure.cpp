@@ -19,13 +19,35 @@ PendingRenderClosure::PendingRenderClosure(const int64_t id,
     , node_idx_(node_idx)
     , render_session_(render_session)
     , render_manager_(render_manager)
-    , render_timer_(new RenderQueryExecuteTimer())
-    , render_lock_(new std::lock_guard<std::mutex>(render_manager->render_mutex_)) {
+    , render_timer_(new RenderQueryExecuteTimer()) {
+  // NOTE: as of https://github.com/heavyai/heavydb-internal/pull/6544, we're acquiring
+  // the render manager render_mutex_ lock for each substep instead locking it once for
+  // the entire closure due to a possible deadlock as noted here:
+  // https://heavyai.atlassian.net/browse/GFX-143
+  //
+  // TODO(croot): all the locking in this class, particularly the use of the render
+  // manager's render_mutex_, will need revisiting as we move to parallelizing render
+  // steps. Currently all the locking in here is protected by the render mutex in the
+  // RenderHandler::Impl class. That lock is acquired by the aggregator node in
+  // RnderHandler::Impl::render_vega, allowing only 1 render to happen at a time, meaning
+  // the code here executed at the leaf level is protected from any parallel render
+  // tasks from happening, including disconnects and clear_gpu_memory.
+  //
+  // As we parallelize render tasks we will need to be careful that the critical sections
+  // of the sub-tasks are properly locked. We will also need to probably revise how we
+  // store and monitor the current state of the closure, i.e. is it pending, currently
+  // running, hung/detached, or finished. Currently we only know whether it is running or
+  // finished and can reasonably assume whether it is hung/detached if a second
+  // render_vega request is executed while a pending closure still exists. So that system,
+  // along with the flushing mechanism, will need revisiting too.
   CHECK(render_manager_);
-  leaf_render_cleanup_.reset(new ScopeGuard(
-      [this] { render_manager_->cleanupDistributedRender(render_session_); }));
+  leaf_render_cleanup_.reset(new ScopeGuard([this] {
+    std::lock_guard<std::mutex> render_lock(render_manager_->render_mutex_);
+    render_manager_->cleanupDistributedRender(render_session_);
+  }));
 
   // @TODO render session must be complete before this
+  std::lock_guard<std::mutex> render_lock(render_manager_->render_mutex_);
   render_manager_->setDistributedExecutionParamsInternal(
       render_session_, std::move(render_query_runner), render_timer_, node_idx_);
 }
@@ -35,6 +57,7 @@ int64_t PendingRenderClosure::getId() const {
 }
 
 ExecuteStepResult PendingRenderClosure::executeNextStep(const AggDataMap& merged_data) {
+  std::lock_guard<std::mutex> render_lock(render_manager_->render_mutex_);
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
 
   render_manager_->setDistributedMergeData(render_session_, merged_data);

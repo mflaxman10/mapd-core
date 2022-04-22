@@ -311,14 +311,10 @@ std::vector<std::string> ParquetDataWrapper::getAllFilePaths() {
   auto timer = DEBUG_TIMER(__func__);
   std::vector<std::string> found_file_paths;
   auto file_path = getFullFilePath(foreign_table_);
-  const auto& regex_pattern = foreign_table_->getOption(REGEX_PATH_FILTER_KEY);
-  const auto& sort_by = foreign_table_->getOption(FILE_SORT_ORDER_BY_KEY);
-  const auto& sort_regex = foreign_table_->getOption(FILE_SORT_REGEX_KEY);
-
+  const auto file_path_options = getFilePathOptions(foreign_table_);
   auto& server_options = foreign_table_->foreign_server->options;
   if (server_options.find(STORAGE_TYPE_KEY)->second == LOCAL_FILE_STORAGE_TYPE) {
-    found_file_paths = shared::local_glob_filter_sort_files(
-        file_path, regex_pattern, sort_by, sort_regex);
+    found_file_paths = shared::local_glob_filter_sort_files(file_path, file_path_options);
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   } else if (server_options.find(STORAGE_TYPE_KEY)->second == S3_STORAGE_TYPE) {
     auto file_info_result =
@@ -343,8 +339,8 @@ std::vector<std::string> ParquetDataWrapper::getAllFilePaths() {
           throw_file_access_error(file_path, selector_result.status().message());
         } else {
           auto file_info_vector = selector_result.ValueOrDie();
-          file_info_vector = shared::arrow_fs_filter_sort_files(
-              file_info_vector, regex_pattern, sort_by, sort_regex);
+          file_info_vector =
+              shared::arrow_fs_filter_sort_files(file_info_vector, file_path_options);
           for (const auto& file_info : file_info_vector) {
             if (file_info.type() == arrow::fs::FileType::File) {
               found_file_paths.emplace_back(file_info.path());

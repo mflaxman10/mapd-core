@@ -39,6 +39,7 @@ class MultiS3Reader : public MultiFileReader {
                 const UserMapping* user_mapping,
                 const rapidjson::Value& value);
   void checkForMoreRows(size_t file_offset,
+                        const shared::FilePathOptions& options,
                         const ForeignServer* foreign_server,
                         const UserMapping* user_mapping) override;
   void serialize(rapidjson::Value& value,

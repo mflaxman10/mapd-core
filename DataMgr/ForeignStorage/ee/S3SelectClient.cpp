@@ -232,7 +232,7 @@ std::vector<std::string> S3SelectClient::getFirstRowAsCsv(
 }
 
 std::vector<S3FileInfo> S3SelectClient::getFileInfos(
-    const ForeignTable* foreign_table) const {
-  return list_files_s3(s3_client_, obj_key_, bucket_name_, foreign_table);
+    const shared::FilePathOptions& options) const {
+  return list_files_s3(s3_client_, obj_key_, bucket_name_, options);
 }
 }  // namespace foreign_storage

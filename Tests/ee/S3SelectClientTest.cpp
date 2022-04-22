@@ -66,7 +66,7 @@ get_partition_ranges(size_t size, int num_partitions, const std::string& filenam
 }
 
 size_t get_file_size(foreign_storage::S3SelectClient& test_client) {
-  auto file_infos = test_client.getFileInfos();
+  auto file_infos = test_client.getFileInfos({});
   CHECK(file_infos.size() == 1);
   return file_infos.begin()->second;
 }
@@ -238,7 +238,7 @@ TEST_F(S3SelectTest, GetFileInfos) {
   auto server = create_foreign_server();
   auto test_client = foreign_storage::S3SelectClient(
       "scalar_types.csv", &server, get_credentials(), import_export::CopyParams());
-  auto file_infos = test_client.getFileInfos();
+  auto file_infos = test_client.getFileInfos({});
   ASSERT_EQ(file_infos.size(), 1u);
   ASSERT_EQ(file_infos.begin()->first, "scalar_types.csv");
   ASSERT_EQ(file_infos.begin()->second, 453u);
@@ -248,7 +248,7 @@ TEST_F(S3SelectTest, GetFileInfosDirectory) {
   auto server = create_foreign_server();
   auto test_client = foreign_storage::S3SelectClient(
       "example_1_dir", &server, get_credentials(), import_export::CopyParams());
-  auto file_infos = test_client.getFileInfos();
+  auto file_infos = test_client.getFileInfos({});
   ASSERT_EQ(file_infos.size(), 3u);
   ASSERT_NE(
       std::find(file_infos.begin(),

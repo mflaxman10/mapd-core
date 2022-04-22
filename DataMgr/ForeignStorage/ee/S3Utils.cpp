@@ -92,7 +92,7 @@ Aws::S3::Model::ListObjectsV2Outcome s3_list_objects_v2(
 std::vector<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
                                       const std::string& prefix_name,
                                       const std::string& bucket_name,
-                                      const ForeignTable* foreign_table) {
+                                      const shared::FilePathOptions& options) {
   Aws::S3::Model::ListObjectsV2Request objects_request;
   std::vector<S3FileInfo> file_infos;
   objects_request.WithBucket(bucket_name);
@@ -103,15 +103,7 @@ std::vector<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& 
     if (0 == object_list.size()) {
       throw_file_not_found_error(get_file_path(bucket_name, prefix_name));
     }
-
-    if (foreign_table) {
-      object_list = s3_objects_filter_sort_files(
-          object_list,
-          foreign_table->getOption(AbstractFileStorageDataWrapper::REGEX_PATH_FILTER_KEY),
-          foreign_table->getOption(
-              AbstractFileStorageDataWrapper::FILE_SORT_ORDER_BY_KEY),
-          foreign_table->getOption(AbstractFileStorageDataWrapper::FILE_SORT_REGEX_KEY));
-    }
+    object_list = s3_objects_filter_sort_files(object_list, options);
 
     // Instantiate FileReaderS3 for each valid object
     for (auto const& obj : object_list) {

@@ -193,7 +193,11 @@ MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
   s3_client_.reset(new Aws::S3::S3Client(credentials, config));
   bucket_name_ =
       foreign_server->options.find(AbstractFileStorageDataWrapper::S3_BUCKET_KEY)->second;
-  auto file_infos = list_files_s3(s3_client_, prefix_name, bucket_name_, foreign_table);
+  auto file_infos =
+      list_files_s3(s3_client_,
+                    prefix_name,
+                    bucket_name_,
+                    AbstractFileStorageDataWrapper::getFilePathOptions(foreign_table));
   for (const auto& file_info : file_infos) {
     files_.emplace_back(std::make_unique<FileReaderS3>(
         file_info.first, file_info.second, copy_params, foreign_server, user_mapping));
@@ -233,6 +237,7 @@ void MultiS3Reader::serialize(rapidjson::Value& value,
 };
 
 void MultiS3Reader::checkForMoreRows(size_t file_offset,
+                                     const shared::FilePathOptions& options,
                                      const ForeignServer* foreign_server,
                                      const UserMapping* user_mapping) {
   CHECK(isScanFinished());
@@ -240,7 +245,7 @@ void MultiS3Reader::checkForMoreRows(size_t file_offset,
   CHECK(foreign_server != nullptr);
 
   // Look for new files
-  auto file_infos = list_files_s3(s3_client_, file_path_, bucket_name_);
+  auto file_infos = list_files_s3(s3_client_, file_path_, bucket_name_, options);
   int new_files = 0;
   for (const auto& file_info : file_infos) {
     if (std::find(file_locations_.begin(), file_locations_.end(), file_info.first) ==

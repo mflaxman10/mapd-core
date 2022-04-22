@@ -14,6 +14,10 @@
 #include <utility>
 #include <vector>
 
+namespace shared {
+struct FilePathOptions;
+}
+
 namespace foreign_storage {
 
 struct ForeignServer;
@@ -44,6 +48,6 @@ using S3FileInfo = std::pair<std::string, size_t>;
 std::vector<S3FileInfo> list_files_s3(const std::unique_ptr<Aws::S3::S3Client>& s3_client,
                                       const std::string& prefix_name,
                                       const std::string& bucket_name,
-                                      const ForeignTable* foreign_table = nullptr);
+                                      const shared::FilePathOptions& options);
 
 }  // namespace foreign_storage

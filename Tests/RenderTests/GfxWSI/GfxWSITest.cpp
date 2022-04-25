@@ -85,8 +85,6 @@ class WSITestApp : public WSIAppBase {
   }
 
   void drawUI() {
-    imgui_bridge_->beginRecording();
-
     //
     // Main panel
     //
@@ -94,7 +92,7 @@ class WSITestApp : public WSIAppBase {
     // from the automatically written .ini file
     imgui_bridge_->setNextWindowPos(ImGuiBridge::kTopLeft, 5.0f, ImGuiCond_Once);
     ImGui::SetNextWindowSize(ImVec2(640, 512), ImGuiCond_Once);
-    ImGui::Begin("WSI Test", nullptr);
+    ImGui::Begin("WSI Test", &show_ui_);
 
     if (ImGui::BeginTabBar("Stuff", ImGuiTabBarFlags_None)) {
       if (ImGui::BeginTabItem("Settings")) {
@@ -129,11 +127,15 @@ class WSITestApp : public WSIAppBase {
         imgui_bridge_->popFont();
         ImGui::EndTabItem();
       }
+
       if (ImGui::BeginTabItem("Help")) {
-        ImGui::Text(
-            "Hotkeys:\n[u] = Show UI\n[d] = Show ImGui demo window\n[o] = Show overlays");
+        static HelpInputTable hotkeys = {{{"", "U", "Show UI"},
+                                          {"", "D", "Show ImGui demo"},
+                                          {"", "O", "Show overlays"}}};
+        ImGui::CollapsingHeader("Hotkeys", ImGuiTreeNodeFlags_Leaf);
+        draw_hotkey_help(hotkeys, false, false);
         ImGui::Spacing();
-        ImGui::Text("Available Fonts:");
+        ImGui::CollapsingHeader("Available Fonts", ImGuiTreeNodeFlags_Leaf);
         imgui_bridge_->pushFont(ImGuiBridge::Font::kPretty);
         ImGui::Text("Pretty font");
         imgui_bridge_->popFont();
@@ -172,15 +174,6 @@ class WSITestApp : public WSIAppBase {
       static_overlay.draw();
       cursor_pos_overlay.draw();
     }
-
-    //
-    // ImGui demo window
-    //
-    if (show_imgui_demo_) {
-      ImGui::ShowDemoWindow();
-    }
-
-    imgui_bridge_->endRecordingAndDraw(*framebuffer_);
   }
 
   void render() override {
@@ -198,11 +191,21 @@ class WSITestApp : public WSIAppBase {
         .endRenderPass()
         .flush("Draw");
 
-    if (show_ui_) {
-      drawUI();
-      if (uniforms_dirty_) {
-        setRenderDirty();
+    if (show_ui_ || show_imgui_demo_) {
+      imgui_bridge_->beginRecording();
+      // Main UI window
+      if (show_ui_) {
+        drawUI();
+        if (uniforms_dirty_) {
+          setRenderDirty();
+        }
       }
+
+      // ImGui demo window
+      if (show_imgui_demo_) {
+        ImGui::ShowDemoWindow(&show_imgui_demo_);
+      }
+      imgui_bridge_->endRecordingAndDraw(*framebuffer_);
     }
 
     // Copy color to swapchain and present

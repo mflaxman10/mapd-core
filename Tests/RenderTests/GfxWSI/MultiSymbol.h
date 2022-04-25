@@ -87,6 +87,7 @@ class MultiSymbol : public gfx::WSIAppBase {
   bool single_distribution_dirty_{false};
   bool grid_distribution_dirty_{false};
   bool random_distribution_dirty_{false};
+  bool render_time_dirty_{false};
 
   // Distribution properties
   Distribution distribution_{Distribution::kGrid};

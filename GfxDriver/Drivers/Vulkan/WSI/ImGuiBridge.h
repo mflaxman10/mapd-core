@@ -175,4 +175,23 @@ bool ImGuiBridge::doComboBox(const std::string& label,
   return rtn;
 }
 
+struct HelpInputTableItem {
+  std::string mods;
+  std::string action;
+  std::string description;
+};
+
+using HelpInputTableGroup = std::vector<HelpInputTableItem>;
+using HelpInputTable = std::vector<HelpInputTableGroup>;
+
+void draw_modkey_help_text();
+void draw_hotkey_help_table(const HelpInputTableGroup& hotkeys,
+                            bool do_header,
+                            bool do_mods_column);
+void draw_mouse_action_help_table(const HelpInputTableGroup& actions,
+                                  bool do_header,
+                                  bool do_mods_column);
+
+void draw_hotkey_help(const HelpInputTable& table, bool do_header, bool do_mods_column);
+
 }  // namespace gfx

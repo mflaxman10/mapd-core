@@ -97,6 +97,9 @@ void ImGuiBridge::initBackendAndResources(const Framebuffer::Layout& framebuffer
   io.IniFilename = ini_filename_.c_str();
   io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
   io.DisplayFramebufferScale = ImVec2(1.0f, 1.0f);
+#ifdef IMGUI_HAS_DOCK
+  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+#endif
 
   // Setup style (TODO: program option for Light vs Dark)
   ImGui::StyleColorsDark();
@@ -270,6 +273,71 @@ void ImGuiBridge::Overlay::draw() {
     bridge_.popFont();
   }
   ImGui::End();
+}
+
+void draw_input_help_table(const HelpInputTableGroup& group,
+                           const std::string& table_name,
+                           const std::string& input_class,
+                           float input_column_width,
+                           bool do_header,
+                           bool do_mods_column) {
+  int num_columns = do_mods_column ? 3 : 2;
+  ImGui::BeginTable(table_name.c_str(), num_columns, ImGuiTableFlags_BordersInnerV);
+  if (do_mods_column) {
+    ImGui::TableSetupColumn("Mods", ImGuiTableColumnFlags_WidthFixed, 80.f);
+  }
+  ImGui::TableSetupColumn(
+      input_class.c_str(), ImGuiTableColumnFlags_WidthFixed, input_column_width);
+  ImGui::TableSetupColumn("Description", ImGuiTableColumnFlags_WidthStretch);
+  if (do_header) {
+    ImGui::TableHeadersRow();
+  }
+  int row = 0;
+  for (const auto& [mods, input, action] : group) {
+    int column = 0;
+    ImGui::TableNextRow();
+    if (do_mods_column) {
+      ImGui::TableSetColumnIndex(column++);
+      ImGui::Text("%s", mods.c_str());
+    }
+    ImGui::TableSetColumnIndex(column++);
+    ImGui::Text("%s", input.c_str());
+    ImGui::TableSetColumnIndex(column++);
+    ImGui::Text("%s", action.c_str());
+
+    row++;
+  }
+  ImGui::EndTable();
+}
+
+void draw_modkey_help_text() {
+  static std::string modkey_help_text = "Mod keys: Sh=Shift C=Ctrl A=Alt Sp=Super";
+  ImGui::Text("%s", modkey_help_text.c_str());
+}
+
+void draw_hotkey_help_table(const HelpInputTableGroup& hotkeys,
+                            bool do_header,
+                            bool do_mods_column) {
+  draw_input_help_table(hotkeys, "Hotkeys", "Key", 40.f, do_header, do_mods_column);
+}
+
+void draw_mouse_action_help_table(const HelpInputTableGroup& actions,
+                                  bool do_header,
+                                  bool do_mods_column) {
+  draw_input_help_table(
+      actions, "Mouse Actions", "Mouse Action", 160.f, do_header, do_mods_column);
+}
+
+void draw_hotkey_help(const HelpInputTable& table, bool do_header, bool do_mods_column) {
+  bool is_first_group = true;
+  for (auto itr = table.begin(); itr != table.end(); ++itr) {
+    draw_input_help_table(
+        *itr, "Hotkeys", "Key", 40.f, do_header && is_first_group, do_mods_column);
+    if (itr + 1 != table.end()) {
+      ImGui::Spacing();
+    }
+    is_first_group = false;
+  }
 }
 
 }  // namespace gfx

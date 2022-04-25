@@ -32,26 +32,11 @@ static constexpr uint32_t kGridRows = 3;
 
 static SymbolDefinitions g_symbol_defs = {};
 static std::vector<std::string> g_shape_strings;
-static std::vector<std::string> g_background_strings = {"None",
-                                                        "Solid",
-                                                        "Grid",
-                                                        "Editor"};
+
 static std::string general_help_text =
     R"general_help(MultiSymbol procedural symbol rendering sandbox
 Press 'u' to open the main UI and select the Help tab for interactive usage
 )general_help";
-
-static std::string hotkey_help_text = R"hotkey_help([b] = Cycle background
-[d] = Cycle distribution
-[s] = Cycle single-symbol selection
-[g] = Use geometry shader
-
-[r] = Reload shaders
-
-[t] = Show time overlay
-[u] = Show UI
-[e] = Show Editor
-)hotkey_help";
 
 static std::string editor_help_text = R"editor_help([Set Edit Mode]
   Set Background to 'Editor'
@@ -466,9 +451,11 @@ void MultiSymbol::maybeResetTime() {
   if ((distribution_ == Distribution::kSingle && single_distribution_dirty_) ||
       (distribution_ == Distribution::kGrid && grid_distribution_dirty_) ||
       (distribution_ == Distribution::kRandom && random_distribution_dirty_) ||
-      uniforms_dirty_) {
+      uniforms_dirty_ || view_uniforms_dirty_ || render_time_dirty_ ||
+      symbol_defs_dirty_) {
     num_renders_ = 0;
     total_time_ms_ = 0.0;
+    render_time_dirty_ = false;
   }
 }
 
@@ -596,6 +583,7 @@ void MultiSymbol::drawUI() {
           if (ImGui::CollapsingHeader("Distribution", ImGuiTreeNodeFlags_DefaultOpen)) {
             if (ImGui::RadioButton("Single", distribution_ == Distribution::kSingle)) {
               distribution_ = Distribution::kSingle;
+              render_time_dirty_ = true;
             }
             ImGui::SameLine();
 
@@ -615,6 +603,7 @@ void MultiSymbol::drawUI() {
             // Grid mode
             if (ImGui::RadioButton("Grid", distribution_ == Distribution::kGrid)) {
               distribution_ = Distribution::kGrid;
+              render_time_dirty_ = true;
             }
 
             ImGui::Spacing();
@@ -622,11 +611,15 @@ void MultiSymbol::drawUI() {
             // Random mode
             if (ImGui::RadioButton("Random", distribution_ == Distribution::kRandom)) {
               distribution_ = Distribution::kRandom;
+              render_time_dirty_ = true;
             }
 
             {  // Random distribution controls
               ImGuiBridge::ScopedDisable guard(distribution_ == Distribution::kRandom);
-              ImGui::SliderInt("# Points", &random_draw_count_, 1, kMaxRandomSymbols);
+              if (ImGui::SliderInt(
+                      "# Points", &random_draw_count_, 1, kMaxRandomSymbols)) {
+                render_time_dirty_ = true;
+              }
               if (random_draw_count_ < 1) {
                 random_draw_count_ = 1;
               }
@@ -708,13 +701,20 @@ void MultiSymbol::drawUI() {
         }
 
         // HELP!!!!
+        static HelpInputTable hotkeys = {{{"", "D", "Cycle distribution"},
+                                          {"", "S", "Single-symbol selection cycle"},
+                                          {"", "G", "Use geometry shader"}},
+                                         {{"", "R", "Reload shaders"}},
+                                         {{"", "T", "Show time overlay"},
+                                          {"", "U", "Show UI"},
+                                          {"", "E", "Symbol Editor"}}};
+
         if (ImGui::BeginTabItem("Help")) {
-          if (ImGui::CollapsingHeader("Hotkeys", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::Text("%s", hotkey_help_text.c_str());
-          }
-          if (ImGui::CollapsingHeader("Editor", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::Text("%s", editor_help_text.c_str());
-          }
+          ImGui::CollapsingHeader("Hotkeys", ImGuiTreeNodeFlags_Leaf);
+          draw_hotkey_help(hotkeys, true, false);
+          ImGui::CollapsingHeader("Editor", ImGuiTreeNodeFlags_Leaf);
+          ImGui::Text("%s", editor_help_text.c_str());
+
           ImGui::EndTabItem();
         }
         ImGui::EndTabBar();
@@ -761,6 +761,7 @@ void MultiSymbol::drawSymbolEditor() {
       background_->setSymbolFlagBits(
           g_symbol_defs.flags[static_cast<int>(single_symbol_type_)]);
       distribution_ = Distribution::kSingle;
+      render_time_dirty_ = true;
     }
     ImGui::SameLine();
     if (ImGui::Button("Reset Symbols")) {

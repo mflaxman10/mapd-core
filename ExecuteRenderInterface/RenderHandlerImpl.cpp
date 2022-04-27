@@ -752,7 +752,6 @@ void RenderHandler::Impl::get_result_row_for_pixel(
             DBHandler::convertData(tmp_result,
                                    tmp_exec_result,
                                    query_state->createQueryStateProxy(),
-                                   hittest_query_str,
                                    column_format,
                                    -1,
                                    -1);

@@ -103,9 +103,6 @@ bool LeafAggregator::queryShouldRunOnLeaves(
       return false;
     }
   }
-  if (dynamic_cast<Parser::ShowCreateTableStmt*>(stmt.get())) {
-    return false;
-  }
   return true;
 }
 

@@ -413,7 +413,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
                                   locks);
     TQueryResult ret;
     DBHandler::convertData(
-        ret, result, query_state_proxy, query_str, column_format, first_n, at_most_n);
+        ret, result, query_state_proxy, column_format, first_n, at_most_n);
     return ret;
   };
 

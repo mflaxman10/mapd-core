@@ -1282,9 +1282,11 @@ void BaseMark::projectionRefUpdateCB(RefEventType ref_event_type,
   CHECK(projection);
   switch (ref_event_type) {
     case RefEventType::kUpdate: {
-      // NOTE(adb): Currently, no need to mark shaders dirty when the mercator
-      // projection changes. However, if we add attributes to the projection that
-      // require rebuilding the shader, we will need to trigger that action here.
+      // Dirtying the uniforms since all projection properties are applied via UBOs.
+      // NOTE(adb): Currently we do not need to mark shaders dirty on mercator projection
+      // changes. However, if we add attributes to the projection that require rebuilding
+      // the shader, we will need to trigger that action here by dirtying the shader.
+      setUniformsDirty();
       break;
     }
     case RefEventType::kReplace: {

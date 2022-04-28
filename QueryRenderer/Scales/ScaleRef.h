@@ -486,7 +486,7 @@ class ScaleRef : public BaseScaleRef {
       // get dict-encoded string ids from the render query runner
       std::vector<DomainType>& coerced_vec = coerced_domain_data_->getVectorDataRef();
       auto string_ids = render_query_runner->getStringIds(
-          col_name, vec, query_data_layout.get(), sql_data_table->getResultRows(), true);
+          col_name, vec, query_data_layout.get(), sql_data_table->getResultSet(), true);
       CHECK(vec.size() == string_ids.size() && vec.size() == coerced_vec.size());
       for (size_t i = 0; i < string_ids.size(); ++i) {
         coerced_vec[i] = static_cast<DomainType>(string_ids[i]);
@@ -500,7 +500,7 @@ class ScaleRef : public BaseScaleRef {
           render_query_runner->getStringIds(col_name,
                                             {pct_accum_data->getStringVal()},
                                             query_data_layout.get(),
-                                            sql_data_table->getResultRows());
+                                            sql_data_table->getResultSet());
       pct_accum_data->set(new_type, static_cast<DomainType>(string_ids[0]));
     }
   }

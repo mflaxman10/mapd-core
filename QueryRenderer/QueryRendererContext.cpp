@@ -424,7 +424,7 @@ void QueryRendererContext::releaseLineOrPolyBuffers() {
 
 namespace {
 bool is_agg_renderable_mark(const BaseQueryDataTableSQLJSON* query_data) {
-  if (!query_data || (query_data->getResultRows() && !query_data->couldRunInSitu())) {
+  if (!query_data || (query_data->getResultSet() && !query_data->couldRunInSitu())) {
     return true;
   }
   return false;

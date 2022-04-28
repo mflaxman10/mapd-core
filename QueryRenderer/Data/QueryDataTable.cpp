@@ -211,7 +211,7 @@ int SqlQueryDataTableJSON::numRows(const GpuId gpu_id) {
       createJSONRefError("Cannot find number of rows for column data VBO on gpu " +
                          std::to_string(gpu_id)));
 
-  return itr->second.vbo->numVertices(vbo_query_data_layout_);
+  return itr->second.vbo->numVertices(buffer_layouts_.vbo_layout);
 }
 
 QueryDataLayoutShPtr SqlQueryDataTableJSON::getVboQueryDataLayout() const {
@@ -240,13 +240,13 @@ bool SqlQueryDataTableJSON::isInternalCacheUpToDate() {
   RENDER_LOG_SCOPE();
   if (per_gpu_data_.size()) {
     RENDER_LOG() << "per_gpu_data_.size = " << per_gpu_data_.size();
-    if (!vbo_query_data_layout_) {
+    if (!buffer_layouts_.vbo_layout) {
       RENDER_LOG() << "vbo_query_data_layout_ == null";
       return false;
     }
 
     for (auto itr = per_gpu_data_.begin(); itr != per_gpu_data_.end(); ++itr) {
-      if (!itr->second.vbo->hasBufferLayout(vbo_query_data_layout_)) {
+      if (!itr->second.vbo->hasBufferLayout(buffer_layouts_.vbo_layout)) {
         RENDER_LOG() << "missing buffer layout for gpu: " << itr->second.getGpuId();
         return false;
       }
@@ -285,7 +285,7 @@ bool SqlQueryDataTableJSON::runQueryAndInitResources(
       curr_buf_offset_bytes_.clear();
     }
 
-    auto curr_layout = vbo_query_data_layout_;
+    auto curr_layout = buffer_layouts_.vbo_layout;
 
     // now initialize resources
     BaseQueryDataTableVBO::initGpuResourcesFromBuffers(global_ctx, curr_layout);

@@ -40,7 +40,7 @@ using HitTestTableContainer = ::boost::multi_index_container<
 
 struct HitTestCacheResults {
   std::string query_str;
-  ResultSet* result_set_ptr;
+  const ResultSet* result_set_ptr;
   const TargetEntries& result_targets;
 
   HitTestTableContainer hittest_table_info;

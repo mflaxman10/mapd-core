@@ -520,7 +520,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     // TODO(croot): we should be careful that execution is not dependent on validation for
     // cases like this.
     CHECK(false);
-    return {{}, {{{}}, {{}}}, nullptr, nullptr};
+    return {RenderQueryStructure({}, {}), RenderQueryBufferLayouts()};
   }
 
   RenderQueryExecuteData executeQuery(RenderQueryExecuteTimer& render_timer,
@@ -548,8 +548,10 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
     TargetEntries tmptargetentries;
     SQLSelectedTableContainer tableinfo;
-    return RenderQueryExecuteData(
-        {{tmptargetentries, tableinfo, vbolayout, ubolayout}, tmpresults, true, true});
+    return {RenderQueryBufferLayouts(vbolayout, ubolayout),
+            RenderQueryOutput(
+                RenderQueryStructure(std::move(tmptargetentries), std::move(tableinfo)),
+                RenderQueryResult(std::move(tmpresults), 0, true, true))};
   }
 
   std::vector<int32_t> getStringIds(const std::string& col_name,

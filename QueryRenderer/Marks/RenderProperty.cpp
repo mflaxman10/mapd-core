@@ -532,10 +532,10 @@ void BaseRenderProperty::dataRefUpdateCB(RefEventType ref_event_type,
       CHECK(vbo_attr_name_.size());
       auto const* sql_data = dynamic_cast<BaseQueryDataTableSQLJSON*>(data.get());
       // TODO(croot): do an improved check here for when we're doing a distributed render?
-      // The getResultRows() check here verifies that the query was actually performed
+      // The getResultSet() check here verifies that the query was actually performed
       // on this node, but the chris/vega_xforms branch has some slightly improved ways
       // of determining distributed queries that might be better here.
-      if ((!sql_data || sql_data->getResultRows()) && data->hasData() &&
+      if ((!sql_data || sql_data->getResultSet()) && data->hasData() &&
           !data->hasAttribute(vbo_attr_name_)) {
         if (reset_on_empty_data_update_) {
           clearReferences();

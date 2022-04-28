@@ -75,10 +75,11 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   // the data from the query for lines/polys could go in the vbo? If so, we need
   // to properly populate the vbo here then too.
   const bool is_notpolyline_render = render_query_type == RenderQuerySpecialtyType::NONE;
-  return {render_info_.targets,
-          getReferencedTablesPostQueryRun(query_str, render_query_type),
-          (is_notpolyline_render ? query_data_layout : nullptr),
-          (is_notpolyline_render ? nullptr : query_data_layout)};
+  return {
+      RenderQueryStructure(render_info_.targets,
+                           getReferencedTablesPostQueryRun(query_str, render_query_type)),
+      RenderQueryBufferLayouts((is_notpolyline_render ? query_data_layout : nullptr),
+                               (is_notpolyline_render ? nullptr : query_data_layout))};
 }
 
 RenderQueryExecuteData RenderQueryRunner::executeQuery(
@@ -122,7 +123,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
                                                           render_query_type);
 
   if (query_opts.requiresPhysicalTables() &&
-      render_query_execute_data.referenced_tables.phys_tables.empty()) {
+      render_query_execute_data.getSqlSelectedPhysicalTables().empty()) {
     throw std::runtime_error(
         "Cannot complete render_vega request because physical tables are required, but "
         "there are no physical tables found in the query \"" +
@@ -239,10 +240,10 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
     const std::string& query_str,
     const RenderQuerySpecialtyType render_query_type) {
   // maintains the list of tables/views used in the query
-  SQLSelectedTableContainer referenced_tables;
+  SQLSelectedTableContainer sql_selected_tables;
 
   // builds the list of tables/views and resolves views
-  SQLSelectedTablesBuilder table_builder{*this, referenced_tables};
+  SQLSelectedTablesBuilder table_builder{*this, sql_selected_tables};
 
   const auto& cat = render_info_.render_session_key.getSessionInfo().getCatalog();
   for (const auto& table_name : render_info_.table_names) {
@@ -251,7 +252,7 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
     table_builder.push_back(cat, *tablemeta);
   }
 
-  return referenced_tables;
+  return sql_selected_tables;
 }
 
 std::pair<ExecutionResult, QueryDataLayoutShPtr>
@@ -291,7 +292,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
 
   bool could_run_in_situ{false};
   ExecutionResult exe_result;
-  SQLSelectedTableContainer referenced_tables;
+  SQLSelectedTableContainer sql_selected_tables;
   std::chrono::steady_clock::time_point result_processor_clock;
   {
     // NOTE: locks will be released upon exit of this block
@@ -321,15 +322,16 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
 
     // need to call getReferencedTablesPostQueryRun under execution locks to keep the
     // catalog in-sync with what was used in query execution
-    referenced_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
+    sql_selected_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
   }
 
+  uint64_t num_rows{0};
   if (render_info_.isPotentialInSituRender()) {
     // in-situ data
     render_info_.setInSituDataIfUnset(true);
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
-        RenderResultProcessor::renderGeoInSitu(
+        num_rows = RenderResultProcessor::renderGeoInSitu(
             *executor_,
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kPOLYGONS,
@@ -341,7 +343,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
       case RenderQuerySpecialtyType::LINES: {
-        RenderResultProcessor::renderGeoInSitu(
+        num_rows = RenderResultProcessor::renderGeoInSitu(
             *executor_,
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kLINES,
@@ -353,7 +355,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        RenderResultProcessor::renderPointsInSitu(*executor_, render_info_);
+        num_rows = RenderResultProcessor::renderPointsInSitu(*executor_, render_info_);
         break;
       }
       default: {
@@ -365,27 +367,27 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     // non-in-situ data
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
-        RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
-                                                       render_manager_,
-                                                       query_str,
-                                                       exe_result,
-                                                       session_info,
-                                                       data_loc,
-                                                       render_info_);
+        num_rows = RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
+                                                                  render_manager_,
+                                                                  query_str,
+                                                                  exe_result,
+                                                                  session_info,
+                                                                  data_loc,
+                                                                  render_info_);
         break;
       }
       case RenderQuerySpecialtyType::LINES: {
-        RenderResultProcessor::renderLinesNonInSitu(*executor_,
-                                                    render_manager_,
-                                                    query_str,
-                                                    exe_result,
-                                                    session_info,
-                                                    data_loc,
-                                                    render_info_);
+        num_rows = RenderResultProcessor::renderLinesNonInSitu(*executor_,
+                                                               render_manager_,
+                                                               query_str,
+                                                               exe_result,
+                                                               session_info,
+                                                               data_loc,
+                                                               render_info_);
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        RenderResultProcessor::renderPointsNonInSitu(
+        num_rows = RenderResultProcessor::renderPointsNonInSitu(
             *executor_, query_str, exe_result, session_info, data_loc, render_info_);
         break;
       }
@@ -400,13 +402,14 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
 
   render_timer.render_time_ms += timer_stop(result_processor_clock);
 
-  return {{render_info_.targets,
-           std::move(referenced_tables),
-           render_info_.getQueryVboLayout(),
-           render_info_.getQuerySsboLayout()},
-          exe_result.getRows(),
-          render_info_.hasInSituData(),
-          could_run_in_situ};
-}  // namespace QueryRenderer
+  return {RenderQueryBufferLayouts(render_info_.getQueryVboLayout(),
+                                   render_info_.getQuerySsboLayout()),
+          RenderQueryOutput(
+              RenderQueryStructure(render_info_.targets, std::move(sql_selected_tables)),
+              RenderQueryResult(exe_result.getRows(),
+                                num_rows,
+                                render_info_.hasInSituData(),
+                                could_run_in_situ))};
+}
 
 }  // namespace QueryRenderer

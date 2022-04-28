@@ -110,7 +110,7 @@ std::string transform_to_poly_render_query(const std::string& query_str,
 std::pair<OptionalStr, bool> inject_poly_columns_for_render(
     Data_Namespace::DataMgr& data_mgr,
     const std::string& sql_str,
-    const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& target_entries,
+    const TargetEntries& output_target_entries,
     const bool use_ppll,
     const bool generate_bounds) {
   // iterating over all the projected columns from the query looking for any poly
@@ -148,7 +148,7 @@ std::pair<OptionalStr, bool> inject_poly_columns_for_render(
 
   // map used to store unvisited columns. Order shouldn't matter
   std::unordered_set<Analyzer::TargetEntry*> unvisited_polys;
-  for (auto& target_entry : target_entries) {
+  for (auto& target_entry : output_target_entries) {
     CHECK(target_entry);
     const auto& col_name = target_entry->get_resname();
     const auto expr = target_entry->get_expr();
@@ -870,8 +870,8 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
       auto render_parse_info = render_query_runner->executeQueryParse(
           *render_timer, sql_str_to_use, &json_loc, query_opts_, render_query_type_);
 
-      auto& table_info = render_parse_info.referenced_tables;
-      RUNTIME_EX_ASSERT(!table_info.phys_tables.empty(),
+      auto const& sql_selected_tables = render_parse_info.getSqlSelectedTables();
+      RUNTIME_EX_ASSERT(!sql_selected_tables.phys_tables.empty(),
                         "Physical table references are required to render polys. Logical "
                         "poly tables are not supported.");
 
@@ -879,14 +879,15 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
       LOG_IF(WARNING,
              !all_table_info_->phys_tables.empty() &&
                  all_table_info_->phys_tables[0].table_name !=
-                     table_info.phys_tables[0].table_name)
-          << "The primary table to render \"" << table_info.phys_tables[0].table_name
+                     sql_selected_tables.phys_tables[0].table_name)
+          << "The primary table to render \""
+          << sql_selected_tables.phys_tables[0].table_name
           << "\" does not match the dbTableName json attribute: "
           << all_table_info_->phys_tables[0].table_name
           << ". Using the table referenced in the query.";
 
       all_table_info_ =
-          std::make_shared<SQLSelectedTableContainer>(std::move(table_info));
+          std::make_shared<SQLSelectedTableContainer>(std::move(sql_selected_tables));
 
       // Check columns for poly geo column, if it exists, inject the extra column info if
       // necessary (i.e. bounds/render_group info)
@@ -897,7 +898,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
             inject_poly_columns_for_render(
                 *ctx_.getDataMgr(),
                 sql_query_str_,
-                render_parse_info.target_entries,
+                render_parse_info.getOutputTargetEntries(),
                 ctx_.getGlobalContext().usePPLLPolyRendering(),
                 ctx_.getGlobalContext().alwaysGenerateBoundsForPolyRendering());
       }
@@ -918,7 +919,13 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
       // TODO(croot): validate the query here?
       // sql changed, re-run the query
       runQueryAndInitResources(
-          ctx_.getGlobalContext(), true, &json_loc, !query_was_in_situ_);
+          ctx_.getGlobalContext(),
+          true,
+          &json_loc,
+          // TODO(croot): should this argument just be false?, it's probably going to go
+          // away soon anyway as a result of moving all the poly column injection logic to
+          // the ExecuteRenderInterface layer
+          !render_query_result_.has_insitu_results);
     }
   }
 }
@@ -952,8 +959,14 @@ bool SqlQueryPolyDataTableJSON::initGpuResources(const GlobalRenderContext& glob
   // case here.
   bool data_updated = false;
   if (!isInternalCacheUpToDate()) {
-    data_updated =
-        runQueryAndInitResources(global_ctx, false, nullptr, !query_was_in_situ_);
+    data_updated = runQueryAndInitResources(
+        global_ctx,
+        false,
+        nullptr,
+        // TODO(croot): should this argument just be false?, it's probably going to go
+        // away soon anyway as a result of moving all the poly column injection logic to
+        // the ExecuteRenderInterface layer
+        !render_query_result_.has_insitu_results);
   } else {
     just_initialized_ = false;
   }

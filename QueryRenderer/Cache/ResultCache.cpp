@@ -8,7 +8,7 @@
 namespace QueryRenderer {
 
 namespace {
-inline size_t numBytesFromResults(const std::shared_ptr<ResultSet>& results) {
+inline uint64_t get_result_set_size_bytes(const ResultSet* results) {
   if (!results || results->definitelyHasNoRows()) {
     return 0;
   }
@@ -24,30 +24,29 @@ inline size_t numBytesFromResults(const std::shared_ptr<ResultSet>& results) {
 }
 }  // namespace
 
-QueryResultCacheItem::QueryResultCacheItem(
-    const ResultCacheId cache_id,
-    const std::string& sql_str,
-    const size_t num_bytes,
-    const std::shared_ptr<ResultSet>& results,
-    TargetEntries&& in_result_targets,
-    const std::shared_ptr<SQLSelectedTableContainer>& used_tables_in_query,
-    const bool could_run_in_situ)
-    : cache_id{cache_id}
-    , sql_str{sql_str}
-    , cached_bytes{num_bytes}
-    , results{results}
-    , result_targets{in_result_targets}
-    , used_tables_in_query{used_tables_in_query}
-    , could_run_insitu{could_run_in_situ}
+QueryResultCacheItem::QueryResultCacheItem(const ResultCacheId in_cache_id,
+                                           const std::string& in_sql_str,
+                                           RenderQueryOutput in_render_query_output,
+                                           const uint64_t in_cache_item_size_bytes)
+    : cache_id{in_cache_id}
+    , sql_str{in_sql_str}
+    , render_query_output{std::move(in_render_query_output)}
+    , cache_item_size_bytes{in_cache_item_size_bytes}
     , last_used_time{getCurrentTimeMS()} {
-  if (!hasResults()) {  // no results, so build the offset data
-    row_id_offset_data = std::make_unique<RowIdHitTestOffsetData>(
-        sql_str, used_tables_in_query->phys_tables, result_targets);
+  if (!hasResults()) {
+    // Only need to build the rowid offset data in the event of an insitu render when
+    // rowid is added as output. hasResuilts() is essentially a check whether the result
+    // set is empty or not. If it is empty means it is likely an insitu render.
+    // TODO(croot): should we check against the insitu flag in the render_query_output
+    // directly?
+    row_id_offset_data =
+        std::make_unique<RowIdHitTestOffsetData>(sql_str, render_query_output);
   }
 }
 
 bool QueryResultCacheItem::hasResults() const {
-  return results && !results->isExplain();
+  auto const* result_set = render_query_output.getResultSetPtr();
+  return result_set && !result_set->isExplain();
 }
 
 struct QueryResultCache::UpdateCacheGeoReturnType {
@@ -60,38 +59,32 @@ struct QueryResultCache::UpdateCacheGeoReturnType {
 };
 
 QueryResultCache::UpdateCacheResults::UpdateCacheResults(
-    const std::shared_ptr<ResultSet>& results,
-    TargetEntries&& result_targets,
-    std::shared_ptr<SQLSelectedTableContainer> used_tables_in_query,
-    const size_t num_bytes,
-    bool update_time)
-    : new_results_(results)
-    , new_result_targets_(std::move(result_targets))
-    , new_used_tables_in_query_(std::move(used_tables_in_query))
-    , new_size_(num_bytes)
-    , update_time_(update_time) {
-  new_time_ = getCurrentTimeMS();
-}
+    RenderQueryOutput render_query_output,
+    const uint64_t cache_item_size_bytes,
+    bool update_last_used_time)
+    : new_last_used_time_{getCurrentTimeMS()}
+    , new_render_query_output_{std::move(render_query_output)}
+    , new_cache_item_size_bytes_{cache_item_size_bytes}
+    , update_last_used_time_{update_last_used_time} {}
 
 void QueryResultCache::UpdateCacheResults::operator()(
     QueryResultCacheItemShPtr& render_cache) {
-  if (update_time_) {
-    render_cache->last_used_time = new_time_;
+  if (update_last_used_time_) {
+    render_cache->last_used_time = new_last_used_time_;
   }
-  render_cache->results = std::move(new_results_);
-  render_cache->result_targets = std::move(new_result_targets_);
-  render_cache->used_tables_in_query = std::move(new_used_tables_in_query_);
-  render_cache->cached_bytes = new_size_;
-  CHECK(render_cache->used_tables_in_query);
-  // the new result targets above require an update of the rowid offsets to ensure
-  // pointers are in-sync
+  render_cache->render_query_output = std::move(new_render_query_output_);
+  render_cache->cache_item_size_bytes = new_cache_item_size_bytes_;
 
+  // the new query results require an update of the rowid offsets to ensure pointers are
+  // in-sync
   if (!render_cache->hasResults()) {
-    CHECK(render_cache->used_tables_in_query);
+    // Only need to build the rowid offset data in the event of an insitu render when
+    // rowid is added as output. hasResuilts() is essentially a check whether the result
+    // set is empty or not. If it is empty means it is likely an insitu render.
+    // TODO(croot): should we check against the insitu flag in the render_query_output
+    // directly?
     render_cache->row_id_offset_data = std::make_unique<RowIdHitTestOffsetData>(
-        render_cache->sql_str,
-        render_cache->used_tables_in_query->phys_tables,
-        render_cache->result_targets);
+        render_cache->sql_str, render_cache->render_query_output);
   } else {
     render_cache->row_id_offset_data = nullptr;
   }
@@ -99,14 +92,14 @@ void QueryResultCache::UpdateCacheResults::operator()(
 
 void QueryResultCache::UpdateCacheGeoReturnType::operator()(
     QueryResultCacheItemShPtr& render_cache) {
-  if (render_cache->results &&
-      render_cache->results->getGeoReturnType() != geo_return_type_) {
-    render_cache->results->setGeoReturnType(geo_return_type_);
+  auto* result_set = render_cache->render_query_output.getResultSetPtr();
+  if (result_set && result_set->getGeoReturnType() != geo_return_type_) {
+    result_set->setGeoReturnType(geo_return_type_);
   }
 }
 
 ResultCacheId QueryResultCache::getNextUnusedCacheId() {
-  uint32_t id{0u};
+  ResultCacheId id{0u};
   if (cache_id_free_list_.size()) {
     id = cache_id_free_list_.back();
     cache_id_free_list_.pop_back();
@@ -117,18 +110,16 @@ ResultCacheId QueryResultCache::getNextUnusedCacheId() {
 }
 
 void QueryResultCache::purgeUnusedCaches() {
-  size_t cnt = 0;
-  size_t removed_bytes = 0;
+  uint64_t removed_size_bytes = 0;
   auto itr = query_result_map_.begin();
   for (; itr != query_result_map_.end();) {
     if (itr->use_count() == 1) {
       // no one else is referencing the cache, so it can be removed
-      cnt++;
       VLOG(1) << "QueryResultCache: purging results for query \"" << (*itr)->sql_str
               << "\". Cache id: " << (*itr)->cache_id << ". Freeing up "
-              << (*itr)->cached_bytes
-              << " bytes. Remaining use_count: " << (*itr)->results.use_count();
-      removed_bytes += (*itr)->cached_bytes;
+              << (*itr)->cache_item_size_bytes << " bytes. Remaining use_count: "
+              << (*itr)->render_query_output.getResultSetUseCount();
+      removed_size_bytes += (*itr)->cache_item_size_bytes;
       cache_id_free_list_.push_back((*itr)->cache_id);
       itr = query_result_map_.erase(itr);
     } else {
@@ -136,20 +127,18 @@ void QueryResultCache::purgeUnusedCaches() {
     }
   }
 
-  total_cached_bytes_ -= removed_bytes;
+  total_cache_size_bytes_ -= removed_size_bytes;
 }
 
 QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
     const std::string& sql_str,
-    const std::shared_ptr<ResultSet>& results,
-    TargetEntries&& result_targets,
-    const std::shared_ptr<SQLSelectedTableContainer>& used_tables_in_query,
-    const bool could_run_in_situ) {
+    RenderQueryOutput render_query_output) {
   // TODO(croot): make thread safe?
 
   purgeUnusedCaches();
 
-  auto num_bytes = numBytesFromResults(results);
+  auto result_set_size_bytes =
+      get_result_set_size_bytes(render_query_output.getResultSetPtr());
   auto& cache_map_by_sql = query_result_map_.get<SqlStrTag>();
   auto itr = cache_map_by_sql.find(sql_str);
   RUNTIME_EX_ASSERT(itr == cache_map_by_sql.end(),
@@ -161,31 +150,24 @@ QueryResultCacheItemShPtr QueryResultCache::addQueryResultToCache(
   CHECK(query_result_map_.find(cache_id) == query_result_map_.end())
       << " cache_id=" << cache_id;
 
-  auto rtnpair = query_result_map_.emplace(
-      std::make_shared<QueryResultCacheItem>(cache_id,
-                                             sql_str,
-                                             num_bytes,
-                                             results,
-                                             std::move(result_targets),
-                                             used_tables_in_query,
-                                             could_run_in_situ));
+  auto [item_itr, inserted] =
+      query_result_map_.emplace(std::make_shared<QueryResultCacheItem>(
+          cache_id, sql_str, std::move(render_query_output), result_set_size_bytes));
 
-  CHECK(rtnpair.second);
-  total_cached_bytes_ += num_bytes;
+  CHECK(inserted);
+  total_cache_size_bytes_ += result_set_size_bytes;
 
   VLOG(1) << "Caching query \"" << sql_str
-          << "\" for hit testing with id: " << (*rtnpair.first)->cache_id
-          << ". Num bytes in cache: " << num_bytes
-          << ". Total used bytes in cache: " << total_cached_bytes_;
+          << "\" for hit testing with id: " << (*item_itr)->cache_id
+          << ". Num bytes in cache: " << result_set_size_bytes
+          << ". Total used bytes in cache: " << total_cache_size_bytes_;
 
-  return *(rtnpair.first);
+  return *item_itr;
 }
 
 QueryResultCacheItemShPtr QueryResultCache::updateQueryResultsInCache(
     const std::string& sql_str,
-    const std::shared_ptr<ResultSet>& results,
-    TargetEntries&& result_targets,
-    const std::shared_ptr<SQLSelectedTableContainer>& used_tables_in_query) {
+    RenderQueryOutput render_query_output) {
   // TODO(croot): make thread safe?
   purgeUnusedCaches();
   auto& cache_map_by_sql = query_result_map_.get<SqlStrTag>();
@@ -195,14 +177,17 @@ QueryResultCacheItemShPtr QueryResultCache::updateQueryResultsInCache(
       itr != cache_map_by_sql.end(),
       "A render query result cache for sql \"" + sql_str + "\" does not exist.");
 
-  auto num_bytes = numBytesFromResults(results);
-  auto curr_bytes = (*itr)->cached_bytes;
+  auto result_set_size_bytes =
+      get_result_set_size_bytes(render_query_output.getResultSetPtr());
+  auto curr_item_size_bytes = (*itr)->cache_item_size_bytes;
 
   cache_map_by_sql.modify(
-      itr,
-      UpdateCacheResults(
-          results, std::move(result_targets), used_tables_in_query, num_bytes));
-  total_cached_bytes_ += (num_bytes - curr_bytes);
+      itr, UpdateCacheResults(std::move(render_query_output), result_set_size_bytes));
+  if (result_set_size_bytes >= curr_item_size_bytes) {
+    total_cache_size_bytes_ += (result_set_size_bytes - curr_item_size_bytes);
+  } else {
+    total_cache_size_bytes_ -= (curr_item_size_bytes - result_set_size_bytes);
+  }
   return *itr;
 }
 
@@ -217,22 +202,23 @@ void QueryResultCache::removeQueryResultsFromCache(
       itr != cache_map_by_ptr.end(),
       "A render query result cache for sql \"" + item->sql_str + "\" does not exist.");
 
-  const auto bytes = (*itr)->cached_bytes;
+  const auto item_size_bytes = (*itr)->cache_item_size_bytes;
   if (itr->use_count() <= 2) {
     VLOG(1) << "QueryResultCache: removing results for query \"" << (*itr)->sql_str
             << "\". Cache id: " << (*itr)->cache_id << ". Freeing up "
-            << (*itr)->cached_bytes
-            << " bytes. Remaining use_count: " << (*itr)->results.use_count();
+            << (*itr)->cache_item_size_bytes << " bytes. Remaining use_count: "
+            << (*itr)->render_query_output.getResultSetUseCount();
     cache_id_free_list_.push_back((*itr)->cache_id);
     cache_map_by_ptr.erase(itr);
-    total_cached_bytes_ -= bytes;
+    total_cache_size_bytes_ -= item_size_bytes;
   } else {
     VLOG(1) << "Did not remove results for query \"" << item->sql_str
             << "\" from hit-test cache as it's being referenced by others. Remaining use "
                "count: "
-            << (itr->use_count() - 1)
-            << " results use count: " << (*itr)->results.use_count()
-            << ", cache id: " << (*itr)->cache_id << ", cached bytes: " << bytes << ".";
+            << (itr->use_count() - 1) << " results use count: "
+            << (*itr)->render_query_output.getResultSetUseCount()
+            << ", cache id: " << (*itr)->cache_id << ", cached bytes: " << item_size_bytes
+            << ".";
   }
 }
 
@@ -240,7 +226,7 @@ void QueryResultCache::clear() {
   query_result_map_.clear();
   cache_id_free_list_.clear();
   next_cache_id_ = kEmptyCacheId + 1;
-  total_cached_bytes_ = 0;
+  total_cache_size_bytes_ = 0;
 }
 
 bool QueryResultCache::hasQueryCache(const std::string& sql_str) {
@@ -265,13 +251,12 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
   const auto& cache_item = *(*itr);
   const auto& rowid_offset_data = cache_item.row_id_offset_data;
 
-  CHECK(cache_item.used_tables_in_query);
-  auto& used_tables = *cache_item.used_tables_in_query;
+  auto const& sql_selected_tables = cache_item.render_query_output.getSqlSelectedTables();
 
   HitTestTableContainer hittest_table_info;
   if (rowid_offset_data) {
     hittest_table_info =
-        rowid_offset_data->unpackRowId(rowid_to_unpack, used_tables.phys_tables);
+        rowid_offset_data->unpackRowId(rowid_to_unpack, sql_selected_tables.phys_tables);
   } else {
     if (cache_item.isProjectionQuery()) {
       // If a query is cached as a non-projection query, but it could run in-situ (i.e.
@@ -279,8 +264,8 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
       // chunkitr interface), we can still utilize multiple rowids for backwards lookups,
       // so make sure to include all the table info for this rowid. NOTE: rowid here is
       // the index into a result set, and that result set could have multiple rowids
-      std::transform(used_tables.phys_tables.begin(),
-                     used_tables.phys_tables.end(),
+      std::transform(sql_selected_tables.phys_tables.begin(),
+                     sql_selected_tables.phys_tables.end(),
                      std::back_inserter(hittest_table_info),
                      [rowid_to_unpack](const auto& used_table) {
                        return HitTestTableInfo{
@@ -289,19 +274,19 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
                      });
     } else {
       hittest_table_info.push_back(
-          {*used_tables.phys_tables.begin(),
+          {*sql_selected_tables.phys_tables.begin(),
            {{DataTable::kDefaultIdColumnName, rowid_to_unpack}}});
     }
   }
 
   // Add all view tables to the hit-test cache results if any tables the view references
   // currently exist in the hit-test results
-  for (auto& view : used_tables.views) {
+  for (auto& view : sql_selected_tables.views) {
     HitTestTableInfo view_info{view, {}};
     auto& hittest_table_by_name = hittest_table_info.get<HitTestTableInfo::NameTag>();
-    const auto& sel_tables = view.target_table_names;
+    const auto& view_table_names = view.target_table_names;
 
-    for (const auto& table : sel_tables) {
+    for (const auto& table : view_table_names) {
       auto itr = hittest_table_by_name.find(table);
       if (itr != hittest_table_by_name.end()) {
         auto& hittest_table_info = *itr;  // struct HitTestTableInfo
@@ -328,8 +313,8 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
   }
 
   return {cache_item.sql_str,
-          cache_item.results.get(),
-          cache_item.result_targets,
+          cache_item.render_query_output.getResultSetPtr(),
+          cache_item.render_query_output.getOutputTargetEntries(),
           hittest_table_info,
           cache_item.isProjectionQuery()};
 }

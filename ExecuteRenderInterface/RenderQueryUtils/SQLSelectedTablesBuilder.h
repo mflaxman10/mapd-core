@@ -46,8 +46,8 @@ struct SQLSelectedTablesBuilder {
   // this instance should not exceed the lifetime of its parent
   RenderQueryRunner& parent_render_query_runner;
 
-  // referenced_tables is the resulting list of selected-from tables
-  ::QueryRenderer::SQLSelectedTableContainer& referenced_tables;
+  // sql_selected_tables is the resulting list of selected-from tables
+  ::QueryRenderer::SQLSelectedTableContainer& sql_selected_tables;
 
   SQLSelectedTablesBuilder() = delete;
   SQLSelectedTablesBuilder(const SQLSelectedTablesBuilder&) = delete;

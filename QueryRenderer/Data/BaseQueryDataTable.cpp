@@ -47,7 +47,6 @@ BaseQueryDataTableSQLJSON::BaseQueryDataTableSQLJSON(
     : BaseQueryDataTableJSON(ctx, name, json_loc)
     , BaseQueryDataTableSQL()
     , render_query_type_(render_query_type)
-    , query_was_in_situ_(false)
     , layout_changed_flags_(QDTLayoutChangedFlags::kNone) {}
 
 BaseQueryDataTableSQLJSON::~BaseQueryDataTableSQLJSON() {
@@ -151,16 +150,12 @@ void BaseQueryDataTableSQLJSON::clear() {
   CHECK(all_table_info_);
   all_table_info_->clear();
   clearQueryCache();
-  result_rows_ = nullptr;
-  query_was_in_situ_ = false;
+  render_query_result_.clear();
 }
 
 void BaseQueryDataTableSQLJSON::addNonInSituResultsToHitTestCache(
-    const std::shared_ptr<ResultSet>& results,
     const std::string& sql_query,
-    TargetEntries&& target_entries,
-    const std::shared_ptr<SQLSelectedTableContainer>& all_table_info,
-    const bool could_run_insitu) {
+    RenderQueryOutput render_query_output) {
   auto& query_cache_map = ctx_.getGlobalContext().getRenderQueryCacheMap();
 
   // caches non-insitu results for later hit-testing
@@ -168,11 +163,11 @@ void BaseQueryDataTableSQLJSON::addNonInSituResultsToHitTestCache(
     if (query_cache_) {
       query_cache_map.removeQueryResultsFromCache(query_cache_);
     }
-    query_cache_ = query_cache_map.addQueryResultToCache(
-        sql_query, results, std::move(target_entries), all_table_info, could_run_insitu);
+    query_cache_ =
+        query_cache_map.addQueryResultToCache(sql_query, std::move(render_query_output));
   } else {
     query_cache_ = query_cache_map.updateQueryResultsInCache(
-        sql_query, results, std::move(target_entries), all_table_info);
+        sql_query, std::move(render_query_output));
   }
 }
 
@@ -215,28 +210,21 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
                                             render_query_type_,
                                             force_non_in_situ_render);
 
-      // capture whether the render was in-situ
-      query_was_in_situ_ = render_execute_info.in_situ_data;
-      query_could_run_in_situ_ = render_execute_info.could_run_insitu;
-
-      auto orig_vbo_layout = vbo_query_data_layout_;
-      auto orig_ssbo_layout = ssbo_query_data_layout_;
-
-      vbo_query_data_layout_ = render_execute_info.vbo_data_layout;
-      ssbo_query_data_layout_ = render_execute_info.ssbo_data_layout;
+      auto orig_buffer_layouts = buffer_layouts_;
+      buffer_layouts_ = render_execute_info.render_buffer_layouts;
 
       compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kVboContents,
-                                          orig_vbo_layout.get(),
-                                          vbo_query_data_layout_.get());
+                                          orig_buffer_layouts.vbo_layout.get(),
+                                          buffer_layouts_.vbo_layout.get());
 
       compareLayoutsAndUpdateChangedFlags(QDTLayoutChangedFlags::kSsboContents,
-                                          orig_ssbo_layout.get(),
-                                          ssbo_query_data_layout_.get());
+                                          orig_buffer_layouts.ssbo_layout.get(),
+                                          buffer_layouts_.ssbo_layout.get());
 
-      CHECK(render_execute_info.result_rows);
-      auto& table_info = render_execute_info.referenced_tables;
+      CHECK(render_execute_info.getResultSetPtr());
+      auto const& sql_selected_tables = render_execute_info.getSqlSelectedTables();
       if (query_opts_.requiresPhysicalTables()) {
-        RUNTIME_EX_ASSERT(!table_info.phys_tables.empty(),
+        RUNTIME_EX_ASSERT(!sql_selected_tables.phys_tables.empty(),
                           "Physical table references are required by the renderer. "
                           "Hit-testing must be disabled.");
       }
@@ -244,25 +232,21 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
       LOG_IF(WARNING,
              !all_table_info_->phys_tables.empty() &&
                  all_table_info_->phys_tables[0].table_name !=
-                     table_info.phys_tables[0].table_name)
-          << "The primary table to render \"" << table_info.phys_tables[0].table_name
+                     sql_selected_tables.phys_tables[0].table_name)
+          << "The primary table to render \""
+          << sql_selected_tables.phys_tables[0].table_name
           << "\" does not match the dbTableName json attribute: "
           << all_table_info_->phys_tables[0].table_name
           << ". Using the table referenced in the query.";
-      all_table_info_ =
-          std::make_shared<SQLSelectedTableContainer>(std::move(table_info));
+      all_table_info_ = std::make_shared<SQLSelectedTableContainer>(sql_selected_tables);
 
-      result_rows_ = render_execute_info.result_rows;
+      render_query_result_ = render_execute_info.render_query_output.render_query_result;
 
       if (query_opts_.isHitTestingEnabled()) {
-        // always adding query execution info to hit-test cache as the target_entries may
-        // be used when resolving a positive hit-test
+        // always adding query execution info to hit-test cache as the
+        // output_target_entries may be used when resolving a positive hit-test
         addNonInSituResultsToHitTestCache(
-            result_rows_,
-            sql_query_to_use,
-            std::move(render_execute_info.target_entries),
-            all_table_info_,
-            render_execute_info.in_situ_data || render_execute_info.could_run_insitu);
+            sql_query_to_use, std::move(render_execute_info.render_query_output));
       } else {
         clearQueryCache();
       }
@@ -270,8 +254,7 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
       return true;
     }
   } else {
-    vbo_query_data_layout_.reset();
-    ssbo_query_data_layout_.reset();
+    buffer_layouts_.reset();
   }
 
   return false;

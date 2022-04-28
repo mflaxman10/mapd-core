@@ -40,30 +40,35 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     // TODO(croot): Improve the logic here to determine what's determined an agg query
     // and what's not.
     return {
-        {render_info_.targets,
-         getReferencedTablesPostQueryRun(query_str, render_query_type),
-         query_data_layout,
-         nullptr},
-        result.getRows(),  // using empty result rows here, and false for the in-situ
-                           // argument to force this query to be cached in the hit-test
-                           // cache. We need to do this to force the hit-test cache table
-                           // ids to be the same between here and the aggregator. If those
-                           // get out of sync, we can have problems with hit-testing. This
-                           // is needed in particular in multi-layer rendering. For
-                           // example, currently all line-rendering is forced non-insitu,
-                           // but projection queries still run and render on the leaves.
-                           // So, if there's a multi-layer render, one layer being a
-                           // projection line render, and the other being an aggregate
-                           // query, we need the hit-test id for the line layer to be in
-                           // sync with the aggregator. If we don't also cache the
-                           // aggregate query, the cache id can get out of sync.
-                           // TODO(croot): we need to keep this around if we ever force
-                           // queries to be non-insitu. However, if all mark types can be
-                           // run in-situ, we can set this to nullptr, and the insitu
-                           // attribute to true to bypass the caching of this query for
-                           // hit-testing.
-        false,
-        false};
+        RenderQueryBufferLayouts(query_data_layout, nullptr),
+        RenderQueryOutput(
+            RenderQueryStructure(
+                render_info_.targets,
+                getReferencedTablesPostQueryRun(query_str, render_query_type)),
+            RenderQueryResult(
+                result.getRows(),  // using empty result rows here, and false for the
+                                   // in-situ argument to force this query to be cached in
+                                   // the hit-test cache. We need to do this to force the
+                                   // hit-test cache table ids to be the same between here
+                                   // and the aggregator. If those get out of sync, we can
+                                   // have problems with hit-testing. This is needed in
+                                   // particular in multi-layer rendering. For example,
+                                   // currently all line-rendering is forced non-insitu,
+                                   // but projection queries still run and render on the
+                                   // leaves. So, if there's a multi-layer render, one
+                                   // layer being a projection line render, and the other
+                                   // being an aggregate query, we need the hit-test id
+                                   // for the line layer to be in sync with the
+                                   // aggregator. If we don't also cache the aggregate
+                                   // query, the cache id can get out of sync.
+                                   // TODO(croot): we need to keep this around if we ever
+                                   // force queries to be non-insitu. However, if all mark
+                                   // types can be run in-situ, we can set this to
+                                   // nullptr, and the insitu attribute to true to bypass
+                                   // the caching of this query for hit-testing.
+                0,
+                false,
+                false))};
   }
 
   // When we get to this point we know we're on a leaf, and we know we're about to

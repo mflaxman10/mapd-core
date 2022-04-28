@@ -4,14 +4,14 @@
 #include <vector>
 
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
+#include "QueryRenderer/Interface/RenderQueryExecuteData.h"
 #include "QueryRenderer/Interface/RenderQueryInterfaceDeclarations.h"
 
 namespace QueryRenderer {
 
 struct RowIdHitTestOffsetData {
   RowIdHitTestOffsetData(const std::string& in_sql_str,
-                         const PhysicalTableInfoContainer& used_tables,
-                         const TargetEntries& result_targets);
+                         const RenderQueryOutput& render_query_output);
 
   RowIdHitTestOffsetData() = delete;
   RowIdHitTestOffsetData(const RowIdHitTestOffsetData&) = delete;

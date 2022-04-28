@@ -129,16 +129,16 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   ~BaseQueryDataTableSQLJSON() override;
 
   virtual QueryDataLayoutShPtr getVboQueryDataLayout() const {
-    return vbo_query_data_layout_;
+    return buffer_layouts_.vbo_layout;
   }
   virtual QueryDataLayoutShPtr getSsboQueryDataLayout() const {
-    return ssbo_query_data_layout_;
+    return buffer_layouts_.ssbo_layout;
   }
   gfx::BufferLayoutShPtr getVboBufferLayout() const;
   gfx::BufferLayoutShPtr getSsboBufferLayout() const;
-  const ResultSet* getResultRows() const { return result_rows_.get(); }
+  const ResultSet* getResultSet() const { return render_query_result_.result_set.get(); }
 
-  inline bool couldRunInSitu() const { return query_could_run_in_situ_; }
+  inline bool couldRunInSitu() const { return render_query_result_.could_run_insitu; }
 
   inline bool hasLayoutChanged(const QDTLayoutChangedFlags layout_change_type) const {
     return (layout_changed_flags_ & layout_change_type) != QDTLayoutChangedFlags::kNone;
@@ -146,12 +146,8 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
 
  protected:
   bool hasExecutableSql() const;
-  void addNonInSituResultsToHitTestCache(
-      const std::shared_ptr<ResultSet>& results,
-      const std::string& sql_query,
-      TargetEntries&& target_meta_info,
-      const std::shared_ptr<SQLSelectedTableContainer>& all_table_info,
-      const bool could_run_insitu);
+  void addNonInSituResultsToHitTestCache(const std::string& sql_query,
+                                         RenderQueryOutput render_query_output);
   bool executeQuery(const JSONLocation* json_loc,
                     const OptionalStr& sql_query_override = OptionalStr(),
                     const bool force_non_in_situ_render = false);
@@ -159,14 +155,10 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
                                  const bool force_update = false) override;
   void postSceneGraphUpdate() override;
 
-  QueryDataLayoutShPtr vbo_query_data_layout_;
-  QueryDataLayoutShPtr ssbo_query_data_layout_;
   RenderQuerySpecialtyType render_query_type_;
+  RenderQueryBufferLayouts buffer_layouts_;
+  RenderQueryResult render_query_result_;
 
-  std::shared_ptr<ResultSet> result_rows_;
-
-  bool query_was_in_situ_;
-  bool query_could_run_in_situ_;
   QDTLayoutChangedFlags layout_changed_flags_;
 
  private:

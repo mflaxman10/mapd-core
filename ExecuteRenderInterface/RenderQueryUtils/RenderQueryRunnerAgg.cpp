@@ -62,24 +62,23 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
       // but it could run in-situ. This will store the empty results in the
       // query cache for hit-testing which can then be appropriately handled
       // in get_result_row_for_pixel.
-      return {{render_info_.targets,
-               getReferencedTablesPostQueryRun(query_str, render_query_type),
-               query_data_layout,
-               nullptr},
-              result.getRows(),
-              false,  // set in-situ flag to false
-              true};
+      return {RenderQueryBufferLayouts(query_data_layout, nullptr),
+              RenderQueryOutput(RenderQueryStructure(render_info_.targets,
+                                                     getReferencedTablesPostQueryRun(
+                                                         query_str, render_query_type)),
+                                RenderQueryResult(result.getRows(),
+                                                  0,
+                                                  false,  // set in-situ flag to false
+                                                  true))};
     }
 
     // TODO(croot): Improve the logic here to determine what's determined an
     // agg query and what's not.
-    return {{render_info_.targets,
-             getReferencedTablesPostQueryRun(query_str, render_query_type),
-             query_data_layout,
-             nullptr},
-            result.getRows(),
-            true,
-            true};
+    return {RenderQueryBufferLayouts(query_data_layout, nullptr),
+            RenderQueryOutput(RenderQueryStructure(render_info_.targets,
+                                                   getReferencedTablesPostQueryRun(
+                                                       query_str, render_query_type)),
+                              RenderQueryResult(result.getRows(), 0, true, true))};
   }
 
   render_info_.setInSituDataIfUnset(false);
@@ -104,7 +103,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   const auto& session_info = render_info_.getSessionInfo();
 
   ExecutionResult exe_result;
-  SQLSelectedTableContainer referenced_tables;
+  SQLSelectedTableContainer sql_selected_tables;
   std::chrono::steady_clock::time_point result_processor_clock;
   {
     // NOTE: locks get released upon leaving this scope
@@ -126,32 +125,33 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
 
     // this call needs to be kept under the execution lock to keep the catalog in sync
     // with the executor
-    referenced_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
+    sql_selected_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
   }
 
+  uint64_t num_rows{0};
   CHECK(!render_info_.hasInSituData());
   switch (render_query_type) {
     case RenderQuerySpecialtyType::POLYS: {
-      RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
-                                                     render_manager_,
-                                                     query_str,
-                                                     exe_result,
-                                                     session_info,
-                                                     data_loc,
-                                                     render_info_);
+      num_rows = RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
+                                                                render_manager_,
+                                                                query_str,
+                                                                exe_result,
+                                                                session_info,
+                                                                data_loc,
+                                                                render_info_);
       break;
     }
     case RenderQuerySpecialtyType::LINES:
-      RenderResultProcessor::renderLinesNonInSitu(*executor_,
-                                                  render_manager_,
-                                                  query_str,
-                                                  exe_result,
-                                                  session_info,
-                                                  data_loc,
-                                                  render_info_);
+      num_rows = RenderResultProcessor::renderLinesNonInSitu(*executor_,
+                                                             render_manager_,
+                                                             query_str,
+                                                             exe_result,
+                                                             session_info,
+                                                             data_loc,
+                                                             render_info_);
       break;
     case RenderQuerySpecialtyType::NONE:
-      RenderResultProcessor::renderPointsNonInSitu(
+      num_rows = RenderResultProcessor::renderPointsNonInSitu(
           *executor_, query_str, exe_result, session_info, data_loc, render_info_);
       break;
     default: {
@@ -162,13 +162,16 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
 
   render_timer.render_time_ms += timer_stop(result_processor_clock);
 
-  return {{render_info_.targets,
-           std::move(referenced_tables),
-           render_info_.getQueryVboLayout(),
-           render_info_.getQuerySsboLayout()},
-          exe_result.getRows(),
-          render_info_.hasInSituData(),
-          false};  // distributed agg queries can never run in-situ
+  return {
+      RenderQueryBufferLayouts(render_info_.getQueryVboLayout(),
+                               render_info_.getQuerySsboLayout()),
+      RenderQueryOutput(
+          RenderQueryStructure(render_info_.targets, std::move(sql_selected_tables)),
+          RenderQueryResult(exe_result.getRows(),
+                            num_rows,
+                            render_info_.hasInSituData(),
+                            false))  // distributed agg queries can never run in-situ
+  };
 }
 
 }  // namespace QueryRenderer

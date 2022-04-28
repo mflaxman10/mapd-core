@@ -479,8 +479,8 @@ auto get_unique_line_column_index_from_targets =
 
 }  // namespace
 
-void RenderResultProcessor::renderPointsInSitu(const Executor& executor,
-                                               RenderInfo& render_info) {
+uint64_t RenderResultProcessor::renderPointsInSitu(const Executor& executor,
+                                                   RenderInfo& render_info) {
   // we should only get here if we have in-situ data ready
   CHECK(render_info.hasInSituData());
 
@@ -505,14 +505,14 @@ void RenderResultProcessor::renderPointsInSitu(const Executor& executor,
 
   render_info.setQueryVboLayout(query_data_layout);
 
-  // this code moved here from render_vega because it's specific to in-situ points
-  if (!render_info.useCudaBuffers()) {
-    // copy the render allocator buffer to the GPU
-    // speculative support for multi-GPU non-CUDA in-situ points
-    for (size_t i = 0; i < render_info.render_allocator_map_ptr->size(); ++i) {
-      auto render_allocator = render_info.render_allocator_map_ptr->getRenderAllocator(i);
-      // only GPUs that have data
-      if (render_allocator->getAllocatedSize()) {
+  uint64_t total_used_bytes{0};
+  for (size_t i = 0; i < render_info.render_allocator_map_ptr->size(); ++i) {
+    auto render_allocator = render_info.render_allocator_map_ptr->getRenderAllocator(i);
+    // only GPUs that have data
+    if (render_allocator->getAllocatedSize()) {
+      total_used_bytes += render_allocator->getCurrentChunkSize();
+      if (!render_info.useCudaBuffers()) {
+        // copy the render allocator buffer to the GPU
         auto ptr =
             render_allocator->getBasePtr() + render_allocator->getCurrentChunkOffset();
         render_info.render_allocator_map_ptr->bufferData(
@@ -520,7 +520,13 @@ void RenderResultProcessor::renderPointsInSitu(const Executor& executor,
       }
     }
   }
+
   render_info.render_allocator_map_ptr->setDataLayout(query_data_layout);
+
+  auto bytes_per_row = query_data_layout->convertToBufferLayout()->getNumBytesPerItem();
+  CHECK_GT(bytes_per_row, 0ull);
+  CHECK_EQ(total_used_bytes % bytes_per_row, 0ull);
+  return total_used_bytes / bytes_per_row;
 }
 
 size_t ExecutorProcessResultRows(
@@ -644,7 +650,7 @@ size_t ExecutorProcessResultRows(
   return row_count;
 }
 
-void RenderResultProcessor::renderLinesNonInSitu(
+uint64_t RenderResultProcessor::renderLinesNonInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
     const std::string& queryStr,
@@ -970,6 +976,8 @@ void RenderResultProcessor::renderLinesNonInSitu(
 
   render_info.setQueryVboLayout(vertLayout);
   render_info.setQuerySsboLayout(data_query_result.render_data_layout);
+
+  return row_count;
 }
 
 namespace {
@@ -1929,14 +1937,14 @@ inline void singlethread_container(InputIt first, InputIt last, UnaryFunction f)
  * column to be rendered.
  * @param rowid_idx The result_targets index of the rowid column, if it exists.
  */
-void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
-                                   const std::string& query_str,
-                                   const std::shared_ptr<ResultSet>& rows,
-                                   const Catalog_Namespace::SessionInfo& session,
-                                   const JSONLocation& data_loc,
-                                   RenderInfo& render_info,
-                                   const std::vector<TargetMetaInfo>& result_targets,
-                                   const int polygeo_idx) {
+uint64_t renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
+                                       const std::string& query_str,
+                                       const std::shared_ptr<ResultSet>& rows,
+                                       const Catalog_Namespace::SessionInfo& session,
+                                       const JSONLocation& data_loc,
+                                       RenderInfo& render_info,
+                                       const std::vector<TargetMetaInfo>& result_targets,
+                                       const int polygeo_idx) {
   CHECK_GE(polygeo_idx, 0);
   CHECK_LE(static_cast<size_t>(polygeo_idx), result_targets.size());
 
@@ -1944,6 +1952,8 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   // poly render buffers in the end.
   const auto name_loc = data_loc.getMember(JSONSchema_v1::Data::kNameProp);
   const std::string vega_data_table_name = name_loc.getString();
+
+  uint64_t num_rows{0};
 
   // set the appropriate poly return type from the result set. Setting to GpuPtr here to
   // indicate that if any of the geo data is still sitting on gpu to be fetched, leave it
@@ -2220,7 +2230,9 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
 
           curr_stats->gpu_coord_count += thread_state.coords_count;
           curr_stats->gpu_ring_count += thread_state.rings_count;
-          curr_stats->gpu_row_count += thread_state.rowCount();
+          auto row_count = thread_state.rowCount();
+          curr_stats->gpu_row_count += row_count;
+          num_rows += row_count;
 
           state_gpu_cnt++;
         }
@@ -2325,10 +2337,12 @@ void renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
   render_info.setInSituDataIfUnset(false);
   render_info.setQueryVboLayout(vertLayout);
   render_info.setQuerySsboLayout(data_query_result.render_data_layout);
+
+  return num_rows;
 }
 }  // namespace
 
-void RenderResultProcessor::renderPolygonsNonInSitu(
+uint64_t RenderResultProcessor::renderPolygonsNonInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
     const std::string& query_str,
@@ -2349,20 +2363,22 @@ void RenderResultProcessor::renderPolygonsNonInSitu(
   auto const polygeo_idx =
       get_unique_poly_column_index_from_targets(results.getTargetsMeta());
 
-  renderResultPolygonsNonInsitu(render_manager,
-                                query_str,
-                                rows,
-                                session,
-                                *data_loc,
-                                render_info,
-                                result_targets,
-                                polygeo_idx);
+  auto num_rows = renderResultPolygonsNonInsitu(render_manager,
+                                                query_str,
+                                                rows,
+                                                session,
+                                                *data_loc,
+                                                render_info,
+                                                result_targets,
+                                                polygeo_idx);
 
   STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");
-  LOG(INFO) << "renderPolygons: end";
+  LOG(INFO) << "renderPolygons: end " << num_rows << " rows";
+
+  return num_rows;
 }
 
-void RenderResultProcessor::renderGeoInSitu(
+uint64_t RenderResultProcessor::renderGeoInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
     const InSituGeoRenderType in_situ_geo_render_type,
@@ -2736,8 +2752,13 @@ void RenderResultProcessor::renderGeoInSitu(
   // create buffers task
   //
 
+  // NOTE: num_rows does not need to be atomic because it is incremented in a
+  // single-thread-only lambda. But using std::atomic as a safety precaution
+  // in case the lambda is changed to be parallel at some point
+  std::atomic<uint64_t> num_rows{0};
   auto execute_create_buffers = [&](InSituThrustState* state) {
     // anything to do?
+    num_rows.fetch_add(state->results.out_row_count);
     if (state->results.out_row_count == 0) {
       return;
     }
@@ -2955,11 +2976,13 @@ void RenderResultProcessor::renderGeoInSitu(
   STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");
 
 #ifndef NDEBUG
-  LOG(INFO) << "renderGeo: end";
+  LOG(INFO) << "renderGeo: end " << num_rows << " rows";
 #endif
+
+  return num_rows;
 }
 
-void RenderResultProcessor::renderPointsNonInSitu(
+uint64_t RenderResultProcessor::renderPointsNonInSitu(
     const Executor& executor,
     const std::string& queryStr,
     const ExecutionResult& results,
@@ -3020,6 +3043,8 @@ void RenderResultProcessor::renderPointsNonInSitu(
 
   render_info.setInSituDataIfUnset(false);
   render_info.setQueryVboLayout(data_query_result.render_data_layout);
+
+  return row_count;
 }
 
 std::vector<int32_t> RenderResultProcessor::getStringIds(

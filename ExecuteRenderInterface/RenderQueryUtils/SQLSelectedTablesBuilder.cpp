@@ -49,10 +49,10 @@ void SQLSelectedTablesBuilder::push_back(const Catalog_Namespace::Catalog& cat,
                                          const TableDescriptor& td) {
   if (td.isView) {
     auto [view_tables, view_cols] = resolveView(td);
-    referenced_tables.views.emplace_back(
+    sql_selected_tables.views.emplace_back(
         td, std::move(view_tables), std::move(view_cols));
   } else {
-    referenced_tables.phys_tables.emplace_back(td, cat);
+    sql_selected_tables.phys_tables.emplace_back(td, cat);
   }
 }
 

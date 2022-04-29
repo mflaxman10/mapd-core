@@ -583,10 +583,13 @@ class DBHandlerTestFixture : public testing::Test {
 
   static std::string getOdbcSchemaName(const std::string& data_wrapper_type) {
     CHECK(data_wrapper_type != "sqlite");
-    auto [username, _] = getODBCCredentials(data_wrapper_type);
-    boost::regex dot("\\.");
-    username = boost::regex_replace(username, dot, "_");
-    return username;
+    auto [schema_name, _] = getODBCCredentials(data_wrapper_type);
+    if (std::getenv("uuid")) {
+      schema_name += "_" + std::string(std::getenv("uuid"));
+    }
+    boost::regex dot_or_hyphen("(\\.|-)");
+    schema_name = boost::regex_replace(schema_name, dot_or_hyphen, "_");
+    return schema_name;
   }
 
   static void dropODBCSchema(const std::string& data_wrapper_type) {

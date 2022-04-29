@@ -1376,12 +1376,13 @@ TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
     GTEST_SKIP() << "snowflake error msg not implemented";
   }
   const std::string& table_name = default_table_name;
-  sql(createForeignTableQuery(
-      {{"t", "TEXT"}, {"i", "BIGINT"}, {"f", "DOUBLE"}},
-      getDataFilesPath() + "example_2" + wrapper_ext(GetParam()),
-      GetParam(),
-      {{"sql_select", "select invalid_column from " + table_name + ";"}},
-      table_name));
+  sql(createForeignTableQuery({{"t", "TEXT"}, {"i", "BIGINT"}, {"f", "DOUBLE"}},
+                              getDataFilesPath() + "example_2" + wrapper_ext(GetParam()),
+                              GetParam(),
+                              {{"sql_select",
+                                "select invalid_column from " +
+                                    getOdbcTableName(table_name, wrapper_type_) + ";"}},
+                              table_name));
 
   queryAndAssertExceptionWithParam(
       "SELECT * FROM " + table_name + ";",
@@ -1402,7 +1403,7 @@ TEST_P(OdbcSelectTest, OdbcInvalidColumnName) {
         "Details:\"[Amazon][Amazon Redshift] (30) Error occurred while trying to execute "
         "a query: [SQLState 42703] ERROR:  column \"invalid_column\" does not exist in " +
             table_name + "\n\"] .Extra details [select invalid_column from " +
-            table_name + "]"}});
+            getOdbcTableName(table_name, "redshift") + "]"}});
 }
 
 TEST_P(OdbcSelectTest, ReloadDataWrapperOnDropUserMapping) {
@@ -7791,7 +7792,7 @@ TEST_F(PostGisSelectQueryTest, GeometryFromPostGisAsText) {
       {{"sql_select",
         "select id, ST_AsText(p) as p, ST_AsText(l) as l, ST_AsText(poly) as poly, "
         "ST_AsText(multipoly) as multipoly from "s +
-            default_table_name}},
+            getOdbcTableName(default_table_name, wrapper_type_)}},
       default_table_name,
       {{"id", "INT"},
        {"p", "TEXT"},
@@ -9132,7 +9133,8 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
   sql("CREATE FOREIGN TABLE "s + default_table_name +
       "(i BIGINT, i2 BIGINT) SERVER temp_odbc WITH (sql_select "
       "= 'select i, i2 from " +
-      default_table_name + "', sql_order_by = 'i, i2');");
+      getOdbcTableName(default_table_name, wrapper_type_) +
+      "', sql_order_by = 'i, i2');");
 
   queryAndAssertExceptionWithParam(
       "SELECT * FROM "s + default_table_name,
@@ -9155,7 +9157,7 @@ TEST_P(DifferentTableSchemaOdbcTest, FileHasTooFewColumns_Refresh) {
             default_table_name +
             "\n\"] .Extra details "
             "[select i, i2 from " +
-            default_table_name + "]"}});
+            getOdbcTableName(default_table_name, "redshift") + "]"}});
 }
 #endif
 

@@ -2,8 +2,6 @@
 
 #include <set>
 
-#include <boost/any.hpp>
-
 #include "GfxDriver/Colors/ColorUnion.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/Data/Utils.h"

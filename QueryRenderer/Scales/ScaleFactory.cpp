@@ -37,7 +37,6 @@
 #include "GfxDriver/Colors/ColorLAB.h"
 #include "GfxDriver/Colors/ColorRGBA.h"
 
-#include <boost/any.hpp>
 #include <type_traits>
 
 namespace QueryRenderer {

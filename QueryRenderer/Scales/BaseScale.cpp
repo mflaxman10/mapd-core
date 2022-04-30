@@ -191,10 +191,10 @@ BaseScale::DomainTypeUniforms BaseScale::getDomainTypeUniforms(
     const SQLTypeInfo* sql_type_info) const {
   const auto type =
       sql_type_info ? convertToQueryDataType(*sql_type_info) : getDomainDataType();
-  auto rtn = std::make_pair(type, std::unordered_map<std::string, boost::any>());
+  auto rtn = std::make_pair(type, std::unordered_map<std::string, std::any>());
   if (sql_type_info) {
     if (impl_->hasNullValue()) {
-      boost::any null_val;
+      std::any null_val;
       switch (rtn.first) {
         case QueryDataType::INT:
           null_val =

@@ -6,7 +6,7 @@
 
 namespace QueryRenderer {
 
-void AnyDataType::set(const QueryDataType type, const boost::any& val) {
+void AnyDataType::set(const QueryDataType type, const std::any& val) {
   type_ = type;
   value_ = val;
   size_ = -1;
@@ -58,13 +58,13 @@ std::string AnyDataType::getStringVal() const {
       type_ == QueryDataType::STRING,
       "Cannot extract a string from the AnyDataType object. It is marked as a " +
           to_string(type_) + ".");
-  if (value_.empty()) {
+  if (!value_.has_value()) {
     return "";
   }
 
   try {
-    return boost::any_cast<std::string>(value_);
-  } catch (boost::bad_any_cast& err) {
+    return std::any_cast<std::string>(value_);
+  } catch (std::bad_any_cast& err) {
     THROW_RUNTIME_EX(
         "Cannot get a string value of the AnyDataType. Its internals have gotten out of "
         "sync. It's labeled as a " +
@@ -76,7 +76,7 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
   if (type_ != other.type_ || value_.type() != other.value_.type() ||
       size_ != other.size_) {
     return false;
-  } else if (value_.empty()) {
+  } else if (!value_.has_value()) {
     // both are empty, so they're equal
     return true;
   }
@@ -85,87 +85,85 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
     switch (type_) {
       case QueryDataType::INT: {
         if (size_ == -1) {
-          return boost::any_cast<int>(value_) == boost::any_cast<int>(other.value_);
+          return std::any_cast<int>(value_) == std::any_cast<int>(other.value_);
         } else {
-          return boost::any_cast<const std::vector<int>&>(value_) ==
-                 boost::any_cast<const std::vector<int>&>(other.value_);
+          return std::any_cast<const std::vector<int>&>(value_) ==
+                 std::any_cast<const std::vector<int>&>(other.value_);
         }
       }
       case QueryDataType::UINT: {
         if (size_ == -1) {
-          return boost::any_cast<unsigned int>(value_) ==
-                 boost::any_cast<unsigned int>(other.value_);
+          return std::any_cast<unsigned int>(value_) ==
+                 std::any_cast<unsigned int>(other.value_);
         } else {
-          return boost::any_cast<const std::vector<unsigned int>&>(value_) ==
-                 boost::any_cast<const std::vector<unsigned int>&>(other.value_);
+          return std::any_cast<const std::vector<unsigned int>&>(value_) ==
+                 std::any_cast<const std::vector<unsigned int>&>(other.value_);
         }
       }
       case QueryDataType::FLOAT: {
         if (size_ == -1) {
-          return boost::any_cast<float>(value_) == boost::any_cast<float>(other.value_);
+          return std::any_cast<float>(value_) == std::any_cast<float>(other.value_);
         } else {
-          return boost::any_cast<const std::vector<float>&>(value_) ==
-                 boost::any_cast<const std::vector<float>&>(other.value_);
+          return std::any_cast<const std::vector<float>&>(value_) ==
+                 std::any_cast<const std::vector<float>&>(other.value_);
         }
       }
       case QueryDataType::INT64: {
         if (size_ == -1) {
-          return boost::any_cast<int64_t>(value_) ==
-                 boost::any_cast<int64_t>(other.value_);
+          return std::any_cast<int64_t>(value_) == std::any_cast<int64_t>(other.value_);
         } else {
-          return boost::any_cast<const std::vector<int64_t>&>(value_) ==
-                 boost::any_cast<const std::vector<int64_t>&>(other.value_);
+          return std::any_cast<const std::vector<int64_t>&>(value_) ==
+                 std::any_cast<const std::vector<int64_t>&>(other.value_);
         }
       }
       case QueryDataType::UINT64: {
         if (size_ == -1) {
-          return boost::any_cast<uint64_t>(value_) ==
-                 boost::any_cast<uint64_t>(other.value_);
+          return std::any_cast<uint64_t>(value_) == std::any_cast<uint64_t>(other.value_);
         } else {
-          return boost::any_cast<const std::vector<uint64_t>&>(value_) ==
-                 boost::any_cast<const std::vector<uint64_t>&>(other.value_);
+          return std::any_cast<const std::vector<uint64_t>&>(value_) ==
+                 std::any_cast<const std::vector<uint64_t>&>(other.value_);
         }
       }
       case QueryDataType::DOUBLE: {
         if (size_ == -1) {
-          return boost::any_cast<double>(value_) == boost::any_cast<double>(other.value_);
+          return std::any_cast<double>(value_) == std::any_cast<double>(other.value_);
         } else {
-          return boost::any_cast<const std::vector<double>&>(value_) ==
-                 boost::any_cast<const std::vector<double>&>(other.value_);
+          return std::any_cast<const std::vector<double>&>(value_) ==
+                 std::any_cast<const std::vector<double>&>(other.value_);
         }
       }
       case QueryDataType::LINE_JOIN_ENUM:
       case QueryDataType::SYMBOL_SHAPE_ENUM:
       case QueryDataType::ANGLE_UNIT_ENUM: {
         if (size_ == -1) {
-          return boost::any_cast<int>(value_) == boost::any_cast<int>(other.value_);
+          return std::any_cast<int>(value_) == std::any_cast<int>(other.value_);
         } else {
-          return boost::any_cast<const std::vector<int>&>(value_) ==
-                 boost::any_cast<const std::vector<int>&>(other.value_);
+          return std::any_cast<const std::vector<int>&>(value_) ==
+                 std::any_cast<const std::vector<int>&>(other.value_);
         }
       }
       case QueryDataType::COLOR: {
         if (size_ == -1) {
           return getColorRef<gfx::ColorUnion>() == other.getColorRef<gfx::ColorUnion>();
         } else {
-          return boost::any_cast<const std::vector<gfx::ColorUnion>&>(value_) ==
-                 boost::any_cast<const std::vector<gfx::ColorUnion>&>(other.value_);
+          return std::any_cast<const std::vector<gfx::ColorUnion>&>(value_) ==
+                 std::any_cast<const std::vector<gfx::ColorUnion>&>(other.value_);
         }
       }
       case QueryDataType::STRING: {
         if (size_ == -1) {
           return getStringVal() == other.getStringVal();
         } else {
-          return boost::any_cast<const std::vector<std::string>&>(value_) ==
-                 boost::any_cast<const std::vector<std::string>&>(other.value_);
+          return std::any_cast<const std::vector<std::string>&>(value_) ==
+                 std::any_cast<const std::vector<std::string>&>(other.value_);
         }
       }
       case QueryDataType::BOOL: {
         if (size_ == -1) {
-          return boost::any_cast<bool>(value_) == boost::any_cast<bool>(other.value_);
+          return std::any_cast<bool>(value_) == std::any_cast<bool>(other.value_);
         } else {
-          return boost::any_cast<const std::vector<bool>&>(value_) ==
-                 boost::any_cast<const std::vector<bool>&>(other.value_);
+          return std::any_cast<const std::vector<bool>&>(value_) ==
+                 std::any_cast<const std::vector<bool>&>(other.value_);
         }
       }
       case QueryDataType::POLYGON_DOUBLE:
@@ -173,7 +171,7 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
       case QueryDataType::LINE_DOUBLE:
         CHECK(false);
     }
-  } catch (boost::bad_any_cast& err) {
+  } catch (std::bad_any_cast& err) {
     THROW_RUNTIME_EX(
         "Cannot compare AnyDataTypes. The internals of one of the objects have gotten "
         "out of sync. The object left "
@@ -189,9 +187,9 @@ bool AnyDataType::operator==(const AnyDataType& other) const {
 
 namespace {
 template <typename T>
-T addAny(const boost::any& val1, const boost::any& val2) {
-  const auto v1 = boost::any_cast<T>(val1);
-  const auto v2 = boost::any_cast<T>(val2);
+T addAny(const std::any& val1, const std::any& val2) {
+  const auto v1 = std::any_cast<T>(val1);
+  const auto v2 = std::any_cast<T>(val2);
   if (isNullValue(v2)) {
     // NOTE: this will also handle the case where v1 & v2 are null,
     // which just returns NULL
@@ -204,11 +202,11 @@ T addAny(const boost::any& val1, const boost::any& val2) {
 }
 
 template <typename T>
-bool minCompareAny(const boost::any& lhs, const boost::any& rhs) {
+bool minCompareAny(const std::any& lhs, const std::any& rhs) {
   // used as the compare function object for std::min calls
   // Valid values will therefore be less than nulls.
-  const auto v1 = boost::any_cast<T>(lhs);
-  const auto v2 = boost::any_cast<T>(rhs);
+  const auto v1 = std::any_cast<T>(lhs);
+  const auto v2 = std::any_cast<T>(rhs);
   if (isNullValue(v2)) {
     return true;
   } else if (isNullValue(v1)) {
@@ -218,13 +216,13 @@ bool minCompareAny(const boost::any& lhs, const boost::any& rhs) {
 }
 
 template <typename T>
-bool maxCompareAny(const boost::any& lhs, const boost::any& rhs) {
+bool maxCompareAny(const std::any& lhs, const std::any& rhs) {
   // used as the compare function object for std::max calls.
   // This is still a less-than operator, but it needs to handle nulls differently than the
   // minCompareAny. NULLs in std::max are considered less than valid values in this
   // context.
-  const auto v1 = boost::any_cast<T>(lhs);
-  const auto v2 = boost::any_cast<T>(rhs);
+  const auto v1 = std::any_cast<T>(lhs);
+  const auto v2 = std::any_cast<T>(rhs);
   if (isNullValue(v2)) {
     return false;
   } else if (isNullValue(v1)) {
@@ -249,9 +247,9 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
                         to_string(type_) +
                         ". The object to the right of the operand is labeled as a " +
                         to_string(other.type_) + ".");
-  if (value_.empty()) {
+  if (!value_.has_value()) {
     value_ = other.value_;
-  } else if (!other.value_.empty()) {
+  } else if (other.value_.has_value()) {
     try {
       switch (type_) {
         case QueryDataType::INT: {
@@ -290,7 +288,7 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
         case QueryDataType::LINE_DOUBLE:
           CHECK(false);
       }
-    } catch (boost::bad_any_cast& err) {
+    } catch (std::bad_any_cast& err) {
       THROW_RUNTIME_EX(
           "Cannot perform operator += on AnyDataTypes. The internals of one of the "
           "objects have gotten out of sync. "
@@ -308,7 +306,7 @@ AnyDataType& AnyDataType::operator+=(const QueryRenderer::AnyDataType& other) {
 
 AnyDataType::operator std::string() const {
   std::string rtn = "{type: " + to_string(type_) + " val: ";
-  if (value_.empty()) {
+  if (!value_.has_value()) {
     rtn += "empty";
   }
 
@@ -316,47 +314,47 @@ AnyDataType::operator std::string() const {
     try {
       switch (type_) {
         case QueryDataType::INT:
-          rtn += std::to_string(boost::any_cast<int>(value_));
+          rtn += std::to_string(std::any_cast<int>(value_));
           return rtn;
         case QueryDataType::UINT:
-          rtn += std::to_string(boost::any_cast<unsigned int>(value_));
+          rtn += std::to_string(std::any_cast<unsigned int>(value_));
           return rtn;
         case QueryDataType::FLOAT:
-          rtn += std::to_string(boost::any_cast<float>(value_));
+          rtn += std::to_string(std::any_cast<float>(value_));
           return rtn;
         case QueryDataType::INT64:
-          rtn += std::to_string(boost::any_cast<int64_t>(value_));
+          rtn += std::to_string(std::any_cast<int64_t>(value_));
           return rtn;
         case QueryDataType::UINT64:
-          rtn += std::to_string(boost::any_cast<uint64_t>(value_));
+          rtn += std::to_string(std::any_cast<uint64_t>(value_));
           return rtn;
         case QueryDataType::DOUBLE:
-          rtn += std::to_string(boost::any_cast<double>(value_));
+          rtn += std::to_string(std::any_cast<double>(value_));
           return rtn;
         case QueryDataType::COLOR:
-          rtn += std::string(boost::any_cast<gfx::ColorUnion>(value_));
+          rtn += std::string(std::any_cast<gfx::ColorUnion>(value_));
           return rtn;
         case QueryDataType::STRING:
-          rtn += std::string(boost::any_cast<std::string>(value_));
+          rtn += std::string(std::any_cast<std::string>(value_));
           return rtn;
         case QueryDataType::BOOL:
-          rtn += std::to_string(boost::any_cast<bool>(value_));
+          rtn += std::to_string(std::any_cast<bool>(value_));
           return rtn;
         case QueryDataType::LINE_JOIN_ENUM:
-          rtn += to_string(static_cast<LineJoinType>(boost::any_cast<int>(value_)));
+          rtn += to_string(static_cast<LineJoinType>(std::any_cast<int>(value_)));
           return rtn;
         case QueryDataType::SYMBOL_SHAPE_ENUM:
-          rtn += to_string(static_cast<SymbolShapeType>(boost::any_cast<int>(value_)));
+          rtn += to_string(static_cast<SymbolShapeType>(std::any_cast<int>(value_)));
           return rtn;
         case QueryDataType::ANGLE_UNIT_ENUM:
-          rtn += to_string(static_cast<AngleUnit>(boost::any_cast<int>(value_)));
+          rtn += to_string(static_cast<AngleUnit>(std::any_cast<int>(value_)));
           return rtn;
         case QueryDataType::POLYGON_DOUBLE:
           break;
         case QueryDataType::LINE_DOUBLE:
           break;
       }
-    } catch (boost::bad_any_cast& err) {
+    } catch (std::bad_any_cast& err) {
       THROW_RUNTIME_EX(
           "Cannot convert AnyDataType to a string. Its internals have gotten out of "
           "sync. It's labeled as a " +
@@ -389,7 +387,7 @@ bool AnyDataType::minCompare(const AnyDataType& lhs, const AnyDataType& rhs) {
                         ". The object to the right of the operand is labeled as a " +
                         to_string(rhs.getType()) + ".");
 
-  RUNTIME_EX_ASSERT(!lhs.value_.empty() && !rhs.value_.empty(),
+  RUNTIME_EX_ASSERT(lhs.value_.has_value() && rhs.value_.has_value(),
                     "Cannot perform min compare on empty AnyDataType objects.");
   try {
     switch (lhs.getType()) {
@@ -416,7 +414,7 @@ bool AnyDataType::minCompare(const AnyDataType& lhs, const AnyDataType& rhs) {
       case QueryDataType::LINE_DOUBLE:
         CHECK(false);
     }
-  } catch (boost::bad_any_cast& err) {
+  } catch (std::bad_any_cast& err) {
     THROW_RUNTIME_EX(
         "Cannot perform min compare on AnyDataTypes. The internals of one of the objects "
         "have gotten out of sync. The object left of the operand is labeled as a " +
@@ -445,7 +443,7 @@ bool AnyDataType::maxCompare(const AnyDataType& lhs, const AnyDataType& rhs) {
                         ". The object to the right of the operand is labeled as a " +
                         to_string(rhs.getType()) + ".");
 
-  RUNTIME_EX_ASSERT(!lhs.value_.empty() && !rhs.value_.empty(),
+  RUNTIME_EX_ASSERT(lhs.value_.has_value() && rhs.value_.has_value(),
                     "Cannot perform max compare on empty AnyDataType objects.");
   try {
     switch (lhs.getType()) {
@@ -472,7 +470,7 @@ bool AnyDataType::maxCompare(const AnyDataType& lhs, const AnyDataType& rhs) {
       case QueryDataType::LINE_DOUBLE:
         CHECK(false);
     }
-  } catch (boost::bad_any_cast& err) {
+  } catch (std::bad_any_cast& err) {
     THROW_RUNTIME_EX(
         "Cannot perform max compare on AnyDataTypes. The internals of one of the objects "
         "have gotten out of sync. The object left of the operand is labeled as a " +

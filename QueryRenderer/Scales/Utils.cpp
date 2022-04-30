@@ -532,24 +532,24 @@ QueryDataType convertTypeIdToDataType(const std::type_info& src_type_id) {
 }
 
 template <typename C0, typename C1, typename C2, typename C3>
-static C0 convertColorType(const QueryDataType type, const boost::any& value) {
+static C0 convertColorType(const QueryDataType type, const std::any& value) {
   RUNTIME_EX_ASSERT(type == QueryDataType::COLOR,
                     "Converting " + to_string(type) + " to a " +
                         std::string(typeid(C0).name()) + " is unsupported.");
 
   C0 rtn;
   try {
-    rtn = boost::any_cast<C0>(value);
-  } catch (const boost::bad_any_cast&) {
+    rtn = std::any_cast<C0>(value);
+  } catch (const std::bad_any_cast&) {
     try {
-      auto c1 = boost::any_cast<C1>(value);
+      auto c1 = std::any_cast<C1>(value);
       convertColor(c1, rtn);
-    } catch (const boost::bad_any_cast&) {
+    } catch (const std::bad_any_cast&) {
       try {
-        auto c2 = boost::any_cast<C2>(value);
+        auto c2 = std::any_cast<C2>(value);
         convertColor(c2, rtn);
-      } catch (const boost::bad_any_cast&) {
-        auto c3 = boost::any_cast<C3>(value);
+      } catch (const std::bad_any_cast&) {
+        auto c3 = std::any_cast<C3>(value);
         convertColor(c3, rtn);
       }
     }
@@ -560,28 +560,28 @@ static C0 convertColorType(const QueryDataType type, const boost::any& value) {
 
 template <>
 ColorRGBA convertType(const QueryDataType type,
-                      const boost::any& value,
+                      const std::any& value,
                       const bool ignore_null) {
   return convertColorType<ColorRGBA, ColorHSL, ColorLAB, ColorHCL>(type, value);
 }
 
 template <>
 ColorHSL convertType(const QueryDataType type,
-                     const boost::any& value,
+                     const std::any& value,
                      const bool ignore_null) {
   return convertColorType<ColorHSL, ColorRGBA, ColorLAB, ColorHCL>(type, value);
 }
 
 template <>
 ColorLAB convertType(const QueryDataType type,
-                     const boost::any& value,
+                     const std::any& value,
                      const bool ignore_null) {
   return convertColorType<ColorLAB, ColorRGBA, ColorHSL, ColorHCL>(type, value);
 }
 
 template <>
 ColorHCL convertType(const QueryDataType type,
-                     const boost::any& value,
+                     const std::any& value,
                      const bool ignore_null) {
   return convertColorType<ColorHCL, ColorRGBA, ColorHSL, ColorLAB>(type, value);
 }

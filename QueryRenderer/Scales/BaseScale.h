@@ -149,12 +149,12 @@ class BaseScale : public JSONRefObject {
   // Domain / Range uniform access
   //
   using DomainTypeUniforms =
-      std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>;
+      std::pair<QueryDataType, std::unordered_map<std::string, std::any>>;
   DomainTypeUniforms getDomainTypeUniforms(const std::string& extra_suffix,
                                            const SQLTypeInfo* sql_type_info) const;
 
   using RangeTypeUniforms =
-      std::pair<QueryDataType, std::unordered_map<std::string, boost::any>>;
+      std::pair<QueryDataType, std::unordered_map<std::string, std::any>>;
   RangeTypeUniforms getRangeTypeUniforms(const std::string& extra_suffix) const;
 
  private:

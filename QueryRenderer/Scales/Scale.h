@@ -211,7 +211,7 @@ class Scale : public ScaleImplBase {
   BaseScale::RangeTypeUniforms getRangeTypeUniforms(
       const std::string& extra_suffix) const override {
     BaseScale::RangeTypeUniforms rtn(parent_base_scale_.getRangeDataType(),
-                                     std::unordered_map<std::string, boost::any>());
+                                     std::unordered_map<std::string, std::any>());
 
     if (null_val_.has_value()) {
       rtn.second.emplace("nullRangeVal_" + parent_base_scale_.getName() + extra_suffix,

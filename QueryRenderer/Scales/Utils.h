@@ -1,6 +1,6 @@
 #pragma once
 
-#include <boost/any.hpp>
+#include <any>
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
@@ -64,22 +64,22 @@ QueryDataType convertTypeIdToDataType(const std::type_info& src_type_id);
 
 template <>
 gfx::ColorRGBA convertType(const QueryDataType type,
-                           const boost::any& value,
+                           const std::any& value,
                            const bool ignore_null);
 
 template <>
 gfx::ColorHSL convertType(const QueryDataType type,
-                          const boost::any& value,
+                          const std::any& value,
                           const bool ignore_null);
 
 template <>
 gfx::ColorLAB convertType(const QueryDataType type,
-                          const boost::any& value,
+                          const std::any& value,
                           const bool ignore_null);
 
 template <>
 gfx::ColorHCL convertType(const QueryDataType type,
-                          const boost::any& value,
+                          const std::any& value,
                           const bool ignore_null);
 
 }  // namespace QueryRenderer

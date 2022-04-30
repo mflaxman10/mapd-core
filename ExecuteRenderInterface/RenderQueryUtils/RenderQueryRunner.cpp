@@ -1,10 +1,11 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 
 #include "ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderRelAlgUtils.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
 #include "LockMgr/LockMgr.h"
-#include "QueryEngine/RelAlgDagBuilder.h"
+#include "QueryEngine/RelAlgDag.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "Shared/measure.h"
@@ -163,10 +164,11 @@ ExecutionResult RenderQueryRunner::validateQuery(
   const auto& session_info = render_info.getSessionInfo();
   const auto [compilation_opts, execution_opts] =
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
-  return RelAlgExecutor(&executor,
-                        session_info.getCatalog(),
-                        std::make_unique<RelAlgDagBuilder>(
-                            query_ra, session_info.getCatalog(), &render_info))
+  auto rel_alg_dag =
+      RelAlgDagBuilder::buildDag(query_ra, session_info.getCatalog(), false);
+  RenderRelAlgUtils::alterRAForRender(*rel_alg_dag, render_info);
+  RelAlgDagBuilder::optimizeDag(*rel_alg_dag);
+  return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
       .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
 }
 
@@ -196,8 +198,14 @@ ExecutionResult RenderQueryRunner::executeQuery(
         &executor, session_info, query_ra, "", "", execution_opts, false, &render_info);
     return {std::move(agg_result.rs), std::move(agg_result.targets_meta)};
   }
-  auto rel_alg_dag = std::make_unique<RelAlgDagBuilder>(
-      query_ra, session_info.getCatalog(), &render_info);
+  auto rel_alg_dag =
+      RelAlgDagBuilder::buildDag(query_ra, session_info.getCatalog(), false);
+
+  // Alter the RA for render. Do this before any flattening/optimizations are done to
+  // the tree.
+  RenderRelAlgUtils::alterRAForRender(*rel_alg_dag, render_info);
+
+  RelAlgDagBuilder::optimizeDag(*rel_alg_dag);
 
   // we need to do a scan of the ra tree to determine if we need to set or force the query
   // non-insitu. Queries should only be forced non-insitu for the purposes of

@@ -14,12 +14,11 @@
  * limitations under the License.
  */
 
-#include "QueryEngine/Rendering/RenderRelAlgUtils.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderRelAlgUtils.h"
 
 #include <variant>
 
-#include <Shared/Rendering/HitTestTypes.h>
-#include "QueryEngine/RelAlgDagBuilder.h"
+#include "Shared/Rendering/HitTestTypes.h"
 
 #ifdef HAVE_RENDERING
 namespace {
@@ -551,8 +550,8 @@ bool is_rowid_injectable_dag(const std::vector<std::shared_ptr<RelAlgNode>>& nod
  *              the tree.
  * @param render_info The render query info and options.
  */
-void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
-                      const RenderInfo& render_info) {
+void RenderRelAlgUtils::alterRAForRender(RelAlgDag& rel_alg_dag,
+                                         const RenderInfo& render_info) {
 #ifdef HAVE_RENDERING
   auto& render_opts = render_info.getRenderQueryOptions();
   if (!render_opts.shouldAlterRA()) {
@@ -580,6 +579,7 @@ void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
     // NonInsituClassifier code, in which case we don't have to repeat the logic
     // here. The other option is to inject rowid at the calcite RA level. That way there's
     // no need to monkey with the delicate nature of the RelAlgNode graph.
+    auto& nodes = getNodes(rel_alg_dag);
     if (!is_rowid_injectable_dag(nodes)) {
       if (render_opts.injectRowIdForPPLL()) {
         // PPLL poly rendering requires rowid, so if we're unable to inject rowid, then

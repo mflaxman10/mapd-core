@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 
-#include "../RenderRelAlgUtils.h"
+#pragma once
 
-void alterRAForRender(std::vector<std::shared_ptr<RelAlgNode>>& nodes,
-                      const RenderInfo& render_info) {
-  CHECK(false);
-}
+#include "QueryEngine/RelAlgDag.h"
+
+struct RenderRelAlgUtils : public RelAlgDagModifier {
+  static void alterRAForRender(RelAlgDag& rel_alg_dag, const RenderInfo& render_info);
+};

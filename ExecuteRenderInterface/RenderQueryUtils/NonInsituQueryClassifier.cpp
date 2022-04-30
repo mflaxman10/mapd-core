@@ -19,7 +19,7 @@ using TopLevelNodeVariant = std::variant<ProjectNodePtr, CompoundNodePtr>;
 /**
  * Recursively gets the top-level/outermost RelProject or RelCompound node of a RelAlg
  * DAG. Should be initially called with the root node of a rel-alg dag (i.e.
- * RelAlgDagBuilder::getRootNode())
+ * RelAlgDag::getRootNode())
  *
  * @param curr_node Current node to be checked.
  */
@@ -212,7 +212,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
     // I beleve a RexRef is only possible when referencing an aggregate expression of some
     // kind, so force non-insitu if we ever hit a RexRef
     // TODO(croot): verify that RexRefs are aggregate-only. It looks that way according to
-    // RelAlgDagBuilder.cpp:creat_compound(), but I can't be sure.
+    // RelAlgDag.cpp:creat_compound(), but I can't be sure.
     if constexpr (is_hittesting_enabled) {
       render_info_.setForceNonInSituData();
     }
@@ -239,7 +239,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
 }  // namespace
 
 void NonInsituQueryClassifier::classify(RenderInfo& render_info,
-                                        const RelAlgDagBuilder& rel_alg_dag) {
+                                        const RelAlgDag& rel_alg_dag) {
   // find the top-level project or compound node:
   auto const top_level_node =
       get_top_level_project_or_compound_node(&rel_alg_dag.getRootNode());

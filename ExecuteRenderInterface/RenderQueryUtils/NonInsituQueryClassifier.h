@@ -1,6 +1,6 @@
 #pragma once
 
-#include "QueryEngine/RelAlgDagBuilder.h"
+#include "QueryEngine/RelAlgDag.h"
 
 namespace QueryRenderer {
 
@@ -32,7 +32,7 @@ struct NonInsituQueryClassifier {
    * @param rel_alg_dag The DAG of the internal representation of the relational algebra
    * tree generated after parsing the query to classify.
    */
-  static void classify(RenderInfo& render_info, const RelAlgDagBuilder& rel_alg_dag);
+  static void classify(RenderInfo& render_info, const RelAlgDag& rel_alg_dag);
 };
 
 }  // namespace QueryRenderer

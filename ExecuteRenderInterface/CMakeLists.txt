@@ -9,7 +9,8 @@ list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
       RenderQueryUtils/RenderQueryRunner.cpp
       RenderQueryUtils/RenderQueryRunnerAgg.cpp
       RenderQueryUtils/RenderQueryRunnerLeaf.cpp
-      RenderQueryUtils/RenderResultProcessor.cpp)
+      RenderQueryUtils/RenderResultProcessor.cpp
+      RenderQueryUtils/RenderRelAlgUtils.cpp)
 
 list(APPEND EXECUTE_RENDER_INTERFACE_SOURCES
       RenderQueryUtils/HitTesting/ProjHitTestColSqlBuilder.cpp

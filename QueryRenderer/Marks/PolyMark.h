@@ -33,7 +33,6 @@ class PolyMark : public BaseMark {
   BaseRenderPropertyConstSet used_stroke_props_const_;
 
   bool use_ppll_for_fill_;
-  uint32_t ppll_specialization_size_;
 
   enum DrawStage { kStencil, kCover, kOutlineLegacy, kNumLegacyStages };
   enum PPLLStage {

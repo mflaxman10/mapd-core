@@ -173,13 +173,15 @@ class BaseMark {
     std::vector<gfx::PrimitiveAssemblyUqPtr> stroke_primitive_assemblies;
 
     std::vector<gfx::resource_ptr<gfx::Pipeline>> pipelines;
+    uint32_t ppll_specialization_size;
 
     // Legacy Symbols (geometry) only
     gfx::BufferWrapperUqPtr instanced_geom_vbo;
     gfx::BufferWrapperUqPtr instanced_geom_ibo;
     gfx::VertexBufferRefs vertex_buffer_refs_cache;
 
-    explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
+    explicit PerGpuData(RootPerGpuData& root_data)
+        : BasePerGpuData{root_data}, ppll_specialization_size{0} {}
 
     ~PerGpuData() override {
       if (instanced_geom_vbo) {

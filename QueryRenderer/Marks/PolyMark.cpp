@@ -62,7 +62,6 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                  convertStringToLineJoinEnum)
     , miter_limit_(this, "miterLimit", ctx, false)
     , use_ppll_for_fill_{ctx.getGlobalContext().usePPLLPolyRendering()}
-    , ppll_specialization_size_{0u}
     , outline_pipeline_index_{use_ppll_for_fill_ ? static_cast<int>(kOutlinePPLL)
                                                  : static_cast<int>(kOutlineLegacy)} {
   used_fill_props_ = {&x_, &y_, &opacity_, &fill_color_, &fill_opacity_},
@@ -586,7 +585,8 @@ void PolyMark::buildPipelineDescriptors() {
 
 void PolyMark::buildPipelines(PerGpuData& per_gpu_data) {
   per_gpu_data.destroyPipelines();
-  ppll_specialization_size_ = 0u;  // reset the cached overflow specialization size
+  // reset the cached overflow specialization size
+  per_gpu_data.ppll_specialization_size = 0u;
   per_gpu_data.pipelines.resize(use_ppll_for_fill_ ? static_cast<int>(kNumPPLLStages)
                                                    : static_cast<int>(kNumLegacyStages));
   auto& resource_mgr = per_gpu_data.getResourceManager();
@@ -1483,12 +1483,12 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
       // Create a new specialization
       // The only upper bound we have is max fragments per pixel so use that
       // only build a new specialization if the old one is non-existent or was too small
-      if (ppll_specialization_size_ < max_fragments_per_pixel) {
+      if (mark_gpu_data.ppll_specialization_size < max_fragments_per_pixel) {
         mark_gpu_data.pipelines[kCompositeFragments]->createSpecialization(
             kOverflowComposite, &max_fragments_per_pixel, sizeof(uint32_t));
-        ppll_specialization_size_ = max_fragments_per_pixel;
+        mark_gpu_data.ppll_specialization_size = max_fragments_per_pixel;
         if constexpr (kPrintPPLLStats) {
-          print_stat("  new specialization size", ppll_specialization_size_);
+          print_stat("  new specialization size", mark_gpu_data.ppll_specialization_size);
         }
       }
 

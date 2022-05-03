@@ -20,14 +20,7 @@ class VulkanComputePipeline : public Pipeline {
   ~VulkanComputePipeline() override;
 
   ResourceHandle getResourceHandle() const final { return getPipelineHandle(0u); }
-
-  ResourceHandle getPipelineHandle(const uint32_t specialization_id) const final {
-    if (pipeline_map_.empty()) {
-      return 0u;  // should be VK_NULL_HANDLE once 1.2.198 lands, but this works fine
-    } else {
-      return reinterpret_cast<ResourceHandle>(pipeline_map_.at(specialization_id));
-    }
-  }
+  ResourceHandle getPipelineHandle(const uint32_t specialization_id) const final;
 
   Type getType() const final { return Type::kCompute; }
   DynamicStateBits getDynamicStateBits() const final;

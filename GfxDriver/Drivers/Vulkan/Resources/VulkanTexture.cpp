@@ -265,16 +265,20 @@ bool VulkanTexture::destroyView(const uint32_t view_id) {
   CHECK_NE(view_id, 0u) << "view_id 0 is not valid in destroyView";
   bool did_erase = false;
   if (image_view_map_.count(view_id)) {
-    auto& vi = image_view_map_.at(view_id);
-    if (vi.vk_image_view != VK_NULL_HANDLE) {
-      vkDestroyImageView(
-          static_cast<const VulkanDeviceContext&>(getDeviceContext()).getHandle(),
-          vi.vk_image_view,
-          nullptr);
-      vi.vk_image_view = VK_NULL_HANDLE;
+    try {
+      auto& vi = image_view_map_.at(view_id);
+      if (vi.vk_image_view != VK_NULL_HANDLE) {
+        vkDestroyImageView(
+            static_cast<const VulkanDeviceContext&>(getDeviceContext()).getHandle(),
+            vi.vk_image_view,
+            nullptr);
+        vi.vk_image_view = VK_NULL_HANDLE;
+      }
+      image_view_map_.erase(view_id);
+      did_erase = true;
+    } catch (std::out_of_range& err) {
+      THROW_RUNTIME_EX("View id " + std::to_string(view_id) + " out of range");
     }
-    image_view_map_.erase(view_id);
-    did_erase = true;
   }
   return did_erase;
 }
@@ -284,13 +288,21 @@ bool VulkanTexture::hasView(const uint32_t view_id) const {
 }
 
 ResourceHandle VulkanTexture::getViewHandle(const uint32_t view_id) const {
-  return view_id == 0 ? reinterpret_cast<ResourceHandle>(vk_image_view_)
-                      : reinterpret_cast<ResourceHandle>(
-                            image_view_map_.at(view_id).vk_image_view);
+  try {
+    return view_id == 0 ? reinterpret_cast<ResourceHandle>(vk_image_view_)
+                        : reinterpret_cast<ResourceHandle>(
+                              image_view_map_.at(view_id).vk_image_view);
+  } catch (std::out_of_range& err) {
+    THROW_RUNTIME_EX("View id " + std::to_string(view_id) + " out of range");
+  }
 }
 
 PixelFormat VulkanTexture::getViewPixelFormat(const uint32_t view_id) const {
-  return view_id == 0 ? pixel_format_ : image_view_map_.at(view_id).pixel_format;
+  try {
+    return view_id == 0 ? pixel_format_ : image_view_map_.at(view_id).pixel_format;
+  } catch (std::out_of_range& err) {
+    THROW_RUNTIME_EX("View id " + std::to_string(view_id) + " out of range");
+  }
 }
 
 void VulkanTexture::cleanupResourceBase() {

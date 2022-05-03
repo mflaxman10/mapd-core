@@ -867,8 +867,8 @@ TEST_F(VulkanDeviceContextTest, CanCreateImageViews) {
     EXPECT_NO_THROW(did_destroy_view = texture->destroyView(kViewId));
     EXPECT_EQ(did_destroy_view, true);
     EXPECT_FALSE(texture->hasView(kViewId));
-    EXPECT_THROW(texture->getViewHandle(kViewId), std::out_of_range);
-    EXPECT_THROW(texture->getViewPixelFormat(kViewId), std::out_of_range);
+    EXPECT_THROW(texture->getViewHandle(kViewId), RenderError);
+    EXPECT_THROW(texture->getViewPixelFormat(kViewId), RenderError);
 
     EXPECT_NO_THROW(resource_mgr.destroyTexture(std::move(texture)));
   }

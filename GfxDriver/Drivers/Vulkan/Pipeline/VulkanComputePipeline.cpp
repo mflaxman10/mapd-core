@@ -51,6 +51,19 @@ VulkanComputePipeline::~VulkanComputePipeline() {
   cleanupResource();
 }
 
+ResourceHandle VulkanComputePipeline::getPipelineHandle(
+    const uint32_t specialization_id) const {
+  if (!pipeline_map_.empty()) {
+    try {
+      return reinterpret_cast<ResourceHandle>(pipeline_map_.at(specialization_id));
+    } catch (std::out_of_range& err) {
+      THROW_RUNTIME_EX("Compute pipeline specialization " +
+                       std::to_string(specialization_id) + " out of range");
+    }
+  }
+  return 0u;  // should be VK_NULL_HANDLE once 1.2.198 lands, but this works fine
+}
+
 Pipeline::DynamicStateBits VulkanComputePipeline::getDynamicStateBits() const {
   return DynamicStateBits::kAll;
 }

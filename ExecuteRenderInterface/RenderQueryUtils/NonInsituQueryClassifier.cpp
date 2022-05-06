@@ -14,57 +14,6 @@ using CompoundNodePtr = const RelCompound*;
 using FilterNodePtr = const RelFilter*;
 using SortNodePtr = const RelSort*;
 
-using TopLevelNodeVariant = std::variant<ProjectNodePtr, CompoundNodePtr>;
-
-/**
- * Recursively gets the top-level/outermost RelProject or RelCompound node of a RelAlg
- * DAG. Should be initially called with the root node of a rel-alg dag (i.e.
- * RelAlgDag::getRootNode())
- *
- * @param curr_node Current node to be checked.
- */
-std::optional<TopLevelNodeVariant> get_top_level_project_or_compound_node(
-    const RelAlgNode* curr_node) {
-  auto const* project = dynamic_cast<ProjectNodePtr>(curr_node);
-  if (project) {
-    return project;
-  }
-
-  auto const* compound = dynamic_cast<CompoundNodePtr>(curr_node);
-  if (compound) {
-    return compound;
-  }
-
-  if (dynamic_cast<FilterNodePtr>(curr_node) || dynamic_cast<SortNodePtr>(curr_node)) {
-    // Filter/sort preserves input fields, so visit input
-    CHECK_EQ(curr_node->inputCount(), 1ul)
-        << curr_node->toString(RelRexToStringConfig::defaults());
-    return get_top_level_project_or_compound_node(curr_node->getInput(0));
-  }
-
-  // Stop node traversal on everything else (RelJoin, RelAggregate, RelDeepLeftInnerJoin,
-  // RelLogicalValues, RelModify)
-  return std::nullopt;
-}
-
-/**
- * Utility class that wraps a size/get of RexScalar nodes around a RelProject or
- * RelCompound node.
- */
-struct RexScalarAccessor {
-  static inline size_t size(const RelProject& project) { return project.size(); }
-  static inline const RexScalar* get(const RelProject& project, const size_t idx) {
-    return project.getProjectAt(idx);
-  }
-
-  static inline size_t size(const RelCompound& compound) {
-    return compound.getScalarSourcesSize();
-  }
-  static inline const RexScalar* get(const RelCompound& compound, const size_t idx) {
-    return compound.getScalarSource(idx);
-  }
-};
-
 /**
  * Class that traverses the outputs of the top-level (outermost) RelProject or RelCompound
  * node of a RelAlg DAG to determine if it's associated RenderInfo instance should be
@@ -85,36 +34,32 @@ template <bool is_hittesting_enabled>
 class NonInsituClassifier : public RelRexDagVisitor {
  public:
   NonInsituClassifier(RenderInfo& render_info)
-      : RelRexDagVisitor(), render_info_{render_info}, active_output_idx_{-1} {}
+      : RelRexDagVisitor()
+      , render_info_{render_info}
+      , active_output_idx_{-1}
+      , current_node_idx_{-1} {}
 
   /**
    * Primary entry point for classifying a query (via a RelAlg DAG) as non-insitu, either
    * forced, or direct
    */
-  void classify(const TopLevelNodeVariant& top_level_project_or_compound) {
-    if (std::holds_alternative<ProjectNodePtr>(top_level_project_or_compound)) {
-      auto const* project = std::get<ProjectNodePtr>(top_level_project_or_compound);
-      visitTopLevelNode(*project);
-    } else {
-      auto const* compound = std::get<CompoundNodePtr>(top_level_project_or_compound);
-      if (compound->isAggregate() || compound->getAggExprSize()) {
-        render_info_.setInSituDataIfUnset(false);
-        return;
-      }
-      visitTopLevelNode(*compound);
+  void classify(const RelScanTree& rel_scan_tree) {
+    if (!rel_scan_tree.size()) {
+      // no direct table scan nodes are found in the tree, which means all outputs are
+      // descendants of aggregates, so we are able to say this is a non-insitu render.
+      render_info_.setInSituDataIfUnset(false);
+      return;
     }
 
-    auto const total_non_null = static_cast<size_t>(
-        std::count_if(output_column_aggregate_deps_.begin(),
-                      output_column_aggregate_deps_.end(),
-                      [](auto const* node_ptr) { return node_ptr != nullptr; }));
+    auto const& project = rel_scan_tree.getRootProjectNode();
+    visitTopLevelNode(project);
 
-    if (total_non_null == output_column_aggregate_deps_.size()) {
-      // in this case, all the output columns from the top-level project/compound node
-      // depend on an aggregate. In which case we know that the query will run non-insitu
-      // regardless. We do not need to force non-insitu here.
-      render_info_.setInSituDataIfUnset(false);
-    } else if constexpr (is_hittesting_enabled) {
+    if constexpr (is_hittesting_enabled) {
+      auto const total_non_null = static_cast<size_t>(
+          std::count_if(output_column_aggregate_deps_.begin(),
+                        output_column_aggregate_deps_.end(),
+                        [](auto const* node_ptr) { return node_ptr != nullptr; }));
+
       if (total_non_null > 0) {
         // in this case at least one output column, but not all output columns, depend on
         // an aggregate. In this case we force non-insitu to be able to hit-test the
@@ -130,13 +75,12 @@ class NonInsituClassifier : public RelRexDagVisitor {
    * Templated function to handle some of the logic around visiting a top-level RelProject
    * or RelCompound node
    */
-  template <typename T>
-  void visitTopLevelNode(const T& project_or_compound) {
+  void visitTopLevelNode(const RelProject& top_level_project) {
     CHECK_EQ(output_column_aggregate_deps_.size(), 0u);
 
     // get the size of the RexScalar outputs of the projec/compound
-    auto const scalar_size = RexScalarAccessor::size(project_or_compound);
-    CHECK_EQ(project_or_compound.getFields().size(), scalar_size);
+    auto const scalar_size = top_level_project.size();
+    CHECK_EQ(top_level_project.getFields().size(), scalar_size);
 
     // init the vector of dependent aggregate nodes to nullptrs
     output_column_aggregate_deps_.insert(
@@ -145,7 +89,10 @@ class NonInsituClassifier : public RelRexDagVisitor {
     // visit the RexScalar outputs
     for (auto i = 0u; i < scalar_size; ++i) {
       active_output_idx_ = i;
-      RelRexDagVisitor::visit(RexScalarAccessor::get(project_or_compound, i));
+      auto const prev_node_idx = current_node_idx_;
+      current_node_idx_ = i;
+      RelRexDagVisitor::visit(top_level_project.getProjectAt(i));
+      current_node_idx_ = prev_node_idx;
     }
   }
 
@@ -173,24 +120,49 @@ class NonInsituClassifier : public RelRexDagVisitor {
     }
   }
 
-  void visit(const RelAggregate* node) final {
-    // NOTE: it is very unlikely, perhaps impossible, to ever reach this code as
-    // RelAggregate nodes are usually folded up into RelCompound nodes, but adding this as
-    // a safety net just in case.
-    addAggregateNodeAsOutputDependency(node);
+  void visit(const RelProject* node) {
+    CHECK_GE(current_node_idx_, 0);
+    CHECK_LT(current_node_idx_, static_cast<int>(node->size()));
+    RelRexDagVisitor::visit(node->getProjectAt(current_node_idx_));
   }
+
+  void visit(const RelFilter* node) {
+    CHECK_EQ(node->inputCount(), 1u);
+    visit(node->getInput(0));
+  }
+
+  void visit(const RelSort* node) {
+    CHECK_EQ(node->inputCount(), 1u);
+    visit(node->getInput(0));
+  }
+
+  void visit(const RelJoin* node) {
+    CHECK_EQ(node->inputCount(), 2u);
+    auto const* lhs = node->getInput(0);
+    auto const lhs_size = static_cast<int32_t>(lhs->size());
+    if (current_node_idx_ < lhs_size) {
+      visit(lhs);
+    } else {
+      auto const prev_node_idx = current_node_idx_;
+      current_node_idx_ -= lhs_size;
+      visit(node->getInput(1));
+      current_node_idx_ = prev_node_idx;
+    }
+  }
+
+  void visit(const RelAggregate* node) final { addAggregateNodeAsOutputDependency(node); }
 
   void visit(const RelCompound* node) final {
     if (node->isAggregate() || node->getAggExprSize()) {
+      // if the visited compound is an aggregate, then we can stop traversal early.
       addAggregateNodeAsOutputDependency(node);
       return;
     }
     // NOTE: we do not have to worry about the RelCompound::filter_expr_ here since we're
     // only concerned about traversing the tree for the final output columns. NOTE; the
     // default RelRexDagVisitor::visit(RelCompound*) visits the fiter node.
-    for (auto i = 0ul; i < node->getScalarSourcesSize(); ++i) {
-      RelRexDagVisitor::visit(node->getScalarSource(i));
-    }
+    CHECK_LT(current_node_idx_, static_cast<int32_t>(node->getScalarSourcesSize()));
+    RelRexDagVisitor::visit(node->getScalarSource(current_node_idx_));
   }
 
   void visit(const RelModify*) final {
@@ -205,7 +177,52 @@ class NonInsituClassifier : public RelRexDagVisitor {
     // once we get proper rowid injection working
     if (!node->getColInputsSize()) {
       render_info_.setInSituDataIfUnset(false);
+      return;
     }
+
+    CHECK_LT(current_node_idx_, static_cast<int32_t>(node->size()));
+    RelRexDagVisitor::visit(node->getTargetExpr(current_node_idx_));
+  }
+
+  void visit(const RelTranslatedJoin*) {
+    // As of 05/03/2022, RelTranslatedJoin is only created and used during execution of a
+    // query, so we should be safe to ignore it here. Will throw an error tho just in
+    // case.
+    throw std::runtime_error(
+        "RelTranslatedJoin is not currently supported in render queries");
+  }
+
+  void visit(const RelLeftDeepInnerJoin*) {
+    // As of 05/03/2022, RelLeftDeepInnerJoin nodes are only created as part of the
+    // optimize step, so as long as non-insitu classification is performed before
+    // optimization, we should never reach here. Will throw an error just in case.
+    throw std::runtime_error(
+        "RelLeftDeepInnerJoin is not currently supported in render queries");
+  }
+
+  void visit(const RelLogicalUnion* node) {
+    // visit each input of a union. The current_node_idx_ can carry through to all
+    for (auto i = 0u; i < node->inputCount(); ++i) {
+      visit(node->getInput(i));
+    }
+  }
+
+  void visit(const RelLogicalValues* node) {
+    // will consider logical values as aggrgates for now as it's unclear how to handle
+    // them at this point
+    // TODO(croot): as it currently stands, this should only be reached if an output has a
+    // direct path to logical values. In that case it might make sense to keep the query
+    // going and rebuild the logical values during the hit-test call, if this column is
+    // requested that is.
+    addAggregateNodeAsOutputDependency(node);
+    return;
+  }
+
+  void visit(const RexInput* rex_input) {
+    auto const prev_node_idx = current_node_idx_;
+    current_node_idx_ = rex_input->getIndex();
+    visit(rex_input->getSourceNode());
+    current_node_idx_ = prev_node_idx;
   }
 
   void visit(const RexRef*) final {
@@ -222,7 +239,6 @@ class NonInsituClassifier : public RelRexDagVisitor {
     // window functions are always going to be non-insitu, for now
     // NOTE: we may want to force this non-insitu instead, or perhaps let it run insitu
     // (if the window function portion isn't expensive to repeat - could it be cached?)
-    // once we get proper rowid injection working
     render_info_.setInSituDataIfUnset(false);
   }
 
@@ -234,20 +250,18 @@ class NonInsituClassifier : public RelRexDagVisitor {
 
   // stores the output column index that is currently being traversed
   int32_t active_output_idx_;
+  int32_t current_node_idx_;
 };
 
 }  // namespace
 
 void NonInsituQueryClassifier::classify(RenderInfo& render_info,
-                                        const RelAlgDag& rel_alg_dag) {
-  // find the top-level project or compound node:
-  auto const top_level_node =
-      get_top_level_project_or_compound_node(&rel_alg_dag.getRootNode());
-  if (top_level_node) {
+                                        const RelScanTree* rel_scan_tree) {
+  if (rel_scan_tree) {
     if (render_info.getRenderQueryOptions().isHitTestingEnabled()) {
-      NonInsituClassifier<true>{render_info}.classify(*top_level_node);
+      NonInsituClassifier<true>{render_info}.classify(*rel_scan_tree);
     } else {
-      NonInsituClassifier<false>{render_info}.classify(*top_level_node);
+      NonInsituClassifier<false>{render_info}.classify(*rel_scan_tree);
     }
   }
 }

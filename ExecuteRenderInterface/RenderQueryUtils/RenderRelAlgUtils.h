@@ -16,8 +16,13 @@
 
 #pragma once
 
-#include "QueryEngine/RelAlgDag.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RelScanTree.h"
+#include "QueryEngine/Rendering/RenderInfo.h"
 
-struct RenderRelAlgUtils : public RelAlgDagModifier {
-  static void alterRAForRender(RelAlgDag& rel_alg_dag, const RenderInfo& render_info);
+namespace QueryRenderer {
+
+struct RenderRelAlgUtils {
+  static void alterRAForRender(RelScanTree* rel_scan_tree, const RenderInfo& render_info);
 };
+
+}  // namespace QueryRenderer

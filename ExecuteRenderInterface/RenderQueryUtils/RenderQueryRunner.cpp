@@ -1,6 +1,7 @@
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunner.h"
 
 #include "ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RelScanTree.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderRelAlgUtils.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
@@ -166,7 +167,9 @@ ExecutionResult RenderQueryRunner::validateQuery(
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
   auto rel_alg_dag =
       RelAlgDagBuilder::buildDag(query_ra, session_info.getCatalog(), false);
-  RenderRelAlgUtils::alterRAForRender(*rel_alg_dag, render_info);
+  auto rel_scan_tree = RelScanTree::create(*rel_alg_dag);
+  NonInsituQueryClassifier::classify(render_info, rel_scan_tree.get());
+  RenderRelAlgUtils::alterRAForRender(rel_scan_tree.get(), render_info);
   RelAlgDagBuilder::optimizeDag(*rel_alg_dag);
   return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
       .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
@@ -201,11 +204,10 @@ ExecutionResult RenderQueryRunner::executeQuery(
   auto rel_alg_dag =
       RelAlgDagBuilder::buildDag(query_ra, session_info.getCatalog(), false);
 
-  // Alter the RA for render. Do this before any flattening/optimizations are done to
-  // the tree.
-  RenderRelAlgUtils::alterRAForRender(*rel_alg_dag, render_info);
-
-  RelAlgDagBuilder::optimizeDag(*rel_alg_dag);
+  // build an alternate bi-directional tree representation of the dag for easier
+  // dag traversal isolated to paths with a direct line-of-sight to RelScan nodes without
+  // going through aggregates
+  auto rel_scan_tree = RelScanTree::create(*rel_alg_dag);
 
   // we need to do a scan of the ra tree to determine if we need to set or force the query
   // non-insitu. Queries should only be forced non-insitu for the purposes of
@@ -213,7 +215,13 @@ ExecutionResult RenderQueryRunner::executeQuery(
   // be slow). There are a handful of cases where queries should run non-insitu regardless
   // of whether hit-testing is enabled or not (i.e. aggregate queries or queries w/ window
   // functions or cursor-less table functions)
-  NonInsituQueryClassifier::classify(render_info, *rel_alg_dag);
+  NonInsituQueryClassifier::classify(render_info, rel_scan_tree.get());
+
+  // Alter the RA for render. Do this before any flattening/optimizations are done to
+  // the tree.
+  RenderRelAlgUtils::alterRAForRender(rel_scan_tree.get(), render_info);
+
+  RelAlgDagBuilder::optimizeDag(*rel_alg_dag);
 
   return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
       .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);

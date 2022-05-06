@@ -1,6 +1,7 @@
 #pragma once
 
-#include "QueryEngine/RelAlgDag.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RelScanTree.h"
+#include "QueryEngine/Rendering/RenderInfo.h"
 
 namespace QueryRenderer {
 
@@ -29,10 +30,10 @@ struct NonInsituQueryClassifier {
    *
    * @param render_info The RenderInfo instance associated with the RelAlg DAG. This will
    * possibly be modified if the RelAlg DAG is force to run non-insitu.
-   * @param rel_alg_dag The DAG of the internal representation of the relational algebra
-   * tree generated after parsing the query to classify.
+   * @param rel_scan_tree The RelScanTree representation of a RelAlgDag, used to quickly
+   * determine if the query should be classified as non-insitu
    */
-  static void classify(RenderInfo& render_info, const RelAlgDag& rel_alg_dag);
+  static void classify(RenderInfo& render_info, const RelScanTree* rel_scan_tree);
 };
 
 }  // namespace QueryRenderer

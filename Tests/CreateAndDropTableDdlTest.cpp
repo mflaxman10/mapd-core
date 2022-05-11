@@ -1482,6 +1482,16 @@ TEST_F(CreateForeignTableTest, RegexParserWrapperWithInvalidLineStartRegex) {
       "error occurred while parsing the regular expression: '[>>>HERE>>>'.");
 }
 
+TEST_F(CreateForeignTableTest, NonAppendModeWithFileRollOff) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER default_local_regex_parsed WITH ("
+                      "ALLOW_FILE_ROLL_OFF = 'true', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(query,
+                          "The \"ALLOW_FILE_ROLL_OFF\" option can only be set to 'true' "
+                          "for foreign tables with append refresh updates.");
+}
+
 #ifdef EE_FSI_ODBC
 TEST_F(CreateForeignTableTest, ODBCAppend) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "
@@ -1546,6 +1556,7 @@ TEST_F(CreateS3ForeignTableTest, InvalidS3AccessType) {
       "Invalid value provided for the \"S3_ACCESS_TYPE\" option. Value must "
       "be one of the following: S3_DIRECT, S3_SELECT.");
 }
+
 TEST_F(CreateS3ForeignTableTest, S3AccessTypeDirect) {
   std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
                       "SERVER test_server WITH (S3_ACCESS_TYPE = 'S3_DIRECT', "
@@ -1558,6 +1569,15 @@ TEST_F(CreateS3ForeignTableTest, S3AccessTypeSelect) {
                       "SERVER test_server WITH (S3_ACCESS_TYPE = 'S3_SELECT', "
                       "file_path = '../../Tests/FsiDataFiles/0.csv');";
   sql(query);
+}
+
+TEST_F(CreateS3ForeignTableTest, S3SelectAndFileRollOff) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER test_server WITH (S3_ACCESS_TYPE = 'S3_SELECT', "
+                      "REFRESH_UPDATE_TYPE = 'append', ALLOW_FILE_ROLL_OFF = 'true', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(
+      query, "File roll off is not currently supported with S3 select access type.");
 }
 
 class S3SelectDisallowedTypeTest : public CreateS3ForeignTableTest,

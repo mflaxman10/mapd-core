@@ -26,6 +26,7 @@
 #include "DataMgr/ForeignStorage/ee/FileReaderS3.h"
 #include "DataMgr/ForeignStorage/ee/S3Utils.h"
 #include "Shared/file_type.h"
+#include "Shared/misc.h"
 
 namespace foreign_storage {
 
@@ -206,6 +207,10 @@ MultiS3Reader::MultiS3Reader(const std::string& prefix_name,
   }
 }
 
+std::string FileReaderS3::getCurrentFilePath() const {
+  return bucket_name_ + "/" + obj_key_;
+}
+
 MultiS3Reader::MultiS3Reader(const std::string& file_path,
                              const import_export::CopyParams& copy_params,
                              const ForeignServer* foreign_server,
@@ -246,42 +251,77 @@ void MultiS3Reader::checkForMoreRows(size_t file_offset,
 
   // Look for new files
   auto file_infos = list_files_s3(s3_client_, file_path_, bucket_name_, options);
-  int new_files = 0;
+  if (!files_.empty()) {
+    CHECK_EQ(files_.size(), file_locations_.size());
+    CHECK_EQ(files_.size(), file_sizes_.size());
+
+    std::set<std::string> new_file_paths;
+    for (const auto& file_info : file_infos) {
+      new_file_paths.emplace(file_info.first);
+    }
+
+    // Ensure no files are removed when appending. Note that rolled off files are already
+    // removed from the file_locations_ vector as this point.
+    for (const auto& file_path : file_locations_) {
+      if (!shared::contains(new_file_paths, file_path)) {
+        throw_removed_file_error(file_path);
+      }
+    }
+
+    // Check for new rows in the last file
+    auto last_file_index = current_index_ - 1;
+    CHECK_LT(last_file_index, file_infos.size());
+    CHECK_LT(last_file_index, file_sizes_.size());
+    if (file_infos[last_file_index].second < file_sizes_[last_file_index]) {
+      throw std::runtime_error{
+          "Refresh of foreign table created with APPEND update mode failed as remote "
+          "file reduced in size: \"" +
+          file_locations_[last_file_index] + "\"."};
+    } else if (file_infos[last_file_index].second > file_sizes_[last_file_index]) {
+      // Go back to the last file, if more rows are found.
+      FileReaderS3* s3_reader =
+          dynamic_cast<FileReaderS3*>(files_[last_file_index].get());
+      CHECK(s3_reader != nullptr);
+      s3_reader->increaseFileSize(file_infos[last_file_index].second);
+      file_sizes_[last_file_index] = file_infos[last_file_index].second;
+      current_index_ = last_file_index;
+      cumulative_sizes_.pop_back();
+    }
+  }
+
   for (const auto& file_info : file_infos) {
     if (std::find(file_locations_.begin(), file_locations_.end(), file_info.first) ==
         file_locations_.end()) {
       files_.emplace_back(std::make_unique<FileReaderS3>(
           file_info.first, file_info.second, copy_params_, foreign_server, user_mapping));
       file_locations_.push_back(file_info.first);
-      new_files++;
     }
   }
-  // If no new files added and only one file in archive, check for new rows
-  if (new_files == 0 && files_.size() == 1) {
-    if (file_infos.size() < 1 ||
-        find(file_locations_.begin(), file_locations_.end(), file_infos.begin()->first) ==
-            file_locations_.end()) {
-      throw std::runtime_error{
-          "Foreign table refreshed with APPEND mode missing entry \"" +
-          file_locations_[0] + "\"."};
-    }
-    if (file_infos.begin()->second < file_sizes_[0]) {
-      throw std::runtime_error{
-          "Refresh of foreign table created with APPEND update mode failed as remote "
-          "file "
-          "reduced in size: \"" +
-          file_locations_[0] + "\"."};
-    }
+}
 
-    if (file_infos.begin()->second > file_sizes_[0]) {
-      FileReaderS3* s3_reader = dynamic_cast<FileReaderS3*>(files_[0].get());
-      CHECK(s3_reader != nullptr);
-      s3_reader->increaseFileSize(file_infos.begin()->second);
-      file_sizes_[0] = file_infos.begin()->second;
-      current_index_ = 0;
-      cumulative_sizes_ = {};
+std::vector<std::string> MultiS3Reader::getAllFilePaths(
+    const shared::FilePathOptions& file_path_options) const {
+  auto file_infos =
+      list_files_s3(s3_client_, file_path_, bucket_name_, file_path_options);
+  std::vector<std::string> all_file_paths;
+  for (const auto& file_info : file_infos) {
+    all_file_paths.emplace_back(file_info.first);
+  }
+  return all_file_paths;
+}
+
+std::set<std::string> MultiS3Reader::checkForRolledOffFiles(
+    const shared::FilePathOptions& file_path_options) {
+  std::set<std::string> full_file_paths;
+  auto rolled_off_files = MultiFileReader::checkForRolledOffFiles(file_path_options);
+  if (!rolled_off_files.empty()) {
+    file_sizes_.erase(file_sizes_.begin(), file_sizes_.begin() + rolled_off_files.size());
+    // Prepend the S3 bucket name in order to get the full path.
+    for (const auto& file_path : rolled_off_files) {
+      full_file_paths.emplace(bucket_name_ + "/" + file_path);
     }
   }
+  return full_file_paths;
 }
 
 }  // namespace foreign_storage

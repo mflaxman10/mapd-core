@@ -45,7 +45,13 @@ class MultiS3Reader : public MultiFileReader {
   void serialize(rapidjson::Value& value,
                  rapidjson::Document::AllocatorType& allocator) const override;
 
+  virtual std::set<std::string> checkForRolledOffFiles(
+      const shared::FilePathOptions& file_path_options) override;
+
  private:
+  std::vector<std::string> getAllFilePaths(
+      const shared::FilePathOptions& file_path_options) const override;
+
   size_t file_size_;
   // We've reached the end of the file
   bool scan_finished_;
@@ -75,7 +81,7 @@ class FileReaderS3 : public SingleFileReader {
     return read(buffer, size);
   }
 
-  bool isScanFinished() override { return scan_finished_; }
+  bool isScanFinished() const override { return scan_finished_; }
 
   size_t getRemainingSize() override { return file_size_ - current_offset_; }
 
@@ -83,6 +89,8 @@ class FileReaderS3 : public SingleFileReader {
 
   void serialize(rapidjson::Value& value,
                  rapidjson::Document::AllocatorType& allocator) const override;
+
+  std::string getCurrentFilePath() const override;
 
   // Increase file size and continue metadata scan
   void increaseFileSize(size_t new_size);

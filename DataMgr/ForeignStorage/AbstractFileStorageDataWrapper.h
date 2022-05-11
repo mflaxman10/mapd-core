@@ -20,6 +20,8 @@ class AbstractFileStorageDataWrapper : public ForeignDataWrapper {
 
   const std::set<std::string_view>& getSupportedUserMappingOptions() const override;
 
+  const std::set<std::string> getAlterableTableOptions() const override;
+
   static shared::FilePathOptions getFilePathOptions(const ForeignTable* foreign_table);
 
   inline static const std::string STORAGE_TYPE_KEY = "STORAGE_TYPE";
@@ -30,6 +32,7 @@ class AbstractFileStorageDataWrapper : public ForeignDataWrapper {
   inline static const std::string S3_STORAGE_TYPE = "AWS_S3";
   inline static const std::string FILE_SORT_ORDER_BY_KEY = shared::FILE_SORT_ORDER_BY_KEY;
   inline static const std::string FILE_SORT_REGEX_KEY = shared::FILE_SORT_REGEX_KEY;
+  inline static const std::string ALLOW_FILE_ROLL_OFF_KEY = "ALLOW_FILE_ROLL_OFF";
 
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   inline static const std::string S3_BUCKET_KEY = "S3_BUCKET";
@@ -52,6 +55,8 @@ class AbstractFileStorageDataWrapper : public ForeignDataWrapper {
   this may result from a concatenation of server and table path options.
 */
   static std::string getFullFilePath(const ForeignTable* foreign_table);
+
+  static bool allowFileRollOff(const ForeignTable* foreign_table);
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
   /**
   @brief Returns the S3 file key without the S3 bucket
@@ -65,6 +70,8 @@ class AbstractFileStorageDataWrapper : public ForeignDataWrapper {
   // A valid path is a concatenation of the file_path and the base_path (for local
   // storage). One of the two must be present.
   static void validateFilePathOptionKey(const ForeignTable* foreign_table);
+
+  static void validateFileRollOffOption(const ForeignTable* foreign_table);
 
   static const std::set<std::string_view> supported_table_options_;
   static const std::set<std::string_view> supported_server_options_;

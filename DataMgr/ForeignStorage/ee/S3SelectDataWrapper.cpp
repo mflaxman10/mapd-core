@@ -51,6 +51,10 @@ S3SelectDataWrapper::S3SelectDataWrapper(const int db_id,
 
 void S3SelectDataWrapper::validateTableOptions(const ForeignTable* foreign_table) const {
   CsvDataWrapper{}.validateTableOptions(foreign_table);
+  if (allowFileRollOff(foreign_table)) {
+    throw std::runtime_error{
+        "File roll off is not currently supported with S3 select access type."};
+  }
 }
 
 void S3SelectDataWrapper::initializeClient(
@@ -91,7 +95,7 @@ foreign_storage::ParseBufferResult fetch_and_import(
     ParseBufferRequest& request,
     const std::set<int>& columns_to_parse,
     const CsvFileBufferParser& parser) {
-  auto range = S3ScanRange(region.filename,
+  auto range = S3ScanRange(region.file_path,
                            region.first_row_file_offset,
                            region.first_row_file_offset + region.region_size -
                                1);  // ScanRange is inclusive so -1 here

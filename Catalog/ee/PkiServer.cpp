@@ -1,6 +1,5 @@
 /*
- * File:   PkiServer.cpp
- *
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 #include "PkiServer.h"

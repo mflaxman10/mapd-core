@@ -1,6 +1,5 @@
 /*
- * Copyright 2020 OmniSci, Inc.
- *
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 #pragma once

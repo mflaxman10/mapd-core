@@ -1,5 +1,5 @@
 /*
- * Copyright 2019 OmniSci, Inc.
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 extern "C" void etcd_onMemberUpdate_thunk(void* self,

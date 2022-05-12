@@ -1,3 +1,7 @@
+/*
+ * Copyright 2022 HEAVY.AI, Inc.
+ */
+
 #include "DistributedLoader.h"
 #include "QueryEngine/ErrorHandling.h"
 #include "QueryEngine/Execute.h"

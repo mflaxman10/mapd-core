@@ -1,3 +1,7 @@
+/*
+ * Copyright 2022 HEAVY.AI, Inc.
+ */
+
 #ifndef RESTSERVER_H
 #define RESTSERVER_H
 

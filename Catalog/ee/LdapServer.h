@@ -1,8 +1,5 @@
 /*
- * File:   LdapServer.h
- * Author: michael
- *
- * Created on January 26, 2016, 11:50 PM
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 #ifndef LDAPSERVER_H

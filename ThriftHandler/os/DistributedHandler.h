@@ -14,11 +14,9 @@
  * limitations under the License.
  */
 
-/*
- * File:   DistributedHandler.h
- * Author: Chris Root
- *
- * Created on Nov 6, 2017, 10:00 AM
+/**
+ * @file  DistributedHandler.h
+ * @brief
  */
 
 #pragma once

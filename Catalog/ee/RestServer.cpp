@@ -1,3 +1,7 @@
+/*
+ * Copyright 2022 HEAVY.AI, Inc.
+ */
+
 #include "RestServer.h"
 #include "Logger/Logger.h"
 #include "cpr/cpr.h"

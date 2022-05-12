@@ -1,13 +1,11 @@
 /*
- * Copyright 2019 OmniSci Technologies, Inc.
- *
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
-/*
+/**
  * @file    Cluster.h
- * @author
+ * @brief
  *
- * Copyright (c) 2019 OmniSci Technologies, Inc.  All rights reserved.
  */
 
 #ifndef CLUSTER_H

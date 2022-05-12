@@ -1,3 +1,7 @@
+/*
+ * Copyright 2022 HEAVY.AI, Inc.
+ */
+
 #include "SamlServer.h"
 #include <saml/SAMLConfig.h>
 #include <saml/binding/SecurityPolicy.h>

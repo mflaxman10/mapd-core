@@ -1,8 +1,7 @@
 /*
  * File:   Kafka.h
- * Author: michael
  *
- * Created on January 2, 2017, 1:24 PM
+ * Based on sample code from librdkfka
  */
 
 #ifndef KAFKA_H

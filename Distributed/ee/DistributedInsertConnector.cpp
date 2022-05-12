@@ -1,3 +1,7 @@
+/*
+ * Copyright 2022 HEAVY.AI, Inc.
+ */
+
 #include "DistributedInsertConnector.h"
 #include "Shared/misc.h"
 

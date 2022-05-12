@@ -1,7 +1,7 @@
 /*
- *
- * PkiServer.h
+ * Copyright 2022 HEAVY.AI, Inc.
  */
+
 #pragma once
 
 #include <functional>

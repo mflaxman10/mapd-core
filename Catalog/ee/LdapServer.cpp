@@ -1,8 +1,5 @@
 /*
- * File:   LdapServer.cpp
- * Author: michael
- *
- * Created on January 26, 2016, 11:50 PM
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 #include "LdapServer.h"

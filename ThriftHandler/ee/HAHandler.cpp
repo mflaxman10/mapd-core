@@ -1,11 +1,5 @@
-/**
- * Copyright 2020 OmniSci, Inc
- */
 /*
- * File:   HAHandler.cpp
- * Author: michael
- *
- * Created on Jan 1, 2017, 12:40 PM
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 #include "HAHandler.h"

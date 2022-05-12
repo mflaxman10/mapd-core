@@ -1,3 +1,7 @@
+/*
+ * Copyright 2022 HEAVY.AI, Inc.
+ */
+
 #include "LeafHostInfo.h"
 #include <rapidjson/filereadstream.h>
 #include <boost/filesystem.hpp>

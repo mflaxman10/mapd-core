@@ -1,12 +1,11 @@
 /*
  * @file    PendingRenderClosure.h
- * @author  Chris Root <chris@mapd.com>
  * @brief   Keeps track of current render execution state,
  *          needed for lock-step distributed rendering. Based on
  *          PendingExecutionClosure.h
  *
- * Copyright (c) 2016 MapD Technologies, Inc.  All rights reserved.
  */
+
 #pragma once
 
 #include <mutex>

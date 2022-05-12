@@ -1,6 +1,5 @@
 /*
- * Copyright 2021 OmniSci, Inc.
- * All license rights held proprietary and reserved by OmniSci, Inc.
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 #ifdef MAPD_EDITION_EE

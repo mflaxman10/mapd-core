@@ -1,3 +1,11 @@
+/*
+ * @file    PendingRenderClosure.cpp
+ * @brief   Keeps track of current render execution state,
+ *          needed for lock-step distributed rendering. Based on
+ *          PendingExecutionClosure.cpp
+ *
+ */
+
 #include "QueryRenderer/PendingRenderClosure.h"
 
 #include <boost/algorithm/string/join.hpp>

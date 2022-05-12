@@ -1,3 +1,7 @@
+/*
+ * Copyright 2022 HEAVY.AI, Inc.
+ */
+
 #ifndef SAMLSERVER_H
 #define SAMLSERVER_H
 

@@ -1,8 +1,5 @@
 /*
  * File:   Kafka.cpp
- * Author: michael
- *
- * Created on February 3, 2017, 1:24 PM
  *
  * Based on sample code from librdkfka
  */

@@ -1,6 +1,5 @@
 /*
- * Copyright 2019 OmniSci, Inc.
- *
+ * Copyright 2022 HEAVY.AI, Inc.
  */
 
 #include "Licensing/etcd.hpp"

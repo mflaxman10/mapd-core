@@ -2312,17 +2312,19 @@ TEST_F(OdbcDetectColumnTest, DsnAndCredentialStringSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i", "", "");
   copy_params.odbc_dsn = "postgres";
   copy_params.odbc_credential_string = getODBCCredentialString("postgres");
-  detectAndAssertException(copy_params,
-                           "detect_column_types error: ODBC options must contain a "
-                           "connection string when a credential string is used.");
+  detectAndAssertException(
+      copy_params,
+      "detect_column_types error: The ODBC credential option \"credential_string\" is "
+      "incompatible with the ODBC connection option \"dsn\".");
 }
 
 TEST_F(OdbcDetectColumnTest, ConnectionStringAndUsernamePasswordSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   copy_params.odbc_connection_string = getPostgresConnectionString();
-  detectAndAssertException(copy_params,
-                           "detect_column_types error: ODBC options must contain a data "
-                           "source name when username/password is used.");
+  detectAndAssertException(
+      copy_params,
+      "detect_column_types error: The ODBC credential option \"username\" is "
+      "incompatible with the ODBC connection option \"connection_string\".");
 }
 
 TEST_F(OdbcDetectColumnTest, FsiDisabled) {

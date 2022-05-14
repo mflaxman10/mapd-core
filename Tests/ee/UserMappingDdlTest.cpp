@@ -383,9 +383,9 @@ TEST_F(OdbcUserMappingTests, DataSourceNameInvalidOptions) {
       "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
       "(credential_string='odbc_credential_str');";
   queryAndAssertException(queryStmt,
-                          "\"CREDENTIAL_STRING\" is not a valid user mapping "
-                          "option for the foreign server \"odbc_mapping_test_server\" "
-                          "which sets the server option \"DATA_SOURCE_NAME\"");
+                          "The user mapping option \"CREDENTIAL_STRING\" is incompatible "
+                          "with the foreign server \"odbc_mapping_test_server\" "
+                          "which sets the server option \"DATA_SOURCE_NAME\".");
 }
 TEST_F(OdbcUserMappingTests, DataSourceNameUnrecognizedOptions) {
   createOdbcDsnServer();
@@ -405,6 +405,27 @@ TEST_F(OdbcUserMappingTests, ConnectionStringValidOptions) {
   sql(queryStmt);
   assertExpectedPublicUserMapping(server_id, ODBC_CNSTR_EXPECTED_MAP_);
 }
+
+TEST_F(OdbcUserMappingTests, PasswordRequiresUsername) {
+  createOdbcDsnServer();
+  std::string queryStmt =
+      "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
+      "(password='odbc_password');";
+  queryAndAssertException(
+      queryStmt,
+      "User mapping option \"PASSWORD\" requires a matching \"USERNAME\" option.");
+}
+
+TEST_F(OdbcUserMappingTests, OnlyUsernameOrCredentialString) {
+  createOdbcCnstrServer();
+  std::string queryStmt =
+      "CREATE USER MAPPING FOR PUBLIC SERVER odbc_mapping_test_server WITH "
+      "(username='odbc_user', credential_string='odbc_credential_string');";
+  queryAndAssertException(queryStmt,
+                          "User mapping must contain only one of \"USERNAME/PASSWORD\" "
+                          "or \"CREDENTIAL_STRING\".");
+}
+
 TEST_F(OdbcUserMappingTests, ConnectionStringInvalidOptions) {
   createOdbcCnstrServer();
   std::string queryStmt =
@@ -412,8 +433,9 @@ TEST_F(OdbcUserMappingTests, ConnectionStringInvalidOptions) {
       "(username='odbc_user', password='odbc_password');";
   queryAndAssertException(
       queryStmt,
-      "\"USERNAME\" is not a valid user mapping option for the foreign server "
-      "\"odbc_mapping_test_server\" which sets the server option \"CONNECTION_STRING\"");
+      "The user mapping option \"USERNAME\" is incompatible with the foreign "
+      "server "
+      "\"odbc_mapping_test_server\" which sets the server option \"CONNECTION_STRING\".");
 }
 TEST_F(OdbcUserMappingTests, ConnectionStringUnrecognizedOptions) {
   createOdbcCnstrServer();

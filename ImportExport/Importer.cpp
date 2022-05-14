@@ -3703,34 +3703,34 @@ ImportStatus DataStreamSink::archivePlumber(
 namespace {
 foreign_storage::DataPreview get_odbc_data_preview(const CopyParams& copy_params) {
   foreign_storage::OptionsMap server_options;
-  if (!copy_params.odbc_dsn.empty()) {
-    server_options[foreign_storage::OdbcDataWrapper::ODBC_DSN_KEY] = copy_params.odbc_dsn;
+  if (!copy_params.dsn.empty()) {
+    server_options[foreign_storage::OdbcDataWrapper::ODBC_DSN_KEY] = copy_params.dsn;
   } else {
-    CHECK(!copy_params.odbc_connection_string.empty());
+    CHECK(!copy_params.connection_string.empty());
     server_options[foreign_storage::OdbcDataWrapper::ODBC_CONNECTION_KEY] =
-        copy_params.odbc_connection_string;
+        copy_params.connection_string;
   }
   foreign_storage::ForeignServer foreign_server{
       "", foreign_storage::DataWrapperType::ODBC, server_options, -1};
   foreign_storage::ForeignTable foreign_table;
   foreign_table.foreign_server = &foreign_server;
   foreign_storage::OptionsMap table_options;
-  CHECK(!copy_params.odbc_sql_select.empty());
+  CHECK(!copy_params.sql_select.empty());
   table_options[foreign_storage::OdbcDataWrapper::ODBC_SELECT_KEY] =
-      copy_params.odbc_sql_select;
-  CHECK(!copy_params.odbc_sql_order_by.empty());
+      copy_params.sql_select;
+  CHECK(!copy_params.sql_order_by.empty());
   table_options[foreign_storage::OdbcDataWrapper::ODBC_ORDER_BY_KEY] =
-      copy_params.odbc_sql_order_by;
+      copy_params.sql_order_by;
   std::optional<foreign_storage::UserMapping> user_mapping;
-  if (!copy_params.odbc_credential_string.empty()) {
+  if (!copy_params.credential_string.empty()) {
     user_mapping = foreign_storage::UserMapping{-1, -1, -1, "", ""};
     user_mapping.value().setOptions({{foreign_storage::OdbcDataWrapper::ODBC_CREDENTIAL,
-                                      copy_params.odbc_credential_string}});
-  } else if (!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) {
+                                      copy_params.credential_string}});
+  } else if (!copy_params.username.empty() || !copy_params.password.empty()) {
     user_mapping = foreign_storage::UserMapping{-1, -1, -1, "", ""};
     user_mapping.value().setOptions(
-        {{foreign_storage::OdbcDataWrapper::ODBC_USERNAME, copy_params.odbc_username},
-         {foreign_storage::OdbcDataWrapper::ODBC_PASSWORD, copy_params.odbc_password}});
+        {{foreign_storage::OdbcDataWrapper::ODBC_USERNAME, copy_params.username},
+         {foreign_storage::OdbcDataWrapper::ODBC_PASSWORD, copy_params.password}});
   }
   foreign_table.populateOptionsMap(std::move(table_options));
   const foreign_storage::UserMapping* user_mapping_ptr =

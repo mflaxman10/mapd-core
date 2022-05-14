@@ -721,46 +721,55 @@ class OdbcImportConfigurationErrorHandling : public ImportConfigurationErrorHand
 TEST_F(OdbcImportConfigurationErrorHandling, NoDsnOrConfigurationString) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
-      "(source_type='odbc', odbc_sql_order_by='t');",
+      "(source_type='odbc', sql_order_by='t');",
       "ODBC options must contain either a data source name or a connection string.");
 }
 
 TEST_F(OdbcImportConfigurationErrorHandling, OnlyDsnOrConfigurationString) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH (source_type='odbc',"
-      "odbc_connection_string='odbc_database;',odbc_dsn='odbc_database', "
-      "odbc_sql_order_by='t');",
+      "connection_string='database;',dsn='database', "
+      "sql_order_by='t');",
       "ODBC options must contain only one of data source name or connection string.");
+}
+
+TEST_F(OdbcImportConfigurationErrorHandling, PasswordRequiresUsername) {
+  queryAndAssertException(
+      "COPY test_table from 'SELECT * FROM import_test;' WITH "
+      "(source_type='odbc',dsn='database',password='passwd', sql_order_by='t');",
+      "ODBC option password requires a matching username option.");
 }
 
 TEST_F(OdbcImportConfigurationErrorHandling, OnlyUsernameOrCredentialString) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
-      "(source_type='odbc',odbc_dsn='odbc_database',odbc_username='user',odbc_"
-      "credential_string='passwd', odbc_sql_order_by='t');",
+      "(source_type='odbc',dsn='database',username='user',"
+      "credential_string='passwd', sql_order_by='t');",
       "ODBC options must contain only one of username/password or credential string.");
 }
 
 TEST_F(OdbcImportConfigurationErrorHandling, UsernameRequiresDsn) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
-      "(source_type='odbc',odbc_username='user',odbc_connection_string='odbc_"
-      "database', odbc_sql_order_by='t');",
-      "ODBC options must contain a data source name when username/password is used.");
+      "(source_type='odbc',username='user',connection_string='"
+      "database', sql_order_by='t');",
+      "The ODBC credential option \"username\" is incompatible with the ODBC connection "
+      "option \"connection_string\".");
 }
 
 TEST_F(OdbcImportConfigurationErrorHandling, CredentialStringRequiresConnectionString) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
-      "(source_type='odbc',odbc_credential_string='passwd',odbc_dsn='odbc_database'"
-      ", odbc_sql_order_by='t');",
-      "ODBC options must contain a connection string when a credential string is used.");
+      "(source_type='odbc',credential_string='passwd',dsn='database'"
+      ", sql_order_by='t');",
+      "The ODBC credential option \"credential_string\" is incompatible with the ODBC "
+      "connection option \"dsn\".");
 }
 
 TEST_F(OdbcImportConfigurationErrorHandling, OrderBy) {
   queryAndAssertException(
       "COPY test_table from 'SELECT * FROM import_test;' WITH "
-      "(source_type='odbc', odbc_dsn='odbc_database');",
+      "(source_type='odbc', dsn='database');",
       "Option \"SQL ORDER BY\" must be specified when copying from an ODBC source.");
 }
 
@@ -1239,17 +1248,17 @@ class ImportAndSelectTest
     if (isOdbc(import_type)) {
 #ifdef EE_FSI_ODBC
       options.emplace_back("source_type='odbc'");
-      options.emplace_back("odbc_dsn='" + import_type + "'");
+      options.emplace_back("dsn='" + import_type + "'");
       auto [username, password] = getODBCCredentials(import_type);
-      options.emplace_back("odbc_username='" + username + "'");
-      options.emplace_back("odbc_password='" + password + "'");
+      options.emplace_back("username='" + username + "'");
+      options.emplace_back("password='" + password + "'");
 #endif  // EE_FSI_ODBC
     }
     if (data_source_type == "s3_public" || data_source_type == "s3_private") {
       options.emplace_back("s3_region='us-west-1'");
     }
     if (odbc_order_by.has_value()) {
-      options.emplace_back("odbc_sql_order_by='" + odbc_order_by.value() + "'");
+      options.emplace_back("sql_order_by='" + odbc_order_by.value() + "'");
     }
     if (options.empty()) {
       return {};
@@ -1541,8 +1550,8 @@ TEST_P(ImportAndSelectTest, Multifile) {
                                             "SELECT * FROM import_test_new ORDER BY i,t;",
                                             get_line_regex(3),
                                             4,
-                                            "",  // unused odbc_select
-                                            "",  // unused odbc_order_by
+                                            "",  // unused select
+                                            "",  // unused order_by
                                             /*table_options=*/{},
                                             /*is_dir=*/true);
 

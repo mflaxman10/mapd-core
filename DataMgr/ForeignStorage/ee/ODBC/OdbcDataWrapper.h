@@ -142,4 +142,12 @@ class OdbcDataWrapper : public ForeignDataWrapper {
 
   std::mutex delete_buffer_mutex_;
 };
+
+void validate_odbc_credential_options(const std::string& dsn,
+                                      const std::string& connection_string,
+                                      const std::string& credential_string,
+                                      const std::string& username,
+                                      const std::string& password,
+                                      const bool is_import,
+                                      const std::optional<std::string>& server_name = {});
 }  // namespace foreign_storage

@@ -137,32 +137,32 @@ void validate_regex_parser_options(const import_export::CopyParams& copy_params)
 
 #ifdef EE_FSI_ODBC
 void validate_odbc_options(const import_export::CopyParams& copy_params) {
-  if (copy_params.odbc_sql_select.empty()) {
+  if (copy_params.sql_select.empty()) {
     throw std::runtime_error{"ODBC options must contain a SQL select statement."};
   }
-  if (copy_params.odbc_sql_order_by.empty()) {
+  if (copy_params.sql_order_by.empty()) {
     throw std::runtime_error{"ODBC options must contain a SQL ORDER BY statement."};
   }
-  if (copy_params.odbc_dsn.empty() && copy_params.odbc_connection_string.empty()) {
+  if (copy_params.dsn.empty() && copy_params.connection_string.empty()) {
     throw std::runtime_error{
         "ODBC options must contain either a data source name or a connection string."};
   }
-  if (!copy_params.odbc_dsn.empty() && !copy_params.odbc_connection_string.empty()) {
+  if (!copy_params.dsn.empty() && !copy_params.connection_string.empty()) {
     throw std::runtime_error{
         "ODBC options must contain only one of data source name or connection string."};
   }
-  if ((!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) &&
-      !copy_params.odbc_credential_string.empty()) {
-    throw std::runtime_error{
-        "ODBC options must contain only one of username/password or credential string."};
-  }
-  if ((!copy_params.odbc_username.empty() || !copy_params.odbc_password.empty()) &&
-      copy_params.odbc_dsn.empty()) {
+  validate_odbc_credential_options(copy_params.dsn,
+                                   copy_params.connection_string,
+                                   copy_params.credential_string,
+                                   copy_params.username,
+                                   copy_params.password,
+                                   true);
+  if ((!copy_params.username.empty() || !copy_params.password.empty()) &&
+      copy_params.dsn.empty()) {
     throw std::runtime_error{
         "ODBC options must contain a data source name when username/password is used."};
   }
-  if (!copy_params.odbc_credential_string.empty() &&
-      copy_params.odbc_connection_string.empty()) {
+  if (!copy_params.credential_string.empty() && copy_params.connection_string.empty()) {
     throw std::runtime_error{
         "ODBC options must contain a connection string when a credential string is "
         "used."};
@@ -245,22 +245,22 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
   OptionsMap options;
 
   if (copy_params.source_type == import_export::SourceType::kOdbc) {
-    if (copy_params.odbc_username.empty() && copy_params.odbc_password.empty() &&
-        copy_params.odbc_credential_string.empty()) {
+    if (copy_params.username.empty() && copy_params.password.empty() &&
+        copy_params.credential_string.empty()) {
       return {};
     }
 
 #ifdef EE_FSI_ODBC
-    if (!copy_params.odbc_username.empty()) {
-      options[OdbcDataWrapper::ODBC_USERNAME] = copy_params.odbc_username;
+    if (!copy_params.username.empty()) {
+      options[OdbcDataWrapper::ODBC_USERNAME] = copy_params.username;
     }
 
-    if (!copy_params.odbc_password.empty()) {
-      options[OdbcDataWrapper::ODBC_PASSWORD] = copy_params.odbc_password;
+    if (!copy_params.password.empty()) {
+      options[OdbcDataWrapper::ODBC_PASSWORD] = copy_params.password;
     }
 
-    if (!copy_params.odbc_credential_string.empty()) {
-      options[OdbcDataWrapper::ODBC_CREDENTIAL] = copy_params.odbc_credential_string;
+    if (!copy_params.credential_string.empty()) {
+      options[OdbcDataWrapper::ODBC_CREDENTIAL] = copy_params.credential_string;
     }
 #endif
 
@@ -325,12 +325,12 @@ std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerPro
 
   if (copy_params.source_type == import_export::SourceType::kOdbc) {
 #ifdef EE_FSI_ODBC
-    if (!copy_params.odbc_connection_string.empty()) {
+    if (!copy_params.connection_string.empty()) {
       foreign_server->options[OdbcDataWrapper::ODBC_CONNECTION_KEY] =
-          copy_params.odbc_connection_string;
+          copy_params.connection_string;
     }
-    if (!copy_params.odbc_dsn.empty()) {
-      foreign_server->options[OdbcDataWrapper::ODBC_DSN_KEY] = copy_params.odbc_dsn;
+    if (!copy_params.dsn.empty()) {
+      foreign_server->options[OdbcDataWrapper::ODBC_DSN_KEY] = copy_params.dsn;
     }
 #endif
   } else if (is_s3_uri(file_path)) {
@@ -402,10 +402,8 @@ std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy
   // setup data source options based on various criteria
   if (copy_params.source_type == import_export::SourceType::kOdbc) {
 #ifdef EE_FSI_ODBC
-    foreign_table->options[OdbcDataWrapper::ODBC_SELECT_KEY] =
-        copy_params.odbc_sql_select;
-    foreign_table->options[OdbcDataWrapper::ODBC_ORDER_BY_KEY] =
-        copy_params.odbc_sql_order_by;
+    foreign_table->options[OdbcDataWrapper::ODBC_SELECT_KEY] = copy_params.sql_select;
+    foreign_table->options[OdbcDataWrapper::ODBC_ORDER_BY_KEY] = copy_params.sql_order_by;
     foreign_table->options[OdbcDataWrapper::ODBC_BUFFER_SIZE_KEY] =
         std::to_string(copy_params.buffer_size);
 #endif

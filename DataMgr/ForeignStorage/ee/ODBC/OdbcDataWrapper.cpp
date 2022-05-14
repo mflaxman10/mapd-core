@@ -364,13 +364,12 @@ const std::set<std::string_view>& OdbcDataWrapper::getSupportedTableOptions() co
 }
 
 namespace {
-void user_server_option_mismatch(const std::string& user_option,
-                                 const std::string& server_option,
-                                 const std::string& server_name) {
-  throw ForeignStorageException{
-      "\"" + user_option +
-      "\" is not a valid user mapping option for the foreign server \"" + server_name +
-      "\" which sets the server option \"" + server_option + "\""};
+std::string get_option_or_empty(const OptionsMap& options, const std::string& key) {
+  if (auto option_it = options.find(key); option_it != options.end()) {
+    return option_it->second;
+  } else {
+    return "";
+  }
 }
 }  // namespace
 
@@ -380,22 +379,14 @@ void OdbcDataWrapper::validateUserMappingOptions(
   const auto user_options = user_mapping->getUnencryptedOptions();
   const auto server_options = foreign_server->options;
 
-  if (server_options.find(ODBC_DSN_KEY) != server_options.end()) {
-    if (user_options.find(ODBC_CREDENTIAL) != user_options.end()) {
-      user_server_option_mismatch(ODBC_CREDENTIAL, ODBC_DSN_KEY, foreign_server->name);
-    }
-    return;
-  } else if (server_options.find(ODBC_CONNECTION_KEY) != server_options.end()) {
-    if (user_options.find(ODBC_USERNAME) != user_options.end()) {
-      user_server_option_mismatch(
-          ODBC_USERNAME, ODBC_CONNECTION_KEY, foreign_server->name);
-    } else if (user_options.find(ODBC_PASSWORD) != user_options.end()) {
-      user_server_option_mismatch(
-          ODBC_PASSWORD, ODBC_CONNECTION_KEY, foreign_server->name);
-    }
-    return;
-  }
-  UNREACHABLE() << "Either 'DATA_SOURCE_NAME' or 'CONNECTION_STRING' must be specified";
+  validate_odbc_credential_options(
+      get_option_or_empty(server_options, ODBC_DSN_KEY),
+      get_option_or_empty(server_options, ODBC_CONNECTION_KEY),
+      get_option_or_empty(user_options, ODBC_CREDENTIAL),
+      get_option_or_empty(user_options, ODBC_USERNAME),
+      get_option_or_empty(user_options, ODBC_PASSWORD),
+      false,
+      foreign_server->name);
 };
 
 const std::set<std::string_view>& OdbcDataWrapper::getSupportedUserMappingOptions()
@@ -1251,6 +1242,89 @@ void OdbcDataWrapper::createRenderGroupAnalyzers() {
 
 const std::set<std::string> OdbcDataWrapper::getAlterableTableOptions() const {
   return {ODBC_ORDER_BY_KEY, ODBC_SELECT_KEY};
+}
+
+namespace {
+using IncompatibleOptions =
+    std::pair<std::string /*credential_option*/, std::string /*connection_option*/>;
+
+void odbc_option_incompatible(const bool is_import,
+                              const IncompatibleOptions& import_options,
+                              const IncompatibleOptions& fsi_options,
+                              const std::optional<std::string>& server_name) {
+  if (is_import) {
+    throw ForeignStorageException{
+        "The ODBC credential option \"" + import_options.first +
+        "\" is incompatible with the ODBC connection option \"" + import_options.second +
+        "\"."};
+  } else {
+    CHECK(server_name.has_value());
+    throw ForeignStorageException{
+        "The user mapping option \"" + fsi_options.first +
+        "\" is incompatible with the foreign server \"" + server_name.value() +
+        "\" which sets the server option \"" + fsi_options.second + "\"."};
+  }
+}
+}  // namespace
+
+void validate_odbc_credential_options(const std::string& dsn,
+                                      const std::string& connection_string,
+                                      const std::string& credential_string,
+                                      const std::string& username,
+                                      const std::string& password,
+                                      const bool is_import,
+                                      const std::optional<std::string>& server_name) {
+  if (!password.empty() && username.empty()) {
+    if (is_import) {
+      throw ForeignStorageException{
+          "ODBC option password requires a matching username option."};
+    } else {
+      throw ForeignStorageException{
+          "User mapping option \"" + OdbcDataWrapper::ODBC_PASSWORD +
+          "\" requires a matching \"" + OdbcDataWrapper::ODBC_USERNAME + "\" option."};
+    }
+  }
+
+  if (!credential_string.empty() && !(username.empty() && password.empty())) {
+    if (is_import) {
+      throw ForeignStorageException{
+          "ODBC options must contain only one of username/password or credential "
+          "string."};
+    } else {
+      throw ForeignStorageException{"User mapping must contain only one of \"" +
+                                    OdbcDataWrapper::ODBC_USERNAME + "/" +
+                                    OdbcDataWrapper::ODBC_PASSWORD + "\" or \"" +
+                                    OdbcDataWrapper::ODBC_CREDENTIAL + "\"."};
+    }
+  }
+
+  if (!dsn.empty()) {
+    if (!credential_string.empty()) {
+      odbc_option_incompatible(
+          is_import,
+          {"credential_string", "dsn"},
+          {OdbcDataWrapper::ODBC_CREDENTIAL, OdbcDataWrapper::ODBC_DSN_KEY},
+          server_name);
+    }
+    return;
+  } else if (!connection_string.empty()) {
+    if (!username.empty()) {
+      odbc_option_incompatible(
+          is_import,
+          {"username", "connection_string"},
+          {OdbcDataWrapper::ODBC_USERNAME, OdbcDataWrapper::ODBC_CONNECTION_KEY},
+          server_name);
+    } else if (!password.empty()) {
+      odbc_option_incompatible(
+          is_import,
+          {"password", "connection_string"},
+          {OdbcDataWrapper::ODBC_PASSWORD, OdbcDataWrapper::ODBC_CONNECTION_KEY},
+          server_name);
+    }
+    return;
+  }
+  // This should have already been checked at an earlier point
+  UNREACHABLE() << "Either 'DATA_SOURCE_NAME' or 'CONNECTION_STRING' must be specified";
 }
 
 }  // namespace foreign_storage

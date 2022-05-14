@@ -99,12 +99,14 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   void processGeoBuffer(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
                         const std::list<const ColumnDescriptor*>& column_descriptors,
                         const ChunkKey& key,
-                        const size_t thread_count);
+                        const size_t thread_count,
+                        AbstractBuffer* delete_buffer);
 
   void processChunkbuffer(const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
                           const ColumnDescriptor* column_descriptor,
                           const ChunkKey& key,
-                          const size_t thread_count);
+                          const size_t thread_count,
+                          AbstractBuffer* delete_buffer);
 
   void processRemoteDataWithThreads(const ChunkKey& key,
                                     const ColumnDescriptor* column_descriptor,
@@ -137,5 +139,7 @@ class OdbcDataWrapper : public ForeignDataWrapper {
   // polluting ForeignDataWrapper virtual base
   // @TODO refactor to lower class if needed
   RenderGroupAnalyzerMap render_group_analyzer_map_;
+
+  std::mutex delete_buffer_mutex_;
 };
 }  // namespace foreign_storage

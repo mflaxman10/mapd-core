@@ -35,7 +35,37 @@ struct RowSetResult {
   std::vector<int64_t> timestamps;
   std::vector<int8_t> numeric_types;
   std::unique_ptr<import_export::TypedImportBuffer> import_buffer;
+
+  // Container used for error tracking
+  std::set<size_t> rejected_rows;
+  // Flag indicating error handling behaviour expected
+  bool track_rejected_rows;
 };
+
+void update_delete_buffer(AbstractBuffer* delete_buffer,
+                          const size_t row_start,
+                          const size_t num_rows_to_append,
+                          std::set<size_t>& rejected_rows,
+                          std::mutex& delete_buffer_mutex) {
+  std::unique_lock<std::mutex> delete_buffer_lock(delete_buffer_mutex);
+
+  // ensure delete buffer is sized appropriately
+  auto num_rows_in_chunk = row_start + num_rows_to_append;
+  // ensure delete buffer is sized appropriately
+  if (delete_buffer->size() < num_rows_in_chunk) {
+    auto remaining_rows = num_rows_in_chunk - delete_buffer->size();
+    std::vector<int8_t> data(remaining_rows, false);
+    delete_buffer->append(data.data(), remaining_rows);
+  }
+
+  // mark deleted rows
+  auto delete_data = delete_buffer->getMemoryPtr();
+  CHECK(delete_data);
+  for (auto rejected_index : rejected_rows) {
+    CHECK_LT(rejected_index + row_start, delete_buffer->size());
+    delete_data[rejected_index + row_start] = true;
+  }
+}
 
 /*
  * Text data returned from the odbc layer is a block of fixed length strings, though
@@ -80,10 +110,20 @@ void load_decimals_into_data_block(const foreign_storage::RemoteData& remote_dat
       std::make_unique<import_export::TypedImportBuffer>(column_descriptor, nullptr);
   CHECK_EQ(strings.size(), num_elements);
   for (size_t i = 0; i < num_elements; i++) {
-    result.import_buffer.get()->add_value(column_descriptor,
-                                          strings[i],
-                                          !remote_data.null_or_strlen[i].has_value(),
-                                          place_holder_copy_params);
+    try {
+      result.import_buffer.get()->add_value(column_descriptor,
+                                            strings[i],
+                                            !remote_data.null_or_strlen[i].has_value(),
+                                            place_holder_copy_params);
+    } catch (const std::runtime_error& except) {
+      if (result.track_rejected_rows) {
+        result.import_buffer.get()->add_value(
+            column_descriptor, "", true, place_holder_copy_params, false);
+        result.rejected_rows.insert(i);
+      } else {
+        throw except;
+      }
+    }
   }
   result.data_block_ptr.numbersPtr = result.import_buffer->getAsBytes();
 }
@@ -139,6 +179,25 @@ std::list<std::unique_ptr<ChunkMetadata>> create_geometry_chunk_metadata(
   return chunk_metadata;
 }
 
+void handle_errors_with_strings_if_applicable(std::vector<std::string>& strings,
+                                              RowSetResult& result,
+                                              const SQLTypeInfo& sql_type_info) {
+  if (!result.track_rejected_rows) {
+    return;
+  }
+
+  for (size_t i = 0; i < strings.size(); ++i) {
+    auto& str = strings[i];
+    if (str.size() > StringDictionary::MAX_STRLEN) {
+      str = "";  // set to null
+      result.rejected_rows.insert(i);
+    }
+    if (str == "" && sql_type_info.get_notnull()) {
+      result.rejected_rows.insert(i);
+    }
+  }
+}
+
 /*
  * Takes a vector of strings and if encoded runs them
  * through the dictionary process and add the results (numbers) to the chunk
@@ -148,6 +207,7 @@ void load_strings_into_data_block(const foreign_storage::RemoteData& remote_data
                                   size_t num_elements,
                                   size_t data_size,
                                   bool is_dictionary_encoded,
+                                  const SQLTypeInfo& sql_type_info,
                                   const DictDescriptor* dict_descriptor,
                                   RowSetResult& result) {
   // Note - DataBlockPtr will contain a raw ptr
@@ -157,6 +217,7 @@ void load_strings_into_data_block(const foreign_storage::RemoteData& remote_data
   if (is_dictionary_encoded) {
     // Encode strings and append encoded integers to chunk
     auto strings = convert_block_to_vector_string(num_elements, data_size, remote_data);
+    handle_errors_with_strings_if_applicable(strings, result, sql_type_info);
     StringDictionary* string_dictionary = dict_descriptor->stringDict.get();
     result.string_ids.resize(strings.size());
     string_dictionary->getOrAddBulk(strings, &result.string_ids[0]);
@@ -164,6 +225,7 @@ void load_strings_into_data_block(const foreign_storage::RemoteData& remote_data
   } else {
     // Append string vector to chunk
     result.strings = convert_block_to_vector_string(num_elements, data_size, remote_data);
+    handle_errors_with_strings_if_applicable(result.strings, result, sql_type_info);
     result.data_block_ptr.stringsPtr =
         const_cast<std::vector<std::string>*>(&result.strings);
   }
@@ -179,11 +241,24 @@ void load_temporal_into_data_block(const foreign_storage::RemoteData& remote_dat
     if (!remote_data.null_or_strlen[i].has_value()) {
       // is null
       result.timestamps.push_back(inline_fixed_encoding_null_val(sql_type_info));
+      if (sql_type_info.get_notnull()) {
+        result.rejected_rows.insert(i);
+      }
     } else {
-      size_t offset = i * data_size;
-      int64_t epoch =
-          foreign_storage::temporal_conversion_utility(dptr + offset, sql_type_info);
-      result.timestamps.push_back(epoch);
+      try {
+        size_t offset = i * data_size;
+        int64_t epoch =
+            foreign_storage::temporal_conversion_utility(dptr + offset, sql_type_info);
+        result.timestamps.push_back(epoch);
+      } catch (const std::runtime_error& except) {
+        if (result.track_rejected_rows) {
+          // track local rejected index and insert a null instead
+          result.rejected_rows.insert(i);
+          result.timestamps.push_back(inline_fixed_encoding_null_val(sql_type_info));
+        } else {
+          throw except;
+        }
+      }
     }
   }
   result.data_block_ptr.numbersPtr = reinterpret_cast<int8_t*>(&result.timestamps[0]);
@@ -570,7 +645,8 @@ void OdbcDataWrapper::processGeoBuffer(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
     const std::list<const ColumnDescriptor*>& column_descriptors,
     const ChunkKey& key,
-    const size_t thread_count) {
+    const size_t thread_count,
+    AbstractBuffer* delete_buffer) {
   auto logical_column_descriptor = *column_descriptors.begin();
   CHECK(is_geometry_column(logical_column_descriptor));
   CHECK_GE(key.size(), size_t(4))
@@ -584,7 +660,11 @@ void OdbcDataWrapper::processGeoBuffer(
 
   auto chunk_metadata = create_geometry_chunk_metadata(chunks);
   auto encoder = std::make_unique<foreign_storage::OdbcGeospatialEncoder>(
-      chunks, chunk_metadata, &render_group_analyzer_map_);
+      chunks,
+      chunk_metadata,
+      &render_group_analyzer_map_,
+      delete_buffer,
+      logical_column_descriptor->columnType);
 
   std::map<size_t, std::vector<std::string>> geo_string_container;
   std::mutex container_mutex;
@@ -600,8 +680,22 @@ void OdbcDataWrapper::processGeoBuffer(
   processRemoteDataWithThreads(
       key, logical_column_descriptor, thread_count, result_set_processor);
 
+  size_t chunk_size = 0;
   for (auto& [row_start, geo_strings] : geo_string_container) {
-    encoder->appendData(geo_strings);
+    std::optional<std::set<size_t>> rejected_row_local_indices;
+    if (delete_buffer) {
+      rejected_row_local_indices.emplace();
+    }
+    encoder->appendData(geo_strings, rejected_row_local_indices);
+
+    if (delete_buffer) {
+      update_delete_buffer(delete_buffer,
+                           chunk_size,
+                           geo_strings.size(),
+                           rejected_row_local_indices.value(),
+                           delete_buffer_mutex_);
+      chunk_size += geo_strings.size();
+    }
   }
 
   updateGeoChunkMetadata(required_buffers, chunks, fragment_id, chunk_metadata);
@@ -613,7 +707,8 @@ namespace {
 template <typename RemoteType, typename Type>
 void encode_null_values(foreign_storage::RemoteData& remote_data,
                         int8_t* dest,
-                        const SQLTypeInfo& type_info) {
+                        const SQLTypeInfo& type_info,
+                        RowSetResult& result) {
   RemoteType* remote_data_ptr = reinterpret_cast<RemoteType*>(remote_data.data_ptr);
   Type* dest_ptr = reinterpret_cast<Type*>(dest);
   auto [min_value, max_value] = foreign_storage::get_min_max_bounds<Type>();
@@ -622,14 +717,23 @@ void encode_null_values(foreign_storage::RemoteData& remote_data,
     if (!remote_data.null_or_strlen[i].has_value()) {
       // is null, encode null_value into data array
       dest_ptr[i] = foreign_storage::get_null_value<Type>();
+      if (type_info.get_notnull()) {
+        result.rejected_rows.insert(i);
+      }
     } else if (remote_data_ptr[i] < min_value || remote_data_ptr[i] > max_value) {
-      std::stringstream error_message;
-      error_message << "ODBC column contains values that are outside the range of the "
-                       "database column type "
-                    << type_info.get_type_name() << ". Min allowed value: " << +min_value
-                    << ". Max allowed value: " << +max_value
-                    << ". Encountered value: " << +remote_data_ptr[i] << ".";
-      throw foreign_storage::ForeignStorageException(error_message.str());
+      if (!result.track_rejected_rows) {
+        std::stringstream error_message;
+        error_message << "ODBC column contains values that are outside the range of the "
+                         "database column type "
+                      << type_info.get_type_name()
+                      << ". Min allowed value: " << +min_value
+                      << ". Max allowed value: " << +max_value
+                      << ". Encountered value: " << +remote_data_ptr[i] << ".";
+        throw foreign_storage::ForeignStorageException(error_message.str());
+      } else {
+        result.rejected_rows.insert(i);
+        dest_ptr[i] = foreign_storage::get_null_value<Type>();
+      }
     } else {
       dest_ptr[i] = remote_data_ptr[i];
     }
@@ -638,7 +742,8 @@ void encode_null_values(foreign_storage::RemoteData& remote_data,
 
 using NumericEncKey =
     std::pair<int32_t /*odbc_octet_transfer_size*/, int /*type_info_size*/>;
-using NumericEnc = std::function<void(RemoteData&, int8_t*, const SQLTypeInfo&)>;
+using NumericEnc =
+    std::function<void(RemoteData&, int8_t*, const SQLTypeInfo&, RowSetResult& result)>;
 const std::map<NumericEncKey, NumericEnc> int_enc_map = {
     // one-to-one
     {{8, 8}, &encode_null_values<int64_t, int64_t>},
@@ -685,17 +790,17 @@ void load_numerics_into_data_block(RemoteData& remote_data,
   if (type_info.is_integer()) {
     auto itr = int_enc_map.find(key);
     CHECK(itr != int_enc_map.end()) << "Unhandled type: " << type_info.get_type_name();
-    itr->second(remote_data, dest_ptr, type_info);
+    itr->second(remote_data, dest_ptr, type_info, result);
 
   } else if (type_info.is_fp()) {
     auto itr = fp_enc_map.find(key);
     CHECK(itr != fp_enc_map.end()) << "Unhandled type: " << type_info.get_type_name();
-    itr->second(remote_data, dest_ptr, type_info);
+    itr->second(remote_data, dest_ptr, type_info, result);
 
   } else if (type_info.is_boolean()) {
     // ensure encode_null_values<int8_t> encodes NULLs as NULL_BOOLEAN
     static_assert(inline_int_null_value<int8_t>() == NULL_BOOLEAN);
-    encode_null_values<int8_t, int8_t>(remote_data, dest_ptr, type_info);
+    encode_null_values<int8_t, int8_t>(remote_data, dest_ptr, type_info, result);
 
   } else {
     UNREACHABLE() << "Unhandled type: " << type_info.get_type_name();
@@ -708,7 +813,8 @@ void OdbcDataWrapper::processChunkbuffer(
     const std::map<ChunkKey, AbstractBuffer*>& required_buffers,
     const ColumnDescriptor* column_descriptor,
     const ChunkKey& key,
-    const size_t thread_count) {
+    const size_t thread_count,
+    AbstractBuffer* delete_buffer) {
   CHECK(!is_varlen_index_key(key));
   auto data_buffer = shared::get_from_map(required_buffers, key);
   CHECK_EQ(data_buffer->size(), 0U);
@@ -762,6 +868,7 @@ void OdbcDataWrapper::processChunkbuffer(
       CHECK(data_block_container.find(row_offset) == data_block_container.end())
           << "Result set already exists";
       data_block = &data_block_container[row_offset];
+      data_block->track_rejected_rows = delete_buffer;
     }
     data_block->num_rows = num_rows;
     if (column_descriptor->columnType.is_timestamp() ||
@@ -775,6 +882,7 @@ void OdbcDataWrapper::processChunkbuffer(
           num_rows,
           data_size,
           column_descriptor->columnType.is_dict_encoded_string(),
+          column_descriptor->columnType,
           catalog->getMetadataForDict(column_descriptor->columnType.get_comp_param(),
                                       true),
           *data_block);
@@ -794,7 +902,17 @@ void OdbcDataWrapper::processChunkbuffer(
   processRemoteDataWithThreads(
       key, column_descriptor, thread_count, result_set_processor);
 
+  size_t chunk_size = 0;
   for (auto& [row_start, data_block_container] : data_block_container) {
+    if (delete_buffer) {
+      update_delete_buffer(delete_buffer,
+                           chunk_size,
+                           data_block_container.num_rows,
+                           data_block_container.rejected_rows,
+                           delete_buffer_mutex_);
+      chunk_size += data_block_container.num_rows;
+    }
+
     chunk.appendData(
         data_block_container.data_block_ptr, data_block_container.num_rows, 0);
   }
@@ -875,10 +993,12 @@ void OdbcDataWrapper::populateChunkBuffers(const ChunkToBufferMap& required_buff
           processGeoBuffer(buffers_to_load,
                            get_column_descriptors_for_geo_column(schema, key, *catalog),
                            key,
-                           sub_threads);
+                           sub_threads,
+                           delete_buffer);
         } else {
           // index chunks are processed at the same time as the data chunk.
-          processChunkbuffer(buffers_to_load, column_descriptor, key, sub_threads);
+          processChunkbuffer(
+              buffers_to_load, column_descriptor, key, sub_threads, delete_buffer);
         }
       }
     }));

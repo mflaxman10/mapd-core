@@ -548,9 +548,12 @@ class DBHandlerTestFixture : public testing::Test {
         odbc_credentials_environment{{"redshift",
                                       { "redshift_username",
                                         "redshift_password" }},
-                                     { "snowflake",
-                                       { "snowflake_username",
-                                         "snowflake_password" } }};
+                                     {"snowflake",
+                                      { "snowflake_username",
+                                        "snowflake_password" }},
+                                     { "postgres",
+                                       { "postgres_username",
+                                         "postgres_password" } }};
 
     if (auto it = odbc_credentials_environment.find(data_wrapper_type);
         it != odbc_credentials_environment.end()) {
@@ -599,7 +602,7 @@ class DBHandlerTestFixture : public testing::Test {
     auto odbc_connection = createODBCConnection(data_wrapper_type);
     auto schema_name = getOdbcSchemaName(data_wrapper_type);
     try {
-      odbc_connection->runSql("DROP SCHEMA " + schema_name + " CASCADE;");
+      odbc_connection->runSql("DROP SCHEMA IF EXISTS " + schema_name + " CASCADE;");
     } catch (foreign_storage::ForeignStorageException& fes) {
       std::string msg = fes.what();
       boost::regex e_msg("(drop cascades to |schema (\"" + schema_name +
@@ -667,7 +670,10 @@ class DBHandlerTestFixture : public testing::Test {
       }
 
       // Replace empty values with NULL
-      boost::replace_all(line, "''", "Null");
+      boost::replace_all(line, "''", "NULL");
+
+      // Remove quotes from NULL
+      boost::replace_all(line, "'NULL'", "NULL");
 
       // Remove double quotes from strings
       boost::replace_all(line, "'\"", "'");

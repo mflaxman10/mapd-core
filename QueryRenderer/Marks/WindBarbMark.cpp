@@ -206,7 +206,7 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                    nullptr,
                    nullptr,
                    nullptr,
-                   [this](const JSONLocation&) { opacity_.initializeValue(2.0f); });
+                   [this](const JSONLocation&) { stroke_width_.initializeValue(2.0f); });
 
     if ((fill_color_.getColorType() != prev_fill_color_type) ||
         (stroke_color_.getColorType() != prev_stroke_color_type)) {

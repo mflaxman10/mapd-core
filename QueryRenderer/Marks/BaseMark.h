@@ -140,6 +140,7 @@ class BaseMark {
   static ValidateFunc validateNumPropFunc(BaseMark& mark);
   static ValidateFunc validateColorPropFunc(BaseMark& mark);
   static ValidateFunc validateEnumPropFunc(BaseMark& mark);
+  static ValidateFunc validateBoolPropFunc(BaseMark& mark);
 
   GeomType type_;
 

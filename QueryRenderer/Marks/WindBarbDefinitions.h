@@ -1,0 +1,32 @@
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include <glm/vec2.hpp>
+
+namespace QueryRenderer {
+
+static constexpr uint32_t kMaxWindBarbSpeed = 150.0;
+
+struct WindBarbDefinitions {
+  bool initialized = false;
+  std::vector<uint32_t> barb_counts;
+  std::vector<uint32_t> barb_offsets;
+  std::vector<uint32_t> pennant_counts;
+  std::vector<uint32_t> pennant_offsets;
+  std::vector<glm::vec2> verts;
+
+  void resize(size_t size) {
+    barb_counts.resize(size);
+    barb_offsets.resize(size);
+    pennant_counts.resize(size);
+    pennant_offsets.resize(size);
+    verts.clear();
+    initialized = false;
+  }
+};
+
+void init_wind_barb_defs(WindBarbDefinitions& wind_barb_defs);
+
+}  // namespace QueryRenderer

@@ -106,6 +106,27 @@
       "class": "fragment"
     },
     {
+      "filename": "windBarbTemplate.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "windBarbTemplate.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
+      "filename": "windBarbTemplate.geom",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "geometry"
+    },
+    {
       "filename": "colorConvertSubroutines.glsl",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
@@ -114,6 +135,13 @@
     },
     {
       "filename": "coordConvertSubroutines.glsl",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "sdfUtils.glsl",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",
       "language": "glsl",

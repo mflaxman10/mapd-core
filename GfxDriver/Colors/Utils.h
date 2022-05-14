@@ -1,10 +1,9 @@
-#ifndef GFXDRIVER_COLORS_UTILS_H_
-#define GFXDRIVER_COLORS_UTILS_H_
-
-#include "../RenderError.h"
-#include "Types.h"
+#pragma once
 
 #include <regex>
+
+#include "GfxDriver/Colors/Types.h"
+#include "GfxDriver/RenderError.h"
 
 namespace gfx {
 
@@ -38,5 +37,3 @@ void convertColor(const ColorHCL& from, ColorHSL& to);
 void convertColor(const ColorHCL& from, ColorLAB& to);
 
 }  // namespace gfx
-
-#endif  // GFXDRIVER_COLORS_UTILS_H_

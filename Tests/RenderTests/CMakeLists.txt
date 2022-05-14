@@ -132,8 +132,19 @@ if (GLFW_FOUND)
     ${CMAKE_SOURCE_DIR}/QueryRenderer/Utils/StringUtils.cpp
     )
 
+  add_executable(WindBarbSandbox
+    GfxWSI/WSIAppBase.cpp
+    GfxWSI/WindBarbSandbox.cpp
+    GfxWSI/Background.cpp
+    Utils/AttachmentUtils.cpp
+    ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/WindBarbDefinitions.cpp
+    ${CMAKE_SOURCE_DIR}/QueryRenderer/Marks/Enums.cpp
+    ${CMAKE_SOURCE_DIR}/QueryRenderer/Utils/StringUtils.cpp
+    )
+
   target_link_libraries(GfxWSITest GfxDriver Shared ${CMAKE_DL_LIBS})
   target_link_libraries(MultiSymbol GfxDriver Shared ${CMAKE_DL_LIBS})
+  target_link_libraries(WindBarbSandbox GfxDriver Shared ${CMAKE_DL_LIBS})
 
   add_custom_target(wsi_test
       COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/GfxWSITest
@@ -143,6 +154,11 @@ if (GLFW_FOUND)
   add_custom_target(multisymbol
       COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/MultiSymbol
       DEPENDS MultiSymbol
+      USES_TERMINAL)
+
+  add_custom_target(windbarb_sandbox
+      COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/WindBarbSandbox
+      DEPENDS WindBarbSandbox
       USES_TERMINAL)
 
 endif()

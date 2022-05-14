@@ -120,6 +120,8 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/SymbolMark.cpp
   Marks/SymbolMark_Proc.cpp
   Marks/SymbolDefinitions.cpp
+  Marks/WindBarbDefinitions.cpp
+  Marks/WindBarbMark.cpp
   Marks/RenderProperty.cpp
   Marks/Utils.cpp
   Marks/Enums.cpp

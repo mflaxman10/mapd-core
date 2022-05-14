@@ -799,4 +799,35 @@ class EnumRenderProperty : public RenderProperty<int> {
   void validateValue(const bool has_scale, const rapidjson::Pointer& value_path) final;
 };
 
+class BoolRenderProperty : public RenderProperty<int> {
+ public:
+  BoolRenderProperty(BaseMark* parent_mark,
+                     const std::string& name,
+                     const QueryDataType data_type,
+                     QueryRendererContext& ctx,
+                     const bool use_scale = false,
+                     const bool flexible_type = true,
+                     const bool reset_on_empty_data_update = false,
+                     std::function<int(const std::string&)> string_convert_func = nullptr)
+      : RenderProperty<int>(parent_mark,
+                            name,
+                            ctx,
+                            use_scale,
+                            flexible_type,
+                            false,
+                            true,
+                            reset_on_empty_data_update)
+      , data_type_{data_type}
+      , string_convert_func_{string_convert_func} {}
+
+  ~BoolRenderProperty() override {}
+
+  QueryDataType getDataType() const final { return data_type_; }
+
+ private:
+  QueryDataType data_type_;
+  std::function<int(const std::string&)> string_convert_func_;
+  void validateValue(const bool has_scale, const rapidjson::Pointer& value_path) final;
+};
+
 }  // namespace QueryRenderer

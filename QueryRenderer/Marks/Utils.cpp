@@ -5,6 +5,7 @@
 #include "QueryRenderer/Marks/PolyMark.h"
 #include "QueryRenderer/Marks/SymbolMark.h"
 #include "QueryRenderer/Marks/SymbolMark_Proc.h"
+#include "QueryRenderer/Marks/WindBarbMark.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 
 namespace QueryRenderer {
@@ -18,23 +19,13 @@ GeomType getMarkTypeFromJSONObj(const JSONLocation& json_loc) {
           "A mark object must have a \"" + std::string(JSONSchema_v1::Marks::kTypeProp) +
               "\" string property."));
 
-  std::string str_geom_type(type_loc.getString());
+  auto geom_type = convertStringToGeomTypeEnum(type_loc.getString());
+  RUNTIME_EX_ASSERT(
+      geom_type >= 0,
+      RapidJSONUtils::createJsonParseError(
+          type_loc, "A mark of type \"" + type_loc.getString() + "\" is unsupported."));
 
-  if (str_geom_type == "points") {
-    return GeomType::kPoints;
-  } else if (str_geom_type == "polys") {
-    return GeomType::kPolys;
-  } else if (str_geom_type == "lines") {
-    return GeomType::kLines;
-  } else if (str_geom_type == "symbol") {
-    return GeomType::kSymbols;
-  } else if (str_geom_type == "legacysymbol") {
-    return GeomType::kLegacySymbols;
-  } else {
-    THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-        type_loc, "A mark of type \"" + str_geom_type + "\" is unsupported."));
-  }
-  return GeomType::kPoints;
+  return static_cast<GeomType>(geom_type);
 }
 
 BaseMarkUqPtr createMark(const JSONLocation& json_loc, QueryRendererContext& ctx) {
@@ -53,6 +44,11 @@ BaseMarkUqPtr createMark(const JSONLocation& json_loc, QueryRendererContext& ctx
       return std::make_unique<LineMark>(json_loc, ctx);
     case GeomType::kLegacySymbols:
       return std::make_unique<SymbolMark>(json_loc, ctx);
+    case GeomType::kWindBarbs:
+      return std::make_unique<WindBarbMark>(json_loc, ctx);
+    case GeomType::kCOUNT:
+      CHECK(false) << "Invalid GeomType";
+      return nullptr;
   }
 
   return BaseMarkUqPtr();

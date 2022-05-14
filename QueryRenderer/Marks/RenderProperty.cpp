@@ -1112,4 +1112,27 @@ void EnumRenderProperty::validateValue(const bool has_scale,
   uniform_val_.set(QueryDataType::INT, val);
 }
 
+void BoolRenderProperty::validateValue(const bool has_scale,
+                                       const rapidjson::Pointer& value_path) {
+  int val = 0;
+  if (uniform_val_.getType() == QueryDataType::STRING) {
+    RUNTIME_EX_ASSERT(string_convert_func_ != nullptr,
+                      JSONRefErrorLogger(ctx_.getRenderSessionKey(),
+                                         value_path,
+                                         "Bool property does not support strings."));
+
+    auto strval = uniform_val_.getStringVal();
+    val = string_convert_func_(strval);
+
+    RUNTIME_EX_ASSERT(val >= 0,
+                      JSONRefErrorLogger(ctx_.getRenderSessionKey(),
+                                         value_path,
+                                         "Bool value " + strval + " is not supported."));
+  } else {
+    val = uniform_val_.getVal<int>();
+  }
+
+  uniform_val_.set(QueryDataType::INT, val);
+}
+
 }  // namespace QueryRenderer

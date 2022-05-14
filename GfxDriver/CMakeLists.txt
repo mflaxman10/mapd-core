@@ -57,6 +57,7 @@ list(APPEND GFXDRIVER_SOURCES
   Colors/ColorHCL.cpp
   Colors/ColorUnion.cpp
   Colors/Utils.cpp
+  Colors/GlmUtils.cpp
   Colors/Types.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
@@ -75,7 +76,8 @@ list(APPEND GFXDRIVER_SOURCES
   RenderDoc/RenderDoc.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
-  Utils/ImageUtils.cpp)
+  Utils/ImageUtils.cpp
+  Utils/NoiseUtils.cpp)
 
 set(GFXDRIVER_DEFS "" PARENT_SCOPE)
 set(GFXDRIVER_INCLUDE_DIRS "")

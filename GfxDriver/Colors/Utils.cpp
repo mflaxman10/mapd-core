@@ -1,11 +1,13 @@
-#include "Utils.h"
+#include "GfxDriver/Colors/Utils.h"
+
 #include <cmath>
-#include "../Math/Constants.h"
-#include "ColorHCL.h"
-#include "ColorHSL.h"
-#include "ColorInitializer.h"
-#include "ColorLAB.h"
-#include "ColorRGBA.h"
+
+#include "GfxDriver/Colors/ColorHCL.h"
+#include "GfxDriver/Colors/ColorHSL.h"
+#include "GfxDriver/Colors/ColorInitializer.h"
+#include "GfxDriver/Colors/ColorLAB.h"
+#include "GfxDriver/Colors/ColorRGBA.h"
+#include "GfxDriver/Math/Constants.h"
 
 namespace gfx {
 

@@ -121,6 +121,19 @@ BaseMark::ValidateFunc BaseMark::validateEnumPropFunc(BaseMark& mark) {
   };
 }
 
+BaseMark::ValidateFunc BaseMark::validateBoolPropFunc(BaseMark& mark) {
+  return [](const std::string& prop_name, const JSONLocation& json_loc) {
+    CHECK(json_loc.isValid()) << RapidJSONUtils::getPointerPath(json_loc.getPathRef());
+    RUNTIME_EX_ASSERT(json_loc.isBool() || json_loc.isInt() || json_loc.isUint64() ||
+                          json_loc.isString(),
+                      RapidJSONUtils::createJsonParseError(
+                          json_loc,
+                          "\"" + prop_name +
+                              "\" mark bool property must be a boolean value (i.e. a "
+                              "boolean, int, or string)."));
+  };
+}
+
 BaseMark::BaseMark(GeomType geom_type,
                    QueryRendererContext& ctx,
                    const JSONLocation& obj_loc,

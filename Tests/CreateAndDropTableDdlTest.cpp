@@ -1493,6 +1493,31 @@ TEST_F(CreateForeignTableTest, NonAppendModeWithFileRollOff) {
                           "for foreign tables with append refresh updates.");
 }
 
+TEST_F(CreateForeignTableTest, LargeRefreshDateTime) {
+  sql("CREATE FOREIGN TABLE test_foreign_table(col1 INTEGER) "
+      "SERVER default_local_delimited WITH (file_path = '" +
+      getTestFilePath() +
+      "', refresh_interval='1H', refresh_start_date_time='3000-01-01T10:10:10Z', "
+      "refresh_timing_type='SCHEDULED', refresh_update_type='APPEND');");
+  resetCatalog();
+  // Login again to force a catalog reload.
+  loginAdmin();
+
+  auto td = getCatalog().getMetadataForTable("test_foreign_table", false);
+  ASSERT_NE(td, nullptr);
+
+  auto foreign_table = dynamic_cast<const foreign_storage::ForeignTable*>(td);
+  ASSERT_NE(foreign_table, nullptr);
+
+  constexpr int64_t next_refresh_time_epoch{32503716610};
+  ASSERT_EQ(foreign_table->next_refresh_time, next_refresh_time_epoch);
+
+  auto stored_foreign_table =
+      getCatalog().getForeignTableFromStorage(foreign_table->tableId);
+  ASSERT_EQ(foreign_table->options, stored_foreign_table->options);
+  ASSERT_EQ(foreign_table->next_refresh_time, stored_foreign_table->next_refresh_time);
+}
+
 #ifdef EE_FSI_ODBC
 TEST_F(CreateForeignTableTest, ODBCAppend) {
   sql("CREATE SERVER test_server FOREIGN DATA WRAPPER odbc "

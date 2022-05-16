@@ -616,7 +616,8 @@ class ForeignTableTest : public DBHandlerTestFixture {
     assertResultSetEqual({{i(6)}}, result);
   }
 
-  std::vector<std::vector<NullableTargetValue>> getExpectedScalarTypesResult() {
+  std::vector<std::vector<NullableTargetValue>> getExpectedScalarTypesResult(
+      bool allow_coercion) {
     // clang-format off
     std::vector<std::vector<NullableTargetValue>> expected{
         {
@@ -628,19 +629,52 @@ class ForeignTableTest : public DBHandlerTestFixture {
          2.1234, "00:10:00", "6/15/2020 00:59:59", "6/15/2020", "text_2", "quoted text 2"
         },
         {
-         True, i(120), i(31000), i(2100000000), i(9100000000000000000), 1000.123f,
+         True, i(120), i(31000), i(2100000000), i(9100000000000000000),
+         (wrapper_type_ == "redshift" ? 1000.12f : 1000.123f),
          100.1, "10:00:00", "12/31/2500 23:59:59", "12/31/2500", "text_3", "quoted text 3"
         },
         {
          i(NULL_BOOLEAN),
-         wrapper_type_ == "postgres" ? i(NULL_SMALLINT) : i(NULL_TINYINT), // TINYINT
+         ((!allow_coercion && wrapper_type_ == "postgres") ? i(NULL_SMALLINT) : i(NULL_TINYINT)), // TINYINT
          i(NULL_SMALLINT), i(NULL_INT), i(NULL_BIGINT),
-         wrapper_type_ == "sqlite" ? NULL_DOUBLE : NULL_FLOAT, // FLOAT
+         ((!allow_coercion && wrapper_type_ == "sqlite") ? NULL_DOUBLE : NULL_FLOAT), // FLOAT
          NULL_DOUBLE, Null, Null, Null, Null, Null
         }
       };
     // clang-format on
     return expected;
+  }
+
+  void queryAndAssertScalarTypesResult(bool allow_coercion = false) {
+    sqlAndCompareResult("SELECT * FROM " + default_table_name + " ORDER BY s;",
+                        getExpectedScalarTypesResult(allow_coercion));
+  }
+
+  void queryAndAssertGeoTypesResult() {
+    TQueryResult result;
+    sql(result, "SELECT * FROM " + default_table_name + " ORDER BY id;");
+    // clang-format off
+    assertResultSetEqual({
+      {
+        i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
+        "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
+      },
+      {
+        i(2), Null, Null, Null, Null
+      },
+      {
+        i(3), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
+        "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+      },
+      {
+        i(4), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
+        "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
+      },
+      {
+        i(5), Null, Null, Null, Null
+      }},
+      result);
+    // clang-format on
   }
 };
 
@@ -1911,7 +1945,7 @@ INSTANTIATE_TEST_SUITE_P(OdbcSelectTimeTest,
 
 #endif
 
-class DetectColumnTest : public ForeignTableTest {
+class ThriftTest : public ForeignTableTest {
  protected:
   void SetUp() override { ForeignTableTest::SetUp(); }
 
@@ -2053,14 +2087,13 @@ class DetectColumnTest : public ForeignTableTest {
 
 #ifdef EE_FSI_ODBC
 
-class OdbcDetectColumnTest : public DetectColumnTest,
-                             public testing::WithParamInterface<std::string> {
+class OdbcThriftTest : public ThriftTest {
  protected:
   void SetUp() override {
     if (!g_run_odbc) {
       GTEST_SKIP() << "ODBC tests are disabled.";
     }
-    DetectColumnTest::SetUp();
+    ThriftTest::SetUp();
   }
 
   void TearDown() override {
@@ -2068,7 +2101,7 @@ class OdbcDetectColumnTest : public DetectColumnTest,
       return;
     }
     g_enable_fsi = true;
-    DetectColumnTest::TearDown();
+    ThriftTest::TearDown();
   }
 
   void createRemoteTable(const std::string& table_name,
@@ -2079,14 +2112,6 @@ class OdbcDetectColumnTest : public DetectColumnTest,
     auto schema =
         DBHandlerTestFixture::createSchemaString(column_pairs, data_wrapper_type);
     createODBCSourceTable(table_name, schema, file_path, data_wrapper_type, is_odbc_geo);
-  }
-
-  TDetectResult detect(const std::string& sql_select,
-                       const std::string& sql_order_by,
-                       const std::string& dsn) {
-    auto copy_params = getOdbcCopyParamsForDsn(sql_select, sql_order_by, dsn);
-    copy_params.odbc_dsn = dsn;
-    return DetectColumnTest::detect(copy_params);
   }
 
   static TCopyParams getOdbcCopyParamsForDsn(const std::string& sql_select,
@@ -2110,16 +2135,15 @@ class OdbcDetectColumnTest : public DetectColumnTest,
   }
 
   std::vector<NameTypePair> getScalarColumnPairs() {
-    auto dsn = GetParam();
     // clang-format off
     return {
       {"b", "BOOLEAN"},
-      {"t", (dsn == "postgres" || dsn == "redshift") ? "SMALLINT" : "TINYINT"},
+      {"t", (dsn_ == "postgres" || dsn_ == "redshift") ? "SMALLINT" : "TINYINT"},
       {"s", "SMALLINT"},
       {"i", "INTEGER"},
       {"bi", "BIGINT"},
-      {"f", dsn == "sqlite" ? "DOUBLE" : "FLOAT"},
-      {"dc", dsn == "sqlite" ? "DOUBLE" : "DECIMAL(10, 5)"},
+      {"f", dsn_ == "sqlite" ? "DOUBLE" : "FLOAT"},
+      {"dc", dsn_ == "sqlite" ? "DOUBLE" : "DECIMAL(10, 5)"},
       {"tm", "TIME"},
       {"tp", "TIMESTAMP"},
       {"d", "DATE"},
@@ -2130,19 +2154,18 @@ class OdbcDetectColumnTest : public DetectColumnTest,
   }
 
   std::vector<std::vector<std::string>> getScalarSampleRows() {
-    auto dsn = GetParam();
     // clang-format off
     return {
       {"true", "100", "30000", "2000000000", "9000000000000000000", "10.100000",
-       (dsn == "sqlite" ? "100.123400" : "100.12340"), "00:00:10",
+       (dsn_ == "sqlite" ? "100.123400" : "100.12340"), "00:00:10",
        "2000-01-01 00:00:59", "2000-01-01", "text_1","quoted text"},
       {"false", "110", "30500", "2000500000", "9000000050000000000",
-       (dsn == "sqlite" ? "100.120000" : "100.120003"),
-       (dsn == "sqlite" ? "2.123400" : "2.12340"), "00:10:00",
+       (dsn_ == "sqlite" ? "100.120000" : "100.120003"),
+       (dsn_ == "sqlite" ? "2.123400" : "2.12340"), "00:10:00",
        "2020-06-15 00:59:59", "2020-06-15", "text_2", "quoted text 2"},
       {"true", "120", "31000", "2100000000", "9100000000000000000",
-       (dsn == "sqlite" ? "1000.123000" : (dsn == "postgres" ? "1000.122986" : "1000.119995")),
-       (dsn == "sqlite" ? "100.100000" : "100.10000"), "10:00:00",
+       (dsn_ == "sqlite" ? "1000.123000" : (dsn_ == "postgres" ? "1000.122986" : "1000.119995")),
+       (dsn_ == "sqlite" ? "100.100000" : "100.10000"), "10:00:00",
        "2500-12-31 23:59:59", "2500-12-31", "text_3", "quoted text 3"},
       {"NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL",
        "NULL", "NULL", "NULL"}
@@ -2185,8 +2208,8 @@ class OdbcDetectColumnTest : public DetectColumnTest,
     // clang-format on
   }
 
-  static std::string getSqlSelectQuery(const std::vector<NameTypePair>& column_types) {
-    auto dsn = GetParam();
+  static std::string getSqlSelectQuery(const std::vector<NameTypePair>& column_types,
+                                       const std::string& dsn) {
     std::string columns_str;
     for (const auto& [name, type] : column_types) {
       if (!columns_str.empty()) {
@@ -2233,12 +2256,6 @@ class OdbcDetectColumnTest : public DetectColumnTest,
     return types;
   }
 
-  void detectAndAssertException(const TCopyParams& copy_params,
-                                const std::string& error_message) {
-    executeLambdaAndAssertException([&, this] { DetectColumnTest::detect(copy_params); },
-                                    error_message);
-  }
-
   std::string getPostgresConnectionString() {
     return "Driver=PostgreSQL;Database=postgis;Servername=postgis;Port=5432";
   }
@@ -2246,6 +2263,8 @@ class OdbcDetectColumnTest : public DetectColumnTest,
   std::string getSqliteConnectionString() {
     return "Driver=SQLite;Database=/odbc-fsi-src/Tests/FsiDataFiles/sqlite.db";
   }
+
+  void dropTableIfExists() { sql("DROP TABLE IF EXISTS " + default_table_name + ";"); }
 
   inline static const std::map<std::string, SQLTypes> sql_type_name_to_type_{
       {"TINYINT", kTINYINT},
@@ -2264,70 +2283,123 @@ class OdbcDetectColumnTest : public DetectColumnTest,
       {"LINESTRING", kLINESTRING},
       {"POLYGON", kPOLYGON},
       {"MULTIPOLYGON", kMULTIPOLYGON}};
+
+  std::string dsn_;
 };
 
-TEST_F(OdbcDetectColumnTest, MissingSqlSelect) {
+class OdbcDetectAndImportTableValidationTest : public OdbcThriftTest,
+                                               public testing::WithParamInterface<bool> {
+ protected:
+  void SetUp() override {
+    OdbcThriftTest::SetUp();
+    dropTableIfExists();
+    sql("CREATE TABLE " + default_table_name + " (i INTEGER);");
+  }
+
+  void TearDown() override {
+    g_enable_fsi = true;
+    g_enable_fsi_odbc_import = true;
+    dropTableIfExists();
+    OdbcThriftTest::TearDown();
+  }
+
+  bool isDetect() { return GetParam(); }
+
+  void requestAndAssertException(const TCopyParams& copy_params,
+                                 const std::string& error_message) {
+    if (isDetect()) {
+      detectAndAssertException(copy_params, error_message);
+    } else {
+      importAndAssertException(copy_params, error_message);
+    }
+  }
+
+  void detectAndAssertException(const TCopyParams& copy_params,
+                                const std::string& error_message) {
+    executeLambdaAndAssertException([&, this] { detect(copy_params); }, error_message);
+  }
+
+  void importAndAssertException(const TCopyParams& copy_params,
+                                const std::string& error_message) {
+    executeLambdaAndAssertException(
+        [&, this] {
+          auto [db_handler, session_id] = getDbHandlerAndSessionId();
+          db_handler->import_table(session_id, default_table_name, "", copy_params);
+        },
+        error_message);
+  }
+
+  std::string getErrorMessage(const std::string& error_message_suffix) {
+    std::string prefix;
+    if (isDetect()) {
+      prefix = "detect_column_types error: ";
+    }
+    return prefix + error_message_suffix;
+  };
+};
+
+TEST_P(OdbcDetectAndImportTableValidationTest, MissingSqlSelect) {
   auto copy_params = getOdbcCopyParams("", "");
   copy_params.odbc_dsn = "test_dsn";
-  detectAndAssertException(
-      copy_params,
-      "detect_column_types error: ODBC options must contain a SQL select statement.");
+  requestAndAssertException(
+      copy_params, getErrorMessage("ODBC options must contain a SQL select statement."));
 }
 
-TEST_F(OdbcDetectColumnTest, MissingSqlOrderBy) {
+TEST_P(OdbcDetectAndImportTableValidationTest, MissingSqlOrderBy) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "");
   copy_params.odbc_dsn = "test_dsn";
-  detectAndAssertException(
+  requestAndAssertException(
       copy_params,
-      "detect_column_types error: ODBC options must contain a SQL ORDER BY statement.");
+      getErrorMessage("ODBC options must contain a SQL ORDER BY statement."));
 }
 
-TEST_F(OdbcDetectColumnTest, MissingDsnAndConnectionString) {
+TEST_P(OdbcDetectAndImportTableValidationTest, MissingDsnAndConnectionString) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
-  detectAndAssertException(copy_params,
-                           "detect_column_types error: ODBC options must contain either "
-                           "a data source name or a connection string.");
+  requestAndAssertException(
+      copy_params,
+      getErrorMessage("ODBC options must contain either "
+                      "a data source name or a connection string."));
 }
 
-TEST_F(OdbcDetectColumnTest, DsnAndConnectionStringSet) {
+TEST_P(OdbcDetectAndImportTableValidationTest, DsnAndConnectionStringSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   copy_params.odbc_dsn = "test_dsn";
   copy_params.odbc_connection_string = getPostgresConnectionString();
-  detectAndAssertException(
-      copy_params,
-      "detect_column_types error: ODBC options must contain only one "
-      "of data source name or connection string.");
+  requestAndAssertException(copy_params,
+                            getErrorMessage("ODBC options must contain only one "
+                                            "of data source name or connection string."));
 }
 
-TEST_F(OdbcDetectColumnTest, UsernamePasswordAndCredentialStringSet) {
+TEST_P(OdbcDetectAndImportTableValidationTest, UsernamePasswordAndCredentialStringSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   copy_params.odbc_dsn = "test_dsn";
   copy_params.odbc_credential_string = getODBCCredentialString("test_dsn");
-  detectAndAssertException(copy_params,
-                           "detect_column_types error: ODBC options must contain only "
-                           "one of username/password or credential string.");
+  requestAndAssertException(
+      copy_params,
+      getErrorMessage("ODBC options must contain only "
+                      "one of username/password or credential string."));
 }
 
-TEST_F(OdbcDetectColumnTest, DsnAndCredentialStringSet) {
+TEST_P(OdbcDetectAndImportTableValidationTest, DsnAndCredentialStringSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i", "", "");
   copy_params.odbc_dsn = "postgres";
   copy_params.odbc_credential_string = getODBCCredentialString("postgres");
-  detectAndAssertException(
+  requestAndAssertException(
       copy_params,
-      "detect_column_types error: The ODBC credential option \"credential_string\" is "
-      "incompatible with the ODBC connection option \"dsn\".");
+      getErrorMessage("The ODBC credential option \"credential_string\" is incompatible "
+                      "with the ODBC connection option \"dsn\"."));
 }
 
-TEST_F(OdbcDetectColumnTest, ConnectionStringAndUsernamePasswordSet) {
+TEST_P(OdbcDetectAndImportTableValidationTest, ConnectionStringAndUsernamePasswordSet) {
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   copy_params.odbc_connection_string = getPostgresConnectionString();
-  detectAndAssertException(
+  requestAndAssertException(
       copy_params,
-      "detect_column_types error: The ODBC credential option \"username\" is "
-      "incompatible with the ODBC connection option \"connection_string\".");
+      getErrorMessage("The ODBC credential option \"username\" is incompatible with the "
+                      "ODBC connection option \"connection_string\"."));
 }
 
-TEST_F(OdbcDetectColumnTest, FsiDisabled) {
+TEST_F(OdbcDetectAndImportTableValidationTest, FsiDisabledForDetect) {
   g_enable_fsi = false;
   auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
   detectAndAssertException(
@@ -2335,7 +2407,23 @@ TEST_F(OdbcDetectColumnTest, FsiDisabled) {
       "detect_column_types error: ODBC source is not supported when FSI is disabled.");
 }
 
-class OdbcDetectColumnTestParamaterized : public OdbcDetectColumnTest {
+TEST_F(OdbcDetectAndImportTableValidationTest, FlagDisabledForImport) {
+  g_enable_fsi_odbc_import = false;
+  auto copy_params = getOdbcCopyParams("SELECT i FROM test_table;", "i");
+  importAndAssertException(copy_params,
+                           "ODBC import only supported using 'fsi-odbc-import' flag");
+}
+
+INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
+                         OdbcDetectAndImportTableValidationTest,
+                         testing::Values(true, false),
+                         [](const auto& param_info) {
+                           return param_info.param ? "Detect" : "ImportTable";
+                         });
+
+class OdbcDetectColumnTestParamaterized
+    : public OdbcThriftTest,
+      public testing::WithParamInterface<std::string> {
  protected:
   void SetUp() override {
     if (!g_run_odbc) {
@@ -2346,7 +2434,16 @@ class OdbcDetectColumnTestParamaterized : public OdbcDetectColumnTest {
                    << GetParam() << "\".";
     }
     wrapper_type_ = GetParam();
-    OdbcDetectColumnTest::SetUp();
+    OdbcThriftTest::SetUp();
+    dsn_ = GetParam();
+  }
+
+  TDetectResult detect(const std::string& sql_select,
+                       const std::string& sql_order_by,
+                       const std::string& dsn) {
+    auto copy_params = getOdbcCopyParamsForDsn(sql_select, sql_order_by, dsn);
+    copy_params.odbc_dsn = dsn;
+    return OdbcThriftTest::detect(copy_params);
   }
 };
 
@@ -2355,7 +2452,7 @@ TEST_P(OdbcDetectColumnTestParamaterized, ScalarTypes) {
   const auto column_pairs = getScalarColumnPairs();
   createRemoteTable(
       default_table_name, column_pairs, dsn, getDataFilesPath() + "scalar_types.csv");
-  auto result = detect(getSqlSelectQuery(column_pairs), "t", dsn);
+  auto result = detect(getSqlSelectQuery(column_pairs, dsn), "t", dsn);
   assertExpectedColumns(
       result, getColumnNames(column_pairs), getColumnTypes(column_pairs));
   assertExpectedSampleRows(result, getScalarSampleRows());
@@ -2369,7 +2466,7 @@ TEST_P(OdbcDetectColumnTestParamaterized, GeoTypes) {
                     dsn,
                     getDataFilesPath() + "geo_types_valid.csv",
                     true);
-  auto result = detect(getSqlSelectQuery(column_pairs), "id", dsn);
+  auto result = detect(getSqlSelectQuery(column_pairs, dsn), "id", dsn);
   assertExpectedColumns(result, getColumnNames(column_pairs), getGeoColumnTypes());
   assertExpectedSampleRows(result, getGeoSampleRows());
 }
@@ -2392,13 +2489,76 @@ TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
   } else {
     FAIL() << "Unexpected DSN: " << dsn;
   }
-  auto result = DetectColumnTest::detect(copy_params);
+  auto result = ThriftTest::detect(copy_params);
   assertExpectedColumns(result, {"i"}, {{kINT}});
   assertExpectedSampleRows(result, {{"1"}});
 }
 
 INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
                          OdbcDetectColumnTestParamaterized,
+                         testing::ValuesIn(odbc_wrappers),
+                         [](const auto& param_info) { return param_info.param; });
+
+class OdbcImportTableTest : public OdbcThriftTest,
+                            public testing::WithParamInterface<std::string> {
+ protected:
+  void SetUp() override {
+    if (!g_run_odbc) {
+      GTEST_SKIP();
+    }
+    OdbcThriftTest::SetUp();
+    dsn_ = GetParam();
+    wrapper_type_ = GetParam();
+    dropTableIfExists();
+    createODBCSchema(dsn_);
+  }
+
+  void TearDown() override {
+    if (!g_run_odbc) {
+      GTEST_SKIP();
+    }
+    dropTableIfExists();
+    dropODBCSchema(dsn_);
+    OdbcThriftTest::TearDown();
+  }
+
+  void import(const std::string& sql_select, const std::string& sql_order_by) {
+    auto copy_params = getOdbcCopyParamsForDsn(sql_select, sql_order_by, dsn_);
+    copy_params.odbc_dsn = dsn_;
+    auto [db_handler, session_id] = getDbHandlerAndSessionId();
+    db_handler->import_table(session_id, default_table_name, "", copy_params);
+  }
+};
+
+TEST_P(OdbcImportTableTest, ScalarTypes) {
+  const auto column_pairs = getScalarColumnPairs();
+  createRemoteTable(
+      default_table_name, column_pairs, dsn_, getDataFilesPath() + "scalar_types.csv");
+  sql("CREATE TABLE " + default_table_name +
+      " (b BOOLEAN, t TINYINT, s SMALLINT, i INTEGER, bi BIGINT, f FLOAT, "
+      "dc " +
+      (dsn_ == "sqlite" ? "DOUBLE" : "DECIMAL(10, 5)") +
+      ", tm TIME, tp TIMESTAMP, d DATE, txt TEXT, "
+      "txt_2 TEXT ENCODING NONE);");
+  import(getSqlSelectQuery(column_pairs, dsn_), "t");
+  queryAndAssertScalarTypesResult(true);
+}
+
+TEST_P(OdbcImportTableTest, GeoTypes) {
+  const auto column_pairs = getGeoColumnPairs();
+  createRemoteTable(default_table_name,
+                    column_pairs,
+                    dsn_,
+                    getDataFilesPath() + "geo_types_valid.csv",
+                    true);
+  sql("CREATE TABLE " + default_table_name +
+      " (id int, p POINT, l LINESTRING, poly POLYGON, multipoly MULTIPOLYGON);");
+  import(getSqlSelectQuery(column_pairs, dsn_), "id");
+  queryAndAssertGeoTypesResult();
+}
+
+INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
+                         OdbcImportTableTest,
                          testing::ValuesIn(odbc_wrappers),
                          [](const auto& param_info) { return param_info.param; });
 
@@ -4131,7 +4291,7 @@ TEST_P(SqliteCacheControllingSelectQueryTest, NoDanglingChunkBuffersOnTableRecre
   sql(drop_table);
 }
 
-class ParquetDetectColumnTest : public DetectColumnTest,
+class ParquetDetectColumnTest : public ThriftTest,
                                 public testing::WithParamInterface<std::string> {
  protected:
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
@@ -4140,9 +4300,9 @@ class ParquetDetectColumnTest : public DetectColumnTest,
   static void TearDownTestSuite() { omnisci_aws_sdk::shutdown_sdk(); }
 #endif
 
-  void SetUp() override { DetectColumnTest::SetUp(); }
+  void SetUp() override { ThriftTest::SetUp(); }
 
-  void TearDown() override { DetectColumnTest::TearDown(); }
+  void TearDown() override { ThriftTest::TearDown(); }
 
   TDetectResult detectParquet(const std::string& filename) {
     TCopyParams copy_params;
@@ -7408,11 +7568,7 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, ScalarTypes) {
   if (fragment_size_ >= 4) {
     assertExpectedChunkMetadata(getExpectedScalarTypeMetadata(false), default_table_name);
   }
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM " + default_table_name + " ORDER BY s;");
-
-  assertResultSetEqual(getExpectedScalarTypesResult(), result);
+  queryAndAssertScalarTypesResult();
 
   if (fragment_size_ >= 4) {
     assertExpectedChunkMetadata(getExpectedScalarTypeMetadata(true), default_table_name);
@@ -8004,31 +8160,7 @@ TEST_P(DataTypeFragmentSizeAndDataWrapperTest, GeoTypes) {
                               default_table_name,
                               odbc_columns,
                               isOdbc(data_wrapper_type) ? true : false));
-
-  TQueryResult result;
-  sql(result, "SELECT * FROM " + default_table_name + " ORDER BY id;");
-  // clang-format off
-  assertResultSetEqual({
-    {
-      i(1), "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)))"
-    },
-    {
-      i(2), Null, Null, Null, Null
-    },
-    {
-      i(3), "POINT (1 1)", "LINESTRING (1 1,2 2,3 3)", "POLYGON ((5 4,7 4,6 5,5 4))",
-      "MULTIPOLYGON (((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
-    },
-    {
-      i(4), "POINT (2 2)", "LINESTRING (2 2,3 3)", "POLYGON ((1 1,3 1,2 3,1 1))",
-      "MULTIPOLYGON (((0 0,3 0,0 3,0 0)),((0 0,1 0,0 1,0 0)),((0 0,2 0,0 2,0 0)))"
-    },
-    {
-      i(5), Null, Null, Null, Null
-    }},
-    result);
-  // clang-format on
+  queryAndAssertGeoTypesResult();
 }
 
 class PostGisSelectQueryTest : public SelectQueryTest {

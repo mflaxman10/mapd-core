@@ -4,7 +4,6 @@
 
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/RenderLogger.h"
-#include "QueryEngine/Execute.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"

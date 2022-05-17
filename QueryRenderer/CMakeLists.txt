@@ -122,6 +122,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/SymbolDefinitions.cpp
   Marks/WindBarbDefinitions.cpp
   Marks/WindBarbMark.cpp
+  Marks/BaseRenderProperty.cpp
   Marks/RenderProperty.cpp
   Marks/Utils.cpp
   Marks/Enums.cpp

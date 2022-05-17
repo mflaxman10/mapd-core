@@ -18,6 +18,7 @@
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/QueryRenderManager.h"  // for enums only
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 

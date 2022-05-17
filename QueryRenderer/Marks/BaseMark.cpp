@@ -3,6 +3,7 @@
 #include <regex>
 #include <set>
 
+#include "Analyzer/Analyzer.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"

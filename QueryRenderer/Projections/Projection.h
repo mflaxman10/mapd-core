@@ -6,15 +6,12 @@
 #include <rapidjson/pointer.h>
 
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
-#include "QueryRenderer/Marks/BaseMark.h"
+#include "QueryRenderer/JSONRefObject.h"
 #include "QueryRenderer/Projections/ProjectionShader.h"
 #include "QueryRenderer/Projections/Types.h"
-#include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
-
-using ::gfx::BufferLayoutShPtr;
 
 class ProjectionShaderPolicy {
  public:
@@ -49,7 +46,6 @@ class Projection : public JSONRefObject {
   }
 
   ProjectionType type() const { return type_; }
-  virtual operator std::string() const = 0;
 
   static void updateShaderFunction(gfx::ShaderManager::Builder& builder,
                                    const std::string& func_name,
@@ -59,16 +55,10 @@ class Projection : public JSONRefObject {
  protected:
   ProjectionType type_;
 
-  std::string _printInfo() const {
-    return "VegaProjection(name: " + name_ + ") " +
-           std::string(ctx_.getRenderSessionKey());
-  }
-
   void toJSONInternal(rapidjson::Value& obj,
                       rapidjson::Document::AllocatorType& allocator) const final {
-    // TODO(adb)
-    THROW_RUNTIME_EX(std::string(*this) +
-                     ": Evaluate projection to JSON is not supported.");
+    THROW_RUNTIME_EX("Projection(" + name_ +
+                     "): Evaluate projection to JSON is not supported.");
   }
 
   friend class QueryRendererContext;
@@ -96,11 +86,6 @@ class MercatorProjection : public Projection {
   ProjectionShaderShPtrPair getShaderSrc() final;
 
   void setUniformAttributes(gfx::Material& active_material) final;
-
-  operator std::string() const override {
-    return "MercatorProjection(name: " + name_ + ")" +
-           std::string(ctx_.getRenderSessionKey());
-  }
 
  protected:
   ProjectionShaderShPtr x_projection_shader_;

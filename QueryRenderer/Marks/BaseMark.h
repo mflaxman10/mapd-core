@@ -4,7 +4,6 @@
 
 #include <rapidjson/document.h>
 #include <rapidjson/pointer.h>
-#include <boost/multi_index_container.hpp>
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
@@ -26,21 +25,6 @@ class BaseMark {
   class PerGpuData;
 
  public:
-  // for multi-index hash-by-property-name tag
-  struct PropertyName {};
-  using PropMap = boost::multi_index_container<
-      const BaseRenderProperty*,
-      boost::multi_index::indexed_by<
-          boost::multi_index::ordered_unique<
-              boost::multi_index::identity<const BaseRenderProperty*>>,
-
-          boost::multi_index::hashed_unique<
-              boost::multi_index::tag<PropertyName>,
-              boost::multi_index::const_mem_fun<BaseRenderProperty,
-                                                std::string,
-                                                &BaseRenderProperty::getName>>>>;
-  using PropMap_by_Name = PropMap::index<PropertyName>::type;
-
   BaseMark(GeomType geom_type,
            QueryRendererContext& ctx,
            const JSONLocation& obj_loc,

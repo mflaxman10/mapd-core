@@ -1,7 +1,11 @@
 #include "QueryRenderer/Projections/Projection.h"
 
+#include <boost/algorithm/string/replace.hpp>
+
 #include "GfxDriver/Math/Matrix2d.h"
+#include "GfxDriver/Pipeline/Material.h"
 #include "QueryRenderer/Projections/Utils.h"
+#include "QueryRenderer/QueryRendererContext.h"
 
 namespace QueryRenderer {
 

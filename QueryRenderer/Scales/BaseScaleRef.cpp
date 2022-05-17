@@ -1,7 +1,12 @@
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 
-#include "QueryRenderer/Marks/RenderProperty.h"
+#include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Marks/BaseRenderProperty.h"  // for getPrimaryTableName
+#include "QueryRenderer/QueryRendererContext.h"      // for getRenderSessionKey
 #include "QueryRenderer/Scales/BaseScale.h"
+#include "QueryRenderer/Scales/BaseScaleDomainRangeData.h"
+#include "QueryRenderer/Scales/ScaleAccumRenderState.h"
+#include "QueryRenderer/Scales/ScaleAccumState.h"
 
 namespace QueryRenderer {
 

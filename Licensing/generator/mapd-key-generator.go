@@ -45,6 +45,7 @@ type MapDClaims struct {
 	Edition          string `json:"edition"`
 	Issuer           string `json:"iss"`
 	IsTrial          bool   `json:"is_trial"`
+	NumSessions      int32  `json:"num_sessions"`
 	NumGPUs          int32  `json:"num_gpus"`
 	NumNodes         int32  `json:"num_nodes"`
 	NotBefore        int64  `json:"nbf"`
@@ -60,6 +61,7 @@ type MapDClaims struct {
 	AllowRendering   bool   `json:"allow_rendering"`
 	AllowRfProp      bool   `json:"allow_rf_prop"`
 	ImmerseEdition   string `json:"immerse_edition"`
+	Nonce            string `json:"nonce"`
 	UserID           string `json:"uid"`
 	jwt.StandardClaims
 }
@@ -128,7 +130,10 @@ func main() {
 	// Do the thing.  If something goes wrong, print error to stderr
 	// and exit with a non-zero status code
 	if *flagSign != "" {
-		signToken("")
+		_, err := signToken("")
+		if err != nil {
+			log.Fatalln("Token signing failed", err.Error())
+		}
 		os.Exit(0)
 	} else if !*flagServe {
 		flag.Usage()
@@ -211,7 +216,7 @@ func signToken(tokIn string) (string, error) {
 
 	claims := MapDClaims{
 		Edition:          "enterprise",
-		Issuer:           "MapD",
+		Issuer:           "HEAVYAI",
 		IsTrial:          true,
 		NumGPUs:          -1,
 		ImmerseEdition:   "advanced",
@@ -251,6 +256,28 @@ func signToken(tokIn string) (string, error) {
 		claims.AllowHA = false
 		claims.NumNodes = 1
 	}
+
+	fmt.Fprintf(os.Stderr, "Edition: ", claims.Edition)
+	fmt.Fprintf(os.Stderr, "Issuer: ", claims.Issuer)
+	fmt.Fprintf(os.Stderr, "IsTrial: ", claims.IsTrial)
+	fmt.Fprintf(os.Stderr, "NumSessions: ", claims.NumSessions)
+	fmt.Fprintf(os.Stderr, "NumGPUs: ", claims.NumGPUs)
+	fmt.Fprintf(os.Stderr, "NumNodes: ", claims.NumNodes)
+	fmt.Fprintf(os.Stderr, "NotBefore: ", claims.NotBefore)
+	fmt.Fprintf(os.Stderr, "RemindStart: ", claims.RemindStart)
+	fmt.Fprintf(os.Stderr, "SoftExpiration: ", claims.SoftExpiration)
+	fmt.Fprintf(os.Stderr, "ExpiresAt: ", claims.ExpiresAt)
+	fmt.Fprintf(os.Stderr, "Email: ", claims.Email)
+	fmt.Fprintf(os.Stderr, "Company: ", claims.Company)
+	fmt.Fprintf(os.Stderr, "Name: ", claims.Name)
+	fmt.Fprintf(os.Stderr, "AllowLDAP: ", claims.AllowLDAP)
+	fmt.Fprintf(os.Stderr, "AllowDistributed: ", claims.AllowDistributed)
+	fmt.Fprintf(os.Stderr, "AllowHA: ", claims.AllowHA)
+	fmt.Fprintf(os.Stderr, "AllowRendering: ", claims.AllowRendering)
+	fmt.Fprintf(os.Stderr, "AllowRfProp: ", claims.AllowRfProp)
+	fmt.Fprintf(os.Stderr, "ImmerseEdition: ", claims.ImmerseEdition)
+	fmt.Fprintf(os.Stderr, "Nonce: ", claims.Nonce)
+	fmt.Fprintf(os.Stderr, "UserID: ", claims.UserID)
 
 	// create a new token
 	token := jwt.NewWithClaims(alg, claims)

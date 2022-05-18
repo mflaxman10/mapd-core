@@ -155,7 +155,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
     {
       "edition": "enterprise",
       "is_trial": false,
-      "issuer": "MapD",
+      "iss": "HEAVYAI",
       "num_sessions": -1,
       "num_gpus": -1,
       "num_nodes": -1,
@@ -180,11 +180,15 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   claims_.json = claims;
 #endif  // HAVE_LICENSING
   CLAIMS_HAS_MEMBER("edition", claims_.edition = document["edition"].GetString());
+  CLAIMS_HAS_MEMBER("iss", claims_.issuer = document["iss"].GetString());
   CLAIMS_HAS_MEMBER("nbf", claims_.not_before = document["nbf"].GetInt64());
   CLAIMS_HAS_MEMBER("remind_start",
                     claims_.remind_start = document["remind_start"].GetInt64());
   CLAIMS_HAS_MEMBER("soft_exp", claims_.soft_exp = document["soft_exp"].GetInt64());
   CLAIMS_HAS_MEMBER("exp", claims_.expires_at = document["exp"].GetInt64());
+  CLAIMS_HAS_MEMBER("email", claims_.email = document["email"].GetString());
+  CLAIMS_HAS_MEMBER("company", claims_.company = document["company"].GetString());
+  CLAIMS_HAS_MEMBER("name", claims_.name = document["name"].GetString());
   CLAIMS_HAS_MEMBER("num_sessions",
                     claims_.num_sessions = document["num_sessions"].GetInt());
   CLAIMS_HAS_MEMBER("num_gpus", claims_.num_gpus = document["num_gpus"].GetInt());
@@ -199,6 +203,8 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   claims_.allow_rf_prop = false;
   CLAIMS_HAS_MEMBER("allow_rf_prop",
                     claims_.allow_rf_prop = document["allow_rf_prop"].GetBool());
+  CLAIMS_HAS_MEMBER("immerse_edition",
+                    claims_.immerse_edition = document["immerse_edition"].GetString());
   CLAIMS_HAS_MEMBER("user_id", claims_.user_id = document["user_id"].GetString());
 
   claims_.edition = to_lower(claims_.edition);
@@ -208,6 +214,29 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
       claims_.num_sessions = 3;
     }
   }
+
+  VLOG(1) << "License claims:";
+  VLOG(1) << "    Edition: " << claims_.edition;
+  VLOG(1) << "    Issuer: " << claims_.issuer;
+  VLOG(1) << "    IsTrial: " << claims_.is_trial;
+  VLOG(1) << "    NumSessions: " << claims_.num_sessions;
+  VLOG(1) << "    NumGPUs: " << claims_.num_gpus;
+  VLOG(1) << "    NumNodes: " << claims_.num_nodes;
+  VLOG(1) << "    NotBefore: " << claims_.not_before;
+  VLOG(1) << "    RemindStart: " << claims_.remind_start;
+  VLOG(1) << "    SoftExpiration: " << claims_.soft_exp;
+  VLOG(1) << "    ExpiresAt: " << claims_.expires_at;
+  VLOG(1) << "    Email: " << claims_.email;
+  VLOG(1) << "    Company: " << claims_.company;
+  VLOG(1) << "    Name: " << claims_.name;
+  VLOG(1) << "    AllowLDAP: " << claims_.allow_ldap;
+  VLOG(1) << "    AllowDistributed: " << claims_.allow_distributed;
+  VLOG(1) << "    AllowHA: " << claims_.allow_ha;
+  VLOG(1) << "    AllowRendering: " << claims_.allow_rendering;
+  VLOG(1) << "    AllowRfProp: " << claims_.allow_rf_prop;
+  VLOG(1) << "    ImmerseEdition: " << claims_.immerse_edition;
+  VLOG(1) << "    Nonce: " << claims_.nonce;
+  VLOG(1) << "    UserID: " << claims_.user_id;
 
   // 2021-03-01: Desktop licenses are only valid on macOS
 #ifndef __APPLE__

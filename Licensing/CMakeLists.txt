@@ -8,7 +8,7 @@ endif()
 # Product code is available on the product page in the AWS Marketplace Management Portal
 set(MAPD_AWS_PRODUCT_CODES "8lmjpxyavjh0z7r209nthp9ac,81hzh7i9ddafxd2zx4zaqyt4u" CACHE STRING "Comma-separated list of valid AWS Marketplace Product Codes")
 
-if(ENABLE_LICENSING_AWS)
+if(ENABLE_LICENSING)
   find_package(CURL REQUIRED)
   find_package(OpenSSL REQUIRED)
 

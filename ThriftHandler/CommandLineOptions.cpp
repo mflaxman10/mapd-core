@@ -19,6 +19,9 @@
 #include <sys/types.h>
 
 #include <iostream>
+#include <string>
+
+using namespace std::string_literals;
 
 #include "CommandLineOptions.h"
 #include "Licensing/AWSMarketplace.h"
@@ -1509,12 +1512,27 @@ void CommandLineOptions::validate() {
       LOG(INFO) << "License will expire at: "
                 << std::put_time(std::gmtime(&soft_expiration), "%F %T%z");
     } catch (const std::exception& e) {
-      throw std::runtime_error(std::string("License failure: ") + e.what());
+      throw std::runtime_error("License failure: "s + e.what());
     }
   } else {
-    LOG(INFO) << "License file not found: " << license_path;
+    throw std::runtime_error("License file not found: "s + license_path);
   }
-#endif  // HAVE_LICENSING
+  bool is_server_validated{false};
+  try {
+    is_server_validated = validate_server(license_claims.getClaims().issuer);
+  } catch (const std::exception& e) {
+    throw std::runtime_error(
+        "License validation failed, please contact: support@heavy.ai (error: "s +
+        e.what() + ")"s);
+  } catch (...) {
+    throw std::runtime_error(
+        "License validation failed, please contact: support@heavy.ai"s);
+  }
+  if (!is_server_validated) {
+    throw std::runtime_error(
+        "License validation failed, please contact: support@heavy.ai"s);
+  }
+#endif
 
   // add all parameters to be displayed on startup
   LOG(INFO) << "HeavyDB started with data directory at '" << base_path << "'";
@@ -1899,43 +1917,6 @@ boost::optional<int> CommandLineOptions::parse_command_line(
   if (g_hll_precision_bits < 1 || g_hll_precision_bits > 16) {
     std::cerr << "hll-precision-bits must be between 1 and 16." << std::endl;
     return 1;
-  }
-
-#ifdef TIME_LIMITED_BUILD
-  // capture build date
-  std::string build_date(__DATE__);
-  int day_limit = TIME_LIMITED_NUMBER_OF_DAYS;
-  std::cerr << "This is a time limited build, you have " << day_limit
-            << " days from build date: " << build_date << std::endl;
-  // this is our string in fixed format will always work.... famous last words
-  std::tm tm_struct;
-  char* p = strptime(build_date.c_str(), "%b %d %Y", &tm_struct);
-  tm_struct.tm_sec = tm_struct.tm_min = tm_struct.tm_hour = tm_struct.tm_isdst = 0;
-  CHECK(p);
-  time_t build_day_epoch = mktime(&tm_struct);
-  time_t current = std::time(0);
-  int64_t day_diff = (current - build_day_epoch) / (24 * 60 * 60);
-  if (day_diff > day_limit) {
-    std::cerr << "Time limited build - EXPIRED.  Please contact support@heavy.ai for "
-                 "an extension."
-              << std::endl;
-    // give users a 5 day grace period
-    if (day_diff > (day_limit + 5)) {
-      return 2;
-    }
-  }
-#endif  // TIME_LIMITED_BUILD
-
-  try {
-    if (!validate_server()) {
-      std::cerr << "License validation failed, please contact support@heavy.ai."
-                << std::endl;
-      return 2;
-    }
-  } catch (const std::exception& e) {
-    std::cerr << "License validation failed, please contact support@heavy.ai: "
-              << e.what() << std::endl;
-    return 2;
   }
 
   if (!g_from_table_reordering) {

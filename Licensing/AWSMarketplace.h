@@ -1,12 +1,13 @@
-#ifndef LICENSING_AWSMARKETPLACE_H
-#define LICENSING_AWSMARKETPLACE_H
+/*
+ * Copyright (C) 2022 HEAVY.AI, Inc.
+ */
 
-#if defined(HAVE_LICENSING_AWS) && !defined(OMNISCI_TEST)
-bool validate_server();
+#pragma once
+
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+bool validate_server(std::string const& issuer);
 #else
-bool validate_server() {
+bool validate_server(std::string const&) {
   return true;
 };
 #endif
-
-#endif  // LICENSING_AWSMARKETPLACE_H

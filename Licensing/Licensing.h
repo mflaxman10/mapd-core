@@ -18,18 +18,22 @@ struct Claims {
   int64_t remind_start;
   int64_t soft_exp;
   int64_t expires_at;
+  std::string email;
+  std::string company;
+  std::string name;
   bool allow_ldap;
   bool allow_distributed;
   bool allow_ha;
   bool allow_rendering;
   bool allow_rf_prop;
+  std::string immerse_edition;
   std::string json;
   std::string nonce;
   std::string user_id;
 
   Claims()
       : edition("ce")
-      , issuer("MapD")
+      , issuer("HEAVYAI")
       , is_trial(false)
       , num_sessions(-1)
       , num_gpus(-1)

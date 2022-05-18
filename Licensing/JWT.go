@@ -11,6 +11,13 @@ import (
 	jwt "github.com/dgrijalva/jwt-go"
 )
 
+// NOTE(sy): How to generate temporary developer keys for testing:
+//   openssl genrsa -out private.pem 2048
+//   openssl rsa -in private.pem -outform PEM -pubout -out public.pem
+// Next generate a HeavyDB license using:
+//   go run Licensing/generator/mapd-key-generator.go -key private.pem -sign claims.json
+// Copy the key text from public.pem into a string, below, to accept the license.
+
 const (
 	EnterprisePublicKey string = `
 -----BEGIN PUBLIC KEY-----
@@ -121,7 +128,7 @@ func ValidateToken(Token string) (*C.char, *C.char) {
 
 	claims := MapDClaims{
 		Edition:          "enterprise",
-		Issuer:           "MapD",
+		Issuer:           "HEAVYAI",
 		IsTrial:          true,
 		NumSessions:      -1,
 		NumGPUs:          -1,
@@ -167,6 +174,28 @@ func ValidateToken(Token string) (*C.char, *C.char) {
 			claims.NumGPUs = 0
 		}
 	}
+
+	// fmt.Println("Edition: ", claims.Edition)
+	// fmt.Println("Issuer: ", claims.Issuer)
+	// fmt.Println("IsTrial: ", claims.IsTrial)
+	// fmt.Println("NumSessions: ", claims.NumSessions)
+	// fmt.Println("NumGPUs: ", claims.NumGPUs)
+	// fmt.Println("NumNodes: ", claims.NumNodes)
+	// fmt.Println("NotBefore: ", claims.NotBefore)
+	// fmt.Println("RemindStart: ", claims.RemindStart)
+	// fmt.Println("SoftExpiration: ", claims.SoftExpiration)
+	// fmt.Println("ExpiresAt: ", claims.ExpiresAt)
+	// fmt.Println("Email: ", claims.Email)
+	// fmt.Println("Company: ", claims.Company)
+	// fmt.Println("Name: ", claims.Name)
+	// fmt.Println("AllowLDAP: ", claims.AllowLDAP)
+	// fmt.Println("AllowDistributed: ", claims.AllowDistributed)
+	// fmt.Println("AllowHA: ", claims.AllowHA)
+	// fmt.Println("AllowRendering: ", claims.AllowRendering)
+	// fmt.Println("AllowRfProp: ", claims.AllowRfProp)
+	// fmt.Println("ImmerseEdition: ", claims.ImmerseEdition)
+	// fmt.Println("Nonce: ", claims.Nonce)
+	// fmt.Println("UserID: ", claims.UserID)
 
 	b, _ := json.Marshal(claims)
 

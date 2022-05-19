@@ -22,7 +22,7 @@ class MarkProjectionShaderPolicy : public ProjectionShaderPolicy {
           boost::multi_index::hashed_unique<
               boost::multi_index::tag<PropertyName>,
               boost::multi_index::const_mem_fun<BaseRenderProperty,
-                                                std::string,
+                                                const std::string&,
                                                 &BaseRenderProperty::getName>>>>;
   using PropMap_by_Name = PropMap::index<PropertyName>::type;
 

@@ -7,6 +7,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
@@ -26,22 +27,22 @@ inline std::string getLineBlockName() {
 
 LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kLines, ctx, obj_loc, DataOutputFormat::kLines, true)
-    , stroke_color_(this, "strokeColor", ctx, true, true)
-    , stroke_width_(this, "strokeWidth", ctx)
-    , stroke_opacity_(this, "strokeOpacity", ctx)
-    , line_join_(this,
-                 "lineJoin",
+    , stroke_color_("strokeColor", ctx, *prop_mark_facade_, true, true)
+    , stroke_width_("strokeWidth", ctx, *prop_mark_facade_)
+    , stroke_opacity_("strokeOpacity", ctx, *prop_mark_facade_)
+    , line_join_("lineJoin",
                  QueryDataType::LINE_JOIN_ENUM,
                  ctx,
+                 *prop_mark_facade_,
                  false,
                  true,
                  false,
                  convertStringToLineJoinEnum)
     ,  // lineJoin, do not support scales at first
-    miter_limit_(this, "miterLimit", ctx, false) {
-  used_props_ = {&x_,
-                 &y_,
-                 &opacity_,
+    miter_limit_("miterLimit", ctx, *prop_mark_facade_, false) {
+  used_props_ = {&render_props_->x,
+                 &render_props_->y,
+                 &render_props_->opacity,
                  &stroke_color_,
                  &stroke_width_,
                  &stroke_opacity_,
@@ -80,6 +81,8 @@ void LineMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
 
+    render_props_->initFromJSONObj(obj_loc, data_changed);
+
     auto const obj_num_check = BaseMark::validateNumPropFunc(*this);
     auto const obj_color_check = BaseMark::validateColorPropFunc(*this);
     auto const obj_enum_check = BaseMark::validateEnumPropFunc(*this);
@@ -102,39 +105,6 @@ void LineMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                            post_up_to_date_func,
                                            post_empty_func);
     };
-
-    init_prop_func(
-        prop_loc,
-        &x_,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-              prop_loc,
-              "\"" + x_.getName() + "\" mark property must exist for line marks."));
-        });
-    init_prop_func(
-        prop_loc,
-        &y_,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-              prop_loc,
-              "\"" + y_.getName() + "\" mark property must exist for line marks."));
-        });
-
-    init_prop_func(prop_loc,
-                   &opacity_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { opacity_.initializeValue(1.0f); });
 
     init_prop_func(prop_loc,
                    &stroke_width_,
@@ -164,14 +134,16 @@ void LineMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     RUNTIME_EX_ASSERT(
         !stroke_color_scale ||
             stroke_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!opacity_.isDataDriven() && opacity_.getUniformValue() >= 1.0f &&
+            (!render_props_->opacity.isDataDriven() &&
+             render_props_->opacity.getUniformValue() >= 1.0f &&
              !stroke_opacity_.isDataDriven() &&
              stroke_opacity_.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(
             prop_loc,
             "Color property \"" + stroke_color_.getName() +
-                "\" is referencing an accumulator scale. The \"" + opacity_.getName() +
-                "\" and \"" + stroke_opacity_.getName() +
+                "\" is referencing an accumulator scale. The \"" +
+                render_props_->opacity.getName() + "\" and \"" +
+                stroke_opacity_.getName() +
                 "\" properties need to be explicitly set to 1 (without a scale "
                 "reference) or removed "
                 "from the vega. Opacities < 1 are currently unsupported with "
@@ -263,11 +235,12 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
                                std::to_string(stroke_color_.hasAccumulator()));
 
   // Inject all the remaining code
-  BaseMark::insertPropertyCodeInShaderBuilders(builders,
-                                               props,
-                                               MarkProjectionShaderPolicy({&x_, &y_}),
-                                               &ssbo_name,
-                                               &ssbo_instance_name);
+  BaseMark::insertPropertyCodeInShaderBuilders(
+      builders,
+      props,
+      MarkProjectionShaderPolicy({&render_props_->x, &render_props_->y}),
+      &ssbo_name,
+      &ssbo_instance_name);
 }
 
 void LineMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) {
@@ -288,7 +261,8 @@ bool LineMark::doStroke() {
          (stroke_color_.isDataDriven() ||
           stroke_color_.getUniformValue().opacity() > 0) &&
          (stroke_opacity_.isDataDriven() || stroke_opacity_.getUniformValue() > 0) &&
-         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
+         (render_props_->opacity.isDataDriven() ||
+          render_props_->opacity.getUniformValue() > 0);
 }
 
 void LineMark::updateShader() {
@@ -422,7 +396,7 @@ void LineMark::buildSubroutineBindings(ShaderBuilder& builder) {
       scale_ref->buildSubroutineBindings(builder, "_" + prop->getName());
     }
   }
-  BaseMark::setColorConvertSubroutines(builder, stroke_color_);
+  BaseMark::setColorConvertSubroutines(builder, &stroke_color_);
 }
 
 void LineMark::setUniformAttributes(PerGpuData& gpu_data) {

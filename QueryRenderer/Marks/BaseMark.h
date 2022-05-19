@@ -11,14 +11,16 @@
 #include "GfxDriver/Resources/VertexBufferRef.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
+#include "QueryRenderer/Data/QueryDataTable.h"
+#include "QueryRenderer/Marks/BaseRenderProperty.h"
 #include "QueryRenderer/Marks/Enums.h"
-#include "QueryRenderer/Marks/RenderProperty.h"
 #include "QueryRenderer/PerGpuData.h"
 #include "QueryRenderer/Types.h"
 
 namespace QueryRenderer {
 
 class MarkProjectionShaderPolicy;
+class RenderPropertyContainer;
 
 class BaseMark {
  protected:
@@ -37,6 +39,21 @@ class BaseMark {
   // NOTE: Mark PerGpuData is built lazily and is not guaranteed to exist for all gpus in
   // the vector
   std::vector<GpuId> getUsedGpus() const { return used_gpus_; }
+
+  void propChangedCallback(BaseRenderProperty::ChangeType change_type) {
+    using ct = BaseRenderProperty::ChangeType;
+    switch (change_type) {
+      case ct::kStructure:
+        shader_dirty_ = true;
+        break;
+      case ct::kData:
+        props_dirty_ = true;
+        break;
+      case ct::kValues:
+        uniforms_dirty_ = true;
+        break;
+    }
+  };
 
   void setShaderDirty() { shader_dirty_ = true; }
   void setPropsDirty() { props_dirty_ = true; }
@@ -62,7 +79,7 @@ class BaseMark {
   // set/clear accumulator should only be called by render property
   // TODO(croot): make these functions private and make render properties friends?
   void setAccumulatorScale(const ScaleShPtr& scale, const ScaleRefShPtr& scale_ref);
-  void clearAccumulatorScale();
+  void clearAccumulatorScale(const ScaleShPtr& scale);
 
   virtual bool draw(const gfx::DeviceContext& device_ctx,
                     const PerGpuData& mark_gpu_data,
@@ -75,14 +92,14 @@ class BaseMark {
   void update();
 
   struct CoordAttrInfo2d {
-    const RenderProperty<float>* const x_prop;
-    const RenderProperty<float>* const y_prop;
+    const BaseRenderProperty* const x_prop;
+    const BaseRenderProperty* const y_prop;
 
-    CoordAttrInfo2d(const RenderProperty<float>* in_x_prop,
-                    const RenderProperty<float>* in_y_prop)
+    CoordAttrInfo2d(const BaseRenderProperty* in_x_prop,
+                    const BaseRenderProperty* in_y_prop)
         : x_prop{in_x_prop}, y_prop{in_y_prop} {}
 
-    static OptionalStr constructOptFromPropCoord(const RenderProperty<float>& coord_prop);
+    static OptionalStr constructOptFromPropCoord(const BaseRenderProperty& coord_prop);
 
     OptionalStr getXAttr() const;
     OptionalStr getYAttr() const;
@@ -128,9 +145,6 @@ class BaseMark {
 
   GeomType type_;
 
-  // all query-based shaders should have a "key"
-
-  KeyRenderProperty key_;
   int64_t invalid_key_;
 
   QueryDataTableShPtr data_;
@@ -192,7 +206,6 @@ class BaseMark {
 
   using PerGpuDataMap = std::map<GpuId, PerGpuData>;
   using ShaderBuilder = ::gfx::ShaderManager::Builder;
-  using shaderBuilderUqPtr = ::gfx::ShaderManager::BuilderUqPtr;
   using ShaderBuilderVector = ::gfx::ShaderManager::BuilderUqPtrVector;
 
   PerGpuDataMap per_gpu_data_;
@@ -220,11 +233,9 @@ class BaseMark {
   PropBufferState prop_buf_loc_state_;
 
   // common mark properties
+  std::unique_ptr<BaseRenderProperty::BaseMarkFacade> prop_mark_facade_;
+  std::unique_ptr<RenderPropertyContainer> render_props_;
   void initIds(const bool data_changed);
-  std::vector<RenderProperty<uint64_t>> ids_;
-  RenderProperty<float> x_;
-  RenderProperty<float> y_;
-  RenderProperty<float> opacity_;
 
   bool initFromJSONObj(const JSONLocation& obj_loc, bool must_use_data_ref);
 
@@ -240,7 +251,7 @@ class BaseMark {
   void insertFragShaderMain(ShaderBuilder& frag_builder);
   void setKeyInShaderBuilder(ShaderBuilder& builder);
   void setColorConvertSubroutines(ShaderBuilder& builder,
-                                  const ColorRenderProperty& color_prop);
+                                  const BaseRenderProperty* color_prop);
 
   void setProjectionUniformAttributes(gfx::Material& active_material);
   void bindIDPropUniformAttributes(gfx::Material& active_material);

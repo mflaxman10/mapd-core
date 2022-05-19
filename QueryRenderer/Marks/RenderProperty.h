@@ -17,17 +17,17 @@ template <typename T, int NUM_COMPONENTS = 1>
 class RenderProperty : public BaseRenderProperty {
  public:
   // TODO(scb) replace bools with bitflags
-  RenderProperty(BaseMark* parent_mark,
-                 const std::string& name,
+  RenderProperty(const std::string& name,
                  QueryRendererContext& ctx,
+                 BaseMarkFacade& mark_facade,
                  const bool use_scale = true,
                  const bool flexible_type = true,
                  const bool allows_accumulator_scale = false,
                  const bool allows_non_color_strings = false,
                  const bool reset_on_empty_data_update = false)
-      : BaseRenderProperty(parent_mark,
-                           name,
+      : BaseRenderProperty(name,
                            ctx,
+                           mark_facade,
                            use_scale,
                            flexible_type,
                            allows_accumulator_scale,
@@ -165,7 +165,7 @@ class RenderProperty : public BaseRenderProperty {
     auto in_type_to_use = in_type_;
     if (in_type_to_use) {
       if (!scale_config_) {
-        setShaderDirty();
+        notifyChanged(ChangeType::kStructure);
       }
 
       if (vbo_init_type_ != VboInitType::kFromDataRef) {
@@ -177,7 +177,7 @@ class RenderProperty : public BaseRenderProperty {
         }
         CHECK(in_type_to_use);
         if (in_type_ != in_type_to_use && (*in_type_) != (*in_type_to_use)) {
-          setShaderDirty();
+          notifyChanged(ChangeType::kStructure);
         }
         in_type_ = in_type_to_use;
         vbo_init_type_ = VboInitType::kFromScaleRef;
@@ -224,7 +224,7 @@ class RenderProperty : public BaseRenderProperty {
       }
     } else {
       if (scale_config_) {
-        setShaderDirty();
+        notifyChanged(ChangeType::kStructure);
       }
 
       scale_config_ = nullptr;
@@ -270,12 +270,12 @@ class RenderProperty : public BaseRenderProperty {
       }
 
       if (vbo_init_type_ == VboInitType::kFromDataRef) {
-        setPropsDirty();
+        notifyChanged(ChangeType::kData);
       }
       vbo_init_type_ = VboInitType::kFromValue;
 
       if (!in_type_ || (*in_type_) != (*new_in_type)) {
-        setShaderDirty();
+        notifyChanged(ChangeType::kStructure);
         in_type_ = new_in_type;
         rtn = true;
       }
@@ -285,7 +285,7 @@ class RenderProperty : public BaseRenderProperty {
       auto new_out_type = createDefaultType();
 
       if (!out_type_ || (*out_type_) != (*new_out_type)) {
-        setShaderDirty();
+        notifyChanged(ChangeType::kStructure);
         out_type_ = new_out_type;
         rtn = true;
       }
@@ -304,7 +304,7 @@ class RenderProperty : public BaseRenderProperty {
     uniform_val_ =
         RapidJSONUtils::getAnyDataFromJSONObj(obj_loc, allows_non_color_strings_);
     if (uniform_val_ != old_val) {
-      setUniformsDirty();
+      notifyChanged(ChangeType::kValues);
     }
     validateValue(has_scale, obj_loc.getPathRef());
   }
@@ -422,9 +422,9 @@ class RenderProperty : public BaseRenderProperty {
         // TODO(croot): should we do something here if there is no _scaleConfigPtr?
         // Should we check if the data has changed or something?
         if (scale_->isShaderDirty()) {
-          setShaderDirty();
+          notifyChanged(ChangeType::kStructure);
         }
-        setUniformsDirty();
+        notifyChanged(ChangeType::kValues);
         break;
       }
       case RefEventType::kReplace:
@@ -448,9 +448,9 @@ class RenderProperty : public BaseRenderProperty {
 
 template <>
 RenderProperty<gfx::ColorUnion, 1>::RenderProperty(
-    BaseMark* parent_mark,
     const std::string& name,
     QueryRendererContext& ctx,
+    BaseMarkFacade& mark_facade,
     const bool use_scale,
     // TODO(croot): perhaps remove flexibleType? it
     // ultimately is saying whether or not we can use a
@@ -485,15 +485,15 @@ void RenderProperty<gfx::ColorUnion, 1>::validateScale();
 
 class ColorRenderProperty : public RenderProperty<gfx::ColorUnion> {
  public:
-  ColorRenderProperty(BaseMark* parent_mark,
-                      const std::string& name,
+  ColorRenderProperty(const std::string& name,
                       QueryRendererContext& ctx,
+                      BaseMarkFacade& mark_facade,
                       const bool use_scale = true,
                       const bool allows_accumulator_scale = true,
                       const bool reset_on_empty_data_update = false)
-      : RenderProperty<gfx::ColorUnion>(parent_mark,
-                                        name,
+      : RenderProperty<gfx::ColorUnion>(name,
                                         ctx,
+                                        mark_facade,
                                         use_scale,
                                         false,
                                         allows_accumulator_scale,
@@ -517,13 +517,13 @@ class ColorRenderProperty : public RenderProperty<gfx::ColorUnion> {
 
 class KeyRenderProperty : public RenderProperty<int64_t> {
  public:
-  KeyRenderProperty(BaseMark* parent_mark,
-                    const std::string& name,
+  KeyRenderProperty(const std::string& name,
                     QueryRendererContext& ctx,
+                    BaseMarkFacade& mark_facade,
                     const bool reset_on_empty_data_update = true)
-      : RenderProperty<int64_t>(parent_mark,
-                                name,
+      : RenderProperty<int64_t>(name,
                                 ctx,
+                                mark_facade,
                                 false,
                                 false,
                                 false,
@@ -544,17 +544,17 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
 
 class EnumRenderProperty : public RenderProperty<int> {
  public:
-  EnumRenderProperty(BaseMark* parent_mark,
-                     const std::string& name,
+  EnumRenderProperty(const std::string& name,
                      const QueryDataType enum_data_type,
                      QueryRendererContext& ctx,
+                     BaseMarkFacade& mark_facade,
                      const bool use_scale = true,
                      const bool flexible_type = true,
                      const bool reset_on_empty_data_update = false,
                      std::function<int(const std::string&)> string_convert_func = nullptr)
-      : RenderProperty<int>(parent_mark,
-                            name,
+      : RenderProperty<int>(name,
                             ctx,
+                            mark_facade,
                             use_scale,
                             flexible_type,
                             false,
@@ -575,17 +575,17 @@ class EnumRenderProperty : public RenderProperty<int> {
 
 class BoolRenderProperty : public RenderProperty<int> {
  public:
-  BoolRenderProperty(BaseMark* parent_mark,
-                     const std::string& name,
+  BoolRenderProperty(const std::string& name,
                      const QueryDataType data_type,
                      QueryRendererContext& ctx,
+                     BaseMarkFacade& mark_facade,
                      const bool use_scale = false,
                      const bool flexible_type = true,
                      const bool reset_on_empty_data_update = false,
                      std::function<int(const std::string&)> string_convert_func = nullptr)
-      : RenderProperty<int>(parent_mark,
-                            name,
+      : RenderProperty<int>(name,
                             ctx,
+                            mark_facade,
                             use_scale,
                             flexible_type,
                             false,

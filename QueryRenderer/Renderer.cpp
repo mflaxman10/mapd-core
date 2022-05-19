@@ -14,6 +14,7 @@
 #include "QueryRenderer/Rendering/MultiGpuCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
+#include "QueryRenderer/Scales/BaseScale.h"
 #include "QueryRenderer/VegaParser.h"
 #include "Shared/scope.h"
 

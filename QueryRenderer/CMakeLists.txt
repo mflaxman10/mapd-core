@@ -124,6 +124,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/WindBarbMark.cpp
   Marks/BaseRenderProperty.cpp
   Marks/RenderProperty.cpp
+  Marks/RenderPropertyContainer.cpp
   Marks/Utils.cpp
   Marks/Enums.cpp
   Marks/MarkProjectionShaderPolicy.cpp)

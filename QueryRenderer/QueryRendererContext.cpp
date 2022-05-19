@@ -15,12 +15,16 @@
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
+#include "QueryRenderer/Data/QueryPolyDataTable.h"
+#include "QueryRenderer/Data/QuerySourceDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/QueryRenderManager.h"  // for enums only
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
 #include "QueryRenderer/Scales/BaseScale.h"
+#include "QueryRenderer/Scales/ScaleAccumRenderState.h"
+#include "QueryRenderer/Scales/ScaleAccumState.h"
 
 #define LOG_MEMORY_SUMMARY 0
 #if LOG_MEMORY_SUMMARY

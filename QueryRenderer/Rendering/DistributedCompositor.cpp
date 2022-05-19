@@ -13,6 +13,8 @@
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/ResourceTracking.h"
+#include "QueryRenderer/Scales/BaseScale.h"
+#include "QueryRenderer/Scales/ScaleAccumRenderState.h"
 #include "Shared/measure.h"
 #include "Shared/scope.h"
 

@@ -7,7 +7,6 @@
 #include "QueryRenderer/Data/QueryLineDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
 #include "QueryRenderer/GlobalRenderContext.h"
-#include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Scales/BaseScale.h"
 #include "Shared/sqltypes.h"
@@ -18,17 +17,17 @@ using ::gfx::ColorUnion;
 using ::gfx::TypeGLSLShPtr;
 
 template <>
-RenderProperty<ColorUnion, 1>::RenderProperty(BaseMark* parent_mark,
-                                              const std::string& name,
+RenderProperty<ColorUnion, 1>::RenderProperty(const std::string& name,
                                               QueryRendererContext& ctx,
+                                              BaseMarkFacade& mark_facade,
                                               const bool use_scale,
                                               const bool flexible_type,
                                               const bool allows_accumulator_scale,
                                               const bool allows_non_color_strings,
                                               const bool reset_on_empty_data_update)
-    : BaseRenderProperty(parent_mark,
-                         name,
+    : BaseRenderProperty(name,
                          ctx,
+                         mark_facade,
                          use_scale,
                          flexible_type,
                          allows_accumulator_scale,
@@ -258,7 +257,7 @@ void RenderProperty<gfx::ColorUnion, 1>::updateScalePtr(const ScaleShPtr& scale)
   auto in_type_to_use = in_type_;
   if (in_type_to_use) {
     if (!scale_config_) {
-      setShaderDirty();
+      notifyChanged(ChangeType::kStructure);
     }
 
     if (vbo_init_type_ != VboInitType::kFromDataRef) {
@@ -272,7 +271,7 @@ void RenderProperty<gfx::ColorUnion, 1>::updateScalePtr(const ScaleShPtr& scale)
       }
       CHECK(in_type_to_use);
       if (in_type_ != in_type_to_use && (*in_type_) != (*in_type_to_use)) {
-        setShaderDirty();
+        notifyChanged(ChangeType::kStructure);
       }
       in_type_ = in_type_to_use;
       vbo_init_type_ = VboInitType::kFromScaleRef;
@@ -333,7 +332,7 @@ void RenderProperty<gfx::ColorUnion, 1>::updateScalePtr(const ScaleShPtr& scale)
     }
   } else {
     if (scale_config_) {
-      setShaderDirty();
+      notifyChanged(ChangeType::kStructure);
     }
     scale_config_ = nullptr;
   }

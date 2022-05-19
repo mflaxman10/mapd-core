@@ -10,6 +10,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryDataTable.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Scales/BaseScaleRef.h"
@@ -25,10 +26,15 @@ using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kPoints, ctx, obj_loc, DataOutputFormat::kRows, false)
-    , size_{this, "size", ctx}
-    , fill_color_{this, "fillColor", ctx}
-    , fill_opacity_{this, "fillOpacity", ctx, true, false} {
-  used_props_ = {&x_, &y_, &size_, &opacity_, &fill_color_, &fill_opacity_};
+    , size_{"size", ctx, *prop_mark_facade_}
+    , fill_color_{"fillColor", ctx, *prop_mark_facade_}
+    , fill_opacity_{"fillOpacity", ctx, *prop_mark_facade_, true, false} {
+  used_props_ = {&render_props_->x,
+                 &render_props_->y,
+                 &size_,
+                 &render_props_->opacity,
+                 &fill_color_,
+                 &fill_opacity_};
 
   used_props_const_.insert(used_props_.begin(), used_props_.end());
   initPropertiesFromJSONObj(obj_loc, true, true);
@@ -45,7 +51,8 @@ BaseRenderPropertyConstSet PointMark::getUsedProps() const {
 bool PointMark::doFill() const {
   return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
          (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
-         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
+         (render_props_->opacity.isDataDriven() ||
+          render_props_->opacity.getUniformValue() > 0);
 }
 
 void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
@@ -63,6 +70,12 @@ void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
   auto prev_path = properties_json_path_;
   properties_json_path_ = prop_loc.getPathRef();
   if (!ctx_.isJSONCacheUpToDate(prev_path, prop_loc) || data_changed || init) {
+    RUNTIME_EX_ASSERT(prop_loc.isObject(),
+                      RapidJSONUtils::createJsonParseError(
+                          prop_loc, "Property must be a json object."));
+
+    render_props_->initFromJSONObj(obj_loc, data_changed);
+
     auto const obj_num_check = BaseMark::validateNumPropFunc(*this);
     auto const obj_color_check = BaseMark::validateColorPropFunc(*this);
     auto const init_prop_func = [this, data_changed](auto const& prop_loc,
@@ -84,32 +97,6 @@ void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                            post_up_to_date_func,
                                            post_empty_func);
     };
-
-    init_prop_func(
-        prop_loc,
-        &x_,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-              prop_loc,
-              "\"" + x_.getName() + "\" mark property must exist for point marks."));
-        });
-
-    init_prop_func(
-        prop_loc,
-        &y_,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-              prop_loc,
-              "\"" + y_.getName() + "\" mark property must exist for point marks."));
-        });
 
     init_prop_func(
         prop_loc,
@@ -138,19 +125,6 @@ void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                              "\" mark property must exist for point marks."));
                    });
 
-    // TODO(scb): the vertex shader ends up multiplying the opacities together and storing
-    // them in fColor.a which is necessary to allow scales to be bound. Shader code could
-    // be simplified in cases where opacities are uniform, since we could just premultiply
-    // all the values and feed the final opacity in fillColor.a. I'm not sure if this
-    // optimization is worth worrying about.
-    init_prop_func(prop_loc,
-                   &opacity_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { opacity_.initializeValue(1.0f); });
-
     init_prop_func(prop_loc,
                    &fill_opacity_,
                    obj_num_check,
@@ -167,13 +141,14 @@ void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     RUNTIME_EX_ASSERT(
         !fill_color_scale ||
             fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!opacity_.isDataDriven() && opacity_.getUniformValue() >= 1.0f &&
+            (!render_props_->opacity.isDataDriven() &&
+             render_props_->opacity.getUniformValue() >= 1.0f &&
              !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(
             prop_loc,
             "Color property \"" + fill_color_.getName() +
-                "\" is referencing an accumulator scale. The \"" + opacity_.getName() +
-                "\" and \"" + fill_opacity_.getName() +
+                "\" is referencing an accumulator scale. The \"" +
+                render_props_->opacity.getName() + "\" and \"" + fill_opacity_.getName() +
                 "\" properties need to be explicitly set to 1 (without a scale "
                 "reference) or removed "
                 "from the vega. Opacities < 1 are currently unsupported with "
@@ -233,9 +208,11 @@ void PointMark::updateShader() {
 
   // Inject scale code as needed and handle projections
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders, used_props_const_, MarkProjectionShaderPolicy({&x_, &y_}));
+      builders,
+      used_props_const_,
+      MarkProjectionShaderPolicy({&render_props_->x, &render_props_->y}));
 
-  BaseMark::setColorConvertSubroutines(*builders[0], fill_color_);
+  BaseMark::setColorConvertSubroutines(*builders[0], &fill_color_);
 
   ctx_.clearMarkShaders(*this);
   ctx_.buildMarkShaders(

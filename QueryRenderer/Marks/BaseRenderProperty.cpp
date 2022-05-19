@@ -2,12 +2,12 @@
 
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/RenderError.h"
+#include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
 #include "QueryRenderer/JSONRefObject.h"
-#include "QueryRenderer/Marks/BaseMark.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
@@ -126,7 +126,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
           } else {
             out_type_ = createDefaultType();
           }
-          setShaderDirty();
+          notifyChanged(ChangeType::kStructure);
         }
       } else {
         resetTypes(false, true);
@@ -194,7 +194,7 @@ bool BaseRenderProperty::internalInitFromData(const std::string& attr_name,
       // adjusted for a possible new data type
       updateScalePtr(scale_);
     }
-    setPropsDirty();
+    notifyChanged(ChangeType::kData);
   } else if (real_col_changed && has_scale && !updating_scale && scale_ &&
              scale_->getPrimaryDomainDataType() == QueryDataType::STRING) {
     // we've got a scenario where the vbo_attr_name_ hasn't changed between queries, but
@@ -215,8 +215,7 @@ bool BaseRenderProperty::internalInitFromData(const std::string& attr_name,
           return this->dataRefUpdateCB(std::forward<decltype(args)>(args)...);
         });
 
-    setPropsDirty();  // if the data reference changed in any way, be sure to set the
-                      // props dirty to rebuild the vao
+    notifyChanged(ChangeType::kData);
   }
 
   return in_changed || out_changed;
@@ -298,35 +297,12 @@ QueryShaderStorageBufferShPtr BaseRenderProperty::getSsboPtr() const {
   return nullptr;
 }
 
-std::string BaseRenderProperty::getInGLSLType() const {
-  RUNTIME_EX_ASSERT(in_type_ != nullptr,
-                    std::string(*this) + " getInGLSLType(): input type for \"" + name_ +
-                        "\" is uninitialized.");
-
-  return in_type_->declString();
-}
-
 const gfx::TypeGLSLShPtr& BaseRenderProperty::getInTypeGLSL() const {
   RUNTIME_EX_ASSERT(in_type_ != nullptr,
                     std::string(*this) + " getInTypeGLSL(): input type for \"" + name_ +
                         "\" is uninitialized.");
 
   return in_type_;
-}
-
-std::string BaseRenderProperty::getOutGLSLType() const {
-  if (scale_config_) {
-    return scale_config_->getRangeTypeGLSL()->declString();
-  } else if (scale_) {
-    return scale_->getRangeTypeGLSL()->declString();
-  }
-
-  RUNTIME_EX_ASSERT(out_type_ != nullptr,
-                    std::string(*this) +
-                        " getOutGLSLType(): output type for mark property \"" + name_ +
-                        "\" is uninitialized.");
-
-  return (out_type_->declString());
 }
 
 const gfx::TypeGLSLShPtr& BaseRenderProperty::getOutTypeGLSL() const {
@@ -436,21 +412,13 @@ bool BaseRenderProperty::initGpuResources(const std::vector<GpuId>& add_gpus,
   return !reset;
 }
 
-void BaseRenderProperty::setShaderDirty() {
-  parent_mark_->setShaderDirty();
-}
-
-void BaseRenderProperty::setPropsDirty() {
-  parent_mark_->setPropsDirty();
-}
-
-void BaseRenderProperty::setUniformsDirty() {
-  parent_mark_->setUniformsDirty();
+void BaseRenderProperty::notifyChanged(ChangeType change_type) {
+  mark_facade_.notifyChanged(change_type);
 }
 
 std::string BaseRenderProperty::printInfo() const {
   return "(property name: " + name_ + ", vbo attr name: \"" + vbo_attr_name_ +
-         "\", parent mark type: " + to_string(parent_mark_->getType()) + ") " +
+         "\", parent mark type: " + to_string(mark_facade_.getType()) + ") " +
          std::string(ctx_.getRenderSessionKey());
 }
 
@@ -550,7 +518,7 @@ void BaseRenderProperty::dataRefUpdateCB(RefEventType ref_event_type,
                                  data,
                                  scale_config_ != nullptr || scale_ != nullptr,
                                  (scale_ ? scale_->isMarkedForDeletion() : false))) {
-          setShaderDirty();
+          notifyChanged(ChangeType::kStructure);
         }
       }
       break;
@@ -582,7 +550,7 @@ void BaseRenderProperty::clearDataPtr() {
 
 void BaseRenderProperty::clearScalePtr() {
   if (scale_config_ || scale_) {
-    setShaderDirty();
+    notifyChanged(ChangeType::kStructure);
   }
 
   unsubscribeFromScaleEvent(scale_);
@@ -594,7 +562,7 @@ void BaseRenderProperty::clearScalePtr() {
 void BaseRenderProperty::clearScalePtrForReplacement(const ScaleShPtr& scale) {
   unsubscribeFromScaleEvent(scale);
   clearAccumulatorFromScale(scale);
-  setShaderDirty();
+  notifyChanged(ChangeType::kStructure);
 }
 
 bool BaseRenderProperty::checkAccumulator(const ScaleShPtr& scale) {
@@ -602,30 +570,21 @@ bool BaseRenderProperty::checkAccumulator(const ScaleShPtr& scale) {
   RUNTIME_EX_ASSERT(allows_accumulator_scale_ || !scale_accumulation,
                     std::string(*this) + " The scale \"" + scale->getName() +
                         "\" is an accumulator scale but " +
-                        to_string(parent_mark_->getType()) + " mark property \"" + name_ +
+                        to_string(mark_facade_.getType()) + " mark property \"" + name_ +
                         "\" doesn't accept accumulator scales.");
   return scale_accumulation;
 }
 
 void BaseRenderProperty::setAccumulatorFromScale(const ScaleShPtr& scale) {
   if (scale && scale->hasAccumulator()) {
-    // TODO(croot): what if there are two accumulator scales in the
-    // same mark properties?
-    RUNTIME_EX_ASSERT(!parent_mark_->hasAccumulator() ||
-                          scale->getName() == parent_mark_->getAccumulatorScaleName(),
-                      std::string(*parent_mark_) +
-                          " has more that one accumulator scale attached to it. There "
-                          "can only be one accumulator scale per mark.");
-    parent_mark_->setAccumulatorScale(scale, scale_config_);
+    // mark will ensure it doesn't already have a scale
+    mark_facade_.setAccumulatorFromScale(scale, scale_config_);
   }
 }
 
 void BaseRenderProperty::clearAccumulatorFromScale(const ScaleShPtr& scale) {
-  if (parent_mark_ && scale &&
-      scale->getName() == parent_mark_->getAccumulatorScaleName()) {
-    // TODO(croot): what if there are two accumulator scales in the
-    // same mark properties?
-    parent_mark_->clearAccumulatorScale();
+  if (scale) {
+    mark_facade_.clearAccumulatorFromScale(scale);
   }
 }
 

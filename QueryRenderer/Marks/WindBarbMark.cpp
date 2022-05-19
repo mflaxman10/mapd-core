@@ -12,6 +12,7 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Marks/WindBarbDefinitions.h"
 #include "QueryRenderer/Projections/Projection.h"
@@ -27,14 +28,17 @@ static WindBarbDefinitions g_wind_barb_defs = {};
 
 WindBarbMark::WindBarbMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kWindBarbs, ctx, obj_loc, DataOutputFormat::kRows, false)
-    , size_(this, "size", ctx)
-    , speed_(this, "speed", ctx)
-    , direction_(this, "direction", ctx)
-    , anchor_scale_(this, "anchorScale", ctx)
-    , do_quantize_direction_(this, "quantizeDirection", QueryDataType::INT, ctx)
-    , fill_color_(this, "fillColor", ctx, true, false)
-    , stroke_color_(this, "strokeColor", ctx, true, false)
-    , stroke_width_(this, "strokeWidth", ctx) {
+    , size_("size", ctx, *prop_mark_facade_)
+    , speed_("speed", ctx, *prop_mark_facade_)
+    , direction_("direction", ctx, *prop_mark_facade_)
+    , anchor_scale_("anchorScale", ctx, *prop_mark_facade_)
+    , do_quantize_direction_("quantizeDirection",
+                             QueryDataType::INT,
+                             ctx,
+                             *prop_mark_facade_)
+    , fill_color_("fillColor", ctx, *prop_mark_facade_, true, false)
+    , stroke_color_("strokeColor", ctx, *prop_mark_facade_, true, false)
+    , stroke_width_("strokeWidth", ctx, *prop_mark_facade_) {
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   json_path_ = obj_loc.getPathRef();
@@ -63,6 +67,8 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
 
+    render_props_->initFromJSONObj(obj_loc, data_changed);
+
     auto const obj_num_check = BaseMark::validateNumPropFunc(*this);
     auto const obj_color_check = BaseMark::validateColorPropFunc(*this);
     auto const obj_enum_check = BaseMark::validateEnumPropFunc(*this);
@@ -87,32 +93,6 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                            post_up_to_date_func,
                                            post_empty_func);
     };
-
-    init_prop_func(
-        prop_loc,
-        &x_,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-              prop_loc,
-              "\"" + x_.getName() + "\" mark property must exist for wind barb marks."));
-        });
-
-    init_prop_func(
-        prop_loc,
-        &y_,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this, &prop_loc](const JSONLocation&) {
-          THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-              prop_loc,
-              "\"" + y_.getName() + "\" mark property must exist for wind barb marks."));
-        });
 
     init_prop_func(prop_loc,
                    &size_,
@@ -170,14 +150,6 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
         nullptr,
         [this](const JSONLocation&) { do_quantize_direction_.initializeValue(true); });
 
-    init_prop_func(prop_loc,
-                   &opacity_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { opacity_.initializeValue(1.0f); });
-
     auto const prev_fill_color_type = fill_color_.getColorType();
     init_prop_func(prop_loc,
                    &fill_color_,
@@ -215,14 +187,14 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     initIds(data_changed);
 
-    BaseRenderPropertySet used_props = {&x_,
-                                        &y_,
+    BaseRenderPropertySet used_props = {&render_props_->x,
+                                        &render_props_->y,
                                         &size_,
                                         &speed_,
                                         &direction_,
                                         &anchor_scale_,
                                         &do_quantize_direction_,
-                                        &opacity_,
+                                        &render_props_->opacity,
                                         &fill_color_,
                                         &stroke_color_,
                                         &stroke_width_};
@@ -244,7 +216,8 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 }
 
 bool WindBarbMark::doFill() const {
-  return (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
+  return (render_props_->opacity.isDataDriven() ||
+          render_props_->opacity.getUniformValue() > 0);
 }
 
 void WindBarbMark::updateShader() {
@@ -292,10 +265,12 @@ void WindBarbMark::updateShader() {
   }
 
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders, used_props_const_, MarkProjectionShaderPolicy({&x_, &y_}));
+      builders,
+      used_props_const_,
+      MarkProjectionShaderPolicy({&render_props_->x, &render_props_->y}));
 
   // color props in either vertex or geometry shader
-  BaseMark::setColorConvertSubroutines(*builders[0], fill_color_);
+  BaseMark::setColorConvertSubroutines(*builders[0], &fill_color_);
 
   ctx_.clearMarkShaders(*this);
   ctx_.buildMarkShaders(

@@ -10,6 +10,7 @@
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Scales/Utils.h"
@@ -17,7 +18,7 @@
 namespace QueryRenderer {
 
 OptionalStr BaseMark::CoordAttrInfo2d::constructOptFromPropCoord(
-    const RenderProperty<float>& coord_prop) {
+    const BaseRenderProperty& coord_prop) {
   auto const& coord_attr = coord_prop.getDataColumnNameRef();
   if (coord_attr.size()) {
     return coord_attr;
@@ -135,13 +136,34 @@ BaseMark::ValidateFunc BaseMark::validateBoolPropFunc(BaseMark& mark) {
   };
 }
 
+class BaseMarkPropFacadeImpl : public BaseRenderProperty::BaseMarkFacade {
+ public:
+  explicit BaseMarkPropFacadeImpl(BaseMark& base_mark) : base_mark_{base_mark} {}
+  ~BaseMarkPropFacadeImpl() override = default;
+
+  GeomType getType() override { return base_mark_.getType(); }
+  void notifyChanged(BaseRenderProperty::ChangeType type) override {
+    base_mark_.propChangedCallback(type);
+  }
+  void setAccumulatorFromScale(const ScaleShPtr scale,
+                               const ScaleRefShPtr scale_ref) override {
+    base_mark_.setAccumulatorScale(scale, scale_ref);
+  }
+  void clearAccumulatorFromScale(const ScaleShPtr scale) override {
+    base_mark_.clearAccumulatorScale(scale);
+  }
+  QueryDataTableShPtr getDataPtr() override { return base_mark_.getDataPtr(); }
+
+ private:
+  BaseMark& base_mark_;
+};
+
 BaseMark::BaseMark(GeomType geom_type,
                    QueryRendererContext& ctx,
                    const JSONLocation& obj_loc,
                    DataOutputFormat data_output_format,
                    bool must_use_data_ref)
     : type_{geom_type}
-    , key_{this, "key", ctx, true}
     , invalid_key_{std::numeric_limits<int64_t>::max()}
     , data_{nullptr}
     , per_gpu_data_{}
@@ -152,9 +174,8 @@ BaseMark::BaseMark(GeomType geom_type,
     , props_dirty_{true}
     , pipelines_dirty_{true}
     , uniforms_dirty_{true}
-    , x_{this, "x", ctx}
-    , y_{this, "y", ctx}
-    , opacity_{this, "opacity", ctx}
+    , prop_mark_facade_{std::make_unique<BaseMarkPropFacadeImpl>(*this)}
+    , render_props_{std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_)}
     , is_visible_{false} {
   initFromJSONObj(obj_loc, must_use_data_ref);
 }
@@ -166,139 +187,12 @@ BaseMark::~BaseMark() {
 }
 
 void BaseMark::initIds(const bool data_changed) {
-  RENDER_LOG_SCOPE();
-  bool ids_changed = data_changed;
-  auto const prev_size = ids_.size();
-
-  if (ctx_.doHitTest()) {
-    BaseQueryDataTableSQL* sql_data_table = nullptr;
-    const RowIdHitTestOffsetData* rowid_offsets = nullptr;
-    bool rowid_offsets_found = false;
-    bool is_hittesting_enabled = true;
-
-    if (!ids_changed) {
-      if (!data_) {
-        // This mark isn't referencing any data tables, so there's no rowids to be found.
-        ids_.clear();
-      } else {
-        sql_data_table = dynamic_cast<BaseQueryDataTableSQL*>(data_.get());
-        is_hittesting_enabled =
-            sql_data_table ? sql_data_table->getRenderQueryOptions().isHitTestingEnabled()
-                           : true;
-        rowid_offsets = sql_data_table ? sql_data_table->getRowIdOffsetData() : nullptr;
-        rowid_offsets_found = true;
-
-        if (rowid_offsets && rowid_offsets->rowid_cols.size() != ids_.size()) {
-          ids_changed = true;
-        } else {
-          // Double check existing ids for discrepencies between data references. All id
-          // properties should reference the same data table.
-          for (auto const& id : ids_) {
-            if (id.getDataTablePtr() != data_) {
-              ids_changed = true;
-              break;
-            }
-          }
-        }
-      }
-    }
-
-    if (ids_changed) {
-      // Set id properties according to all rowids columns from data table - named
-      // "rowid", "rowid0", "rowid1".
-      CHECK(data_);
-
-      if (!rowid_offsets_found) {
-        sql_data_table = dynamic_cast<BaseQueryDataTableSQL*>(data_.get());
-        is_hittesting_enabled =
-            sql_data_table ? sql_data_table->getRenderQueryOptions().isHitTestingEnabled()
-                           : true;
-        rowid_offsets = sql_data_table ? sql_data_table->getRowIdOffsetData() : nullptr;
-      }
-      if (rowid_offsets && rowid_offsets->rowid_cols.size()) {
-        // NOTE: in the case that an aggregate query is performed, "rowid" is injected
-        // into the rendered result set for hit-testing. In this case, the rowid_cols from
-        // the offset data should be empty, hence the rowid_cols.size() check above.
-        auto const& rowid_attrs = rowid_offsets->rowid_cols;
-        auto const num_ids = rowid_attrs.size();
-
-        if (num_ids != ids_.size()) {
-          // Destroy/create id properties where appropriate
-          if (num_ids < ids_.size()) {
-            // deleting unused id properties off the end of the vector. NOTE: not using
-            // vector::rebuild() here because the RenderProperty class does not have a
-            // default constructor defined, nor can we use vector::erase() because
-            // RenderProperty class is not MoveAssignable. Popping each off the end is the
-            // only way given constructor limitations.
-            for (auto i = num_ids; i < ids_.size(); ++i) {
-              ids_.pop_back();
-            }
-          } else {
-            auto start_idx = ids_.size();
-            if (!start_idx) {
-              // The first id prop must be named "id" to align with shaders.
-              ids_.emplace_back(
-                  this,
-                  "id",   // property name
-                  ctx_,   // context
-                  false,  // cannot use scales
-                  true,   // is a flexible type, so can be int/uint/int64/uint64
-                  false,  // cannot use accumulation
-                  false,  // is not a color
-                  true);  // resets itself when no data is present
-              start_idx++;
-            }
-            // Build other ids, with the name id[1-2]
-            for (auto i = start_idx; i < num_ids; ++i) {
-              ids_.emplace_back(
-                  this, "id" + std::to_string(i), ctx_, false, true, false, false, true);
-            }
-          }
-        }
-
-        for (size_t i = 0; i < num_ids; ++i) {
-          ids_[i].initializeFromData(rowid_attrs[i]->get_resname(), data_);
-        }
-      } else if (is_hittesting_enabled) {
-        // Look for a "rowid" column in the data.
-        auto data_attrs = data_->getAllAttrNames();
-        bool found_row_id = false;
-        for (auto const& attr : data_attrs) {
-          if (attr == DataTable::kDefaultIdColumnName) {
-            found_row_id = true;
-            break;
-          }
-        }
-
-        if (found_row_id) {
-          if (ids_.size() == 0) {
-            ids_.emplace_back(this, "id", ctx_, false, true, false, false, true);
-          } else {
-            for (size_t i = 1; i < ids_.size(); ++i) {
-              ids_.pop_back();
-            }
-          }
-
-          ids_[0].initializeFromData(DataTable::kDefaultIdColumnName, data_);
-        } else {
-          ids_.clear();
-        }
-      } else {
-        ids_.clear();
-      }
-    }
-  } else {
-    // Hit-testing is not configured for this user
-    ids_.clear();
-  }
-
-  if (ids_.size() != prev_size) {
-    // id size changes require a full shader rebuild so dirty everything
-    setPropsDirty();
+  auto [ids_size_changed, id_values_changed] =
+      render_props_->initIds(data_changed, data_);
+  if (ids_size_changed) {
     setShaderDirty();
   }
-  if (ids_changed) {
-    // data changes do not require a shader rebuild
+  if (id_values_changed) {
     setPropsDirty();
   }
 }
@@ -362,8 +256,13 @@ void BaseMark::setAccumulatorScale(const ScaleShPtr& scale,
   active_accumulator_ = scale;
 }
 
-void BaseMark::clearAccumulatorScale() {
-  active_accumulator_.reset();
+void BaseMark::clearAccumulatorScale(const ScaleShPtr& scale) {
+  CHECK(scale);
+  // TODO(croot): what if there are two accumulator scales in the
+  // same mark properties?
+  if (scale->getName() == getAccumulatorScaleName()) {
+    active_accumulator_.reset();
+  }
 }
 
 bool BaseMark::hasProjection() const {
@@ -784,12 +683,12 @@ void BaseMark::updateProps(const BaseRenderPropertyConstSet& used_props) {
   }
 
   // Ids
-  for (auto const& id : ids_) {
+  for (auto const& id : render_props_->ids) {
     prop_state_handler.handleProp(&id);
   }
 
   // Invalid key property (special-case)
-  prop_state_handler.handleKey(key_, data_);
+  prop_state_handler.handleKey(render_props_->key, data_);
 
   // Finalize and dirty shader if necessary
   prop_state_handler.propHandlingFinished();
@@ -937,7 +836,7 @@ void BaseMark::createPendingGpuData() {
 }
 
 std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
-  return {{&x_, &y_}};
+  return {{&render_props_->x, &render_props_->y}};
 }
 
 void BaseMark::insertFragShaderMain(ShaderBuilder& frag_builder) {
@@ -955,7 +854,7 @@ void BaseMark::insertFragShaderMain(ShaderBuilder& frag_builder) {
 }
 
 void BaseMark::setKeyInShaderBuilder(ShaderBuilder& builder) {
-  bool use_key = key_.hasVboPtr();
+  bool use_key = render_props_->key.hasVboPtr();
   builder.replaceFirstTag("useKey", std::to_string(use_key));
 }
 
@@ -984,10 +883,10 @@ void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
       result_cache_id =
           (result_cache_id << 17) | (static_cast<uint32_t>(vega_data_id) << 12) | node_id;
       active_material.setUniformAttribute("uResultCacheId", result_cache_id);
-      if (ids_.size() > 1) {
+      if (render_props_->ids.size() > 1) {
         auto* rowid_offsets = sql_data->getRowIdOffsetData();
         CHECK(rowid_offsets);
-        CHECK_EQ(ids_.size(), rowid_offsets->rowid_offsets.size());
+        CHECK_EQ(render_props_->ids.size(), rowid_offsets->rowid_offsets.size());
         // don't include the last bit-shift info. Only N-1 offset bits are required. See:
         // https://github.com/omnisci/omniscidb-internal/blob/master/QueryRenderer/Marks/shaders/polyTemplate.vert#L89
         // So going to copy the offsets and pop the last one off.
@@ -1002,9 +901,9 @@ void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
 void BaseMark::bindKeyPropUniformAttributes(gfx::Material& active_material) {
   // TODO(croot): create a static invalidKeyAttrName string on the class
   static const std::string invalid_key_attr_name = "invalidKey";
-  if (key_.hasVboPtr()) {
+  if (render_props_->key.hasVboPtr()) {
     if (active_material.hasUniformAttribute(invalid_key_attr_name)) {
-      auto vbo = key_.getVboPtr();
+      auto vbo = render_props_->key.getVboPtr();
       CHECK(vbo);
       auto* query_result_buffer = dynamic_cast<QueryVertexBuffer*>(vbo.get());
       if (query_result_buffer) {
@@ -1018,14 +917,16 @@ void BaseMark::bindKeyPropUniformAttributes(gfx::Material& active_material) {
 }
 
 void BaseMark::setColorConvertSubroutines(ShaderBuilder& builder,
-                                          const ColorRenderProperty& color_prop) {
-  std::string unpack_name("unpack" + color_prop.getName());
-  std::string transform_name("transform" + color_prop.getName() + "ToRGB");
+                                          const BaseRenderProperty* color_prop_base) {
+  std::string unpack_name("unpack" + color_prop_base->getName());
+  std::string transform_name("transform" + color_prop_base->getName() + "ToRGB");
 
   // Unpacking is made optional just in case the optimizer has removed it. This should
   // match the original logic
-  auto unpack_color = color_prop.isColorPacked();
-  switch (color_prop.getColorType()) {
+  auto const* color_prop = dynamic_cast<const ColorRenderProperty*>(color_prop_base);
+  CHECK(color_prop);
+  auto unpack_color = color_prop->isColorPacked();
+  switch (color_prop->getColorType()) {
     case gfx::ColorType::RGBA:
       builder.addSubroutineBinding(transform_name, "transformRGBtoRGB", true);
       if (unpack_color) {
@@ -1046,7 +947,7 @@ void BaseMark::setColorConvertSubroutines(ShaderBuilder& builder,
       break;
     default:
       THROW_RUNTIME_EX(std::string(*this) + ": unsupported fill color type " +
-                       std::to_string(static_cast<int>(color_prop.getColorType())) +
+                       std::to_string(static_cast<int>(color_prop->getColorType())) +
                        ". Cannot bind fill color uniform");
   }
 }
@@ -1213,9 +1114,9 @@ void BaseMark::initGpuResources() {
   }
 
   // Update all RenderProperty gpu resources
-  key_.initGpuResources(pending_gpu_data_additions_, removed_gpus);
+  render_props_->key.initGpuResources(pending_gpu_data_additions_, removed_gpus);
 
-  for (auto& id : ids_) {
+  for (auto& id : render_props_->ids) {
     id.initGpuResources(pending_gpu_data_additions_, removed_gpus);
   }
   updateRenderPropertyGpuResources(pending_gpu_data_additions_, removed_gpus);
@@ -1626,10 +1527,10 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
   }
 
   // Now update id properties
-  if (ctx_.doHitTest() && ids_.size()) {
-    const bool has_vbo = ids_[0].hasVboPtr();
-    const bool has_ssbo = ids_[0].hasSsboPtr();
-    for (auto const& id : ids_) {
+  if (ctx_.doHitTest() && render_props_->ids.size()) {
+    const bool has_vbo = render_props_->ids[0].hasVboPtr();
+    const bool has_ssbo = render_props_->ids[0].hasSsboPtr();
+    for (auto const& id : render_props_->ids) {
       CHECK_EQ(has_vbo, id.hasVboPtr());
       CHECK_EQ(has_ssbo, id.hasSsboPtr());
       auto prop_writer = std::make_unique<PropArgWriter>(
@@ -1650,7 +1551,7 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
 
   for (auto& builder : builders) {
     // set the number of separate rowids we need to handle
-    builder->replaceFirstTag("numid", std::to_string(ids_.size()));
+    builder->replaceFirstTag("numid", std::to_string(render_props_->ids.size()));
   }
 
   // for symbol/legacysymbol marks only...

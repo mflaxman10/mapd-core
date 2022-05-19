@@ -19,16 +19,45 @@ namespace QueryRenderer {
 
 class BaseRenderProperty {
  public:
-  BaseRenderProperty(BaseMark* parent_mark,
-                     const std::string& name,
+  enum class ChangeType {
+    kStructure,  // Scale changed or anything requiring a new shader build
+    kData,       // Query or some other significant change that *may* require a shader or
+                 // primitive assembly rebuild
+    kValues      // Internal changes that may result in uniform updates
+  };
+
+  // API facade to parent BaseMark
+  class BaseMarkFacade {
+   public:
+    virtual ~BaseMarkFacade() = default;
+
+    // Used for error message construction
+    virtual GeomType getType() = 0;
+
+    // DataTable pointer required for JSON parsing
+    virtual QueryDataTableShPtr getDataPtr() = 0;
+
+    // General change notification for resource dirtying (shaders, uniforms, etc)
+    virtual void notifyChanged(ChangeType type) = 0;
+
+    // Notify Mark of accumulator changes
+    // Marks are restricted to one accumulator so must be notified on changes
+    virtual void setAccumulatorFromScale(const ScaleShPtr scale,
+                                         const ScaleRefShPtr scale_ref) = 0;
+    virtual void clearAccumulatorFromScale(const ScaleShPtr scale) = 0;
+  };
+
+  BaseRenderProperty(const std::string& name,
                      QueryRendererContext& ctx,
+                     BaseMarkFacade& mark_facade,
                      const bool use_scale = true,
                      const bool flexible_type = true,
                      const bool allows_accumulator_scale = false,
                      const bool allows_non_color_strings = false,
                      const bool reset_on_empty_data_update = false)
-      : parent_mark_{parent_mark}
-      , name_{name}
+      : name_{name}
+      , get_glsl_func_name_{"get" + name_}
+      , mark_facade_{mark_facade}
       , use_scale_{use_scale}
       , allows_accumulator_scale_{allows_accumulator_scale}
       , allows_non_color_strings_{allows_non_color_strings}
@@ -60,17 +89,11 @@ class BaseRenderProperty {
 
   int size(const GpuId& gpu_id) const;
 
-  std::string getName() const { return name_; }
+  const std::string& getName() const { return name_; }
 
-  std::string getGLSLFunc() const { return "get" + name_; }
-  std::string getGLSLProjectFunc() const { return "project" + name_; }
+  const std::string& getGLSLFunc() const { return get_glsl_func_name_; }
 
-  std::string getInGLSLName() const { return "inT" + name_; }
-  std::string getInGLSLType() const;
   const gfx::TypeGLSLShPtr& getInTypeGLSL() const;
-
-  std::string getOutGLSLName() const { return "outT" + name_; }
-  std::string getOutGLSLType() const;
   const gfx::TypeGLSLShPtr& getOutTypeGLSL() const;
 
   bool hasVboPtr() const;
@@ -131,8 +154,9 @@ class BaseRenderProperty {
  protected:
   enum class VboInitType { kFromValue = 0, kFromDataRef, kFromScaleRef, kUndefined };
 
-  BaseMark* parent_mark_;
   std::string name_;
+  std::string get_glsl_func_name_;
+  BaseMarkFacade& mark_facade_;
   rapidjson::Pointer json_path_;
   const bool use_scale_;
   const bool allows_accumulator_scale_;
@@ -210,9 +234,7 @@ class BaseRenderProperty {
   void clearAccumulatorFromScale(const ScaleShPtr& scale);
   void unsubscribeFromScaleEvent(const ScaleShPtr& scale);
   void unsubscribeFromDataEvent();
-  void setShaderDirty();
-  void setPropsDirty();
-  void setUniformsDirty();
+  void notifyChanged(ChangeType type);
 
   std::string printInfo() const;
 

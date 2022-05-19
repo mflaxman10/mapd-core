@@ -13,6 +13,8 @@
 #include "QueryRenderer/Projections/Projection.h"
 #include "QueryRenderer/Projections/Utils.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Scales/Scale.h"
+#include "QueryRenderer/Scales/ScaleAccumState.h"
 #include "QueryRenderer/Scales/ScaleFactory.h"
 #include "Utils/RapidJSONUtils.h"
 

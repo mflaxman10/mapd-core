@@ -8,6 +8,7 @@
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
 #include "Shared/scope.h"
@@ -262,45 +263,45 @@ std::vector<::gfx::IndirectDrawVertexData> SymbolMark::geom_stroke_data = {};
 
 SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kLegacySymbols, ctx, obj_loc, DataOutputFormat::kRows, false)
-    , shape_(this,
-             "shape",
+    , shape_("shape",
              QueryDataType::SYMBOL_SHAPE_ENUM,
              ctx,
+             *prop_mark_facade_,
              true,
              true,
              false,
              convertStringToSymbolShapeEnum)
     ,  // lineJoin, do not support scales at first
-    x2_(this, "x2", ctx)
-    , xc_(this, "xc", ctx)
-    , y2_(this, "y2", ctx)
-    , yc_(this, "yc", ctx)
-    , width_(this, "width", ctx)
-    , height_(this, "height", ctx)
-    , angle_(this, "angle", ctx)
-    , angle_unit_(this,
-                  "angleUnit",
+    x2_("x2", ctx, *prop_mark_facade_)
+    , xc_("xc", ctx, *prop_mark_facade_)
+    , y2_("y2", ctx, *prop_mark_facade_)
+    , yc_("yc", ctx, *prop_mark_facade_)
+    , width_("width", ctx, *prop_mark_facade_)
+    , height_("height", ctx, *prop_mark_facade_)
+    , angle_("angle", ctx, *prop_mark_facade_)
+    , angle_unit_("angleUnit",
                   QueryDataType::ANGLE_UNIT_ENUM,
                   ctx,
+                  *prop_mark_facade_,
                   false,
                   true,
                   false,
                   convertStringToAngleUnitEnum)
-    , fill_color_(this, "fillColor", ctx)
-    , fill_opacity_(this, "fillOpacity", ctx)
-    , stroke_color_(this, "strokeColor", ctx, true, false)
-    , stroke_width_(this, "strokeWidth", ctx)
-    , stroke_opacity_(this, "strokeOpacity", ctx)
-    , line_join_(this,
-                 "lineJoin",
+    , fill_color_("fillColor", ctx, *prop_mark_facade_)
+    , fill_opacity_("fillOpacity", ctx, *prop_mark_facade_)
+    , stroke_color_("strokeColor", ctx, *prop_mark_facade_, true, false)
+    , stroke_width_("strokeWidth", ctx, *prop_mark_facade_)
+    , stroke_opacity_("strokeOpacity", ctx, *prop_mark_facade_)
+    , line_join_("lineJoin",
                  QueryDataType::LINE_JOIN_ENUM,
                  ctx,
+                 *prop_mark_facade_,
                  false,
                  true,
                  false,
                  convertStringToLineJoinEnum)
     ,  // lineJoin, do not support scales at first
-    miter_limit_(this, "miterLimit", ctx, false)
+    miter_limit_("miterLimit", ctx, *prop_mark_facade_, false)
     ,
 
     pos_dim_types_({CoordinateType::kPrimary,
@@ -308,32 +309,32 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                     DimensionType::kValue,
                     DimensionType::kValue}) {
   used_fill_props_ = {&shape_,
-                      &x_,
+                      &render_props_->x,
                       &x2_,
                       &xc_,
-                      &y_,
+                      &render_props_->y,
                       &y2_,
                       &yc_,
                       &width_,
                       &height_,
                       &angle_,
                       &angle_unit_,
-                      &opacity_,
+                      &render_props_->opacity,
                       &fill_color_,
                       &fill_opacity_};
 
   used_stroke_props_ = {&shape_,
-                        &x_,
+                        &render_props_->x,
                         &x2_,
                         &xc_,
-                        &y_,
+                        &render_props_->y,
                         &y2_,
                         &yc_,
                         &width_,
                         &height_,
                         &angle_,
                         &angle_unit_,
-                        &opacity_,
+                        &render_props_->opacity,
                         &stroke_color_,
                         &stroke_width_,
                         &stroke_opacity_,
@@ -438,7 +439,7 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     init_prop_func(
         prop_loc,
-        &x_,
+        &render_props_->x,
         obj_num_check,
         [&](const JSONLocation&) {
           init_prop_func(
@@ -466,8 +467,8 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                     [this, &prop_loc](const JSONLocation&) {
                       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                           prop_loc,
-                          "An \"" + x_.getName() + "\", \"" + x2_.getName() +
-                              "\", or \"" + xc_.getName() +
+                          "An \"" + render_props_->x.getName() + "\", \"" +
+                              x2_.getName() + "\", or \"" + xc_.getName() +
                               "\" mark property must exist for symbol marks."));
                     });
               });
@@ -475,7 +476,7 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     init_prop_func(
         prop_loc,
-        &y_,
+        &render_props_->y,
         obj_num_check,
         [&](const JSONLocation&) {
           init_prop_func(
@@ -503,14 +504,14 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                     [this, &prop_loc](const JSONLocation&) {
                       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                           prop_loc,
-                          "An \"" + y_.getName() + "\", \"" + y2_.getName() +
-                              "\", or \"" + yc_.getName() +
+                          "An \"" + render_props_->y.getName() + "\", \"" +
+                              y2_.getName() + "\", or \"" + yc_.getName() +
                               "\" mark property must exist for symbol marks."));
                     });
               });
         });
 
-    if (!RapidJSONUtils::isValidPath(x_.getJsonPath()) ||
+    if (!RapidJSONUtils::isValidPath(render_props_->x.getJsonPath()) ||
         !RapidJSONUtils::isValidPath(x2_.getJsonPath())) {
       init_prop_func(
           prop_loc,
@@ -524,13 +525,14 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                 prop_loc,
                 "A \"" + width_.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
-                    x_.getName() + "\" or \"" + x2_.getName() + "\" aren't defined."));
+                    render_props_->x.getName() + "\" or \"" + x2_.getName() +
+                    "\" aren't defined."));
           });
     } else {
       width_.clear();
     }
 
-    if (!RapidJSONUtils::isValidPath(y_.getJsonPath()) ||
+    if (!RapidJSONUtils::isValidPath(render_props_->y.getJsonPath()) ||
         !RapidJSONUtils::isValidPath(y2_.getJsonPath())) {
       init_prop_func(
           prop_loc,
@@ -544,7 +546,8 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                 prop_loc,
                 "A \"" + height_.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
-                    y_.getName() + "\" or \"" + y2_.getName() + "\" aren't defined."));
+                    render_props_->y.getName() + "\" or \"" + y2_.getName() +
+                    "\" aren't defined."));
           });
     } else {
       height_.clear();
@@ -568,10 +571,10 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                      angle_unit_.initializeValue(static_cast<int>(AngleUnit::kDegrees));
                    });
 
-    auto pos_dim_types = getPosAndDimensionTypes(x_.getJsonPath(),
+    auto pos_dim_types = getPosAndDimensionTypes(render_props_->x.getJsonPath(),
                                                  x2_.getJsonPath(),
                                                  xc_.getJsonPath(),
-                                                 y_.getJsonPath(),
+                                                 render_props_->y.getJsonPath(),
                                                  y2_.getJsonPath(),
                                                  yc_.getJsonPath());
 
@@ -595,13 +598,14 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
           fill_color_.initializeValue(::gfx::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
         });
 
-    init_prop_func(prop_loc,
-                   &opacity_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { opacity_.initializeValue(1.0f); });
+    init_prop_func(
+        prop_loc,
+        &render_props_->opacity,
+        obj_num_check,
+        nullptr,
+        nullptr,
+        nullptr,
+        [this](const JSONLocation&) { render_props_->opacity.initializeValue(1.0f); });
 
     init_prop_func(prop_loc,
                    &fill_opacity_,
@@ -620,13 +624,14 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     RUNTIME_EX_ASSERT(
         !fill_color_scale ||
             fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!opacity_.isDataDriven() && opacity_.getUniformValue() >= 1.0f &&
+            (!render_props_->opacity.isDataDriven() &&
+             render_props_->opacity.getUniformValue() >= 1.0f &&
              !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
         RapidJSONUtils::createJsonParseError(
             prop_loc,
             "Color property \"" + fill_color_.getName() +
-                "\" is referencing an accumulator scale. The \"" + opacity_.getName() +
-                "\" and \"" + fill_opacity_.getName() +
+                "\" is referencing an accumulator scale. The \"" +
+                render_props_->opacity.getName() + "\" and \"" + fill_opacity_.getName() +
                 "\" properties need to be explicitly set to 1 (without a scale "
                 "reference) or removed "
                 "from the vega. Opacities < 1 are currently unsupported with "
@@ -707,7 +712,8 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 bool SymbolMark::doFill() {
   return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
          (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
-         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
+         (render_props_->opacity.isDataDriven() ||
+          render_props_->opacity.getUniformValue() > 0);
 }
 
 bool SymbolMark::doStroke() {
@@ -715,7 +721,8 @@ bool SymbolMark::doStroke() {
          (stroke_color_.isDataDriven() ||
           stroke_color_.getUniformValue().opacity() > 0) &&
          (stroke_opacity_.isDataDriven() || stroke_opacity_.getUniformValue() > 0) &&
-         (opacity_.isDataDriven() || opacity_.getUniformValue() > 0);
+         (render_props_->opacity.isDataDriven() ||
+          render_props_->opacity.getUniformValue() > 0);
 }
 
 void SymbolMark::buildShaders(ShaderBuilderVector& builders,
@@ -752,7 +759,10 @@ void SymbolMark::buildShaders(ShaderBuilderVector& builders,
 
   // Inject additional code (prop types, scales, projection, casting, etc.)
   BaseMark::insertPropertyCodeInShaderBuilders(
-      builders, props, MarkProjectionShaderPolicy({&x_, &x2_, &xc_, &y_, &y2_, &yc_}));
+      builders,
+      props,
+      MarkProjectionShaderPolicy(
+          {&render_props_->x, &x2_, &xc_, &render_props_->y, &y2_, &yc_}));
 }
 
 void SymbolMark::updateShader() {
@@ -786,7 +796,7 @@ void SymbolMark::updateShader() {
         "computeHeight", std::to_string(static_cast<int>(pos_dim_types_.height_type)));
     circle_fill_builders[0]->replaceFirstTag("isFillPass", "1");
     BaseMark::setKeyInShaderBuilder(*circle_fill_builders[0]);
-    BaseMark::setColorConvertSubroutines(*circle_fill_builders[0], fill_color_);
+    BaseMark::setColorConvertSubroutines(*circle_fill_builders[0], &fill_color_);
 
     // fragment shader
     circle_fill_builders[1]->replaceFirstTag("isFillPass", "1");
@@ -827,7 +837,7 @@ void SymbolMark::updateShader() {
     BaseMark::setKeyInShaderBuilder(*stroke_vert_builder);
 
     stroke_vert_builder->replaceFirstTag("isFillPass", "0");
-    BaseMark::setColorConvertSubroutines(*stroke_vert_builder, stroke_color_);
+    BaseMark::setColorConvertSubroutines(*stroke_vert_builder, &stroke_color_);
     buildSubroutineBindings(*stroke_vert_builder, used_stroke_props_const_);
 
     if (requires_circle_shaders) {
@@ -1523,8 +1533,9 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
 
 std::vector<BaseMark::CoordAttrInfo2d> SymbolMark::getCoordProps() const {
   std::vector<CoordAttrInfo2d> rtn;
-  rtn.emplace_back(getPropFromCoordType(pos_dim_types_.x_type, x_, x2_, xc_),
-                   getPropFromCoordType(pos_dim_types_.y_type, y_, y2_, yc_));
+  rtn.emplace_back(
+      getPropFromCoordType(pos_dim_types_.x_type, render_props_->x, x2_, xc_),
+      getPropFromCoordType(pos_dim_types_.y_type, render_props_->y, y2_, yc_));
 
   if (pos_dim_types_.width_type == DimensionType::kCoords ||
       pos_dim_types_.height_type == DimensionType::kCoords) {

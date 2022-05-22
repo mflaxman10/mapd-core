@@ -6288,12 +6288,12 @@ void Catalog::initializeSystemDashboards() {
       logs_dashboard_file_name};
   for (const auto& file_name : dashboard_json_files) {
     auto dashboard = get_dashboard_from_file(file_name);
-    dashboard.user = shared::kRootUsername;
-    dashboard.userId = shared::kRootUserId;
+    UserMetadata root_user;
+    CHECK(SysCatalog::instance().getMetadataForUserById(shared::kRootUserId, root_user));
+    dashboard.user = root_user.userName;
+    dashboard.userId = root_user.userId;
     auto stored_dashboard = getMetadataForDashboard(std::to_string(dashboard.userId),
                                                     dashboard.dashboardName);
-    UserMetadata root_user;
-    CHECK(SysCatalog::instance().getMetadataForUser(shared::kRootUsername, root_user));
     if (file_name == logs_dashboard_file_name && !g_enable_logs_system_tables) {
       if (stored_dashboard) {
         deleteMetadataForDashboards({stored_dashboard->dashboardId}, root_user);

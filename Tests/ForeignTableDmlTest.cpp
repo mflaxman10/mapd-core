@@ -3127,12 +3127,18 @@ class S3QueryTest : public RecoverCacheQueryTest,
       query += ", S3_ACCESS_TYPE = 'S3_SELECT'";
     }
 
-    if (is_regex(wrapper_type_) && options.find("LINE_REGEX") == options.end()) {
-      auto column_count =
-          std::count(schema.begin(), schema.end(), ',') -
-          // Exclude column definitions that have parenthesis e.g. decimal, etc.
-          regex_match_count(schema, "\\(\\w+\\s*,\\s*\\d+\\)") + 1;
-      query += ", LINE_REGEX = '" + get_line_regex(column_count) + "'";
+    if (is_regex(wrapper_type_)) {
+      if (options.find("LINE_REGEX") == options.end()) {
+        auto column_count =
+            std::count(schema.begin(), schema.end(), ',') -
+            // Exclude column definitions that have parenthesis e.g. decimal, etc.
+            regex_match_count(schema, "\\(\\w+\\s*,\\s*\\d+\\)") + 1;
+        query += ", LINE_REGEX = '" + get_line_regex(column_count) + "'";
+      }
+
+      if (options.find("HEADER") == options.end()) {
+        query += ", HEADER = 'TRUE'";
+      }
     }
 
     for (auto& [key, value] : options) {
@@ -5168,7 +5174,7 @@ TEST_P(DataWrapperSelectQueryTest, FilePathWithLeadingSlash) {
       " WITH (storage_type = 'LOCAL_FILE', base_path = '" + getDataFilesPath() + "');");
   std::string options{"file_path = '/1" + wrapper_ext(wrapper_type_) + "'"};
   if (wrapper_type_ == "regex_parser") {
-    options += ", line_regex = '(\\d+)'";
+    options += ", line_regex = '(\\d+)', header = 'true'";
   }
   sql("CREATE FOREIGN TABLE " + default_table_name +
       " (i INTEGER) SERVER test_server WITH (" + options + ");");

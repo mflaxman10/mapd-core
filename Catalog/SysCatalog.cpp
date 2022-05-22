@@ -1124,6 +1124,14 @@ void SysCatalog::dropUser(const string& name) {
   }
 
   // Normal user.
+#if defined(MAPD_EDITION_EE)
+  if (g_enable_fsi) {
+    for (const auto& catalog : getCatalogsForAllDbs()) {
+      catalog->dropAllUserMappingsForUser(user.userId);
+    }
+  }
+#endif  //  defined(MAPD_EDITION_EE)
+
   sqliteConnector_->query("BEGIN TRANSACTION");
   try {
     dropRole_unsafe(name, /*is_temporary=*/false);
@@ -1135,13 +1143,6 @@ void SysCatalog::dropUser(const string& name) {
                             std::to_string(user.userId));
     sqliteConnector_->query("DELETE FROM mapd_privileges WHERE userid = " +
                             std::to_string(user.userId));
-#if defined(MAPD_EDITION_EE)
-    if (g_enable_fsi) {
-      for (const auto& catalog : getCatalogsForAllDbs()) {
-        catalog->dropAllUserMappingsForUser(user.userId);
-      }
-    }
-#endif  //  defined(MAPD_EDITION_EE)
   } catch (const std::exception& e) {
     sqliteConnector_->query("ROLLBACK TRANSACTION");
     throw;

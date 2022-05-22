@@ -16,6 +16,7 @@
 #include "QueryEngine/ErrorHandling.h"
 #include "QueryEngine/PendingExecutionClosure.h"
 #include "QueryEngine/ThriftSerializers.h"
+#include "Shared/misc.h"
 
 #if defined(HAVE_DISTRIBUTED_5_0)
 #include "Distributed/ee/Cluster.h"
@@ -423,7 +424,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
   // test to see if db/catalog is writable before execution of a writable SQL/DDL command
   //   TODO: move to execute() (?)
   //      instead of pre-filtering here based upon incomplete info ?
-  if (pw.getQueryType() != ParserWrapper::QueryType::Read &&
+  if (!pw.is_refresh && pw.getQueryType() != ParserWrapper::QueryType::Read &&
       pw.getQueryType() != ParserWrapper::QueryType::SchemaRead) {
     auto& cat = session_ptr->getCatalog();
     dbhandler::check_not_info_schema_db(cat.name());
@@ -663,28 +664,29 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
     // refactored.
     const auto& cat = session_ptr->getCatalog();
     if (cat.name() == shared::kInfoSchemaDbName) {
-      // If we are scanning the dashboards system table then we need to execute the query
-      // on the aggregator since that is the only place that the dashboards table lives.
+      // If we are scanning a system table with data that resides on only the aggregator,
+      // then we need to execute the query on the aggregator.
       const auto query_ra =
           db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
       RelAlgExecutor ra_executor(executor, cat, query_ra);
-      bool is_dashboards_query = false;
+      bool is_aggregator_only_table = false;
       auto physical_table_ids = ra_executor.getPhysicalTableIds();
       for (auto table_id : physical_table_ids) {
         // TODO: Logic is similar to that in DBHandler. Move to shared function.
         auto td = cat.getMetadataForTable(table_id, false);
         CHECK(td);
         if (td->is_system_table &&
-            td->tableName == Catalog_Namespace::DASHBOARDS_SYS_TABLE_NAME) {
-          is_dashboards_query = true;
+            shared::contains(Catalog_Namespace::kAggregatorOnlySystemTables,
+                             td->tableName)) {
+          is_aggregator_only_table = true;
         }
       }
-      if (is_dashboards_query) {
+      if (is_aggregator_only_table) {
         if (physical_table_ids.size() != 1) {
           throw std::runtime_error(
-              "Queries involving the 'dashboards' system table with other tables is not "
+              "Queries involving aggregator only system tables with other tables is not "
               "yet supported in distributed mode.");
         }
         _return = local_execute_and_return();
@@ -851,12 +853,12 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
   executor->setCatalog(&cat);
 
   auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
-  bool is_system_table_query{false};
+  bool is_in_memory_system_table_query{false};
   for (auto table_id : ra_executor->getPhysicalTableIds()) {
     // TODO: Logic is similar to that in DBHandler. Move to shared function.
     auto td = cat.getMetadataForTable(table_id, false);
     CHECK(td);
-    if (td->is_system_table) {
+    if (td->is_in_memory_system_table) {
       if (g_enable_system_tables) {
         // Reset system table fragmenter in order to force chunk metadata refetch.
         auto table_schema_lock =
@@ -865,7 +867,7 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
             lockmgr::TableDataLockMgr::getWriteLockForTable(cat, td->tableName);
         cat.removeFragmenterForTable(td->tableId);
         cat.getMetadataForTable(td->tableId, true);
-        is_system_table_query = true;
+        is_in_memory_system_table_query = true;
       } else {
         throw std::runtime_error(
             "Query cannot be executed because use of system tables is currently "
@@ -876,7 +878,8 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
 
   ra_executor->prepareForeignTables();
 
-  bool force_cpu_execution = (db_handler_->cpu_mode_only_ || is_system_table_query);
+  bool force_cpu_execution =
+      (db_handler_->cpu_mode_only_ || is_in_memory_system_table_query);
 
   CompilationOptions co = CompilationOptions::defaults(
       force_cpu_execution ? ExecutorDeviceType::CPU

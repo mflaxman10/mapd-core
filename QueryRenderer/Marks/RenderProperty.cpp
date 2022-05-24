@@ -20,21 +20,8 @@ template <>
 RenderProperty<ColorUnion, 1>::RenderProperty(const std::string& name,
                                               QueryRendererContext& ctx,
                                               BaseMarkFacade& mark_facade,
-                                              const bool use_scale,
-                                              const bool flexible_type,
-                                              const bool allows_accumulator_scale,
-                                              const bool allows_non_color_strings,
-                                              const bool reset_on_empty_data_update)
-    : BaseRenderProperty(name,
-                         ctx,
-                         mark_facade,
-                         use_scale,
-                         flexible_type,
-                         allows_accumulator_scale,
-                         allows_non_color_strings,
-                         reset_on_empty_data_update)
-    , mult_{}
-    , offset_{} {
+                                              RenderPropertyFlagBits flag_bits)
+    : BaseRenderProperty(name, ctx, mark_facade, flag_bits), mult_{}, offset_{} {
   resetValue();
   in_type_ = ColorUnion::getTypeGLSLPtr();
   out_type_ = ColorUnion::getTypeGLSLPtr();

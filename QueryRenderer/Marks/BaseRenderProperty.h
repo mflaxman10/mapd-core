@@ -14,8 +14,17 @@
 #include "QueryRenderer/Scales/BaseScaleRef.h"
 #include "QueryRenderer/Scales/Types.h"
 #include "QueryRenderer/Types.h"
+#include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {
+enum class RenderPropertyFlagBits {
+  kNone = 0,
+  kUseScale = 1 << 0,
+  kFlexibleType = 1 << 1,
+  kAllowAccumulator = 1 << 2,
+  kAllowNonColorStrings = 1 << 3,
+  kResetOnEmptyDataUpdate = 1 << 4
+};
 
 class BaseRenderProperty {
  public:
@@ -50,33 +59,7 @@ class BaseRenderProperty {
   BaseRenderProperty(const std::string& name,
                      QueryRendererContext& ctx,
                      BaseMarkFacade& mark_facade,
-                     const bool use_scale = true,
-                     const bool flexible_type = true,
-                     const bool allows_accumulator_scale = false,
-                     const bool allows_non_color_strings = false,
-                     const bool reset_on_empty_data_update = false)
-      : name_{name}
-      , get_glsl_func_name_{"get" + name_}
-      , mark_facade_{mark_facade}
-      , use_scale_{use_scale}
-      , allows_accumulator_scale_{allows_accumulator_scale}
-      , allows_non_color_strings_{allows_non_color_strings}
-      , decimal_exp_scale_{0}
-      , vbo_attr_name_{""}
-      , real_col_id_{-1}
-      , real_table_id_{-1}
-      , per_gpu_data_{}
-      , vbo_init_type_{VboInitType::kUndefined}
-      , data_{nullptr}
-      , ctx_{ctx}
-      , in_type_{nullptr}
-      , out_type_{nullptr}
-      , scale_config_{nullptr}
-      , flexible_type_{flexible_type}
-      , scale_ref_subscription_id_{0}
-      , data_ref_subscription_id_{0}
-      , reset_on_empty_data_update_(reset_on_empty_data_update) {}
-
+                     const RenderPropertyFlagBits flag_bits);
   virtual ~BaseRenderProperty();
 
   void initializeFromJSONObj(const JSONLocation& obj_loc,
@@ -158,9 +141,7 @@ class BaseRenderProperty {
   std::string get_glsl_func_name_;
   BaseMarkFacade& mark_facade_;
   rapidjson::Pointer json_path_;
-  const bool use_scale_;
-  const bool allows_accumulator_scale_;
-  const bool allows_non_color_strings_;
+  const RenderPropertyFlagBits flag_bits_;
   uint64_t decimal_exp_scale_;
 
   std::string vbo_attr_name_;
@@ -193,8 +174,6 @@ class BaseRenderProperty {
 
   ScaleRefShPtr scale_config_;
   ScaleShPtr scale_;
-
-  const bool flexible_type_;
 
   rapidjson::Pointer field_json_path_;
   rapidjson::Pointer value_json_path_;
@@ -239,8 +218,6 @@ class BaseRenderProperty {
   std::string printInfo() const;
 
  private:
-  const bool reset_on_empty_data_update_;
-
   bool initBuffers(const std::map<GpuId, QueryLayoutBufferWkPtr>& buffer_map);
   bool internalInitFromData(const std::string& attr_name,
                             const QueryDataTableShPtr& data,
@@ -263,3 +240,5 @@ using BaseRenderPropertyConstSet =
 using BaseRenderPropertySet = std::set<BaseRenderProperty*, RenderPropSetCompare>;
 
 }  // namespace QueryRenderer
+
+ENABLE_BITMASK_OPS(::QueryRenderer::RenderPropertyFlagBits);

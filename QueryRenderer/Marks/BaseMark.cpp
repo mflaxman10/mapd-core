@@ -175,7 +175,6 @@ BaseMark::BaseMark(GeomType geom_type,
     , pipelines_dirty_{true}
     , uniforms_dirty_{true}
     , prop_mark_facade_{std::make_unique<BaseMarkPropFacadeImpl>(*this)}
-    , render_props_{std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_)}
     , is_visible_{false} {
   initFromJSONObj(obj_loc, must_use_data_ref);
 }

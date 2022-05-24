@@ -16,6 +16,28 @@
 
 namespace QueryRenderer {
 
+BaseRenderProperty::BaseRenderProperty(const std::string& name,
+                                       QueryRendererContext& ctx,
+                                       BaseMarkFacade& mark_facade,
+                                       const RenderPropertyFlagBits flag_bits)
+    : name_{name}
+    , get_glsl_func_name_{"get" + name_}
+    , mark_facade_{mark_facade}
+    , flag_bits_{flag_bits}
+    , decimal_exp_scale_{0}
+    , vbo_attr_name_{""}
+    , real_col_id_{-1}
+    , real_table_id_{-1}
+    , per_gpu_data_{}
+    , vbo_init_type_{VboInitType::kUndefined}
+    , data_{nullptr}
+    , ctx_{ctx}
+    , in_type_{nullptr}
+    , out_type_{nullptr}
+    , scale_config_{nullptr}
+    , scale_ref_subscription_id_{0}
+    , data_ref_subscription_id_{0} {}
+
 BaseRenderProperty::~BaseRenderProperty() {
   unsubscribeFromDataEvent();
   unsubscribeFromScaleEvent(scale_);
@@ -31,7 +53,7 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
     if (scale_loc.isValid()) {
       if (!ctx_.isJSONCacheUpToDate(scale_json_path_, scale_loc)) {
         RUNTIME_EX_ASSERT(
-            use_scale_,
+            any_bits_set(flag_bits_ & RenderPropertyFlagBits::kUseScale),
             RapidJSONUtils::createJsonParseError(
                 scale_loc,
                 "Render property \"" + name_ + "\" does not support scale references."));
@@ -121,7 +143,8 @@ void BaseRenderProperty::initializeFromJSONObj(const JSONLocation& obj_loc,
             false, value_loc.isValid() ? value_loc.getPathRef() : obj_loc.getPathRef());
       } else if (vbo_init_type_ == VboInitType::kFromDataRef) {
         if (!out_type_ || !in_type_ || !validateOutType(out_type_)) {
-          if (flexible_type_ || !in_type_) {
+          if (any_bits_set(flag_bits_ & RenderPropertyFlagBits::kFlexibleType) ||
+              !in_type_) {
             out_type_ = in_type_;
           } else {
             out_type_ = createDefaultType();
@@ -504,7 +527,7 @@ void BaseRenderProperty::dataRefUpdateCB(RefEventType ref_event_type,
       // of determining distributed queries that might be better here.
       if ((!sql_data || sql_data->getResultSet()) && data->hasData() &&
           !data->hasAttribute(vbo_attr_name_)) {
-        if (reset_on_empty_data_update_) {
+        if (any_bits_set(flag_bits_ & RenderPropertyFlagBits::kResetOnEmptyDataUpdate)) {
           clearReferences();
         } else {
           THROW_RUNTIME_EX(std::string(*this) + " The data table " +
@@ -567,11 +590,12 @@ void BaseRenderProperty::clearScalePtrForReplacement(const ScaleShPtr& scale) {
 
 bool BaseRenderProperty::checkAccumulator(const ScaleShPtr& scale) {
   bool scale_accumulation = scale->hasAccumulator();
-  RUNTIME_EX_ASSERT(allows_accumulator_scale_ || !scale_accumulation,
-                    std::string(*this) + " The scale \"" + scale->getName() +
-                        "\" is an accumulator scale but " +
-                        to_string(mark_facade_.getType()) + " mark property \"" + name_ +
-                        "\" doesn't accept accumulator scales.");
+  RUNTIME_EX_ASSERT(
+      any_bits_set(flag_bits_ & RenderPropertyFlagBits::kAllowAccumulator) ||
+          !scale_accumulation,
+      std::string(*this) + " The scale \"" + scale->getName() +
+          "\" is an accumulator scale but " + to_string(mark_facade_.getType()) +
+          " mark property \"" + name_ + "\" doesn't accept accumulator scales.");
   return scale_accumulation;
 }
 

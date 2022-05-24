@@ -48,23 +48,32 @@ inline std::string getStrokeBlockName() {
 
 PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kPolys, ctx, obj_loc, DataOutputFormat::kPolys, true)
-    , fill_color_("fillColor", ctx, *prop_mark_facade_, true, false)
-    , fill_opacity_("fillOpacity", ctx, *prop_mark_facade_, true, false)
-    , stroke_color_("strokeColor", ctx, *prop_mark_facade_, true, false)
+    , fill_color_("fillColor", ctx, *prop_mark_facade_, RenderPropertyFlagBits::kUseScale)
+    , fill_opacity_("fillOpacity",
+                    ctx,
+                    *prop_mark_facade_,
+                    RenderPropertyFlagBits::kUseScale)
+    , stroke_color_("strokeColor",
+                    ctx,
+                    *prop_mark_facade_,
+                    RenderPropertyFlagBits::kUseScale)
     , stroke_width_("strokeWidth", ctx, *prop_mark_facade_)
     , stroke_opacity_("strokeOpacity", ctx, *prop_mark_facade_)
     , line_join_("lineJoin",
                  QueryDataType::LINE_JOIN_ENUM,
                  ctx,
                  *prop_mark_facade_,
-                 false,
-                 true,
-                 false,
+                 RenderPropertyFlagBits::kFlexibleType,
                  convertStringToLineJoinEnum)
-    , miter_limit_("miterLimit", ctx, *prop_mark_facade_, false)
+    , miter_limit_("miterLimit",
+                   ctx,
+                   *prop_mark_facade_,
+                   RenderPropertyFlagBits::kFlexibleType)
     , use_ppll_for_fill_{ctx.getGlobalContext().usePPLLPolyRendering()}
     , outline_pipeline_index_{use_ppll_for_fill_ ? static_cast<int>(kOutlinePPLL)
                                                  : static_cast<int>(kOutlineLegacy)} {
+  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+
   used_fill_props_ = {&render_props_->x,
                       &render_props_->y,
                       &render_props_->opacity,

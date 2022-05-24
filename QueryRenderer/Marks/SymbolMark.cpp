@@ -267,9 +267,7 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
              QueryDataType::SYMBOL_SHAPE_ENUM,
              ctx,
              *prop_mark_facade_,
-             true,
-             true,
-             false,
+             RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kFlexibleType,
              convertStringToSymbolShapeEnum)
     ,  // lineJoin, do not support scales at first
     x2_("x2", ctx, *prop_mark_facade_)
@@ -283,31 +281,35 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
                   QueryDataType::ANGLE_UNIT_ENUM,
                   ctx,
                   *prop_mark_facade_,
-                  false,
-                  true,
-                  false,
+                  RenderPropertyFlagBits::kFlexibleType,
                   convertStringToAngleUnitEnum)
     , fill_color_("fillColor", ctx, *prop_mark_facade_)
     , fill_opacity_("fillOpacity", ctx, *prop_mark_facade_)
-    , stroke_color_("strokeColor", ctx, *prop_mark_facade_, true, false)
+    , stroke_color_("strokeColor",
+                    ctx,
+                    *prop_mark_facade_,
+                    RenderPropertyFlagBits::kUseScale)
     , stroke_width_("strokeWidth", ctx, *prop_mark_facade_)
     , stroke_opacity_("strokeOpacity", ctx, *prop_mark_facade_)
     , line_join_("lineJoin",
                  QueryDataType::LINE_JOIN_ENUM,
                  ctx,
                  *prop_mark_facade_,
-                 false,
-                 true,
-                 false,
+                 RenderPropertyFlagBits::kFlexibleType,
                  convertStringToLineJoinEnum)
     ,  // lineJoin, do not support scales at first
-    miter_limit_("miterLimit", ctx, *prop_mark_facade_, false)
+    miter_limit_("miterLimit",
+                 ctx,
+                 *prop_mark_facade_,
+                 RenderPropertyFlagBits::kFlexibleType)
     ,
 
     pos_dim_types_({CoordinateType::kPrimary,
                     CoordinateType::kPrimary,
                     DimensionType::kValue,
                     DimensionType::kValue}) {
+  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+
   used_fill_props_ = {&shape_,
                       &render_props_->x,
                       &x2_,

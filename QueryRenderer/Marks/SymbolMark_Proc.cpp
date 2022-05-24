@@ -95,9 +95,8 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
              QueryDataType::SYMBOL_SHAPE_ENUM,
              ctx,
              *prop_mark_facade_,
-             true,
-             true,
-             false,
+             static_cast<RenderPropertyFlagBits>(RenderPropertyFlagBits::kUseScale |
+                                                 RenderPropertyFlagBits::kFlexibleType),
              convertStringToSymbolShapeEnum)
     , x2_("x2", ctx, *prop_mark_facade_)
     , xc_("xc", ctx, *prop_mark_facade_)
@@ -110,13 +109,14 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
                   QueryDataType::ANGLE_UNIT_ENUM,
                   ctx,
                   *prop_mark_facade_,
-                  false,
-                  true,
-                  false,
+                  RenderPropertyFlagBits::kFlexibleType,
                   convertStringToAngleUnitEnum)
     , fill_color_("fillColor", ctx, *prop_mark_facade_)
     , fill_opacity_("fillOpacity", ctx, *prop_mark_facade_)
-    , stroke_color_("strokeColor", ctx, *prop_mark_facade_, true, false)
+    , stroke_color_("strokeColor",
+                    ctx,
+                    *prop_mark_facade_,
+                    RenderPropertyFlagBits::kUseScale)
     , stroke_width_("strokeWidth", ctx, *prop_mark_facade_)
     , stroke_opacity_("strokeOpacity", ctx, *prop_mark_facade_)
     ,
@@ -126,6 +126,8 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
                     DimensionType::kValue,
                     DimensionType::kValue})
     , is_binned_heatmap_{false} {
+  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   json_path_ = obj_loc.getPathRef();

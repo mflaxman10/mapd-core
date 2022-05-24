@@ -36,9 +36,14 @@ WindBarbMark::WindBarbMark(const JSONLocation& obj_loc, QueryRendererContext& ct
                              QueryDataType::INT,
                              ctx,
                              *prop_mark_facade_)
-    , fill_color_("fillColor", ctx, *prop_mark_facade_, true, false)
-    , stroke_color_("strokeColor", ctx, *prop_mark_facade_, true, false)
+    , fill_color_("fillColor", ctx, *prop_mark_facade_, RenderPropertyFlagBits::kUseScale)
+    , stroke_color_("strokeColor",
+                    ctx,
+                    *prop_mark_facade_,
+                    RenderPropertyFlagBits::kUseScale)
     , stroke_width_("strokeWidth", ctx, *prop_mark_facade_) {
+  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
   json_path_ = obj_loc.getPathRef();

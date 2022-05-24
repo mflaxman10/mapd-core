@@ -6,6 +6,7 @@
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Utils/StringUtils.h"
 
 namespace QueryRenderer {
 
@@ -76,7 +77,7 @@ JSONLocation initPropFromJSONObj(QueryRendererContext& ctx,
 RenderPropertyContainer::RenderPropertyContainer(
     QueryRendererContext& ctx,
     BaseRenderProperty::BaseMarkFacade& mark_facade)
-    : key{"key", ctx, mark_facade, true}
+    : key{"key", ctx, mark_facade}
     , x{"x", ctx, mark_facade}
     , y{"y", ctx, mark_facade}
     , opacity{"opacity", ctx, mark_facade}
@@ -138,6 +139,9 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
   RENDER_LOG_SCOPE();
   bool ids_changed = data_changed;
   auto const prev_size = ids.size();
+  static constexpr RenderPropertyFlagBits id_prop_flag_bits{
+      RenderPropertyFlagBits::kFlexibleType |
+      RenderPropertyFlagBits::kResetOnEmptyDataUpdate};
 
   if (ctx_.doHitTest()) {
     BaseQueryDataTableSQL* sql_data_table = nullptr;
@@ -206,27 +210,16 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
             auto start_idx = ids.size();
             if (!start_idx) {
               // The first id prop must be named "id" to align with shaders.
-              ids.emplace_back(
-                  "id",  // property name
-                  ctx_,  // context
-                  mark_facade_,
-                  false,  // cannot use scales
-                  true,   // is a flexible type, so can be int/uint/int64/uint64
-                  false,  // cannot use accumulation
-                  false,  // is not a color
-                  true);  // resets itself when no data is present
+              ids.emplace_back("id",  // property name
+                               ctx_,  // context
+                               mark_facade_,
+                               id_prop_flag_bits);
               start_idx++;
             }
             // Build other ids, with the name id[1-2]
             for (auto i = start_idx; i < num_ids; ++i) {
-              ids.emplace_back("id" + std::to_string(i),
-                               ctx_,
-                               mark_facade_,
-                               false,
-                               true,
-                               false,
-                               false,
-                               true);
+              ids.emplace_back(
+                  "id" + std::to_string(i), ctx_, mark_facade_, id_prop_flag_bits);
             }
           }
         }
@@ -247,7 +240,7 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
 
         if (found_row_id) {
           if (ids.size() == 0) {
-            ids.emplace_back("id", ctx_, mark_facade_, false, true, false, false, true);
+            ids.emplace_back("id", ctx_, mark_facade_, id_prop_flag_bits);
           } else {
             for (size_t i = 1; i < ids.size(); ++i) {
               ids.pop_back();

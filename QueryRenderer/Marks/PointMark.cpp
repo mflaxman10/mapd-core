@@ -28,14 +28,18 @@ PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kPoints, ctx, obj_loc, DataOutputFormat::kRows, false)
     , size_{"size", ctx, *prop_mark_facade_}
     , fill_color_{"fillColor", ctx, *prop_mark_facade_}
-    , fill_opacity_{"fillOpacity", ctx, *prop_mark_facade_, true, false} {
+    , fill_opacity_{"fillOpacity",
+                    ctx,
+                    *prop_mark_facade_,
+                    RenderPropertyFlagBits::kUseScale} {
+  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+
   used_props_ = {&render_props_->x,
                  &render_props_->y,
                  &size_,
                  &render_props_->opacity,
                  &fill_color_,
                  &fill_opacity_};
-
   used_props_const_.insert(used_props_.begin(), used_props_.end());
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());

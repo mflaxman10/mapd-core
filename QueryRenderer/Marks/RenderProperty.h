@@ -16,25 +16,13 @@ namespace QueryRenderer {
 template <typename T, int NUM_COMPONENTS = 1>
 class RenderProperty : public BaseRenderProperty {
  public:
-  // TODO(scb) replace bools with bitflags
-  RenderProperty(const std::string& name,
-                 QueryRendererContext& ctx,
-                 BaseMarkFacade& mark_facade,
-                 const bool use_scale = true,
-                 const bool flexible_type = true,
-                 const bool allows_accumulator_scale = false,
-                 const bool allows_non_color_strings = false,
-                 const bool reset_on_empty_data_update = false)
-      : BaseRenderProperty(name,
-                           ctx,
-                           mark_facade,
-                           use_scale,
-                           flexible_type,
-                           allows_accumulator_scale,
-                           allows_non_color_strings,
-                           reset_on_empty_data_update)
-      , mult_{}
-      , offset_{} {
+  RenderProperty(
+      const std::string& name,
+      QueryRendererContext& ctx,
+      BaseMarkFacade& mark_facade,
+      const RenderPropertyFlagBits flag_bits = RenderPropertyFlagBits::kUseScale |
+                                               RenderPropertyFlagBits::kFlexibleType)
+      : BaseRenderProperty(name, ctx, mark_facade, flag_bits), mult_{}, offset_{} {
     resetValue();
     in_type_ = std::make_shared<gfx::TypeGLSL<T, NUM_COMPONENTS>>();
     out_type_ = std::make_shared<gfx::TypeGLSL<T, NUM_COMPONENTS>>();
@@ -301,8 +289,9 @@ class RenderProperty : public BaseRenderProperty {
       resetTypes();
     }
     auto old_val = uniform_val_;
-    uniform_val_ =
-        RapidJSONUtils::getAnyDataFromJSONObj(obj_loc, allows_non_color_strings_);
+    uniform_val_ = RapidJSONUtils::getAnyDataFromJSONObj(
+        obj_loc,
+        any_bits_set(flag_bits_ & RenderPropertyFlagBits::kAllowNonColorStrings));
     if (uniform_val_ != old_val) {
       notifyChanged(ChangeType::kValues);
     }
@@ -349,7 +338,8 @@ class RenderProperty : public BaseRenderProperty {
     auto prev_is_decimal = isDecimal();
 
     decimal_exp_scale_ = 0;
-    if (!flexible_type_ && (!use_scale_ || !has_scale)) {
+    if (!any_bits_set(flag_bits_ & RenderPropertyFlagBits::kFlexibleType) &&
+        (!any_bits_set(flag_bits_ & RenderPropertyFlagBits::kUseScale) || !has_scale)) {
       // if flexible type is false, then the render property is rigid,
       // meaning it cannot accept certain types. So validate the type of the attribute
       // in the vbo is appropriate. If validations succeeds, then make sure the
@@ -396,7 +386,7 @@ class RenderProperty : public BaseRenderProperty {
                             << " = " << (in_type_ ? in_type_->declString() : "null")
                             << " for " << name_ << " property";
 
-    if (flexible_type_) {
+    if (any_bits_set(flag_bits_ & RenderPropertyFlagBits::kFlexibleType)) {
       return (*type) == (*in_type_);
     } else {
       return (*type) == (*createDefaultType());
@@ -411,10 +401,12 @@ class RenderProperty : public BaseRenderProperty {
     CHECK(scale);
     switch (ref_event_type) {
       case RefEventType::kUpdate: {
-        RUNTIME_EX_ASSERT(allows_accumulator_scale_ || !scale->hasAccumulator(),
-                          std::string(*this) + ": scale \"" + scale->getName() +
-                              "\" has an accumulator scale, but this property "
-                              "doesn't allow for accumulator scales.");
+        RUNTIME_EX_ASSERT(
+            any_bits_set(flag_bits_ & RenderPropertyFlagBits::kAllowAccumulator) ||
+                !scale->hasAccumulator(),
+            std::string(*this) + ": scale \"" + scale->getName() +
+                "\" has an accumulator scale, but this property "
+                "doesn't allow for accumulator scales.");
 
         if (scale_config_) {
           scale_config_->updateScaleRef(scale);
@@ -451,14 +443,7 @@ RenderProperty<gfx::ColorUnion, 1>::RenderProperty(
     const std::string& name,
     QueryRendererContext& ctx,
     BaseMarkFacade& mark_facade,
-    const bool use_scale,
-    // TODO(croot): perhaps remove flexibleType? it
-    // ultimately is saying whether or not we can use a
-    // scale, right, which we have defined with useScale?
-    const bool flexible_type,
-    const bool allows_accumulator_scale,
-    const bool allows_non_color_strings,
-    const bool reset_on_empty_data_update);
+    const RenderPropertyFlagBits flag_bits);
 
 template <>
 gfx::ColorUnion RenderProperty<gfx::ColorUnion, 1>::getUniformValue() const;
@@ -485,19 +470,15 @@ void RenderProperty<gfx::ColorUnion, 1>::validateScale();
 
 class ColorRenderProperty : public RenderProperty<gfx::ColorUnion> {
  public:
-  ColorRenderProperty(const std::string& name,
-                      QueryRendererContext& ctx,
-                      BaseMarkFacade& mark_facade,
-                      const bool use_scale = true,
-                      const bool allows_accumulator_scale = true,
-                      const bool reset_on_empty_data_update = false)
-      : RenderProperty<gfx::ColorUnion>(name,
-                                        ctx,
-                                        mark_facade,
-                                        use_scale,
-                                        false,
-                                        allows_accumulator_scale,
-                                        reset_on_empty_data_update) {}
+  ColorRenderProperty(
+      const std::string& name,
+      QueryRendererContext& ctx,
+      BaseMarkFacade& mark_facade,
+      const RenderPropertyFlagBits flag_bits = RenderPropertyFlagBits::kUseScale |
+                                               RenderPropertyFlagBits::kAllowAccumulator)
+      : RenderProperty<gfx::ColorUnion>(name, ctx, mark_facade, flag_bits) {
+    CHECK(!any_bits_set(flag_bits & disallowed_flag_bits));
+  }
 
   ~ColorRenderProperty() override {}
 
@@ -506,6 +487,10 @@ class ColorRenderProperty : public RenderProperty<gfx::ColorUnion> {
   bool hasAccumulator() const;
 
  private:
+  static constexpr RenderPropertyFlagBits disallowed_flag_bits =
+      ~(RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kAllowAccumulator |
+        RenderPropertyFlagBits::kResetOnEmptyDataUpdate);
+
   enum class ColorInitType { kFromString = 0, kFromPackedUInt };
   ColorInitType color_init_type_;
 
@@ -520,17 +505,15 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
   KeyRenderProperty(const std::string& name,
                     QueryRendererContext& ctx,
                     BaseMarkFacade& mark_facade,
-                    const bool reset_on_empty_data_update = true)
-      : RenderProperty<int64_t>(name,
-                                ctx,
-                                mark_facade,
-                                false,
-                                false,
-                                false,
-                                false,
-                                reset_on_empty_data_update) {}
+                    const RenderPropertyFlagBits flag_bits =
+                        RenderPropertyFlagBits::kResetOnEmptyDataUpdate)
+      : RenderProperty<int64_t>(name, ctx, mark_facade, flag_bits) {
+    CHECK(!any_bits_set(flag_bits & disallowed_flag_bits));
+  }
 
  private:
+  static constexpr RenderPropertyFlagBits disallowed_flag_bits =
+      ~RenderPropertyFlagBits::kResetOnEmptyDataUpdate;
   bool validateInType(const gfx::TypeGLSLShPtr& type) final {
     // NOTE(adb): The key property can be either int64_t or int32_t depending on whether
     // the underlying graphics hardware supports 64-bit integers as vertex buffer
@@ -544,30 +527,31 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
 
 class EnumRenderProperty : public RenderProperty<int> {
  public:
-  EnumRenderProperty(const std::string& name,
-                     const QueryDataType enum_data_type,
-                     QueryRendererContext& ctx,
-                     BaseMarkFacade& mark_facade,
-                     const bool use_scale = true,
-                     const bool flexible_type = true,
-                     const bool reset_on_empty_data_update = false,
-                     std::function<int(const std::string&)> string_convert_func = nullptr)
+  EnumRenderProperty(
+      const std::string& name,
+      const QueryDataType enum_data_type,
+      QueryRendererContext& ctx,
+      BaseMarkFacade& mark_facade,
+      const RenderPropertyFlagBits flag_bits = RenderPropertyFlagBits::kUseScale |
+                                               RenderPropertyFlagBits::kFlexibleType,
+      std::function<int(const std::string&)> string_convert_func = nullptr)
       : RenderProperty<int>(name,
                             ctx,
                             mark_facade,
-                            use_scale,
-                            flexible_type,
-                            false,
-                            true,
-                            reset_on_empty_data_update)
+                            flag_bits | RenderPropertyFlagBits::kAllowNonColorStrings)
       , enum_data_type_{enum_data_type}
-      , string_convert_func_{string_convert_func} {}
+      , string_convert_func_{string_convert_func} {
+    CHECK(!any_bits_set(flag_bits & disallowed_flag_bits));
+  }
 
   ~EnumRenderProperty() override {}
 
   QueryDataType getDataType() const final { return enum_data_type_; }
 
  private:
+  static constexpr RenderPropertyFlagBits disallowed_flag_bits =
+      ~(RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kFlexibleType |
+        RenderPropertyFlagBits::kResetOnEmptyDataUpdate);
   QueryDataType enum_data_type_;
   std::function<int(const std::string&)> string_convert_func_;
   void validateValue(const bool has_scale, const rapidjson::Pointer& value_path) final;
@@ -575,30 +559,30 @@ class EnumRenderProperty : public RenderProperty<int> {
 
 class BoolRenderProperty : public RenderProperty<int> {
  public:
-  BoolRenderProperty(const std::string& name,
-                     const QueryDataType data_type,
-                     QueryRendererContext& ctx,
-                     BaseMarkFacade& mark_facade,
-                     const bool use_scale = false,
-                     const bool flexible_type = true,
-                     const bool reset_on_empty_data_update = false,
-                     std::function<int(const std::string&)> string_convert_func = nullptr)
+  BoolRenderProperty(
+      const std::string& name,
+      const QueryDataType data_type,
+      QueryRendererContext& ctx,
+      BaseMarkFacade& mark_facade,
+      const RenderPropertyFlagBits flag_bits = RenderPropertyFlagBits::kFlexibleType,
+      std::function<int(const std::string&)> string_convert_func = nullptr)
       : RenderProperty<int>(name,
                             ctx,
                             mark_facade,
-                            use_scale,
-                            flexible_type,
-                            false,
-                            true,
-                            reset_on_empty_data_update)
+                            flag_bits | RenderPropertyFlagBits::kAllowNonColorStrings)
       , data_type_{data_type}
-      , string_convert_func_{string_convert_func} {}
+      , string_convert_func_{string_convert_func} {
+    CHECK(!any_bits_set(flag_bits & disallowed_flag_bits));
+  }
 
   ~BoolRenderProperty() override {}
 
   QueryDataType getDataType() const final { return data_type_; }
 
  private:
+  static constexpr RenderPropertyFlagBits disallowed_flag_bits =
+      ~(RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kFlexibleType |
+        RenderPropertyFlagBits::kResetOnEmptyDataUpdate);
   QueryDataType data_type_;
   std::function<int(const std::string&)> string_convert_func_;
   void validateValue(const bool has_scale, const rapidjson::Pointer& value_path) final;

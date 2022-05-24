@@ -27,19 +27,22 @@ inline std::string getLineBlockName() {
 
 LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kLines, ctx, obj_loc, DataOutputFormat::kLines, true)
-    , stroke_color_("strokeColor", ctx, *prop_mark_facade_, true, true)
+    , stroke_color_("strokeColor", ctx, *prop_mark_facade_)
     , stroke_width_("strokeWidth", ctx, *prop_mark_facade_)
     , stroke_opacity_("strokeOpacity", ctx, *prop_mark_facade_)
     , line_join_("lineJoin",
                  QueryDataType::LINE_JOIN_ENUM,
                  ctx,
                  *prop_mark_facade_,
-                 false,
-                 true,
-                 false,
+                 RenderPropertyFlagBits::kFlexibleType,
                  convertStringToLineJoinEnum)
     ,  // lineJoin, do not support scales at first
-    miter_limit_("miterLimit", ctx, *prop_mark_facade_, false) {
+    miter_limit_("miterLimit",
+                 ctx,
+                 *prop_mark_facade_,
+                 RenderPropertyFlagBits::kFlexibleType) {
+  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+
   used_props_ = {&render_props_->x,
                  &render_props_->y,
                  &render_props_->opacity,

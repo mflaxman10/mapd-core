@@ -32,6 +32,7 @@
 //
 
 #define DEBUG_BUILD_VALIDATION_MODE ValidationMode::kFailAlways
+#define VULKAN_API_VERSION VK_API_VERSION_1_2
 
 namespace gfx {
 
@@ -40,7 +41,6 @@ namespace gfx {
 //
 static const CStrVector g_req_instance_extensions = {
     VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
-    VK_KHR_GET_PHYSICAL_DEVICE_PROPERTIES_2_EXTENSION_NAME,
 };
 static const CStrVector g_req_validation_layers = {"VK_LAYER_KHRONOS_validation"};
 
@@ -51,8 +51,6 @@ static const CStrVector g_req_validation_layers = {"VK_LAYER_KHRONOS_validation"
 // Required device extensions
 
 static const CStrVector g_base_required_device_extensions = {
-    VK_KHR_SHADER_ATOMIC_INT64_EXTENSION_NAME,
-    VK_KHR_UNIFORM_BUFFER_STANDARD_LAYOUT_EXTENSION_NAME,
     VK_KHR_SPIRV_1_4_EXTENSION_NAME,
     VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME};
 
@@ -77,14 +75,8 @@ static CapabilityExtensionInfo g_mesh_shader_capability_extension_info = {
     DeviceCapabilityBits::kMeshShaders,
     {VK_NV_MESH_SHADER_EXTENSION_NAME}};
 
-// Subgroup extended types extension info
-static CapabilityExtensionInfo g_subgroup_extended_types_info = {
-    DeviceCapabilityBits::kSubgroupExtendedTypes,
-    {VK_KHR_SHADER_SUBGROUP_EXTENDED_TYPES_EXTENSION_NAME}};
-
 // All CapabilityExtensionInfos
 static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_infos = {
-    g_subgroup_extended_types_info,
     g_mesh_shader_capability_extension_info};
 
 //
@@ -227,7 +219,7 @@ void VulkanPlatform::createInstance() {
   app_info.applicationVersion = app_version;
   app_info.pEngineName = "heavydb";
   app_info.engineVersion = app_version;
-  app_info.apiVersion = VK_API_VERSION_1_1;
+  app_info.apiVersion = VULKAN_API_VERSION;
 
   VkInstanceCreateInfo create_info = {};
   create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
@@ -479,7 +471,7 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
   // This is theoretically redundant with the driver version check
   // but play it safe
   //
-  static constexpr auto min_api_version = VK_API_VERSION_1_1;
+  static constexpr auto min_api_version = VULKAN_API_VERSION;
   if (device.getApiVersion() < min_api_version) {
     VLOG(1) << "  Incompatible Vulkan API version detected. Driver supports "
             << vulkan_version_to_string(device.getApiVersion()) << " but "
@@ -580,26 +572,15 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
     check_feature(base_features.shaderStorageImageMultisample,
                   "shaderStorageImageMultisample");
 
-    // extension features
-    auto const* uniform_buffer_standard_layout_features = static_cast<
-        const VkPhysicalDeviceUniformBufferStandardLayoutFeatures*>(
-        device.getExtensionFeatures(
-            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES));
-    check_feature(uniform_buffer_standard_layout_features->uniformBufferStandardLayout,
+    // vulkan 1.1 features
+    auto const& vk11_features = device.getVulkan11Features();
+    check_feature(vk11_features.shaderDrawParameters, "shaderDrawParameters");
+
+    // vulkan 1.2 features
+    auto const& vk12_features = device.getVulkan12Features();
+    check_feature(vk12_features.uniformBufferStandardLayout,
                   "uniformBufferStandardLayout");
-
-    auto const* shader_buffer_int64_atomics_features =
-        static_cast<const VkPhysicalDeviceShaderAtomicInt64Features*>(
-            device.getExtensionFeatures(
-                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES));
-    check_feature(shader_buffer_int64_atomics_features->shaderBufferInt64Atomics,
-                  "shaderBufferInt64Atomics");
-
-    auto const* shader_draw_features =
-        static_cast<const VkPhysicalDeviceShaderDrawParameterFeatures*>(
-            device.getExtensionFeatures(
-                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES));
-    check_feature(shader_draw_features->shaderDrawParameters, "shaderDrawParameters");
+    check_feature(vk12_features.shaderBufferInt64Atomics, "shaderBufferInt64Atomics");
 
     if (!all_supported) {
       return false;
@@ -641,29 +622,27 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
       enable_features.features.pipelineStatisticsQuery = VK_TRUE;
     }
 
+    // Vulkan 1.1 features
+    VkPhysicalDeviceVulkan11Features vk11_features = {};
+    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
+                       &vk11_features);
+
+    vk11_features.shaderDrawParameters = VK_TRUE;
+
+    // Vulkan 1.2 features
+    VkPhysicalDeviceVulkan12Features vk12_features = {};
+    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+                       &vk12_features);
+
+    vk12_features.uniformBufferStandardLayout = VK_TRUE;
+    vk12_features.shaderBufferInt64Atomics = VK_TRUE;
+    if (physical_device.getVulkan12Features().shaderSubgroupExtendedTypes) {
+      vk12_features.shaderSubgroupExtendedTypes = VK_TRUE;
+    }
+
     //
-    // extension
+    // Optional extensions
     //
-
-    // Required
-    VkPhysicalDeviceUniformBufferStandardLayoutFeatures
-        uniform_buffer_standard_layout_features = {};
-    features_chain.add(
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES,
-        &uniform_buffer_standard_layout_features);
-    uniform_buffer_standard_layout_features.uniformBufferStandardLayout = VK_TRUE;
-
-    VkPhysicalDeviceShaderAtomicInt64Features shader_atomic_int64_features = {};
-    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES,
-                       &shader_atomic_int64_features);
-    shader_atomic_int64_features.shaderBufferInt64Atomics = VK_TRUE;
-
-    VkPhysicalDeviceShaderDrawParameterFeatures shader_draw_features = {};
-    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES,
-                       &shader_draw_features);
-    shader_draw_features.shaderDrawParameters = VK_TRUE;
-
-    // Optional
     auto const& capability_bits = physical_device.getCapabilityBits();
     VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
     if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
@@ -671,15 +650,6 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
                          &mesh_shader_features_nv);
       mesh_shader_features_nv.meshShader = VK_TRUE;
       mesh_shader_features_nv.taskShader = VK_TRUE;
-    }
-
-    VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures
-        shader_subgroup_extended_type_features = {};
-    if (any_bits_set(capability_bits & DeviceCapabilityBits::kSubgroupExtendedTypes)) {
-      features_chain.add(
-          VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SUBGROUP_EXTENDED_TYPES_FEATURES,
-          &shader_subgroup_extended_type_features);
-      shader_subgroup_extended_type_features.shaderSubgroupExtendedTypes = VK_TRUE;
     }
 
     // Create the VkDevice

@@ -45,12 +45,20 @@ class VulkanPhysicalDevice : boost::noncopyable {
   const VkPhysicalDeviceFeatures& getBaseFeatures() const {
     return properties_.device_features_2.features;
   }
-  const void* getExtensionFeatures(const VkStructureType sType) const;
+  const VkPhysicalDeviceVulkan11Features& getVulkan11Features() const {
+    return properties_.vk11_features;
+  }
+  const VkPhysicalDeviceVulkan12Features& getVulkan12Features() const {
+    return properties_.vk12_features;
+  }
+  const VkPhysicalDeviceVulkan11Properties& getVulkan11Properties() const {
+    return properties_.vk11_props;
+  }
+  const VkPhysicalDeviceVulkan12Properties& getVulkan12Properties() const {
+    return properties_.vk12_props;
+  }
 
   const DeviceLimits& getLimits() const { return limits_; }
-  const VkPhysicalDeviceSubgroupProperties& getSubgroupProps() const {
-    return properties_.subgroup_properties;
-  }
   const VkPhysicalDeviceMeshShaderPropertiesNV& getMeshShaderProps() const {
     return properties_.mesh_shader_props_nv;
   }
@@ -94,23 +102,13 @@ class VulkanPhysicalDevice : boost::noncopyable {
 
     // Base features
     VkPhysicalDeviceFeatures2 device_features_2;
-
-    // Extension features
-    VkPhysicalDeviceUniformBufferStandardLayoutFeatures
-        uniform_buffer_standard_layout_features;
-    VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures
-        shader_subgroup_extended_types_features;
-    VkPhysicalDeviceShaderAtomicInt64Features shader_atomic_int64_features;
-    VkPhysicalDeviceShaderDrawParametersFeatures shader_draw_features;
+    VkPhysicalDeviceVulkan11Features vk11_features;
+    VkPhysicalDeviceVulkan11Properties vk11_props;
+    VkPhysicalDeviceVulkan12Features vk12_features;
+    VkPhysicalDeviceVulkan12Properties vk12_props;
 
     DeviceType type;
     DeviceVendor vendor;
-
-    // Extended properties of interest
-    VkPhysicalDeviceIDProperties id_props;
-    VkPhysicalDeviceMaintenance3Properties maintenance3;
-    VkPhysicalDeviceDriverProperties driver_properties;
-    VkPhysicalDeviceSubgroupProperties subgroup_properties;
 
     // External API support
     VkExternalBufferProperties external_vertex_or_storage_buffer_props;

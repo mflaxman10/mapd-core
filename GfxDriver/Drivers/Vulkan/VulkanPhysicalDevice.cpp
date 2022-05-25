@@ -74,42 +74,25 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
       break;
   }
 
-  // Require Vulkan 1.1 API support as a minimum
-  bool is_vk_1_1 = (VK_VERSION_MAJOR(properties_.base.apiVersion) > 1 ||
-                    VK_VERSION_MINOR(properties_.base.apiVersion) > 0);
+  // Require Vulkan 1.2 API support as a minimum
+  bool is_vk_1_2 = (VK_VERSION_MAJOR(properties_.base.apiVersion) > 1 ||
+                    VK_VERSION_MINOR(properties_.base.apiVersion) > 1);
 
-  if (!is_vk_1_1) {
+  if (!is_vk_1_2) {
     // This is logged in VulkanPlatform
     return;
   }
-
-  // Vulkan 1.1 Core
 
   // General properties
   VkPhysicalDeviceProperties2 props2;
   VkStructChainBuilder props_chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
                                    &props2);
 
-  // deviceUUID, driverUUID, and deviceLUID (LUID is Windows only)
-  props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ID_PROPERTIES, &properties_.id_props);
-
-  // Max memory allocation size
-  if (supportsExtension(VK_KHR_MAINTENANCE3_EXTENSION_NAME)) {
-    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES,
-                    &properties_.maintenance3);
-  }
-
-  // Vulkan 1.1 core
-  props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES,
-                  &properties_.subgroup_properties);
-
-  // Vulkan 1.1 extensions (1.2 core)
-
-  // Driver information
-  if (supportsExtension(VK_KHR_DRIVER_PROPERTIES_EXTENSION_NAME)) {
-    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES,
-                    &properties_.driver_properties);
-  }
+  // Vulkan 1.1 and 1.2 properties
+  props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES,
+                  &properties_.vk11_props);
+  props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES,
+                  &properties_.vk12_props);
 
   // Mesh and Task shaders (NVidia)
   if (supportsExtension(VK_NV_MESH_SHADER_EXTENSION_NAME)) {
@@ -131,15 +114,14 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
   // populate props chain
   vkGetPhysicalDeviceProperties2(device, &props2);
 
-  if (properties_.subgroup_properties.supportedOperations &
-      VK_SUBGROUP_FEATURE_VOTE_BIT) {
+  if (properties_.vk11_props.subgroupSupportedOperations & VK_SUBGROUP_FEATURE_VOTE_BIT) {
     capability_bits_ |= DeviceCapabilityBits::kSubgroupVote;
   }
-  if (properties_.subgroup_properties.supportedOperations &
+  if (properties_.vk11_props.subgroupSupportedOperations &
       VK_SUBGROUP_FEATURE_ARITHMETIC_BIT) {
     capability_bits_ |= DeviceCapabilityBits::kSubgroupArithmetic;
   }
-  if (properties_.subgroup_properties.supportedOperations &
+  if (properties_.vk11_props.subgroupSupportedOperations &
       VK_SUBGROUP_FEATURE_BALLOT_BIT) {
     capability_bits_ |= DeviceCapabilityBits::kSubgroupBallot;
   }
@@ -150,28 +132,19 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
 
   VkStructChainBuilder features_chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
                                       &properties_.device_features_2);
-  features_chain.add(
-      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES,
-      &properties_.uniform_buffer_standard_layout_features);
-
-  features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES,
-                     &properties_.shader_atomic_int64_features);
-
-  features_chain.add(
-      VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_SUBGROUP_EXTENDED_TYPES_FEATURES,
-      &properties_.shader_subgroup_extended_types_features);
-
-  features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES,
-                     &properties_.shader_draw_features);
+  features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
+                     &properties_.vk11_features);
+  features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+                     &properties_.vk12_features);
 
   vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2);
 
-  if (properties_.shader_subgroup_extended_types_features.shaderSubgroupExtendedTypes) {
+  if (properties_.vk12_features.shaderSubgroupExtendedTypes) {
     capability_bits_ |= DeviceCapabilityBits::kSubgroupExtendedTypes;
   }
 
-  uuid_ = heavyai::UUID(properties_.id_props.deviceUUID);
-  driver_uuid_ = heavyai::UUID(properties_.id_props.driverUUID);
+  uuid_ = heavyai::UUID(properties_.vk11_props.deviceUUID);
+  driver_uuid_ = heavyai::UUID(properties_.vk11_props.driverUUID);
 
   queryExternalObjectSupport();
   findQueueFamilies(surface);
@@ -189,7 +162,7 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
     limits_.max_compute_workgroup_count[i] = vk_limits.maxComputeWorkGroupCount[i];
   }
 
-  limits_.subgroup_size = properties_.subgroup_properties.subgroupSize;
+  limits_.subgroup_size = properties_.vk11_props.subgroupSize;
 
   if (any_bits_set(capability_bits_ &
                    DeviceCapabilityBits::kMeshShaders)) {
@@ -206,22 +179,6 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
     limits_.task_max_total_memory_size = mesh_props.maxTaskTotalMemorySize;
   }
   // clang-format on
-}
-
-const void* VulkanPhysicalDevice::getExtensionFeatures(
-    const VkStructureType sType) const {
-  switch (sType) {
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_UNIFORM_BUFFER_STANDARD_LAYOUT_FEATURES:
-      return &properties_.uniform_buffer_standard_layout_features;
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_INT64_FEATURES:
-      return &properties_.shader_atomic_int64_features;
-    case VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_DRAW_PARAMETER_FEATURES:
-      return &properties_.shader_draw_features;
-    default:
-      break;
-  }
-  UNREACHABLE() << "Unsupported physical device extension features query";
-  return nullptr;
 }
 
 void VulkanPhysicalDevice::queryExternalObjectSupport() {
@@ -497,44 +454,14 @@ std::stringstream VulkanPhysicalDevice::buildLog(bool do_log_queue_families,
     }
 
     // Driver properties
-    // Use the driver properties extension if available, otherwise use the less
-    // descriptive base properties
-    if (properties_.driver_properties.sType ==
-        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES_KHR) {
-      auto const& p = properties_.driver_properties;
-      stream << "Vulkan device driver Properties:" << '\n';
-      stream << " Id: " << vk_driver_id_to_string(p.driverID) << '\n';
-      stream << " Name: " << std::string(p.driverName) << '\n';
-      stream << " Info: " << std::string(p.driverInfo) << '\n';
-      auto const& v = p.conformanceVersion;
-      stream << " Conformance Version: " << +v.major << "." << +v.minor << "."
-             << +v.subminor << "." << +v.patch << '\n';
-    } else {
-      auto const& p = properties_.base;
-      switch (getVendor()) {
-        case DeviceVendor::kNvidia:
-          stream << " Vendor: NVidia" << '\n';
-          stream << " Driver Version: "
-                 << nvidia_driver_version_to_string(getDriverVersion()) << '\n';
-          break;
-        case DeviceVendor::kIntel:
-          stream << " Vendor: Intel";
-          stream << " Driver Version: " << p.driverVersion << '\n';
-          break;
-        case DeviceVendor::kAMD:
-          stream << " Vendor: AMD";
-          stream << " Driver Version: " << p.driverVersion << '\n';
-          break;
-        case DeviceVendor::kMesa:
-          stream << " Vendor: Mesa";
-          stream << " Driver Version: " << p.driverVersion << '\n';
-          break;
-        case DeviceVendor::kOther:
-          stream << " Vendor: <unknown> id = " << p.vendorID << '\n';
-          stream << " Driver Version: " << p.driverVersion << '\n';
-          break;
-      }
-    }
+    auto const& p = properties_.vk12_props;
+    stream << "Vulkan device driver Properties:" << '\n';
+    stream << " Id: " << vk_driver_id_to_string(p.driverID) << '\n';
+    stream << " Name: " << std::string(p.driverName) << '\n';
+    stream << " Info: " << std::string(p.driverInfo) << '\n';
+    auto const& v = p.conformanceVersion;
+    stream << " Conformance Version: " << +v.major << "." << +v.minor << "."
+           << +v.subminor << "." << +v.patch << '\n';
   }
 
   if (do_log_queue_families) {

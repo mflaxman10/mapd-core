@@ -144,7 +144,7 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                    nullptr,
                    nullptr,
                    nullptr,
-                   [this](const JSONLocation&) { anchor_scale_.initializeValue(0.5f); });
+                   [this](const JSONLocation&) { anchor_scale_.initializeValue(0.0f); });
 
     init_prop_func(
         prop_loc,
@@ -216,12 +216,22 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       updateProps(getUsedProps());
     }
 
-    updateVisibility(doFill());
+    updateVisibility(doFill() || doStroke());
   }
 }
 
 bool WindBarbMark::doFill() const {
-  return (render_props_->opacity.isDataDriven() ||
+  return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
+         (render_props_->opacity.isDataDriven() ||
+          render_props_->opacity.getUniformValue() > 0);
+}
+
+bool WindBarbMark::doStroke() const {
+  return ((stroke_width_.isDataDriven() || stroke_width_.getUniformValue() > 0) ||
+          (anchor_scale_.isDataDriven() || anchor_scale_.getUniformValue() > 0)) &&
+         (stroke_color_.isDataDriven() ||
+          stroke_color_.getUniformValue().opacity() > 0) &&
+         (render_props_->opacity.isDataDriven() ||
           render_props_->opacity.getUniformValue() > 0);
 }
 

@@ -1531,7 +1531,7 @@ void CommandLineOptions::validate() {
       throw std::runtime_error("License failure: "s + e.what());
     }
   } else {
-    throw std::runtime_error("License file not found: "s + license_path);
+    LOG(INFO) << "License file not found: "s << license_path;
   }
   bool is_server_validated{false};
   try {

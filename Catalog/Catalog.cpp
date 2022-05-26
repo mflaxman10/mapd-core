@@ -6253,8 +6253,10 @@ void Catalog::initializeSystemTables() {
   if (g_enable_logs_system_tables) {
     initializeServerLogsSystemTables();
     initializeRequestLogsSystemTables();
+#if defined(MAPD_EDITION_EE)
     initializeWebServerLogsSystemTables();
     initializeWebServerAccessLogsSystemTables();
+#endif
   } else {
     drop_tables(*this,
                 {SERVER_LOGS_SYS_TABLE_NAME,

@@ -303,6 +303,19 @@ void CommandLineOptions::fillOptions() {
           ->implicit_value(0.5),
       "A frequency of checking the request of running query "
       "interrupt from user (0.0 (less frequent) ~ (more frequent) 1.0).");
+#if defined(MAPD_EDITION_EE) && !defined(_WIN32)
+  help_desc.add_options()(
+      "multi-instance",
+      po::value<bool>(&g_multi_instance)
+          ->default_value(g_multi_instance)
+          ->implicit_value(true),
+      "Enable multiple servers running in the same --data directory.");
+  help_desc.add_options()("lockfile-lock-extension-milliseconds",
+                          po::value<size_t>(&g_lockfile_lock_extension_milliseconds)
+                              ->default_value(g_lockfile_lock_extension_milliseconds),
+                          "Length of time that --multi-instance will extend a read lock. "
+                          "(Zero to disable extending.)");
+#endif  // defined(MAPD_EDITION_EE) && !defined(_WIN32)
   help_desc.add_options()("use-estimator-result-cache",
                           po::value<bool>(&use_estimator_result_cache)
                               ->default_value(use_estimator_result_cache)
@@ -1561,7 +1574,11 @@ void CommandLineOptions::validate() {
   }
 #endif
   g_read_only = read_only;
-  LOG(INFO) << " Server read-only mode is " << read_only;
+  LOG(INFO) << " Server read-only mode is " << read_only << " (--read-only)";
+  if (g_multi_instance) {
+    LOG(INFO) << " Multiple servers per --data directory is " << g_multi_instance
+              << " (--multi-instance)";
+  }
 #if DISABLE_CONCURRENCY
   LOG(INFO) << " Threading layer: serial";
 #elif ENABLE_TBB

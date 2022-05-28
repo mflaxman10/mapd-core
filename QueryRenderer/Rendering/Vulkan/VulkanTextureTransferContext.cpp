@@ -299,8 +299,7 @@ void VulkanTextureTransferContext::destroyResources() {
 
 void VulkanTextureTransferContext::registerSourceDevice(
     const RootPerGpuData& gpu_data,
-    const std::vector<const gfx::Texture*>& src_id_textures,
-    uint32_t texture_array_index) {
+    const std::vector<const gfx::Texture*>& src_id_textures) {
   auto const& device_ctx =
       static_cast<const gfx::VulkanDeviceContext&>(gpu_data.getDeviceContext());
   auto gpu_id = device_ctx.getGpuId();
@@ -308,11 +307,9 @@ void VulkanTextureTransferContext::registerSourceDevice(
   CHECK(cuda_ctx);
 
   auto [new_data_itr, did_emplace] =
-      source_gpu_data_.try_emplace(gpu_id, device_ctx, cuda_ctx, texture_array_index);
+      source_gpu_data_.try_emplace(gpu_id, device_ctx, cuda_ctx);
   CHECK(did_emplace) << "Failed to register source gpu";
   auto& new_data = new_data_itr->second;
-
-  new_data.dst_texture_array_index = texture_array_index;
 
   // Get SeparateMultiSamplesPass image
   auto const& rgba_tex = global_ctx_.getSeparateMultiSamplesPass()->getTexture(gpu_id);
@@ -330,12 +327,12 @@ void VulkanTextureTransferContext::waitComplete() {
 }
 
 // During and RGBA or ID composite, when the src gpu is the same as the compositor gpu,
-// skip Cuda and just copy the textures into the texture array
-void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
+// skip Cuda and just copy the textures into the compositor texture
+// TODO(scb): skip the copy entirely similar to accumulation
+void VulkanTextureTransferContext::copyLocalTextures(
     SyncType sync_type,
     const SourceGpuData& src_gpu_data,
-    const std::vector<VkImage>& dst_images,
-    uint32_t array_layer) {
+    const std::vector<VkImage>& dst_images) {
   RENDER_LOG_SCOPE();
 
   uint32_t num_textures = 0;
@@ -359,14 +356,14 @@ void VulkanTextureTransferContext::copyLocalTexturesToTextureArrays(
   } else {
     num_textures = global_ctx_.getNumSamples();
   }
+
 #endif
-  CHECK_LE(num_textures, dst_images.size());
+  // CHECK_LE(num_textures, dst_images.size());
 
   VkImageCopy copy_region{};
   copy_region.srcSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
   copy_region.srcSubresource.layerCount = 1;
   copy_region.dstSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
-  copy_region.dstSubresource.baseArrayLayer = array_layer;
   copy_region.dstSubresource.layerCount = 1;
   copy_region.extent.width = width_;
   copy_region.extent.height = height_;
@@ -464,7 +461,6 @@ void VulkanTextureTransferContext::copySrcImageToSrcBuffer(
 
 void VulkanTextureTransferContext::copyDstBufferToDstImage(
     VkImage dst_image,
-    uint32_t dst_layer,
     const gfx::Rect2D& dst_region,
     VkImageLayout dst_layout,
     const DestResources& dst_resources,
@@ -474,7 +470,6 @@ void VulkanTextureTransferContext::copyDstBufferToDstImage(
   VkBufferImageCopy copy_region = {};
   copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
   copy_region.imageSubresource.layerCount = 1;
-  copy_region.imageSubresource.baseArrayLayer = dst_layer;
   copy_region.imageOffset.x = dst_region.x;
   copy_region.imageOffset.y = dst_region.y;
   copy_region.imageExtent.width = dst_region.w;
@@ -537,14 +532,13 @@ void VulkanTextureTransferContext::swapBuffers() {
 void VulkanTextureTransferContext::copyTexturesFromDevice(
     GpuId source_gpu_id,
     SyncType sync_type,
-    const std::vector<gfx::resource_ptr<gfx::Texture>>& dst_texture_arrays) {
+    const std::vector<gfx::resource_ptr<gfx::Texture>>& dst_textures_) {
   RENDER_LOG_SCOPE();
   auto src_data_itr = source_gpu_data_.find(source_gpu_id);
   CHECK(src_data_itr != source_gpu_data_.end());
   auto& src_gpu_data = src_data_itr->second;
 
-  auto dst_vk_images = get_images_from_textures(dst_texture_arrays);
-  auto dst_array_depth = dst_texture_arrays[0]->getDepth();
+  auto dst_vk_images = get_images_from_textures(dst_textures_);
 
 // Rely on queue submission order guarantees. For safety we should wait on semaphores but
 // I'd prefer to save that for a timeline semaphore for simplicity
@@ -568,7 +562,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
   // Copy all ID textures or extract all image samples for RGBA
   auto num_textures = sync_type == SyncType::kID ? src_gpu_data.id_vk_images.size()
                                                  : global_ctx_.getNumSamples();
-  CHECK_LE(num_textures, dst_texture_arrays.size());
+  CHECK_LE(num_textures, dst_textures_.size());
 
   CudaStateGuard state_guard(dest_cuda_ctx_, dest_gpu_id_);
 
@@ -577,14 +571,14 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
       static_cast<gfx::VulkanResourceManager*>(&dest_device_ctx_.getResourceManager())
           ->getImageLayoutManager();
   {
-    // Transition compositor texture arrays to transfer dst
+    // Transition compositor texture to transfer dst
     auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
     dest_layout_mgr.transitionToLayout(dst_vk_images,
-                                       dst_array_depth,
+                                       1,
                                        std::nullopt,
                                        gfx::ImageLayout::kTransferDst,
                                        *cmd_buffer,
-                                       VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                                       VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                                        VK_PIPELINE_STAGE_TRANSFER_BIT);
     static std::string_view kFlushName{"TTC dst transition layout pre copy"};
     // No semaphores required since the destination images will only be modified on the
@@ -596,8 +590,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
   // Do the copies
   // Source or dest context can be active for this call
   if (src_gpu_data.gpu_id == dest_gpu_id_) {
-    copyLocalTexturesToTextureArrays(
-        sync_type, src_gpu_data, dst_vk_images, src_gpu_data.dst_texture_array_index);
+    copyLocalTextures(sync_type, src_gpu_data, dst_vk_images);
   } else {
 #if SKIP_LAYOUT_TRANSITIONS == 0
     if (sync_type == SyncType::kID) {
@@ -734,10 +727,9 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
                                             dst_cuda_stream_),
             dest_gpu_id_);
 
-        // Copy the buffer or texture into the destination texture array
+        // Copy the buffer or texture into the destination texture
         // Signals Cuda when done
         copyDstBufferToDstImage(dst_vk_images[i],
-                                src_gpu_data.dst_texture_array_index,
                                 tile,
                                 VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                                 dst_resources,
@@ -750,12 +742,12 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
   {
     auto* cmd_buffer = vk_cmd_pool_.acquireBuffer();
     dest_layout_mgr.transitionToLayout(dst_vk_images,
-                                       dst_texture_arrays[0]->getDepth(),
+                                       1,
                                        std::nullopt,
                                        gfx::ImageLayout::kShaderReadOnly,
                                        *cmd_buffer,
                                        VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                       VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
+                                       VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT);
     vk_cmd_pool_.submitBuffer(cmd_buffer, "TTC dst transition layout post copy");
   }
 #endif
@@ -921,7 +913,7 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
                                           dst_cuda_stream_),
           dest_gpu_id_);
 
-      // Copy the buffer or texture into the destination texture array. Signal the vulkan
+      // Copy the buffer or texture into the destination texture. Signal the vulkan
       // done semaphore on all but the final tile(s). Once the final 1 or 2 tiles finish
       // the layer will be complete, and we need to call back to the compositor to comp
       // in the layer. Once the compositor finishes it will signal the semaphores,
@@ -932,7 +924,6 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
       // we'll just have a tiny inefficiency until timeline semaphores, or the compositor
       // works with tiles
       copyDstBufferToDstImage(dst_image,
-                              0,
                               tile,
                               VK_IMAGE_LAYOUT_GENERAL,
                               dst_resources,

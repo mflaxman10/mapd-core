@@ -52,7 +52,6 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
   ScaleAccumRenderState* active_accum_render_state{nullptr};
   int accumulator_index = 0;
   int pass_index = 0;
-  int gpu_index = 0;
   std::set<GpuId> pass_gpus;
 
   RENDER_LOG_SCOPE_P(used_gpus);
@@ -89,7 +88,6 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
     // otherwise regular MS FBO
     // active_accum_render_state is set or cleared per mark
     auto const use_ss_framebuffer = active_accum_render_state ? true : false;
-    gpu_index = 0;
     // First call draw on all gpus
     for (auto gpu_id : used_gpus) {
       auto& gpu_data = global_context_.getGpuData(gpu_id);
@@ -151,23 +149,34 @@ void Renderer::renderPasses(const QueryRendererContext& ctx,
     // If we have a per_pass_gpu_callback from the compositor let it finalize things
     // otherwise call the pass (mark) complete callback if we have one
     if (per_pass_gpu_callback) {
-      gpu_index = 0;
-      for (auto gpu_id : pass_gpus) {
+      // In distributed the multi-gpu compositor's framebuffer needs to be cleared
+      // for every pass (mark layer). This is handled by the per-gpu callback when
+      // the first gpu executes
+      bool should_clear = ctx.isLeafRender() && pass_index > 0;
+
+      // The compositor can skip alpha compositing into the framebuffer for the first
+      // gpu of the first pass, saving texture fetches
+      bool should_comp = pass_index > 0;
+
+      for (auto const& gpu_id : pass_gpus) {
         auto& gpu_data = global_context_.getGpuData(gpu_id);
         auto const& device_context = gpu_data.getDeviceContext();
         per_pass_gpu_callback(device_context,
                               use_ss_framebuffer ? *gpu_data.getAntiAliasingFramebuffer()
                                                  : *gpu_data.getRenderFramebuffer(),
                               ctx,
-                              gpu_index++,
+                              should_clear,
+                              should_comp,
                               active_accum_render_state,
                               accumulator_index);
         // Ensure all commands have been flushed
+        should_comp = true;
         auto& cmd_list = device_context.getCommandList();
         if (cmd_list.hasCommands()) {
           cmd_list.flush("QueryRendererContext gpu callback",
                          gfx::CommandList::SubmitType::kImmediateReturn);
         }
+        should_clear = false;
       }
     } else {
       // Ensure all draw calls are complete

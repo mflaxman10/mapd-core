@@ -44,9 +44,9 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   void updateTileQueue(uint32_t width, uint32_t height) final;
 
   // singleton API
-  void registerSourceDevice(const RootPerGpuData& gpu_data,
-                            const std::vector<const gfx::Texture*>& src_id_textures,
-                            uint32_t texture_array_index) final;
+  void registerSourceDevice(
+      const RootPerGpuData& gpu_data,
+      const std::vector<const gfx::Texture*>& src_id_textures) final;
 
   void copyTexturesFromDevice(
       GpuId source_gpu_id,
@@ -137,8 +137,6 @@ class VulkanTextureTransferContext : public TextureTransferContext {
     CUcontext cuda_ctx{nullptr};
     GpuId gpu_id{0u};
 
-    uint32_t dst_texture_array_index;
-
     // Src images
     VkImage rgba_vk_image{VK_NULL_HANDLE};
     std::vector<VkImage> id_vk_images;
@@ -154,12 +152,8 @@ class VulkanTextureTransferContext : public TextureTransferContext {
 
     SourceGpuData() = delete;
     explicit SourceGpuData(const gfx::VulkanDeviceContext& device_ctx,
-                           const CUcontext cuda_ctx,
-                           uint32_t dest_texture_array_index)
-        : device_ctx{device_ctx}
-        , cuda_ctx{cuda_ctx}
-        , gpu_id{device_ctx.getGpuId()}
-        , dst_texture_array_index{dest_texture_array_index} {}
+                           const CUcontext cuda_ctx)
+        : device_ctx{device_ctx}, cuda_ctx{cuda_ctx}, gpu_id{device_ctx.getGpuId()} {}
   };
   std::map<GpuId, SourceGpuData> source_gpu_data_;
 
@@ -168,10 +162,9 @@ class VulkanTextureTransferContext : public TextureTransferContext {
 
   void swapBuffers();
 
-  void copyLocalTexturesToTextureArrays(SyncType sync_type,
-                                        const SourceGpuData& src_gpu_data,
-                                        const std::vector<VkImage>& dst_images,
-                                        uint32_t array_layer);
+  void copyLocalTextures(SyncType sync_type,
+                         const SourceGpuData& src_gpu_data,
+                         const std::vector<VkImage>& dst_images);
 
   //
   // Buffer copy support
@@ -192,7 +185,6 @@ class VulkanTextureTransferContext : public TextureTransferContext {
                              gfx::ImageLayout layout);
 
   void copyDstBufferToDstImage(VkImage image,
-                               uint32_t dst_layer,
                                const gfx::Rect2D& region,
                                VkImageLayout dst_layout,
                                const DestResources& dst_resources,

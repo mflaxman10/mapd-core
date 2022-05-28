@@ -1,5 +1,5 @@
 {
-  "baseTemplate": "Rendering/MSMultiGpuComposite.frag",
+  "baseTemplate": "Rendering/MSMultiGpuComposite.comp",
   "operators": [
     {
       "name": "kReplaceFirstTag",
@@ -11,6 +11,12 @@
       "name": "kReplaceFirstTag",
       "string1": "doMultiSample",
       "string2": "1",
+      "required": false
+    },
+    {
+      "name": "kReplaceFirstTag",
+      "string1": "workgroupSize",
+      "string2": "32",
       "required": false
     }
   ]

@@ -253,18 +253,18 @@
       "class": "fragment"
     },
     {
-      "filename": "MSMultiGpuComposite.frag",
+      "filename": "MSMultiGpuComposite.comp",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
-      "class": "fragment"
+      "class": "compute"
     },
     {
-      "filename": "multiGpuCompositeIDs.frag",
+      "filename": "multiGpuCompositeIDs.comp",
       "file_path": "./Rendering/shaders",
       "internal_path": "Rendering/",
       "language": "glsl",
-      "class": "fragment"
+      "class": "compute"
     },
     {
       "filename": "accumulatorTx_findExtents.comp",

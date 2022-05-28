@@ -41,7 +41,8 @@ class DistributedCompositor;
 using PerPassGpuCBFunc = std::function<void(const gfx::DeviceContext&,
                                             QueryFramebuffer&,
                                             const QueryRendererContext&,
-                                            const int,  // pass index
+                                            const bool,  // should clear
+                                            const bool,  // should comp
                                             ScaleAccumRenderState*,
                                             const int)>;  // accumulator index
 

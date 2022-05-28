@@ -16,37 +16,28 @@ namespace QueryRenderer {
  * Multi-Gpu Compositor
  *
  * The compositor is responsible for combining rendered results from multiple GPUs into a
- * single framebuffer, which is then treated as if rendering completed on a single gpu.
+ * single framebuffer, which is then treated as if rendering completed on a single gpu
  *
- * - RGBA must handle multi-sampling. Samples need to be composited individually to match
- *   single gpu output. This is implemented as a special pass that reads the samples from
- *   a multi-sample texture attachment and writes them out as individual vec4 colors.
+ * Data transfer is handled by a TextureTransferContext instance, using Cuda to perform
+ * fast peer-to-peer copying as this is not supported natively in Vulkan
  *
- *   RGBA samples are stored in a vector of texture array objects, with one texture array
- *   for each sample (num samples of 4 = vector of size 4). Texture array indexing is
- *   controlled by gpu id
- *   (tex array index = gpu index, vector index = sample index)
+ * - Multisampled images cannot be copied peer-to-peer. In order to handle multisampling
+ *   with RGBA, extract each sample as a separate image and transfer each image to the
+ *   compositor's GPU. The compositor then performs a standard pre-multiplied alpha
+ *   composite of each sample into its multisampled framebuffer using a compute shader
  *
  * - ID buffers are handled if hit-testing is enabled in QueryRendererContext. In the case
  *   of multi-sampling, a single ID is extracted by first "blitting" from the source
- *   framebuffer into the dedicated anti-aliasing framebuffer on the source GPU. The AA
- *   framebuffer ID attachments are then copied to the compositor GPU's framebuffer.
- *   As with RGBA the texture array index is controlled by GPU id.
- *
- *   When the final composite is performed, IDs are taken from the first layer that
- *   is not fully transparent.
+ *   framebuffer into the dedicated single-sample anti-aliasing framebuffer on the source
+ *   GPU. All 3 R32UI images are then transferred to the compositor GPU. During the RGBA
+ *   composite, if an RGBA sample has alpha > 0, the ID values for that GPU are also
+ *   copied to the sample
  *
  * - Accumulation is handled by copying one layer at a time from each peer gpu, and
  *   running a shader pass to accumulate the values into the RootPerGpuData texture array
- *   on the compositor's gpu
- *
- * Data transfer is handled by 3 separate TextureTransferContext instances. Each
- * instance is responsible for copying N Texture resources from source gpus into
- * texture array resources on the compositing gpu (even if the source and comp gpu are
- * the same). Although vulkan does provide a peer-to-peer copy api, we were stuck with
- * using Cuda to handle copying resources between devices because Nvidia's vulkan driver
- * was not enabling device groups, which is required for peer-to-peer operations. This
- * left no choice but to stick with a cuda-interop approach.
+ *   on the compositor's gpu. A special ID only compositing compute shader then writes
+ *   any non-zero ID values for that pixel into all the samples of the compositor's
+ *   framebuffer
  */
 class MultiGpuCompositor {
  public:
@@ -87,7 +78,6 @@ class MultiGpuCompositor {
   uint32_t num_samples_;
 
   std::set<GpuId> registered_gpus_;
-  std::unordered_map<GpuId, uint32_t> gpu_id_to_texture_array_index_map_;
 
   bool are_resources_complete_;
 
@@ -99,11 +89,7 @@ class MultiGpuCompositor {
   std::unique_ptr<QueryFramebuffer> framebuffer_;
 
   // Composite pass RenderPasses
-  gfx::resource_ptr<gfx::RenderPass> render_pass_;
   gfx::resource_ptr<gfx::RenderPass> render_pass_clear_;
-  gfx::resource_ptr<gfx::RenderPass> render_pass_id_;
-  gfx::resource_ptr<gfx::RenderPass> render_pass_id_clear_;
-  gfx::Framebuffer* id_only_pass_framebuffer_;
 
   // Transfer context
   std::unique_ptr<TextureTransferContext> transfer_ctx_;
@@ -114,14 +100,12 @@ class MultiGpuCompositor {
   //
   using TextureResource = gfx::resource_ptr<gfx::Texture>;
 
-  // TextureArray index = gpu index
   // RGBA vector index = sample index
-  std::vector<TextureResource> rgba_texture_arrays_;
+  std::vector<TextureResource> rgba_textures_;
 
   // ID textures for hit testing
-  // TextureArray index = gpu index
   enum IDIndex { k1A, k1B, k2, kCount };
-  std::vector<TextureResource> id_texture_arrays_;
+  std::vector<TextureResource> id_textures_;
 
   // Accumulation
   TextureResource accumulation_copy_texture_;  // copy of texture layer from src
@@ -134,17 +118,16 @@ class MultiGpuCompositor {
   gfx::MaterialUqPtr accumulator_peer_material_;  // add copy texture to texture array
 
   // Pipeline Descriptors and Pipelines
-  gfx::PipelineDescriptorUqPtr compositor_pipeline_descriptor_;
   gfx::PipelineDescriptorUqPtr accumulator_pipeline_descriptor_;
   gfx::resource_ptr<gfx::Pipeline> compositor_pipeline_;
   gfx::resource_ptr<gfx::Pipeline> compositor_id_pipeline_;
   gfx::resource_ptr<gfx::Pipeline> accumulator_peer_pipeline_;
 
-  void createBaseTextureArrays(uint32_t num_gpus);
+  void createBaseTextures();
   void createAccumTexture();
 
-  void destroyBaseTextureArrays();
-  void destroyAccumTextureArrays();
+  void destroyBaseTextures();
+  void destroyAccumTextureArray();
 
   void initRenderPasses();
   void destroyRenderPasses();
@@ -156,13 +139,17 @@ class MultiGpuCompositor {
   void initPipelines();
   void destroyPipelines();
 
-  void compAccumLayerCB(uint32_t layer_index,
-                        const std::vector<gfx::SemaphoreHandle>& signal_semaphore);
+  void compAccumLayerCallback(uint32_t layer_index,
+                              const std::vector<gfx::SemaphoreHandle>& signal_semaphore);
+
+  void compColorAndIDs(uint32_t width, uint32_t height, bool should_clear_dst);
+  void compIDs(uint32_t width, uint32_t height, bool should_clear_dst);
 
   void postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
                         QueryFramebuffer& framebuffer,
                         const QueryRendererContext& render_context,
-                        const int pass_index,
+                        const bool should_clear_dst,
+                        const bool should_comp,
                         ScaleAccumRenderState* scale_accum_render_state,
                         const int accumulator_index);
 

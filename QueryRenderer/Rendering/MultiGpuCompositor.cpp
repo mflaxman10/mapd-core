@@ -1,7 +1,6 @@
 #include "QueryRenderer/Rendering/MultiGpuCompositor.h"
 
 #include "GfxDriver/DeviceContext.h"
-#include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
@@ -13,14 +12,14 @@
 #include "QueryRenderer/Renderer.h"
 #include "QueryRenderer/Rendering/AccumRenderer.h"
 #include "QueryRenderer/Rendering/QueryFramebuffer.h"
-#include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "QueryRenderer/ResourceTracking.h"
 #include "QueryRenderer/Scales/ScaleAccumRenderState.h"
-#include "QueryRenderer/Scales/ScaleAccumState.h"
 #include "Shared/scope.h"
 
 #define PROFILE_GPU_CALLBACK false
-#if PROFILE_GPU_CALLBACK
+#define PROFILE_RENDER false
+
+#if PROFILE_GPU_CALLBACK || PROFILE_RENDER
 #include <iostream>
 #include "Shared/measure.h"
 #endif
@@ -44,8 +43,7 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
     , num_samples_{global_context_.getNumSamples()}
     , are_resources_complete_{false}
     , render_target_width_{0}
-    , render_target_height_{0}
-    , id_only_pass_framebuffer_{nullptr} {
+    , render_target_height_{0} {
   CHECK(cuda_mgr) << "cuda is currently required for multi-gpu compositing";
   LOG(INFO) << "Multi-GPU compositor using GPU " << comp_device_ctx_.getGpuId();
   RENDER_LOG() << "Using gpu " << comp_device_ctx_.getGpuId()
@@ -69,8 +67,6 @@ MultiGpuCompositor::MultiGpuCompositor(const GlobalRenderContext& global_context
 }
 
 MultiGpuCompositor::~MultiGpuCompositor() {
-  // Transfer contexts must be destroyed before destroying the texture arrays
-  // to ensure cuda graphics resources are disconnected first
   destroyPipelines();
   destroyRenderPasses();
   purgeResourceCache();
@@ -85,23 +81,22 @@ QueryFramebuffer& MultiGpuCompositor::getFramebuffer() {
   return *framebuffer_;
 }
 
-void MultiGpuCompositor::destroyBaseTextureArrays() {
-  gpu_id_to_texture_array_index_map_.clear();
+void MultiGpuCompositor::destroyBaseTextures() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
-  for (auto& rgba_texture_array : rgba_texture_arrays_) {
-    resource_mgr.destroyTexture(std::move(rgba_texture_array));
+  for (auto& tex : rgba_textures_) {
+    resource_mgr.destroyTexture(std::move(tex));
   }
-  rgba_texture_arrays_.resize(0);
+  rgba_textures_.resize(0);
 
-  for (auto& tex : id_texture_arrays_) {
+  for (auto& tex : id_textures_) {
     if (tex) {
       resource_mgr.destroyTexture(std::move(tex));
     }
   }
 }
 
-void MultiGpuCompositor::destroyAccumTextureArrays() {
+void MultiGpuCompositor::destroyAccumTextureArray() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
 
   if (accumulation_copy_texture_) {
@@ -112,59 +107,17 @@ void MultiGpuCompositor::destroyAccumTextureArrays() {
 void MultiGpuCompositor::initRenderPasses() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
   auto const& layout = framebuffer_->getFramebufferLayout();
-
-  render_pass_ = resource_mgr.createRenderPass("MultiGpuCompositor_All", layout);
-
   render_pass_clear_ = resource_mgr.createRenderPass("MultiGpuCompositor_All_Clear",
                                                      layout,
                                                      gfx::RenderPass::ClearBits::kAll,
-                                                     gfx::ImageLayout::kUndefined);
-
-  gfx::SubpassDescriptor subpass_desc;
-  subpass_desc.attachments = {gfx::Framebuffer::Attachment::kColor1,
-                              gfx::Framebuffer::Attachment::kColor2,
-                              gfx::Framebuffer::Attachment::kColor3};
-  render_pass_id_ = resource_mgr.createRenderPass("MultiGpuCompositor_ID_Only",
-                                                  layout,
-                                                  gfx::RenderPass::ClearBits::kNone,
-                                                  gfx::ImageLayout::kAttachment,
-                                                  gfx::ImageLayout::kAttachment,
-                                                  {subpass_desc});
-
-  // In single node, mark Color0 will already contain accumulation color information and
-  // be in kAttachment, so its layout must be preserved (transition from kUndefined will
-  // trash contents). In distributed mode the accumulation color pass is skipped by
-  // compositePass, so transition all the attachments to kAttachment which is what the
-  // DistributedCompositor expects. We still only need IDs to be cleared so the
-  // SubpassDescriptor attachment set can still exclude Color0
-  gfx::AttachmentToImageLayoutMap unused_attachment_layouts;
-  if (global_context_.getServerRole() != ServerRole::kLeaf) {
-    unused_attachment_layouts[gfx::Framebuffer::Attachment::kColor0] =
-        gfx::ImageLayout::kAttachment;
-  }
-  render_pass_id_clear_ =
-      resource_mgr.createRenderPass("MultiGpuCompositor_ID_Only_Clear",
-                                    layout,
-                                    gfx::RenderPass::ClearBits::kAll,
-                                    gfx::ImageLayout::kUndefined,
-                                    gfx::ImageLayout::kAttachment,
-                                    {subpass_desc},
-                                    unused_attachment_layouts);
+                                                     gfx::ImageLayout::kUndefined,
+                                                     gfx::ImageLayout::kGeneral);
 }
 
 void MultiGpuCompositor::destroyRenderPasses() {
   auto& resource_mgr = comp_device_ctx_.getResourceManager();
-  if (render_pass_) {
-    resource_mgr.destroyRenderPass(std::move(render_pass_));
-  }
   if (render_pass_clear_) {
     resource_mgr.destroyRenderPass(std::move(render_pass_clear_));
-  }
-  if (render_pass_id_) {
-    resource_mgr.destroyRenderPass(std::move(render_pass_id_));
-  }
-  if (render_pass_id_clear_) {
-    resource_mgr.destroyRenderPass(std::move(render_pass_id_clear_));
   }
 }
 
@@ -207,10 +160,8 @@ void MultiGpuCompositor::prepareRenderTargets(uint32_t width,
     render_target_height_ = height;
 
     if (num_gpus > 1) {
-      createBaseTextureArrays(num_gpus);
+      createBaseTextures();
       framebuffer_->resize(width, height);
-      id_only_pass_framebuffer_ =
-          framebuffer_->getOrCreateFramebufferForRenderPass(*render_pass_id_);
     }
   }
 
@@ -246,8 +197,8 @@ void MultiGpuCompositor::purgeResourceCache() {
   // so cuda resources are disconnected
   transfer_ctx_ = nullptr;
 
-  destroyBaseTextureArrays();
-  destroyAccumTextureArrays();
+  destroyBaseTextures();
+  destroyAccumTextureArray();
 }
 
 static constexpr std::array<FboAttachment, 3> id_attachment_types = {FboAttachment::ID1A,
@@ -257,75 +208,52 @@ void MultiGpuCompositor::initTransferContext(const QueryRendererContext& render_
   if (!transfer_ctx_) {
     transfer_ctx_ = TextureTransferContext::create(
         global_context_, cuda_mgr_, comp_device_ctx_, "Vulkan");
-    uint32_t texture_array_index = 0;
     std::vector<const gfx::Texture*> src_textures(id_attachment_types.size());
     for (auto gpu_id : registered_gpus_) {
-      gpu_id_to_texture_array_index_map_[gpu_id] = texture_array_index;
-
       auto const& gpu_data = global_context_.getGpuData(gpu_id);
       auto* src_framebuffer = gpu_data.getAntiAliasingFramebuffer();
       for (size_t i = 0; i < id_attachment_types.size(); ++i) {
         src_textures[i] = src_framebuffer->getTexture(id_attachment_types[i]);
       }
 
-      transfer_ctx_->registerSourceDevice(gpu_data, src_textures, texture_array_index);
-      texture_array_index++;
+      transfer_ctx_->registerSourceDevice(gpu_data, src_textures);
     }
     transfer_ctx_->buildResources(render_target_width_, render_target_height_);
   }
 }
 
-void MultiGpuCompositor::createBaseTextureArrays(uint32_t num_gpus) {
-  rgba_texture_arrays_.resize(num_samples_);
-  auto& resource_mgr = comp_device_ctx_.getResourceManager();
+void MultiGpuCompositor::createBaseTextures() {
+  auto create_texture = [this](auto name, auto format, int index = -1) {
+    return comp_device_ctx_.getResourceManager().createTexture(
+        ResourceTrackingString(name, index),
+        render_target_width_,
+        render_target_height_,
+        1,
+        format,
+        1,
+        false,
+        ImageUsageBits::kExternalApiBit | ImageUsageBits::kStorageBit,
+        gfx::get_default_sampler_state_for_format(format));
+  };
 
-  gfx::ImageUsageBits extra_usage_bits = ImageUsageBits::kExternalApiBit;
+  rgba_textures_.resize(num_samples_);
   for (uint32_t i = 0; i < num_samples_; ++i) {
-    rgba_texture_arrays_[i] = resource_mgr.createTexture(
-        ResourceTrackingString("MultiGpuCompositor RGBA", i),
-        render_target_width_,
-        render_target_height_,
-        num_gpus,
-        PixelFormat::kRGBA8,
-        1,
-        true,
-        extra_usage_bits,
-        gfx::get_default_sampler_state_for_format(PixelFormat::kRGBA8));
+    rgba_textures_[i] = create_texture("MultiGpuCompositor RGBA", PixelFormat::kRGBA8, i);
   }
+
   if (framebuffer_->supportsHitTest()) {
-    id_texture_arrays_.resize(IDIndex::kCount);
-    id_texture_arrays_[IDIndex::k1A] = resource_mgr.createTexture(
-        ResourceTrackingString("MultiGpuCompositor ID1A"),
-        render_target_width_,
-        render_target_height_,
-        num_gpus,
-        PixelFormat::kR32UI,
-        1,
-        true,
-        extra_usage_bits,
-        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
+    id_textures_.resize(IDIndex::kCount);
 
-    id_texture_arrays_[IDIndex::k1B] = resource_mgr.createTexture(
-        ResourceTrackingString("MultiGpuCompositor ID1B"),
-        render_target_width_,
-        render_target_height_,
-        num_gpus,
-        PixelFormat::kR32UI,
-        1,
-        true,
-        extra_usage_bits,
-        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
+    id_textures_[IDIndex::k1A] =
+        create_texture("MultiGpuCompositor ID1A", PixelFormat::kR32UI);
+    id_textures_[IDIndex::k1B] =
+        create_texture("MultiGpuCompositor ID1B", PixelFormat::kR32UI);
+    id_textures_[IDIndex::k2] =
+        create_texture("MultiGpuCompositor ID2", PixelFormat::kR32UI);
 
-    id_texture_arrays_[IDIndex::k2] = resource_mgr.createTexture(
-        ResourceTrackingString("MultiGpuCompositor ID2"),
-        render_target_width_,
-        render_target_height_,
-        num_gpus,
-        PixelFormat::kR32UI,
-        1,
-        true,
-        extra_usage_bits,
-        gfx::get_default_sampler_state_for_format(PixelFormat::kR32UI));
+    for (auto& tex : id_textures_) {
+      tex->clearPixels();
+    }
   }
 }
 
@@ -351,72 +279,72 @@ void MultiGpuCompositor::createAccumTexture() {
 
 void MultiGpuCompositor::initMaterialResources() {
   auto& shader_mgr = global_context_.getGfxContext().getShaderManager();
-  bool do_multisample = (num_samples_ > 1);
 
-  {
-    // Create builders for material for standard RGBA and id texture compositing
-    auto builders = shader_mgr.createBuilderVector(
-        {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/MSMultiGpuComposite.frag"}});
-    if (do_multisample) {
-      builders[1]->replaceFirstTag("numSamples", std::to_string(num_samples_));
-    }
-    builders[1]->replaceFirstTag("doMultiSample", std::to_string(do_multisample));
+  // Create RGBA and ID composite compute shader materials
+  auto num_samples_str = std::to_string(num_samples_);
+  auto do_multisample_str = std::to_string(num_samples_ > 1);
+  auto subgroup_size_str = std::to_string(comp_device_ctx_.getLimits().subgroup_size);
+
+  auto create_base_material = [&](auto shader_template, auto material_name) {
+    auto builders = shader_mgr.createBuilderVector({{shader_template}});
+    builders[0]->replaceFirstTag("numSamples", num_samples_str);
+    builders[0]->replaceFirstTag("doMultiSample", do_multisample_str);
+    builders[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
     auto caches = shader_mgr.createCacheVector(std::move(builders));
 
-    // Create the compositing material
-    compositor_material_ =
-        comp_device_ctx_.getResourceManager().createMaterial("Multi GPU Comp", caches);
-  }
+    return comp_device_ctx_.getResourceManager().createMaterial(material_name, caches);
+  };
 
-  {
-    // Create the ID compositing material
-    auto caches = shader_mgr.createCacheVectorFromTemplate(
-        {{"Rendering/fullScreenTriangle.vert"}, {"Rendering/multiGpuCompositeIDs.frag"}});
+  compositor_material_ =
+      create_base_material("Rendering/MSMultiGpuComposite.comp", "Multi GPU Comp");
+  if (framebuffer_->supportsHitTest()) {
     compositor_id_material_ =
-        comp_device_ctx_.getResourceManager().createMaterial("Multi GPU ID Comp", caches);
+        create_base_material("Rendering/multiGpuCompositeIDs.comp", "Multi GPU ID Comp");
   }
 
-  {
-    // Create builders and material for peer accumulation compositing pass
-    auto accum_caches = shader_mgr.createCacheVectorFromTemplate(
-        {{"Rendering/fullScreenTriangle.vert"},
-         {"Rendering/accumulationCompositePeer.frag"}});
+  // Create builders and material for peer accumulation compositing pass
+  auto accum_caches = shader_mgr.createCacheVectorFromTemplate(
+      {{"Rendering/fullScreenTriangle.vert"},
+       {"Rendering/accumulationCompositePeer.frag"}});
 
-    accumulator_peer_material_ = comp_device_ctx_.getResourceManager().createMaterial(
-        "Multi GPU Comp Peer Accum", accum_caches);
-  }
+  accumulator_peer_material_ = comp_device_ctx_.getResourceManager().createMaterial(
+      "Multi GPU Comp Peer Accum", accum_caches);
 }
 
 void MultiGpuCompositor::initMaterialResourceBindingCaches() {
   // Compositor materials
   CHECK(compositor_material_);
   CHECK(compositor_id_material_);
-  CHECK_GT(rgba_texture_arrays_.size(), size_t(0));
+  CHECK_GT(rgba_textures_.size(), 0u);
 
   compositor_material_->clearResourceBindingCache();
-  compositor_material_->setSamplerArrayAttribute("rgbaArraySampler",
-                                                 rgba_texture_arrays_);
+  compositor_material_->setSamplerArrayAttribute("srcRGBA", rgba_textures_);
+  compositor_material_->setImageLoadStoreAttribute(
+      "outputColor", *framebuffer_->getTexture(FboAttachment::Color));
 
   if (framebuffer_->supportsHitTest()) {
     // TODO: move these to a different descriptor set in vulkan so we can skip
     // them if a render doesn't require them
-    CHECK(id_texture_arrays_[IDIndex::k1A]);
-    CHECK(id_texture_arrays_[IDIndex::k1B]);
-    CHECK(id_texture_arrays_[IDIndex::k2]);
-    compositor_material_->setSamplerAttribute("id1AArraySampler",
-                                              *id_texture_arrays_[IDIndex::k1A]);
-    compositor_material_->setSamplerAttribute("id1BArraySampler",
-                                              *id_texture_arrays_[IDIndex::k1B]);
-    compositor_material_->setSamplerAttribute("id2ArraySampler",
-                                              *id_texture_arrays_[IDIndex::k2]);
+    CHECK(id_textures_[IDIndex::k1A]);
+    CHECK(id_textures_[IDIndex::k1B]);
+    CHECK(id_textures_[IDIndex::k2]);
 
     compositor_id_material_->clearResourceBindingCache();
-    compositor_id_material_->setSamplerAttribute("id1AArraySampler",
-                                                 *id_texture_arrays_[IDIndex::k1A]);
-    compositor_id_material_->setSamplerAttribute("id1BArraySampler",
-                                                 *id_texture_arrays_[IDIndex::k1B]);
-    compositor_id_material_->setSamplerAttribute("id2ArraySampler",
-                                                 *id_texture_arrays_[IDIndex::k2]);
+
+    auto set_id_resources = [this](auto& material) {
+      material.setSamplerAttribute("srcIDA", *id_textures_[IDIndex::k1A]);
+      material.setSamplerAttribute("srcIDB", *id_textures_[IDIndex::k1B]);
+      material.setSamplerAttribute("srcResultCacheId", *id_textures_[IDIndex::k2]);
+      material.setImageLoadStoreAttribute("outputIDA",
+                                          *framebuffer_->getTexture(FboAttachment::ID1A));
+      material.setImageLoadStoreAttribute("outputIDB",
+                                          *framebuffer_->getTexture(FboAttachment::ID1B));
+      material.setImageLoadStoreAttribute("outputResultCacheId",
+                                          *framebuffer_->getTexture(FboAttachment::ID2));
+    };
+
+    set_id_resources(*compositor_material_);
+    set_id_resources(*compositor_id_material_);
 
     compositor_id_material_->updateDescriptorSets();
   }
@@ -428,16 +356,11 @@ void MultiGpuCompositor::initPipelines() {
   //
   // pipeline descriptors
   //
-
-  if (!compositor_pipeline_descriptor_) {
+  if (!accumulator_pipeline_descriptor_) {
     CHECK(!accumulator_pipeline_descriptor_);
-    compositor_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
     accumulator_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
-    CHECK(compositor_pipeline_descriptor_);
     CHECK(accumulator_pipeline_descriptor_);
   }
-
-  compositor_pipeline_descriptor_->setEnableMultisample(num_samples_ > 1);
 
   accumulator_pipeline_descriptor_->clearPushConstantRanges();
   accumulator_pipeline_descriptor_->insertPushConstantRange(
@@ -446,24 +369,19 @@ void MultiGpuCompositor::initPipelines() {
   //
   // pipelines
   //
+  compositor_pipeline_ = comp_device_ctx_.getResourceManager().createComputePipeline(
+      "Multi-comp composite pass", compositor_material_.get());
 
-  compositor_pipeline_ = comp_device_ctx_.getResourceManager().createPipeline(
-      "Multi-comp composite pass",
-      compositor_pipeline_descriptor_.get(),
-      compositor_material_.get());
-
-  compositor_id_pipeline_ = comp_device_ctx_.getResourceManager().createPipeline(
-      "Multi-comp composite pass (ID)",
-      compositor_pipeline_descriptor_.get(),
-      compositor_id_material_.get());
+  compositor_id_pipeline_ = comp_device_ctx_.getResourceManager().createComputePipeline(
+      "Multi-comp composite pass (ID)", compositor_id_material_.get());
 
   accumulator_peer_pipeline_ = comp_device_ctx_.getResourceManager().createPipeline(
       "Multi-comp peer accumulation pass",
       accumulator_pipeline_descriptor_.get(),
       accumulator_peer_material_.get());
 
-  compositor_pipeline_->create(*render_pass_);
-  compositor_id_pipeline_->create(*render_pass_id_);
+  compositor_pipeline_->create();
+  compositor_id_pipeline_->create();
 
   auto const& empty_renderpass = comp_gpu_data_.getEmptyRenderPass();
   accumulator_peer_pipeline_->create(empty_renderpass);
@@ -482,11 +400,10 @@ void MultiGpuCompositor::destroyPipelines() {
     comp_device_ctx_.getResourceManager().destroyPipeline(
         std::move(accumulator_peer_pipeline_));
   }
-  compositor_pipeline_descriptor_ = nullptr;
   accumulator_pipeline_descriptor_ = nullptr;
 }
 
-void MultiGpuCompositor::compAccumLayerCB(
+void MultiGpuCompositor::compAccumLayerCallback(
     uint32_t layer_index,
     const std::vector<gfx::SemaphoreHandle>& signal_semaphores) {
   auto [empty_renderpass, empty_fbo] = comp_gpu_data_.getEmptyRenderPassAndFramebuffer();
@@ -504,17 +421,87 @@ void MultiGpuCompositor::compAccumLayerCB(
              signal_semaphores);
 }
 
+void MultiGpuCompositor::compColorAndIDs(uint32_t width,
+                                         uint32_t height,
+                                         bool should_clear_dst) {
+  auto& cmd_list = comp_device_ctx_.getCommandList();
+  if (should_clear_dst) {
+    cmd_list.beginRenderPass(*render_pass_clear_, *framebuffer_->getFramebuffer())
+        .endRenderPass()
+        .flush("MultiGpuComp clear fbo", gfx::CommandList::SubmitType::kImmediateReturn);
+  } else {
+    cmd_list.transitionFramebufferLayout(*framebuffer_->getFramebuffer(),
+                                         gfx::ImageLayout::kGeneral);
+  }
+  auto subgroup_size = comp_device_ctx_.getLimits().subgroup_size;
+
+  cmd_list
+      .dispatchCompute(*compositor_pipeline_,
+                       0u,
+                       (width + subgroup_size - 1) / subgroup_size,
+                       (height + subgroup_size - 1) / subgroup_size,
+                       1u)
+      .transitionFramebufferLayout(*framebuffer_->getFramebuffer(),
+                                   gfx::ImageLayout::kAttachment)
+      .flush("MultiGpuComp rgba pass", gfx::CommandList::SubmitType::kImmediateReturn);
+}
+
+void MultiGpuCompositor::compIDs(uint32_t width, uint32_t height, bool should_clear_dst) {
+  auto& cmd_list = comp_device_ctx_.getCommandList();
+
+  // Transition framebuffer attachments to general layou for use as storage images
+  // Clear if necessary
+  if (should_clear_dst) {
+    cmd_list
+        .clearTexture(*framebuffer_->getTexture(FboAttachment::ID1A),
+                      gfx::ImageLayout::kGeneral)
+        .clearTexture(*framebuffer_->getTexture(FboAttachment::ID1B),
+                      gfx::ImageLayout::kGeneral)
+        .clearTexture(*framebuffer_->getTexture(FboAttachment::ID2),
+                      gfx::ImageLayout::kGeneral);
+  } else {
+    cmd_list
+        .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID1A),
+                            gfx::ImageMemoryBarrierType::kTransferToCompute,
+                            gfx::ImageLayout::kGeneral)
+        .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID1B),
+                            gfx::ImageMemoryBarrierType::kTransferToCompute,
+                            gfx::ImageLayout::kGeneral)
+        .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID2),
+                            gfx::ImageMemoryBarrierType::kTransferToCompute,
+                            gfx::ImageLayout::kGeneral);
+  }
+  auto subgroup_size = comp_device_ctx_.getLimits().subgroup_size;
+
+  cmd_list.dispatchCompute(*compositor_id_pipeline_,
+                           0u,
+                           (width + subgroup_size - 1) / subgroup_size,
+                           (height + subgroup_size - 1) / subgroup_size,
+                           1u);
+
+  // Transition attachments back to attachment optimal layout which is the
+  // layout expected by the rest of the renderer
+  cmd_list
+      .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID1A),
+                          gfx::ImageMemoryBarrierType::kComputeToFragmentShader,
+                          gfx::ImageLayout::kAttachment)
+      .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID1B),
+                          gfx::ImageMemoryBarrierType::kComputeToFragmentShader,
+                          gfx::ImageLayout::kAttachment)
+      .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::ID2),
+                          gfx::ImageMemoryBarrierType::kComputeToFragmentShader,
+                          gfx::ImageLayout::kAttachment);
+
+  cmd_list.flush("MultiGpuComp id pass", gfx::CommandList::SubmitType::kImmediateReturn);
+}
+
 void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_ctx,
                                           QueryFramebuffer& src_framebuffer,
                                           const QueryRendererContext& render_context,
-                                          const int gpu_index,
+                                          const bool should_clear_dst,
+                                          const bool should_comp,
                                           ScaleAccumRenderState* scale_accum_render_state,
                                           const int accumulator_index) {
-#if PROFILE_GPU_CALLBACK
-  comp_device_ctx_.getCommandExecutor().waitForCompletion(true);
-  auto clock_begin = timer_start();
-#endif
-
   auto src_gpu_id = src_device_ctx.getGpuId();
   RENDER_LOG_SCOPE_P(src_gpu_id);
 
@@ -524,6 +511,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   auto viewport_height = render_context.getHeight();
 
 #if PROFILE_GPU_CALLBACK
+  comp_device_ctx_.getCommandExecutor().waitForCompletion(true);
+  auto clock_begin = timer_start();
   ScopeGuard profile_guard = [&]() {
     auto const wall_time =
         timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
@@ -538,19 +527,6 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
   // be safer if there were draw semaphores that transfer context operations could wait
   // on, so I'm leaving it for now out of paranoia. Cost is minimal
   src_device_ctx.getCommandExecutor().waitForCompletion(false);
-
-#define DO_ASYNC_ID_BUFFERS 0
-
-#if DO_ASYNC_ID_BUFFERS
-  if (render_context.doHitTest()) {
-    RENDER_LOG() << "blitting hit test buffers";
-    auto ss_fbo = src_gpu_data.getAntiAliasingFramebuffer();
-    src_framebuffer.copyToFramebuffer(
-        *(ss_fbo), 0, 0, viewport_width, viewport_height, false, true, false, true);
-    // TODO: Scope guard to ensure staging command buffers are cleaned up in the event of
-    // an error later
-  }
-#endif
 
   if (scale_accum_render_state) {
     RENDER_LOG() << "compositing accumulation";
@@ -571,11 +547,8 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
       accumulator_peer_material_->updateDescriptorSets();
     }
 
-    comp_device_ctx_.getCommandExecutor().setDefaultViewportAndRenderArea(
-        0, 0, viewport_width, viewport_height);
-
     auto layer_cb = [this](auto&&... args) {
-      compAccumLayerCB(std::forward<decltype(args)>(args)...);
+      compAccumLayerCallback(std::forward<decltype(args)>(args)...);
     };
 
     // Copy the source TextureArray into the local copy TextureArray
@@ -590,34 +563,36 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
           scale_accum_render_state->getNumTextures(),
           layer_cb);
     }
+
+    if (render_context.doHitTest()) {
+      // Accumulation writes Ids to single-sample (AA) fbo so no resolve needed
+      transfer_ctx_->copyTexturesFromDevice(
+          src_gpu_id, TextureTransferContext::SyncType::kID, id_textures_);
+      compIDs(viewport_width, viewport_height, should_clear_dst);
+    }
   } else {
-    RENDER_LOG() << "gathering rgba textures";
+    compositor_material_->setUniformAttribute("shouldComp", should_comp ? 1 : 0);
+    RENDER_LOG() << "Compositing rgba texture";
     if (num_samples_ > 1u) {
       transfer_ctx_->copyTexturesFromDevice(
-          src_gpu_id, TextureTransferContext::SyncType::kRGBA, rgba_texture_arrays_);
+          src_gpu_id, TextureTransferContext::SyncType::kRGBA, rgba_textures_);
+
+      if (render_context.doHitTest()) {
+        // multisample resolve src Ids into src single sample framebuffer
+        auto ss_fbo = src_gpu_data.getAntiAliasingFramebuffer();
+        src_framebuffer.copyToFramebuffer(
+            *(ss_fbo), 0, 0, viewport_width, viewport_height, false, true, false);
+        transfer_ctx_->copyTexturesFromDevice(
+            src_gpu_id, TextureTransferContext::SyncType::kID, id_textures_);
+      }
+      compColorAndIDs(viewport_width, viewport_height, should_clear_dst);
     } else {
       // TODO(scb): Fix rendering without multi-sampling
       CHECK(false) << "Disabling multi-sampling is not supported";
     }
   }
 
-  if (render_context.doHitTest()) {
-    RENDER_LOG() << "copying hit test data";
-#if DO_ASYNC_ID_BUFFERS == 0
-    // Only blit if not accumulating
-    if (!scale_accum_render_state) {
-      auto aaFbo = src_gpu_data.getAntiAliasingFramebuffer();
-      src_framebuffer.copyToFramebuffer(
-          *(aaFbo), 0, 0, viewport_width, viewport_height, false, true, false);
-    }
-#endif
-    transfer_ctx_->copyTexturesFromDevice(
-        src_gpu_id, TextureTransferContext::SyncType::kID, id_texture_arrays_);
-  }
-
   // Ensure all pending vulkan command buffers have completed
-  // ID buffers are handled first, as these are the last to be transferred. This ensures
-  // all command are queued for all transfers before host blocking waits are triggered
   if (transfer_ctx_) {
     transfer_ctx_->waitComplete();
   }
@@ -639,112 +614,34 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
 
   auto viewport_width = render_context.getWidth();
   auto viewport_height = render_context.getHeight();
-  auto do_hit_test = render_context.doHitTest();
 
   // TODO(scb): these checks are now superfluous
   CHECK_LE(viewport_width, render_target_width_);
   CHECK_LE(viewport_height, render_target_height_);
 
-  comp_device_ctx_.getCommandExecutor().setDefaultViewportAndRenderArea(
-      0, 0, viewport_width, viewport_height);
-
-  // clear on first pass, or always on a distributed leaf
-  const bool should_clear = render_context.isLeafRender() || (pass_index == 0);
-
   if (pass_used_gpus.size() > 0) {
     if (scale_accum_render_state) {
+      // The color attachment will still be in general layout, so transition it back
+      // to attachment optimal which is required for the AccumRenderer color pass
+      // and distributed compositor (the later being pass_complete_override_cb)
+      // NOTE (scb): the flush should not be required, but we get a VE without it
+      // (layers bug?)
+      comp_device_ctx_.getCommandList()
+          .imageMemoryBarrier(*framebuffer_->getTexture(FboAttachment::Color),
+                              gfx::ImageMemoryBarrierType::kTransferToFragmentShader,
+                              gfx::ImageLayout::kAttachment)
+          .flush("Comp accum layout", gfx::CommandList::SubmitType::kImmediateReturn);
       if (!pass_complete_override_cb_) {
         RENDER_LOG() << "Run accumulation 2nd pass targetting compositor framebuffer";
         global_context_.getAccumRenderer().render(comp_device_ctx_,
                                                   *scale_accum_render_state,
                                                   *comp_gpu_data_.getAccumTextureArray(),
                                                   *framebuffer_,
-                                                  pass_index == 0,  // clear fbo on pass 0
+                                                  false,
                                                   false);
       }
-
-      if (!do_hit_test) {
-        // Can just return at this point
-        if (pass_complete_override_cb_) {
-          RENDER_LOG() << "calling pass complete override callback";
-          pass_complete_override_cb_(render_used_gpus,
-                                     pass_used_gpus,
-                                     render_context,
-                                     pass_index,
-                                     scale_accum_render_state);
-        }
-        return;
-      }
     }
-
-    RENDER_LOG() << "performing composite";
-    {
-      // IDs only when accumulating, otherwise full composite (color+id)
-      auto& material =
-          scale_accum_render_state ? *compositor_id_material_ : *compositor_material_;
-
-      auto const start_texture_idx = static_cast<int32_t>(
-          gpu_id_to_texture_array_index_map_[*pass_used_gpus.begin()]);
-
-      auto const end_texture_idx = static_cast<int32_t>(
-          gpu_id_to_texture_array_index_map_[*pass_used_gpus.rbegin()]);
-
-      RUNTIME_EX_ASSERT(
-          start_texture_idx >= 0 && end_texture_idx >= start_texture_idx &&
-              static_cast<uint32_t>(end_texture_idx - start_texture_idx) <
-                  global_context_.getRootPerGpuData().size(),
-          "Invalid compositor texture range: " + std::to_string(start_texture_idx) + ":" +
-              std::to_string(end_texture_idx));
-
-      // scope for this actual render pass
-      material.setUniformAttribute("usedIndexRangeStart", start_texture_idx);
-      material.setUniformAttribute("usedIndexRangeEnd", end_texture_idx);
-
-      uint32_t used_texture_array_bitmap{0u};
-      for (auto id : pass_used_gpus) {
-        used_texture_array_bitmap =
-            used_texture_array_bitmap | (1u << gpu_id_to_texture_array_index_map_[id]);
-      }
-      material.setUniformAttribute("usedIndexBitmap", used_texture_array_bitmap);
-
-      if (!scale_accum_render_state) {
-        if (do_hit_test) {
-          material.setUniformAttribute("useIds", static_cast<int32_t>(true));
-        } else {
-          material.setUniformAttribute("useIds", static_cast<int32_t>(false));
-        }
-      }
-
-      material.setUniformAttribute("passIdx", pass_index);
-
-      auto& cmd_list = comp_device_ctx_.getCommandList();
-      cmd_list.pushLabel("GpuComp comp pass");
-      if (scale_accum_render_state) {
-        // clear/render IDs only
-        auto& rp = should_clear ? *render_pass_id_clear_ : *render_pass_id_;
-        cmd_list.beginRenderPass(rp, *id_only_pass_framebuffer_)
-            .drawFullscreen(*compositor_id_pipeline_);
-      } else {
-        // clear/render all
-        auto& rp = should_clear ? *render_pass_clear_ : *render_pass_;
-        cmd_list.beginRenderPass(rp, *framebuffer_->getFramebuffer())
-            .drawFullscreen(*compositor_pipeline_);
-      }
-      cmd_list.endRenderPass().popLabel().flush("MultiGpuComp comp pass");
-    }
-  } else if (should_clear) {
-    auto& cmd_list = comp_device_ctx_.getCommandList();
-    cmd_list.pushLabel("GpuComp clear empty pass");
-    if (scale_accum_render_state) {
-      // clear/render IDs only
-      cmd_list.beginRenderPass(*render_pass_id_clear_, *id_only_pass_framebuffer_);
-    } else {
-      // clear/render all
-      cmd_list.beginRenderPass(*render_pass_clear_, *framebuffer_->getFramebuffer());
-    }
-    cmd_list.endRenderPass().popLabel().flush("MultiGpuComp clear empty pass");
   }
-
   if (pass_complete_override_cb_) {
     RENDER_LOG() << "calling pass complete override callback";
     pass_complete_override_cb_(render_used_gpus,
@@ -764,8 +661,34 @@ void MultiGpuCompositor::render(const QueryRendererContext& ctx,
   // store the overide callback
   pass_complete_override_cb_ = pass_complete_override_cb;
 
+#if PROFILE_RENDER
+  auto start_time = timer_start();
+
+  ScopeGuard profile_guard = [&]() {
+    comp_device_ctx_.getCommandExecutor().waitForCompletion(true);
+    auto time =
+        timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
+            start_time);
+    std::cout << "time: " << time << std::endl;
+  };
+#endif
+
+  compositor_material_->setUniformAttribute("imageWidth", ctx.getWidth());
+  compositor_material_->setUniformAttribute("imageHeight", ctx.getHeight());
+
+  comp_device_ctx_.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, ctx.getWidth(), ctx.getHeight());
+
+  // Clear the compositor's framebuffer and put everything in general layout
+  comp_device_ctx_.getCommandList()
+      .beginRenderPass(*render_pass_clear_, *framebuffer_->getFramebuffer())
+      .endRenderPass()
+      .flush("clear", gfx::CommandList::SubmitType::kImmediateReturn);
+
   if (ctx.getNumRequiredAccumulatorTextures()) {
     comp_gpu_data_.getAccumTextureArray()->clearPixels();
+    compositor_id_material_->setUniformAttribute("imageWidth", ctx.getWidth());
+    compositor_id_material_->setUniformAttribute("imageHeight", ctx.getHeight());
   }
 
   auto per_pass_gpu_cb = [this](auto&&... args) {

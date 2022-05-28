@@ -108,7 +108,8 @@ class RenderHandler::Impl : public boost::noncopyable {
         lockmgr::LockedTableDescriptors&& table_descriptor_locks);
 
    private:
-    heavyai::shared_lock<heavyai::shared_mutex> execute_read_lock_;
+    heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>
+        execute_read_lock_;
     lockmgr::LockedTableDescriptors table_descriptor_locks_;
   };
 

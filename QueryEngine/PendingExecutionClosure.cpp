@@ -303,9 +303,10 @@ class RelAlgTableNameVisitor
 // steps have completed before releasing.
 PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_root,
                                                         Catalog_Namespace::Catalog& cat) {
-  execute_read_lock_.reset(new heavyai::shared_lock<heavyai::shared_mutex>(
-      *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-          legacylockmgr::ExecutorOuterLock, true)));
+  execute_read_lock_.reset(
+      new heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
+          *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
+              legacylockmgr::ExecutorOuterLock, true)));
 
   // TODO(adb): Rework the visitor logic to ensure both sets are disjoint. Perhaps we can
   // even take locking information from the aggregator.

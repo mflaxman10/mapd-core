@@ -240,11 +240,13 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
           bool allow_interrupt = false) {
         auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
-        heavyai::shared_lock<heavyai::shared_mutex> execute_read_lock;
+        heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>
+            execute_read_lock;
         if (acquire_locks) {
-          execute_read_lock = heavyai::shared_lock<heavyai::shared_mutex>(
-              *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
-                  legacylockmgr::ExecutorOuterLock, true));
+          execute_read_lock =
+              heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
+                  *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
+                      legacylockmgr::ExecutorOuterLock, true));
         }
 
         TPlanResult parse_result;

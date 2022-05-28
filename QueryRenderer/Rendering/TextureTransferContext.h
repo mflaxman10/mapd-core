@@ -51,15 +51,9 @@ class TextureTransferContext {
   virtual void buildResources(uint32_t width, uint32_t height) = 0;
   virtual void updateTileQueue(uint32_t width, uint32_t height) = 0;
 
-  //
-  // Singleton API (Vulkan)
-  //
   virtual void registerSourceDevice(
       const RootPerGpuData& gpu_data,
-      const std::vector<const gfx::Texture*>& src_id_textures,
-      uint32_t dst_texture_array_index) {
-    LOG(FATAL) << "Not implemented for this driver";
-  }
+      const std::vector<const gfx::Texture*>& src_id_textures) = 0;
 
   // Copy source RGBA or ID textures from the source GPU to the destination texture arrays
   // on the compositor gpu. If source and destination GPUs are the same, simple texture
@@ -69,54 +63,18 @@ class TextureTransferContext {
   virtual void copyTexturesFromDevice(
       GpuId source_gpu_id,
       SyncType sync_type,
-      const std::vector<gfx::resource_ptr<gfx::Texture>>& dst_texture_arrays) {
-    LOG(FATAL) << "Not implemented for this driver";
-  }
+      const std::vector<gfx::resource_ptr<gfx::Texture>>& dst_textures) = 0;
 
   // Copy source texture array from source GPU to destination texture array, which will
   // be a different GPU from source
-  virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
-                                          const gfx::Texture& src_texture_array,
-                                          const gfx::Texture& dst_texture,
-                                          uint32_t num_layers_to_copy,
-                                          ArrayLayerTransferredCBFunc layer_transfer_cb) {
-    LOG(FATAL) << "Not implemented for this driver";
-  }
+  virtual void copyTextureArrayFromDevice(
+      GpuId source_gpu_id,
+      const gfx::Texture& src_texture_array,
+      const gfx::Texture& dst_texture,
+      uint32_t num_layers_to_copy,
+      ArrayLayerTransferredCBFunc layer_transfer_cb) = 0;
 
-  virtual void waitComplete() { LOG(FATAL) << "Not implemented for this driver"; };
-
-  //
-  // Triplet API
-  //
-  virtual void setDestinationTextureArrays(std::vector<gfx::Texture*>&& texture_arrays) {
-    LOG(FATAL) << "Not implemented for this driver";
-  }
-
-  virtual void registerSourceDevice(const RootPerGpuData& gpu_data,
-                                    std::vector<const gfx::Texture*>&& textures,
-                                    uint32_t dest_texture_array_index) {
-    LOG(FATAL) << "Not implemented for this driver";
-  }
-
-  // Copy all textures from a source GPU to the correct layer of the
-  // destination texture array. Source textures must have been set using
-  // registerSourceDevice() which caches the cuda resources required for copying
-  // Used to copy standard RGBA and ID buffers
-  virtual void copyTexturesFromDevice(GpuId source_gpu_id, SyncType sync_type) {
-    LOG(FATAL) << "Not implemented for this driver";
-  }
-
-  // Copy the source texture array from source GPU to the destination
-  // texture array. Source GPU must have been set using registerSourceDevice,
-  // but previously registered source textures are ignored. Instead cuda
-  // resources are created and destroyed within this call. This is used to
-  // composite accumulation textures
-  virtual void copyTextureArrayFromDevice(GpuId source_gpu_id,
-                                          const gfx::Texture* source_texture_array,
-                                          uint32_t num_layers_to_copy,
-                                          ArrayLayerTransferredCBFunc layer_transfer_cb) {
-    LOG(FATAL) << "Not implemented for this driver";
-  }
+  virtual void waitComplete() = 0;
 
  protected:
   std::string name_;

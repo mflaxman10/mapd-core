@@ -662,7 +662,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
     // TODO(Misiu): Refactor this into a separate method.  Not done at time of
     // implementation because it depends on local lambdas which will also need to be
     // refactored.
-    const auto& cat = session_ptr->getCatalog();
+    auto& cat = session_ptr->getCatalog();
     if (cat.name() == shared::kInfoSchemaDbName) {
       // If we are scanning a system table with data that resides on only the aggregator,
       // then we need to execute the query on the aggregator.
@@ -753,7 +753,7 @@ int64_t HeavyDBLeafHandler::query_get_outer_fragment_count(
     const std::string& select_query) {
 #ifdef MAPD_EDITION_EE
   const auto session_info = db_handler_->get_session_copy(session);
-  const auto& catalog = session_info.getCatalog();
+  auto& catalog = session_info.getCatalog();
 
   auto session_copy = session_info;
   auto session_ptr = std::shared_ptr<Catalog_Namespace::SessionInfo>(
@@ -841,7 +841,7 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                                      const std::vector<int64_t>& outer_fragment_indices) {
 #ifdef MAPD_EDITION_EE
   const auto session_info = db_handler_->get_session_copy(leaf_session);
-  const auto& cat = session_info.getCatalog();
+  auto& cat = session_info.getCatalog();
   std::vector<size_t> outer_frags;
   for (auto idx : outer_fragment_indices) {
     outer_frags.push_back(static_cast<size_t>(idx));

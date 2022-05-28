@@ -49,7 +49,7 @@ namespace {
 template <class LockType>
 std::tuple<const TableDescriptor*,
            std::unique_ptr<lockmgr::TableSchemaLockContainer<LockType>>>
-get_table_descriptor_with_lock(const Catalog_Namespace::Catalog& cat,
+get_table_descriptor_with_lock(Catalog_Namespace::Catalog& cat,
                                const std::string& table_name,
                                const bool populate_fragmenter) {
   const TableDescriptor* td{nullptr};
@@ -2538,7 +2538,7 @@ ExecutionResult ShowPoliciesCommand::execute(bool read_only_mode) {
   bool effective = ddl_payload["effective"].GetBool();
   std::string grantee_name = ddl_payload["granteeName"].GetString();
 
-  Catalog_Namespace::Catalog const& cat = session_ptr_->getCatalog();
+  Catalog_Namespace::Catalog& cat = session_ptr_->getCatalog();
   Catalog_Namespace::DBMetadata const& db = cat.getCurrentDB();
 
   // label_infos -> column labels

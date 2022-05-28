@@ -7,7 +7,7 @@
 PendingExecutionClosure::PendingExecutionClosure(
     const int64_t id,
     std::unique_ptr<RelAlgExecutor> ra_executor,
-    const Catalog_Namespace::Catalog& cat,
+    Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo)
     : id_(id)
     , crt_subquery_idx_(-1)
@@ -46,7 +46,7 @@ void PendingExecutionClosure::flushWithExternalLock() {
 
 PendingExecutionClosure* PendingExecutionClosure::create(
     std::unique_ptr<RelAlgExecutor> ra_executor,
-    const Catalog_Namespace::Catalog& cat,
+    Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo) {
   std::lock_guard<std::mutex> pending_queries_lock(pending_queries_mutex_);
   PendingExecutionClosure::flushWithExternalLock();
@@ -301,9 +301,8 @@ class RelAlgTableNameVisitor
 // Distributed mode queries can execute over multiple thirft invocations. Hold the
 // distributed locks for the duration of the PendingExecutionClosure to ensure all query
 // steps have completed before releasing.
-PendingExecutionClosure::TableStepLocks::TableStepLocks(
-    const RelAlgNode& ra_root,
-    const Catalog_Namespace::Catalog& cat) {
+PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_root,
+                                                        Catalog_Namespace::Catalog& cat) {
   execute_read_lock_.reset(new heavyai::shared_lock<heavyai::shared_mutex>(
       *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
           legacylockmgr::ExecutorOuterLock, true)));

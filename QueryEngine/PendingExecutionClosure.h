@@ -40,7 +40,7 @@ class PendingExecutionClosure {
  public:
   static void flush();
   static PendingExecutionClosure* create(std::unique_ptr<RelAlgExecutor> ra_executor,
-                                         const Catalog_Namespace::Catalog& cat,
+                                         Catalog_Namespace::Catalog& cat,
                                          const RelAlgExecutionOptions& rel_alg_eo);
 
   static QueryStepExecutionResult executeQueryStep(
@@ -69,7 +69,7 @@ class PendingExecutionClosure {
   static void flushWithExternalLock();
   PendingExecutionClosure(const int64_t id,
                           std::unique_ptr<RelAlgExecutor> ra_executor,
-                          const Catalog_Namespace::Catalog& cat,
+                          Catalog_Namespace::Catalog& cat,
                           const RelAlgExecutionOptions& rel_alg_eo);
 
   QueryStepExecutionResult executeNextStep(
@@ -103,10 +103,10 @@ class PendingExecutionClosure {
     std::unique_ptr<heavyai::shared_lock<heavyai::shared_mutex>> execute_read_lock_;
     lockmgr::LockedTableDescriptors table_locks_;
 
-    TableStepLocks(const RelAlgNode& ra_root, const Catalog_Namespace::Catalog& cat);
+    TableStepLocks(const RelAlgNode& ra_root, Catalog_Namespace::Catalog& cat);
   };
 
-  const Catalog_Namespace::Catalog& cat;
+  Catalog_Namespace::Catalog& cat;
 
   std::unique_ptr<RaExecutionSequence> ed_seq_;
   static std::unordered_map<int64_t, std::unique_ptr<PendingExecutionClosure>>

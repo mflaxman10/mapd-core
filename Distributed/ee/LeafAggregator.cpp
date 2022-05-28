@@ -665,7 +665,7 @@ AggregatedResult LeafAggregator::execute(
   // Update the dictionary generations for foreign tables.
   // We already have the list of tables as the keys in column_ranges, so reuse them.
 
-  const auto& cat = parent_session_info.getCatalog();
+  auto& cat = parent_session_info.getCatalog();
   for (auto& col_range : column_ranges) {
     update_foreign_table_dictionary_generations(
         col_range.table_id, col_range.col_id, cat, string_dictionary_generations);

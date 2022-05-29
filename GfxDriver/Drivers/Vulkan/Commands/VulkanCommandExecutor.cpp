@@ -701,13 +701,28 @@ void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
         vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
         src_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
-        dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
         break;
       case ImageMemoryBarrierType::kFragmentShaderToCompute:
         vk_barrier.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
         vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-        src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+        src_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
         dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        break;
+      case ImageMemoryBarrierType::kTransferToCompute:
+        vk_barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        src_stage_flags = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        break;
+      case ImageMemoryBarrierType::kTransferToFragmentShader:
+        vk_barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+        vk_barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        src_stage_flags = VK_PIPELINE_STAGE_TRANSFER_BIT;
+        dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
         break;
     }
 

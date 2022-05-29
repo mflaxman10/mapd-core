@@ -40,6 +40,9 @@ class VulkanMaterial : public Material {
   void setImageLoadStoreAttribute(std::string_view attr_name,
                                   const Texture& texture,
                                   const uint32_t view_id = 0) final;
+  void setImageLoadStoreArrayAttribute(
+      std::string_view attr_name,
+      const std::vector<resource_ptr<Texture>>& textures) final;
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const LayoutBuffer* ssbo) final;
   void bindExternalUniformBufferToBlock(std::string_view block_name,

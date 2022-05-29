@@ -256,11 +256,11 @@ void VulkanMaterial::setSamplerAttribute(std::string_view attr_name,
 
 void VulkanMaterial::setSamplerArrayAttribute(
     std::string_view attr_name,
-    const std::vector<resource_ptr<Texture>>& texture) {
+    const std::vector<resource_ptr<Texture>>& textures) {
   auto const [binding, array_size] = getSamplerBindingAndArraySize(attr_name);
   CHECK_GE(binding, 0);
-  CHECK_EQ(array_size, static_cast<int>(texture.size()));
-  addDescriptorSetWriteForTextureVector(texture, binding, false);
+  CHECK_EQ(array_size, static_cast<int>(textures.size()));
+  addDescriptorSetWriteForTextureVector(textures, binding, false);
 }
 
 void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
@@ -275,6 +275,15 @@ void VulkanMaterial::setImageLoadStoreAttribute(std::string_view attr_name,
       vulkan_texture.getSampler(),
       binding,
       true);
+}
+
+void VulkanMaterial::setImageLoadStoreArrayAttribute(
+    std::string_view attr_name,
+    const std::vector<resource_ptr<Texture>>& textures) {
+  auto const [binding, array_size] = getStorageImageBindingAndArraySize(attr_name);
+  CHECK_GE(binding, 0);
+  CHECK_EQ(array_size, static_cast<int>(textures.size()));
+  addDescriptorSetWriteForTextureVector(textures, binding, true);
 }
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
@@ -470,7 +479,8 @@ void VulkanMaterial::addDescriptorSetWriteForTextureVector(
   for (auto const& texture : textures) {
     auto const& vulkan_texture = static_cast<const VulkanTexture&>(*texture);
     VkDescriptorImageInfo image_info = {};
-    image_info.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    image_info.imageLayout = as_storage_image ? VK_IMAGE_LAYOUT_GENERAL
+                                              : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     image_info.imageView = vulkan_texture.getImageView();
     image_info.sampler = as_storage_image ? VK_NULL_HANDLE : vulkan_texture.getSampler();
     descriptor_set_writer_image_infos_.push_back(image_info);

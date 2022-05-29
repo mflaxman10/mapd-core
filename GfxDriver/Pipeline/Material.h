@@ -59,6 +59,9 @@ class Material {
   virtual void setImageLoadStoreAttribute(std::string_view attr_name,
                                           const Texture& texture,
                                           const uint32_t view_id = 0) = 0;
+  virtual void setImageLoadStoreArrayAttribute(
+      std::string_view attr_name,
+      const std::vector<resource_ptr<Texture>>& textures) = 0;
   virtual void bindShaderStorageBufferToBlock(std::string_view block_name,
                                               const LayoutBuffer* ssbo) = 0;
   virtual void bindExternalUniformBufferToBlock(std::string_view block_name,

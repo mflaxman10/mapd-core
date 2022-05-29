@@ -131,8 +131,9 @@ void VulkanFramebuffer::transitionToImageLayout(VulkanCommandBuffer& cmd_buffer,
       }
       break;
     case ImageLayout::kShaderReadOnly:
-      src_stage_flags =
-          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+      src_stage_flags = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                        VK_PIPELINE_STAGE_TRANSFER_BIT |
+                        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
       dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
       break;
     default:

@@ -26,10 +26,10 @@ enum class ImageMemoryBarrierType {
                  // is not optimal
   kStorageImageWriteRead,    // Shader write to shader read barrier to protect
                              // storage images from Read after Write hazards
-  kComputeToFragmentShader,  // Compute shader write to fragment shader read (general
-                             // layout)
-  kFragmentShaderToCompute   // Fragment shader write to compute shader read (general
-                             // layout)
+  kComputeToFragmentShader,  // Compute shader write to fragment shader read
+  kFragmentShaderToCompute,  // Fragment shader write to compute shader read
+  kTransferToCompute,        // Transfer write to compute shader read
+  kTransferToFragmentShader  // Transfer write to fragment shader read
 };
 
 /**

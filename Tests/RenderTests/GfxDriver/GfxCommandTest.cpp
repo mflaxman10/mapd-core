@@ -121,6 +121,9 @@ class MaterialMock : public Material {
   void setImageLoadStoreAttribute(std::string_view attr_name,
                                   const Texture& texture,
                                   const uint32_t view_id) override {}
+  void setImageLoadStoreArrayAttribute(
+      std::string_view attr_name,
+      const std::vector<resource_ptr<Texture>>& textures) override {}
   void bindShaderStorageBufferToBlock(std::string_view block_name,
                                       const LayoutBuffer* ssbo) override {}
   void bindExternalUniformBufferToBlock(std::string_view block_name,

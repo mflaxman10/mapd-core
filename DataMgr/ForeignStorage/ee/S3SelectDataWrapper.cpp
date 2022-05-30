@@ -262,7 +262,8 @@ void add_placeholder_metadata(
        fragment_id++) {
     size_t num_elements = fragment_sizes[fragment_id];
     chunk_key[CHUNK_KEY_FRAGMENT_IDX] = fragment_id;
-    chunk_metadata_map[chunk_key] = get_placeholder_metadata(column, num_elements);
+    chunk_metadata_map[chunk_key] =
+        get_placeholder_metadata(column->columnType, num_elements);
   }
 }
 

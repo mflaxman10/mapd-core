@@ -496,14 +496,10 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       if (column->columnType.is_varlen_indeed()) {
         chunk_key.emplace_back(1);
       }
-      ForeignStorageBuffer empty_buffer;
-      empty_buffer.initEncoder(column->columnType);
-      auto metadata = empty_buffer.getEncoder()->getMetadata(column->columnType);
 
-      metadata->numElements = num_elements_this_fragment;
-      metadata->numBytes = column->columnType.is_varlen_indeed()
-                               ? 0
-                               : metadata->numElements * column->columnType.get_size();
+      auto metadata =
+          get_placeholder_metadata(column->columnType, num_elements_this_fragment);
+
       if (g_enable_odbc_stats_scan &&
           !is_geometry_column(schema.getLogicalColumn(column->columnId))) {
         // TODO(Misiu): Refactor this code to remove "int"s into size_t since they all use

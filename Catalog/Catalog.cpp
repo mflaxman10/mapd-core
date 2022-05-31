@@ -3334,6 +3334,23 @@ void Catalog::getForeignServersForUser(
   }
 }
 
+std::vector<const foreign_storage::ForeignTable*>
+Catalog::getAllForeignTablesForForeignServer(const int32_t foreign_server_id) {
+  cat_read_lock read_lock(this);
+  std::vector<const foreign_storage::ForeignTable*> foreign_tables;
+  for (auto entry : tableDescriptorMapById_) {
+    auto table_descriptor = entry.second;
+    if (table_descriptor->storageType == StorageType::FOREIGN_TABLE) {
+      auto foreign_table = dynamic_cast<foreign_storage::ForeignTable*>(table_descriptor);
+      CHECK(foreign_table);
+      if (foreign_table->foreign_server->id == foreign_server_id) {
+        foreign_tables.emplace_back(foreign_table);
+      }
+    }
+  }
+  return foreign_tables;
+}
+
 #if defined(MAPD_EDITION_EE)
 const std::string Catalog::getUserMappingSchema(bool if_not_exists) {
   return "CREATE TABLE " + (if_not_exists ? std::string{"IF NOT EXISTS "} : "") +
@@ -3427,23 +3444,6 @@ Catalog::getUserMappingFromStorage(const int32_t user_id, const int foreign_serv
         sqliteConnector_.getData<std::string>(0, 4));
   }
   return user_mapping;
-}
-
-std::vector<const foreign_storage::ForeignTable*>
-Catalog::getAllForeignTablesForForeignServer(const int32_t foreign_server_id) {
-  cat_read_lock read_lock(this);
-  std::vector<const foreign_storage::ForeignTable*> foreign_tables;
-  for (auto entry : tableDescriptorMapById_) {
-    auto table_descriptor = entry.second;
-    if (table_descriptor->storageType == StorageType::FOREIGN_TABLE) {
-      auto foreign_table = dynamic_cast<foreign_storage::ForeignTable*>(table_descriptor);
-      CHECK(foreign_table);
-      if (foreign_table->foreign_server->id == foreign_server_id) {
-        foreign_tables.emplace_back(foreign_table);
-      }
-    }
-  }
-  return foreign_tables;
 }
 
 void Catalog::dropUserMapping(const int32_t user_id,

@@ -436,6 +436,16 @@ class Catalog final {
    */
   void dropForeignServer(const std::string& server_name);
 
+  /**
+   * @brief Get all of the foreign tables for associated with a foreign server id
+   *
+   * @param foreign_server_id - id of foreign server
+   * @return std::vector<const ForeignTable*> a vector containing foreign tables which
+   * use the foreign server
+   */
+  std::vector<const foreign_storage::ForeignTable*> getAllForeignTablesForForeignServer(
+      const int32_t foreign_server_id);
+
 #if defined(MAPD_EDITION_EE)
   /**
    * Gets the DDL statement used to create a user mapping schema.
@@ -484,16 +494,6 @@ class Catalog final {
    */
   const std::unique_ptr<const foreign_storage::UserMapping> getUserMappingFromStorage(
       const int32_t user_id,
-      const int32_t foreign_server_id);
-
-  /**
-   * @brief Get all of the foreign tables for associated with a foreign server id
-   *
-   * @param foreign_server_id - id of foreign server
-   * @return std::vector<const ForeignTable*> a vector containing foreign tables which
-   * use the foreign server
-   */
-  std::vector<const foreign_storage::ForeignTable*> getAllForeignTablesForForeignServer(
       const int32_t foreign_server_id);
 
   /**

@@ -31,6 +31,7 @@
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
 #include "DataMgr/ForeignStorage/ee/FileReaderS3.h"
 #endif  //  defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+#include "ForeignStorageException.h"
 #include "FsiJsonUtils.h"
 #include "ImportExport/RenderGroupAnalyzer.h"
 #include "Shared/misc.h"
@@ -172,6 +173,22 @@ struct ParseFileRegionResult {
   }
 };
 
+namespace {
+void throw_unexpected_number_of_items(const size_t num_expected,
+                                      const size_t num_loaded,
+                                      const std::string& item_type,
+                                      const std::string& foreign_table_name) {
+  try {
+    foreign_storage::throw_unexpected_number_of_items(
+        num_expected, num_loaded, item_type);
+  } catch (const foreign_storage::ForeignStorageException& except) {
+    throw foreign_storage::ForeignStorageException(
+        std::string(except.what()) + " Foreign table: " + foreign_table_name);
+  }
+}
+
+}  // namespace
+
 /**
  * Parses a set of file regions given a handle to the file and range of indexes
  * for the file regions to be parsed.
@@ -195,7 +212,12 @@ ParseFileRegionResult parse_file_regions(
     auto read_size = file_reader.readRegion(parse_file_request.buffer.get(),
                                             file_regions[i].first_row_file_offset,
                                             file_regions[i].region_size);
-    CHECK_EQ(file_regions[i].region_size, read_size);
+    if (file_regions[i].region_size != read_size) {
+      throw_unexpected_number_of_items(file_regions[i].region_size,
+                                       read_size,
+                                       "bytes",
+                                       parse_file_request.getTableName());
+    }
     parse_file_request.begin_pos = 0;
     parse_file_request.end_pos = file_regions[i].region_size;
     parse_file_request.first_row_index = file_regions[i].first_row_index;

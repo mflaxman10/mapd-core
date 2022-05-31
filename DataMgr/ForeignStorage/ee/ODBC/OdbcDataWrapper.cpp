@@ -555,7 +555,12 @@ void OdbcDataWrapper::processRemoteDataSource(const ChunkKey& key,
                                    db_order_by,
                                    *column_descriptor,
                                    remote_column_detail};
-  odbc_connection->runSelectCmd(select_desc, buffer_byte_size, result_set_processor);
+  try {
+    odbc_connection->runSelectCmd(select_desc, buffer_byte_size, result_set_processor);
+  } catch (const ForeignStorageException& except) {
+    throw ForeignStorageException(std::string(except.what()) +
+                                  " Foreign table: " + foreign_table_->tableName);
+  }
 }
 
 std::list<Chunk_NS::Chunk> OdbcDataWrapper::initializeGeoChunks(

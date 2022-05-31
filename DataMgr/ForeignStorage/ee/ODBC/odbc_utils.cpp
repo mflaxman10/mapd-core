@@ -1418,7 +1418,10 @@ void OdbcConnectionImpl::runSelectCmd(const OdbcSelectDescriptor& select_desc,
           select_desc.offset,
           remote_column_descriptor);
 
-  CHECK_EQ(total_num_rows_fetched, select_desc.limit);
+  if (total_num_rows_fetched != select_desc.limit) {
+    throw_unexpected_number_of_items(
+        select_desc.limit, total_num_rows_fetched, "records");
+  }
 }
 
 namespace {

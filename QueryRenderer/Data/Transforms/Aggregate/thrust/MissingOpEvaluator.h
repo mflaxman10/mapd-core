@@ -6,18 +6,12 @@ namespace QueryRenderer {
 
 class MissingOp;
 
-class MissingOpEvaluator : public ThrustCountOpEvaluator {
+class MissingOpEvaluator : public ThrustCountOpEvaluator<MissingOpEvaluator> {
  public:
   MissingOpEvaluator(const MissingOp* parent_missing_op);
+  ~MissingOpEvaluator() final = default;
 
   OpType getOpType() const final;
-
- private:
-  AggDataList runOp(DataMgrThrustContext& thrust_context,
-                    const InteropBufferInfo& interop_buffer_info,
-                    const LayoutAttrInfo& input_info,
-                    const QueryDataType column_data_type,
-                    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) final;
 };
 
 }  // namespace QueryRenderer

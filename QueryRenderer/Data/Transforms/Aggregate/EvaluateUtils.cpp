@@ -6,6 +6,7 @@
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #endif  // HAVE_CUDA
 #include "QueryRenderer/Data/Transforms/Aggregate/AggError.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 
 namespace QueryRenderer {
@@ -30,7 +31,7 @@ inline void initEvaluatorWithNullData(BaseThrustOpEvaluator& thrust_op,
 
 bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
     const AggOp& agg_op,
-    ThrustDepResultOpEvaluator& op_eval,
+    ThrustDepOpEvaluatorInterface& op_eval,
     const XformShPtr& parent_xform,
     const LayoutAttrInfoSet& inputs,
     Data_Namespace::DataMgr& data_mgr,
@@ -70,12 +71,12 @@ bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
         CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[0]), 0);
 #endif  // HAVE_CUDA
 
-        auto thrust_context =
-            std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0));
+        auto thrust_context = DataMgrThrustContext(ThrustAllocator(&data_mgr, 0));
+        auto thrust_op_executor = ThrustOpExecutor(thrust_context);
 
         try {
           op_eval.takeOwnershipOfResults(
-              op_eval.runOpFromDepResults(*thrust_context, dep_op));
+              op_eval.executeDepOp(thrust_op_executor, dep_op));
         } catch (std::bad_alloc& err) {
           throw gfx::OutOfGpuMemoryError(err.what());
         } catch (::thrust::system_error& err) {
@@ -107,7 +108,7 @@ bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
 }
 
 bool EvaluateUtils::evaluateThrustOperator(const AggOp& agg_op,
-                                           ThrustOpEvaluator& op_eval,
+                                           ThrustOpEvaluatorInterface& op_eval,
                                            const XformShPtr& parent_xform,
                                            const LayoutAttrInfoSet& inputs,
                                            Data_Namespace::DataMgr& data_mgr,
@@ -148,11 +149,10 @@ bool EvaluateUtils::evaluateThrustOperator(const AggOp& agg_op,
             CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_item.first]),
                                      gpu_item.first);
 #endif  // HAVE_CUDA
-            auto thrust_context = std::make_unique<DataMgrThrustContext>(
-                ThrustAllocator(&data_mgr, gpu_item.first));
-
-            return ThrustOpEvaluator::runOp(
-                *thrust_context, op_eval, gpu_item.second, *itr);
+            auto thrust_context =
+                DataMgrThrustContext(ThrustAllocator(&data_mgr, gpu_item.first));
+            auto thrust_op_executor = ThrustOpExecutor(thrust_context);
+            return op_eval.executeOp(thrust_op_executor, gpu_item.second, *itr);
           };
           if (itr->buffer_data_map.size() > 1) {
             std::vector<std::future<AggDataList>> per_gpu_threads;

@@ -5,7 +5,7 @@
 namespace QueryRenderer {
 
 ValidOpEvaluator::ValidOpEvaluator(const ValidOp* parent_valid_op)
-    : ThrustCountOpEvaluator(parent_valid_op) {}
+    : ThrustCountOpEvaluator<ValidOpEvaluator>(parent_valid_op) {}
 
 OpType ValidOpEvaluator::getOpType() const {
   return ValidOp::operatorType();

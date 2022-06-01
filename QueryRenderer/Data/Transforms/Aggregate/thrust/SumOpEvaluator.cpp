@@ -5,7 +5,7 @@
 namespace QueryRenderer {
 
 SumOpEvaluator::SumOpEvaluator(const SumOp* parent_xform_op)
-    : ThrustSumOpEvaluator(parent_xform_op) {}
+    : ThrustCountOpEvaluator<SumOpEvaluator>(parent_xform_op) {}
 
 OpType SumOpEvaluator::getOpType() const {
   return SumOp::operatorType();

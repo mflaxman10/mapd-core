@@ -5,7 +5,7 @@
 namespace QueryRenderer {
 
 DistinctOpEvaluator::DistinctOpEvaluator(const DistinctOp* parent_xform_op)
-    : ThrustOpEvaluator(parent_xform_op) {}
+    : ThrustOpEvaluator<DistinctOpEvaluator>(parent_xform_op) {}
 
 OpType DistinctOpEvaluator::getOpType() const {
   return DistinctOp::operatorType();

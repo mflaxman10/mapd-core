@@ -5,7 +5,7 @@
 namespace QueryRenderer {
 
 MissingOpEvaluator::MissingOpEvaluator(const MissingOp* parent_missing_op)
-    : ThrustCountOpEvaluator(parent_missing_op) {}
+    : ThrustCountOpEvaluator<MissingOpEvaluator>(parent_missing_op) {}
 
 OpType MissingOpEvaluator::getOpType() const {
   return MissingOp::operatorType();

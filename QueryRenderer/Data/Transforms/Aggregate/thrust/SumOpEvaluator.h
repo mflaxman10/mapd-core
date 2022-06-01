@@ -6,18 +6,12 @@ namespace QueryRenderer {
 
 class SumOp;
 
-class SumOpEvaluator : public ThrustSumOpEvaluator {
+class SumOpEvaluator : public ThrustCountOpEvaluator<SumOpEvaluator> {
  public:
   SumOpEvaluator(const SumOp* parent_xform_op);
+  ~SumOpEvaluator() final = default;
 
   OpType getOpType() const final;
-
- private:
-  AggDataList runOp(DataMgrThrustContext& thrust_context,
-                    const InteropBufferInfo& interop_buffer_info,
-                    const LayoutAttrInfo& input_info,
-                    const QueryDataType column_data_type,
-                    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) final;
 };
 
 }  // namespace QueryRenderer

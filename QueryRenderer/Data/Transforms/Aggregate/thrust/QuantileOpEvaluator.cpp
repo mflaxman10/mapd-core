@@ -119,10 +119,10 @@ std::vector<std::shared_ptr<AnyDataType>> buildQuantileResultFromDistinctHistogr
 }  // namespace
 
 QuantileOpEvaluator::QuantileOpEvaluator(const QuantileOp* parent_xform_op)
-    : ThrustDepResultOpEvaluator(parent_xform_op), props_{} {}
+    : BaseThrustOpEvaluator(parent_xform_op), props_{} {}
 QuantileOpEvaluator::QuantileOpEvaluator(const QuantileOp* parent_xform_op,
                                          const QuantileProps& props)
-    : ThrustDepResultOpEvaluator(parent_xform_op), props_{props} {}
+    : BaseThrustOpEvaluator(parent_xform_op), props_{props} {}
 
 OpType QuantileOpEvaluator::getOpType() const {
   return QuantileOp::operatorType(props_.num_quantiles == 2 && !props_.include_extrema);
@@ -182,10 +182,10 @@ OpEvaluatorShPtr QuantileOpEvaluator::create(
     // Defaulting to the first for now.
     CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[0]), 0);
 #endif  // HAVE_CUDA
-    auto thrust_context =
-        std::make_unique<DataMgrThrustContext>(ThrustAllocator(&data_mgr, 0));
+    auto thrust_context = DataMgrThrustContext(ThrustAllocator(&data_mgr, 0));
+    auto thrust_op_executor = ThrustOpExecutor(thrust_context);
     eval_op->takeOwnershipOfResults(
-        eval_op->runOpFromHistogramResults(*thrust_context, distinct_result));
+        thrust_op_executor.executeOp(*eval_op, distinct_result));
   } else {
     eval_op->results_ =
         buildQuantileResultFromDistinctHistogramResults(distinct_result, props);

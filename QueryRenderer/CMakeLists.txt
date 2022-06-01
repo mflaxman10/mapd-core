@@ -79,8 +79,6 @@ list(APPEND QUERY_RENDERER_SOURCES
   Data/Transforms/Aggregate/thrust/ValidOpEvaluator.cpp
 )
 
-set(RENDER_COMPUTE_LIBS "")
-
 set (AGG_OPS
     Data/Transforms/Aggregate/thrust/Ops/CountOp.cu
     Data/Transforms/Aggregate/thrust/Ops/ValidOp.cu
@@ -97,10 +95,12 @@ set (AGG_OPS
 list(APPEND QUERY_RENDERER_SOURCES ${AGG_OPS})
 
 if(ENABLE_CUDA)
-  list(APPEND RENDER_COMPUTE_LIBS ${NVCC_TARGETS})
+  list(APPEND QUERY_RENDERER_SOURCES Data/Transforms/Aggregate/thrust/ThrustOpExecutorImplFactoryCuda.cu)
 else()
   find_package(TBB REQUIRED)
   find_package(Thrust REQUIRED)
+
+  list(APPEND QUERY_RENDERER_SOURCES Data/Transforms/Aggregate/thrust/ThrustOpExecutorImplFactoryTbb.cpp)
 
   # need to tell the compiler to recognize the .cu files as cpp files.
   set_source_files_properties(
@@ -212,7 +212,7 @@ find_package(BLOSC)
 
 find_package(GLM REQUIRED)
 
-add_library(QueryRenderer ${QUERY_RENDERER_SOURCES} ${RENDER_COMPUTE_LIBS})
+add_library(QueryRenderer ${QUERY_RENDERER_SOURCES})
 target_include_directories(QueryRenderer PRIVATE ${QUERY_RENDERER_INCLUDE_DIRS} ${GFXDRIVER_INCLUDE_DIRS})
 target_link_libraries(QueryRenderer ${QUERY_RENDERER_LIBS})
 target_compile_definitions(QueryRenderer PRIVATE ${GFXDRIVER_DEFS})

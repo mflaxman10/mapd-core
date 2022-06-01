@@ -8,15 +8,17 @@ class MinOp;
 class MaxOp;
 
 template <typename AggOp>
-class MinMaxOpEvaluator : public ThrustOpEvaluator {
+class MinMaxOpEvaluator : public ThrustOpEvaluator<MinMaxOpEvaluator<AggOp>> {
  public:
-  MinMaxOpEvaluator(const AggOp* parent_xform_op) : ThrustOpEvaluator(parent_xform_op) {}
+  MinMaxOpEvaluator(const AggOp* parent_xform_op)
+      : ThrustOpEvaluator<MinMaxOpEvaluator<AggOp>>(parent_xform_op) {}
+  ~MinMaxOpEvaluator() final = default;
 
   OpType getOpType() const final { return AggOp::operatorType(); }
   void mergeResults(const AggDataList& results) final { UNREACHABLE(); }
 
   void initWithNullData(const QueryDataType data_type) override {
-    results_ = createSingularNullFromType(data_type);
+    this->results_ = BaseThrustOpEvaluator::createSingularNullFromType(data_type);
   }
 
   void initWithEmptyData(const QueryDataType data_type) override {
@@ -24,16 +26,6 @@ class MinMaxOpEvaluator : public ThrustOpEvaluator {
   }
 
  private:
-  AggDataList runOp(
-      DataMgrThrustContext& thrust_context,
-      const InteropBufferInfo& interop_buffer_info,
-      const LayoutAttrInfo& input_info,
-      const QueryDataType column_data_type,
-      const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) final {
-    UNREACHABLE();  // A specialization override is required
-    return {};
-  }
-
   void validateResults() const final { UNREACHABLE(); }
 };
 
@@ -44,27 +36,11 @@ void MinMaxOpEvaluator<MinOp>::mergeResults(const AggDataList& results);
 template <>
 void MinMaxOpEvaluator<MinOp>::validateResults() const;
 
-template <>
-AggDataList MinMaxOpEvaluator<MinOp>::runOp(
-    DataMgrThrustContext& thrust_context,
-    const InteropBufferInfo& interop_buffer_info,
-    const LayoutAttrInfo& input_info,
-    const QueryDataType column_data_type,
-    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col);
-
 // max operator specializations
 template <>
 void MinMaxOpEvaluator<MaxOp>::mergeResults(const AggDataList& results);
 
 template <>
 void MinMaxOpEvaluator<MaxOp>::validateResults() const;
-
-template <>
-AggDataList MinMaxOpEvaluator<MaxOp>::runOp(
-    DataMgrThrustContext& thrust_context,
-    const InteropBufferInfo& interop_buffer_info,
-    const LayoutAttrInfo& input_info,
-    const QueryDataType column_data_type,
-    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col);
 
 }  // namespace QueryRenderer

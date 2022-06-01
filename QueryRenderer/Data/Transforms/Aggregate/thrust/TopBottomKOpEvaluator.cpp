@@ -5,11 +5,13 @@
 namespace QueryRenderer {
 
 TopBottomKOpEvaluator::TopBottomKOpEvaluator(const TopBottomKOp* parent_xform_op)
-    : ThrustDepResultOpEvaluator(parent_xform_op), asc_{false}, k_{0} {}
+    : ThrustDepOpEvaluator<TopBottomKOpEvaluator>(parent_xform_op), asc_{false}, k_{0} {}
 TopBottomKOpEvaluator::TopBottomKOpEvaluator(const TopBottomKOp* parent_xform_op,
                                              const bool ascending,
                                              const uint16_t k)
-    : ThrustDepResultOpEvaluator(parent_xform_op), asc_{ascending}, k_{k} {}
+    : ThrustDepOpEvaluator<TopBottomKOpEvaluator>(parent_xform_op)
+    , asc_{ascending}
+    , k_{k} {}
 
 OpType TopBottomKOpEvaluator::getOpType() const {
   return TopBottomKOp::operatorType(asc_);

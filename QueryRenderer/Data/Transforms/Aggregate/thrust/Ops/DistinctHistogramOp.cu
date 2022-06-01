@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutorImplSpecialized.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
@@ -9,9 +9,9 @@
 #include <thrust/iterator/constant_iterator.h>
 #include <thrust/sequence.h>
 
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
-#include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
 namespace QueryRenderer {
 
@@ -70,22 +70,21 @@ struct DistinctHistogramEval {
   };
 
   static AggDataList eval(DataMgrThrustContext& execution_context,
-                          const InteropBufferInfo& interop_buffer_info,
-                          const LayoutAttrInfo& input_info,
-                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col,
+                          const ThrustOpExecutionState& state,
                           const DistinctHistogramProps& props) {
     // NOTE; not using count as a dependency here because we need the individual counts
     // per gpu. If we grabbed the count as a dependency we'd get the total of all
     // the entire distributed set.
     uint32_t num_items = 0;
-    if (key_col) {
-      num_items = ::thrust::count_if(execution_context.device_policy,
-                                     key_col->begin(),
-                                     key_col->end(),
-                                     detail::is_valid(interop_buffer_info.invalid_key));
+    if (state.key_col) {
+      num_items =
+          ::thrust::count_if(execution_context.device_policy,
+                             state.key_col->begin(),
+                             state.key_col->end(),
+                             detail::is_valid(state.interop_buffer_info.invalid_key));
     } else {
-      num_items = interop_buffer_info.layout_buffer->getLayoutManager().numItems(
-          input_info.buffer_layout);
+      num_items = state.interop_buffer_info.layout_buffer->getLayoutManager().numItems(
+          state.input_info.buffer_layout);
     }
 
     if (!num_items) {
@@ -109,16 +108,16 @@ struct DistinctHistogramEval {
     //
     auto distinct_vec = make_device_vector_from_context<T>(execution_context, num_items);
     auto col = createThrustBufferColumn<T, NUM_ELEMS>(
-        interop_buffer_info.mapped_buffer_descriptor,
-        input_info.attr_name,
-        input_info.buffer_layout);
-    if (key_col) {
+        state.interop_buffer_info.mapped_buffer_descriptor,
+        state.input_info.attr_name,
+        state.input_info.buffer_layout);
+    if (state.key_col) {
       ::thrust::copy_if(execution_context.device_policy,
                         col->begin(),
                         col->end(),
-                        key_col->begin(),
+                        state.key_col->begin(),
                         distinct_vec.begin(),
-                        detail::is_valid(interop_buffer_info.invalid_key));
+                        detail::is_valid(state.interop_buffer_info.invalid_key));
     } else {
       ::thrust::copy(execution_context.device_policy,
                      col->begin(),
@@ -346,7 +345,7 @@ struct DistinctHistogramEval {
     }
 
     return getReturnVal(
-        input_info.type_info, vals_to_use, cnts_to_use, final_num_results);
+        state.input_info.type_info, vals_to_use, cnts_to_use, final_num_results);
   }
 };
 
@@ -392,14 +391,11 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
 }
 }  // namespace
 
-AggDataList DistinctHistogramOpEvaluator::runOp(
-    DataMgrThrustContext& thrust_context,
-    const InteropBufferInfo& interop_buffer_info,
-    const LayoutAttrInfo& input_info,
-    const QueryDataType column_data_type,
-    const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
-  return ThrustOpEvaluator::runMultiTypeOp<DistinctHistogramEval>(
-      thrust_context, column_data_type, interop_buffer_info, input_info, key_col, props_);
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
+    const DistinctHistogramOpEvaluator& op,
+    ThrustOpExecutionState state) {
+  return ThrustOpExecutorUtils::runMultiTypeOp<DistinctHistogramEval>(
+      thrust_context_, state.column_data_type, state, op.getProps());
 }
 
 }  // namespace QueryRenderer

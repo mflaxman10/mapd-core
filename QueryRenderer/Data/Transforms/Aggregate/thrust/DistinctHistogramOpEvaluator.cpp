@@ -6,17 +6,18 @@ namespace QueryRenderer {
 
 DistinctHistogramOpEvaluator::DistinctHistogramOpEvaluator(
     const DistinctHistogramOp* parent_xform_op)
-    : ThrustOpEvaluator(parent_xform_op), props_{} {}
+    : ThrustOpEvaluator<DistinctHistogramOpEvaluator>(parent_xform_op), props_{} {}
 
 DistinctHistogramOpEvaluator::DistinctHistogramOpEvaluator(
     const DistinctHistogramOp* parent_xform_op,
     const DistinctHistogramProps& props)
-    : ThrustOpEvaluator(parent_xform_op), props_{props} {}
+    : ThrustOpEvaluator<DistinctHistogramOpEvaluator>(parent_xform_op), props_{props} {}
 
 DistinctHistogramOpEvaluator::DistinctHistogramOpEvaluator(
     const DistinctHistogramOp* parent_xform_op,
     const std::vector<AnyDataType>& deserialized_props)
-    : ThrustOpEvaluator(parent_xform_op), props_{deserialized_props} {}
+    : ThrustOpEvaluator<DistinctHistogramOpEvaluator>(parent_xform_op)
+    , props_{deserialized_props} {}
 
 OpType DistinctHistogramOpEvaluator::getOpType() const {
   return DistinctHistogramOp::operatorType();

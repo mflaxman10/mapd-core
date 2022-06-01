@@ -1,6 +1,6 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ValidOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutorImplSpecialized.h"
 
-#include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
 
 namespace QueryRenderer {
 
@@ -30,24 +30,23 @@ struct ValidEval {
   };
 
   static AggDataList eval(DataMgrThrustContext& execution_context,
-                          const InteropBufferInfo& interop_buffer_info,
-                          const LayoutAttrInfo& input_info,
-                          const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
+                          const ThrustOpExecutionState& state) {
     uint32_t val{0};
     auto col = createThrustBufferColumn<T, NUM_ELEMS>(
-        interop_buffer_info.mapped_buffer_descriptor,
-        input_info.attr_name,
-        input_info.buffer_layout);
-    auto const null_val = getNullValueFromTypeInfo<T>(input_info.type_info);
-    if (key_col) {
+        state.interop_buffer_info.mapped_buffer_descriptor,
+        state.input_info.attr_name,
+        state.input_info.buffer_layout);
+    auto const null_val = getNullValueFromTypeInfo<T>(state.input_info.type_info);
+    if (state.key_col) {
       auto zip_begin = ::thrust::make_zip_iterator(
-          ::thrust::make_tuple(col->begin(), key_col->begin()));
-      auto zip_end =
-          ::thrust::make_zip_iterator(::thrust::make_tuple(col->end(), key_col->end()));
-      val = ::thrust::count_if(execution_context.device_policy,
-                               zip_begin,
-                               zip_end,
-                               is_key_notnull(interop_buffer_info.invalid_key, null_val));
+          ::thrust::make_tuple(col->begin(), state.key_col->begin()));
+      auto zip_end = ::thrust::make_zip_iterator(
+          ::thrust::make_tuple(col->end(), state.key_col->end()));
+      val = ::thrust::count_if(
+          execution_context.device_policy,
+          zip_begin,
+          zip_end,
+          is_key_notnull(state.interop_buffer_info.invalid_key, null_val));
     } else {
       val = ::thrust::count_if(execution_context.device_policy,
                                col->begin(),
@@ -60,14 +59,11 @@ struct ValidEval {
 
 }  // namespace
 
-AggDataList ValidOpEvaluator::runOp(
-    DataMgrThrustContext& thrust_context,
-    const InteropBufferInfo& interop_buffer_info,
-    const LayoutAttrInfo& input_info,
-    const QueryDataType column_data_type,
-    const std::shared_ptr<ThrustBufferColumn<int64_t>>& key_col) {
-  return ThrustOpEvaluator::runMultiTypeOp<ValidEval>(
-      thrust_context, column_data_type, interop_buffer_info, input_info, key_col);
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
+    const ValidOpEvaluator&,
+    ThrustOpExecutionState state) {
+  return ThrustOpExecutorUtils::runMultiTypeOp<ValidEval>(
+      thrust_context_, state.column_data_type, state);
 }
 
 }  // namespace QueryRenderer

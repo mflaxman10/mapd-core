@@ -6,18 +6,12 @@ namespace QueryRenderer {
 
 class ValidOp;
 
-class ValidOpEvaluator : public ThrustCountOpEvaluator {
+class ValidOpEvaluator : public ThrustCountOpEvaluator<ValidOpEvaluator> {
  public:
   ValidOpEvaluator(const ValidOp* parent_valid_op);
+  ~ValidOpEvaluator() final = default;
 
   OpType getOpType() const final;
-
- private:
-  AggDataList runOp(DataMgrThrustContext& thrust_context,
-                    const InteropBufferInfo& interop_buffer_info,
-                    const LayoutAttrInfo& input_info,
-                    const QueryDataType column_data_type,
-                    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) final;
 };
 
 }  // namespace QueryRenderer

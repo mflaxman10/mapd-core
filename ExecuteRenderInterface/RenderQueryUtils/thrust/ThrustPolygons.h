@@ -37,11 +37,11 @@
 #include <thrust/tuple.h>
 
 #include "DataMgr/Allocators/thrust/TypedThrustAllocator.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustSystem.h"
 #include "GfxDriver/RenderError.h"
 #include "Logger/Logger.h"
 #include "QueryEngine/GpuRtConstants.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
+#include "QueryRenderer/Utils/thrust/ThrustDeviceSystem.h"
 
 namespace QueryRenderer {
 

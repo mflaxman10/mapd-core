@@ -1,12 +1,12 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/TopBottomKOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutorImplSpecialized.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
 
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/TopBottomKOpEvaluator.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
-#include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
 namespace QueryRenderer {
 
@@ -99,15 +99,20 @@ struct TopBottomKEval {
 };
 }  // namespace
 
-AggDataList TopBottomKOpEvaluator::runOpFromDepResults(
-    DataMgrThrustContext& thrust_context,
-    const OpEvaluatorShPtr& dep_op) {
-  // Note: dep_op should have already been properly validated by the time we get here
-  CHECK(dep_op);
-  CHECK(dep_op->getOpType() == OpType::kDistinctHistogram);
-  auto const& results = dep_op->getResults();
-  return ThrustDepResultOpEvaluator::runMultiTypeOp<TopBottomKEval>(
-      thrust_context, results[0]->getType(), asc_, k_, *results[0], *results[1]);
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
+    const TopBottomKOpEvaluator& op,
+    const OpEvaluatorShPtr& dependency_results) {
+  // Note: dependency_results should have already been properly validated by the time we
+  // get here
+  CHECK(dependency_results);
+  CHECK(dependency_results->getOpType() == OpType::kDistinctHistogram);
+  auto const& results = dependency_results->getResults();
+  return ThrustOpExecutorUtils::runMultiTypeOp<TopBottomKEval>(thrust_context_,
+                                                               results[0]->getType(),
+                                                               op.isAscending(),
+                                                               op.getK(),
+                                                               *results[0],
+                                                               *results[1]);
 }
 
 }  // namespace QueryRenderer

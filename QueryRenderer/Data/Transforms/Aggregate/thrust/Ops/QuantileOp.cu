@@ -1,12 +1,13 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QuantileOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutorImplSpecialized.h"
 
 #ifdef HAVE_CUDA
 #include <cuda.h>
 #endif  // HAVE_CUDA
 #include <thrust/binary_search.h>
 
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QuantileOpEvaluator.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
-#include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
 
 namespace QueryRenderer {
 
@@ -112,13 +113,13 @@ struct QuantileEval {
   }
 };
 }  // namespace
-AggDataList QuantileOpEvaluator::runOpFromHistogramResults(
-    DataMgrThrustContext& thrust_context,
-    const std::vector<std::shared_ptr<AnyDataType>>& distinct_histogram_results) {
-  return ThrustDepResultOpEvaluator::runMultiTypeOp<QuantileEval>(
-      thrust_context,
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
+    const QuantileOpEvaluator& op,
+    const AggDataList& distinct_histogram_results) {
+  return ThrustOpExecutorUtils::runMultiTypeOp<QuantileEval>(
+      thrust_context_,
       distinct_histogram_results[0]->getType(),
-      props_,
+      op.getProps(),
       *distinct_histogram_results[0],
       *distinct_histogram_results[1]);
 }

@@ -2,7 +2,7 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustLinesInterface.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustPolygonsInterface.h"
-#include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustSystem.h"
+#include "QueryRenderer/Utils/thrust/ThrustDeviceSystem.h"
 
 namespace QueryRenderer {
 

@@ -6,24 +6,21 @@ namespace QueryRenderer {
 
 class SqDiffSumOp;
 
-class SqDiffSumOpEvaluator : public ThrustSumOpEvaluator {
+class SqDiffSumOpEvaluator : public ThrustCountOpEvaluator<SqDiffSumOpEvaluator> {
  public:
   SqDiffSumOpEvaluator(const SqDiffSumOp* parent_xform_op);
   SqDiffSumOpEvaluator(const SqDiffSumOp* parent_xform_op,
                        const OpEvaluatorShPtr& avg_op);
+  ~SqDiffSumOpEvaluator() final = default;
 
   OpType getOpType() const final;
 
-  void initWithNullData(const QueryDataType data_type) final;
-  void initWithEmptyData(const QueryDataType data_type) final;
+  const AnyDataType& getAvgResult() const {
+    CHECK(avg_result_);
+    return *avg_result_;
+  }
 
  private:
-  AggDataList runOp(DataMgrThrustContext& thrust_context,
-                    const InteropBufferInfo& interop_buffer_info,
-                    const LayoutAttrInfo& input_info,
-                    const QueryDataType column_data_type,
-                    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) final;
-
   std::shared_ptr<AnyDataType> avg_result_;
 };
 

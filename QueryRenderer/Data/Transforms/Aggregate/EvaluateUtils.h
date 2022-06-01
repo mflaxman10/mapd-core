@@ -8,7 +8,7 @@ namespace QueryRenderer {
 
 struct EvaluateUtils {
   static bool evaluateThrustOperatorFromDepResults(const AggOp& agg_op,
-                                                   ThrustDepResultOpEvaluator& op_eval,
+                                                   ThrustDepOpEvaluatorInterface& op_eval,
                                                    const XformShPtr& parent_xform,
                                                    const LayoutAttrInfoSet& inputs,
                                                    Data_Namespace::DataMgr& data_mgr,
@@ -18,7 +18,7 @@ struct EvaluateUtils {
                                                    const OpEvaluatorShPtr& dep_op);
 
   static bool evaluateThrustOperator(const AggOp& agg_op,
-                                     ThrustOpEvaluator& op_eval,
+                                     ThrustOpEvaluatorInterface& op_eval,
                                      const XformShPtr& parent_xform,
                                      const LayoutAttrInfoSet& inputs,
                                      Data_Namespace::DataMgr& data_mgr,

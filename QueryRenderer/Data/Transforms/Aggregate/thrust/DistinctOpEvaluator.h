@@ -6,9 +6,10 @@ namespace QueryRenderer {
 
 class DistinctOp;
 
-class DistinctOpEvaluator : public ThrustOpEvaluator {
+class DistinctOpEvaluator : public ThrustOpEvaluator<DistinctOpEvaluator> {
  public:
   DistinctOpEvaluator(const DistinctOp* parent_xform_op);
+  ~DistinctOpEvaluator() final = default;
 
   OpType getOpType() const final;
   void mergeAndApplyResults(std::vector<AggDataList>&& evaluator_results) final;
@@ -17,12 +18,6 @@ class DistinctOpEvaluator : public ThrustOpEvaluator {
   void initWithNullData(const QueryDataType data_type) final;
 
  private:
-  AggDataList runOp(DataMgrThrustContext& thrust_context,
-                    const InteropBufferInfo& interop_buffer_info,
-                    const LayoutAttrInfo& input_info,
-                    const QueryDataType column_data_type,
-                    const std::shared_ptr<ThrustBufferColumn<int64_t, 1>>& key_col) final;
-
   void validateResults() const final;
 };
 

@@ -46,11 +46,6 @@ class SymbolMark_Proc : public BaseMark {
   RenderProperty<float> height_;
   RenderProperty<float> angle_;
   EnumRenderProperty angle_unit_;
-  ColorRenderProperty fill_color_;
-  RenderProperty<float> fill_opacity_;
-  ColorRenderProperty stroke_color_;
-  RenderProperty<float> stroke_width_;
-  RenderProperty<float> stroke_opacity_;
 
   CoordDimensionTypes pos_dim_types_;
 
@@ -66,8 +61,6 @@ class SymbolMark_Proc : public BaseMark {
                                  const bool data_changed,
                                  const bool init) final;
 
-  bool doFill();
-  bool doStroke();
   bool doAngle();
 
   void updateIsBinnedHeatmap();

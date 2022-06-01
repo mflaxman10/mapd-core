@@ -72,11 +72,11 @@ SymbolMark_Proc::CoordDimensionTypes getPosAndDimensionTypes(
   return {x, y, width, height};
 }
 
-const RenderProperty<float>* getPropFromCoordType(
+const BaseRenderProperty* getPropFromCoordType(
     const SymbolMark_Proc::CoordinateType coord_type,
-    const RenderProperty<float>& primary,
-    const RenderProperty<float>& secondary,
-    const RenderProperty<float>& center) {
+    const BaseRenderProperty& primary,
+    const BaseRenderProperty& secondary,
+    const BaseRenderProperty& center) {
   switch (coord_type) {
     case SymbolMark_Proc::CoordinateType::kPrimary:
       return &primary;
@@ -111,22 +111,23 @@ SymbolMark_Proc::SymbolMark_Proc(const JSONLocation& obj_loc, QueryRendererConte
                   *prop_mark_facade_,
                   RenderPropertyFlagBits::kFlexibleType,
                   convertStringToAngleUnitEnum)
-    , fill_color_("fillColor", ctx, *prop_mark_facade_)
-    , fill_opacity_("fillOpacity", ctx, *prop_mark_facade_)
-    , stroke_color_("strokeColor",
-                    ctx,
-                    *prop_mark_facade_,
-                    RenderPropertyFlagBits::kUseScale)
-    , stroke_width_("strokeWidth", ctx, *prop_mark_facade_)
-    , stroke_opacity_("strokeOpacity", ctx, *prop_mark_facade_)
-    ,
-
-    pos_dim_types_({CoordinateType::kPrimary,
-                    CoordinateType::kPrimary,
-                    DimensionType::kValue,
-                    DimensionType::kValue})
+    , pos_dim_types_({CoordinateType::kPrimary,
+                      CoordinateType::kPrimary,
+                      DimensionType::kValue,
+                      DimensionType::kValue})
     , is_binned_heatmap_{false} {
-  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+  using type = RenderPropertyCreateInfo::Type;
+  using flag = RenderPropertyFlagBits;
+  std::vector<RenderPropertyCreateInfo> render_property_ci = {
+      {type::kExtendedCoords},
+      {type::kFillColor, flag::kUnspecified, false, gfx::ColorUnion(0.f, 0.f, 0.f, 1.f)},
+      {type::kFillOpacity, flag::kUnspecified, false, 1.0f},
+      {type::kStrokeColor, flag::kUseScale, false, gfx::ColorUnion(1.f, 1.f, 1.f, 1.f)},
+      {type::kStrokeOpacity, flag::kUnspecified, false, 1.0f},
+      {type::kStrokeWidth, flag::kUnspecified, false, 0.0f}};
+
+  render_props_ = std::make_unique<RenderPropertyContainer>(
+      ctx, *prop_mark_facade_, std::move(render_property_ci));
 
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
@@ -156,8 +157,9 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                       RapidJSONUtils::createJsonParseError(
                           prop_loc, "Property must be a json object."));
 
+    render_props_->initFromJSONObj(obj_loc, data_changed);
+
     auto const obj_num_check = BaseMark::validateNumPropFunc(*this);
-    auto const obj_color_check = BaseMark::validateColorPropFunc(*this);
     auto const obj_enum_check = BaseMark::validateEnumPropFunc(*this);
     auto const init_prop_func = [&](const JSONLocation& prop_loc,
                                     BaseRenderProperty* prop,
@@ -372,100 +374,6 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       setShaderDirty();
     }
 
-    const bool prev_is_fill_enabled = doFill();
-    const bool prev_is_stroke_enabled = doStroke();
-
-    auto const prev_fill_color_type = fill_color_.getColorType();
-    init_prop_func(prop_loc,
-                   &fill_color_,
-                   obj_color_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) {
-                     fill_color_.initializeValue(gfx::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
-                   });
-
-    init_prop_func(
-        prop_loc,
-        &render_props_->opacity,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this](const JSONLocation&) { render_props_->opacity.initializeValue(1.0f); });
-
-    init_prop_func(prop_loc,
-                   &fill_opacity_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { fill_opacity_.initializeValue(1.0f); });
-
-    // validate the opacities with accumulation rendering
-    // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
-    // is activated on the fillColor
-    // TODO(croot): use opacity as a weight when accumulating
-    // TODO(scb): Boilerplate to move into scale builder validation
-    auto const& fill_color_scale = fill_color_.getScaleReference();
-    RUNTIME_EX_ASSERT(
-        !fill_color_scale ||
-            fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!render_props_->opacity.isDataDriven() &&
-             render_props_->opacity.getUniformValue() >= 1.0f &&
-             !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
-        RapidJSONUtils::createJsonParseError(
-            prop_loc,
-            "Color property \"" + fill_color_.getName() +
-                "\" is referencing an accumulator scale. The \"" +
-                render_props_->opacity.getName() + "\" and \"" + fill_opacity_.getName() +
-                "\" properties need to be explicitly set to 1 (without a scale "
-                "reference) or removed "
-                "from the vega. Opacities < 1 are currently unsupported with "
-                "accumulation rendering."));
-
-    auto const is_fill_enabled = doFill();
-    if (is_fill_enabled != prev_is_fill_enabled ||
-        (is_fill_enabled && fill_color_.getColorType() != prev_fill_color_type)) {
-      setShaderDirty();
-    }
-
-    auto const prev_stroke_color_type = stroke_color_.getColorType();
-    init_prop_func(
-        prop_loc,
-        &stroke_color_,
-        obj_color_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this](const JSONLocation&) {
-          stroke_color_.initializeValue(gfx::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
-        });
-
-    init_prop_func(prop_loc,
-                   &stroke_width_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { stroke_width_.initializeValue(0); });
-
-    init_prop_func(
-        prop_loc,
-        &stroke_opacity_,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this](const JSONLocation&) { stroke_opacity_.initializeValue(1.0f); });
-
-    auto const is_stroke_enabled = doStroke();
-    if (is_stroke_enabled != prev_is_stroke_enabled ||
-        (is_stroke_enabled && stroke_color_.getColorType() != prev_stroke_color_type)) {
-      setShaderDirty();
-    }
-
     initIds(data_changed);
 
     BaseRenderPropertySet used_props = {&shape_,
@@ -478,11 +386,11 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                         &width_,
                                         &height_,
                                         &render_props_->opacity,
-                                        &fill_color_,
-                                        &fill_opacity_,
-                                        &stroke_color_,
-                                        &stroke_width_,
-                                        &stroke_opacity_};
+                                        render_props_->fill_color.get(),
+                                        render_props_->fill_opacity.get(),
+                                        render_props_->stroke_color.get(),
+                                        render_props_->stroke_width.get(),
+                                        render_props_->stroke_opacity.get()};
     if (do_angle) {
       used_props.insert(&angle_);
       used_props.insert(&angle_unit_);
@@ -500,24 +408,8 @@ void SymbolMark_Proc::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
       updateProps(getUsedProps());
     }
 
-    updateVisibility(is_fill_enabled || is_stroke_enabled);
+    updateVisibility(render_props_->isFillActive() || render_props_->isStrokeActive());
   }
-}
-
-bool SymbolMark_Proc::doFill() {
-  return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
-         (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
-         (render_props_->opacity.isDataDriven() ||
-          render_props_->opacity.getUniformValue() > 0);
-}
-
-bool SymbolMark_Proc::doStroke() {
-  return (stroke_width_.isDataDriven() || stroke_width_.getUniformValue() > 0) &&
-         (stroke_color_.isDataDriven() ||
-          stroke_color_.getUniformValue().opacity() > 0) &&
-         (stroke_opacity_.isDataDriven() || stroke_opacity_.getUniformValue() > 0) &&
-         (render_props_->opacity.isDataDriven() ||
-          render_props_->opacity.getUniformValue() > 0);
 }
 
 bool SymbolMark_Proc::doAngle() {
@@ -655,7 +547,7 @@ void SymbolMark_Proc::updateShader() {
   builders[0]->replaceFirstTag("doHeatmapEdgePad", std::to_string(is_binned_heatmap_));
 
   // Insert geometry shader defines
-  auto has_accumulator = fill_color_.hasAccumulator();
+  auto has_accumulator = render_props_->fill_color->hasAccumulator();
   if (do_angle) {
     // Insert accumIdx passthrough in the geometry shader for accumulation support
     builders[2]->replaceFirstTag("doAccumIndex", std::to_string(has_accumulator));
@@ -692,13 +584,13 @@ void SymbolMark_Proc::updateShader() {
           {&render_props_->x, &x2_, &xc_, &render_props_->y, &y2_, &yc_}));
 
   // color props in either vertex or geometry shader
-  BaseMark::setColorConvertSubroutines(*builders[0], &fill_color_);
-  BaseMark::setColorConvertSubroutines(*builders[0], &stroke_color_);
+  BaseMark::setColorConvertSubroutines(*builders[0], render_props_->fill_color.get());
+  BaseMark::setColorConvertSubroutines(*builders[0], render_props_->stroke_color.get());
 
   // TODO(scb): add special handlers for stroke width < 1.0 which needs slightly
   // different antialiasing (stroke never fully covers pixel)
-  bool do_fill = doFill();
-  bool do_stroke = doStroke();
+  bool do_fill = render_props_->isFillActive();
+  bool do_stroke = render_props_->isStrokeActive();
 
   auto& frag_builder = *builders[1];
   if (has_accumulator) {

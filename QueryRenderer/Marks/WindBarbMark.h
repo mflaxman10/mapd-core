@@ -24,9 +24,6 @@ class WindBarbMark : public BaseMark {
   RenderProperty<float> direction_;
   RenderProperty<float> anchor_scale_;
   BoolRenderProperty do_quantize_direction_;
-  ColorRenderProperty fill_color_;
-  ColorRenderProperty stroke_color_;
-  RenderProperty<float> stroke_width_;
 
   BaseRenderPropertySet used_props_;
   BaseRenderPropertyConstSet used_props_const_;
@@ -38,8 +35,6 @@ class WindBarbMark : public BaseMark {
                                  const bool data_changed,
                                  const bool init) final;
 
-  bool doFill() const;
-  bool doStroke() const;
   void updateShader() final;
   void setUniformAttributes(PerGpuData& mark_gpu_data) final;
 

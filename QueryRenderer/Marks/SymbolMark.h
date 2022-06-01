@@ -45,13 +45,6 @@ class SymbolMark : public BaseMark {
   RenderProperty<float> height_;
   RenderProperty<float> angle_;
   EnumRenderProperty angle_unit_;
-  ColorRenderProperty fill_color_;
-  RenderProperty<float> fill_opacity_;
-  ColorRenderProperty stroke_color_;
-  RenderProperty<float> stroke_width_;
-  RenderProperty<float> stroke_opacity_;
-  EnumRenderProperty line_join_;
-  RenderProperty<float> miter_limit_;
 
   CoordDimensionTypes pos_dim_types_;
 
@@ -71,8 +64,6 @@ class SymbolMark : public BaseMark {
                                  const bool data_changed,
                                  const bool init) final;
 
-  bool doFill();
-  bool doStroke();
   void buildShaders(ShaderBuilderVector& builders,
                     const BaseRenderPropertyConstSet& props);
 

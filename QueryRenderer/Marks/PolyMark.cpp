@@ -48,45 +48,41 @@ inline std::string getStrokeBlockName() {
 
 PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kPolys, ctx, obj_loc, DataOutputFormat::kPolys, true)
-    , fill_color_("fillColor", ctx, *prop_mark_facade_, RenderPropertyFlagBits::kUseScale)
-    , fill_opacity_("fillOpacity",
-                    ctx,
-                    *prop_mark_facade_,
-                    RenderPropertyFlagBits::kUseScale)
-    , stroke_color_("strokeColor",
-                    ctx,
-                    *prop_mark_facade_,
-                    RenderPropertyFlagBits::kUseScale)
-    , stroke_width_("strokeWidth", ctx, *prop_mark_facade_)
-    , stroke_opacity_("strokeOpacity", ctx, *prop_mark_facade_)
-    , line_join_("lineJoin",
-                 QueryDataType::LINE_JOIN_ENUM,
-                 ctx,
-                 *prop_mark_facade_,
-                 RenderPropertyFlagBits::kFlexibleType,
-                 convertStringToLineJoinEnum)
-    , miter_limit_("miterLimit",
-                   ctx,
-                   *prop_mark_facade_,
-                   RenderPropertyFlagBits::kFlexibleType)
     , use_ppll_for_fill_{ctx.getGlobalContext().usePPLLPolyRendering()}
     , outline_pipeline_index_{use_ppll_for_fill_ ? static_cast<int>(kOutlinePPLL)
                                                  : static_cast<int>(kOutlineLegacy)} {
-  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+  using type = RenderPropertyCreateInfo::Type;
+  using flag = RenderPropertyFlagBits;
+  std::vector<RenderPropertyCreateInfo> render_property_ci{
+      {type::kFillColor, flag::kUseScale, false, gfx::ColorUnion(0.f, 0.f, 0.f, 1.f)},
+      {type::kFillOpacity, flag::kUseScale, false, 1.0f},
+      {type::kStrokeColor, flag::kUseScale, false, gfx::ColorUnion(1.f, 1.f, 1.f, 1.f)},
+      {type::kStrokeOpacity, flag::kUnspecified, false, 1.0f},
+      {type::kStrokeWidth, flag::kUnspecified, false, 0.0f},
+      {type::kLineJoinType,
+       flag::kFlexibleType,
+       false,
+       static_cast<int>(LineJoinType::kMiter),
+       QueryDataType::LINE_JOIN_ENUM,
+       convertStringToLineJoinEnum},
+      {type::kMiterLimit, flag::kFlexibleType, false, 10.0f}};  // scb: unused?
+
+  render_props_ = std::make_unique<RenderPropertyContainer>(
+      ctx, *prop_mark_facade_, std::move(render_property_ci));
 
   used_fill_props_ = {&render_props_->x,
                       &render_props_->y,
                       &render_props_->opacity,
-                      &fill_color_,
-                      &fill_opacity_},
+                      render_props_->fill_color.get(),
+                      render_props_->fill_opacity.get()},
   used_stroke_props_ = {&render_props_->x,
                         &render_props_->y,
                         &render_props_->opacity,
-                        &stroke_color_,
-                        &stroke_width_,
-                        &stroke_opacity_,
-                        &line_join_,
-                        &miter_limit_};
+                        render_props_->stroke_color.get(),
+                        render_props_->stroke_opacity.get(),
+                        render_props_->stroke_width.get(),
+                        render_props_->line_join_type.get(),
+                        render_props_->miter_limit.get()};
 
   used_fill_props_const_.insert(used_fill_props_.begin(), used_fill_props_.end());
   used_stroke_props_const_.insert(used_stroke_props_.begin(), used_stroke_props_.end());
@@ -124,144 +120,13 @@ void PolyMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     render_props_->initFromJSONObj(obj_loc, data_changed);
 
-    const auto obj_num_check = BaseMark::validateNumPropFunc(*this);
-    const auto obj_color_check = BaseMark::validateColorPropFunc(*this);
-    const auto obj_enum_check = BaseMark::validateEnumPropFunc(*this);
-    const auto init_prop_func = [this, data_changed](const auto& prop_loc,
-                                                     auto* prop,
-                                                     auto validate_type_func,
-                                                     auto post_update_func,
-                                                     auto post_data_update_func,
-                                                     auto post_up_to_date_func,
-                                                     auto post_empty_func) {
-      return BaseMark::initPropFromJSONObj(&ctx_,
-                                           data_,
-                                           data_changed,
-                                           prop_loc,
-                                           prop,
-                                           properties_json_path_,
-                                           validate_type_func,
-                                           post_update_func,
-                                           post_data_update_func,
-                                           post_up_to_date_func,
-                                           post_empty_func);
-    };
-
-    const bool prev_is_fill_enabled = doFill();
-    const bool prev_is_stroke_enabled = doStroke();
-
-    const auto prev_fill_color_type = fill_color_.getColorType();
-    init_prop_func(prop_loc,
-                   &fill_color_,
-                   obj_color_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) {
-                     fill_color_.initializeValue(gfx::ColorUnion(0.0f, 0.0f, 0.0f, 1.0f));
-                   });
-
-    init_prop_func(prop_loc,
-                   &fill_opacity_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { fill_opacity_.initializeValue(1.0f); });
-
-    // validate the opacities with accumulation rendering
-    // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
-    // is activated on the fillColor
-    // TODO(croot): use opacity as a weight when accumulating
-    // NOTE: as of 02/22/2018, accumulation rendering has not been activated
-    // for polys, but leaving the following check preemptively.
-    // TODO(scb): Boilerplate to move into scale builder validation
-    const auto& fill_color_scale = fill_color_.getScaleReference();
-    RUNTIME_EX_ASSERT(
-        !fill_color_scale ||
-            fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!render_props_->opacity.isDataDriven() &&
-             render_props_->opacity.getUniformValue() >= 1.0f &&
-             !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
-        RapidJSONUtils::createJsonParseError(
-            prop_loc,
-            "Color property \"" + fill_color_.getName() +
-                "\" is referencing an accumulator scale. The \"" +
-                render_props_->opacity.getName() + "\" and \"" + fill_opacity_.getName() +
-                "\" properties need to be explicitly set to 1 (without a scale "
-                "reference) or removed "
-                "from the vega. Opacities < 1 are currently unsupported with "
-                "accumulation rendering."));
-
-    const auto is_fill_enabled = doFill();
-    if (is_fill_enabled != prev_is_fill_enabled ||
-        (is_fill_enabled && fill_color_.getColorType() != prev_fill_color_type)) {
-      setShaderDirty();
-    }
-
-    init_prop_func(prop_loc,
-                   &stroke_width_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { stroke_width_.initializeValue(0); });
-
-    init_prop_func(prop_loc,
-                   &line_join_,
-                   obj_enum_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) {
-                     line_join_.initializeValue(static_cast<int>(LineJoinType::kMiter));
-                   });
-
-    init_prop_func(prop_loc,
-                   &miter_limit_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) {
-                     // set default miterLimit to 10.0
-                     miter_limit_.initializeValue(10.0);
-                   });
-
-    const auto prev_stroke_color_type = stroke_color_.getColorType();
-    init_prop_func(
-        prop_loc,
-        &stroke_color_,
-        obj_color_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this](const JSONLocation&) {
-          stroke_color_.initializeValue(gfx::ColorUnion(1.0f, 1.0f, 1.0f, 1.0f));
-        });
-
-    init_prop_func(
-        prop_loc,
-        &stroke_opacity_,
-        obj_num_check,
-        nullptr,
-        nullptr,
-        nullptr,
-        [this](const JSONLocation&) { stroke_opacity_.initializeValue(1.0f); });
-
-    const auto is_stroke_enabled = doStroke();
-    if (is_stroke_enabled != prev_is_stroke_enabled ||
-        (is_stroke_enabled && stroke_color_.getColorType() != prev_stroke_color_type)) {
-      setShaderDirty();
-    }
-
     initIds(data_changed);
 
     if (init || data_changed) {
       updateProps(getUsedProps());
     }
 
-    updateVisibility(is_fill_enabled || is_stroke_enabled);
+    updateVisibility(render_props_->isFillActive() || render_props_->isStrokeActive());
   }
 }
 
@@ -335,27 +200,11 @@ void PolyMark::dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& r
   }
 }
 
-bool PolyMark::doFill() {
-  return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
-         (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
-         (render_props_->opacity.isDataDriven() ||
-          render_props_->opacity.getUniformValue() > 0);
-}
-
-bool PolyMark::doStroke() {
-  return (stroke_width_.isDataDriven() || stroke_width_.getUniformValue() > 0) &&
-         (stroke_color_.isDataDriven() ||
-          stroke_color_.getUniformValue().opacity() > 0) &&
-         (stroke_opacity_.isDataDriven() || stroke_opacity_.getUniformValue() > 0) &&
-         (render_props_->opacity.isDataDriven() ||
-          render_props_->opacity.getUniformValue() > 0);
-}
-
 void PolyMark::updateShader() {
   RENDER_LOG_SCOPE() << "building glsl shaders";
   ctx_.clearMarkShaders(*this);
 
-  bool do_fill = doFill();
+  bool do_fill = render_props_->isFillActive();
   auto& shader_mgr = ctx_.getShaderManager();
   if (do_fill) {
     // PPLL path
@@ -409,7 +258,8 @@ void PolyMark::updateShader() {
 
       buildSubroutineBindings(*fragment_capture_builders[0], used_fill_props_const_);
       buildSubroutineBindings(*fragment_composite_builders[0], used_fill_props_const_);
-      BaseMark::setColorConvertSubroutines(*fragment_composite_builders[0], &fill_color_);
+      BaseMark::setColorConvertSubroutines(*fragment_composite_builders[0],
+                                           render_props_->fill_color.get());
 
       ctx_.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kFill,
@@ -445,7 +295,8 @@ void PolyMark::updateShader() {
       // only cover shaders have these
       buildSubroutineBindings(*poly_cover_builders[0], used_fill_props_const_);
       buildSubroutineBindings(*poly_cover_builders[1], used_fill_props_const_);
-      BaseMark::setColorConvertSubroutines(*poly_cover_builders[0], &fill_color_);
+      BaseMark::setColorConvertSubroutines(*poly_cover_builders[0],
+                                           render_props_->fill_color.get());
 
       ctx_.buildMarkShaders(*this,
                             MarkGpuResourceSlot::kFill,
@@ -458,8 +309,7 @@ void PolyMark::updateShader() {
     }
   }
 
-  bool do_stroke = doStroke();
-  if (do_stroke) {
+  if (render_props_->isStrokeActive()) {
     auto line_builders = shader_mgr.createBuilderVector({{"Marks/lineTemplate.vert"},
                                                          {"Marks/lineTemplate.frag"},
                                                          {"Marks/lineTemplate.geom"}});
@@ -470,7 +320,8 @@ void PolyMark::updateShader() {
 
     buildSubroutineBindings(*line_builders[0], used_stroke_props_const_);
     buildSubroutineBindings(*line_builders[1], used_stroke_props_const_);
-    BaseMark::setColorConvertSubroutines(*line_builders[0], &stroke_color_);
+    BaseMark::setColorConvertSubroutines(*line_builders[0],
+                                         render_props_->stroke_color.get());
 
     ctx_.buildMarkShaders(
         *this, MarkGpuResourceSlot::kStroke, "PolyMark Stroke", std::move(line_builders));

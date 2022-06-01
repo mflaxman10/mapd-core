@@ -17,13 +17,14 @@
 #include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {
-enum class RenderPropertyFlagBits {
+enum class RenderPropertyFlagBits : uint32_t {
   kNone = 0,
   kUseScale = 1 << 0,
   kFlexibleType = 1 << 1,
   kAllowAccumulator = 1 << 2,
   kAllowNonColorStrings = 1 << 3,
-  kResetOnEmptyDataUpdate = 1 << 4
+  kResetOnEmptyDataUpdate = 1 << 4,
+  kUnspecified = 0xffffffff
 };
 
 class BaseRenderProperty {
@@ -132,6 +133,7 @@ class BaseRenderProperty {
                         const std::vector<GpuId>& remove_gpus);
 
   virtual QueryDataType getDataType() const = 0;
+  virtual bool hasAccumulator() const { return false; }
   virtual operator std::string() const = 0;
 
  protected:

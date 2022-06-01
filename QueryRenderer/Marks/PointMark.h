@@ -20,15 +20,12 @@ class PointMark : public BaseMark {
 
  private:
   RenderProperty<float> size_;
-  ColorRenderProperty fill_color_;
-  RenderProperty<float> fill_opacity_;
 
   BaseRenderPropertySet used_props_;
   BaseRenderPropertyConstSet used_props_const_;
 
   gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
-  bool doFill() const;
   BaseRenderPropertyConstSet getUsedProps() const final;
   void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                  const bool data_changed,

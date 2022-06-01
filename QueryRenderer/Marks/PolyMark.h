@@ -21,14 +21,6 @@ class PolyMark : public BaseMark {
   operator std::string() const final;
 
  private:
-  ColorRenderProperty fill_color_;
-  RenderProperty<float> fill_opacity_;
-  ColorRenderProperty stroke_color_;
-  RenderProperty<float> stroke_width_;
-  RenderProperty<float> stroke_opacity_;
-  EnumRenderProperty line_join_;
-  RenderProperty<float> miter_limit_;
-
   BaseRenderPropertySet used_fill_props_;
   BaseRenderPropertySet used_stroke_props_;
   BaseRenderPropertyConstSet used_fill_props_const_;
@@ -53,8 +45,6 @@ class PolyMark : public BaseMark {
   gfx::PipelineDescriptorUqPtr pipeline_descriptors_[4];
 
   void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) final;
-  bool doFill();
-  bool doStroke();
   BaseRenderPropertyConstSet getUsedProps() const final;
   void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                  const bool data_changed,

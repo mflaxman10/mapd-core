@@ -16,12 +16,13 @@ namespace QueryRenderer {
 template <typename T, int NUM_COMPONENTS = 1>
 class RenderProperty : public BaseRenderProperty {
  public:
-  RenderProperty(
-      const std::string& name,
-      QueryRendererContext& ctx,
-      BaseMarkFacade& mark_facade,
-      const RenderPropertyFlagBits flag_bits = RenderPropertyFlagBits::kUseScale |
-                                               RenderPropertyFlagBits::kFlexibleType)
+  static constexpr RenderPropertyFlagBits kDefaultFlagBits =
+      RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kFlexibleType;
+
+  RenderProperty(const std::string& name,
+                 QueryRendererContext& ctx,
+                 BaseMarkFacade& mark_facade,
+                 const RenderPropertyFlagBits flag_bits = kDefaultFlagBits)
       : BaseRenderProperty(name, ctx, mark_facade, flag_bits), mult_{}, offset_{} {
     resetValue();
     in_type_ = std::make_shared<gfx::TypeGLSL<T, NUM_COMPONENTS>>();
@@ -470,24 +471,25 @@ void RenderProperty<gfx::ColorUnion, 1>::validateScale();
 
 class ColorRenderProperty : public RenderProperty<gfx::ColorUnion> {
  public:
-  ColorRenderProperty(
-      const std::string& name,
-      QueryRendererContext& ctx,
-      BaseMarkFacade& mark_facade,
-      const RenderPropertyFlagBits flag_bits = RenderPropertyFlagBits::kUseScale |
-                                               RenderPropertyFlagBits::kAllowAccumulator)
+  static constexpr RenderPropertyFlagBits kDefaultFlagBits =
+      RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kAllowAccumulator;
+
+  ColorRenderProperty(const std::string& name,
+                      QueryRendererContext& ctx,
+                      BaseMarkFacade& mark_facade,
+                      const RenderPropertyFlagBits flag_bits = kDefaultFlagBits)
       : RenderProperty<gfx::ColorUnion>(name, ctx, mark_facade, flag_bits) {
-    CHECK(!any_bits_set(flag_bits & disallowed_flag_bits));
+    CHECK(!any_bits_set(flag_bits & kDisallowedFlagBits));
   }
 
   ~ColorRenderProperty() override {}
 
   gfx::ColorType getColorType() const;
   bool isColorPacked() const;
-  bool hasAccumulator() const;
+  bool hasAccumulator() const override;
 
  private:
-  static constexpr RenderPropertyFlagBits disallowed_flag_bits =
+  static constexpr RenderPropertyFlagBits kDisallowedFlagBits =
       ~(RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kAllowAccumulator |
         RenderPropertyFlagBits::kResetOnEmptyDataUpdate);
 
@@ -502,17 +504,19 @@ class ColorRenderProperty : public RenderProperty<gfx::ColorUnion> {
 
 class KeyRenderProperty : public RenderProperty<int64_t> {
  public:
+  static constexpr RenderPropertyFlagBits kDefaultFlagBits =
+      RenderPropertyFlagBits::kResetOnEmptyDataUpdate;
+
   KeyRenderProperty(const std::string& name,
                     QueryRendererContext& ctx,
                     BaseMarkFacade& mark_facade,
-                    const RenderPropertyFlagBits flag_bits =
-                        RenderPropertyFlagBits::kResetOnEmptyDataUpdate)
+                    const RenderPropertyFlagBits flag_bits = kDefaultFlagBits)
       : RenderProperty<int64_t>(name, ctx, mark_facade, flag_bits) {
-    CHECK(!any_bits_set(flag_bits & disallowed_flag_bits));
+    CHECK(!any_bits_set(flag_bits & kDisallowedFlagBits));
   }
 
  private:
-  static constexpr RenderPropertyFlagBits disallowed_flag_bits =
+  static constexpr RenderPropertyFlagBits kDisallowedFlagBits =
       ~RenderPropertyFlagBits::kResetOnEmptyDataUpdate;
   bool validateInType(const gfx::TypeGLSLShPtr& type) final {
     // NOTE(adb): The key property can be either int64_t or int32_t depending on whether
@@ -527,21 +531,22 @@ class KeyRenderProperty : public RenderProperty<int64_t> {
 
 class EnumRenderProperty : public RenderProperty<int> {
  public:
-  EnumRenderProperty(
-      const std::string& name,
-      const QueryDataType enum_data_type,
-      QueryRendererContext& ctx,
-      BaseMarkFacade& mark_facade,
-      const RenderPropertyFlagBits flag_bits = RenderPropertyFlagBits::kUseScale |
-                                               RenderPropertyFlagBits::kFlexibleType,
-      std::function<int(const std::string&)> string_convert_func = nullptr)
+  static constexpr RenderPropertyFlagBits kDefaultFlagBits =
+      RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kFlexibleType;
+
+  EnumRenderProperty(const std::string& name,
+                     const QueryDataType enum_data_type,
+                     QueryRendererContext& ctx,
+                     BaseMarkFacade& mark_facade,
+                     const RenderPropertyFlagBits flag_bits = kDefaultFlagBits,
+                     std::function<int(const std::string&)> string_convert_func = nullptr)
       : RenderProperty<int>(name,
                             ctx,
                             mark_facade,
                             flag_bits | RenderPropertyFlagBits::kAllowNonColorStrings)
       , enum_data_type_{enum_data_type}
       , string_convert_func_{string_convert_func} {
-    CHECK(!any_bits_set(flag_bits & disallowed_flag_bits));
+    CHECK(!any_bits_set(flag_bits & kDisallowedFlagBits));
   }
 
   ~EnumRenderProperty() override {}
@@ -549,7 +554,7 @@ class EnumRenderProperty : public RenderProperty<int> {
   QueryDataType getDataType() const final { return enum_data_type_; }
 
  private:
-  static constexpr RenderPropertyFlagBits disallowed_flag_bits =
+  static constexpr RenderPropertyFlagBits kDisallowedFlagBits =
       ~(RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kFlexibleType |
         RenderPropertyFlagBits::kResetOnEmptyDataUpdate);
   QueryDataType enum_data_type_;
@@ -559,20 +564,22 @@ class EnumRenderProperty : public RenderProperty<int> {
 
 class BoolRenderProperty : public RenderProperty<int> {
  public:
-  BoolRenderProperty(
-      const std::string& name,
-      const QueryDataType data_type,
-      QueryRendererContext& ctx,
-      BaseMarkFacade& mark_facade,
-      const RenderPropertyFlagBits flag_bits = RenderPropertyFlagBits::kFlexibleType,
-      std::function<int(const std::string&)> string_convert_func = nullptr)
+  static constexpr RenderPropertyFlagBits kDefaultFlagBits =
+      RenderPropertyFlagBits::kFlexibleType;
+
+  BoolRenderProperty(const std::string& name,
+                     const QueryDataType data_type,
+                     QueryRendererContext& ctx,
+                     BaseMarkFacade& mark_facade,
+                     const RenderPropertyFlagBits flag_bits = kDefaultFlagBits,
+                     std::function<int(const std::string&)> string_convert_func = nullptr)
       : RenderProperty<int>(name,
                             ctx,
                             mark_facade,
                             flag_bits | RenderPropertyFlagBits::kAllowNonColorStrings)
       , data_type_{data_type}
       , string_convert_func_{string_convert_func} {
-    CHECK(!any_bits_set(flag_bits & disallowed_flag_bits));
+    CHECK(!any_bits_set(flag_bits & kDisallowedFlagBits));
   }
 
   ~BoolRenderProperty() override {}
@@ -580,7 +587,7 @@ class BoolRenderProperty : public RenderProperty<int> {
   QueryDataType getDataType() const final { return data_type_; }
 
  private:
-  static constexpr RenderPropertyFlagBits disallowed_flag_bits =
+  static constexpr RenderPropertyFlagBits kDisallowedFlagBits =
       ~(RenderPropertyFlagBits::kUseScale | RenderPropertyFlagBits::kFlexibleType |
         RenderPropertyFlagBits::kResetOnEmptyDataUpdate);
   QueryDataType data_type_;

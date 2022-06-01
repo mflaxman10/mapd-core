@@ -26,20 +26,23 @@ using ShaderBuilder = ::gfx::ShaderManager::Builder;
 
 PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
     : BaseMark(GeomType::kPoints, ctx, obj_loc, DataOutputFormat::kRows, false)
-    , size_{"size", ctx, *prop_mark_facade_}
-    , fill_color_{"fillColor", ctx, *prop_mark_facade_}
-    , fill_opacity_{"fillOpacity",
-                    ctx,
-                    *prop_mark_facade_,
-                    RenderPropertyFlagBits::kUseScale} {
-  render_props_ = std::make_unique<RenderPropertyContainer>(ctx, *prop_mark_facade_);
+    , size_{"size", ctx, *prop_mark_facade_} {
+  using type = RenderPropertyCreateInfo::Type;
+  using flag = RenderPropertyFlagBits;
+  std::vector<RenderPropertyCreateInfo> render_property_ci{
+      {type::kFillColor, flag::kUnspecified},
+      {type::kFillOpacity, flag::kUnspecified, false, {1.0f}}};
+
+  render_props_ = std::make_unique<RenderPropertyContainer>(
+      ctx, *prop_mark_facade_, std::move(render_property_ci));
 
   used_props_ = {&render_props_->x,
                  &render_props_->y,
                  &size_,
                  &render_props_->opacity,
-                 &fill_color_,
-                 &fill_opacity_};
+                 render_props_->fill_color.get(),
+                 render_props_->fill_opacity.get()};
+
   used_props_const_.insert(used_props_.begin(), used_props_.end());
   initPropertiesFromJSONObj(obj_loc, true, true);
   initTransformsFromJSONObj(obj_loc, getCoordProps());
@@ -50,13 +53,6 @@ PointMark::~PointMark() {}
 
 BaseRenderPropertyConstSet PointMark::getUsedProps() const {
   return used_props_const_;
-}
-
-bool PointMark::doFill() const {
-  return (fill_color_.isDataDriven() || fill_color_.getUniformValue().opacity() > 0) &&
-         (fill_opacity_.isDataDriven() || fill_opacity_.getUniformValue() > 0) &&
-         (render_props_->opacity.isDataDriven() ||
-          render_props_->opacity.getUniformValue() > 0);
 }
 
 void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
@@ -80,95 +76,30 @@ void PointMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     render_props_->initFromJSONObj(obj_loc, data_changed);
 
-    auto const obj_num_check = BaseMark::validateNumPropFunc(*this);
-    auto const obj_color_check = BaseMark::validateColorPropFunc(*this);
-    auto const init_prop_func = [this, data_changed](auto const& prop_loc,
-                                                     auto* prop,
-                                                     auto validate_type_func,
-                                                     auto post_update_func,
-                                                     auto post_data_update_func,
-                                                     auto post_up_to_date_func,
-                                                     auto post_empty_func) {
-      return BaseMark::initPropFromJSONObj(&ctx_,
-                                           data_,
-                                           data_changed,
-                                           prop_loc,
-                                           prop,
-                                           properties_json_path_,
-                                           validate_type_func,
-                                           post_update_func,
-                                           post_data_update_func,
-                                           post_up_to_date_func,
-                                           post_empty_func);
-    };
-
-    init_prop_func(
+    initPropFromJSONObj(
+        &ctx_,
+        data_,
+        data_changed,
         prop_loc,
         &size_,
-        obj_num_check,
+        properties_json_path_,
+        BaseMark::validateNumPropFunc(*this),
         nullptr,
         nullptr,
         nullptr,
         [this, &prop_loc](const JSONLocation&) {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               prop_loc,
-              "\"" + size_.getName() + "\" mark property must exist for point marks."));
+              "\"" + size_.getName() + "\" mark property must exist for point marks."))
         });
 
-    auto const prev_fill_color_type = fill_color_.getColorType();
-    init_prop_func(prop_loc,
-                   &fill_color_,
-                   obj_color_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this, &prop_loc](const JSONLocation&) {
-                     THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
-                         prop_loc,
-                         "\"" + fill_color_.getName() +
-                             "\" mark property must exist for point marks."));
-                   });
-
-    init_prop_func(prop_loc,
-                   &fill_opacity_,
-                   obj_num_check,
-                   nullptr,
-                   nullptr,
-                   nullptr,
-                   [this](const JSONLocation&) { fill_opacity_.initializeValue(1.0f); });
-
-    // validate the opacities with accumulation rendering
-    // opacity/fillOpacity must be a uniform set to 1.0 if accumulation
-    // is activated on the fillColor
-    // TODO(croot): use opacity as a weight when accumulating
-    auto const& fill_color_scale = fill_color_.getScaleReference();
-    RUNTIME_EX_ASSERT(
-        !fill_color_scale ||
-            fill_color_scale->getAccumulatorType() == AccumulatorType::kUndefined ||
-            (!render_props_->opacity.isDataDriven() &&
-             render_props_->opacity.getUniformValue() >= 1.0f &&
-             !fill_opacity_.isDataDriven() && fill_opacity_.getUniformValue() >= 1.0f),
-        RapidJSONUtils::createJsonParseError(
-            prop_loc,
-            "Color property \"" + fill_color_.getName() +
-                "\" is referencing an accumulator scale. The \"" +
-                render_props_->opacity.getName() + "\" and \"" + fill_opacity_.getName() +
-                "\" properties need to be explicitly set to 1 (without a scale "
-                "reference) or removed "
-                "from the vega. Opacities < 1 are currently unsupported with "
-                "accumulation rendering."));
-
     initIds(data_changed);
-
-    if (fill_color_.getColorType() != prev_fill_color_type) {
-      setShaderDirty();
-    }
 
     if (init || data_changed) {
       updateProps(getUsedProps());
     }
 
-    updateVisibility(doFill());
+    updateVisibility(render_props_->isFillActive());
   }
 }
 
@@ -216,7 +147,7 @@ void PointMark::updateShader() {
       used_props_const_,
       MarkProjectionShaderPolicy({&render_props_->x, &render_props_->y}));
 
-  BaseMark::setColorConvertSubroutines(*builders[0], &fill_color_);
+  BaseMark::setColorConvertSubroutines(*builders[0], render_props_->fill_color.get());
 
   ctx_.clearMarkShaders(*this);
   ctx_.buildMarkShaders(

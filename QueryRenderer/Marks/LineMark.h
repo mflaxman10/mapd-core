@@ -19,19 +19,12 @@ class LineMark : public BaseMark {
   operator std::string() const final;
 
  private:
-  ColorRenderProperty stroke_color_;
-  RenderProperty<float> stroke_width_;
-  RenderProperty<float> stroke_opacity_;
-  EnumRenderProperty line_join_;
-  RenderProperty<float> miter_limit_;
-
   BaseRenderPropertySet used_props_;
   BaseRenderPropertyConstSet used_props_const_;
 
   gfx::PipelineDescriptorUqPtr pipeline_descriptor_;
 
   void dataRefUpdateCB(RefEventType ref_event_type, const RefObjShPtr& ref_obj) final;
-  bool doStroke();
   BaseRenderPropertyConstSet getUsedProps() const final;
   void initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                                  const bool data_changed,

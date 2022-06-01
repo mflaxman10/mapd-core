@@ -500,7 +500,7 @@ void OdbcDataWrapper::populateChunkMetadata(ChunkMetadataVector& chunk_metadata_
       auto metadata =
           get_placeholder_metadata(column->columnType, num_elements_this_fragment);
 
-      if (g_enable_odbc_stats_scan &&
+      if (g_enable_odbc_stats_scan && !column->columnType.is_dict_encoded_string() &&
           !is_geometry_column(schema.getLogicalColumn(column->columnId))) {
         // TODO(Misiu): Refactor this code to remove "int"s into size_t since they all use
         // absolute values.  This will remove the need for the size_t cast below.

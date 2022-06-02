@@ -140,10 +140,6 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   auto exp = document["exp"].GetInt64();
   std::string iss = document["iss"].GetString();
 
-  if (!validate_server(iss)) {
-    throw std::runtime_error("license not valid for this machine / instance type");
-  }
-
   if (!ignore_expiration && cur_ts < nbf && iss != "MapD-QA-Override") {
     throw std::runtime_error(
         "license not valid yet: current time: " + std::to_string(cur_ts) +

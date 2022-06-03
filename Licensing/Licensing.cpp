@@ -17,6 +17,10 @@
 #include <iostream>
 #include <vector>
 
+#if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
+#include "Licensing/AWSMarketplace.h"
+#endif
+
 #define CLAIMS_HAS_MEMBER(member, exp) \
   if (document.HasMember(member)) {    \
     exp;                               \
@@ -139,6 +143,10 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
   auto nbf = document["nbf"].GetInt64();
   auto exp = document["exp"].GetInt64();
   std::string iss = document["iss"].GetString();
+
+  if (!validate_server(iss)) {
+    throw std::runtime_error("license not valid for this machine / instance type");
+  }
 
   if (!ignore_expiration && cur_ts < nbf && iss != "MapD-QA-Override") {
     throw std::runtime_error(

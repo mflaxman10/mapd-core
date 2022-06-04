@@ -301,6 +301,8 @@ TStringOpKind::type serialize_thrift_string_op_kind(
       return TStringOpKind::CONCAT;
     case SqlStringOpKind::RCONCAT:
       return TStringOpKind::RCONCAT;
+    case SqlStringOpKind::JSON_VALUE:
+      return TStringOpKind::JSON_VALUE;
     default:
       UNREACHABLE();
   }

@@ -52,6 +52,7 @@ enum TStringOpKind {
   REPEAT,
   CONCAT,
   RCONCAT,
+  JSON_VALUE
   INVALID
 }
 

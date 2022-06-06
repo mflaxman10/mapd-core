@@ -202,7 +202,7 @@ class RootPerGpuData : private boost::noncopyable {
     return *indibo_buffer_pool_;
   }
 
-  gfx::RenderPass& getAccumRenderPass(bool do_clear) const;
+  gfx::RenderPass& getAccumRenderPass() const;
 
   const AccumExtentsPipelines& getAccumExtentsPipelines() const {
     CHECK(accum_extents_pipelines_);
@@ -260,7 +260,7 @@ class RootPerGpuData : private boost::noncopyable {
   gfx::resource_ptr<gfx::RenderPass> empty_renderpass_;
   gfx::resource_ptr<gfx::Framebuffer> empty_framebuffer_;
 
-  std::array<gfx::resource_ptr<gfx::RenderPass>, 2> accum_render_passes_;
+  gfx::resource_ptr<gfx::RenderPass> accum_render_pass_;
 
   std::unique_ptr<QueryBufferPool<QueryVertexBuffer>> vbo_buffer_pool_;
   std::unique_ptr<QueryBufferPool<QueryIndexBuffer>> ibo_buffer_pool_;

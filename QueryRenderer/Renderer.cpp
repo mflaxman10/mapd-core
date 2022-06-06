@@ -249,7 +249,6 @@ void Renderer::render(QueryRendererContext& ctx, const std::set<GpuId>& used_gpu
                     *scale_accum_render_state,
                     *gpu_data.getAccumTextureArray(),
                     *render_fbo,
-                    false,  // don't clear framebuffer
                     true);  // do run ID pass
               }
             };

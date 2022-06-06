@@ -227,8 +227,8 @@ RootPerGpuData::getEmptyRenderPassAndFramebuffer() const {
   return {*empty_renderpass_, *empty_framebuffer_};
 }
 
-gfx::RenderPass& RootPerGpuData::getAccumRenderPass(bool do_clear) const {
-  return *accum_render_passes_[do_clear ? 0 : 1];
+gfx::RenderPass& RootPerGpuData::getAccumRenderPass() const {
+  return *accum_render_pass_;
 }
 
 QueryIdMapPixelBufferWkPtr RootPerGpuData::getInactiveIdMapPbo(uint32_t width,
@@ -386,10 +386,8 @@ void RootPerGpuData::clearResources() {
       resource_mgr.destroyRenderPass(std::move(render_pass));
     }
   }
-  for (auto& render_pass : accum_render_passes_) {
-    if (render_pass) {
-      resource_mgr.destroyRenderPass(std::move(render_pass));
-    }
+  if (accum_render_pass_) {
+    resource_mgr.destroyRenderPass(std::move(accum_render_pass_));
   }
 
   if (clear_query_output_buffer_resources_) {

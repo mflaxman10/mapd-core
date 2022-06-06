@@ -149,7 +149,6 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
                            ScaleAccumRenderState& scale_accum_render_state,
                            Texture& accum_texture_array,
                            QueryFramebuffer& framebuffer,
-                           const bool do_clear_framebuffer,
                            const bool do_id_pass) {
   RENDER_LOG_SCOPE();
 
@@ -160,8 +159,7 @@ void AccumRenderer::render(const gfx::DeviceContext& device_context,
   auto [extents_buffer, do_find_std_dev] =
       updateMaterials(scale_accum_render_state, accum_texture_array, gpu_data);
 
-  // Get RenderPass with correct number of subpasses
-  auto& render_pass = gpu_data.getAccumRenderPass(do_clear_framebuffer);
+  auto& render_pass = gpu_data.getAccumRenderPass();
 
   // Get FBO for the RenderPass from the QueryFramebuffer
   // TODO(scb): Ideally these would be cached in advance so we aren't creating any

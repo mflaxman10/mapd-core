@@ -637,7 +637,6 @@ void MultiGpuCompositor::compositePass(const std::set<GpuId>& render_used_gpus,
                                                   *scale_accum_render_state,
                                                   *comp_gpu_data_.getAccumTextureArray(),
                                                   *framebuffer_,
-                                                  false,
                                                   false);
       }
     }

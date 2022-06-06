@@ -20,7 +20,6 @@ class AccumRenderer : boost::noncopyable {
               ScaleAccumRenderState& scale_accum_render_state,
               gfx::Texture& accum_texture_array,
               QueryFramebuffer& framebuffer,
-              const bool do_clear_framebuffer,
               const bool do_id_pass);
 
   struct Extents {

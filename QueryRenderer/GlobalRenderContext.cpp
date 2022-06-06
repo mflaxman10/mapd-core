@@ -637,14 +637,7 @@ void GlobalRenderContext::createCommonRenderPasses(RootPerGpuData& gpu_data) {
   subpasses[0].attachments = {gfx::Framebuffer::Attachment::kColor0};
   subpasses[0].dependencies = gfx::SubpassDependencyBits::kFragmentShaderRead;
 
-  gpu_data.accum_render_passes_[0] =
-      rsrc_mgr.createRenderPass("Accum clear",
-                                ms_layout,
-                                gfx::RenderPass::ClearBits::kColor,
-                                gfx::ImageLayout::kUndefined,
-                                gfx::ImageLayout::kAttachment,
-                                subpasses);
-  gpu_data.accum_render_passes_[1] =
+  gpu_data.accum_render_pass_ =
       rsrc_mgr.createRenderPass("Accum",
                                 ms_layout,
                                 gfx::RenderPass::ClearBits::kNone,

@@ -184,7 +184,7 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
 
       // Create the pipeline using the RenderPass that matches the subpass count
       // do_clear can be true or false as this doesn't impact pipeline compatibility.
-      gpu_data.pipeline->create(gpu_data.getRootPerGpuData().getAccumRenderPass(false));
+      gpu_data.pipeline->create(gpu_data.getRootPerGpuData().getAccumRenderPass());
     }
     scale_accum_state_.is_shader_dirty_ = false;
   }

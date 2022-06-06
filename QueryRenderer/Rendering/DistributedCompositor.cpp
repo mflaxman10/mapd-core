@@ -397,7 +397,6 @@ void DistributedCompositor::render(QueryRendererContext& ctx,
                   *scale_accum_render_state,
                   *accumulation_texture_array_.get(),
                   framebuffer_,
-                  false,   // don't clear framebuffer
                   false);  // don't run ID pass
 
               compositor_material_->setUniformAttribute("functionSelector",

@@ -196,7 +196,7 @@ vec4 get_poly_color(in uint32_t iSSBOIndex) {
   float poly_fill_opacity = 0.0;
 
 #if useUfillColor == 1
-  poly_color = vec4(transformfillColorToRGB(getfillColor(fillColor)).rgb, 1);
+  poly_color = vec4(transformfillColorToRGB(getfillColor(fillColor)));
 #elif useSSBO == 1
   poly_color = transformfillColorToRGB(getfillColor(polyData[iSSBOIndex].<fillColor>));
 #endif

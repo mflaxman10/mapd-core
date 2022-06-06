@@ -213,6 +213,10 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         return SqlStringOpKind::RCONCAT;
       case TStringOpKind::JSON_VALUE:
         return SqlStringOpKind::JSON_VALUE;
+      case TStringOpKind::BASE64_ENCODE:
+        return SqlStringOpKind::BASE64_ENCODE;
+      case TStringOpKind::BASE64_DECODE:
+        return SqlStringOpKind::BASE64_DECODE;
       default:
         UNREACHABLE();
     }

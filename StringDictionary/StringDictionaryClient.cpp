@@ -303,6 +303,10 @@ TStringOpKind::type serialize_thrift_string_op_kind(
       return TStringOpKind::RCONCAT;
     case SqlStringOpKind::JSON_VALUE:
       return TStringOpKind::JSON_VALUE;
+    case SqlStringOpKind::BASE64_ENCODE:
+      return TStringOpKind::BASE64_ENCODE;
+    case SqlStringOpKind::BASE64_DECODE:
+      return TStringOpKind::BASE64_DECODE;
     default:
       UNREACHABLE();
   }

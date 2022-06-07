@@ -266,9 +266,9 @@ class QueryRunner {
   std::optional<RegisteredQueryHint> getParsedGlobalQueryHints(
       const std::string& query_str);
   RaExecutionSequence getRaExecutionSequence(const std::string& query_str);
-  std::shared_ptr<ResultSet> getCalcitePlan(const std::string& query_str,
-                                            bool enable_watchdog,
-                                            bool as_json_str);
+  virtual std::shared_ptr<ResultSet> getCalcitePlan(const std::string& query_str,
+                                                    bool enable_watchdog,
+                                                    bool as_json_str) const;
 
   std::tuple<QueryPlanHash,
              std::shared_ptr<HashTable>,
@@ -382,6 +382,9 @@ class DistributedQueryRunner : public QueryRunner {
   void runImport(Parser::CopyTableStmt* import_stmt) override;
   std::unique_ptr<import_export::Loader> getLoader(
       const TableDescriptor* td) const override;
+  std::shared_ptr<ResultSet> getCalcitePlan(const std::string& query_str,
+                                            bool enable_watchdog,
+                                            bool as_json_str) const override;
 
   LeafAggregator* getLeafAggregator() const { return leaf_aggregator_.get(); }
 

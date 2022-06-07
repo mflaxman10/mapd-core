@@ -45,6 +45,9 @@ class DistributedQueryRunner : public QueryRunner {
   void runImport(Parser::CopyTableStmt* import_stmt) override;
   std::unique_ptr<import_export::Loader> getLoader(
       const TableDescriptor* td) const override;
+  std::shared_ptr<ResultSet> getCalcitePlan(const std::string& query_str,
+                                            bool enable_watchdog,
+                                            bool as_json_str) const override;
 
   LeafAggregator* getLeafAggregator() const { return leaf_aggregator_.get(); }
 

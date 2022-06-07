@@ -467,7 +467,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
     const auto calciteQueryParsingOption =
         calcite_mgr->getCalciteQueryParsingOption(true, false, true);
     const auto calciteOptimizationOption =
-        calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
+        calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {}, true);
     const auto query_ra = calcite_mgr
                               ->process(query_state_proxy,
                                         pg_shim(query_str),
@@ -771,7 +771,7 @@ int64_t HeavyDBLeafHandler::query_get_outer_fragment_count(
   const auto calciteQueryParsingOption =
       calcite_mgr->getCalciteQueryParsingOption(true, false, true);
   const auto calciteOptimizationOption =
-      calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {});
+      calcite_mgr->getCalciteOptimizationOption(false, g_enable_watchdog, {}, true);
   const auto query_ra = calcite_mgr
                             ->process(query_state->createQueryStateProxy(),
                                       pg_shim(select_query),

@@ -211,6 +211,11 @@ struct GeoLineVertexBufferVisitor
       const GeoLineStringTargetValue& tv) const {
     return tv.coords;
   }
+  std::shared_ptr<std::vector<double>> operator()(
+      const GeoMultiLineStringTargetValue& tv) const {
+    // TODO: any special handling for multilinestring?
+    return tv.coords;
+  }
   std::shared_ptr<std::vector<double>> operator()(const GeoPolyTargetValue& tv) const {
     throw std::runtime_error(
         "Cannot convert GeoPolyTargetValue to line vertex buffer data. Possible column "

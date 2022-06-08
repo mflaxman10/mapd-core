@@ -44,7 +44,7 @@ struct RowIdStatus {
     if (!is_rowid_in_query_results) {
       // NOTE: an insitu query could be forced non-insitu, but we still want to treat it
       // as insitu for hit-testing purposes. In such a case, rowid is not auto-injected
-      // here. This is checked with coundRunInsitu() below
+      // here. This is checked with coundRunInSitu() below
       const bool is_insitu_query = render_info.couldRunInSitu();
       if (!is_insitu_query) {
         auto const& render_query_options = render_info.getRenderQueryOptions();
@@ -482,7 +482,7 @@ auto get_unique_line_column_index_from_targets =
 uint64_t RenderResultProcessor::renderPointsInSitu(const Executor& executor,
                                                    RenderInfo& render_info) {
   // we should only get here if we have in-situ data ready
-  CHECK(render_info.hasInSituData());
+  CHECK(render_info.isInSitu());
 
   std::vector<QueryDataLayout::AliasInfo> attr_info;
   attr_info.emplace_back("key", SQLTypeInfo(kBIGINT, true), -1, -1);
@@ -2334,7 +2334,6 @@ uint64_t renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
                               geo_col_sql_type.get_compression());
                         });
 
-  render_info.setInSituDataIfUnset(false);
   render_info.setQueryVboLayout(vertLayout);
   render_info.setQuerySsboLayout(data_query_result.render_data_layout);
 
@@ -2387,7 +2386,7 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
-  CHECK(render_info.hasInSituData());
+  CHECK(render_info.isInSitu());
   CHECK(data_loc && data_loc->isValid());
 
   const auto name_loc = data_loc->getMember(JSONSchema_v1::Data::kNameProp);
@@ -2969,7 +2968,6 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
 #endif
 
   // update the render query data
-  render_info.setInSituDataIfUnset(true);
   render_info.setQueryVboLayout(vertLayout);
   render_info.setQuerySsboLayout(data_query_result.render_data_layout);
 
@@ -2989,7 +2987,7 @@ uint64_t RenderResultProcessor::renderPointsNonInSitu(
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
     RenderInfo& render_info) {
-  CHECK(render_info.render_allocator_map_ptr && !render_info.hasInSituData());
+  CHECK(render_info.render_allocator_map_ptr && !render_info.isInSitu());
 
   const auto session_id = session.get_session_id();
 
@@ -3041,7 +3039,6 @@ uint64_t RenderResultProcessor::renderPointsNonInSitu(
   render_info.render_allocator_map_ptr->setDataLayout(
       data_query_result.render_data_layout);
 
-  render_info.setInSituDataIfUnset(false);
   render_info.setQueryVboLayout(data_query_result.render_data_layout);
 
   return row_count;

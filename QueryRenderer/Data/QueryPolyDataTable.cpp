@@ -919,13 +919,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
       // TODO(croot): validate the query here?
       // sql changed, re-run the query
       runQueryAndInitResources(
-          ctx_.getGlobalContext(),
-          true,
-          &json_loc,
-          // TODO(croot): should this argument just be false?, it's probably going to go
-          // away soon anyway as a result of moving all the poly column injection logic to
-          // the ExecuteRenderInterface layer
-          !render_query_result_.has_insitu_results);
+          ctx_.getGlobalContext(), true, &json_loc, !render_query_result_.isInSitu());
     }
   }
 }
@@ -966,7 +960,7 @@ bool SqlQueryPolyDataTableJSON::initGpuResources(const GlobalRenderContext& glob
         // TODO(croot): should this argument just be false?, it's probably going to go
         // away soon anyway as a result of moving all the poly column injection logic to
         // the ExecuteRenderInterface layer
-        !render_query_result_.has_insitu_results);
+        !render_query_result_.isInSitu());
   } else {
     just_initialized_ = false;
   }

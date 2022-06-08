@@ -30,7 +30,7 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     // but we need to grab the resulting column types from the
     // query for proper validation
     // be sure to force render info to not be in-situ here
-    render_info_.setForceNonInSituData();
+    render_info_.forceNonInSitu();
     auto clock_begin = timer_start();
     auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
     CHECK(render_info_.render_allocator_map_ptr);
@@ -67,8 +67,7 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
                                    // nullptr, and the insitu attribute to true to bypass
                                    // the caching of this query for hit-testing.
                 0,
-                false,
-                false))};
+                heavyai::InSituFlags::kNonInSitu))};
   }
 
   // When we get to this point we know we're on a leaf, and we know we're about to

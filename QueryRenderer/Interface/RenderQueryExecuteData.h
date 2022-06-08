@@ -4,6 +4,7 @@
 
 #include "QueryRenderer/Interface/RenderQueryInterfaceDeclarations.h"
 #include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
+#include "Shared/Rendering/InSituFlags.h"
 
 namespace QueryRenderer {
 
@@ -69,21 +70,19 @@ struct RenderQueryBufferLayouts {
  * This includes a result set, the total number of rows (valid + invalid), and
  * insitu-related data.
  */
-struct RenderQueryResult {
+class RenderQueryResult : public heavyai::InSituFlagsOwnerInterface {
+ public:
   RenderQueryResult()
-      : result_set{nullptr}
-      , num_rows{0}
-      , has_insitu_results{false}
-      , could_run_insitu{false} {}
+      : heavyai::InSituFlagsOwnerInterface(heavyai::InSituFlags::kInSitu)
+      , result_set{nullptr}
+      , num_rows{0} {}
 
   RenderQueryResult(std::shared_ptr<ResultSet> in_result_set,
                     uint64_t in_num_rows,
-                    bool in_insitu_data,
-                    bool in_could_run_insitu)
-      : result_set{std::move(in_result_set)}
-      , num_rows{in_num_rows}
-      , has_insitu_results{in_insitu_data}
-      , could_run_insitu{in_could_run_insitu} {}
+                    const heavyai::InSituFlags in_insitu_flags)
+      : heavyai::InSituFlagsOwnerInterface(in_insitu_flags)
+      , result_set{std::move(in_result_set)}
+      , num_rows{in_num_rows} {}
 
   // the result set from the render query.
   // NOTE: this would be an empty result set if has_insitu_results = true
@@ -97,12 +96,6 @@ struct RenderQueryResult {
   // above if the render was performed in-situ as it would be an empty ResultSet.
   uint64_t num_rows = 0;
 
-  // true if query results are written directly to render interop buffers.
-  bool has_insitu_results = false;
-  // true if the query could be run in-situ. It could be the case where has_insitu_results
-  // = false but could_run_insitu = true if the render query was forced to run non-insitu
-  bool could_run_insitu = false;
-
   ResultSet* getResultSetPtr() { return result_set.get(); }
   const ResultSet* getResultSetPtr() const { return result_set.get(); }
   size_t getResultSetUseCount() const { return result_set.use_count(); }
@@ -110,8 +103,7 @@ struct RenderQueryResult {
   void clear() {
     result_set = nullptr;
     num_rows = 0;
-    has_insitu_results = false;
-    could_run_insitu = false;
+    insitu_flags_ = heavyai::InSituFlags::kInSitu;
   }
 };
 
@@ -119,18 +111,18 @@ struct RenderQueryResult {
  * Utility macro for adding RenderQueryResult data getters for structs/classes that
  * are composed of a nested RenderQueryResult instance.
  */
-#define ADD_RENDER_QUERY_RESULT_INTERFACE(render_query_result)                     \
-  ResultSet* getResultSetPtr() { return render_query_result.getResultSetPtr(); }   \
-  const ResultSet* getResultSetPtr() const {                                       \
-    return render_query_result.getResultSetPtr();                                  \
-  }                                                                                \
-                                                                                   \
-  size_t getResultSetUseCount() const {                                            \
-    return render_query_result.getResultSetUseCount();                             \
-  }                                                                                \
-                                                                                   \
-  bool hasInSituResults() const { return render_query_result.has_insitu_results; } \
-  bool couldRunInSitu() const { return render_query_result.could_run_insitu; }     \
+#define ADD_RENDER_QUERY_RESULT_INTERFACE(render_query_result)                   \
+  ResultSet* getResultSetPtr() { return render_query_result.getResultSetPtr(); } \
+  const ResultSet* getResultSetPtr() const {                                     \
+    return render_query_result.getResultSetPtr();                                \
+  }                                                                              \
+                                                                                 \
+  size_t getResultSetUseCount() const {                                          \
+    return render_query_result.getResultSetUseCount();                           \
+  }                                                                              \
+                                                                                 \
+  bool isInSitu() const { return render_query_result.isInSitu(); }               \
+  bool couldRunInSitu() const { return render_query_result.couldRunInSitu(); }   \
   uint64_t numResultRows() const { return render_query_result.num_rows; }
 
 /**

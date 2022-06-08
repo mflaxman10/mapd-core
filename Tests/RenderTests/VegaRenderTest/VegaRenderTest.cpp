@@ -504,7 +504,9 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   RenderQueryRunner(const RenderSessionKey& render_session_key,
                     QueryRenderManager& render_manager)
       : render_manager_(render_manager)
-      , render_info_(render_session_key, RenderQueryOptions(), false) {}
+      , render_info_(render_session_key,
+                     RenderQueryOptions(),
+                     heavyai::InSituFlags::kInSitu) {}
 
   void notifyQueryExecutionComplete() const final {
     // no-op. Interop is handled above.
@@ -548,10 +550,11 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
     TargetEntries tmptargetentries;
     SQLSelectedTableContainer tableinfo;
-    return {RenderQueryBufferLayouts(vbolayout, ubolayout),
-            RenderQueryOutput(
-                RenderQueryStructure(std::move(tmptargetentries), std::move(tableinfo)),
-                RenderQueryResult(std::move(tmpresults), 0, true, true))};
+    return {
+        RenderQueryBufferLayouts(vbolayout, ubolayout),
+        RenderQueryOutput(
+            RenderQueryStructure(std::move(tmptargetentries), std::move(tableinfo)),
+            RenderQueryResult(std::move(tmpresults), 0, heavyai::InSituFlags::kInSitu))};
   }
 
   std::vector<int32_t> getStringIds(const std::string& col_name,

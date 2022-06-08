@@ -48,7 +48,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
     auto execution_lock = std::move(query_lock_state);
 
     // be sure to force non-in-situ data in this case
-    render_info_.setForceNonInSituData();
+    render_info_.forceNonInSitu();
     auto clock_begin = timer_start();
     auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
     render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
@@ -63,25 +63,25 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeRenderQueryImpl(
       // query cache for hit-testing which can then be appropriately handled
       // in get_result_row_for_pixel.
       return {RenderQueryBufferLayouts(query_data_layout, nullptr),
-              RenderQueryOutput(RenderQueryStructure(render_info_.targets,
-                                                     getReferencedTablesPostQueryRun(
-                                                         query_str, render_query_type)),
-                                RenderQueryResult(result.getRows(),
-                                                  0,
-                                                  false,  // set in-situ flag to false
-                                                  true))};
+              RenderQueryOutput(
+                  RenderQueryStructure(
+                      render_info_.targets,
+                      getReferencedTablesPostQueryRun(query_str, render_query_type)),
+                  RenderQueryResult(
+                      result.getRows(), 0, heavyai::InSituFlags::kForcedNonInSitu))};
     }
 
     // TODO(croot): Improve the logic here to determine what's determined an
     // agg query and what's not.
     return {RenderQueryBufferLayouts(query_data_layout, nullptr),
-            RenderQueryOutput(RenderQueryStructure(render_info_.targets,
-                                                   getReferencedTablesPostQueryRun(
-                                                       query_str, render_query_type)),
-                              RenderQueryResult(result.getRows(), 0, true, true))};
+            RenderQueryOutput(
+                RenderQueryStructure(
+                    render_info_.targets,
+                    getReferencedTablesPostQueryRun(query_str, render_query_type)),
+                RenderQueryResult(result.getRows(), 0, heavyai::InSituFlags::kInSitu))};
   }
 
-  render_info_.setInSituDataIfUnset(false);
+  render_info_.setNonInSitu();
 
   // NOTE: table/query execution lock ownership passed down.
   return executeAggRenderQuery(render_timer,
@@ -129,7 +129,7 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   }
 
   uint64_t num_rows{0};
-  CHECK(!render_info_.hasInSituData());
+  CHECK(!render_info_.isInSitu());
   switch (render_query_type) {
     case RenderQuerySpecialtyType::POLYS: {
       num_rows = RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
@@ -162,16 +162,12 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
 
   render_timer.render_time_ms += timer_stop(result_processor_clock);
 
-  return {
-      RenderQueryBufferLayouts(render_info_.getQueryVboLayout(),
-                               render_info_.getQuerySsboLayout()),
-      RenderQueryOutput(
-          RenderQueryStructure(render_info_.targets, std::move(sql_selected_tables)),
-          RenderQueryResult(exe_result.getRows(),
-                            num_rows,
-                            render_info_.hasInSituData(),
-                            false))  // distributed agg queries can never run in-situ
-  };
+  return {RenderQueryBufferLayouts(render_info_.getQueryVboLayout(),
+                                   render_info_.getQuerySsboLayout()),
+          RenderQueryOutput(
+              RenderQueryStructure(render_info_.targets, std::move(sql_selected_tables)),
+              RenderQueryResult(
+                  exe_result.getRows(), num_rows, render_info_.getInSituFlags()))};
 }
 
 }  // namespace QueryRenderer

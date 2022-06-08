@@ -31,7 +31,7 @@ struct QueryResultCacheItem {
 
   bool hasResults() const;
   bool isProjectionQuery() const {
-    return !hasResults() || render_query_output.hasInSituResults() ||
+    return !hasResults() || render_query_output.isInSitu() ||
            render_query_output.couldRunInSitu();
   }
 };

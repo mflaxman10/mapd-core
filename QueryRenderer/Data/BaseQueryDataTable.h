@@ -138,7 +138,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   gfx::BufferLayoutShPtr getSsboBufferLayout() const;
   const ResultSet* getResultSet() const { return render_query_result_.result_set.get(); }
 
-  inline bool couldRunInSitu() const { return render_query_result_.could_run_insitu; }
+  inline bool couldRunInSitu() const { return render_query_result_.couldRunInSitu(); }
 
   inline bool hasLayoutChanged(const QDTLayoutChangedFlags layout_change_type) const {
     return (layout_changed_flags_ & layout_change_type) != QDTLayoutChangedFlags::kNone;

@@ -47,7 +47,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
     if (!rel_scan_tree.size()) {
       // no direct table scan nodes are found in the tree, which means all outputs are
       // descendants of aggregates, so we are able to say this is a non-insitu render.
-      render_info_.setInSituDataIfUnset(false);
+      render_info_.setNonInSitu();
       return;
     }
 
@@ -65,7 +65,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
         // an aggregate. In this case we force non-insitu to be able to hit-test the
         // aggregate-dependent queries, but we allow to hit-test extra columns from the
         // primary projected tables.
-        render_info_.setForceNonInSituData();
+        render_info_.forceNonInSitu();
       }
     }
   }
@@ -176,7 +176,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
     // (if the table function portion isn't expensive to repeat - could it be cached?)
     // once we get proper rowid injection working
     if (!node->getColInputsSize()) {
-      render_info_.setInSituDataIfUnset(false);
+      render_info_.setNonInSitu();
       return;
     }
 
@@ -231,7 +231,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
     // TODO(croot): verify that RexRefs are aggregate-only. It looks that way according to
     // RelAlgDag.cpp:creat_compound(), but I can't be sure.
     if constexpr (is_hittesting_enabled) {
-      render_info_.setForceNonInSituData();
+      render_info_.forceNonInSitu();
     }
   }
 
@@ -239,7 +239,7 @@ class NonInsituClassifier : public RelRexDagVisitor {
     // window functions are always going to be non-insitu, for now
     // NOTE: we may want to force this non-insitu instead, or perhaps let it run insitu
     // (if the window function portion isn't expensive to repeat - could it be cached?)
-    render_info_.setInSituDataIfUnset(false);
+    render_info_.setNonInSitu();
   }
 
   RenderInfo& render_info_;

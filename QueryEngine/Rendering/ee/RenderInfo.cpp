@@ -2,18 +2,17 @@
  * Copyright 2022 HEAVY.AI, Inc.
  */
 
-#include "../RenderInfo.h"
+#include "QueryEngine/Rendering/RenderInfo.h"
 #include "Shared/Rendering/RenderQueryOptions.h"
 #ifdef HAVE_RENDERING
-#include <QueryRenderer/Interface/RenderSessionKey.h>
+#include "QueryRenderer/Interface/RenderSessionKey.h"
 #endif  // HAVE_RENDERING
 
 RenderInfo::RenderInfo(const QueryRenderer::RenderSessionKey& in_render_session_key,
                        const RenderQueryOptions& in_render_query_opts,
-                       const bool force_non_in_situ_data)
-    : render_session_key{in_render_session_key}
-    , in_situ_data{InSituState::UNSET}
-    , force_non_in_situ_data{force_non_in_situ_data}
+                       const heavyai::InSituFlags in_insitu_flags)
+    : heavyai::InSituFlagsOwnerInterface(in_insitu_flags)
+    , render_session_key{in_render_session_key}
     , cuda_using_buffers_{true}
     , render_query_opts_{in_render_query_opts} {}
 
@@ -41,32 +40,12 @@ std::shared_ptr<Catalog_Namespace::SessionInfo const> RenderInfo::getSessionInfo
 #endif  // HAVE_RENDERING
 }
 
-void RenderInfo::setForceNonInSituData() {
-  force_non_in_situ_data = true;
+void RenderInfo::forceNonInSitu() {
+  insitu_flags_ |= heavyai::InSituFlags::kNonInSitu;
 }
 
-bool RenderInfo::isForcedNonInSitu() const {
-  return force_non_in_situ_data;
-}
-
-bool RenderInfo::queryRanWithInSituData() const {
-  return in_situ_data == InSituState::IS_IN_SITU;
-}
-
-bool RenderInfo::hasInSituData() const {
-  return in_situ_data == InSituState::IS_IN_SITU && !force_non_in_situ_data;
-}
-
-bool RenderInfo::isInSituDataFlagUnset() const {
-  return in_situ_data == InSituState::UNSET;
-}
-
-bool RenderInfo::couldRunInSitu() const {
-  return in_situ_data == InSituState::UNSET || in_situ_data == InSituState::IS_IN_SITU;
-}
-
-bool RenderInfo::isPotentialInSituRender() const {
-  return in_situ_data != InSituState::IS_NOT_IN_SITU && !force_non_in_situ_data;
+void RenderInfo::setNonInSitu() {
+  insitu_flags_ = heavyai::InSituFlags::kNonInSitu;
 }
 
 bool RenderInfo::useCudaBuffers() const {
@@ -101,23 +80,10 @@ const RenderQueryOptions& RenderInfo::getRenderQueryOptions() const {
   return render_query_opts_;
 }
 
-bool RenderInfo::setInSituDataIfUnset(const bool is_in_situ_data) {
-  if (in_situ_data == InSituState::UNSET || !is_in_situ_data) {
-    if (is_in_situ_data) {
-      in_situ_data = InSituState::IS_IN_SITU;
-    } else {
-      in_situ_data = InSituState::IS_NOT_IN_SITU;
-    }
-    return true;
-  }
-  return false;
-}
-
 void RenderInfo::reset(const RenderQueryOptions& in_query_opts,
-                       const bool in_force_non_in_situ_data) {
+                       const heavyai::InSituFlags in_insitu_flags) {
   render_query_opts_ = in_query_opts;
-  force_non_in_situ_data = in_force_non_in_situ_data;
-  in_situ_data = InSituState::UNSET;
+  insitu_flags_ = in_insitu_flags;
   cuda_using_buffers_ = true;
   query_vbo_layout = nullptr;
   query_ssbo_layout = nullptr;

@@ -56,7 +56,8 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
   RenderInfo my_render_info(
       render_info.render_session_key,
       render_info.getRenderQueryOptions(),
-      true);  // true = forces non insitu - needs to be true to validate sql
+      heavyai::InSituFlags::kForcedNonInSitu);  // forces non insitu, not entirely
+                                                // necessary, but just-in-case
 
   // Resolves the view via a sql_validate
   // NOTE: due to https://jira.omnisci.com/browse/BE-4338, we can't just use td.viewSql

@@ -55,7 +55,9 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   // RenderQueryParseData generated here during the execution)
   render_info_.reset(
       query_opts,
-      true);  // true = force non-in-situ. This needs to be set for the parse/validate
+      heavyai::InSituFlags::kForcedNonInSitu);  // force non-in-situ. This is not
+                                                // necessary for validate queries, but
+                                                // doing so just-in-case
 
   // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
   // right now. This could be averted by moving query_ra outside and capture it in
@@ -92,7 +94,9 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
     const RenderQuerySpecialtyType render_query_type,
     bool force_non_in_situ_render) {
   // reset any layouts from prior executions
-  render_info_.reset(query_opts, force_non_in_situ_render);
+  render_info_.reset(query_opts,
+                     force_non_in_situ_render ? heavyai::InSituFlags::kForcedNonInSitu
+                                              : heavyai::InSituFlags::kInSitu);
 
 #ifndef HAVE_CUDA
   // no CUDA at all
@@ -186,7 +190,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, false);
   if (compilation_opts.device_type == ExecutorDeviceType::CPU &&
       render_info.useCudaBuffers()) {
-    render_info.setForceNonInSituData();
+    render_info.forceNonInSitu();
   }
 
   // TODO(croot): verify that there are no MODIFY nodes in the tree?
@@ -306,7 +310,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   // would act as another layer of abstraction that DBHandler::sql_query_impl would
   // call.
 
-  bool could_run_in_situ{false};
   ExecutionResult exe_result;
   SQLSelectedTableContainer sql_selected_tables;
   std::chrono::steady_clock::time_point result_processor_clock;
@@ -318,14 +321,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     exe_result = executeQuery(
         *executor_, render_info_, nullptr, query_ra, render_query_exec_opts_);
 
-    // couldRunInSitu needs to be called directly after executeRelAlgQuery & before the
-    // render...() calls below since the render() call can monkey with the render_info
-    // state
-    // TODO(croot): revisit this function so that it isn't stateful Perhaps a
-    // finish_execution() method could be called at the conclusion of the
-    // executeRelAlgQuery above that would handle copying state on whether the query
-    // "could" be run in-situ
-    could_run_in_situ = render_info_.couldRunInSitu();
     const auto& results = exe_result.getRows();
 
     // reduce execution time by the time spent during queue waiting
@@ -342,9 +337,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   }
 
   uint64_t num_rows{0};
-  if (render_info_.isPotentialInSituRender()) {
-    // in-situ data
-    render_info_.setInSituDataIfUnset(true);
+  if (render_info_.isInSitu()) {
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
         num_rows = RenderResultProcessor::renderGeoInSitu(
@@ -379,7 +372,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
     }
-  } else if (!render_info_.hasInSituData()) {
+  } else {
     // non-in-situ data
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
@@ -412,8 +405,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
     }
-  } else {
-    throw std::runtime_error("Invalid in-situ-state/render-query-type combination!");
   }
 
   render_timer.render_time_ms += timer_stop(result_processor_clock);
@@ -422,10 +413,8 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
                                    render_info_.getQuerySsboLayout()),
           RenderQueryOutput(
               RenderQueryStructure(render_info_.targets, std::move(sql_selected_tables)),
-              RenderQueryResult(exe_result.getRows(),
-                                num_rows,
-                                render_info_.hasInSituData(),
-                                could_run_in_situ))};
+              RenderQueryResult(
+                  exe_result.getRows(), num_rows, render_info_.getInSituFlags()))};
 }
 
 }  // namespace QueryRenderer

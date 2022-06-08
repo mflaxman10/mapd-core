@@ -1315,7 +1315,7 @@ TEST_P(OdbcSelectTest, WithBufferSizeLessThanRowSize) {
       "SELECT i FROM " + default_table_name + " order by i;",
       "`BUFFER_SIZE` specified is too small to fetch at "
       "least one element of required size 4 bytes in HeavyDB column 'i', please specify "
-      "larger `BUFFER_SIZE` currently it is 1 bytes");
+      "larger `BUFFER_SIZE` currently it is 1 bytes. Foreign table: test_foreign_table");
 }
 
 TEST_P(OdbcSelectTest, WithBufferSizeOptionAndStringData) {
@@ -1377,11 +1377,12 @@ TEST_P(OdbcSelectTest, OdbcWithMaxBufferSizeOptionLessThanRowSizeAndStringData) 
                               GetParam(),
                               {{"buffer_size", "1"}}));
 
-  queryAndAssertException("SELECT * FROM " + default_table_name + " ORDER BY txt;",
-                          "`BUFFER_SIZE` specified is too small to fetch at "
-                          "least one element of required size 7 bytes in HeavyDB column "
-                          "'txt', please specify "
-                          "larger `BUFFER_SIZE` currently it is 1 bytes");
+  queryAndAssertException(
+      "SELECT * FROM " + default_table_name + " ORDER BY txt;",
+      "`BUFFER_SIZE` specified is too small to fetch at "
+      "least one element of required size 7 bytes in HeavyDB column "
+      "'txt', please specify "
+      "larger `BUFFER_SIZE` currently it is 1 bytes. Foreign table: test_foreign_table");
 }
 
 TEST_P(OdbcSelectTest, OdbcColumnTypeMismatch) {
@@ -2948,7 +2949,9 @@ class OdbcCoercionSelectTestRangeExceeded
            encountered_value + ")";
   }
 
-  std::string getExceptionMessage(std::string column_name, std::string column_type) {
+  std::string getExceptionMessage(const std::string& column_name,
+                                  const std::string& column_type,
+                                  const std::string& foreign_table) {
     std::map<std::pair<std::string, std::string>, std::string> possible_values{
         {{"COERCION_BIGINT", "DECIMAL (38)"},
          "Integer 9223372036854775808 is out of range for BIGINT"},
@@ -2967,19 +2970,23 @@ class OdbcCoercionSelectTestRangeExceeded
         {{"COERCION_UNSIGNED", "BIGINT UNSIGNED"},
          "ODBC column contains values that are outside the range of the database column "
          "type INTEGER. Min allowed value: -9223372036854775808. Max allowed value: "
-         "9223372036854775807. Encountered value: -9223372036854775808."},
+         "9223372036854775807. Encountered value: -9223372036854775808. Foreign table: " +
+             foreign_table},
         {{"COERCION_UNSIGNED", "INTEGER UNSIGNED"},
          "ODBC column contains values that are outside the range of the database column "
          "type INTEGER. Min allowed value: -2147483647. Max allowed value: 2147483647. "
-         "Encountered value: -2147483648."},
+         "Encountered value: -2147483648. Foreign table: " +
+             foreign_table},
         {{"COERCION_UNSIGNED", "SMALLINT UNSIGNED"},
          "ODBC column contains values that are outside the range of the database column "
          "type SMALLINT. Min allowed value: -32767. Max allowed value: 32767. "
-         "Encountered value: -32768."},
+         "Encountered value: -32768. Foreign table: " +
+             foreign_table},
         {{"COERCION_UNSIGNED", "TINYINT UNSIGNED"},
          "ODBC column contains values that are outside the range of the database column "
          "type TINYINT. Min allowed value: -127. Max allowed value: 127. Encountered "
-         "value: -128."}};
+         "value: -128. Foreign table: " +
+             foreign_table}};
 
     auto idx = possible_values.find({column_name, column_type});
     CHECK(idx != possible_values.end()) << column_name << ":" << column_type;
@@ -3043,10 +3050,10 @@ TEST_P(OdbcCoercionSelectTestRangeExceeded, RangeErrorTest) {
     sql(result, query);
     FAIL() << "An exception should have been thrown for this test case.";
   } catch (apache::thrift::TException& e) {
-    assertExceptionMessage(
-        e,
-        getExceptionMessage(test_column_definition.column_name,
-                            test_column_definition.remote_column_type));
+    assertExceptionMessage(e,
+                           getExceptionMessage(test_column_definition.column_name,
+                                               test_column_definition.remote_column_type,
+                                               default_table_name));
   }
 }
 
@@ -5402,7 +5409,7 @@ TEST_P(DataWrapperSelectQueryTest, OutOfRange) {
         "ODBC column contains values that are outside the range of the "
         "database "
         "column type INTEGER. Min allowed value: -2147483647. Max allowed value: "
-        "2147483647. Encountered value: -2147483648.");
+        "2147483647. Encountered value: -2147483648. Foreign table: test_foreign_table");
   }
 }
 
@@ -6275,7 +6282,6 @@ TEST_P(AlteredSourceTest, FragmentRemoved) {
         "2 , obtained 1 bytes. Please use the \"REFRESH FOREIGN TABLES\" command on "
         "the foreign table if data source has been updated. Foreign table: "
         "test_foreign_table0";
-
   } else if (wrapper_type_ == "parquet") {
     expected_exception =
         "Unable to read from foreign data source, possible cause is an unexpected "

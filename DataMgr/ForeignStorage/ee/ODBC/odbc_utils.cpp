@@ -1375,7 +1375,7 @@ std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(
         std::to_string(data_size) + " bytes in HeavyDB column '" +
         column_descriptor.columnName +
         "', please specify larger `BUFFER_SIZE` currently it is " +
-        std::to_string(buffer_byte_size) + " bytes");
+        std::to_string(buffer_byte_size) + " bytes.");
   }
 
   batch_size = std::min<size_t>(batch_size, select_desc.limit);

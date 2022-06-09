@@ -63,9 +63,10 @@ class VulkanCommandBuffer : boost::noncopyable {
   void endRecordingAndSubmit(const std::string_view name,
                              uint32_t wait_semaphore_count,
                              const VkSemaphore* wait_semaphores,
-                             const std::vector<VkPipelineStageFlags>& wait_stages,
+                             const std::vector<VkPipelineStageFlags2KHR>& wait_stages,
                              uint32_t signal_semaphore_count,
-                             const VkSemaphore* signal_semaphores);
+                             const VkSemaphore* signal_semaphores,
+                             const std::vector<VkPipelineStageFlags2KHR>& signal_stages);
 
   State refreshFenceState();
   void waitForCompletion(uint64_t timeout_in_ms);
@@ -111,10 +112,10 @@ class VulkanCommandPool : boost::noncopyable {
       const std::string_view name,
       uint32_t wait_semaphore_count,
       const VkSemaphore* wait_semaphores,  // array of length wait_semaphore_count
-      const std::vector<VkSampleCountFlags>& wait_stages,
+      const std::vector<VkPipelineStageFlags2KHR>& wait_stages,
       uint32_t signal_semaphore_count,
-      const VkSemaphore* signal_semaphores  // array of length signal_semaphore_count
-  );
+      const VkSemaphore* signal_semaphores,  // array of length signal_semaphore_count
+      const std::vector<VkPipelineStageFlags2KHR>& signal_stages);
 
   // Wait for any pending buffers for timeout milliseconds
   // Returns true if all pending buffers completed

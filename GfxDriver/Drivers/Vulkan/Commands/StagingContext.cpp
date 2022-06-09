@@ -456,7 +456,14 @@ void StagingContext::submitCommandSequence(
                                        : transfer_command_pool_;
   if (signal_semaphore) {
     auto vk_semaphore = reinterpret_cast<VkSemaphore>(*signal_semaphore);
-    pool_to_use.submitBuffer(cmd_buffer, submit_name, 0, nullptr, {}, 1, &vk_semaphore);
+    pool_to_use.submitBuffer(cmd_buffer,
+                             submit_name,
+                             0,
+                             nullptr,
+                             {},
+                             1,
+                             &vk_semaphore,
+                             {VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR});
   } else {
     pool_to_use.submitBuffer(cmd_buffer, submit_name);
   }

@@ -52,7 +52,8 @@ static const CStrVector g_req_validation_layers = {"VK_LAYER_KHRONOS_validation"
 
 static const CStrVector g_base_required_device_extensions = {
     VK_KHR_SPIRV_1_4_EXTENSION_NAME,
-    VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME};
+    VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME,
+    VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME};
 
 static const CStrVector g_interop_required_device_extensions = {
     VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
@@ -582,6 +583,11 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
                   "uniformBufferStandardLayout");
     check_feature(vk12_features.shaderBufferInt64Atomics, "shaderBufferInt64Atomics");
 
+    // Synchronization 2 (core in 1.3)
+    // We mark the extension as required but double check that the device supports
+    // enabling it. Note this also requires RenderPass2KHR
+    check_feature(device.supportsSynchronization2(), "synchronization2");
+
     if (!all_supported) {
       return false;
     }
@@ -639,6 +645,12 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
     if (physical_device.getVulkan12Features().shaderSubgroupExtendedTypes) {
       vk12_features.shaderSubgroupExtendedTypes = VK_TRUE;
     }
+
+    // Synchronization 2
+    VkPhysicalDeviceSynchronization2FeaturesKHR synchronization2_features = {};
+    synchronization2_features.synchronization2 = VK_TRUE;
+    features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR,
+                       &synchronization2_features);
 
     //
     // Optional extensions

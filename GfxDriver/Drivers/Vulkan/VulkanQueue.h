@@ -23,7 +23,7 @@ class VulkanQueue : boost::noncopyable {
             uint32_t queue_index,
             const std::string& queue_name);
   void submit(uint32_t submit_count,
-              VkSubmitInfo* submit_info,
+              VkSubmitInfo2KHR* submit_info,
               VkFence fence,
               const std::string_view label);
   // present returns true if successful

@@ -137,6 +137,10 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
   features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
                      &properties_.vk12_features);
 
+  VkPhysicalDeviceSynchronization2FeaturesKHR synchronization2_features = {};
+  features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR,
+                     &synchronization2_features);
+
   vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2);
 
   if (properties_.vk12_features.shaderSubgroupExtendedTypes) {
@@ -145,6 +149,7 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
 
   uuid_ = heavyai::UUID(properties_.vk11_props.deviceUUID);
   driver_uuid_ = heavyai::UUID(properties_.vk11_props.driverUUID);
+  properties_.supports_synchronization2 = synchronization2_features.synchronization2;
 
   queryExternalObjectSupport();
   findQueueFamilies(surface);

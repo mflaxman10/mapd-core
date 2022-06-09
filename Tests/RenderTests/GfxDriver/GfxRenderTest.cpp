@@ -3,6 +3,9 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <vector>
+
+#include <glm/vec3.hpp>
 
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 #include "GfxDriver/Pipeline/Material.h"
@@ -611,6 +614,8 @@ TEST_F(RenderTest, DepthTest) {
 
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableDepthTest(true);
+  pipeline_desc.insertPushConstantRange(
+      ShaderStageBits::kVertex, 0, sizeof(glm::vec3) + sizeof(float));
   auto pipeline = resource_mgr.createPipeline(
       "Test", &pipeline_desc, material.get(), mesh_data.pa.get());
 
@@ -619,7 +624,6 @@ TEST_F(RenderTest, DepthTest) {
   // static uniforms
   mat4x4 view_tm;
   view_tm.perspective(render_width, render_height, 50.0f, 0.01f, 6.0f);
-  material->setUniformAttribute("scale", 0.35f);
   material->setUniformAttribute("viewTM", view_tm);
 
   material->updateDescriptorSets();
@@ -632,11 +636,26 @@ TEST_F(RenderTest, DepthTest) {
   auto& cmd_list = device.getCommandList();
 
   // Draw a single sphere
-  auto draw_sphere = [&](float x, float y, float z, ClearControlFlags clear_flag) {
-    material->setUniformAttribute("translate", std::array<float, 3>{x, y, z});
+  auto draw_sphere = [&](const glm::vec3* translation, ClearControlFlags clear_flag) {
+    cmd_list.setPushConstants(
+        *pipeline, "DepthTest", ShaderStageBits::kVertex, translation, sizeof(glm::vec3));
+    cmd_list.drawIndexed(
+        *pipeline, *mesh_data.vbo, *mesh_data.ibo, mesh_data.num_indices);
+  };
 
+  // Draw set of spheres, translated along x and z (front to back). This will only
+  // render properly with depth clipping
+  const int kNumSpheres = 7;
+  std::vector<glm::vec3> translations(kNumSpheres);
+  float x = -0.8f;
+  float z = -2.0f;
+  for (int i = 0; i < kNumSpheres; ++i, x += 0.4f, z -= 0.25f) {
+    translations[i] = glm::vec3(x, 0.0, z);
+  }
+
+  auto draw_spheres = [&](ClearControlFlags my_clear_flag, float* scale) {
     RenderPass* pass_to_use;
-    switch (clear_flag) {
+    switch (my_clear_flag) {
       case ClearControlFlags::kNone:
         // Don't clear anything. used for all but the first sphere in a group
         pass_to_use = render_pass.get();
@@ -653,30 +672,29 @@ TEST_F(RenderTest, DepthTest) {
     }
 
     cmd_list.beginRenderPass(*pass_to_use, *framebuffer);
-
-    cmd_list.drawIndexed(*pipeline, *mesh_data.vbo, *mesh_data.ibo, mesh_data.num_indices)
-        .endRenderPass()
-        .flush(kTestFlushName);
-  };
-
-  // Draw set of spheres, translated along x and z (front to back). This will only
-  // render properly with depth clipping
-  auto draw_spheres = [&](ClearControlFlags my_clear_flag) {
-    float x = -0.8f;
-    float z = -2.0f;
-    for (int i = 0; i < 7; ++i, x += 0.4f, z -= 0.25f) {
+    cmd_list.setPushConstants(*pipeline,
+                              "scale",
+                              ShaderStageBits::kVertex,
+                              scale,
+                              sizeof(float),
+                              sizeof(glm::vec3));
+    for (int i = 0; i < kNumSpheres; ++i) {
       // only perform clearing operation on the first sphere drawn
-      draw_sphere(x, 0.0f, z, (i == 0) ? my_clear_flag : ClearControlFlags::kNone);
+      draw_sphere(&translations[i], (i == 0) ? my_clear_flag : ClearControlFlags::kNone);
     }
+    cmd_list.endRenderPass();
   };
 
   // draw first set, transitions attachments and clears
-  draw_spheres(ClearControlFlags::kInitial);
+  float scale1 = 0.35f;
+  draw_spheres(ClearControlFlags::kInitial, &scale1);
 
   // draw smaller spheres at same locations, clearing depth using RenderPass::ClearBits
   // in beginRenderPass. Spheres will be culled if depth is not cleared
-  material->setUniformAttribute("scale", 0.1f);
-  draw_spheres(ClearControlFlags::kDepthAttachment);
+  float scale2 = 0.1f;
+  draw_spheres(ClearControlFlags::kDepthAttachment, &scale2);
+
+  cmd_list.flush(kTestFlushName);
 
   // Compare to golden image
   EXPECT_TRUE(this->golden_image_->compare(

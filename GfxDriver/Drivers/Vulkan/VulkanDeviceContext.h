@@ -27,6 +27,14 @@ struct VulkanDeviceFunctions {
   PFN_vkGetMemoryFdKHR vkGetMemoryFdKHR = nullptr;
   PFN_vkGetSemaphoreFdKHR vkGetSemaphoreFdKHR = nullptr;
 
+  // Synchronization 2 (core in 1.3)
+  PFN_vkQueueSubmit2KHR vkQueueSubmit2 = nullptr;
+  PFN_vkCmdPipelineBarrier2KHR vkCmdPipelineBarrier2 = nullptr;
+  PFN_vkCmdResetEvent2KHR vkCmdResetEvent2 = nullptr;
+  PFN_vkCmdSetEvent2KHR vkCmdSetEvent2 = nullptr;
+  PFN_vkCmdWaitEvents2KHR vkCmdWaitEvents2 = nullptr;
+  PFN_vkCmdWriteTimestamp2KHR vkCmdWriteTimestamp2 = nullptr;
+
   //
   // Optional
   //

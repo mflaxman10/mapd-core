@@ -291,6 +291,19 @@ VulkanDeviceFunctions::VulkanDeviceFunctions(
     CHECK(vkGetSemaphoreFdKHR);
   }
 
+  vkQueueSubmit2 = (PFN_vkQueueSubmit2KHR)vkGetDeviceProcAddr(vk_device, "vkQueueSubmit2KHR");
+  vkCmdPipelineBarrier2 = (PFN_vkCmdPipelineBarrier2KHR)vkGetDeviceProcAddr(vk_device, "vkCmdPipelineBarrier2KHR");
+  vkCmdResetEvent2 = (PFN_vkCmdResetEvent2KHR)vkGetDeviceProcAddr(vk_device, "vkCmdResetEvent2KHR");
+  vkCmdSetEvent2 = (PFN_vkCmdSetEvent2KHR)vkGetDeviceProcAddr(vk_device, "vkCmdSetEvent2KHR");
+  vkCmdWaitEvents2 = (PFN_vkCmdWaitEvents2KHR)vkGetDeviceProcAddr(vk_device, "vkCmdWaitEvents2KHR");
+  vkCmdWriteTimestamp2 = (PFN_vkCmdWriteTimestamp2KHR)vkGetDeviceProcAddr(vk_device, "vkCmdWriteTimestamp2KHR");
+  CHECK(vkQueueSubmit2);
+  CHECK(vkCmdPipelineBarrier2);
+  CHECK(vkCmdResetEvent2);
+  CHECK(vkCmdSetEvent2);
+  CHECK(vkCmdWaitEvents2);
+  CHECK(vkCmdWriteTimestamp2);
+
   // Optional functions
   if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
     vkCmdDrawMeshTasksNV = (PFN_vkCmdDrawMeshTasksNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksNV");

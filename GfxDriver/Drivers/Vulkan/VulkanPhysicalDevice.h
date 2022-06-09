@@ -57,6 +57,9 @@ class VulkanPhysicalDevice : boost::noncopyable {
   const VkPhysicalDeviceVulkan12Properties& getVulkan12Properties() const {
     return properties_.vk12_props;
   }
+  const bool supportsSynchronization2() const {
+    return properties_.supports_synchronization2;
+  }
 
   const DeviceLimits& getLimits() const { return limits_; }
   const VkPhysicalDeviceMeshShaderPropertiesNV& getMeshShaderProps() const {
@@ -106,6 +109,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
     VkPhysicalDeviceVulkan11Properties vk11_props;
     VkPhysicalDeviceVulkan12Features vk12_features;
     VkPhysicalDeviceVulkan12Properties vk12_props;
+    bool supports_synchronization2;
 
     DeviceType type;
     DeviceVendor vendor;

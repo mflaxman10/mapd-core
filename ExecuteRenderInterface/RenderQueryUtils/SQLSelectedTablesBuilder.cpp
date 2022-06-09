@@ -80,7 +80,11 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
   RenderQueryRunner::validateQuery(
       parent_render_query_runner.getExecutor(),
       my_render_info,
-      query_ra,
+      RenderQueryRunner::buildRelAlgDagAndClassifyRender(
+          my_render_info,
+          ServerRole::kSingle,  // we don't have to worry about the server role here, so
+                                // just use single-node
+          query_ra),
       parent_render_query_runner.getRenderQueryExecutionOptions());
 
   return {my_render_info.table_names, my_render_info.targets};

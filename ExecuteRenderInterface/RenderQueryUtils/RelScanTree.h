@@ -35,6 +35,10 @@ class RelScanTree : public RelAlgDagModifier {
    */
   const RelProject& getRootProjectNode() const { return root_project_node_; }
 
+  std::vector<std::shared_ptr<RelAlgNode>>& getRelAlgNodes() const {
+    return ra_tree_nodes_;
+  }
+
   /**
    * returns the number of valid RelScan nodes in the tree
    */

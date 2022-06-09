@@ -16,23 +16,21 @@ RenderQueryRunnerLeaf::RenderQueryRunnerLeaf(DBHandler& db_handler,
 
 RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     RenderQueryExecuteTimer& render_timer,
-    const std::string& query_str,
     const std::string& query_ra,
+    std::unique_ptr<RelAlgDag> rel_alg_dag,
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   CHECK(executor_);
-  if (RenderQueryRunnerAgg::isAggregateQuery(query_ra, render_info_.getSessionInfo())) {
+  if (render_info_.isNonInSitu()) {
     // NOTE: locks released upon leaving this scope
     auto execution_lock = std::move(query_lock_state);
 
     // not doing any aggregated rendering on the leaves
     // but we need to grab the resulting column types from the
     // query for proper validation
-    // be sure to force render info to not be in-situ here
-    render_info_.forceNonInSitu();
     auto clock_begin = timer_start();
-    auto [result, query_data_layout] = getDataLayoutFromQueryRA(query_ra);
+    auto [result, query_data_layout] = getDataLayoutFromRelAlgDag(std::move(rel_alg_dag));
     CHECK(render_info_.render_allocator_map_ptr);
     render_info_.render_allocator_map_ptr->setDataLayout(query_data_layout);
     render_timer.query_execution_time_ms += timer_stop(clock_begin);
@@ -42,9 +40,9 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     return {
         RenderQueryBufferLayouts(query_data_layout, nullptr),
         RenderQueryOutput(
-            RenderQueryStructure(
-                render_info_.targets,
-                getReferencedTablesPostQueryRun(query_str, render_query_type)),
+            RenderQueryStructure(render_info_.targets,
+                                 getReferencedTablesPostQueryRun(render_query_type),
+                                 render_info_.getInSituFlags()),
             RenderQueryResult(
                 result.getRows(),  // using empty result rows here, and false for the
                                    // in-situ argument to force this query to be cached in
@@ -68,27 +66,26 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
                                    // the caching of this query for hit-testing.
                 0,
                 heavyai::InSituFlags::kNonInSitu))};
+  } else {
+    // When we get to this point we know we're on a leaf, and we know we're about to
+    // execute a query, so we need to flush the leaf's pending executions to clear
+    // out any previously run queries that might have failed in the aggregator but
+    // haven't been flushed yet. Without doing this, if a sql query was run right before
+    // this and failed with an error in the aggregator, we could hang when attempting to
+    // acquire the execution lock when executing this query.
+    PendingExecutionClosure::flush();
+
+    // TODO(croot): could there ever be a case where after the above flush and before the
+    // executor locks the mutex execute_mutex_ in the following execute_render_query call
+    // where something slips in and grabs that lock first and doesn't clean it up? I
+    // believe all those cases should be fixed with the try/except in
+    // PendingExecutionClosure::executeNextStep, but not 100% sure.
+    return executeRenderQuery(render_timer,
+                              std::move(rel_alg_dag),
+                              std::move(query_lock_state),
+                              data_loc,
+                              render_query_type);
   }
-
-  // When we get to this point we know we're on a leaf, and we know we're about to
-  // execute a query, so we need to flush the leaf's pending executions to clear
-  // out any previously run queries that might have failed in the aggregator but
-  // haven't been flushed yet. Without doing this, if a sql query was run right before
-  // this and failed with an error in the aggregator, we could hang when attempting to
-  // acquire the execution lock when executing this query.
-  PendingExecutionClosure::flush();
-
-  // TODO(croot): could there ever be a case where after the above flush and before the
-  // executor locks the mutex execute_mutex_ in the following execute_render_query call
-  // where something slips in and grabs that lock first and doesn't clean it up? I
-  // believe all those cases should be fixed with the try/except in
-  // PendingExecutionClosure::executeNextStep, but not 100% sure.
-  return executeRenderQuery(render_timer,
-                            query_str,
-                            query_ra,
-                            std::move(query_lock_state),
-                            data_loc,
-                            render_query_type);
 }
 
 }  // namespace QueryRenderer

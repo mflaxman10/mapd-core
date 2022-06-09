@@ -253,16 +253,66 @@ class NonInsituClassifier : public RelRexDagVisitor {
   int32_t current_node_idx_;
 };
 
+class NonInsituClassifierDistributed : public RelRexDagVisitor {
+ public:
+  NonInsituClassifierDistributed(RenderInfo& render_info)
+      : RelRexDagVisitor(), render_info_{render_info} {}
+
+  void visit(RelAggregate const*) { render_info_.forceNonInSitu(); }
+
+  void visit(RelCompound const* node) {
+    if (node->isAggregate() || node->getAggExprSize()) {
+      // if the visited compound is an aggregate, then we can stop traversal early.
+      render_info_.forceNonInSitu();
+      return;
+    }
+    RelRexDagVisitor::visit(node);
+  }
+
+  void visit(RexSubQuery const*) { render_info_.forceNonInSitu(); }
+
+  virtual void visit(RexRef const*) {
+    // I beleve a RexRef is only possible when referencing an aggregate expression of some
+    // kind, so force non-insitu if we ever hit a RexRef
+    // TODO(croot): verify that RexRefs are aggregate-only. It looks that way according to
+    // RelAlgDag.cpp:creat_compound(), but I can't be sure.
+    render_info_.forceNonInSitu();
+  }
+
+ private:
+  RenderInfo& render_info_;
+};
+
 }  // namespace
 
 void NonInsituQueryClassifier::classify(RenderInfo& render_info,
-                                        const RelScanTree* rel_scan_tree) {
+                                        const RelAlgDag& rel_alg_dag,
+                                        const RelScanTree* rel_scan_tree,
+                                        const ServerRole server_role) {
   if (rel_scan_tree) {
     if (render_info.getRenderQueryOptions().isHitTestingEnabled()) {
       NonInsituClassifier<true>{render_info}.classify(*rel_scan_tree);
     } else {
       NonInsituClassifier<false>{render_info}.classify(*rel_scan_tree);
     }
+  }
+
+  switch (server_role) {
+    case ServerRole::kSingle:
+      // do nothing
+      break;
+    case ServerRole::kAggregator:
+    case ServerRole::kLeaf: {
+      if (render_info.isInSitu()) {
+        // In distributed, if there's a reference to an aggregate anywhere in the query,
+        // then we need to force insitu. So we're doing another pass traversing the
+        // entire DAG looking for aggregates.
+        std::unique_ptr<RelRexDagVisitor> visitor =
+            std::make_unique<NonInsituClassifierDistributed>(render_info);
+        CHECK(visitor);
+        visitor->visit(&rel_alg_dag.getRootNode());
+      }
+    } break;
   }
 }
 

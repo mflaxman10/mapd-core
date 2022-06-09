@@ -33,7 +33,7 @@ class RenderQueryRunnerInterface : public boost::noncopyable {
                                               const JSONLocation*,
                                               const RenderQueryOptions&,
                                               const RenderQuerySpecialtyType,
-                                              bool) = 0;
+                                              const heavyai::InSituFlags) = 0;
 
   virtual std::vector<int32_t> getStringIds(const std::string& col_name,
                                             const std::vector<std::string>& col_vals,

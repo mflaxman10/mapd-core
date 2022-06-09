@@ -14,23 +14,21 @@ class RenderQueryRunnerAgg : public RenderQueryRunner {
                                 const RenderSessionKey& render_session_key);
   RenderQueryRunnerAgg() = delete;
 
-  static bool isAggregateQuery(const std::string& query_ra,
-                               const Catalog_Namespace::SessionInfo& session_info);
+  ServerRole getServerRole() const final { return ServerRole::kAggregator; }
 
  private:
   LeafAggregator& leaf_aggregator_;
 
   RenderQueryExecuteData executeRenderQueryImpl(
       RenderQueryExecuteTimer& render_timer,
-      const std::string& query_str,
       const std::string& query_ra,
+      std::unique_ptr<RelAlgDag> rel_alg_dag,
       RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type) final;
 
   RenderQueryExecuteData executeAggRenderQuery(
       RenderQueryExecuteTimer& render_timer,
-      const std::string& query_str,
       const std::string& query_ra,
       RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,

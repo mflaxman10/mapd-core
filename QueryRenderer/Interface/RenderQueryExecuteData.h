@@ -17,10 +17,12 @@ using QueryDataLayoutShPtr = std::shared_ptr<QueryDataLayout>;
  * expressions defining the final column outputs. This data is accessible after parsing
  * the query.
  */
-struct RenderQueryStructure {
+struct RenderQueryStructure : public heavyai::InSituFlagsOwnerInterface {
   RenderQueryStructure(TargetEntries in_target_entries,
-                       SQLSelectedTableContainer in_sql_selected_tables)
-      : output_target_entries{std::move(in_target_entries)}
+                       SQLSelectedTableContainer in_sql_selected_tables,
+                       const heavyai::InSituFlags in_insitu_flags)
+      : heavyai::InSituFlagsOwnerInterface(in_insitu_flags)
+      , output_target_entries{std::move(in_target_entries)}
       , sql_selected_tables{std::move(in_sql_selected_tables)} {}
 
   TargetEntries output_target_entries;

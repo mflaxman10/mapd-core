@@ -2,6 +2,7 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/RelScanTree.h"
 #include "QueryEngine/Rendering/RenderInfo.h"
+#include "QueryRenderer/Enums.h"
 
 namespace QueryRenderer {
 
@@ -33,7 +34,10 @@ struct NonInsituQueryClassifier {
    * @param rel_scan_tree The RelScanTree representation of a RelAlgDag, used to quickly
    * determine if the query should be classified as non-insitu
    */
-  static void classify(RenderInfo& render_info, const RelScanTree* rel_scan_tree);
+  static void classify(RenderInfo& render_info,
+                       const RelAlgDag& rel_alg_dag,
+                       const RelScanTree* rel_scan_tree,
+                       const ServerRole server_role);
 };
 
 }  // namespace QueryRenderer

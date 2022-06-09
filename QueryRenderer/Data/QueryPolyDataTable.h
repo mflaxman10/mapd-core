@@ -124,7 +124,7 @@ class SqlQueryPolyDataTableJSON : public BaseQueryPolyDataTable,
   bool runQueryAndInitResources(const GlobalRenderContext& global_ctx,
                                 bool is_initializing,
                                 const JSONLocation* json_loc,
-                                const bool force_non_in_situ_render);
+                                const heavyai::InSituFlags insitu_flags);
   bool initGpuResources(const GlobalRenderContext& global_ctx) final;
   bool hasTmpTableBuffers();
   void postSceneGraphUpdate() final;

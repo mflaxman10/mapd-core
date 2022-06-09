@@ -653,7 +653,6 @@ size_t ExecutorProcessResultRows(
 uint64_t RenderResultProcessor::renderLinesNonInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
-    const std::string& queryStr,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
@@ -1924,7 +1923,6 @@ inline void singlethread_container(InputIt first, InputIt last, UnaryFunction f)
  * @brief Builds polygon render buffers from a non-insitu query.
  * Builds polygon render buffers from a non-insitu query result set.
  * @param render_manager Render manager singleton.
- * @param query_str Sql query run non-insitu.
  * @param rows The result set from running the query.
  * @param session Current session.
  * @param data_loc The json location for the data block in the vega that defined the
@@ -1938,7 +1936,6 @@ inline void singlethread_container(InputIt first, InputIt last, UnaryFunction f)
  * @param rowid_idx The result_targets index of the rowid column, if it exists.
  */
 uint64_t renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
-                                       const std::string& query_str,
                                        const std::shared_ptr<ResultSet>& rows,
                                        const Catalog_Namespace::SessionInfo& session,
                                        const JSONLocation& data_loc,
@@ -2344,7 +2341,6 @@ uint64_t renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
 uint64_t RenderResultProcessor::renderPolygonsNonInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
-    const std::string& query_str,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
@@ -2362,14 +2358,8 @@ uint64_t RenderResultProcessor::renderPolygonsNonInSitu(
   auto const polygeo_idx =
       get_unique_poly_column_index_from_targets(results.getTargetsMeta());
 
-  auto num_rows = renderResultPolygonsNonInsitu(render_manager,
-                                                query_str,
-                                                rows,
-                                                session,
-                                                *data_loc,
-                                                render_info,
-                                                result_targets,
-                                                polygeo_idx);
+  auto num_rows = renderResultPolygonsNonInsitu(
+      render_manager, rows, session, *data_loc, render_info, result_targets, polygeo_idx);
 
   STOP_RENDERER_TIMER(total_timer, nullptr, INFO, "total");
   LOG(INFO) << "renderPolygons: end " << num_rows << " rows";
@@ -2381,7 +2371,6 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
     const Executor& executor,
     QueryRenderManager& render_manager,
     const InSituGeoRenderType in_situ_geo_render_type,
-    const std::string& queryStr,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
@@ -2982,7 +2971,6 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
 
 uint64_t RenderResultProcessor::renderPointsNonInSitu(
     const Executor& executor,
-    const std::string& queryStr,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,

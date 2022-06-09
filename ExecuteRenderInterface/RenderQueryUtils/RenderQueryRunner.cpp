@@ -2,6 +2,7 @@
 
 #include "ExecuteRenderInterface/RenderQueryUtils/NonInsituQueryClassifier.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RelScanTree.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryRunnerAgg.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderRelAlgUtils.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderResultProcessor.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/SQLSelectedTablesBuilder.h"
@@ -53,11 +54,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   // referenced tables, during the execution of the query. We should find a way
   // that these parse-steps can be ignored during execution (and re-use the
   // RenderQueryParseData generated here during the execution)
-  render_info_.reset(
-      query_opts,
-      heavyai::InSituFlags::kForcedNonInSitu);  // force non-in-situ. This is not
-                                                // necessary for validate queries, but
-                                                // doing so just-in-case
+  render_info_.reset(query_opts, heavyai::InSituFlags::kInSitu);
 
   // TODO(croot): if we parse and execute, we're duplicating the parse_to_ra(...)
   // right now. This could be averted by moving query_ra outside and capture it in
@@ -71,7 +68,10 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   clock_begin = timer_start();
-  auto query_data_layout = getDataLayoutFromQueryRA(query_ra).second;
+  auto query_data_layout =
+      getDataLayoutFromRelAlgDag(
+          buildRelAlgDagAndClassifyRender(render_info_, getServerRole(), query_ra))
+          .second;
   render_timer.query_execution_time_ms += timer_stop(clock_begin);
 
   // TODO(croot): note that the following is passing the query_data_layout as the
@@ -81,7 +81,8 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   const bool is_notpolyline_render = render_query_type == RenderQuerySpecialtyType::NONE;
   return {
       RenderQueryStructure(render_info_.targets,
-                           getReferencedTablesPostQueryRun(query_str, render_query_type)),
+                           getReferencedTablesPostQueryRun(render_query_type),
+                           render_info_.getInSituFlags()),
       RenderQueryBufferLayouts((is_notpolyline_render ? query_data_layout : nullptr),
                                (is_notpolyline_render ? nullptr : query_data_layout))};
 }
@@ -92,11 +93,9 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
     const JSONLocation* data_loc,
     const RenderQueryOptions& query_opts,
     const RenderQuerySpecialtyType render_query_type,
-    bool force_non_in_situ_render) {
+    const heavyai::InSituFlags insitu_flags) {
   // reset any layouts from prior executions
-  render_info_.reset(query_opts,
-                     force_non_in_situ_render ? heavyai::InSituFlags::kForcedNonInSitu
-                                              : heavyai::InSituFlags::kInSitu);
+  render_info_.reset(query_opts, insitu_flags);
 
 #ifndef HAVE_CUDA
   // no CUDA at all
@@ -121,12 +120,13 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   // TODO(croot): could look into lazy initialization.
   initRenderAllocator();
 
-  auto render_query_execute_data = executeRenderQueryImpl(render_timer,
-                                                          query_str,
-                                                          query_ra,
-                                                          std::move(query_lock_state),
-                                                          data_loc,
-                                                          render_query_type);
+  auto render_query_execute_data = executeRenderQueryImpl(
+      render_timer,
+      query_ra,
+      buildRelAlgDagAndClassifyRender(render_info_, getServerRole(), query_ra),
+      std::move(query_lock_state),
+      data_loc,
+      render_query_type);
 
   if (query_opts.requiresPhysicalTables() &&
       render_query_execute_data.getSqlSelectedPhysicalTables().empty()) {
@@ -161,50 +161,12 @@ std::vector<std::string> RenderQueryRunner::getStringsFromIds(
       *executor_, col_name, ids, query_data_layout, results);
 }
 
-ExecutionResult RenderQueryRunner::validateQuery(
-    Executor& executor,
+std::unique_ptr<RelAlgDag> RenderQueryRunner::buildRelAlgDagAndClassifyRender(
     RenderInfo& render_info,
-    const std::string& query_ra,
-    const RenderQueryExecutionOptions& render_query_exec_opts) {
+    const ServerRole server_role,
+    const std::string& query_ra) {
   const auto& session_info = render_info.getSessionInfo();
-  const auto [compilation_opts, execution_opts] =
-      render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
-  auto rel_alg_dag =
-      RelAlgDagBuilder::buildDag(query_ra, session_info.getCatalog(), false);
-  auto rel_scan_tree = RelScanTree::create(*rel_alg_dag);
-  NonInsituQueryClassifier::classify(render_info, rel_scan_tree.get());
-  RenderRelAlgUtils::alterRAForRender(rel_scan_tree.get(), render_info);
-  RelAlgDagBuilder::optimizeDag(*rel_alg_dag);
-  return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
-      .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
-}
 
-ExecutionResult RenderQueryRunner::executeQuery(
-    Executor& executor,
-    RenderInfo& render_info,
-    LeafAggregator* leaf_aggregator,
-    const std::string& query_ra,
-    const RenderQueryExecutionOptions& render_query_exec_opts) {
-  const auto& session_info = render_info.getSessionInfo();
-  const auto [compilation_opts, execution_opts] =
-      render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, false);
-  if (compilation_opts.device_type == ExecutorDeviceType::CPU &&
-      render_info.useCudaBuffers()) {
-    render_info.forceNonInSitu();
-  }
-
-  // TODO(croot): verify that there are no MODIFY nodes in the tree?
-  // A couple ways we could do this:
-  //  1) check the query ra for MODIFY nodes
-  //  2) check the std::map of table names from DBHandler::parse_to_ra() that is
-  //     formatted for locking. If that map has a 'true' attached to any table name, that
-  //     means an inserted, updated, or deleted is attempted.
-
-  if (leaf_aggregator) {
-    const auto agg_result = leaf_aggregator->execute(
-        &executor, session_info, query_ra, "", "", execution_opts, false, &render_info);
-    return {std::move(agg_result.rs), std::move(agg_result.targets_meta)};
-  }
   auto rel_alg_dag =
       RelAlgDagBuilder::buildDag(query_ra, session_info.getCatalog(), false);
 
@@ -219,7 +181,8 @@ ExecutionResult RenderQueryRunner::executeQuery(
   // be slow). There are a handful of cases where queries should run non-insitu regardless
   // of whether hit-testing is enabled or not (i.e. aggregate queries or queries w/ window
   // functions or cursor-less table functions)
-  NonInsituQueryClassifier::classify(render_info, rel_scan_tree.get());
+  NonInsituQueryClassifier::classify(
+      render_info, *rel_alg_dag, rel_scan_tree.get(), server_role);
 
   // Alter the RA for render. Do this before any flattening/optimizations are done to
   // the tree.
@@ -227,21 +190,49 @@ ExecutionResult RenderQueryRunner::executeQuery(
 
   RelAlgDagBuilder::optimizeDag(*rel_alg_dag);
 
+  return rel_alg_dag;
+}
+
+ExecutionResult RenderQueryRunner::validateQuery(
+    Executor& executor,
+    RenderInfo& render_info,
+    std::unique_ptr<RelAlgDag> rel_alg_dag,
+    const RenderQueryExecutionOptions& render_query_exec_opts) {
+  const auto& session_info = render_info.getSessionInfo();
+  const auto [compilation_opts, execution_opts] =
+      render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
+  return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
+      .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
+}
+
+ExecutionResult RenderQueryRunner::executeQuery(
+    Executor& executor,
+    RenderInfo& render_info,
+    std::unique_ptr<RelAlgDag> rel_alg_dag,
+    const RenderQueryExecutionOptions& render_query_exec_opts) {
+  const auto& session_info = render_info.getSessionInfo();
+  const auto [compilation_opts, execution_opts] =
+      render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, false);
+
+  if (compilation_opts.device_type == ExecutorDeviceType::CPU &&
+      render_info.useCudaBuffers()) {
+    render_info.forceNonInSitu();
+  }
+
   return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
       .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
 }
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
     RenderQueryExecuteTimer& render_timer,
-    const std::string& query_str,
     const std::string& query_ra,
+    std::unique_ptr<RelAlgDag> rel_alg_dag,
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
   // now run the query
   auto rtnData = executeRenderQuery(render_timer,
-                                    query_str,
-                                    query_ra,
+                                    std::move(rel_alg_dag),
                                     std::move(query_lock_state),
                                     data_loc,
                                     render_query_type);
@@ -257,7 +248,6 @@ void RenderQueryRunner::initRenderAllocator() {
 }
 
 SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
-    const std::string& query_str,
     const RenderQuerySpecialtyType render_query_type) {
   // maintains the list of tables/views used in the query
   SQLSelectedTableContainer sql_selected_tables;
@@ -276,10 +266,10 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
 }
 
 std::pair<ExecutionResult, QueryDataLayoutShPtr>
-RenderQueryRunner::getDataLayoutFromQueryRA(const std::string& query_ra) {
+RenderQueryRunner::getDataLayoutFromRelAlgDag(std::unique_ptr<RelAlgDag> rel_alg_dag) {
   CHECK(executor_);
-  auto result =
-      validateQuery(*executor_, render_info_, query_ra, render_query_exec_opts_);
+  auto result = validateQuery(
+      *executor_, render_info_, std::move(rel_alg_dag), render_query_exec_opts_);
   return std::make_pair(
       result,
       std::make_shared<QueryDataLayout>(&render_info_.getSessionInfo().getCatalog(),
@@ -290,8 +280,7 @@ RenderQueryRunner::getDataLayoutFromQueryRA(const std::string& query_ra) {
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     RenderQueryExecuteTimer& render_timer,
-    const std::string& query_str,
-    const std::string& query_ra,
+    std::unique_ptr<RelAlgDag> rel_alg_dag,
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
@@ -319,7 +308,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
 
     auto execution_clock = timer_start();
     exe_result = executeQuery(
-        *executor_, render_info_, nullptr, query_ra, render_query_exec_opts_);
+        *executor_, render_info_, std::move(rel_alg_dag), render_query_exec_opts_);
 
     const auto& results = exe_result.getRows();
 
@@ -333,7 +322,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
 
     // need to call getReferencedTablesPostQueryRun under execution locks to keep the
     // catalog in-sync with what was used in query execution
-    sql_selected_tables = getReferencedTablesPostQueryRun(query_str, render_query_type);
+    sql_selected_tables = getReferencedTablesPostQueryRun(render_query_type);
   }
 
   uint64_t num_rows{0};
@@ -344,7 +333,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             *executor_,
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kPOLYGONS,
-            query_str,
             exe_result,
             session_info,
             data_loc,
@@ -356,7 +344,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             *executor_,
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kLINES,
-            query_str,
             exe_result,
             session_info,
             data_loc,
@@ -378,7 +365,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       case RenderQuerySpecialtyType::POLYS: {
         num_rows = RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
                                                                   render_manager_,
-                                                                  query_str,
                                                                   exe_result,
                                                                   session_info,
                                                                   data_loc,
@@ -388,7 +374,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       case RenderQuerySpecialtyType::LINES: {
         num_rows = RenderResultProcessor::renderLinesNonInSitu(*executor_,
                                                                render_manager_,
-                                                               query_str,
                                                                exe_result,
                                                                session_info,
                                                                data_loc,
@@ -397,7 +382,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       }
       case RenderQuerySpecialtyType::NONE: {
         num_rows = RenderResultProcessor::renderPointsNonInSitu(
-            *executor_, query_str, exe_result, session_info, data_loc, render_info_);
+            *executor_, exe_result, session_info, data_loc, render_info_);
         break;
       }
       default: {
@@ -412,7 +397,9 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   return {RenderQueryBufferLayouts(render_info_.getQueryVboLayout(),
                                    render_info_.getQuerySsboLayout()),
           RenderQueryOutput(
-              RenderQueryStructure(render_info_.targets, std::move(sql_selected_tables)),
+              RenderQueryStructure(render_info_.targets,
+                                   std::move(sql_selected_tables),
+                                   render_info_.getInSituFlags()),
               RenderQueryResult(
                   exe_result.getRows(), num_rows, render_info_.getInSituFlags()))};
 }

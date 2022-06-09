@@ -138,7 +138,7 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   gfx::BufferLayoutShPtr getSsboBufferLayout() const;
   const ResultSet* getResultSet() const { return render_query_result_.result_set.get(); }
 
-  inline bool couldRunInSitu() const { return render_query_result_.couldRunInSitu(); }
+  inline bool isNonInSitu() const { return render_query_result_.isNonInSitu(); }
 
   inline bool hasLayoutChanged(const QDTLayoutChangedFlags layout_change_type) const {
     return (layout_changed_flags_ & layout_change_type) != QDTLayoutChangedFlags::kNone;
@@ -148,9 +148,10 @@ class BaseQueryDataTableSQLJSON : public BaseQueryDataTableJSON,
   bool hasExecutableSql() const;
   void addNonInSituResultsToHitTestCache(const std::string& sql_query,
                                          RenderQueryOutput render_query_output);
-  bool executeQuery(const JSONLocation* json_loc,
-                    const OptionalStr& sql_query_override = OptionalStr(),
-                    const bool force_non_in_situ_render = false);
+  bool executeQuery(
+      const JSONLocation* json_loc,
+      const OptionalStr& sql_query_override = OptionalStr(),
+      const heavyai::InSituFlags insitu_flags = heavyai::InSituFlags::kInSitu);
   void updateFromJSONObjInternal(const JSONLocation& json_loc,
                                  const bool force_update = false) override;
   void postSceneGraphUpdate() override;

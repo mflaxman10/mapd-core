@@ -14,7 +14,6 @@ namespace QueryRenderer {
 
 struct RenderResultProcessor {
   static uint64_t renderPointsNonInSitu(const Executor& executor,
-                                        const std::string& queryStr,
                                         const ExecutionResult& results,
                                         const Catalog_Namespace::SessionInfo& session,
                                         const JSONLocation* data_loc,
@@ -24,7 +23,6 @@ struct RenderResultProcessor {
 
   static uint64_t renderPolygonsNonInSitu(const Executor& executor,
                                           QueryRenderManager& render_manager,
-                                          const std::string& queryStr,
                                           const ExecutionResult& results,
                                           const Catalog_Namespace::SessionInfo& session,
                                           const JSONLocation* data_loc,
@@ -32,7 +30,6 @@ struct RenderResultProcessor {
 
   static uint64_t renderLinesNonInSitu(const Executor& executor,
                                        QueryRenderManager& render_manager,
-                                       const std::string& queryStr,
                                        const ExecutionResult& results,
                                        const Catalog_Namespace::SessionInfo& session,
                                        const JSONLocation* data_loc,
@@ -43,7 +40,6 @@ struct RenderResultProcessor {
   static uint64_t renderGeoInSitu(const Executor& executor,
                                   QueryRenderManager& render_manager,
                                   const InSituGeoRenderType in_situ_geo_render_type,
-                                  const std::string& queryStr,
                                   const ExecutionResult& results,
                                   const Catalog_Namespace::SessionInfo& session,
                                   const JSONLocation* data_loc,

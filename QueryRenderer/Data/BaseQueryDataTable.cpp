@@ -185,7 +185,7 @@ void BaseQueryDataTableSQLJSON::compareLayoutsAndUpdateChangedFlags(
 
 bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
                                              const OptionalStr& sql_query_override,
-                                             const bool force_non_in_situ_render) {
+                                             const heavyai::InSituFlags insitu_flags) {
   // now execute the query
   // TODO(croot): should this be a lazy load? The only time executing here could
   // be wasteful to do here is if this data is not referenced at all when
@@ -202,13 +202,12 @@ bool BaseQueryDataTableSQLJSON::executeQuery(const JSONLocation* json_loc,
       auto render_timer = ctx_.getRenderTimer();
       JSONLocation loc = (json_loc ? *json_loc : ctx_.getJSONObj(json_path_));
       CHECK(loc.isValid());
-      auto render_execute_info =
-          render_query_runner->executeQuery(*render_timer,
-                                            sql_query_to_use,
-                                            &loc,
-                                            query_opts_,
-                                            render_query_type_,
-                                            force_non_in_situ_render);
+      auto render_execute_info = render_query_runner->executeQuery(*render_timer,
+                                                                   sql_query_to_use,
+                                                                   &loc,
+                                                                   query_opts_,
+                                                                   render_query_type_,
+                                                                   insitu_flags);
 
       auto orig_buffer_layouts = buffer_layouts_;
       buffer_layouts_ = render_execute_info.render_buffer_layouts;

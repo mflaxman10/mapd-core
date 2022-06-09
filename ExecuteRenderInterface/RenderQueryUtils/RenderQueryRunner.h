@@ -3,6 +3,7 @@
 #include "ExecuteRenderInterface/RenderHandlerImpl.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryExecutionOptions.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
+#include "QueryRenderer/Enums.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
 
 class LeafAggregator;
@@ -17,7 +18,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
                              const RenderSessionKey& render_session_key);
 
   RenderQueryRunner() = delete;
-  ~RenderQueryRunner() override = default;
+  virtual ~RenderQueryRunner() override = default;
 
   void notifyQueryExecutionComplete() const final;
 
@@ -27,6 +28,8 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   RenderQueryExecutionOptions getRenderQueryExecutionOptions() const {
     return render_query_exec_opts_;
   }
+
+  virtual ServerRole getServerRole() const { return ServerRole::kSingle; }
 
   inline const Executor& getExecutor() const {
     CHECK(executor_);
@@ -45,12 +48,13 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const RenderQueryOptions& query_opts,
       const RenderQuerySpecialtyType render_query_type) final;
 
-  RenderQueryExecuteData executeQuery(RenderQueryExecuteTimer& render_timer,
-                                      const std::string& query_str,
-                                      const JSONLocation* data_loc,
-                                      const RenderQueryOptions& query_opts,
-                                      const RenderQuerySpecialtyType render_query_type,
-                                      bool force_non_in_situ_render = false) final;
+  RenderQueryExecuteData executeQuery(
+      RenderQueryExecuteTimer& render_timer,
+      const std::string& query_str,
+      const JSONLocation* data_loc,
+      const RenderQueryOptions& query_opts,
+      const RenderQuerySpecialtyType render_query_type,
+      const heavyai::InSituFlags insitu_flags = heavyai::InSituFlags::kInSitu) final;
 
   std::vector<int32_t> getStringIds(const std::string& col_name,
                                     const std::vector<std::string>& col_vals,
@@ -79,17 +83,21 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
         sql_str, render_info, query_lock_state);
   }
 
+  static std::unique_ptr<RelAlgDag> buildRelAlgDagAndClassifyRender(
+      RenderInfo& render_info,
+      const ServerRole server_role,
+      const std::string& query_ra);
+
   static ExecutionResult validateQuery(
       Executor& executor,
       RenderInfo& render_info,
-      const std::string& query_ra,
+      std::unique_ptr<RelAlgDag> rel_alg_dag,
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
   static ExecutionResult executeQuery(
       Executor& executor,
       RenderInfo& render_info,
-      LeafAggregator* leaf_aggregator,
-      const std::string& query_ra,
+      std::unique_ptr<RelAlgDag> rel_alg_dag,
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
  protected:
@@ -106,8 +114,8 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
 
   virtual RenderQueryExecuteData executeRenderQueryImpl(
       RenderQueryExecuteTimer& render_timer,
-      const std::string& query_str,
       const std::string& query_ra,
+      std::unique_ptr<RelAlgDag> rel_alg_dag,
       RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type);
@@ -115,16 +123,14 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   void initRenderAllocator();
 
   SQLSelectedTableContainer getReferencedTablesPostQueryRun(
-      const std::string& query_str,
       const RenderQuerySpecialtyType render_query_type);
 
-  std::pair<ExecutionResult, QueryDataLayoutShPtr> getDataLayoutFromQueryRA(
-      const std::string& query_ra);
+  std::pair<ExecutionResult, QueryDataLayoutShPtr> getDataLayoutFromRelAlgDag(
+      std::unique_ptr<RelAlgDag> rel_alg_dag);
 
   RenderQueryExecuteData executeRenderQuery(
       RenderQueryExecuteTimer& render_timer,
-      const std::string& query_str,
-      const std::string& query_ra,
+      std::unique_ptr<RelAlgDag> rel_alg_dag,
       RenderHandler::Impl::QueryLockState&& query_lock_state,
       const JSONLocation* data_loc,
       const RenderQuerySpecialtyType render_query_type);

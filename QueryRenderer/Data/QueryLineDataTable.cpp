@@ -717,10 +717,11 @@ bool SqlQueryLineDataTableJSON::runQueryAndInitResources(
   auto query_execd = false;
   if (!just_initialized_) {
     // first run the sql query, then initialize the resources
-    query_execd =
-        executeQuery(&json_loc,
-                     OptionalStr(),
-                     !SqlQueryLineJSONParser::ShouldAttemptInSituRender(json_loc));
+    query_execd = executeQuery(&json_loc,
+                               OptionalStr(),
+                               SqlQueryLineJSONParser::ShouldAttemptInSituRender(json_loc)
+                                   ? heavyai::InSituFlags::kInSitu
+                                   : heavyai::InSituFlags::kForcedNonInSitu);
 
     bool use_index_buffer = false;  // TODO(adb): read / set from somewhere?
 

@@ -522,7 +522,8 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     // TODO(croot): we should be careful that execution is not dependent on validation for
     // cases like this.
     CHECK(false);
-    return {RenderQueryStructure({}, {}), RenderQueryBufferLayouts()};
+    return {RenderQueryStructure({}, {}, heavyai::InSituFlags::kInSitu),
+            RenderQueryBufferLayouts()};
   }
 
   RenderQueryExecuteData executeQuery(RenderQueryExecuteTimer& render_timer,
@@ -530,7 +531,7 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
                                       const JSONLocation* data_loc,
                                       const RenderQueryOptions& render_query_opts,
                                       const RenderQuerySpecialtyType render_query_type,
-                                      bool force_non_insitu) final {
+                                      const heavyai::InSituFlags insitu_flags) final {
     QueryDataLayoutShPtr vbolayout;
     QueryDataLayoutShPtr ubolayout;
     switch (render_query_type) {
@@ -550,11 +551,11 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);
     TargetEntries tmptargetentries;
     SQLSelectedTableContainer tableinfo;
-    return {
-        RenderQueryBufferLayouts(vbolayout, ubolayout),
-        RenderQueryOutput(
-            RenderQueryStructure(std::move(tmptargetentries), std::move(tableinfo)),
-            RenderQueryResult(std::move(tmpresults), 0, heavyai::InSituFlags::kInSitu))};
+    return {RenderQueryBufferLayouts(vbolayout, ubolayout),
+            RenderQueryOutput(
+                RenderQueryStructure(
+                    std::move(tmptargetentries), std::move(tableinfo), insitu_flags),
+                RenderQueryResult(std::move(tmpresults), 0, insitu_flags))};
   }
 
   std::vector<int32_t> getStringIds(const std::string& col_name,

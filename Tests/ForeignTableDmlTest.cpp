@@ -2388,7 +2388,7 @@ TEST_P(OdbcDetectAndImportTableValidationTest, DsnAndCredentialStringSet) {
   requestAndAssertException(
       copy_params,
       getErrorMessage("The ODBC credential option \"credential_string\" is incompatible "
-                      "with the ODBC connection option \"dsn\"."));
+                      "with the ODBC connection option \"data_source_name\"."));
 }
 
 TEST_P(OdbcDetectAndImportTableValidationTest, ConnectionStringAndUsernamePasswordSet) {

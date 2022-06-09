@@ -1303,7 +1303,7 @@ void validate_odbc_credential_options(const std::string& dsn,
     if (!credential_string.empty()) {
       odbc_option_incompatible(
           is_import,
-          {"credential_string", "dsn"},
+          {"credential_string", "data_source_name"},
           {OdbcDataWrapper::ODBC_CREDENTIAL, OdbcDataWrapper::ODBC_DSN_KEY},
           server_name);
     }

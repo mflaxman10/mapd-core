@@ -397,28 +397,23 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
   };
 
   // used locally to execute sql and convert the ExecutionResult to a TQueryResult
-  auto local_execute_and_return = [this,
-                                   query_state_proxy,
-                                   &query_str,
-                                   column_format,
-                                   &session_ptr,
-                                   first_n,
-                                   at_most_n]() {
-    ExecutionResult result;
-    lockmgr::LockedTableDescriptors locks;
-    db_handler_->sql_execute_impl(result,
-                                  query_state_proxy,
-                                  column_format,
-                                  session_ptr->get_executor_device_type(),
-                                  first_n,
-                                  at_most_n,
-                                  /*use_calcite=*/true,
-                                  locks);
-    TQueryResult ret;
-    DBHandler::convertData(
-        ret, result, query_state_proxy, column_format, first_n, at_most_n);
-    return ret;
-  };
+  auto local_execute_and_return =
+      [this, query_state_proxy, column_format, &session_ptr, first_n, at_most_n]() {
+        ExecutionResult result;
+        lockmgr::LockedTableDescriptors locks;
+        db_handler_->sql_execute_impl(result,
+                                      query_state_proxy,
+                                      column_format,
+                                      session_ptr->get_executor_device_type(),
+                                      first_n,
+                                      at_most_n,
+                                      /*use_calcite=*/true,
+                                      locks);
+        TQueryResult ret;
+        DBHandler::convertData(
+            ret, result, query_state_proxy, column_format, first_n, at_most_n);
+        return ret;
+      };
 
   ParserWrapper pw{query_str};
   auto& leaf_aggregator = db_handler_->leaf_aggregator_;

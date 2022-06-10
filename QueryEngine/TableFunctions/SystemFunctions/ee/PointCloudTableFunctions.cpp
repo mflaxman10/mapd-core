@@ -10,10 +10,11 @@
 
 #include "QueryEngine/TableFunctions/SystemFunctions/ee/Loaders/PdalLoader.h"
 #include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.hpp"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsDataCache.h"
 
 #include "PointCloudTableFunctions.h"
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_(
     TableFunctionManager& mgr,
     const TextEncodingNone& path,
@@ -100,7 +101,7 @@ __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_(
   return num_filtered_files;
 }
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_2(
     TableFunctionManager& mgr,
     const TextEncodingNone& path,
@@ -169,7 +170,7 @@ __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_2(
                                        transformed_z_max);
 }
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_(
     TableFunctionManager& mgr,
     const TextEncodingNone& path,
@@ -366,7 +367,7 @@ __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_(
   return row_offset;
 }
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_2(
     TableFunctionManager& mgr,
     const TextEncodingNone& filename,
@@ -408,7 +409,7 @@ __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_2(
                                    scan_angle_rank);
 }
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_3(
     TableFunctionManager& mgr,
     const TextEncodingNone& filename,
@@ -450,7 +451,7 @@ __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_3(
                                    scan_angle_rank);
 }
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 __attribute__((__used__)) int32_t tf_load_point_cloud__cpu_4(
     TableFunctionManager& mgr,
     const TextEncodingNone& filename,

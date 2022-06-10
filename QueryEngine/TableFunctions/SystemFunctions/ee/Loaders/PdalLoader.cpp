@@ -28,6 +28,11 @@
 
 namespace PdalLoader {
 
+#ifdef _WIN32
+#pragma comment(linker "/INCLUDE:get_metadata_for_file")
+#else
+__attribute__((__used__))
+#endif
 std::shared_ptr<LidarMetadata> get_metadata_for_file(const std::string& filename,
                                                      const std::string& out_srs) {
   std::shared_ptr<LidarMetadata> lidar_metadata = std::make_shared<LidarMetadata>();
@@ -110,6 +115,11 @@ std::shared_ptr<LidarMetadata> get_metadata_for_file(const std::string& filename
   return lidar_metadata;
 }
 
+#ifdef _WIN32
+#pragma comment(linker "/INCLUDE:get_metadata_for_files")
+#else
+__attribute__((__used__))
+#endif
 std::pair<int64_t, std::vector<std::shared_ptr<LidarMetadata>>> get_metadata_for_files(
     const std::vector<std::filesystem::path>& file_paths,
     const std::string& out_srs) {
@@ -147,6 +157,11 @@ std::pair<int64_t, std::vector<std::shared_ptr<LidarMetadata>>> get_metadata_for
   return std::make_pair(num_points.load(), lidar_metadata_vec);
 }
 
+#ifdef _WIN32
+#pragma comment(linker "/INCLUDE:filter_files_by_bounds")
+#else
+__attribute__((__used__))
+#endif
 std::pair<int64_t, std::vector<std::shared_ptr<LidarMetadata>>> filter_files_by_bounds(
     const std::vector<std::shared_ptr<LidarMetadata>>& lidar_metadata_vec,
     const double x_min,
@@ -173,6 +188,11 @@ std::pair<int64_t, std::vector<std::shared_ptr<LidarMetadata>>> filter_files_by_
   return std::make_pair(filtered_num_points, filtered_lidar_metadata_vec);
 }
 
+#ifdef _WIN32
+#pragma comment(linker "/INCLUDE:keys_are_cached")
+#else
+__attribute__((__used__))
+#endif
 bool keys_are_cached(
     const std::string& filename,
     const std::string& out_srs,
@@ -189,6 +209,11 @@ bool keys_are_cached(
   return true;
 }
 
+#ifdef _WIN32
+#pragma comment(linker "/INCLUDE:openAndPrepareFile")
+#else
+__attribute__((__used__))
+#endif
 void PdalFileMgr::openAndPrepareFile() {
   auto timer = DEBUG_TIMER(__func__);
   if (is_ready_) {
@@ -228,6 +253,11 @@ void PdalFileMgr::openAndPrepareFile() {
   is_ready_ = true;
 }
 
+#ifdef _WIN32
+#pragma comment(linker "/INCLUDE:readData")
+#else
+__attribute__((__used__))
+#endif
 void PdalFileMgr::readData(double* x,
                            double* y,
                            double* z,

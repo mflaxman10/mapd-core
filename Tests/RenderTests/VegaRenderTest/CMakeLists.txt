@@ -14,7 +14,7 @@ if(ENABLE_CUDA)
   list(APPEND VEGA_RENDER_TEST_LIBS GfxDriver ${MAPD_LIBRARIES} ${CUDA_LIBRARIES})
 endif()
 
-add_executable(VegaRenderTest ${VEGA_RENDER_TEST_SOURCE_FILES})
+#add_executable(VegaRenderTest ${VEGA_RENDER_TEST_SOURCE_FILES})
 
-target_include_directories(VegaRenderTest PRIVATE ${GFXDRIVER_INCLUDE_DIRS})
-target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS})
+#target_include_directories(VegaRenderTest PRIVATE ${GFXDRIVER_INCLUDE_DIRS})
+#target_link_libraries(VegaRenderTest ${VEGA_RENDER_TEST_LIBS})

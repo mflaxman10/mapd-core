@@ -15,7 +15,8 @@
 #include <unordered_map>
 #include <vector>
 
-#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.hpp"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsDataCache.h"
+#include "QueryEngine/heavydbTypes.h"
 
 #include <pdal/PointTable.hpp>
 #include <pdal/PointView.hpp>
@@ -92,9 +93,9 @@ struct LidarData {
 static DataBufferCache data_cache;
 static DataCache<LidarMetadata> metadata_cache;
 
-std::string make_cache_key(const std::string& filename,
-                           const std::string& out_srs,
-                           const std::string& attribute) {
+inline std::string make_cache_key(const std::string& filename,
+                                  const std::string& out_srs,
+                                  const std::string& attribute) {
   return filename + " || " + out_srs + "|| " + attribute;
 }
 
@@ -117,15 +118,6 @@ bool keys_are_cached(
     const std::string& out_srs,
     const size_t num_records,
     const std::vector<std::pair<std::string, size_t>>& sub_keys_and_byte_sizes);
-
-//#include <pdal/SpatialReference.hpp> X
-//#include <pdal/Options.hpp> X
-//#include <pdal/PointTable.hpp> X
-//#include <pdal/PointView.hpp> X
-//#include <pdal/filters/ReprojectionFilter.hpp> X
-//#include <pdal/io/LasHeader.hpp> X
-//#include <pdal/io/LasReader.hpp> X
-//#include <pdal/private/SrsTransform.hpp> X
 
 class PdalFileMgr {
  public:
@@ -182,9 +174,8 @@ class PdalFileMgr {
   const std::string out_srs_;
   bool is_ready_{false};
 };
-}  // namespace PdalLoader
 
-#include "PdalLoader.cpp"
+}  // namespace PdalLoader
 
 #endif  // __CUDACC__
 #endif  // HAVE_PDAL

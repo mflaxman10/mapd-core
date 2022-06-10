@@ -26,7 +26,7 @@
  */
 // clang-format on
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 int32_t tf_point_cloud_metadata__cpu_(TableFunctionManager& mgr,
                                       const TextEncodingNone& path,
                                       const double x_min,
@@ -74,7 +74,7 @@ int32_t tf_point_cloud_metadata__cpu_(TableFunctionManager& mgr,
  */
 // clang-format on
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 int32_t tf_point_cloud_metadata__cpu_2(TableFunctionManager& mgr,
                                        const TextEncodingNone& path,
                                        Column<int32_t>& file_source_id,
@@ -117,7 +117,7 @@ int32_t tf_point_cloud_metadata__cpu_2(TableFunctionManager& mgr,
  */
 // clang-format on
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 int32_t tf_load_point_cloud__cpu_(TableFunctionManager& mgr,
                                   const TextEncodingNone& path,
                                   const TextEncodingNone& out_srs,
@@ -147,7 +147,7 @@ int32_t tf_load_point_cloud__cpu_(TableFunctionManager& mgr,
  */
 // clang-format on
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 int32_t tf_load_point_cloud__cpu_2(TableFunctionManager& mgr,
                                    const TextEncodingNone& filename,
                                    Column<double>& x,
@@ -173,7 +173,7 @@ int32_t tf_load_point_cloud__cpu_2(TableFunctionManager& mgr,
  */
 // clang-format on
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 int32_t tf_load_point_cloud__cpu_3(TableFunctionManager& mgr,
                                    const TextEncodingNone& filename,
                                    const double x_min,
@@ -201,7 +201,7 @@ int32_t tf_load_point_cloud__cpu_3(TableFunctionManager& mgr,
  */
 // clang-format on
 
-EXTENSION_NOINLINE
+EXTENSION_NOINLINE_HOST
 int32_t tf_load_point_cloud__cpu_4(TableFunctionManager& mgr,
                                    const TextEncodingNone& filename,
                                    const bool use_cache,
@@ -216,7 +216,7 @@ int32_t tf_load_point_cloud__cpu_4(TableFunctionManager& mgr,
                                    Column<int16_t>& classification,
                                    Column<int8_t>& scan_angle_rank);
 
-#include "PointCloudTableFunctions.cpp"
+#include "PointCloudTableFunctions.h"
 
 #endif  // __CUDACC__
 #endif  // HAVE_POINT_CLOUD_TFS

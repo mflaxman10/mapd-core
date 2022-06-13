@@ -1200,12 +1200,12 @@ void OdbcConnectionImpl::getChunkStats(const OdbcSelectDescriptor& select_desc,
 
 size_t OdbcConnectionImpl::getMaxStringLength(const OdbcSelectDescriptor& select_desc) {
   OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
-  size_t max_length = 0;
+  SQLINTEGER max_length = 0;
   SQLLEN null_or_strlen;
   query_statement_handle.bindColumnData(SQL_INTEGER,
                                         reinterpret_cast<int8_t*>(&max_length),
                                         1,
-                                        sizeof(size_t),
+                                        sizeof(SQLINTEGER),
                                         &null_or_strlen);
 
   query_statement_handle.execDirectSql(get_select_max_length_stmt(select_desc));
@@ -1216,7 +1216,7 @@ size_t OdbcConnectionImpl::getMaxStringLength(const OdbcSelectDescriptor& select
     max_length = 0;
   }
 
-  CHECK_GE(max_length, 0UL);
+  CHECK_GE(max_length, 0);
 
   return max_length + 1;  // account for the null character
 }

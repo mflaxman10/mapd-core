@@ -1,6 +1,6 @@
 #pragma once
 
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 

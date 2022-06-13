@@ -19,20 +19,17 @@ struct ThrustOpEvaluatorUtils {
   static void checkSingleValueResultsForMerge(const AggDataList& results1,
                                               const AggDataList& results2);
   static AggDataList createEmptyVectorType(const QueryDataType data_type);
+
+  static AggDataList createSingularNullFromType(const QueryDataType data_type);
+  static AggDataList createSingularValueFromType(const QueryDataType data_type);
 };
 
 class BaseThrustOpEvaluator : public OpEvaluator {
  public:
   virtual ~BaseThrustOpEvaluator() override = default;
 
-  virtual void initWithEmptyData(const QueryDataType data_type) = 0;
-  virtual void initWithNullData(const QueryDataType data_type) = 0;
-
  protected:
   BaseThrustOpEvaluator(const XformOp* parent_xform_op);
-
-  static AggDataList createSingularNullFromType(const QueryDataType data_type);
-  static AggDataList createSingularValueFromType(const QueryDataType data_type);
 
   std::unique_ptr<DataMgrThrustContext> execution_context_;
 };
@@ -55,7 +52,7 @@ class ThrustDepOpEvaluatorInterface : public BaseThrustOpEvaluator {
   virtual ~ThrustDepOpEvaluatorInterface() = default;
 
   virtual AggDataList executeDepOp(ThrustOpExecutor& executor,
-                                   const OpEvaluatorShPtr& dependency_results) const = 0;
+                                   const AggDataList& dependency_results) const = 0;
 
  protected:
   ThrustDepOpEvaluatorInterface(const XformOp* parent_xform_op)
@@ -98,7 +95,7 @@ class ThrustDepOpEvaluator : public ThrustDepOpEvaluatorInterface {
   virtual ~ThrustDepOpEvaluator() override = default;
 
   AggDataList executeDepOp(ThrustOpExecutor& executor,
-                           const OpEvaluatorShPtr& dependency_results) const final {
+                           const AggDataList& dependency_results) const final {
     try {
       return executor.executeOp(static_cast<const Derived&>(*this), dependency_results);
     } catch (std::bad_alloc& err) {
@@ -118,48 +115,9 @@ class ThrustCountOpEvaluator : public ThrustOpEvaluator<Derived> {
  public:
   virtual ~ThrustCountOpEvaluator() override = default;
 
-  void mergeResults(const AggDataList& results) final {
-    ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(this->results_, results);
-    *(this->results_[0]) += *(results[0]);
-  }
-
-  void initWithEmptyData(const QueryDataType data_type) final {
-    if constexpr (std::is_same_v<Derived, SumOpEvaluator>) {
-      this->results_ = BaseThrustOpEvaluator::createSingularValueFromType(data_type);
-    } else if constexpr (std::is_same_v<Derived, SqDiffSumOpEvaluator>) {
-      this->results_ = BaseThrustOpEvaluator::createSingularValueFromType(
-          getFloatEquivalentType(data_type));
-    } else {
-      static_assert(std::is_same_v<Derived, CountOpEvaluator> ||
-                    std::is_same_v<Derived, ValidOpEvaluator> ||
-                    std::is_same_v<Derived, MissingOpEvaluator>);
-      this->results_ = {std::make_shared<AnyDataType>(QueryDataType::UINT, uint32_t(0))};
-    }
-  }
-
-  void initWithNullData(const QueryDataType data_type) final {
-    if constexpr (std::is_same_v<Derived, SumOpEvaluator>) {
-      this->results_ = BaseThrustOpEvaluator::createSingularNullFromType(data_type);
-    } else if constexpr (std::is_same_v<Derived, SqDiffSumOpEvaluator>) {
-      this->results_ = BaseThrustOpEvaluator::createSingularNullFromType(
-          getFloatEquivalentType(data_type));
-    } else {
-      static_assert(std::is_same_v<Derived, CountOpEvaluator> ||
-                    std::is_same_v<Derived, ValidOpEvaluator> ||
-                    std::is_same_v<Derived, MissingOpEvaluator>);
-      initWithEmptyData(data_type);
-    }
-  }
-
  protected:
   ThrustCountOpEvaluator(const XformOp* parent_xform_op)
       : ThrustOpEvaluator<Derived>(parent_xform_op) {}
-
- private:
-  void validateResults() const final {
-    ThrustOpEvaluatorUtils::checkSingleValueResults(this->results_);
-    CHECK(!this->results_[0]->isVector());
-  }
 };  // namespace QueryRenderer
 
 }  // namespace QueryRenderer

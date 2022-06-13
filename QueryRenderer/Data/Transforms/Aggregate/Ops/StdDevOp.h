@@ -33,10 +33,10 @@ class StdDevOp : public AggDepOp {
     explicit Evaluator(const StdDevOp* parent_xform_op, const bool is_pop)
         : OpEvaluator(parent_xform_op), is_pop_{is_pop} {}
     OpType getOpType() const final { return operatorType(is_pop_); }
-    static OpEvaluatorShPtr create(const StdDevOp* op,
-                                   const XformOp::EvaluatedDepOpMap& dependency_results,
-                                   const std::string& variance_attr,
-                                   const bool is_pop);
+    static AggDataList create(const StdDevOp* op,
+                              const XformOp::EvaluatedDepOpMap& dependency_results,
+                              const std::string& variance_attr,
+                              const bool is_pop);
 
    private:
     const bool is_pop_;

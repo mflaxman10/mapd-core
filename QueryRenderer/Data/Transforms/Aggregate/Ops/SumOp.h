@@ -6,7 +6,7 @@ namespace QueryRenderer {
 
 class SumOpEvaluator;
 
-class SumOp : public AggOp {
+class SumOp : public AggOp, public AggOpResultsInterface<SumOp> {
  public:
   using Evaluator = SumOpEvaluator;
   SumOp(const XformShPtr& parent_xform,
@@ -19,6 +19,11 @@ class SumOp : public AggOp {
   ~SumOp() override = default;
   static OpType operatorType() { return OpType::kSum; }
   OpType getOpType() const final { return operatorType(); }
+
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static AggDataList createNullData(const QueryDataType data_type);
+  static void mergeResults(AggDataList& merged_result,
+                           const AggDataList& result_to_merge);
 
  private:
   const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,

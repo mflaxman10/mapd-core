@@ -21,16 +21,30 @@ const XformOp::EvalResult CountOp::evaluateOp(
     InteropBufferMgr* mapped_buffers,
     const EvaluatedDepOpMap& dependency_results) {
   auto op_evaluator = std::make_shared<Evaluator>(this);
-  return {EvaluateUtils::evaluateThrustOperator(*this,
-                                                *op_evaluator,
-                                                parent_xform_.lock(),
-                                                inputs_,
-                                                getDataMgr(),
-                                                getRenderContextNonConst(),
-                                                evaluator_name,
-                                                mapped_buffers,
-                                                false),
-          op_evaluator};
+  return EvaluateUtils::evaluateThrustOperator(*this,
+                                               *op_evaluator,
+                                               parent_xform_.lock(),
+                                               inputs_,
+                                               getDataMgr(),
+                                               getRenderContextNonConst(),
+                                               evaluator_name,
+                                               mapped_buffers,
+                                               false);
+}
+
+AggDataList CountOp::createEmptyData(const QueryDataType data_type) {
+  return {std::make_shared<AnyDataType>(QueryDataType::UINT, uint32_t(0))};
+}
+
+AggDataList CountOp::createNullData(const QueryDataType data_type) {
+  return createEmptyData(data_type);
+}
+
+void CountOp::mergeResults(AggDataList& merged_results,
+                           const AggDataList& results_to_merge) {
+  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(merged_results,
+                                                          results_to_merge);
+  *(merged_results[0]) += *(results_to_merge[0]);
 }
 
 }  // namespace QueryRenderer

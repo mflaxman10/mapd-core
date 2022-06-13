@@ -6,7 +6,7 @@ namespace QueryRenderer {
 
 class TopBottomKOpEvaluator;
 
-class TopBottomKOp : public AggDepOp {
+class TopBottomKOp : public AggDepOp, public AggOpResultsInterface<TopBottomKOp> {
  public:
   using Evaluator = TopBottomKOpEvaluator;
   TopBottomKOp(const bool ascending,
@@ -27,6 +27,10 @@ class TopBottomKOp : public AggDepOp {
 
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
+
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static AggDataList createNullData(const QueryDataType data_type);
+  static AggDataList flattenResults(std::vector<AggDataList>&& evaluator_results);
 
  private:
   static const DepOpDefsMap dep_outputs;

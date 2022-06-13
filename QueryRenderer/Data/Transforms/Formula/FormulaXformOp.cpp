@@ -219,7 +219,7 @@ BufferAttrType FormulaXformOp::getOutputBufferAttrType() const {
   return cached_output_type_;
 }
 
-OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
+AggDataList FormulaXformOp::Evaluator::create(
     const FormulaXformOp* parent_xform_op,
     const XformOp::EvaluatedDepOpMap& dependency_results,
     const std::string& formula_str) {
@@ -227,7 +227,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
   ::mup::ParserX exp_parser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
   bool has_null = false;
   for (auto const& dep_result : dependency_results) {
-    auto dep_data_results = dep_result.second->getResults();
+    auto const& dep_data_results = dep_result.second;
     CHECK_EQ(dep_data_results.size(), 1u);
     CHECK(dep_data_results[0]);
     auto const data_type = dep_data_results[0]->getType();
@@ -278,6 +278,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
     }
   }
 
+  AggDataList op_results;
   try {
     exp_parser.SetExpr(formula_str);
     auto& result = exp_parser.Eval();
@@ -291,7 +292,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
               "The result of evaluating expression is " +
               std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
         }
-        eval_op->results_ = {std::make_shared<AnyDataType>(
+        op_results = {std::make_shared<AnyDataType>(
             QueryDataType::INT64, has_null ? getNullValue<int64_t>() : val)};
         break;
       }
@@ -302,7 +303,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
               "The result of evaluating expression is " +
               std::string(std::isinf(val) ? "infinite" : "not a number") + ".");
         }
-        eval_op->results_ = {std::make_shared<AnyDataType>(
+        op_results = {std::make_shared<AnyDataType>(
             QueryDataType::DOUBLE, has_null ? getNullValue<double>() : val)};
         break;
       }
@@ -319,7 +320,7 @@ OpEvaluatorShPtr FormulaXformOp::Evaluator::create(
   } catch (std::exception& err) {
     CHECK(false) << err.what() << " has_null:" << has_null;
   }
-  return eval_op;
+  return op_results;
 }
 
 const XformOp::EvalResult FormulaXformOp::evaluateOp(
@@ -333,7 +334,7 @@ const XformOp::EvalResult FormulaXformOp::evaluateOp(
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());
   }
-  return {true, nullptr};
+  return {true, {}};
 }
 
 }  // namespace QueryRenderer

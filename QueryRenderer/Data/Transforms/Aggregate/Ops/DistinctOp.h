@@ -6,7 +6,7 @@ namespace QueryRenderer {
 
 class DistinctOpEvaluator;
 
-class DistinctOp : public AggOp {
+class DistinctOp : public AggOp, public AggOpResultsInterface<DistinctOp> {
  public:
   using Evaluator = DistinctOpEvaluator;
   DistinctOp(const XformShPtr& parent_xform,
@@ -19,6 +19,10 @@ class DistinctOp : public AggOp {
   ~DistinctOp() override = default;
   static OpType operatorType() { return OpType::kDistinct; }
   OpType getOpType() const final { return operatorType(); }
+
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static AggDataList createNullData(const QueryDataType data_type);
+  static AggDataList flattenResults(std::vector<AggDataList>&& evaluator_results);
 
  private:
   void validateInputs() const final;

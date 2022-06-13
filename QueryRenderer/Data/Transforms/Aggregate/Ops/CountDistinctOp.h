@@ -29,9 +29,9 @@ class CountDistinctOp : public AggDepOp {
     explicit Evaluator(const CountDistinctOp* parent_xform_op)
         : OpEvaluator(parent_xform_op) {}
     OpType getOpType() const final { return operatorType(); }
-    static OpEvaluatorShPtr create(const CountDistinctOp* parent_xform_op,
-                                   const XformOp::EvaluatedDepOpMap& dependency_results,
-                                   const std::string& distinct_attr);
+    static AggDataList create(const CountDistinctOp* parent_xform_op,
+                              const XformOp::EvaluatedDepOpMap& dependency_results,
+                              const std::string& distinct_attr);
   };
 
  private:

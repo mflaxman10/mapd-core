@@ -7,25 +7,22 @@
 
 namespace QueryRenderer {
 
-OpEvaluatorShPtr CountDistinctOp::Evaluator::create(
+AggDataList CountDistinctOp::Evaluator::create(
     const CountDistinctOp* parent_xform_op,
     const XformOp::EvaluatedDepOpMap& dependency_results,
     const std::string& distinct_attr) {
-  auto eval_op = std::make_shared<Evaluator>(parent_xform_op);
-
   auto distinct_itr = dependency_results.find(distinct_attr);
   CHECK(distinct_itr != dependency_results.end());
 
   // NOTE: not checking that varresult are defined
   // because the getResult() call does that
-  auto const& distinct_result = distinct_itr->second->getResults();
+  auto const& distinct_result = distinct_itr->second;
   CHECK_EQ(distinct_result.size(), 1u);
   CHECK(distinct_result[0]);
   CHECK(distinct_result[0]->isVector());
 
-  eval_op->results_ = {std::make_shared<AnyDataType>(
+  return {std::make_shared<AnyDataType>(
       QueryDataType::UINT, static_cast<unsigned int>(distinct_result[0]->size()))};
-  return eval_op;
 }
 
 void CountDistinctOp::validateInputs() const {
@@ -49,7 +46,7 @@ const XformOp::EvalResult CountDistinctOp::evaluateOp(
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
-  return {true, nullptr};
+  return {true, {}};
 }
 
 /******************** dependency info ********************/

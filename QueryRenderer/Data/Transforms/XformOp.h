@@ -30,21 +30,18 @@ class XformOp {
 
   using OpTypeContainer = std::unordered_set<std::string>;
   using DepOpInfoMap = std::unordered_map<std::string, OpTypeContainer>;
-  using EvaluatedDepOpMap = std::unordered_map<std::string, OpEvaluatorShPtr>;
+  using EvaluatedDepOpMap = std::unordered_map<std::string, AggDataList>;
   using DepOpMap = std::unordered_map<std::string, XformOpShPtr>;
   using DepOpDefsMap = std::unordered_map<std::string, std::string>;
 
   struct EvalResult {
     bool eval_finished;
-    OpEvaluatorShPtr op_eval;
+    AggDataList op_results;
 
-    inline const AggDataList& getDataResults() const {
-      CHECK(op_eval);
-      return op_eval->getResults();
-    }
+    inline const AggDataList& getDataResults() const { return op_results; }
 
     void reset() {
-      op_eval.reset();
+      op_results = {};
       eval_finished = false;
     }
   };
@@ -155,6 +152,13 @@ class XformOp {
       const JSONLocation& json_loc);
   static std::pair<OpType, std::vector<AnyDataType>> deserializeOperatorAndProps(
       const std::string& serialized_str);
+
+  static std::vector<TRenderDatum> mergeDistributedRenderStepOp(
+      const std::string& evaluator_name,
+      const std::string& data_table_name,
+      const std::string& attr_name,
+      const std::string& op_type,
+      const std::vector<TRenderStepResult>& leaf_render_steps_data);
 
  protected:
   XformOp(const XformShPtr& parent_xform,

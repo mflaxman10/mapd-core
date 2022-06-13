@@ -2,6 +2,7 @@
 
 #include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/AvgOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/SqDiffSumOpEvaluator.h"
 #include "QueryRenderer/Utils/TypeUtils.h"
 
@@ -18,18 +19,31 @@ const XformOp::EvalResult SqDiffSumOp::evaluateOp(
   auto avg_itr =
       dependency_results.find(dep_outputs.at(XformOp::serializeOpType(OpType::kAvg)));
   CHECK(avg_itr != dependency_results.end());
-  CHECK(avg_itr->second);
   auto op_evaluator = std::make_shared<Evaluator>(this, avg_itr->second);
-  return {EvaluateUtils::evaluateThrustOperator(*this,
-                                                *op_evaluator,
-                                                parent_xform_.lock(),
-                                                inputs_,
-                                                getDataMgr(),
-                                                getRenderContextNonConst(),
-                                                evaluator_name,
-                                                mapped_buffers,
-                                                false),
-          op_evaluator};
+  return EvaluateUtils::evaluateThrustOperator(*this,
+                                               *op_evaluator,
+                                               parent_xform_.lock(),
+                                               inputs_,
+                                               getDataMgr(),
+                                               getRenderContextNonConst(),
+                                               evaluator_name,
+                                               mapped_buffers,
+                                               false);
+}
+
+AggDataList SqDiffSumOp::createEmptyData(const QueryDataType data_type) {
+  return ThrustOpEvaluatorUtils::createSingularValueFromType(
+      getFloatEquivalentType(data_type));
+}
+
+AggDataList SqDiffSumOp::createNullData(const QueryDataType data_type) {
+  return ThrustOpEvaluatorUtils::createSingularNullFromType(
+      getFloatEquivalentType(data_type));
+}
+
+void SqDiffSumOp::mergeResults(AggDataList& merged_results,
+                               const AggDataList& results_to_merge) {
+  CountOp::mergeResults(merged_results, results_to_merge);
 }
 
 /*********************** dependency info ***********************/

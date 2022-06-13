@@ -7,12 +7,11 @@
 
 namespace QueryRenderer {
 
-OpEvaluatorShPtr AvgOp::Evaluator::create(
-    const AvgOp* parent_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependency_results,
-    const std::string& count_attr,
-    const std::string& sum_attr) {
-  auto op = std::make_shared<Evaluator>(parent_xform_op);
+AggDataList AvgOp::Evaluator::create(const AvgOp* parent_xform_op,
+                                     const XformOp::EvaluatedDepOpMap& dependency_results,
+                                     const std::string& count_attr,
+                                     const std::string& sum_attr) {
+  AggDataList results;
 
   auto cnt_itr = dependency_results.find(count_attr);
   auto sum_itr = dependency_results.find(sum_attr);
@@ -21,8 +20,8 @@ OpEvaluatorShPtr AvgOp::Evaluator::create(
 
   // NOTE: not checking that cntresult/sumresult are defined
   // because the getResult() call does that
-  auto const& cnt_result = cnt_itr->second->getResults();
-  auto const& sum_result = sum_itr->second->getResults();
+  auto const& cnt_result = cnt_itr->second;
+  auto const& sum_result = sum_itr->second;
   CHECK_EQ(cnt_result.size(), sum_result.size());
   CHECK_EQ(cnt_result.size(), 1u);
   CHECK(cnt_result[0]);
@@ -35,11 +34,11 @@ OpEvaluatorShPtr AvgOp::Evaluator::create(
       auto denom = cnt_result[0]->getVal<float>();
       CHECK_NE(denom, getNullValue<float>());
       if (!denom) {
-        op->results_ = {
+        results = {
             std::make_shared<AnyDataType>(QueryDataType::FLOAT, getNullValue<float>())};
       } else {
-        op->results_ = {std::make_shared<AnyDataType>(
-            QueryDataType::FLOAT, sum_result[0]->getVal<float>() / denom)};
+        results = {std::make_shared<AnyDataType>(QueryDataType::FLOAT,
+                                                 sum_result[0]->getVal<float>() / denom)};
       }
       break;
     }
@@ -49,10 +48,10 @@ OpEvaluatorShPtr AvgOp::Evaluator::create(
       auto denom = cnt_result[0]->getVal<double>();
       CHECK_NE(denom, getNullValue<double>());
       if (!denom) {
-        op->results_ = {
+        results = {
             std::make_shared<AnyDataType>(QueryDataType::DOUBLE, getNullValue<double>())};
       } else {
-        op->results_ = {std::make_shared<AnyDataType>(
+        results = {std::make_shared<AnyDataType>(
             QueryDataType::DOUBLE, sum_result[0]->getVal<double>() / denom)};
       }
       break;
@@ -63,7 +62,7 @@ OpEvaluatorShPtr AvgOp::Evaluator::create(
           ". Only single-value types are currently supported for calculating averages.");
   }
 
-  return op;
+  return results;
 }
 
 SQLTypeInfo AvgOp::getOutputType() const {
@@ -83,7 +82,7 @@ const XformOp::EvalResult AvgOp::evaluateOp(const std::string& evaluator_name,
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
-  return {true, nullptr};
+  return {true, {}};
 }
 
 /*********************** dependency info ***********************/

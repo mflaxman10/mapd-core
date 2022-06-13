@@ -1,6 +1,6 @@
 #pragma once
 
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 
@@ -12,13 +12,6 @@ class DistinctOpEvaluator : public ThrustOpEvaluator<DistinctOpEvaluator> {
   ~DistinctOpEvaluator() final = default;
 
   OpType getOpType() const final;
-  void mergeAndApplyResults(std::vector<AggDataList>&& evaluator_results) final;
-
-  void initWithEmptyData(const QueryDataType data_type) final;
-  void initWithNullData(const QueryDataType data_type) final;
-
- private:
-  void validateResults() const final;
 };
 
 }  // namespace QueryRenderer

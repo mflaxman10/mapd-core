@@ -17,21 +17,4 @@ OpType TopBottomKOpEvaluator::getOpType() const {
   return TopBottomKOp::operatorType(asc_);
 }
 
-void TopBottomKOpEvaluator::mergeAndApplyResults(std::vector<AggDataList>&&) {
-  THROW_RUNTIME_EX("TopK/BottomK merging is to be implemented.");
-}
-
-void TopBottomKOpEvaluator::validateResults() const {
-  ThrustOpEvaluatorUtils::checkSingleValueResults(results_);
-  CHECK(results_[0]->isVector());
-}
-
-void TopBottomKOpEvaluator::initWithEmptyData(const QueryDataType data_type) {
-  results_ = ThrustOpEvaluatorUtils::createEmptyVectorType(data_type);
-}
-
-void TopBottomKOpEvaluator::initWithNullData(const QueryDataType data_type) {
-  initWithEmptyData(data_type);
-}
-
 }  // namespace QueryRenderer

@@ -128,19 +128,10 @@ OpType QuantileOpEvaluator::getOpType() const {
   return QuantileOp::operatorType(props_.num_quantiles == 2 && !props_.include_extrema);
 }
 
-void QuantileOpEvaluator::initWithEmptyData(const QueryDataType data_type) {
-  // this should not be called
-  CHECK(false);
-}
-
-void QuantileOpEvaluator::initWithNullData(const QueryDataType data_type) {
-  initWithEmptyData(data_type);
-}
-
-OpEvaluatorShPtr QuantileOpEvaluator::create(
+AggDataList QuantileOpEvaluator::create(
     const QuantileOp* parent_xform_op,
     Data_Namespace::DataMgr& data_mgr,
-    const std::unordered_map<std::string, OpEvaluatorShPtr>& dependency_results,
+    const std::unordered_map<std::string, AggDataList>& dependency_results,
     const std::string& distinct_histogram_attr,
     const QuantileProps& props) {
   std::shared_ptr<QuantileOpEvaluator> eval_op(
@@ -151,7 +142,7 @@ OpEvaluatorShPtr QuantileOpEvaluator::create(
 
   // NOTE: not checking that varresult are defined
   // because the getResult() call does that
-  auto const& distinct_result = distinct_itr->second->getResults();
+  auto const& distinct_result = distinct_itr->second;
   CHECK_EQ(distinct_result.size(), 2u);
   CHECK(distinct_result[0]);
   CHECK(distinct_result[1]);
@@ -184,13 +175,10 @@ OpEvaluatorShPtr QuantileOpEvaluator::create(
 #endif  // HAVE_CUDA
     auto thrust_context = DataMgrThrustContext(ThrustAllocator(&data_mgr, 0));
     auto thrust_op_executor = ThrustOpExecutor(thrust_context);
-    eval_op->takeOwnershipOfResults(
-        thrust_op_executor.executeOp(*eval_op, distinct_result));
+    return thrust_op_executor.executeOp(*eval_op, distinct_result);
   } else {
-    eval_op->results_ =
-        buildQuantileResultFromDistinctHistogramResults(distinct_result, props);
+    return buildQuantileResultFromDistinctHistogramResults(distinct_result, props);
   }
-  return eval_op;
 }
 
 }  // namespace QueryRenderer

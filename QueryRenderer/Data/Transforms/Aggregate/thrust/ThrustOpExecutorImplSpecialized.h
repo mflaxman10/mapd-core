@@ -98,7 +98,7 @@ class ThrustOpExecutorImpl<active_device_system> : public ThrustOpExecutorInterf
                         const AggDataList& distinct_histogram_results) final;
 
   AggDataList executeOp(const TopBottomKOpEvaluator& op,
-                        const OpEvaluatorShPtr& dependency_results) final;
+                        const AggDataList& dependency_results) final;
 
  private:
   AggDataList executeOp(const CountOpEvaluator& op, ThrustOpExecutionState state);

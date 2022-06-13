@@ -1,7 +1,7 @@
 #pragma once
 
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/QuantileProps.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 
@@ -12,15 +12,12 @@ class QuantileOpEvaluator : public BaseThrustOpEvaluator {
   ~QuantileOpEvaluator() final = default;
 
   OpType getOpType() const final;
-  static OpEvaluatorShPtr create(
+  static AggDataList create(
       const QuantileOp* parent_xform_op,
       Data_Namespace::DataMgr& data_mgr,
-      const std::unordered_map<std::string, OpEvaluatorShPtr>& dependency_results,
+      const std::unordered_map<std::string, AggDataList>& dependency_results,
       const std::string& distinct_histogram_attr,
       const QuantileProps& props);
-
-  void initWithEmptyData(const QueryDataType data_type) final;
-  void initWithNullData(const QueryDataType data_type) final;
 
   const QuantileProps& getProps() const { return props_; }
 

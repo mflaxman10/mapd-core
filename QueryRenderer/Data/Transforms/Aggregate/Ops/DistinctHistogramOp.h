@@ -7,7 +7,8 @@ namespace QueryRenderer {
 
 class DistinctHistogramOpEvaluator;
 
-class DistinctHistogramOp : public AggOp {
+class DistinctHistogramOp : public AggOp,
+                            public AggOpResultsInterface<DistinctHistogramOp> {
  public:
   using Props = DistinctHistogramProps;
   using Evaluator = DistinctHistogramOpEvaluator;
@@ -30,6 +31,10 @@ class DistinctHistogramOp : public AggOp {
     ss << serializeOpType(operatorType());
     props.serialize(ss);
   }
+
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static AggDataList createNullData(const QueryDataType data_type);
+  static AggDataList flattenResults(std::vector<AggDataList>&& evaluator_results);
 
  private:
   void validateInputs() const final;

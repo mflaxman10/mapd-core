@@ -6,7 +6,7 @@ namespace QueryRenderer {
 
 class SqDiffSumOpEvaluator;
 
-class SqDiffSumOp : public AggDepOp {
+class SqDiffSumOp : public AggDepOp, public AggOpResultsInterface<SqDiffSumOp> {
  public:
   using Evaluator = SqDiffSumOpEvaluator;
   SqDiffSumOp(const XformShPtr& parent_xform,
@@ -25,6 +25,11 @@ class SqDiffSumOp : public AggDepOp {
   }
   DepOpInfoMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
+
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static AggDataList createNullData(const QueryDataType data_type);
+  static void mergeResults(AggDataList& merged_result,
+                           const AggDataList& result_to_merge);
 
  private:
   static const DepOpDefsMap dep_outputs;

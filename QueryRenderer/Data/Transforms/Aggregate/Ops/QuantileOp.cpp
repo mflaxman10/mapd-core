@@ -80,7 +80,7 @@ const XformOp::EvalResult QuantileOp::evaluateOp(
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
-  return {true, nullptr};
+  return {true, {}};
 }
 
 void QuantileOp::serializePropsFromJSONObj(std::stringstream& ss,

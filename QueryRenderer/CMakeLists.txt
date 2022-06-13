@@ -46,7 +46,7 @@ set(QUERY_RENDERER_SOURCES
   Data/Transforms/Aggregate/AggXformOp.cpp
   Data/Transforms/Aggregate/ValidateUtils.cpp
   Data/Transforms/Aggregate/EvaluateUtils.cpp
-  Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.cpp
+  Data/Transforms/Aggregate/thrust/ThrustOpInterface.cpp
   Data/Transforms/Formula/FormulaXform.cpp
   Data/Transforms/Formula/FormulaXformOp.cpp)
 
@@ -231,7 +231,7 @@ if(NOT ENABLE_CUDA)
   #  from /usr/local/mapd-deps/lib/../include/thrust/execution_policy.h:30,
   #  from /home/chris/src/MapD/mapd-core-internal/DataMgr/Allocators/thrust/DataMgrAllocationPolicy.h:19,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Utils/thrust/ThrustExecutionContext.h:5,
-  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.h:10,
+  #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/thrust/ThrustOpInterface.h:10,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/AggXformOp.h:5,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/Transforms/Aggregate/AggXform.h:10,
   #  from /home/chris/src/MapD/mapd-core-internal/QueryRenderer/Marks/../Scales/../Data/QuerySourceDataTable.h:5,

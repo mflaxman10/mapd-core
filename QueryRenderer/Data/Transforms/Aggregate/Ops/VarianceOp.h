@@ -36,7 +36,7 @@ class VarianceOp : public AggDepOp {
     explicit Evaluator(const VarianceOp* parent_xform_op, const bool is_pop)
         : OpEvaluator(parent_xform_op), is_pop_{is_pop} {}
     OpType getOpType() const final { return operatorType(is_pop_); }
-    static OpEvaluatorShPtr create(
+    static AggDataList create(
         const VarianceOp* parent_xform_op,
         const XformOp::EvaluatedDepOpMap& dependency_results,
         const std::string& count_attr,

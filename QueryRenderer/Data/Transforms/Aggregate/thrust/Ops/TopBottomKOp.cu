@@ -101,18 +101,16 @@ struct TopBottomKEval {
 
 AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
     const TopBottomKOpEvaluator& op,
-    const OpEvaluatorShPtr& dependency_results) {
+    const AggDataList& dependency_results) {
   // Note: dependency_results should have already been properly validated by the time we
   // get here
-  CHECK(dependency_results);
-  CHECK(dependency_results->getOpType() == OpType::kDistinctHistogram);
-  auto const& results = dependency_results->getResults();
-  return ThrustOpExecutorUtils::runMultiTypeOp<TopBottomKEval>(thrust_context_,
-                                                               results[0]->getType(),
-                                                               op.isAscending(),
-                                                               op.getK(),
-                                                               *results[0],
-                                                               *results[1]);
+  return ThrustOpExecutorUtils::runMultiTypeOp<TopBottomKEval>(
+      thrust_context_,
+      dependency_results[0]->getType(),
+      op.isAscending(),
+      op.getK(),
+      *dependency_results[0],
+      *dependency_results[1]);
 }
 
 }  // namespace QueryRenderer

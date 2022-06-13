@@ -6,7 +6,7 @@ namespace QueryRenderer {
 
 class ValidOpEvaluator;
 
-class ValidOp : public AggOp {
+class ValidOp : public AggOp, public AggOpResultsInterface<ValidOp> {
  public:
   using Evaluator = ValidOpEvaluator;
   ValidOp(const XformShPtr& parent_xform,
@@ -23,6 +23,11 @@ class ValidOp : public AggOp {
   gfx::BufferAttrType getOutputBufferAttrType() const final {
     return gfx::BufferAttrType::kUint;
   }
+
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static AggDataList createNullData(const QueryDataType data_type);
+  static void mergeResults(AggDataList& merged_result,
+                           const AggDataList& result_to_merge);
 
  private:
   void validateInputs() const final;

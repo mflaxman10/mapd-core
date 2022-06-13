@@ -1,6 +1,6 @@
 #pragma once
 
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 
@@ -15,17 +15,11 @@ class TopBottomKOpEvaluator : public ThrustDepOpEvaluator<TopBottomKOpEvaluator>
   ~TopBottomKOpEvaluator() final = default;
 
   OpType getOpType() const final;
-  void mergeAndApplyResults(std::vector<AggDataList>&& evaluator_results) final;
-
-  void initWithEmptyData(const QueryDataType data_type) final;
-  void initWithNullData(const QueryDataType data_type) final;
 
   bool isAscending() const { return asc_; }
   uint16_t getK() const { return k_; }
 
  private:
-  void validateResults() const final;
-
   const bool asc_;
   const uint16_t k_;
 };

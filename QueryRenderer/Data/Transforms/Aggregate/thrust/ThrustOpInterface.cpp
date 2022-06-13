@@ -1,4 +1,4 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 #include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/thrust/ThrustBufferColumn.h"
@@ -64,7 +64,7 @@ static AggDataList create_empty_data_from_type() {
 BaseThrustOpEvaluator::BaseThrustOpEvaluator(const XformOp* parent_xform_op)
     : OpEvaluator(parent_xform_op), execution_context_{nullptr} {}
 
-AggDataList BaseThrustOpEvaluator::createSingularNullFromType(
+AggDataList ThrustOpEvaluatorUtils::createSingularNullFromType(
     const QueryDataType data_type) {
   switch (data_type) {
     case QueryDataType::INT:
@@ -90,7 +90,7 @@ AggDataList BaseThrustOpEvaluator::createSingularNullFromType(
   }
 }
 
-AggDataList BaseThrustOpEvaluator::createSingularValueFromType(
+AggDataList ThrustOpEvaluatorUtils::createSingularValueFromType(
     const QueryDataType data_type) {
   switch (data_type) {
     case QueryDataType::INT:

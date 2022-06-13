@@ -23,9 +23,9 @@ class FormulaXformOp : public XformDepOp {
    public:
     Evaluator(const FormulaXformOp* parent_xform_op) : OpEvaluator(parent_xform_op) {}
     OpType getOpType() const final { return OpType::kFormula; }
-    static OpEvaluatorShPtr create(const FormulaXformOp* parent_xform_op,
-                                   const XformOp::EvaluatedDepOpMap& dependency_results,
-                                   const std::string& formula_str);
+    static AggDataList create(const FormulaXformOp* parent_xform_op,
+                              const XformOp::EvaluatedDepOpMap& dependency_results,
+                              const std::string& formula_str);
   };
 
  private:

@@ -1,6 +1,6 @@
 #include "QueryRenderer/ThriftUtils.h"
 
-#include "QueryRenderer/Data/Transforms/OpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/XformOp.h"
 #include "QueryRenderer/Utils/AnyDataType.h"
 #include "Shared/Compressor.h"
 
@@ -329,12 +329,12 @@ TRenderAggDataMap mergeDistributedRenderStepResults(
         for (auto& attr_item : table_item.second) {
           for (auto& op_item : attr_item.second) {
             merged_data[eval_item.first][table_item.first][attr_item.first]
-                       [op_item.first] = OpEvaluator::mergeDistributedRenderStepOp(
-                           eval_item.first,
-                           table_item.first,
-                           attr_item.first,
-                           op_item.first,
-                           leaf_render_steps_data);
+                       [op_item.first] =
+                           XformOp::mergeDistributedRenderStepOp(eval_item.first,
+                                                                 table_item.first,
+                                                                 attr_item.first,
+                                                                 op_item.first,
+                                                                 leaf_render_steps_data);
           }
         }
       }

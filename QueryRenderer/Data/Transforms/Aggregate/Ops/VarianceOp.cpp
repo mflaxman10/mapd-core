@@ -7,14 +7,14 @@
 
 namespace QueryRenderer {
 
-OpEvaluatorShPtr VarianceOp::Evaluator::create(
+AggDataList VarianceOp::Evaluator::create(
     const VarianceOp* parent_xform_op,
     const XformOp::EvaluatedDepOpMap& dependency_results,
     const std::string& count_attr,
     const std::string& sq_diff_sum_attr,
     // if true, calculate population variance, otherwise sample variance
     const bool is_pop) {
-  auto op = std::make_shared<Evaluator>(parent_xform_op, is_pop);
+  AggDataList results;
 
   auto cnt_itr = dependency_results.find(count_attr);
   auto sum_itr = dependency_results.find(sq_diff_sum_attr);
@@ -23,8 +23,8 @@ OpEvaluatorShPtr VarianceOp::Evaluator::create(
 
   // NOTE: not checking that cntresult/sumresult are defined
   // because the getResult() call does that
-  auto const& cnt_result = cnt_itr->second->getResults();
-  auto const& sum_result = sum_itr->second->getResults();
+  auto const& cnt_result = cnt_itr->second;
+  auto const& sum_result = sum_itr->second;
   CHECK_EQ(cnt_result.size(), sum_result.size());
   CHECK_EQ(cnt_result.size(), 1u);
   CHECK(cnt_result[0]);
@@ -38,7 +38,7 @@ OpEvaluatorShPtr VarianceOp::Evaluator::create(
       auto numerator = sum_result[0]->getVal<float>();
       CHECK_NE(denom, getNullValue<float>());
       if (!denom || isNullValue(numerator)) {
-        op->results_ = {
+        results = {
             std::make_shared<AnyDataType>(QueryDataType::FLOAT, getNullValue<float>())};
         break;
       }
@@ -49,7 +49,7 @@ OpEvaluatorShPtr VarianceOp::Evaluator::create(
       if (denom > 0) {
         val = numerator / denom;
       }
-      op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
+      results = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
       break;
     }
     case QueryDataType::INT64:
@@ -59,7 +59,7 @@ OpEvaluatorShPtr VarianceOp::Evaluator::create(
       auto numerator = sum_result[0]->getVal<double>();
       CHECK_NE(denom, getNullValue<double>());
       if (!denom || isNullValue(numerator)) {
-        op->results_ = {
+        results = {
             std::make_shared<AnyDataType>(QueryDataType::DOUBLE, getNullValue<double>())};
         break;
       }
@@ -70,7 +70,7 @@ OpEvaluatorShPtr VarianceOp::Evaluator::create(
       if (denom > 0) {
         val = numerator / denom;
       }
-      op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
+      results = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
       break;
     }
     default:
@@ -79,7 +79,7 @@ OpEvaluatorShPtr VarianceOp::Evaluator::create(
           ". Only floats & doubles are currently supported for calculating variance.");
   }
 
-  return op;
+  return results;
 }
 
 SQLTypeInfo VarianceOp::getOutputType() const {
@@ -101,7 +101,7 @@ const XformOp::EvalResult VarianceOp::evaluateOp(
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
-  return {true, nullptr};
+  return {true, {}};
 }
 
 /*********************** dependency info ***********************/

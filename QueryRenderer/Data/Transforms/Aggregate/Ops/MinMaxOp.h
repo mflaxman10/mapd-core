@@ -7,7 +7,7 @@ namespace QueryRenderer {
 template <typename T>
 class MinMaxOpEvaluator;
 
-class MinOp : public AggOp {
+class MinOp : public AggOp, public AggOpResultsInterface<MinOp> {
  public:
   using Evaluator = MinMaxOpEvaluator<MinOp>;
   MinOp(const XformShPtr& parent_xform,
@@ -21,6 +21,11 @@ class MinOp : public AggOp {
   static OpType operatorType() { return OpType::kMin; }
   OpType getOpType() const final { return operatorType(); }
 
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static AggDataList createNullData(const QueryDataType data_type);
+  static void mergeResults(AggDataList& merged_result,
+                           const AggDataList& result_to_merge);
+
  private:
   const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
                                        InteropBufferMgr* mapped_buffers,
@@ -32,7 +37,7 @@ struct OpSelector<OpType::kMin> {
   using type = MinOp;
 };
 
-class MaxOp : public AggOp {
+class MaxOp : public AggOp, public AggOpResultsInterface<MaxOp> {
  public:
   using Evaluator = MinMaxOpEvaluator<MaxOp>;
   MaxOp(const XformShPtr& parent_xform,
@@ -45,6 +50,11 @@ class MaxOp : public AggOp {
   ~MaxOp() override = default;
   static OpType operatorType() { return OpType::kMax; }
   OpType getOpType() const final { return operatorType(); }
+
+  static AggDataList createNullData(const QueryDataType data_type);
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static void mergeResults(AggDataList& merged_result,
+                           const AggDataList& result_to_merge);
 
  private:
   const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,

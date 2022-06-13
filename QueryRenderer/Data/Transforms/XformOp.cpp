@@ -3,6 +3,7 @@
 #include <boost/algorithm/string/join.hpp>
 
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/AvgOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountDistinctOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
@@ -23,6 +24,7 @@
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/ThriftUtils.h"
 
 namespace QueryRenderer {
 
@@ -120,6 +122,31 @@ std::pair<OpType, std::vector<AnyDataType>> XformOp::deserializeOperatorAndProps
   }
 
   return std::make_pair(op_type, std::move(props));
+}
+
+std::vector<TRenderDatum> XformOp::mergeDistributedRenderStepOp(
+    const std::string& evaluator_name,
+    const std::string& data_table_name,
+    const std::string& attr_name,
+    const std::string& op_type,
+    const std::vector<TRenderStepResult>& leaf_render_steps_data) {
+  AggDataList merged_results;
+  auto const [type, args] = XformOp::deserializeOperatorAndProps(op_type);
+
+  std::vector<AggDataList> results_to_merge;
+  std::transform(leaf_render_steps_data.begin(),
+                 leaf_render_steps_data.end(),
+                 std::back_inserter(results_to_merge),
+                 [&](auto const& leaf_data) {
+                   return convert_renderdatum_array_to_anydatatype_array(
+                       leaf_data.merge_data.at(evaluator_name)
+                           .at(data_table_name)
+                           .at(attr_name)
+                           .at(op_type));
+                 });
+
+  return convert_anydatatype_array_to_renderdatum_array(
+      EvaluateUtils::mergeOpResults(type, std::move(results_to_merge)));
 }
 
 std::string XformOp::serializeOperatorProps(const XformOp* op) {
@@ -246,7 +273,7 @@ XformOp::XformOp(const XformShPtr& parent_xform,
                  const bool is_vector_op)
     : parent_xform_{parent_xform}
     , inputs_{inputs}
-    , cached_result_{false, nullptr}
+    , cached_result_{false, {}}
     , dirty_{true}
     , is_vector_{is_vector_op} {}
 
@@ -254,7 +281,7 @@ XformOp::XformOp(const XformShPtr& parent_xform,
                  const LayoutAttrInfo& input_info,
                  const bool is_vector_op)
     : parent_xform_{parent_xform}
-    , cached_result_{false, nullptr}
+    , cached_result_{false, {}}
     , dirty_{true}
     , is_vector_{is_vector_op} {
   inputs_.emplace(input_info);
@@ -264,7 +291,7 @@ XformOp::XformOp(const XformShPtr& parent_xform,
                  const std::vector<LayoutAttrInfo>& all_input_info,
                  const bool is_vector_op)
     : parent_xform_{parent_xform}
-    , cached_result_{false, nullptr}
+    , cached_result_{false, {}}
     , dirty_{true}
     , is_vector_{is_vector_op} {
   std::for_each(all_input_info.begin(),
@@ -424,14 +451,15 @@ const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluator
         eval_finished = eval_finished && eval_info.eval_finished;
 
         if (eval_finished) {
-          auto insert = dependent_vals.insert({item.first, eval_info.op_eval});
+          auto insert =
+              dependent_vals.insert({item.first, std::move(eval_info.op_results)});
           CHECK(insert.second);
         }
       }
     }
 
     if (!eval_finished) {
-      return {eval_finished, nullptr};
+      return {eval_finished, {}};
     }
 
     cached_result_ = evaluateOp(evaluator_name, mapped_buffers, dependent_vals);

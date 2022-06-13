@@ -6,20 +6,17 @@
 
 namespace QueryRenderer {
 
-OpEvaluatorShPtr StdDevOp::Evaluator::create(
+AggDataList StdDevOp::Evaluator::create(
     const StdDevOp* parent_xform_op,
     const XformOp::EvaluatedDepOpMap& dependency_results,
     const std::string& variance_attr,
     const bool is_pop) {
-  auto eval_op = std::make_shared<Evaluator>(parent_xform_op, is_pop);
+  AggDataList results;
 
   auto variance_itr = dependency_results.find(variance_attr);
   CHECK(variance_itr != dependency_results.end());
 
-  // NOTE: not checking that varresult are defined
-  // because the getResult() call does that
-  CHECK(variance_itr->second->getOpType() == VarianceOp::operatorType(is_pop));
-  auto const& var_result = variance_itr->second->getResults();
+  auto const& var_result = variance_itr->second;
   CHECK_EQ(var_result.size(), 1u);
   CHECK(var_result[0]);
 
@@ -27,7 +24,7 @@ OpEvaluatorShPtr StdDevOp::Evaluator::create(
     case QueryDataType::FLOAT: {
       float var = var_result[0]->getVal<float>();
       if (isNullValue(var)) {
-        eval_op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, var)};
+        results = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, var)};
         break;
       }
       float val = 0.0f;
@@ -37,13 +34,13 @@ OpEvaluatorShPtr StdDevOp::Evaluator::create(
       if (var > 0) {
         val = sqrt(var);
       }
-      eval_op->results_ = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
+      results = {std::make_shared<AnyDataType>(QueryDataType::FLOAT, val)};
       break;
     }
     case QueryDataType::DOUBLE: {
       double var = var_result[0]->getVal<double>();
       if (isNullValue(var)) {
-        eval_op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, var)};
+        results = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, var)};
         break;
       }
       double val = 0.0f;
@@ -53,7 +50,7 @@ OpEvaluatorShPtr StdDevOp::Evaluator::create(
       if (var > 0) {
         val = sqrt(var);
       }
-      eval_op->results_ = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
+      results = {std::make_shared<AnyDataType>(QueryDataType::DOUBLE, val)};
       break;
     }
     default:
@@ -62,7 +59,7 @@ OpEvaluatorShPtr StdDevOp::Evaluator::create(
                                "calculating standard deviation.");
   }
 
-  return eval_op;
+  return results;
 }
 
 SQLTypeInfo StdDevOp::getOutputType() const {
@@ -82,7 +79,7 @@ const XformOp::EvalResult StdDevOp::evaluateOp(
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
-  return {true, nullptr};
+  return {true, {}};
 }
 
 /*********************** dependency info ***********************/

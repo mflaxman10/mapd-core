@@ -28,10 +28,10 @@ class AvgOp : public AggDepOp {
    public:
     explicit Evaluator(const AvgOp* parent_xform_op) : OpEvaluator(parent_xform_op) {}
     OpType getOpType() const final { return operatorType(); }
-    static OpEvaluatorShPtr create(const AvgOp* parent_xform_op,
-                                   const XformOp::EvaluatedDepOpMap& dependency_results,
-                                   const std::string& count_attr,
-                                   const std::string& sum_attr);
+    static AggDataList create(const AvgOp* parent_xform_op,
+                              const XformOp::EvaluatedDepOpMap& dependency_results,
+                              const std::string& count_attr,
+                              const std::string& sum_attr);
   };
 
  private:

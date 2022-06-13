@@ -25,18 +25,29 @@ const XformOp::EvalResult TopBottomKOp::evaluateOp(
       dep_outputs.at(XformOp::serializeOpType(OpType::kDistinctHistogram)));
   CHECK(distinct_hist_itr != dependency_results.end());
 
-  CHECK(distinct_hist_itr->second);
   auto op_evaluator = std::make_shared<Evaluator>(this, asc_, k_);
-  return {EvaluateUtils::evaluateThrustOperatorFromDepResults(*this,
-                                                              *op_evaluator,
-                                                              parent_xform_.lock(),
-                                                              inputs_,
-                                                              getDataMgr(),
-                                                              getRenderContextNonConst(),
-                                                              evaluator_name,
-                                                              false,
-                                                              distinct_hist_itr->second),
-          op_evaluator};
+  return EvaluateUtils::evaluateThrustOperatorFromDepResults(*this,
+                                                             *op_evaluator,
+                                                             parent_xform_.lock(),
+                                                             inputs_,
+                                                             getDataMgr(),
+                                                             getRenderContextNonConst(),
+                                                             evaluator_name,
+                                                             false,
+                                                             distinct_hist_itr->second);
+}
+
+AggDataList TopBottomKOp::createEmptyData(const QueryDataType data_type) {
+  return ThrustOpEvaluatorUtils::createEmptyVectorType(data_type);
+}
+
+AggDataList TopBottomKOp::createNullData(const QueryDataType data_type) {
+  return createEmptyData(data_type);
+}
+
+AggDataList TopBottomKOp::flattenResults(std::vector<AggDataList>&&) {
+  THROW_RUNTIME_EX("TopK/BottomK merging is to be implemented.");
+  return {};
 }
 
 /********************* dependency info ********************/

@@ -71,7 +71,7 @@ class ThrustOpExecutorInterface {
                                 const AggDataList& distinct_histogram_results) = 0;
 
   virtual AggDataList executeOp(const TopBottomKOpEvaluator& op,
-                                const OpEvaluatorShPtr& dependency_results) = 0;
+                                const AggDataList& dependency_results) = 0;
 
  protected:
   DataMgrThrustContext& thrust_context_;

@@ -6,6 +6,14 @@
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #endif  // HAVE_CUDA
 #include "QueryRenderer/Data/Transforms/Aggregate/AggError.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctHistogramOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/MinMaxOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/MissingOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/SqDiffSumOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/SumOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/ValidOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 
@@ -13,23 +21,103 @@ namespace QueryRenderer {
 
 namespace {
 
-inline void initEvaluatorWithEmptyData(BaseThrustOpEvaluator& thrust_op,
-                                       const LayoutAttrInfo& input) {
-  thrust_op.initWithEmptyData(LayoutAttrInfo::getTypeFromLayoutAttr(input));
+template <OpType MyOpType>
+struct AggOpResultsInterfaceValidator {
+  using OpClass = typename OpSelector<MyOpType>::type;
+  static_assert(std::is_base_of_v<AggOpResultsInterface<OpClass>, OpClass>);
+};
+
+template <OpType MyOpType>
+struct MergeOpResults : public AggOpResultsInterfaceValidator<MyOpType> {
+  inline static AggDataList apply(std::vector<AggDataList>&& results_to_merge) {
+    return AggOpResultsInterfaceValidator<MyOpType>::OpClass::flattenResults(
+        std::move(results_to_merge));
+  }
+};
+
+template <OpType MyOpType>
+struct CreateEmptyResults : public AggOpResultsInterfaceValidator<MyOpType> {
+  inline static AggDataList apply(const QueryDataType data_type) {
+    return AggOpResultsInterfaceValidator<MyOpType>::OpClass::createEmptyData(data_type);
+  }
+};
+
+template <OpType MyOpType>
+struct CreateNullResults : public AggOpResultsInterfaceValidator<MyOpType> {
+  inline static AggDataList apply(const QueryDataType data_type) {
+    return AggOpResultsInterfaceValidator<MyOpType>::OpClass::createNullData(data_type);
+  }
+};
+
+template <template <OpType MyOpType> class AggOpResultsInterfaceApplier,
+          typename... Targs>
+AggDataList apply_to_agg_op_results_interface(const OpType op_type, Targs&&... Fargs) {
+  // NOTE: all the OpType classes that actually perform a merge here should inherit
+  // from AggOpResultsInterface
+  switch (op_type) {
+    case OpType::kCount:
+      return AggOpResultsInterfaceApplier<OpType::kCount>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kCountValid:
+      return AggOpResultsInterfaceApplier<OpType::kCountValid>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kCountMissing:
+      return AggOpResultsInterfaceApplier<OpType::kCountMissing>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kSum:
+      return AggOpResultsInterfaceApplier<OpType::kSum>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kSQDiffSum:
+      return AggOpResultsInterfaceApplier<OpType::kSQDiffSum>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kMin:
+      return AggOpResultsInterfaceApplier<OpType::kMin>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kMax:
+      return AggOpResultsInterfaceApplier<OpType::kMax>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kDistinct:
+      return AggOpResultsInterfaceApplier<OpType::kDistinct>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kDistinctHistogram:
+      return AggOpResultsInterfaceApplier<OpType::kDistinctHistogram>::apply(
+          std::forward<Targs>(Fargs)...);
+    case OpType::kAvg:
+    case OpType::kVariance:
+    case OpType::kVarianceP:
+    case OpType::kStdDev:
+    case OpType::kStdDevP:
+    case OpType::kCountDistinct:
+    case OpType::kMedian:
+    case OpType::kQuantile:
+    case OpType::kTopK:
+    case OpType::kBottomK:
+    case OpType::kNonClientFacingSeparator:
+    case OpType::kFormula:
+    case OpType::kMaxOpType:
+      CHECK(false);
+  }
+  return {};
 }
 
-inline void initEvaluatorWithNullData(BaseThrustOpEvaluator& thrust_op,
-                                      const LayoutAttrInfo& input) {
+inline AggDataList create_empty_results_for_op(const OpType op_type,
+                                               const LayoutAttrInfo& input) {
+  auto const data_type = LayoutAttrInfo::getTypeFromLayoutAttr(input);
+  return apply_to_agg_op_results_interface<CreateEmptyResults>(op_type, data_type);
+}
+
+inline AggDataList create_null_results_for_op(const OpType op_type,
+                                              const LayoutAttrInfo& input) {
   auto data_type = LayoutAttrInfo::getTypeFromLayoutAttr(input);
   if (data_type == QueryDataType::INT64 && input.type_info.is_decimal()) {
     data_type = QueryDataType::DOUBLE;
   }
-  thrust_op.initWithNullData(data_type);
+  return apply_to_agg_op_results_interface<CreateNullResults>(op_type, data_type);
 }
 
 }  // namespace
 
-bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
+XformOp::EvalResult EvaluateUtils::evaluateThrustOperatorFromDepResults(
     const AggOp& agg_op,
     ThrustDepOpEvaluatorInterface& op_eval,
     const XformShPtr& parent_xform,
@@ -38,11 +126,11 @@ bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
     const bool must_have_data,
-    const OpEvaluatorShPtr& dep_op) {
+    const AggDataList& dependency_op_results) {
   CHECK(parent_xform);
   CHECK_EQ(inputs.size(), 1u);
   auto const input_itr = inputs.begin();
-  bool eval_finished = true;
+  XformOp::EvalResult eval_result{true, {}};
 
   try {
     std::string serialized_op_str;
@@ -53,16 +141,14 @@ bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
                        input_itr->attr_name,
                        (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
                        QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
-      op_eval.initWithCopyOfResults(
+      eval_result.op_results =
           ctx.getAggData(evaluator_name,
                          parent_xform->getSourceDataTableName(),
                          input_itr->attr_name,
                          serialized_op_str,
-                         QueryRendererContext::DistribDataAggMode::kPostAggregation));
+                         QueryRendererContext::DistribDataAggMode::kPostAggregation);
     } else {
-      CHECK(dep_op);
-      auto const& results = dep_op->getResults();
-      if (results.size()) {
+      if (dependency_op_results.size()) {
 #ifdef HAVE_CUDA
         auto& cuda_ctx_vector = data_mgr.getCudaMgr()->getDeviceContexts();
         // TODO(croot): have a better metric for which gpu to use here
@@ -75,8 +161,8 @@ bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
         auto thrust_op_executor = ThrustOpExecutor(thrust_context);
 
         try {
-          op_eval.takeOwnershipOfResults(
-              op_eval.executeDepOp(thrust_op_executor, dep_op));
+          eval_result.op_results =
+              op_eval.executeDepOp(thrust_op_executor, dependency_op_results);
         } catch (std::bad_alloc& err) {
           throw gfx::OutOfGpuMemoryError(err.what());
         } catch (::thrust::system_error& err) {
@@ -88,14 +174,15 @@ bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
                          parent_xform->getSourceDataTableName(),
                          input_itr->attr_name,
                          serialized_op_str,
-                         op_eval.getResults(),
+                         eval_result.op_results,
                          ctx.isAggregatorRender()
                              ? QueryRendererContext::DistribDataAggMode::kPostAggregation
                              : QueryRendererContext::DistribDataAggMode::kPreAggregation);
-          eval_finished = ctx.isAggregatorRender();
+          eval_result.eval_finished = ctx.isAggregatorRender();
         }
       } else if (!must_have_data) {
-        initEvaluatorWithEmptyData(op_eval, *input_itr);
+        eval_result.op_results =
+            create_empty_results_for_op(agg_op.getOpType(), *input_itr);
       } else {
         throw OpEmptyDataError("There is no data for operator " +
                                to_string(agg_op.getOpType()) + ".");
@@ -104,22 +191,23 @@ bool EvaluateUtils::evaluateThrustOperatorFromDepResults(
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(agg_op);
   }
-  return eval_finished;
+  return eval_result;
 }
 
-bool EvaluateUtils::evaluateThrustOperator(const AggOp& agg_op,
-                                           ThrustOpEvaluatorInterface& op_eval,
-                                           const XformShPtr& parent_xform,
-                                           const LayoutAttrInfoSet& inputs,
-                                           Data_Namespace::DataMgr& data_mgr,
-                                           QueryRendererContext& ctx,
-                                           const std::string& evaluator_name,
-                                           InteropBufferMgr* mapped_buffers,
-                                           const bool must_have_data) {
+XformOp::EvalResult EvaluateUtils::evaluateThrustOperator(
+    const AggOp& agg_op,
+    ThrustOpEvaluatorInterface& op_eval,
+    const XformShPtr& parent_xform,
+    const LayoutAttrInfoSet& inputs,
+    Data_Namespace::DataMgr& data_mgr,
+    QueryRendererContext& ctx,
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const bool must_have_data) {
   CHECK(parent_xform);
   CHECK_EQ(inputs.size(), 1u);
   auto const input_itr = inputs.begin();
-  bool eval_finished = true;
+  XformOp::EvalResult eval_result = {true, {}};
   auto const is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
 
   try {
@@ -130,12 +218,13 @@ bool EvaluateUtils::evaluateThrustOperator(const AggOp& agg_op,
                        input_itr->attr_name,
                        (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
                        QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
-      op_eval.initWithCopyOfResults(
+      // NOTE: this does an intentional copy
+      eval_result.op_results =
           ctx.getAggData(evaluator_name,
                          parent_xform->getSourceDataTableName(),
                          input_itr->attr_name,
                          serialized_op_str,
-                         QueryRendererContext::DistribDataAggMode::kPostAggregation));
+                         QueryRendererContext::DistribDataAggMode::kPostAggregation);
     } else {
       auto buffer_info = mapped_buffers->getThrustBuffersForAttrs(
           parent_xform->getInputDataTable(), inputs);
@@ -165,12 +254,13 @@ bool EvaluateUtils::evaluateThrustOperator(const AggOp& agg_op,
               thread_results.emplace_back(thread.get());
             }
 
-            op_eval.mergeAndApplyResults(std::move(thread_results));
+            eval_result.op_results =
+                mergeOpResults(agg_op.getOpType(), std::move(thread_results));
           } else {
-            op_eval.takeOwnershipOfResults(do_work(*(itr->buffer_data_map.begin())));
+            eval_result.op_results = do_work(*(itr->buffer_data_map.begin()));
           }
         } else if (!must_have_data) {
-          initEvaluatorWithEmptyData(op_eval, *itr);
+          eval_result.op_results = create_empty_results_for_op(agg_op.getOpType(), *itr);
         } else {
           throw OpEmptyDataError("There is no data for operator " +
                                  to_string(agg_op.getOpType()) + ".");
@@ -181,24 +271,26 @@ bool EvaluateUtils::evaluateThrustOperator(const AggOp& agg_op,
                          parent_xform->getSourceDataTableName(),
                          itr->attr_name,
                          serialized_op_str,
-                         op_eval.getResults(),
+                         eval_result.op_results,
                          ctx.isAggregatorRender()
                              ? QueryRendererContext::DistribDataAggMode::kPostAggregation
                              : QueryRendererContext::DistribDataAggMode::kPreAggregation);
-          eval_finished = ctx.isAggregatorRender();
+          eval_result.eval_finished = ctx.isAggregatorRender();
         }
       } else {
         if (is_distrib_render) {
-          eval_finished = false;
-          initEvaluatorWithNullData(op_eval, *input_itr);
+          eval_result.eval_finished = false;
+          eval_result.op_results =
+              create_null_results_for_op(agg_op.getOpType(), *input_itr);
           ctx.setAggData(evaluator_name,
                          parent_xform->getSourceDataTableName(),
                          input_itr->attr_name,
                          serialized_op_str,
-                         op_eval.getResults(),
+                         eval_result.op_results,
                          QueryRendererContext::DistribDataAggMode::kPreAggregation);
         } else if (!must_have_data) {
-          initEvaluatorWithEmptyData(op_eval, *input_itr);
+          eval_result.op_results =
+              create_empty_results_for_op(agg_op.getOpType(), *input_itr);
         } else {
           throw OpEmptyDataError("There is no data for operator " +
                                  to_string(agg_op.getOpType()) + ".");
@@ -208,7 +300,13 @@ bool EvaluateUtils::evaluateThrustOperator(const AggOp& agg_op,
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(agg_op);
   }
-  return eval_finished;
+  return eval_result;
+}
+
+AggDataList EvaluateUtils::mergeOpResults(const OpType op_type,
+                                          std::vector<AggDataList>&& results_to_merge) {
+  return apply_to_agg_op_results_interface<MergeOpResults>(op_type,
+                                                           std::move(results_to_merge));
 }
 
 }  // namespace QueryRenderer

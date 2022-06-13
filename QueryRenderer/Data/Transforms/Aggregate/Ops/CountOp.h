@@ -6,7 +6,7 @@ namespace QueryRenderer {
 
 class CountOpEvaluator;
 
-class CountOp : public AggOp {
+class CountOp : public AggOp, public AggOpResultsInterface<CountOp> {
  public:
   using Evaluator = CountOpEvaluator;
   CountOp(const XformShPtr& parent_xform,
@@ -25,6 +25,11 @@ class CountOp : public AggOp {
   gfx::BufferAttrType getOutputBufferAttrType() const final {
     return gfx::BufferAttrType::kUint;
   }
+
+  static AggDataList createEmptyData(const QueryDataType data_type);
+  static AggDataList createNullData(const QueryDataType data_type);
+  static void mergeResults(AggDataList& merged_result,
+                           const AggDataList& result_to_merge);
 
  private:
   void validateInputs() const final;

@@ -11,15 +11,20 @@
 #include <vector>
 #include "QueryEngine/heavydbTypes.h"
 
-double get_min_distance_for_power_frequency(const double receiver_power_threshold,
-                                            const double source_power,
+template <typename T>
+inline double convert_power_watts_to_dbm(const T power_watts) {
+  return log10(power_watts) * 10.0 + 30.0;
+}
+
+double get_min_distance_for_power_frequency(const double receiver_power_threshold_dbm,
+                                            const double source_power_dbm,
                                             const double signal_frequency_mhz) {
   // Use Free Space Power Loss equation to solve for max distance (meters)
   // to achieve at least receiver_power_threshold (db), given source power (db)
   return pow(10.0,
-             ((-receiver_power_threshold + source_power -
-               20.0 * log10(signal_frequency_mhz) + 27.55) *
-              0.1));
+             (receiver_power_threshold_dbm - source_power_dbm +
+              20.0 * log10(signal_frequency_mhz) - 27.55) *
+                 -0.05);
 }
 
 template <typename T>
@@ -159,6 +164,60 @@ void write_local_output(Column<T>& out_min_squared_distances,
                         const T numeric_null_sentinel,
                         std::vector<std::mutex>& spatial_output_mutexes);
 
+template <typename S, typename T>
+void write_local_signal_dbm_output(Column<T>& out_max_signal_strength_dbm,
+                                   Column<S>& out_max_signal_strength_source_ids,
+                                   std::vector<T>& local_max_signal_dbms,
+                                   std::vector<S>& local_max_signal_dbms_source_ids,
+                                   const std::pair<int64_t, int64_t>& centroid_partition,
+                                   const int64_t partition_size,
+                                   const int64_t num_x_partitions,
+                                   const int64_t num_y_partitions,
+                                   const int64_t num_global_x_bins,
+                                   const int64_t num_global_y_bins,
+                                   const T numeric_null_sentinel,
+                                   std::vector<std::mutex>& spatial_output_mutexes);
+
+// clang-format off
+/*
+  UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager, 
+   Cursor<Column<S> rf_source_id, Column<T1> x, Column<T1> y, Column<Z1> z_meters, Column<T1> tx_power_watts, Column<T1> tx_freq_mhz> rf_sources, 
+   Cursor<Column<T2> x, Column<T2> y, Column<Z2> elevation_amsl_meters> terrain_elevations, 
+   bool rf_source_z_is_relative_to_terrain, bool geographic_coords, double bin_dim_meters, double max_ray_travel_meters, int64_t num_rays_per_source, 
+   double min_receiver_signal_strength_dbm, double default_source_height_agl_meters, 
+   double ray_step_bin_multiple, int64_t loop_grain_size) | filter_table_function_transpose=on -> 
+   Column<T1> x, Column<T1> y, Column<Z1> elevation_amsl_meters, 
+   Column <S> rf_source_id | input_id=args<0>, Column<T1> max_rf_signal_strength_dbm, 
+   S=[int32_t, int64_t, TextEncodingDict], T1=[float, double], Z1=[float, double], T2=[float, double], Z2=[float, double]
+ */
+// clang-format on
+
+template <typename S, typename T1, typename Z1, typename T2, typename Z2>
+TEMPLATE_NOINLINE int32_t
+tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
+                                    const Column<S>& rf_source_id,
+                                    const Column<T1>& rf_source_x,
+                                    const Column<T1>& rf_source_y,
+                                    const Column<Z1>& rf_source_z,
+                                    const Column<T1>& rf_source_power_watts,
+                                    const Column<T1>& rf_source_freq_mhz,
+                                    const Column<T2>& terrain_x,
+                                    const Column<T2>& terrain_y,
+                                    const Column<Z2>& terrain_z,
+                                    const bool rf_source_z_is_relative_to_terrain,
+                                    const bool geographic_coords,
+                                    const double bin_dim_meters,
+                                    const double max_ray_travel_meters,
+                                    const int64_t num_rays_per_source,
+                                    const double min_receiver_signal_strength_dbm,
+                                    const double assumed_source_height_above_ground,
+                                    const double ray_step_bin_multiple,
+                                    const int64_t loop_grain_size,
+                                    Column<T1>& out_x,
+                                    Column<T1>& out_y,
+                                    Column<Z1>& out_max_z,
+                                    Column<S>& out_strongest_rf_source_id,
+                                    Column<T1>& out_max_rf_signal_strength_dbm);
 // clang-format off
 /*
   UDTF: tf_rf_prop_max_signal__cpu_template(TableFunctionManager, 

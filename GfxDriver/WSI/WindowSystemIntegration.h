@@ -18,6 +18,7 @@ namespace gfx {
 struct WindowSystemCreateInfo {
   std::string window_name;
   bool is_visible_on_create{false};
+  bool show_resolution_in_title{true};
   uint32_t width{0u};
   uint32_t height{0u};
 };
@@ -62,7 +63,7 @@ class WindowSystemIntegration {
   // Set window properties
   virtual void setWindowSize(uint32_t width, uint32_t height) = 0;
   virtual void setWindowVisibility(bool is_visible) const = 0;
-
+  virtual void setWindowTitle(const std::string& title) = 0;
   //
   // Presentation
   //

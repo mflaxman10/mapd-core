@@ -110,15 +110,18 @@ void ImGuiBridge::initBackendAndResources(const Framebuffer::Layout& framebuffer
   // If font path exists but font files missing then CHECK
   std::string font_path(IMGUI_FONT_PATH);
   if (std::filesystem::exists(font_path)) {
-    auto add_font = [this, &font_path, &io](const std::string& filename) -> ImFont* {
+    auto add_font = [this, &font_path, &io](const std::string& filename,
+                                            float scale = 1.0f) -> ImFont* {
       auto font_file = font_path + filename;
       CHECK(std::filesystem::exists(font_file))
           << "Could not find font file: " << font_file;
-      return io.Fonts->AddFontFromFileTTF(font_file.c_str(), font_glyph_size_);
+      return io.Fonts->AddFontFromFileTTF(font_file.c_str(), font_glyph_size_ * scale);
     };
 
     fonts_[Font::kPretty] = add_font("Roboto-Medium.ttf");
     fonts_[Font::kFixedWidth] = add_font("Cousine-Regular.ttf");
+    fonts_[Font::kTinySans] = add_font("DroidSans.ttf", 0.8f);
+    fonts_[Font::kTinyRegular] = add_font("Karla-Regular.ttf", 0.8f);
     fonts_loaded_ = true;
   } else {
     LOG(WARNING) << "Using simple font, font path not found: " << font_path;

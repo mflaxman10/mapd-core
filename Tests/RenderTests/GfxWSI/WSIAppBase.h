@@ -97,6 +97,9 @@ class WSIAppBase {
   // Set the dirty flag to trigger a redraw
   void setRenderDirty();
 
+  // Set flag to trigger app exit
+  void setShouldExit();
+
   // Optional callback notifications for derived app class
   // These run after any base class notifications
   virtual void appNotify_WindowResize(uint32_t width, uint32_t height) {}
@@ -125,6 +128,7 @@ class WSIAppBase {
   uint32_t window_width_;
   uint32_t window_height_;
   RenderFrequency render_frequency_;
+  bool show_resolution_in_title_;
 
  private:
   std::unique_ptr<WSIAppOptions> options_;

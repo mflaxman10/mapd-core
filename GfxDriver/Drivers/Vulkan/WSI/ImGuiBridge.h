@@ -48,7 +48,7 @@ class ImGuiBridge {
   static constexpr float kHelpMarkerWidth = 35.0f;  // width of hover text for help `?`
 
   // Font selection for pushFont
-  enum Font { kPretty, kFixedWidth };
+  enum Font { kPretty, kFixedWidth, kTinySans, kTinyRegular, kCOUNT };
 
   // Window positions for setNextWindowPos and DoWindowPosPopup
   enum WindowPos { kCustom = -1, kTopLeft = 0, kTopRight, kBottomLeft, kBottomRight };
@@ -140,7 +140,7 @@ class ImGuiBridge {
   std::string ini_filename_;
   const WindowSystemIntegration& wsi_;
   const DeviceContext& device_;
-  std::array<ImFont*, 2> fonts_;
+  std::array<ImFont*, Font::kCOUNT> fonts_;
   resource_ptr<RenderPass> render_pass_;
   float font_glyph_size_;
   bool fonts_loaded_;

@@ -39,6 +39,7 @@ WSIAppBase::WSIAppBase()
     , window_width_{kWindowWidth}
     , window_height_{kWindowHeight}
     , render_frequency_{RenderFrequency::kContinuous}
+    , show_resolution_in_title_{true}
     , render_is_dirty_{true}
     , should_exit_{false} {}
 
@@ -136,6 +137,7 @@ void WSIAppBase::gfxInit() {
   wsi_ci.width = window_width_;
   wsi_ci.height = window_height_;
   wsi_ci.window_name = getAppName();
+  wsi_ci.show_resolution_in_title = show_resolution_in_title_;
 
   auto library = std::make_unique<Library>();
   shaderLibraryInit(*library);
@@ -206,6 +208,10 @@ void WSIAppBase::baseNotify_KeyboardAction(WSIKeyboardKey key,
 
 void WSIAppBase::setRenderDirty() {
   render_is_dirty_ = true;
+}
+
+void WSIAppBase::setShouldExit() {
+  should_exit_ = true;
 }
 
 bool WSIAppBase::run() {

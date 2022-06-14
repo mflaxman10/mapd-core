@@ -217,6 +217,7 @@ VulkanWSI_GLFW::VulkanWSI_GLFW(const WindowSystemCreateInfo& wsi_ci)
     : glfw_window_{nullptr}
     , vk_surface_{VK_NULL_HANDLE}
     , name_{wsi_ci.window_name}
+    , show_resolution_in_title_{wsi_ci.show_resolution_in_title}
     , wsi_window_resized_cb_{nullptr} {
   CHECK_GT(wsi_ci.width, 0u);
   CHECK_GT(wsi_ci.height, 0u);
@@ -246,8 +247,10 @@ VulkanWSI_GLFW::VulkanWSI_GLFW(const WindowSystemCreateInfo& wsi_ci)
 
   // Set window title including resolution. This will show up on the window itself and
   // in the desktop application menu
-  glfwSetWindowTitle(glfw_window_,
-                     make_window_title(name_, wsi_ci.width, wsi_ci.height).c_str());
+  if (show_resolution_in_title_) {
+    glfwSetWindowTitle(glfw_window_,
+                       make_window_title(name_, wsi_ci.width, wsi_ci.height).c_str());
+  }
 
   glfwSetWindowUserPointer(glfw_window_, this);
   registerGLFWCallbacks();
@@ -316,6 +319,10 @@ void VulkanWSI_GLFW::setWindowVisibility(bool is_visible) const {
   }
 }
 
+void VulkanWSI_GLFW::setWindowTitle(const std::string& title) {
+  glfwSetWindowTitle(glfw_window_, title.c_str());
+}
+
 bool VulkanWSI_GLFW::windowShouldClose() const {
   return glfwWindowShouldClose(glfw_window_);
 }
@@ -364,8 +371,10 @@ void VulkanWSI_GLFW::glfw_onResizeCallback(GLFWwindow* glfw_window,
   if (this_wsi->wsi_window_resized_cb_) {
     this_wsi->wsi_window_resized_cb_(width, height);
   }
-  glfwSetWindowTitle(glfw_window,
-                     make_window_title(this_wsi->name_, width, height).c_str());
+  if (this_wsi->show_resolution_in_title_) {
+    glfwSetWindowTitle(glfw_window,
+                       make_window_title(this_wsi->name_, width, height).c_str());
+  }
 }
 
 void VulkanWSI_GLFW::glfw_onKeyPressCallback(GLFWwindow* glfw_window,

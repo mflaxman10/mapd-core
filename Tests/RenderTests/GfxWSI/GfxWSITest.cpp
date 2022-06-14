@@ -137,10 +137,16 @@ class WSITestApp : public WSIAppBase {
         ImGui::Spacing();
         ImGui::CollapsingHeader("Available Fonts", ImGuiTreeNodeFlags_Leaf);
         imgui_bridge_->pushFont(ImGuiBridge::Font::kPretty);
-        ImGui::Text("Pretty font");
+        ImGui::Text("Pretty font 012345 AaBbCcDd");
         imgui_bridge_->popFont();
         imgui_bridge_->pushFont(ImGuiBridge::Font::kFixedWidth);
-        ImGui::Text("Fixed-width font");
+        ImGui::Text("Fixed-width font 012345 AaBbCcDd");
+        imgui_bridge_->popFont();
+        imgui_bridge_->pushFont(ImGuiBridge::Font::kTinySans);
+        ImGui::Text("Tiny-sans font 012345 AaBbCcDd");
+        imgui_bridge_->popFont();
+        imgui_bridge_->pushFont(ImGuiBridge::Font::kTinyRegular);
+        ImGui::Text("Tiny-regular font 012345 AaBbCcDd");
         imgui_bridge_->popFont();
         ImGui::EndTabItem();
       }

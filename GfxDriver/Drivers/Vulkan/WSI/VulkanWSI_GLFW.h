@@ -23,6 +23,7 @@ class VulkanWSI_GLFW : public VulkanWSI {
 
   void setWindowSize(uint32_t width, uint32_t height) override;
   void setWindowVisibility(bool is_visible) const override;
+  void setWindowTitle(const std::string& title) override;
 
   bool windowShouldClose() const override;
   void pollEvents() const override;
@@ -40,6 +41,7 @@ class VulkanWSI_GLFW : public VulkanWSI {
   GLFWwindow* glfw_window_;
   VkSurfaceKHR vk_surface_;
   std::string name_;
+  bool show_resolution_in_title_;
 
   // WSI callbacks
   wsiCallback_WindowResized wsi_window_resized_cb_;

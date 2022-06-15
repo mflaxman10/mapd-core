@@ -43,6 +43,12 @@ WSIAppBase::WSIAppBase()
     , render_is_dirty_{true}
     , should_exit_{false} {}
 
+WSIAppBase::~WSIAppBase() {
+  appShutdown();
+  imgui_bridge_ = nullptr;
+  gfx_context_->getPrimaryDriver().destroyDeviceContext(std::move(device_));
+}
+
 bool WSIAppBase::init(int argc, char* argv[]) {
   namespace po = boost::program_options;
 

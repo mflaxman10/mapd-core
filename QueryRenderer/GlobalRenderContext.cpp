@@ -74,8 +74,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
   auto const& device_group =
       cuda_mgr_ ? cuda_mgr_->getDeviceGroup() : gfx_driver.getDeviceGroup();
   for (auto const& device_info : device_group) {
-    gpu_data_map_.insert(std::make_unique<RootPerGpuData>(
-        gfx_driver.createDeviceContext(device_info.uuid, device_info.gpu_id)));
+    gpu_data_map_.insert(std::make_unique<RootPerGpuData>(gfx_driver, device_info));
   }
 #else
   // for non-cuda builds, only single gpu rendering is currently supported due to the
@@ -97,8 +96,7 @@ void GlobalRenderContext::init(const gfx::DriverInstance& gfx_driver) {
   {
     const auto inserted =
         gpu_data_map_
-            .insert(std::make_unique<RootPerGpuData>(gfx_driver.createDeviceContext(
-                primary_device_info.uuid, primary_device_info.gpu_id)))
+            .insert(std::make_unique<RootPerGpuData>(gfx_driver, primary_device_info))
             .second;
 
     CHECK(inserted) << primary_device_info.uuid;

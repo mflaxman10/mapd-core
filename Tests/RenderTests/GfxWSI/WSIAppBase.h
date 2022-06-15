@@ -63,7 +63,7 @@ class WSIAppBase {
   enum class RenderFrequency { kContinuous, kWhenDirty };
 
   WSIAppBase();
-  virtual ~WSIAppBase() { appShutdown(); }
+  virtual ~WSIAppBase();
 
   bool init(int argc, char* argv[]);
 

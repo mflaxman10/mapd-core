@@ -21,12 +21,15 @@ VulkanDeviceContext::VulkanDeviceContext(const BaseDriver& driver,
     , physical_device_{physical_device}
     , vk_device_{VK_NULL_HANDLE}
     , enabled_capabilities_{DeviceCapabilityBits::kNone}
-    , wsi_{nullptr} {
+    , wsi_{nullptr}
+    , destructor_locked_{true} {
   // reset global device_lost_ flag
   is_device_lost_ = false;
 }
 
 VulkanDeviceContext::~VulkanDeviceContext() {
+  CHECK(!destructor_locked_)
+      << "DeviceContext must be destroyed via DriverInstance interface";
   destructBase();
   destroyDevice();
 }

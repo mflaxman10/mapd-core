@@ -94,15 +94,17 @@ class InteropTestBase
 
     // clear out nvidia device contexts that may have been hidden, i.e. via
     // CUDA_VISIBLE_DEVICES, but keep non-nvidia device contexts.
-    this->device_contexts_.erase(
-        std::remove_if(this->device_contexts_.begin(),
-                       this->device_contexts_.end(),
-                       [&uuid_to_device_ctx_map](auto const& device_context) {
-                         return uuid_to_device_ctx_map.find(
-                                    device_context->getGpuUUID()) !=
-                                uuid_to_device_ctx_map.end();
-                       }),
-        this->device_contexts_.end());
+    for (auto itr = std::find_if(this->device_contexts_.begin(),
+                                 this->device_contexts_.end(),
+                                 [&uuid_to_device_ctx_map](auto const& device_context) {
+                                   return uuid_to_device_ctx_map.find(
+                                              device_context->getGpuUUID()) !=
+                                          uuid_to_device_ctx_map.end();
+                                 });
+         itr != this->device_contexts_.end();) {
+      this->driver_->destroyDeviceContext(std::move(*itr));
+      this->device_contexts_.erase(itr);
+    }
 #endif  // HAVE_CUDA
   }
 

@@ -17,6 +17,7 @@
 #include "QueryRenderer/Rendering/QueryIdMapPboPool.h"
 #include "QueryRenderer/Rendering/Types.h"
 #include "QueryRenderer/Types.h"
+#include "Shared/DeviceGroup.h"
 #include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {
@@ -147,8 +148,9 @@ enum class CommonRenderPassTypeBits : uint32_t {
 
 class RootPerGpuData : private boost::noncopyable {
  public:
-  RootPerGpuData(gfx::DeviceContextUqPtr&& deviceContext);
-  ~RootPerGpuData() = default;
+  RootPerGpuData(const gfx::DriverInstance& driver,
+                 const heavyai::DeviceIdentifier& device_info);
+  ~RootPerGpuData();
 
   GpuId getGpuId() const;
   const gfx::DeviceContext& getDeviceContext() const;
@@ -244,6 +246,7 @@ class RootPerGpuData : private boost::noncopyable {
   void clearQueryOutputBuffer();
 
  private:
+  const gfx::DriverInstance& driver_;
   gfx::DeviceContextUqPtr device_ctx_;
   std::unique_ptr<gfx::InteropBufferManager> interop_buffer_mgr_;
 

@@ -57,6 +57,8 @@ class DriverInstance : boost::noncopyable {
       const heavyai::UUID& uuid,     //!< Hardware UUID for API pairing
       const DeviceId gpu_id) const;  //!< Currently the Cuda ID for fallback pairing
 
+  void destroyDeviceContext(DeviceContextUqPtr device_ctx) const;
+
   WindowSystemIntegration* getWSI() const;
 
  private:
@@ -93,6 +95,8 @@ class BaseDriver : boost::noncopyable {
 
   virtual DeviceContextUqPtr createDeviceContextInternal(const heavyai::UUID& uuid,
                                                          const DeviceId gpu_id) = 0;
+
+  virtual void destroyDeviceContextInternal(DeviceContextUqPtr device_ctx) = 0;
 
   virtual WindowSystemIntegration* getWSI() const = 0;
 

@@ -16,6 +16,7 @@ class VulkanCommandPool;
 class VulkanDebugUtils;
 class VulkanSwapchain;
 class VulkanWSI;
+class VulkanPlatform;
 
 struct VulkanDeviceFunctions {
   explicit VulkanDeviceFunctions(const VkDevice vk_device,
@@ -156,7 +157,11 @@ class VulkanDeviceContext : public DeviceContext {
   std::array<VkFormat, static_cast<uint32_t>(PixelFormat::kCOUNT)>
       pixel_format_to_vk_format_cache_;
 
+  bool destructor_locked_;
+
   static bool is_device_lost_;
+
+  friend class VulkanPlatform;
 };
 
 std::string to_string(const VulkanDeviceContext::CommandPoolSelector value);

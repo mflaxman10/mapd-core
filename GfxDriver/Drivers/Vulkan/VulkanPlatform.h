@@ -1,7 +1,7 @@
 #pragma once
 
 #include <map>
-#include <vector>
+#include <unordered_set>
 
 #include <vulkan/vulkan.h>
 #include <boost/noncopyable.hpp>
@@ -46,6 +46,8 @@ class VulkanPlatform : boost::noncopyable {
   // for rendering (provided it is suitable)
   DeviceContextUqPtr createDeviceContext(const heavyai::UUID uuid, const DeviceId gpu_id);
 
+  void destroyDeviceContext(DeviceContextUqPtr device_ctx);
+
   WindowSystemIntegration* getWSI() const;
 
   // Debugging (public for access by callback)
@@ -83,7 +85,7 @@ class VulkanPlatform : boost::noncopyable {
   uint32_t command_timeout_;
 
   std::unique_ptr<VulkanDebugUtils> debug_utils_;
-  std::vector<VulkanDeviceContext*> all_device_contexts_;
+  std::unordered_set<VulkanDeviceContext*> all_device_contexts_;
 
   // Window system integration
   std::unique_ptr<VulkanWSI> wsi_;

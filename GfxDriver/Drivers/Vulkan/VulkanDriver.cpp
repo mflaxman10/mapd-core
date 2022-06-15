@@ -38,6 +38,10 @@ DeviceContextUqPtr VulkanDriver::createDeviceContextInternal(const heavyai::UUID
   return platform_->createDeviceContext(uuid, gpu_id);
 }
 
+void VulkanDriver::destroyDeviceContextInternal(DeviceContextUqPtr device_ctx) {
+  platform_->destroyDeviceContext(std::move(device_ctx));
+}
+
 WindowSystemIntegration* VulkanDriver::getWSI() const {
   return platform_->getWSI();
 }

@@ -69,6 +69,7 @@ TYPED_TEST(TypedDriverTest, CanCreateDeviceContexts) {
   // loop and destroy (easier for debugging than just clearing the vector or letting it
   // go out of scope)
   for (auto& device_context : device_contexts) {
+    this->driver_->destroyDeviceContext(std::move(device_context));
     device_context = nullptr;
   }
 }

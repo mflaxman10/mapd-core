@@ -692,7 +692,7 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
 #endif
 
     // capture this DC for debug callback
-    all_device_contexts_.push_back(device.get());
+    all_device_contexts_.insert(device.get());
 
     LOG(INFO) << "Initializing render device: " << physical_device.getName();
 
@@ -702,6 +702,14 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
     THROW_RUNTIME_EX("Unable to find Vulkan device matching requested device UUID.");
     return nullptr;
   }
+}
+
+void VulkanPlatform::destroyDeviceContext(DeviceContextUqPtr device_ctx) {
+  CHECK(device_ctx);
+  auto* vulkan_device = static_cast<VulkanDeviceContext*>(device_ctx.get());
+  all_device_contexts_.erase(vulkan_device);
+  vulkan_device->destructor_locked_ = false;
+  device_ctx = nullptr;
 }
 
 WindowSystemIntegration* VulkanPlatform::getWSI() const {

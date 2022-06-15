@@ -1,6 +1,7 @@
 #include "PerGpuData.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "Rendering/DistributedCompositor.h"
@@ -79,10 +80,16 @@ void PPLLResources::destroyDynamicBuffersAndImages(gfx::ResourceManager& resourc
   }
 }
 
-RootPerGpuData::RootPerGpuData(gfx::DeviceContextUqPtr&& device_ctx)
-    : device_ctx_(std::move(device_ctx))
+RootPerGpuData::RootPerGpuData(const gfx::DriverInstance& driver,
+                               const heavyai::DeviceIdentifier& device_info)
+    : driver_{driver}
+    , device_ctx_(driver.createDeviceContext(device_info.uuid, device_info.gpu_id))
     , interop_buffer_mgr_(
           gfx::InteropBufferManager::createInteropBufferManager(*device_ctx_)) {}
+
+RootPerGpuData::~RootPerGpuData() {
+  driver_.destroyDeviceContext(std::move(device_ctx_));
+}
 
 GpuId RootPerGpuData::getGpuId() const {
   return getDeviceContext().getGpuId();

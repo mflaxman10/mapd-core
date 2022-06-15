@@ -14,7 +14,7 @@
 #include <memory>
 
 #include "QueryEngine/TableFunctions/SystemFunctions/os/GeoRasterTableFunctions.h"
-#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.hpp"
 
 #include "RFPropTableFunctions.h"
 

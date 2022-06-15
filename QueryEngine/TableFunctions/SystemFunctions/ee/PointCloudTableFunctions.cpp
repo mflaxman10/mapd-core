@@ -9,7 +9,7 @@
 #include <tbb/parallel_for.h>
 
 #include "QueryEngine/TableFunctions/SystemFunctions/ee/Loaders/PdalLoader.h"
-#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.hpp"
 
 #include "PointCloudTableFunctions.h"
 

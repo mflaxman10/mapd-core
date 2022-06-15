@@ -2,21 +2,16 @@
 
 #include <cstdint>
 #include <memory>
-#include <variant>
 #include <vector>
 
 #include "GfxDriver/Colors/ColorUnion.h"
-#include "QueryRenderer/Marks/RenderProperty.h"
+#include "QueryRenderer/Marks/BaseRenderProperty.h"
 #include "Shared/EnumBitmaskOps.h"
 
 namespace QueryRenderer {
 
 class QueryRendererContext;
 class BaseQueryDataTableShPtr;
-
-// TODO(scb): Consider moving this to BaseRenderProperty to enable
-// get/set of values via base class API
-using RenderPropertyValue = std::variant<float, gfx::ColorUnion, int>;
 
 struct RenderPropertyCreateInfo {
   enum class Type {
@@ -54,13 +49,13 @@ class RenderPropertyContainer {
   bool isStrokeActive() const;
 
   // all query-based shaders should have a "key"
-  KeyRenderProperty key;
-  std::vector<RenderProperty<uint64_t>> ids;
+  std::unique_ptr<BaseRenderProperty> key;
+  std::vector<std::unique_ptr<BaseRenderProperty>> ids;
 
   // Base properties (all Marks support)
-  RenderProperty<float> x;
-  RenderProperty<float> y;
-  RenderProperty<float> opacity;
+  std::unique_ptr<BaseRenderProperty> x;
+  std::unique_ptr<BaseRenderProperty> y;
+  std::unique_ptr<BaseRenderProperty> opacity;
 
   // Fill properties
   std::unique_ptr<BaseRenderProperty> fill_color;

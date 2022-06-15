@@ -2,8 +2,6 @@
 
 #include "QueryRenderer/Marks/BaseMark.h"
 
-#include "QueryRenderer/Marks/RenderProperty.h"
-
 namespace QueryRenderer {
 
 class PolyMark : public BaseMark {

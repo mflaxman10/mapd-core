@@ -1,6 +1,7 @@
 #pragma once
 
-#include <set>
+#include <unordered_set>
+#include <variant>
 
 #include <rapidjson/pointer.h>
 
@@ -26,6 +27,9 @@ enum class RenderPropertyFlagBits : uint32_t {
   kResetOnEmptyDataUpdate = 1 << 4,
   kUnspecified = 0xffffffff
 };
+
+using RenderPropertyValue = std::
+    variant<float, double, int32_t, uint32_t, int64_t, uint64_t, bool, gfx::ColorUnion>;
 
 class BaseRenderProperty {
  public:
@@ -67,6 +71,8 @@ class BaseRenderProperty {
                              const QueryDataTableShPtr& data);
 
   bool initializeFromData(const std::string& attr_name, const QueryDataTableShPtr& data);
+
+  virtual void initializeValue(const RenderPropertyValue& value) = 0;
 
   inline rapidjson::Pointer getJsonPath() const { return json_path_; }
   inline void updateJsonPath(const rapidjson::Pointer& path) { json_path_ = path; }
@@ -122,6 +128,13 @@ class BaseRenderProperty {
 
   virtual void setUniformAttribute(gfx::Material& active_material,
                                    const std::string& uniform_attr_name) const = 0;
+
+  template <typename T>
+  T getUniformValue() const {
+    auto val = getUniformValueAsRenderPropertyValue();
+    CHECK(std::holds_alternative<T>(val));
+    return std::get<T>(val);
+  }
 
   void setDecimalScaleUniformAttribute(gfx::Material& active_material) const;
 
@@ -192,6 +205,7 @@ class BaseRenderProperty {
   virtual void validateValue(const bool has_scale,
                              const rapidjson::Pointer& value_path) = 0;
   virtual void resetValue() = 0;
+  virtual RenderPropertyValue getUniformValueAsRenderPropertyValue() const = 0;
   virtual bool resetTypes(const bool reset_in_type = true,
                           const bool reset_out_type = true) = 0;
   virtual std::pair<bool, bool> initTypeFromBuffer(const bool has_scale = false) = 0;
@@ -231,15 +245,8 @@ class BaseRenderProperty {
   friend class BaseScaleRef;
 };
 
-struct RenderPropSetCompare {
-  bool operator()(const BaseRenderProperty* lhs, const BaseRenderProperty* rhs) const {
-    return lhs->getName() < rhs->getName();
-  }
-};
-
-using BaseRenderPropertyConstSet =
-    std::set<const BaseRenderProperty*, RenderPropSetCompare>;
-using BaseRenderPropertySet = std::set<BaseRenderProperty*, RenderPropSetCompare>;
+using BaseRenderPropertyConstSet = std::unordered_set<const BaseRenderProperty*>;
+using BaseRenderPropertySet = std::unordered_set<BaseRenderProperty*>;
 
 }  // namespace QueryRenderer
 

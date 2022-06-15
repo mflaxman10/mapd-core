@@ -6,6 +6,7 @@
 #include "GfxDriver/RenderLogger.h"
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
 #include "QueryRenderer/Data/BaseQueryDataTable.h"
+#include "QueryRenderer/Marks/RenderProperty.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/StringUtils.h"
@@ -56,10 +57,10 @@ RenderPropertyContainer::RenderPropertyContainer(
     QueryRendererContext& ctx,
     BaseRenderProperty::BaseMarkFacade& mark_facade,
     std::vector<RenderPropertyCreateInfo>&& create_infos)
-    : key{"key", ctx, mark_facade}
-    , x{"x", ctx, mark_facade}
-    , y{"y", ctx, mark_facade}
-    , opacity{"opacity", ctx, mark_facade}
+    : key{std::make_unique<KeyRenderProperty>("key", ctx, mark_facade)}
+    , x{std::make_unique<RenderProperty<float>>("x", ctx, mark_facade)}
+    , y{std::make_unique<RenderProperty<float>>("y", ctx, mark_facade)}
+    , opacity{std::make_unique<RenderProperty<float>>("opacity", ctx, mark_facade)}
     , ctx_{ctx}
     , mark_facade_{mark_facade}
     , create_infos_{std::move(create_infos)}
@@ -205,36 +206,13 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
   auto const obj_enum_check = validateEnumPropFunc();
 
   //
-  // Callbacks for default values for optional props that are not in the JSON
+  // Callback for default values for optional props that are not in the JSON
   //
-  // Require casting to the derived RenderProperty type
-  // TODO(scb): This can likely be consolidated by moving RenderPropertyValue to
-  // BaseRenderProperty with get/set methods
-  JSONParseEmptyCBFunc default_float_initializer =
+  JSONParseEmptyCBFunc default_initializer =
       [](BaseRenderProperty* prop,
          const JSONLocation&,
          const RenderPropertyValue& default_value) {
-        auto float_prop = static_cast<RenderProperty<float>*>(prop);
-        CHECK(std::holds_alternative<float>(default_value));
-        float_prop->initializeValue(std::get<float>(default_value));
-      };
-
-  JSONParseEmptyCBFunc default_color_initializer =
-      [](BaseRenderProperty* prop,
-         const JSONLocation&,
-         const RenderPropertyValue& default_value) {
-        auto color_prop = static_cast<ColorRenderProperty*>(prop);
-        CHECK(std::holds_alternative<gfx::ColorUnion>(default_value));
-        color_prop->initializeValue(std::get<gfx::ColorUnion>(default_value));
-      };
-
-  JSONParseEmptyCBFunc default_enum_initializer =
-      [](BaseRenderProperty* prop,
-         const JSONLocation&,
-         const RenderPropertyValue& default_value) {
-        auto enum_prop = static_cast<EnumRenderProperty*>(prop);
-        CHECK(std::holds_alternative<int>(default_value));
-        enum_prop->initializeValue(std::get<int>(default_value));
+        prop->initializeValue(default_value);
       };
 
   // Error callback for required properties that are not in the JSON
@@ -251,39 +229,35 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
   // Funcs to use for initializing properties based on RenderProperty type
   // pass correct empty callback to either error or use default value
   //
-  // TODO(scb): This can likely be consolidated by moving RenderPropertyValue to
-  // BaseRenderProperty with get/set methods
+  // TODO(scb): Consolidate these methods once bespoke RenderProperties are in place
   auto init_float_prop = [&](auto* prop, auto is_required, auto const& default_value) {
-    initPropFromJSONObj(
-        data_changed,
-        prop_loc,
-        prop,
-        default_value,
-        obj_num_check,
-        is_required ? required_prop_initializer : default_float_initializer);
+    initPropFromJSONObj(data_changed,
+                        prop_loc,
+                        prop,
+                        default_value,
+                        obj_num_check,
+                        is_required ? required_prop_initializer : default_initializer);
   };
 
   auto init_color_prop = [&](auto* prop, auto is_required, auto const& default_value) {
     auto* color_prop = static_cast<ColorRenderProperty*>(prop);
     auto prev_color_type = color_prop->getColorType();
-    initPropFromJSONObj(
-        data_changed,
-        prop_loc,
-        prop,
-        default_value,
-        obj_color_check,
-        is_required ? required_prop_initializer : default_color_initializer);
+    initPropFromJSONObj(data_changed,
+                        prop_loc,
+                        prop,
+                        default_value,
+                        obj_color_check,
+                        is_required ? required_prop_initializer : default_initializer);
     return color_prop->getColorType() != prev_color_type;
   };
 
   auto init_enum_prop = [&](auto* prop, auto is_required, auto const& default_value) {
-    initPropFromJSONObj(
-        data_changed,
-        prop_loc,
-        prop,
-        default_value,
-        obj_enum_check,
-        is_required ? required_prop_initializer : default_enum_initializer);
+    initPropFromJSONObj(data_changed,
+                        prop_loc,
+                        prop,
+                        default_value,
+                        obj_enum_check,
+                        is_required ? required_prop_initializer : default_initializer);
   };
 
   //
@@ -294,10 +268,10 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
   using type = RenderPropertyCreateInfo::Type;
   if (!any_bits_set(prop_types_ & type::kExtendedCoords)) {
     // Skip x and y if Mark is using extended coords until the container supports them
-    init_float_prop(&x, true, RenderPropertyValue());
-    init_float_prop(&y, true, RenderPropertyValue());
+    init_float_prop(x.get(), true, RenderPropertyValue());
+    init_float_prop(y.get(), true, RenderPropertyValue());
   }
-  init_float_prop(&opacity, false, RenderPropertyValue(1.0f));
+  init_float_prop(opacity.get(), false, RenderPropertyValue(1.0f));
 
   // Loop over props and update
   for (auto const& ci : create_infos_) {
@@ -339,33 +313,27 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
   //
   // Set active flags for Fill and Stroke and validate opacities if accumulation active
   //
-  auto validate_color_opacities = [this, &prop_loc](auto const* color_base_prop,
-                                                    auto const* opacity_base_prop) {
-    auto const* color_prop = dynamic_cast<const ColorRenderProperty*>(color_base_prop);
-    CHECK(color_prop);
-
-    // color opacity property may be null
-    auto const* color_opacity_prop =
-        dynamic_cast<const RenderProperty<float>*>(opacity_base_prop);
-    //
+  auto validate_color_opacities = [this, &prop_loc](
+                                      const BaseRenderProperty* color_prop,
+                                      const BaseRenderProperty* color_opacity_prop) {
     // Validate that opacity is 1 if accumulation active for property
-    //
     // opacities must be a uniform set to 1.0 if accumulating
     // TODO(croot): use opacity as a weight when accumulating
 
     if (color_prop->hasAccumulator()) {
-      bool color_opacity_is_one = color_opacity_prop
-                                      ? (!color_opacity_prop->isDataDriven() &&
-                                         color_opacity_prop->getUniformValue() >= 1.0f)
-                                      : true;
-      bool opacity_is_one = !opacity.isDataDriven() && opacity.getUniformValue() >= 1.0f;
+      bool color_opacity_is_one =
+          color_opacity_prop ? (!color_opacity_prop->isDataDriven() &&
+                                color_opacity_prop->getUniformValue<float>() >= 1.0f)
+                             : true;
+      bool opacity_is_one =
+          !opacity->isDataDriven() && opacity->getUniformValue<float>() >= 1.0f;
 
       RUNTIME_EX_ASSERT(
           opacity_is_one && color_opacity_is_one,
           RapidJSONUtils::createJsonParseError(
               prop_loc,
-              "Color property \"" + color_base_prop->getName() +
-                  "\" is referencing an accumulator scale. The \"" + opacity.getName() +
+              "Color property \"" + color_prop->getName() +
+                  "\" is referencing an accumulator scale. The \"" + opacity->getName() +
                   (color_opacity_prop ? "\" and \"" + color_opacity_prop->getName()
                                       : "") +
                   "\" properties need to be explicitly set to 1 (without a scale "
@@ -379,16 +347,14 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
     // used to set 'active' flags for fill and stroke
     //
     bool opacity_active = true;
-    if (opacity_base_prop) {
-      auto const* opacity_prop =
-          dynamic_cast<const RenderProperty<float>*>(opacity_base_prop);
-      CHECK(opacity_prop);
-      opacity_active =
-          opacity_prop->isDataDriven() || opacity_prop->getUniformValue() > 0;
+    if (color_opacity_prop) {
+      opacity_active = color_opacity_prop->isDataDriven() ||
+                       color_opacity_prop->getUniformValue<float>() > 0;
     }
     return opacity_active &&
-           (color_prop->isDataDriven() || color_prop->getUniformValue().opacity()) &&
-           (opacity.isDataDriven() || opacity.getUniformValue() > 0);
+           (color_prop->isDataDriven() ||
+            color_prop->getUniformValue<gfx::ColorUnion>().opacity()) &&
+           (opacity->isDataDriven() || opacity->getUniformValue<float>() > 0);
   };
 
   // Check fill color active
@@ -405,11 +371,8 @@ void RenderPropertyContainer::initFromJSONObj(const JSONLocation& obj_loc,
         validate_color_opacities(stroke_color.get(), stroke_opacity.get());
     // if color is visible, check if stroke width is > 0
     if (is_stroke_active_ && stroke_width) {
-      auto const* stroke_width_prop =
-          dynamic_cast<const RenderProperty<float>*>(stroke_width.get());
-      CHECK(stroke_width_prop);
       is_stroke_active_ =
-          (stroke_width->isDataDriven() || stroke_width_prop->getUniformValue() > 0);
+          (stroke_width->isDataDriven() || stroke_width->getUniformValue<float>() > 0);
     }
     did_structure_change = did_structure_change || (prev_is_active != is_stroke_active_);
   }
@@ -461,7 +424,7 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
           // Double check existing ids for discrepencies between data references. All id
           // properties should reference the same data table.
           for (auto const& id : ids) {
-            if (id.getDataTablePtr() != data) {
+            if (id->getDataTablePtr() != data) {
               ids_changed = true;
               break;
             }
@@ -492,34 +455,29 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
         if (num_ids != ids.size()) {
           // Destroy/create id properties where appropriate
           if (num_ids < ids.size()) {
-            // deleting unused id properties off the end of the vector. NOTE: not using
-            // vector::rebuild() here because the RenderProperty class does not have a
-            // default constructor defined, nor can we use vector::erase() because
-            // RenderProperty class is not MoveAssignable. Popping each off the end is the
-            // only way given constructor limitations.
-            for (auto i = num_ids; i < ids.size(); ++i) {
-              ids.pop_back();
-            }
+            // delete unused id properties off the end of the vector
+            ids.erase(ids.begin() + num_ids, ids.end());
           } else {
             auto start_idx = ids.size();
             if (!start_idx) {
               // The first id prop must be named "id" to align with shaders.
-              ids.emplace_back("id",  // property name
-                               ctx_,  // context
-                               mark_facade_,
-                               id_prop_flag_bits);
+              ids.push_back(
+                  std::make_unique<RenderProperty<uint64_t>>("id",  // property name
+                                                             ctx_,  // context
+                                                             mark_facade_,
+                                                             id_prop_flag_bits));
               start_idx++;
             }
             // Build other ids, with the name id[1-2]
             for (auto i = start_idx; i < num_ids; ++i) {
-              ids.emplace_back(
-                  "id" + std::to_string(i), ctx_, mark_facade_, id_prop_flag_bits);
+              ids.push_back(std::make_unique<RenderProperty<uint64_t>>(
+                  "id" + std::to_string(i), ctx_, mark_facade_, id_prop_flag_bits));
             }
           }
         }
 
         for (size_t i = 0; i < num_ids; ++i) {
-          ids[i].initializeFromData(rowid_attrs[i]->get_resname(), data);
+          ids[i]->initializeFromData(rowid_attrs[i]->get_resname(), data);
         }
       } else if (is_hittesting_enabled) {
         // Look for a "rowid" column in the data.
@@ -534,14 +492,13 @@ std::pair<bool, bool> RenderPropertyContainer::initIds(const bool data_changed,
 
         if (found_row_id) {
           if (ids.size() == 0) {
-            ids.emplace_back("id", ctx_, mark_facade_, id_prop_flag_bits);
+            ids.push_back(std::make_unique<RenderProperty<uint64_t>>(
+                "id", ctx_, mark_facade_, id_prop_flag_bits));
           } else {
-            for (size_t i = 1; i < ids.size(); ++i) {
-              ids.pop_back();
-            }
+            ids.erase(ids.begin() + 1, ids.end());
           }
 
-          ids[0].initializeFromData(DataTable::kDefaultIdColumnName, data);
+          ids[0]->initializeFromData(DataTable::kDefaultIdColumnName, data);
         } else {
           ids.clear();
         }

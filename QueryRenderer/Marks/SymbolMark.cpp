@@ -308,32 +308,32 @@ SymbolMark::SymbolMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
   used_fill_props_ = {&shape_,
-                      &render_props_->x,
+                      render_props_->x.get(),
                       &x2_,
                       &xc_,
-                      &render_props_->y,
+                      render_props_->y.get(),
                       &y2_,
                       &yc_,
                       &width_,
                       &height_,
                       &angle_,
                       &angle_unit_,
-                      &render_props_->opacity,
+                      render_props_->opacity.get(),
                       render_props_->fill_color.get(),
                       render_props_->fill_opacity.get()};
 
   used_stroke_props_ = {&shape_,
-                        &render_props_->x,
+                        render_props_->x.get(),
                         &x2_,
                         &xc_,
-                        &render_props_->y,
+                        render_props_->y.get(),
                         &y2_,
                         &yc_,
                         &width_,
                         &height_,
                         &angle_,
                         &angle_unit_,
-                        &render_props_->opacity,
+                        render_props_->opacity.get(),
                         render_props_->stroke_color.get(),
                         render_props_->stroke_width.get(),
                         render_props_->stroke_opacity.get(),
@@ -402,7 +402,7 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     auto const pre_is_static_shape = isEnumExplicitlyDefined(shape_);
     auto pre_shape = static_cast<int>(SymbolShapeType::kCircle);
     if (pre_is_static_shape) {
-      pre_shape = shape_.getUniformValue();
+      pre_shape = shape_.getUniformValue<int>();
     }
     init_prop_func(
         prop_loc,
@@ -429,7 +429,7 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
     if (pre_is_static_shape != is_curr_static_shape) {
       setShaderDirty();
     } else if (is_curr_static_shape) {
-      auto const curr_shape = shape_.getUniformValue();
+      auto const curr_shape = shape_.getUniformValue<int>();
       auto const circle_val = static_cast<int>(SymbolShapeType::kCircle);
       if (curr_shape != pre_shape &&
           (curr_shape == circle_val || pre_shape == circle_val)) {
@@ -439,7 +439,7 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     init_prop_func(
         prop_loc,
-        &render_props_->x,
+        render_props_->x.get(),
         obj_num_check,
         [&](const JSONLocation&) {
           init_prop_func(
@@ -467,7 +467,7 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                     [this, &prop_loc](const JSONLocation&) {
                       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                           prop_loc,
-                          "An \"" + render_props_->x.getName() + "\", \"" +
+                          "An \"" + render_props_->x->getName() + "\", \"" +
                               x2_.getName() + "\", or \"" + xc_.getName() +
                               "\" mark property must exist for symbol marks."));
                     });
@@ -476,7 +476,7 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     init_prop_func(
         prop_loc,
-        &render_props_->y,
+        render_props_->y.get(),
         obj_num_check,
         [&](const JSONLocation&) {
           init_prop_func(
@@ -504,14 +504,14 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                     [this, &prop_loc](const JSONLocation&) {
                       THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
                           prop_loc,
-                          "An \"" + render_props_->y.getName() + "\", \"" +
+                          "An \"" + render_props_->y->getName() + "\", \"" +
                               y2_.getName() + "\", or \"" + yc_.getName() +
                               "\" mark property must exist for symbol marks."));
                     });
               });
         });
 
-    if (!RapidJSONUtils::isValidPath(render_props_->x.getJsonPath()) ||
+    if (!RapidJSONUtils::isValidPath(render_props_->x->getJsonPath()) ||
         !RapidJSONUtils::isValidPath(x2_.getJsonPath())) {
       init_prop_func(
           prop_loc,
@@ -525,14 +525,14 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                 prop_loc,
                 "A \"" + width_.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
-                    render_props_->x.getName() + "\" or \"" + x2_.getName() +
+                    render_props_->x->getName() + "\" or \"" + x2_.getName() +
                     "\" aren't defined."));
           });
     } else {
       width_.clear();
     }
 
-    if (!RapidJSONUtils::isValidPath(render_props_->y.getJsonPath()) ||
+    if (!RapidJSONUtils::isValidPath(render_props_->y->getJsonPath()) ||
         !RapidJSONUtils::isValidPath(y2_.getJsonPath())) {
       init_prop_func(
           prop_loc,
@@ -546,7 +546,7 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                 prop_loc,
                 "A \"" + height_.getName() +
                     "\" mark property must exist for symbol marks if either the \"" +
-                    render_props_->y.getName() + "\" or \"" + y2_.getName() +
+                    render_props_->y->getName() + "\" or \"" + y2_.getName() +
                     "\" aren't defined."));
           });
     } else {
@@ -571,10 +571,10 @@ void SymbolMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
                      angle_unit_.initializeValue(static_cast<int>(AngleUnit::kDegrees));
                    });
 
-    auto pos_dim_types = getPosAndDimensionTypes(render_props_->x.getJsonPath(),
+    auto pos_dim_types = getPosAndDimensionTypes(render_props_->x->getJsonPath(),
                                                  x2_.getJsonPath(),
                                                  xc_.getJsonPath(),
-                                                 render_props_->y.getJsonPath(),
+                                                 render_props_->y->getJsonPath(),
                                                  y2_.getJsonPath(),
                                                  yc_.getJsonPath());
 
@@ -630,7 +630,7 @@ void SymbolMark::buildShaders(ShaderBuilderVector& builders,
       builders,
       props,
       MarkProjectionShaderPolicy(
-          {&render_props_->x, &x2_, &xc_, &render_props_->y, &y2_, &yc_}));
+          {render_props_->x.get(), &x2_, &xc_, render_props_->y.get(), &y2_, &yc_}));
 }
 
 void SymbolMark::updateShader() {
@@ -643,10 +643,10 @@ void SymbolMark::updateShader() {
   const bool do_fill = render_props_->isFillActive();
   bool requires_circle_shaders =
       (!is_static_shape ||
-       shape_.getUniformValue() == static_cast<int>(SymbolShapeType::kCircle));
+       shape_.getUniformValue<int>() == static_cast<int>(SymbolShapeType::kCircle));
   bool requires_non_circle_shaders =
       (!is_static_shape ||
-       shape_.getUniformValue() != static_cast<int>(SymbolShapeType::kCircle));
+       shape_.getUniformValue<int>() != static_cast<int>(SymbolShapeType::kCircle));
 
   auto& shader_mgr = ctx_.getShaderManager();
   if (do_fill) {
@@ -1040,7 +1040,7 @@ void SymbolMark::buildStrokePrimitiveAssemblies(PerGpuData& gpu_data) {
   if (gpu_data.stroke_materials.size() == 1) {
     // this must be true, as this PA can only be circle or non-circle not both
     CHECK(isEnumExplicitlyDefined(shape_, gpu_id));
-    if (shape_.getUniformValue() == static_cast<int>(SymbolShapeType::kCircle)) {
+    if (shape_.getUniformValue<int>() == static_cast<int>(SymbolShapeType::kCircle)) {
       // single stroke PA (circle only)
       gpu_data.stroke_primitive_assemblies[0] =
           gpu_data.getResourceManager().createPrimitiveAssembly(
@@ -1151,8 +1151,8 @@ void SymbolMark::setUniformAttributes(const BaseRenderPropertyConstSet& props,
   active_material.setUniformAttribute("uPivotx", pivotx);
   active_material.setUniformAttribute("uPivoty", pivoty);
   if (!angle_.isDataDriven()) {
-    float angle = -angle_.getUniformValue();
-    if (angle_unit_.getUniformValue() == static_cast<int>(AngleUnit::kDegrees)) {
+    float angle = -angle_.getUniformValue<float>();
+    if (angle_unit_.getUniformValue<int>() == static_cast<int>(AngleUnit::kDegrees)) {
       angle = angle * 3.14159265359f / 180.0f;
     }
     active_material.setUniformAttribute("uSinAngle", std::sin(angle));
@@ -1272,7 +1272,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
 
     if (is_static_shape) {
       // draw any explicit shape
-      auto idx = shape_.getUniformValue();
+      auto idx = shape_.getUniformValue<int>();
       cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kFill0],
                                      kCurrShapeTypeName,
                                      ShaderStageBits::kVertex,
@@ -1327,7 +1327,7 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
     cmd_list.beginRenderPass(render_pass, framebuffer);
 
     if (is_static_shape) {
-      auto idx = shape_.getUniformValue();
+      auto idx = shape_.getUniformValue<int>();
       if (idx == static_cast<int>(SymbolShapeType::kCircle)) {
         // draw circles
         cmd_list.setPushConstantUInt32(*mark_gpu_data.pipelines[kStroke0],
@@ -1404,8 +1404,8 @@ bool SymbolMark::draw(const gfx::DeviceContext& device_ctx,
 std::vector<BaseMark::CoordAttrInfo2d> SymbolMark::getCoordProps() const {
   std::vector<CoordAttrInfo2d> rtn;
   rtn.emplace_back(
-      getPropFromCoordType(pos_dim_types_.x_type, render_props_->x, x2_, xc_),
-      getPropFromCoordType(pos_dim_types_.y_type, render_props_->y, y2_, yc_));
+      getPropFromCoordType(pos_dim_types_.x_type, *render_props_->x, x2_, xc_),
+      getPropFromCoordType(pos_dim_types_.y_type, *render_props_->y, y2_, yc_));
 
   if (pos_dim_types_.width_type == DimensionType::kCoords ||
       pos_dim_types_.height_type == DimensionType::kCoords) {

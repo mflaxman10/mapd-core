@@ -29,7 +29,7 @@ class RenderProperty : public BaseRenderProperty {
     out_type_ = std::make_shared<gfx::TypeGLSL<T, NUM_COMPONENTS>>();
   }
 
-  ~RenderProperty() override {}
+  ~RenderProperty() override = default;
 
   QueryDataType getDataType() const override {
     return TypeToQueryDataTypeSelector<T>::getQueryDataType();
@@ -42,16 +42,18 @@ class RenderProperty : public BaseRenderProperty {
     resetValue();
   }
 
-  void initializeValue(const T& val) {
+  void initializeValue(const RenderPropertyValue& val) override {
     // TODO: this is a public function.. should I protect from already existing data?
     clearFieldPath();
     clearScalePtr();
     resetTypes();
-    uniform_val_.set(getDataType(), val);
+    std::visit([this](const auto& arg) { uniform_val_.set(getDataType(), arg); }, val);
     validateValue(false, rapidjson::Pointer());
   }
 
-  T getUniformValue() const { return uniform_val_.getVal<T>(); };
+  RenderPropertyValue getUniformValueAsRenderPropertyValue() const override {
+    return uniform_val_.getVal<T>();
+  }
 
   void setUniformAttribute(gfx::Material& active_material,
                            const std::string& uniform_attr_name) const override {
@@ -447,9 +449,6 @@ RenderProperty<gfx::ColorUnion, 1>::RenderProperty(
     const RenderPropertyFlagBits flag_bits);
 
 template <>
-gfx::ColorUnion RenderProperty<gfx::ColorUnion, 1>::getUniformValue() const;
-
-template <>
 void RenderProperty<gfx::ColorUnion, 1>::setUniformAttribute(
     gfx::Material& active_material,
     const std::string& uniform_attr_name) const;
@@ -500,6 +499,7 @@ class ColorRenderProperty : public RenderProperty<gfx::ColorUnion> {
 
   void initFromJSONObj(const JSONLocation& obj_loc) final;
   void validateValue(const bool has_scale, const rapidjson::Pointer& value_path) final;
+  RenderPropertyValue getUniformValueAsRenderPropertyValue() const final;
 };
 
 class KeyRenderProperty : public RenderProperty<int64_t> {

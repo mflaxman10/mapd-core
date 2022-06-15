@@ -158,14 +158,14 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     initIds(data_changed);
 
-    BaseRenderPropertySet used_props = {&render_props_->x,
-                                        &render_props_->y,
+    BaseRenderPropertySet used_props = {render_props_->x.get(),
+                                        render_props_->y.get(),
                                         &size_,
                                         &speed_,
                                         &direction_,
                                         &anchor_scale_,
                                         &do_quantize_direction_,
-                                        &render_props_->opacity,
+                                        render_props_->opacity.get(),
                                         render_props_->fill_color.get(),
                                         render_props_->stroke_color.get(),
                                         render_props_->stroke_width.get()};
@@ -184,15 +184,12 @@ void WindBarbMark::initPropertiesFromJSONObj(const JSONLocation& obj_loc,
 
     bool do_stroke =
         ((render_props_->stroke_width->isDataDriven() ||
-          static_cast<RenderProperty<float>*>(render_props_->stroke_width.get())
-                  ->getUniformValue() > 0) ||
-         (anchor_scale_.isDataDriven() || anchor_scale_.getUniformValue() > 0)) &&
+          render_props_->stroke_width->getUniformValue<float>() > 0) ||
+         (anchor_scale_.isDataDriven() || anchor_scale_.getUniformValue<float>() > 0)) &&
         (render_props_->stroke_color->isDataDriven() ||
-         static_cast<ColorRenderProperty*>(render_props_->stroke_color.get())
-                 ->getUniformValue()
-                 .opacity() > 0) &&
-        (render_props_->opacity.isDataDriven() ||
-         render_props_->opacity.getUniformValue() > 0);
+         render_props_->stroke_color->getUniformValue<gfx::ColorUnion>().opacity() > 0) &&
+        (render_props_->opacity->isDataDriven() ||
+         render_props_->opacity->getUniformValue<float>() > 0);
 
     updateVisibility(render_props_->isFillActive() || do_stroke);
   }
@@ -245,7 +242,7 @@ void WindBarbMark::updateShader() {
   BaseMark::insertPropertyCodeInShaderBuilders(
       builders,
       used_props_const_,
-      MarkProjectionShaderPolicy({&render_props_->x, &render_props_->y}));
+      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}));
 
   // color props in either vertex or geometry shader
   BaseMark::setColorConvertSubroutines(*builders[0], render_props_->fill_color.get());
@@ -372,8 +369,8 @@ void WindBarbMark::setUniformAttributes(PerGpuData& mark_gpu_data) {
   active_material.setUniformAttribute("uInvViewportHeight",
                                       1.0f / (float)viewport_height);
   if (!direction_.isDataDriven()) {
-    float direction = direction_.getUniformValue();
-    direction = do_quantize_direction_.getUniformValue()
+    float direction = direction_.getUniformValue<float>();
+    direction = do_quantize_direction_.getUniformValue<float>()
                     ? ((static_cast<int>(direction) + 5) / 10) * 10.0f
                     : direction;
     direction = -direction * 3.14159265359f / 180.0f;

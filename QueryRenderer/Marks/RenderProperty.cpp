@@ -37,8 +37,7 @@ void RenderProperty<gfx::ColorUnion, 1>::resetValue() {
   uniform_val_.set(QueryDataType::COLOR, ColorUnion());
 }
 
-template <>
-ColorUnion RenderProperty<ColorUnion, 1>::getUniformValue() const {
+RenderPropertyValue ColorRenderProperty::getUniformValueAsRenderPropertyValue() const {
   if (uniform_val_.getType() == QueryDataType::COLOR) {
     return uniform_val_.getColorRef<ColorUnion>();
   }

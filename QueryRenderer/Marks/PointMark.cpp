@@ -36,10 +36,10 @@ PointMark::PointMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
-  used_props_ = {&render_props_->x,
-                 &render_props_->y,
+  used_props_ = {render_props_->x.get(),
+                 render_props_->y.get(),
                  &size_,
-                 &render_props_->opacity,
+                 render_props_->opacity.get(),
                  render_props_->fill_color.get(),
                  render_props_->fill_opacity.get()};
 
@@ -145,7 +145,7 @@ void PointMark::updateShader() {
   BaseMark::insertPropertyCodeInShaderBuilders(
       builders,
       used_props_const_,
-      MarkProjectionShaderPolicy({&render_props_->x, &render_props_->y}));
+      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}));
 
   BaseMark::setColorConvertSubroutines(*builders[0], render_props_->fill_color.get());
 

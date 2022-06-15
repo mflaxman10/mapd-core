@@ -10,6 +10,7 @@
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/QueryRendererContext.h"
 #include "Shared/scope.h"
 
 namespace QueryRenderer {
@@ -47,9 +48,9 @@ LineMark::LineMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
-  used_props_ = {&render_props_->x,
-                 &render_props_->y,
-                 &render_props_->opacity,
+  used_props_ = {render_props_->x.get(),
+                 render_props_->y.get(),
+                 render_props_->opacity.get(),
                  render_props_->stroke_color.get(),
                  render_props_->stroke_width.get(),
                  render_props_->stroke_opacity.get(),
@@ -142,7 +143,7 @@ void LineMark::buildShaders(ShaderBuilderVector& builders,
   BaseMark::insertPropertyCodeInShaderBuilders(
       builders,
       props,
-      MarkProjectionShaderPolicy({&render_props_->x, &render_props_->y}),
+      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}),
       &ssbo_name,
       &ssbo_instance_name);
 }

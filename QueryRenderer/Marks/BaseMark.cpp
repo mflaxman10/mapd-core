@@ -10,9 +10,13 @@
 #include "QueryRenderer/Cache/RowIdHitTestOffsetData.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
+#include "QueryRenderer/Marks/RenderProperty.h"  // For setColorConvertSubroutines
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/QueryRendererContext.h"
+#include "QueryRenderer/Scales/BaseScale.h"
+#include "QueryRenderer/Scales/ScaleAccumState.h"
 #include "QueryRenderer/Scales/Utils.h"
 
 namespace QueryRenderer {
@@ -554,7 +558,7 @@ class PropBufferStateHandler {
    * that is an externally hidden prop so requires special handling. The key property is
    * also only found in the vbo of in-situ point/symbol renders.
    */
-  void handleKey(KeyRenderProperty& key, QueryDataTableShPtr data) {
+  void handleKey(BaseRenderProperty& key, QueryDataTableShPtr data) {
     bool key_added = false;
 
     // NOTE: key is only found in vbos and would be present only from in-situ point
@@ -683,11 +687,11 @@ void BaseMark::updateProps(const BaseRenderPropertyConstSet& used_props) {
 
   // Ids
   for (auto const& id : render_props_->ids) {
-    prop_state_handler.handleProp(&id);
+    prop_state_handler.handleProp(id.get());
   }
 
   // Invalid key property (special-case)
-  prop_state_handler.handleKey(render_props_->key, data_);
+  prop_state_handler.handleKey(*render_props_->key, data_);
 
   // Finalize and dirty shader if necessary
   prop_state_handler.propHandlingFinished();
@@ -835,7 +839,7 @@ void BaseMark::createPendingGpuData() {
 }
 
 std::vector<BaseMark::CoordAttrInfo2d> BaseMark::getCoordProps() const {
-  return {{&render_props_->x, &render_props_->y}};
+  return {{render_props_->x.get(), render_props_->y.get()}};
 }
 
 void BaseMark::insertFragShaderMain(ShaderBuilder& frag_builder) {
@@ -853,7 +857,7 @@ void BaseMark::insertFragShaderMain(ShaderBuilder& frag_builder) {
 }
 
 void BaseMark::setKeyInShaderBuilder(ShaderBuilder& builder) {
-  bool use_key = render_props_->key.hasVboPtr();
+  bool use_key = render_props_->key->hasVboPtr();
   builder.replaceFirstTag("useKey", std::to_string(use_key));
 }
 
@@ -900,9 +904,9 @@ void BaseMark::bindIDPropUniformAttributes(gfx::Material& active_material) {
 void BaseMark::bindKeyPropUniformAttributes(gfx::Material& active_material) {
   // TODO(croot): create a static invalidKeyAttrName string on the class
   static const std::string invalid_key_attr_name = "invalidKey";
-  if (render_props_->key.hasVboPtr()) {
+  if (render_props_->key->hasVboPtr()) {
     if (active_material.hasUniformAttribute(invalid_key_attr_name)) {
-      auto vbo = render_props_->key.getVboPtr();
+      auto vbo = render_props_->key->getVboPtr();
       CHECK(vbo);
       auto* query_result_buffer = dynamic_cast<QueryVertexBuffer*>(vbo.get());
       if (query_result_buffer) {
@@ -1113,10 +1117,10 @@ void BaseMark::initGpuResources() {
   }
 
   // Update all RenderProperty gpu resources
-  render_props_->key.initGpuResources(pending_gpu_data_additions_, removed_gpus);
+  render_props_->key->initGpuResources(pending_gpu_data_additions_, removed_gpus);
 
   for (auto& id : render_props_->ids) {
-    id.initGpuResources(pending_gpu_data_additions_, removed_gpus);
+    id->initGpuResources(pending_gpu_data_additions_, removed_gpus);
   }
   updateRenderPropertyGpuResources(pending_gpu_data_additions_, removed_gpus);
 }
@@ -1527,14 +1531,14 @@ void BaseMark::insertPropertyCodeInShaderBuilders(
 
   // Now update id properties
   if (ctx_.doHitTest() && render_props_->ids.size()) {
-    const bool has_vbo = render_props_->ids[0].hasVboPtr();
-    const bool has_ssbo = render_props_->ids[0].hasSsboPtr();
+    const bool has_vbo = render_props_->ids[0]->hasVboPtr();
+    const bool has_ssbo = render_props_->ids[0]->hasSsboPtr();
     for (auto const& id : render_props_->ids) {
-      CHECK_EQ(has_vbo, id.hasVboPtr());
-      CHECK_EQ(has_ssbo, id.hasSsboPtr());
+      CHECK_EQ(has_vbo, id->hasVboPtr());
+      CHECK_EQ(has_ssbo, id->hasSsboPtr());
       auto prop_writer = std::make_unique<PropArgWriter>(
-          &id,
-          (ssbo_instance_name && prop_buf_loc_state_.ssbo_props.find(&id) !=
+          id.get(),
+          (ssbo_instance_name && prop_buf_loc_state_.ssbo_props.find(id.get()) !=
                                      prop_buf_loc_state_.ssbo_props.end()
                ? ssbo_instance_name
                : nullptr));

@@ -20,6 +20,7 @@
 #include "QueryRenderer/Marks/RenderPropertyContainer.h"
 #include "QueryRenderer/Marks/Utils.h"
 #include "QueryRenderer/Projections/Projection.h"
+#include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/PPLLConstants.h"
 #include "QueryRenderer/Utils/PPLLUtils.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
@@ -70,14 +71,14 @@ PolyMark::PolyMark(const JSONLocation& obj_loc, QueryRendererContext& ctx)
   render_props_ = std::make_unique<RenderPropertyContainer>(
       ctx, *prop_mark_facade_, std::move(render_property_ci));
 
-  used_fill_props_ = {&render_props_->x,
-                      &render_props_->y,
-                      &render_props_->opacity,
+  used_fill_props_ = {render_props_->x.get(),
+                      render_props_->y.get(),
+                      render_props_->opacity.get(),
                       render_props_->fill_color.get(),
                       render_props_->fill_opacity.get()},
-  used_stroke_props_ = {&render_props_->x,
-                        &render_props_->y,
-                        &render_props_->opacity,
+  used_stroke_props_ = {render_props_->x.get(),
+                        render_props_->y.get(),
+                        render_props_->opacity.get(),
                         render_props_->stroke_color.get(),
                         render_props_->stroke_opacity.get(),
                         render_props_->stroke_width.get(),
@@ -178,7 +179,7 @@ void PolyMark::buildShaders(ShaderBuilderVector& builders,
   BaseMark::insertPropertyCodeInShaderBuilders(
       builders,
       props,
-      MarkProjectionShaderPolicy({&render_props_->x, &render_props_->y}),
+      MarkProjectionShaderPolicy({render_props_->x.get(), render_props_->y.get()}),
       ssbo_name_p,
       ssbo_instance_name_p,
       auto_inject_main);

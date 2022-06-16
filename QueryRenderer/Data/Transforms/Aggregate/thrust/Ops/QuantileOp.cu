@@ -5,13 +5,12 @@
 #endif  // HAVE_CUDA
 #include <thrust/binary_search.h>
 
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/QuantileOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/QuantileProps.h"
 #include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 
 namespace QueryRenderer {
 
-/******************** QUANTILE evaluation **********************/
 namespace {
 
 template <typename T, typename TT>
@@ -113,13 +112,13 @@ struct QuantileEval {
   }
 };
 }  // namespace
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const QuantileOpEvaluator& op,
-    const AggDataList& distinct_histogram_results) {
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeQuantileOp(
+    const AggDataList& distinct_histogram_results,
+    const QuantileProps& props) {
   return ThrustOpExecutorUtils::runMultiTypeOp<QuantileEval>(
       thrust_context_,
       distinct_histogram_results[0]->getType(),
-      op.getProps(),
+      props,
       *distinct_histogram_results[0],
       *distinct_histogram_results[1]);
 }

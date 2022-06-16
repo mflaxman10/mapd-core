@@ -1,10 +1,9 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/TopBottomKOp.h"
 
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctHistogramOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/ValidateUtils.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/TopBottomKOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 
 namespace QueryRenderer {
@@ -17,28 +16,33 @@ void TopBottomKOp::validateInputs() const {
   ValidateUtils::validateNumOrDictEncodedStrInput(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult TopBottomKOp::evaluateOp(
-    const std::string& evaluator_name,
-    InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
+AggDataList TopBottomKOp::executeThrustDependencyOp(
+    ThrustOpExecutor& executor,
+    const DependencyOpResultsMap& dependency_results) const {
   auto distinct_hist_itr = dependency_results.find(
       dep_outputs.at(XformOp::serializeOpType(OpType::kDistinctHistogram)));
   CHECK(distinct_hist_itr != dependency_results.end());
 
-  auto op_evaluator = std::make_shared<Evaluator>(this, asc_, k_);
-  return EvaluateUtils::evaluateThrustOperatorFromDepResults(*this,
-                                                             *op_evaluator,
-                                                             parent_xform_.lock(),
-                                                             inputs_,
-                                                             getDataMgr(),
-                                                             getRenderContextNonConst(),
-                                                             evaluator_name,
-                                                             false,
-                                                             distinct_hist_itr->second);
+  return executor.executeTopBottomKOp(distinct_hist_itr->second, asc_, k_);
+}
+
+const XformOp::OpResult TopBottomKOp::executeOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const DependencyOpResultsMap& dependency_results) {
+  return OpExecuteUtils::executeThrustDependencyOp(*this,
+                                                   *this,
+                                                   parent_xform_.lock(),
+                                                   inputs_,
+                                                   getDataMgr(),
+                                                   getRenderContextNonConst(),
+                                                   evaluator_name,
+                                                   false,
+                                                   dependency_results);
 }
 
 AggDataList TopBottomKOp::createEmptyData(const QueryDataType data_type) {
-  return ThrustOpEvaluatorUtils::createEmptyVectorType(data_type);
+  return ThrustOpResultUtils::createEmptyVectorType(data_type);
 }
 
 AggDataList TopBottomKOp::createNullData(const QueryDataType data_type) {
@@ -51,10 +55,10 @@ AggDataList TopBottomKOp::flattenResults(std::vector<AggDataList>&&) {
 }
 
 /********************* dependency info ********************/
-const XformOp::DepOpDefsMap TopBottomKOp::dep_outputs = {
+const XformOp::DependencyOutputsMap TopBottomKOp::dep_outputs = {
     {XformOp::serializeOpType(OpType::kDistinctHistogram), "distincthistogramval"}};
 
-XformOp::DepOpInfoMap TopBottomKOp::getRequiredDependencyInfo() const {
+XformOp::DependencyOpTypeMap TopBottomKOp::getRequiredDependencyInfo() const {
   return generateInputDependencyInfo(this, dep_outputs);
 }
 
@@ -62,7 +66,7 @@ void TopBottomKOp::setDependency(const XformOpShPtr& op) {
   setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* TopBottomKOp::getDependencyOps(
+const XformOp::DependencyOpMap* TopBottomKOp::getDependencyOps(
     const std::string* op_type) const {
   auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;

@@ -5,7 +5,6 @@
 
 namespace QueryRenderer {
 
-/************************ MIN evaluation ************************/
 namespace {
 
 template <typename T, int NUM_ELEMS = 1>
@@ -109,8 +108,7 @@ AggDataList MinimumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const MinMaxOpEvaluator<MinOp>&,
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeMinOp(
     ThrustOpExecutionState state) {
   return ThrustOpExecutorUtils::runMultiTypeOp<MinimumEval>(
       thrust_context_, state.column_data_type, state);

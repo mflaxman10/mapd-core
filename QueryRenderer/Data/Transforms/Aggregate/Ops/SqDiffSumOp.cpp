@@ -1,9 +1,9 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/SqDiffSumOp.h"
 
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/AvgOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/SqDiffSumOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 #include "QueryRenderer/Utils/TypeUtils.h"
 
 namespace QueryRenderer {
@@ -12,32 +12,43 @@ SQLTypeInfo SqDiffSumOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult SqDiffSumOp::evaluateOp(
-    const std::string& evaluator_name,
-    InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
+AggDataList SqDiffSumOp::executeThrustOp(
+    ThrustOpExecutor& executor,
+    const InteropBufferInfo& interop_buffer_info,
+    const LayoutAttrInfo& input_info,
+    const DependencyOpResultsMap& dependency_results) const {
   auto avg_itr =
       dependency_results.find(dep_outputs.at(XformOp::serializeOpType(OpType::kAvg)));
   CHECK(avg_itr != dependency_results.end());
-  auto op_evaluator = std::make_shared<Evaluator>(this, avg_itr->second);
-  return EvaluateUtils::evaluateThrustOperator(*this,
-                                               *op_evaluator,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               false);
+  auto const& avg_results = avg_itr->second;
+  CHECK_EQ(avg_results.size(), 1u);
+  CHECK(avg_results[0]);
+  return executor.executeSqDiffSumOp(interop_buffer_info, input_info, *avg_results[0]);
+}
+
+const XformOp::OpResult SqDiffSumOp::executeOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const DependencyOpResultsMap& dependency_results) {
+  return OpExecuteUtils::executeThrustOp(*this,
+                                         *this,
+                                         parent_xform_.lock(),
+                                         inputs_,
+                                         getDataMgr(),
+                                         getRenderContextNonConst(),
+                                         evaluator_name,
+                                         mapped_buffers,
+                                         dependency_results,
+                                         false);
 }
 
 AggDataList SqDiffSumOp::createEmptyData(const QueryDataType data_type) {
-  return ThrustOpEvaluatorUtils::createSingularValueFromType(
+  return ThrustOpResultUtils::createSingularValueFromType(
       getFloatEquivalentType(data_type));
 }
 
 AggDataList SqDiffSumOp::createNullData(const QueryDataType data_type) {
-  return ThrustOpEvaluatorUtils::createSingularNullFromType(
+  return ThrustOpResultUtils::createSingularNullFromType(
       getFloatEquivalentType(data_type));
 }
 
@@ -47,10 +58,10 @@ void SqDiffSumOp::mergeResults(AggDataList& merged_results,
 }
 
 /*********************** dependency info ***********************/
-const XformOp::DepOpDefsMap SqDiffSumOp::dep_outputs = {
+const XformOp::DependencyOutputsMap SqDiffSumOp::dep_outputs = {
     {XformOp::serializeOpType(OpType::kAvg), "avgval"}};
 
-XformOp::DepOpInfoMap SqDiffSumOp::getRequiredDependencyInfo() const {
+XformOp::DependencyOpTypeMap SqDiffSumOp::getRequiredDependencyInfo() const {
   return generateInputDependencyInfo(this, dep_outputs);
 }
 
@@ -58,7 +69,8 @@ void SqDiffSumOp::setDependency(const XformOpShPtr& op) {
   setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* SqDiffSumOp::getDependencyOps(const std::string* op_type) const {
+const XformOp::DependencyOpMap* SqDiffSumOp::getDependencyOps(
+    const std::string* op_type) const {
   auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
   if (op_type) {

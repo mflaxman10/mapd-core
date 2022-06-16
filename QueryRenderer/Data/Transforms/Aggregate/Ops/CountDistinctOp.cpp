@@ -7,9 +7,10 @@
 
 namespace QueryRenderer {
 
-AggDataList CountDistinctOp::Evaluator::create(
-    const CountDistinctOp* parent_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependency_results,
+namespace {
+
+AggDataList execute_count_distinct_op(
+    const XformOp::DependencyOpResultsMap& dependency_results,
     const std::string& distinct_attr) {
   auto distinct_itr = dependency_results.find(distinct_attr);
   CHECK(distinct_itr != dependency_results.end());
@@ -25,6 +26,8 @@ AggDataList CountDistinctOp::Evaluator::create(
       QueryDataType::UINT, static_cast<unsigned int>(distinct_result[0]->size()))};
 }
 
+}  // namespace
+
 void CountDistinctOp::validateInputs() const {
   auto const parent_xform = parent_xform_.lock();
   CHECK(parent_xform);
@@ -33,16 +36,15 @@ void CountDistinctOp::validateInputs() const {
   ValidateUtils::validateNumOrDictEncodedStrInput(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult CountDistinctOp::evaluateOp(
+const XformOp::OpResult CountDistinctOp::executeOp(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
+    const DependencyOpResultsMap& dependency_results) {
   try {
-    return {
-        true,
-        Evaluator::create(this,
-                          dependency_results,
-                          dep_outputs.at(XformOp::serializeOpType(OpType::kDistinct)))};
+    return {true,
+            execute_count_distinct_op(
+                dependency_results,
+                dep_outputs.at(XformOp::serializeOpType(OpType::kDistinct)))};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
@@ -50,10 +52,10 @@ const XformOp::EvalResult CountDistinctOp::evaluateOp(
 }
 
 /******************** dependency info ********************/
-const XformOp::DepOpDefsMap CountDistinctOp::dep_outputs = {
+const XformOp::DependencyOutputsMap CountDistinctOp::dep_outputs = {
     {XformOp::serializeOpType(OpType::kDistinct), "distinctval"}};
 
-XformOp::DepOpInfoMap CountDistinctOp::getRequiredDependencyInfo() const {
+XformOp::DependencyOpTypeMap CountDistinctOp::getRequiredDependencyInfo() const {
   return generateInputDependencyInfo(this, dep_outputs);
 }
 
@@ -61,7 +63,7 @@ void CountDistinctOp::setDependency(const XformOpShPtr& op) {
   setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* CountDistinctOp::getDependencyOps(
+const XformOp::DependencyOpMap* CountDistinctOp::getDependencyOps(
     const std::string* op_type) const {
   auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;

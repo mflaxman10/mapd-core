@@ -7,10 +7,11 @@
 
 namespace QueryRenderer {
 
-AggDataList AvgOp::Evaluator::create(const AvgOp* parent_xform_op,
-                                     const XformOp::EvaluatedDepOpMap& dependency_results,
-                                     const std::string& count_attr,
-                                     const std::string& sum_attr) {
+namespace {
+
+AggDataList execute_avg_op(const XformOp::DependencyOpResultsMap& dependency_results,
+                           const std::string& count_attr,
+                           const std::string& sum_attr) {
   AggDataList results;
 
   auto cnt_itr = dependency_results.find(count_attr);
@@ -65,20 +66,21 @@ AggDataList AvgOp::Evaluator::create(const AvgOp* parent_xform_op,
   return results;
 }
 
+}  // namespace
+
 SQLTypeInfo AvgOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult AvgOp::evaluateOp(const std::string& evaluator_name,
-                                            InteropBufferMgr* mapped_buffers,
-                                            const EvaluatedDepOpMap& dependency_results) {
+const XformOp::OpResult AvgOp::executeOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const DependencyOpResultsMap& dependency_results) {
   try {
-    return {
-        true,
-        Evaluator::create(this,
-                          dependency_results,
-                          dep_outputs.at(XformOp::serializeOpType(OpType::kCountValid)),
-                          dep_outputs.at(XformOp::serializeOpType(OpType::kSum)))};
+    return {true,
+            execute_avg_op(dependency_results,
+                           dep_outputs.at(XformOp::serializeOpType(OpType::kCountValid)),
+                           dep_outputs.at(XformOp::serializeOpType(OpType::kSum)))};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
@@ -86,13 +88,14 @@ const XformOp::EvalResult AvgOp::evaluateOp(const std::string& evaluator_name,
 }
 
 /*********************** dependency info ***********************/
-XformOp::DepOpDefsMap AvgOp::buildDependencyOutputs(const LayoutAttrInfo& input_info) {
-  DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::kCountValid), "cntval"},
-                      {XformOp::serializeOpType(OpType::kSum), "sumval"}};
+XformOp::DependencyOutputsMap AvgOp::buildDependencyOutputs(
+    const LayoutAttrInfo& input_info) {
+  DependencyOutputsMap rtn = {{XformOp::serializeOpType(OpType::kCountValid), "cntval"},
+                              {XformOp::serializeOpType(OpType::kSum), "sumval"}};
   return rtn;
 }
 
-XformOp::DepOpInfoMap AvgOp::getRequiredDependencyInfo() const {
+XformOp::DependencyOpTypeMap AvgOp::getRequiredDependencyInfo() const {
   return generateInputDependencyInfo(this, dep_outputs);
 }
 
@@ -100,7 +103,8 @@ void AvgOp::setDependency(const XformOpShPtr& op) {
   setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* AvgOp::getDependencyOps(const std::string* op_type) const {
+const XformOp::DependencyOpMap* AvgOp::getDependencyOps(
+    const std::string* op_type) const {
   auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
   if (op_type) {

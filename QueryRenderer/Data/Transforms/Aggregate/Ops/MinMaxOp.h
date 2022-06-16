@@ -1,15 +1,14 @@
 #pragma once
 
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 
-template <typename T>
-class MinMaxOpEvaluator;
-
-class MinOp : public AggOp, public AggOpResultsInterface<MinOp> {
+class MinOp : public AggOp,
+              public AggOpResultsInterface<MinOp>,
+              public ThrustOpInterface {
  public:
-  using Evaluator = MinMaxOpEvaluator<MinOp>;
   MinOp(const XformShPtr& parent_xform,
         const LayoutAttrInfo& input_info,
         const VisitedInputsSetShPtr& visited_inputs)
@@ -27,9 +26,16 @@ class MinOp : public AggOp, public AggOpResultsInterface<MinOp> {
                            const AggDataList& result_to_merge);
 
  private:
-  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
-                                       InteropBufferMgr* mapped_buffers,
-                                       const EvaluatedDepOpMap& dependency_results) final;
+  AggDataList executeThrustOp(
+      ThrustOpExecutor& executor,
+      const InteropBufferInfo& interop_buffer_info,
+      const LayoutAttrInfo& input_info,
+      const DependencyOpResultsMap& dependency_results) const final;
+
+  const XformOp::OpResult executeOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const DependencyOpResultsMap& dependency_results) final;
 };
 
 template <>
@@ -37,9 +43,10 @@ struct OpSelector<OpType::kMin> {
   using type = MinOp;
 };
 
-class MaxOp : public AggOp, public AggOpResultsInterface<MaxOp> {
+class MaxOp : public AggOp,
+              public AggOpResultsInterface<MaxOp>,
+              public ThrustOpInterface {
  public:
-  using Evaluator = MinMaxOpEvaluator<MaxOp>;
   MaxOp(const XformShPtr& parent_xform,
         const LayoutAttrInfo& input_info,
         const VisitedInputsSetShPtr& visited_inputs)
@@ -57,9 +64,16 @@ class MaxOp : public AggOp, public AggOpResultsInterface<MaxOp> {
                            const AggDataList& result_to_merge);
 
  private:
-  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
-                                       InteropBufferMgr* mapped_buffers,
-                                       const EvaluatedDepOpMap& dependency_results) final;
+  AggDataList executeThrustOp(
+      ThrustOpExecutor& executor,
+      const InteropBufferInfo& interop_buffer_info,
+      const LayoutAttrInfo& input_info,
+      const DependencyOpResultsMap& dependency_results) const final;
+
+  const XformOp::OpResult executeOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const DependencyOpResultsMap& dependency_results) final;
 };
 
 template <>

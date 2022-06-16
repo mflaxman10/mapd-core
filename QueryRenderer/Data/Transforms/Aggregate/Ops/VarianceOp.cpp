@@ -7,9 +7,10 @@
 
 namespace QueryRenderer {
 
-AggDataList VarianceOp::Evaluator::create(
-    const VarianceOp* parent_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependency_results,
+namespace {
+
+AggDataList execute_variance_op(
+    const XformOp::DependencyOpResultsMap& dependency_results,
     const std::string& count_attr,
     const std::string& sq_diff_sum_attr,
     // if true, calculate population variance, otherwise sample variance
@@ -82,22 +83,23 @@ AggDataList VarianceOp::Evaluator::create(
   return results;
 }
 
+}  // namespace
+
 SQLTypeInfo VarianceOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult VarianceOp::evaluateOp(
+const XformOp::OpResult VarianceOp::executeOp(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
+    const DependencyOpResultsMap& dependency_results) {
   try {
     return {
         true,
-        Evaluator::create(this,
-                          dependency_results,
-                          dep_outputs.at(XformOp::serializeOpType(OpType::kCountValid)),
-                          dep_outputs.at(XformOp::serializeOpType(OpType::kSQDiffSum)),
-                          is_pop_)};
+        execute_variance_op(dependency_results,
+                            dep_outputs.at(XformOp::serializeOpType(OpType::kCountValid)),
+                            dep_outputs.at(XformOp::serializeOpType(OpType::kSQDiffSum)),
+                            is_pop_)};
   } catch (...) {
     LOG_AGG_INFO_AND_THROW(*this);
   }
@@ -105,14 +107,15 @@ const XformOp::EvalResult VarianceOp::evaluateOp(
 }
 
 /*********************** dependency info ***********************/
-XformOp::DepOpDefsMap VarianceOp::buildDependencyOutputs(
+XformOp::DependencyOutputsMap VarianceOp::buildDependencyOutputs(
     const LayoutAttrInfo& input_info) {
-  DepOpDefsMap rtn = {{XformOp::serializeOpType(OpType::kCountValid), "cntval"},
-                      {XformOp::serializeOpType(OpType::kSQDiffSum), "sqdiffsumval"}};
+  DependencyOutputsMap rtn = {
+      {XformOp::serializeOpType(OpType::kCountValid), "cntval"},
+      {XformOp::serializeOpType(OpType::kSQDiffSum), "sqdiffsumval"}};
   return rtn;
 }
 
-XformOp::DepOpInfoMap VarianceOp::getRequiredDependencyInfo() const {
+XformOp::DependencyOpTypeMap VarianceOp::getRequiredDependencyInfo() const {
   return generateInputDependencyInfo(this, dep_outputs);
 }
 
@@ -120,7 +123,8 @@ void VarianceOp::setDependency(const XformOpShPtr& op) {
   setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* VarianceOp::getDependencyOps(const std::string* op_type) const {
+const XformOp::DependencyOpMap* VarianceOp::getDependencyOps(
+    const std::string* op_type) const {
   auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
   if (op_type) {

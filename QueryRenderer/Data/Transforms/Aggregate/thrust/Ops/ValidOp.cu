@@ -4,7 +4,6 @@
 
 namespace QueryRenderer {
 
-/*********************** VALID evaluation ***********************/
 namespace {
 
 template <typename T, int NUM_ELEMS = 1>
@@ -59,8 +58,7 @@ struct ValidEval {
 
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const ValidOpEvaluator&,
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeValidOp(
     ThrustOpExecutionState state) {
   return ThrustOpExecutorUtils::runMultiTypeOp<ValidEval>(
       thrust_context_, state.column_data_type, state);

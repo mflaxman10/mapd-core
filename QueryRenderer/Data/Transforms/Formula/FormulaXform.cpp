@@ -130,7 +130,7 @@ void FormulaXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& ob
     CHECK(false) << err.what();
   }
 
-  XformOp::DepOpMap dep_ops;
+  XformOp::DependencyOpMap dep_ops;
   std::for_each(
       vmap.begin(), vmap.end(), [&parent, &expr_loc, &dep_ops](auto const& item) {
         RUNTIME_EX_ASSERT(

@@ -1,4 +1,6 @@
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
+
+#include <thrust/system_error.h>
 
 #include "CudaMgr/CudaMgr.h"
 #include "DataMgr/DataMgr.h"
@@ -117,20 +119,20 @@ inline AggDataList create_null_results_for_op(const OpType op_type,
 
 }  // namespace
 
-XformOp::EvalResult EvaluateUtils::evaluateThrustOperatorFromDepResults(
-    const AggOp& agg_op,
-    ThrustDepOpEvaluatorInterface& op_eval,
+XformOp::OpResult OpExecuteUtils::executeThrustDependencyOp(
+    const AggDepOp& dep_op,
+    ThrustDependencyOpInterface& thrust_op,
     const XformShPtr& parent_xform,
     const LayoutAttrInfoSet& inputs,
     Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
     const bool must_have_data,
-    const AggDataList& dependency_op_results) {
+    const XformOp::DependencyOpResultsMap& dependency_results) {
   CHECK(parent_xform);
   CHECK_EQ(inputs.size(), 1u);
   auto const input_itr = inputs.begin();
-  XformOp::EvalResult eval_result{true, {}};
+  XformOp::OpResult eval_result{true, {}};
 
   try {
     std::string serialized_op_str;
@@ -139,7 +141,7 @@ XformOp::EvalResult EvaluateUtils::evaluateThrustOperatorFromDepResults(
         ctx.hasAggData(evaluator_name,
                        parent_xform->getSourceDataTableName(),
                        input_itr->attr_name,
-                       (serialized_op_str = XformOp::serializeOperatorProps(agg_op)),
+                       (serialized_op_str = XformOp::serializeOperatorProps(dep_op)),
                        QueryRendererContext::DistribDataAggMode::kPostAggregation)) {
       eval_result.op_results =
           ctx.getAggData(evaluator_name,
@@ -148,7 +150,7 @@ XformOp::EvalResult EvaluateUtils::evaluateThrustOperatorFromDepResults(
                          serialized_op_str,
                          QueryRendererContext::DistribDataAggMode::kPostAggregation);
     } else {
-      if (dependency_op_results.size()) {
+      if (dependency_results.size() && dependency_results.begin()->second.size()) {
 #ifdef HAVE_CUDA
         auto& cuda_ctx_vector = data_mgr.getCudaMgr()->getDeviceContexts();
         // TODO(croot): have a better metric for which gpu to use here
@@ -162,7 +164,7 @@ XformOp::EvalResult EvaluateUtils::evaluateThrustOperatorFromDepResults(
 
         try {
           eval_result.op_results =
-              op_eval.executeDepOp(thrust_op_executor, dependency_op_results);
+              thrust_op.executeThrustDependencyOp(thrust_op_executor, dependency_results);
         } catch (std::bad_alloc& err) {
           throw gfx::OutOfGpuMemoryError(err.what());
         } catch (::thrust::system_error& err) {
@@ -178,36 +180,37 @@ XformOp::EvalResult EvaluateUtils::evaluateThrustOperatorFromDepResults(
                          ctx.isAggregatorRender()
                              ? QueryRendererContext::DistribDataAggMode::kPostAggregation
                              : QueryRendererContext::DistribDataAggMode::kPreAggregation);
-          eval_result.eval_finished = ctx.isAggregatorRender();
+          eval_result.is_execution_complete = ctx.isAggregatorRender();
         }
       } else if (!must_have_data) {
         eval_result.op_results =
-            create_empty_results_for_op(agg_op.getOpType(), *input_itr);
+            create_empty_results_for_op(dep_op.getOpType(), *input_itr);
       } else {
         throw OpEmptyDataError("There is no data for operator " +
-                               to_string(agg_op.getOpType()) + ".");
+                               to_string(dep_op.getOpType()) + ".");
       }
     }
   } catch (...) {
-    LOG_AGG_INFO_AND_THROW(agg_op);
+    LOG_AGG_INFO_AND_THROW(dep_op);
   }
   return eval_result;
 }
 
-XformOp::EvalResult EvaluateUtils::evaluateThrustOperator(
+XformOp::OpResult OpExecuteUtils::executeThrustOp(
     const AggOp& agg_op,
-    ThrustOpEvaluatorInterface& op_eval,
+    ThrustOpInterface& thrust_op,
     const XformShPtr& parent_xform,
     const LayoutAttrInfoSet& inputs,
     Data_Namespace::DataMgr& data_mgr,
     QueryRendererContext& ctx,
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
+    const XformOp::DependencyOpResultsMap& dependency_results,
     const bool must_have_data) {
   CHECK(parent_xform);
   CHECK_EQ(inputs.size(), 1u);
   auto const input_itr = inputs.begin();
-  XformOp::EvalResult eval_result = {true, {}};
+  XformOp::OpResult eval_result = {true, {}};
   auto const is_distrib_render = ctx.isLeafRender() || ctx.isAggregatorRender();
 
   try {
@@ -241,7 +244,14 @@ XformOp::EvalResult EvaluateUtils::evaluateThrustOperator(
             auto thrust_context =
                 DataMgrThrustContext(ThrustAllocator(&data_mgr, gpu_item.first));
             auto thrust_op_executor = ThrustOpExecutor(thrust_context);
-            return op_eval.executeOp(thrust_op_executor, gpu_item.second, *itr);
+            try {
+              return thrust_op.executeThrustOp(
+                  thrust_op_executor, gpu_item.second, *itr, dependency_results);
+            } catch (std::bad_alloc& err) {
+              throw gfx::OutOfGpuMemoryError(err.what());
+            } catch (::thrust::system_error& err) {
+              throw std::runtime_error(err.what());
+            }
           };
           if (itr->buffer_data_map.size() > 1) {
             std::vector<std::future<AggDataList>> per_gpu_threads;
@@ -275,11 +285,11 @@ XformOp::EvalResult EvaluateUtils::evaluateThrustOperator(
                          ctx.isAggregatorRender()
                              ? QueryRendererContext::DistribDataAggMode::kPostAggregation
                              : QueryRendererContext::DistribDataAggMode::kPreAggregation);
-          eval_result.eval_finished = ctx.isAggregatorRender();
+          eval_result.is_execution_complete = ctx.isAggregatorRender();
         }
       } else {
         if (is_distrib_render) {
-          eval_result.eval_finished = false;
+          eval_result.is_execution_complete = false;
           eval_result.op_results =
               create_null_results_for_op(agg_op.getOpType(), *input_itr);
           ctx.setAggData(evaluator_name,
@@ -303,8 +313,8 @@ XformOp::EvalResult EvaluateUtils::evaluateThrustOperator(
   return eval_result;
 }
 
-AggDataList EvaluateUtils::mergeOpResults(const OpType op_type,
-                                          std::vector<AggDataList>&& results_to_merge) {
+AggDataList OpExecuteUtils::mergeOpResults(const OpType op_type,
+                                           std::vector<AggDataList>&& results_to_merge) {
   return apply_to_agg_op_results_interface<MergeOpResults>(op_type,
                                                            std::move(results_to_merge));
 }

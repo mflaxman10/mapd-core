@@ -1,11 +1,11 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutorImplSpecialized.h"
 
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/SqDiffSumOpEvaluator.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
+#include "QueryRenderer/Utils/NumericUtils.h"
 
 namespace QueryRenderer {
 
-/******************** SQDIFFSUM evaluation ********************/
 namespace {
 
 template <typename T, int NUM_ELEMS = 1>
@@ -186,11 +186,11 @@ struct SqDiffSumEval<int64_t> {
 
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const SqDiffSumOpEvaluator& op,
-    ThrustOpExecutionState state) {
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeSqDiffSumOp(
+    ThrustOpExecutionState state,
+    const AnyDataType& avg_result) {
   return ThrustOpExecutorUtils::runMultiTypeOp<SqDiffSumEval>(
-      thrust_context_, state.column_data_type, state, op.getAvgResult());
+      thrust_context_, state.column_data_type, state, avg_result);
 }
 
 }  // namespace QueryRenderer

@@ -23,35 +23,22 @@ class StdDevOp : public AggDepOp {
   gfx::BufferAttrType getOutputBufferAttrType() const final {
     return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
-  DepOpInfoMap getRequiredDependencyInfo() const override;
+  DependencyOpTypeMap getRequiredDependencyInfo() const override;
   void setDependency(const XformOpShPtr& op) override;
 
-  class Evaluator : public OpEvaluator {
-   public:
-    explicit Evaluator(const StdDevOp* parent_xform_op)
-        : OpEvaluator(parent_xform_op), is_pop_{false} {}
-    explicit Evaluator(const StdDevOp* parent_xform_op, const bool is_pop)
-        : OpEvaluator(parent_xform_op), is_pop_{is_pop} {}
-    OpType getOpType() const final { return operatorType(is_pop_); }
-    static AggDataList create(const StdDevOp* op,
-                              const XformOp::EvaluatedDepOpMap& dependency_results,
-                              const std::string& variance_attr,
-                              const bool is_pop);
-
-   private:
-    const bool is_pop_;
-  };
-
  private:
-  static const DepOpDefsMap dep_outputs;
+  static const DependencyOutputsMap dep_outputs;
 
-  const XformOp::EvalResult evaluateOp(
+  const XformOp::OpResult executeOp(
       const std::string& evaluator_name,
       InteropBufferMgr* mapped_buffers,
-      const EvaluatedDepOpMap& dependency_results) override;
+      const DependencyOpResultsMap& dependency_results) override;
 
-  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const override;
-  const DepOpDefsMap* getDepOpDefsMap() const override { return &dep_outputs; }
+  const DependencyOpMap* getDependencyOps(
+      const std::string* op_type = nullptr) const override;
+  const DependencyOutputsMap* getDependencyOutputsMap() const override {
+    return &dep_outputs;
+  }
 
   const bool is_pop_;
 };

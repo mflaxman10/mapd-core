@@ -22,95 +22,83 @@ class ThrustOpExecutorImpl<active_device_system> : public ThrustOpExecutorInterf
 
   ~ThrustOpExecutorImpl() override = default;
 
-  AggDataList executeOp(const CountOpEvaluator& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeCountOp(const InteropBufferInfo& interop_buffer_info,
+                             const LayoutAttrInfo& input_info) final {
+    return executeCountOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+        interop_buffer_info, input_info));
   }
 
-  AggDataList executeOp(const ValidOpEvaluator& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeValidOp(const InteropBufferInfo& interop_buffer_info,
+                             const LayoutAttrInfo& input_info) final {
+    return executeValidOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+        interop_buffer_info, input_info));
   }
 
-  AggDataList executeOp(const MissingOpEvaluator& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeMissingOp(const InteropBufferInfo& interop_buffer_info,
+                               const LayoutAttrInfo& input_info) final {
+    return executeMissingOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+        interop_buffer_info, input_info));
   }
 
-  AggDataList executeOp(const MinMaxOpEvaluator<MinOp>& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeMinOp(const InteropBufferInfo& interop_buffer_info,
+                           const LayoutAttrInfo& input_info) final {
+    return executeMinOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+        interop_buffer_info, input_info));
   }
 
-  AggDataList executeOp(const MinMaxOpEvaluator<MaxOp>& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeMaxOp(const InteropBufferInfo& interop_buffer_info,
+                           const LayoutAttrInfo& input_info) final {
+    return executeMaxOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+        interop_buffer_info, input_info));
   }
 
-  AggDataList executeOp(const SumOpEvaluator& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeSumOp(const InteropBufferInfo& interop_buffer_info,
+                           const LayoutAttrInfo& input_info) final {
+    return executeSumOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+        interop_buffer_info, input_info));
   }
 
-  AggDataList executeOp(const SqDiffSumOpEvaluator& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeSqDiffSumOp(const InteropBufferInfo& interop_buffer_info,
+                                 const LayoutAttrInfo& input_info,
+                                 const AnyDataType& avg_result) final {
+    return executeSqDiffSumOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+                                  interop_buffer_info, input_info),
+                              avg_result);
   }
 
-  AggDataList executeOp(const DistinctOpEvaluator& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeDistinctOp(const InteropBufferInfo& interop_buffer_info,
+                                const LayoutAttrInfo& input_info) final {
+    return executeDistinctOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+        interop_buffer_info, input_info));
   }
 
-  AggDataList executeOp(const DistinctHistogramOpEvaluator& op,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) final {
-    return executeOp(op,
-                     ThrustOpExecutorUtils::createThrustOpExecutionState(
-                         interop_buffer_info, input_info));
+  AggDataList executeDistinctHistogramOp(const InteropBufferInfo& interop_buffer_info,
+                                         const LayoutAttrInfo& input_info,
+                                         const DistinctHistogramProps& props) final {
+    return executeDistinctHistogramOp(ThrustOpExecutorUtils::createThrustOpExecutionState(
+                                          interop_buffer_info, input_info),
+                                      props);
   }
 
-  AggDataList executeOp(const QuantileOpEvaluator& op,
-                        const AggDataList& distinct_histogram_results) final;
+  AggDataList executeQuantileOp(const AggDataList& distinct_histogram_results,
+                                const QuantileProps& props) final;
 
-  AggDataList executeOp(const TopBottomKOpEvaluator& op,
-                        const AggDataList& dependency_results) final;
+  AggDataList executeTopBottomKOp(const AggDataList& dependency_results,
+                                  const bool is_ascending,
+                                  const uint16_t k) final;
 
  private:
-  AggDataList executeOp(const CountOpEvaluator& op, ThrustOpExecutionState state);
-  AggDataList executeOp(const ValidOpEvaluator& op, ThrustOpExecutionState state);
-  AggDataList executeOp(const MissingOpEvaluator& op, ThrustOpExecutionState state);
-  AggDataList executeOp(const MinMaxOpEvaluator<MinOp>& op, ThrustOpExecutionState state);
-  AggDataList executeOp(const MinMaxOpEvaluator<MaxOp>& op, ThrustOpExecutionState state);
-  AggDataList executeOp(const SumOpEvaluator& op, ThrustOpExecutionState state);
-  AggDataList executeOp(const SqDiffSumOpEvaluator& op, ThrustOpExecutionState state);
-  AggDataList executeOp(const DistinctOpEvaluator& op, ThrustOpExecutionState state);
-  AggDataList executeOp(const DistinctHistogramOpEvaluator& op,
-                        ThrustOpExecutionState state);
+  AggDataList executeCountOp(ThrustOpExecutionState execution_state);
+  AggDataList executeValidOp(ThrustOpExecutionState execution_state);
+  AggDataList executeMissingOp(ThrustOpExecutionState execution_state);
+  AggDataList executeMinOp(ThrustOpExecutionState execution_state);
+  AggDataList executeMaxOp(ThrustOpExecutionState execution_state);
+  AggDataList executeSumOp(ThrustOpExecutionState execution_state);
+  AggDataList executeSqDiffSumOp(ThrustOpExecutionState execution_state,
+                                 const AnyDataType& avg_result);
+  AggDataList executeDistinctOp(ThrustOpExecutionState execution_state);
+  AggDataList executeDistinctHistogramOp(ThrustOpExecutionState execution_state,
+                                         const DistinctHistogramProps& props);
 };
 
 }  // namespace QueryRenderer

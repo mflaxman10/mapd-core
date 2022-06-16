@@ -5,7 +5,6 @@
 
 namespace QueryRenderer {
 
-/*********************** SUM evaluation ***********************/
 namespace {
 template <typename T, int NUM_ELEMS = 1>
 struct SumEval {
@@ -84,8 +83,7 @@ AggDataList SumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 }
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const SumOpEvaluator&,
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeSumOp(
     ThrustOpExecutionState state) {
   return ThrustOpExecutorUtils::runMultiTypeOp<SumEval>(
       thrust_context_, state.column_data_type, state);

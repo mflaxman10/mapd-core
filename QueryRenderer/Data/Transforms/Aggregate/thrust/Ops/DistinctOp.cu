@@ -10,7 +10,6 @@
 
 namespace QueryRenderer {
 
-/********************* DISTINCT evaluation *********************/
 namespace {
 template <typename T, int NUM_ELEMS = 1>
 struct DistinctEval {
@@ -120,8 +119,7 @@ AggDataList DistinctEval<int64_t>::getReturnVal(
 }
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const DistinctOpEvaluator&,
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeDistinctOp(
     ThrustOpExecutionState state) {
   return ThrustOpExecutorUtils::runMultiTypeOp<DistinctEval>(
       thrust_context_, state.column_data_type, state);

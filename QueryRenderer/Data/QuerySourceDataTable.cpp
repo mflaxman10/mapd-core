@@ -177,7 +177,7 @@ std::vector<std::string> QuerySourceDataTable::getTypedVectorData<std::string>(
                          "currently supported for evaluating to string."));
 
   auto eval_result = op->evaluateVector<std::string>(name_, &mapped_buffers);
-  LOG_IF(INFO, !eval_result.eval_finished)
+  LOG_IF(INFO, !eval_result.is_execution_complete)
       << "Distributed transform evaluation for output \"" << attr
       << "\" will be continued on the "
       << (ctx_.isAggregatorRender() ? "leaves" : "aggregator") << ".";

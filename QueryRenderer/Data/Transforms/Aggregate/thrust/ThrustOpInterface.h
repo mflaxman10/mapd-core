@@ -1,20 +1,17 @@
 #pragma once
 
-#include <thrust/system/system_error.h>
-
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
-#include "QueryRenderer/Data/Transforms/OpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/XformOp.h"
+#include "QueryRenderer/Interface/AggDataTypes.h"
 #include "QueryRenderer/Interop/InteropBufferInfo.h"
-#include "QueryRenderer/Utils/AnyDataType.h"
-#include "QueryRenderer/Utils/TypeUtils.h"
-#include "QueryRenderer/Utils/thrust/ThrustExecutionContext.h"
 
 namespace QueryRenderer {
+
+class ThrustOpExecutor;
 
 template <typename T, int NUM_ELEMS>
 class ThrustBufferColumn;
 
-struct ThrustOpEvaluatorUtils {
+struct ThrustOpResultUtils {
   static void checkSingleValueResults(const AggDataList& results);
   static void checkSingleValueResultsForMerge(const AggDataList& results1,
                                               const AggDataList& results2);
@@ -24,100 +21,24 @@ struct ThrustOpEvaluatorUtils {
   static AggDataList createSingularValueFromType(const QueryDataType data_type);
 };
 
-class BaseThrustOpEvaluator : public OpEvaluator {
- public:
-  virtual ~BaseThrustOpEvaluator() override = default;
+class ThrustOpInterface {
+ private:
+  virtual AggDataList executeThrustOp(
+      ThrustOpExecutor& executor,
+      const InteropBufferInfo& interop_buffer_info,
+      const LayoutAttrInfo& input_info,
+      const XformOp::DependencyOpResultsMap& dependency_results) const = 0;
 
- protected:
-  BaseThrustOpEvaluator(const XformOp* parent_xform_op);
-
-  std::unique_ptr<DataMgrThrustContext> execution_context_;
+  friend struct OpExecuteUtils;
 };
 
-class ThrustOpEvaluatorInterface : public BaseThrustOpEvaluator {
- public:
-  virtual ~ThrustOpEvaluatorInterface() = default;
+class ThrustDependencyOpInterface {
+ private:
+  virtual AggDataList executeThrustDependencyOp(
+      ThrustOpExecutor& executor,
+      const XformOp::DependencyOpResultsMap& dependency_results) const = 0;
 
-  virtual AggDataList executeOp(ThrustOpExecutor& executor,
-                                const InteropBufferInfo& interop_buffer_info,
-                                const LayoutAttrInfo& input_info) const = 0;
-
- protected:
-  ThrustOpEvaluatorInterface(const XformOp* parent_xform_op)
-      : BaseThrustOpEvaluator(parent_xform_op) {}
+  friend struct OpExecuteUtils;
 };
-
-class ThrustDepOpEvaluatorInterface : public BaseThrustOpEvaluator {
- public:
-  virtual ~ThrustDepOpEvaluatorInterface() = default;
-
-  virtual AggDataList executeDepOp(ThrustOpExecutor& executor,
-                                   const AggDataList& dependency_results) const = 0;
-
- protected:
-  ThrustDepOpEvaluatorInterface(const XformOp* parent_xform_op)
-      : BaseThrustOpEvaluator(parent_xform_op) {}
-};
-
-template <typename Derived>
-class ThrustOpEvaluator : public ThrustOpEvaluatorInterface {
- public:
-  virtual ~ThrustOpEvaluator() override = default;
-
-  AggDataList executeOp(ThrustOpExecutor& executor,
-                        const InteropBufferInfo& interop_buffer_info,
-                        const LayoutAttrInfo& input_info) const final {
-    try {
-      return executor.executeOp(
-          static_cast<const Derived&>(*this), interop_buffer_info, input_info);
-    } catch (std::bad_alloc& err) {
-      throw gfx::OutOfGpuMemoryError(err.what());
-    } catch (::thrust::system_error& err) {
-      throw std::runtime_error(err.what());
-    }
-  }
-
- protected:
-  ThrustOpEvaluator(const XformOp* parent_xform_op)
-      : ThrustOpEvaluatorInterface(parent_xform_op) {}
-};
-
-/*
- * class: ThrustDepOpEvaluator:
- * Used for running thrust operations against dependency results.
- * Dependency results would've already been reduced from potentially multi-gpus.
- * So this class would be used to run thrust operations against cpu-bound dependency
- * results.
- */
-template <typename Derived>
-class ThrustDepOpEvaluator : public ThrustDepOpEvaluatorInterface {
- public:
-  virtual ~ThrustDepOpEvaluator() override = default;
-
-  AggDataList executeDepOp(ThrustOpExecutor& executor,
-                           const AggDataList& dependency_results) const final {
-    try {
-      return executor.executeOp(static_cast<const Derived&>(*this), dependency_results);
-    } catch (std::bad_alloc& err) {
-      throw gfx::OutOfGpuMemoryError(err.what());
-    } catch (::thrust::system_error& err) {
-      throw std::runtime_error(err.what());
-    }
-  }
-
- protected:
-  ThrustDepOpEvaluator(const XformOp* parent_xform_op);
-};
-
-// Base class for count operators (count/valid/missing)
-template <typename Derived>
-class ThrustCountOpEvaluator : public ThrustOpEvaluator<Derived> {
- public:
-  virtual ~ThrustCountOpEvaluator() override = default;
-
- protected:
-  ThrustCountOpEvaluator(const XformOp* parent_xform_op)
-      : ThrustOpEvaluator<Derived>(parent_xform_op) {}
-};  // namespace QueryRenderer
 
 }  // namespace QueryRenderer

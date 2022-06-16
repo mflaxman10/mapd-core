@@ -1,14 +1,14 @@
 #pragma once
 
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 
-class SumOpEvaluator;
-
-class SumOp : public AggOp, public AggOpResultsInterface<SumOp> {
+class SumOp : public AggOp,
+              public AggOpResultsInterface<SumOp>,
+              public ThrustOpInterface {
  public:
-  using Evaluator = SumOpEvaluator;
   SumOp(const XformShPtr& parent_xform,
         const LayoutAttrInfo& input_info,
         const VisitedInputsSetShPtr& visited_inputs)
@@ -26,9 +26,16 @@ class SumOp : public AggOp, public AggOpResultsInterface<SumOp> {
                            const AggDataList& result_to_merge);
 
  private:
-  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
-                                       InteropBufferMgr* mapped_buffers,
-                                       const EvaluatedDepOpMap& dependency_results) final;
+  AggDataList executeThrustOp(
+      ThrustOpExecutor& executor,
+      const InteropBufferInfo& interop_buffer_info,
+      const LayoutAttrInfo& input_info,
+      const DependencyOpResultsMap& dependency_results) const final;
+
+  const XformOp::OpResult executeOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const DependencyOpResultsMap& dependency_results) final;
 };
 
 template <>

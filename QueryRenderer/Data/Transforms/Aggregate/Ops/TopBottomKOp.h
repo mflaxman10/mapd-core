@@ -1,14 +1,14 @@
 #pragma once
 
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 
-class TopBottomKOpEvaluator;
-
-class TopBottomKOp : public AggDepOp, public AggOpResultsInterface<TopBottomKOp> {
+class TopBottomKOp : public AggDepOp,
+                     public AggOpResultsInterface<TopBottomKOp>,
+                     public ThrustDependencyOpInterface {
  public:
-  using Evaluator = TopBottomKOpEvaluator;
   TopBottomKOp(const bool ascending,
                const uint16_t k,
                const XformShPtr& parent_xform,
@@ -25,7 +25,7 @@ class TopBottomKOp : public AggDepOp, public AggOpResultsInterface<TopBottomKOp>
   }
   OpType getOpType() const final { return operatorType(asc_); }
 
-  DepOpInfoMap getRequiredDependencyInfo() const final;
+  DependencyOpTypeMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
   static AggDataList createEmptyData(const QueryDataType data_type);
@@ -33,17 +33,26 @@ class TopBottomKOp : public AggDepOp, public AggOpResultsInterface<TopBottomKOp>
   static AggDataList flattenResults(std::vector<AggDataList>&& evaluator_results);
 
  private:
-  static const DepOpDefsMap dep_outputs;
+  static const DependencyOutputsMap dep_outputs;
   const bool asc_;
   const uint16_t k_;
 
   void validateInputs() const final;
-  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
-                                       InteropBufferMgr* mapped_buffers,
-                                       const EvaluatedDepOpMap& dependency_results) final;
 
-  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
-  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs; }
+  AggDataList executeThrustDependencyOp(
+      ThrustOpExecutor& executor,
+      const DependencyOpResultsMap& dependency_results) const final;
+
+  const XformOp::OpResult executeOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const DependencyOpResultsMap& dependency_results) final;
+
+  const DependencyOpMap* getDependencyOps(
+      const std::string* op_type = nullptr) const final;
+  const DependencyOutputsMap* getDependencyOutputsMap() const final {
+    return &dep_outputs;
+  }
 };
 
 template <>

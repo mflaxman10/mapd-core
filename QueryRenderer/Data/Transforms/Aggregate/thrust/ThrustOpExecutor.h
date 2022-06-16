@@ -29,9 +29,62 @@ class ThrustOpExecutor {
     }
   }
 
-  template <typename OpEvaluatorClass, typename... Targs>
-  AggDataList executeOp(OpEvaluatorClass& op, Targs&&... Fargs) {
-    return impl_->executeOp(op, std::forward<Targs>(Fargs)...);
+  AggDataList executeCountOp(const InteropBufferInfo& interop_buffer_info,
+                             const LayoutAttrInfo& input_info) {
+    return impl_->executeCountOp(interop_buffer_info, input_info);
+  }
+
+  AggDataList executeValidOp(const InteropBufferInfo& interop_buffer_info,
+                             const LayoutAttrInfo& input_info) {
+    return impl_->executeValidOp(interop_buffer_info, input_info);
+  }
+
+  AggDataList executeMissingOp(const InteropBufferInfo& interop_buffer_info,
+                               const LayoutAttrInfo& input_info) {
+    return impl_->executeMissingOp(interop_buffer_info, input_info);
+  }
+
+  AggDataList executeMinOp(const InteropBufferInfo& interop_buffer_info,
+                           const LayoutAttrInfo& input_info) {
+    return impl_->executeMinOp(interop_buffer_info, input_info);
+  }
+
+  AggDataList executeMaxOp(const InteropBufferInfo& interop_buffer_info,
+                           const LayoutAttrInfo& input_info) {
+    return impl_->executeMaxOp(interop_buffer_info, input_info);
+  }
+
+  AggDataList executeSumOp(const InteropBufferInfo& interop_buffer_info,
+                           const LayoutAttrInfo& input_info) {
+    return impl_->executeSumOp(interop_buffer_info, input_info);
+  }
+
+  AggDataList executeSqDiffSumOp(const InteropBufferInfo& interop_buffer_info,
+                                 const LayoutAttrInfo& input_info,
+                                 const AnyDataType& avg_result) {
+    return impl_->executeSqDiffSumOp(interop_buffer_info, input_info, avg_result);
+  }
+
+  AggDataList executeDistinctOp(const InteropBufferInfo& interop_buffer_info,
+                                const LayoutAttrInfo& input_info) {
+    return impl_->executeDistinctOp(interop_buffer_info, input_info);
+  }
+
+  AggDataList executeDistinctHistogramOp(const InteropBufferInfo& interop_buffer_info,
+                                         const LayoutAttrInfo& input_info,
+                                         const DistinctHistogramProps& props) {
+    return impl_->executeDistinctHistogramOp(interop_buffer_info, input_info, props);
+  }
+
+  AggDataList executeQuantileOp(const AggDataList& distinct_histogram_results,
+                                const QuantileProps& props) {
+    return impl_->executeQuantileOp(distinct_histogram_results, props);
+  }
+
+  AggDataList executeTopBottomKOp(const AggDataList& dependency_results,
+                                  const bool is_ascending,
+                                  const uint16_t k) {
+    return impl_->executeTopBottomKOp(dependency_results, is_ascending, k);
   }
 
  private:

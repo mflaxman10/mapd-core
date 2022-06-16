@@ -45,6 +45,10 @@ endif()
 if(ENABLE_CUDA)
   # /opt/cuda/include/cub/detail/device_synchronize.cuh:33: warning: ignoring ‘#pragma nv_exec_check_disable ’
   set_source_files_properties(RenderQueryUtils/RenderResultProcessor.cpp PROPERTIES COMPILE_OPTIONS "-Wno-unknown-pragmas")
+else()
+  # Need to set the THRUST_DEVICE_SYSTEM to TBB
+  set_source_files_properties(RenderQueryUtils/RenderResultProcessor.cpp
+                              PROPERTIES COMPILE_DEFINITIONS "THRUST_DEVICE_SYSTEM=THRUST_DEVICE_SYSTEM_TBB")
 endif()
 
 if(EXECUTE_RENDER_INTERFACE_DEPS)

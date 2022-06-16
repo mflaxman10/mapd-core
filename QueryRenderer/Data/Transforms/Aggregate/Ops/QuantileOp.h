@@ -6,12 +6,9 @@
 
 namespace QueryRenderer {
 
-class QuantileOpEvaluator;
-
 class QuantileOp : public AggDepOp {
  public:
   using Props = QuantileProps;
-  using Evaluator = QuantileOpEvaluator;
 
   QuantileOp(const XformShPtr& parent_xform,
              const LayoutAttrInfo& input_info,
@@ -45,18 +42,23 @@ class QuantileOp : public AggDepOp {
   gfx::BufferAttrType getOutputBufferAttrType() const final {
     return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
-  DepOpInfoMap getRequiredDependencyInfo() const final;
+
+  DependencyOpTypeMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
   const Props& getProps() const { return props_; }
 
  private:
-  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
-                                       InteropBufferMgr* mapped_buffers,
-                                       const EvaluatedDepOpMap& dependency_results) final;
+  const XformOp::OpResult executeOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const DependencyOpResultsMap& dependency_results) final;
 
-  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
-  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs_; }
+  const DependencyOpMap* getDependencyOps(
+      const std::string* op_type = nullptr) const final;
+  const DependencyOutputsMap* getDependencyOutputsMap() const final {
+    return &dep_outputs_;
+  }
 
   void serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
   static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) {
@@ -67,7 +69,7 @@ class QuantileOp : public AggDepOp {
 
   const bool is_median_;
   const Props props_;
-  DepOpDefsMap dep_outputs_;
+  DependencyOutputsMap dep_outputs_;
 
   friend XformOp;  // friending XformOp to expose the
                    // deserializeProps/serializePropsFromJSONObj static functions

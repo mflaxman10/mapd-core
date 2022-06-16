@@ -25,41 +25,25 @@ class VarianceOp : public AggDepOp {
   gfx::BufferAttrType getOutputBufferAttrType() const final {
     return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
-  DepOpInfoMap getRequiredDependencyInfo() const final;
+  DependencyOpTypeMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
   bool isPopulation() const { return is_pop_; }
 
-  class Evaluator : public OpEvaluator {
-   public:
-    explicit Evaluator(const VarianceOp* parent_xform_op)
-        : OpEvaluator(parent_xform_op), is_pop_{false} {}
-    explicit Evaluator(const VarianceOp* parent_xform_op, const bool is_pop)
-        : OpEvaluator(parent_xform_op), is_pop_{is_pop} {}
-    OpType getOpType() const final { return operatorType(is_pop_); }
-    static AggDataList create(
-        const VarianceOp* parent_xform_op,
-        const XformOp::EvaluatedDepOpMap& dependency_results,
-        const std::string& count_attr,
-        const std::string& sqdiff_sum_attr,
-        // if true, calculate population variance, otherwise sample variance
-        const bool is_pop);
-
-   private:
-    const bool is_pop_;
-  };
-
  protected:
-  static DepOpDefsMap buildDependencyOutputs(const LayoutAttrInfo& input_info);
-  const DepOpDefsMap dep_outputs;
+  static DependencyOutputsMap buildDependencyOutputs(const LayoutAttrInfo& input_info);
+  const DependencyOutputsMap dep_outputs;
 
  private:
-  const XformOp::EvalResult evaluateOp(
+  const XformOp::OpResult executeOp(
       const std::string& evaluator_name,
       InteropBufferMgr* mapped_buffers,
-      const EvaluatedDepOpMap& dependency_results) override;
+      const DependencyOpResultsMap& dependency_results) override;
 
-  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
-  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs; }
+  const DependencyOpMap* getDependencyOps(
+      const std::string* op_type = nullptr) const final;
+  const DependencyOutputsMap* getDependencyOutputsMap() const final {
+    return &dep_outputs;
+  }
 
   const bool is_pop_;
 };

@@ -2,16 +2,15 @@
 
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctHistogramProps.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 
-class DistinctHistogramOpEvaluator;
-
 class DistinctHistogramOp : public AggOp,
-                            public AggOpResultsInterface<DistinctHistogramOp> {
+                            public AggOpResultsInterface<DistinctHistogramOp>,
+                            public ThrustOpInterface {
  public:
   using Props = DistinctHistogramProps;
-  using Evaluator = DistinctHistogramOpEvaluator;
 
   DistinctHistogramOp(const XformShPtr& parent_xform,
                       const LayoutAttrInfo& input_info,
@@ -38,9 +37,17 @@ class DistinctHistogramOp : public AggOp,
 
  private:
   void validateInputs() const final;
-  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
-                                       InteropBufferMgr* mapped_buffers,
-                                       const EvaluatedDepOpMap& dependency_results) final;
+
+  AggDataList executeThrustOp(
+      ThrustOpExecutor& executor,
+      const InteropBufferInfo& interop_buffer_info,
+      const LayoutAttrInfo& input_info,
+      const DependencyOpResultsMap& dependency_results) const final;
+
+  const XformOp::OpResult executeOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const DependencyOpResultsMap& dependency_results) final;
 
   void serializeProps(std::stringstream& ss) const final { props_.serialize(ss); }
   static std::vector<AnyDataType> deserializeProps(std::istringstream& ss) {

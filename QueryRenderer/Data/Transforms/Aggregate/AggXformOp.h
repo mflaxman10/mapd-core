@@ -54,9 +54,9 @@ class AggOp : public XformOp {
  * A CRTP middle-layer class that provides an interface for handling thrust-generated
  * results. The CRTP pattern is used so that static functions can be used like virtual
  * functions and allow for override ability by derived classes. AggOp-derived classes that
- * make use of the EvaluateUtils::evaluateThrustOperator() utility method should also
+ * make use of the OpExecuteUtils::executeThrustOp() utility method should also
  * inherit this class to conform to the interface that the
- * EvaluateUtils::evaluateThrustOperator() method expects.
+ * OpExecuteUtils::executeThrustOp() method expects.
  */
 template <class DerivedOp>
 class AggOpResultsInterface {
@@ -121,16 +121,16 @@ class AggDepOp : public AggOp {
            const bool is_vector_op)
       : AggOp(parent_xform, input_info, visited_inputs, is_vector_op) {}
 
-  static XformOp::DepOpInfoMap generateInputDependencyInfo(
+  static XformOp::DependencyOpTypeMap generateInputDependencyInfo(
       const XformOp* op,
-      const XformOp::DepOpDefsMap& dep_outputs);
+      const XformOp::DependencyOutputsMap& dep_outputs);
 
   static void setInputDependency(XformOp* this_op,
-                                 const XformOp::DepOpDefsMap& dep_outputs,
-                                 XformOp::DepOpMap& dependent_ops_map,
+                                 const XformOp::DependencyOutputsMap& dep_outputs,
+                                 XformOp::DependencyOpMap& dependent_ops_map,
                                  const XformOpShPtr& dep_op);
 
-  mutable DepOpMap dependent_ops_;
+  mutable DependencyOpMap dependent_ops_;
 };
 
 }  // namespace QueryRenderer

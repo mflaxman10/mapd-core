@@ -5,7 +5,6 @@
 
 namespace QueryRenderer {
 
-/************************ MAX evaluation ************************/
 namespace {
 template <typename T, int NUM_ELEMS = 1>
 struct MaximumEval {
@@ -105,8 +104,7 @@ AggDataList MaximumEval<int64_t>::getReturnVal(const SQLTypeInfo& type_info,
 }
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const MinMaxOpEvaluator<MaxOp>&,
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeMaxOp(
     ThrustOpExecutionState state) {
   return ThrustOpExecutorUtils::runMultiTypeOp<MaximumEval>(
       thrust_context_, state.column_data_type, state);

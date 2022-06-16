@@ -1,8 +1,8 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctOp.h"
 
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/ValidateUtils.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 
 namespace QueryRenderer {
@@ -15,24 +15,31 @@ void DistinctOp::validateInputs() const {
   ValidateUtils::validateNumOrDictEncodedStrInput(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult DistinctOp::evaluateOp(
+AggDataList DistinctOp::executeThrustOp(ThrustOpExecutor& executor,
+                                        const InteropBufferInfo& interop_buffer_info,
+                                        const LayoutAttrInfo& input_info,
+                                        const DependencyOpResultsMap&) const {
+  return executor.executeDistinctOp(interop_buffer_info, input_info);
+}
+
+const XformOp::OpResult DistinctOp::executeOp(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
-  auto op_evaluator = std::make_shared<Evaluator>(this);
-  return EvaluateUtils::evaluateThrustOperator(*this,
-                                               *op_evaluator,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               false);
+    const DependencyOpResultsMap& dependency_results) {
+  return OpExecuteUtils::executeThrustOp(*this,
+                                         *this,
+                                         parent_xform_.lock(),
+                                         inputs_,
+                                         getDataMgr(),
+                                         getRenderContextNonConst(),
+                                         evaluator_name,
+                                         mapped_buffers,
+                                         dependency_results,
+                                         false);
 }
 
 AggDataList DistinctOp::createEmptyData(const QueryDataType data_type) {
-  return ThrustOpEvaluatorUtils::createEmptyVectorType(data_type);
+  return ThrustOpResultUtils::createEmptyVectorType(data_type);
 }
 
 AggDataList DistinctOp::createNullData(const QueryDataType data_type) {

@@ -3,7 +3,7 @@
 #include <boost/algorithm/string/join.hpp>
 
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/AvgOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountDistinctOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
@@ -146,7 +146,7 @@ std::vector<TRenderDatum> XformOp::mergeDistributedRenderStepOp(
                  });
 
   return convert_anydatatype_array_to_renderdatum_array(
-      EvaluateUtils::mergeOpResults(type, std::move(results_to_merge)));
+      OpExecuteUtils::mergeOpResults(type, std::move(results_to_merge)));
 }
 
 std::string XformOp::serializeOperatorProps(const XformOp* op) {
@@ -342,7 +342,7 @@ void XformOp::validateInputs() const {
 }
 
 template <>
-XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
+XformOp::TypedOpArrayResult<std::string> XformOp::evaluateVector<std::string>(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers) {
   RUNTIME_EX_ASSERT(
@@ -378,7 +378,7 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
                 << " in table " << sql_data_table->getName();
 
   auto eval_result = evaluate(evaluator_name, mapped_buffers);
-  if (!eval_result.eval_finished) {
+  if (!eval_result.is_execution_complete) {
     return {false, std::vector<std::string>()};
   }
   auto data_results = eval_result.getDataResults();
@@ -390,13 +390,13 @@ XformOp::TypedArrayResult<std::string> XformOp::evaluateVector<std::string>(
   auto const* render_query_runner = parent_xform->ctx_.getRenderQueryRunner();
   CHECK(render_query_runner);
 
-  return {eval_result.eval_finished,
+  return {eval_result.is_execution_complete,
           render_query_runner->getStringsFromIds(
               itr->attr_name, ids, layout.get(), sql_data_table->getResultSet())};
 }
 
-const XformOp::EvalResult XformOp::evaluate(const std::string& evaluator_name,
-                                            InteropBufferMgr* mapped_buffers) {
+const XformOp::OpResult XformOp::evaluate(const std::string& evaluator_name,
+                                          InteropBufferMgr* mapped_buffers) {
   auto const parent_xform = parent_xform_.lock();
   CHECK(parent_xform);
 
@@ -435,22 +435,22 @@ QueryRendererContext& XformOp::getRenderContextNonConst() {
   return const_cast<QueryRendererContext&>(getRenderContext());
 }
 
-const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluator_name,
-                                                    InteropBufferMgr* mapped_buffers) {
+const XformOp::OpResult XformOp::evaluateInternal(const std::string& evaluator_name,
+                                                  InteropBufferMgr* mapped_buffers) {
   if (dirty_) {
-    EvaluatedDepOpMap dependent_vals;
+    DependencyOpResultsMap dependent_vals;
     auto* dep_info = getDependencyOps();
 
     dirty_ = false;
 
-    auto& eval_finished = cached_result_.eval_finished;
-    eval_finished = true;
+    auto& is_execution_complete = cached_result_.is_execution_complete;
+    is_execution_complete = true;
     if (dep_info) {
       for (auto& item : *dep_info) {
         auto eval_info = item.second->evaluateInternal(evaluator_name, mapped_buffers);
-        eval_finished = eval_finished && eval_info.eval_finished;
+        is_execution_complete = is_execution_complete && eval_info.is_execution_complete;
 
-        if (eval_finished) {
+        if (is_execution_complete) {
           auto insert =
               dependent_vals.insert({item.first, std::move(eval_info.op_results)});
           CHECK(insert.second);
@@ -458,11 +458,11 @@ const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluator
       }
     }
 
-    if (!eval_finished) {
-      return {eval_finished, {}};
+    if (!is_execution_complete) {
+      return {is_execution_complete, {}};
     }
 
-    cached_result_ = evaluateOp(evaluator_name, mapped_buffers, dependent_vals);
+    cached_result_ = executeOp(evaluator_name, mapped_buffers, dependent_vals);
   }
 
   return cached_result_;
@@ -470,7 +470,7 @@ const XformOp::EvalResult XformOp::evaluateInternal(const std::string& evaluator
 
 XformOpShPtr XformOp::getDependency(const std::string& dep_input_attr,
                                     const std::string& dep_op_type) const {
-  auto const dep_outputs = getDepOpDefsMap();
+  auto const dep_outputs = getDependencyOutputsMap();
   RUNTIME_EX_ASSERT(
       dep_outputs,
       "The operator: " + std::string(*this) + " does not support a dependencies");
@@ -520,13 +520,13 @@ void XformOp::clearCacheWithoutPropagatingDirtyFlag() {
   // memory? There could be cases where haning onto it might be useful, but I've
   // yet to see a compelling case, tho going to a proper reactive dataflow representation
   // may change that.
-  if (!cached_result_.eval_finished) {
+  if (!cached_result_.is_execution_complete) {
     return;
   }
 
   for (auto& item : dependents_) {
     auto ptr = item.second.lock();
-    if (ptr && (ptr->dirty_ || !ptr->cached_result_.eval_finished)) {
+    if (ptr && (ptr->dirty_ || !ptr->cached_result_.is_execution_complete)) {
       return;
     }
   }

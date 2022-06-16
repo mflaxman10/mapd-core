@@ -1,9 +1,9 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/MissingOp.h"
 
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/ValidateUtils.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/MissingOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 
 namespace QueryRenderer {
@@ -16,20 +16,27 @@ void MissingOp::validateInputs() const {
   ValidateUtils::validateNumOrDictEncodedStrInput(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult MissingOp::evaluateOp(
+AggDataList MissingOp::executeThrustOp(ThrustOpExecutor& executor,
+                                       const InteropBufferInfo& interop_buffer_info,
+                                       const LayoutAttrInfo& input_info,
+                                       const DependencyOpResultsMap&) const {
+  return executor.executeMissingOp(interop_buffer_info, input_info);
+}
+
+const XformOp::OpResult MissingOp::executeOp(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
-  auto op_evaluator = std::make_shared<Evaluator>(this);
-  return EvaluateUtils::evaluateThrustOperator(*this,
-                                               *op_evaluator,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               false);
+    const DependencyOpResultsMap& dependency_results) {
+  return OpExecuteUtils::executeThrustOp(*this,
+                                         *this,
+                                         parent_xform_.lock(),
+                                         inputs_,
+                                         getDataMgr(),
+                                         getRenderContextNonConst(),
+                                         evaluator_name,
+                                         mapped_buffers,
+                                         dependency_results,
+                                         false);
 }
 
 AggDataList MissingOp::createEmptyData(const QueryDataType data_type) {

@@ -30,7 +30,7 @@ inline void log_agg_info_and_throw(const AggOp& op,
     // this exception
   } catch (std::exception& err) {
     LOG(ERROR) << std::string(op)
-               << ": Got an error during operator evaluation: " << err.what() << " "
+               << ": Got an error during operator execution: " << err.what() << " "
                << gfx::RenderError::formatFileLineString(file, std::to_string(lineno));
   }
   std::rethrow_exception(eptr);

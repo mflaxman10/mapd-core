@@ -1,14 +1,14 @@
 #pragma once
 
 #include "QueryRenderer/Data/Transforms/Aggregate/AggXformOp.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpInterface.h"
 
 namespace QueryRenderer {
 
-class SqDiffSumOpEvaluator;
-
-class SqDiffSumOp : public AggDepOp, public AggOpResultsInterface<SqDiffSumOp> {
+class SqDiffSumOp : public AggDepOp,
+                    public AggOpResultsInterface<SqDiffSumOp>,
+                    public ThrustOpInterface {
  public:
-  using Evaluator = SqDiffSumOpEvaluator;
   SqDiffSumOp(const XformShPtr& parent_xform,
               const LayoutAttrInfo& input_info,
               const VisitedInputsSetShPtr& visited_inputs)
@@ -23,7 +23,7 @@ class SqDiffSumOp : public AggDepOp, public AggOpResultsInterface<SqDiffSumOp> {
   gfx::BufferAttrType getOutputBufferAttrType() const final {
     return gfx::getFloatEquivalentType(AggOp::getOutputBufferAttrType());
   }
-  DepOpInfoMap getRequiredDependencyInfo() const final;
+  DependencyOpTypeMap getRequiredDependencyInfo() const final;
   void setDependency(const XformOpShPtr& op) final;
 
   static AggDataList createEmptyData(const QueryDataType data_type);
@@ -32,13 +32,25 @@ class SqDiffSumOp : public AggDepOp, public AggOpResultsInterface<SqDiffSumOp> {
                            const AggDataList& result_to_merge);
 
  private:
-  static const DepOpDefsMap dep_outputs;
+  static const DependencyOutputsMap dep_outputs;
 
-  const XformOp::EvalResult evaluateOp(const std::string& evaluator_name,
-                                       InteropBufferMgr* mapped_buffers,
-                                       const EvaluatedDepOpMap& dependency_results) final;
-  const DepOpMap* getDependencyOps(const std::string* op_type = nullptr) const final;
-  const DepOpDefsMap* getDepOpDefsMap() const final { return &dep_outputs; }
+  AggDataList executeThrustOp(
+      ThrustOpExecutor& executor,
+      const InteropBufferInfo& interop_buffer_info,
+      const LayoutAttrInfo& input_info,
+      const DependencyOpResultsMap& dependency_results) const final;
+
+  const XformOp::OpResult executeOp(
+      const std::string& evaluator_name,
+      InteropBufferMgr* mapped_buffers,
+      const DependencyOpResultsMap& dependency_results) final;
+
+  const DependencyOpMap* getDependencyOps(
+      const std::string* op_type = nullptr) const final;
+
+  const DependencyOutputsMap* getDependencyOutputsMap() const final {
+    return &dep_outputs;
+  }
 };
 
 template <>

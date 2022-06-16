@@ -1,32 +1,40 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/SumOp.h"
 
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/CountOp.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/SumOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 
 namespace QueryRenderer {
 
-const XformOp::EvalResult SumOp::evaluateOp(const std::string& evaluator_name,
-                                            InteropBufferMgr* mapped_buffers,
-                                            const EvaluatedDepOpMap& dependency_results) {
-  auto op_evaluator = std::make_shared<Evaluator>(this);
-  return EvaluateUtils::evaluateThrustOperator(*this,
-                                               *op_evaluator,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               false);
+AggDataList SumOp::executeThrustOp(ThrustOpExecutor& executor,
+                                   const InteropBufferInfo& interop_buffer_info,
+                                   const LayoutAttrInfo& input_info,
+                                   const DependencyOpResultsMap&) const {
+  return executor.executeSumOp(interop_buffer_info, input_info);
+}
+
+const XformOp::OpResult SumOp::executeOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const DependencyOpResultsMap& dependency_results) {
+  return OpExecuteUtils::executeThrustOp(*this,
+                                         *this,
+                                         parent_xform_.lock(),
+                                         inputs_,
+                                         getDataMgr(),
+                                         getRenderContextNonConst(),
+                                         evaluator_name,
+                                         mapped_buffers,
+                                         dependency_results,
+                                         false);
 }
 
 AggDataList SumOp::createEmptyData(const QueryDataType data_type) {
-  return ThrustOpEvaluatorUtils::createSingularValueFromType(data_type);
+  return ThrustOpResultUtils::createSingularValueFromType(data_type);
 }
 
 AggDataList SumOp::createNullData(const QueryDataType data_type) {
-  return ThrustOpEvaluatorUtils::createSingularNullFromType(data_type);
+  return ThrustOpResultUtils::createSingularNullFromType(data_type);
 }
 
 void SumOp::mergeResults(AggDataList& merged_results,

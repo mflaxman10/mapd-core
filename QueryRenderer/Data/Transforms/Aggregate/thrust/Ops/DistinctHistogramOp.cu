@@ -9,8 +9,9 @@
 #include <thrust/iterator/constant_iterator.h>
 #include <thrust/sequence.h>
 
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctHistogramProps.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/thrust/Ops/Utils.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 
 namespace QueryRenderer {
@@ -19,7 +20,6 @@ namespace QueryRenderer {
 using std::min;
 #endif
 
-/*************** DISTINCT_HISTOGRAM evaluation *****************/
 namespace {
 template <typename T, int NUM_ELEMS = 1>
 struct DistinctHistogramEval {
@@ -391,11 +391,11 @@ AggDataList DistinctHistogramEval<int64_t>::getReturnVal(const SQLTypeInfo& type
 }
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const DistinctHistogramOpEvaluator& op,
-    ThrustOpExecutionState state) {
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeDistinctHistogramOp(
+    ThrustOpExecutionState state,
+    const DistinctHistogramProps& props) {
   return ThrustOpExecutorUtils::runMultiTypeOp<DistinctHistogramEval>(
-      thrust_context_, state.column_data_type, state, op.getProps());
+      thrust_context_, state.column_data_type, state, props);
 }
 
 }  // namespace QueryRenderer

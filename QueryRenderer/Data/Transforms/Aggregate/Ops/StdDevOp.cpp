@@ -6,11 +6,12 @@
 
 namespace QueryRenderer {
 
-AggDataList StdDevOp::Evaluator::create(
-    const StdDevOp* parent_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependency_results,
-    const std::string& variance_attr,
-    const bool is_pop) {
+namespace {
+
+AggDataList execute_stddev_op(const StdDevOp& parent_xform_op,
+                              const XformOp::DependencyOpResultsMap& dependency_results,
+                              const std::string& variance_attr,
+                              const bool is_pop) {
   AggDataList results;
 
   auto variance_itr = dependency_results.find(variance_attr);
@@ -30,7 +31,7 @@ AggDataList StdDevOp::Evaluator::create(
       float val = 0.0f;
       LOG_IF(WARNING, var < 0.0)
           << "Attempting to calculate a stddev with a variance < 0 for operator "
-          << std::string(*parent_xform_op);
+          << std::string(parent_xform_op);
       if (var > 0) {
         val = sqrt(var);
       }
@@ -46,7 +47,7 @@ AggDataList StdDevOp::Evaluator::create(
       double val = 0.0f;
       LOG_IF(WARNING, var < 0.0)
           << "Attempting to calculate a stddev with a variance < 0 for operator "
-          << std::string(*parent_xform_op);
+          << std::string(parent_xform_op);
       if (var > 0) {
         val = sqrt(var);
       }
@@ -62,17 +63,19 @@ AggDataList StdDevOp::Evaluator::create(
   return results;
 }
 
+}  // namespace
+
 SQLTypeInfo StdDevOp::getOutputType() const {
   return getFloatEquivalentType(AggOp::getOutputType());
 }
 
-const XformOp::EvalResult StdDevOp::evaluateOp(
+const XformOp::OpResult StdDevOp::executeOp(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
+    const DependencyOpResultsMap& dependency_results) {
   try {
     return {true,
-            Evaluator::create(this,
+            execute_stddev_op(*this,
                               dependency_results,
                               dep_outputs.at(XformOp::serializeOpType(OpType::kVariance)),
                               is_pop_)};
@@ -83,10 +86,10 @@ const XformOp::EvalResult StdDevOp::evaluateOp(
 }
 
 /*********************** dependency info ***********************/
-const XformOp::DepOpDefsMap StdDevOp::dep_outputs = {
+const XformOp::DependencyOutputsMap StdDevOp::dep_outputs = {
     {XformOp::serializeOpType(OpType::kVariance), "varval"}};
 
-XformOp::DepOpInfoMap StdDevOp::getRequiredDependencyInfo() const {
+XformOp::DependencyOpTypeMap StdDevOp::getRequiredDependencyInfo() const {
   return generateInputDependencyInfo(this, dep_outputs);
 }
 
@@ -94,7 +97,8 @@ void StdDevOp::setDependency(const XformOpShPtr& op) {
   setInputDependency(this, dep_outputs, dependent_ops_, op);
 }
 
-const XformOp::DepOpMap* StdDevOp::getDependencyOps(const std::string* op_type) const {
+const XformOp::DependencyOpMap* StdDevOp::getDependencyOps(
+    const std::string* op_type) const {
   auto op = OpType::kMaxOpType;
   std::vector<AnyDataType> args;
   if (op_type) {

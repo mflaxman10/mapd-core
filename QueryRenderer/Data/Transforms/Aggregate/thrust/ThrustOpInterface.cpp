@@ -5,21 +5,20 @@
 
 namespace QueryRenderer {
 
-void ThrustOpEvaluatorUtils::checkSingleValueResults(const AggDataList& results) {
+void ThrustOpResultUtils::checkSingleValueResults(const AggDataList& results) {
   CHECK_EQ(results.size(), 1u);
   CHECK(results[0] != nullptr);
 }
 
-void ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(
-    const AggDataList& results1,
-    const AggDataList& results2) {
+void ThrustOpResultUtils::checkSingleValueResultsForMerge(const AggDataList& results1,
+                                                          const AggDataList& results2) {
   CHECK_EQ(results1.size(), 1u);
   CHECK_EQ(results2.size(), results1.size());
   CHECK(results1[0] != nullptr);
   CHECK(results2[0] != nullptr);
 }
 
-AggDataList ThrustOpEvaluatorUtils::createEmptyVectorType(const QueryDataType data_type) {
+AggDataList ThrustOpResultUtils::createEmptyVectorType(const QueryDataType data_type) {
   switch (data_type) {
     case QueryDataType::INT:
       return {std::make_shared<AnyDataType>(
@@ -61,10 +60,7 @@ static AggDataList create_empty_data_from_type() {
 }
 }  // namespace
 
-BaseThrustOpEvaluator::BaseThrustOpEvaluator(const XformOp* parent_xform_op)
-    : OpEvaluator(parent_xform_op), execution_context_{nullptr} {}
-
-AggDataList ThrustOpEvaluatorUtils::createSingularNullFromType(
+AggDataList ThrustOpResultUtils::createSingularNullFromType(
     const QueryDataType data_type) {
   switch (data_type) {
     case QueryDataType::INT:
@@ -90,7 +86,7 @@ AggDataList ThrustOpEvaluatorUtils::createSingularNullFromType(
   }
 }
 
-AggDataList ThrustOpEvaluatorUtils::createSingularValueFromType(
+AggDataList ThrustOpResultUtils::createSingularValueFromType(
     const QueryDataType data_type) {
   switch (data_type) {
     case QueryDataType::INT:

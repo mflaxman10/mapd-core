@@ -1,29 +1,36 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/MinMaxOp.h"
 
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/MinMaxOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 
 namespace QueryRenderer {
 
-const XformOp::EvalResult MinOp::evaluateOp(const std::string& evaluator_name,
-                                            InteropBufferMgr* mapped_buffers,
-                                            const EvaluatedDepOpMap& dependency_results) {
-  auto op_evaluator = std::make_shared<Evaluator>(this);
-  return EvaluateUtils::evaluateThrustOperator(*this,
-                                               *op_evaluator,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               true);
+AggDataList MinOp::executeThrustOp(ThrustOpExecutor& executor,
+                                   const InteropBufferInfo& interop_buffer_info,
+                                   const LayoutAttrInfo& input_info,
+                                   const DependencyOpResultsMap&) const {
+  return executor.executeMinOp(interop_buffer_info, input_info);
+}
+
+const XformOp::OpResult MinOp::executeOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const DependencyOpResultsMap& dependency_results) {
+  return OpExecuteUtils::executeThrustOp(*this,
+                                         *this,
+                                         parent_xform_.lock(),
+                                         inputs_,
+                                         getDataMgr(),
+                                         getRenderContextNonConst(),
+                                         evaluator_name,
+                                         mapped_buffers,
+                                         dependency_results,
+                                         true);
 }
 
 void MinOp::mergeResults(AggDataList& merged_results,
                          const AggDataList& results_to_merge) {
-  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(merged_results,
-                                                          results_to_merge);
+  ThrustOpResultUtils::checkSingleValueResultsForMerge(merged_results, results_to_merge);
   *(merged_results[0]) =
       std::min(*(merged_results[0]), *(results_to_merge[0]), AnyDataType::minCompare);
 }
@@ -33,22 +40,30 @@ AggDataList MinOp::createEmptyData(const QueryDataType data_type) {
 }
 
 AggDataList MinOp::createNullData(const QueryDataType data_type) {
-  return ThrustOpEvaluatorUtils::createSingularNullFromType(data_type);
+  return ThrustOpResultUtils::createSingularNullFromType(data_type);
 }
 
-const XformOp::EvalResult MaxOp::evaluateOp(const std::string& evaluator_name,
-                                            InteropBufferMgr* mapped_buffers,
-                                            const EvaluatedDepOpMap& dependency_results) {
-  auto op_evaluator = std::make_shared<Evaluator>(this);
-  return EvaluateUtils::evaluateThrustOperator(*this,
-                                               *op_evaluator,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               true);
+AggDataList MaxOp::executeThrustOp(ThrustOpExecutor& executor,
+                                   const InteropBufferInfo& interop_buffer_info,
+                                   const LayoutAttrInfo& input_info,
+                                   const DependencyOpResultsMap&) const {
+  return executor.executeMaxOp(interop_buffer_info, input_info);
+}
+
+const XformOp::OpResult MaxOp::executeOp(
+    const std::string& evaluator_name,
+    InteropBufferMgr* mapped_buffers,
+    const DependencyOpResultsMap& dependency_results) {
+  return OpExecuteUtils::executeThrustOp(*this,
+                                         *this,
+                                         parent_xform_.lock(),
+                                         inputs_,
+                                         getDataMgr(),
+                                         getRenderContextNonConst(),
+                                         evaluator_name,
+                                         mapped_buffers,
+                                         dependency_results,
+                                         true);
 }
 
 AggDataList MaxOp::createEmptyData(const QueryDataType data_type) {
@@ -61,8 +76,7 @@ AggDataList MaxOp::createNullData(const QueryDataType data_type) {
 
 void MaxOp::mergeResults(AggDataList& merged_results,
                          const AggDataList& results_to_merge) {
-  ThrustOpEvaluatorUtils::checkSingleValueResultsForMerge(merged_results,
-                                                          results_to_merge);
+  ThrustOpResultUtils::checkSingleValueResultsForMerge(merged_results, results_to_merge);
   *(merged_results[0]) =
       std::max(*(merged_results[0]), *(results_to_merge[0]), AnyDataType::maxCompare);
 }

@@ -1,8 +1,8 @@
 #include "QueryRenderer/Data/Transforms/Aggregate/Ops/DistinctHistogramOp.h"
 
-#include "QueryRenderer/Data/Transforms/Aggregate/EvaluateUtils.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/OpExecuteUtils.h"
 #include "QueryRenderer/Data/Transforms/Aggregate/ValidateUtils.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
+#include "QueryRenderer/Data/Transforms/Aggregate/thrust/ThrustOpExecutor.h"
 #include "QueryRenderer/Data/Transforms/BaseXform.h"
 
 namespace QueryRenderer {
@@ -15,20 +15,28 @@ void DistinctHistogramOp::validateInputs() const {
   ValidateUtils::validateNumOrDictEncodedStrInput(in_data, inputs_, this);
 }
 
-const XformOp::EvalResult DistinctHistogramOp::evaluateOp(
+AggDataList DistinctHistogramOp::executeThrustOp(
+    ThrustOpExecutor& executor,
+    const InteropBufferInfo& interop_buffer_info,
+    const LayoutAttrInfo& input_info,
+    const DependencyOpResultsMap&) const {
+  return executor.executeDistinctHistogramOp(interop_buffer_info, input_info, props_);
+}
+
+const XformOp::OpResult DistinctHistogramOp::executeOp(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
-  auto op_evaluator = std::make_shared<Evaluator>(this, props_);
-  return EvaluateUtils::evaluateThrustOperator(*this,
-                                               *op_evaluator,
-                                               parent_xform_.lock(),
-                                               inputs_,
-                                               getDataMgr(),
-                                               getRenderContextNonConst(),
-                                               evaluator_name,
-                                               mapped_buffers,
-                                               false);
+    const DependencyOpResultsMap& dependency_results) {
+  return OpExecuteUtils::executeThrustOp(*this,
+                                         *this,
+                                         parent_xform_.lock(),
+                                         inputs_,
+                                         getDataMgr(),
+                                         getRenderContextNonConst(),
+                                         evaluator_name,
+                                         mapped_buffers,
+                                         dependency_results,
+                                         false);
 }
 
 void DistinctHistogramOp::serializePropsFromJSONObj(std::stringstream& ss,
@@ -38,7 +46,7 @@ void DistinctHistogramOp::serializePropsFromJSONObj(std::stringstream& ss,
 }
 
 AggDataList DistinctHistogramOp::createEmptyData(const QueryDataType data_type) {
-  auto results = ThrustOpEvaluatorUtils::createEmptyVectorType(data_type);
+  auto results = ThrustOpResultUtils::createEmptyVectorType(data_type);
   results.push_back(std::make_shared<AnyDataType>(std::vector<uint32_t>()));
   return results;
 }

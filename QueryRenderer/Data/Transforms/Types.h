@@ -23,7 +23,4 @@ using XformOpShPtr = std::shared_ptr<XformOp>;
 class AggOp;
 using AggOpShPtr = std::shared_ptr<AggOp>;
 
-class OpEvaluator;
-using OpEvaluatorShPtr = std::shared_ptr<OpEvaluator>;
-
 }  // namespace QueryRenderer

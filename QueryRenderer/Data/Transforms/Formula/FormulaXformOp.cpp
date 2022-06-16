@@ -15,7 +15,7 @@ namespace {
 
 void validate_parser_with_deps(FormulaXformOp* op,
                                const std::string& formula_str,
-                               const XformOp::DepOpMap& deps,
+                               const XformOp::DependencyOpMap& deps,
                                ::mup::ParserX& parser) {
   ::mup::var_maptype vmap;
   try {
@@ -135,7 +135,7 @@ BufferAttrType get_buffer_attr_type_from_value(const ::mup::Value& val) {
 
 FormulaXformOp::FormulaXformOp(const XformShPtr& parent_xform,
                                const std::string& formula_str,
-                               const DepOpMap& dependencies)
+                               const DependencyOpMap& dependencies)
     : XformDepOp(parent_xform, LayoutAttrInfoSet(), false)
     , formula_str_{formula_str}
     , dependencies_{dependencies}
@@ -152,8 +152,8 @@ FormulaXformOp::FormulaXformOp(const XformShPtr& parent_xform,
                  });
 }
 
-XformOp::DepOpInfoMap FormulaXformOp::getRequiredDependencyInfo() const {
-  XformOp::DepOpInfoMap rtn;
+XformOp::DependencyOpTypeMap FormulaXformOp::getRequiredDependencyInfo() const {
+  XformOp::DependencyOpTypeMap rtn;
   std::transform(
       dependencies_.begin(),
       dependencies_.end(),
@@ -199,7 +199,7 @@ BufferAttrType FormulaXformOp::getOutputBufferAttrType() const {
     // the variables and constants in the expression is currently the best way without
     // fully evaluating the expression. We don't want to do that tho because
     // we want evaluation to be lazy
-    XformOp::DepOpMap dep_ops;
+    XformOp::DependencyOpMap dep_ops;
     auto const parent_xform = parent_xform_.lock();
     CHECK(parent_xform);
     std::for_each(vmap.begin(), vmap.end(), [this, &parent_xform](auto const& item) {
@@ -219,11 +219,10 @@ BufferAttrType FormulaXformOp::getOutputBufferAttrType() const {
   return cached_output_type_;
 }
 
-AggDataList FormulaXformOp::Evaluator::create(
-    const FormulaXformOp* parent_xform_op,
-    const XformOp::EvaluatedDepOpMap& dependency_results,
-    const std::string& formula_str) {
-  auto eval_op = std::make_shared<Evaluator>(parent_xform_op);
+namespace {
+
+AggDataList execute_formula_op(const XformOp::DependencyOpResultsMap& dependency_results,
+                               const std::string& formula_str) {
   ::mup::ParserX exp_parser(::mup::pckCOMMON | ::mup::pckUNIT | ::mup::pckNON_COMPLEX);
   bool has_null = false;
   for (auto const& dep_result : dependency_results) {
@@ -240,7 +239,7 @@ AggDataList FormulaXformOp::Evaluator::create(
         if (isNullValue(val)) {
           has_null = true;
         } else if (!std::isfinite(val)) {
-          throw std::runtime_error("The result of evaluating dependency \"" +
+          throw std::runtime_error("The result of executing dependency \"" +
                                    dep_result.first + "\" is " +
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
@@ -252,7 +251,7 @@ AggDataList FormulaXformOp::Evaluator::create(
         if (isNullValue(val)) {
           has_null = true;
         } else if (!std::isfinite(val)) {
-          throw std::runtime_error("The result of evaluating dependency \"" +
+          throw std::runtime_error("The result of executing dependency \"" +
                                    dep_result.first + "\" is " +
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
@@ -264,7 +263,7 @@ AggDataList FormulaXformOp::Evaluator::create(
         if (isNullValue(val)) {
           has_null = true;
         } else if (!std::isfinite(val)) {
-          throw std::runtime_error("The result of evaluating dependency \"" +
+          throw std::runtime_error("The result of executing dependency \"" +
                                    dep_result.first + "\" is " +
                                    (std::isinf(val) ? "infinite" : "not a number") + ".");
         }
@@ -323,13 +322,15 @@ AggDataList FormulaXformOp::Evaluator::create(
   return op_results;
 }
 
-const XformOp::EvalResult FormulaXformOp::evaluateOp(
+}  // namespace
+
+const XformOp::OpResult FormulaXformOp::executeOp(
     const std::string& evaluator_name,
     InteropBufferMgr* mapped_buffers,
-    const EvaluatedDepOpMap& dependency_results) {
+    const DependencyOpResultsMap& dependency_results) {
   CHECK_EQ(dependency_results.size(), dependencies_.size());
   try {
-    return {true, Evaluator::create(this, dependency_results, formula_str_)};
+    return {true, execute_formula_op(dependency_results, formula_str_)};
   } catch (std::runtime_error& err) {
     THROW_RUNTIME_EX(std::string(*this) +
                      ": Got an error during operator evaluation: " + err.what());

@@ -4,13 +4,11 @@
 #include <cuda.h>
 #endif  // HAVE_CUDA
 
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/DistinctHistogramOpEvaluator.h"
-#include "QueryRenderer/Data/Transforms/Aggregate/thrust/TopBottomKOpEvaluator.h"
+#include "QueryRenderer/Utils/AnyDataType.h"
 #include "QueryRenderer/Utils/thrust/ThrustAllocatorDeviceVector.h"
 
 namespace QueryRenderer {
 
-/****************** TOPK/BOTTOMK evaluation ********************/
 namespace {
 template <typename T, int NUM_ELEMS = 1>
 struct TopBottomKEval {
@@ -99,16 +97,17 @@ struct TopBottomKEval {
 };
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const TopBottomKOpEvaluator& op,
-    const AggDataList& dependency_results) {
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeTopBottomKOp(
+    const AggDataList& dependency_results,
+    const bool is_ascending,
+    const uint16_t k) {
   // Note: dependency_results should have already been properly validated by the time we
   // get here
   return ThrustOpExecutorUtils::runMultiTypeOp<TopBottomKEval>(
       thrust_context_,
       dependency_results[0]->getType(),
-      op.isAscending(),
-      op.getK(),
+      is_ascending,
+      k,
       *dependency_results[0],
       *dependency_results[1]);
 }

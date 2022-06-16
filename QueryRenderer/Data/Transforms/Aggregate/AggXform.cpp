@@ -330,7 +330,7 @@ void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_lo
     attr_info.emplace_back(insert.first->first, (*op_map_itr)->getOutputType());
   }
 
-  // update ops with dependencies that are being asked to be evaluated by the user
+  // update ops with dependencies that are being asked to be executed by the user
   // to avoid duplicating calculations
   auto& op_name_type_map = ops_.get<OpByNameAndType>();
   auto& tmp_op_name_type_map = tmp_ops_.get<OpByNameAndType>();

@@ -159,15 +159,15 @@ void AggOp::validateInputBuffers() {
 }
 
 /*********************** Operator Dependency Info ***********************/
-XformOp::DepOpInfoMap AggDepOp::generateInputDependencyInfo(
+XformOp::DependencyOpTypeMap AggDepOp::generateInputDependencyInfo(
     const XformOp* op,
-    const XformOp::DepOpDefsMap& dep_outputs) {
+    const XformOp::DependencyOutputsMap& dep_outputs) {
   XformOp::OpTypeContainer ops;
   for (auto& dep_output : dep_outputs) {
     ops.insert(dep_output.first);
   }
   auto const inputs = op->getInputAttrNames();
-  XformOp::DepOpInfoMap rtn;
+  XformOp::DependencyOpTypeMap rtn;
   for (auto const& input : inputs) {
     rtn.insert({input, ops});
   }
@@ -175,8 +175,8 @@ XformOp::DepOpInfoMap AggDepOp::generateInputDependencyInfo(
 }
 
 void AggDepOp::setInputDependency(XformOp* this_op,
-                                  const XformOp::DepOpDefsMap& dep_outputs,
-                                  XformOp::DepOpMap& dependent_ops_map,
+                                  const XformOp::DependencyOutputsMap& dep_outputs,
+                                  XformOp::DependencyOpMap& dependent_ops_map,
                                   const XformOpShPtr& dep_op) {
   validate_input_dependency(this_op, dep_op);
   auto itr = dep_outputs.find(XformOp::serializeOpType(dep_op->getOpType()));

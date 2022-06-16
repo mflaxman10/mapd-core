@@ -4,7 +4,6 @@
 
 namespace QueryRenderer {
 
-/********************** MISSING evaluation **********************/
 namespace {
 
 template <typename T, int NUM_ELEMS = 1>
@@ -57,8 +56,7 @@ struct MissingEval {
 
 }  // namespace
 
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const MissingOpEvaluator&,
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeMissingOp(
     ThrustOpExecutionState state) {
   return ThrustOpExecutorUtils::runMultiTypeOp<MissingEval>(
       thrust_context_, state.column_data_type, state);

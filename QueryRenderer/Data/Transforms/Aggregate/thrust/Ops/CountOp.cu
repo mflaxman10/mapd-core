@@ -5,9 +5,7 @@
 
 namespace QueryRenderer {
 
-/*********************** COUNT evaluator ***********************/
-AggDataList ThrustOpExecutorImpl<active_device_system>::executeOp(
-    const CountOpEvaluator&,
+AggDataList ThrustOpExecutorImpl<active_device_system>::executeCountOp(
     ThrustOpExecutionState state) {
   uint32_t val{0};
   if (state.key_col) {

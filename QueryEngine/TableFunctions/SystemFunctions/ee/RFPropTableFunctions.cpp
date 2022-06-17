@@ -291,8 +291,23 @@ void write_local_signal_dbm_output(Column<T>& out_max_signal_strength_dbm,
   }
 }
 
+template <typename T1>
+T1 get_max_ray_step(const int32_t num_ray_steps,
+                    const T1 angle_radians_step,
+                    const T1 rays_per_bin_autosplit_threshold,
+                    const T1 ray_step_in_bins) {
+  if (rays_per_bin_autosplit_threshold <= 0.0) {
+    return num_ray_steps;
+  }
+  const T1 num_rays = 2 * M_PI / angle_radians_step;
+  const int32_t target_split_bin =
+      num_rays / (M_PI * 2.0) / rays_per_bin_autosplit_threshold;
+  const int32_t target_split_step = target_split_bin / ray_step_in_bins;
+  return std::min(num_ray_steps, target_split_step);
+}
+
 template <typename S, typename T1, typename Z1>
-void propogate_ray(const S source_id,
+void propagate_ray(const S source_id,
                    const T1 start_x_bin,
                    const T1 start_y_bin,
                    const Z1 source_z,
@@ -301,7 +316,10 @@ void propogate_ray(const S source_id,
                    const int32_t global_x_bin_offset,
                    const int32_t global_y_bin_offset,
                    const double assumed_source_height_above_ground,
-                   const T1 theta_radians,
+                   const T1 angle_radians,
+                   const T1 angle_radians_step,
+                   const T1 rays_per_bin_autosplit_threshold,
+                   const int32_t start_ray_step,
                    const int32_t num_ray_steps,
                    const T1 ray_step_in_bins,
                    const int32_t num_local_bins_per_dim,
@@ -309,14 +327,18 @@ void propogate_ray(const S source_id,
                    const GeoRaster<T1, Z1>& geo_raster,
                    std::vector<T1>& local_max_signal_dbms,
                    std::vector<S>& local_max_signal_dbms_source_ids) {
+  const int32_t max_ray_step = get_max_ray_step(num_ray_steps,
+                                                angle_radians_step,
+                                                rays_per_bin_autosplit_threshold,
+                                                ray_step_in_bins);
   const T1 numeric_min_sentinel{std::numeric_limits<T1>::lowest()};
   const T1 ray_step_meters = ray_step_in_bins * geo_raster.bin_dim_meters_;
   const int64_t num_x_bins = geo_raster.num_x_bins_;
-  const T1 ray_x_step = cos(theta_radians) * ray_step_in_bins;
-  const T1 ray_y_step = sin(theta_radians) * ray_step_in_bins;
+  const T1 ray_x_step = cos(angle_radians) * ray_step_in_bins;
+  const T1 ray_y_step = sin(angle_radians) * ray_step_in_bins;
   T1 ray_step_z = source_z - assumed_source_height_above_ground;
   T1 max_obscured_z_slope = numeric_min_sentinel;
-  for (int32_t s = 0; s < num_ray_steps; ++s) {
+  for (int32_t s = start_ray_step; s < max_ray_step; ++s) {
     const T1 ray_step_with_epsilon = s + ray_step_epsilon;
     const int32_t ray_step_x_bin =
         std::floor(start_x_bin + ray_step_with_epsilon * ray_x_step);
@@ -354,6 +376,49 @@ void propogate_ray(const S source_id,
       local_max_signal_dbms_source_ids[local_bin_idx] = source_id;
     }
   }
+  if (max_ray_step < num_ray_steps) {
+    const T1 new_angle_step = angle_radians_step * 0.5;
+    propagate_ray(source_id,
+                  start_x_bin,
+                  start_y_bin,
+                  source_z,
+                  source_power_dbm,
+                  source_freq_mhz,
+                  global_x_bin_offset,
+                  global_y_bin_offset,
+                  assumed_source_height_above_ground,
+                  angle_radians,
+                  new_angle_step,
+                  rays_per_bin_autosplit_threshold,
+                  max_ray_step,
+                  num_ray_steps,
+                  ray_step_in_bins,
+                  num_local_bins_per_dim,
+                  out_max_z,
+                  geo_raster,
+                  local_max_signal_dbms,
+                  local_max_signal_dbms_source_ids);
+    propagate_ray(source_id,
+                  start_x_bin,
+                  start_y_bin,
+                  source_z,
+                  source_power_dbm,
+                  source_freq_mhz,
+                  global_x_bin_offset,
+                  global_y_bin_offset,
+                  assumed_source_height_above_ground,
+                  angle_radians + new_angle_step,
+                  new_angle_step,
+                  rays_per_bin_autosplit_threshold,
+                  max_ray_step,
+                  num_ray_steps,
+                  ray_step_in_bins,
+                  num_local_bins_per_dim,
+                  out_max_z,
+                  geo_raster,
+                  local_max_signal_dbms,
+                  local_max_signal_dbms_source_ids);
+  }
 }
 
 template <typename S, typename T1, typename Z1, typename T2, typename Z2>
@@ -372,7 +437,8 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
                                     const bool geographic_coords,
                                     const double bin_dim_meters,
                                     const double max_ray_travel_meters,
-                                    const int64_t num_rays_per_source,
+                                    const int64_t initial_rays_per_source,
+                                    const double rays_per_bin_autosplit_threshold,
                                     const double min_receiver_signal_strength_dbm,
                                     const double assumed_source_height_above_ground,
                                     const double ray_step_bin_multiple,
@@ -471,9 +537,9 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
            ? ray_step_bin_multiple
            : 1.0);
 
-  const int32_t num_rays = num_rays_per_source > 0 && num_rays_per_source < 10000
-                               ? num_rays_per_source
-                               : raster_offsets.num_edge_bins_ * 8;
+  const int32_t num_rays = initial_rays_per_source > 0 && initial_rays_per_source < 10000
+                               ? initial_rays_per_source
+                               : 64;
   const size_t tbb_loop_grain_size = static_cast<int64_t>(loop_grain_size);
 
   const int32_t partition_size = max_ray_travel_meters_calculated / bin_dim_meters;
@@ -568,7 +634,7 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
           const int32_t global_y_bin_offset = (y_centroid_partition - 1) * partition_size;
           const T1 start_x_bin = source_x_bin + 0.5;  // convert to fp up front
           const T1 start_y_bin = source_y_bin + 0.5;  // convert to fp up front
-          const T1 angle_step = 2 * M_PI / num_rays;
+          const T1 angle_step = 2.0 * M_PI / num_rays;
           const T1 ray_step_meters = ray_step_in_bins * bin_dim_meters;
           const double this_source_max_ray_travel_meters_calculated = std::min(
               get_min_distance_for_power_frequency(
@@ -578,8 +644,8 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
               this_source_max_ray_travel_meters_calculated / ray_step_meters;
 
           for (int32_t r = 0; r < num_rays; ++r) {
-            const T1 theta_radians = r * angle_step;
-            propogate_ray(source_id,
+            const T1 angle_radians = r * angle_step;
+            propagate_ray(source_id,
                           start_x_bin,
                           start_y_bin,
                           source_z,
@@ -588,7 +654,10 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
                           global_x_bin_offset,
                           global_y_bin_offset,
                           assumed_source_height_above_ground,
-                          theta_radians,
+                          angle_radians,
+                          angle_step,
+                          static_cast<T1>(rays_per_bin_autosplit_threshold),
+                          0,
                           num_ray_steps,
                           ray_step_in_bins,
                           num_local_bins_per_dim,
@@ -596,50 +665,6 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
                           geo_raster,
                           local_max_signal_dbms,
                           local_max_signal_dbms_source_ids);
-            // const T1 ray_x_step = cos(theta_radians) * ray_step_in_bins;
-            // const T1 ray_y_step = sin(theta_radians) * ray_step_in_bins;
-            // T1 ray_step_z = source_z - assumed_source_height_above_ground;
-            // T1 max_obscured_z_slope = numeric_min_sentinel;
-            //// int32_t last_ray_step_raster_idx = bin_min_sentinel;
-            // for (int32_t s = 0; s < num_ray_steps; ++s) {
-            //  const T1 ray_step_with_epsilon = s + ray_step_epsilon;
-            //  const int32_t ray_step_x_bin =
-            //      std::floor(start_x_bin + ray_step_with_epsilon * ray_x_step);
-            //  const int32_t ray_step_y_bin =
-            //      std::floor(start_y_bin + ray_step_with_epsilon * ray_y_step);
-            //  if (geo_raster.is_bin_out_of_bounds(ray_step_x_bin, ray_step_y_bin)) {
-            //    // Off grid, won't ever get back in so move to next ray
-            //    break;
-            //  }
-            //  const int32_t ray_step_raster_idx =
-            //      x_y_bin_to_bin_index(ray_step_x_bin, ray_step_y_bin, num_x_bins);
-
-            //  if (!out_max_z.isNull(ray_step_raster_idx)) {
-            //    ray_step_z = out_max_z[ray_step_raster_idx];
-            //  }
-            //  const T1 xy_meters_from_source = ray_step_with_epsilon * ray_step_meters;
-            //  const T1 z_meters_from_source = ray_step_z - source_z;
-            //  const T1 ray_step_z_slope = z_meters_from_source / xy_meters_from_source;
-            //  if (ray_step_z_slope < max_obscured_z_slope) {
-            //    continue;
-            //  }
-            //  max_obscured_z_slope = ray_step_z_slope;
-            //  const T1 ray_step_distance_squared =
-            //      xy_meters_from_source * xy_meters_from_source +
-            //      z_meters_from_source * z_meters_from_source;
-            //  const int32_t local_x_bin_idx = ray_step_x_bin - global_x_bin_offset;
-            //  const int32_t local_y_bin_idx = ray_step_y_bin - global_y_bin_offset;
-            //  const int32_t local_bin_idx = x_y_bin_to_bin_index(
-            //      local_x_bin_idx, local_y_bin_idx, num_local_bins_per_dim);
-            //  const auto local_rf_signal_dbm =
-            //      source_power_dbm - (20.0 * log10(sqrt(ray_step_distance_squared)) +
-            //                          20.0 * log10(source_freq_mhz) - 27.55);
-
-            //  if (local_rf_signal_dbm > local_max_signal_dbms[local_bin_idx]) {
-            //    local_max_signal_dbms[local_bin_idx] = local_rf_signal_dbm;
-            //    local_max_signal_dbms_source_ids[local_bin_idx] = source_id;
-            //  }
-            //}
           }
         }
         if (current_local_partition_num_iterations > 0) {
@@ -985,7 +1010,7 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
       1.0;  // Sensible default, although slightly "fuller" results can be obtained with
             // steps < 1.0, at the expense of greater runtime
   const int64_t loop_grain_size =
-      40;  // Sensible default derived via testing on many-cored hardware, mainly useful
+      10;  // Sensible default derived via testing on many-cored hardware, mainly useful
            // for last-mile tuning
 
   return tf_rf_prop_max_signal__cpu_template(mgr,

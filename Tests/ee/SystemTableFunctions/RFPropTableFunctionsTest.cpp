@@ -295,8 +295,13 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
       query_oss << ", rf_source_signal_strength_dbm => "
                 << rf_prop_params.repeater_signal_strength_dbm
                 << ", rf_source_signal_frequency_mhz => "
-                << rf_prop_params.repeater_frequency_mhz;
+                << rf_prop_params.repeater_frequency_mhz << ", num_rays_per_source => "
+                << rf_prop_params.num_rays_per_source;
+    } else {
+      query_oss << ", initial_rays_per_source => " << rf_prop_params.num_rays_per_source
+                << ", rays_per_bin_autosplit_threshold => " << 0;
     }
+
     query_oss << ", terrain_elevations => " << terrain_cursor << ", geographic_coords => "
               << geo_coords << ", bin_dim_meters => " << rf_prop_params.bin_dim_meters;
 
@@ -305,7 +310,6 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
     }
 
     query_oss << ", max_ray_travel_meters => " << rf_prop_params.max_ray_travel_meters
-              << ", num_rays_per_source => " << rf_prop_params.num_rays_per_source
               << ", min_receiver_signal_strength_dbm => "
               << rf_prop_params.min_receiver_signal_strength_dbm
               << ", default_source_height_agl_meters => "
@@ -337,8 +341,11 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
   }
 
   query_oss << rf_prop_params.max_ray_travel_meters << " /* max_ray_travel_meters */, "
-            << rf_prop_params.num_rays_per_source << " /* num_rays_per_source */, "
-            << rf_prop_params.min_receiver_signal_strength_dbm
+            << rf_prop_params.num_rays_per_source << " /* num_rays_per_source */, ";
+  if (rf_prop_function_type == RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ) {
+    query_oss << "0 /* rays_per_bin_autosplit_threshold */, ";
+  }
+  query_oss << rf_prop_params.min_receiver_signal_strength_dbm
             << " /* min_receiver_signal_strength_dbm */, "
             << rf_prop_params.assumed_source_height_above_ground
             << " /* default_source_height_agl_meters */, "

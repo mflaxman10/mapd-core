@@ -159,31 +159,43 @@ void RenderHandler::Impl::render_vega(
     CHECK(session_info);
     auto& leaf_aggregator = db_handler_->leaf_aggregator_;
 
-    auto const& render_session = render_manager_->getOrCreateRenderSession(
-        session_info, widget_id, std::move(vega_json));
+    auto vega = std::move(vega_json);
+    const QueryRenderer::RenderSession* render_session{nullptr};
 
     render_request_info = check_oom_w_retry(*this, [&](const size_t retry_cnt) {
-      if (leaf_aggregator.leafCount() > 0) {
-        // @TODO distributed broken!
+      render_session = &render_manager_->getOrCreateRenderSession(
+          session_info, widget_id, std::move(vega));
+
+      CHECK(render_session);
+
+      try {
+        if (leaf_aggregator.leafCount() > 0) {
+          // @TODO distributed broken!
 #ifdef MAPD_EDITION_EE
-        return leaf_aggregator.render(
-            nonce,
-            render_manager_.get(),
-            render_session,
-            std::make_unique<QueryRenderer::RenderQueryRunnerAgg>(
-                *db_handler_, *this, *render_manager_, render_session.getKey()));
+          return leaf_aggregator.render(
+              nonce,
+              render_manager_.get(),
+              *render_session,
+              std::make_unique<QueryRenderer::RenderQueryRunnerAgg>(
+                  *db_handler_, *this, *render_manager_, render_session->getKey()));
 #else
         throw_distributed_render_disabled();
 #endif  // MAPD_EDITION_EE
-      } else {
-        return render_manager_->runRenderRequest(
-            render_session,
-            std::make_unique<QueryRenderer::RenderQueryRunner>(
-                *db_handler_, *this, *render_manager_, render_session.getKey()));
+        } else {
+          return render_manager_->runRenderRequest(
+              *render_session,
+              std::make_unique<QueryRenderer::RenderQueryRunner>(
+                  *db_handler_, *this, *render_manager_, render_session->getKey()));
+        }
+      } catch (...) {
+        // intentional copy of the vega in the case the render_session is cleared out
+        // during a retry
+        vega = render_session->getVegaJSON();
+        std::rethrow_exception(std::current_exception());
       }
     });
 
-    _return.vega_metadata = render_session.getRenderContext().serializeToVega();
+    _return.vega_metadata = render_session->getRenderContext().serializeToVega();
   }  // release render lock
 
   // now do the PNG encoding

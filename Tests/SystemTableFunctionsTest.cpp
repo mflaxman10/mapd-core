@@ -1465,8 +1465,6 @@ TEST_F(SystemTFs, PointCloudMetadata) {
         ASSERT_EQ(TestHelpers::v<int64_t>(row[2]), laz_files_expected_minor_version);
         // num_points - column 6
         ASSERT_EQ(TestHelpers::v<int64_t>(row[5]), laz_files_expected_num_points[r]);
-        // num_dims - column 7
-        ASSERT_EQ(TestHelpers::v<int64_t>(row[6]), laz_files_expected_num_dims);
 
         // x_min_4326 - column 21
         ASSERT_NEAR(

@@ -14,9 +14,12 @@
  * limitations under the License.
  */
 
-#include <boost/program_options.hpp>
-#include <string>
 #include "Logger/Logger.h"
+
+#include <boost/program_options.hpp>
+
+#include <fstream>
+#include <string>
 
 extern bool g_sds_cache_string_hash;
 extern bool g_enable_thrift_logs;

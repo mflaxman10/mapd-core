@@ -37,4 +37,9 @@ struct BaseTypeGLSL;
 using TypeGLSLUqPtr = std::unique_ptr<BaseTypeGLSL>;
 using TypeGLSLShPtr = std::shared_ptr<BaseTypeGLSL>;
 
+struct MemoryUsageInfo {
+  DeviceId device;
+  uint64_t size;
+};
+
 }  // namespace gfx

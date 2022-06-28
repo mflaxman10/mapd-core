@@ -58,7 +58,10 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
                                        const bool compositor_use_last_gpu,
                                        const size_t num_samples)
     : command_queue_(std::make_unique<RenderCmdQueue>())
-    , render_session_mgr_(std::make_unique<RenderSessionMgr>(render_cache_limit)) {
+    , render_session_mgr_(std::make_unique<RenderSessionMgr>(render_cache_limit))
+    , render_mem_bytes_{render_mem_bytes}
+    , render_buffer_peak_usage_{0u}
+    , gfx_peak_memory_usage_{0u} {
   auto* cuda_mgr = data_mgr ? data_mgr->getCudaMgr() : nullptr;
   // Filter our CudaMgrNoCuda stub
   if (cuda_mgr && cuda_mgr->getDeviceCount() < 1) {
@@ -337,6 +340,13 @@ RenderRequestInfo QueryRenderManager::executeRender(
   // Note: this time includes query queue time
   render_timer->render_time_ms = timer_stop(clock_begin);
 
+  // Update GfxDriver peak memory usage
+  if (auto usage = gfx_context_->getPrimaryDriver().getPeakMemoryUsage();
+      usage.size > gfx_peak_memory_usage_) {
+    gfx_peak_memory_usage_ = usage.size;
+    LOG(INFO) << "New peak render memory usage (res-gpu-mem): " << gfx_peak_memory_usage_;
+  }
+
   return {std::move(render_data),
           render_timer->getFullExecutionTime(),
           render_timer->getFullRenderTime()};
@@ -506,8 +516,33 @@ void QueryRenderManager::clearGpuMemory() {
   clearGpuMemoryInternal();
 }
 
+void QueryRenderManager::setRenderBufferPeakUsage(uint64_t size) {
+  if (size > render_buffer_peak_usage_) {
+    render_buffer_peak_usage_ = size;
+    LOG(INFO) << "New peak render buffer usage (render-mem-bytes):"
+              << render_buffer_peak_usage_ << " of " << render_mem_bytes_;
+  }
+}
+
+void QueryRenderManager::logPeakMemoryUsage() {
+  if (gfx_context_) {
+    // update the server lifetime mem high watermark
+    auto gfx_usage = gfx_context_->getPrimaryDriver().getPeakMemoryUsage();
+    if (gfx_usage.size > gfx_peak_memory_usage_) {
+      gfx_peak_memory_usage_ = gfx_usage.size;
+    }
+    LOG(INFO)
+        << "Render memory peak utilization:\n  Query result buffer (render-mem-bytes): "
+        << render_buffer_peak_usage_ << " of " << render_mem_bytes_
+        << "\n  Images and buffers (res-gpu_mem): "
+        << gfx_peak_memory_usage_ - render_mem_bytes_
+        << "\n  Total allocated: " << gfx_peak_memory_usage_;
+  }
+}
+
 void QueryRenderManager::clearGpuMemoryInternal() {
   command_queue_->submit([&] {
+    logPeakMemoryUsage();
     render_session_mgr_->clear();
     global_context_->clearGpuMemory();
   });

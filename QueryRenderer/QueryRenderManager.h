@@ -39,15 +39,15 @@ class QueryRenderManager {
   static constexpr int16_t kAggregatorNodeIndex = 4094;
   static constexpr int64_t kNonDistributedNodeIndex = -1;
 
-  QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
-                     const bool renderer_use_ppll_polys,
-                     const bool renderer_prefer_igpu,
-                     const ServerRole server_role,
-                     const size_t render_mem_bytes = 500000,
-                     const size_t render_cache_limit = 500,
-                     const uint32_t renderer_vulkan_timeout_ms = 300000u,
-                     const bool compositor_use_last_gpu = false,
-                     const size_t num_samples = 1);
+  explicit QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
+                              const bool renderer_use_ppll_polys,
+                              const bool renderer_prefer_igpu,
+                              const ServerRole server_role,
+                              const size_t render_mem_bytes,
+                              const size_t render_cache_limit,
+                              const uint32_t renderer_vulkan_timeout_ms,
+                              const bool compositor_use_last_gpu,
+                              const size_t num_samples);
 
   ~QueryRenderManager();
 
@@ -146,6 +146,10 @@ class QueryRenderManager {
   void clearCpuMemory();
 
   // stay
+  void setRenderBufferPeakUsage(uint64_t size);
+  void logPeakMemoryUsage();
+
+  // stay
   std::string getRendererStatusJSON() const;
   bool validateRendererStatusJSON(const std::string& other_renderer_status_json) const;
 
@@ -169,6 +173,9 @@ class QueryRenderManager {
   std::unique_ptr<LineMgr> line_cache_mgr_;
 
   mutable std::mutex render_mutex_, buffer_mutex_;
+  size_t render_mem_bytes_;
+  uint64_t render_buffer_peak_usage_;
+  uint64_t gfx_peak_memory_usage_;
 
   void setCudaContext(const size_t gpu_index) const;
 

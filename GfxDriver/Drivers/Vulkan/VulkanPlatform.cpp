@@ -751,4 +751,17 @@ VulkanDebugUtils& VulkanPlatform::getDebugUtils() const {
   return *debug_utils_;
 }
 
+MemoryUsageInfo VulkanPlatform::getPeakMemoryUsage() const {
+  MemoryUsageInfo rtn{0, 0ul};
+  for (auto const* device : all_device_contexts_) {
+    if (device) {
+      if (auto size = device->getPeakMemoryUsage(); size > rtn.size) {
+        rtn.device = device->getGpuId();
+        rtn.size = size;
+      }
+    }
+  }
+  return rtn;
+}
+
 }  // namespace gfx

@@ -37,6 +37,8 @@ class VulkanDriver : public BaseDriver {
 
   WindowSystemIntegration* getWSI() const final;
 
+  MemoryUsageInfo getPeakMemoryUsage() const final;
+
   std::unique_ptr<VulkanPlatform> platform_;
 };
 

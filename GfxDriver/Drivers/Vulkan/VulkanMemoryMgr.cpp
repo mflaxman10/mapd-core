@@ -28,7 +28,11 @@ uint64_t VulkanAllocation::size() {
 }
 
 VulkanMemoryMgr::VulkanMemoryMgr(const VulkanDeviceContext& device)
-    : device_{device}, mem_properties_{}, ext_mem_type_index_{0} {
+    : device_{device}
+    , mem_properties_{}
+    , total_allocated_{0ul}
+    , peak_total_allocated_{0ul}
+    , ext_mem_type_index_{0} {
   vkGetPhysicalDeviceMemoryProperties(device_.getPhysicalDevice().getHandle(),
                                       &mem_properties_);
 
@@ -129,6 +133,11 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
   CHECK(inserted) << device_.getGpuId() << ':' << "0x" << std::hex << mem_handle << ":"
                   << std::dec << requirements.size;
 
+  total_allocated_ += itr->second->size();
+  if (total_allocated_ > peak_total_allocated_) {
+    peak_total_allocated_ = total_allocated_;
+  }
+
   // The sinked ptr is what we hand out to callers. It does not own the allocation.
   return make_sinked_ptr<VulkanAllocation, VulkanMemoryMgr>(itr->second.get());
 }
@@ -147,6 +156,7 @@ void VulkanMemoryMgr::free(allocation_ptr allocation) {
     auto it = allocation_map_.find(handle);
     if (it != allocation_map_.end()) {
       vkFreeMemory(device_.getHandle(), handle, nullptr);
+      total_allocated_ -= it->second->size();
       allocation_map_.erase(handle);
     } else {
       THROW_RUNTIME_EX("Failed to find allocation block in allocation map");
@@ -180,6 +190,7 @@ void VulkanMemoryMgr::freeAllAllocations() {
 #endif
     vkFreeMemory(device_.getHandle(), allocation.first, nullptr);
   }
+  total_allocated_ = 0ul;
 
   // TODO: verify counts and sizes are zero!
   allocation_map_.clear();
@@ -204,6 +215,10 @@ uint32_t VulkanMemoryMgr::findProperties(uint32_t mem_type_bits_requirement,
   CHECK(false) << "Failed to find suitable device memory type on device "
                << device_.getGpuUUID();
   return 0;
+}
+
+uint64_t VulkanMemoryMgr::getPeakMemoryUsage() const {
+  return peak_total_allocated_;
 }
 
 }  // namespace gfx

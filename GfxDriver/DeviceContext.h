@@ -48,6 +48,8 @@ class DeviceContext : boost::noncopyable {
   // Only valid after logical device has been initialized
   virtual void waitIdle() = 0;
 
+  virtual uint64_t getPeakMemoryUsage() const = 0;
+
  protected:
   const BaseDriver& driver_;
   CommandExecutorUqPtr command_executor_;

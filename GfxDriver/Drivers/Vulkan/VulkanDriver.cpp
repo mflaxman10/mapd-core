@@ -50,4 +50,8 @@ VulkanDebugUtils& VulkanDriver::getDebugUtils() const {
   return platform_->getDebugUtils();
 }
 
+MemoryUsageInfo VulkanDriver::getPeakMemoryUsage() const {
+  return platform_->getPeakMemoryUsage();
+}
+
 }  // namespace gfx

@@ -63,7 +63,7 @@ class VulkanDeviceContext : public DeviceContext {
   const DeviceLimits& getLimits() const final { return physical_device_.getLimits(); }
   DeviceCapabilityBits getCapabilityBits() const final { return enabled_capabilities_; };
   ResourceManager& getResourceManager() const final { return *resource_manager_; }
-
+  uint64_t getPeakMemoryUsage() const final;
   //
   // VulkanDeviceContext
   //

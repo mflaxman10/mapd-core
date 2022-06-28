@@ -97,4 +97,8 @@ WindowSystemIntegration* DriverInstance::getWSI() const {
   return driver_->getWSI();
 }
 
+MemoryUsageInfo DriverInstance::getPeakMemoryUsage() const {
+  return driver_->getPeakMemoryUsage();
+}
+
 }  // namespace gfx

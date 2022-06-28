@@ -77,10 +77,14 @@ class VulkanMemoryMgr {
                        bool enable_export);
   void free(allocation_ptr allocation);
 
+  uint64_t getPeakMemoryUsage() const;
+
  private:
   const VulkanDeviceContext& device_;
   VkPhysicalDeviceMemoryProperties mem_properties_;
   std::mutex allocation_lock_;
+  uint64_t total_allocated_;
+  uint64_t peak_total_allocated_;
 
   uint32_t ext_mem_type_index_;
 

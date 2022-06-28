@@ -61,6 +61,8 @@ class DriverInstance : boost::noncopyable {
 
   WindowSystemIntegration* getWSI() const;
 
+  MemoryUsageInfo getPeakMemoryUsage() const;
+
  private:
   static const std::thread::id main_thread_id_;
 
@@ -99,6 +101,8 @@ class BaseDriver : boost::noncopyable {
   virtual void destroyDeviceContextInternal(DeviceContextUqPtr device_ctx) = 0;
 
   virtual WindowSystemIntegration* getWSI() const = 0;
+
+  virtual MemoryUsageInfo getPeakMemoryUsage() const = 0;
 
   friend class DriverInstance;
 };

@@ -66,6 +66,8 @@ class VulkanPlatform : boost::noncopyable {
 
   VulkanDebugUtils& getDebugUtils() const;
 
+  MemoryUsageInfo getPeakMemoryUsage() const;
+
  private:
   struct {
     void* handle;

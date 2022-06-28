@@ -210,6 +210,11 @@ void VulkanDeviceContext::destroyDevice() {
   }
 }
 
+uint64_t VulkanDeviceContext::getPeakMemoryUsage() const {
+  CHECK(memory_mgr_);
+  return memory_mgr_->getPeakMemoryUsage();
+}
+
 void VulkanDeviceContext::waitIdle() {
   CHECK(vk_device_ != VK_NULL_HANDLE);
   auto result = vkDeviceWaitIdle(vk_device_);

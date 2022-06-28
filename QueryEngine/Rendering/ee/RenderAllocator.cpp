@@ -32,6 +32,7 @@ RenderAllocator::RenderAllocator(int8_t* preallocated_ptr,
     , device_id_{device_id}
     , crt_chunk_offset_bytes_{0}
     , crt_allocated_bytes_{0}
+    , peak_allocated_bytes_{0}
     , alloc_mtx_ptr_{new std::mutex()} {}
 
 int8_t* RenderAllocator::alloc(const size_t bytes) {
@@ -45,6 +46,8 @@ int8_t* RenderAllocator::alloc(const size_t bytes) {
 
   auto ptr = preallocated_ptr_ + crt_allocated_bytes_;
   crt_allocated_bytes_ += bytes;
+  peak_allocated_bytes_ = std::max(crt_allocated_bytes_, peak_allocated_bytes_);
+
   if (crt_allocated_bytes_ <= preallocated_size_) {
     return ptr;
   }
@@ -72,6 +75,10 @@ size_t RenderAllocator::getAllocatedSize() const {
   return crt_allocated_bytes_;
 }
 
+size_t RenderAllocator::getPeakAllocatedSize() const {
+  return peak_allocated_bytes_;
+}
+
 int8_t* RenderAllocator::getBasePtr() const {
   return preallocated_ptr_;
 }
@@ -80,7 +87,6 @@ RenderAllocatorMap::RenderAllocatorMap(
     ::QueryRenderer::QueryRenderManager* render_manager)
     : render_manager_{render_manager} {
   CHECK(render_manager_);
-
 #ifdef HAVE_RENDERING
   auto num_devices = static_cast<int>(render_manager_->getNumGpus());
   for (int i = 0; i < num_devices; ++i) {
@@ -96,11 +102,15 @@ RenderAllocatorMap::~RenderAllocatorMap() {
   // the render_manager could've been destroyed via a clear_gpu of some kind, so verify
   // we're not in that state before proceeding to unmap the cuda handles.
   const auto num_gpus = render_manager_->getNumGpus();
+  size_t global_peak_usage = 0u;
   if (num_gpus > 0 && render_allocator_map_.size() > 0) {
     CHECK_EQ(num_gpus, render_allocator_map_.size());
     for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
+      auto gpu_peak_usage = render_allocator_map_[i].getPeakAllocatedSize();
+      global_peak_usage = std::max(gpu_peak_usage, global_peak_usage);
       render_manager_->releaseQueryOutputBufferDescriptor(i, 0, nullptr);
     }
+    render_manager_->setRenderBufferPeakUsage(global_peak_usage);
   }
 #endif  // HAVE_RENDERING
 }

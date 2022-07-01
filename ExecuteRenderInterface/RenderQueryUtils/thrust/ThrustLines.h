@@ -107,19 +107,22 @@ struct GetValidRowIndexFunctor {
 };
 
 struct GetNumVertsAndLinesFunctor {
-  int8_t* _query_output_buffer_base_ptr;
-  uint32_t _query_output_buffer_stride;
-  uint32_t _coords_num_idx;
-  uint32_t _coords_bytes_to_verts_shift;
+  int8_t* query_output_buffer_base_ptr_;
+  uint32_t query_output_buffer_stride_;
+  uint32_t coords_num_idx_;
+  uint32_t linestring_sizes_num_idx_;
+  uint32_t coords_bytes_to_verts_shift_;
 
   GetNumVertsAndLinesFunctor(int8_t* query_output_buffer_base_ptr,
                              uint32_t query_output_buffer_stride,
                              uint32_t coords_ptr_idx,
+                             uint32_t linestring_sizes_ptr_idx,
                              uint32_t coords_bytes_to_verts_shift)
-      : _query_output_buffer_base_ptr(query_output_buffer_base_ptr)
-      , _query_output_buffer_stride(query_output_buffer_stride)
-      , _coords_num_idx(coords_ptr_idx + 1)
-      , _coords_bytes_to_verts_shift(coords_bytes_to_verts_shift) {}
+      : query_output_buffer_base_ptr_{query_output_buffer_base_ptr}
+      , query_output_buffer_stride_{query_output_buffer_stride}
+      , coords_num_idx_{coords_ptr_idx + 1}
+      , linestring_sizes_num_idx_{linestring_sizes_ptr_idx + 1}
+      , coords_bytes_to_verts_shift_{coords_bytes_to_verts_shift} {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -131,23 +134,36 @@ struct GetNumVertsAndLinesFunctor {
 
     // row base
     int8_t* p_row_bytes =
-        _query_output_buffer_base_ptr + (valid_row_index * _query_output_buffer_stride);
+        query_output_buffer_base_ptr_ + (valid_row_index * query_output_buffer_stride_);
     int64_t* p_row_values = reinterpret_cast<int64_t*>(p_row_bytes);
 
     // coords num bytes
     // buffer 64-bit value can be cast down to uint32_t
-    uint32_t num_coords_bytes = (uint32_t)p_row_values[_coords_num_idx];
-    uint32_t num_verts = num_coords_bytes >> _coords_bytes_to_verts_shift;
+    uint32_t num_coords_bytes = static_cast<uint32_t>(p_row_values[coords_num_idx_]);
+    uint32_t num_verts = num_coords_bytes >> coords_bytes_to_verts_shift_;
 
     // verts per line
     vert_count += num_verts;
 
-    // repeats (one at the start, one at the end)
-    vert_count += 2;
+    // number of linestring sizes
+    // if num_idx = 1 (ptr_idx = 0) there are no linestring_sizes, so assume size of 1
+    uint32_t num_linestring_sizes;
+    if (linestring_sizes_num_idx_ == 1) {
+      num_linestring_sizes = 1;
+    } else {
+      num_linestring_sizes =
+          static_cast<uint32_t>(p_row_values[linestring_sizes_num_idx_]);
+    }
+
+    // repeats (one at the end of each line)
+    vert_count += num_linestring_sizes * 2;
+
+    // separators (one between each line, if more than one)
+    vert_count += num_linestring_sizes - 1;
 
     // outputs
     ::thrust::get<1>(t) = vert_count;
-    ::thrust::get<2>(t) = 1;  // one LINESTRING per row for now
+    ::thrust::get<2>(t) = num_linestring_sizes;
   }
 };
 
@@ -156,16 +172,29 @@ struct CopyVertexDataFunctor {
   int8_t* query_output_buffer_base_;
   uint32_t query_output_buffer_stride_;
   uint32_t coords_ptr_idx_;
+  uint32_t coords_num_idx_;
+  uint32_t linestring_sizes_ptr_idx_;
+  uint32_t linestring_sizes_num_idx_;
   CoordT* pd_vertex_data_;
+  uint32_t coords_bytes_to_verts_shift_;
+  CoordT separator_value_;
 
   CopyVertexDataFunctor(int8_t* query_output_buffer_base,
                         uint32_t query_output_buffer_stride,
                         uint32_t coords_ptr_idx,
-                        CoordT* pd_vertex_data)
+                        uint32_t linestring_sizes_ptr_idx,
+                        CoordT* pd_vertex_data,
+                        uint32_t coords_bytes_to_verts_shift,
+                        CoordT separator_value)
       : query_output_buffer_base_{query_output_buffer_base}
       , query_output_buffer_stride_{query_output_buffer_stride}
       , coords_ptr_idx_{coords_ptr_idx}
-      , pd_vertex_data_{pd_vertex_data} {}
+      , coords_num_idx_{coords_ptr_idx + 1}
+      , linestring_sizes_ptr_idx_{linestring_sizes_ptr_idx}
+      , linestring_sizes_num_idx_{linestring_sizes_ptr_idx + 1}
+      , pd_vertex_data_{pd_vertex_data}
+      , coords_bytes_to_verts_shift_{coords_bytes_to_verts_shift}
+      , separator_value_{separator_value} {}
 
   template <typename Tuple>
   __host__ __device__ void operator()(Tuple t) {
@@ -184,24 +213,61 @@ struct CopyVertexDataFunctor {
     // cast that ptr to the coord data type
     CoordT* p_coords = reinterpret_cast<CoordT*>(p_row_values[coords_ptr_idx_]);
 
-    // counts and indices
-    uint32_t vertex_data_idx = this_first_vert_per_row * 2;
-    uint32_t coords_index = 0;
-    uint32_t vertex_index = vertex_data_idx + 2;  // leave space to repeat first
-    uint32_t num_original_verts = this_num_verts_per_row - 2;  // only copy this many
+    // coords num
+    uint32_t num_coords_bytes = static_cast<uint32_t>(p_row_values[coords_num_idx_]);
+    uint32_t num_verts = num_coords_bytes >> coords_bytes_to_verts_shift_;
 
-    // copy original coords
-    for (uint32_t i = 0; i < num_original_verts * 2; i++) {
-      pd_vertex_data_[vertex_index++] = p_coords[coords_index++];
+    // number of linestring sizes
+    // if num_idx = 1 (ptr_idx = 0) there are no linestring_sizes, so assume size of 1
+    uint32_t num_linestring_sizes;
+    uint32_t* p_linestring_sizes;
+    if (linestring_sizes_num_idx_ == 1) {
+      num_linestring_sizes = 1;
+      p_linestring_sizes = nullptr;
+    } else {
+      num_linestring_sizes =
+          static_cast<uint32_t>(p_row_values[linestring_sizes_num_idx_]);
+      p_linestring_sizes =
+          reinterpret_cast<uint32_t*>(p_row_values[linestring_sizes_ptr_idx_]);
     }
 
-    // repeat first vert
-    pd_vertex_data_[vertex_data_idx] = pd_vertex_data_[vertex_data_idx + 2];
-    pd_vertex_data_[vertex_data_idx + 1] = pd_vertex_data_[vertex_data_idx + 3];
+    // copy coords to verts
+    uint32_t vertex_data_idx = this_first_vert_per_row * 2;
+    uint32_t coords_line_idx = 0;
 
-    // repeat last vert
-    pd_vertex_data_[vertex_index] = pd_vertex_data_[vertex_index - 2];
-    pd_vertex_data_[vertex_index + 1] = pd_vertex_data_[vertex_index - 1];
+    // copy rings
+    uint32_t last_line = num_linestring_sizes - 1;
+    for (uint32_t i = 0; i < num_linestring_sizes; i++) {
+      // line size?
+      uint32_t linestring_size;
+      if (p_linestring_sizes) {
+        // this line's actual size
+        linestring_size = p_linestring_sizes[i];
+      } else {
+        // only one line, size = num_verts
+        linestring_size = num_verts;
+      }
+
+      // repeat first point
+      pd_vertex_data_[vertex_data_idx++] = p_coords[coords_line_idx];
+      pd_vertex_data_[vertex_data_idx++] = p_coords[coords_line_idx + 1];
+
+      // copy points
+      for (uint32_t j = 0; j < linestring_size; j++) {
+        pd_vertex_data_[vertex_data_idx++] = p_coords[coords_line_idx++];
+        pd_vertex_data_[vertex_data_idx++] = p_coords[coords_line_idx++];
+      }
+
+      // repeat last point
+      pd_vertex_data_[vertex_data_idx++] = p_coords[coords_line_idx - 2];
+      pd_vertex_data_[vertex_data_idx++] = p_coords[coords_line_idx - 1];
+
+      // separator (between lines only)
+      if (i < last_line) {
+        pd_vertex_data_[vertex_data_idx++] = separator_value_;
+        pd_vertex_data_[vertex_data_idx++] = separator_value_;
+      }
+    }
   }
 };
 
@@ -392,6 +458,7 @@ class LineDataConverterImpl : public LineDataConverterInterface {
                      int8_t* query_output_buffer_base_ptr,
                      uint32_t query_output_buffer_stride,
                      uint32_t coords_ptr_buffer_col_idx,
+                     uint32_t linestring_sizes_ptr_buffer_col_idx,
                      const EncodingType coords_encoding,
                      uint32_t& row_count,
                      uint32_t& vert_count,
@@ -508,6 +575,7 @@ class LineDataConverterImpl : public LineDataConverterInterface {
                              ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
                              query_output_buffer_stride,
                              coords_ptr_buffer_col_idx,
+                             linestring_sizes_ptr_buffer_col_idx,
                              coords_bytes_to_verts_shift));
     };
 
@@ -556,6 +624,7 @@ class LineDataConverterImpl : public LineDataConverterInterface {
       int8_t* query_output_buffer_base_ptr,
       uint32_t query_output_buffer_stride,
       uint32_t coords_ptr_buffer_col_idx,
+      uint32_t linestring_sizes_ptr_buffer_col_idx,
       const EncodingType coords_encoding,
       const std::vector<uint32_t> per_row_data_buffer_col_idxs,
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,
@@ -576,6 +645,11 @@ class LineDataConverterImpl : public LineDataConverterInterface {
     // COPY VERTEX DATA
     //
 
+    // how many bits to shift to convert from num bytes to num verts
+    // compressed is four bytes per value, eight bytes per vert, shift 3
+    // uncompressed is eight bytes per value, sixteen bytes per vert, shift 4
+    uint32_t coords_bytes_to_verts_shift = (coords_encoding == kENCODING_GEOINT) ? 3 : 4;
+
     // we can now allocate the final renderable vertex buffer
     // now that we know the total num verts
     // then run a functor to copy in the vertex and bounds data
@@ -586,6 +660,7 @@ class LineDataConverterImpl : public LineDataConverterInterface {
       if (coords_encoding == kENCODING_GEOINT) {
         auto pd_vertex_data = ::thrust::device_pointer_cast(
             reinterpret_cast<int32_t*>(cuda_handles.vbo_handle.handle));
+        auto const separator_value = -std::numeric_limits<int32_t>::max();
         ::thrust::for_each(thrust_context.device_policy,
                            ::thrust::make_zip_iterator(::thrust::make_tuple(
                                state_->d_valid_row_indices.begin(),
@@ -599,10 +674,14 @@ class LineDataConverterImpl : public LineDataConverterInterface {
                                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
                                query_output_buffer_stride,
                                coords_ptr_buffer_col_idx,
-                               ::thrust::raw_pointer_cast(pd_vertex_data)));
+                               linestring_sizes_ptr_buffer_col_idx,
+                               ::thrust::raw_pointer_cast(pd_vertex_data),
+                               coords_bytes_to_verts_shift,
+                               separator_value));
       } else {
         auto pd_vertex_data = ::thrust::device_pointer_cast(
             reinterpret_cast<double*>(cuda_handles.vbo_handle.handle));
+        auto const separator_value = -std::numeric_limits<double>::max();
         ::thrust::for_each(thrust_context.device_policy,
                            ::thrust::make_zip_iterator(::thrust::make_tuple(
                                state_->d_valid_row_indices.begin(),
@@ -616,7 +695,10 @@ class LineDataConverterImpl : public LineDataConverterInterface {
                                ::thrust::raw_pointer_cast(query_output_buffer_base_ptr),
                                query_output_buffer_stride,
                                coords_ptr_buffer_col_idx,
-                               ::thrust::raw_pointer_cast(pd_vertex_data)));
+                               linestring_sizes_ptr_buffer_col_idx,
+                               ::thrust::raw_pointer_cast(pd_vertex_data),
+                               coords_bytes_to_verts_shift,
+                               separator_value));
       }
     };
 

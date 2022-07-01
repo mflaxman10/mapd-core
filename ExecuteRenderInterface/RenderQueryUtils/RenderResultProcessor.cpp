@@ -202,32 +202,20 @@ struct LineVertexBufferVisitor : public boost::static_visitor<double> {
   }
 };
 
-struct GeoLineVertexBufferVisitor
-    : public boost::static_visitor<std::shared_ptr<std::vector<double>>> {
-  std::shared_ptr<std::vector<double>> operator()(const GeoPointTargetValue& tv) const {
-    return tv.coords;
-  }
-  std::shared_ptr<std::vector<double>> operator()(
-      const GeoLineStringTargetValue& tv) const {
-    return tv.coords;
-  }
-  std::shared_ptr<std::vector<double>> operator()(
-      const GeoMultiLineStringTargetValue& tv) const {
-    // TODO: any special handling for multilinestring?
-    return tv.coords;
-  }
-  std::shared_ptr<std::vector<double>> operator()(const GeoPolyTargetValue& tv) const {
+using GeoLineCoordsAndSizes = std::pair<std::shared_ptr<std::vector<double>>,
+                                        std::shared_ptr<std::vector<int32_t>>>;
+struct GeoLineCoordsAndSizesBufferVisitor
+    : public boost::static_visitor<GeoLineCoordsAndSizes> {
+  template <class T>
+  GeoLineCoordsAndSizes operator()(const T& tv) const {
+    if constexpr (std::is_same_v<T, GeoMultiLineStringTargetValue>) {
+      return {tv.coords, tv.linestring_sizes};
+    } else if constexpr (std::is_same_v<T, GeoLineStringTargetValue>) {
+      return {tv.coords, nullptr};
+    }
     throw std::runtime_error(
-        "Cannot convert GeoPolyTargetValue to line vertex buffer data. Possible column "
-        "validation failure.");
-    return nullptr;
-  }
-  std::shared_ptr<std::vector<double>> operator()(
-      const GeoMultiPolyTargetValue& tv) const {
-    throw std::runtime_error(
-        "Cannot convert GeoMultiPolyTargetValue to line vertex buffer data. Possible "
-        "column validation failure.");
-    return nullptr;
+        "Invalid geo target value type when trying to extract linestring coords and "
+        "sizes. Expecting a LINESTRING/MULTILINESTRING.");
   }
 };
 
@@ -242,16 +230,94 @@ void setLineVertexBufferDataEntry(
   auto DataFromTargetValue = [](const ScalarTargetValue* scalar_tv) {
     return boost::apply_visitor(LineVertexBufferVisitor(), *scalar_tv);
   };
-  auto GeoDataFromTargetValue = [](const GeoTargetValue* geo_tv) {
+  auto GeoLineCoordsAndSizesFromTargetValue = [](const GeoTargetValue* geo_tv) {
     const auto& checked_geo_tv = geo_tv->get();
-    return boost::apply_visitor(GeoLineVertexBufferVisitor(), checked_geo_tv);
+    return boost::apply_visitor(GeoLineCoordsAndSizesBufferVisitor(), checked_geo_tv);
   };
+
+  //
+  // LINESTRING/MULTILINESTRING
+  // will always be interleaved, and never mixed with other columns
+  // this code is directly equivalent to that in CopyVertexDataFunctor in ThrustLines
+  //
+
+  if (num_duplicate_entries == 2 &&
+      vertexDataTemplate.target_column_indices.size() == 1) {
+    auto const& tv = row[vertexDataTemplate.target_column_indices[0]];
+    auto const* geo_tv = boost::get<GeoTargetValue>(&tv);
+    if (geo_tv && geo_tv->is_initialized()) {
+      // get coords and sizes
+      auto const [geo_coords_arr_ptr, geo_linesizes_arr_ptr] =
+          GeoLineCoordsAndSizesFromTargetValue(geo_tv);
+
+      // coords mandatory, sizes optional
+      CHECK(geo_coords_arr_ptr);
+
+      // how many line sizes
+      uint32_t num_linesizes;
+      if (geo_linesizes_arr_ptr) {
+        num_linesizes = geo_linesizes_arr_ptr->size();
+      } else {
+        num_linesizes = 1u;
+      }
+
+      // how many verts
+      uint32_t num_verts = geo_coords_arr_ptr->size() / 2;
+
+      // build lines
+      uint32_t coord_index{};
+      uint32_t last_line = num_linesizes - 1;
+      for (uint32_t i = 0; i < num_linesizes; i++) {
+        // this line size
+        uint32_t linesize;
+        if (geo_linesizes_arr_ptr) {
+          // this line's actual size
+          linesize = (*geo_linesizes_arr_ptr)[i];
+        } else {
+          // only one line, size = num_verts
+          linesize = num_verts;
+        }
+
+        // repeat first vert
+        vertexDataShPtr->push_back((*geo_coords_arr_ptr)[coord_index]);
+        vertexDataShPtr->push_back((*geo_coords_arr_ptr)[coord_index + 1]);
+
+        // copy verts
+        for (uint32_t j = 0; j < linesize; j++) {
+          vertexDataShPtr->push_back((*geo_coords_arr_ptr)[coord_index++]);
+          vertexDataShPtr->push_back((*geo_coords_arr_ptr)[coord_index++]);
+        }
+
+        // repeat last vert
+        vertexDataShPtr->push_back((*geo_coords_arr_ptr)[coord_index - 2]);
+        vertexDataShPtr->push_back((*geo_coords_arr_ptr)[coord_index - 1]);
+
+        // separator (between lines only)
+        if (i < last_line) {
+          static constexpr double kSeparatorValue = -std::numeric_limits<double>::max();
+          vertexDataShPtr->push_back(kSeparatorValue);
+          vertexDataShPtr->push_back(kSeparatorValue);
+        }
+      }
+
+      // done
+      return;
+    }
+  }
+
+  //
+  // more general scalar/array data (interleaved or sequential)
+  //
 
   int ctr = num_duplicate_entries - 1;
   size_t offset = vertexDataShPtr->size();
   for (auto col_idx : vertexDataTemplate.target_column_indices) {
     const auto tv = row[col_idx];
     // TODO(adb): Use a top-level visitor for reading the TargetValue type
+    auto const* geo_tv = boost::get<GeoTargetValue>(&tv);
+    if (geo_tv) {
+      throw std::runtime_error("Unexpected geo column in line render data template");
+    }
     const ScalarTargetValue* scalar_tv = boost::get<ScalarTargetValue>(&tv);
     if (scalar_tv) {
       vertexDataShPtr->push_back(DataFromTargetValue(scalar_tv));
@@ -261,21 +327,6 @@ void setLineVertexBufferDataEntry(
         }
       }
       ctr--;
-      continue;
-    }
-    const auto geo_tv = boost::get<GeoTargetValue>(&tv);
-    if (geo_tv && geo_tv->is_initialized()) {
-      const auto geo_coords_arr_ptr = GeoDataFromTargetValue(geo_tv);
-      CHECK(geo_coords_arr_ptr);
-      for (size_t i = 0; i < geo_coords_arr_ptr->size(); i++) {
-        vertexDataShPtr->push_back((*geo_coords_arr_ptr)[i]);
-        if (ctr == 0) {
-          for (size_t j = 0; j < num_duplicate_entries; j++) {
-            vertexDataShPtr->push_back((*vertexDataShPtr)[offset + j]);
-          }
-        }
-        ctr--;
-      }
       continue;
     }
     const auto array_tv = boost::get<ArrayTargetValue>(&tv);
@@ -480,7 +531,7 @@ int get_unique_geo_column_index_from_targets(
 auto get_unique_poly_column_index_from_targets =
     get_unique_geo_column_index_from_targets<kPOLYGON, kMULTIPOLYGON>;
 auto get_unique_line_column_index_from_targets =
-    get_unique_geo_column_index_from_targets<kLINESTRING>;
+    get_unique_geo_column_index_from_targets<kLINESTRING, kMULTILINESTRING>;
 
 }  // namespace
 
@@ -697,11 +748,12 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
       throw std::runtime_error(msg);
     }
     if (type_info.is_geometry() &&
-        !(type_info.get_type() == kLINESTRING || type_info.get_type() == kPOINT)) {
+        !(type_info.get_type() == kLINESTRING ||
+          type_info.get_type() == kMULTILINESTRING || type_info.get_type() == kPOINT)) {
       const auto msg =
           std::string("Unable to complete line rendering request. Geo column " +
                       target.get_resname() + " (" + type_info.get_type_name() +
-                      ") is not of type `kLINESTRING` or `kPOINT`.");
+                      ") is not of type `LINESTRING`, `MULTILINESTRING` or `POINT`.");
       LOG(ERROR) << msg;
       throw std::runtime_error(msg);
     }
@@ -2433,6 +2485,7 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
   // mandatory columns, and all the others
   uint32_t coords_ptr_buffer_col_idx = 0;
   uint32_t ring_sizes_ptr_buffer_col_idx = 0;
+  uint32_t linestring_sizes_ptr_buffer_col_idx = 0;
   uint32_t bounds_ptr_buffer_col_idx = 0;
   uint32_t render_group_buffer_col_idx = 0;
   int32_t rowid_buffer_col_idx = -1;
@@ -2459,9 +2512,13 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
       // capture the geo (coords, ring_sizes, and [if multi] poly_rings)
       switch (in_situ_geo_render_type) {
         case InSituGeoRenderType::kLINES:
-          CHECK(ti.get_type() == kLINESTRING);
+          CHECK(IS_GEO_LINE(ti.get_type()));
           coords_ptr_buffer_col_idx = buffer_col_idx++;
           buffer_col_idx++;  // skip over coords_num
+          if (geo_column_type_info.get_type() == kMULTILINESTRING) {
+            linestring_sizes_ptr_buffer_col_idx = buffer_col_idx++;
+            buffer_col_idx++;  // skip over linestring_sizes_num
+          }
           geo_target_col_idx = (unsigned int)i;
           break;
         case InSituGeoRenderType::kPOLYGONS:
@@ -2509,7 +2566,13 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
     throw std::runtime_error("Failed to find '" + geo_column_name +
                              "_coords' in query result");
   }
-  if (in_situ_geo_render_type == InSituGeoRenderType::kPOLYGONS) {
+  if (in_situ_geo_render_type == InSituGeoRenderType::kLINES) {
+    if (geo_column_type_info.get_type() == kMULTILINESTRING &&
+        linestring_sizes_ptr_buffer_col_idx == 0) {
+      throw std::runtime_error("Failed to find '" + geo_column_name +
+                               "_linestring_sizes' in query result");
+    }
+  } else if (in_situ_geo_render_type == InSituGeoRenderType::kPOLYGONS) {
     if (ring_sizes_ptr_buffer_col_idx == 0) {
       throw std::runtime_error("Failed to find '" + geo_column_name +
                                "_ring_sizes' in query result");
@@ -2705,6 +2768,7 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
                                                   state->query_output_buffer_base_ptr,
                                                   query_output_buffer_stride,
                                                   coords_ptr_buffer_col_idx,
+                                                  linestring_sizes_ptr_buffer_col_idx,
                                                   coords_encoding,
                                                   state->results.out_row_count,
                                                   state->results.out_vert_count,
@@ -2840,6 +2904,7 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
         state->line_data_converter->ConvertStage2(state->query_output_buffer_base_ptr,
                                                   query_output_buffer_stride,
                                                   coords_ptr_buffer_col_idx,
+                                                  linestring_sizes_ptr_buffer_col_idx,
                                                   coords_encoding,
                                                   per_row_data_buffer_col_idxs,
                                                   per_row_data_ssbo_offsets,

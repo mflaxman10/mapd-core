@@ -293,7 +293,7 @@ SqlQueryLineJSONParser::SetVertexQueryTargets(
   if (format_loc.isString()) {
     // short-form only supports LINESTRING
     for (const auto& entry : query_column_info_map) {
-      if (entry.second.second == kLINESTRING) {
+      if (entry.second.second == kLINESTRING || entry.second.second == kMULTILINESTRING) {
         LineVertexColumnInfo lvci{entry.first, int(entry.second.first), false};
         vertex_target_map.insert(std::make_pair(lvci.target_column_index, lvci));
         primary_vertex_query_indices.push_back(lvci.target_column_index);

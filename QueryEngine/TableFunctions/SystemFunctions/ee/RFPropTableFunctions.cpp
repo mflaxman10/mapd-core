@@ -103,6 +103,13 @@ void PartitionInfo::fill_partition_offsets_and_sizes() {
   int32_t current_partition_start = 0;
   for (int32_t e = 0; e < num_elems; ++e) {
     const int32_t elem_partition_idx = idx_partition_map[permuted_idxs[e]];
+    assert((elem_partition_idx >= 0 && elem_partition_idx < num_partitions) ||
+           elem_partition_idx == PartitionInfo::invalid_partition_idx);
+    if (elem_partition_idx == PartitionInfo::invalid_partition_idx) {
+      first_valid_element = e + 1;
+      continue;
+    }
+
     if (elem_partition_idx != current_partition_idx) {
       const int32_t current_partition_num_elems = e - current_partition_start;
       if (current_partition_num_elems > 0) {
@@ -143,7 +150,11 @@ PartitionInfo get_partition_info(const Column<T>& rf_source_sort_primary_dim,
     const int32_t secondary_source_bin =
         (rf_source_sort_secondary_dim[idx] - secondary_dim_min) * secondary_dim_scale;
     const int32_t source_y_partition = secondary_source_bin / partition_size;
-
+    if (source_x_partition < 0 || source_x_partition >= num_primary_partitions ||
+        source_y_partition < 0 || source_y_partition >= num_secondary_partitions) {
+      partition_info.idx_partition_map[idx] = PartitionInfo::invalid_partition_idx;
+      continue;
+    }
     partition_info.idx_partition_map[idx] = x_y_bin_to_bin_index(
         source_x_partition, source_y_partition, num_primary_partitions);
   }
@@ -567,8 +578,9 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
   std::vector<std::mutex> spatial_output_mutexes(num_partitions);
 
   tbb::parallel_for(
-      tbb::blocked_range<size_t>(0, num_rf_sources, tbb_loop_grain_size),
-      [&](const tbb::blocked_range<size_t>& r) {
+      tbb::blocked_range<int64_t>(
+          partition_info.first_valid_element, num_rf_sources, tbb_loop_grain_size),
+      [&](const tbb::blocked_range<int64_t>& r) {
         std::vector<T1> local_max_signal_dbms(num_local_bins, numeric_min_sentinel);
         std::vector<S> local_max_signal_dbms_source_ids(num_local_bins,
                                                         integer_null_sentinel);
@@ -576,8 +588,8 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
         int32_t old_centroid_partition = std::numeric_limits<int32_t>::lowest();
         size_t current_local_partition_num_iterations = 0;
 
-        for (size_t source_idx = r.begin(); source_idx != r.end(); ++source_idx) {
-          const int32_t permuted_idx = partition_info.get_permuted_idx(source_idx);
+        for (int64_t source_idx = r.begin(); source_idx != r.end(); ++source_idx) {
+          const int64_t permuted_idx = partition_info.get_permuted_idx(source_idx);
           const T1 source_x = rf_source_x[permuted_idx];
           const T1 source_y = rf_source_y[permuted_idx];
           const S source_id = rf_source_id[permuted_idx];
@@ -826,8 +838,9 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
   std::vector<std::mutex> spatial_output_mutexes(num_partitions);
 
   tbb::parallel_for(
-      tbb::blocked_range<size_t>(0, num_rf_sources, tbb_loop_grain_size),
-      [&](const tbb::blocked_range<size_t>& r) {
+      tbb::blocked_range<int64_t>(
+          partition_info.first_valid_element, num_rf_sources, tbb_loop_grain_size),
+      [&](const tbb::blocked_range<int64_t>& r) {
         std::vector<T1> local_min_squared_distances(num_local_bins, numeric_max_sentinel);
         std::vector<S> local_min_squared_distances_source_ids(num_local_bins,
                                                               integer_null_sentinel);
@@ -835,7 +848,7 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
         int32_t old_centroid_partition = std::numeric_limits<int32_t>::lowest();
         size_t current_local_partition_num_iterations = 0;
 
-        for (size_t source_idx = r.begin(); source_idx != r.end(); ++source_idx) {
+        for (int64_t source_idx = r.begin(); source_idx != r.end(); ++source_idx) {
           const int32_t permuted_idx = partition_info.get_permuted_idx(source_idx);
           const T1 source_x = rf_source_x[permuted_idx];
           const T1 source_y = rf_source_y[permuted_idx];

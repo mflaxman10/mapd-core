@@ -1005,6 +1005,38 @@ TEST_F(RFPropTFs, RFPropMaxSignalMultiRepeaterCorrectness) {
   }
 }
 
+TEST_F(RFPropTFs, RFPropMaxSignalOutOfBoundsSource) {
+  const double default_signal_strength_epsilon = 4.0e-1;
+  for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
+    SKIP_NO_GPU();
+    {
+      const std::vector<VariantElevationBin> variant_elevation_bins = {};
+      // out of bounds repeater
+      const std::vector<RepeaterInfo> repeaters = {
+          {1, -10.0, 10.0, 20.0},
+          {2, 60.0, 20.0, 20.0}};  // Note height will be relative to terrain
+      // Treat all bins as obscured as none will have signal
+      const std::vector<TerrainBin> obscured_bins = {
+          {0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4}, {1, 0}, {1, 1}, {1, 2}, {1, 3},
+          {1, 4}, {2, 0}, {2, 1}, {2, 2}, {2, 3}, {2, 4}, {3, 0}, {3, 1}, {3, 2},
+          {3, 3}, {3, 4}, {4, 0}, {4, 1}, {4, 2}, {4, 3}, {4, 4}};
+
+      const RFPropParams rf_prop_params(10.0, /* bin_dim_meters */
+                                        5,    /* num_x_bins */
+                                        5,    /* num_y_bins */
+                                        10.0, /* primary_elevation */
+                                        variant_elevation_bins,
+                                        repeaters,
+                                        obscured_bins,
+                                        false, /* repeater_height_is_relative */
+                                        20.0,  /* repeater_signal_strength_dbm */
+                                        3900.0 /* repeater_frequency_mhz */);
+      run_rf_prop_max_signal_test(
+          rf_prop_params, default_signal_strength_epsilon * 1.5, dt);
+    }
+  }
+}
+
 TEST_F(RFPropTFs, RFPropMaxSignalObscuredBins) {
   const double default_signal_strength_epsilon = 4.0e-1;
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {

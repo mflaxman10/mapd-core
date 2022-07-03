@@ -99,6 +99,7 @@ struct GridCellEnriched {
 };
 
 struct PartitionInfo {
+  static constexpr const int32_t invalid_partition_idx{-1};
   const int32_t num_primary_partitions;
   const int32_t num_secondary_partitions;
   const int32_t num_partitions;
@@ -110,6 +111,7 @@ struct PartitionInfo {
   std::vector<int32_t> idx_partition_map;
 
   int32_t num_non_sparse_partitions{0};
+  int32_t first_valid_element{0};
 
   PartitionInfo(const size_t num_primary_partitions,
                 const size_t num_secondary_partitions,

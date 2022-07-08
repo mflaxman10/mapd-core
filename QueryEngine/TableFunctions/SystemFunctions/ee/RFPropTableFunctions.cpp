@@ -332,6 +332,7 @@ void propagate_ray(const S source_id,
                    const T1 rays_per_bin_autosplit_threshold,
                    const int32_t start_ray_step,
                    const int32_t num_ray_steps,
+                   const T1 starting_max_obscured_z_slope,
                    const T1 ray_step_in_bins,
                    const int32_t num_local_bins_per_dim,
                    const Column<Z1>& out_max_z,
@@ -342,13 +343,12 @@ void propagate_ray(const S source_id,
                                                 angle_radians_step,
                                                 rays_per_bin_autosplit_threshold,
                                                 ray_step_in_bins);
-  const T1 numeric_min_sentinel{std::numeric_limits<T1>::lowest()};
   const T1 ray_step_meters = ray_step_in_bins * geo_raster.bin_dim_meters_;
   const int64_t num_x_bins = geo_raster.num_x_bins_;
   const T1 ray_x_step = cos(angle_radians) * ray_step_in_bins;
   const T1 ray_y_step = sin(angle_radians) * ray_step_in_bins;
   T1 ray_step_z = source_z - assumed_source_height_above_ground;
-  T1 max_obscured_z_slope = numeric_min_sentinel;
+  T1 max_obscured_z_slope = starting_max_obscured_z_slope;
   for (int32_t s = start_ray_step; s < max_ray_step; ++s) {
     const T1 ray_step_with_epsilon = s + ray_step_epsilon;
     const int32_t ray_step_x_bin =
@@ -403,6 +403,7 @@ void propagate_ray(const S source_id,
                   rays_per_bin_autosplit_threshold,
                   max_ray_step,
                   num_ray_steps,
+                  max_obscured_z_slope,
                   ray_step_in_bins,
                   num_local_bins_per_dim,
                   out_max_z,
@@ -423,6 +424,7 @@ void propagate_ray(const S source_id,
                   rays_per_bin_autosplit_threshold,
                   max_ray_step,
                   num_ray_steps,
+                  max_obscured_z_slope,
                   ray_step_in_bins,
                   num_local_bins_per_dim,
                   out_max_z,
@@ -671,6 +673,7 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
                           static_cast<T1>(rays_per_bin_autosplit_threshold),
                           0,
                           num_ray_steps,
+                          numeric_min_sentinel,  // starting_max_obscured_z_slope
                           ray_step_in_bins,
                           num_local_bins_per_dim,
                           out_max_z,

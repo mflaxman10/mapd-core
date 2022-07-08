@@ -479,10 +479,8 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
     // happening as part of the export query are not interspersed with requests from
     // other queries.
     heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
-    // using thrift distributed leafs connector
-    ThriftDistributedItasLeafConnector connector(db_handler_,
-                                                 execute_calcite_permissable_query);
-    export_stmt->leafs_connector_ = &connector;
+    export_stmt->leafs_connector_ = std::make_unique<ThriftDistributedItasLeafConnector>(
+        db_handler_, execute_calcite_permissable_query);
     const auto clock_begin = timer_start();
     export_stmt->execute(*session_ptr, false /* read only */);
     _return.total_time_ms += timer_stop(clock_begin);
@@ -562,10 +560,8 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
       // but we need to grab the lock in here to avoid deadlock when
       // the exception is thrown during ITAS/CTAS, i.e., interruption
       heavyai::unique_lock<heavyai::shared_mutex> leafFlowLock(leafFlowMutex_);
-      // using thrift distributed leafs connector
-      ThriftDistributedItasLeafConnector connector(db_handler_,
-                                                   execute_calcite_permissable_query);
-      tas->leafs_connector_ = &connector;
+      tas->leafs_connector_ = std::make_unique<ThriftDistributedItasLeafConnector>(
+          db_handler_, execute_calcite_permissable_query);
       const auto clock_begin = timer_start();
       tas->execute(*session_ptr, false /* read only */);
       _return.total_time_ms += timer_stop(clock_begin);
@@ -611,9 +607,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
     CHECK(ddl_query["payload"].IsObject());
     rapidjson::Value payload = ddl_query["payload"].GetObject();
     Parser::InsertValuesStmt insert_stmt(payload);
-
-    auto connector = create_distributed_insert_connector(&leaf_aggregator);
-    insert_stmt.leafs_connector_ = connector.get();
+    insert_stmt.leafs_connector_ = create_distributed_insert_connector(&leaf_aggregator);
     const auto clock_begin = timer_start();
     insert_stmt.execute(*session_ptr, false /* read only */);
     _return.total_time_ms += timer_stop(clock_begin);

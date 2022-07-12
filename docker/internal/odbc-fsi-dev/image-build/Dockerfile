@@ -1,5 +1,12 @@
 FROM docker-internal.mapd.com/mapd/core-build-ubuntu1804-cuda11.0
 
+# Manually rotate repository signing keys https://forums.developer.nvidia.com/t/notice-cuda-linux-repository-key-rotation/212772
+RUN rm /etc/apt/sources.list.d/cuda.list \
+  && rm /etc/apt/sources.list.d/nvidia-ml.list \
+  && apt-key del 7fa2af80 \
+  && wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu1804/x86_64/cuda-keyring_1.0-1_all.deb \
+  && dpkg -i cuda-keyring_1.0-1_all.deb
+
 RUN apt-get update && \
   apt-get install -y \
   libsqliteodbc \

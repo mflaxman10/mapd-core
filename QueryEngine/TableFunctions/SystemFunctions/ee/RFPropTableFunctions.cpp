@@ -497,8 +497,13 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
   // ranges num_rays_per_source and ray_step_bin_multiple set automatic defaults if values
   // are <= 0
 
-  GeoRaster<T1, Z1> geo_raster(
-      terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
+  GeoRaster<T1, Z1> geo_raster(terrain_x,
+                               terrain_y,
+                               terrain_z,
+                               RasterAggType::MAX,
+                               bin_dim_meters,
+                               geographic_coords,
+                               true);
 
   if (geo_raster.num_bins_ == 0) {
     return mgr.ERROR_MESSAGE("terrain bins are empty");
@@ -768,8 +773,13 @@ tf_rf_prop_max_signal__cpu_template(TableFunctionManager& mgr,
   // ranges num_rays_per_source and ray_step_bin_multiple set automatic defaults if values
   // are <= 0
 
-  GeoRaster<T1, Z1> geo_raster(
-      terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
+  GeoRaster<T1, Z1> geo_raster(terrain_x,
+                               terrain_y,
+                               terrain_z,
+                               RasterAggType::MAX,
+                               bin_dim_meters,
+                               geographic_coords,
+                               true);
 
   if (geo_raster.num_bins_ == 0) {
     return mgr.ERROR_MESSAGE("terrain bins are empty");
@@ -1391,8 +1401,14 @@ tf_rf_prop__cpu_template(TableFunctionManager& mgr,
   // num_rays_per_source and ray_step_bin_multiple set automatic defaults if values are <=
   // 0
 
-  GeoRaster<T1, Z1> geo_raster(
-      terrain_x, terrain_y, terrain_z, bin_dim_meters, geographic_coords, true);
+  GeoRaster<T1, Z1> geo_raster(terrain_x,
+                               terrain_y,
+                               terrain_z,
+                               RasterAggType::MAX,
+                               bin_dim_meters,
+                               geographic_coords,
+                               true);
+
   if (geo_raster.num_bins_ == 0) {
     return mgr.ERROR_MESSAGE("terrain bins are empty");
   }

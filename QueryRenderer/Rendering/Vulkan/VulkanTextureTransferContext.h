@@ -169,16 +169,14 @@ class VulkanTextureTransferContext : public TextureTransferContext {
   //
   // Buffer copy support
   //
-  void copySrcImageToSrcBuffer(
-      SourceGpuData& src_gpu_data,
-      VkImage src_image,
-      uint32_t layer_index,
-      const gfx::Rect2D& region,
-      VkImageLayout src_layout,
-      VkBuffer src_buffer,
-      VkSemaphore wait_semaphore,
-      const std::vector<VkSemaphore>& signal_semaphores,
-      const std::vector<VkPipelineStageFlags2KHR>& signal_stages);
+  void copySrcImageToSrcBuffer(SourceGpuData& src_gpu_data,
+                               VkImage src_image,
+                               uint32_t layer_index,
+                               const gfx::Rect2D& region,
+                               VkImageLayout src_layout,
+                               VkBuffer src_buffer,
+                               VkSemaphore wait_semaphore,
+                               const std::vector<VkSemaphore>& signal_semaphores);
 
   void transitionSrcTextures(SourceGpuData& src_gpu_data,
                              const std::vector<VkImage>& src_images,

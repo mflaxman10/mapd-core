@@ -426,9 +426,7 @@ void VulkanTextureTransferContext::copySrcImageToSrcBuffer(
     VkImageLayout src_layout,
     VkBuffer src_buffer,
     VkSemaphore wait_semaphore,
-    const std::vector<VkSemaphore>& signal_semaphores,
-    const std::vector<VkPipelineStageFlags2KHR>& signal_stages) {
-  CHECK_EQ(signal_semaphores.size(), signal_stages.size());
+    const std::vector<VkSemaphore>& signal_semaphores) {
   VkBufferImageCopy copy_region = {};
   copy_region.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
   copy_region.imageSubresource.layerCount = 1;
@@ -446,17 +444,14 @@ void VulkanTextureTransferContext::copySrcImageToSrcBuffer(
   vkCmdCopyImageToBuffer(
       cmd_buffer->getHandle(), src_image, src_layout, src_buffer, 1, &copy_region);
 
-  static std::vector<VkPipelineStageFlags2KHR> wait_stages{
-      VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR};
-
+  static std::vector<VkPipelineStageFlags> wait_stages{VK_PIPELINE_STAGE_TRANSFER_BIT};
   src_cmd_pool.submitBuffer(cmd_buffer,
                             "TTC src copy image to buffer",
                             1,
                             &wait_semaphore,
                             wait_stages,
                             signal_semaphores.size(),
-                            signal_semaphores.data(),
-                            signal_stages);
+                            signal_semaphores.data());
 }
 
 void VulkanTextureTransferContext::copyDstBufferToDstImage(
@@ -485,27 +480,15 @@ void VulkanTextureTransferContext::copyDstBufferToDstImage(
 
   // Wait for cuda to complete peer to peer copy, then signal when the local
   // buffer to image copy is done so the next peer to peer can begin
-  static std::vector<VkPipelineStageFlags2KHR> stages{
-      VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR};
-  if (do_signal_cuda) {
-    vk_cmd_pool_.submitBuffer(cmd_buffer,
-                              "TTC dst copy buffer to image",
-                              1,
-                              &dst_resources.vk_cuda_done_semaphore,
-                              stages,
-                              1,
-                              &dst_resources.vk_vulkan_done_semaphore,
-                              stages);
-  } else {
-    vk_cmd_pool_.submitBuffer(cmd_buffer,
-                              "TTC dst copy buffer to image",
-                              1,
-                              &dst_resources.vk_cuda_done_semaphore,
-                              stages,
-                              0,
-                              nullptr,
-                              {});
-  }
+  static std::vector<VkPipelineStageFlags> wait_stages{VK_PIPELINE_STAGE_TRANSFER_BIT};
+  vk_cmd_pool_.submitBuffer(
+      cmd_buffer,
+      "TTC dst copy buffer to image",
+      1,
+      &dst_resources.vk_cuda_done_semaphore,
+      wait_stages,
+      do_signal_cuda ? 1 : 0,
+      do_signal_cuda ? &dst_resources.vk_vulkan_done_semaphore : nullptr);
 }
 
 std::vector<VkImage> get_images_from_textures(
@@ -639,8 +622,6 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
         // Signal cuda when done so it can set the event on the source gpu
         std::vector<VkSemaphore> signal_semaphores{
             src_resources.vk_src_begin_peer_copy_semaphore};
-        std::vector<VkPipelineStageFlags2KHR> signal_stages{
-            VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR};
         if (is_first_tile) {
           if (sync_type == SyncType::kRGBA) {
             src_vk_image = src_gpu_data.rgba_vk_image;
@@ -657,7 +638,6 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
             // signal SeparateMultiSamplesPass to start next sample extraction
             if (i < (num_textures - 1)) {
               signal_semaphores.push_back(src_gpu_data.vk_src_get_next_sample_semaphore);
-              signal_stages.push_back(VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR);
             }
           } else {
             src_vk_image = src_gpu_data.id_vk_images[i];
@@ -672,8 +652,7 @@ void VulkanTextureTransferContext::copyTexturesFromDevice(
                                 VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                                 src_resources.peer_copy_vk_buffer,
                                 src_resources.vk_peer_copy_done_semaphore,
-                                signal_semaphores,
-                                signal_stages);
+                                signal_semaphores);
 
         // Wait for src image to copy to the buffer
         CHECK_RENDER_CUDA_ERRORS(
@@ -857,8 +836,7 @@ void VulkanTextureTransferContext::copyTextureArrayFromDevice(
                               VK_IMAGE_LAYOUT_GENERAL,
                               src_resources.peer_copy_vk_buffer,
                               src_resources.vk_peer_copy_done_semaphore,
-                              {src_resources.vk_src_begin_peer_copy_semaphore},
-                              {VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR});
+                              {src_resources.vk_src_begin_peer_copy_semaphore});
 
       // Wait for src image to copy to the buffer
       CHECK_RENDER_CUDA_ERRORS(

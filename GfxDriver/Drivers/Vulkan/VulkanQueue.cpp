@@ -21,14 +21,13 @@ void VulkanQueue::checkForDeviceLost(VkResult result) {
 }
 
 void VulkanQueue::submit(uint32_t submit_count,
-                         VkSubmitInfo2KHR* submit_info,
+                         VkSubmitInfo* submit_info,
                          VkFence fence,
                          const std::string_view name) {
   CHECK(vk_queue_ != VK_NULL_HANDLE);
   if (!is_device_lost_) {
     device_ctx_.getDebugUtils().beginQueueLabel(vk_queue_, name);
-    auto result = device_ctx_.getFunctions().vkQueueSubmit2(
-        vk_queue_, submit_count, submit_info, fence);
+    auto result = vkQueueSubmit(vk_queue_, submit_count, submit_info, fence);
     device_ctx_.getDebugUtils().endQueueLabel(vk_queue_);
     checkForDeviceLost(result);
     CHECK_VKRESULT(result, "Error submitting command buffers");

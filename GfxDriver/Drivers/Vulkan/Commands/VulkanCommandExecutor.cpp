@@ -75,24 +75,13 @@ void VulkanCommandExecutor::submitCommandSequence(
     // Current usage only deals with either FRAGMENT_SHADER or TRANSFER so we just set
     // both stages. This vector is not cleared, it just grows until it's at the max size
     // we ever need (typically 1 or 2)
-    static std::vector<VkPipelineStageFlags2KHR> vk_semaphore_wait_stages;
+    static std::vector<VkPipelineStageFlags> vk_semaphore_wait_stages;
     if (vk_semaphore_wait_stages.size() < wait_semaphores.size()) {
       vk_semaphore_wait_stages.resize(wait_semaphores.size());
       std::fill(vk_semaphore_wait_stages.begin(),
                 vk_semaphore_wait_stages.end(),
-                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT_KHR |
-                    VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR);
+                VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT);
     }
-
-    static std::vector<VkPipelineStageFlags2KHR> vk_semaphore_signal_stages;
-    if (vk_semaphore_signal_stages.size() < signal_semaphores.size()) {
-      vk_semaphore_signal_stages.resize(signal_semaphores.size());
-      std::fill(vk_semaphore_signal_stages.begin(),
-                vk_semaphore_signal_stages.end(),
-                VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT_KHR |
-                    VK_PIPELINE_STAGE_2_TRANSFER_BIT_KHR);
-    }
-
     command_pool_.submitBuffer(
         active_buffer_,
         name,
@@ -100,8 +89,7 @@ void VulkanCommandExecutor::submitCommandSequence(
         reinterpret_cast<const VkSemaphore*>(wait_semaphores.data()),
         vk_semaphore_wait_stages,
         signal_semaphores.size(),
-        reinterpret_cast<const VkSemaphore*>(signal_semaphores.data()),
-        vk_semaphore_signal_stages);
+        reinterpret_cast<const VkSemaphore*>(signal_semaphores.data()));
   } else {
     command_pool_.submitBuffer(active_buffer_, name);
   }
@@ -663,14 +651,12 @@ void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
                                          VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                                          subresource_range);
   } else {
-    // Default to no transition (old = new)
-    VkImageLayout old_layout = VK_IMAGE_LAYOUT_UNDEFINED;
-    VkImageLayout new_layout = VK_IMAGE_LAYOUT_UNDEFINED;
     // Allow folding layout transitions into other barriers
+    bool is_color_format = is_color_pixel_format(pixel_format);
+    VkImageLayout old_layout = image_layout_to_vk_image_layout(
+        image_layout_mgr_.getCurrentLayout(vk_image), is_color_format);
+    VkImageLayout new_layout = old_layout;  // default to no layout change
     if (to_layout) {
-      bool is_color_format = is_color_pixel_format(pixel_format);
-      old_layout = image_layout_to_vk_image_layout(
-          image_layout_mgr_.getCurrentLayout(vk_image), is_color_format);
       new_layout = image_layout_to_vk_image_layout(*to_layout, is_color_format);
       image_layout_mgr_.addOrSetLayout(vk_image, *to_layout);
     }

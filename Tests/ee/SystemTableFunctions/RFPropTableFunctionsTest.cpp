@@ -268,7 +268,8 @@ std::string generate_rf_prop_query(const RFPropParams& rf_prop_params,
   if (rf_prop_function_type == RFPropFunctionType::RF_PROP_MAX_SIGNAL_VAR_POWER_FREQ) {
     repeaters_oss << ", tx_power_watts, tx_freq_mhz";
   }
-  repeaters_oss << "))";
+  // Add an id >= 0 filter to allow us to construct empty cursors
+  repeaters_oss << ") where id >= 0)";
   const auto repeaters_cursor = repeaters_oss.str();
 
   const std::string rf_source_z_is_relative =
@@ -362,6 +363,13 @@ std::vector<RepeaterInfo> enrich_repeaters(const std::shared_ptr<ResultSet>& res
     RepeaterInfo repeater = input_repeater;
     repeater.repeater_x_bin = repeater.repeater_x / rf_prop_params.bin_dim_meters;
     repeater.repeater_y_bin = repeater.repeater_y / rf_prop_params.bin_dim_meters;
+    if (repeater.repeater_x_bin < 0 ||
+        repeater.repeater_x_bin >= static_cast<int32_t>(rf_prop_params.num_x_bins) ||
+        repeater.repeater_y_bin < 0 ||
+        repeater.repeater_y_bin >= static_cast<int32_t>(rf_prop_params.num_y_bins)) {
+      // This repeater is off the grid, skip it
+      continue;
+    }
     if (rf_prop_params.repeater_height_is_relative) {
       const size_t repeater_bin_idx = x_y_bin_to_bin_index(
           repeater.repeater_x_bin, repeater.repeater_y_bin, rf_prop_params.num_x_bins);
@@ -843,6 +851,64 @@ TEST_F(RFPropTFs, RFPropMaxSignalLiteralBoundsChecking) {
             rf_prop_params, RFPropFunctionType::RF_PROP_MAX_SIGNAL, use_named_args);
         EXPECT_THROW(run_multiple_agg(query, dt), std::runtime_error);
       }
+    }
+  }
+}
+
+TEST_F(RFPropTFs, RFPropMaxSignalZeroRepeaters) {
+  const double default_signal_strength_epsilon = 4.0e-1;
+  for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
+    SKIP_NO_GPU();
+    {
+      // Test absolute repeater height mode works
+      // Terrain is 5X5 10m cells (x and y extents: 0 to 50m) with 10m elevation (flat)
+      const std::vector<VariantElevationBin> variant_elevation_bins = {};
+      // -1 id for repeater will be filtered out leaving an empty input cursor
+      const std::vector<RepeaterInfo> repeaters = {{-1, 25.0, 25.0, 20.0}};
+      const std::vector<TerrainBin> obscured_bins = {
+          {0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4}, {1, 0}, {1, 1}, {1, 2}, {1, 3},
+          {1, 4}, {2, 0}, {2, 1}, {2, 2}, {2, 3}, {2, 4}, {3, 0}, {3, 1}, {3, 2},
+          {3, 3}, {3, 4}, {4, 0}, {4, 1}, {4, 2}, {4, 3}, {4, 4}};
+      const RFPropParams rf_prop_params(10.0, /* bin_dim_meters */
+                                        5,    /* num_x_bins */
+                                        5,    /* num_y_bins */
+                                        10.0, /* primary_elevation */
+                                        variant_elevation_bins,
+                                        repeaters,
+                                        obscured_bins,
+                                        false, /* repeater_height_is_relative */
+                                        20.0,  /* repeater_signal_strength_dbm */
+                                        3900.0 /* repeater_frequency_mhz */);
+      run_rf_prop_max_signal_test(rf_prop_params, default_signal_strength_epsilon, dt);
+    }
+  }
+}
+
+TEST_F(RFPropTFs, RFPropMaxSignalAllRepeatersOffGrid) {
+  const double default_signal_strength_epsilon = 4.0e-1;
+  for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
+    SKIP_NO_GPU();
+    {
+      // Terrain is 5X5 10m cells (x and y extents: 0 to 50m) with 10m elevation (flat)
+      const std::vector<VariantElevationBin> variant_elevation_bins = {};
+      // All repeaters are off grid
+      const std::vector<RepeaterInfo> repeaters = {{1, -25.0, 25.0, 20.0},
+                                                   {2, 25.0, -25.0, 20.0}};
+      const std::vector<TerrainBin> obscured_bins = {
+          {0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4}, {1, 0}, {1, 1}, {1, 2}, {1, 3},
+          {1, 4}, {2, 0}, {2, 1}, {2, 2}, {2, 3}, {2, 4}, {3, 0}, {3, 1}, {3, 2},
+          {3, 3}, {3, 4}, {4, 0}, {4, 1}, {4, 2}, {4, 3}, {4, 4}};
+      const RFPropParams rf_prop_params(10.0, /* bin_dim_meters */
+                                        5,    /* num_x_bins */
+                                        5,    /* num_y_bins */
+                                        10.0, /* primary_elevation */
+                                        variant_elevation_bins,
+                                        repeaters,
+                                        obscured_bins,
+                                        false, /* repeater_height_is_relative */
+                                        20.0,  /* repeater_signal_strength_dbm */
+                                        3900.0 /* repeater_frequency_mhz */);
+      run_rf_prop_max_signal_test(rf_prop_params, default_signal_strength_epsilon, dt);
     }
   }
 }

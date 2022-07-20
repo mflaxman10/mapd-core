@@ -16,6 +16,11 @@ inline double convert_power_watts_to_dbm(const T power_watts) {
   return log10(power_watts) * 10.0 + 30.0;
 }
 
+template <typename T>
+inline double convert_power_dbm_to_watts(const T power_dbm) {
+  return pow(10.0, (power_dbm - 30.0) * .1);
+}
+
 double get_min_distance_for_power_frequency(const double receiver_power_threshold_dbm,
                                             const double source_power_dbm,
                                             const double signal_frequency_mhz) {

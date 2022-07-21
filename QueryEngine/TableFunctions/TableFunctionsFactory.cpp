@@ -321,6 +321,7 @@ bool is_table_function_whitelisted(const std::string& function_name) {
 #ifdef MAPD_EDITION_EE
       "tf_rf_prop",
       "tf_rf_prop_max_signal",
+      "tf_transmitter_coalesce",
 #endif  // MAPD_EDITION_EE
       "generate_series",
       "generate_random_strings",

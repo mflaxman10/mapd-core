@@ -1511,6 +1511,15 @@ LeafSessionMap::iterator get_leaf_session_from_map(const TSessionId& session,
 
 }  // namespace
 
+void LeafAggregator::updateLeaves(
+    const LeafHostInfo& new_leaf,
+    const std::vector<std::shared_ptr<Catalog_Namespace::SessionInfo>>& sessions) {
+  heavyai::lock_guard<heavyai::shared_mutex> write_lock(leaf_sessions_mutex_);
+  for (const auto& session_ptr : sessions) {
+    updateLeaf(new_leaf, *session_ptr);
+  }
+}
+
 void LeafAggregator::updateLeaf(const LeafHostInfo& new_leaf) {
   auto node_id_eq = [&](auto const& client) {
     return client->get_leaf_host().getNodeId() == new_leaf.getNodeId();
@@ -1538,13 +1547,9 @@ void LeafAggregator::updateLeaf(const LeafHostInfo& new_leaf) {
 void LeafAggregator::updateLeaf(
     const LeafHostInfo& new_leaf,
     const Catalog_Namespace::SessionInfo& parent_session_info) {
-  heavyai::lock_guard<heavyai::shared_mutex> write_lock(leaf_sessions_mutex_);
   auto session_id = parent_session_info.get_session_id();
-
   auto session_it = get_leaf_session_from_map(session_id, leaf_sessions_);
-
   const auto& leaf_session_ids = session_it->second;
-
   CHECK_EQ(leaves_.size(), leaf_session_ids.size());
 
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {

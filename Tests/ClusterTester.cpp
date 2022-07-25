@@ -55,7 +55,7 @@ void Cluster::onMemberUpdated(const LeafHostInfo& host_info) {
 
     switch (host_info.getRole()) {
       case NodeRole::DbLeaf: {
-        dqr->getLeafAggregator()->updateLeaf(host_info, *dqr->getSession());
+        dqr->getLeafAggregator()->updateLeaves(host_info, {dqr->getSession()});
         break;
       }
       case NodeRole::String: {

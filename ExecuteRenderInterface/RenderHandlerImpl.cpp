@@ -229,7 +229,8 @@ void RenderHandler::Impl::start_render_query(TPendingRenderQuery& _return,
       "Backend rendering in Distributed CPU-only mode is currently unsupported.");
 #endif
 
-  const auto session_ptr = db_handler_->get_session_copy_ptr(session);
+  auto session_copy = db_handler_->get_session_copy(session);
+  const auto session_ptr = std::make_shared<Catalog_Namespace::SessionInfo>(session_copy);
 
   auto const& render_session = render_manager_->getOrCreateRenderSession(
       session_ptr, widget_id, std::move(vega_json));

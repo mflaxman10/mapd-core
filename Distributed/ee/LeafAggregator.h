@@ -125,11 +125,6 @@ class LeafAggregator {
                const std::string& passwd,
                const std::string& dbname);
 
-  void updateLeaf(const LeafHostInfo& host_info,
-                  const Catalog_Namespace::SessionInfo& parent_session_info);
-
-  void updateLeaf(const LeafHostInfo& host_info);
-
   void disconnect(const TSessionId session);
 
   void switch_database(const TSessionId session, const std::string& dbname);
@@ -141,6 +136,12 @@ class LeafAggregator {
   void set_execution_mode(const TSessionId session, const TExecuteMode::type mode);
 
   size_t leafCount() const;
+
+  void updateLeaves(
+      const LeafHostInfo& new_leaf,
+      const std::vector<std::shared_ptr<Catalog_Namespace::SessionInfo>>& sessions);
+
+  void updateLeaf(const LeafHostInfo& host_info);
 
   std::vector<TServerStatus> getLeafStatus(TSessionId session);
 
@@ -184,6 +185,9 @@ class LeafAggregator {
   void clear() { leaves_.clear(); }
 
  private:
+  void updateLeaf(const LeafHostInfo& host_info,
+                  const Catalog_Namespace::SessionInfo& parent_session_info);
+
   std::vector<TPendingQuery> startQueryOnLeaves(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       const std::string& query_ra,

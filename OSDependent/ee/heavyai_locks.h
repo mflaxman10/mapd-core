@@ -174,6 +174,8 @@ class DistributedSharedMutex final : public SharedMutexInterface {
   virtual void convert_lock_shared() { convertLock(Mode::RO, Block::YES); }
   virtual bool try_convert_lock_shared() { return convertLock(Mode::RO, Block::NO); }
 
+  virtual std::string get_lockfilename() const { return lockfilename_; }
+
  private:
   enum class Mode { UNDEFINED, RO /*read-only*/, RW /*read+write*/ };
   enum class Block { YES, NO };

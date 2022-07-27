@@ -453,15 +453,6 @@ class OdbcEnvironmentHandle final : public OdbcBaseHandle {
 
  public:
   OdbcEnvironmentHandle() : OdbcBaseHandle(SQL_HANDLE_ENV, nullptr) {
-    SQLAllocHandle(raw_handle_type_, nullptr, &raw_handle_);
-    auto [status, msg] =
-        sqlCallValidation(SQLAllocHandle(raw_handle_type_, nullptr, &raw_handle_));
-    if (!status) {
-      LOG(ERROR) << msg;
-      throw foreign_storage::ForeignStorageException(
-          "Error in OdbcEnvironmentHandle allocation");
-    }
-
     THROW_STATUS(
         sqlCallValidation(SQLSetEnvAttr(getRawHandle(),
                                         SQL_ATTR_ODBC_VERSION,

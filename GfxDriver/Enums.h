@@ -50,8 +50,10 @@ enum class DeviceCapabilityBits : uint32_t {
   kSubgroupArithmetic = 1 << 6,
   kSubgroupExtendedTypes = 1 << 7,
   kMeshShaders = 1 << 8,
-  kTaskShaders = 1 << 9,  // nvidia driver ver < 460 crashes
+  kTaskShaders = 1 << 9,
   kCanPresent = 1 << 10,
+  kFragmentShaderPixelInterlock = 1 << 11,
+  kFragmentShaderSampleInterlock = 1 << 12,
   kAll = 0xFFFF
 };
 

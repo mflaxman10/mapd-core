@@ -4,7 +4,7 @@
 
 namespace gfx {
 
-glm::vec4 HLSAtoRGBA(float h, float s, float l, float a) {
+glm::vec4 HLSAtoRGBA(float h, float l, float s, float a) {
   h = fmod(h, 360.0f);
   if (h < 0) {
     h += 360.0;

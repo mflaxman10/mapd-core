@@ -225,6 +225,20 @@
       "class": "fragment"
     },
     {
+      "filename": "fragmentShaderInterlockTest.vert",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "fragmentShaderInterlockTest.frag",
+      "file_path": ".",
+      "internal_path": "RenderTests/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "computeTest.comp",
       "file_path": ".",
       "internal_path": "RenderTests/",

@@ -72,6 +72,21 @@ testing::AssertionResult GoldenImage::write(const std::vector<uint8_t>& pixels,
   return testing::AssertionSuccess();
 }
 
+testing::AssertionResult GoldenImage::write(const gfx::Texture& texture,
+                                            const std::string& base_filename,
+                                            const bool append_driver_suffix) const {
+  auto pixels = get_pixels_from_texture(texture);
+  auto png_filename =
+      build_png_filename(base_path_, base_filename, driver_suffix_, append_driver_suffix);
+  write_png_image(pixels, png_filename);
+
+  // Check if file written successfully
+  if (!filesystem::exists(png_filename)) {
+    return testing::AssertionFailure() << "Failed to write golden image file";
+  }
+  return testing::AssertionSuccess();
+}
+
 testing::AssertionResult GoldenImage::autoCompareDrivers(
     Framebuffer& framebuffer,
     const Framebuffer::Attachment attachment,
@@ -105,6 +120,24 @@ testing::AssertionResult GoldenImage::compare(
                  width,
                  height,
                  pixelFormatDataSize(format),
+                 base_filename,
+                 append_driver_suffix,
+                 failed_pixel_count_tolerance,
+                 max_delta_per_channel_tolerance);
+}
+
+testing::AssertionResult GoldenImage::compare(
+    const Texture& texture,
+    const std::string& base_filename,
+    const bool append_driver_suffix,
+    const uint32_t failed_pixel_count_tolerance,
+    const uint8_t max_delta_per_channel_tolerance) const {
+  auto image = get_pixels_from_texture(texture);
+
+  return compare(image.pixels,
+                 image.width,
+                 image.height,
+                 pixelFormatDataSize(image.pixel_format),
                  base_filename,
                  append_driver_suffix,
                  failed_pixel_count_tolerance,
@@ -180,15 +213,6 @@ testing::AssertionResult GoldenImage::compare(
     }
     return testing::AssertionSuccess();
   }
-}
-
-void GoldenImage::writeImage(const gfx::Texture& texture,
-                             const std::string& base_filename,
-                             const bool append_driver_suffix) const {
-  auto pixels = get_pixels_from_texture(texture);
-  auto png_filename =
-      build_png_filename(base_path_, base_filename, driver_suffix_, append_driver_suffix);
-  write_png_image(pixels, png_filename);
 }
 
 void GoldenImage::writeImageVector(

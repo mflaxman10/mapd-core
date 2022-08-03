@@ -1404,6 +1404,126 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
 }
 
 //
+// Fragment Shader Interlock Test
+//
+#if USE_TYPED_TEST
+TYPED_TEST(TypedRenderTest, FragmentShaderInterlockTest) {
+#else
+TEST_F(RenderTest, FragmentShaderInterlockTest) {
+#endif
+  static constexpr std::string_view kTestName = "FragmentShaderInterlockTest";
+
+  auto& device = *this->device_contexts_[0];
+  if (!any_bits_set(device.getCapabilityBits() &
+                    DeviceCapabilityBits::kFragmentShaderPixelInterlock)) {
+    GTEST_SKIP() << "Device does not support fragment shader interlock";
+  }
+
+  static constexpr uint32_t kRenderWidth = 400;
+  static constexpr uint32_t kRenderHeight = 400;
+
+  // Generate spirv
+  auto caches_draw_pass =
+      this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
+          {{"RenderTests/fragmentShaderInterlockTest.vert"},
+           {"RenderTests/fragmentShaderInterlockTest.frag"}});
+  ASSERT_NE(caches_draw_pass.size(), size_t{0});
+  ASSERT_NE(caches_draw_pass[0]->getSpirv().size(), size_t{0});
+  ASSERT_NE(caches_draw_pass[1]->getSpirv().size(), size_t{0});
+
+  auto& resource_mgr = device.getResourceManager();
+
+  // Material
+  auto material = resource_mgr.createMaterial(kTestName, caches_draw_pass);
+  ASSERT_NE(material, nullptr);
+
+  auto output_texture = resource_mgr.createTexture(kTestName,
+                                                   kRenderWidth,
+                                                   kRenderHeight,
+                                                   1,
+                                                   PixelFormat::kRGBA8,
+                                                   1,
+                                                   false,
+                                                   ImageUsageBits::kStorageBit,
+                                                   default_texture_sampler_state_nearest);
+
+  static gfx::AttachmentManager empty_attachment_mgr;
+  auto render_pass =
+      resource_mgr.createRenderPass(kTestName, empty_attachment_mgr.getLayout());
+  auto framebuffer = resource_mgr.createFramebuffer(
+      kTestName, *render_pass, empty_attachment_mgr, kRenderWidth, kRenderHeight, 1);
+
+  // vertex buffer, layout, and attr map
+  auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
+  ASSERT_NE(buffer_layout, nullptr);
+  buffer_layout->addAttribute("in_position", BufferAttrType::kVec2f);
+  buffer_layout->addAttribute("in_key", BufferAttrType::kFloat);
+
+  static constexpr uint32_t kNumPoints = 1000;
+  auto vertex_buffer_wrapper =
+      resource_mgr.createBuffer(kTestName,
+                                {BufferType::kVertexBuffer,
+                                 0,
+                                 BufferUsageBits::kTransferDestBit,
+                                 BufferAccessType::kDeviceLocal,
+                                 BufferAccessFreq::kDynamic});
+  CHECK(vertex_buffer_wrapper);
+
+  // Generate spiral of vertices to use for points
+  std::vector<float> vertex_data(kNumPoints * 3);
+
+  uint32_t index = 0u;
+  for (uint32_t i = 0; i < kNumPoints; ++i) {
+    float mu = static_cast<float>(i) / static_cast<float>(kNumPoints);
+    float theta = mu * 100.0f;
+    vertex_data[index++] = mu * cosf(theta);
+    vertex_data[index++] = mu * sinf(theta);
+    vertex_data[index++] = mu;
+  }
+
+  auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
+  vertex_buffer->createWithLayout(
+      vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
+
+  PrimitiveAssemblyAttrInfo attr_info = {
+      {vertex_buffer, buffer_layout},
+      {{"in_position", "in_position"}, {"in_key", "in_key"}}};
+
+  // Pipeline
+  auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
+      kTestName, PrimitiveTopology::kPointList, *material, attr_info);
+  PipelineDescriptor pipeline_desc;
+  pipeline_desc.setEnableProgramPointSize(true);
+
+  auto pipeline = resource_mgr.createPipeline(
+      kTestName, &pipeline_desc, material.get(), primitive_assembly.get());
+  ASSERT_NE(pipeline, nullptr);
+
+  pipeline->create(*render_pass);
+
+  // Draw
+  device.getCommandExecutor().setDefaultViewportAndRenderArea(
+      0, 0, kRenderWidth, kRenderHeight);
+  material->setImageLoadStoreAttribute("output_image", *output_texture);
+  material->updateDescriptorSets();
+
+  device.getCommandList()
+      .clearTexture(*output_texture, ImageLayout::kGeneral)
+      .beginRenderPass(*render_pass, *framebuffer)
+      .drawVertices(*pipeline, *vertex_buffer, kNumPoints)
+      .endRenderPass()
+      .flush(kTestName);
+
+  EXPECT_TRUE(this->golden_image_->compare(*output_texture, "fragment_shader_interlock"));
+
+  resource_mgr.destroyPipeline(std::move(pipeline));
+  resource_mgr.destroyBuffer(std::move(vertex_buffer_wrapper));
+  resource_mgr.destroyFramebuffer(std::move(framebuffer));
+  resource_mgr.destroyTexture(std::move(output_texture));
+  resource_mgr.destroyRenderPass(std::move(render_pass));
+}
+
+//
 // Compute Test
 //
 TEST_F(VulkanRenderTest, DISABLED_ComputeTest) {

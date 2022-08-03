@@ -32,6 +32,13 @@ class GoldenImage {
       const uint8_t max_delta_per_channel_tolerance = 0u) const;
 
   testing::AssertionResult compare(
+      const gfx::Texture& texture,
+      const std::string& base_filename,
+      const bool append_driver_suffix = false,
+      const uint32_t failed_pixel_count_tolerance = 0u,
+      const uint8_t max_delta_per_channel_tolerance = 0u) const;
+
+  testing::AssertionResult compare(
       const std::vector<uint8_t>& pixels,
       const uint32_t width,
       const uint32_t height,
@@ -52,6 +59,10 @@ class GoldenImage {
                                  const std::string& base_filename,
                                  const bool append_driver_suffix = false) const;
 
+  testing::AssertionResult write(const gfx::Texture& texture,
+                                 const std::string& base_filename,
+                                 const bool append_driver_suffix = false) const;
+
   // Since Vulkan always runs first, write out the image with Vulkan, but then do a
   // compare when the test for a different future driver runs. This allows editing
   // the shader and comparing without having to recompile
@@ -61,10 +72,6 @@ class GoldenImage {
       const std::string& filename,
       const uint32_t failed_pixel_count_tolerance = 0u,
       const uint8_t max_delta_per_channel_tolerance = 0u) const;
-
-  void writeImage(const gfx::Texture& texture,
-                  const std::string& base_filename,
-                  const bool append_driver_suffix = false) const;
 
   void writeImageVector(const std::vector<gfx::resource_ptr<gfx::Texture>>& textures,
                         const std::string& base_filename,

@@ -516,8 +516,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
             {},
             {});
         cmd_list.flush(kTestFlushName, CommandList::SubmitType::kWaitComplete);
-        this->golden_image_->writeImage(
-            texture, filename + "_" + std::to_string(i), true);
+        this->golden_image_->write(texture, filename + "_" + std::to_string(i), true);
       }
     }
   }

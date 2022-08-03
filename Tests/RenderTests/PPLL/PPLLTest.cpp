@@ -303,7 +303,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
 
   // Save image
   if constexpr (kWriteImage) {
-    this->golden_image_->writeImage(*storage_image, "count_fragments");
+    this->golden_image_->write(*storage_image, "count_fragments");
   }
 
   //

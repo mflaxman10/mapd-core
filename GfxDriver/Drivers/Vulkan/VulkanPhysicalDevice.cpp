@@ -137,14 +137,32 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
   features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
                      &properties_.vk12_features);
 
+  // Synchronization 2
   VkPhysicalDeviceSynchronization2FeaturesKHR synchronization2_features = {};
   features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR,
                      &synchronization2_features);
 
+  // Fragment shader interlock
+  if (supportsExtension(VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME)) {
+    features_chain.add(
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT,
+        &properties_.fragment_shader_interlock_features);
+  }
+
+  // Get features from device
   vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2);
 
+  // Check for subgroup extended types
   if (properties_.vk12_features.shaderSubgroupExtendedTypes) {
     capability_bits_ |= DeviceCapabilityBits::kSubgroupExtendedTypes;
+  }
+
+  // Check fragment shader interlock features
+  if (properties_.fragment_shader_interlock_features.fragmentShaderPixelInterlock) {
+    capability_bits_ |= DeviceCapabilityBits::kFragmentShaderPixelInterlock;
+  }
+  if (properties_.fragment_shader_interlock_features.fragmentShaderSampleInterlock) {
+    capability_bits_ |= DeviceCapabilityBits::kFragmentShaderSampleInterlock;
   }
 
   uuid_ = heavyai::UUID(properties_.vk11_props.deviceUUID);

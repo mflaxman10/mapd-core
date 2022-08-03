@@ -76,9 +76,16 @@ static CapabilityExtensionInfo g_mesh_shader_capability_extension_info = {
     DeviceCapabilityBits::kMeshShaders,
     {VK_NV_MESH_SHADER_EXTENSION_NAME}};
 
+// Fragment shader interlock extension info
+static CapabilityExtensionInfo g_fragment_shader_interlock_extension_info = {
+    DeviceCapabilityBits::kFragmentShaderPixelInterlock |
+        DeviceCapabilityBits::kFragmentShaderSampleInterlock,
+    {VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME}};
+
 // All CapabilityExtensionInfos
 static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_infos = {
-    g_mesh_shader_capability_extension_info};
+    g_mesh_shader_capability_extension_info,
+    g_fragment_shader_interlock_extension_info};
 
 //
 // VulkanPlatform
@@ -656,12 +663,34 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
     // Optional extensions
     //
     auto const& capability_bits = physical_device.getCapabilityBits();
+
+    // Mesh shaders
     VkPhysicalDeviceMeshShaderFeaturesNV mesh_shader_features_nv = {};
     if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
       features_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_NV,
                          &mesh_shader_features_nv);
       mesh_shader_features_nv.meshShader = VK_TRUE;
       mesh_shader_features_nv.taskShader = VK_TRUE;
+    }
+
+    // Fragment shader interlock
+    VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT
+        fragment_shader_interlock_features = {};
+    bool use_fragment_shader_interlock = false;
+    if (any_bits_set(capability_bits &
+                     DeviceCapabilityBits::kFragmentShaderPixelInterlock)) {
+      fragment_shader_interlock_features.fragmentShaderPixelInterlock = VK_TRUE;
+      use_fragment_shader_interlock = true;
+    }
+    if (any_bits_set(capability_bits &
+                     DeviceCapabilityBits::kFragmentShaderSampleInterlock)) {
+      fragment_shader_interlock_features.fragmentShaderSampleInterlock = VK_TRUE;
+      use_fragment_shader_interlock = true;
+    }
+    if (use_fragment_shader_interlock) {
+      features_chain.add(
+          VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT,
+          &fragment_shader_interlock_features);
     }
 
     // Create the VkDevice

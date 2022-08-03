@@ -11,9 +11,13 @@ namespace gfx {
 //
 // get_pixels_from_framebuffer
 //
-// returns width, height, PixelFormat, and vector of pixels
-//
-using GetPixelsResult = std::tuple<int, int, gfx::PixelFormat, std::vector<uint8_t>>;
+struct GetPixelsResult {
+  uint32_t width = 0;
+  uint32_t height = 0;
+  gfx::PixelFormat pixel_format = PixelFormat::kRGBA8;
+  std::vector<uint8_t> pixels;
+};
+
 GetPixelsResult get_pixels_from_framebuffer(
     gfx::Framebuffer& framebuffer,
     const gfx::Framebuffer::Attachment attachment);

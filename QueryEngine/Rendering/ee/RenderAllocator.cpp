@@ -97,20 +97,33 @@ RenderAllocatorMap::RenderAllocatorMap(
 #endif  // HAVE_RENDERING
 }
 
+namespace {
+#ifdef HAVE_RENDERING
+void calculate_global_peak_usage(::QueryRenderer::QueryRenderManager& render_manager,
+                                 const std::vector<RenderAllocator>& render_allocators) {
+  if (render_allocators.size()) {
+    size_t global_peak_usage = 0u;
+    for (auto const& render_allocator : render_allocators) {
+      global_peak_usage =
+          std::max(render_allocator.getPeakAllocatedSize(), global_peak_usage);
+    }
+    render_manager.setRenderBufferPeakUsage(global_peak_usage);
+  }
+}
+#endif  // HAVE_RENDERING
+}  // namespace
+
 RenderAllocatorMap::~RenderAllocatorMap() {
 #ifdef HAVE_RENDERING
   // the render_manager could've been destroyed via a clear_gpu of some kind, so verify
   // we're not in that state before proceeding to unmap the cuda handles.
   const auto num_gpus = render_manager_->getNumGpus();
-  size_t global_peak_usage = 0u;
   if (num_gpus > 0 && render_allocator_map_.size() > 0) {
     CHECK_EQ(num_gpus, render_allocator_map_.size());
+    calculate_global_peak_usage(*render_manager_, render_allocator_map_);
     for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
-      auto gpu_peak_usage = render_allocator_map_[i].getPeakAllocatedSize();
-      global_peak_usage = std::max(gpu_peak_usage, global_peak_usage);
       render_manager_->releaseQueryOutputBufferDescriptor(i, 0, nullptr);
     }
-    render_manager_->setRenderBufferPeakUsage(global_peak_usage);
   }
 #endif  // HAVE_RENDERING
 }
@@ -165,6 +178,7 @@ void RenderAllocatorMap::prepForRendering(
 #ifdef HAVE_RENDERING
   // NOTE: the query_data_layout argument is deprecated
   // TODO(croot): remove the query_data_layout when deprecation is complete
+  calculate_global_peak_usage(*render_manager_, render_allocator_map_);
   for (size_t i = 0; i < render_allocator_map_.size(); ++i) {
     render_manager_->releaseQueryOutputBufferDescriptor(
         i, render_allocator_map_[i].getAllocatedSize(), query_data_layout);

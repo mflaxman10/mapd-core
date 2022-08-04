@@ -53,7 +53,8 @@ struct RemoteColumnDescription {
   int32_t odbc_base_type;
 
  public:
-  bool isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo);
+  bool isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo) const;
+  int32_t getDecimalPrecision() const;
 };
 
 struct ColumnRemoteData {

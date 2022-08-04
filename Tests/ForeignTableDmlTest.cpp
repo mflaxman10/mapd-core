@@ -32,6 +32,7 @@
 #include "Catalog/OptionsContainer.h"
 #include "Catalog/RefreshTimeCalculator.h"
 #include "DBHandlerTestHelpers.h"
+#include "DataMgr/ForeignStorage/DataPreview.h"
 #include "DataMgr/ForeignStorage/ForeignStorageCache.h"
 #include "DataMgr/ForeignStorage/ForeignStorageException.h"
 #include "DataMgr/ForeignStorage/RegexFileBufferParser.h"
@@ -51,6 +52,7 @@
 #include "DataMgr/ForeignStorage/ee/ODBC/odbc_utils.h"
 extern bool g_enable_odbc_stats_scan;
 #endif  // def(EE_FSI_ODBC)
+#include "Shared/StringTransform.h"
 #include "Shared/SysDefinitions.h"
 #include "Shared/enable_assign_render_groups.h"
 #include "Shared/scope.h"
@@ -2053,9 +2055,8 @@ class ThriftTest : public ForeignTableTest {
     EXPECT_EQ(it->second, t_encoding_type);
   }
 
-  static void assertExpectedSampleRows(
-      const TDetectResult& result,
-      const std::vector<std::vector<std::string>>& sample_rows) {
+  static void assertExpectedSampleRows(const TDetectResult& result,
+                                       const foreign_storage::SampleRows& sample_rows) {
     const auto& rows = result.row_set.rows;
     EXPECT_EQ(rows.size(), sample_rows.size());
     for (size_t row_index = 0; row_index < sample_rows.size(); row_index++) {
@@ -2200,18 +2201,19 @@ class OdbcThriftTest : public ThriftTest {
     // clang-format on
   }
 
-  std::vector<std::vector<std::string>> getScalarSampleRows() {
+  foreign_storage::SampleRows getScalarSampleRows() {
     // clang-format off
     return {
       {"true", "100", "30000", "2000000000", "9000000000000000000", "10.100000",
        (dsn_ == "sqlite" ? "100.123400" : "100.12340"), "00:00:10",
        "2000-01-01 00:00:59", "2000-01-01", "text_1","quoted text"},
       {"false", "110", "30500", "2000500000", "9000000050000000000",
-       (dsn_ == "sqlite" ? "100.120000" : "100.120003"),
+       (dsn_ == "sqlite" || dsn_ == "snowflake" ? "100.120000" : "100.120003"),
        (dsn_ == "sqlite" ? "2.123400" : "2.12340"), "00:10:00",
        "2020-06-15 00:59:59", "2020-06-15", "text_2", "quoted text 2"},
       {"true", "120", "31000", "2100000000", "9100000000000000000",
-       (dsn_ == "sqlite" ? "1000.123000" : (dsn_ == "postgres" ? "1000.122986" : "1000.119995")),
+       (dsn_ == "sqlite" || dsn_ == "snowflake" ?
+         "1000.123000" : (dsn_ == "postgres" ? "1000.122986" : "1000.119995")),
        (dsn_ == "sqlite" ? "100.100000" : "100.10000"), "10:00:00",
        "2500-12-31 23:59:59", "2500-12-31", "text_3", "quoted text 3"},
       {"NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL", "NULL",
@@ -2232,15 +2234,7 @@ class OdbcThriftTest : public ThriftTest {
     // clang-format on
   }
 
-  std::vector<SQLTypeInfo> getGeoColumnTypes() {
-    return {{kINT},
-            getGeoColumnType(kPOINT),
-            getGeoColumnType(kLINESTRING),
-            getGeoColumnType(kPOLYGON),
-            getGeoColumnType(kMULTIPOLYGON)};
-  }
-
-  std::vector<std::vector<std::string>> getGeoSampleRows() {
+  foreign_storage::SampleRows getGeoSampleRows() {
     // clang-format off
     return {
       {"1", "POINT (0 0)", "LINESTRING (0 0,0 0)", "POLYGON ((0 0,1 0,1 1,0 1,0 0))",
@@ -2268,41 +2262,6 @@ class OdbcThriftTest : public ThriftTest {
            getOdbcTableName(default_table_name, dsn) + ";";
   }
 
-  static std::vector<std::string> getColumnNames(
-      const std::vector<NameTypePair>& column_types) {
-    std::vector<std::string> column_names;
-    for (const auto& [name, type] : column_types) {
-      column_names.emplace_back(name);
-    }
-    return column_names;
-  }
-
-  static std::vector<SQLTypeInfo> getColumnTypes(
-      const std::vector<NameTypePair>& column_types) {
-    std::vector<SQLTypeInfo> types;
-    for (const auto& [name, type] : column_types) {
-      auto type_name = type;
-      static std::regex decimal_regex{"DECIMAL\\((\\d+)\\s*,\\s*(\\d+)\\)"};
-      std::smatch match;
-      if (std::regex_match(type_name, match, decimal_regex)) {
-        CHECK_EQ(match.size(), static_cast<size_t>(3));
-        type_name = "DECIMAL";
-      }
-      auto it = sql_type_name_to_type_.find(type_name);
-      CHECK(it != sql_type_name_to_type_.end());
-      SQLTypeInfo type_info{it->second};
-      if (type_info.is_string()) {
-        type_info.set_compression(kENCODING_DICT);
-      } else if (type_info.is_decimal()) {
-        CHECK_EQ(match.size(), static_cast<size_t>(3));
-        type_info.set_precision(std::stoi(match[1]));
-        type_info.set_scale(std::stoi(match[2]));
-      }
-      types.emplace_back(type_info);
-    }
-    return types;
-  }
-
   std::string getPostgresConnectionString() {
     return "Driver=PostgreSQL;Database=postgis;Servername=postgis;Port=5432";
   }
@@ -2312,6 +2271,11 @@ class OdbcThriftTest : public ThriftTest {
   }
 
   void dropTableIfExists() { sql("DROP TABLE IF EXISTS " + default_table_name + ";"); }
+
+  void detectAndAssertException(const TCopyParams& copy_params,
+                                const std::string& error_message) {
+    executeLambdaAndAssertException([&, this] { detect(copy_params); }, error_message);
+  }
 
   inline static const std::map<std::string, SQLTypes> sql_type_name_to_type_{
       {"TINYINT", kTINYINT},
@@ -2359,11 +2323,6 @@ class OdbcDetectAndImportTableValidationTest : public OdbcThriftTest,
     } else {
       importAndAssertException(copy_params, error_message);
     }
-  }
-
-  void detectAndAssertException(const TCopyParams& copy_params,
-                                const std::string& error_message) {
-    executeLambdaAndAssertException([&, this] { detect(copy_params); }, error_message);
   }
 
   void importAndAssertException(const TCopyParams& copy_params,
@@ -2468,6 +2427,39 @@ INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
                            return param_info.param ? "Detect" : "ImportTable";
                          });
 
+class OdbcDecimalDetectColumnTest : public OdbcThriftTest {
+ protected:
+  void SetUp() override {
+    if (!g_run_odbc) {
+      GTEST_SKIP();
+    }
+    OdbcThriftTest::SetUp();
+    createODBCSchema(dsn_);
+  }
+
+  void TearDown() override {
+    if (!g_run_odbc) {
+      GTEST_SKIP();
+    }
+    dropODBCSchema(dsn_);
+    OdbcThriftTest::TearDown();
+  }
+
+  const std::string dsn_{"postgres"};
+};
+
+TEST_F(OdbcDecimalDetectColumnTest, UnsupportedDecimalRange) {
+  std::vector<NameTypePair> column_pairs{{"d", "DECIMAL(20, 5)"}};
+  createRemoteTable(default_table_name, column_pairs, dsn_, getDataFilesPath() + "0.csv");
+  auto copy_params = getOdbcCopyParamsForDsn(
+      "SELECT d FROM " + getOdbcTableName(default_table_name, dsn_) + ";", "d", dsn_);
+  copy_params.odbc_dsn = dsn_;
+  detectAndAssertException(
+      copy_params,
+      "detect_column_types error: Remote column \"d\" has decimal precision of 20, which "
+      "exceeds the maximum supported precision of 18.");
+}
+
 class OdbcDetectColumnTestParamaterized
     : public OdbcThriftTest,
       public testing::WithParamInterface<std::string> {
@@ -2475,10 +2467,6 @@ class OdbcDetectColumnTestParamaterized
   void SetUp() override {
     if (!g_run_odbc) {
       GTEST_SKIP();
-    }
-    if ("snowflake" == GetParam()) {
-      GTEST_SKIP() << "Upper case names and mismatching types returned by source \""
-                   << GetParam() << "\".";
     }
     wrapper_type_ = GetParam();
     OdbcThriftTest::SetUp();
@@ -2491,6 +2479,63 @@ class OdbcDetectColumnTestParamaterized
     auto copy_params = getOdbcCopyParamsForDsn(sql_select, sql_order_by, dsn);
     copy_params.odbc_dsn = dsn;
     return OdbcThriftTest::detect(copy_params);
+  }
+
+  bool isSnowflakeDsn() { return GetParam() == "snowflake"; }
+
+  std::vector<std::string> getColumnNames(const std::vector<NameTypePair>& column_types) {
+    std::vector<std::string> column_names;
+    for (const auto& [name, type] : column_types) {
+      std::string column_name;
+      if (isSnowflakeDsn()) {
+        // Snowflake returns uppercase column names.
+        column_name = to_upper(name);
+      } else {
+        column_name = name;
+      }
+      column_names.emplace_back(column_name);
+    }
+    return column_names;
+  }
+
+  std::vector<SQLTypeInfo> getColumnTypes(const std::vector<NameTypePair>& column_types) {
+    std::vector<SQLTypeInfo> types;
+    for (const auto& [name, type] : column_types) {
+      auto type_name = type;
+      static std::regex decimal_regex{"DECIMAL\\((\\d+)\\s*,\\s*(\\d+)\\)"};
+      std::smatch match;
+      if (std::regex_match(type_name, match, decimal_regex)) {
+        CHECK_EQ(match.size(), static_cast<size_t>(3));
+        type_name = "DECIMAL";
+      }
+      auto it = sql_type_name_to_type_.find(type_name);
+      CHECK(it != sql_type_name_to_type_.end());
+      SQLTypeInfo type_info{it->second};
+      if (type_info.is_string()) {
+        type_info.set_compression(kENCODING_DICT);
+      } else if (type_info.is_decimal()) {
+        CHECK_EQ(match.size(), static_cast<size_t>(3));
+        type_info.set_precision(std::stoi(match[1]));
+        type_info.set_scale(std::stoi(match[2]));
+      } else if (isSnowflakeDsn()) {
+        if (type_info.is_integer()) {
+          type_info = {kBIGINT};
+        } else if (type_info.is_fp()) {
+          type_info = {kDOUBLE};
+        }
+      }
+      types.emplace_back(type_info);
+    }
+    return types;
+  }
+
+  std::vector<SQLTypeInfo> getGeoColumnTypes() {
+    auto id_type = (isSnowflakeDsn() ? kBIGINT : kINT);
+    return {{id_type},
+            getGeoColumnType(kPOINT),
+            getGeoColumnType(kLINESTRING),
+            getGeoColumnType(kPOLYGON),
+            getGeoColumnType(kMULTIPOLYGON)};
   }
 };
 
@@ -2531,14 +2576,38 @@ TEST_P(OdbcDetectColumnTestParamaterized, UsingConnectionAndCredentialString) {
     copy_params.odbc_credential_string = getODBCCredentialString("postgres");
   } else if (dsn == "sqlite") {
     copy_params.odbc_connection_string = getSqliteConnectionString();
-  } else if (dsn == "redshift") {
-    GTEST_SKIP();
+  } else if (dsn == "redshift" || dsn == "snowflake") {
+    GTEST_SKIP() << "Connection string test case skipped for cloud/custom endpoints";
   } else {
     FAIL() << "Unexpected DSN: " << dsn;
   }
   auto result = ThriftTest::detect(copy_params);
   assertExpectedColumns(result, {"i"}, {{kINT}});
   assertExpectedSampleRows(result, {{"1"}});
+}
+
+TEST_P(OdbcDetectColumnTestParamaterized, DecimalsWithZeroScale) {
+  auto dsn = GetParam();
+  std::vector<NameTypePair> column_pairs = {
+      {"d1", dsn == "sqlite" ? "TINYINT" : "DECIMAL(2, 0)"},
+      {"d2", dsn == "sqlite" ? "SMALLINT" : "DECIMAL(4, 0)"},
+      {"d3", dsn == "sqlite" ? "INTEGER" : "DECIMAL(9, 0)"},
+      {"d4", dsn == "sqlite" ? "BIGINT" : "DECIMAL(12, 0)"}};
+  createRemoteTable(default_table_name,
+                    column_pairs,
+                    dsn,
+                    getDataFilesPath() + "zero_scale_decimals.csv");
+  auto result = detect(getSqlSelectQuery(column_pairs, dsn), "d1", dsn);
+
+  std::vector<SQLTypeInfo> expected_column_types{
+      {kTINYINT}, {kSMALLINT}, {kINT}, {kBIGINT}};
+  assertExpectedColumns(result, getColumnNames(column_pairs), expected_column_types);
+
+  foreign_storage::SampleRows expected_sample_rows{
+      {"50", "5000", "500000000", "5000000000"},
+      {"99", "9999", "999999999", "999999999999"},
+      {"7", "100", "10000", "1000000000"}};
+  assertExpectedSampleRows(result, expected_sample_rows);
 }
 
 INSTANTIATE_TEST_SUITE_P(DifferentDatabaseTypes,
@@ -2823,7 +2892,7 @@ class OdbcInvalidCoercionSelectTest
   }
 
   std::pair<bool, std::string> shouldSkipTest(const std::string& remote_column_type) {
-    if (wrapper_type_ == "snowflake") {
+    if (wrapper_type_ == "snowflake" && !isDecimalType(remote_column_type)) {
       return {true,
               "Data wrapper backs integer types with numeric/decimal, integer coercion "
               "limitations do not apply."};
@@ -2855,6 +2924,16 @@ class OdbcInvalidCoercionSelectTest
     if (const auto& dc_it = sql_type_display_code.find(odbc_sql_type);
         dc_it != sql_type_display_code.end()) {
       return dc_it->second;
+    } else if (isDecimalType(odbc_sql_type)) {
+      std::string odbc_type_code;
+      if (wrapper_type_ == "sqlite") {
+        odbc_type_code = "8";  // SQL_DOUBLE
+      } else if (wrapper_type_ == "snowflake") {
+        odbc_type_code = "3";  // SQL_DECIMAL
+      } else {
+        odbc_type_code = "2";  // SQL_NUMERIC
+      }
+      return odbc_type_code;
     }
     return odbc_sql_type;
   }
@@ -2866,6 +2945,8 @@ class OdbcInvalidCoercionSelectTest
 
     if (const auto& ct_it = col_type_code.find(col_type); ct_it != col_type_code.end()) {
       return ct_it->second;
+    } else if (isDecimalType(col_type)) {
+      return "DECIMAL";
     }
     return col_type;
   }
@@ -2873,18 +2954,23 @@ class OdbcInvalidCoercionSelectTest
   std::string getColumnMismatchMessage(const std::string& col_name,
                                        const std::string& odbc_sql_type,
                                        const std::string& col_type,
-                                       const std::string& dim = "0") {
+                                       const std::string& catalog_dimension,
+                                       const std::string& remote_dimension) {
     std::stringstream ss;
     ss << "Remote database column '" << col_name << "' mapped onto HeavyDB column '"
        << col_name
        << "' not currently supported by ODBC foreign storage interface. Remote column "
           "type = [Column name ["
-       << col_name << "], dimension [" << dim << "], type ["
+       << col_name << "], dimension [" << remote_dimension << "], type ["
        << getSqlTypeDisplayCode(odbc_sql_type)
        << "]] HeavyDB column type = [HeavyDB Catalog: column name [" << col_name
        << "], type [" << col_type << "], type code [" << getColTypeCode(col_type)
-       << "], dimension [" << dim << "]]";
+       << "], dimension [" << catalog_dimension << "]]";
     return ss.str();
+  }
+
+  bool isDecimalType(const std::string& column_type_str) {
+    return to_upper(column_type_str).find("DECIMAL") != std::string::npos;
   }
 
   inline static const std::set<WrapperType> no_tinyint_ = {"postgres", "redshift"};
@@ -2910,8 +2996,24 @@ TEST_P(OdbcInvalidCoercionSelectTest, InvalidCoercion) {
                               {{col_name, test_param.remote_column_type}}));
 
   auto query = "SELECT " + col_name + " from " + default_table_name + ";";
-  auto expected_err = getColumnMismatchMessage(
-      col_name, test_param.remote_column_type, test_param.column_type);
+  std::string catalog_dimension_str;
+  std::string remote_dimension_str;
+  if (isDecimalType(test_param.column_type)) {
+    catalog_dimension_str = "5";
+    if (wrapper_type_ == "sqlite") {
+      remote_dimension_str = "0";
+    } else {
+      remote_dimension_str = "10";
+    }
+  } else {
+    catalog_dimension_str = "0";
+    remote_dimension_str = "0";
+  }
+  auto expected_err = getColumnMismatchMessage(col_name,
+                                               test_param.remote_column_type,
+                                               test_param.column_type,
+                                               catalog_dimension_str,
+                                               remote_dimension_str);
   queryAndAssertException(query, expected_err, /*i_case=*/true);
 }
 
@@ -2930,7 +3032,9 @@ const std::vector<OdbcInvalidCoercionSelectTestParams> invalid_coercion_tests = 
     {"BIGINT UNSIGNED", "BIGINT", "int64.csv"},
     {"BIGINT UNSIGNED", "INTEGER", "int32.csv"},
     {"BIGINT UNSIGNED", "SMALLINT", "int16.csv"},
-    {"BIGINT UNSIGNED", "TINYINT", "int8.csv"}};
+    {"BIGINT UNSIGNED", "TINYINT", "int8.csv"},
+
+    {"DECIMAL(10,2)", "DECIMAL(5,2)", "0.csv"}};
 
 INSTANTIATE_TEST_SUITE_P(OdbcCoercionSelect,
                          OdbcInvalidCoercionSelectTest,
@@ -2943,7 +3047,8 @@ INSTANTIATE_TEST_SUITE_P(OdbcCoercionSelect,
                            ss << obj.remote_column_type << "_to_" << obj.column_type;
                            ss << "_" << std::get<1>(info.param);
                            auto str = ss.str();
-                           boost::replace_all(str, " ", "_");
+                           static const std::regex invalid_chars{"(\\s|\\(|\\)|\\,)"};
+                           str = std::regex_replace(str, invalid_chars, "_");
                            return str;
                          });
 

@@ -1197,6 +1197,19 @@ void set_column_data(SampleRows& sample_rows,
   }
 }
 
+SQLTypeInfo get_integer_type_for_precision(int32_t precision) {
+  SQLTypes type;
+  if (precision <= std::numeric_limits<int8_t>::digits10) {
+    type = kTINYINT;
+  } else if (precision <= std::numeric_limits<int16_t>::digits10) {
+    type = kSMALLINT;
+  } else if (precision <= std::numeric_limits<int32_t>::digits10) {
+    type = kINT;
+  } else {
+    type = kBIGINT;
+  }
+  return {type};
+}
 }  // namespace
 
 DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
@@ -1231,9 +1244,20 @@ DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
         type_info.set_compression(kENCODING_DICT);
       }
     } else if (type_info.is_decimal()) {
-      // Remove added size for decimal place and null terminator.
-      type_info.set_precision(remote_column_description.odbc_octet_transfer_size - 2);
-      type_info.set_scale(remote_column_description.decimal_digits);
+      auto precision = remote_column_description.getDecimalPrecision();
+      auto scale = remote_column_description.decimal_digits;
+      if (scale == 0) {
+        type_info = get_integer_type_for_precision(precision);
+      } else if (precision > sql_constants::kMaxNumericPrecision) {
+        throw ForeignStorageException(
+            "Remote column \"" + remote_column_description.column_name +
+            "\" has decimal precision of " + std::to_string(precision) +
+            ", which exceeds the maximum supported precision of " +
+            std::to_string(sql_constants::kMaxNumericPrecision) + ".");
+      } else {
+        type_info.set_precision(precision);
+        type_info.set_scale(scale);
+      }
     }
   }
   return preview;

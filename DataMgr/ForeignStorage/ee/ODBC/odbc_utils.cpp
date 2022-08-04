@@ -243,7 +243,13 @@ struct OdbcColumnDesc {
 
   operator std::string() const {
     std::stringstream ss;
-    ss << "Column name [" << col_name << "], dimension [" << decimal_digits << "], type ["
+    SQLSMALLINT dimension;
+    if (col_type == SQL_DECIMAL || col_type == SQL_NUMERIC) {
+      dimension = column_size;
+    } else {
+      dimension = decimal_digits;
+    }
+    ss << "Column name [" << col_name << "], dimension [" << dimension << "], type ["
        << col_type << "]";
     return ss.str();
   }
@@ -905,7 +911,8 @@ static std::map<SQLSMALLINT, std ::list<foreign_storage::RemoteColumnDescription
 
 namespace foreign_storage {
 
-bool RemoteColumnDescription::isMappingAllowed(const SQLTypeInfo& omnisci_typeinfo) {
+bool RemoteColumnDescription::isMappingAllowed(
+    const SQLTypeInfo& omnisci_typeinfo) const {
   if (omnisci_typeinfo.get_type() != omnisci_type) {
     return false;
   }
@@ -963,7 +970,18 @@ bool RemoteColumnDescription::isMappingAllowed(const SQLTypeInfo& omnisci_typein
   if (decimal_digits > omnisci_typeinfo.get_dimension()) {
     return false;
   }
+  if (omnisci_typeinfo.is_decimal() &&
+      (omnisci_typeinfo.get_precision() != getDecimalPrecision() ||
+       omnisci_typeinfo.get_scale() != decimal_digits)) {
+    return false;
+  }
   return true;
+}
+
+int32_t RemoteColumnDescription::getDecimalPrecision() const {
+  CHECK_EQ(omnisci_type, kDECIMAL);
+  // Remove added size for decimal place and null terminator.
+  return odbc_octet_transfer_size - 2;
 }
 
 /*

@@ -19,7 +19,8 @@ enum TDictionaryDatumType {
   TINYINT,
   GEOMETRY,
   GEOGRAPHY,
-  MULTILINESTRING
+  MULTILINESTRING,
+  MULTIPOINT
 }
 
 /* union */ struct TDictionaryDatumVal {

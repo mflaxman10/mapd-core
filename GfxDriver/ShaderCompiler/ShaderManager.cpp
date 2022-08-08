@@ -46,6 +46,18 @@ std::string stage_to_extension(ShaderStage stage) {
       return "tesc";
     case ShaderStage::kTessEval:
       return "tese";
+    case ShaderStage::kRayGen:
+      return "raygen";
+    case ShaderStage::kAnyHit:
+      return "anyhit";
+    case ShaderStage::kClosestHit:
+      return "closest";
+    case ShaderStage::kMiss:
+      return "miss";
+    case ShaderStage::kIntersection:
+      return "isect";
+    case ShaderStage::kCallable:
+      return "call";
     case ShaderStage::kCompute:
       return "comp";
     case ShaderStage::kMeshNV:
@@ -70,6 +82,18 @@ ShaderStage template_type_to_shader_stage(Library::TemplateType type) {
       return ShaderStage::kTessControl;
     case Library::TemplateType::kCompute:
       return ShaderStage::kCompute;
+    case Library::TemplateType::kRayGen:
+      return ShaderStage::kRayGen;
+    case Library::TemplateType::kAnyHit:
+      return ShaderStage::kAnyHit;
+    case Library::TemplateType::kClosestHit:
+      return ShaderStage::kClosestHit;
+    case Library::TemplateType::kMiss:
+      return ShaderStage::kMiss;
+    case Library::TemplateType::kIntersection:
+      return ShaderStage::kIntersection;
+    case Library::TemplateType::kCallable:
+      return ShaderStage::kCallable;
     case Library::TemplateType::kMeshNV:
       return ShaderStage::kMeshNV;
     case Library::TemplateType::kTaskNV:
@@ -553,7 +577,7 @@ str_itr_range get_function_bounds(std::string& code_str, const std::string& func
 
 // TODO: GLSL version constant. See also spirv-opt and spirv-cross usages
 // TODO: string_view all the things
-constexpr char spirv_shader_header[] = R"(#version 450 core
+constexpr char spirv_shader_header[] = R"(#version 460 core
 #extension GL_EXT_shader_explicit_arithmetic_types : enable
 #extension GL_GOOGLE_include_directive : enable
 #extension GL_ARB_gpu_shader_int64 : require

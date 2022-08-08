@@ -28,6 +28,18 @@ static EShLanguage shader_stage_to_glslang_enum(ShaderStage eStage) {
       return EShLangTessEvaluation;
     case ShaderStage::kCompute:
       return EShLangCompute;
+    case ShaderStage::kRayGen:
+      return EShLangRayGen;
+    case ShaderStage::kAnyHit:
+      return EShLangAnyHit;
+    case ShaderStage::kClosestHit:
+      return EShLangClosestHit;
+    case ShaderStage::kMiss:
+      return EShLangMiss;
+    case ShaderStage::kIntersection:
+      return EShLangIntersect;
+    case ShaderStage::kCallable:
+      return EShLangCallable;
     case ShaderStage::kMeshNV:
       return EShLangMeshNV;
     case ShaderStage::kTaskNV:

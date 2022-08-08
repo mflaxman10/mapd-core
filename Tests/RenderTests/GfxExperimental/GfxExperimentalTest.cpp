@@ -12,6 +12,7 @@
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
+#include "Tests/RenderTests/Utils/ShaderUtils.h"
 #include "Tests/TestHelpers.h"
 
 /**
@@ -106,9 +107,7 @@ TEST_F(ExperimentalTest, MeshShaderDrawTriangleTest) {
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"ExperimentalTests/meshShaderTriangleTest.mesh"},
        {"ExperimentalTests/meshShaderTriangleTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -201,10 +200,7 @@ TEST_F(ExperimentalTest, MeshShaderWorkgroupIDTest) {
   builders[0]->replaceFirstTag("numTasks", std::to_string(num_tasks));
 
   auto caches = shader_mgr.createCacheVector(std::move(builders));
-
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -304,10 +300,7 @@ TEST_F(ExperimentalTest, TaskShaderTest) {
   builders[1]->replaceFirstTag("maxNumQuads", std::to_string(num_quads));
 
   auto caches = shader_mgr.createCacheVector(std::move(builders));
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[2]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 

@@ -16,6 +16,18 @@ std::string to_string(const ShaderStage value) {
       return "TessEval";
     case ShaderStage::kCompute:
       return "Compute";
+    case ShaderStage::kRayGen:
+      return "RayGen";
+    case ShaderStage::kAnyHit:
+      return "AnyHit";
+    case ShaderStage::kClosestHit:
+      return "ClosestHit";
+    case ShaderStage::kMiss:
+      return "Miss";
+    case ShaderStage::kIntersection:
+      return "Intersection";
+    case ShaderStage::kCallable:
+      return "Callable";
     case ShaderStage::kMeshNV:
       return "Mesh";
     case ShaderStage::kTaskNV:

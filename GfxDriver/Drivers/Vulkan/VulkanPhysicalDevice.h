@@ -65,6 +65,17 @@ class VulkanPhysicalDevice : boost::noncopyable {
   const VkPhysicalDeviceMeshShaderPropertiesNV& getMeshShaderProps() const {
     return properties_.mesh_shader_props_nv;
   }
+
+  // Raytracing
+  const VkPhysicalDeviceRayTracingPipelineFeaturesKHR& getRaytracingPipelineFeatures()
+      const {
+    return properties_.raytracing_pipeline_features;
+  }
+  const VkPhysicalDeviceAccelerationStructureFeaturesKHR&
+  getAccelerationStructureFeatures() const {
+    return properties_.raytracing_accel_features;
+  }
+
   bool supportsExtension(const std::string& extension);
   bool supportsExtensions(const CStrVector& required_extensions) const;
   DeviceCapabilityBits getCapabilityBits() const { return capability_bits_; }
@@ -120,6 +131,11 @@ class VulkanPhysicalDevice : boost::noncopyable {
     // External API support
     VkExternalBufferProperties external_vertex_or_storage_buffer_props;
     VkExternalMemoryFeatureFlags external_image_feature_flags;
+
+    // Raytracing support
+    VkPhysicalDeviceRayTracingPipelinePropertiesKHR raytracing_pipeline_props;
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR raytracing_accel_features;
+    VkPhysicalDeviceRayTracingPipelineFeaturesKHR raytracing_pipeline_features;
 
     // NVidia extensions
     VkPhysicalDeviceMeshShaderPropertiesNV mesh_shader_props_nv;

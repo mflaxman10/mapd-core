@@ -149,6 +149,17 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
         &properties_.fragment_shader_interlock_features);
   }
 
+  // Raytracing
+  if (supportsExtension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
+      supportsExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME)) {
+    features_chain.add(
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR,
+        &properties_.raytracing_pipeline_features);
+    features_chain.add(
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
+        &properties_.raytracing_accel_features);
+  }
+
   // Get features from device
   vkGetPhysicalDeviceFeatures2(device, &properties_.device_features_2);
 
@@ -165,9 +176,20 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
     capability_bits_ |= DeviceCapabilityBits::kFragmentShaderSampleInterlock;
   }
 
+  // Buffer device address
+  if (properties_.vk12_features.bufferDeviceAddress) {
+    capability_bits_ |= DeviceCapabilityBits::kBufferDeviceAddress;
+  }
+
   uuid_ = heavyai::UUID(properties_.vk11_props.deviceUUID);
   driver_uuid_ = heavyai::UUID(properties_.vk11_props.driverUUID);
   properties_.supports_synchronization2 = synchronization2_features.synchronization2;
+
+  if (properties_.raytracing_pipeline_features.rayTracingPipeline == VK_TRUE &&
+      properties_.raytracing_accel_features.accelerationStructure == VK_TRUE) {
+    // TODO: Check support for the advanced features in the structs
+    capability_bits_ |= DeviceCapabilityBits::kRaytracing;
+  }
 
   queryExternalObjectSupport();
   findQueueFamilies(surface);

@@ -36,7 +36,7 @@ static const std::string g_manifest_schema = R"manifest(
         "class": {
           "type": "string",
           "description": "Type of shader, typically a shader stage.",
-          "enum": [ "vertex", "fragment", "geometry", "tess_control", "tess_eval", "compute", "mesh", "task", "glsl" ]
+          "enum": [ "vertex", "fragment", "geometry", "tess_control", "tess_eval", "compute", "ray_gen", "ray_closest_hit", "ray_miss", "ray_intersection", "ray_callable", "mesh", "task", "glsl" ]
         },
         "language": {
           "type": "string",

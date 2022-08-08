@@ -22,6 +22,7 @@
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
+#include "Tests/RenderTests/Utils/ShaderUtils.h"
 
 #define SHOW_IMAGE_LOAD_STORE_STATS 0
 #if SHOW_IMAGE_LOAD_STORE_STATS
@@ -105,9 +106,7 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"DriverTests/fullScreenTriangle.vert"}, {"RenderTests/drawFullScreenTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -186,9 +185,7 @@ TEST_F(RenderTest, DrawOneTriangle) {
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/drawOneTriangleTest.vert"},
        {"RenderTests/drawOneTriangleTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -299,9 +296,8 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   builders1[1]->setExternalUniformBuffers({"EXTERNAL_UBO"});
   auto caches1 =
       this->gfx_context_->getShaderManager().createCacheVector(std::move(builders1));
-  ASSERT_NE(caches1.size(), size_t{0});
-  ASSERT_NE(caches1[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches1[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches1));
+
   auto builders2 = this->gfx_context_->getShaderManager().createBuilderVector(
       {{"RenderTests/externalUniformBufferTest2.vert"},
        {"RenderTests/externalUniformBufferTest2.frag"}});
@@ -310,9 +306,7 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   builders2[1]->setExternalUniformBuffers({"EXTERNAL_UBO"});
   auto caches2 =
       this->gfx_context_->getShaderManager().createCacheVector(std::move(builders2));
-  ASSERT_NE(caches2.size(), size_t{0});
-  ASSERT_NE(caches2[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches2[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches2));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -468,9 +462,7 @@ TEST_F(RenderTest, PushConstantTest) {
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/pushConstantTest.vert"}, {"RenderTests/pushConstantTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -574,9 +566,7 @@ TEST_F(RenderTest, DepthTest) {
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/depthTest.vert"}, {"RenderTests/depthTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -734,9 +724,7 @@ TEST_F(RenderTest, SubpassTest) {
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/subpassTest.vert"}, {"RenderTests/depthTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -997,9 +985,7 @@ TEST_F(RenderTest, CanUseEmptyFramebufferTest) {
       this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
           {{"DriverTests/fullScreenTriangle.vert"},
            {"RenderTests/emptyFramebufferTest.frag"}});
-  ASSERT_NE(shader_caches.size(), size_t{0});
-  ASSERT_NE(shader_caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(shader_caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(shader_caches));
 
   auto material = resource_mgr.createMaterial("EmptyFramebufferTest", shader_caches);
   ASSERT_NE(material, nullptr);
@@ -1094,30 +1080,22 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
   auto caches_draw_pass = shader_mgr.createCacheVectorFromTemplate(
       {{"RenderTests/loadStoreTest_draw.vert"}, {"RenderTests/loadStoreTest_draw.frag"}});
-  ASSERT_NE(caches_draw_pass.size(), size_t{0});
-  ASSERT_NE(caches_draw_pass[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches_draw_pass[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches_draw_pass));
 
   auto caches_extents_pass = shader_mgr.createCacheVectorFromTemplate(
       {{"DriverTests/fullScreenTriangle.vert"},
        {"RenderTests/loadStoreTest_extents.frag"}});
-  ASSERT_NE(caches_extents_pass.size(), size_t{0});
-  ASSERT_NE(caches_extents_pass[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches_extents_pass[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches_extents_pass));
 
   auto caches_stddev_pass = shader_mgr.createCacheVectorFromTemplate(
       {{"DriverTests/fullScreenTriangle.vert"},
        {"RenderTests/loadStoreTest_stddev.frag"}});
-  ASSERT_NE(caches_extents_pass.size(), size_t{0});
-  ASSERT_NE(caches_extents_pass[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches_extents_pass[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches_stddev_pass));
 
   auto caches_color_pass = shader_mgr.createCacheVectorFromTemplate(
       {{"DriverTests/fullScreenTriangle.vert"},
        {"RenderTests/loadStoreTest_color.frag"}});
-  ASSERT_NE(caches_color_pass.size(), size_t{0});
-  ASSERT_NE(caches_color_pass[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches_color_pass[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches_color_pass));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -1427,9 +1405,7 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
       this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
           {{"RenderTests/fragmentShaderInterlockTest.vert"},
            {"RenderTests/fragmentShaderInterlockTest.frag"}});
-  ASSERT_NE(caches_draw_pass.size(), size_t{0});
-  ASSERT_NE(caches_draw_pass[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches_draw_pass[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches_draw_pass));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -1532,8 +1508,7 @@ TEST_F(VulkanRenderTest, DISABLED_ComputeTest) {
   // shader
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/computeTest.comp"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -1608,8 +1583,7 @@ TEST_F(RenderTest, InitRenderBufferTest) {
   // shader
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/initRenderBufferTest.comp"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -1727,9 +1701,7 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
         this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
             {{"DriverTests/fullScreenTriangle.vert"},
              {"RenderTests/deviceLostTest.frag"}});
-    ASSERT_NE(timeout_caches.size(), size_t{0});
-    ASSERT_NE(timeout_caches[0]->getSpirv().size(), size_t{0});
-    ASSERT_NE(timeout_caches[1]->getSpirv().size(), size_t{0});
+    ASSERT_TRUE(validate_shader_caches(timeout_caches));
 
     auto& resource_mgr = device.getResourceManager();
 
@@ -1801,9 +1773,7 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
         this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
             {{"DriverTests/fullScreenTriangle.vert"},
              {"RenderTests/drawFullScreenTest.frag"}});
-    ASSERT_NE(render_caches.size(), size_t{0});
-    ASSERT_NE(render_caches[0]->getSpirv().size(), size_t{0});
-    ASSERT_NE(render_caches[1]->getSpirv().size(), size_t{0});
+    ASSERT_TRUE(validate_shader_caches(render_caches));
 
     auto& resource_mgr = device.getResourceManager();
 

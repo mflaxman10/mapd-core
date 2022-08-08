@@ -18,6 +18,7 @@
 #include "Tests/RenderTests/Utils/GoldenImage.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
 #include "Tests/RenderTests/Utils/PPLLUtils.h"
+#include "Tests/RenderTests/Utils/ShaderUtils.h"
 #include "Tests/TestHelpers.h"
 
 /**
@@ -139,9 +140,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
     auto caches = shader_mgr.createCacheVectorFromTemplate(
         {{"PPLLTests/countFragmentsTest_accum.vert"},
          {"PPLLTests/countFragmentsTest_accum.frag"}});
-    ASSERT_NE(caches.size(), 0u);
-    ASSERT_NE(caches[0]->getSpirv().size(), 0u);
-    ASSERT_NE(caches[1]->getSpirv().size(), 0u);
+    ASSERT_TRUE(validate_shader_caches(caches));
 
     draw_material = resource_mgr.createMaterial("Test", caches);
     ASSERT_NE(draw_material, nullptr);
@@ -153,8 +152,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
         shader_mgr.createBuilderVector({{"PPLLTests/countFragmentsTest_reference.comp"}});
     builders[0]->replaceAllTags("workgroupSize", std::to_string(subgroup_size));
     auto caches = shader_mgr.createCacheVector(std::move(builders));
-    ASSERT_NE(caches.size(), 0u);
-    ASSERT_NE(caches[0]->getSpirv().size(), 0u);
+    ASSERT_TRUE(validate_shader_caches(caches));
 
     comp_ref_material = resource_mgr.createMaterial("Test", caches);
     ASSERT_NE(comp_ref_material, nullptr);
@@ -170,8 +168,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
         shader_mgr.createBuilderVector({{"PPLLTests/countFragmentsTest_subgroups.comp"}});
     builders[0]->replaceAllTags("workgroupSize", std::to_string(subgroup_size));
     auto caches = shader_mgr.createCacheVector(std::move(builders));
-    ASSERT_NE(caches.size(), 0u);
-    ASSERT_NE(caches[0]->getSpirv().size(), 0u);
+    ASSERT_TRUE(validate_shader_caches(caches));
 
     comp_material = resource_mgr.createMaterial("Test", caches);
     ASSERT_NE(comp_material, nullptr);

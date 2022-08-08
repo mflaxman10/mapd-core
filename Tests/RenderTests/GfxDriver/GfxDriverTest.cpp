@@ -24,6 +24,7 @@
 #include "Shared/scope.h"
 #include "Tests/LogCaptureTestHelper.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
+#include "Tests/RenderTests/Utils/ShaderUtils.h"
 #include "Tests/TestHelpers.h"
 
 namespace GfxDriverTests {
@@ -954,9 +955,7 @@ TEST_F(VulkanShaderTest, CanCreateShaderWithBuildersVulkan) {
       caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
           {{"DriverTests/canCreateShaderTest.vert"},
            {"DriverTests/canCreateShaderTest.frag"}}));
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   for (auto& device : this->device_contexts_) {
     EXPECT_TRUE(device->getLimits().areValid());
@@ -998,9 +997,7 @@ TEST_F(VulkanMaterialTest, CanUpdateDescriptors) {
       caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
           {{"DriverTests/fullScreenTriangle.vert"},
            {"DriverTests/descriptorTest.frag"}}));
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   for (auto& device : this->device_contexts_) {
     auto& vk_resource_mgr =

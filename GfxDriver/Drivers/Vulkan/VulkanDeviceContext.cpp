@@ -313,6 +313,30 @@ VulkanDeviceFunctions::VulkanDeviceFunctions(
   CHECK(vkCmdWriteTimestamp2);
 
   // Optional functions
+  if (any_bits_set(capability_bits & DeviceCapabilityBits::kRaytracing)) {
+    vkGetBufferDeviceAddress = (PFN_vkGetBufferDeviceAddress)vkGetDeviceProcAddr(vk_device, "vkGetBufferDeviceAddress");
+    vkCreateAccelerationStructureKHR = (PFN_vkCreateAccelerationStructureKHR)vkGetDeviceProcAddr(vk_device, "vkCreateAccelerationStructureKHR");
+    vkDestroyAccelerationStructureKHR = (PFN_vkDestroyAccelerationStructureKHR)vkGetDeviceProcAddr(vk_device, "vkDestroyAccelerationStructureKHR");
+    vkGetAccelerationStructureBuildSizesKHR = (PFN_vkGetAccelerationStructureBuildSizesKHR)vkGetDeviceProcAddr(vk_device, "vkGetAccelerationStructureDeviceAddressKHR");
+    vkGetAccelerationStructureDeviceAddressKHR = (PFN_vkGetAccelerationStructureDeviceAddressKHR)vkGetDeviceProcAddr(vk_device, "vkCmdBuildAccelerationStructuresKHR");
+    vkCmdBuildAccelerationStructuresKHR = (PFN_vkCmdBuildAccelerationStructuresKHR)vkGetDeviceProcAddr(vk_device, "vkBuildAccelerationStructuresKHR");
+    vkBuildAccelerationStructuresKHR = (PFN_vkBuildAccelerationStructuresKHR)vkGetDeviceProcAddr(vk_device, "vkBuildAccelerationStructuresKHR");
+    vkCmdTraceRaysKHR = (PFN_vkCmdTraceRaysKHR)vkGetDeviceProcAddr(vk_device, "vkCmdTraceRaysKHR");
+    vkGetRayTracingShaderGroupHandlesKHR = (PFN_vkGetRayTracingShaderGroupHandlesKHR)vkGetDeviceProcAddr(vk_device, "vkGetRayTracingShaderGroupHandlesKHR");
+    vkCreateRayTracingPipelinesKHR = (PFN_vkCreateRayTracingPipelinesKHR)vkGetDeviceProcAddr(vk_device, "vkCreateRayTracingPipelinesKHR");
+
+    CHECK(vkGetBufferDeviceAddress);
+    CHECK(vkCreateAccelerationStructureKHR);
+    CHECK(vkDestroyAccelerationStructureKHR);
+    CHECK(vkGetAccelerationStructureBuildSizesKHR);
+    CHECK(vkGetAccelerationStructureDeviceAddressKHR);
+    CHECK(vkCmdBuildAccelerationStructuresKHR);
+    CHECK(vkBuildAccelerationStructuresKHR);
+    CHECK(vkCmdTraceRaysKHR);
+    CHECK(vkGetRayTracingShaderGroupHandlesKHR);
+    CHECK(vkCreateRayTracingPipelinesKHR);
+  }
+
   if (any_bits_set(capability_bits & DeviceCapabilityBits::kMeshShaders)) {
     vkCmdDrawMeshTasksNV = (PFN_vkCmdDrawMeshTasksNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksNV");
     vkCmdDrawMeshTasksIndirectNV = (PFN_vkCmdDrawMeshTasksIndirectNV)vkGetDeviceProcAddr(vk_device, "vkCmdDrawMeshTasksIndirectNV");

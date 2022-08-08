@@ -36,6 +36,23 @@ struct VulkanDeviceFunctions {
   PFN_vkCmdWaitEvents2KHR vkCmdWaitEvents2 = nullptr;
   PFN_vkCmdWriteTimestamp2KHR vkCmdWriteTimestamp2 = nullptr;
 
+  // Buffer device address
+  PFN_vkGetBufferDeviceAddress vkGetBufferDeviceAddress;
+
+  //
+  // Ray tracing
+  //
+  PFN_vkCreateAccelerationStructureKHR vkCreateAccelerationStructureKHR;
+  PFN_vkDestroyAccelerationStructureKHR vkDestroyAccelerationStructureKHR;
+  PFN_vkGetAccelerationStructureBuildSizesKHR vkGetAccelerationStructureBuildSizesKHR;
+  PFN_vkGetAccelerationStructureDeviceAddressKHR
+      vkGetAccelerationStructureDeviceAddressKHR;
+  PFN_vkCmdBuildAccelerationStructuresKHR vkCmdBuildAccelerationStructuresKHR;
+  PFN_vkBuildAccelerationStructuresKHR vkBuildAccelerationStructuresKHR;
+  PFN_vkCmdTraceRaysKHR vkCmdTraceRaysKHR;
+  PFN_vkGetRayTracingShaderGroupHandlesKHR vkGetRayTracingShaderGroupHandlesKHR;
+  PFN_vkCreateRayTracingPipelinesKHR vkCreateRayTracingPipelinesKHR;
+
   //
   // Optional
   //

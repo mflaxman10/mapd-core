@@ -19,6 +19,7 @@
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
 #include "Tests/RenderTests/Utils/MeshUtils.h"
+#include "Tests/RenderTests/Utils/ShaderUtils.h"
 #include "Tests/TestHelpers.h"
 
 namespace QueryRendererTests {
@@ -101,9 +102,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/drawOneTriangleTest.vert"},
        {"RenderTests/drawOneTriangleTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -202,9 +201,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/drawAAQuadTest.vert"}, {"RenderTests/drawAAQuadTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -399,9 +396,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
   builders[1]->replaceFirstTag("doSmoothstep", std::to_string(kDoSmoothStep));
   builders[1]->replaceFirstTag("doColors", std::to_string(kDoColors));
   auto caches = shader_mgr.createCacheVector(std::move(builders));
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -557,9 +552,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
   // Generate spirv
   auto caches = this->gfx_context_->getShaderManager().createCacheVectorFromTemplate(
       {{"RenderTests/drawAASpheresTest.vert"}, {"RenderTests/drawAASpheresTest.frag"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 
@@ -668,10 +661,7 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
       {{"RenderTests/drawAALinesTest.vert"},
        {"RenderTests/drawAALinesTest.frag"},
        {"RenderTests/drawAALinesTest.geom"}});
-  ASSERT_NE(caches.size(), size_t{0});
-  ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
-  ASSERT_NE(caches[2]->getSpirv().size(), size_t{0});
+  ASSERT_TRUE(validate_shader_caches(caches));
 
   auto& resource_mgr = device.getResourceManager();
 

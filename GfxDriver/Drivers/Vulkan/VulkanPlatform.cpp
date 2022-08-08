@@ -82,10 +82,19 @@ static CapabilityExtensionInfo g_fragment_shader_interlock_extension_info = {
         DeviceCapabilityBits::kFragmentShaderSampleInterlock,
     {VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME}};
 
+// Raytracing
+static CapabilityExtensionInfo g_raytracing_capability_extension_info = {
+    DeviceCapabilityBits::kRaytracing,
+    {VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME,
+     VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
+     VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME,
+     VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME}};
+
 // All CapabilityExtensionInfos
 static std::vector<CapabilityExtensionInfo> g_optional_capability_extension_infos = {
     g_mesh_shader_capability_extension_info,
-    g_fragment_shader_interlock_extension_info};
+    g_fragment_shader_interlock_extension_info,
+    g_raytracing_capability_extension_info};
 
 //
 // VulkanPlatform
@@ -691,6 +700,26 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
       features_chain.add(
           VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_INTERLOCK_FEATURES_EXT,
           &fragment_shader_interlock_features);
+    }
+
+    // Raytracing
+    VkPhysicalDeviceRayTracingPipelineFeaturesKHR raytracing_pipeline_features = {};
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR accel_features = {};
+    if (any_bits_set(capability_bits & DeviceCapabilityBits::kRaytracing)) {
+      raytracing_pipeline_features.rayTracingPipeline = VK_TRUE;
+      raytracing_pipeline_features.rayTracingPipelineTraceRaysIndirect = VK_TRUE;
+      raytracing_pipeline_features.rayTraversalPrimitiveCulling = VK_TRUE;
+      features_chain.add(
+          VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR,
+          &raytracing_pipeline_features);
+
+      accel_features.accelerationStructure = VK_TRUE;
+      accel_features.descriptorBindingAccelerationStructureUpdateAfterBind = VK_TRUE;
+      features_chain.add(
+          VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
+          &accel_features);
+
+      vk12_features.bufferDeviceAddress = VK_TRUE;
     }
 
     // Create the VkDevice

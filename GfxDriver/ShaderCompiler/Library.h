@@ -19,6 +19,12 @@ class Library {
     kTessControl,
     kTessEval,
     kCompute,
+    kRayGen,
+    kAnyHit,
+    kClosestHit,
+    kMiss,
+    kIntersection,
+    kCallable,
     kMeshNV,
     kTaskNV,
     kGlsl

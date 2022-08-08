@@ -13,6 +13,7 @@
 #include "GfxInterop/Utils/CudaErrorCheck.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
+#include "Tests/RenderTests/Utils/ShaderUtils.h"
 #include "Tests/TestHelpers.h"
 
 namespace GfxInteropTests {
@@ -265,9 +266,7 @@ struct DrawOneInteropTriangleExecutor {
     auto caches = gfx_context.getShaderManager().createCacheVectorFromTemplate(
         {{"RenderTests/drawOneInteropTriangleTest.vert"},
          {"RenderTests/drawOneInteropTriangleTest.frag"}});
-    ASSERT_NE(caches.size(), size_t{0});
-    ASSERT_NE(caches[0]->getSpirv().size(), size_t{0});
-    ASSERT_NE(caches[1]->getSpirv().size(), size_t{0});
+    ASSERT_TRUE(validate_shader_caches(caches));
 
     for (auto& device : device_contexts) {
       // begin_renderdoc_vulkan_capture();

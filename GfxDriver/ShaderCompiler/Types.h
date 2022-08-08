@@ -19,6 +19,12 @@ enum class ShaderStage : uint8_t {
   kTessControl,
   kTessEval,
   kCompute,
+  kRayGen,
+  kAnyHit,
+  kClosestHit,
+  kMiss,
+  kIntersection,
+  kCallable,
   kMeshNV,
   kTaskNV
 };
@@ -31,7 +37,13 @@ enum class ShaderStageBits {
   kVertex = 1 << 0,
   kFragment = 1 << 1,
   kGeometry = 1 << 2,
-  kCompute = 1 << 3
+  kCompute = 1 << 3,
+  kRayGen = 1 << 4,
+  kAnyHit = 1 << 5,
+  kClosestHit = 1 << 6,
+  kMiss = 1 << 7,
+  kIntersection = 1 << 8,
+  kCallable = 1 << 9
 };
 
 enum ShaderArtifactTypeBits {

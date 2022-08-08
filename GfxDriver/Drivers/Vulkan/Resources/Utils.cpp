@@ -185,6 +185,18 @@ VkShaderStageFlagBits shader_stage_to_vk_shader_stage_flag(ShaderStage shader_st
       return VK_SHADER_STAGE_TASK_BIT_NV;
     case ShaderStage::kCompute:
       return VK_SHADER_STAGE_COMPUTE_BIT;
+    case ShaderStage::kRayGen:
+      return VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+    case ShaderStage::kAnyHit:
+      return VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
+    case ShaderStage::kClosestHit:
+      return VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+    case ShaderStage::kMiss:
+      return VK_SHADER_STAGE_MISS_BIT_KHR;
+    case ShaderStage::kIntersection:
+      return VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
+    case ShaderStage::kCallable:
+      return VK_SHADER_STAGE_CALLABLE_BIT_KHR;
     default:
       CHECK(false) << "Unsupported Shader Stage!";
   }
@@ -205,6 +217,24 @@ VkShaderStageFlagBits shader_stage_bits_to_vk_shader_stage_flag(ShaderStageBits 
   }
   if (ShaderStageBits::kCompute == (bits & ShaderStageBits::kCompute)) {
     vk_bits |= VK_SHADER_STAGE_COMPUTE_BIT;
+  }
+  if (ShaderStageBits::kRayGen == (bits & ShaderStageBits::kRayGen)) {
+    vk_bits |= VK_SHADER_STAGE_RAYGEN_BIT_KHR;
+  }
+  if (ShaderStageBits::kAnyHit == (bits & ShaderStageBits::kAnyHit)) {
+    vk_bits |= VK_SHADER_STAGE_ANY_HIT_BIT_KHR;
+  }
+  if (ShaderStageBits::kClosestHit == (bits & ShaderStageBits::kClosestHit)) {
+    vk_bits |= VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR;
+  }
+  if (ShaderStageBits::kMiss == (bits & ShaderStageBits::kMiss)) {
+    vk_bits |= VK_SHADER_STAGE_MISS_BIT_KHR;
+  }
+  if (ShaderStageBits::kIntersection == (bits & ShaderStageBits::kIntersection)) {
+    vk_bits |= VK_SHADER_STAGE_INTERSECTION_BIT_KHR;
+  }
+  if (ShaderStageBits::kCallable == (bits & ShaderStageBits::kCallable)) {
+    vk_bits |= VK_SHADER_STAGE_CALLABLE_BIT_KHR;
   }
   return static_cast<VkShaderStageFlagBits>(vk_bits);
 }

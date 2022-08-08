@@ -156,7 +156,6 @@ void RootPerGpuData::updateAccumIDPassResources() {
       getRenderFramebuffer()->getOrCreateFramebufferForRenderPass(*r.renderpass);
 
   // bind SS FBO ID buffers as textures
-  r.material->clearResourceBindingCache();
   auto const* ss_fbo = getAntiAliasingFramebuffer()->getFramebuffer();
   auto const& am = ss_fbo->getAttachmentManager();
   auto const* id1A_tx = am.getAttachmentTexture(gfx::Framebuffer::Attachment::kColor1);
@@ -443,7 +442,6 @@ void RootPerGpuData::clearQueryOutputBuffer() {
       static_cast<const gfx::VertexBuffer*>(query_result_buffer_->getBufferWrapper());
   CHECK(query_output_buffer);
 
-  clear_query_output_buffer_resources_->material->clearResourceBindingCache();
   clear_query_output_buffer_resources_->material->bindShaderStorageBufferToBlock(
       "query_output_buffer", query_output_buffer);
   clear_query_output_buffer_resources_->material->setUniformAttribute("num_values",

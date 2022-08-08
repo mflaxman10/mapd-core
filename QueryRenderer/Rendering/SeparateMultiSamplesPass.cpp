@@ -104,7 +104,6 @@ void SeparateMultiSamplesPass::GpuData::postPrepareRenderTargets(
       resources_rndr_.framebuffer->getAttachmentManager().getAttachmentTexture(
           gfx::Framebuffer::Attachment::kColor0);
   CHECK(texture);
-  resources_rndr_.material->clearResourceBindingCache();
   resources_rndr_.material->setSamplerAttribute(color_tex_attr_name, *texture);
   resources_rndr_.material->updateDescriptorSets();
 
@@ -120,7 +119,6 @@ void SeparateMultiSamplesPass::GpuData::postPrepareRenderTargets(
             resources_comp_.framebuffer->getAttachmentManager().getAttachmentTexture(
                 gfx::Framebuffer::Attachment::kColor0);
         CHECK(texture);
-        resources_comp_.material->clearResourceBindingCache();
         resources_comp_.material->setSamplerAttribute(color_tex_attr_name, *texture);
         resources_comp_.material->updateDescriptorSets();
       }

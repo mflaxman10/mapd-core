@@ -323,8 +323,6 @@ void WindBarbMark::setUniformAttributes(PerGpuData& mark_gpu_data) {
   auto viewport_width = ctx_.getWidth();
   auto viewport_height = ctx_.getHeight();
 
-  active_material.clearResourceBindingCache();
-
   BaseMark::bindKeyPropUniformAttributes(active_material);
 
   if (hasProjection()) {

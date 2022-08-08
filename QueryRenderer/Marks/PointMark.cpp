@@ -226,7 +226,6 @@ void PointMark::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
 void PointMark::setUniformAttributes(PerGpuData& gpu_data) {
   RENDER_LOG_SCOPE();
   auto& material = *gpu_data.fill_materials[0];
-  material.clearResourceBindingCache();
 
   BaseMark::bindKeyPropUniformAttributes(material);
 

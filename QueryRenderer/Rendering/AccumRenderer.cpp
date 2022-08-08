@@ -60,7 +60,6 @@ std::pair<BufferWrapper*, bool> AccumRenderer::updateMaterials(
   auto* accum_material = scale_accum_render_state.get2ndPassMaterial(gpu_data.getGpuId());
   CHECK(accum_material);
 
-  accum_material->clearResourceBindingCache();
   accum_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                              accum_texture_array);
 
@@ -122,7 +121,6 @@ std::pair<BufferWrapper*, bool> AccumRenderer::updateMaterials(
 
     auto& extent_pipelines = gpu_data.getAccumExtentsPipelines();
     auto& extents_material = extent_pipelines.extents_material;
-    extents_material->clearResourceBindingCache();
     extents_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                  accum_texture_array);
     extents_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
@@ -131,7 +129,6 @@ std::pair<BufferWrapper*, bool> AccumRenderer::updateMaterials(
 
     if (do_find_std_dev) {
       auto& std_dev_material = extent_pipelines.std_dev_material;
-      std_dev_material->clearResourceBindingCache();
       std_dev_material->bindShaderStorageBufferToBlock("EXTENTS_SSBO", extents_ssbo);
       std_dev_material->setImageLoadStoreAttribute("inTxArrayPixelCounter",
                                                    accum_texture_array);

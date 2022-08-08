@@ -213,7 +213,6 @@ void DistributedCompositor::prepareRenderTargets(const uint32_t width,
 }
 
 void DistributedCompositor::initBaseCompositorMaterialBindingCache() {
-  compositor_material_->clearResourceBindingCache();
   compositor_material_->setSamplerAttribute("rgbaSamplerArray", *rgba_texture_array_);
   compositor_material_->setSamplerAttribute("id1ASampler", *id1a_texture_);
   compositor_material_->setSamplerAttribute("id1BSampler", *id1b_texture_);
@@ -221,7 +220,6 @@ void DistributedCompositor::initBaseCompositorMaterialBindingCache() {
 }
 
 void DistributedCompositor::initAccumMaterialBindingCache() {
-  accumulator_material_->clearResourceBindingCache();
   accumulator_material_->setImageLoadStoreAttribute("srcAccumTxArray",
                                                     *accumulation_copy_texture_array_);
   accumulator_material_->setImageLoadStoreAttribute("inTxArrayPixelCounter",

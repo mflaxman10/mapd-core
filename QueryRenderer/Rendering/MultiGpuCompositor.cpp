@@ -317,7 +317,9 @@ void MultiGpuCompositor::initMaterialResourceBindingCaches() {
   CHECK(compositor_id_material_);
   CHECK_GT(rgba_textures_.size(), 0u);
 
-  compositor_material_->clearResourceBindingCache();
+  // Clear writers to handle cases where ID enable/disable state changes
+  // which can result in attempting to set a descriptor to VK_NULL_HANDLE
+  compositor_material_->clearDescriptorSetWriters();
   compositor_material_->setSamplerArrayAttribute("srcRGBA", rgba_textures_);
   compositor_material_->setImageLoadStoreAttribute(
       "outputColor", *framebuffer_->getTexture(FboAttachment::Color));
@@ -328,8 +330,6 @@ void MultiGpuCompositor::initMaterialResourceBindingCaches() {
     CHECK(id_textures_[IDIndex::k1A]);
     CHECK(id_textures_[IDIndex::k1B]);
     CHECK(id_textures_[IDIndex::k2]);
-
-    compositor_id_material_->clearResourceBindingCache();
 
     auto set_id_resources = [this](auto& material) {
       material.setSamplerAttribute("srcIDA", *id_textures_[IDIndex::k1A]);
@@ -539,7 +539,6 @@ void MultiGpuCompositor::postPassPerGpuCB(const gfx::DeviceContext& src_device_c
     // TODO: use two materials, one for peer and one for local and move
     // these descriptor updates out of here
     if (is_peer_gpu) {
-      accumulator_peer_material_->clearResourceBindingCache();
       accumulator_peer_material_->setImageLoadStoreAttribute("srcAccumTx",
                                                              *accumulation_copy_texture_);
       accumulator_peer_material_->setImageLoadStoreAttribute(

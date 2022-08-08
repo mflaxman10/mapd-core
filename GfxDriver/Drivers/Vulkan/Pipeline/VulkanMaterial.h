@@ -29,7 +29,7 @@ class VulkanMaterial : public Material {
   //
   // Material
   //
-  void clearResourceBindingCache() final;
+  void clearDescriptorSetWriters() final;
   void updateDescriptorSets() final;
 
   void setSamplerAttribute(std::string_view attr_name,
@@ -59,7 +59,6 @@ class VulkanMaterial : public Material {
   VkDescriptorSetLayout getDescriptorSetLayout() const;
 
   const std::vector<VkWriteDescriptorSet>& getDescriptorSetWriters() const;
-  void clearDescriptorSetWriters();
 
   VkDescriptorSet getDescriptorSet() const;
 
@@ -79,6 +78,8 @@ class VulkanMaterial : public Material {
 #ifndef NDEBUG
   std::set<std::string_view> external_uniform_buffers_bound_;
 #endif
+
+  bool descriptors_dirty_;
 
   void createShaderModules();
   void destroyShaderModules();

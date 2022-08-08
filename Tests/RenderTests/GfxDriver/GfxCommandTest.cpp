@@ -110,7 +110,7 @@ class MaterialMock : public Material {
       : Material(device_ctx, "Simple Mock Material", caches) {}
   ~MaterialMock() override = default;
 
-  void clearResourceBindingCache() override {}
+  void clearDescriptorSetWriters() override {}
 
   void setSamplerAttribute(std::string_view attr_name,
                            const Texture& texture,

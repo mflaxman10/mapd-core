@@ -449,7 +449,6 @@ void QueryRenderSMAAPass::prepareRenderTargets(uint32_t width, uint32_t height) 
         width, height, num_samples_, aa_framebuffer->getAttachmentManager());
 
     // Material binding caches
-    gpu_data.blending_weight_material_->clearResourceBindingCache();
     gpu_data.blending_weight_material_->setSamplerAttribute(
         smaa_attr_names::kEdgeTex, *gpu_data.edge_detection_texture_);
     gpu_data.blending_weight_material_->setSamplerAttribute(smaa_attr_names::kAreaTex,
@@ -474,12 +473,10 @@ void QueryRenderSMAAPass::postPrepareRenderTargets() {
     auto const& input_texture =
         separate_multisample_pass->getTexture(gpu_data.device_ctx_.getGpuId());
 
-    gpu_data.edge_detection_material_->clearResourceBindingCache();
     gpu_data.edge_detection_material_->setSamplerAttribute(smaa_attr_names::kColorTex,
                                                            input_texture);
     gpu_data.edge_detection_material_->updateDescriptorSets();
 
-    gpu_data.neighborhood_blend_material_->clearResourceBindingCache();
     gpu_data.neighborhood_blend_material_->setSamplerAttribute(smaa_attr_names::kColorTex,
                                                                input_texture);
     gpu_data.neighborhood_blend_material_->setSamplerAttribute(

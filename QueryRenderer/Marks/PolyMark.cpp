@@ -649,7 +649,6 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
       // TODO: This can be global
       auto& stats_material = *ppll_resources.fragment_tile_stats_material;
 
-      stats_material.clearResourceBindingCache();
       stats_material.setImageLoadStoreAttribute("fragmentCounts",
                                                 *ppll_resources.fragment_counts_texture,
                                                 ppll_resources.fragment_counts_view_id);
@@ -665,7 +664,6 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
 
       // Count fragments material
       auto& count_fragments_material = *gpu_data.fill_materials[kCountFragments];
-      count_fragments_material.clearResourceBindingCache();
       count_fragments_material.setImageLoadStoreAttribute(
           "fragmentCount",
           *ppll_resources.fragment_counts_texture,
@@ -674,7 +672,6 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
 
       // Capture fragments material
       auto& capture_fragments_material = *gpu_data.fill_materials[kCaptureFragments];
-      capture_fragments_material.clearResourceBindingCache();
       capture_fragments_material.setImageLoadStoreAttribute(
           "fragmentCount",
           *ppll_resources.fragment_counts_texture,
@@ -692,7 +689,6 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
 
       // Composite fragments material
       auto& composite_fragment_material = *gpu_data.fill_materials[kCompositeFragments];
-      composite_fragment_material.clearResourceBindingCache();
 
       if (!prop_buf_loc_state_.ssbo_props.empty()) {
         auto* ssbo =
@@ -721,11 +717,9 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
     } else {
       // Stencil / cover path
       auto& stencil_material = *gpu_data.fill_materials[kStencil];
-      stencil_material.clearResourceBindingCache();
       setUniformAttributes(stencil_material, used_fill_props_const_, true, true);
 
       auto& cover_material = *gpu_data.fill_materials[kCover];
-      cover_material.clearResourceBindingCache();
       setUniformAttributes(cover_material, used_fill_props_const_, false, true);
       if (prop_buf_loc_state_.ssbo_props.size()) {
         // the same ssbo should be used for all ssbo
@@ -745,7 +739,6 @@ void PolyMark::setUniformAttributes(PerGpuData& gpu_data) {
   }
   if (!gpu_data.stroke_materials.empty()) {
     auto& stroke_material = *gpu_data.stroke_materials[0];
-    stroke_material.clearResourceBindingCache();
     setUniformAttributes(stroke_material, used_stroke_props_const_, false, true);
 
     if (prop_buf_loc_state_.ssbo_props.size()) {
@@ -873,7 +866,6 @@ void draw_ppll_stats_visualization(const ColorOutputMode output_mode,
   auto& viz_material = *ppll_resources.debug_visualizer_material;
   auto subgroup_size = device_ctx.getLimits().subgroup_size;
 
-  viz_material.clearResourceBindingCache();
   viz_material.setUniformAttribute("imageWidth", render_width);
   viz_material.setUniformAttribute("imageHeight", render_height);
   viz_material.setUniformAttribute(

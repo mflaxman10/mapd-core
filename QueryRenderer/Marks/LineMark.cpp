@@ -299,7 +299,6 @@ void LineMark::setUniformAttributes(PerGpuData& gpu_data) {
   RENDER_LOG_SCOPE();
   auto& active_material = *gpu_data.stroke_materials[0];
   auto const& props = used_props_const_;
-  active_material.clearResourceBindingCache();
 
   for (auto const* prop : prop_buf_loc_state_.vbo_props) {
     if (props.find(prop) != props.end() &&

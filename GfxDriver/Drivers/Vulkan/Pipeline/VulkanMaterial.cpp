@@ -30,7 +30,8 @@ VulkanMaterial::VulkanMaterial(const DeviceContext& device_ctx,
     : Material(device_ctx, material_to_clone)
     , descriptor_set_layout_{VK_NULL_HANDLE}
     , descriptor_pool_{VK_NULL_HANDLE}
-    , descriptor_set_{VK_NULL_HANDLE} {
+    , descriptor_set_{VK_NULL_HANDLE}
+    , descriptors_dirty_{true} {
   createShaderModules();
   createDescriptorResources();
 }
@@ -65,10 +66,6 @@ void VulkanMaterial::destroyShaderModules() {
     vk_rsrc_mgr.destroyShaderModule(std::move(shader_module));
   }
   shader_stage_modules_.clear();
-}
-
-void VulkanMaterial::clearResourceBindingCache() {
-  clearDescriptorSetWriters();
 }
 
 void VulkanMaterial::createDescriptorResources() {
@@ -218,6 +215,8 @@ void VulkanMaterial::createDescriptorResources() {
     vk_device.nameVulkanObject(
         VK_OBJECT_TYPE_DESCRIPTOR_SET, descriptor_set_, resource_tracking_string_);
   }
+
+  descriptors_dirty_ = true;
 }
 
 void VulkanMaterial::destroyDescriptorResources() {
@@ -360,22 +359,25 @@ const std::vector<VkWriteDescriptorSet>& VulkanMaterial::getDescriptorSetWriters
 }
 
 void VulkanMaterial::updateDescriptorSets() {
+  if (descriptors_dirty_) {
 #ifndef NDEBUG
-  for (auto const& name : external_uniform_buffer_names_) {
-    CHECK(external_uniform_buffers_bound_.find(name) !=
-          external_uniform_buffers_bound_.end())
-        << "External uniform buffer '" << name << "' is not bound for material '"
-        << resource_tracking_string_ << "'";
-  }
+    for (auto const& name : external_uniform_buffer_names_) {
+      CHECK(external_uniform_buffers_bound_.find(name) !=
+            external_uniform_buffers_bound_.end())
+          << "External uniform buffer '" << name << "' is not bound for material '"
+          << resource_tracking_string_ << "'";
+    }
 #endif
-  bindLocalUniformBuffers();
-  const VulkanDeviceContext& vk_device =
-      static_cast<const VulkanDeviceContext&>(getDeviceContext());
-  vkUpdateDescriptorSets(vk_device.getHandle(),
-                         descriptor_set_writers_.size(),
-                         descriptor_set_writers_.data(),
-                         0,
-                         nullptr);
+    bindLocalUniformBuffers();
+    const VulkanDeviceContext& vk_device =
+        static_cast<const VulkanDeviceContext&>(getDeviceContext());
+    vkUpdateDescriptorSets(vk_device.getHandle(),
+                           descriptor_set_writers_.size(),
+                           descriptor_set_writers_.data(),
+                           0,
+                           nullptr);
+    descriptors_dirty_ = false;
+  }
 }
 
 void VulkanMaterial::clearDescriptorSetWriters() {
@@ -385,6 +387,7 @@ void VulkanMaterial::clearDescriptorSetWriters() {
 #ifndef NDEBUG
   external_uniform_buffers_bound_.clear();
 #endif
+  descriptors_dirty_ = true;
 }
 
 VkDescriptorSet VulkanMaterial::getDescriptorSet() const {
@@ -409,6 +412,7 @@ void VulkanMaterial::addOrReplaceDescriptorSetWriter(const VkWriteDescriptorSet&
   } else {
     descriptor_set_writers_.push_back(writer);
   }
+  descriptors_dirty_ = true;
 }
 
 void VulkanMaterial::addDescriptorSetWriteForBuffer(const BufferWrapper* buffer,

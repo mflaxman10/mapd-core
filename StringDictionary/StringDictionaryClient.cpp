@@ -309,6 +309,8 @@ TStringOpKind::type serialize_thrift_string_op_kind(
       return TStringOpKind::BASE64_DECODE;
     case SqlStringOpKind::TRY_STRING_CAST:
       return TStringOpKind::TRY_STRING_CAST;
+    case SqlStringOpKind::POSITION:
+      return TStringOpKind::POSITION;
     default:
       UNREACHABLE();
   }

@@ -219,6 +219,8 @@ class RemoteStringDictionary : virtual public RemoteStringDictionaryIf {
         return SqlStringOpKind::BASE64_DECODE;
       case TStringOpKind::TRY_STRING_CAST:
         return SqlStringOpKind::TRY_STRING_CAST;
+      case TStringOpKind::POSITION:
+        return SqlStringOpKind::POSITION;
       default:
         UNREACHABLE();
     }

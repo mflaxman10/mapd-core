@@ -64,6 +64,7 @@ enum TStringOpKind {
   BASE64_ENCODE,
   BASE64_DECODE,
   TRY_STRING_CAST,
+  POSITION,
   INVALID
 }
 

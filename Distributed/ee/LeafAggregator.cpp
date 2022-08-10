@@ -11,6 +11,7 @@
 #include "Logger/Logger.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryEngine/ErrorHandling.h"
+#include "QueryEngine/RelAlgDagSerializer/Serializer.h"
 #include "QueryEngine/RelAlgExecutor.h"
 #include "QueryEngine/ResultSet.h"
 #include "QueryEngine/ThriftSerializers.h"
@@ -648,8 +649,10 @@ AggregatedResult LeafAggregator::execute(
     }
   };
   const auto queue_time_ms = timer_stop(clock_begin);
+  auto const rel_alg_dag =
+      RelAlgDagBuilder::buildDag(query_ra, parent_session_info.getCatalog(), true);
   auto pending_queries = startQueryOnLeaves(parent_session_info,
-                                            query_ra,
+                                            *rel_alg_dag,
                                             query_str,
                                             query_start_time_str,
                                             eo.just_explain,
@@ -1432,7 +1435,7 @@ void LeafAggregator::setLeafTableEpochs(
 
 std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
-    const std::string& query_ra,
+    const RelAlgDag& rel_alg_dag,
     const std::string& query_str,
     const std::string& query_start_time_str,
     const bool just_explain,
@@ -1449,6 +1452,8 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
     CHECK_EQ(outer_fragment_indices.size(), leaves_.size());
   }
 
+  auto const serialized_rel_alg_dag = Serializer::serializeRelAlgDag(rel_alg_dag);
+
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {
     leaf_futures.emplace_back(std::async(
         std::launch::async,
@@ -1456,7 +1461,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
          leaf_idx,
          &leaf_session_ids,
          &parent_session_info,
-         &query_ra,
+         &serialized_rel_alg_dag,
          &query_start_time_str,
          &outer_fragment_indices,
          this] {
@@ -1465,7 +1470,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
             leaves_[leaf_idx]->start_query(pending_query,
                                            leaf_session_ids[leaf_idx],
                                            parent_session_info.get_session_id(),
-                                           query_ra,
+                                           serialized_rel_alg_dag,
                                            query_start_time_str,
                                            just_explain,
                                            outer_fragment_indices[leaf_idx]);
@@ -1476,7 +1481,7 @@ std::vector<TPendingQuery> LeafAggregator::startQueryOnLeaves(
             leaves_[leaf_idx]->start_query(pending_query,
                                            leaf_session_ids[leaf_idx],
                                            parent_session_info.get_session_id(),
-                                           query_ra,
+                                           serialized_rel_alg_dag,
                                            query_start_time_str,
                                            just_explain,
                                            outer_fragment_indices[leaf_idx]);

@@ -15,6 +15,7 @@
 #include "Parser/ParserNode.h"
 #include "QueryEngine/ErrorHandling.h"
 #include "QueryEngine/PendingExecutionClosure.h"
+#include "QueryEngine/RelAlgDagSerializer/Serializer.h"
 #include "QueryEngine/ThriftSerializers.h"
 #include "Shared/misc.h"
 
@@ -826,7 +827,7 @@ void HeavyDBLeafHandler::check_table_consistency(TTableMeta& _return,
 void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                                      const TSessionId& leaf_session,
                                      const TSessionId& parent_session,
-                                     const std::string& query_ra,
+                                     const std::string& serialized_rel_alg_dag,
                                      const std::string& start_time_str,
                                      const bool just_explain,
                                      const std::vector<int64_t>& outer_fragment_indices) {
@@ -843,7 +844,8 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                                         db_handler_->system_parameters_);
   executor->setCatalog(&cat);
 
-  auto ra_executor = std::make_unique<RelAlgExecutor>(executor.get(), cat, query_ra);
+  auto ra_executor = std::make_unique<RelAlgExecutor>(
+      executor.get(), cat, Serializer::deserializeRelAlgDag(cat, serialized_rel_alg_dag));
   bool is_in_memory_system_table_query{false};
   for (auto table_id : ra_executor->getPhysicalTableIds()) {
     // TODO: Logic is similar to that in DBHandler. Move to shared function.

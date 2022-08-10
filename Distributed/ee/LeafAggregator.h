@@ -31,6 +31,7 @@ class ResultSet;
 class Executor;
 class RenderInfo;
 class ParserWrapper;
+class RelAlgDag;
 
 namespace QueryRenderer {
 class QueryRenderManager;
@@ -190,7 +191,7 @@ class LeafAggregator {
 
   std::vector<TPendingQuery> startQueryOnLeaves(
       const Catalog_Namespace::SessionInfo& parent_session_info,
-      const std::string& query_ra,
+      const RelAlgDag& rel_alg_dag,
       const std::string& query_str,
       const std::string& query_start_time_str,
       const bool just_explain,

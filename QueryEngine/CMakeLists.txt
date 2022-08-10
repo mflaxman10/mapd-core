@@ -90,6 +90,8 @@ set(query_engine_source_files
   QueryMemoryInitializer.cpp
   PendingExecutionClosure.cpp
   RelAlgDag.cpp
+  RelAlgDagSerializer/Serializer.cpp
+  RelAlgDagSerializer/serialization/RelAlgDagSerializer.cpp
   RelLeftDeepInnerJoin.cpp
   RelAlgExecutor.cpp
   RelAlgTranslator.cpp

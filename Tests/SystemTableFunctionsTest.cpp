@@ -1368,6 +1368,9 @@ const std::string laz_example_file{
     "../../Tests/Import/datafiles/lidar/laz/10-998-552-511.laz"};
 const int64_t laz_files_expected_major_version{1};
 const int64_t laz_files_expected_minor_version{2};
+const std::vector<std::string> laz_files_expected_file_names = {"10-998-550-511.laz",
+                                                                "10-998-551-511.laz",
+                                                                "10-998-552-511.laz"};
 const std::vector<int64_t> laz_files_expected_num_points = {92599, 115018, 116841};
 const int64_t laz_files_expected_num_dims{14};
 const std::vector<double> laz_files_expected_x_min_4326 = {-81.46036732093941,
@@ -1423,28 +1426,29 @@ TEST_F(SystemTFs, PointCloudMetadata) {
     // Test single file and specific columns
     {
       const auto non_named_arg_query =
-          "SELECT num_points, y_min_4326, y_max_4326 FROM "
+          "SELECT file_name, num_points, y_min_4326, y_max_4326 FROM "
           "TABLE(tf_point_cloud_metadata('" +
           laz_example_file + "')) ORDER BY y_min_4326 ASC;";
       const auto named_arg_query =
-          "SELECT num_points, y_min_4326, y_max_4326 FROM "
+          "SELECT file_name, num_points, y_min_4326, y_max_4326 FROM "
           "TABLE(tf_point_cloud_metadata(path => '" +
           laz_example_file + "')) ORDER BY y_min_4326 ASC;";
       for (auto query : {non_named_arg_query, named_arg_query}) {
         const auto rows = run_multiple_agg(query, dt);
         const size_t num_rows = rows->rowCount();
         ASSERT_EQ(num_rows, size_t(1));
-        ASSERT_EQ(rows->colCount(), size_t(3));
-        auto row = rows->getNextRow(false, false);
+        ASSERT_EQ(rows->colCount(), size_t(4));
+        auto row = rows->getNextRow(true, false);
 
         // Note we read metadata for the last file in y-range order, which is index 2
         // in the above expected metadata arrays
-
-        ASSERT_EQ(TestHelpers::v<int64_t>(row[0]), laz_files_expected_num_points[2]);
+        ASSERT_EQ(boost::get<std::string>(TestHelpers::v<NullableString>(row[0])),
+                  laz_files_expected_file_names[2]);
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[1]), laz_files_expected_num_points[2]);
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[1]), laz_files_expected_y_min_4326[2], XYZ_EPS);
+            TestHelpers::v<double>(row[2]), laz_files_expected_y_min_4326[2], XYZ_EPS);
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[2]), laz_files_expected_y_max_4326[2], XYZ_EPS);
+            TestHelpers::v<double>(row[3]), laz_files_expected_y_max_4326[2], XYZ_EPS);
       }
     }
 
@@ -1456,34 +1460,37 @@ TEST_F(SystemTFs, PointCloudMetadata) {
                            dt);
       const size_t num_rows = rows->rowCount();
       ASSERT_EQ(num_rows, size_t(3));
-      ASSERT_EQ(rows->colCount(), size_t(26));
+      ASSERT_EQ(rows->colCount(), size_t(28));
       for (size_t r = 0; r < num_rows; ++r) {
-        auto row = rows->getNextRow(false, false);
-        // major version - column 2
-        ASSERT_EQ(TestHelpers::v<int64_t>(row[1]), laz_files_expected_major_version);
-        // minor version - column 3
-        ASSERT_EQ(TestHelpers::v<int64_t>(row[2]), laz_files_expected_minor_version);
-        // num_points - column 6
-        ASSERT_EQ(TestHelpers::v<int64_t>(row[5]), laz_files_expected_num_points[r]);
+        auto row = rows->getNextRow(true, false);
+        // file name - column 2
+        ASSERT_EQ(boost::get<std::string>(TestHelpers::v<NullableString>(row[1])),
+                  laz_files_expected_file_names[r]);
+        // major version - column 4
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[3]), laz_files_expected_major_version);
+        // minor version - column 5
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[4]), laz_files_expected_minor_version);
+        // num_points - column 8
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[7]), laz_files_expected_num_points[r]);
 
-        // x_min_4326 - column 21
+        // x_min_4326 - column 23
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[20]), laz_files_expected_x_min_4326[r], XYZ_EPS);
-        // x_max_4326 - column 22
+            TestHelpers::v<double>(row[22]), laz_files_expected_x_min_4326[r], XYZ_EPS);
+        // x_max_4326 - column 24
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[21]), laz_files_expected_x_max_4326[r], XYZ_EPS);
-        // y_min_4326 - column 23
+            TestHelpers::v<double>(row[23]), laz_files_expected_x_max_4326[r], XYZ_EPS);
+        // y_min_4326 - column 25
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[22]), laz_files_expected_y_min_4326[r], XYZ_EPS);
-        // y_max_4326 - column 24
+            TestHelpers::v<double>(row[24]), laz_files_expected_y_min_4326[r], XYZ_EPS);
+        // y_max_4326 - column 26
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[23]), laz_files_expected_y_max_4326[r], XYZ_EPS);
-        // z_min_4326 - column 25
+            TestHelpers::v<double>(row[25]), laz_files_expected_y_max_4326[r], XYZ_EPS);
+        // z_min_4326 - column 27
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[24]), laz_files_expected_z_min_4326[r], XYZ_EPS);
-        // z_max_4326 - column 26
+            TestHelpers::v<double>(row[26]), laz_files_expected_z_min_4326[r], XYZ_EPS);
+        // z_max_4326 - column 28
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[25]), laz_files_expected_z_max_4326[r], XYZ_EPS);
+            TestHelpers::v<double>(row[27]), laz_files_expected_z_max_4326[r], XYZ_EPS);
       }
     }
 
@@ -1500,13 +1507,15 @@ TEST_F(SystemTFs, PointCloudMetadata) {
         const auto rows = run_multiple_agg(query, dt);
         const size_t num_rows = rows->rowCount();
         ASSERT_EQ(num_rows, size_t(1));
-        ASSERT_EQ(rows->colCount(), size_t(26));
-        auto row = rows->getNextRow(false, false);
-        ASSERT_EQ(TestHelpers::v<int64_t>(row[5]), laz_files_expected_num_points[0]);
+        ASSERT_EQ(rows->colCount(), size_t(28));
+        auto row = rows->getNextRow(true, false);
+        ASSERT_EQ(boost::get<std::string>(TestHelpers::v<NullableString>(row[1])),
+                  laz_files_expected_file_names[0]);
+        ASSERT_EQ(TestHelpers::v<int64_t>(row[7]), laz_files_expected_num_points[0]);
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[22]), laz_files_expected_y_min_4326[0], XYZ_EPS);
+            TestHelpers::v<double>(row[24]), laz_files_expected_y_min_4326[0], XYZ_EPS);
         ASSERT_NEAR(
-            TestHelpers::v<double>(row[23]), laz_files_expected_y_max_4326[0], XYZ_EPS);
+            TestHelpers::v<double>(row[25]), laz_files_expected_y_max_4326[0], XYZ_EPS);
       }
     }
   }

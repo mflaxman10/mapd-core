@@ -22,6 +22,8 @@ __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_(
     const double x_max,
     const double y_min,
     const double y_max,
+    Column<TextEncodingDict>& file_path,
+    Column<TextEncodingDict>& file_name,
     Column<int32_t>& file_source_id,
     Column<int16_t>& version_major,
     Column<int16_t>& version_minor,
@@ -71,6 +73,18 @@ __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_(
   for (size_t file_idx = 0; file_idx < num_filtered_files; ++file_idx) {
     const std::shared_ptr<PdalLoader::LidarMetadata>& lidar_metadata =
         filtered_lidar_file_info.second[file_idx];
+    file_path[file_idx] =
+        file_path.string_dict_proxy_->getOrAddTransient(lidar_metadata->filename);
+    auto last_slash_pos =
+        lidar_metadata->filename.rfind("/", lidar_metadata->filename.size() - 1UL);
+    if (last_slash_pos == std::string::npos) {
+      last_slash_pos = 0;
+    } else {
+      last_slash_pos++;
+    }
+    file_name[file_idx] =
+        file_name.string_dict_proxy_->getOrAddTransient(lidar_metadata->filename.substr(
+            last_slash_pos, lidar_metadata->filename.size() - last_slash_pos));
     file_source_id[file_idx] = lidar_metadata->file_source_id;
     version_major[file_idx] = lidar_metadata->version_major;
     version_minor[file_idx] = lidar_metadata->version_minor;
@@ -105,6 +119,8 @@ EXTENSION_NOINLINE_HOST
 __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_2(
     TableFunctionManager& mgr,
     const TextEncodingNone& path,
+    Column<TextEncodingDict>& file_path,
+    Column<TextEncodingDict>& file_name,
     Column<int32_t>& file_source_id,
     Column<int16_t>& version_major,
     Column<int16_t>& version_minor,
@@ -142,6 +158,8 @@ __attribute__((__used__)) int32_t tf_point_cloud_metadata__cpu_2(
                                        x_max,
                                        y_min,
                                        y_max,
+                                       file_path,
+                                       file_name,
                                        file_source_id,
                                        version_major,
                                        version_minor,

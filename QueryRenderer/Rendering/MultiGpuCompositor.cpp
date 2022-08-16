@@ -319,33 +319,32 @@ void MultiGpuCompositor::initMaterialResourceBindingCaches() {
 
   // Clear writers to handle cases where ID enable/disable state changes
   // which can result in attempting to set a descriptor to VK_NULL_HANDLE
-  compositor_material_->clearDescriptorSetWriters();
   compositor_material_->setSamplerArrayAttribute("srcRGBA", rgba_textures_);
   compositor_material_->setImageLoadStoreAttribute(
       "outputColor", *framebuffer_->getTexture(FboAttachment::Color));
 
+  // TODO: move these to a different descriptor set in vulkan so we can skip
+  // them if a render doesn't require them
+  CHECK(id_textures_[IDIndex::k1A]);
+  CHECK(id_textures_[IDIndex::k1B]);
+  CHECK(id_textures_[IDIndex::k2]);
+
+  auto set_id_resources = [this](auto& material) {
+    material.setSamplerAttribute("srcIDA", *id_textures_[IDIndex::k1A]);
+    material.setSamplerAttribute("srcIDB", *id_textures_[IDIndex::k1B]);
+    material.setSamplerAttribute("srcResultCacheId", *id_textures_[IDIndex::k2]);
+    material.setImageLoadStoreAttribute("outputIDA",
+                                        *framebuffer_->getTexture(FboAttachment::ID1A));
+    material.setImageLoadStoreAttribute("outputIDB",
+                                        *framebuffer_->getTexture(FboAttachment::ID1B));
+    material.setImageLoadStoreAttribute("outputResultCacheId",
+                                        *framebuffer_->getTexture(FboAttachment::ID2));
+  };
+
+  set_id_resources(*compositor_material_);
+  set_id_resources(*compositor_id_material_);
+
   if (framebuffer_->supportsHitTest()) {
-    // TODO: move these to a different descriptor set in vulkan so we can skip
-    // them if a render doesn't require them
-    CHECK(id_textures_[IDIndex::k1A]);
-    CHECK(id_textures_[IDIndex::k1B]);
-    CHECK(id_textures_[IDIndex::k2]);
-
-    auto set_id_resources = [this](auto& material) {
-      material.setSamplerAttribute("srcIDA", *id_textures_[IDIndex::k1A]);
-      material.setSamplerAttribute("srcIDB", *id_textures_[IDIndex::k1B]);
-      material.setSamplerAttribute("srcResultCacheId", *id_textures_[IDIndex::k2]);
-      material.setImageLoadStoreAttribute("outputIDA",
-                                          *framebuffer_->getTexture(FboAttachment::ID1A));
-      material.setImageLoadStoreAttribute("outputIDB",
-                                          *framebuffer_->getTexture(FboAttachment::ID1B));
-      material.setImageLoadStoreAttribute("outputResultCacheId",
-                                          *framebuffer_->getTexture(FboAttachment::ID2));
-    };
-
-    set_id_resources(*compositor_material_);
-    set_id_resources(*compositor_id_material_);
-
     compositor_id_material_->updateDescriptorSets();
   }
 

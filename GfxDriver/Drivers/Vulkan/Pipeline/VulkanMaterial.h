@@ -29,7 +29,6 @@ class VulkanMaterial : public Material {
   //
   // Material
   //
-  void clearDescriptorSetWriters() final;
   void updateDescriptorSets() final;
 
   void setSamplerAttribute(std::string_view attr_name,
@@ -72,9 +71,17 @@ class VulkanMaterial : public Material {
 
   ShaderModuleMap shader_stage_modules_;
 
+  struct DescriptorWriterInfo {
+    VkWriteDescriptorSet* writer = nullptr;
+    VkDescriptorBufferInfo buffer_info;
+    std::vector<VkDescriptorImageInfo> image_infos;
+  };
+
+  // Map binding to WriterInfo
+  std::vector<DescriptorWriterInfo> writer_infos_;
+
+  // Vector of handles to pass to Vulkan
   std::vector<VkWriteDescriptorSet> descriptor_set_writers_;
-  std::deque<VkDescriptorBufferInfo> descriptor_set_writer_buffer_infos_;
-  std::deque<VkDescriptorImageInfo> descriptor_set_writer_image_infos_;
 #ifndef NDEBUG
   std::set<std::string_view> external_uniform_buffers_bound_;
 #endif
@@ -88,16 +95,11 @@ class VulkanMaterial : public Material {
   void createDescriptorResources();
   void destroyDescriptorResources();
 
-  void addOrReplaceDescriptorSetWriter(const VkWriteDescriptorSet& writer);
-  void addDescriptorSetWriteForBuffer(const BufferWrapper* buffer, int binding);
-  void addDescriptorSetWriteForImage(VkImageView image_view,
-                                     VkSampler sampler,
-                                     uint32_t binding,
-                                     bool as_storage_image);
-  void addDescriptorSetWriteForTextureVector(
-      const std::vector<resource_ptr<Texture>>& textures,
-      uint32_t binding,
-      bool as_storage_image);
+  DescriptorWriterInfo& getWriterInfoForBinding(uint32_t binding);
+  void setBufferInfoForBuffer(const BufferWrapper* buffer, uint32_t binding);
+  void setImageInfoForImage(VkImageView image_view, VkSampler sampler, uint32_t binding);
+  void setImageInfoForTextureVector(const std::vector<resource_ptr<Texture>>& textures,
+                                    uint32_t binding);
 };
 
 }  // namespace gfx

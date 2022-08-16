@@ -19,8 +19,6 @@ class Material {
 
   const DeviceContext& getDeviceContext() const { return device_ctx_; }
 
-  virtual void clearDescriptorSetWriters() = 0;
-
   // Vulkan only
   virtual void updateDescriptorSets() {}
 

@@ -1035,7 +1035,7 @@ void PolyMark::drawFillPPLL(const gfx::DeviceContext& device_ctx,
   // Count fragments
   //
   mark_gpu_data.fill_materials[kCountFragments]->updateDescriptorSets();
-  ppll_resources.fragment_stats_material->updateDescriptorSets();
+  // ppll_resources.fragment_stats_material->updateDescriptorSets();
 
   // clear the per-pixel fragment counts image
   // TODO: more granular layout / barrier control. clearTexture can be heavy and

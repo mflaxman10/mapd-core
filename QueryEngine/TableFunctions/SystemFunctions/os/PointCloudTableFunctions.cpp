@@ -8,7 +8,7 @@
 #include <tbb/blocked_range.h>
 #include <tbb/parallel_for.h>
 
-#include "QueryEngine/TableFunctions/SystemFunctions/ee/Loaders/PdalLoader.h"
+#include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/Loaders/PdalLoader.h"
 #include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.hpp"
 #include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsDataCache.h"
 

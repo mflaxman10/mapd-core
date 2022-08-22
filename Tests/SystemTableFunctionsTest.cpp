@@ -30,6 +30,7 @@
 #include "QueryEngine/ResultSet.h"
 #include "QueryEngine/TableFunctions/TableFunctionManager.h"
 #include "QueryRunner/QueryRunner.h"
+#include "Utils/DdlUtils.h"
 
 #ifndef BASE_PATH
 #define BASE_PATH "./tmp"
@@ -1404,6 +1405,19 @@ TEST_F(SystemTFs, PointCloudMetadata) {
     SKIP_NO_GPU();
     SKIP_NO_TBB();
 
+    ddl_utils::FilePathWhitelist::clear();
+    ddl_utils::FilePathWhitelist::initialize(BASE_PATH, "[]", "[]");
+    // Test non-whitelisted file - should throw
+    {
+      EXPECT_ANY_THROW(run_multiple_agg("SELECT * FROM TABLE(tf_point_cloud_metadata('" +
+                                            laz_file_dir + "')) ORDER BY y_min_4326 ASC;",
+                                        dt));
+    }
+
+    ddl_utils::FilePathWhitelist::clear();
+    ddl_utils::FilePathWhitelist::initialize(
+        BASE_PATH, "[\"/\", \"../../Tests/Import/datafiles/lidar/laz\"]", "[\"/\"]");
+
     // Test non-existant file - should output 0 rows
     {
       const auto rows = run_multiple_agg(
@@ -1525,6 +1539,20 @@ TEST_F(SystemTFs, LoadPointCloud) {
   for (auto dt : {ExecutorDeviceType::CPU, ExecutorDeviceType::GPU}) {
     SKIP_NO_GPU();
     SKIP_NO_TBB();
+
+    ddl_utils::FilePathWhitelist::clear();
+    ddl_utils::FilePathWhitelist::initialize(BASE_PATH, "[]", "[]");
+
+    // Test non-whitelisted file - should throw
+    {
+      EXPECT_ANY_THROW(run_multiple_agg(
+          "SELECT COUNT(*) AS n FROM TABLE(tf_load_point_cloud('" + laz_file_dir + "'));",
+          dt));
+    }
+
+    ddl_utils::FilePathWhitelist::clear();
+    ddl_utils::FilePathWhitelist::initialize(
+        BASE_PATH, "[\"/\", \"../../Tests/Import/datafiles/lidar/laz\"]", "[\"/\"]");
 
     // Test non-existant file - should output 0 rows
     {

@@ -3129,6 +3129,14 @@ class S3QueryTest : public RecoverCacheQueryTest,
     createServer("s3_invalid_server",
                  "nieph9keegh9chio3Kierieyae7Hoh2chai5ohph8xa1luothohshin4aish2saeWoe1Iet"
                  "a3zaevo5cahxi6raiphaes4aiS4ea1roh5si9ue5ieju6ioweexioH0ja");
+    createServer("non_s3_server_custom_endpoint",
+                 "omnisci-importtest-data",
+                 "",
+                 "storage.googleapis.com");
+    createServer("s3_server_custom_endpoint",
+                 "omnisci-fsi-test-public",
+                 "",
+                 "s3.us-west-1.amazonaws.com");
   }
 
   void TearDown() override {
@@ -3144,22 +3152,31 @@ class S3QueryTest : public RecoverCacheQueryTest,
 
   void createServer(const std::string& server_name,
                     const std::string& bucket_name,
-                    const std::string& base_path = "") {
+                    const std::string& base_path = "",
+                    const std::string& custom_endpoint = "") {
     std::string data_wrapper = get_data_wrapper_name(wrapper_type_);
     std::string file_type = getFileType();
-    std::string base_path_option;
+
+    std::stringstream ss;
+    ss << "CREATE SERVER " << server_name << " FOREIGN DATA WRAPPER " << data_wrapper
+       << " WITH (storage_type = 'AWS_S3', s3_bucket = '" << bucket_name
+       << "', AWS_REGION = 'us-west-1'";
     if (base_path.size() > 0) {
-      base_path_option = ", BASE_PATH = '" + base_path + "'";
+      ss << ", BASE_PATH = '" << base_path << "'";
     }
-    sql("CREATE SERVER " + server_name + " FOREIGN DATA WRAPPER " + data_wrapper +
-        " WITH (storage_type = 'AWS_S3', s3_bucket = '" + bucket_name +
-        "', AWS_REGION = 'us-west-1'" + base_path_option + ");");
+    if (custom_endpoint.size() > 0) {
+      ss << ", S3_ENDPOINT = '" << custom_endpoint << "'";
+    }
+    ss << ");";
+    sql(ss.str());
   }
 
   void dropServers() {
     sql("DROP SERVER IF EXISTS s3_public_server;");
     sql("DROP SERVER IF EXISTS s3_private_server;");
     sql("DROP SERVER IF EXISTS s3_invalid_server;");
+    sql("DROP SERVER IF EXISTS non_s3_server_custom_endpoint;");
+    sql("DROP SERVER IF EXISTS s3_server_custom_endpoint;");
   }
 
   void createForeignTable(const std::string& server_name,
@@ -3248,6 +3265,22 @@ class S3QueryTest : public RecoverCacheQueryTest,
            !is_valid_aws_key(get_aws_keys_from_env());
   }
 };
+
+TEST_P(S3QueryTest, NonS3CustomEndpoint) {
+  if (wrapper_type_ == "csv_s3_select") {
+    GTEST_SKIP() << "Custom Endpoint not supported by S3_SELECT.";
+  }
+  createForeignTable("non_s3_server_custom_endpoint", getExample2FileName());
+  queryAndAssertExample2Result();
+}
+
+TEST_P(S3QueryTest, S3CustomEndpoint) {
+  if (wrapper_type_ == "csv_s3_select") {
+    GTEST_SKIP() << "Custom Endpoint not supported by S3_SELECT.";
+  }
+  createForeignTable("s3_server_custom_endpoint", getExample2FileName());
+  queryAndAssertExample2Result();
+}
 
 class S3WithPublicCredentialsTest : public S3QueryTest {
  public:

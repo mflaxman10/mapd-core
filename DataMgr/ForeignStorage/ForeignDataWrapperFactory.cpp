@@ -368,6 +368,8 @@ std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerPro
         copy_params.s3_region;
     foreign_server->options[AbstractFileStorageDataWrapper::S3_BUCKET_KEY] =
         get_s3_bucket_from_uri(file_path);
+    foreign_server->options[AbstractFileStorageDataWrapper::S3_ENDPOINT] =
+        copy_params.s3_endpoint;
 #else
     throw std::runtime_error("AWS storage not supported");
 #endif

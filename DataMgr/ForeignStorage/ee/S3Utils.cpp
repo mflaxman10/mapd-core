@@ -28,6 +28,13 @@ Aws::Client::ClientConfiguration get_s3_config(const ForeignServer* server_optio
   auto ssl_config = omnisci_aws_sdk::get_ssl_config();
   s3_config.caPath = ssl_config.ca_path;
   s3_config.caFile = ssl_config.ca_file;
+
+  if (server_options->options.find(AbstractFileStorageDataWrapper::S3_ENDPOINT) !=
+      server_options->options.end()) {
+    s3_config.endpointOverride =
+        server_options->options.find(AbstractFileStorageDataWrapper::S3_ENDPOINT)->second;
+  }
+
   return s3_config;
 }
 

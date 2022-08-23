@@ -1183,6 +1183,7 @@ class CreateForeignTableTest : public CreateAndDropTableDdlTest {
     loginAdmin();
     sql("DROP FOREIGN TABLE IF EXISTS test_foreign_table;");
     sql("DROP SERVER IF EXISTS test_server;");
+    sql("DROP SERVER IF EXISTS test_server_ce;");
     dropTestUser();
     CreateAndDropTableDdlTest::TearDown();
   }
@@ -1578,6 +1579,10 @@ class CreateS3ForeignTableTest : public CreateForeignTableTest {
     sql("CREATE SERVER test_server FOREIGN DATA WRAPPER delimited_file WITH "
         "(storage_type = "
         "'AWS_S3', s3_bucket = 'test_bucket', aws_region = 'test_region');");
+    sql("CREATE SERVER test_server_ce FOREIGN DATA WRAPPER delimited_file WITH "
+        "(storage_type = "
+        "'AWS_S3', s3_bucket = 'test_bucket', aws_region = 'test_region', "
+        "s3_endpoint='test_endpoint');");
   }
 
   void TearDown() override { CreateForeignTableTest::TearDown(); }
@@ -1614,6 +1619,14 @@ TEST_F(CreateS3ForeignTableTest, S3SelectAndFileRollOff) {
                       "file_path = '../../Tests/FsiDataFiles/0.csv');";
   queryAndAssertException(
       query, "File roll off is not currently supported with S3 select access type.");
+}
+
+TEST_F(CreateS3ForeignTableTest, S3SelectAndCustomEndpoint) {
+  std::string query = "CREATE FOREIGN TABLE test_foreign_table (t TEXT) "s +
+                      "SERVER test_server_ce WITH (S3_ACCESS_TYPE = 'S3_SELECT', "
+                      "file_path = '../../Tests/FsiDataFiles/0.csv');";
+  queryAndAssertException(query,
+                          "S3_SELECT is not supported when using custom s3 endpoints.");
 }
 
 class S3SelectDisallowedTypeTest : public CreateS3ForeignTableTest,

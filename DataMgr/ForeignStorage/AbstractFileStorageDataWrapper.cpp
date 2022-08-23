@@ -319,7 +319,8 @@ const std::set<std::string_view>
     AbstractFileStorageDataWrapper::supported_server_options_{STORAGE_TYPE_KEY,
                                                               BASE_PATH_KEY,
                                                               S3_BUCKET_KEY,
-                                                              AWS_REGION_KEY};
+                                                              AWS_REGION_KEY,
+                                                              S3_ENDPOINT};
 
 const std::set<std::string_view>
     AbstractFileStorageDataWrapper::supported_user_mapping_options_{S3_ACCESS_KEY,

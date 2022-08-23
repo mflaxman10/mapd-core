@@ -40,8 +40,14 @@ S3SelectDataWrapper::S3SelectDataWrapper(const int db_id,
 void S3SelectDataWrapper::validateTableOptions(const ForeignTable* foreign_table) const {
   CsvDataWrapper{}.validateTableOptions(foreign_table);
   if (allowFileRollOff(foreign_table)) {
-    throw std::runtime_error{
+    throw ForeignStorageException{
         "File roll off is not currently supported with S3 select access type."};
+  }
+  if (foreign_table->foreign_server->options.find(
+          AbstractFileStorageDataWrapper::S3_ENDPOINT) !=
+      foreign_table->foreign_server->options.end()) {
+    throw ForeignStorageException{
+        "S3_SELECT is not supported when using custom s3 endpoints."};
   }
 }
 

@@ -44,6 +44,7 @@ std::string get_file_server_options() {
       "BASE_PATH, "
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
       "S3_BUCKET, "
+      "S3_ENDPOINT, "
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
       "STORAGE_TYPE.";
 }

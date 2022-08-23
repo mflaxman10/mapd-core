@@ -44,6 +44,7 @@ class AbstractFileStorageDataWrapper : public ForeignDataWrapper {
   inline static const std::string S3_ACCESS_KEY = "S3_ACCESS_KEY";
   inline static const std::string S3_SECRET_KEY = "S3_SECRET_KEY";
   inline static const std::string S3_SESSION_TOKEN = "S3_SESSION_TOKEN";
+  inline static const std::string S3_ENDPOINT = "S3_ENDPOINT";
 
   inline static const std::array<std::string, 2> supported_storage_types{
       LOCAL_FILE_STORAGE_TYPE,

@@ -61,6 +61,12 @@ class ParquetS3FileSystem {
     s3_options.region =
         foreign_server->options.find(AbstractFileStorageDataWrapper::AWS_REGION_KEY)
             ->second;
+    if (foreign_server->options.find(AbstractFileStorageDataWrapper::S3_ENDPOINT) !=
+        foreign_server->options.end()) {
+      s3_options.endpoint_override =
+          foreign_server->options.find(AbstractFileStorageDataWrapper::S3_ENDPOINT)
+              ->second;
+    }
     auto fs_result = arrow::fs::S3FileSystem::Make(s3_options);
     if (!fs_result.ok()) {
       throw std::runtime_error{"An error occurred when setting up S3 connection. " +

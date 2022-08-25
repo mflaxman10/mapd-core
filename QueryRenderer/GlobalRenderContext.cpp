@@ -7,6 +7,7 @@
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
@@ -19,7 +20,6 @@
 #include "QueryRenderer/Rendering/MultiGpuCompositor.h"
 #include "QueryRenderer/Rendering/QueryRenderSMAAPass.h"
 #include "QueryRenderer/Rendering/SeparateMultiSamplesPass.h"
-#include "QueryRenderer/Utils/PPLLConstants.h"
 #include "Shared/DeviceGroup.h"
 #include "Shared/scope.h"
 
@@ -171,14 +171,15 @@ void GlobalRenderContext::initCachesAndResources(
   if (usePPLLPolyRendering()) {
     auto ppll_stats_builder = shader_mgr.createBuilderVector({{"Marks/ppllStats.comp"}});
     ppll_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
+    ppll_stats_builder[0]->setExternalUniformBuffers({"IMAGE_DATA_UBO"});
     ppll_stats_cache = shader_mgr.createCacheVector(std::move(ppll_stats_builder));
 
     auto ppll_tile_stats_builder =
         shader_mgr.createBuilderVector({{"Marks/ppllStatsTiled.comp"}});
-    ppll_tile_stats_builder[0]->replaceFirstTag("numTiles",
-                                                std::to_string(kNumPPLLSharedUboTiles));
+    ppll_tile_stats_builder[0]->replaceFirstTag(
+        "numTiles", std::to_string(gfx::kNumPPLLSharedUboTiles));
     ppll_tile_stats_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
-    ppll_tile_stats_builder[0]->setExternalUniformBuffers({"FRAGMENT_STATS_TILES_UBO"});
+    ppll_tile_stats_builder[0]->setExternalUniformBuffers({"IMAGE_TILES_UBO"});
     ppll_tile_stats_cache =
         shader_mgr.createCacheVector(std::move(ppll_tile_stats_builder));
 
@@ -187,6 +188,7 @@ void GlobalRenderContext::initCachesAndResources(
     ppll_debug_viz_builder[0]->replaceFirstTag("numSamples",
                                                std::to_string(num_samples_));
     ppll_debug_viz_builder[0]->replaceFirstTag("workgroupSize", subgroup_size_str);
+    ppll_debug_viz_builder[0]->setExternalUniformBuffers({"IMAGE_DATA_UBO"});
     ppll_debug_viz_cache =
         shader_mgr.createCacheVector(std::move(ppll_debug_viz_builder));
   }
@@ -340,56 +342,41 @@ void GlobalRenderContext::initCachesAndResources(
     gpu_data->clear_query_output_buffer_resources_->pipeline->create();
 
     if (usePPLLPolyRendering()) {
-      // PPLL resources
-      gpu_data->ppll_resources_ = std::make_unique<PPLLResources>();
-      auto& ppll_resources = *gpu_data->ppll_resources_;
-
       // Stats pipeline
-      ppll_resources.fragment_stats_material =
+      gfx::PPLLResources::PipelineResources stats_resources;
+      stats_resources.material =
           rsrc_mgr.createMaterial("PPLL Fragment Stats", ppll_stats_cache);
-      ppll_resources.fragment_stats_pipeline = rsrc_mgr.createComputePipeline(
-          "PPLL Fragment Stats", ppll_resources.fragment_stats_material.get());
-      ppll_resources.fragment_stats_pipeline->create();
+      stats_resources.pipeline = rsrc_mgr.createComputePipeline(
+          "PPLL Fragment Stats", stats_resources.material.get());
+      stats_resources.pipeline->create();
 
       // Tile stats pipeline
-      ppll_resources.fragment_tile_stats_material =
+      gfx::PPLLResources::PipelineResources tile_stats_resources;
+      tile_stats_resources.material =
           rsrc_mgr.createMaterial("PPLL Fragment Tile Stats", ppll_tile_stats_cache);
       std::vector<gfx::PushConstantRange> tile_stats_push_constants = {
           gfx::PushConstantRange(gfx::ShaderStageBits::kCompute, 0u, sizeof(uint32_t))};
-      ppll_resources.fragment_tile_stats_pipeline = rsrc_mgr.createComputePipeline(
-          "PPLL Fragment Tile Stats",
-          ppll_resources.fragment_tile_stats_material.get(),
-          {},
-          tile_stats_push_constants);
-      ppll_resources.fragment_tile_stats_pipeline->create();
+      tile_stats_resources.pipeline =
+          rsrc_mgr.createComputePipeline("PPLL Fragment Tile Stats",
+                                         tile_stats_resources.material.get(),
+                                         {},
+                                         tile_stats_push_constants);
+      tile_stats_resources.pipeline->create();
 
       // Debug viz pipeline
-      ppll_resources.debug_visualizer_material =
+      gfx::PPLLResources::PipelineResources debug_vis_resources;
+      debug_vis_resources.material =
           rsrc_mgr.createMaterial("PPLL Debug Viz", ppll_debug_viz_cache);
-      ppll_resources.debug_visualizer_pipeline = rsrc_mgr.createComputePipeline(
-          "PPLL Debug Viz", ppll_resources.debug_visualizer_material.get());
-      ppll_resources.debug_visualizer_pipeline->create();
+      debug_vis_resources.pipeline = rsrc_mgr.createComputePipeline(
+          "PPLL Debug Viz", debug_vis_resources.material.get());
+      debug_vis_resources.pipeline->create();
 
-      // create PPLL tiles uniform buffer
-      ppll_resources.tile_uniform_buffer =
-          rsrc_mgr.createBuffer("PPLL Tiles UBO",
-                                {gfx::BufferType::kUniformBuffer,
-                                 sizeof(gfx::Rect2D) * kNumPPLLSharedUboTiles,
-                                 gfx::BufferUsageBits::kTransferDestBit});
-      // create PPLL stats buffer
-      ppll_resources.fragment_stats_buffer =
-          rsrc_mgr.createBuffer("PPLL Fragment Stats",
-                                {gfx::BufferType::kShaderStorageBuffer,
-                                 sizeof(PPLLFragmentStats) * kNumPPLLTiles,
-                                 gfx::BufferUsageBits::kTransferSrcBit |
-                                     gfx::BufferUsageBits::kTransferDestBit});
-
-      // create fragment alloc atomic buffer
-      ppll_resources.fragment_alloc_buffer =
-          rsrc_mgr.createBuffer("PPLL Alloc",
-                                {gfx::BufferType::kShaderStorageBuffer,
-                                 sizeof(uint32_t),
-                                 gfx::BufferUsageBits::kTransferDestBit});
+      // PPLL resources
+      gpu_data->ppll_resources_ =
+          std::make_unique<gfx::PPLLResources>(device_context,
+                                               std::move(stats_resources),
+                                               std::move(tile_stats_resources),
+                                               std::move(debug_vis_resources));
     }
   }
 
@@ -470,14 +457,6 @@ bool GlobalRenderContext::areCachesAndResourcesComplete(const bool log_incomplet
             complete(data->accum_id_pass_resources_->pipeline, "Accum ID Pass Pipeline");
       res = res && complete(data->accum_id_pass_resources_->renderpass,
                             "Accum ID Pass RenderPass");
-      if (usePPLLPolyRendering()) {
-        res = res && complete(data->ppll_resources_->fragment_stats_material,
-                              "PPLL Fragment Stats Material");
-        res = res && complete(data->ppll_resources_->fragment_stats_pipeline,
-                              "PPLL Fragment Stats Pipeline");
-        res = res && complete(data->ppll_resources_->fragment_stats_buffer,
-                              "PPLL Fragment Stats Buffer");
-      }
       if (!res) {
         return false;
       }
@@ -526,15 +505,17 @@ void GlobalRenderContext::prepareRenderTargets(const QueryRendererContext& rende
   if (usePPLLPolyRendering()) {
     if (render_context.usesPerPixelLinkedLists()) {
       for (auto& gpu_data : gpu_data_map_) {
-        gpu_data->ppll_resources_->fragment_counts_texture =
-            gpu_data->aa_framebuffer_->getTexture(QueryRenderer::FboAttachment::Color);
-        gpu_data->ppll_resources_->fragment_counts_view_id =
-            QueryFramebuffer::kR32UIViewId;
+        gpu_data->ppll_resources_->setExternalCountsTexture(
+            *gpu_data->aa_framebuffer_->getTexture(QueryRenderer::FboAttachment::Color),
+            QueryFramebuffer::kR32UIViewId);
+        // PPLL targets must be sized to the true render size, not the padded size
+        // required for multi-sampled framebuffer attachments
+        gpu_data->ppll_resources_->prepareRenderTargets(render_context.getWidth(),
+                                                        render_context.getHeight());
       }
     } else {
       for (auto& gpu_data : gpu_data_map_) {
-        gpu_data->ppll_resources_->destroyDynamicBuffersAndImages(
-            gpu_data->getResourceManager());
+        gpu_data->ppll_resources_->destroyDynamicBuffersAndImages();
       }
     }
   }

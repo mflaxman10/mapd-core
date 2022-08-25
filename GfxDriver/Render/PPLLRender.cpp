@@ -1,0 +1,632 @@
+#include "GfxDriver/Render/PPLLRender.h"
+
+#include <iostream>
+
+#include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Objects/TileBuilder.h"
+#include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Render/PPLLUtils.h"
+#include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Resources/ResourceManager.h"
+#include "GfxDriver/Resources/ShaderStorageBuffer.h"
+#include "GfxDriver/Resources/Texture.h"
+#include "Logger/Logger.h"
+#include "Shared/measure.h"
+
+namespace gfx {
+
+// Dev mode compile constants
+constexpr bool kPrintPPLLStats = false;
+constexpr bool kAllowBatching = true;
+constexpr bool kAllowTiling = true;
+static std::vector<uint32_t> tile_indices = {0, 1, 2, 3};
+static std::vector<uint32_t> image_tile_index = {kNumPPLLTiles};
+
+// Stats formatter
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunneeded-internal-declaration"
+#endif
+auto& stats_stream = std::cout;
+static FormatStatsLogStreamItem<stats_stream> print_stat;
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
+
+PPLLRender::PPLLRender(const DeviceContext& device,
+                       PPLLResources& global_resources,
+                       const bool enable_tiling,
+                       const bool enable_batching,
+                       const bool enable_2_stage_comp,
+                       const uint32_t initial_comp_array_size)
+    : device_{device}
+    , global_resources_{global_resources}
+    , enable_tiling_{enable_tiling}
+    , enable_batching_{enable_batching}
+    , enable_2_stage_comp_{enable_2_stage_comp}
+    , initial_comp_array_size_{initial_comp_array_size}
+    , render_width_{0u}
+    , render_height_{0u}
+    , output_rgb_texture_{nullptr}
+    , num_primitives_{0u}
+    , color_output_mode_{ColorOutputMode::kNormal}
+    , using_tiles_{false}
+    , using_batches_{false}
+    , max_tile_fragment_count_{0u}
+    , current_comp_specialization_size_{0u} {
+  if (enable_2_stage_comp_) {
+    CHECK_GT(initial_comp_array_size_, 0u);
+  }
+  resources_changed_cb_ = std::make_unique<PPLLResources::NotifyChangedCallback>(
+      [this](PPLLResources::NotifyChangedCallback::Type t) {
+        using Type = PPLLResources::NotifyChangedCallback::Type;
+        switch (t) {
+          case Type::kCountsImage:
+            is_descriptor_dirty_.setAll();
+            break;
+          case Type::kRecordBuffer:
+          case Type::kPayloadBuffer:
+            is_descriptor_dirty_[DescriptorBits::kCapture] = true;
+            is_descriptor_dirty_[DescriptorBits::kComposite] = true;
+            break;
+        }
+      });
+  global_resources_.addNotifyChangedCallback(resources_changed_cb_.get());
+}
+
+PPLLRender::~PPLLRender() {
+  global_resources_.removeNotifyChangedCallback(resources_changed_cb_.get());
+}
+
+void PPLLRender::setPipelineResources(PipelineResources&& count_resources,
+                                      PipelineResources&& capture_resources,
+                                      PipelineResources&& composite_resources) {
+  pipeline_resources_[PipelineType::kCount] = std::move(count_resources);
+  pipeline_resources_[PipelineType::kCapture] = std::move(capture_resources);
+  pipeline_resources_[PipelineType::kComposite] = std::move(composite_resources);
+
+  auto gpu_id = device_.getGpuId();
+  for (auto const& resource : pipeline_resources_) {
+    CHECK(resource.material);
+    CHECK(resource.pipeline);
+    CHECK_EQ(resource.material->getDeviceContext().getGpuId(), gpu_id);
+    CHECK_EQ(resource.pipeline->getDeviceContext().getGpuId(), gpu_id);
+  }
+
+  // Bind static resources
+  capture_resources.material->bindShaderStorageBufferToBlock(
+      "PPLL_ALLOC_SSBO", global_resources_.getAllocBuffer());
+
+  if (!enable_tiling_) {
+    auto* image_data_buffer = global_resources_.getImageDataBuffer();
+    CHECK(image_data_buffer);
+    capture_resources.material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO",
+                                                                 image_data_buffer);
+    composite_resources.material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO",
+                                                                   image_data_buffer);
+  }
+  is_descriptor_dirty_.setAll();
+  current_comp_specialization_size_ = 0u;
+}
+
+void PPLLRender::renderBegin(const uint32_t render_width,
+                             const uint32_t render_height,
+                             Texture& output_rgb_texture,
+                             DrawPrimitivesCB draw_callback,
+                             uint32_t num_primitives,
+                             ColorOutputMode color_ouput_mode) {
+  CHECK(draw_callback);
+  for (auto const& resource : pipeline_resources_) {
+    CHECK(resource.material);
+    CHECK(resource.pipeline);
+  }
+
+  draw_callback_ = draw_callback;
+
+  render_width_ = render_width;
+  render_height_ = render_height;
+  output_rgb_texture_ = &output_rgb_texture;
+  num_primitives_ = num_primitives;
+  color_output_mode_ = color_ouput_mode;
+
+  max_tile_fragment_count_ = 0u;
+}
+
+void PPLLRender::updateCountDescriptorSets() {
+  // Stats material
+  if (enable_tiling_) {
+    global_resources_.getPipelineMaterial(PPLLResources::PipelineType::kTileStats)
+        ->updateDescriptorSets();
+  } else {
+    global_resources_.getPipelineMaterial(PPLLResources::PipelineType::kStats)
+        ->updateDescriptorSets();
+  }
+
+  // Count material
+  auto* material = pipeline_resources_[PipelineType::kCount].material;
+  if (is_descriptor_dirty_[DescriptorBits::kCount]) {
+    material->setImageLoadStoreAttribute("fragmentCount",
+                                         *global_resources_.getCountsTexture(),
+                                         global_resources_.getCountsTextureViewId());
+    is_descriptor_dirty_[DescriptorBits::kCount] = false;
+  }
+  material->updateDescriptorSets();
+}
+
+void PPLLRender::updateCaptureAndCompositeDescriptorSets() {
+  auto* stats_buffer = global_resources_.getStatsBuffer();
+  auto* image_data_ubo = global_resources_.getImageDataBuffer();
+  auto* tile_buffer = global_resources_.getTileUniformBuffer();
+  auto* counts_texture = global_resources_.getCountsTexture();
+  auto counts_view_id = global_resources_.getCountsTextureViewId();
+  auto* list_buffer = global_resources_.getListBuffer();
+  auto* payload_buffer = global_resources_.getPayloadBuffer();
+
+  // Capture material
+  auto* material = pipeline_resources_[PipelineType::kCapture].material;
+  if (is_descriptor_dirty_[DescriptorBits::kCapture]) {
+    material->setImageLoadStoreAttribute(
+        "fragmentCount", *counts_texture, counts_view_id);
+    if (enable_tiling_) {
+      material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", tile_buffer);
+    } else {
+      material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_data_ubo);
+    }
+    material->bindShaderStorageBufferToBlock("PPLL_RECORDS_SSBO", list_buffer);
+    if (payload_buffer) {
+      material->bindShaderStorageBufferToBlock("PPLL_PAYLOAD_SSBO", payload_buffer);
+    }
+    is_descriptor_dirty_[DescriptorBits::kCapture] = false;
+  }
+  material->updateDescriptorSets();
+
+  // Composite material
+  material = pipeline_resources_[PipelineType::kComposite].material;
+  if (is_descriptor_dirty_[DescriptorBits::kComposite]) {
+    material->setImageLoadStoreAttribute(
+        "fragmentCount", *counts_texture, counts_view_id);
+    material->bindShaderStorageBufferToBlock("PPLL_STATS_SSBO", stats_buffer);
+    material->bindExternalUniformBufferToBlock("IMAGE_DATA_UBO", image_data_ubo);
+    if (enable_tiling_) {
+      material->bindExternalUniformBufferToBlock("IMAGE_TILES_UBO", tile_buffer);
+    }
+    material->bindShaderStorageBufferToBlock("PPLL_RECORDS_SSBO", list_buffer);
+    if (payload_buffer) {
+      material->bindShaderStorageBufferToBlock("PPLL_PAYLOAD_SSBO", payload_buffer);
+    }
+    is_descriptor_dirty_[DescriptorBits::kComposite] = false;
+  }
+  material->updateDescriptorSets();
+}
+
+void PPLLRender::drawStatsVisualization() {
+  auto* material =
+      global_resources_.getPipelineMaterial(PPLLResources::PipelineType::kDebugVis);
+  auto* pipeline = global_resources_.getPipeline(PPLLResources::PipelineType::kDebugVis);
+
+  material->setUniformAttribute(
+      "visualizeMode",
+      static_cast<int>(color_output_mode_) -
+          static_cast<int>(PPLLRender::ColorOutputMode::kBeginStatsVis));
+  material->setImageLoadStoreAttribute("outputImage", *output_rgb_texture_);
+
+  material->updateDescriptorSets();
+
+  if (enable_tiling_) {
+    // Update stats buffer with aggregated tile stats for normalized count display
+    global_resources_.getStatsBuffer()->updateSubData(
+        &fragment_stats_, sizeof(PPLLFragmentStats), 0u);
+  }
+
+  auto subgroup_size = device_.getLimits().subgroup_size;
+
+  device_.getCommandList()
+      .pushLabel("Debug Viz")
+      .imageMemoryBarrier(*output_rgb_texture_,
+                          ImageMemoryBarrierType::kImageLayout,
+                          ImageLayout::kGeneral)
+      .dispatchCompute(*pipeline,
+                       0u,
+                       (render_width_ + subgroup_size - 1) / subgroup_size,
+                       render_height_,
+                       1u)
+      .imageMemoryBarrier(*output_rgb_texture_,
+                          ImageMemoryBarrierType::kImageLayout,
+                          ImageLayout::kAttachment)
+      .popLabel()
+      .flush("Debug Vis", CommandList::SubmitType::kWaitComplete);
+}
+
+bool PPLLRender::countFragmentsAndComputeStats() {
+  updateCountDescriptorSets();
+
+  // clear the per-pixel fragment counts image
+  // TODO: more granular layout / barrier control. clearTexture can be heavy and
+  // doesn't _guarantee_ a safe and efficient barrier setup
+  auto& cmd_list = device_.getCommandList();
+  auto& counts_texture = *global_resources_.getCountsTexture();
+  cmd_list.clearTexture(counts_texture, ImageLayout::kGeneral)
+      .flush("Clear counts", CommandList::SubmitType::kImmediateReturn);
+
+  draw_callback_(cmd_list,
+                 "Count fragments",
+                 *pipeline_resources_[PipelineType::kCount].pipeline,
+                 num_primitives_,
+                 0u);
+
+  cmd_list.imageMemoryBarrier(counts_texture,
+                              gfx::ImageMemoryBarrierType::kFragmentShaderToCompute);
+
+  if constexpr (kPrintPPLLStats) {
+    // wait for draw to complete before grabbing start time
+    cmd_list.flush("Stats flush");
+  }
+
+  auto subgroup_size = device_.getLimits().subgroup_size;
+  auto stats_clock_start = timer_start();
+  auto const& stats_buffer = global_resources_.getStatsBuffer()->getBuffer();
+
+  if (enable_tiling_) {
+    //
+    // Get fragment count stats per tile
+    //
+    auto& tile_rects = global_resources_.getTileRects();
+    auto& tile_stats_pipeline =
+        *global_resources_.getPipeline(PPLLResources::PipelineType::kTileStats);
+
+    cmd_list.fillBuffer(stats_buffer, 0u, sizeof(PPLLFragmentStats) * kNumPPLLTiles);
+
+    for (auto tile_index : tile_indices) {
+      cmd_list.pushLabel("tile stats")
+          .setPushConstantUInt32(tile_stats_pipeline,
+                                 "tileIndex",
+                                 gfx::ShaderStageBits::kCompute,
+                                 tile_index)
+          .dispatchCompute(tile_stats_pipeline,
+                           0u,
+                           (tile_rects[tile_index].w + subgroup_size - 1) / subgroup_size,
+                           tile_rects[tile_index].h,
+                           1u)
+          .popLabel();
+      cmd_list.flush("Stats compute", gfx::CommandList::SubmitType::kWaitComplete);
+    }
+    //
+    // Read tile stats and aggregate into full image stats
+    //
+    std::vector<PPLLFragmentStats> tile_stats(kNumPPLLTiles);
+    global_resources_.getStatsBuffer()->getData(
+        tile_stats.data(), sizeof(PPLLFragmentStats) * kNumPPLLTiles);
+
+    fragment_stats_.reset();
+    for (auto const& stats : tile_stats) {
+      max_tile_fragment_count_ = std::max(max_tile_fragment_count_, stats.num_fragments);
+      fragment_stats_.num_fragments += stats.num_fragments;
+      fragment_stats_.num_deep_pixel_fragments += stats.num_deep_pixel_fragments;
+      fragment_stats_.max_fragments_per_pixel = std::max(
+          fragment_stats_.max_fragments_per_pixel, stats.max_fragments_per_pixel);
+    }
+
+  } else {
+    auto& stats_pipeline =
+        *global_resources_.getPipeline(PPLLResources::PipelineType::kStats);
+    cmd_list.fillBuffer(stats_buffer, 0u, sizeof(PPLLFragmentStats))
+        .pushLabel("stats")
+        .dispatchCompute(stats_pipeline,
+                         0u,
+                         (render_width_ + subgroup_size - 1) / subgroup_size,
+                         render_height_,
+                         1u)
+        .popLabel();
+    cmd_list.flush("Stats compute", gfx::CommandList::SubmitType::kWaitComplete);
+
+    global_resources_.getStatsBuffer()->getData(&fragment_stats_,
+                                                sizeof(PPLLFragmentStats));
+  }
+
+  uint64_t stats_time = 0;
+  if constexpr (kPrintPPLLStats) {
+    stats_time =
+        timer_stop<std::chrono::steady_clock::time_point, std::chrono::microseconds>(
+            stats_clock_start);
+  }
+
+  if constexpr (kPrintPPLLStats) {
+    stats_stream << "num primitives: " << num_primitives_ << std::endl;
+    stats_stream << "\nFragment stats:\n";
+    print_stat("  compute and cpu time", stats_time, " (us)");
+  }
+
+  // Check for stats count visualization before 0 fragments to
+  // ensure the image is cleared
+  if ((color_output_mode_ >= ColorOutputMode::kBeginStatsVis) &&
+      (color_output_mode_ < ColorOutputMode::kBeginCompVis)) {
+    drawStatsVisualization();
+    return false;
+  }
+
+  // Check for 0 fragments
+  if (fragment_stats_.num_fragments == 0u) {
+    return false;
+  }
+
+  return true;
+}
+
+void PPLLRender::prepareStorage(size_t payload_size) {
+  //
+  // Compute fragment buffer sizes (full render vs tiled)
+  //
+  uint32_t image_fragment_count_to_use = payload_size
+                                             ? fragment_stats_.num_fragments
+                                             : fragment_stats_.num_deep_pixel_fragments;
+  uint32_t num_render_pixels = render_width_ * render_height_;
+  uint64_t full_list_buffer_size =
+      (num_render_pixels + image_fragment_count_to_use) * sizeof(uint64_t);
+  auto num_big_tile_pixels = global_resources_.getNumPixelsInLargestTile();
+  uint64_t tiled_fragment_buffer_size =
+      (num_big_tile_pixels + max_tile_fragment_count_) * sizeof(uint64_t);
+  uint64_t full_payload_buffer_size = image_fragment_count_to_use * payload_size;
+  uint64_t tiled_payload_buffer_size = max_tile_fragment_count_ * payload_size;
+
+  float fragment_to_primitive_ratio = static_cast<float>(image_fragment_count_to_use) /
+                                      static_cast<float>(num_primitives_);
+
+  if constexpr (kPrintPPLLStats) {
+    print_stat("  max tile fragments", max_tile_fragment_count_);
+    print_stat("  total fragments", image_fragment_count_to_use);
+    print_stat("  max fragments per pixel", fragment_stats_.max_fragments_per_pixel);
+    print_stat("  fragment to primitive ratio", fragment_to_primitive_ratio);
+    stats_stream << "\nFragment buffer bytes (full)\n";
+    print_stat("  head", num_render_pixels * sizeof(uint64_t));
+    print_stat("  list records", image_fragment_count_to_use * sizeof(uint64_t));
+    if (payload_size) {
+      print_stat("  payload", full_payload_buffer_size);
+    }
+    print_stat("  total", full_list_buffer_size + full_payload_buffer_size);
+    stats_stream << "\nFragment buffer bytes (tiles)\n";
+    print_stat("  head", num_big_tile_pixels * sizeof(uint64_t));
+    print_stat("  list records", max_tile_fragment_count_ * sizeof(uint64_t));
+    if (payload_size) {
+      print_stat("  payload", tiled_payload_buffer_size);
+    }
+    print_stat("  total", tiled_fragment_buffer_size);
+    stats_stream << std::endl;
+  }
+
+  //
+  // Apply batching and tiling heuristics
+  //
+  // Determine if we're batching
+  using_batches_ = kAllowBatching && enable_batching_ &&
+                   fragment_stats_.max_fragments_per_pixel > initial_comp_array_size_;
+
+  // Check for tiling using poly count to fragment count ratio and memory size
+  using_tiles_ = kAllowTiling && enable_tiling_ &&
+                 (fragment_to_primitive_ratio > kMaxPPLLFragmentCountToPolyRatio ||
+                  full_list_buffer_size > kMaxPPLLFullFragmentBufferSize);
+
+  // Assign list and payload buffer sizes and tile indices to use
+  uint64_t list_buffer_size, payload_buffer_size;
+  if (using_tiles_) {
+    list_buffer_size = tiled_fragment_buffer_size;
+    payload_buffer_size = tiled_payload_buffer_size;
+  } else {
+    list_buffer_size = full_list_buffer_size;
+    payload_buffer_size = full_payload_buffer_size;
+  }
+
+  //
+  // Allocate / resize the list record buffer and optionally the payload buffer
+  //
+  global_resources_.createOrResizeListBuffers(list_buffer_size, payload_buffer_size);
+}
+
+//
+// Capture and Composite
+//
+void PPLLRender::captureAndComposite(
+    const std::vector<uint32_t>& num_primitives_per_batch) {
+  updateCaptureAndCompositeDescriptorSets();
+
+  auto& cmd_list = device_.getCommandList();
+  auto* list_buffer = global_resources_.getListBuffer();
+  auto* payload_buffer = global_resources_.getPayloadBuffer();
+
+  //
+  // Update composite fragments material
+  //
+  pipeline_resources_[PipelineType::kComposite].material->setUniformAttribute(
+      "colorOutputMode", static_cast<int>(color_output_mode_));
+
+  //
+  // Clear fragment buffer heads
+  //
+  cmd_list.pushLabel("Clear list heads")
+      .fillBuffer(list_buffer->getBuffer(),
+                  0u,
+                  using_tiles_
+                      ? global_resources_.getNumPixelsInLargestTile() * sizeof(uint64_t)
+                      : render_width_ * render_height_ * sizeof(uint64_t))
+      .bufferMemoryBarrier(list_buffer->getBuffer(),
+                           gfx::BufferMemoryBarrierType::kTransferToCompute)
+      .popLabel();
+
+  //
+  // Capture and composite a batch of draw calls
+  //
+  struct {
+    uint32_t overflow_pixel_count = 0u;
+    uint32_t max_sort_array_items = 0u;
+  } composite_stats;
+  static_assert(sizeof(composite_stats) <= sizeof(PPLLFragmentStats));
+
+  //
+  // Batch lambda
+  //
+  // Clear stats and alloc buffers
+  // Set batch offset push constant for DrawID offset
+  // Set tile index for capture and comp shaders via push constant
+  // Draw primitives capturing fragments
+  // Composite fragments with default sort array size
+  // if 2-stage composite enabled:
+  //   Read back composite stats and check for sort array size overflow
+  //   If overflow occurred, run a specialized composite with max fragments unique IDs
+  uint32_t max_sort_array_items = 0u;
+  auto* alloc_buffer = global_resources_.getAllocBuffer();
+  auto* stats_buffer = global_resources_.getStatsBuffer();
+  auto& counts_texture = *global_resources_.getCountsTexture();
+  auto& capture_pipeline = *pipeline_resources_[PipelineType::kCapture].pipeline;
+  auto& composite_pipeline = *pipeline_resources_[PipelineType::kComposite].pipeline;
+  auto subgroup_size = device_.getLimits().subgroup_size;
+
+  auto process_batch = [&](DrawPrimitivesCB draw_callback,
+                           uint32_t batch_size,
+                           uint32_t batch_offset,
+                           const gfx::Rect2D& tile,
+                           uint32_t tile_index) {
+    // Clear buffers alloc and stats buffers
+    cmd_list.fillBuffer(alloc_buffer->getBuffer(), 0u, sizeof(uint32_t))
+        .fillBuffer(stats_buffer->getBuffer(), 0u, sizeof(composite_stats))
+        .bufferMemoryBarrier(alloc_buffer->getBuffer(),
+                             gfx::BufferMemoryBarrierType::kTransferToFragmentShader)
+        .bufferMemoryBarrier(stats_buffer->getBuffer(),
+                             gfx::BufferMemoryBarrierType::kTransferToFragmentShader);
+
+    // Set push constants for this command buffer
+    if (enable_batching_) {
+      cmd_list.setPushConstantUInt32(capture_pipeline,
+                                     "batchOffset",
+                                     gfx::ShaderStageBits::kVertex,
+                                     batch_offset,
+                                     0u);
+    }
+    if (enable_tiling_) {
+      cmd_list.setPushConstantUInt32(
+          capture_pipeline,
+          "tileIndex",
+          gfx::ShaderStageBits::kFragment | gfx::ShaderStageBits::kCompute,
+          tile_index,
+          kTileIndexPushConstantOffset);
+    }
+
+    // Draw polygons and capture fragments
+    draw_callback(
+        cmd_list, "Capture fragments", capture_pipeline, batch_size, batch_offset);
+
+    cmd_list.bufferMemoryBarrier(list_buffer->getBuffer(),
+                                 gfx::BufferMemoryBarrierType::kFragmentShaderToCompute);
+    if (payload_buffer) {
+      cmd_list.bufferMemoryBarrier(
+          payload_buffer->getBuffer(),
+          gfx::BufferMemoryBarrierType::kFragmentShaderToCompute);
+    }
+
+    // Composite fragments
+    // TODO: replace flush with memory barrier if 2-stage disabled
+    cmd_list.pushLabel("Comp fragments 1")
+        .dispatchCompute(composite_pipeline,
+                         kDefaultComposite,
+                         (tile.w + subgroup_size - 1) / subgroup_size,
+                         tile.h,
+                         1u)
+        .popLabel()
+        .flush("Capture and comp", gfx::CommandList::SubmitType::kWaitComplete);
+
+    if (enable_2_stage_comp_) {
+      // Get stats to check for sort array overflow
+      stats_buffer->getData(&composite_stats, sizeof(composite_stats));
+      if constexpr (kPrintPPLLStats) {
+        max_sort_array_items =
+            std::max(max_sort_array_items, composite_stats.max_sort_array_items);
+        if (composite_stats.overflow_pixel_count) {
+          print_stat("  num overflow pixels", composite_stats.overflow_pixel_count);
+        }
+      }
+
+      //
+      // Handle sort array overflow
+      //
+      if (composite_stats.overflow_pixel_count > 0) {
+        // Create a new specialization
+        // The only upper bound we have is max fragments per pixel so use that
+        // only build a new specialization if the old one is non-existent or was too small
+        if (current_comp_specialization_size_ < fragment_stats_.max_fragments_per_pixel) {
+          pipeline_resources_[PipelineType::kComposite].pipeline->createSpecialization(
+              kOverflowComposite,
+              &fragment_stats_.max_fragments_per_pixel,
+              sizeof(uint32_t));
+          current_comp_specialization_size_ = fragment_stats_.max_fragments_per_pixel;
+          if constexpr (kPrintPPLLStats) {
+            print_stat("  new specialization size", current_comp_specialization_size_);
+          }
+        }
+
+        // re-run composite using new pipeline to fill in remaining deeper pixels
+        // We only need a memory barrier here since we don't need to read anything
+        // back unless printing stats
+        cmd_list.pushLabel("Comp fragments 2")
+            .dispatchCompute(composite_pipeline,
+                             kOverflowComposite,
+                             (tile.w + subgroup_size - 1) / subgroup_size,
+                             tile.h,
+                             1u)
+            .popLabel()
+            .imageMemoryBarrier(counts_texture,
+                                gfx::ImageMemoryBarrierType::kComputeToFragmentShader);
+
+        if constexpr (kPrintPPLLStats) {
+          // get the final max sort array size stat
+          cmd_list.flush("Comp fragments 2", gfx::CommandList::SubmitType::kWaitComplete);
+          stats_buffer->getData(&composite_stats, sizeof(PPLLFragmentStats));
+          max_sort_array_items =
+              std::max(max_sort_array_items, composite_stats.max_sort_array_items);
+        }
+      }
+    }
+  };
+
+  //
+  // Capture and composite batches
+  //
+  auto const& tile_rects = global_resources_.getTileRects();
+  const std::vector<uint32_t>& render_tile_indices =
+      using_tiles_ ? tile_indices : image_tile_index;
+
+  for (auto const tile_index : render_tile_indices) {
+    auto const& tile = tile_rects[tile_index];
+    cmd_list.setRenderArea(tile.x, tile.y, tile.w, tile.h);
+
+    if (using_batches_) {
+      uint32_t batch_offset = 0u;
+      for (auto batch_size : num_primitives_per_batch) {
+        process_batch(draw_callback_, batch_size, batch_offset, tile, tile_index);
+        batch_offset += batch_size;
+      }
+    } else {
+      process_batch(draw_callback_, num_primitives_, 0u, tile, tile_index);
+      cmd_list.flush("Render batches", gfx::CommandList::SubmitType::kImmediateReturn);
+    }
+  }
+
+  // restore renderArea to the full image
+  cmd_list.setRenderArea(0, 0, render_width_, render_height_);
+
+  //
+  // Ensure all commands submitted and wait
+  //
+  cmd_list.flush("Render batches", gfx::CommandList::SubmitType::kWaitComplete);
+
+  if constexpr (kPrintPPLLStats) {
+    stats_stream << "Render and Composite stats:\n";
+    print_stat("  using tiles", using_tiles_);
+    print_stat("  using batches", using_batches_);
+    print_stat("  num batches", using_batches_ ? num_primitives_per_batch.size() : 0u);
+    print_stat("  max sort array items", max_sort_array_items);
+  }
+}
+
+const PPLLFragmentStats& PPLLRender::getFragmentStats() const {
+  return fragment_stats_;
+}
+
+}  // namespace gfx

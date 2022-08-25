@@ -48,8 +48,8 @@ layout(std430) uniform OUTPUT_ID_UBO_TYPE {
 
 // color output mode constants
 const int kColorModeNormal      = 0;
-const int kColorModeDebugPolyID = 1;
-const int kColorModeDebugIDA    = 2;
+const int kColorModeDebugPolyID = 5;
+const int kColorModeDebugIDA    = 7;
 
 // uniforms
 struct Tile {
@@ -59,13 +59,17 @@ struct Tile {
   uint32_t h;
 };
 
-layout(std430, binding = 4) uniform COMP_FRAGMENTS_TILES_UBO {
+layout (std430, binding = 4) uniform IMAGE_TILES_UBO {
   Tile tiles[numTiles];
 };
 
-layout (std430) uniform COMP_FRAGMENTS_UBO_TYPE {
+layout (std430, binding = 5) uniform IMAGE_DATA_UBO {
   uint32_t imageWidth;
   uint32_t imageHeight;
+  uint32_t numPixels;
+};
+
+layout (std430) uniform COMP_FRAGMENTS_UBO_TYPE {
   int colorOutputMode;
 
 #if useSSBO == 1

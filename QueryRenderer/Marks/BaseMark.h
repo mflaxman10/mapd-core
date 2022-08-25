@@ -7,6 +7,7 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Render/PPLLRender.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/VertexBufferRef.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -172,15 +173,16 @@ class BaseMark {
     std::vector<gfx::PrimitiveAssemblyUqPtr> stroke_primitive_assemblies;
 
     std::vector<gfx::resource_ptr<gfx::Pipeline>> pipelines;
-    uint32_t ppll_specialization_size;
+
+    // PPLL rendering
+    std::unique_ptr<gfx::PPLLRender> ppll_render;
 
     // Legacy Symbols (geometry) only
     gfx::BufferWrapperUqPtr instanced_geom_vbo;
     gfx::BufferWrapperUqPtr instanced_geom_ibo;
     gfx::VertexBufferRefs vertex_buffer_refs_cache;
 
-    explicit PerGpuData(RootPerGpuData& root_data)
-        : BasePerGpuData{root_data}, ppll_specialization_size{0} {}
+    explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData{root_data} {}
 
     ~PerGpuData() override {
       if (instanced_geom_vbo) {
@@ -282,6 +284,7 @@ class BaseMark {
  private:
   // Create new PerGpuData struct for gpus in pending_gpu_data_additions_
   void createPendingGpuData();
+  virtual void initPPLLPerGpuData(PerGpuData& gpu_data) {}
 
   // Build Material, PrimitiveAssemblies, and Pipelines for gpus in
   // pending_gpu_data_additions_ using ShaderCaches from ShaderCacheInfo

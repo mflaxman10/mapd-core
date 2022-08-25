@@ -8,7 +8,7 @@
 
 #include "Logger/Logger.h"
 
-namespace QueryRenderer {
+namespace gfx {
 
 template <std::ostream& os, int NameWidth = 25, int ValueWidth = 11, int Precision = 3>
 struct FormatStatsLogStreamItem {
@@ -41,4 +41,4 @@ struct FormatStatsLogStreamItem {
   }
 };
 
-}  // namespace QueryRenderer
+}  // namespace gfx

@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace QueryRenderer {
+namespace gfx {
 
 // Number of tiles to use when tiling
 const int kNumPPLLTiles = 4;
@@ -19,4 +19,4 @@ const float kMaxPPLLFragmentCountToPolyRatio = 0.5f;  // 1 fragment per 2 polys
 // fragment ratio
 const uint32_t kMaxPPLLFullFragmentBufferSize = 50000000;
 
-}  // namespace QueryRenderer
+}  // namespace gfx

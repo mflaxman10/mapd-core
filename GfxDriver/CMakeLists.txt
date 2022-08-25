@@ -73,11 +73,16 @@ list(APPEND GFXDRIVER_SOURCES
   ShaderCompiler/Types.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
+  Render/PPLLResources.cpp
+  Render/PPLLRender.cpp)
+
+list(APPEND GFXDRIVER_SOURCES
   RenderDoc/RenderDoc.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Utils/ImageUtils.cpp
-  Utils/NoiseUtils.cpp)
+  Utils/NoiseUtils.cpp
+  Utils/MaterialUtils.cpp)
 
 set(GFXDRIVER_DEFS "" PARENT_SCOPE)
 set(GFXDRIVER_INCLUDE_DIRS "")

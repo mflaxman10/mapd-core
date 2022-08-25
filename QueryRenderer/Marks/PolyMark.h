@@ -48,6 +48,8 @@ class PolyMark : public BaseMark {
                                  const bool data_changed,
                                  const bool init) final;
 
+  void initPPLLPerGpuData(PerGpuData& gpu_data) final;
+
   void buildShaders(ShaderBuilderVector& builders,
                     const BaseRenderPropertyConstSet& props,
                     const std::string& ssbo_name,

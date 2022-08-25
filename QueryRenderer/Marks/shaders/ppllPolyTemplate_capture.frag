@@ -17,12 +17,12 @@ struct Tile {
   uint32_t h;
 };
 
-layout(std430, binding = 4) uniform PPLL_CAPTURE_TILES_UBO {
+layout(std430, binding = 4) uniform IMAGE_TILES_UBO {
   Tile tiles[numTiles];
 };
 
 // Fragment slot allocation atomic
-layout(std430) buffer PPLL_RECORD_COUNT_SSBO {
+layout(std430) buffer PPLL_ALLOC_SSBO {
   uint32_t recordCount;
 };
 

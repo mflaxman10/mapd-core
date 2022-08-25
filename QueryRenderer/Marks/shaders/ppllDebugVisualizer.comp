@@ -17,10 +17,14 @@ layout(std430) buffer PPLL_STAT_COUNTERS_SSBO {
 } stats;
 
 layout(std430) uniform PPLL_DEBUG_VIS_UBO_TYPE {
-  uint32_t imageWidth;
-  uint32_t imageHeight;
   int visualizeMode;
 };
+
+layout(std430, binding = 0) uniform IMAGE_DATA_UBO {
+  uint32_t imageWidth;
+  uint32_t imageHeight;
+  uint32_t numPixels;
+} imageData;
 
 // output
 #if numSamples == 1
@@ -32,7 +36,8 @@ layout (rgba8) uniform image2DMS outputImage;
 layout (local_size_x = workgroupSize, local_size_y = workgroupSize, local_size_z = 1) in;
 
 void main(void) {
-  if (gl_GlobalInvocationID.x >= imageWidth || gl_GlobalInvocationID.y >= imageHeight) {
+  if (gl_GlobalInvocationID.x >= imageData.imageWidth
+   || gl_GlobalInvocationID.y >= imageData.imageHeight) {
     return;
   }
 

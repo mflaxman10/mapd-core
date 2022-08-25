@@ -24,7 +24,7 @@ struct Tile {
   uint32_t h;
 };
 
-layout(std430, binding = 0) uniform FRAGMENT_STATS_TILES_UBO {
+layout(std430, binding = 0) uniform IMAGE_TILES_UBO {
   Tile tiles[numTiles];
 };
 

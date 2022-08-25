@@ -835,6 +835,9 @@ void BaseMark::createPendingGpuData() {
     // Ensure framebuffers are ready for any custom renderpasses
     // TODO(scb): can we get rid of this?
     (*global_itr)->prepareCommonFramebuffers(getRequiredCommonRenderPassTypes());
+    if (usesPerPixelLinkedLists()) {
+      initPPLLPerGpuData(per_gpu_itr->second);
+    }
   }
 }
 

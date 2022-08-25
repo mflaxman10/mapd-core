@@ -9,6 +9,7 @@
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include "GfxDriver/Render/PPLLResources.h"
 #include "GfxDriver/Types.h"
 #include "GfxInterop/InteropBufferManager.h"
 #include "QueryRenderer/Interop/QueryBuffer.h"
@@ -87,48 +88,6 @@ struct ClearQueryOutputBufferResources {
   void destroyResources(gfx::ResourceManager& resource_mgr);
 };
 
-struct PPLLFragmentStats {
-  uint64_t num_fragments = 0ull;
-  uint64_t num_deep_pixel_fragments = 0ull;
-  uint32_t max_fragments_per_pixel = 0u;
-  void reset() {
-    num_fragments = 0ull;
-    num_deep_pixel_fragments = 0ull;
-    max_fragments_per_pixel = 0u;
-  }
-  void print(std::ostream& os, std::string_view prefix = "") const {
-    os << prefix << "num fragments: " << num_fragments << "\n";
-    os << prefix << "num deep pixel fragments: " << num_deep_pixel_fragments << "\n";
-    os << prefix << "max fragments per pixel: " << max_fragments_per_pixel << "\n";
-  }
-};
-
-struct PPLLResources {
-  gfx::MaterialUqPtr fragment_stats_material;
-  gfx::resource_ptr<gfx::Pipeline> fragment_stats_pipeline;
-  gfx::MaterialUqPtr fragment_tile_stats_material;
-  gfx::resource_ptr<gfx::Pipeline> fragment_tile_stats_pipeline;
-
-  gfx::MaterialUqPtr debug_visualizer_material;
-  gfx::resource_ptr<gfx::Pipeline> debug_visualizer_pipeline;
-
-  // R32UI view of single-sample color attachment
-  gfx::Texture* fragment_counts_texture = nullptr;
-  uint32_t fragment_counts_view_id = 0u;
-
-  gfx::BufferWrapperUqPtr tile_uniform_buffer;
-  gfx::BufferWrapperUqPtr fragment_stats_buffer;
-  gfx::BufferWrapperUqPtr fragment_alloc_buffer;
-  gfx::BufferWrapperUqPtr fragment_buffer;
-
-  // Destroy all resources (pipelines, materials, buffers, images)
-  void destroyResources(gfx::ResourceManager& resource_mgr);
-
-  // Destroy dynamically sized expensive resources
-  // (counts texture and fragment buffer)
-  void destroyDynamicBuffersAndImages(gfx::ResourceManager& resource_mgr);
-};
-
 // CommonRenderPassType
 // Single subpass except kDepthStencilThenColor which is 2 subpasses:
 //  subpass 0 = DepthStencil only
@@ -162,8 +121,6 @@ class RootPerGpuData : private boost::noncopyable {
   void prepareAccumTextureArray(uint32_t width, uint32_t height, uint32_t depth);
   void destroyAccumTextureArray();
   void updateAccumIDPassResources();
-
-  void prepareFragmentBuffer(uint64_t size);
 
   QueryVertexBuffer* getQueryResultBuffer() { return query_result_buffer_.get(); }
   QueryVertexBufferShPtr getQueryResultBufferShPtr() { return query_result_buffer_; }
@@ -223,7 +180,7 @@ class RootPerGpuData : private boost::noncopyable {
     return *accum_id_pass_resources_;
   }
 
-  const PPLLResources& getPPLLResources() const {
+  gfx::PPLLResources& getPPLLResources() const {
     CHECK(ppll_resources_);
     return *ppll_resources_;
   }
@@ -276,7 +233,7 @@ class RootPerGpuData : private boost::noncopyable {
   std::unique_ptr<AccumExtentsPipelines> accum_extents_pipelines_;
   std::unique_ptr<AccumIdPassResources> accum_id_pass_resources_;
 
-  std::unique_ptr<PPLLResources> ppll_resources_;
+  std::unique_ptr<gfx::PPLLResources> ppll_resources_;
 
   // Support multi-layer rendering using buffer pool allocations by mapping the
   // data table name to the temporary buffer pointers and other data

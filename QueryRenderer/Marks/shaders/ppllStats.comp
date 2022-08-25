@@ -11,12 +11,14 @@ layout(std430) buffer PPLL_STAT_COUNTERS_SSBO {
   uint32_t maxFragmentCount;
 } stats;
 
-layout(std430) uniform FRAGMENT_STATS_UBO_TYPE {
+layout(std430, binding = 0) uniform IMAGE_DATA_UBO {
   uint32_t imageWidth;
-};
+  uint32_t imageHeight;
+  uint32_t numPixels;
+} imageData;
 
 void main() {
-  if (gl_GlobalInvocationID.x >= imageWidth) {
+  if (gl_GlobalInvocationID.x >= imageData.imageWidth) {
     return;
   }
 

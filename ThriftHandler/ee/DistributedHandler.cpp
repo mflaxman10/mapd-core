@@ -224,9 +224,9 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
   }
 #endif
 
-  auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
+  auto const session_ptr = query_state_proxy->getConstSessionInfo();
   std::string query_session = session_ptr->get_session_id();
-  auto query_start_time_str = query_state_proxy.getQueryState().getQuerySubmittedTime();
+  auto query_start_time_str = query_state_proxy->getQuerySubmittedTime();
   bool allow_runtime_query_interrupt =
       g_enable_runtime_query_interrupt && !query_session.empty();
   auto execute_calcite_permissable_query =
@@ -301,7 +301,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
 
     size_t getOuterFragmentCount(query_state::QueryStateProxy query_state_proxy,
                                  std::string& sql_query_string) override {
-      auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
+      auto const session_ptr = query_state_proxy->getConstSessionInfo();
       current_query_ = sql_query_string;
       outer_fragment_counts_ =
           db_handler_->leaf_aggregator_.query_get_outer_fragment_counts(*session_ptr,
@@ -337,7 +337,7 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
                                         std::vector<size_t> outer_frag_indices,
                                         bool allow_interrupt) override {
       CHECK(sql_query_string == current_query_);
-      auto const session_ptr = query_state_proxy.getQueryState().getConstSessionInfo();
+      auto const session_ptr = query_state_proxy->getConstSessionInfo();
       TQueryResult result;
       ParserWrapper pw{sql_query_string};
 
@@ -355,15 +355,15 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
         }
       }
 
-      return {execute_calcite_permissable_query_(
-          result,
-          session_ptr,
-          sql_query_string,
-          query_state_proxy.getQueryState().getQuerySubmittedTime(),
-          false,
-          pw,
-          leaf_outer_fragment_indices,
-          allow_interrupt)};
+      return {
+          execute_calcite_permissable_query_(result,
+                                             session_ptr,
+                                             sql_query_string,
+                                             query_state_proxy->getQuerySubmittedTime(),
+                                             false,
+                                             pw,
+                                             leaf_outer_fragment_indices,
+                                             allow_interrupt)};
     }
     size_t leafCount() override { return db_handler_->leaf_aggregator_.leafCount(); }
     void insertDataToLeaf(const Catalog_Namespace::SessionInfo& parent_session_info,

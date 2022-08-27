@@ -254,6 +254,7 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::getCalcitePlan(
   auto query_launch_task = std::make_shared<QueryDispatchQueue::Task>(
       [&cat, &query_str, &enable_watchdog, &as_json_str, &query_state, &result](
           const size_t worker_id) {
+        logger::QidScopeGuard qsg = query_state->setThreadLocalQueryId();
         auto executor = Executor::getExecutor(worker_id);
         auto calcite_mgr = cat.getCalciteMgr();
         const auto calciteQueryParsingOption =

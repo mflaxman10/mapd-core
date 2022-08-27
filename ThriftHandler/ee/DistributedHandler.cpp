@@ -894,6 +894,7 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                          g_enable_runtime_query_interrupt,
                          g_running_query_interrupt_freq,
                          g_pending_query_interrupt_freq,
+                         std::numeric_limits<size_t>::max(),
                          ExecutorType::Native,
                          outer_frags};
   RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};

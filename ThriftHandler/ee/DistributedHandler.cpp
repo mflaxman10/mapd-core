@@ -270,7 +270,8 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
                                db_handler_->system_parameters_.gpu_input_mem_limit,
                                allow_runtime_query_interrupt,
                                g_running_query_interrupt_freq,
-                               g_pending_query_interrupt_freq};
+                               g_pending_query_interrupt_freq,
+                               g_optimize_cuda_block_and_grid_sizes};
         const auto clock_begin = timer_start();
         auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
 
@@ -894,6 +895,7 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                          g_enable_runtime_query_interrupt,
                          g_running_query_interrupt_freq,
                          g_pending_query_interrupt_freq,
+                         g_optimize_cuda_block_and_grid_sizes,
                          std::numeric_limits<size_t>::max(),
                          ExecutorType::Native,
                          outer_frags};

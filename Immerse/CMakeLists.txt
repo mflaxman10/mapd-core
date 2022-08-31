@@ -8,6 +8,7 @@ externalproject_add(web-server
   INSTALL_COMMAND ""
   LOG_DOWNLOAD on
   BUILD_IN_SOURCE on
+  DOWNLOAD_EXTRACT_TIMESTAMP true
   )
 externalproject_get_property(web-server source_dir)
 install(PROGRAMS ${source_dir}/heavy_web_server DESTINATION "bin")

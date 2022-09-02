@@ -868,6 +868,19 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
             "disabled.");
       }
     }
+
+    TTableCacheStatus cache_status;
+    cache_status.table_id = table_id;
+    auto persistent_storage_mgr = cat.getDataMgr().getPersistentStorageMgr();
+    CHECK(persistent_storage_mgr);
+    auto cache = persistent_storage_mgr->getDiskCache();
+    if (cache) {
+      cache_status.is_cached_on_disk =
+          cache->hasStoredDataWrapperMetadata(cat.getDatabaseId(), table_id);
+    } else {
+      cache_status.is_cached_on_disk = false;
+    }
+    _return.table_cache_status.emplace_back(cache_status);
   }
 
   ra_executor->prepareForeignTables();

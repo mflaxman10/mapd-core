@@ -17,6 +17,7 @@
 #include "QueryEngine/ThriftSerializers.h"
 #include "QueryRenderer/Interface/RenderSessionKey.h"
 #include "Shared/Compressor.h"
+#include "Shared/misc.h"
 #include "Shared/scope.h"
 #include "ThriftHandler/DBHandler.h"
 
@@ -412,6 +413,47 @@ void check_query_tables_consistency(const std::vector<TPendingQuery>& pending_qu
   }
 }
 
+// Checks for inconsistently cached foreign table data among leaves and clears cached
+// table data if inconsistency exists. Returns a boolean indicating whether an
+// inconsistency was encountered.
+bool ensure_foreign_table_cache_consistency(
+    const std::vector<TPendingQuery>& pending_queries,
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    LeafAggregator* leaf_aggregator) {
+  CHECK(!pending_queries.empty());
+  std::set<std::string> inconsistent_table_names;
+  std::map<int32_t, bool> cache_status_map;
+  const auto& catalog = parent_session_info.getCatalog();
+  for (size_t i = 0; i < pending_queries.size(); i++) {
+    for (const auto& cache_status : pending_queries[i].table_cache_status) {
+      auto table_id = cache_status.table_id;
+      auto it = cache_status_map.find(table_id);
+      if (it == cache_status_map.end()) {
+        CHECK_EQ(i, size_t(0));
+        cache_status_map[table_id] = cache_status.is_cached_on_disk;
+      } else {
+        if (it->second != cache_status.is_cached_on_disk) {
+          auto td = catalog.getMetadataForTable(table_id, false);
+          CHECK(td);
+          if (td->isForeignTable()) {
+            inconsistent_table_names.emplace(td->tableName);
+          }
+        }
+      }
+    }
+  }
+  if (!inconsistent_table_names.empty()) {
+    std::string evict_query{"REFRESH FOREIGN TABLES " +
+                            join(inconsistent_table_names, ", ") +
+                            " WITH (evict = 'true');"};
+    leaf_aggregator->forwardQueryToLeavesUnlocked(parent_session_info, evict_query);
+    LOG(WARNING) << "Table data inconsistently cached for the following tables: "
+                 << shared::printContainer(inconsistent_table_names);
+    return true;
+  }
+  return false;
+}
+
 std::shared_ptr<ResultSet> reduce_leaf_results(
     const size_t executor_id,
     const std::vector<TargetInfo>& target_infos,
@@ -657,6 +699,18 @@ AggregatedResult LeafAggregator::execute(
                                             query_start_time_str,
                                             eo.just_explain,
                                             outer_fragment_indices);
+
+  if (ensure_foreign_table_cache_consistency(
+          pending_queries, parent_session_info, this)) {
+    // Restart query execution, since table chunk metadata may have changed due to disk
+    // cache eviction.
+    pending_queries = startQueryOnLeaves(parent_session_info,
+                                         *rel_alg_dag,
+                                         query_str,
+                                         query_start_time_str,
+                                         eo.just_explain,
+                                         outer_fragment_indices);
+  }
   // Don't support inconsistent catalogs or replicated table size across leaves, we need
   // to add an API for retrieving tables at a given generation in the fragmenter.
   check_query_tables_consistency(pending_queries, parent_session_info.getCatalog());
@@ -1216,6 +1270,12 @@ std::map<size_t, TQueryResult> LeafAggregator::forwardQueryToLeaves(
     const Catalog_Namespace::SessionInfo& parent_session_info,
     const std::string& query_str) {
   std::lock_guard<std::mutex> execution_lock(execution_mutex_);
+  return forwardQueryToLeavesUnlocked(parent_session_info, query_str);
+}
+
+std::map<size_t, TQueryResult> LeafAggregator::forwardQueryToLeavesUnlocked(
+    const Catalog_Namespace::SessionInfo& parent_session_info,
+    const std::string& query_str) {
   auto leaf_session_ids = getClientSessionIds(parent_session_info);
   std::vector<std::future<std::pair<size_t, TQueryResult>>> leaf_futures;
   for (size_t leaf_idx = 0; leaf_idx < leaves_.size(); ++leaf_idx) {

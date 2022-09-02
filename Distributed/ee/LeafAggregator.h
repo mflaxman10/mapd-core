@@ -86,6 +86,10 @@ class LeafAggregator {
       const Catalog_Namespace::SessionInfo& parent_session_info,
       const std::string& query_str);
 
+  std::map<size_t, TQueryResult> forwardQueryToLeavesUnlocked(
+      const Catalog_Namespace::SessionInfo& parent_session_info,
+      const std::string& query_str);
+
   TQueryResult forwardQueryToLeaf(
       const Catalog_Namespace::SessionInfo& parent_session_info,
       const std::string& query_str,

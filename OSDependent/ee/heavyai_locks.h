@@ -362,6 +362,7 @@ class DistributedSharedMutex final : public SharedMutexInterface {
       // POSIX lockfile is locked.
       VLOG(2) << "done waiting for [" << lockfilename_ << "] (already locked) "
               << modeString(mode_) << " lock";
+      incrementRefCount();
       return {false, true};  // share an RO lock
     } else {
       // POSIX lockfile isn't locked.

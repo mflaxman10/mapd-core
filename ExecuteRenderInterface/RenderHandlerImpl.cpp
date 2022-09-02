@@ -473,7 +473,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 
         // match "* AS x"
         static std::regex projectAsRegex(
-            R"(^\s*.+\s+as\s+(\w+)\s*$)",
+            R"(^\s*[\S\s]+\s+as\s+(\w+)\s*$)",
             std::regex_constants::ECMAScript | std::regex_constants::icase);
 
         std::smatch projectAsMatch;

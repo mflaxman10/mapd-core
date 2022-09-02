@@ -9,7 +9,7 @@
 namespace QueryRenderer {
 
 template <typename T>
-T getNullValue() {
+constexpr T getNullValue() {
   THROW_RUNTIME_EX("Values for nulls of type " + std::string(typeid(T).name()) +
                    " is not currently supported.");
   return T();
@@ -57,7 +57,7 @@ struct FloatingPtTypeSelector {
  * int specializations
  */
 template <>
-inline int getNullValue<int>() {
+constexpr int getNullValue<int>() {
   return NULL_INT;
 }
 
@@ -65,7 +65,7 @@ inline int getNullValue<int>() {
  * uint specializations
  */
 template <>
-inline unsigned int getNullValue<unsigned int>() {
+constexpr unsigned int getNullValue<unsigned int>() {
   // TODO(croot): have our own unsigned null values?
   return static_cast<unsigned int>(NULL_INT);
 }
@@ -74,7 +74,7 @@ inline unsigned int getNullValue<unsigned int>() {
  * float specializations
  */
 template <>
-inline float getNullValue<float>() {
+constexpr float getNullValue<float>() {
   return NULL_FLOAT;
 }
 
@@ -82,7 +82,7 @@ inline float getNullValue<float>() {
  * double specializations
  */
 template <>
-inline double getNullValue<double>() {
+constexpr double getNullValue<double>() {
   return NULL_DOUBLE;
 }
 
@@ -95,7 +95,7 @@ struct FloatingPtTypeSelector<double> {
  * int64 specializations
  */
 template <>
-inline int64_t getNullValue<int64_t>() {
+constexpr int64_t getNullValue<int64_t>() {
   return NULL_BIGINT;
 }
 
@@ -108,7 +108,7 @@ struct FloatingPtTypeSelector<int64_t> {
  * uint64 specializations
  */
 template <>
-inline uint64_t getNullValue<uint64_t>() {
+constexpr uint64_t getNullValue<uint64_t>() {
   // TODO(croot): have our own unsigned null values?
   return static_cast<uint64_t>(NULL_BIGINT);
 }

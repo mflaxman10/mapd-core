@@ -88,7 +88,9 @@ struct DistinctHistogramEval {
     }
 
     if (!num_items) {
-      return {std::make_shared<AnyDataType>(std::vector<T>()),
+      return {state.input_info.type_info.is_decimal()
+                  ? std::make_shared<AnyDataType>(std::vector<double>())
+                  : std::make_shared<AnyDataType>(std::vector<T>()),
               std::make_shared<AnyDataType>(std::vector<uint32_t>())};
     }
 

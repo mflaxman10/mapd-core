@@ -1,5 +1,7 @@
 #pragma once
 
+#include "QueryRenderer/Utils/NumericUtils.h"
+
 namespace QueryRenderer {
 
 namespace detail {
@@ -24,8 +26,13 @@ inline double exp_to_scale(const unsigned exp) {
 
 struct DecimalConverter {
   const double scale;
+  static constexpr int64_t decimal_null = getNullValue<int64_t>();
+  static constexpr double double_null = getNullValue<double>();
   DecimalConverter(const unsigned exponent) : scale{exp_to_scale(exponent)} {}
   __host__ __device__ double operator()(const int64_t& val) const {
+    if (val == decimal_null) {
+      return double_null;
+    }
     return static_cast<double>(val) / scale;
   }
 };

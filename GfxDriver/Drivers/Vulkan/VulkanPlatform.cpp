@@ -1,7 +1,6 @@
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 
 #include <dlfcn.h>
-#include <set>
 #include <sstream>
 #include <vector>
 
@@ -504,9 +503,19 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
     return false;
   }
 
+  auto log_missing_extensions = [](const std::set<std::string>& extensions) {
+    std::stringstream ss;
+    ss << "  Required Vulkan device extensions not supported:";
+    for (auto const& ext : extensions) {
+      ss << "\n   " << ext;
+    }
+    VLOG(1) << ss.str();
+  };
+
   // Check base required extensions
-  if (!device.supportsExtensions(required_extensions)) {
-    VLOG(1) << "  Required Vulkan device extensions not supported";
+  if (auto missing_extensions = device.supportsExtensions(required_extensions);
+      !missing_extensions.empty()) {
+    log_missing_extensions(missing_extensions);
     return false;
   }
 
@@ -528,8 +537,10 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
 
         // Check interop required extensions
         if (usage == GfxUsage::kCudaInterop) {
-          if (!device.supportsExtensions(g_interop_required_device_extensions)) {
-            VLOG(1) << "  Required Vulkan device extensions not supported";
+          if (auto missing_extensions =
+                  device.supportsExtensions(g_interop_required_device_extensions);
+              !missing_extensions.empty()) {
+            log_missing_extensions(missing_extensions);
             return false;
           }
         }

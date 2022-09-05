@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <set>
 #include <sstream>
 #include <vector>
 
@@ -77,7 +78,7 @@ class VulkanPhysicalDevice : boost::noncopyable {
   }
 
   bool supportsExtension(const std::string& extension);
-  bool supportsExtensions(const CStrVector& required_extensions) const;
+  std::set<std::string> supportsExtensions(const CStrVector& required_extensions) const;
   DeviceCapabilityBits getCapabilityBits() const { return capability_bits_; }
 
   // Supported queue families

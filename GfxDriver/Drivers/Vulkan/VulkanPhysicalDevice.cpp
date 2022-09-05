@@ -340,14 +340,14 @@ bool VulkanPhysicalDevice::supportsExtension(const std::string& extension_name) 
   return false;
 }
 
-bool VulkanPhysicalDevice::supportsExtensions(
+std::set<std::string> VulkanPhysicalDevice::supportsExtensions(
     const CStrVector& required_extensions) const {
   std::set<std::string> missing_extensions(required_extensions.begin(),
                                            required_extensions.end());
   for (const auto& extension : available_extensions_) {
     missing_extensions.erase(extension.extensionName);
   }
-  return missing_extensions.empty();
+  return missing_extensions;
 }
 
 void VulkanPhysicalDevice::queryExtensionSupport() {

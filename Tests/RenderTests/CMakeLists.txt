@@ -134,7 +134,7 @@ add_custom_target(raytracing_tests
 
 find_package(GLFW3)
 
-if (GLFW_FOUND)
+if (GLFW3_FOUND)
   find_package(GLM REQUIRED)
 
   add_executable(GfxWSITest
@@ -180,7 +180,8 @@ if (GLFW_FOUND)
       COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/WindBarbSandbox
       DEPENDS WindBarbSandbox
       USES_TERMINAL)
-
+else()
+  message(STATUS "GLFW3 not found - skipping WSI render tests")
 endif()
 
 # Symlink to build/QueryEngine to enable locating runtime files for native codegen and cuda (.bc and .fatbin)

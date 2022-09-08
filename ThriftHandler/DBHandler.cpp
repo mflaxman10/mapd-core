@@ -6054,8 +6054,8 @@ void DBHandler::get_heap_profile(std::string& profile, const TSessionId& session
 }
 
 Catalog_Namespace::SessionInfo DBHandler::get_session_copy(const TSessionId& session,
-                                                           bool check) {
-  if (check) {
+                                                           bool do_license_check) {
+  if (do_license_check) {
     check_license();
   }
   if (session.length() == Catalog_Namespace::CALCITE_SESSION_ID_LENGTH) {
@@ -6070,7 +6070,7 @@ Catalog_Namespace::SessionInfo DBHandler::get_session_copy(const TSessionId& ses
 
 std::shared_ptr<Catalog_Namespace::SessionInfo> DBHandler::get_session_ptr(
     const TSessionId& session_id,
-    bool check_license) {
+    bool do_license_check) {
   // Note(Wamsi): This method will give you a shared_ptr to master SessionInfo itself.
   // Should be used only when you need to make updates to original SessionInfo object.
   // Currently used by `update_session_last_used_duration`
@@ -6079,8 +6079,11 @@ std::shared_ptr<Catalog_Namespace::SessionInfo> DBHandler::get_session_ptr(
   // be invalid during disconnect. SessionInfo will be erased from map by the time it
   // reaches here. In both the above cases, we would return `nullptr` and can skip
   // SessionInfo updates.
-  if (!check_license && session_id.empty()) {
+  if (!do_license_check && session_id.empty()) {
     return {};
+  }
+  if (do_license_check) {
+    check_license();
   }
   Catalog_Namespace::SessionInfoPtr ptr = nullptr;
   if (session_id.length() == Catalog_Namespace::CALCITE_SESSION_ID_LENGTH) {

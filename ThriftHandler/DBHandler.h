@@ -665,7 +665,7 @@ class DBHandler : public HeavyIf {
 
   // Exactly one immutable SessionInfo copy should be taken by a typical request.
   Catalog_Namespace::SessionInfo get_session_copy(const TSessionId& session,
-                                                  bool check_license = true);
+                                                  bool do_license_check = true);
 
   void get_tables_meta_impl(std::vector<TTableMeta>& _return,
                             QueryStateProxy query_state_proxy,
@@ -676,10 +676,10 @@ class DBHandler : public HeavyIf {
   void resizeDispatchQueue(size_t queue_size);
 
  protected:
-  // Returns empty std::shared_ptr if !check_license && session.empty().
+  // Returns empty std::shared_ptr if !do_license_check && session.empty().
   std::shared_ptr<Catalog_Namespace::SessionInfo> get_session_ptr(
       const TSessionId& session_id,
-      bool check_license = true);
+      bool do_license_check = true);
 
   ConnectionInfo getConnectionInfo() const;
 

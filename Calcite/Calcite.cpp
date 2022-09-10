@@ -559,16 +559,20 @@ TPlanResult Calcite::processImpl(query_state::QueryStateProxy query_state_proxy,
     restrictions = Catalog_Namespace::SysCatalog::instance().getRestrictions(
         user_session_info->get_currentUser().userName);
   }
-#ifdef NDEBUG
-  if (!restrictions.empty()) {
-    VLOG(1) << "Row-level security (RLS) filtering is enabled for this query. Some query "
-               "results may be suppressed.";
-  }
-#endif  // NDEBUG
   static const Restriction::Key deprecatedSamlKey = Restriction().getKey();
   for (auto& [k, r] : restrictions) {
     if (k == deprecatedSamlKey) {
-      // TODO(sy): For backwards-compatibility. Maybe remove in OmniSciDB 6.0.
+      // TODO(sy): For backwards-compatibility. Maybe remove in OmniSciDB 6.0+.
+      try {
+        LOG(WARNING) << "WARNING: Row-level security (RLS) filtering is enabled for this "
+                        "query. Some query results may be suppressed. Deprecated SAML "
+                        "column name filter will be removed in a future release: "
+                     << r.deprecatedSamlColumnName << ": " << join(r.values, ",");
+      } catch (...) {  // Should never fail.
+        LOG(WARNING) << "WARNING: Row-level security (RLS) filtering is enabled for this "
+                        "query. Some query results may be suppressed. Deprecated SAML "
+                        "column name filter will be removed in a future release.";
+      }
       TRestriction trestriction;
       trestriction.database = "";
       trestriction.table = "";
@@ -593,12 +597,15 @@ TPlanResult Calcite::processImpl(query_state::QueryStateProxy query_state_proxy,
     CHECK(cd) << "invalid column ID: " << r.columnId;
     CHECK_EQ(td->tableId, cd->tableId)
         << "table ID mismatch: " << td->tableId << "," << cd->tableId;
-#ifndef NDEBUG
-    VLOG(1) << "Row-level security (RLS) filtering is enabled for this query. Some query "
-               "results may be suppressed. Filter: "
-            << catalog << "." << td->tableName << "." << cd->columnName << ": "
-            << join(r.values, ",");
-#endif  // !NDEBUG
+    try {
+      VLOG(1) << "Row-level security (RLS) filtering is enabled for this query. Some "
+                 "query results may be suppressed. Filter: "
+              << catalog << "." << td->tableName << "." << cd->columnName << ": "
+              << join(r.values, ",");
+    } catch (...) {  // Should never fail.
+      VLOG(1) << "Row-level security (RLS) filtering is enabled for this query. Some "
+                 "query results may be suppressed.";
+    }
     TRestriction trestriction;
     trestriction.database = catalog;
     trestriction.table = td->tableName;

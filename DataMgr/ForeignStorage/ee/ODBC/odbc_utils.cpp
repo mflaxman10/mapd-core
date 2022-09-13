@@ -14,6 +14,7 @@
 #include <odbcinst.h>
 #include <sql.h>
 #include <sqlext.h>
+#include <boost/algorithm/string.hpp>
 #include <boost/numeric/conversion/cast.hpp>
 #include <boost/range/adaptor/indexed.hpp>
 // Note this sqltypes is from the odbc include directory
@@ -480,7 +481,7 @@ class OdbcDatabaseHandle final : public OdbcBaseHandle {
       LOG(ERROR) << "Error in ~OdbcDatabaseHandle allocation [" << msg << "]";
     }
   }
-  std::string getDBMSType() {
+  std::string getDBMSInfo(SQLUSMALLINT info_type) {
     static constexpr int32_t dbms_name_max_size = 1024;
     std::string dbms_name(dbms_name_max_size, '\0');
     SQLSMALLINT actual_buffer_size;
@@ -488,11 +489,8 @@ class OdbcDatabaseHandle final : public OdbcBaseHandle {
     // with the actual length returned in actual_buffer_size.
     // As with the other places this happens the check/validation code treats this
     // as an error.  TODO check for this condition and reallocate the buffer.
-    CHECK_STATUS(sqlCallValidation(SQLGetInfo(raw_handle_,
-                                              SQL_DBMS_NAME,
-                                              &dbms_name[0],
-                                              dbms_name.length(),
-                                              &actual_buffer_size)));
+    CHECK_STATUS(sqlCallValidation(SQLGetInfo(
+        raw_handle_, info_type, &dbms_name[0], dbms_name.length(), &actual_buffer_size)));
 
     dbms_name.resize(actual_buffer_size);
     return dbms_name;
@@ -994,10 +992,13 @@ class OdbcConnectionImpl : public OdbcConnection {
 
   static std::set<std::string> getInstalledDrivers();
 
+  void validateDbmsCompatible();
+
  private:
   OdbcEnvironmentHandle environment_handle_{};
   OdbcDatabaseHandle db_connectionHandle_;
   std::string dbms_type_name_{};  // will be set to something like SQLite, PostgreSQL
+  std::string dbms_type_vers_{};
 };
 
 namespace {
@@ -1056,7 +1057,9 @@ OdbcConnectionImpl::OdbcConnectionImpl(OdbcConnectionInfo connection_info,
                          nullptr,
                          SQL_DRIVER_NOPROMPT)));
   }
-  dbms_type_name_ = db_connectionHandle_.getDBMSType();
+  dbms_type_name_ = db_connectionHandle_.getDBMSInfo(SQL_DBMS_NAME);
+  dbms_type_vers_ = db_connectionHandle_.getDBMSInfo(SQL_DBMS_VER);
+  validateDbmsCompatible();
 }
 
 void OdbcConnectionImpl::getChunkStats(const OdbcSelectDescriptor& select_desc,
@@ -1546,6 +1549,56 @@ std::set<std::string> OdbcConnectionImpl::getInstalledDrivers() {
     throw foreign_storage::OdbcDriversConfigException{error_message};
   }
   return drivers;
+}
+
+namespace {
+int version_token_to_int(const std::string& token) {
+  int result;
+  try {
+    result = stoi(token);
+  } catch (const std::exception& e) {
+    LOG(ERROR) << "Error in version_token_to_int() : " << e.what();
+    throw ForeignStorageException{"Invalid version text returned by remote database."};
+  }
+  return result;
+}
+
+void pad_dbms_vers_with_zeroes(std::vector<std::string>& dbms_vers) {
+  while (dbms_vers.size() < 3) {
+    dbms_vers.emplace_back("0");
+  }
+}
+
+void validate_dbms_version(const std::string& dbms_name,
+                           const std::string& required_dbms_vers,
+                           const std::string& detected_dbms_vers) {
+  std::vector<std::string> tokenized_required_dbms_vers, tokenized_detected_dbms_vers;
+  boost::split(tokenized_required_dbms_vers, required_dbms_vers, boost::is_any_of(". "));
+  boost::split(tokenized_detected_dbms_vers, detected_dbms_vers, boost::is_any_of(". "));
+  pad_dbms_vers_with_zeroes(tokenized_required_dbms_vers);
+  pad_dbms_vers_with_zeroes(tokenized_detected_dbms_vers);
+
+  size_t i = 0;
+  while (i < 3) {
+    int required = version_token_to_int(tokenized_required_dbms_vers[i]);
+    int detected = version_token_to_int(tokenized_detected_dbms_vers[i]);
+    if (detected < required) {
+      throw ForeignStorageException{
+          "Unsupported version of " + dbms_name + " detected. Only " + dbms_name + " " +
+          required_dbms_vers + " or newer is currently supported."};
+    } else if (detected > required) {
+      break;
+    } else {
+      i++;
+    }
+  }
+}
+}  // namespace
+
+void OdbcConnectionImpl::validateDbmsCompatible() {
+  if (dbms_type_name_ == "Hive") {
+    validate_dbms_version(dbms_type_name_, "3.0.0", dbms_type_vers_);
+  }
 }
 /*
  *  Static entry point.

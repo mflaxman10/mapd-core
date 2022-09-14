@@ -54,7 +54,6 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
-  CHECK(executor_);
   const auto& session_info = render_info_.getSessionInfo();
 
   ExecutionResult exe_result;
@@ -71,7 +70,13 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
 
     CHECK(render_info_.isNonInSitu());
 
-    const auto agg_result = leaf_aggregator_.execute(executor_.get(),
+    auto const& db_handler = getDBHandler();
+    auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
+                                          db_handler.jit_debug_ ? "/tmp" : "",
+                                          db_handler.jit_debug_ ? "mapdquery" : "",
+                                          db_handler.system_parameters_);
+
+    const auto agg_result = leaf_aggregator_.execute(executor.get(),
                                                      session_info,
                                                      query_ra,
                                                      "",
@@ -101,16 +106,16 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   switch (render_query_type) {
     case RenderQuerySpecialtyType::POLYS: {
       num_rows = RenderResultProcessor::renderPolygonsNonInSitu(
-          *executor_, render_manager_, exe_result, session_info, data_loc, render_info_);
+          render_manager_, exe_result, session_info, data_loc, render_info_);
       break;
     }
     case RenderQuerySpecialtyType::LINES:
       num_rows = RenderResultProcessor::renderLinesNonInSitu(
-          *executor_, render_manager_, exe_result, session_info, data_loc, render_info_);
+          render_manager_, exe_result, session_info, data_loc, render_info_);
       break;
     case RenderQuerySpecialtyType::NONE:
       num_rows = RenderResultProcessor::renderPointsNonInSitu(
-          *executor_, exe_result, session_info, data_loc, render_info_);
+          exe_result, session_info, data_loc, render_info_);
       break;
     default: {
       CHECK(false);

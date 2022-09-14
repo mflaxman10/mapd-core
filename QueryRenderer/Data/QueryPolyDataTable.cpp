@@ -7,13 +7,13 @@
 #include <boost/filesystem.hpp>
 #include <boost/geometry.hpp>
 
+#include "Analyzer/Analyzer.h"
 #include "DataMgr/DataMgr.h"
 #include "GfxDriver/Colors/ColorRGBA.h"
 #include "GfxDriver/Math/AABox.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ShaderBlockLayout.h"
-#include "QueryEngine/Execute.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/Data/PolyData2d.h"
 #include "QueryRenderer/Data/Utils.h"

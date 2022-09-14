@@ -78,7 +78,7 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
   // All we care about here is the tables/targets populated in the RenderInfo object
   // afterwards
   RenderQueryRunner::validateQuery(
-      parent_render_query_runner.getExecutor(),
+      parent_render_query_runner.getRenderHandler(),
       my_render_info,
       RenderQueryRunner::buildRelAlgDagAndClassifyRender(
           my_render_info,

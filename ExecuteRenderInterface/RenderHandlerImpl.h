@@ -6,6 +6,7 @@
 
 #include "GfxDriver/RenderError.h"
 #include "LockMgr/LockMgr.h"
+#include "QueryEngine/QueryDispatchQueue.h"
 #include "QueryEngine/Rendering/RenderInfo.h"
 #include "Shared/measure.h"
 
@@ -26,6 +27,7 @@ class RenderHandler::Impl : public boost::noncopyable {
                 const bool renderer_use_ppll_polys,
                 const bool renderer_prefer_igpu,
                 const uint32_t renderer_vulkan_timeout_ms,
+                const bool renderer_use_parallel_executors,
                 const SystemParameters system_parameters);
 
   ~Impl();
@@ -177,6 +179,8 @@ class RenderHandler::Impl : public boost::noncopyable {
                                 const QueryRenderer::RenderSession& render_session,
                                 const int16_t node_idx,
                                 const int64_t requested_render_id = -1);
+
+  void dispatch_query_task(std::shared_ptr<QueryDispatchQueue::Task> query_task);
 
   friend class RenderHandler;
   friend class QueryRenderer::RenderQueryRunner;

@@ -24,6 +24,7 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
                              const bool renderer_use_ppll_polys,
                              const bool renderer_prefer_igpu,
                              const uint32_t renderer_vulkan_timeout_ms,
+                             const bool renderer_use_parallel_executors,
                              const SystemParameters system_parameters)
 #ifdef HAVE_RENDERING
     : impl_(std::make_unique<Impl>(db_handler,
@@ -35,6 +36,7 @@ RenderHandler::RenderHandler(DBHandler* db_handler,
                                    renderer_use_ppll_polys,
                                    renderer_prefer_igpu,
                                    renderer_vulkan_timeout_ms,
+                                   renderer_use_parallel_executors,
                                    system_parameters)) {
 }
 #else

@@ -20,6 +20,8 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   RenderQueryRunner() = delete;
   virtual ~RenderQueryRunner() override = default;
 
+  static void setUseParallelExecutors(const bool use_parallel_executors);
+
   void notifyQueryExecutionComplete() const final;
 
   RenderInfo& getRenderInfo() { return render_info_; }
@@ -30,16 +32,6 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   }
 
   virtual ServerRole getServerRole() const { return ServerRole::kSingle; }
-
-  inline const Executor& getExecutor() const {
-    CHECK(executor_);
-    return *executor_;
-  }
-
-  inline Executor& getExecutor() {
-    CHECK(executor_);
-    return *executor_;
-  }
 
   RenderQueryParseData executeQueryParse(
       RenderQueryExecuteTimer& render_timer,
@@ -56,16 +48,17 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const RenderQuerySpecialtyType render_query_type,
       const heavyai::InSituFlags insitu_flags = heavyai::InSituFlags::kInSitu) final;
 
-  std::vector<int32_t> getStringIds(const std::string& col_name,
-                                    const std::vector<std::string>& col_vals,
-                                    const QueryDataLayout* query_data_layout,
-                                    const ResultSet* results,
-                                    const bool warn = false) const final;
+  std::vector<int32_t> getStringIds(
+      const QueryDataLayout& query_data_layout,
+      const std::string& column_name,
+      const std::vector<std::string>& column_values_to_convert,
+      const ResultSet& results,
+      const bool warn = false) const final;
 
-  std::vector<std::string> getStringsFromIds(const std::string& col_name,
-                                             const std::vector<int32_t>& ids,
-                                             const QueryDataLayout* query_data_layout,
-                                             const ResultSet* results) const final;
+  std::vector<std::string> getStringsFromIds(const QueryDataLayout& query_data_layout,
+                                             const std::string& column_name,
+                                             const std::vector<int32_t>& column_value_ids,
+                                             const ResultSet& results) const final;
 
   /**
    * Parses a SQL query and produces a JSON representation of the Relational Algebra (RA)
@@ -89,21 +82,21 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
       const std::string& query_ra);
 
   static ExecutionResult validateQuery(
-      Executor& executor,
+      RenderHandler::Impl& render_handler,
       RenderInfo& render_info,
       std::unique_ptr<RelAlgDag> rel_alg_dag,
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
   static ExecutionResult executeQuery(
-      Executor& executor,
+      RenderHandler::Impl& render_handler,
       RenderInfo& render_info,
       std::unique_ptr<RelAlgDag> rel_alg_dag,
       const RenderQueryExecutionOptions& render_query_exec_opts);
 
  protected:
+  static bool use_parallel_executors_;
   RenderHandler::Impl& render_handler_;
   QueryRenderManager& render_manager_;
-  std::shared_ptr<Executor> executor_;
 
   // NOTE: need to put the render_info in this class so that it is properly
   // destroyed before exception handling one level up. This is to ensure that the
@@ -111,6 +104,11 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   RenderInfo render_info_;
 
   RenderQueryExecutionOptions render_query_exec_opts_;
+
+  const DBHandler& getDBHandler() const {
+    CHECK(render_handler_.db_handler_);
+    return *render_handler_.db_handler_;
+  }
 
   virtual RenderQueryExecuteData executeRenderQueryImpl(
       RenderQueryExecuteTimer& render_timer,

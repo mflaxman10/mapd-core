@@ -15,16 +15,62 @@
 
 namespace QueryRenderer {
 
+namespace {
+
+const StringDictionaryProxy& get_string_dict_proxy_for_column(
+    const Catalog_Namespace::Catalog& catalog,
+    const QueryDataLayout& query_data_layout,
+    const std::string& column_name,
+    const ResultSet& results) {
+  auto const& col_type_info = query_data_layout.getAttrSQLTypeInfoRef(column_name);
+  if (!col_type_info.is_string() || col_type_info.get_compression() != kENCODING_DICT) {
+    throw std::runtime_error(
+        "The column alias \"" + column_name +
+        "\" is not a dictionary-encoded string column. Cannot get string ids.");
+  }
+  const int dict_id = col_type_info.get_comp_param();
+
+  auto row_set_mem_owner = results.getRowSetMemOwner();
+  if (!row_set_mem_owner) {
+    throw std::runtime_error(
+        "A RowSetMemoryOwner object is not defined which is required to retrieve the "
+        "string dictionary proxy. Cannot get string ids for column alias \"" +
+        column_name + "\".");
+  }
+
+  StringDictionaryProxy* sdp(nullptr);
+  if (!dict_id) {
+    sdp = row_set_mem_owner->getLiteralStringDictProxy();
+  } else {
+    // NOTE: the below call to RowSetMemOwner::getOrAddStringDictProxy is not currently
+    // lock protected. Usually this call is done through the
+    // Executor::getStringDictionaryProxy() method, which does its own locking before
+    // calling RowSetMemOwner::getOrAddStringDictProxy, but we don't have direct acess to
+    // an executor at this point, so we are doing our own direct call. However it is not
+    // lock protected. If this code should ever be called from multiple threads, we would
+    // need to lock this appropriately.
+    sdp = row_set_mem_owner->getOrAddStringDictProxy(dict_id, false, &catalog);
+  }
+
+  if (!sdp) {
+    throw std::runtime_error(
+        "The string dictionary for dictionary id " + std::to_string(dict_id) +
+        " is undefined. Cannot get string ids for column alias \"" + column_name + "\".");
+  }
+
+  return *sdp;
+}
+
+}  // namespace
+
+bool RenderQueryRunner::use_parallel_executors_ = false;
+
 RenderQueryRunner::RenderQueryRunner(DBHandler& db_handler,
                                      RenderHandler::Impl& render_handler,
                                      QueryRenderManager& render_manager,
                                      const RenderSessionKey& render_session_key)
     : render_handler_(render_handler)
     , render_manager_(render_manager)
-    , executor_(Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID,
-                                      db_handler.jit_debug_ ? "/tmp" : "",
-                                      db_handler.jit_debug_ ? "mapdquery" : "",
-                                      db_handler.system_parameters_))
     , render_info_(render_session_key, RenderQueryOptions())
     , render_query_exec_opts_({db_handler.allow_multifrag_,
                                db_handler.allow_loop_joins_,
@@ -33,6 +79,10 @@ RenderQueryRunner::RenderQueryRunner(DBHandler& db_handler,
                                g_dynamic_watchdog_time_limit,
                                db_handler.system_parameters_.gpu_input_mem_limit,
                                db_handler.jit_debug_}) {}
+
+void RenderQueryRunner::setUseParallelExecutors(const bool use_parallel_executors) {
+  use_parallel_executors_ = use_parallel_executors;
+}
 
 void RenderQueryRunner::notifyQueryExecutionComplete() const {
   if (render_info_.render_allocator_map_ptr) {
@@ -143,22 +193,61 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
 }
 
 std::vector<int32_t> RenderQueryRunner::getStringIds(
-    const std::string& col_name,
-    const std::vector<std::string>& col_vals,
-    const QueryDataLayout* query_data_layout,
-    const ResultSet* results,
+    const QueryDataLayout& query_data_layout,
+    const std::string& column_name,
+    const std::vector<std::string>& column_values_to_convert,
+    const ResultSet& results,
     const bool warn) const {
-  return RenderResultProcessor::getStringIds(
-      *executor_, col_name, col_vals, query_data_layout, results, warn);
+  if (!column_values_to_convert.size()) {
+    return {};
+  }
+
+  auto const& sdp =
+      get_string_dict_proxy_for_column(render_info_.getSessionInfo().getCatalog(),
+                                       query_data_layout,
+                                       column_name,
+                                       results);
+
+  int32_t string_id;
+  std::vector<int32_t> string_ids;
+  for (const auto& column_value : column_values_to_convert) {
+    string_id = sdp.getIdOfStringNoGeneration(column_value);
+    if (string_id == StringDictionary::INVALID_STR_ID) {
+      const auto error_str = "The string \"" + column_value +
+                             "\" does not have a valid id in the dictionary-encoded "
+                             "string column aliased by \"" +
+                             column_name + "\".";
+      if (warn) {
+        LOG(WARNING) << error_str;
+      } else {
+        throw std::runtime_error(error_str);
+      }
+    }
+    string_ids.push_back(string_id);
+  }
+  return string_ids;
 }
 
 std::vector<std::string> RenderQueryRunner::getStringsFromIds(
-    const std::string& col_name,
-    const std::vector<int32_t>& ids,
-    const QueryDataLayout* query_data_layout,
-    const ResultSet* results) const {
-  return RenderResultProcessor::getStringsFromIds(
-      *executor_, col_name, ids, query_data_layout, results);
+    const QueryDataLayout& query_data_layout,
+    const std::string& column_name,
+    const std::vector<int32_t>& column_value_ids,
+    const ResultSet& results) const {
+  if (!column_value_ids.size()) {
+    return {};
+  }
+
+  auto const& sdp =
+      get_string_dict_proxy_for_column(render_info_.getSessionInfo().getCatalog(),
+                                       query_data_layout,
+                                       column_name,
+                                       results);
+
+  std::vector<std::string> stringvals;
+  for (const auto& id : column_value_ids) {
+    stringvals.push_back(sdp.getString(id));
+  }
+  return stringvals;
 }
 
 std::unique_ptr<RelAlgDag> RenderQueryRunner::buildRelAlgDagAndClassifyRender(
@@ -194,24 +283,46 @@ std::unique_ptr<RelAlgDag> RenderQueryRunner::buildRelAlgDagAndClassifyRender(
 }
 
 ExecutionResult RenderQueryRunner::validateQuery(
-    Executor& executor,
+    RenderHandler::Impl& render_handler,
     RenderInfo& render_info,
     std::unique_ptr<RelAlgDag> rel_alg_dag,
     const RenderQueryExecutionOptions& render_query_exec_opts) {
-  const auto& session_info = render_info.getSessionInfo();
-  const auto [compilation_opts, execution_opts] =
-      render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
-  return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
-      .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
+  ExecutionResult result;
+
+  auto validate_func = [&](const size_t executor_index) {
+    auto executor =
+        Executor::getExecutor(executor_index,
+                              render_handler.db_handler_->jit_debug_ ? "/tmp" : "",
+                              render_handler.db_handler_->jit_debug_ ? "mapdquery" : "",
+                              render_handler.db_handler_->system_parameters_);
+    const auto& session_info = render_info.getSessionInfo();
+    const auto [compilation_opts, execution_opts] =
+        render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
+    result =
+        RelAlgExecutor(executor.get(), session_info.getCatalog(), std::move(rel_alg_dag))
+            .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
+  };
+
+  if (use_parallel_executors_) {
+    auto validate_task = std::make_shared<QueryDispatchQueue::Task>(validate_func);
+    render_handler.dispatch_query_task(validate_task);
+    auto result_future = validate_task->get_future();
+    result_future.get();
+  } else {
+    validate_func(Executor::UNITARY_EXECUTOR_ID);
+  }
+  return result;
 }
 
 ExecutionResult RenderQueryRunner::executeQuery(
-    Executor& executor,
+    RenderHandler::Impl& render_handler,
     RenderInfo& render_info,
     std::unique_ptr<RelAlgDag> rel_alg_dag,
     const RenderQueryExecutionOptions& render_query_exec_opts) {
   const auto& session_info = render_info.getSessionInfo();
-  const auto [compilation_opts, execution_opts] =
+  CompilationOptions compilation_opts;
+  ExecutionOptions execution_opts;
+  std::tie(compilation_opts, execution_opts) =
       render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, false);
 
   if (compilation_opts.device_type == ExecutorDeviceType::CPU &&
@@ -219,8 +330,29 @@ ExecutionResult RenderQueryRunner::executeQuery(
     render_info.forceNonInSitu();
   }
 
-  return RelAlgExecutor(&executor, session_info.getCatalog(), std::move(rel_alg_dag))
-      .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
+  ExecutionResult result;
+  auto query_execute_func = [&](auto const executor_index) {
+    auto executor =
+        Executor::getExecutor(executor_index,
+                              render_handler.db_handler_->jit_debug_ ? "/tmp" : "",
+                              render_handler.db_handler_->jit_debug_ ? "mapdquery" : "",
+                              render_handler.db_handler_->system_parameters_);
+    result =
+        RelAlgExecutor(executor.get(), session_info.getCatalog(), std::move(rel_alg_dag))
+            .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
+  };
+
+  if (use_parallel_executors_) {
+    auto query_execute_task =
+        std::make_shared<QueryDispatchQueue::Task>(query_execute_func);
+
+    render_handler.dispatch_query_task(query_execute_task);
+    auto future = query_execute_task->get_future();
+    future.get();
+  } else {
+    query_execute_func(Executor::UNITARY_EXECUTOR_ID);
+  }
+  return result;
 }
 
 RenderQueryExecuteData RenderQueryRunner::executeRenderQueryImpl(
@@ -267,9 +399,8 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
 
 std::pair<ExecutionResult, QueryDataLayoutShPtr>
 RenderQueryRunner::getDataLayoutFromRelAlgDag(std::unique_ptr<RelAlgDag> rel_alg_dag) {
-  CHECK(executor_);
   auto result = validateQuery(
-      *executor_, render_info_, std::move(rel_alg_dag), render_query_exec_opts_);
+      render_handler_, render_info_, std::move(rel_alg_dag), render_query_exec_opts_);
   return std::make_pair(
       result,
       std::make_shared<QueryDataLayout>(&render_info_.getSessionInfo().getCatalog(),
@@ -284,7 +415,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
-  CHECK(executor_);
   const auto& session_info = render_info_.getSessionInfo();
 
   // TODO(croot): have a utility function to execute queries, probably in DBHandler
@@ -308,7 +438,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
 
     auto execution_clock = timer_start();
     exe_result = executeQuery(
-        *executor_, render_info_, std::move(rel_alg_dag), render_query_exec_opts_);
+        render_handler_, render_info_, std::move(rel_alg_dag), render_query_exec_opts_);
 
     const auto& results = exe_result.getRows();
 
@@ -330,7 +460,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
         num_rows = RenderResultProcessor::renderGeoInSitu(
-            *executor_,
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kPOLYGONS,
             exe_result,
@@ -341,7 +470,6 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
       }
       case RenderQuerySpecialtyType::LINES: {
         num_rows = RenderResultProcessor::renderGeoInSitu(
-            *executor_,
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kLINES,
             exe_result,
@@ -351,7 +479,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
-        num_rows = RenderResultProcessor::renderPointsInSitu(*executor_, render_info_);
+        num_rows = RenderResultProcessor::renderPointsInSitu(render_info_);
         break;
       }
       default: {
@@ -363,26 +491,18 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
     // non-in-situ data
     switch (render_query_type) {
       case RenderQuerySpecialtyType::POLYS: {
-        num_rows = RenderResultProcessor::renderPolygonsNonInSitu(*executor_,
-                                                                  render_manager_,
-                                                                  exe_result,
-                                                                  session_info,
-                                                                  data_loc,
-                                                                  render_info_);
+        num_rows = RenderResultProcessor::renderPolygonsNonInSitu(
+            render_manager_, exe_result, session_info, data_loc, render_info_);
         break;
       }
       case RenderQuerySpecialtyType::LINES: {
-        num_rows = RenderResultProcessor::renderLinesNonInSitu(*executor_,
-                                                               render_manager_,
-                                                               exe_result,
-                                                               session_info,
-                                                               data_loc,
-                                                               render_info_);
+        num_rows = RenderResultProcessor::renderLinesNonInSitu(
+            render_manager_, exe_result, session_info, data_loc, render_info_);
         break;
       }
       case RenderQuerySpecialtyType::NONE: {
         num_rows = RenderResultProcessor::renderPointsNonInSitu(
-            *executor_, exe_result, session_info, data_loc, render_info_);
+            exe_result, session_info, data_loc, render_info_);
         break;
       }
       default: {

@@ -7,7 +7,6 @@
 
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/BufferLayout.h"
-#include "QueryEngine/Execute.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/QueryRendererContext.h"

@@ -876,6 +876,12 @@ void CommandLineOptions::fillAdvancedOptions() {
                                    ->default_value(renderer_vulkan_timeout_ms)
                                    ->implicit_value(renderer_vulkan_timeout_ms),
                                "Vulkan command timeout, in milliseconds");
+  developer_desc.add_options()(
+      "renderer-use-parallel-executors",
+      po::value<bool>(&renderer_use_parallel_executors)
+          ->default_value(renderer_use_parallel_executors)
+          ->implicit_value(renderer_use_parallel_executors),
+      "Use non-blocking / parallel executors when executing render queries");
 #endif  //  HAVE_RENDERING
   developer_desc.add_options()(
       "enable-calcite-view-optimize",

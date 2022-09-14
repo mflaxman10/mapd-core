@@ -2,10 +2,11 @@
 
 #include <numeric>
 
+#include "CudaMgr/CudaMgr.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/thrust/ThrustGeo.h"
 #include "Geospatial/Transforms.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
-#include "QueryEngine/Execute.h"
+#include "QueryEngine/GpuRtConstants.h"
 #include "QueryRenderer/Cache/LineMgr.h"
 #include "QueryRenderer/Cache/PolyMgr.h"
 #include "QueryRenderer/Data/Utils.h"
@@ -433,55 +434,6 @@ void setNonInSituRenderDataEntry(RenderDataQueryResult& render_data,
   CHECK(offset - startoffset <= align_bytes);
 }
 
-StringDictionaryProxy* getStringDictProxyForRendering(
-    const std::string& dict_enc_str_col,
-    const Executor& executor,
-    const QueryDataLayout* query_data_layout,
-    const ResultSet* results) {
-  CHECK(query_data_layout);
-
-  auto const& col_type_info = query_data_layout->getAttrSQLTypeInfoRef(dict_enc_str_col);
-  if (!col_type_info.is_string() || col_type_info.get_compression() != kENCODING_DICT) {
-    throw std::runtime_error(
-        "The column alias \"" + dict_enc_str_col +
-        "\" is not a dictionary-encoded string column. Cannot get string ids.");
-  }
-  const int dict_id = col_type_info.get_comp_param();
-
-  std::shared_ptr<RowSetMemoryOwner> row_set_mem_owner_to_use;
-  if (results) {
-    row_set_mem_owner_to_use = results->getRowSetMemOwner();
-  }
-
-  if (!row_set_mem_owner_to_use) {
-    row_set_mem_owner_to_use = executor.getRowSetMemoryOwner();
-  }
-
-  if (!row_set_mem_owner_to_use) {
-    throw std::runtime_error(
-        "A RowSetMemoryOwner object is not defined which is required to retrieve the "
-        "string dictionary proxy. Cannot "
-        "get string ids for column alias \"" +
-        dict_enc_str_col + "\".");
-  }
-
-  StringDictionaryProxy* sdp(nullptr);
-  if (!dict_id) {
-    sdp = row_set_mem_owner_to_use->getLiteralStringDictProxy();
-  } else {
-    sdp = executor.getStringDictionaryProxy(dict_id, row_set_mem_owner_to_use, false);
-  }
-
-  if (!sdp) {
-    throw std::runtime_error("The string dictionary for dictionary id " +
-                             std::to_string(dict_id) +
-                             " is undefined. Cannot get string ids for column alias \"" +
-                             dict_enc_str_col + "\".");
-  }
-
-  return sdp;
-}
-
 inline auto buildLinePolyVboLayout(EncodingType coords_encoding,
                                    const QueryDataLayout::LayoutType vertex_layout =
                                        QueryDataLayout::LayoutType::INTERLEAVED) {
@@ -535,8 +487,7 @@ auto get_unique_line_column_index_from_targets =
 
 }  // namespace
 
-uint64_t RenderResultProcessor::renderPointsInSitu(const Executor& executor,
-                                                   RenderInfo& render_info) {
+uint64_t RenderResultProcessor::renderPointsInSitu(RenderInfo& render_info) {
   // we should only get here if we have in-situ data ready
   CHECK(render_info.isInSitu());
 
@@ -707,7 +658,6 @@ size_t ExecutorProcessResultRows(
 }
 
 uint64_t RenderResultProcessor::renderLinesNonInSitu(
-    const Executor& executor,
     QueryRenderManager& render_manager,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
@@ -2396,7 +2346,6 @@ uint64_t renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
 }  // namespace
 
 uint64_t RenderResultProcessor::renderPolygonsNonInSitu(
-    const Executor& executor,
     QueryRenderManager& render_manager,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
@@ -2425,7 +2374,6 @@ uint64_t RenderResultProcessor::renderPolygonsNonInSitu(
 }
 
 uint64_t RenderResultProcessor::renderGeoInSitu(
-    const Executor& executor,
     QueryRenderManager& render_manager,
     const InSituGeoRenderType in_situ_geo_render_type,
     const ExecutionResult& results,
@@ -3040,7 +2988,6 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
 }
 
 uint64_t RenderResultProcessor::renderPointsNonInSitu(
-    const Executor& executor,
     const ExecutionResult& results,
     const Catalog_Namespace::SessionInfo& session,
     const JSONLocation* data_loc,
@@ -3100,60 +3047,6 @@ uint64_t RenderResultProcessor::renderPointsNonInSitu(
   render_info.setQueryVboLayout(data_query_result.render_data_layout);
 
   return row_count;
-}
-
-std::vector<int32_t> RenderResultProcessor::getStringIds(
-    const Executor& executor,
-    const std::string& col_name,
-    const std::vector<std::string>& col_vals,
-    const QueryDataLayout* query_data_layout,
-    const ResultSet* results,
-    const bool warn) {
-  if (!col_vals.size()) {
-    return {};
-  }
-
-  auto sdp =
-      getStringDictProxyForRendering(col_name, executor, query_data_layout, results);
-
-  int32_t stringId;
-  std::vector<int32_t> stringIds;
-  for (const auto& col_val : col_vals) {
-    stringId = sdp->getIdOfStringNoGeneration(col_val);
-    if (stringId == StringDictionary::INVALID_STR_ID) {
-      const auto errStr = "The string \"" + col_val +
-                          "\" does not have a valid id in the dictionary-encoded string "
-                          "column aliased by \"" +
-                          col_name + "\".";
-      if (warn) {
-        LOG(WARNING) << errStr;
-      } else {
-        throw std::runtime_error(errStr);
-      }
-    }
-    stringIds.push_back(stringId);
-  }
-  return stringIds;
-}
-
-std::vector<std::string> RenderResultProcessor::getStringsFromIds(
-    const Executor& executor,
-    const std::string& col_name,
-    const std::vector<int32_t>& ids,
-    const QueryDataLayout* query_data_layout,
-    const ResultSet* results) {
-  if (!ids.size()) {
-    return {};
-  }
-
-  auto sdp =
-      getStringDictProxyForRendering(col_name, executor, query_data_layout, results);
-
-  std::vector<std::string> stringvals;
-  for (const auto& id : ids) {
-    stringvals.push_back(sdp->getString(id));
-  }
-  return stringvals;
 }
 
 }  // namespace QueryRenderer

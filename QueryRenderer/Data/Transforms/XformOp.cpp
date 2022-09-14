@@ -392,7 +392,7 @@ XformOp::TypedOpArrayResult<std::string> XformOp::evaluateVector<std::string>(
 
   return {eval_result.is_execution_complete,
           render_query_runner->getStringsFromIds(
-              itr->attr_name, ids, layout.get(), sql_data_table->getResultSet())};
+              *layout, itr->attr_name, ids, *sql_data_table->getResultSet())};
 }
 
 const XformOp::OpResult XformOp::evaluate(const std::string& evaluator_name,

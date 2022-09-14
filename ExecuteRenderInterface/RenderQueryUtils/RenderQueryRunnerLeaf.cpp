@@ -21,7 +21,6 @@ RenderQueryExecuteData RenderQueryRunnerLeaf::executeRenderQueryImpl(
     RenderHandler::Impl::QueryLockState&& query_lock_state,
     const JSONLocation* data_loc,
     const RenderQuerySpecialtyType render_query_type) {
-  CHECK(executor_);
   if (render_info_.isNonInSitu()) {
     // NOTE: locks released upon leaving this scope
     auto execution_lock = std::move(query_lock_state);

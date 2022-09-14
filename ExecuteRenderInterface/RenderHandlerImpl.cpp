@@ -98,12 +98,15 @@ RenderHandler::Impl::Impl(DBHandler* db_handler,
                           const bool renderer_use_ppll_polys,
                           const bool renderer_prefer_igpu,
                           const uint32_t renderer_vulkan_timeout_ms,
+                          const bool renderer_use_parallel_executors,
                           const SystemParameters system_parameters)
     : db_handler_(db_handler)
     , enable_auto_clear_render_mem_(enable_auto_clear_render_mem)
     , render_oom_retry_threshold_(render_oom_retry_threshold)
     , system_parameters_(system_parameters) {
   CHECK(db_handler_);
+  ::QueryRenderer::RenderQueryRunner::setUseParallelExecutors(
+      renderer_use_parallel_executors);
   auto server_role = db_handler->leaf_aggregator_.leafCount() > 0
                          ? QueryRenderer::ServerRole::kAggregator
                          : (g_cluster ? QueryRenderer::ServerRole::kLeaf
@@ -888,4 +891,9 @@ std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
     query_lock_state->takeOwnershipOfTableLocks(std::move(locks));
   }
   return thrift_plan_result.plan_result;
+}
+
+void RenderHandler::Impl::dispatch_query_task(
+    std::shared_ptr<QueryDispatchQueue::Task> query_task) {
+  return db_handler_->dispatch_query_task(std::move(query_task), false);
 }

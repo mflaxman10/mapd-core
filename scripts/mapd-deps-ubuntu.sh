@@ -182,52 +182,10 @@ install_rdkafka
 install_libuv
 
 # glslang (with spirv-tools)
-VERS=11.6.0 # stable 8/25/21
-rm -rf glslang
-mkdir -p glslang
-pushd glslang
-wget --continue https://github.com/KhronosGroup/glslang/archive/$VERS.tar.gz
-tar xvf $VERS.tar.gz
-pushd glslang-$VERS
-./update_glslang_sources.py
-mkdir build
-pushd build
-cmake \
-    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-    -DCMAKE_INSTALL_PREFIX=$PREFIX \
-    -DENABLE_HLSL=off \
-    -DENABLE_NV_EXTENSIONS=on \
-    -DENABLE_AMD_EXTENSIONS=on \
-    -DENABLE_SPV_REMAPPER=off \
-    -DENABLE_GLSLANG_BINARIES=off \
-    ..
-make -j $(nproc)
-make install
-popd # build
-popd # glslang-$VERS
-popd # glslang
+install_glslang
 
 # spirv-cross
-VERS=2020-06-29 # latest from 6/29/20
-rm -rf spirv-cross
-mkdir -p spirv-cross
-pushd spirv-cross
-wget --continue https://github.com/KhronosGroup/SPIRV-Cross/archive/$VERS.tar.gz
-tar xvf $VERS.tar.gz
-pushd SPIRV-Cross-$VERS
-mkdir build
-pushd build
-cmake \
-    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-    -DCMAKE_INSTALL_PREFIX=$PREFIX \
-    -DCMAKE_POSITION_INDEPENDENT_CODE=on \
-    -DSPIRV_CROSS_ENABLE_TESTS=off \
-    ..
-make -j $(nproc)
-make install
-popd # build
-popd # SPIRV-Cross-$VERS
-popd # spirv-cross
+install_spirv_cross
 
 # GLM (GL Mathematics)
 install_glm

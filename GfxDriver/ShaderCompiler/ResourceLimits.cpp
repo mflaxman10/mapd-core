@@ -97,9 +97,7 @@ const TBuiltInResource DefaultTBuiltInResource = {
     /* .maxTaskWorkGroupSizeY_NV = */ 1,
     /* .maxTaskWorkGroupSizeZ_NV = */ 1,
     /* .maxMeshViewCountNV = */ 4,
-#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
     /* .maxDualSourceDrawBuffersEXT = */ 1,
-#endif
 
     /* .limits = */
     {
@@ -284,10 +282,8 @@ std::string GetDefaultTBuiltInResourceString() {
           << "MaxTaskWorkGroupSizeZ_NV "
           << DefaultTBuiltInResource.maxTaskWorkGroupSizeZ_NV << "\n"
           << "MaxMeshViewCountNV " << DefaultTBuiltInResource.maxMeshViewCountNV << "\n"
-#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
           << "MaxDualSourceDrawBuffersEXT "
           << DefaultTBuiltInResource.maxDualSourceDrawBuffersEXT << "\n"
-#endif
           << "nonInductiveForLoops "
           << DefaultTBuiltInResource.limits.nonInductiveForLoops << "\n"
           << "whileLoops " << DefaultTBuiltInResource.limits.whileLoops << "\n"
@@ -517,10 +513,8 @@ void DecodeResourceLimits(TBuiltInResource* resources, char* config) {
       resources->maxTaskWorkGroupSizeZ_NV = value;
     else if (tokenStr == "MaxMeshViewCountNV")
       resources->maxMeshViewCountNV = value;
-#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
     else if (tokenStr == "MaxDualSourceDrawBuffersEXT")
       resources->maxDualSourceDrawBuffersEXT = value;
-#endif
     else if (tokenStr == "nonInductiveForLoops")
       resources->limits.nonInductiveForLoops = (value != 0);
     else if (tokenStr == "whileLoops")

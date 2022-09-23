@@ -180,11 +180,7 @@ class IoMapResolver : public glslang::TIoMapResolver {
   void reserverResourceSlot(glslang::TVarEntryInfo& ent, TInfoSink& infoSink) override {}
   // Called by mapIO.addStage to set shader stage mask to mark a stage be added to this
   // pipeline
-#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
   void addStage(EShLanguage stage, glslang::TIntermediate& stageIntermediate) override {}
-#else
-  void addStage(EShLanguage stage) override {}
-#endif
 };
 
 //
@@ -243,12 +239,8 @@ GlslangWrapper::CompileResult GlslangWrapper::glslToSpirv(
   shader->setAutoMapLocations(true);
   shader->setEnvInput(
       glslang::EShSourceGlsl, glslang_shader_stage, glslang::EShClientVulkan, 100);
-  shader->setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_1);
-#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
+  shader->setEnvClient(glslang::EShClientVulkan, glslang::EShTargetVulkan_1_2);
   shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_4);
-#else
-  shader->setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
-#endif
 
   if (!shader->parse(&resources_, 100, ECoreProfile, false, false, messages, includer_)) {
     // Just log the error but don't throw yet. This allows ShaderManager to save

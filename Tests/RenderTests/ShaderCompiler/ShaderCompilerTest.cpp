@@ -192,10 +192,6 @@ struct FromFileTestInfo {
 // File driven parameterized test support
 //
 
-// only run these tests with the updated glslang
-// @TODO(se) remove after the transition
-#if GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
-
 using CompileToVulkanSpirv =
     ShaderCompilerTest<::testing::TestWithParam<FromFileTestInfo>>;
 
@@ -243,8 +239,6 @@ INSTANTIATE_TEST_SUITE_P(Renderer,
 INSTANTIATE_TEST_SUITE_P(Legacy,
                          CompileToVulkanSpirv,
                          ::testing::ValuesIn(builder_to_spirv_legacy_cases));
-
-#endif  // GLSLANG_VERSION_GREATER_OR_EQUAL_TO(11, 6, 0)
 
 //
 // Vulkan ResourceLimits Serialization Test

@@ -524,6 +524,58 @@ function install_memkind() {
   popd
 }
 
+GLSANG_VERSION=sdk-1.3.224.1 # stable 8/12/22
+
+function install_glslang() {
+  rm -rf glslang
+  mkdir -p glslang
+  pushd glslang
+  wget --continue https://github.com/KhronosGroup/glslang/archive/$GLSANG_VERSION.tar.gz
+  tar xvf $GLSANG_VERSION.tar.gz
+  pushd glslang-$GLSANG_VERSION
+  ./update_glslang_sources.py
+  mkdir build
+  pushd build
+  cmake \
+      -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      -DCMAKE_INSTALL_PREFIX=$PREFIX \
+      -DENABLE_HLSL=off \
+      -DENABLE_NV_EXTENSIONS=on \
+      -DENABLE_AMD_EXTENSIONS=on \
+      -DENABLE_SPV_REMAPPER=off \
+      -DENABLE_GLSLANG_BINARIES=off \
+      ..
+  make -j $(nproc)
+  make install
+  popd # build
+  popd # glslang-$GLSANG_VERSION
+  popd # glslang
+}
+
+SPIRV_CROSS_VERSION=sdk-1.3.224.1 # latest from 8/9/22
+
+function install_spirv_cross() {
+  rm -rf spirv-cross
+  mkdir -p spirv-cross
+  pushd spirv-cross
+  wget --continue https://github.com/KhronosGroup/SPIRV-Cross/archive/$SPIRV_CROSS_VERSION.tar.gz
+  tar xvf $SPIRV_CROSS_VERSION.tar.gz
+  pushd SPIRV-Cross-$SPIRV_CROSS_VERSION
+  mkdir build
+  pushd build
+  cmake \
+      -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+      -DCMAKE_INSTALL_PREFIX=$PREFIX \
+      -DCMAKE_POSITION_INDEPENDENT_CODE=on \
+      -DSPIRV_CROSS_ENABLE_TESTS=off \
+      ..
+  make -j $(nproc)
+  make install
+  popd # build
+  popd # SPIRV-Cross-$SPIRV_CROSS_VERSION
+  popd # spirv-cross
+}
+
 GLM_VERSION=0.9.9.8
 
 function install_glm() {

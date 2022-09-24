@@ -215,7 +215,7 @@ class LeafAggregator {
   struct Credentials {
     const std::string user;
     const std::string passwd;
-    const std::string dbname;
+    std::string dbname;
   };
 
   std::vector<TSessionId> getClientSessionIds(const TSessionId& sessionId);

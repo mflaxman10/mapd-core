@@ -1701,6 +1701,9 @@ void LeafAggregator::switch_database(const TSessionId session,
     const auto& leaf = leaves_[leaf_idx];
     leaf->switch_database(leaf_session_ids[leaf_idx], dbname);
   }
+  auto credential_it = session_credentials_.find(session);
+  CHECK(credential_it != session_credentials_.end());
+  credential_it->second.dbname = dbname;
 }
 
 void LeafAggregator::clone_session(const TSessionId session1, const TSessionId session2) {

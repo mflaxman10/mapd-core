@@ -4397,7 +4397,7 @@ class LogsSystemTableTest : public SystemTablesTest,
     }
   }
 
-  void SetUp() {
+  void SetUp() override {
     default_max_files_count_ = g_logs_system_tables_max_files_count;
     table_name_ = GetParam();
     if (isDistributedMode() && table_name_ == "server_logs") {
@@ -4408,7 +4408,7 @@ class LogsSystemTableTest : public SystemTablesTest,
     deleteFilesInLogDir();
   }
 
-  void TearDown() {
+  void TearDown() override {
     deleteFilesInLogDir();
     g_logs_system_tables_max_files_count = default_max_files_count_;
   }
@@ -4668,6 +4668,94 @@ INSTANTIATE_TEST_SUITE_P(AllLogsSystemTables,
                                          "web_server_logs",
                                          "web_server_access_logs"),
                          [](const auto& param_info) { return param_info.param; });
+
+class DistributedLogsSystemTableTest : public DBHandlerTestFixture {
+ protected:
+  void SetUp() override {
+    if (!isDistributedMode()) {
+      GTEST_SKIP() << "This test suite only applies to distributed mode.";
+    }
+    DBHandlerTestFixture::SetUp();
+    static const auto test_file_path =
+        "../../Tests/FsiDataFiles/logs/db/first/" + test_file_name_;
+    // Add a log file to the test aggregator log directory, since this directory will
+    // otherwise be empty.
+    boost::filesystem::copy_file(test_file_path,
+                                 logger::get_log_dir_path() / test_file_name_,
+                                 boost::filesystem::copy_option::overwrite_if_exists);
+    // Copy log file to leaf 1 log directory. The log file will later be deleted.
+    boost::filesystem::copy_file(test_file_path,
+                                 leaf_1_log_dir_ + test_file_name_,
+                                 boost::filesystem::copy_option::overwrite_if_exists);
+  }
+
+  void TearDown() override {
+    if (!isDistributedMode()) {
+      GTEST_SKIP() << "This test suite only applies to distributed mode.";
+    }
+    boost::filesystem::remove_all(logger::get_log_dir_path() / test_file_name_);
+    deleteLeafNodeLogFile();
+    sql("REFRESH FOREIGN TABLES server_logs WITH (evict = 'true');");
+    loginAdmin();
+    DBHandlerTestFixture::TearDown();
+  }
+
+  void switchToInformationSchemaDb() {
+    const auto& [db_handler, session_id] = getDbHandlerAndSessionId();
+    TSessionInfo session_info;
+    db_handler->get_session_info(session_info, session_id);
+    ASSERT_NE(session_info.database, shared::kInfoSchemaDbName);
+
+    db_handler->switch_database(session_id, shared::kInfoSchemaDbName);
+  };
+
+  void deleteLeafNodeLogFile() {
+    boost::filesystem::remove_all(leaf_1_log_dir_ + test_file_name_);
+  }
+
+  inline static const std::string test_file_name_{"heavydb.INFO.20220518-210103.log"};
+  inline static const std::string leaf_1_log_dir_{"../unittest_cluster_data/leaf1/log/"};
+};
+
+TEST_F(DistributedLogsSystemTableTest, LeafNodeLogFileDeleted) {
+  switchToInformationSchemaDb();
+  sql("REFRESH FOREIGN TABLES server_logs WITH (evict = 'true');");
+
+  TQueryResult result;
+  sql(result, "SELECT COUNT(*) FROM server_logs;");
+
+  const auto& column = result.row_set.columns;
+  ASSERT_EQ(column.size(), size_t(1));
+  ASSERT_EQ(column[0].data.int_col.size(), size_t(1));
+  // Only assert greater than 0, since leaf logs can be non-deterministic.
+  ASSERT_GT(column[0].data.int_col[0], 0);
+
+  const auto leaf_log_file_path =
+      boost::filesystem::canonical(leaf_1_log_dir_ + test_file_name_).string();
+  deleteLeafNodeLogFile();
+  queryAndAssertException("SELECT * FROM server_logs LIMIT 10;",
+                          "An error occurred when attempting to open file \"" +
+                              leaf_log_file_path + "\". No such file or directory");
+}
+
+TEST_F(DistributedLogsSystemTableTest, NodeLogs) {
+  switchToInformationSchemaDb();
+
+  TQueryResult result;
+  sql(result, "SELECT node, COUNT(*) FROM server_logs GROUP BY node ORDER BY node;");
+
+  const auto& column = result.row_set.columns;
+  ASSERT_EQ(column.size(), size_t(2));
+
+  ASSERT_EQ(column[0].data.str_col.size(), size_t(2));
+  ASSERT_EQ(column[0].data.str_col[0], "Leaf 0");
+  ASSERT_EQ(column[0].data.str_col[1], "Leaf 1");
+
+  ASSERT_EQ(column[1].data.int_col.size(), size_t(2));
+  // Only assert greater than 0, since leaf logs can be non-deterministic.
+  ASSERT_GT(column[1].data.int_col[0], 0);
+  ASSERT_GT(column[1].data.int_col[1], 0);
+}
 
 class DashboardsSystemTableTest : public SystemTablesTest {
  protected:

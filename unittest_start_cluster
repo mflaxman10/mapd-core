@@ -130,15 +130,15 @@ fi
 ./bin/heavydb_sd_server --port 9041 --path unittest_cluster_data/sds 2> >(sed 's/^/sds1> /' | tee unittest_cluster_data/sds.log) &
 MAPD_SDS1_PID=$!
 
-./bin/heavydb unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-fsi --enable-system-tables --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --enable-union=1 --port 9191 --http-port 9190 --http-binary-port 9192 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
+./bin/heavydb unittest_cluster_data/leaf1 $LEAF1_GPU_ARG --enable-fsi --enable-system-tables --enable-logs-system-tables --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --enable-union=1 --port 9191 --http-port 9190 --http-binary-port 9192 --calcite-port 9193 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf1> /' | tee unittest_cluster_data/leaf1.log) &
 MAPD_LEAD1_PID=$!
 
-./bin/heavydb unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-fsi --enable-system-tables --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --enable-union=1 --port 9291 --http-port 9290 --http-binary-port 9292 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
+./bin/heavydb unittest_cluster_data/leaf2 $LEAF2_GPU_ARG --enable-fsi --enable-system-tables --enable-logs-system-tables --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --enable-union=1 --port 9291 --http-port 9290 --http-binary-port 9292 --calcite-port 9293 --compression-limit-bytes 128 --string-servers unittest_cluster_data/cluster.js 2> >(sed 's/^/leaf2> /' | tee unittest_cluster_data/leaf2.log) &
 MAPD_LEAD2_PID=$!
 
 # Note: For the tests that do not specify an aggregator (no -a option) the test executable itself will assume the role of an aggregator through the test interface; otherwise we create one here.
 if $AGGREGATOR ; then
-  ./bin/heavydb Tests/tmp $AGG_GPU_ARG --enable-fsi --enable-system-tables --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --allowed-export-paths='["/"]' --enable-union=1 --port 6274 --http-port 6278 --http-binary-port 6276 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
+  ./bin/heavydb Tests/tmp $AGG_GPU_ARG --enable-fsi --enable-system-tables --enable-logs-system-tables --enable-columnar-output=$COLUMNAR $EXTRA_OPTIONS --verbose --allowed-import-paths='["/"]' --allowed-export-paths='["/"]' --enable-union=1 --port 6274 --http-port 6278 --http-binary-port 6276 --calcite-port 6279 --cluster unittest_cluster_data/cluster.js 2> >(sed 's/^/agg  > /' | tee unittest_cluster_data/agg.log) &
   MAPD_AGG_PID=$!
   ./bin/heavy_web_server --port 6273 --backend-url "http://localhost:6278" --data Tests/tmp
 else

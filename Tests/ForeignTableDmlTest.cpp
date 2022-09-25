@@ -1088,7 +1088,7 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
       const std::unique_ptr<foreign_storage::OdbcConnection>& pg_connection,
       const std::string& sql) {
     try {
-      pg_connection->runSql(sql);
+      pg_connection->runSqlAllowSuccessWithInfo(sql);
     } catch (const foreign_storage::ForeignStorageException& e) {
       // some odbc drivers will throw a -1 on an "if exists" type of query.
     }
@@ -1105,16 +1105,17 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
 
   static void createUsers() {
     auto pg_connection = createODBCConnection("postgres");
-    pg_connection->runSql("CREATE USER " + UNAUTHORIZED_USER_ + ";");
-    pg_connection->runSql("CREATE USER " + AUTHORIZED_USER_ + " WITH PASSWORD '" +
-                          USER_PASSWORD_ + "';");
-    pg_connection->runSql(
+    pg_connection->runSqlAllowSuccessWithInfo("CREATE USER " + UNAUTHORIZED_USER_ + ";");
+    pg_connection->runSqlAllowSuccessWithInfo("CREATE USER " + AUTHORIZED_USER_ +
+                                              " WITH PASSWORD '" + USER_PASSWORD_ + "';");
+    pg_connection->runSqlAllowSuccessWithInfo(
         "do $$ begin execute format('grant create, connect on database %I to %I', "
         "current_database(), '" +
         AUTHORIZED_USER_ + "'); end; $$;");
-    pg_connection->runSql("GRANT USAGE ON SCHEMA public TO " + AUTHORIZED_USER_ + ";");
-    pg_connection->runSql("GRANT SELECT ON public.selectable_table TO " +
-                          AUTHORIZED_USER_ + ";");
+    pg_connection->runSqlAllowSuccessWithInfo("GRANT USAGE ON SCHEMA public TO " +
+                                              AUTHORIZED_USER_ + ";");
+    pg_connection->runSqlAllowSuccessWithInfo(
+        "GRANT SELECT ON public.selectable_table TO " + AUTHORIZED_USER_ + ";");
   }
 
   static void dropTables() {
@@ -1124,11 +1125,16 @@ class OdbcConnectTest : public RecoverCacheQueryTest {
 
   static void createTables() {
     auto pg_connection = createODBCConnection("postgres");
-    pg_connection->runSql("CREATE TABLE public.selectable_table(i int);");
-    pg_connection->runSql("INSERT INTO public.selectable_table VALUES(1);");
-    pg_connection->runSql("INSERT INTO public.selectable_table VALUES(2);");
-    pg_connection->runSql("INSERT INTO public.selectable_table VALUES(3);");
-    pg_connection->runSql("INSERT INTO public.selectable_table VALUES(4);");
+    pg_connection->runSqlAllowSuccessWithInfo(
+        "CREATE TABLE public.selectable_table(i int);");
+    pg_connection->runSqlAllowSuccessWithInfo(
+        "INSERT INTO public.selectable_table VALUES(1);");
+    pg_connection->runSqlAllowSuccessWithInfo(
+        "INSERT INTO public.selectable_table VALUES(2);");
+    pg_connection->runSqlAllowSuccessWithInfo(
+        "INSERT INTO public.selectable_table VALUES(3);");
+    pg_connection->runSqlAllowSuccessWithInfo(
+        "INSERT INTO public.selectable_table VALUES(4);");
   }
 
   void setupForeignServer(const std::string& dsn_name, const bool use_dsn) {

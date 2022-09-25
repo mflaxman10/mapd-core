@@ -102,7 +102,7 @@ class OdbcConnection {
   virtual std::vector<ColumnRemoteData> runMultiColumnSelectCmd(
       const std::string& select_command,
       size_t row_count) = 0;
-  virtual void runSql(const std::string& sql) = 0;
+  virtual void runSqlAllowSuccessWithInfo(const std::string& sql) = 0;
 
   // Set min, max and has_nulls on stats object if available, otherwise leave values as is
   virtual void getChunkStats(const OdbcSelectDescriptor& select_desc,

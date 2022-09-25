@@ -690,7 +690,8 @@ class DBHandlerTestFixture : public testing::Test {
     auto odbc_connection = createODBCConnection(data_wrapper_type);
     auto schema_name = getOdbcSchemaName(data_wrapper_type);
     try {
-      odbc_connection->runSql("DROP SCHEMA IF EXISTS " + schema_name + " CASCADE;");
+      odbc_connection->runSqlAllowSuccessWithInfo("DROP SCHEMA IF EXISTS " + schema_name +
+                                                  " CASCADE;");
     } catch (foreign_storage::ForeignStorageException& fes) {
       std::string msg = fes.what();
       boost::regex e_msg("(drop cascades to |schema (\"" + schema_name +
@@ -709,7 +710,7 @@ class DBHandlerTestFixture : public testing::Test {
     dropODBCSchema(data_wrapper_type);
     auto odbc_connection = createODBCConnection(data_wrapper_type);
     auto schema_name = getOdbcSchemaName(data_wrapper_type);
-    odbc_connection->runSql("CREATE SCHEMA " + schema_name + ";");
+    odbc_connection->runSqlAllowSuccessWithInfo("CREATE SCHEMA " + schema_name + ";");
   }
 #endif
 
@@ -723,7 +724,8 @@ class DBHandlerTestFixture : public testing::Test {
     auto odbc_connection = createODBCConnection(data_wrapper_type);
     auto schema_name_table_name = getOdbcTableName(table_name, data_wrapper_type);
     try {
-      odbc_connection->runSql("drop table if exists " + schema_name_table_name + ";");
+      odbc_connection->runSqlAllowSuccessWithInfo("drop table if exists " +
+                                                  schema_name_table_name + ";");
     } catch (foreign_storage::ForeignStorageException& fes) {
       std::string msg = fes.what();
       boost::regex e_msg("table \"("s + schema_name_table_name + "|" + table_name +
@@ -733,10 +735,10 @@ class DBHandlerTestFixture : public testing::Test {
         throw fes;
       }
     }
-    odbc_connection->runSql("create table " + schema_name_table_name + " " +
-                            table_schema + ";");
+    odbc_connection->runSqlAllowSuccessWithInfo("create table " + schema_name_table_name +
+                                                " " + table_schema + ";");
     if (data_wrapper_type == "postgres") {
-      odbc_connection->runSql("SET datestyle TO \"SQL, MDY\";");
+      odbc_connection->runSqlAllowSuccessWithInfo("SET datestyle TO \"SQL, MDY\";");
     }
     std::ifstream csv_file(src_file);
     uint32_t line_num = 0;
@@ -767,8 +769,8 @@ class DBHandlerTestFixture : public testing::Test {
       boost::replace_all(line, "'\"", "'");
       boost::replace_all(line, "\"'", "'");
 
-      odbc_connection->runSql("insert into " + schema_name_table_name + " values (" +
-                              line + ");");
+      odbc_connection->runSqlAllowSuccessWithInfo(
+          "insert into " + schema_name_table_name + " values (" + line + ");");
     }
 #endif
   }

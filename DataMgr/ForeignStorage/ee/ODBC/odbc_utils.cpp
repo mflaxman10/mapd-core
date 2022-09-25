@@ -577,6 +577,20 @@ class OdbcSelectHandle : public OdbcBaseHandle {
                       SQL_NTS));
     VALIDATE_WITH_DETAIL(return_code, message, sql_command);
   }
+
+  void execSqlAllowSuccessWithInfo(const std::string& sql_command) {
+    // For use with test code only
+    auto [return_code, message] = sqlCallValidation(
+        SQLExecDirect(getRawHandle(),
+                      reinterpret_cast<SQLCHAR*>(const_cast<char*>(&sql_command[0])),
+                      SQL_NTS));
+    if (return_code != SQL_SUCCESS && return_code != SQL_SUCCESS_WITH_INFO) {
+      message += " .Extra details [" + sql_command + "]";
+      LOG(ERROR) << message;
+      throw foreign_storage::ForeignStorageException(message);
+    }
+  }
+
   OdbcColumnDesc describeCol(SQLSMALLINT column_index) {
     OdbcColumnDesc cd;
     SQLSMALLINT actual_column_name_len = 0;
@@ -982,7 +996,7 @@ class OdbcConnectionImpl : public OdbcConnection {
                                                         size_t row_count) override;
 
   // Used for testing to run arbitraty sql commands.
-  void runSql(const std::string& sql) override;
+  void runSqlAllowSuccessWithInfo(const std::string& sql) override;
 
   ~OdbcConnectionImpl() override {}
 
@@ -1334,9 +1348,9 @@ void OdbcConnectionImpl::getRemoteColumnDetailsValidateRemoteMetaData(
   return;
 }
 
-void OdbcConnectionImpl::runSql(const std::string& sql) {
+void OdbcConnectionImpl::runSqlAllowSuccessWithInfo(const std::string& sql) {
   OdbcSingleRecordSelectHandle query_statement_handle(db_connectionHandle_);
-  query_statement_handle.execDirectSql(sql);
+  query_statement_handle.execSqlAllowSuccessWithInfo(sql);
 }
 
 std::pair<size_t, size_t> OdbcConnectionImpl::getColumnWidthAndBatchSize(

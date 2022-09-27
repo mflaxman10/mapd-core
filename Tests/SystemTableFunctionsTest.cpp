@@ -41,10 +41,6 @@ using QR = QueryRunner::QueryRunner;
 extern bool g_enable_table_functions;
 namespace {
 
-inline void run_ddl_statement(const std::string& stmt) {
-  QR::get()->runDDLStatement(stmt);
-}
-
 std::shared_ptr<ResultSet> run_multiple_agg(const std::string& query_str,
                                             const ExecutorDeviceType device_type) {
   return QR::get()->runSQL(query_str, device_type, false, false);
@@ -1373,7 +1369,6 @@ const std::vector<std::string> laz_files_expected_file_names = {"10-998-550-511.
                                                                 "10-998-551-511.laz",
                                                                 "10-998-552-511.laz"};
 const std::vector<int64_t> laz_files_expected_num_points = {92599, 115018, 116841};
-const int64_t laz_files_expected_num_dims{14};
 const std::vector<double> laz_files_expected_x_min_4326 = {-81.46036732093941,
                                                            -81.46036714127636,
                                                            -81.46036732093941};

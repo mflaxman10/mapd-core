@@ -2369,7 +2369,7 @@ class OdbcDetectAndImportTableValidationTest : public OdbcThriftTest,
   void importAndAssertException(const TCopyParams& copy_params,
                                 const std::string& error_message) {
     executeLambdaAndAssertException(
-        [&, this] {
+        [&] {
           auto [db_handler, session_id] = getDbHandlerAndSessionId();
           db_handler->import_table(session_id, default_table_name, "", copy_params);
         },

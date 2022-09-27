@@ -201,7 +201,6 @@ struct CopyVertexDataFunctor {
     // inputs
     uint32_t valid_row_index = ::thrust::get<0>(t);
     uint32_t this_first_vert_per_row = ::thrust::get<1>(t);
-    uint32_t this_num_verts_per_row = ::thrust::get<2>(t);
 
     // row base
     int8_t* p_row_bytes =

@@ -33,16 +33,14 @@ class MultiS3Reader : public MultiFileReader {
   void serialize(rapidjson::Value& value,
                  rapidjson::Document::AllocatorType& allocator) const override;
 
-  virtual std::set<std::string> checkForRolledOffFiles(
+  std::set<std::string> checkForRolledOffFiles(
       const shared::FilePathOptions& file_path_options) override;
 
  private:
   std::vector<std::string> getAllFilePaths(
       const shared::FilePathOptions& file_path_options) const override;
 
-  size_t file_size_;
   // We've reached the end of the file
-  bool scan_finished_;
   std::unique_ptr<Aws::S3::S3Client> s3_client_;
   std::vector<size_t> file_sizes_;
   std::string bucket_name_;

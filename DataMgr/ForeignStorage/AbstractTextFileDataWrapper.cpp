@@ -1426,10 +1426,11 @@ void AbstractTextFileDataWrapper::populateChunkMetadata(
         foreign_table_,
         user_mapping_,
         parser,
-        [this] {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+        [this] {
           return getS3FileKey(foreign_table_);
 #else
+        [] {
           return "";
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
         },
@@ -1547,7 +1548,7 @@ void AbstractTextFileDataWrapper::populateChunkMetadata(
   if (foreign_table_->isAppendMode()) {
     chunk_encoder_buffers_ = std::move(multi_threading_params.chunk_encoder_buffers);
   }
-}
+}  // namespace foreign_storage
 
 void AbstractTextFileDataWrapper::iterativeFileScan(
     ChunkMetadataVector& chunk_metadata_vector,
@@ -1581,10 +1582,11 @@ void AbstractTextFileDataWrapper::iterativeFileScan(
         foreign_table_,
         user_mapping_,
         parser,
-        [this] {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
+        [this] {
           return getS3FileKey(foreign_table_);
 #else
+        [] {
           return "";
 #endif  // defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
         },

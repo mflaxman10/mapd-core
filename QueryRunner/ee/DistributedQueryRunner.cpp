@@ -252,9 +252,14 @@ std::shared_ptr<ResultSet> DistributedQueryRunner::getCalcitePlan(
 
   std::shared_ptr<ResultSet> result;
   auto query_launch_task = std::make_shared<QueryDispatchQueue::Task>(
-      [&cat, &query_str, &enable_watchdog, &as_json_str, &query_state, &result](
-          const size_t worker_id) {
-        logger::QidScopeGuard qsg = query_state->setThreadLocalQueryId();
+      [&cat,
+       &query_str,
+       &enable_watchdog,
+       &as_json_str,
+       &query_state,
+       &result,
+       parent_thread_local_ids = logger::thread_local_ids()](const size_t worker_id) {
+        logger::LocalIdsScopeGuard lisg = parent_thread_local_ids.setNewThreadId();
         auto executor = Executor::getExecutor(worker_id);
         auto calcite_mgr = cat.getCalciteMgr();
         const auto calciteQueryParsingOption =

@@ -68,12 +68,13 @@ void StagingContext::getPixels(VkImage src_image,
   // @TODO(se/scb) ensure access safety if we skip the barrier here
   auto const src_layout = image_layout_mgr.getCurrentLayout(src_image);
   if (src_layout != ImageLayout::kGeneral && src_layout != ImageLayout::kTransferSrc) {
-    image_layout_mgr.transitionToLayout(src_image,
-                                        ImageLayout::kTransferSrc,
-                                        *cmd_buffer,
-                                        VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                        VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                        subresource_range);
+    image_layout_mgr.transitionToLayout(
+        src_image,
+        ImageLayout::kTransferSrc,
+        *cmd_buffer,
+        get_stage_mask_for_layout(src_layout, is_color_pixel_format(pixel_format)),
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        subresource_range);
   }
 
   // the region to copy
@@ -148,7 +149,9 @@ void StagingContext::copyOrResolvePixels(
   image_layout_mgr.transitionToLayout(src_image,
                                       ImageLayout::kTransferSrc,
                                       *cmd_buffer,
-                                      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                      VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                          VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
                                       subresource_range);
 
@@ -203,12 +206,13 @@ void StagingContext::copyOrResolvePixels(
   }
 
   if (dst_final_layout) {
-    image_layout_mgr.transitionToLayout(dst_image,
-                                        *dst_final_layout,
-                                        *cmd_buffer,
-                                        VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                        get_stage_mask_for_layout(*dst_final_layout),
-                                        subresource_range);
+    image_layout_mgr.transitionToLayout(
+        dst_image,
+        *dst_final_layout,
+        *cmd_buffer,
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        get_stage_mask_for_layout(*dst_final_layout, is_color_pixel_format(pixel_format)),
+        subresource_range);
   }
 
   // Make it so!
@@ -245,7 +249,7 @@ void StagingContext::copyTextureToPixelBufferStart(const VulkanTexture& texture,
   image_layout_mgr.transitionToLayout(image,
                                       ImageLayout::kTransferSrc,
                                       *cmd_buffer,
-                                      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                      std::nullopt,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
                                       subresource_range);
 
@@ -392,7 +396,7 @@ void StagingContext::releaseStagingBuffer(VkImage image,
   image_layout_mgr.transitionToLayout(image,
                                       ImageLayout::kTransferDst,
                                       *cmd_buffer,
-                                      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                      VK_PIPELINE_STAGE_HOST_BIT,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
                                       subresource_range);
 
@@ -423,7 +427,7 @@ void StagingContext::releaseStagingBuffer(VkImage image,
                                       final_layout,
                                       *cmd_buffer,
                                       VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                      VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                      VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
                                       subresource_range);
 
   // submit and wait

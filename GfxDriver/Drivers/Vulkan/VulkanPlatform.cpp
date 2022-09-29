@@ -38,9 +38,8 @@ namespace gfx {
 //
 // Instance extensions
 //
-static const CStrVector g_req_instance_extensions = {
-    VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
-};
+static const CStrVector g_req_instance_extensions = {VK_EXT_DEBUG_UTILS_EXTENSION_NAME};
+
 static const CStrVector g_req_validation_layers = {"VK_LAYER_KHRONOS_validation"};
 
 //
@@ -50,14 +49,10 @@ static const CStrVector g_req_validation_layers = {"VK_LAYER_KHRONOS_validation"
 // Required device extensions
 
 static const CStrVector g_base_required_device_extensions = {
-    VK_KHR_SPIRV_1_4_EXTENSION_NAME,
-    VK_KHR_SHADER_FLOAT_CONTROLS_EXTENSION_NAME,
     VK_KHR_SYNCHRONIZATION_2_EXTENSION_NAME};
 
 static const CStrVector g_interop_required_device_extensions = {
-    VK_KHR_EXTERNAL_MEMORY_EXTENSION_NAME,
     VK_KHR_EXTERNAL_MEMORY_FD_EXTENSION_NAME,
-    VK_KHR_EXTERNAL_SEMAPHORE_EXTENSION_NAME,
     VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME};
 
 static const CStrVector g_present_required_device_extensions = {
@@ -86,7 +81,6 @@ static CapabilityExtensionInfo g_raytracing_capability_extension_info = {
     DeviceCapabilityBits::kRaytracing,
     {VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME,
      VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME,
-     VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME,
      VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME}};
 
 // All CapabilityExtensionInfos
@@ -247,8 +241,6 @@ void VulkanPlatform::createInstance() {
     instance_extensions.insert(
         instance_extensions.end(), wsi_extensions.begin(), wsi_extensions.end());
   }
-  create_info.enabledExtensionCount = static_cast<uint32_t>(instance_extensions.size());
-  create_info.ppEnabledExtensionNames = instance_extensions.data();
 
 #if NDEBUG
   // validation mode defaults to disabled, override with env var
@@ -274,6 +266,12 @@ void VulkanPlatform::createInstance() {
 #endif
 
   // enable validation?
+  VkValidationFeaturesEXT features = {};
+  std::vector<VkValidationFeatureEnableEXT> validation_features = {
+      VK_VALIDATION_FEATURE_ENABLE_BEST_PRACTICES_EXT,
+      // VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT
+  };
+
   if (validation_mode_ != ValidationMode::kDisable) {
     // @TODO(se)
     // get requested layer names from the env-var/config?
@@ -287,7 +285,20 @@ void VulkanPlatform::createInstance() {
     } else {
       LOG(FATAL) << "Requested Vulkan Validation Layers unavailable!";
     }
+
+    if (validation_features.size()) {
+      // Enable validation features extenion
+      instance_extensions.push_back(VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME);
+
+      // Enabled / disable specific validation features
+      features.sType = VK_STRUCTURE_TYPE_VALIDATION_FEATURES_EXT;
+      features.enabledValidationFeatureCount = validation_features.size();
+      features.pEnabledValidationFeatures = validation_features.data();
+      create_info.pNext = &features;
+    }
   }
+  create_info.enabledExtensionCount = static_cast<uint32_t>(instance_extensions.size());
+  create_info.ppEnabledExtensionNames = instance_extensions.data();
 
   CHECK_VKRESULT(vkCreateInstance(&create_info, nullptr, &vk_instance_),
                  "Error creating Vulkan instance");

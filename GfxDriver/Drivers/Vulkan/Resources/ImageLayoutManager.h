@@ -12,7 +12,8 @@
 
 namespace gfx {
 
-VkPipelineStageFlags get_stage_mask_for_layout(const ImageLayout layout);
+VkPipelineStageFlags get_stage_mask_for_layout(const ImageLayout layout,
+                                               const bool is_color_format);
 
 VkPipelineStageFlags get_stage_mask_for_vk_layout(const VkImageLayout layout);
 

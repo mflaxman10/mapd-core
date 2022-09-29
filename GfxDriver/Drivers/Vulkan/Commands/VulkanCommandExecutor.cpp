@@ -584,11 +584,12 @@ void VulkanCommandExecutor::clearTexture(Texture& texture, ImageLayout final_lay
     image_layout_mgr_.transitionToLayout(vk_image,
                                          ImageLayout::kTransferDst,
                                          *active_buffer_,
-                                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                                         std::nullopt,
                                          VK_PIPELINE_STAGE_TRANSFER_BIT,
                                          subresource_range);
   }
 
+  bool is_color_format = true;  // common case
   if (vk_image_aspect & VK_IMAGE_ASPECT_COLOR_BIT) {
     static constexpr VkClearColorValue black{};
     vkCmdClearColorImage(vk_cmd_buffer,
@@ -605,6 +606,7 @@ void VulkanCommandExecutor::clearTexture(Texture& texture, ImageLayout final_lay
                                 &zero,
                                 1,
                                 &subresource_range);
+    is_color_format = false;
   }
 
   // what layout do we need to leave the image in?
@@ -620,12 +622,13 @@ void VulkanCommandExecutor::clearTexture(Texture& texture, ImageLayout final_lay
 
   // restore layout if necessary
   if (final_layout != ImageLayout::kTransferDst) {
-    image_layout_mgr_.transitionToLayout(vk_image,
-                                         final_layout,
-                                         *active_buffer_,
-                                         VK_PIPELINE_STAGE_TRANSFER_BIT,
-                                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                         subresource_range);
+    image_layout_mgr_.transitionToLayout(
+        vk_image,
+        final_layout,
+        *active_buffer_,
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        get_stage_mask_for_layout(final_layout, is_color_format),
+        subresource_range);
   }
 }
 
@@ -644,12 +647,15 @@ void VulkanCommandExecutor::imageMemoryBarrier(Texture& texture,
     CHECK(to_layout) << "Layout required for kImageLayout barrier";
     CHECK_NE(*to_layout, ImageLayout::kUndefined)
         << "Cannot transition to ImageLayout::kUndefined";
-    image_layout_mgr_.transitionToLayout(vk_image,
-                                         *to_layout,
-                                         *active_buffer_,
-                                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-                                         subresource_range);
+    image_layout_mgr_.transitionToLayout(
+        vk_image,
+        *to_layout,
+        *active_buffer_,
+        std::nullopt,
+        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+            VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+        subresource_range);
   } else {
     // Allow folding layout transitions into other barriers
     bool is_color_format = is_color_pixel_format(pixel_format);

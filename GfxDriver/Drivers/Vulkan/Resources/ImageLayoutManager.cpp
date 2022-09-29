@@ -82,19 +82,27 @@ std::pair<VkAccessFlags, VkImageLayout> access_mask_and_image_layout(
 }
 }  // namespace
 
-VkPipelineStageFlags get_stage_mask_for_layout(const ImageLayout layout) {
+VkPipelineStageFlags get_stage_mask_for_layout(const ImageLayout layout,
+                                               const bool is_color_format) {
   switch (layout) {
     case ImageLayout::kAttachment:
-      return VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+      if (is_color_format) {
+        return VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+      } else {
+        return VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+               VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+      }
     case ImageLayout::kShaderReadOnly:
-      return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+      return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
     case ImageLayout::kTransferSrc:
     case ImageLayout::kTransferDst:
       return VK_PIPELINE_STAGE_TRANSFER_BIT;
     case ImageLayout::kPresentSrc:
       return VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
     case ImageLayout::kUndefined:
+      return VK_PIPELINE_STAGE_NONE_KHR;
     case ImageLayout::kGeneral:
+      return VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
     case ImageLayout::kMapRead:
     case ImageLayout::kMapWrite:
       LOG(FATAL) << "unable to get pipeline stage for ImageLayout: " << layout;
@@ -141,7 +149,12 @@ void ImageLayoutManager::transitionToLayout(
         access_mask_and_image_layout(new_layout, is_color_format);
 
     auto in_stage_mask_to_use =
-        in_stage_mask ? *in_stage_mask : get_stage_mask_for_layout(itr->second);
+        in_stage_mask ? *in_stage_mask
+                      : get_stage_mask_for_layout(itr->second, is_color_format);
+
+    if (in_stage_mask && in_stage_mask == VK_PIPELINE_STAGE_HOST_BIT) {
+      in_access_mask = VK_ACCESS_HOST_READ_BIT;
+    }
 
     VkImageMemoryBarrier barrier = {};
     barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;

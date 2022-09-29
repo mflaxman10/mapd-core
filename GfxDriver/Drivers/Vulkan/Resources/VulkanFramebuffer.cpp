@@ -109,13 +109,14 @@ void VulkanFramebuffer::makeEmpty() {
 void VulkanFramebuffer::transitionToImageLayout(VulkanCommandBuffer& cmd_buffer,
                                                 const ImageLayout layout) {
   // Get src and dst pipeline stage flags
-  // There are only two cases we are currently concerned about for full Framebuffer
+  // There are three cases we are currently concerned about for full Framebuffer
   // transitions:
   // 1/ moving from some previous step to Attachment layout for rendering
   // 2/ moving from either Attachment or TransferSrc to ShaderReadOnly (for
   // SeparateMultiSamplePass, both single-node and distributed)
-  // Optimize stage flags for these two cases with a fallback to ALL_COMMANDS which is
-  // safe but a full stall
+  // 3/ moving from Attachment to General for MultiGpuCompositing ID images
+  // Optimize stage flags for these cases with a fallback to ALL_COMMANDS which is
+  // safe but a full stall, and a violation of best-practices validation
   VkPipelineStageFlags src_stage_flags{};
   VkPipelineStageFlags dst_stage_flags{};
 
@@ -135,6 +136,10 @@ void VulkanFramebuffer::transitionToImageLayout(VulkanCommandBuffer& cmd_buffer,
                         VK_PIPELINE_STAGE_TRANSFER_BIT |
                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
       dst_stage_flags = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT;
+      break;
+    case ImageLayout::kGeneral:
+      src_stage_flags = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+      dst_stage_flags = VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
       break;
     default:
       src_stage_flags = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;

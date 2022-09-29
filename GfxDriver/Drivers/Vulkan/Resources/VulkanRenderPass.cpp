@@ -53,12 +53,9 @@ std::pair<VkAccessFlags, VkPipelineStageFlags> get_dependency_flags(
       access_flags |= VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     }
   } else {
-    // TBD (scb): this generates a validation error, but seems like it
-    // should be needed to allow blending to be correct. Needs further
-    // investigation
-    // if (subpass_data.is_any_color_active) {
-    //   access_flags |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
-    // }
+    if (subpass_data.is_any_color_active) {
+      access_flags |= VK_ACCESS_COLOR_ATTACHMENT_READ_BIT;
+    }
     if (subpass_data.is_any_input_active) {
       access_flags |= VK_ACCESS_INPUT_ATTACHMENT_READ_BIT;
     }

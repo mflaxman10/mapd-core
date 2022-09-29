@@ -333,7 +333,7 @@ void VulkanMaterial::setImageLoadStoreArrayAttribute(
 }
 
 void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
-                                                    const LayoutBuffer* ssbo) {
+                                                    const BufferWrapper* ssbo) {
   CHECK_NE(ssbo->getType(), BufferType::kUniformBuffer);
   for (auto const& cache : shader_caches_) {
     auto const& reflection = cache->getReflection();
@@ -348,7 +348,8 @@ void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
 }
 
 void VulkanMaterial::bindExternalUniformBufferToBlock(std::string_view block_name,
-                                                      const UniformBuffer* ubo) {
+                                                      const BufferWrapper* ubo) {
+  CHECK_EQ(ubo->getType(), BufferType::kUniformBuffer);
   for (auto const& cache : shader_caches_) {
     auto const& external_uniform_buffer_names = cache->getExternalUniformBufferNames();
     if (external_uniform_buffer_names.find(block_name) !=

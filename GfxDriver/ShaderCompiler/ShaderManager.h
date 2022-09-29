@@ -194,8 +194,13 @@ class ShaderManager : boost::noncopyable {
     // The set of names will be stored in the Builder and passed through to the
     // Material which will then assume that uniform buffers of those names are
     // "external", the same as SSBOs, and not to be created and managed locally.
+
+    // Replace any existing names with a new set
     void setExternalUniformBuffers(
         std::set<std::string_view>&& external_uniform_buffer_names);
+
+    // Append a new external UBO name to the set, checking for duplicates
+    void addExternalUniformBuffer(std::string_view external_uniform_buffer_name);
 
    private:
     // Be sure to update ShaderManager::clone() when adding stashes here

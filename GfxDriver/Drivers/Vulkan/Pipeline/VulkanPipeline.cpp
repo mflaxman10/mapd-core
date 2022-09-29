@@ -23,7 +23,9 @@ VulkanPipeline::VulkanPipeline(const DeviceContext& device_ctx,
                material,
                primitive_assembly)
     , pipeline_{VK_NULL_HANDLE}
-    , pipeline_layout_{VK_NULL_HANDLE} {}
+    , pipeline_layout_{VK_NULL_HANDLE} {
+  CHECK(pipeline_descriptor);
+}
 
 VulkanPipeline::~VulkanPipeline() {
   cleanupResource();

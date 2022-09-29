@@ -110,8 +110,9 @@ class ShaderReflection {
     void insert_unless_different(std::string_view name,
                                  ItemInfo value,
                                  std::string_view type_name) {
-      RUNTIME_EX_ASSERT(map_.try_emplace(name, value).second,
-                        std::string(type_name) + " repeated");
+      RUNTIME_EX_ASSERT(
+          map_.try_emplace(name, value).second,
+          std::string(type_name) + " \'" + std::string(name) + "\' repeated");
     }
     NameToItemInfoMap& operator=(const NameToItemInfoMap& rhs) {
       map_ = rhs.map_;

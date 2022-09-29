@@ -43,9 +43,9 @@ class VulkanMaterial : public Material {
       std::string_view attr_name,
       const std::vector<resource_ptr<Texture>>& textures) final;
   void bindShaderStorageBufferToBlock(std::string_view block_name,
-                                      const LayoutBuffer* ssbo) final;
+                                      const BufferWrapper* ssbo) final;
   void bindExternalUniformBufferToBlock(std::string_view block_name,
-                                        const UniformBuffer* ubo) final;
+                                        const BufferWrapper* ubo) final;
 
   //
   // VulkanMaterial

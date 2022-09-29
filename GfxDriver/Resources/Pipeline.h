@@ -29,7 +29,9 @@ class Pipeline : public Resource {
       : Resource(device_ctx, resource_tracking_string, ResourceType::kPipeline)
       , pipeline_descriptor_{pipeline_descriptor}
       , material_{material}
-      , primitive_assembly_{primitive_assembly} {};
+      , primitive_assembly_{primitive_assembly} {
+    CHECK(material);
+  };
   Pipeline() = delete;
   ~Pipeline() override {}
 

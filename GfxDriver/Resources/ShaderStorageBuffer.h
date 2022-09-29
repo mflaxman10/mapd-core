@@ -9,7 +9,7 @@ class ShaderStorageBuffer : public LayoutBuffer {
   explicit ShaderStorageBuffer(resource_ptr<Buffer> buffer)
       : LayoutBuffer(std::move(buffer)){};
 
-  ~ShaderStorageBuffer() override {}
+  ~ShaderStorageBuffer() override = default;
 };
 
 }  // namespace gfx

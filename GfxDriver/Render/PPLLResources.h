@@ -26,19 +26,15 @@ struct PPLLFragmentStats {
     num_deep_pixel_fragments = 0ull;
     max_fragments_per_pixel = 0u;
   }
-  void print(std::ostream& os) const {
-    const int kNameWidth = 25;
-    const int kValueWidth = 11;
-    auto format = [&](std::string_view name) {
-      os << std::left << std::setw(kNameWidth) << name << std::right
-         << std::setw(kValueWidth);
+  void print(std::ostream& os, int name_width = 25, int value_width = 11) const {
+    auto format = [&](std::string_view name) -> std::ostream& {
+      os << std::left << std::setw(name_width) << name << std::right
+         << std::setw(value_width);
+      return os;
     };
-    format("Num fragments:");
-    os << num_fragments << "\n";
-    format("Num deep pixel fragments:");
-    os << num_deep_pixel_fragments << "\n";
-    format("Max fragments per pixel:");
-    os << max_fragments_per_pixel;
+    format("Fragments:") << num_fragments << "\n";
+    format("Deep pixel fragments:") << num_deep_pixel_fragments << "\n";
+    format("Max fragments per pixel:") << max_fragments_per_pixel;
   }
 };
 

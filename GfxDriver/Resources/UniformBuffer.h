@@ -7,7 +7,8 @@ namespace gfx {
 class UniformBuffer : public LayoutBuffer {
  public:
   explicit UniformBuffer(resource_ptr<Buffer> buffer) : LayoutBuffer(std::move(buffer)) {}
-  ~UniformBuffer() override {}
+
+  ~UniformBuffer() override = default;
 };
 
 }  // namespace gfx

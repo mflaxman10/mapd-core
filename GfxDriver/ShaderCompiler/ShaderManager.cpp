@@ -534,6 +534,14 @@ void ShaderManager::Builder::setExternalUniformBuffers(
   external_uniform_buffer_names_ = std::move(external_uniform_buffer_names);
 }
 
+void ShaderManager::Builder::addExternalUniformBuffer(
+    std::string_view external_uniform_buffer_name) {
+  auto [itr, did_insert] =
+      external_uniform_buffer_names_.insert(external_uniform_buffer_name);
+  CHECK(did_insert) << "Redundant external uniform buffer declaration for \'" << *itr
+                    << "\'";
+}
+
 namespace {
 
 using str_itr = std::string::iterator;

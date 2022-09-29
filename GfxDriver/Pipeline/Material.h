@@ -3,6 +3,8 @@
 #include <vector>
 
 #include "GfxDriver/Resources/ResourcePtr.h"
+#include "GfxDriver/Resources/ShaderStorageBuffer.h"
+#include "GfxDriver/Resources/UniformBuffer.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderReflection.h"
 
@@ -61,9 +63,9 @@ class Material {
       std::string_view attr_name,
       const std::vector<resource_ptr<Texture>>& textures) = 0;
   virtual void bindShaderStorageBufferToBlock(std::string_view block_name,
-                                              const LayoutBuffer* ssbo) = 0;
+                                              const BufferWrapper* ssbo) = 0;
   virtual void bindExternalUniformBufferToBlock(std::string_view block_name,
-                                                const UniformBuffer* ubo) = 0;
+                                                const BufferWrapper* ubo) = 0;
 
   bool hasUniformAttribute(std::string_view attr_name) const;
   bool hasVertexAttribute(std::string_view attr_name) const;

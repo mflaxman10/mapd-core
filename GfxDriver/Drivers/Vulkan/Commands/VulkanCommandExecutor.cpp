@@ -137,9 +137,9 @@ void VulkanCommandExecutor::beginRenderPass(RenderPass& render_pass,
   // do not have this padding
   render_pass_info.renderArea.offset = render_area_.offset;
   render_pass_info.renderArea.extent.width =
-      std::min(render_area_.extent.width, framebuffer.getWidth());
-  render_pass_info.renderArea.extent.height =
-      std::min(render_area_.extent.height, framebuffer.getHeight());
+      std::min(render_area_.extent.width, framebuffer.getWidth() - render_area_.offset.x);
+  render_pass_info.renderArea.extent.height = std::min(
+      render_area_.extent.height, framebuffer.getHeight() - render_area_.offset.y);
 
   auto* vulkan_render_pass = reinterpret_cast<VulkanRenderPass*>(&render_pass);
   auto const& clear_values = vulkan_render_pass->getClearValues();

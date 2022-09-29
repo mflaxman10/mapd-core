@@ -123,9 +123,9 @@ class MaterialMock : public Material {
       std::string_view attr_name,
       const std::vector<resource_ptr<Texture>>& textures) override {}
   void bindShaderStorageBufferToBlock(std::string_view block_name,
-                                      const LayoutBuffer* ssbo) override {}
+                                      const BufferWrapper* ssbo) override {}
   void bindExternalUniformBufferToBlock(std::string_view block_name,
-                                        const UniformBuffer* ubo) override {}
+                                        const BufferWrapper* ubo) override {}
 };
 
 //
@@ -133,8 +133,8 @@ class MaterialMock : public Material {
 //
 class PipelineMock : public Pipeline {
  public:
-  explicit PipelineMock(const DeviceContext& device_ctx)
-      : Pipeline(device_ctx, "Simple Mock Pipeline", nullptr, nullptr, nullptr) {}
+  explicit PipelineMock(const DeviceContext& device_ctx, Material* material)
+      : Pipeline(device_ctx, "Simple Mock Pipeline", nullptr, material, nullptr) {}
   ~PipelineMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }
@@ -227,7 +227,6 @@ class CommandListBuilder {
       , framebuffer_{std::make_unique<FramebufferMock>(device_ctx,
                                                        *render_pass_,
                                                        attachment_mgr_)}
-      , pipeline_{std::make_unique<PipelineMock>(device_ctx)}
       , texture_{std::make_unique<TextureMock>(device_ctx)}
       , buffer_{std::make_unique<BufferWrapperMock>()} {
     auto shader_cache = std::make_shared<ShaderCache>(spirv_t(),
@@ -239,6 +238,7 @@ class CommandListBuilder {
                                                       std::set<std::string_view>());
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
     material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector);
+    pipeline_ = std::make_unique<PipelineMock>(device_ctx, material_.get());
   }
 
   static constexpr std::string_view attr_name = "TestAttr";

@@ -23,7 +23,7 @@ if(ENABLE_SAML)
   add_library(SamlServer SamlServer.cpp SamlServer.h)
   target_link_libraries(SamlServer ${OpenSaml_LIBRARIES})
   list(APPEND AUTH_LIBRARIES SamlServer)
-  include_directories(${OpenSaml_INCLUDE_DIRS})
+  include_directories(SYSTEM ${OpenSaml_INCLUDE_DIRS})
 endif()
 
 set(AUTH_LIBRARIES ${AUTH_LIBRARIES} PARENT_SCOPE)

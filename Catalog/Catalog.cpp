@@ -127,7 +127,7 @@ using cat_sqlite_lock = sqlite_lock<Catalog>;
 // next release will remove old table, doing this to have fall back path
 // incase of migration failure
 void Catalog::updateFrontendViewsToDashboards() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query(
@@ -167,6 +167,8 @@ inline auto table_json_filepath(const std::string& base_path,
 
 std::map<int32_t, std::string> get_user_id_to_user_name_map();
 }  // namespace
+
+Catalog::Catalog() {}
 
 Catalog::Catalog(const string& basePath,
                  const DBMetadata& curDB,
@@ -252,8 +254,16 @@ Catalog::~Catalog() {
   }
 }
 
+const Catalog* Catalog::getObjForLock() {
+  if (initialized_) {
+    return this;
+  } else {
+    return SysCatalog::instance().getDummyCatalog().get();
+  }
+}
+
 void Catalog::updateTableDescriptorSchema() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query("PRAGMA TABLE_INFO(mapd_tables)");
@@ -320,7 +330,7 @@ void Catalog::updateTableDescriptorSchema() {
 }
 
 void Catalog::updateFixlenArrayColumns() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query(
@@ -358,7 +368,7 @@ void Catalog::updateFixlenArrayColumns() {
 }
 
 void Catalog::updateGeoColumns() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query(
@@ -400,7 +410,7 @@ void Catalog::updateGeoColumns() {
 }
 
 void Catalog::updateFrontendViewSchema() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     // check table still exists
@@ -435,7 +445,7 @@ void Catalog::updateFrontendViewSchema() {
 }
 
 void Catalog::updateLinkSchema() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query(
@@ -458,7 +468,7 @@ void Catalog::updateLinkSchema() {
 }
 
 void Catalog::updateFrontendViewAndLinkUsers() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query("UPDATE mapd_links SET userid = 0 WHERE userid IS NULL");
@@ -486,7 +496,7 @@ void Catalog::updateFrontendViewAndLinkUsers() {
 // old value
 
 void Catalog::updatePageSize() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   if (currentDB_.dbName.length() == 0) {
     // updateDictionaryNames dbName length is zero nothing to do here
     return;
@@ -516,7 +526,7 @@ void Catalog::updatePageSize() {
 }
 
 void Catalog::updateDeletedColumnIndicator() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query("PRAGMA TABLE_INFO(mapd_columns)");
@@ -543,7 +553,7 @@ void Catalog::updateDeletedColumnIndicator() {
 }
 
 void Catalog::updateDefaultColumnValues() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query("PRAGMA TABLE_INFO(mapd_columns)");
@@ -567,7 +577,7 @@ void Catalog::updateDefaultColumnValues() {
 // if the DB does not have a version rename all dictionary tables
 
 void Catalog::updateDictionaryNames() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   if (currentDB_.dbName.length() == 0) {
     // updateDictionaryNames dbName length is zero nothing to do here
     return;
@@ -619,7 +629,7 @@ void Catalog::updateDictionaryNames() {
 }
 
 void Catalog::updateLogicalToPhysicalTableLinkSchema() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query(
@@ -637,7 +647,7 @@ void Catalog::updateLogicalToPhysicalTableMap(const int32_t logical_tb_id) {
    * sqlite mapd_logical_to_physical table for given logical_tb_id as needed
    */
 
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     const auto physicalTableIt = logicalToPhysicalTableMapById_.find(logical_tb_id);
@@ -661,7 +671,7 @@ void Catalog::updateLogicalToPhysicalTableMap(const int32_t logical_tb_id) {
 }
 
 void Catalog::updateDictionarySchema() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query("PRAGMA TABLE_INFO(mapd_dictionaries)");
@@ -680,7 +690,7 @@ void Catalog::updateDictionarySchema() {
 }
 
 void Catalog::updateFsiSchemas() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query(getForeignServerSchema(true));
@@ -699,7 +709,7 @@ void Catalog::updateFsiSchemas() {
 
 void Catalog::renameLegacyDataWrappers() {
   // TODO: Move common migration logic to a shared function.
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query(
@@ -759,7 +769,7 @@ void Catalog::renameLegacyDataWrappers() {
 }
 
 void Catalog::updateCustomExpressionsSchema() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     sqliteConnector_.query(getCustomExpressionsSchema(true));
@@ -793,7 +803,7 @@ const std::string Catalog::getCustomExpressionsSchema(bool if_not_exists) {
 }
 
 void Catalog::recordOwnershipOfObjectsInObjectPermissions() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   std::vector<DBObject> objects;
   try {
@@ -921,7 +931,7 @@ void Catalog::recordOwnershipOfObjectsInObjectPermissions() {
 }
 
 void Catalog::checkDateInDaysColumnMigration() {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   migrations::MigrationMgr::migrateDateInDaysMetadata(
       tableDescriptorMapById_, getCurrentDB().dbId, this, sqliteConnector_);
 }
@@ -931,7 +941,7 @@ void Catalog::createDashboardSystemRoles() {
   std::vector<std::string> dashboard_ids;
   static const std::string migration_name{"dashboard_roles_migration"};
   {
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
     sqliteConnector_.query("BEGIN TRANSACTION");
     try {
       // migration_history should be present in all catalogs by now
@@ -983,7 +993,7 @@ void Catalog::createDashboardSystemRoles() {
             result->second);
       }
     }
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
     // check if this has already been completed
     sqliteConnector_.query(
         "select * from mapd_version_history where migration_history = '" +
@@ -1004,7 +1014,7 @@ void Catalog::createDashboardSystemRoles() {
 
 void Catalog::CheckAndExecuteMigrations() {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   updateTableDescriptorSchema();
   updateFixlenArrayColumns();
   updateGeoColumns();
@@ -1076,7 +1086,7 @@ void Catalog::buildDictionaryMapUnlocked() {
 // NOTE(sy): Only used by --multi-instance clusters.
 void Catalog::reloadTableMetadata(int table_id) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   reloadTableMetadataUnlocked(table_id);
 }
 
@@ -1275,7 +1285,7 @@ void Catalog::reloadTableMetadataUnlocked(int table_id) {
 void Catalog::reloadCatalogMetadata(
     const std::map<int32_t, std::string>& user_name_by_user_id) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   reloadCatalogMetadataUnlocked(get_user_id_to_user_name_map());
 }
 
@@ -1579,7 +1589,7 @@ void Catalog::buildMaps() {
   const auto user_name_by_user_id = get_user_id_to_user_name_map();
 
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   buildDictionaryMapUnlocked();
   buildTablesMapUnlocked();
@@ -2138,7 +2148,7 @@ void Catalog::deleteMetadataForDashboards(const std::vector<int32_t> dashboard_i
   SysCatalog::instance().revokeDBObjectPrivilegesFromAllBatch(dash_objs, this);
   {
     cat_write_lock write_lock(this);
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
 
     sqliteConnector_.query("BEGIN TRANSACTION");
     try {
@@ -2340,7 +2350,7 @@ DictRef Catalog::addDictionary(ColumnDescriptor& cd) {
 
 void Catalog::delDictionary(const ColumnDescriptor& cd) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   if (!(cd.columnType.is_string() || cd.columnType.is_string_array())) {
     return;
   }
@@ -2477,7 +2487,7 @@ void Catalog::dropColumn(const TableDescriptor& td, const ColumnDescriptor& cd) 
 #endif  // defined(MAPD_EDITION_EE)
   {
     cat_write_lock write_lock(this);
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
     // caller must handle sqlite/chunk transaction TOGETHER
     sqliteConnector_.query_with_text_params(
         "DELETE FROM mapd_columns where tableid = ? and columnid = ?",
@@ -2795,7 +2805,7 @@ void Catalog::createTable(
 
   td.nColumns = columns.size();
   // TODO(sy): don't take disk locks or touch sqlite connector for temporary tables
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   if (td.persistenceLevel == Data_Namespace::MemoryLevel::DISK_LEVEL) {
     try {
@@ -3083,7 +3093,7 @@ void Catalog::createForeignServer(
     std::unique_ptr<foreign_storage::ForeignServer> foreign_server,
     bool if_not_exists) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   createForeignServerNoLocks(std::move(foreign_server), if_not_exists);
 }
 
@@ -3144,7 +3154,7 @@ const foreign_storage::ForeignServer* Catalog::getForeignServer(
 const std::unique_ptr<const foreign_storage::ForeignServer>
 Catalog::getForeignServerFromStorage(const std::string& server_name) {
   std::unique_ptr<foreign_storage::ForeignServer> foreign_server = nullptr;
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query_with_text_params(
       "SELECT id, name, data_wrapper_type, options, owner_user_id, creation_time "
       "FROM omnisci_foreign_servers WHERE name = ?",
@@ -3164,7 +3174,7 @@ Catalog::getForeignServerFromStorage(const std::string& server_name) {
 const std::unique_ptr<const foreign_storage::ForeignTable>
 Catalog::getForeignTableFromStorage(int table_id) {
   std::unique_ptr<foreign_storage::ForeignTable> foreign_table = nullptr;
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query_with_text_params(
       "SELECT table_id, server_id, options, last_refresh_time, next_refresh_time from "
       "omnisci_foreign_tables WHERE table_id = ?",
@@ -3248,7 +3258,7 @@ void Catalog::renameForeignServer(const std::string& server_name,
 
 void Catalog::dropForeignServer(const std::string& server_name) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   sqliteConnector_.query_with_text_params(
       "SELECT id from omnisci_foreign_servers where name = ?",
@@ -3291,7 +3301,7 @@ void Catalog::getForeignServersForUser(
     std::vector<const foreign_storage::ForeignServer*>& results) {
   sys_read_lock syscat_read_lock(&SysCatalog::instance());
   cat_read_lock read_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   // Customer facing and internal SQlite names
   std::map<std::string, std::string> col_names{{"server_name", "name"},
                                                {"data_wrapper", "data_wrapper_type"},
@@ -3414,7 +3424,7 @@ void Catalog::createUserMapping(
   }
 
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   sqliteConnector_.query_with_text_params(
       "SELECT id from omnisci_user_mappings where user_id = ? and foreign_server_id = ?",
@@ -3474,7 +3484,7 @@ const foreign_storage::UserMapping* Catalog::getUserMapping(
 const std::unique_ptr<const foreign_storage::UserMapping>
 Catalog::getUserMappingFromStorage(const int32_t user_id, const int foreign_server_id) {
   std::unique_ptr<foreign_storage::UserMapping> user_mapping = nullptr;
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query_with_text_params(
       "SELECT id, user_id, foreign_server_id, type, options FROM "
       "omnisci_user_mappings WHERE user_id = ? AND foreign_server_id = ?",
@@ -3495,7 +3505,7 @@ void Catalog::dropUserMapping(const int32_t user_id,
                               const int32_t foreign_server_id,
                               const bool if_exists) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   sqliteConnector_.query_with_text_params(
       "SELECT id from omnisci_user_mappings where user_id = ? and foreign_server_id = ?",
@@ -3517,7 +3527,7 @@ void Catalog::dropUserMapping(const int32_t user_id,
 
 void Catalog::dropAllUserMappingsForUser(const int32_t user_id) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   sqliteConnector_.query_with_text_params(
       "DELETE FROM omnisci_user_mappings WHERE user_id = ?",
@@ -3662,7 +3672,7 @@ void Catalog::alterPhysicalTableMetadata(
 void Catalog::alterTableMetadata(const TableDescriptor* td,
                                  const TableDescriptorUpdateParams& table_update_params) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     const auto physical_table_it = logicalToPhysicalTableMapById_.find(td->tableId);
@@ -3933,7 +3943,7 @@ void Catalog::addReferenceToForeignDict(ColumnDescriptor& referencing_column,
   CHECK_GE(dd->refcount, 1);
   ++dd->refcount;
   if (persist_reference) {
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
     sqliteConnector_.query_with_text_params(
         "UPDATE mapd_dictionaries SET refcount = refcount + 1 WHERE dictid = ?",
         {std::to_string(dict_id)});
@@ -3947,7 +3957,7 @@ bool Catalog::setColumnSharedDictionary(
     const TableDescriptor td,
     const std::vector<Parser::SharedDictionaryDef>& shared_dict_defs) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   if (shared_dict_defs.empty()) {
     return false;
@@ -4020,7 +4030,7 @@ void Catalog::setColumnDictionary(ColumnDescriptor& cd,
   int dictId{0};
   std::string folderPath;
   if (is_logical_table) {
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
 
     sqliteConnector_.query_with_text_params(
         "INSERT INTO mapd_dictionaries (name, nbits, is_shared, refcount) VALUES (?, ?, "
@@ -4264,7 +4274,7 @@ void Catalog::deleteTableCatalogMetadata(
     const TableDescriptor* logical_table,
     const std::vector<const TableDescriptor*>& physical_tables) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     // remove corresponding record from the logicalToPhysicalTableMap in sqlite database
@@ -4330,7 +4340,7 @@ void Catalog::executeDropTableSqliteQueries(const TableDescriptor* td) {
 
 void Catalog::renamePhysicalTable(const TableDescriptor* td, const string& newTableName) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
@@ -4357,7 +4367,7 @@ void Catalog::renamePhysicalTable(const TableDescriptor* td, const string& newTa
 void Catalog::renameTable(const TableDescriptor* td, const string& newTableName) {
   {
     cat_write_lock write_lock(this);
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
     // rename all corresponding physical tables if this is a logical table
     const auto physicalTableIt = logicalToPhysicalTableMapById_.find(td->tableId);
     if (physicalTableIt != logicalToPhysicalTableMapById_.end()) {
@@ -4397,7 +4407,7 @@ void Catalog::renameTable(const TableDescriptor* td, const string& newTableName)
 void Catalog::renamePhysicalTable(std::vector<std::pair<std::string, std::string>>& names,
                                   std::vector<int>& tableIds) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   // execute the SQL query
   try {
@@ -4528,7 +4538,7 @@ void Catalog::renameTable(std::vector<std::pair<std::string, std::string>>& name
 
   {
     cat_write_lock write_lock(this);
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
 
     sqliteConnector_.query("BEGIN TRANSACTION");
 
@@ -4602,7 +4612,7 @@ void Catalog::renameColumn(const TableDescriptor* td,
                            const ColumnDescriptor* cd,
                            const string& newColumnName) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     for (int i = 0; i <= cd->columnType.get_physical_cols(); ++i) {
@@ -4639,7 +4649,7 @@ void Catalog::renameColumn(const TableDescriptor* td,
 
 int32_t Catalog::createDashboard(DashboardDescriptor& vd) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     // TODO(andrew): this should be an upsert
@@ -4703,7 +4713,7 @@ int32_t Catalog::createDashboard(DashboardDescriptor& vd) {
 
 void Catalog::replaceDashboard(DashboardDescriptor& vd) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   CHECK(sqliteConnector_.getSqlitePtr());
   sqliteConnector_.query("BEGIN TRANSACTION");
@@ -4792,7 +4802,7 @@ std::string Catalog::calculateSHA1(const std::string& data) {
 
 std::string Catalog::createLink(LinkDescriptor& ld, size_t min_length) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     ld.link = calculateSHA1(ld.viewState + ld.viewMetadata + std::to_string(ld.userId))
@@ -5156,7 +5166,7 @@ void Catalog::updateForeignTablesInMapUnlocked() {
 void Catalog::setForeignServerProperty(const std::string& server_name,
                                        const std::string& property,
                                        const std::string& value) {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query_with_text_params(
       "SELECT id from omnisci_foreign_servers where name = ?",
       std::vector<std::string>{server_name});
@@ -5650,7 +5660,7 @@ std::vector<const TableDescriptor*> Catalog::getAllForeignTablesForRefresh() con
 
 void Catalog::updateForeignTableRefreshTimes(const int32_t table_id) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   CHECK(tableDescriptorMapById_.find(table_id) != tableDescriptorMapById_.end());
   auto table_descriptor = tableDescriptorMapById_.find(table_id)->second;
   CHECK(table_descriptor);
@@ -5693,7 +5703,7 @@ void Catalog::setForeignTableOptions(const std::string& table_name,
 void Catalog::setForeignTableProperty(const foreign_storage::ForeignTable* table,
                                       const std::string& property,
                                       const std::string& value) {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query_with_text_params(
       "SELECT table_id from omnisci_foreign_tables where table_id = ?",
       std::vector<std::string>{std::to_string(table->tableId)});
@@ -5790,7 +5800,7 @@ void Catalog::gatherAdditionalInfo(std::vector<std::string>& additional_info,
 int32_t Catalog::createCustomExpression(
     std::unique_ptr<CustomExpression> custom_expression) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   int32_t custom_expression_id{-1};
   try {
@@ -5847,7 +5857,7 @@ const CustomExpression* Catalog::getCustomExpression(int32_t custom_expression_i
 
 const std::unique_ptr<const CustomExpression> Catalog::getCustomExpressionFromStorage(
     int32_t custom_expression_id) {
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query_with_text_params(
       "SELECT id, name, expression_json, data_source_type, data_source_id, "
       "is_deleted FROM omnisci_custom_expressions WHERE id = ?",
@@ -5887,7 +5897,7 @@ std::vector<const CustomExpression*> Catalog::getCustomExpressionsForUser(
 void Catalog::updateCustomExpression(int32_t custom_expression_id,
                                      const std::string& expression_json) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   auto it = custom_expr_map_by_id_.find(custom_expression_id);
   if (it == custom_expr_map_by_id_.end() || it->second->is_deleted) {
     throw std::runtime_error{"Custom expression with id \"" +
@@ -5915,7 +5925,7 @@ void Catalog::updateCustomExpression(int32_t custom_expression_id,
 void Catalog::deleteCustomExpressions(const std::vector<int32_t>& custom_expression_ids,
                                       bool do_soft_delete) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
 
   std::vector<int32_t> invalid_ids;
   for (const auto id : custom_expression_ids) {
@@ -6027,7 +6037,7 @@ void Catalog::reassignOwners(const std::set<std::string>& old_owners,
   std::map<int32_t, std::vector<DBObject>> old_owner_db_objects;
   {
     cat_write_lock write_lock(this);
-    cat_sqlite_lock sqlite_lock(this);
+    cat_sqlite_lock sqlite_lock(getObjForLock());
     sqliteConnector_.query("BEGIN TRANSACTION");
     try {
       for (const auto old_user_id : old_owner_ids) {
@@ -6143,7 +6153,7 @@ void Catalog::restoreOldOwners(
     const std::map<int32_t, std::vector<DBObject>>& old_owner_db_objects,
     int32_t new_owner_id) {
   cat_write_lock write_lock(this);
-  cat_sqlite_lock sqlite_lock(this);
+  cat_sqlite_lock sqlite_lock(getObjForLock());
   sqliteConnector_.query("BEGIN TRANSACTION");
   try {
     for (const auto& [old_owner_id, db_objects] : old_owner_db_objects) {

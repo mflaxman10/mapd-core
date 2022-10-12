@@ -1,0 +1,53 @@
+{
+  "sources": [
+    {
+      "filename": "projection.glsl",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "lighting.glsl",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "shading.glsl",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "toneOperators.glsl",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "glsl"
+    },
+    {
+      "filename": "shadingBase.vert",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "shadingMain.vert",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "shadingMain.frag",
+      "file_path": "./",
+      "internal_path": "Shading/",
+      "language": "glsl",
+      "class": "fragment"
+    }
+  ]
+}

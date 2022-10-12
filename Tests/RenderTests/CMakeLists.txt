@@ -46,8 +46,9 @@ add_executable(QueryRendererTest
   Utils/MeshUtils.cpp
   Utils/ShaderUtils.cpp)
 
-# Path to tests for data file loading
+# Paths for data file loading
 add_compile_definitions(RENDER_TESTS_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/\")
+add_compile_definitions(GFX_DRIVER_PATH=\"${CMAKE_SOURCE_DIR}/GfxDriver/\")
 
 target_include_directories(ShaderCompilerTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)
 target_include_directories(QueryRendererTest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/../../QueryRenderer/gen-cpp)

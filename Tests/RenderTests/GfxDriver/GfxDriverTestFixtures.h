@@ -96,6 +96,8 @@ class GfxDriverTestShaderLibrary {
   static void init(Library& library) {
     library.addFromManifestFile("ShaderManifest.json",
                                 std::string(RENDER_TESTS_PATH) + "GfxDriver/shaders/");
+    library.addFromManifestFile("ShaderManifest.json",
+                                std::string(GFX_DRIVER_PATH) + "Render/shaders/");
   }
 };
 

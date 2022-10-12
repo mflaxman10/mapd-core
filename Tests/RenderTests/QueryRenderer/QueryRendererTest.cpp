@@ -567,8 +567,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
   ASSERT_NE(material, nullptr);
 
   // Sphere mesh draw data
-  auto mesh_data = build_mesh_draw_data<3>(
-      resource_mgr, build_uv_sphere(20, 10), "Sphere", {{"in_position"}}, *material);
+  auto mesh_data = build_mesh_draw_data(
+      resource_mgr, *build_uv_sphere(20, 10), "Sphere", {{"in_position"}}, *material);
 
   // Pipeline
   PipelineDescriptor pipeline_desc;

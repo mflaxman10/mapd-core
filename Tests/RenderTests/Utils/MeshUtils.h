@@ -2,8 +2,11 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
+
+#include <glm/mat4x4.hpp>
 
 #include "GfxDriver/Resources/BufferLayout.h"
 #include "GfxDriver/Resources/ResourceManager.h"
@@ -13,9 +16,13 @@
 
 namespace gfx {
 
+//
+// mat4x4
+//
+// DEPRECATED: use glm::mat4x4 instead
+//
 struct mat4x4 {
   float m[4][4];
-
   // Generate a perspective matrix intended for reversed depth testing (kGreaterOrEqual)
   // w and h are viewport width and height to compute aspect ratio
   // fov is in degrees
@@ -45,123 +52,81 @@ struct mat4x4 {
   void zero() { std::memset(m, 0, 16 * sizeof(float)); }
 };
 
-// Mesh class able to build vertex and index buffers with arbitrary
-// number of float attributes
-template <uint32_t NUM_ATTRS>
+//
+// Mesh class interface
+// Able to build vertex and index buffers with arbitrary number of float attributes
+//
+// TODO:
+//  - Support for different attribute types and BufferLayout
+//  - Dynamic attribute count
 class Mesh {
  public:
-  using Vertex = std::array<float, NUM_ATTRS>;
   using Attribute = std::pair<std::string, BufferAttrType>;
   using VertexResources = std::tuple<InterleavedBufferLayoutShPtr, BufferWrapperUqPtr>;
   using IndexedResources =
       std::tuple<InterleavedBufferLayoutShPtr, BufferWrapperUqPtr, BufferWrapperUqPtr>;
 
-  const float* vertexData() const {
-    return reinterpret_cast<const float*>(vertices_.data());
-  }
-  const size_t vertexDataSize() const {
-    return vertices_.size() * NUM_ATTRS * sizeof(float);
-  }
-  const uint32_t* const indexData() { return indices_.data(); }
-  const std::vector<uint32_t>& getIndices() const { return indices_; }
-  const std::vector<Attribute>& getAttributes() const { return attrs_; }
+  virtual ~Mesh() = default;
 
-  void clear() {
-    vertices_.clear();
-    indices_.clear();
-    attrs_.clear();
-  }
+  virtual const uint32_t getNumAttrs() const = 0;
 
-  uint32_t numVertices() const { return vertices_.size(); }
-  uint32_t numIndices() const { return indices_.size(); }
-  uint32_t numTriangles() const { return indices_.size() / 3; }
+  // Get raw vertex data, used to update the vertex buffer
+  virtual const float* vertexData() const = 0;
+  // Get the size of the vertex data in bytes
+  virtual const size_t vertexDataSize() const = 0;
 
-  void addVertex(std::array<float, NUM_ATTRS> v) { vertices_.emplace_back(v); }
+  virtual const std::vector<uint32_t>& getIndices() const = 0;
+  virtual const std::vector<Attribute>& getAttributes() const = 0;
 
-  // returns the offset of the first vertex and number of vertices added
-  std::pair<uint32_t, uint32_t> addVertices(const std::vector<float>& vertices) {
-    uint32_t first_vertex = vertices_.size();
-    auto num_values = vertices.size();
-    CHECK_EQ(num_values % NUM_ATTRS, 0u);
+  // Clear all mesh data (vertices, indices, attributes)
+  virtual void clear() = 0;
 
-    for (uint32_t value_index = 0; value_index < num_values; value_index += NUM_ATTRS) {
-      Vertex vertex;
-      for (uint32_t attr_index = 0; attr_index < NUM_ATTRS; ++attr_index) {
-        vertex[attr_index] = vertices[value_index + attr_index];
-      }
-      vertices_.emplace_back(vertex);
-    }
-    return {num_values / NUM_ATTRS, first_vertex};
-  }
+  // Get stats
+  virtual uint32_t numVertices() const = 0;
+  virtual uint32_t numIndices() const = 0;
+  virtual uint32_t numTriangles() const = 0;
 
-  void addIndex(uint32_t i) { indices_.emplace_back(i); }
+  // Add a single vertex
+  virtual void addVertex(const std::vector<float>& v) = 0;
+  // Add an array of vertices
+  // returns {offset of first vertex, number of vertices added}
+  virtual std::pair<uint32_t, uint32_t> addVertices(
+      const std::vector<float>& vertices) = 0;
 
-  void setIndices(const std::vector<uint32_t>& indices) { indices_ = indices; }
+  // Add a single index
+  virtual void addIndex(uint32_t i) = 0;
+  // Replace existing indices with the passed in vector
+  virtual void setIndices(std::vector<uint32_t> indices) = 0;
 
-  void addTriangle(uint32_t a, uint32_t b, uint32_t c) {
-    indices_.emplace_back(a);
-    indices_.emplace_back(b);
-    indices_.emplace_back(c);
-  }
+  // Add a vector of attributes to the attributes vector
+  virtual void addAttributes(const std::vector<Attribute>& attrs) = 0;
 
-  void addQuad(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
-    indices_.emplace_back(a);
-    indices_.emplace_back(b);
-    indices_.emplace_back(c);
-    indices_.emplace_back(a);
-    indices_.emplace_back(c);
-    indices_.emplace_back(d);
-  }
+  // Add a triangle to the indices vector
+  virtual void addTriangle(uint32_t a, uint32_t b, uint32_t c) = 0;
+  // Add a quad (2 triangles) to the indices vector
+  virtual void addQuad(uint32_t a, uint32_t b, uint32_t c, uint32_t d) = 0;
 
-  void addAttributes(const std::vector<Attribute>& attrs) {
-    for (const auto& attr : attrs) {
-      attrs_.push_back(attr);
-    }
-  }
+  // Append another Mesh with the same attribute count to this Mesh
+  // The appended mesh can be offset and uniformly scaled during merging
+  // position_offsets are applied to the first N attributes, with N being
+  // the number of position attributes. For example a 3D mesh should have
+  // the x, y, and z position attributes first, and position_offsets will
+  // be of length 3.
+  virtual void appendMesh(const Mesh& src,
+                          const std::vector<float>& position_offsets,
+                          const float scale) = 0;
 
-  VertexResources buildVertexResources(ResourceManager& resource_mgr,
-                                       const std::string& name) const {
-    auto vertex_buffer_wrapper =
-        resource_mgr.createBuffer(name + " VBO",
-                                  {BufferType::kVertexBuffer,
-                                   0,
-                                   // because we'll be using the createWithLayout()
-                                   // method, we need usage set to TransferDestBit.
-                                   BufferUsageBits::kTransferDestBit,
-                                   BufferAccessType::kDeviceLocal,
-                                   BufferAccessFreq::kDynamic});
+  // Build the vertex buffer only
+  virtual VertexResources buildVertexResources(ResourceManager& resource_mgr,
+                                               const std::string& name) const = 0;
 
-    CHECK(vertex_buffer_wrapper != nullptr);
-
-    auto buffer_layout = std::make_shared<InterleavedBufferLayout>();
-    CHECK(buffer_layout != nullptr);
-    for (auto const& attr : attrs_) {
-      buffer_layout->addAttribute(attr.first, attr.second);
-    }
-
-    auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
-    vertex_buffer->createWithLayout(vertexData(), vertexDataSize(), buffer_layout);
-
-    return {std::move(buffer_layout), std::move(vertex_buffer_wrapper)};
-  }
-
-  IndexedResources buildResources(ResourceManager& resource_mgr,
-                                  const std::string& name = "Test") const {
-    auto [buffer_layout, vertex_buffer_wrapper] =
-        buildVertexResources(resource_mgr, name);
-    auto index_buffer_wrapper =
-        resource_mgr.createIndexBuffer(name + " IBO", {this->getIndices()});
-
-    return {std::move(buffer_layout),
-            std::move(vertex_buffer_wrapper),
-            std::move(index_buffer_wrapper)};
-  }
-
- private:
-  std::vector<Vertex> vertices_;
-  std::vector<uint32_t> indices_;
-  std::vector<Attribute> attrs_;
+  // Build vertex buffer and index buffer
+  virtual IndexedResources buildResources(ResourceManager& resource_mgr,
+                                          const std::string& name = "Test") const = 0;
 };
+
+template <uint32_t NUM_ATTRS>
+std::unique_ptr<Mesh> make_mesh();
 
 // Data required to draw the Mesh given a compatible Pipeline
 struct MeshDrawData {
@@ -176,6 +141,15 @@ struct MeshDrawData {
 
   gfx::PrimitiveAssemblyUqPtr pa;
   uint32_t num_indices{0};
+
+  void destroyResources(ResourceManager& resource_mgr) {
+    if (vbo_wrapper) {
+      resource_mgr.destroyBuffer(std::move(vbo_wrapper));
+    }
+    if (ibo_wrapper) {
+      resource_mgr.destroyBuffer(std::move(ibo_wrapper));
+    }
+  }
 };
 
 // Generate all resources required to render mesh using resource_mgr
@@ -183,44 +157,18 @@ struct MeshDrawData {
 // material_attr_names pairs vertex attributes with Mesh attributes in PrimitiveAssembly
 // reference_material MUST consume the named vertex attributes
 // Caller takes ownership of resources and MUST destroy vbo_wrapper and ibo_wrapper
-template <uint32_t NUM_ATTRS>
 MeshDrawData build_mesh_draw_data(ResourceManager& resource_mgr,
-                                  const Mesh<NUM_ATTRS>& mesh,
+                                  const Mesh& mesh,
                                   const std::string& name,
                                   const std::vector<std::string>& material_attr_names,
-                                  Material& reference_material) {
-  MeshDrawData mesh_data;
-
-  std::tie(mesh_data.layout, mesh_data.vbo_wrapper, mesh_data.ibo_wrapper) =
-      mesh.buildResources(resource_mgr, name);
-  mesh_data.vbo = static_cast<VertexBuffer*>(mesh_data.vbo_wrapper.get());
-  mesh_data.ibo = static_cast<IndexBuffer*>(mesh_data.ibo_wrapper.get());
-  mesh_data.num_indices = mesh.numIndices();
-
-  // Build mesh / material attribute name pairs
-  auto const& mesh_attrs = mesh.getAttributes();
-  uint32_t num_attrs = mesh_attrs.size();
-  CHECK_EQ(num_attrs, material_attr_names.size());
-  VboAttrToShaderAttrPairs attr_pairs;
-  for (uint32_t i = 0; i < num_attrs; ++i) {
-    attr_pairs.push_back({mesh_attrs[i].first, material_attr_names[i]});
-  }
-
-  PrimitiveAssemblyAttrInfo attr_info = {{mesh_data.vbo, mesh_data.layout},
-                                         std::move(attr_pairs)};
-  mesh_data.pa = resource_mgr.createPrimitiveAssembly(name,
-                                                      PrimitiveTopology::kTriangleList,
-                                                      reference_material,
-                                                      attr_info,
-                                                      mesh_data.ibo);
-
-  return mesh_data;
-}
+                                  Material& reference_material);
 
 // UV style sphere mesh builder
-Mesh<3> build_uv_sphere(uint32_t meridians, uint32_t parallels);
+std::unique_ptr<Mesh> build_uv_sphere(uint32_t meridians,
+                                      uint32_t parallels,
+                                      bool build_normals = false);
 
 // Cube mesh builder
-Mesh<3> build_cube();
+std::unique_ptr<Mesh> build_cube(bool build_normals = false);
 
 }  // namespace gfx

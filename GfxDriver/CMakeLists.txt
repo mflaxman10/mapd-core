@@ -74,7 +74,10 @@ list(APPEND GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   Render/PPLLResources.cpp
-  Render/PPLLRender.cpp)
+  Render/PPLLRender.cpp
+  Render/Camera.cpp
+  Render/LightManager.cpp
+  Render/PBRMaterialManager.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   RenderDoc/RenderDoc.cpp)
@@ -89,6 +92,7 @@ set(GFXDRIVER_INCLUDE_DIRS "")
 set(GFXDRIVER_LIBS "")
 
 find_package(Glslang REQUIRED)
+
 # Extension enabling. Must match flags specified when building glslang
 add_definitions(-DNV_EXTENSIONS -DAMD_EXTENSIONS)
 list(APPEND GFXDRIVER_SOURCES
@@ -147,7 +151,8 @@ list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/WSI/VulkanWSI.cpp)
 
 find_package(GLFW3)
-if (GLFW3_FOUND)
+
+if(GLFW3_FOUND)
   list(APPEND GFXDRIVER_LIBS ${GLFW3_LIBRARIES})
   list(APPEND GFXDRIVER_DEFS "-DHAVE_GLFW")
   list(APPEND GFXDRIVER_SOURCES
@@ -169,6 +174,7 @@ if (GLFW3_FOUND)
 
   add_library(GfxImGui ${ImGuiSourceFiles})
   target_include_directories(GfxImGui PRIVATE ${ImGui_PATH})
+
   if(${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU")
     target_compile_options(GfxImGui PRIVATE -Wno-class-memaccess)
   endif()

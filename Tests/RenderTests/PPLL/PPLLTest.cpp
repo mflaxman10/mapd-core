@@ -187,7 +187,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   // sphere mesh
   auto mesh = build_uv_sphere(20, 10);
   auto [buffer_layout, vertex_buffer_wrapper, index_buffer_wrapper] =
-      mesh.buildResources(resource_mgr);
+      mesh->buildResources(resource_mgr);
 
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
   auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
@@ -279,14 +279,14 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   auto draw_begin = timer_start();
   // draw sphere instances
   if constexpr (kLogStats) {
-    std::cout << "num sphere triangles: " << mesh.numTriangles() << std::endl;
-    std::cout << "total triangles: " << mesh.numTriangles() * kNumSpheres << std::endl;
+    std::cout << "num sphere triangles: " << mesh->numTriangles() << std::endl;
+    std::cout << "total triangles: " << mesh->numTriangles() * kNumSpheres << std::endl;
   }
   cmd_list.beginRenderPass(*empty_render_pass, *framebuffer)
       .drawIndexed(*draw_pipeline,
                    *vertex_buffer,
                    *index_buffer,
-                   mesh.numIndices(),
+                   mesh->numIndices(),
                    0,
                    0,
                    kNumSpheres)
@@ -455,14 +455,14 @@ TEST_F(UntypedPPLLTest, StencilThenCoverTest) {
     circle_data.push_back(cos(theta * k2Pi) * kCircleRadius);
   }
 
-  Mesh<2> mesh;
-  mesh.addAttributes({{"in_position", BufferAttrType::kVec2f}});
+  auto mesh = make_mesh<2>();
+  mesh->addAttributes({{"in_position", BufferAttrType::kVec2f}});
 
-  auto [circle_num_verts, circle_first_vert] = mesh.addVertices(circle_data);
-  auto [shape_num_verts, shape_first_vert] = mesh.addVertices(shape_data);
+  auto [circle_num_verts, circle_first_vert] = mesh->addVertices(circle_data);
+  auto [shape_num_verts, shape_first_vert] = mesh->addVertices(shape_data);
 
   auto [buffer_layout, vertex_buffer_wrapper] =
-      mesh.buildVertexResources(resource_mgr, "Shape");
+      mesh->buildVertexResources(resource_mgr, "Shape");
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
 
   PrimitiveAssemblyAttrInfo attr_info{{vertex_buffer, buffer_layout},

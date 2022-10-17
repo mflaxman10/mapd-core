@@ -21,7 +21,10 @@ if(ENABLE_CUDA)
 endif()
 
 find_package(fmt REQUIRED)
-set(EXECUTE_TEST_LIBS gtest mapd_thrift QueryRunner fmt::fmt ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES} ${ZLIB_LIBRARIES})
+# If ENABLE_AWS_S3=off AwsS3_CURL_SUPPORT will be empty
+set(EXECUTE_TEST_LIBS gtest mapd_thrift QueryRunner fmt::fmt ${MAPD_LIBRARIES}
+  ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES} ${ZLIB_LIBRARIES}
+  ${AwsS3_CURL_SUPPORT})
 set(THRIFT_HANDLER_TEST_LIBRARIES thrift_handler ${EXECUTE_TEST_LIBS})
 
 #Replace Licensing library with TestLicensing library
@@ -291,7 +294,8 @@ list(APPEND SANITY_TEST_PROGRAMS ForeignServerDdlTest)
 ##########
 
 add_executable(ForeignStorageCacheTest ForeignStorageCacheTest.cpp)
-target_link_libraries(ForeignStorageCacheTest gtest ${MAPD_LIBRARIES})
+target_link_libraries(ForeignStorageCacheTest gtest ${MAPD_LIBRARIES}
+  ${AwsS3_CURL_SUPPORT})
 add_test(ForeignStorageCacheTest ForeignStorageCacheTest ${TEST_ARGS})
 list(APPEND SANITY_TEST_PROGRAMS ForeignStorageCacheTest)
 
@@ -434,7 +438,7 @@ list(APPEND SANITY_TEST_PROGRAMS ParallelExecutorsTest)
 ##########
 
 add_executable(PersistentStorageTest PersistentStorageTest.cpp)
-target_link_libraries(PersistentStorageTest gtest ${MAPD_LIBRARIES})
+target_link_libraries(PersistentStorageTest gtest ${MAPD_LIBRARIES} ${CURL_LIBRARY})
 add_test(PersistentStorageTest PersistentStorageTest ${TEST_ARGS})
 list(APPEND SANITY_TEST_PROGRAMS PersistentStorageTest)
 
@@ -527,9 +531,16 @@ list(APPEND SANITY_TEST_PROGRAMS StorageTest)
 
 add_executable(StringDictionaryTest StringDictionaryTest.cpp)
 if(ENABLE_FOLLY)
-  target_link_libraries(StringDictionaryTest gtest mapd_thrift StringDictionary StringOps Logger Utils $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,9.0>>:stdc++fs> ${CMAKE_DL_LIBS} ${Folly_LIBRARIES} ${Boost_LIBRARIES} ${ZLIB_LIBRARIES})
+  target_link_libraries(StringDictionaryTest gtest mapd_thrift StringDictionary
+    StringOps Logger Utils
+    $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,9.0>>:stdc++fs>
+    ${CMAKE_DL_LIBS} ${Folly_LIBRARIES} ${Boost_LIBRARIES} ${ZLIB_LIBRARIES}
+    ${AwsS3_CURL_SUPPORT})
 else()
-  target_link_libraries(StringDictionaryTest gtest mapd_thrift StringDictionary StringOps Logger Utils $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,9.0>>:stdc++fs> ${CMAKE_DL_LIBS} ${Boost_LIBRARIES} ${ZLIB_LIBRARIES})
+  target_link_libraries(StringDictionaryTest gtest mapd_thrift StringDictionary
+    StringOps Logger Utils
+    $<$<AND:$<CXX_COMPILER_ID:GNU>,$<VERSION_LESS:$<CXX_COMPILER_VERSION>,9.0>>:stdc++fs>
+    ${CMAKE_DL_LIBS} ${Boost_LIBRARIES} ${ZLIB_LIBRARIES} ${AwsS3_CURL_SUPPORT})
 endif()
 add_test(StringDictionaryTest StringDictionaryTest ${TEST_ARGS})
 list(APPEND SANITY_TEST_PROGRAMS StringDictionaryTest)
@@ -562,7 +573,7 @@ list(APPEND SANITY_TEST_PROGRAMS TableFunctionsTest)
 ##########
 
 add_executable(ThreadingTest Shared/ThreadingTest.cpp)
-target_link_libraries(ThreadingTest gtest Logger Shared ${LLVM_LINKER_FLAGS} ${TBB_LIBRARIES})
+target_link_libraries(ThreadingTest dl gtest Logger Shared ${LLVM_LINKER_FLAGS} ${TBB_LIBRARIES})
 add_test(ThreadingTest ThreadingTest ${TEST_ARGS})
 list(APPEND SANITY_TEST_PROGRAMS ThreadingTest)
 
@@ -623,7 +634,8 @@ endif()
 ##########
 
 add_executable(SessionsStoreTest SessionsStoreTest.cpp)
-target_link_libraries(SessionsStoreTest gtest Catalog ${Boost_LIBRARIES} ${MAPD_LIBRARIES} ${CUDA_LIBRARIES})
+target_link_libraries(SessionsStoreTest gtest Catalog ${Boost_LIBRARIES}
+  ${MAPD_LIBRARIES} ${CUDA_LIBRARIES} ${AwsS3_CURL_SUPPORT})
 add_test(SessionsStoreTest SessionsStoreTest ${TEST_ARGS})
 list(APPEND SANITY_TEST_PROGRAMS SessionsStoreTest)
 

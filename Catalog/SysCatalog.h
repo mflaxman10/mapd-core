@@ -48,9 +48,6 @@
 #endif  // HAVE_LDAP
 #include "ObjectRoleDescriptor.h"
 #include "PkiServer.h"
-#ifdef HAVE_REST_AUTH
-#include "RestServer.h"
-#endif  // HAVE_REST_AUTH
 #ifdef HAVE_SAML
 #include "SamlServer.h"
 #endif  // HAVE_SAML

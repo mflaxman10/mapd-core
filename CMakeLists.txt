@@ -712,16 +712,20 @@ endif()
 add_subdirectory(ThirdParty/googlebenchmark)
 
 # aws-sdk
+find_package(CURL REQUIRED QUIET)
+list(APPEND CURL_LIBRARIES ${OPENSSL_LIBRARIES})
 option(ENABLE_AWS_S3 "Enable AWS S3 support" ON)
 if(ENABLE_AWS_S3)
   find_package(LibAwsS3)
   if(NOT LibAwsS3_FOUND)
+    # Note for a build with static arrow libs (centos)
+    # aws-sdk-cpp must be included.
     set(ENABLE_AWS_S3 OFF CACHE BOOL "Enable AWS S3 support" FORCE)
   else()
     add_definitions("-DHAVE_AWS_S3")
+    set(AwsS3_CURL_SUPPORT ${CURL_LIBRARIES})
   endif()
 endif()
-
 # Arrow
 find_package(Arrow REQUIRED)
 add_definitions("-DARROW_NO_DEPRECATED_API")
@@ -901,23 +905,6 @@ endif()
 
 add_subdirectory(SqliteConnector)
 
-option(ENABLE_REST_AUTH "Enable custom REST authentication service" ON)
-if(MSVC)
-  set(ENABLE_REST_AUTH OFF)
-endif()
-if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND ENABLE_REST_AUTH)
-  add_definitions("-DHAVE_REST_AUTH")
-  set(BUILD_CPR_TESTS OFF CACHE BOOL "Don't build cpr tests")
-  find_package(CURL REQUIRED QUIET)
-  if(CURL_FOUND)
-    # the overide here is important for static cpr linking
-    set(CURL_LIBRARIES ${LibAwsS3_SUPPORT_LIBRARIES})
-    set(USE_SYSTEM_CURL ON CACHE BOOL "Use the system curl for faster builds")
-  endif()
-  add_subdirectory(ThirdParty/cpr/cpr)
-  include_directories(ThirdParty/cpr/cpr/include)
-endif()
-
 option(ENABLE_KRB5 "Enable Kerberos support" OFF)
 if(ENABLE_KRB5)
   if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
@@ -964,6 +951,16 @@ if("${MAPD_EDITION_LOWER}" STREQUAL "ce" OR ENABLE_LICENSING)
   add_definitions("-DHAVE_LICENSING")
 else()
   set(MAPD_PACKAGE_FLAGS "${MAPD_PACKAGE_FLAGS}-DONOTDISTRIBUTE")
+endif()
+
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee")
+  # The variable USE_SYSTEM_CURL is used by the third party product 'cpr'
+  set(USE_SYSTEM_CURL ON CACHE BOOL "Use the system curl for faster builds")
+endif()
+
+if("${MAPD_EDITION_LOWER}" STREQUAL "ee" AND ENABLE_LICENSING)
+  set(BUILD_CPR_TESTS OFF CACHE BOOL "Don't build cpr tests")
+  add_subdirectory(ThirdParty/cpr/cpr)
 endif()
 
 add_subdirectory(Catalog)
@@ -1118,13 +1115,14 @@ configure_file(
 list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/heavyai_git_hash.txt)
 list(APPEND ADDITIONAL_MAKE_CLEAN_FILES ${CMAKE_BINARY_DIR}/MapDRelease.h)
 
+# note if aws isn't enabled Aws_CURL_SUPPORT is empty
 target_link_libraries(heavydb mapd_thrift thrift_handler ${MAPD_LIBRARIES} ${Boost_LIBRARIES} ${CMAKE_DL_LIBS}
     ${CUDA_LIBRARIES} ${PROFILER_LIBS} ${ZLIB_LIBRARIES} ${BLOSC_LIBRARIES}
-    ${LOCALE_LINK_FLAG})
+    ${LOCALE_LINK_FLAG} ${AwsS3_CURL_SUPPORT})
 
 target_link_libraries(initheavy mapd_thrift thrift_handler ${MAPD_LIBRARIES} ${Boost_LIBRARIES} ${CMAKE_DL_LIBS}
     ${CUDA_LIBRARIES} ${PROFILER_LIBS} ${ZLIB_LIBRARIES} ${BLOSC_LIBRARIES}
-    ${LOCALE_LINK_FLAG})
+    ${LOCALE_LINK_FLAG} ${AwsS3_CURL_SUPPORT})
 
 macro(set_dpkg_arch arch_in arch_out)
   if("${arch_in}" STREQUAL "x86_64")

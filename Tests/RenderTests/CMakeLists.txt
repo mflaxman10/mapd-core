@@ -66,7 +66,7 @@ target_link_libraries(GfxExperimentalTest gtest GfxDriver Shared ${CMAKE_DL_LIBS
 target_link_libraries(PPLLTest gtest GfxDriver Shared ${CMAKE_DL_LIBS})
 target_link_libraries(RaytracingTest gtest GfxDriver Shared ${CMAKE_DL_LIBS})
 
-set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES})
+set(QUERY_RENDER_TEST_LIBS mapd_thrift GfxDriver QueryRenderer ShaderTemplates ${MAPD_LIBRARIES} ${CMAKE_DL_LIBS} ${CUDA_LIBRARIES} ${Boost_LIBRARIES} ${AwsS3_CURL_SUPPORT})
 target_link_libraries(QueryRendererTest gtest ${QUERY_RENDER_TEST_LIBS})
 
 set(TEST_ARGS "--gtest_output=xml:../../")

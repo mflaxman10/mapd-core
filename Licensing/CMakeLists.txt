@@ -16,6 +16,7 @@ if(ENABLE_LICENSING)
     "${CMAKE_BINARY_DIR}/Licensing/AWSProductCodes.h" @ONLY)
   add_library(AWSMarketplace AWSMarketplace.cpp AWSMarketplace.h ${CMAKE_BINARY_DIR}/Licensing/AWSProductCodes.h)
   target_link_libraries(AWSMarketplace cpr ${OPENSSL_LIBRARIES})
+  target_include_directories(AWSMarketplace PRIVATE ${CMAKE_SOURCE_DIR}/ThirdParty/cpr/cpr/include)
 endif()
 
 set(CGO_LDFLAGS "${CMAKE_BINARY_DIR}/Licensing/CMakeFiles/EtcdCpp.dir/etcd.cpp.o -lstdc++")

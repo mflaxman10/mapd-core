@@ -939,7 +939,7 @@ bool RemoteColumnDescription::isMappingAllowed(const SQLTypeInfo& omnisci_typein
     // Widening coercions for Integer types only allowed from unsigned integer types
     switch (odbc_base_type) {
       case SQL_BIGINT:
-        if (omnisci_type == SQLTypes::kBIGINT && is_unsigned) {
+        if (is_unsigned) {
           return false;
         }
         break;

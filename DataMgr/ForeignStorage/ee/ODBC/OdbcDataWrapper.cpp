@@ -241,7 +241,7 @@ void load_temporal_into_data_block(const foreign_storage::RemoteData& remote_dat
     if (!remote_data.null_or_strlen[i].has_value()) {
       // is null
       result.timestamps.push_back(inline_fixed_encoding_null_val(sql_type_info));
-      if (sql_type_info.get_notnull()) {
+      if (sql_type_info.get_notnull() && result.track_rejected_rows) {
         result.rejected_rows.insert(i);
       }
     } else {
@@ -278,6 +278,9 @@ void json_extract_column_descriptions(
     rcd.omnisci_type_name = cd.FindMember("omnisci_type_name")->value.GetString();
     rcd.omnisci_column_id = cd.FindMember("omnisci_column_id")->value.GetInt();
     rcd.odbc_base_type = cd.FindMember("odbc_base_type")->value.GetInt();
+    rcd.is_unsigned = cd.HasMember("is_unsigned")
+                          ? cd.FindMember("is_unsigned")->value.GetBool()
+                          : false;
     remote_column_detail.insert({rcd.omnisci_column_id, rcd});
   }
 }
@@ -299,6 +302,7 @@ void json_add_column_descriptions(
     column_value.AddMember(
         "omnisci_type_name", cd.omnisci_type_name, document.GetAllocator());
     column_value.AddMember("odbc_base_type", cd.odbc_base_type, document.GetAllocator());
+    column_value.AddMember("is_unsigned", cd.is_unsigned, document.GetAllocator());
     column_values.PushBack(column_value, document.GetAllocator());
   }
   document.AddMember("column_values", column_values, document.GetAllocator());
@@ -709,10 +713,20 @@ void encode_null_values(foreign_storage::RemoteData& remote_data,
     if (!remote_data.null_or_strlen[i].has_value()) {
       // is null, encode null_value into data array
       dest_ptr[i] = foreign_storage::get_null_value<Type>();
-      if (type_info.get_notnull()) {
+      if (type_info.get_notnull() && result.track_rejected_rows) {
         result.rejected_rows.insert(i);
       }
-    } else if (remote_data_ptr[i] < min_value || remote_data_ptr[i] > max_value) {
+      continue;
+    }
+
+    bool min_value_exceeded = false;
+    if constexpr (std::is_signed<RemoteType>::value) {
+      // check if min value exceeded only in signed case
+      min_value_exceeded = remote_data_ptr[i] < min_value;
+    }
+    static_assert(static_cast<RemoteType>(std::numeric_limits<Type>::max()) <=
+                  std::numeric_limits<RemoteType>::max());
+    if (min_value_exceeded || remote_data_ptr[i] > static_cast<RemoteType>(max_value)) {
       if (!result.track_rejected_rows) {
         std::stringstream error_message;
         error_message << "ODBC column contains values that are outside the range of the "
@@ -736,7 +750,7 @@ using NumericEncKey =
     std::pair<int32_t /*odbc_octet_transfer_size*/, int /*type_info_size*/>;
 using NumericEnc =
     std::function<void(RemoteData&, int8_t*, const SQLTypeInfo&, RowSetResult& result)>;
-const std::map<NumericEncKey, NumericEnc> int_enc_map = {
+const std::map<NumericEncKey, NumericEnc> signed_int_enc_map = {
     // one-to-one
     {{8, 8}, &encode_null_values<int64_t, int64_t>},
     {{4, 4}, &encode_null_values<int32_t, int32_t>},
@@ -753,7 +767,21 @@ const std::map<NumericEncKey, NumericEnc> int_enc_map = {
 
     {{2, 1}, &encode_null_values<int16_t, int8_t>},
 
-    // widening (unsigned only)
+};
+
+const std::map<NumericEncKey, NumericEnc> unsigned_int_enc_map = {
+    // one-to-one
+    {{4, 4}, &encode_null_values<uint32_t, int32_t>},
+    {{2, 2}, &encode_null_values<uint16_t, int16_t>},
+    {{1, 1}, &encode_null_values<uint8_t, int8_t>},
+
+    // narrowing
+    {{4, 2}, &encode_null_values<uint32_t, int16_t>},
+    {{4, 1}, &encode_null_values<uint32_t, int8_t>},
+
+    {{2, 1}, &encode_null_values<uint16_t, int8_t>},
+
+    // widening
     {{4, 8}, &encode_null_values<uint32_t, int64_t>},
     {{2, 4}, &encode_null_values<uint16_t, int32_t>},
     {{1, 2}, &encode_null_values<uint8_t, int16_t>},
@@ -780,8 +808,17 @@ void load_numerics_into_data_block(RemoteData& remote_data,
   NumericEncKey key = {remote_data.odbc_octet_transfer_size, type_info.get_size()};
 
   if (type_info.is_integer()) {
-    auto itr = int_enc_map.find(key);
-    CHECK(itr != int_enc_map.end()) << "Unhandled type: " << type_info.get_type_name();
+    std::map<NumericEncKey, NumericEnc>::const_iterator itr;
+    bool is_found;
+    if (remote_data.is_unsigned) {
+      itr = unsigned_int_enc_map.find(key);
+      is_found = itr != unsigned_int_enc_map.end();
+    } else {
+      itr = signed_int_enc_map.find(key);
+      is_found = itr != signed_int_enc_map.end();
+    }
+    CHECK(is_found) << "Unhandled type: key={" << key.first << ", " << key.second
+                    << "}, type='" << type_info.get_type_name() << "'.";
     itr->second(remote_data, dest_ptr, type_info, result);
 
   } else if (type_info.is_fp()) {

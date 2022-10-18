@@ -2927,9 +2927,10 @@ const std::vector<OdbcInvalidCoercionSelectTestParams> invalid_coercion_tests = 
 
     {"FLOAT", "DOUBLE", "floating_point.csv"},
 
-    // TODO: Remove when fixing odbc unsigned bigint to bigint coercion
     {"BIGINT UNSIGNED", "BIGINT", "int64.csv"},
-};
+    {"BIGINT UNSIGNED", "INTEGER", "int32.csv"},
+    {"BIGINT UNSIGNED", "SMALLINT", "int16.csv"},
+    {"BIGINT UNSIGNED", "TINYINT", "int8.csv"}};
 
 INSTANTIATE_TEST_SUITE_P(OdbcCoercionSelect,
                          OdbcInvalidCoercionSelectTest,
@@ -2973,8 +2974,6 @@ static std::vector<OdbcColumnDefinitionCoercionRangeErr> odbc_definitions_for_ra
     {"INTEGER ENCODING FIXED(16)", "COERCION_INTEGER16", "int16_err.csv", "DECIMAL (38)"},
     {"INTEGER ENCODING FIXED(8)", "COERCION_INTEGER8", "int8_err.csv", "DECIMAL (38)"},
 
-    // TODO: Fix odbc unsigned bigint to bigint coercion
-    /*{"BIGINT", "COERCION_UNSIGNED", "int64_err.csv", "BIGINT UNSIGNED"}*/
     {"INTEGER", "COERCION_UNSIGNED", "int_val_2147483648.csv", "INTEGER UNSIGNED"},
     {"SMALLINT", "COERCION_UNSIGNED", "int16_err.csv", "SMALLINT UNSIGNED"},
     {"TINYINT", "COERCION_UNSIGNED", "int_val_128.csv", "TINYINT UNSIGNED"}};
@@ -3013,25 +3012,20 @@ class OdbcCoercionSelectTestRangeExceeded
          "Integer 32768 exceeds maximum value for INTEGER(16)"},
         {{"COERCION_INTEGER8", "DECIMAL (38)"},
          "Integer -128 exceeds minimum value for nullable INTEGER(8)"},
-        {{"COERCION_UNSIGNED", "BIGINT UNSIGNED"},
-         "ODBC column contains values that are outside the range of the database column "
-         "type INTEGER. Min allowed value: -9223372036854775808. Max allowed value: "
-         "9223372036854775807. Encountered value: -9223372036854775808. Foreign table: " +
-             foreign_table},
         {{"COERCION_UNSIGNED", "INTEGER UNSIGNED"},
          "ODBC column contains values that are outside the range of the database column "
          "type INTEGER. Min allowed value: -2147483647. Max allowed value: 2147483647. "
-         "Encountered value: -2147483648. Foreign table: " +
+         "Encountered value: 2147483648. Foreign table: " +
              foreign_table},
         {{"COERCION_UNSIGNED", "SMALLINT UNSIGNED"},
          "ODBC column contains values that are outside the range of the database column "
          "type SMALLINT. Min allowed value: -32767. Max allowed value: 32767. "
-         "Encountered value: -32768. Foreign table: " +
+         "Encountered value: 32768. Foreign table: " +
              foreign_table},
         {{"COERCION_UNSIGNED", "TINYINT UNSIGNED"},
          "ODBC column contains values that are outside the range of the database column "
          "type TINYINT. Min allowed value: -127. Max allowed value: 127. Encountered "
-         "value: -128. Foreign table: " +
+         "value: 128. Foreign table: " +
              foreign_table}};
 
     auto idx = possible_values.find({column_name, column_type});

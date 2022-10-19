@@ -623,6 +623,7 @@ bool VulkanPlatform::isDeviceSuitable(const VulkanPhysicalDevice& device,
     check_feature(vk12_features.uniformBufferStandardLayout,
                   "uniformBufferStandardLayout");
     check_feature(vk12_features.shaderBufferInt64Atomics, "shaderBufferInt64Atomics");
+    check_feature(vk12_features.scalarBlockLayout, "scalarBlockLayout");
 
     // Synchronization 2 (core in 1.3)
     // We mark the extension as required but double check that the device supports
@@ -686,6 +687,7 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
     if (physical_device.getVulkan12Features().shaderSubgroupExtendedTypes) {
       vk12_features.shaderSubgroupExtendedTypes = VK_TRUE;
     }
+    vk12_features.scalarBlockLayout = VK_TRUE;
 
     // Synchronization 2
     VkPhysicalDeviceSynchronization2FeaturesKHR synchronization2_features = {};

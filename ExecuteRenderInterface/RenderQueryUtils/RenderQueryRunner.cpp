@@ -289,7 +289,14 @@ ExecutionResult RenderQueryRunner::validateQuery(
     const RenderQueryExecutionOptions& render_query_exec_opts) {
   ExecutionResult result;
 
+  auto timer = DEBUG_TIMER(__func__);
+
+  std::optional<logger::ThreadLocalIds> parent_thread_local_ids;
   auto validate_func = [&](const size_t executor_index) {
+    std::optional<logger::LocalIdsScopeGuard> lisg;
+    if (parent_thread_local_ids) {
+      lisg = parent_thread_local_ids->setNewThreadId();
+    }
     auto executor =
         Executor::getExecutor(executor_index,
                               render_handler.db_handler_->jit_debug_ ? "/tmp" : "",
@@ -304,6 +311,7 @@ ExecutionResult RenderQueryRunner::validateQuery(
   };
 
   if (use_parallel_executors_) {
+    parent_thread_local_ids = logger::thread_local_ids();
     auto validate_task = std::make_shared<QueryDispatchQueue::Task>(validate_func);
     render_handler.dispatch_query_task(validate_task);
     auto result_future = validate_task->get_future();
@@ -330,8 +338,15 @@ ExecutionResult RenderQueryRunner::executeQuery(
     render_info.forceNonInSitu();
   }
 
+  auto timer = DEBUG_TIMER(__func__);
+
   ExecutionResult result;
+  std::optional<logger::ThreadLocalIds> parent_thread_local_ids;
   auto query_execute_func = [&](auto const executor_index) {
+    std::optional<logger::LocalIdsScopeGuard> lisg;
+    if (parent_thread_local_ids) {
+      lisg = parent_thread_local_ids->setNewThreadId();
+    }
     auto executor =
         Executor::getExecutor(executor_index,
                               render_handler.db_handler_->jit_debug_ ? "/tmp" : "",
@@ -343,6 +358,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
   };
 
   if (use_parallel_executors_) {
+    parent_thread_local_ids = logger::thread_local_ids();
     auto query_execute_task =
         std::make_shared<QueryDispatchQueue::Task>(query_execute_func);
 

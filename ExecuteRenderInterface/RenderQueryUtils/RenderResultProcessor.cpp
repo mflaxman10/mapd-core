@@ -553,7 +553,12 @@ size_t ExecutorProcessResultRows(
       const auto end_entry = std::min(start_entry + stride, entry_count);
       threads.push_back(std::async(
           std::launch::async,
-          [&rows, &do_work, &row_idx](const size_t start, const size_t end) {
+          [&rows,
+           &do_work,
+           &row_idx,
+           parent_thread_local_ids = logger::thread_local_ids()](const size_t start,
+                                                                 const size_t end) {
+            logger::LocalIdsScopeGuard lisg = parent_thread_local_ids.setNewThreadId();
             for (size_t i = start; i < end; ++i) {
               auto crt_row = rows.getRowAtNoTranslations(i);
               if (!crt_row.empty()) {
@@ -617,7 +622,9 @@ size_t ExecutorProcessResultRows(
     for (size_t i = 0; i < thread_ranges.size(); ++i) {
       threads.push_back(std::async(
           std::launch::async,
-          [&](const size_t start, const size_t end, const size_t thread_idx) {
+          [&, parent_thread_local_ids = logger::thread_local_ids()](
+              const size_t start, const size_t end, const size_t thread_idx) {
+            logger::LocalIdsScopeGuard lisg = parent_thread_local_ids.setNewThreadId();
             for (size_t i = start; i < end; ++i) {
               auto crt_row = rows.getRowAtNoTranslations(i);
               if (!crt_row.empty()) {
@@ -842,8 +849,10 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
              &worker_vertex_counts,
              &worker_rowid_assignment,
              &row_idx,
-             &approx_count_per_worker](
+             &approx_count_per_worker,
+             parent_thread_local_ids = logger::thread_local_ids()](
                 const size_t start, const size_t end, const size_t worker_idx) {
+              logger::LocalIdsScopeGuard lisg = parent_thread_local_ids.setNewThreadId();
               worker_rowid_assignment[worker_idx].reserve(approx_count_per_worker);
 
               SqlQueryLineJSONParser::LineDrawBufferData lineDrawBufferData;
@@ -898,8 +907,13 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
       for (size_t i = 0; i < worker_count; i++) {
         buffer_threads.push_back(std::async(
             std::launch::async,
-            [&indvboData, &worker_rowid_assignment, &worker_vertex_counts](
-                const size_t worker_idx) {
+            [&indvboData,
+             &worker_rowid_assignment,
+             &worker_vertex_counts,
+             parent_thread_local_ids =
+                 logger::thread_local_ids()](const size_t worker_idx) {
+              logger::LocalIdsScopeGuard lisg = parent_thread_local_ids.setNewThreadId();
+
               // vertex_ctr_offset is the number of vertices processed by all
               // other workers that came before this one
               size_t vertex_ctr_offset = 0;
@@ -1886,7 +1900,9 @@ inline void multithread_container(InputIt first, InputIt last, UnaryFunction f) 
       }
       threads.push_back(std::async(
           std::launch::async,
-          [&](InputIt curr_item, InputIt end_item) {
+          [&, parent_thread_local_ids = logger::thread_local_ids()](InputIt curr_item,
+                                                                    InputIt end_item) {
+            logger::LocalIdsScopeGuard lisg = parent_thread_local_ids.setNewThreadId();
             for (; curr_item != end_item; ++curr_item) {
               f(&(*curr_item));
             }

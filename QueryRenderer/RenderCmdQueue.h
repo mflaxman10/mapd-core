@@ -23,6 +23,8 @@
 #include <mutex>
 #include <thread>
 
+#include "Logger/Logger.h"
+
 namespace QueryRenderer {
 
 class RenderCmdQueue {
@@ -43,10 +45,14 @@ class RenderCmdQueue {
     CleanupFunc clean_func;
     CommandId id;
     std::exception_ptr err;
+    logger::ThreadLocalIds parent_thread_local_ids;
 
-    RenderCommand() : id{-1} {}
+    RenderCommand() : id{-1}, parent_thread_local_ids{logger::thread_local_ids()} {}
     RenderCommand(RenderFunc rf, CleanupFunc cf, const CommandId i)
-        : render_func{rf}, clean_func{cf}, id{i} {}
+        : render_func{rf}
+        , clean_func{cf}
+        , id{i}
+        , parent_thread_local_ids{logger::thread_local_ids()} {}
   };
 
   std::list<RenderCommand> command_queue_;

@@ -235,7 +235,13 @@ XformOp::OpResult OpExecuteUtils::executeThrustOp(
         CHECK_EQ(buffer_info.size(), 1u);
         auto itr = buffer_info.begin();
         if (itr->buffer_data_map.size()) {
+          std::unique_ptr<logger::ThreadLocalIds> parent_thread_local_ids;
           auto do_work = [&](auto const& gpu_item) {
+            std::unique_ptr<logger::LocalIdsScopeGuard> lisg;
+            if (parent_thread_local_ids) {
+              lisg = std::make_unique<logger::LocalIdsScopeGuard>(
+                  parent_thread_local_ids->setNewThreadId());
+            }
 #ifdef HAVE_CUDA
             auto& cuda_ctx_vector = data_mgr.getCudaMgr()->getDeviceContexts();
             CHECK_RENDER_CUDA_ERRORS(cuCtxSetCurrent(cuda_ctx_vector[gpu_item.first]),
@@ -254,6 +260,8 @@ XformOp::OpResult OpExecuteUtils::executeThrustOp(
             }
           };
           if (itr->buffer_data_map.size() > 1) {
+            parent_thread_local_ids =
+                std::make_unique<logger::ThreadLocalIds>(logger::thread_local_ids());
             std::vector<std::future<AggDataList>> per_gpu_threads;
             for (auto& item : itr->buffer_data_map) {
               per_gpu_threads.push_back(std::async(std::launch::async, do_work, item));

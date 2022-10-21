@@ -88,6 +88,7 @@ void RenderCmdQueue::runNextRenderCommand() {
   if (alive_) {
     auto command = command_queue_.front();
     command_queue_.pop_front();
+    logger::LocalIdsScopeGuard lisg = command.parent_thread_local_ids.setNewThreadId();
     try {
       ScopeGuard unset_renderer = [&command] {
         if (command.clean_func) {

@@ -35,6 +35,7 @@
 #endif
 #include "RegexParserDataWrapper.h"
 #include "Shared/SysDefinitions.h"
+#include "Shared/file_path_util.h"
 #include "Shared/misc.h"
 #include "Shared/thread_count.h"
 
@@ -61,11 +62,6 @@ std::string get_data_wrapper_type(const import_export::CopyParams& copy_params) 
 }  // namespace
 
 namespace foreign_storage {
-bool is_s3_uri(const std::string& file_path) {
-  const std::string s3_prefix = "s3://";
-  return file_path.find(s3_prefix) != std::string::npos;
-}
-
 std::tuple<std::unique_ptr<foreign_storage::ForeignServer>,
            std::unique_ptr<foreign_storage::UserMapping>,
            std::unique_ptr<foreign_storage::ForeignTable>>
@@ -264,7 +260,7 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
     const import_export::CopyParams& copy_params,
     const ForeignServer* server) {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
-  if (!is_s3_uri(file_path) &&
+  if (!shared::is_s3_uri(file_path) &&
       copy_params.source_type != import_export::SourceType::kOdbc) {
     return {};
   }
@@ -291,7 +287,7 @@ ForeignDataWrapperFactory::createUserMappingProxyIfApplicable(
     }
 #endif
 
-  } else if (is_s3_uri(file_path)) {
+  } else if (shared::is_s3_uri(file_path)) {
     if (copy_params.s3_access_key.empty() && copy_params.s3_secret_key.empty() &&
         copy_params.s3_session_token.empty()) {
       return {};
@@ -360,7 +356,7 @@ std::unique_ptr<ForeignServer> ForeignDataWrapperFactory::createForeignServerPro
       foreign_server->options[OdbcDataWrapper::ODBC_DSN_KEY] = copy_params.dsn;
     }
 #endif
-  } else if (is_s3_uri(file_path)) {
+  } else if (shared::is_s3_uri(file_path)) {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     foreign_server->options[AbstractFileStorageDataWrapper::STORAGE_TYPE_KEY] =
         AbstractFileStorageDataWrapper::S3_STORAGE_TYPE;
@@ -456,7 +452,7 @@ std::unique_ptr<ForeignTable> ForeignDataWrapperFactory::createForeignTableProxy
     foreign_table->options[OdbcDataWrapper::ODBC_BUFFER_SIZE_KEY] =
         std::to_string(copy_params.buffer_size);
 #endif
-  } else if (is_s3_uri(copy_from_source)) {
+  } else if (shared::is_s3_uri(copy_from_source)) {
 #if defined(MAPD_EDITION_EE) && defined(HAVE_AWS_S3)
     foreign_table->options["FILE_PATH"] = get_s3_key_from_uri(copy_from_source);
 #else

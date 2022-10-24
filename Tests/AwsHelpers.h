@@ -67,17 +67,15 @@ std::pair<std::string, std::string> get_aws_keys_from_env() {
   return {user_key, secret_key};
 }
 
-#ifdef MAPD_EDITION_EE
 Aws::STS::Model::Credentials generate_sts_credentials(
-    const std::pair<std::string, std::string>& source_key,
-    const foreign_storage::ForeignServer* server_options,
-    const int duration_seconds = 900) {
+    const std::pair<std::string, std::string>& aws_keys,
+    const Aws::Client::ClientConfiguration& client_config,
+    int32_t session_token_duration_seconds = 900) {
   const auto credentials =
-      Aws::Auth::SimpleAWSCredentialsProvider(source_key.first, source_key.second)
+      Aws::Auth::SimpleAWSCredentialsProvider(aws_keys.first, aws_keys.second)
           .GetAWSCredentials();
   CHECK(!credentials.IsExpiredOrEmpty())
       << "Failed to get AWSCredentials which are expired or empty";
-  CHECK(server_options) << "AWS STSClient requires a client configuration.";
 
   /* Session Tokens created by IAM users range from 900s to 129,600s.
    * Session Tokens created by AWS account owners range from 900s to 3,600s
@@ -85,11 +83,22 @@ Aws::STS::Model::Credentials generate_sts_credentials(
    * duration_seconds is defaulted to 3,600s */
   Aws::STS::Model::GetSessionTokenRequest session_token_request;
   session_token_request.SetDurationSeconds(
-      std::min(129600, std::max(900, duration_seconds)));
-  return Aws::STS::STSClient(credentials, foreign_storage::get_s3_config(server_options))
+      std::min(129600, std::max(900, session_token_duration_seconds)));
+  return Aws::STS::STSClient(credentials, client_config)
       .GetSessionToken(session_token_request)
       .GetResult()
       .GetCredentials();
+}
+
+#ifdef MAPD_EDITION_EE
+Aws::STS::Model::Credentials generate_sts_credentials(
+    const std::pair<std::string, std::string>& aws_keys,
+    const foreign_storage::ForeignServer* server_options,
+    int32_t session_token_duration_seconds = 900) {
+  CHECK(server_options) << "AWS STSClient requires a client configuration.";
+  return generate_sts_credentials(aws_keys,
+                                  foreign_storage::get_s3_config(server_options),
+                                  session_token_duration_seconds);
 }
 
 #endif  // MAPD_EDITION_EE

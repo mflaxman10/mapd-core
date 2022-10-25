@@ -28,7 +28,7 @@ const StringDictionaryProxy& get_string_dict_proxy_for_column(
         "The column alias \"" + column_name +
         "\" is not a dictionary-encoded string column. Cannot get string ids.");
   }
-  const int dict_id = col_type_info.get_comp_param();
+  const auto& dict_key = col_type_info.getStringDictKey();
 
   auto row_set_mem_owner = results.getRowSetMemOwner();
   if (!row_set_mem_owner) {
@@ -39,7 +39,7 @@ const StringDictionaryProxy& get_string_dict_proxy_for_column(
   }
 
   StringDictionaryProxy* sdp(nullptr);
-  if (!dict_id) {
+  if (!dict_key.dict_id) {
     sdp = row_set_mem_owner->getLiteralStringDictProxy();
   } else {
     // NOTE: the below call to RowSetMemOwner::getOrAddStringDictProxy is not currently
@@ -49,13 +49,16 @@ const StringDictionaryProxy& get_string_dict_proxy_for_column(
     // an executor at this point, so we are doing our own direct call. However it is not
     // lock protected. If this code should ever be called from multiple threads, we would
     // need to lock this appropriately.
-    sdp = row_set_mem_owner->getOrAddStringDictProxy(dict_id, false, &catalog);
+    sdp = row_set_mem_owner->getOrAddStringDictProxy(dict_key, false);
   }
 
   if (!sdp) {
-    throw std::runtime_error(
-        "The string dictionary for dictionary id " + std::to_string(dict_id) +
-        " is undefined. Cannot get string ids for column alias \"" + column_name + "\".");
+    throw std::runtime_error("The string dictionary for dictionary (dict_id: " +
+                             std::to_string(dict_key.dict_id) +
+                             ", db_id: " + std::to_string(dict_key.db_id) +
+                             ")"
+                             " is undefined. Cannot get string ids for column alias \"" +
+                             column_name + "\".");
   }
 
   return *sdp;
@@ -254,10 +257,7 @@ std::unique_ptr<RelAlgDag> RenderQueryRunner::buildRelAlgDagAndClassifyRender(
     RenderInfo& render_info,
     const ServerRole server_role,
     const std::string& query_ra) {
-  const auto& session_info = render_info.getSessionInfo();
-
-  auto rel_alg_dag =
-      RelAlgDagBuilder::buildDag(query_ra, session_info.getCatalog(), false);
+  auto rel_alg_dag = RelAlgDagBuilder::buildDag(query_ra, false);
 
   // build an alternate bi-directional tree representation of the dag for easier
   // dag traversal isolated to paths with a direct line-of-sight to RelScan nodes without
@@ -306,7 +306,7 @@ ExecutionResult RenderQueryRunner::validateQuery(
     const auto [compilation_opts, execution_opts] =
         render_query_exec_opts.convertToRelAlgExecutorOptions(session_info, true);
     result =
-        RelAlgExecutor(executor.get(), session_info.getCatalog(), std::move(rel_alg_dag))
+        RelAlgExecutor(executor.get(), std::move(rel_alg_dag))
             .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
   };
 
@@ -353,7 +353,7 @@ ExecutionResult RenderQueryRunner::executeQuery(
                               render_handler.db_handler_->jit_debug_ ? "mapdquery" : "",
                               render_handler.db_handler_->system_parameters_);
     result =
-        RelAlgExecutor(executor.get(), session_info.getCatalog(), std::move(rel_alg_dag))
+        RelAlgExecutor(executor.get(), std::move(rel_alg_dag))
             .executeRelAlgQuery(compilation_opts, execution_opts, false, &render_info);
   };
 

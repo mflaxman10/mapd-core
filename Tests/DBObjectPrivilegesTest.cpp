@@ -4883,8 +4883,16 @@ int main(int argc, char* argv[]) {
 
   const auto& string_server_hosts = to_leaf_host_info(string_servers, NodeRole::String);
   const auto& leaf_server_hosts = to_leaf_host_info(leaf_servers, NodeRole::DbLeaf);
-  QR::init(BASE_PATH, string_server_hosts, leaf_server_hosts);
+
   DBHandlerTestFixture::initTestArgs(string_server_hosts, leaf_server_hosts);
+
+  // Initialize DBHandler in order to ensure that QueryRunner uses the same SysCatalog
+  // instance.
+  DBHandlerTestFixture::createDBHandler();
+
+  // TODO: Replace use of QueryRunner with DBHandlerTestFixture
+  QR::init(BASE_PATH, string_server_hosts, leaf_server_hosts);
+
 #else
   QR::init(BASE_PATH);
 #endif

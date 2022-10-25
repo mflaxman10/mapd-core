@@ -766,7 +766,6 @@ std::unique_ptr<ResultSet> ResultSet::unserialize(const TSerializedRows& seriali
                                                 ExecutorDeviceType::CPU,
                                                 query_mem_desc,
                                                 row_set_mem_owner,
-                                                executor->getCatalog(),
                                                 executor->blockSize(),
                                                 executor->gridSize());
   if (query_mem_desc.getEntryCount()) {

@@ -427,7 +427,6 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                                                            ExecutorDeviceType::CPU,
                                                            QueryMemoryDescriptor(),
                                                            nullptr,
-                                                           nullptr,
                                                            0,
                                                            0),
                                {}};
@@ -529,13 +528,13 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                 expr->collect_column_var(colvar_set, false);
                 if (!colvar_set.empty()) {
                   col_var = *(colvar_set.begin());
-                  const auto table_id = col_var->get_table_id();
-                  if (static_cast<size_t>(
-                          std::count_if(colvar_set.begin(),
-                                        colvar_set.end(),
-                                        [table_id](const auto col_var_ptr) {
-                                          return col_var_ptr->get_table_id() == table_id;
-                                        })) != colvar_set.size()) {
+                  const auto table_id = col_var->getColumnKey().table_id;
+                  if (static_cast<size_t>(std::count_if(
+                          colvar_set.begin(),
+                          colvar_set.end(),
+                          [table_id](const auto col_var_ptr) {
+                            return col_var_ptr->getColumnKey().table_id == table_id;
+                          })) != colvar_set.size()) {
                     throw std::runtime_error(
                         "Column \"" + colName + "\" from the query \"" + query_str +
                         "\" references columns from separate tables. Hit-testing "
@@ -609,7 +608,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
             if (col_var) {
               auto& all_table_by_id =
                   all_table_info.get<::QueryRenderer::HitTestTableInfo::IdTag>();
-              auto table_itr = all_table_by_id.find(col_var->get_table_id());
+              auto table_itr = all_table_by_id.find(col_var->getColumnKey().table_id);
               if (table_itr != all_table_by_id.end()) {
                 table_ptr_to_use = &(*table_itr);
               }

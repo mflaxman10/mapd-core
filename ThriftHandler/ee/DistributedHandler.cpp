@@ -143,6 +143,7 @@ std::vector<TColumnRange> column_ranges_to_thrift(
     TColumnRange thrift_column_range;
     thrift_column_range.col_id = kv.first.col_id;
     thrift_column_range.table_id = kv.first.table_id;
+    thrift_column_range.db_id = kv.first.db_id;
     const auto& expr_range = kv.second;
     switch (expr_range.getType()) {
       case ExpressionRangeType::Integer:
@@ -177,7 +178,8 @@ std::vector<TDictionaryGeneration> string_dictionary_generations_to_thrift(
   std::vector<TDictionaryGeneration> thrift_dictionary_generations;
   for (const auto& kv : dictionary_generations.asMap()) {
     TDictionaryGeneration thrift_dictionary_generation;
-    thrift_dictionary_generation.dict_id = kv.first;
+    thrift_dictionary_generation.db_id = kv.first.db_id;
+    thrift_dictionary_generation.dict_id = kv.first.dict_id;
     thrift_dictionary_generation.entry_count = kv.second;
     thrift_dictionary_generations.push_back(thrift_dictionary_generation);
   }
@@ -189,7 +191,8 @@ std::vector<TTableGeneration> table_generations_to_thrift(
   std::vector<TTableGeneration> thrift_table_generations;
   for (const auto& kv : table_generations.asMap()) {
     TTableGeneration table_generation;
-    table_generation.table_id = kv.first;
+    table_generation.db_id = kv.first.db_id;
+    table_generation.table_id = kv.first.table_id;
     table_generation.start_rowid = kv.second.start_rowid;
     table_generation.tuple_count = kv.second.tuple_count;
     thrift_table_generations.push_back(table_generation);
@@ -444,9 +447,8 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
         db_handler_
             ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
             .first.plan_result;
-    auto& cat = session_ptr->getCatalog();
     auto executor = Executor::getExecutor(Executor::UNITARY_EXECUTOR_ID);
-    RelAlgExecutor ra_executor(executor.get(), cat, query_ra);
+    RelAlgExecutor ra_executor(executor.get(), query_ra);
     auto result = ra_executor.executeRelAlgQuery(CompilationOptions::defaults(),
                                                  ExecutionOptions::defaults(),
                                                  /*just_explain_plan=*/true,
@@ -663,10 +665,10 @@ void HeavyDBAggHandler::cluster_execute(TQueryResult& _return,
           db_handler_
               ->parse_to_ra(query_state_proxy, query_str, {}, false, system_parameters)
               .first.plan_result;
-      RelAlgExecutor ra_executor(executor, cat, query_ra);
+      RelAlgExecutor ra_executor(executor, query_ra);
       bool is_aggregator_only_table = false;
       auto physical_table_ids = ra_executor.getPhysicalTableIds();
-      for (auto table_id : physical_table_ids) {
+      for (auto [db_id, table_id] : physical_table_ids) {
         // TODO: Logic is similar to that in DBHandler. Move to shared function.
         auto td = cat.getMetadataForTable(table_id, false);
         CHECK(td);
@@ -769,7 +771,7 @@ int64_t HeavyDBLeafHandler::query_get_outer_fragment_count(
                                       calciteQueryParsingOption,
                                       calciteOptimizationOption)
                             .plan_result;
-  RelAlgExecutor ra_executor(executor.get(), catalog, query_ra);
+  RelAlgExecutor ra_executor(executor.get(), query_ra);
   CompilationOptions co = {device_type, true, ExecutorOptLevel::Default, false};
   ExecutionOptions eo = {false,
                          false,
@@ -834,7 +836,6 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                                      const std::vector<int64_t>& outer_fragment_indices) {
 #ifdef MAPD_EDITION_EE
   const auto session_info = db_handler_->get_session_copy(leaf_session);
-  auto& cat = session_info.getCatalog();
   std::vector<size_t> outer_frags;
   for (auto idx : outer_fragment_indices) {
     outer_frags.push_back(static_cast<size_t>(idx));
@@ -843,40 +844,23 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                                         db_handler_->jit_debug_ ? "/tmp" : "",
                                         db_handler_->jit_debug_ ? "mapdquery" : "",
                                         db_handler_->system_parameters_);
-  executor->setCatalog(&cat);
 
   auto ra_executor = std::make_unique<RelAlgExecutor>(
-      executor.get(), cat, Serializer::deserializeRelAlgDag(cat, serialized_rel_alg_dag));
-  bool is_in_memory_system_table_query{false};
-  for (auto table_id : ra_executor->getPhysicalTableIds()) {
-    // TODO: Logic is similar to that in DBHandler. Move to shared function.
-    auto td = cat.getMetadataForTable(table_id, false);
-    CHECK(td);
-    if (td->is_in_memory_system_table) {
-      if (g_enable_system_tables) {
-        // Reset system table fragmenter in order to force chunk metadata refetch.
-        auto table_schema_lock =
-            lockmgr::TableSchemaLockMgr::getWriteLockForTable(cat, td->tableName);
-        auto table_data_lock =
-            lockmgr::TableDataLockMgr::getWriteLockForTable(cat, td->tableName);
-        cat.removeFragmenterForTable(td->tableId);
-        cat.getMetadataForTable(td->tableId, true);
-        is_in_memory_system_table_query = true;
-      } else {
-        throw std::runtime_error(
-            "Query cannot be executed because use of system tables is currently "
-            "disabled.");
-      }
-    }
+      executor.get(), Serializer::deserializeRelAlgDag(serialized_rel_alg_dag));
+  auto is_in_memory_system_table_query =
+      db_handler_->checkInMemorySystemTableQuery(ra_executor->getPhysicalTableIds());
 
+  for (const auto& table_key : ra_executor->getPhysicalTableIds()) {
     TTableCacheStatus cache_status;
-    cache_status.table_id = table_id;
-    auto persistent_storage_mgr = cat.getDataMgr().getPersistentStorageMgr();
+    cache_status.db_id = table_key.db_id;
+    cache_status.table_id = table_key.table_id;
+    auto persistent_storage_mgr =
+        Catalog_Namespace::SysCatalog::instance().getDataMgr().getPersistentStorageMgr();
     CHECK(persistent_storage_mgr);
     auto cache = persistent_storage_mgr->getDiskCache();
     if (cache) {
       cache_status.is_cached_on_disk =
-          cache->hasStoredDataWrapperMetadata(cat.getDatabaseId(), table_id);
+          cache->hasStoredDataWrapperMetadata(table_key.db_id, table_key.table_id);
     } else {
       cache_status.is_cached_on_disk = false;
     }
@@ -914,7 +898,7 @@ void HeavyDBLeafHandler::start_query(TPendingQuery& _return,
                          outer_frags};
   RelAlgExecutionOptions ra_eo{co, eo, nullptr, 0};
   ra_executor->prepareForSystemTableExecution(co);
-  auto closure = PendingExecutionClosure::create(std::move(ra_executor), cat, ra_eo);
+  auto closure = PendingExecutionClosure::create(std::move(ra_executor), ra_eo);
   _return.id = closure->getId();
   _return.column_ranges = column_ranges_to_thrift(closure->getColRangeCache());
   _return.dictionary_generations =
@@ -931,9 +915,10 @@ TableGenerations table_generations_from_thrift(
     const std::vector<TTableGeneration>& thrift_table_generations) {
   TableGenerations table_generations;
   for (const auto& thrift_table_generation : thrift_table_generations) {
-    table_generations.setGeneration(thrift_table_generation.table_id,
-                                    TableGeneration{thrift_table_generation.tuple_count,
-                                                    thrift_table_generation.start_rowid});
+    table_generations.setGeneration(
+        {thrift_table_generation.db_id, thrift_table_generation.table_id},
+        TableGeneration{thrift_table_generation.tuple_count,
+                        thrift_table_generation.start_rowid});
   }
   return table_generations;
 }

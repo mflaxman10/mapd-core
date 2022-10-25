@@ -65,7 +65,8 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
                                 std::to_string(colvar_set.size()) + " columns.");
 
           auto col_target = *colvar_set.begin();
-          if (col_target->get_table_id() < 0) {
+          auto table_id = col_target->getColumnKey().table_id;
+          if (table_id < 0) {
             // apparently ColumnVar Expr objects can have negative table ids. I'm not sure
             // exactly the use case, but it can happen in at least 1 place -
             // i.e. RelAlgTranslator::translateInput(). The only noticeable time I've hit
@@ -82,9 +83,9 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
           }
 
           // Double check that we have the table info for this rowid in the query.
-          auto itr = id_lookup.find(col_target->get_table_id());
+          auto itr = id_lookup.find(table_id);
           if (itr == id_lookup.end()) {
-            CHECK(false) << "Cannot find table id " << col_target->get_table_id()
+            CHECK(false) << "Cannot find table id " << table_id
                          << " in used tables of size " << id_lookup.size()
                          << ". Query: " << sql_str;
           }

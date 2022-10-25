@@ -7,7 +7,6 @@
 PendingExecutionClosure::PendingExecutionClosure(
     const int64_t id,
     std::unique_ptr<RelAlgExecutor> ra_executor,
-    Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo)
     : id_(id)
     , crt_subquery_idx_(-1)
@@ -16,8 +15,7 @@ PendingExecutionClosure::PendingExecutionClosure(
     , rel_alg_eo_(rel_alg_eo)
     , col_range_cache_(ra_executor_->computeColRangesCache())
     , string_dictionary_generations_(ra_executor_->computeStringDictionaryGenerations())
-    , table_generations_(ra_executor_->computeTableGenerations())
-    , cat(cat) {
+    , table_generations_(ra_executor_->computeTableGenerations()) {
   leaf_execution_cleanup_.reset(new ScopeGuard([this] {
     ra_executor_->getExecutor()->row_set_mem_owner_ = nullptr;
     ra_executor_->getExecutor()->clearMetaInfoCache();
@@ -46,14 +44,13 @@ void PendingExecutionClosure::flushWithExternalLock() {
 
 PendingExecutionClosure* PendingExecutionClosure::create(
     std::unique_ptr<RelAlgExecutor> ra_executor,
-    Catalog_Namespace::Catalog& cat,
     const RelAlgExecutionOptions& rel_alg_eo) {
   std::lock_guard<std::mutex> pending_queries_lock(pending_queries_mutex_);
   PendingExecutionClosure::flushWithExternalLock();
   const auto it_ok = pending_queries_.emplace(
       pending_query_next_id_,
       std::unique_ptr<PendingExecutionClosure>(new PendingExecutionClosure(
-          pending_query_next_id_, std::move(ra_executor), cat, rel_alg_eo)));
+          pending_query_next_id_, std::move(ra_executor), rel_alg_eo)));
   ++pending_query_next_id_;
   CHECK(it_ok.second);
   return (*it_ok.first).second.get();
@@ -83,7 +80,6 @@ QueryStepExecutionResult PendingExecutionClosure::executeQueryStep(
   return {{std::make_shared<ResultSet>(std::vector<TargetInfo>{},
                                        ExecutorDeviceType::CPU,
                                        QueryMemoryDescriptor(),
-                                       nullptr,
                                        nullptr,
                                        0,
                                        0),
@@ -133,7 +129,7 @@ QueryStepExecutionResult PendingExecutionClosure::executeNextStep(
   std::lock_guard<std::mutex> current_step_lock(current_step_mutex_);
 
   // Take table locks before taking the executor lock
-  TableStepLocks table_locks(ra_executor_->getRootRelAlgNode(), cat);
+  TableStepLocks table_locks(ra_executor_->getRootRelAlgNode());
   if (crt_subquery_idx_ == -1 && crt_query_step_idx_ == -1) {
     ra_executor_->prepareLeafExecution(
         col_ranges, string_dictionary_generations, table_generations);
@@ -261,27 +257,45 @@ namespace {
 // tables requiring a write lock. Note that the two sets may not be disjoint, as modify
 // nodes typically have an underlying scan node. When taking locks, check the write lock
 // set first.
+struct FullyQualifiedTableName {
+  std::string db_name;
+  std::string table_name;
+
+  bool operator<(const FullyQualifiedTableName& other) const {
+    if (db_name != other.db_name) {
+      return db_name < other.db_name;
+    }
+    return table_name < other.table_name;
+  }
+};
+
 class RelAlgTableNameVisitor
-    : public RelAlgVisitor<std::pair<std::set<std::string>, std::set<std::string>>> {
-  using TableNameModifyMap = std::pair<std::set<std::string>, std::set<std::string>>;
+    : public RelAlgVisitor<std::pair<std::set<FullyQualifiedTableName>,
+                                     std::set<FullyQualifiedTableName>>> {
+  using TableNameModifyMap =
+      std::pair<std::set<FullyQualifiedTableName>, std::set<FullyQualifiedTableName>>;
 
   TableNameModifyMap visitScan(const RelScan* scan_node) const override {
     auto td = scan_node->getTableDescriptor();
     if (td) {
-      return std::make_pair(std::set<std::string>{td->tableName},
-                            std::set<std::string>{});
+      return std::make_pair(
+          std::set<FullyQualifiedTableName>{
+              {scan_node->getCatalog().name(), td->tableName}},
+          std::set<FullyQualifiedTableName>{});
     }
-    return std::make_pair(std::set<std::string>{}, std::set<std::string>{});
-    ;
+    return std::make_pair(std::set<FullyQualifiedTableName>{},
+                          std::set<FullyQualifiedTableName>{});
   }
 
   TableNameModifyMap visitModify(const RelModify* modify_node) const override {
     auto td = modify_node->getTableDescriptor();
     if (td) {
-      return std::make_pair(std::set<std::string>{},
-                            std::set<std::string>{td->tableName});
+      return std::make_pair(std::set<FullyQualifiedTableName>{},
+                            std::set<FullyQualifiedTableName>{
+                                {modify_node->getCatalog().name(), td->tableName}});
     }
-    return std::make_pair(std::set<std::string>{}, std::set<std::string>{});
+    return std::make_pair(std::set<FullyQualifiedTableName>{},
+                          std::set<FullyQualifiedTableName>{});
   }
 
  private:
@@ -293,7 +307,8 @@ class RelAlgTableNameVisitor
     return rtn_map;
   }
   TableNameModifyMap defaultResult() const final {
-    return std::make_pair(std::set<std::string>{}, std::set<std::string>{});
+    return std::make_pair(std::set<FullyQualifiedTableName>{},
+                          std::set<FullyQualifiedTableName>{});
   }
 };
 }  // namespace
@@ -301,8 +316,7 @@ class RelAlgTableNameVisitor
 // Distributed mode queries can execute over multiple thirft invocations. Hold the
 // distributed locks for the duration of the PendingExecutionClosure to ensure all query
 // steps have completed before releasing.
-PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_root,
-                                                        Catalog_Namespace::Catalog& cat) {
+PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_root) {
   execute_read_lock_.reset(
       new heavyai::shared_lock<legacylockmgr::WrapperType<heavyai::shared_mutex>>(
           *legacylockmgr::LockMgr<heavyai::shared_mutex, bool>::getMutex(
@@ -311,7 +325,7 @@ PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_roo
   // TODO(adb): Rework the visitor logic to ensure both sets are disjoint. Perhaps we can
   // even take locking information from the aggregator.
   auto [read_lock_tables, write_lock_tables] = RelAlgTableNameVisitor().visit(&ra_root);
-  std::vector<std::string> table_names;
+  std::vector<FullyQualifiedTableName> table_names;
   table_names.insert(table_names.end(), read_lock_tables.begin(), read_lock_tables.end());
   table_names.insert(
       table_names.end(), write_lock_tables.begin(), write_lock_tables.end());
@@ -321,7 +335,8 @@ PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_roo
     // Iterate through the combined, sorted table names. Since the read/write lock sets
     // are not disjoint, erase a table from both sets after visiting it, so tables cannot
     // be counted twice.
-
+    auto cat = Catalog_Namespace::SysCatalog::instance().getCatalog(table.db_name);
+    CHECK(cat);
     if (write_lock_tables.count(table)) {
       // because we only have one executor in distributed mode, use the schema locks to
       // prevent deadlock between read + write locks when running write queries
@@ -329,20 +344,20 @@ PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_roo
       table_locks_.emplace_back(
           std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::WriteLock>>(
               lockmgr::TableSchemaLockContainer<
-                  lockmgr::WriteLock>::acquireTableDescriptor(cat, table)));
+                  lockmgr::WriteLock>::acquireTableDescriptor(*cat, table.table_name)));
       table_locks_.emplace_back(
           std::make_unique<lockmgr::TableInsertLockContainer<lockmgr::WriteLock>>(
               lockmgr::TableInsertLockContainer<lockmgr::WriteLock>::acquire(
-                  cat.getDatabaseId(), (*table_locks_.back())())));
+                  cat->getDatabaseId(), (*table_locks_.back())())));
     } else if (read_lock_tables.count(table)) {
       table_locks_.emplace_back(
           std::make_unique<lockmgr::TableSchemaLockContainer<lockmgr::ReadLock>>(
               lockmgr::TableSchemaLockContainer<
-                  lockmgr::ReadLock>::acquireTableDescriptor(cat, table)));
+                  lockmgr::ReadLock>::acquireTableDescriptor(*cat, table.table_name)));
       table_locks_.emplace_back(
           std::make_unique<lockmgr::TableDataLockContainer<lockmgr::ReadLock>>(
               lockmgr::TableDataLockContainer<lockmgr::ReadLock>::acquire(
-                  cat.getDatabaseId(), (*table_locks_.back())())));
+                  cat->getDatabaseId(), (*table_locks_.back())())));
     }
     write_lock_tables.erase(table);
     read_lock_tables.erase(table);

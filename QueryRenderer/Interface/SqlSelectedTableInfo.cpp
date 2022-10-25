@@ -62,10 +62,10 @@ boost::optional<std::string> PhysicalTableInfo::getOwningColName(
   expr->collect_column_var(colvar_set, false);
   if (colvar_set.size() == 1) {
     auto colvar = (*colvar_set.begin());
-    auto col_table_id = colvar->get_table_id();
-    if (col_table_id == table_id) {
-      auto cd = cat.getMetadataForColumn(col_table_id, colvar->get_column_id());
-      CHECK(cd) << colvar->get_table_id() << ":" << colvar->get_column_id();
+    const auto& column_key = colvar->getColumnKey();
+    if (column_key.table_id == table_id) {
+      const auto cd = cat.getMetadataForColumn(column_key.table_id, column_key.column_id);
+      CHECK(cd) << column_key.table_id << ":" << column_key.column_id;
       rtn = cd->columnName;
     }
   }
@@ -103,16 +103,16 @@ boost::optional<std::string> ViewTableInfo::getAliasedColumn(
     const TableId table_id,
     const ColumnId col_id) const {
   boost::optional<std::string> rtn;
-  auto itr = std::find_if(target_entries.begin(),
-                          target_entries.end(),
-                          [table_id, col_id](const auto& target) {
-                            const auto expr = target->get_expr();
-                            CHECK(expr) << "No expr for target: " << target->toString();
-                            auto col_expr =
-                                dynamic_cast<const Analyzer::ColumnVar*>(expr);
-                            return col_expr && col_expr->get_table_id() == table_id &&
-                                   col_expr->get_column_id() == col_id;
-                          });
+  auto itr =
+      std::find_if(target_entries.begin(),
+                   target_entries.end(),
+                   [table_id, col_id](const auto& target) {
+                     const auto expr = target->get_expr();
+                     CHECK(expr) << "No expr for target: " << target->toString();
+                     auto col_expr = dynamic_cast<const Analyzer::ColumnVar*>(expr);
+                     return col_expr && col_expr->getColumnKey().table_id == table_id &&
+                            col_expr->getColumnKey().column_id == col_id;
+                   });
 
   if (itr != target_entries.end()) {
     rtn = (*itr)->get_resname();

@@ -18,6 +18,10 @@
 
 #include <QueryEngine/ScalarExprVisitor.h>
 
+namespace Catalog_Namespace {
+class Catalog;
+}
+
 namespace QueryRenderer {
 /**
  * This is a utility class following a Visitor pattern that attempts to recursively build

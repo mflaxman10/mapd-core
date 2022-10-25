@@ -164,8 +164,9 @@ std::pair<int, int> QueryDataLayout::get_tableid_colid_from_target_expr(
   collect_column_var(expr, colvar_set, true);
   if (colvar_set.size() == 1) {
     auto itr = colvar_set.begin();
-    tableid = (*itr)->get_table_id();
-    colid = (*itr)->get_column_id();
+    const auto& column_key = (*itr)->getColumnKey();
+    tableid = column_key.table_id;
+    colid = column_key.column_id;
   }
   return std::make_pair(tableid, colid);
 }

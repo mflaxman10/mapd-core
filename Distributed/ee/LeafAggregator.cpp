@@ -144,11 +144,14 @@ bool input_is_replicated(const RelAlgNode* ra, const RelAlgNode* prev) {
 using TTableGenerations = std::vector<TTableGeneration>;
 
 const TTableGeneration& find_table_generation(const TTableGenerations& table_generations,
-                                              const int table_id) {
-  const auto it = std::find_if(
-      table_generations.begin(),
-      table_generations.end(),
-      [table_id](const TTableGeneration& needle) { return table_id == needle.table_id; });
+                                              const int table_id,
+                                              int32_t db_id) {
+  const auto it =
+      std::find_if(table_generations.begin(),
+                   table_generations.end(),
+                   [table_id, db_id](const TTableGeneration& needle) {
+                     return table_id == needle.table_id && db_id == needle.db_id;
+                   });
   if (it == table_generations.end()) {
     throw std::runtime_error("Unable to find table id " + std::to_string(table_id) +
                              ". Possible catalog inconsistency.");
@@ -159,12 +162,14 @@ const TTableGeneration& find_table_generation(const TTableGenerations& table_gen
 using TColumnRanges = std::vector<TColumnRange>;
 
 const TColumnRange& find_column_range(const TColumnRanges& column_ranges,
-                                      const int col_id,
-                                      const int table_id) {
+                                      int32_t col_id,
+                                      int32_t table_id,
+                                      int32_t db_id) {
   const auto it = std::find_if(column_ranges.begin(),
                                column_ranges.end(),
-                               [col_id, table_id](const TColumnRange& r) {
-                                 return r.col_id == col_id && r.table_id == table_id;
+                               [col_id, table_id, db_id](const TColumnRange& r) {
+                                 return r.col_id == col_id && r.table_id == table_id &&
+                                        r.db_id == db_id;
                                });
   CHECK(it != column_ranges.end());
   return *it;
@@ -173,7 +178,6 @@ const TColumnRange& find_column_range(const TColumnRanges& column_ranges,
 TColumnRanges aggregate_two_leaf_ranges(
     const TColumnRanges& acc_ranges,
     const size_t leaf_idx,
-    const Catalog_Namespace::Catalog& cat,
     const std::vector<TPendingQuery>& pending_queries) {
   CHECK_GT(leaf_idx, 0u);
   CHECK_LT(leaf_idx, pending_queries.size());
@@ -185,23 +189,29 @@ TColumnRanges aggregate_two_leaf_ranges(
                                  leaf_ranges.end(),
                                  [&lhs_column_range](const TColumnRange& r) {
                                    return r.col_id == lhs_column_range.col_id &&
-                                          r.table_id == lhs_column_range.table_id;
+                                          r.table_id == lhs_column_range.table_id &&
+                                          r.db_id == lhs_column_range.db_id;
                                  });
     CHECK(it != leaf_ranges.end());
     const auto& rhs_column_range = *it;
     CHECK_EQ(lhs_column_range.type, rhs_column_range.type);
-    const auto td = cat.getMetadataForTable(lhs_column_range.table_id);
+    const auto cat =
+        Catalog_Namespace::SysCatalog::instance().getCatalog(lhs_column_range.db_id);
+    CHECK(cat);
+    const auto td = cat->getMetadataForTable(lhs_column_range.table_id);
     CHECK(td);
     if (table_is_replicated(td)) {
       result.push_back(find_column_range(pending_queries[0].column_ranges,
                                          lhs_column_range.col_id,
-                                         lhs_column_range.table_id));
+                                         lhs_column_range.table_id,
+                                         lhs_column_range.db_id));
       continue;
     }
     TColumnRange column_range;
     column_range.type = lhs_column_range.type;
     column_range.col_id = lhs_column_range.col_id;
     column_range.table_id = lhs_column_range.table_id;
+    column_range.db_id = lhs_column_range.db_id;
     switch (column_range.type) {
       case TExpressionRangeType::INTEGER: {
         // handle empty lhs range
@@ -218,15 +228,19 @@ TColumnRanges aggregate_two_leaf_ranges(
         column_range.bucket = lhs_column_range.bucket;
         int64_t start_rowid{0};
         const auto cd =
-            cat.getMetadataForColumn(column_range.table_id, column_range.col_id);
+            cat->getMetadataForColumn(column_range.table_id, column_range.col_id);
         CHECK(cd);
         if (cd && cd->isVirtualCol) {
           CHECK(cd->columnName == "rowid");
           CHECK_EQ(kBIGINT, cd->columnType.get_type());
-          const auto& table_generation = find_table_generation(
-              pending_queries[leaf_idx].table_generations, column_range.table_id);
-          const auto& acc_table_generation = find_table_generation(
-              pending_queries[0].table_generations, column_range.table_id);
+          const auto& table_generation =
+              find_table_generation(pending_queries[leaf_idx].table_generations,
+                                    column_range.table_id,
+                                    column_range.db_id);
+          const auto& acc_table_generation =
+              find_table_generation(pending_queries[0].table_generations,
+                                    column_range.table_id,
+                                    column_range.db_id);
           // The first leaf rowid's always start from 0, makes this range aggregation
           // logic easier.
           CHECK_EQ(0, acc_table_generation.start_rowid);
@@ -265,13 +279,11 @@ TColumnRanges aggregate_two_leaf_ranges(
   return result;
 }
 
-TColumnRanges aggregate_leaf_ranges(const Catalog_Namespace::Catalog& cat,
-                                    const std::vector<TPendingQuery>& pending_queries) {
+TColumnRanges aggregate_leaf_ranges(const std::vector<TPendingQuery>& pending_queries) {
   CHECK(!pending_queries.empty());
   auto aggregated_ranges = pending_queries.front().column_ranges;
   for (size_t i = 1; i < pending_queries.size(); ++i) {
-    aggregated_ranges =
-        aggregate_two_leaf_ranges(aggregated_ranges, i, cat, pending_queries);
+    aggregated_ranges = aggregate_two_leaf_ranges(aggregated_ranges, i, pending_queries);
   }
   return aggregated_ranges;
 }
@@ -286,7 +298,8 @@ TDictionaryGenerations aggregate_two_leaf_dictionary_generations(
         std::find_if(rhs.begin(),
                      rhs.end(),
                      [&lhs_dictionary_generation](const TDictionaryGeneration& r) {
-                       return r.dict_id == lhs_dictionary_generation.dict_id;
+                       return r.dict_id == lhs_dictionary_generation.dict_id &&
+                              r.db_id == lhs_dictionary_generation.db_id;
                      });
     if (it == rhs.end()) {
       throw std::runtime_error(
@@ -295,6 +308,7 @@ TDictionaryGenerations aggregate_two_leaf_dictionary_generations(
     const auto& rhs_dictionary_generation = *it;
     TDictionaryGeneration dictionary_generation;
     dictionary_generation.dict_id = lhs_dictionary_generation.dict_id;
+    dictionary_generation.db_id = lhs_dictionary_generation.db_id;
     dictionary_generation.entry_count = std::min(lhs_dictionary_generation.entry_count,
                                                  rhs_dictionary_generation.entry_count);
     result.push_back(dictionary_generation);
@@ -313,20 +327,20 @@ TDictionaryGenerations aggregate_dictionary_generations(
   return dictionary_generations;
 }
 
-TTableGenerations aggregate_two_leaf_table_generations(
-    const TTableGenerations& lhs,
-    const TTableGenerations& rhs,
-    const Catalog_Namespace::Catalog& cat,
-    const int64_t start_rowid) {
+TTableGenerations aggregate_two_leaf_table_generations(const TTableGenerations& lhs,
+                                                       const TTableGenerations& rhs,
+                                                       const int64_t start_rowid) {
   CHECK_EQ(lhs.size(), rhs.size());
   TTableGenerations result;
   for (const auto& lhs_table_generation : lhs) {
-    const auto& rhs_table_generation =
-        find_table_generation(rhs, lhs_table_generation.table_id);
-    const auto td = cat.getMetadataForTable(lhs_table_generation.table_id);
+    const auto& rhs_table_generation = find_table_generation(
+        rhs, lhs_table_generation.table_id, lhs_table_generation.db_id);
+    const auto td = Catalog_Namespace::get_metadata_for_table(
+        {lhs_table_generation.db_id, lhs_table_generation.table_id});
     CHECK(td);
     TTableGeneration table_generation;
     table_generation.table_id = lhs_table_generation.table_id;
+    table_generation.db_id = lhs_table_generation.db_id;
     if (table_is_replicated(td)) {
       table_generation.tuple_count = rhs_table_generation.tuple_count;
       table_generation.start_rowid = 0;
@@ -344,14 +358,12 @@ TTableGenerations aggregate_two_leaf_table_generations(
   return result;
 }
 
-void aggregate_table_generations(std::vector<TPendingQuery>& pending_queries,
-                                 const Catalog_Namespace::Catalog& cat) {
+void aggregate_table_generations(std::vector<TPendingQuery>& pending_queries) {
   CHECK(!pending_queries.empty());
   for (size_t i = 1; i < pending_queries.size(); ++i) {
     pending_queries[i].table_generations =
         aggregate_two_leaf_table_generations(pending_queries[i - 1].table_generations,
                                              pending_queries[i].table_generations,
-                                             cat,
                                              i * 100 * 1000 * 1000 * 1000L);
   }
 }
@@ -390,11 +402,12 @@ void check_query_table_consistency(const std::vector<TPendingQuery>& pending_que
     throw std::runtime_error("Failed to find table id " + std::to_string(table_id) +
                              " on aggregator. Possible catalog inconsistency.");
   }
+  const auto db_id = cat.getDatabaseId();
   const auto& ref_table_generation =
-      find_table_generation(pending_queries.front().table_generations, table_id);
+      find_table_generation(pending_queries.front().table_generations, table_id, db_id);
   for (const auto& pending_query : pending_queries) {
     const auto& crt_table_generation =
-        find_table_generation(pending_query.table_generations, table_id);
+        find_table_generation(pending_query.table_generations, table_id, db_id);
     if (table_is_replicated(td)) {
       if (crt_table_generation.tuple_count != ref_table_generation.tuple_count) {
         throw std::runtime_error("Inconsistent size for replicated table " +
@@ -404,12 +417,14 @@ void check_query_table_consistency(const std::vector<TPendingQuery>& pending_que
   }
 }
 
-void check_query_tables_consistency(const std::vector<TPendingQuery>& pending_queries,
-                                    const Catalog_Namespace::Catalog& cat) {
+void check_query_tables_consistency(const std::vector<TPendingQuery>& pending_queries) {
   CHECK(!pending_queries.empty());
   const TPendingQuery& pending_query = pending_queries.front();
   for (const TTableGeneration& table_generation : pending_query.table_generations) {
-    check_query_table_consistency(pending_queries, cat, table_generation.table_id);
+    const auto cat =
+        Catalog_Namespace::SysCatalog::instance().getCatalog(table_generation.db_id);
+    CHECK(cat);
+    check_query_table_consistency(pending_queries, *cat, table_generation.table_id);
   }
 }
 
@@ -422,21 +437,35 @@ bool ensure_foreign_table_cache_consistency(
     LeafAggregator* leaf_aggregator) {
   CHECK(!pending_queries.empty());
   std::set<std::string> inconsistent_table_names;
-  std::map<int32_t, bool> cache_status_map;
+  std::map<shared::TableKey, bool> cache_status_map;
   const auto& catalog = parent_session_info.getCatalog();
   for (size_t i = 0; i < pending_queries.size(); i++) {
     for (const auto& cache_status : pending_queries[i].table_cache_status) {
-      auto table_id = cache_status.table_id;
-      auto it = cache_status_map.find(table_id);
+      const shared::TableKey table_key{cache_status.db_id, cache_status.table_id};
+      const auto it = cache_status_map.find(table_key);
       if (it == cache_status_map.end()) {
         CHECK_EQ(i, size_t(0));
-        cache_status_map[table_id] = cache_status.is_cached_on_disk;
+        cache_status_map[table_key] = cache_status.is_cached_on_disk;
       } else {
         if (it->second != cache_status.is_cached_on_disk) {
-          auto td = catalog.getMetadataForTable(table_id, false);
-          CHECK(td);
-          if (td->isForeignTable()) {
-            inconsistent_table_names.emplace(td->tableName);
+          if (table_key.db_id == catalog.getDatabaseId()) {
+            const auto td = catalog.getMetadataForTable(table_key.table_id, false);
+            CHECK(td);
+            if (td->isForeignTable()) {
+              inconsistent_table_names.emplace(td->tableName);
+            }
+          } else {
+            const auto catalog_2 =
+                Catalog_Namespace::SysCatalog::instance().getCatalog(table_key.db_id);
+            CHECK(catalog_2);
+            const auto td = catalog_2->getMetadataForTable(table_key.table_id, false);
+            CHECK(td);
+            if (td->isForeignTable()) {
+              throw std::runtime_error(
+                  "Table data inconsistently cached for table: " + td->tableName +
+                  " in catalog: " + catalog_2->name() +
+                  ". Please refresh table with the cache eviction option set.");
+            }
           }
         }
       }
@@ -500,21 +529,25 @@ std::shared_ptr<ResultSet> reduce_leaf_results(
 
 struct WriteQueryParams {
   bool is_write_query_step{false};
-  const TableDescriptor* table_descriptor;
+  const TableDescriptor* table_descriptor{nullptr};
   std::vector<Catalog_Namespace::TableEpochInfo> table_epochs;
+  int32_t db_id{0};
 };
 
 WriteQueryParams get_write_query_params(
     LeafAggregator* leaf_aggregator,
     const Catalog_Namespace::SessionInfo& parent_session_info,
-    int32_t db_id,
     const RelAlgNode* rel_alg_node) {
   WriteQueryParams params;
   if (auto target = dynamic_cast<const ModifyManipulationTarget*>(rel_alg_node);
       target && (target->isUpdateViaSelect() || target->isDeleteViaSelect())) {
     params.table_descriptor = target->getModifiedTableDescriptor();
+    const auto catalog = target->getModifiedTableCatalog();
+    CHECK(catalog);
+    const auto db_id = catalog->getDatabaseId();
     params.table_epochs = leaf_aggregator->getLeafTableEpochs(
         parent_session_info, db_id, params.table_descriptor->tableId);
+    params.db_id = db_id;
     params.is_write_query_step = true;
   } else {
     params.is_write_query_step = false;
@@ -612,13 +645,8 @@ struct QueryStepExecutor {
     }
     auto execute_id = ra_executor.getExecutor()->getExecutorId();
     QueryMemoryDescriptor empty_query_mem_desc{};
-    auto empty_result_set = std::make_shared<ResultSet>(target_infos,
-                                                        ExecutorDeviceType::CPU,
-                                                        empty_query_mem_desc,
-                                                        nullptr,
-                                                        nullptr,
-                                                        0,
-                                                        0);
+    auto empty_result_set = std::make_shared<ResultSet>(
+        target_infos, ExecutorDeviceType::CPU, empty_query_mem_desc, nullptr, 0, 0);
     auto reduced_rs = reduce_leaf_results(
         execute_id, target_infos, leaf_results, ret.merge_type, empty_result_set);
 
@@ -691,8 +719,7 @@ AggregatedResult LeafAggregator::execute(
     }
   };
   const auto queue_time_ms = timer_stop(clock_begin);
-  auto const rel_alg_dag =
-      RelAlgDagBuilder::buildDag(query_ra, parent_session_info.getCatalog(), true);
+  auto const rel_alg_dag = RelAlgDagBuilder::buildDag(query_ra, true);
   auto pending_queries = startQueryOnLeaves(parent_session_info,
                                             *rel_alg_dag,
                                             query_str,
@@ -713,19 +740,19 @@ AggregatedResult LeafAggregator::execute(
   }
   // Don't support inconsistent catalogs or replicated table size across leaves, we need
   // to add an API for retrieving tables at a given generation in the fragmenter.
-  check_query_tables_consistency(pending_queries, parent_session_info.getCatalog());
-  aggregate_table_generations(pending_queries, parent_session_info.getCatalog());
-  const auto column_ranges =
-      aggregate_leaf_ranges(parent_session_info.getCatalog(), pending_queries);
+  check_query_tables_consistency(pending_queries);
+  aggregate_table_generations(pending_queries);
+  const auto column_ranges = aggregate_leaf_ranges(pending_queries);
   auto string_dictionary_generations = aggregate_dictionary_generations(pending_queries);
 
   // Update the dictionary generations for foreign tables.
   // We already have the list of tables as the keys in column_ranges, so reuse them.
-
-  auto& cat = parent_session_info.getCatalog();
-  for (auto& col_range : column_ranges) {
+  for (const auto& col_range : column_ranges) {
+    const auto cat =
+        Catalog_Namespace::SysCatalog::instance().getCatalog(col_range.db_id);
+    CHECK(cat);
     update_foreign_table_dictionary_generations(
-        col_range.table_id, col_range.col_id, cat, string_dictionary_generations);
+        col_range.table_id, col_range.col_id, *cat, string_dictionary_generations);
   }
 
   for (auto& pending_query : pending_queries) {
@@ -741,15 +768,13 @@ AggregatedResult LeafAggregator::execute(
         query_start_time_str,
         QuerySessionStatus::QueryStatus::RUNNING_QUERY_KERNEL);
   }
-  RelAlgExecutor ra_executor(executor, cat, query_ra);
+  RelAlgExecutor ra_executor(executor, query_ra);
   ra_executor.prepareLeafExecution(
       ThriftSerializers::column_ranges_from_thrift(column_ranges),
       ThriftSerializers::string_dictionary_generations_from_thrift(
           string_dictionary_generations),
       {});
   ScopeGuard row_set_holder = [&ra_executor] { ra_executor.cleanupPostExecution(); };
-
-  executor->setCatalog(&cat);
   executor->table_generations_ = ra_executor.computeTableGenerations();
 
   const auto subqueries = ra_executor.getSubqueries();
@@ -797,9 +822,8 @@ AggregatedResult LeafAggregator::execute(
 
       QueryStepMeta step_result_meta;
       std::shared_ptr<ResultSet> reduced_rs;
-      auto db_id = parent_session_info.getCatalog().getDatabaseId();
       WriteQueryParams write_query_params =
-          get_write_query_params(this, parent_session_info, db_id, step_ra);
+          get_write_query_params(this, parent_session_info, step_ra);
       try {
         std::tie(step_result_meta, reduced_rs) =
             step_executor.execute(ra_executor,
@@ -810,7 +834,10 @@ AggregatedResult LeafAggregator::execute(
                                   eo.just_explain);
       } catch (...) {
         if (write_query_params.is_write_query_step) {
-          setLeafTableEpochs(parent_session_info, db_id, write_query_params.table_epochs);
+          CHECK_GT(write_query_params.db_id, 0);
+          setLeafTableEpochs(parent_session_info,
+                             write_query_params.db_id,
+                             write_query_params.table_epochs);
         }
         throw;
       }
@@ -900,7 +927,7 @@ AggregatedResult LeafAggregator::execute(
     RaExecutionSequence subquery_sequence(current_subquery->getRelAlg(),
                                           executor,
                                           /*build_sequence=*/false);
-    RelAlgExecutor subquery_executor(executor, cat);
+    RelAlgExecutor subquery_executor(executor);
     query_sequence_executor(i, subquery_sequence, subquery_executor, nullptr);
   }
 

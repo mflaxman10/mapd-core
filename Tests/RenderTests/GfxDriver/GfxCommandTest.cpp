@@ -133,8 +133,8 @@ class MaterialMock : public Material {
 //
 class PipelineMock : public Pipeline {
  public:
-  explicit PipelineMock(const DeviceContext& device_ctx, Material* material)
-      : Pipeline(device_ctx, "Simple Mock Pipeline", nullptr, material, nullptr) {}
+  explicit PipelineMock(const DeviceContext& device_ctx, Material& material)
+      : Pipeline(device_ctx, "Simple Mock Pipeline", material) {}
   ~PipelineMock() override {}
 
   ResourceHandle getResourceHandle() const override { return 0u; }
@@ -144,9 +144,6 @@ class PipelineMock : public Pipeline {
   ResourceHandle getLayout() const override { return 0u; }
 
   Type getType() const override { return Type::kGraphics; }
-  DynamicStateBits getDynamicStateBits() const override {
-    return DynamicStateBits::kNone;
-  };
 
  private:
   void cleanupResourceBase() override {}
@@ -238,7 +235,7 @@ class CommandListBuilder {
                                                       std::set<std::string_view>());
     auto shader_cache_vector = ShaderCacheShPtrVector{shader_cache};
     material_ = std::make_unique<MaterialMock>(device_ctx, shader_cache_vector);
-    pipeline_ = std::make_unique<PipelineMock>(device_ctx, material_.get());
+    pipeline_ = std::make_unique<PipelineMock>(device_ctx, *material_);
   }
 
   static constexpr std::string_view attr_name = "TestAttr";

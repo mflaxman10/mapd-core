@@ -44,7 +44,7 @@ class Background {
   const gfx::DeviceContext& device_;
 
   std::unique_ptr<gfx::Material> material_;
-  gfx::resource_ptr<gfx::Pipeline> pipeline_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> pipeline_;
 
   uint32_t type_{0};
   std::vector<Type> supported_types_;

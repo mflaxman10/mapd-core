@@ -136,8 +136,8 @@ list(APPEND GFXDRIVER_SOURCES
 
 list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/Pipeline/VulkanComputePipeline.cpp
+  Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.cpp
   Drivers/Vulkan/Pipeline/VulkanMaterial.cpp
-  Drivers/Vulkan/Pipeline/VulkanPipeline.cpp
   Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)
 
 list(APPEND GFXDRIVER_SOURCES

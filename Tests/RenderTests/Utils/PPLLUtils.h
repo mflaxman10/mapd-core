@@ -17,8 +17,9 @@ namespace gfx {
 
 // Create a stencil pass pipeline for stencil then cover rendering
 // Used internally by StencilThenCoverHelper, but also useful independently
-using CreateStencilPipelineReturn =
-    std::tuple<PrimitiveAssemblyUqPtr, PipelineDescriptorUqPtr, resource_ptr<Pipeline>>;
+using CreateStencilPipelineReturn = std::tuple<PrimitiveAssemblyUqPtr,
+                                               PipelineDescriptorUqPtr,
+                                               resource_ptr<GraphicsPipeline>>;
 
 CreateStencilPipelineReturn create_stencil_pipeline(ResourceManager& resource_mgr,
                                                     Material& material,
@@ -27,7 +28,7 @@ CreateStencilPipelineReturn create_stencil_pipeline(ResourceManager& resource_mg
 // Create cover pass pipeline for stencil then cover rendering
 // Used internally by StencilThenCoverHelper, but also useful independently
 using CreateCoverPipelineReturn =
-    std::pair<PipelineDescriptorUqPtr, resource_ptr<Pipeline>>;
+    std::pair<PipelineDescriptorUqPtr, resource_ptr<GraphicsPipeline>>;
 CreateCoverPipelineReturn create_cover_pipeline(ResourceManager& resource_mgr,
                                                 Material& material);
 
@@ -65,8 +66,8 @@ class StencilThenCoverHelper {
   PrimitiveAssemblyUqPtr stencil_primitive_assembly_;
   PipelineDescriptorUqPtr stencil_pipeline_desc_;
   PipelineDescriptorUqPtr cover_pipeline_desc_;
-  resource_ptr<Pipeline> stencil_pipeline_;
-  resource_ptr<Pipeline> cover_pipeline_;
+  resource_ptr<GraphicsPipeline> stencil_pipeline_;
+  resource_ptr<GraphicsPipeline> cover_pipeline_;
 };
 
 }  // namespace gfx

@@ -122,15 +122,11 @@ void DistributedCompositor::initResources() {
   // pipelines
   //
 
-  compositor_pipeline_ =
-      resource_mgr.createPipeline("DistComp composite",
-                                  compositor_pipeline_descriptor_.get(),
-                                  compositor_material_.get());
+  compositor_pipeline_ = resource_mgr.createGraphicsPipeline(
+      "DistComp composite", *compositor_material_, *compositor_pipeline_descriptor_);
 
-  accumulator_pipeline_ =
-      resource_mgr.createPipeline("DistComp accumulate",
-                                  accumulator_pipeline_descriptor_.get(),
-                                  accumulator_material_.get());
+  accumulator_pipeline_ = resource_mgr.createGraphicsPipeline(
+      "DistComp accumulate", *accumulator_material_, *accumulator_pipeline_descriptor_);
 
   initBaseCompositorMaterialBindingCache();
 }

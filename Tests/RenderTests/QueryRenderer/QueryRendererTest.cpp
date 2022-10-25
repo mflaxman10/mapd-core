@@ -144,8 +144,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedTriangleTest) {
       "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableMultisample(true);
-  auto pipeline = resource_mgr.createPipeline(
-      "Test", &pipeline_desc, material.get(), primitive_assembly.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "Test", *material, pipeline_desc, primitive_assembly.get());
 
   // get renderpass from common render passes
   auto& render_pass =
@@ -254,8 +254,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
                                            index_buffer);
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableMultisample(true);
-  auto pipeline = resource_mgr.createPipeline(
-      "DrawQuadTest", &pipeline_desc, material.get(), primitive_assembly.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "DrawQuadTest", *material, pipeline_desc, primitive_assembly.get());
 
   // get renderpass from common render passes
   auto& render_pass =
@@ -458,8 +458,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
   pipeline_desc.setEnableProgramPointSize(true);
   pipeline_desc.setEnableMultisample(kDoMultiSampling);
   pipeline_desc.setEnableDepthTest(kDoDepthClipping);
-  auto pipeline = resource_mgr.createPipeline(
-      "DrawPointsTest", &pipeline_desc, material.get(), primitive_assembly.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "DrawPointsTest", *material, pipeline_desc, primitive_assembly.get());
 
   // get renderpass from common render passes
   auto& render_pass = gpu_data.getCommonRenderPass(
@@ -576,8 +576,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedSpheresTest) {
   pipeline_desc.setFaceCullMode(gfx::FaceCullMode::kBack);
   pipeline_desc.setEnableMultisample(true);
 
-  auto pipeline = resource_mgr.createPipeline(
-      "SpheresTest", &pipeline_desc, material.get(), mesh_data.pa.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "SpheresTest", *material, pipeline_desc, mesh_data.pa.get());
 
   pipeline->create(render_pass);
 
@@ -791,8 +791,8 @@ TEST_F(QueryRendererTest, DrawAntialiasedLinesTest) {
   pipeline_desc.setEnableMultisample(true);
 
   // pipeline
-  auto pipeline = resource_mgr.createPipeline(
-      "LinesTest", &pipeline_desc, material.get(), primitive_assembly.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "LinesTest", *material, pipeline_desc, primitive_assembly.get());
   pipeline->create(render_pass);
 
   // no uniforms any more but have to do this anyway

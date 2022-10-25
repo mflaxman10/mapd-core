@@ -7,14 +7,14 @@
 
 namespace gfx {
 
-class VulkanPipeline : public Pipeline {
+class VulkanGraphicsPipeline : public GraphicsPipeline {
  public:
-  explicit VulkanPipeline(const DeviceContext& device_ctx,
-                          std::string_view resource_tracking_string,
-                          const PipelineDescriptor* pipeline_descriptor,
-                          const Material* material,
-                          const PrimitiveAssembly* primitive_assembly);
-  ~VulkanPipeline() override;
+  explicit VulkanGraphicsPipeline(const DeviceContext& device_ctx,
+                                  std::string_view resource_tracking_string,
+                                  const Material& material,
+                                  const PipelineDescriptor& pipeline_descriptor,
+                                  const PrimitiveAssembly* primitive_assembly);
+  ~VulkanGraphicsPipeline() override;
 
   ResourceHandle getResourceHandle() const final {
     return reinterpret_cast<ResourceHandle>(pipeline_);
@@ -27,11 +27,8 @@ class VulkanPipeline : public Pipeline {
     return reinterpret_cast<ResourceHandle>(pipeline_);
   }
 
-  Type getType() const final { return Type::kGraphics; }
   DynamicStateBits getDynamicStateBits() const final;
-
   ResourceHandle getLayout() const final;
-
   void create(const RenderPass& render_pass_handle) final;
 
  private:

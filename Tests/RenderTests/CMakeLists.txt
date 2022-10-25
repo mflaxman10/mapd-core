@@ -181,6 +181,14 @@ if (GLFW3_FOUND)
       COMMAND ${CMAKE_BINARY_DIR}/Tests/RenderTests/WindBarbSandbox
       DEPENDS WindBarbSandbox
       USES_TERMINAL)
+
+  set(RENDER_SANDBOXES
+      GfxWSITest
+      MultiSymbol
+      WindBarbSandbox)
+
+  add_custom_target(render_sandboxes DEPENDS ${RENDER_SANDBOXES})
+
 else()
   message(STATUS "GLFW3 not found - skipping WSI render tests")
 endif()

@@ -12,10 +12,10 @@ namespace gfx {
 VulkanComputePipeline::VulkanComputePipeline(
     const DeviceContext& device_ctx,
     std::string_view resource_tracking_string,
-    const Material* material,
+    const Material& material,
     const std::vector<SpecializationMapEntry>& specializations,
     const std::vector<PushConstantRange>& push_constant_ranges)
-    : Pipeline(device_ctx, resource_tracking_string, nullptr, material, nullptr)
+    : ComputePipeline(device_ctx, resource_tracking_string, material)
     , pipeline_layout_{VK_NULL_HANDLE}
     , specialization_data_size_{0ull} {
   // Convert specialization map to Vulkan structs
@@ -62,10 +62,6 @@ ResourceHandle VulkanComputePipeline::getPipelineHandle(
     }
   }
   return 0u;  // should be VK_NULL_HANDLE once 1.2.198 lands, but this works fine
-}
-
-Pipeline::DynamicStateBits VulkanComputePipeline::getDynamicStateBits() const {
-  return DynamicStateBits::kAll;
 }
 
 ResourceHandle VulkanComputePipeline::getLayout() const {
@@ -122,10 +118,10 @@ void VulkanComputePipeline::createSpecialization(const uint32_t specialization_i
   }
 
   // get material
-  auto const* vk_material = static_cast<const VulkanMaterial*>(material_);
+  auto const& vk_material = static_cast<const VulkanMaterial&>(material_);
 
   // get the compute shader
-  auto const vk_shader_module_comp = vk_material->getShaderModule(ShaderStage::kCompute);
+  auto const vk_shader_module_comp = vk_material.getShaderModule(ShaderStage::kCompute);
   CHECK(vk_shader_module_comp) << "Material does not have a Compute Shader";
 
   // create pipeline layout
@@ -136,7 +132,7 @@ void VulkanComputePipeline::createSpecialization(const uint32_t specialization_i
     pipeline_layout_ci.setLayoutCount = 1;
 
     // get descriptor set layout
-    auto vk_descriptor_set_layout = vk_material->getDescriptorSetLayout();
+    auto vk_descriptor_set_layout = vk_material.getDescriptorSetLayout();
     pipeline_layout_ci.pSetLayouts = &vk_descriptor_set_layout;
 
     // push constants
@@ -158,7 +154,7 @@ void VulkanComputePipeline::createSpecialization(const uint32_t specialization_i
   shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
   shader_stage_ci.stage = VK_SHADER_STAGE_COMPUTE_BIT;
   shader_stage_ci.module = vk_shader_module_comp;
-  shader_stage_ci.pName = vk_material->getEntryPoint(ShaderStage::kCompute);
+  shader_stage_ci.pName = vk_material.getEntryPoint(ShaderStage::kCompute);
 
   // handle specialization constants
   VkSpecializationInfo spec_info = {};

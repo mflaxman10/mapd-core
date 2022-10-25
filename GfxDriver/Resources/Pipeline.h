@@ -16,47 +16,31 @@ struct SpecializationMapEntry {
   uint64_t size;         // size of the data for this constant
 };
 
+//
+// Pipeline class
+//
+// Base class for all pipeline types, with functions common to all pipeline types
+//
 class Pipeline : public Resource {
  public:
   enum Type { kGraphics, kCompute };
-  enum DynamicStateBits { kNone = 0x00, kViewport = 0x01, kAll = 0xFFFF };
 
   explicit Pipeline(const DeviceContext& device_ctx,
                     std::string_view resource_tracking_string,
-                    const PipelineDescriptor* pipeline_descriptor,
-                    const Material* material,
-                    const PrimitiveAssembly* primitive_assembly)
+                    const Material& material)
       : Resource(device_ctx, resource_tracking_string, ResourceType::kPipeline)
-      , pipeline_descriptor_{pipeline_descriptor}
-      , material_{material}
-      , primitive_assembly_{primitive_assembly} {
-    CHECK(material);
-  };
+      , material_{material} {};
   Pipeline() = delete;
   ~Pipeline() override {}
 
   virtual Type getType() const = 0;
-  virtual DynamicStateBits getDynamicStateBits() const = 0;
 
-  const Material* getMaterial() const { return material_; }
+  const Material& getMaterial() const { return material_; }
   virtual ResourceHandle getLayout() const = 0;
 
   // Get ResourceHandle for a pipeline specialization
   // Vulkan compute pipelines only
   virtual ResourceHandle getPipelineHandle(const uint32_t specialization_id) const = 0;
-
-  // Create API resource object (VkPipeline)
-  //
-  // Graphics
-  //
-  virtual void create(const RenderPass& render_pass) {}
-
-  //
-  // Compute
-  //
-  // Create an unspecialized pipeline. This will destroy all existing pipelines,
-  // including any specializations
-  virtual void create() {}
 
   // create a specialization of the pipeline
   // If a pipeline handle exists for `specialization_id`
@@ -64,6 +48,36 @@ class Pipeline : public Resource {
   virtual void createSpecialization(const uint32_t specialization_id,
                                     const void* specialization_data,
                                     const uint64_t data_size) {}
+
+ protected:
+  const Material& material_;
+};
+
+//
+// GraphicsPipeline class
+//
+// Base class for graphics pipeline implementations, defining additional
+// API specific to graphics
+class GraphicsPipeline : public Pipeline {
+ public:
+  enum DynamicStateBits { kNone = 0x00, kViewport = 0x01, kAll = 0xFFFF };
+
+  explicit GraphicsPipeline(const DeviceContext& device_ctx,
+                            std::string_view resource_tracking_string,
+                            const Material& material,
+                            const PipelineDescriptor& pipeline_descriptor,
+                            const PrimitiveAssembly* primitive_assembly)
+      : Pipeline(device_ctx, resource_tracking_string, material)
+      , pipeline_descriptor_{pipeline_descriptor}
+      , primitive_assembly_{primitive_assembly} {};
+  ~GraphicsPipeline() override {}
+
+  Type getType() const override { return Type::kGraphics; }
+
+  virtual DynamicStateBits getDynamicStateBits() const = 0;
+
+  // Create API resource object (VkPipeline)
+  virtual void create(const RenderPass& render_pass) = 0;
 
   PrimitiveTopology getTopology() const {
     if (primitive_assembly_) {
@@ -73,20 +87,29 @@ class Pipeline : public Resource {
     }
   }
 
-  void updatePipelineDescriptor(const PipelineDescriptor* pipeline_descriptor) {
-    pipeline_descriptor_ = pipeline_descriptor;
-  }
-
-  void updateMaterial(const Material* material) { material_ = material; }
-
-  void updatePrimitiveAssembly(const PrimitiveAssembly* primitive_assembly) {
-    primitive_assembly_ = primitive_assembly;
-  }
-
  protected:
-  const PipelineDescriptor* pipeline_descriptor_;
-  const Material* material_;
+  const PipelineDescriptor& pipeline_descriptor_;
   const PrimitiveAssembly* primitive_assembly_;
+};
+
+//
+// ComputePipeline class
+//
+// Base class for compute pipeline implementations
+// Adds API specific to compute
+class ComputePipeline : public Pipeline {
+ public:
+  explicit ComputePipeline(const DeviceContext& device_ctx,
+                           std::string_view resource_tracking_string,
+                           const Material& material)
+      : Pipeline(device_ctx, resource_tracking_string, material) {}
+
+  Type getType() const override { return Type::kCompute; }
+
+  // Create API resource object (VkPipeline)
+  // Creates an unspecialized pipeline, using default values for any specialization
+  // constants Destroys all existing pipeline resources
+  virtual void create() = 0;
 };
 
 }  // namespace gfx

@@ -342,8 +342,8 @@ struct DrawOneInteropTriangleExecutor {
       auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
           "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
       PipelineDescriptor pipeline_desc;
-      auto pipeline = resource_mgr.createPipeline(
-          "Test", &pipeline_desc, material.get(), primitive_assembly.get());
+      auto pipeline = resource_mgr.createGraphicsPipeline(
+          "Test", *material, pipeline_desc, primitive_assembly.get());
 
       pipeline->create(*render_pass);
 

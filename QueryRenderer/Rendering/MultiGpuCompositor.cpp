@@ -369,15 +369,16 @@ void MultiGpuCompositor::initPipelines() {
   // pipelines
   //
   compositor_pipeline_ = comp_device_ctx_.getResourceManager().createComputePipeline(
-      "Multi-comp composite pass", compositor_material_.get());
+      "Multi-comp composite pass", *compositor_material_);
 
   compositor_id_pipeline_ = comp_device_ctx_.getResourceManager().createComputePipeline(
-      "Multi-comp composite pass (ID)", compositor_id_material_.get());
+      "Multi-comp composite pass (ID)", *compositor_id_material_);
 
-  accumulator_peer_pipeline_ = comp_device_ctx_.getResourceManager().createPipeline(
-      "Multi-comp peer accumulation pass",
-      accumulator_pipeline_descriptor_.get(),
-      accumulator_peer_material_.get());
+  accumulator_peer_pipeline_ =
+      comp_device_ctx_.getResourceManager().createGraphicsPipeline(
+          "Multi-comp peer accumulation pass",
+          *accumulator_peer_material_,
+          *accumulator_pipeline_descriptor_);
 
   compositor_pipeline_->create();
   compositor_id_pipeline_->create();

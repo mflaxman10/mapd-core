@@ -3,8 +3,8 @@
 #include <algorithm>
 
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
-#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/Utils.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
@@ -251,8 +251,8 @@ void VulkanCommandExecutor::bindPipeline(const VkCommandBuffer vk_cmd_buffer,
                                          const Pipeline& pipeline,
                                          const uint32_t specialization_id) {
   CHECK_EQ(pipeline.getType(), type) << "Invalid Pipeline Type!";
-  auto const* material = static_cast<const VulkanMaterial*>(pipeline.getMaterial());
-  auto descriptor_set = material->getDescriptorSet();
+  auto const& material = static_cast<const VulkanMaterial&>(pipeline.getMaterial());
+  auto descriptor_set = material.getDescriptorSet();
   auto vk_pipeline =
       reinterpret_cast<VkPipeline>(pipeline.getPipelineHandle(specialization_id));
   CHECK(vk_pipeline != VK_NULL_HANDLE);

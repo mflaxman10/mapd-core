@@ -73,7 +73,7 @@ void ScaleAccumRenderState::bindPercentUniforms(gfx::Material& material,
 class ScaleAccumRenderState::PerGpuData : public BasePerGpuData {
  public:
   gfx::MaterialUqPtr accum_2nd_pass_material;
-  gfx::resource_ptr<gfx::Pipeline> pipeline;
+  gfx::resource_ptr<gfx::GraphicsPipeline> pipeline;
 
   explicit PerGpuData(RootPerGpuData& root_data) : BasePerGpuData(root_data) {}
 };
@@ -177,10 +177,8 @@ void ScaleAccumRenderState::initGpuResources(QueryRendererContext& render_contex
       auto& gpu_data = gpu_data_itr.second;
       gpu_data.accum_2nd_pass_material =
           gpu_data.getResourceManager().createMaterial("Accum 2nd Pass", caches);
-      gpu_data.pipeline = gpu_data.getResourceManager().createPipeline(
-          "ScaleAccum Accum",
-          pipeline_descriptor_.get(),
-          gpu_data.accum_2nd_pass_material.get());
+      gpu_data.pipeline = gpu_data.getResourceManager().createGraphicsPipeline(
+          "ScaleAccum Accum", *gpu_data.accum_2nd_pass_material, *pipeline_descriptor_);
 
       // Create the pipeline using the RenderPass that matches the subpass count
       // do_clear can be true or false as this doesn't impact pipeline compatibility.

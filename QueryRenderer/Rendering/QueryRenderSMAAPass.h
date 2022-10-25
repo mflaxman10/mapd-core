@@ -68,10 +68,10 @@ class QueryRenderSMAAPass : boost::noncopyable {
     gfx::MaterialUqPtr blending_weight_material_;
     gfx::MaterialUqPtr neighborhood_blend_material_;
 
-    gfx::resource_ptr<gfx::Pipeline> edge_detection_pipeline_;
-    gfx::resource_ptr<gfx::Pipeline> blending_weight_pipeline_;
-    gfx::resource_ptr<gfx::Pipeline> neighborhood_blend_first_pipeline_;
-    gfx::resource_ptr<gfx::Pipeline> neighborhood_blend_other_pipeline_;
+    gfx::resource_ptr<gfx::GraphicsPipeline> edge_detection_pipeline_;
+    gfx::resource_ptr<gfx::GraphicsPipeline> blending_weight_pipeline_;
+    gfx::resource_ptr<gfx::GraphicsPipeline> neighborhood_blend_first_pipeline_;
+    gfx::resource_ptr<gfx::GraphicsPipeline> neighborhood_blend_other_pipeline_;
 
     friend class QueryRenderSMAAPass;
   };

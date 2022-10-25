@@ -4,8 +4,8 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanComputePipeline.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
-#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
@@ -157,22 +157,22 @@ resource_ptr<Texture> VulkanResourceManager::createTexture(
   return make_resource_ptr<Texture>(addResource(std::move(r)));
 }
 
-resource_ptr<Pipeline> VulkanResourceManager::createPipeline(
+resource_ptr<GraphicsPipeline> VulkanResourceManager::createGraphicsPipeline(
     std::string_view resource_tracking_string,
-    const PipelineDescriptor* pipeline_descriptor,
-    const Material* material,
+    const Material& material,
+    const PipelineDescriptor& pipeline_descriptor,
     const PrimitiveAssembly* primitive_assembly) {
-  auto r(std::make_unique<VulkanPipeline>(device_ctx_,
-                                          resource_tracking_string,
-                                          pipeline_descriptor,
-                                          material,
-                                          primitive_assembly));
-  return make_resource_ptr<Pipeline>(addResource(std::move(r)));
+  auto r(std::make_unique<VulkanGraphicsPipeline>(device_ctx_,
+                                                  resource_tracking_string,
+                                                  material,
+                                                  pipeline_descriptor,
+                                                  primitive_assembly));
+  return make_resource_ptr<GraphicsPipeline>(addResource(std::move(r)));
 }
 
-resource_ptr<Pipeline> VulkanResourceManager::createComputePipeline(
+resource_ptr<ComputePipeline> VulkanResourceManager::createComputePipeline(
     std::string_view resource_tracking_string,
-    const Material* material,
+    const Material& material,
     const std::vector<SpecializationMapEntry>& specializations,
     const std::vector<PushConstantRange>& push_constant_ranges) {
   auto r(std::make_unique<VulkanComputePipeline>(device_ctx_,
@@ -180,7 +180,7 @@ resource_ptr<Pipeline> VulkanResourceManager::createComputePipeline(
                                                  material,
                                                  specializations,
                                                  push_constant_ranges));
-  return make_resource_ptr<Pipeline>(addResource(std::move(r)));
+  return make_resource_ptr<ComputePipeline>(addResource(std::move(r)));
 }
 
 PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(

@@ -298,8 +298,8 @@ void GlobalRenderContext::initCachesAndResources(
         rsrc_mgr.createMaterial("Accum ID Pass", accum_id_pass_caches);
     id_resources.pipeline_desc = std::make_unique<gfx::PipelineDescriptor>();
     id_resources.pipeline_desc->setEnableMultisample(num_samples_ > 1);
-    id_resources.pipeline = rsrc_mgr.createPipeline(
-        "Accum ID Pass", id_resources.pipeline_desc.get(), id_resources.material.get());
+    id_resources.pipeline = rsrc_mgr.createGraphicsPipeline(
+        "Accum ID Pass", *id_resources.material, *id_resources.pipeline_desc);
     id_resources.pipeline->create(*id_resources.renderpass);
 
     // accum extents
@@ -314,12 +314,12 @@ void GlobalRenderContext::initCachesAndResources(
           rsrc_mgr.createMaterial("Accum StdDev", accum_stddev_cache);
 
       // create pipelines
-      pipelines.extents_pipeline = rsrc_mgr.createComputePipeline(
-          "Accum Extents", pipelines.extents_material.get());
+      pipelines.extents_pipeline =
+          rsrc_mgr.createComputePipeline("Accum Extents", *pipelines.extents_material);
       pipelines.extents_pipeline->create();
 
-      pipelines.std_dev_pipeline = rsrc_mgr.createComputePipeline(
-          "Accum StdDev", pipelines.std_dev_material.get());
+      pipelines.std_dev_pipeline =
+          rsrc_mgr.createComputePipeline("Accum StdDev", *pipelines.std_dev_material);
       pipelines.std_dev_pipeline->create();
     }
 
@@ -338,7 +338,7 @@ void GlobalRenderContext::initCachesAndResources(
     gpu_data->clear_query_output_buffer_resources_->pipeline =
         rsrc_mgr.createComputePipeline(
             "Clear Query Output Buffer",
-            gpu_data->clear_query_output_buffer_resources_->material.get());
+            *gpu_data->clear_query_output_buffer_resources_->material);
     gpu_data->clear_query_output_buffer_resources_->pipeline->create();
 
     if (usePPLLPolyRendering()) {
@@ -347,7 +347,7 @@ void GlobalRenderContext::initCachesAndResources(
       stats_resources.material =
           rsrc_mgr.createMaterial("PPLL Fragment Stats", ppll_stats_cache);
       stats_resources.pipeline = rsrc_mgr.createComputePipeline(
-          "PPLL Fragment Stats", stats_resources.material.get());
+          "PPLL Fragment Stats", *stats_resources.material);
       stats_resources.pipeline->create();
 
       // Tile stats pipeline
@@ -358,7 +358,7 @@ void GlobalRenderContext::initCachesAndResources(
           gfx::PushConstantRange(gfx::ShaderStageBits::kCompute, 0u, sizeof(uint32_t))};
       tile_stats_resources.pipeline =
           rsrc_mgr.createComputePipeline("PPLL Fragment Tile Stats",
-                                         tile_stats_resources.material.get(),
+                                         *tile_stats_resources.material,
                                          {},
                                          tile_stats_push_constants);
       tile_stats_resources.pipeline->create();
@@ -367,8 +367,8 @@ void GlobalRenderContext::initCachesAndResources(
       gfx::PPLLResources::PipelineResources debug_vis_resources;
       debug_vis_resources.material =
           rsrc_mgr.createMaterial("PPLL Debug Viz", ppll_debug_viz_cache);
-      debug_vis_resources.pipeline = rsrc_mgr.createComputePipeline(
-          "PPLL Debug Viz", debug_vis_resources.material.get());
+      debug_vis_resources.pipeline =
+          rsrc_mgr.createComputePipeline("PPLL Debug Viz", *debug_vis_resources.material);
       debug_vis_resources.pipeline->create();
 
       // PPLL resources

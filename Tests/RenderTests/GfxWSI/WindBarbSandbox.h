@@ -49,9 +49,9 @@ class WindBarbSandbox : public gfx::WSIAppBase {
 
   // Materials and Pipelines
   std::unique_ptr<gfx::Material> material_;
-  gfx::resource_ptr<gfx::Pipeline> pipeline_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> pipeline_;
   std::unique_ptr<gfx::Material> field_material_;
-  gfx::resource_ptr<gfx::Pipeline> field_pipeline_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> field_pipeline_;
 
   // Barb vertex buffer distributions
   enum Distribution { kSingle, kGrid, kField };
@@ -67,7 +67,7 @@ class WindBarbSandbox : public gfx::WSIAppBase {
   std::array<DistributionData, kNumDistributions> distribution_data_;
 
   // Background resources
-  gfx::resource_ptr<gfx::Pipeline> pipeline_background_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> pipeline_background_;
   std::unique_ptr<gfx::Material> material_background_;
 
   //

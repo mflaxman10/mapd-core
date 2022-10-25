@@ -105,8 +105,8 @@ void ImGuiBridge_CustomBackend::init(const RenderPass& render_pass,
   pipeline_desc.insertPushConstantRange(
       ShaderStageBits::kVertex, 0, sizeof(PushConstants));
 
-  pipeline_ = resource_mgr.createPipeline(
-      "ImGui", &pipeline_desc, material_.get(), primitive_assembly.get());
+  pipeline_ = resource_mgr.createGraphicsPipeline(
+      "ImGui", *material_, pipeline_desc, primitive_assembly.get());
 
   pipeline_->create(render_pass);
 }

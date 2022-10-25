@@ -197,16 +197,16 @@ void SeparateMultiSamplesPass::initBaseResources() {
     gpu_data.resources_rndr_.material = resource_mgr.createMaterial(
         std::string(resource_tracking_name) + " Rndr", shader_caches);
     gpu_data.resources_rndr_.pipeline =
-        resource_mgr.createPipeline(std::string(resource_tracking_name) + " Rndr",
-                                    pipeline_descriptor_.get(),
-                                    gpu_data.resources_rndr_.material.get());
+        resource_mgr.createGraphicsPipeline(std::string(resource_tracking_name) + " Rndr",
+                                            *gpu_data.resources_rndr_.material,
+                                            *pipeline_descriptor_);
 
     gpu_data.resources_comp_.material = resource_mgr.createMaterial(
         std::string(resource_tracking_name) + " Comp", shader_caches);
     gpu_data.resources_comp_.pipeline =
-        resource_mgr.createPipeline(std::string(resource_tracking_name) + " Comp",
-                                    pipeline_descriptor_.get(),
-                                    gpu_data.resources_comp_.material.get());
+        resource_mgr.createGraphicsPipeline(std::string(resource_tracking_name) + " Comp",
+                                            *gpu_data.resources_comp_.material,
+                                            *pipeline_descriptor_);
   }
 
   initialized_ = true;

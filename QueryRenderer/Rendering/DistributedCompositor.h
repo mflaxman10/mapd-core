@@ -47,8 +47,8 @@ class DistributedCompositor {
 
   gfx::PipelineDescriptorUqPtr compositor_pipeline_descriptor_;
   gfx::PipelineDescriptorUqPtr accumulator_pipeline_descriptor_;
-  gfx::resource_ptr<gfx::Pipeline> compositor_pipeline_;
-  gfx::resource_ptr<gfx::Pipeline> accumulator_pipeline_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> compositor_pipeline_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> accumulator_pipeline_;
 
   uint32_t num_samples_;
 

@@ -65,8 +65,8 @@ struct AccumExtentsPipelines {
   gfx::MaterialUqPtr extents_material;
   gfx::MaterialUqPtr std_dev_material;
 
-  gfx::resource_ptr<gfx::Pipeline> extents_pipeline;
-  gfx::resource_ptr<gfx::Pipeline> std_dev_pipeline;
+  gfx::resource_ptr<gfx::ComputePipeline> extents_pipeline;
+  gfx::resource_ptr<gfx::ComputePipeline> std_dev_pipeline;
 
   void destroyPipelines(gfx::ResourceManager& resource_mgr);
 };
@@ -74,7 +74,7 @@ struct AccumExtentsPipelines {
 struct AccumIdPassResources {
   gfx::MaterialUqPtr material;
   gfx::PipelineDescriptorUqPtr pipeline_desc;
-  gfx::resource_ptr<gfx::Pipeline> pipeline;
+  gfx::resource_ptr<gfx::GraphicsPipeline> pipeline;
   gfx::resource_ptr<gfx::RenderPass> renderpass;
   gfx::Framebuffer* framebuffer;
 
@@ -83,7 +83,7 @@ struct AccumIdPassResources {
 
 struct ClearQueryOutputBufferResources {
   gfx::MaterialUqPtr material;
-  gfx::resource_ptr<gfx::Pipeline> pipeline;
+  gfx::resource_ptr<gfx::ComputePipeline> pipeline;
 
   void destroyResources(gfx::ResourceManager& resource_mgr);
 };

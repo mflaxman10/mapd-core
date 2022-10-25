@@ -75,7 +75,8 @@ class WSITestApp : public WSIAppBase {
     // pipeline
     PipelineDescriptor pipeline_desc;
     pipeline_desc.setEnableBlend(true);
-    pipeline_ = resource_mgr.createPipeline("Gradient", &pipeline_desc, material_.get());
+    pipeline_ =
+        resource_mgr.createGraphicsPipeline("Gradient", *material_, pipeline_desc);
     pipeline_->create(*render_pass_);
 
     imgui_bridge_->initBackendAndResources(
@@ -286,7 +287,7 @@ class WSITestApp : public WSIAppBase {
  private:
   // Test resources
   resource_ptr<RenderPass> render_pass_;
-  resource_ptr<Pipeline> pipeline_;
+  resource_ptr<GraphicsPipeline> pipeline_;
   std::unique_ptr<Material> material_;
 
   // internal state

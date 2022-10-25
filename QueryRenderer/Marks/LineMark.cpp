@@ -204,13 +204,15 @@ void LineMark::buildPipelines(PerGpuData& per_gpu_data) {
 
   per_gpu_data.destroyPipelines();
 
-  per_gpu_data.pipelines.push_back(per_gpu_data.getResourceManager().createPipeline(
-      "LineMark Stroke",
-      pipeline_descriptor_.get(),
-      per_gpu_data.stroke_materials[0].get(),
-      per_gpu_data.stroke_primitive_assemblies[0].get()));
-  per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-      CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
+  per_gpu_data.graphics_pipelines.push_back(
+      per_gpu_data.getResourceManager().createGraphicsPipeline(
+          "LineMark Stroke",
+          *per_gpu_data.stroke_materials[0],
+          *pipeline_descriptor_,
+          per_gpu_data.stroke_primitive_assemblies[0].get()));
+  per_gpu_data.graphics_pipelines[0]->create(
+      per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+          CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
 void LineMark::buildPrimitiveAssemblyData(const GpuId& gpu_id,
@@ -398,12 +400,13 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
     CHECK(ibo);
     auto const num_items = indibo->numItems();
     cmd_list.pushLabel("Line draw ibo")
-        .setPushConstantUInt32(*mark_gpu_data.pipelines[0],
+        .setPushConstantUInt32(*mark_gpu_data.graphics_pipelines[0],
                                "totalNumItems",
                                ShaderStageBits::kVertex,
                                std::max(num_items, 1u));
     cmd_list.beginRenderPass(render_pass, framebuffer)
-        .drawIndirectIndexed(*mark_gpu_data.pipelines[0], *vbo, *ibo, *indibo, num_items)
+        .drawIndirectIndexed(
+            *mark_gpu_data.graphics_pipelines[0], *vbo, *ibo, *indibo, num_items)
         .endRenderPass()
         .popLabel()
         .flush("LineMark IBO draw", gfx::CommandList::SubmitType::kImmediateReturn);
@@ -412,12 +415,12 @@ bool LineMark::draw(const gfx::DeviceContext& device_ctx,
     CHECK(indvbo);
     auto const num_items = indvbo->numItems();
     cmd_list.pushLabel("Line draw vbo")
-        .setPushConstantUInt32(*mark_gpu_data.pipelines[0],
+        .setPushConstantUInt32(*mark_gpu_data.graphics_pipelines[0],
                                "totalNumItems",
                                ShaderStageBits::kVertex,
                                std::max(num_items, 1u));
     cmd_list.beginRenderPass(render_pass, framebuffer)
-        .drawIndirect(*mark_gpu_data.pipelines[0], *vbo, *indvbo, num_items)
+        .drawIndirect(*mark_gpu_data.graphics_pipelines[0], *vbo, *indvbo, num_items)
         .endRenderPass()
         .popLabel()
         .flush("LineMark VBO draw", gfx::CommandList::SubmitType::kImmediateReturn);

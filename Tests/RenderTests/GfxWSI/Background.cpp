@@ -46,7 +46,8 @@ void Background::init(uint32_t num_samples, const RenderPass& render_pass) {
   pipeline_desc.setEnableMultisample(num_samples > 1);
   pipeline_desc.setEnableDepthTest(false);
   pipeline_desc.setDepthMask(false);
-  pipeline_ = resource_mgr.createPipeline("Background", &pipeline_desc, material_.get());
+  pipeline_ =
+      resource_mgr.createGraphicsPipeline("Background", *material_, pipeline_desc);
   pipeline_->create(render_pass);
 }
 

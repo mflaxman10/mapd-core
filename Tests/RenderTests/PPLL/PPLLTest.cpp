@@ -201,17 +201,16 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   ASSERT_NE(primitive_assembly, nullptr);
 
   PipelineDescriptor pipeline_desc;
-  auto draw_pipeline = resource_mgr.createPipeline(
-      "Test", &pipeline_desc, draw_material.get(), primitive_assembly.get());
+  auto draw_pipeline = resource_mgr.createGraphicsPipeline(
+      "Test", *draw_material, pipeline_desc, primitive_assembly.get());
   ASSERT_NE(draw_pipeline, nullptr);
   draw_pipeline->create(*empty_render_pass);
 
-  auto comp_pipeline = resource_mgr.createComputePipeline("Test", comp_material.get());
+  auto comp_pipeline = resource_mgr.createComputePipeline("Test", *comp_material);
   ASSERT_NE(comp_pipeline, nullptr);
   comp_pipeline->create();
 
-  auto comp_ref_pipeline =
-      resource_mgr.createComputePipeline("Test", comp_ref_material.get());
+  auto comp_ref_pipeline = resource_mgr.createComputePipeline("Test", *comp_ref_material);
   ASSERT_NE(comp_ref_pipeline, nullptr);
   comp_ref_pipeline->create();
 

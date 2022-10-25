@@ -71,15 +71,15 @@ class VulkanResourceManager : public ResourceManager {
                                        PixelFormat pixel_format,
                                        void* pixel_data) final;
 
-  resource_ptr<Pipeline> createPipeline(
+  resource_ptr<GraphicsPipeline> createGraphicsPipeline(
       std::string_view resource_tracking_string,
-      const PipelineDescriptor* pipeline_descriptor,
-      const Material* material,
+      const Material& material,
+      const PipelineDescriptor& pipeline_descriptor,
       const PrimitiveAssembly* primitive_assembly) final;
 
-  resource_ptr<Pipeline> createComputePipeline(
+  resource_ptr<ComputePipeline> createComputePipeline(
       std::string_view resource_tracking_string,
-      const Material* material,
+      const Material& material,
       const std::vector<SpecializationMapEntry>& specializations,
       const std::vector<PushConstantRange>& push_constants) final;
 

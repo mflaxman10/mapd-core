@@ -134,19 +134,21 @@ class ResourceManager {
   // pipelines
   //
 
-  virtual resource_ptr<Pipeline> createPipeline(
+  virtual resource_ptr<GraphicsPipeline> createGraphicsPipeline(
       std::string_view resource_tracking_string,
-      const PipelineDescriptor* pipeline_descriptor,
-      const Material* material,
+      const Material& material,
+      const PipelineDescriptor& pipeline_descriptor,
       const PrimitiveAssembly* primitive_assembly = nullptr) = 0;
 
-  virtual resource_ptr<Pipeline> createComputePipeline(
+  virtual resource_ptr<ComputePipeline> createComputePipeline(
       std::string_view resource_tracking_string,
-      const Material* material,
+      const Material& material,
       const std::vector<SpecializationMapEntry>& specializations = {},
       const std::vector<PushConstantRange>& push_constant_ranges = {}) = 0;
 
   virtual void destroyPipeline(resource_ptr<Pipeline> pipeline);
+  virtual void destroyPipeline(resource_ptr<GraphicsPipeline> pipeline);
+  virtual void destroyPipeline(resource_ptr<ComputePipeline> pipeline);
 
   //
   // pipeline components

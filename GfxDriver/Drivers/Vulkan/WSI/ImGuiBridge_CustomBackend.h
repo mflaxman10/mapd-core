@@ -35,7 +35,7 @@ class ImGuiBridge_CustomBackend {
 
   std::unique_ptr<Material> material_;
   std::unique_ptr<PrimitiveAssembly> primitive_assembly_;
-  resource_ptr<Pipeline> pipeline_;
+  resource_ptr<GraphicsPipeline> pipeline_;
   resource_ptr<Texture> font_texture_atlas_;
 
   struct {

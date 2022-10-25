@@ -147,7 +147,7 @@ TEST_F(RenderTest, DrawFullscreenTriangle) {
 
   // pipeline
   PipelineDescriptor pipeline_desc;
-  auto pipeline = resource_mgr.createPipeline("Test", &pipeline_desc, material.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline("Test", *material, pipeline_desc);
   pipeline->create(*render_pass);
 
   // Deliberately call pipeline->create twice to ensure recreating works properly
@@ -253,8 +253,8 @@ TEST_F(RenderTest, DrawOneTriangle) {
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
       "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
-  auto pipeline = resource_mgr.createPipeline(
-      "Test", &pipeline_desc, material.get(), primitive_assembly.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "Test", *material, pipeline_desc, primitive_assembly.get());
 
   pipeline->create(*render_pass);
 
@@ -397,11 +397,11 @@ TEST_F(RenderTest, ExternalUniformBuffer) {
   auto primitive_assembly2 = resource_mgr.createPrimitiveAssembly(
       "Test2", PrimitiveTopology::kTriangleList, *material2, attr_info);
   PipelineDescriptor pipeline_desc;
-  auto pipeline1 = resource_mgr.createPipeline(
-      "Test1", &pipeline_desc, material1.get(), primitive_assembly1.get());
+  auto pipeline1 = resource_mgr.createGraphicsPipeline(
+      "Test1", *material1, pipeline_desc, primitive_assembly1.get());
   pipeline1->create(*render_pass1);
-  auto pipeline2 = resource_mgr.createPipeline(
-      "Test2", &pipeline_desc, material2.get(), primitive_assembly2.get());
+  auto pipeline2 = resource_mgr.createGraphicsPipeline(
+      "Test2", *material2, pipeline_desc, primitive_assembly2.get());
   pipeline2->create(*render_pass2);
 
   // bind external uniform buffer
@@ -527,8 +527,8 @@ TEST_F(RenderTest, PushConstantTest) {
       "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
   pipeline_desc.insertPushConstantRange(ShaderStageBits::kVertex, 0, sizeof(uint32_t));
-  auto pipeline = resource_mgr.createPipeline(
-      "Test", &pipeline_desc, material.get(), primitive_assembly.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "Test", *material, pipeline_desc, primitive_assembly.get());
 
   pipeline->create(*render_pass);
 
@@ -613,8 +613,8 @@ TEST_F(RenderTest, DepthTest) {
   pipeline_desc.setEnableDepthTest(true);
   pipeline_desc.insertPushConstantRange(
       ShaderStageBits::kVertex, 0, sizeof(glm::vec3) + sizeof(float));
-  auto pipeline = resource_mgr.createPipeline(
-      "Test", &pipeline_desc, material.get(), mesh_data.pa.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "Test", *material, pipeline_desc, mesh_data.pa.get());
 
   pipeline->create(*render_pass);
 
@@ -814,10 +814,10 @@ TEST_F(RenderTest, SubpassTest) {
   pipeline_desc_multi_1.setDepthMask(false);
 
   auto pipeline_multi_pass_1 =
-      resource_mgr.createPipeline("SubpassTest subpass 1 Pipeline",
-                                  &pipeline_desc_multi_1,
-                                  material.get(),
-                                  mesh_data.pa.get());
+      resource_mgr.createGraphicsPipeline("SubpassTest subpass 1 Pipeline",
+                                          *material,
+                                          pipeline_desc_multi_1,
+                                          mesh_data.pa.get());
   pipeline_multi_pass_1->create(*render_pass_2passes);
 
   //
@@ -837,10 +837,10 @@ TEST_F(RenderTest, SubpassTest) {
   pipeline_desc_multi_2.setDepthMask(true);
 
   auto pipeline_multi_pass_2 =
-      resource_mgr.createPipeline("SubpassTest subpass 2 Pipeline",
-                                  &pipeline_desc_multi_2,
-                                  material.get(),
-                                  mesh_data.pa.get());
+      resource_mgr.createGraphicsPipeline("SubpassTest subpass 2 Pipeline",
+                                          *material,
+                                          pipeline_desc_multi_2,
+                                          mesh_data.pa.get());
   pipeline_multi_pass_2->create(*render_pass_2passes);
 
   //
@@ -859,10 +859,10 @@ TEST_F(RenderTest, SubpassTest) {
   pipeline_desc_single.setDepthMask(true);
 
   auto pipeline_single_pass =
-      resource_mgr.createPipeline("SubpassTest single pass Pipeline",
-                                  &pipeline_desc_single,
-                                  material.get(),
-                                  mesh_data.pa.get());
+      resource_mgr.createGraphicsPipeline("SubpassTest single pass Pipeline",
+                                          *material,
+                                          pipeline_desc_single,
+                                          mesh_data.pa.get());
   pipeline_single_pass->create(*render_pass_1pass);
 
   //
@@ -1033,8 +1033,8 @@ TEST_F(RenderTest, CanUseEmptyFramebufferTest) {
 
   // Create a pipeline
   PipelineDescriptor pipeline_desc;
-  auto pipeline =
-      resource_mgr.createPipeline("EmptyFramebufferTest", &pipeline_desc, material.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "EmptyFramebufferTest", *material, pipeline_desc);
   ASSERT_NE(pipeline, nullptr);
   ASSERT_NO_THROW(pipeline->create(*render_pass));
 
@@ -1262,10 +1262,10 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
   pipeline_desc_draw_pass.setEnableProgramPointSize(true);
   pipeline_desc_draw_pass.setSubpassIndex(kDrawPass);
   auto pipeline_draw_pass =
-      resource_mgr.createPipeline("ImageLoadStoreTest draw",
-                                  &pipeline_desc_draw_pass,
-                                  material_draw_pass.get(),
-                                  primitive_assembly_draw_pass.get());
+      resource_mgr.createGraphicsPipeline("ImageLoadStoreTest draw",
+                                          *material_draw_pass,
+                                          pipeline_desc_draw_pass,
+                                          primitive_assembly_draw_pass.get());
   ASSERT_NE(pipeline_draw_pass, nullptr);
 
   pipeline_draw_pass->create(*render_pass);
@@ -1273,26 +1273,24 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
   // extents pass
   PipelineDescriptor pipeline_desc_extents_pass;
   pipeline_desc_extents_pass.setSubpassIndex(kExtentsPass);
-  auto pipeline_extents_pass = resource_mgr.createPipeline("ImageLoadStoreTest extents",
-                                                           &pipeline_desc_extents_pass,
-                                                           material_extents_pass.get());
+  auto pipeline_extents_pass = resource_mgr.createGraphicsPipeline(
+      "ImageLoadStoreTest extents", *material_extents_pass, pipeline_desc_extents_pass);
   ASSERT_NE(pipeline_extents_pass, nullptr);
   pipeline_extents_pass->create(*render_pass);
 
   // stddev pass
   PipelineDescriptor pipeline_desc_stddev_pass;
   pipeline_desc_stddev_pass.setSubpassIndex(kStdDevPass);
-  auto pipeline_stddev_pass = resource_mgr.createPipeline("ImageLoadStoreTest stddev",
-                                                          &pipeline_desc_stddev_pass,
-                                                          material_stddev_pass.get());
+  auto pipeline_stddev_pass = resource_mgr.createGraphicsPipeline(
+      "ImageLoadStoreTest stddev", *material_stddev_pass, pipeline_desc_stddev_pass);
   ASSERT_NE(pipeline_stddev_pass, nullptr);
   pipeline_stddev_pass->create(*render_pass);
 
   // color pass
   PipelineDescriptor pipeline_desc_color_pass;
   pipeline_desc_color_pass.setSubpassIndex(kColorPass);
-  auto pipeline_color_pass = resource_mgr.createPipeline(
-      "ImageLoadStoreTest color", &pipeline_desc_color_pass, material_color_pass.get());
+  auto pipeline_color_pass = resource_mgr.createGraphicsPipeline(
+      "ImageLoadStoreTest color", *material_color_pass, pipeline_desc_color_pass);
   ASSERT_NE(pipeline_color_pass, nullptr);
   pipeline_color_pass->create(*render_pass);
 
@@ -1478,8 +1476,8 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableProgramPointSize(true);
 
-  auto pipeline = resource_mgr.createPipeline(
-      kTestName, &pipeline_desc, material.get(), primitive_assembly.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      kTestName, *material, pipeline_desc, primitive_assembly.get());
   ASSERT_NE(pipeline, nullptr);
 
   pipeline->create(*render_pass);
@@ -1675,8 +1673,8 @@ TEST_F(RenderTest, PBRMaterialTest) {
   // Pipeline
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setFaceCullMode(FaceCullMode::kBack);
-  auto pipeline = resource_mgr.createPipeline(
-      "Shaded", &pipeline_desc, material.get(), mesh_data.pa.get());
+  auto pipeline = resource_mgr.createGraphicsPipeline(
+      "Shaded", *material, pipeline_desc, mesh_data.pa.get());
   pipeline->create(*render_pass);
 
   // Draw lambda
@@ -1770,7 +1768,7 @@ TEST_F(VulkanRenderTest, DISABLED_ComputeTest) {
   ASSERT_NE(material, nullptr);
 
   // pipeline
-  auto pipeline = resource_mgr.createComputePipeline("Test", material.get());
+  auto pipeline = resource_mgr.createComputePipeline("Test", *material);
   pipeline->create();
 
   // Deliberately call pipeline->create twice to ensure recreating works properly
@@ -1845,7 +1843,7 @@ TEST_F(RenderTest, InitRenderBufferTest) {
   ASSERT_NE(material, nullptr);
 
   // pipeline
-  auto pipeline = resource_mgr.createComputePipeline("Test", material.get());
+  auto pipeline = resource_mgr.createComputePipeline("Test", *material);
   pipeline->create();
 
   // 2GB render buffer
@@ -1985,7 +1983,7 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
 
     // pipelines
     auto timeout_pipeline =
-        resource_mgr.createPipeline("Test", &pipeline_desc, timeout_material.get());
+        resource_mgr.createGraphicsPipeline("Test", *timeout_material, pipeline_desc);
     timeout_pipeline->create(*render_pass);
 
     // render via command list
@@ -2056,7 +2054,7 @@ TEST_F(VulkanRenderTest, DISABLED_DeviceLostTest) {
     ASSERT_NE(framebuffer, nullptr);
 
     auto render_pipeline =
-        resource_mgr.createPipeline("Test", &pipeline_desc, render_material.get());
+        resource_mgr.createGraphicsPipeline("Test", *render_material, pipeline_desc);
     render_pipeline->create(*render_pass);
 
     device.getCommandExecutor().setDefaultViewportAndRenderArea(

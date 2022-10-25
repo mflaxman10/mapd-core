@@ -182,18 +182,18 @@ void WindBarbSandbox::initMaterialsAndPipelines() {
   pipeline_desc.setEnableMultisample(num_samples_ > 1);
 
   // Single / grid mode pipeline
-  pipeline_ = resource_mgr.createPipeline(
+  pipeline_ = resource_mgr.createGraphicsPipeline(
       "Barbs",
-      &pipeline_desc,
-      material_.get(),
+      *material_,
+      pipeline_desc,
       distribution_data_[Distribution::kGrid].primitive_assembly.get());
   pipeline_->create(*render_pass_);
 
   // Field mode pipeline
-  field_pipeline_ = resource_mgr.createPipeline(
+  field_pipeline_ = resource_mgr.createGraphicsPipeline(
       "Field Barbs",
-      &pipeline_desc,
-      field_material_.get(),
+      *field_material_,
+      pipeline_desc,
       distribution_data_[Distribution::kField].primitive_assembly.get());
   field_pipeline_->create(*render_pass_);
 }

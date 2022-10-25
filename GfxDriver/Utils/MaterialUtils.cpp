@@ -28,7 +28,7 @@ CreateComputePassResult create_compute_pass(
 
   // Pipeline
   auto pipeline = resource_mgr.createComputePipeline(
-      resource_name, material.get(), specializations, push_constant_ranges);
+      resource_name, *material, specializations, push_constant_ranges);
   pipeline->create();
 
   return {std::move(material), std::move(pipeline)};

@@ -384,24 +384,24 @@ void QueryRenderSMAAPass::initBaseResources() {
                                    searchTexBytes);
 
     gpu_data.edge_detection_pipeline_ =
-        resource_mgr.createPipeline("SMAA Edge Detection",
-                                    edge_detection_pipeline_descriptor_.get(),
-                                    gpu_data.edge_detection_material_.get());
+        resource_mgr.createGraphicsPipeline("SMAA Edge Detection",
+                                            *gpu_data.edge_detection_material_,
+                                            *edge_detection_pipeline_descriptor_);
 
     gpu_data.blending_weight_pipeline_ =
-        resource_mgr.createPipeline("SMAA Blending Weight",
-                                    blending_weight_pipeline_descriptor_.get(),
-                                    gpu_data.blending_weight_material_.get());
+        resource_mgr.createGraphicsPipeline("SMAA Blending Weight",
+                                            *gpu_data.blending_weight_material_,
+                                            *blending_weight_pipeline_descriptor_);
 
-    gpu_data.neighborhood_blend_first_pipeline_ =
-        resource_mgr.createPipeline("SMAA Blending Weight (first pass)",
-                                    neighborhood_blend_first_pipeline_descriptor_.get(),
-                                    gpu_data.neighborhood_blend_material_.get());
+    gpu_data.neighborhood_blend_first_pipeline_ = resource_mgr.createGraphicsPipeline(
+        "SMAA Blending Weight (first pass)",
+        *gpu_data.neighborhood_blend_material_,
+        *neighborhood_blend_first_pipeline_descriptor_);
 
-    gpu_data.neighborhood_blend_other_pipeline_ =
-        resource_mgr.createPipeline("SMAA Blending Weight (other passes)",
-                                    neighborhood_blend_other_pipeline_descriptor_.get(),
-                                    gpu_data.neighborhood_blend_material_.get());
+    gpu_data.neighborhood_blend_other_pipeline_ = resource_mgr.createGraphicsPipeline(
+        "SMAA Blending Weight (other passes)",
+        *gpu_data.neighborhood_blend_material_,
+        *neighborhood_blend_other_pipeline_descriptor_);
   }
 
   initialized_ = true;

@@ -27,13 +27,20 @@ class PolyMark : public BaseMark {
   bool use_ppll_for_fill_;
 
   enum DrawStage { kStencil, kCover, kOutlineLegacy, kNumLegacyStages };
-  enum PPLLStage {
-    kCountFragments,
-    kCaptureFragments,
-    kCompositeFragments,
-    kOutlinePPLL,
-    kNumPPLLStages
+  enum PPLLMaterial {
+    kCountFragmentsMaterial,
+    kCaptureFragmentsMaterial,
+    kCompositeFragmentsMaterial,
+    kOutlinePPLLMaterial,
+    kNumPPLLMaterials
   };
+  enum PPLLGraphicsPipelines {
+    kCountFragmentsPipeline,
+    kCaptureFragmentsPipeline,
+    kOutlinePPLLPipeline,
+    kNumPPLLGraphicsPipelines
+  };
+  enum PPLLComputePipelines { kCompositeFragmentsPipeline, kNumPPLLComputePipelines };
 
   enum PPLLSpecialization { kDefaultComposite, kOverflowComposite };
 

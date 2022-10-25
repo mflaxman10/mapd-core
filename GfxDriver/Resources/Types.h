@@ -18,6 +18,8 @@ class Texture;
 class Framebuffer;
 class Buffer;
 class Pipeline;
+class GraphicsPipeline;
+class ComputePipeline;
 class RenderPass;
 
 // resource wrapper classes

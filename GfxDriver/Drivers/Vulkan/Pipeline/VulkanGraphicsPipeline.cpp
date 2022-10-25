@@ -1,4 +1,4 @@
-#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipeline.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.h"
 
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
@@ -12,35 +12,34 @@
 
 namespace gfx {
 
-VulkanPipeline::VulkanPipeline(const DeviceContext& device_ctx,
-                               std::string_view resource_tracking_string,
-                               const PipelineDescriptor* pipeline_descriptor,
-                               const Material* material,
-                               const PrimitiveAssembly* primitive_assembly)
-    : Pipeline(device_ctx,
-               resource_tracking_string,
-               pipeline_descriptor,
-               material,
-               primitive_assembly)
+VulkanGraphicsPipeline::VulkanGraphicsPipeline(
+    const DeviceContext& device_ctx,
+    std::string_view resource_tracking_string,
+    const Material& material,
+    const PipelineDescriptor& pipeline_descriptor,
+    const PrimitiveAssembly* primitive_assembly)
+    : GraphicsPipeline(device_ctx,
+                       resource_tracking_string,
+                       material,
+                       pipeline_descriptor,
+                       primitive_assembly)
     , pipeline_{VK_NULL_HANDLE}
-    , pipeline_layout_{VK_NULL_HANDLE} {
-  CHECK(pipeline_descriptor);
-}
+    , pipeline_layout_{VK_NULL_HANDLE} {}
 
-VulkanPipeline::~VulkanPipeline() {
+VulkanGraphicsPipeline::~VulkanGraphicsPipeline() {
   cleanupResource();
 }
 
-Pipeline::DynamicStateBits VulkanPipeline::getDynamicStateBits() const {
+GraphicsPipeline::DynamicStateBits VulkanGraphicsPipeline::getDynamicStateBits() const {
   // All pipelines currently require dynamic viewports
   return kViewport;
 }
 
-ResourceHandle VulkanPipeline::getLayout() const {
+ResourceHandle VulkanGraphicsPipeline::getLayout() const {
   return reinterpret_cast<ResourceHandle>(pipeline_layout_);
 }
 
-void VulkanPipeline::cleanupResourceBase() {
+void VulkanGraphicsPipeline::cleanupResourceBase() {
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
 
@@ -56,9 +55,9 @@ void VulkanPipeline::cleanupResourceBase() {
   makeEmpty();
 }
 
-void VulkanPipeline::makeEmpty() {}
+void VulkanGraphicsPipeline::makeEmpty() {}
 
-void VulkanPipeline::create(const RenderPass& render_pass) {
+void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
   // conversions from gfx enums to VK enums
   static constexpr std::array<VkCullModeFlagBits, 4> face_cull_mode_to_vk = {
       VK_CULL_MODE_NONE,
@@ -87,8 +86,7 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   static constexpr std::array<VkCompareOp, 3> stencil_func_to_vk = {
       VK_COMPARE_OP_ALWAYS, VK_COMPARE_OP_EQUAL, VK_COMPARE_OP_NOT_EQUAL};
 
-  CHECK(pipeline_descriptor_);
-  auto const& pd = *pipeline_descriptor_;
+  auto const& pd = pipeline_descriptor_;
 
   const VulkanDeviceContext& vk_device =
       static_cast<const VulkanDeviceContext&>(getDeviceContext());
@@ -104,7 +102,7 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
     pipeline_layout_ = VK_NULL_HANDLE;
   }
 
-  auto const* vk_material = static_cast<const VulkanMaterial*>(material_);
+  auto const& vk_material = static_cast<const VulkanMaterial&>(material_);
 
   auto const* vk_primitive_assembly =
       static_cast<const VulkanPrimitiveAssembly*>(primitive_assembly_);
@@ -127,7 +125,7 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
     auto& color_blend_attachment_state = color_blend_attachment_states[attachment_index];
 
     color_blend_attachment_state = {};
-    if (vk_material->hasFragmentShaderOutputLocation(attachment_index)) {
+    if (vk_material.hasFragmentShaderOutputLocation(attachment_index)) {
       color_blend_attachment_state.colorWriteMask =
           pd.color_mask_ ? (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                             VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT)
@@ -228,14 +226,14 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   // shader stages
   //
   std::vector<VkPipelineShaderStageCreateInfo> shader_stage_cis;
-  auto const& shader_modules = vk_material->getShaderModuleMap();
+  auto const& shader_modules = vk_material.getShaderModuleMap();
   for (auto const& [shader_stage, shader_module] : shader_modules) {
     VkPipelineShaderStageCreateInfo shader_stage_ci = {};
     shader_stage_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     shader_stage_ci.stage = shader_stage_to_vk_shader_stage_flag(shader_stage);
     shader_stage_ci.module =
         reinterpret_cast<VkShaderModule>(shader_module->getResourceHandle());
-    shader_stage_ci.pName = vk_material->getEntryPoint(shader_stage);
+    shader_stage_ci.pName = vk_material.getEntryPoint(shader_stage);
     shader_stage_cis.push_back(shader_stage_ci);
   }
 
@@ -292,7 +290,7 @@ void VulkanPipeline::create(const RenderPass& render_pass) {
   // pipeline layout
   //
 
-  VkDescriptorSetLayout vk_descriptor_set_layout = vk_material->getDescriptorSetLayout();
+  VkDescriptorSetLayout vk_descriptor_set_layout = vk_material.getDescriptorSetLayout();
 
   VkPipelineLayoutCreateInfo pipeline_layout_ci = {};
   pipeline_layout_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;

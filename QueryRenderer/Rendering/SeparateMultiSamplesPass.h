@@ -57,7 +57,7 @@ class SeparateMultiSamplesPass : boost::noncopyable {
 
     struct Resources {
       gfx::MaterialUqPtr material;
-      gfx::resource_ptr<gfx::Pipeline> pipeline;
+      gfx::resource_ptr<gfx::GraphicsPipeline> pipeline;
       gfx::Framebuffer* framebuffer = nullptr;
     };
     Resources resources_rndr_, resources_comp_;

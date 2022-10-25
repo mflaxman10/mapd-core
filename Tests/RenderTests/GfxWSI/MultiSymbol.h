@@ -56,8 +56,8 @@ class MultiSymbol : public gfx::WSIAppBase {
   // Materials and Pipelines
   std::unique_ptr<gfx::Material> material_points_;
   std::unique_ptr<gfx::Material> material_geom_;
-  gfx::resource_ptr<gfx::Pipeline> pipeline_points_;
-  gfx::resource_ptr<gfx::Pipeline> pipeline_geom_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> pipeline_points_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> pipeline_geom_;
 
   // Symbol vertex buffer distributions
   enum Distribution { kSingle, kGrid, kRandom };
@@ -74,7 +74,7 @@ class MultiSymbol : public gfx::WSIAppBase {
   std::array<DistributionData, kNumDistributions> distribution_data_;
 
   // Background resources
-  gfx::resource_ptr<gfx::Pipeline> pipeline_background_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> pipeline_background_;
   std::unique_ptr<gfx::Material> material_background_;
 
   //

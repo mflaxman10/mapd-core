@@ -663,13 +663,15 @@ void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {
   CHECK(per_gpu_data.fill_materials[0]);
 
   per_gpu_data.destroyPipelines();
-  per_gpu_data.pipelines.push_back(per_gpu_data.getResourceManager().createPipeline(
-      "SymbolMark Fill",
-      pipeline_descriptor_.get(),
-      per_gpu_data.fill_materials[0].get(),
-      per_gpu_data.fill_primitive_assemblies[0].get()));
-  per_gpu_data.pipelines[0]->create(per_gpu_data.getRootPerGpuData().getCommonRenderPass(
-      CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
+  per_gpu_data.graphics_pipelines.push_back(
+      per_gpu_data.getResourceManager().createGraphicsPipeline(
+          "SymbolMark Fill",
+          *per_gpu_data.fill_materials[0],
+          *pipeline_descriptor_,
+          per_gpu_data.fill_primitive_assemblies[0].get()));
+  per_gpu_data.graphics_pipelines[0]->create(
+      per_gpu_data.getRootPerGpuData().getCommonRenderPass(
+          CommonRenderPassType::kAllAttachments, needsMultisampleEnabled()));
 }
 
 void SymbolMark_Proc::buildFillPrimitiveAssemblies(PerGpuData& gpu_data) {
@@ -797,7 +799,7 @@ bool SymbolMark_Proc::draw(const gfx::DeviceContext& device_ctx,
   root_gpu_data.getCommandList()
       .pushLabel("Symbol proc draw")
       .beginRenderPass(render_pass, framebuffer)
-      .drawVertices(*mark_gpu_data.pipelines[0],
+      .drawVertices(*mark_gpu_data.graphics_pipelines[0],
                     *primitive_assembly->getVertexBuffer(),
                     primitive_assembly->numVertices(),
                     primitive_assembly->getVertexBufferOffsetBytes())

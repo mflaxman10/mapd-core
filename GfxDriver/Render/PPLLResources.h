@@ -74,7 +74,7 @@ class PPLLResources : private boost::noncopyable {
 
   struct PipelineResources {
     std::unique_ptr<Material> material;
-    resource_ptr<Pipeline> pipeline;
+    resource_ptr<ComputePipeline> pipeline;
   };
 
   // Callback invoked when a resource changes such that a descriptor binding

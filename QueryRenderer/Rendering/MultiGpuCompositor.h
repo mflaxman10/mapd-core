@@ -119,9 +119,9 @@ class MultiGpuCompositor {
 
   // Pipeline Descriptors and Pipelines
   gfx::PipelineDescriptorUqPtr accumulator_pipeline_descriptor_;
-  gfx::resource_ptr<gfx::Pipeline> compositor_pipeline_;
-  gfx::resource_ptr<gfx::Pipeline> compositor_id_pipeline_;
-  gfx::resource_ptr<gfx::Pipeline> accumulator_peer_pipeline_;
+  gfx::resource_ptr<gfx::ComputePipeline> compositor_pipeline_;
+  gfx::resource_ptr<gfx::ComputePipeline> compositor_id_pipeline_;
+  gfx::resource_ptr<gfx::GraphicsPipeline> accumulator_peer_pipeline_;
 
   void createBaseTextures();
   void createAccumTexture();

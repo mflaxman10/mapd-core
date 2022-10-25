@@ -9,21 +9,18 @@
 
 namespace gfx {
 
-class VulkanComputePipeline : public Pipeline {
+class VulkanComputePipeline : public ComputePipeline {
  public:
   explicit VulkanComputePipeline(
       const DeviceContext& device_ctx,
       std::string_view resource_tracking_string,
-      const Material* material,
+      const Material& material,
       const std::vector<SpecializationMapEntry>& specializations,
       const std::vector<PushConstantRange>& push_constant_ranges);
   ~VulkanComputePipeline() override;
 
   ResourceHandle getResourceHandle() const final { return getPipelineHandle(0u); }
   ResourceHandle getPipelineHandle(const uint32_t specialization_id) const final;
-
-  Type getType() const final { return Type::kCompute; }
-  DynamicStateBits getDynamicStateBits() const final;
 
   ResourceHandle getLayout() const final;
 

@@ -12,7 +12,7 @@
 namespace gfx {
 
 using BuilderCallback = std::function<void(gfx::ShaderManager::Builder&)>;
-using CreateComputePassResult = std::pair<MaterialUqPtr, resource_ptr<Pipeline>>;
+using CreateComputePassResult = std::pair<MaterialUqPtr, resource_ptr<ComputePipeline>>;
 CreateComputePassResult create_compute_pass(
     const DeviceContext& device,
     const std::string& shader_template,

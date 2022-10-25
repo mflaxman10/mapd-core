@@ -172,7 +172,8 @@ class BaseMark {
     std::vector<gfx::PrimitiveAssemblyUqPtr> fill_primitive_assemblies;
     std::vector<gfx::PrimitiveAssemblyUqPtr> stroke_primitive_assemblies;
 
-    std::vector<gfx::resource_ptr<gfx::Pipeline>> pipelines;
+    std::vector<gfx::resource_ptr<gfx::GraphicsPipeline>> graphics_pipelines;
+    std::vector<gfx::resource_ptr<gfx::ComputePipeline>> compute_pipelines;
 
     // PPLL rendering
     std::unique_ptr<gfx::PPLLRender> ppll_render;
@@ -197,12 +198,19 @@ class BaseMark {
     }
 
     void destroyPipelines() {
-      for (auto& pipeline : pipelines) {
+      for (auto& pipeline : graphics_pipelines) {
         if (pipeline) {
           getDeviceContext().getResourceManager().destroyPipeline(std::move(pipeline));
         }
       }
-      pipelines.clear();
+      graphics_pipelines.clear();
+
+      for (auto& pipeline : compute_pipelines) {
+        if (pipeline) {
+          getDeviceContext().getResourceManager().destroyPipeline(std::move(pipeline));
+        }
+      }
+      compute_pipelines.clear();
     }
   };
 

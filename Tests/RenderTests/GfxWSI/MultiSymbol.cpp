@@ -203,19 +203,19 @@ void MultiSymbol::initMaterialsAndPipelines() {
 
   // Points
   pipeline_desc.setEnableProgramPointSize(true);
-  pipeline_points_ = resource_mgr.createPipeline(
+  pipeline_points_ = resource_mgr.createGraphicsPipeline(
       "Points",
-      &pipeline_desc,
-      material_points_.get(),
+      *material_points_,
+      pipeline_desc,
       distribution_data_[Distribution::kGrid].primitive_assembly.get());
   pipeline_points_->create(*render_pass_);
 
   // Geometry shader
   pipeline_desc.setEnableProgramPointSize(false);
-  pipeline_geom_ = resource_mgr.createPipeline(
+  pipeline_geom_ = resource_mgr.createGraphicsPipeline(
       "Geom",
-      &pipeline_desc,
-      material_geom_.get(),
+      *material_geom_,
+      pipeline_desc,
       distribution_data_[Distribution::kGrid].primitive_assembly_geom.get());
   pipeline_geom_->create(*render_pass_);
 }

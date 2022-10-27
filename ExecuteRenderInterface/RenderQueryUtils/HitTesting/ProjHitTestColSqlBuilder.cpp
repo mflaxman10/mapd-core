@@ -50,7 +50,6 @@ inline bool function_name_match(const std::string& function_name,
 std::string ProjHitTestColSqlBuilder::visitColumnVar(
     const Analyzer::ColumnVar* expr) const {
   const auto& column_key = expr->getColumnKey();
-  CHECK_EQ(column_key.db_id, cat_.getDatabaseId());
   const auto td = cat_.getMetadataForTable(column_key.table_id);
   if (td) {
     const auto cd = cat_.getMetadataForColumn(column_key.table_id, column_key.column_id);

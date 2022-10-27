@@ -90,7 +90,19 @@ TEMPLATE_NOINLINE int32_t tf_transmitter_coalesce__cpu_template(
 
   const int64_t num_inputs = input_id.size();
   int64_t num_outputs = 0;
-  for (int64_t input_idx = 0; input_idx < num_inputs; ++input_idx) {
+  std::vector<int64_t> permuted_idxs(num_inputs);
+  for (int64_t idx = 0; idx < num_inputs; ++idx) {
+    permuted_idxs[idx] = idx;
+  }
+  std::sort(permuted_idxs.begin(),
+            permuted_idxs.begin() + num_inputs,
+            [&](const int64_t& a, const int64_t& b) {
+              return input_azimuth[a] < input_azimuth[b];
+            });
+
+  for (int64_t idx = 0; idx < num_inputs; ++idx) {
+    const auto input_idx = permuted_idxs[idx];
+
     const auto site = input_site[input_idx];
     const auto map_itr = transmitter_map.find(site);
     if (map_itr != transmitter_map.end()) {

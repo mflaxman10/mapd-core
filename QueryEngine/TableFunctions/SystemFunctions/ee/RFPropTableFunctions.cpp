@@ -16,6 +16,7 @@
 #include "QueryEngine/TableFunctions/SystemFunctions/os/GeoRasterTableFunctions.h"
 #include "QueryEngine/TableFunctions/SystemFunctions/os/Shared/TableFunctionsCommon.hpp"
 
+#include "AngleAttenuations.h"
 #include "AntennaPattern.h"
 #include "RFPropTableFunctions.h"
 
@@ -371,7 +372,7 @@ void propagate_ray(const S source_id,
                    const int32_t global_x_bin_offset,
                    const int32_t global_y_bin_offset,
                    const double assumed_receiver_height_agl,
-                   const double assumed_source_height_above_ground,
+                   const double assumed_ground_z,
                    const T1 angle_radians,
                    const T1 angle_radians_step,
                    const T1 rays_per_bin_autosplit_threshold,
@@ -397,7 +398,7 @@ void propagate_ray(const S source_id,
   const int64_t num_x_bins = geo_raster.num_x_bins_;
   const T1 ray_x_step = cos(angle_radians) * ray_step_in_bins;
   const T1 ray_y_step = sin(angle_radians) * ray_step_in_bins;
-  T1 ray_step_z = source_z - assumed_source_height_above_ground;
+  T1 ray_step_z = assumed_ground_z;
   T1 max_obscured_z_slope = starting_max_obscured_z_slope;
   for (int32_t s = start_ray_step; s < max_ray_step; ++s) {
     const T1 ray_step_with_epsilon = s + ray_step_epsilon;
@@ -414,6 +415,8 @@ void propagate_ray(const S source_id,
 
     if (!out_max_z.isNull(ray_step_raster_idx)) {
       ray_step_z = out_max_z[ray_step_raster_idx];
+    } else {
+      break;
     }
     const T1 xy_meters_from_source = ray_step_with_epsilon * ray_step_meters;
     const T1 receiver_z_meters_from_source =
@@ -469,7 +472,7 @@ void propagate_ray(const S source_id,
                   global_x_bin_offset,
                   global_y_bin_offset,
                   assumed_receiver_height_agl,
-                  assumed_source_height_above_ground,
+                  ray_step_z,
                   angle_radians,
                   new_angle_step,
                   rays_per_bin_autosplit_threshold,
@@ -495,7 +498,7 @@ void propagate_ray(const S source_id,
                   global_x_bin_offset,
                   global_y_bin_offset,
                   assumed_receiver_height_agl,
-                  assumed_source_height_above_ground,
+                  ray_step_z,
                   angle_radians + new_angle_step,
                   new_angle_step,
                   rays_per_bin_autosplit_threshold,
@@ -509,6 +512,613 @@ void propagate_ray(const S source_id,
                   geo_raster,
                   local_max_signal_dbms,
                   local_max_signal_dbms_source_ids);
+  }
+}
+
+template <typename S, typename T1, typename Z1>
+void propagate_ray_with_attenuation(
+    const S source_id,
+    const T1 start_x_bin,
+    const T1 start_y_bin,
+    const Z1 source_z,
+    const T1 source_power_dbm,
+    const T1 source_freq_mhz,
+    const T1 source_antenna_azimuth_degrees,
+    const T1 source_antenna_downtilt_degrees,
+    const AntennaPattern& antenna_pattern,
+    const int32_t global_x_bin_offset,
+    const int32_t global_y_bin_offset,
+    const double assumed_receiver_height_agl,
+    const double assumed_ground_z,
+    const double assumed_terrain_z,
+    const T1 angle_radians,
+    const T1 angle_radians_step,
+    const T1 rays_per_bin_autosplit_threshold,
+    const int32_t start_ray_step,
+    const int32_t num_ray_steps,
+    const T1 starting_max_obscured_z_slope,
+    const T1 ray_step_in_bins,
+    const int32_t num_local_bins_per_dim,
+    const T1 min_receiver_signal_strength_dbm,
+    const Column<Z1>& ground_z,
+    const Column<Z1>& terrain_z,
+    const Column<Z1>& terrain_attenuation_dbm_per_meter,
+    const GeoRaster<T1, Z1>& geo_raster,
+    AngleAttenuationsFlatMap<T1> vertical_angle_attenuations_dbm,
+    std::vector<T1>& local_max_signal_dbms,
+    std::vector<S>& local_max_signal_dbms_source_ids) {
+  const auto horizontal_direction_tx_power_component = get_horizontal_tx_power_component(
+      antenna_pattern, source_antenna_azimuth_degrees, angle_radians);
+
+  const T1 log_10_freq = log10(source_freq_mhz);
+  const int32_t max_ray_step = get_max_ray_step(num_ray_steps,
+                                                angle_radians_step,
+                                                rays_per_bin_autosplit_threshold,
+                                                ray_step_in_bins);
+  const T1 ray_step_meters = ray_step_in_bins * geo_raster.bin_dim_meters_;
+  const int64_t num_x_bins = geo_raster.num_x_bins_;
+  const T1 ray_x_step = cos(angle_radians) * ray_step_in_bins;
+  const T1 ray_y_step = sin(angle_radians) * ray_step_in_bins;
+  T1 ray_step_terrain_z = assumed_terrain_z;
+  T1 ray_step_ground_z = assumed_ground_z;
+  T1 ray_step_attenuation_dbm_per_meter = 0.0;
+  T1 max_obscured_z_slope = starting_max_obscured_z_slope;
+  for (int32_t s = start_ray_step; s < max_ray_step; ++s) {
+    const T1 ray_step_with_epsilon = s + ray_step_epsilon;
+    const int32_t ray_step_x_bin =
+        std::floor(start_x_bin + ray_step_with_epsilon * ray_x_step);
+    const int32_t ray_step_y_bin =
+        std::floor(start_y_bin + ray_step_with_epsilon * ray_y_step);
+    if (geo_raster.is_bin_out_of_bounds(ray_step_x_bin, ray_step_y_bin)) {
+      // Off grid, won't ever get back in so move to next ray
+      break;
+    }
+    const int32_t ray_step_raster_idx =
+        x_y_bin_to_bin_index(ray_step_x_bin, ray_step_y_bin, num_x_bins);
+
+    if (!ground_z.isNull(ray_step_raster_idx)) {
+      ray_step_ground_z = ground_z[ray_step_raster_idx];
+    }
+    if (!terrain_z.isNull(ray_step_raster_idx)) {
+      ray_step_terrain_z = terrain_z[ray_step_raster_idx];
+    }
+    if (!terrain_attenuation_dbm_per_meter.isNull(ray_step_raster_idx)) {
+      ray_step_attenuation_dbm_per_meter =
+          terrain_attenuation_dbm_per_meter[ray_step_raster_idx];
+    }
+
+    const T1 xy_meters_from_source = ray_step_with_epsilon * ray_step_meters;
+    const T1 receiver_z_meters_from_source =
+        ray_step_ground_z + assumed_receiver_height_agl - source_z;
+    const T1 ray_step_receiver_z_slope =
+        receiver_z_meters_from_source / xy_meters_from_source;
+
+    const T1 terrain_z_meters_from_source = ray_step_terrain_z - source_z;
+    const T1 ray_step_terrain_z_slope =
+        terrain_z_meters_from_source / xy_meters_from_source;
+
+    const T1 ground_z_meters_from_source = ray_step_ground_z - source_z;
+    const T1 ray_step_ground_z_slope =
+        ground_z_meters_from_source / xy_meters_from_source;
+
+    const T1 new_max_obscured_slope =
+        std::max(max_obscured_z_slope, ray_step_ground_z_slope);
+    if (ray_step_terrain_z_slope > new_max_obscured_slope) {
+      const T1 obscured_theta = atan(new_max_obscured_slope);
+      const T1 terrain_theta = atan(ray_step_terrain_z_slope);
+      const T1 attenuation_dbm =
+          ray_step_attenuation_dbm_per_meter * geo_raster.bin_dim_meters_;
+      vertical_angle_attenuations_dbm.add_attenuations(
+          obscured_theta, terrain_theta, attenuation_dbm);
+    }
+
+    if (ray_step_receiver_z_slope < max_obscured_z_slope) {
+      continue;
+    }
+    if (ray_step_ground_z_slope > max_obscured_z_slope) {
+      max_obscured_z_slope = ray_step_ground_z_slope;
+    }
+
+    const auto vertical_direction_tx_power_component =
+        antenna_pattern.is_isotropic ? 0.0
+                                     : antenna_pattern.get_directional_tx_power_component(
+                                           -source_antenna_downtilt_degrees,
+                                           atan(ray_step_receiver_z_slope),
+                                           AntennaAxis::VERTICAL);
+    const T1 ray_step_distance =
+        sqrt(xy_meters_from_source * xy_meters_from_source +
+             receiver_z_meters_from_source * receiver_z_meters_from_source);
+    const int32_t local_x_bin_idx = ray_step_x_bin - global_x_bin_offset;
+    const int32_t local_y_bin_idx = ray_step_y_bin - global_y_bin_offset;
+    const int32_t local_bin_idx =
+        x_y_bin_to_bin_index(local_x_bin_idx, local_y_bin_idx, num_local_bins_per_dim);
+    const auto local_rf_signal_dbm_without_attenuation =
+        source_power_dbm + antenna_pattern.gain +
+        horizontal_direction_tx_power_component + vertical_direction_tx_power_component -
+        (20.0 * log10(ray_step_distance) + 20.0 * log_10_freq - 27.55);
+    if (local_rf_signal_dbm_without_attenuation < min_receiver_signal_strength_dbm) {
+      return;
+    }
+    const T1 receiver_theta = atan(ray_step_receiver_z_slope);
+    // Scale receiver attenuation according to actual travel distance of the ray
+    const T1 receiver_attenuation_dbm =
+        vertical_angle_attenuations_dbm.get_angle_attenuation(receiver_theta) *
+        (ray_step_distance / xy_meters_from_source);
+    const auto local_rf_signal_dbm =
+        local_rf_signal_dbm_without_attenuation - receiver_attenuation_dbm;
+
+    if (local_rf_signal_dbm > local_max_signal_dbms[local_bin_idx]) {
+      local_max_signal_dbms[local_bin_idx] = local_rf_signal_dbm;
+      local_max_signal_dbms_source_ids[local_bin_idx] = source_id;
+    }
+  }
+  if (max_ray_step < num_ray_steps) {
+    const T1 new_angle_step = angle_radians_step * 0.5;
+    propagate_ray_with_attenuation(source_id,
+                                   start_x_bin,
+                                   start_y_bin,
+                                   source_z,
+                                   source_power_dbm,
+                                   source_freq_mhz,
+                                   source_antenna_azimuth_degrees,
+                                   source_antenna_downtilt_degrees,
+                                   antenna_pattern,
+                                   global_x_bin_offset,
+                                   global_y_bin_offset,
+                                   assumed_receiver_height_agl,
+                                   ray_step_ground_z,
+                                   ray_step_terrain_z,
+                                   angle_radians,
+                                   new_angle_step,
+                                   rays_per_bin_autosplit_threshold,
+                                   max_ray_step,
+                                   num_ray_steps,
+                                   max_obscured_z_slope,
+                                   ray_step_in_bins,
+                                   num_local_bins_per_dim,
+                                   min_receiver_signal_strength_dbm,
+                                   ground_z,
+                                   terrain_z,
+                                   terrain_attenuation_dbm_per_meter,
+                                   geo_raster,
+                                   vertical_angle_attenuations_dbm,
+                                   local_max_signal_dbms,
+                                   local_max_signal_dbms_source_ids);
+    propagate_ray_with_attenuation(source_id,
+                                   start_x_bin,
+                                   start_y_bin,
+                                   source_z,
+                                   source_power_dbm,
+                                   source_freq_mhz,
+                                   source_antenna_azimuth_degrees,
+                                   source_antenna_downtilt_degrees,
+                                   antenna_pattern,
+                                   global_x_bin_offset,
+                                   global_y_bin_offset,
+                                   assumed_receiver_height_agl,
+                                   ray_step_ground_z,
+                                   ray_step_terrain_z,
+                                   angle_radians + new_angle_step,
+                                   new_angle_step,
+                                   rays_per_bin_autosplit_threshold,
+                                   max_ray_step,
+                                   num_ray_steps,
+                                   max_obscured_z_slope,
+                                   ray_step_in_bins,
+                                   num_local_bins_per_dim,
+                                   min_receiver_signal_strength_dbm,
+                                   ground_z,
+                                   terrain_z,
+                                   terrain_attenuation_dbm_per_meter,
+                                   geo_raster,
+                                   vertical_angle_attenuations_dbm,
+                                   local_max_signal_dbms,
+                                   local_max_signal_dbms_source_ids);
+  }
+}
+
+template <typename S, typename T1, typename Z1, typename T2, typename Z2, typename T3>
+TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
+    TableFunctionManager& mgr,
+    const Column<S>& rf_source_id,
+    const Column<T1>& rf_source_x,
+    const Column<T1>& rf_source_y,
+    const Column<Z1>& rf_source_z,
+    const Column<T1>& rf_source_power_watts,
+    const Column<T1>& rf_source_freq_mhz,
+    const Column<T1>& rf_source_antenna_azimuth_degrees,
+    const Column<T1>& rf_source_antenna_downtilt_degrees,
+    const Column<TextEncodingDict>& rf_source_antenna_type,
+    const Column<T2>& terrain_x,
+    const Column<T2>& terrain_y,
+    const Column<Z2>& ground_z,
+    const Column<Z2>& terrain_z,
+    const Column<Z2>& terrain_attenuation_dbm_per_meter,
+    const Column<TextEncodingDict>& antenna_type,
+    const Column<T3>& antenna_gain,
+    const Column<Array<T3>>& antenna_horizontal_degrees,
+    const Column<Array<T3>>& antenna_horizontal_attenuation,
+    const Column<Array<T3>>& antenna_vertical_degrees,
+    const Column<Array<T3>>& antenna_vertical_attenuation,
+    const bool rf_source_z_is_relative_to_terrain,
+    const bool geographic_coords,
+    const double bin_dim_meters,
+    const double assumed_receiver_height_agl,
+    const double max_ray_travel_meters,
+    const int64_t initial_rays_per_source,
+    const double rays_per_bin_autosplit_threshold,
+    const double min_receiver_signal_strength_dbm,
+    const double assumed_source_height_above_ground,
+    const double ray_step_bin_multiple,
+    const int64_t loop_grain_size,
+    Column<T1>& out_x,
+    Column<T1>& out_y,
+    Column<Z1>& out_max_z,
+    Column<S>& out_strongest_rf_source_id,
+    Column<T1>& out_max_rf_signal_strength_dbm) {
+  auto timer = DEBUG_TIMER(__func__);
+
+  if (!is_valid_tf_input(bin_dim_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
+    return mgr.ERROR_MESSAGE("bin_dim_meters must be > 0");
+  }
+  if (!is_valid_tf_input(
+          assumed_receiver_height_agl, 0.0, BoundsType::Min, IntervalType::Inclusive)) {
+    return mgr.ERROR_MESSAGE("assumed_receiver_height_agl must be >= 0");
+  }
+  if (!is_valid_tf_input(
+          max_ray_travel_meters, 0.0, BoundsType::Min, IntervalType::Exclusive)) {
+    return mgr.ERROR_MESSAGE("max_ray_travel_meters must be > 0");
+  }
+  if (!is_valid_tf_input(assumed_source_height_above_ground,
+                         0.0,
+                         BoundsType::Min,
+                         IntervalType::Inclusive)) {
+    return mgr.ERROR_MESSAGE("assumed_source_height_above_ground must be >= 0");
+  }
+  if (!is_valid_tf_input(loop_grain_size,
+                         static_cast<decltype(loop_grain_size)>(1),
+                         BoundsType::Min,
+                         IntervalType::Inclusive)) {
+    return mgr.ERROR_MESSAGE("loop_grain_size must be >= 1");
+  }
+  const int64_t num_rf_sources{rf_source_id.size()};
+
+  auto [rf_source_power_watts_min, rf_source_power_watts_max] =
+      get_column_min_max(rf_source_power_watts);
+
+  if (num_rf_sources > 0 && rf_source_power_watts_min <= 0.0) {
+    return mgr.ERROR_MESSAGE("RF source power (watts) must be > 0");
+  }
+  auto [rf_source_freq_mhz_min, rf_source_freq_mhz_max] =
+      get_column_min_max(rf_source_freq_mhz);
+  if (num_rf_sources > 0 && rf_source_freq_mhz_min <= 0.0) {
+    return mgr.ERROR_MESSAGE("RF frequency (MHz) must be > 0");
+  }
+
+  constexpr int64_t num_vertical_attenuation_bins = 4096;
+
+  // Note: The following input values are unchecked:
+  // rf_source_signal_strength_dbm and min_receiver_signal_strength_dbm have unbounded
+  // ranges num_rays_per_source and ray_step_bin_multiple set automatic defaults if values
+  // are <= 0
+
+  // Create ColumnList wrapper of terrain columns to input into GeoRaster
+  std::vector<Z2*> terrain_ptrs = {
+      ground_z.ptr_, terrain_z.ptr_, terrain_attenuation_dbm_per_meter.ptr_};
+  ColumnList<Z2> terrain_cols(
+      reinterpret_cast<int8_t**>(terrain_ptrs.data()), 3, ground_z.size());
+
+  std::vector<RasterAggType> raster_agg_types = {
+      RasterAggType::MIN, RasterAggType::MAX, RasterAggType::AVG};
+
+  GeoRaster<T1, Z1> geo_raster(terrain_x,
+                               terrain_y,
+                               terrain_cols,
+                               raster_agg_types,
+                               bin_dim_meters,
+                               geographic_coords,
+                               true);
+
+  if (geo_raster.num_bins_ == 0) {
+    return mgr.ERROR_MESSAGE("terrain bins are empty");
+  }
+  geo_raster.fill_bins_from_neighbors(2 /* fill_radius */,
+                                      true /* fill_only_nulls*/,
+                                      RasterAggType::GAUSS_AVG,
+                                      geo_raster.z_cols_[0]);
+  geo_raster.fill_bins_from_neighbors(2 /* fill_radius */,
+                                      true /* fill_only_nulls*/,
+                                      RasterAggType::GAUSS_AVG,
+                                      geo_raster.z_cols_[1]);
+  geo_raster.fill_bins_from_neighbors(2 /* fill_radius */,
+                                      true /* fill_only_nulls*/,
+                                      RasterAggType::GAUSS_AVG,
+                                      geo_raster.z_cols_[2]);
+
+  geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z, 1);
+
+  Column<Z1> binned_ground_z(geo_raster.z_cols_[0].data(), geo_raster.num_bins_);
+  Column<Z1> binned_terrain_attenuation_dbm_per_meter(geo_raster.z_cols_[2].data(),
+                                                      geo_raster.num_bins_);
+
+  // Pull these variables out of the geo_raster struct for convenience and perhaps
+  // (slight) performance advantage
+  const int64_t num_bins = geo_raster.num_bins_;
+  const int64_t num_x_bins = geo_raster.num_x_bins_;
+  const int64_t num_y_bins = geo_raster.num_y_bins_;
+
+  // stash values in the key/value store
+  geo_raster.setMetadata(mgr);
+
+  const T1 numeric_min_sentinel{std::numeric_limits<T1>::lowest()};
+  const S integer_null_sentinel{std::numeric_limits<S>::lowest()};
+
+  // If no sources exist, fill with inline null (T::min())
+  // in our system, instead of the sentinel (T::lowest()),
+  // and return early
+
+  bool all_sources_out_of_bounds = true;
+  for (int64_t rf_source_idx = 0; rf_source_idx < num_rf_sources; ++rf_source_idx) {
+    if (rf_source_x[rf_source_idx] >= geo_raster.x_min_ ||
+        rf_source_x[rf_source_idx] <= geo_raster.x_max_ ||
+        rf_source_y[rf_source_idx] >= geo_raster.y_min_ ||
+        rf_source_y[rf_source_idx] <= geo_raster.y_max_) {
+      // RF Source is in bounds
+      all_sources_out_of_bounds = false;
+      break;
+    }
+  }
+
+  const T1 rf_signal_sentinel_fill_value =
+      num_rf_sources == 0 || all_sources_out_of_bounds ? inline_null_value<T1>()
+                                                       : numeric_min_sentinel;
+  tbb::parallel_for(tbb::blocked_range<int64_t>(0, num_bins),
+                    [&](const tbb::blocked_range<int64_t>& r) {
+                      const auto start_idx = r.begin();
+                      const auto end_idx = r.end();
+                      for (auto bin_idx = start_idx; bin_idx != end_idx; ++bin_idx) {
+                        out_strongest_rf_source_id[bin_idx] = integer_null_sentinel;
+                        out_max_rf_signal_strength_dbm[bin_idx] =
+                            rf_signal_sentinel_fill_value;
+                      }
+                    });
+
+  if (num_rf_sources == 0 || all_sources_out_of_bounds) {
+    return num_bins;
+  }
+
+  std::vector<double> rf_source_power_dbm(num_rf_sources);
+  std::transform(rf_source_power_watts.ptr_,
+                 rf_source_power_watts.ptr_ + num_rf_sources,
+                 rf_source_power_dbm.data(),
+                 convert_power_watts_to_dbm<T1>);
+
+  try {
+    const auto antenna_pattern_map =
+        generate_antenna_pattern_map(rf_source_antenna_type,
+                                     antenna_type,
+                                     antenna_gain,
+                                     antenna_horizontal_degrees,
+                                     antenna_horizontal_attenuation,
+                                     antenna_vertical_degrees,
+                                     antenna_vertical_attenuation);
+
+    double max_ray_travel_meters_for_min_signal = 0.0;
+    for (int64_t rf_source_idx = 0; rf_source_idx < num_rf_sources; ++rf_source_idx) {
+      max_ray_travel_meters_for_min_signal =
+          std::max(max_ray_travel_meters_for_min_signal,
+                   get_min_distance_for_power_frequency_antenna_max_gain(
+                       min_receiver_signal_strength_dbm,
+                       rf_source_power_dbm[rf_source_idx],
+                       rf_source_freq_mhz[rf_source_idx],
+                       antenna_pattern_map[rf_source_idx].gain +
+                           antenna_pattern_map[rf_source_idx].max_horizontal_gain +
+                           antenna_pattern_map[rf_source_idx].max_vertical_gain));
+    }
+
+    const double max_ray_travel_meters_calculated =
+        std::min(max_ray_travel_meters, max_ray_travel_meters_for_min_signal);
+
+    if (max_ray_travel_meters_calculated <= 0.0) {
+      return mgr.ERROR_MESSAGE("No RF sources have sufficient power");
+    }
+
+    const RasterOffsets<T1> raster_offsets(max_ray_travel_meters_calculated,
+                                           bin_dim_meters,
+                                           true /* -> only_first_quarter_radian */);
+    const T1 ray_step_in_bins =
+        (ray_step_bin_multiple > 0.0 &&
+                 ray_step_bin_multiple < max_ray_travel_meters_calculated
+             ? ray_step_bin_multiple
+             : 1.0);
+
+    const int32_t num_rays =
+        initial_rays_per_source > 0 && initial_rays_per_source < 10000
+            ? initial_rays_per_source
+            : 64;
+    const size_t tbb_loop_grain_size = static_cast<int64_t>(loop_grain_size);
+
+    const int32_t partition_size = max_ray_travel_meters_calculated / bin_dim_meters;
+    const int32_t num_x_partitions =
+        num_x_bins / partition_size +
+        static_cast<int32_t>((num_x_bins % partition_size) > 0);
+    const int32_t num_y_partitions =
+        num_y_bins / partition_size +
+        static_cast<int32_t>((num_y_bins % partition_size) > 0);
+    const int32_t num_partitions = num_x_partitions * num_y_partitions;
+    const int32_t num_local_bins_per_dim = partition_size * 3;
+    const int32_t num_local_bins = num_local_bins_per_dim * num_local_bins_per_dim;
+
+    const PartitionInfo partition_info =
+        get_partition_info<T1>(rf_source_x,
+                               rf_source_y,
+                               geo_raster.x_min_,
+                               geo_raster.x_scale_input_to_bin_,
+                               geo_raster.y_min_,
+                               geo_raster.y_scale_input_to_bin_,
+                               partition_size,
+                               num_x_partitions,
+                               num_y_partitions);
+
+    std::vector<std::mutex> spatial_output_mutexes(num_partitions);
+    // constexpr int64_t num_vertical_angles{720};
+
+    tbb::parallel_for(
+        tbb::blocked_range<int64_t>(
+            partition_info.first_valid_element, num_rf_sources, tbb_loop_grain_size),
+        [&](const tbb::blocked_range<int64_t>& r) {
+          std::vector<T1> local_max_signal_dbms(num_local_bins, numeric_min_sentinel);
+          std::vector<S> local_max_signal_dbms_source_ids(num_local_bins,
+                                                          integer_null_sentinel);
+
+          int32_t old_centroid_partition = std::numeric_limits<int32_t>::lowest();
+          size_t current_local_partition_num_iterations = 0;
+
+          for (int64_t source_idx = r.begin(); source_idx != r.end(); ++source_idx) {
+            const int64_t permuted_idx = partition_info.get_permuted_idx(source_idx);
+            const T1 source_x = rf_source_x[permuted_idx];
+            const T1 source_y = rf_source_y[permuted_idx];
+            const S source_id = rf_source_id[permuted_idx];
+            const T1 source_power_dbm = rf_source_power_dbm[permuted_idx];
+            const T1 source_freq_mhz = rf_source_freq_mhz[permuted_idx];
+            const T1 source_antenna_azimuth_degrees =
+                rf_source_antenna_azimuth_degrees[permuted_idx];
+            const T1 source_antenna_downtilt_degrees =
+                rf_source_antenna_downtilt_degrees[permuted_idx];
+            const int32_t source_x_bin =
+                (source_x - geo_raster.x_min_) * geo_raster.x_scale_input_to_bin_;
+            const int32_t source_y_bin =
+                (source_y - geo_raster.y_min_) * geo_raster.y_scale_input_to_bin_;
+            if (geo_raster.is_bin_out_of_bounds(source_x_bin, source_y_bin)) {
+              continue;
+            }
+            const Z1 source_z_input = rf_source_z[permuted_idx];
+            const Z1 source_z = rf_source_z_is_relative_to_terrain
+                                    ? geo_raster.offset_source_z_from_raster_z(
+                                          source_x_bin, source_y_bin, source_z_input, 1)
+                                    : source_z_input;
+            if (geo_raster.is_null(source_z)) {
+              continue;
+            }
+
+            const int32_t x_centroid_partition = source_x_bin / partition_size;
+            const int32_t y_centroid_partition = source_y_bin / partition_size;
+            const int32_t centroid_partition = x_y_bin_to_bin_index(
+                x_centroid_partition, y_centroid_partition, num_x_partitions);
+            if (centroid_partition != old_centroid_partition &&
+                old_centroid_partition != std::numeric_limits<int32_t>::lowest()) {
+              const auto old_partition_x_y_indexes =
+                  bin_to_x_y_bin_indexes(old_centroid_partition, num_x_partitions);
+              write_local_signal_dbm_output(out_max_rf_signal_strength_dbm,
+                                            out_strongest_rf_source_id,
+                                            local_max_signal_dbms,
+                                            local_max_signal_dbms_source_ids,
+                                            old_partition_x_y_indexes,
+                                            partition_size,
+                                            num_x_partitions,
+                                            num_y_partitions,
+                                            num_x_bins,
+                                            num_y_bins,
+                                            numeric_min_sentinel,
+                                            spatial_output_mutexes);
+              current_local_partition_num_iterations = 0;
+              std::fill(local_max_signal_dbms.begin(),
+                        local_max_signal_dbms.end(),
+                        numeric_min_sentinel);
+              std::fill(local_max_signal_dbms_source_ids.begin(),
+                        local_max_signal_dbms_source_ids.end(),
+                        integer_null_sentinel);
+            }
+            old_centroid_partition = centroid_partition;
+            current_local_partition_num_iterations++;
+
+            const int32_t global_x_bin_offset =
+                (x_centroid_partition - 1) * partition_size;
+            const int32_t global_y_bin_offset =
+                (y_centroid_partition - 1) * partition_size;
+            const T1 start_x_bin = source_x_bin + 0.5;  // convert to fp up front
+            const T1 start_y_bin = source_y_bin + 0.5;  // convert to fp up front
+            const T1 angle_step = 2.0 * M_PI / num_rays;
+            const T1 ray_step_meters = ray_step_in_bins * bin_dim_meters;
+            const double this_source_max_ray_travel_meters_calculated =
+                std::min(get_min_distance_for_power_frequency_antenna_max_gain(
+                             min_receiver_signal_strength_dbm,
+                             source_power_dbm,
+                             source_freq_mhz,
+                             antenna_pattern_map[permuted_idx].max_horizontal_gain),
+                         max_ray_travel_meters);
+            const int32_t num_ray_steps =
+                this_source_max_ray_travel_meters_calculated / ray_step_meters;
+
+            for (int32_t r = 0; r < num_rays; ++r) {
+              const T1 angle_radians = r * angle_step;
+              AngleAttenuationsFlatMap<T1> vertical_angle_attenuations(
+                  -M_PI * 0.5, M_PI * 0.5, num_vertical_attenuation_bins);
+              propagate_ray_with_attenuation(
+                  source_id,
+                  start_x_bin,
+                  start_y_bin,
+                  source_z,
+                  source_power_dbm,
+                  source_freq_mhz,
+                  source_antenna_azimuth_degrees,
+                  source_antenna_downtilt_degrees,
+                  antenna_pattern_map[permuted_idx],
+                  global_x_bin_offset,
+                  global_y_bin_offset,
+                  assumed_receiver_height_agl,
+                  source_z - assumed_source_height_above_ground,
+                  source_z - assumed_source_height_above_ground,
+                  angle_radians,
+                  angle_step,
+                  static_cast<T1>(rays_per_bin_autosplit_threshold),
+                  0,
+                  num_ray_steps,
+                  numeric_min_sentinel,  // starting_max_obscured_z_slope
+                  ray_step_in_bins,
+                  num_local_bins_per_dim,
+                  static_cast<T1>(min_receiver_signal_strength_dbm),
+                  binned_ground_z,
+                  out_max_z,
+                  binned_terrain_attenuation_dbm_per_meter,
+                  geo_raster,
+                  vertical_angle_attenuations,
+                  local_max_signal_dbms,
+                  local_max_signal_dbms_source_ids);
+            }
+          }
+          if (current_local_partition_num_iterations > 0) {
+            const auto old_partition_x_y_indexes =
+                bin_to_x_y_bin_indexes(old_centroid_partition, num_x_partitions);
+            write_local_signal_dbm_output(out_max_rf_signal_strength_dbm,
+                                          out_strongest_rf_source_id,
+                                          local_max_signal_dbms,
+                                          local_max_signal_dbms_source_ids,
+                                          old_partition_x_y_indexes,
+                                          partition_size,
+                                          num_x_partitions,
+                                          num_y_partitions,
+                                          num_x_bins,
+                                          num_y_bins,
+                                          numeric_min_sentinel,
+                                          spatial_output_mutexes);
+          }
+        });
+    tbb::parallel_for(
+        tbb::blocked_range<size_t>(0, num_bins),
+        [&](const tbb::blocked_range<size_t>& r) {
+          for (size_t bin_idx = r.begin(); bin_idx != r.end(); ++bin_idx) {
+            if (out_max_rf_signal_strength_dbm[bin_idx] == numeric_min_sentinel) {
+              out_max_rf_signal_strength_dbm.setNull(bin_idx);
+            }
+          }
+        });
+    return num_bins;
+  } catch (std::exception& e) {
+    // We need to catch any exceptions and throw
+    // In particular, exceptions can be thrown
+    // building the antenna pattern map
+    return mgr.ERROR_MESSAGE(e.what());
   }
 }
 
@@ -604,7 +1214,7 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
   }
   geo_raster.fill_bins_from_neighbors(2 /* fill_radius */, true /* fill_only_nulls*/);
 
-  geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z);
+  geo_raster.outputDenseColumns(mgr, out_x, out_y, out_max_z, 1 /* terrain_z index */);
 
   // Pull these variables out of the geo_raster struct for convenience and perhaps
   // (slight) performance advantage
@@ -828,7 +1438,7 @@ TEMPLATE_NOINLINE int32_t tf_rf_prop_max_signal__cpu_template(
                             global_x_bin_offset,
                             global_y_bin_offset,
                             assumed_receiver_height_agl,
-                            assumed_source_height_above_ground,
+                            source_z - assumed_source_height_above_ground,
                             angle_radians,
                             angle_step,
                             static_cast<T1>(rays_per_bin_autosplit_threshold),

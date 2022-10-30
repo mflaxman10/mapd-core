@@ -408,7 +408,7 @@ class DBHandlerTestFixture : public testing::Test {
 
   static void TearDownTestSuite() {}
 
-  static void createDBHandler() {
+  static void createDBHandler(const Licensing::License& license = license_) {
     if (!db_handler_) {
       // Whitelist root path for tests by default
       ddl_utils::FilePathWhitelist::clear();
@@ -500,7 +500,7 @@ class DBHandlerTestFixture : public testing::Test {
                                                 auth_metadata_,
                                                 system_parameters_,
                                                 legacy_syntax,
-                                                license_,
+                                                license,
                                                 idle_session_duration,
                                                 max_session_duration,
                                                 udf_filename_,
@@ -966,6 +966,23 @@ class DBHandlerTestFixture : public testing::Test {
     }
   }
 
+  static std::unique_ptr<DBHandler> db_handler_;
+  static TSessionId session_id_;
+  static TSessionId admin_session_id_;
+  static std::vector<LeafHostInfo> db_leaves_;
+  static std::vector<LeafHostInfo> string_leaves_;
+  static AuthMetadata auth_metadata_;
+  static SystemParameters system_parameters_;
+  static std::string udf_filename_;
+  static std::string udf_compiler_path_;
+  static std::string default_user_;
+  static std::string default_pass_;
+  static std::vector<std::string> udf_compiler_options_;
+#ifdef ENABLE_GEOS
+  static std::string libgeos_so_filename_;
+#endif
+
+ public:
   static void setupSignalHandler() {
     TestProcessSignalHandler::registerSignalHandler();
     TestProcessSignalHandler::addShutdownCallback([]() {
@@ -975,25 +992,8 @@ class DBHandlerTestFixture : public testing::Test {
     });
   }
 
-  static std::unique_ptr<DBHandler> db_handler_;
-  static TSessionId session_id_;
-  static TSessionId admin_session_id_;
-  static std::vector<LeafHostInfo> db_leaves_;
-  static std::vector<LeafHostInfo> string_leaves_;
-  static AuthMetadata auth_metadata_;
-  static SystemParameters system_parameters_;
-  static Licensing::License license_;
-  static std::string udf_filename_;
-  static std::string udf_compiler_path_;
-  static std::string default_user_;
-  static std::string default_pass_;
   static std::string default_db_name_;
-  static std::vector<std::string> udf_compiler_options_;
-#ifdef ENABLE_GEOS
-  static std::string libgeos_so_filename_;
-#endif
-
- public:
+  static Licensing::License license_;
   static std::string cluster_config_file_path_;
   static File_Namespace::DiskCacheLevel disk_cache_level_;
 };

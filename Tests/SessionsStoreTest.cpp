@@ -30,6 +30,7 @@
 #include "Catalog/SysCatalog.h"
 #include "CudaMgr/CudaMgr.h"
 #include "Shared/StringTransform.h"
+#include "Tests/DBHandlerTestHelpers.h"
 #include "Tests/TestHelpers.h"
 
 #ifndef BASE_PATH
@@ -364,6 +365,74 @@ TEST_F(SessionsStoreTest, ConcurrentSessionLifeCycle) {
   for (const auto& session_id : session_ids) {
     ASSERT_EQ(store->get(session_id), nullptr);
   }
+}
+
+class SessionLimitTest : public DBHandlerTestFixture {
+ public:
+  void SetUp() override { DBHandlerTestFixture::setupSignalHandler(); }
+
+  void TearDown() override {
+    switchToAdmin();
+    sql("DROP USER IF EXISTS user1");
+    DBHandlerTestFixture::destroyDBHandler();
+  }
+};
+
+class MockLicense : public Licensing::License {
+  // Need to override this function or else it will overwrite the license with default
+  // values.
+  std::string getSignedClaims(const std::string& nonce) override { return ""; }
+};
+
+TEST_F(SessionLimitTest, LicenseChangeWithoutRestart) {
+  DBHandlerTestFixture::createDBHandler();
+  sql("DROP USER IF EXISTS user1");
+
+  // Confirm we can create multiple sessions with the default license.
+  sql("CREATE USER user1 (password='pwd', is_super='true')");
+  loginAdmin();
+  login("user1", "pwd", default_db_name_);
+  switchToAdmin();
+
+  // Create a new license which allows a single session.
+  const auto& [db_handler, session_id] = getDbHandlerAndSessionId();
+  db_handler->license_claims_ = std::make_unique<MockLicense>();
+  db_handler->license_claims_->claims_.num_sessions = 1;
+  TLicenseInfo license_info;
+  db_handler->set_license_key(license_info, session_id, "", "");
+
+  // Check that new license has limited sessions.
+  loginAdmin();
+  executeLambdaAndAssertException([&] { login("user1", "pwd", default_db_name_); },
+                                  "Too many active sessions");
+
+  // Reset license back to unlimited sessions.
+  switchToAdmin();
+  // db_handler2 is the same db_handler, but we need the new session as the old one has
+  // been invalidated.
+  const auto& [db_handler2, session_id2] = getDbHandlerAndSessionId();
+  db_handler2->license_claims_->claims_.num_sessions = 0;
+  db_handler2->set_license_key(license_info, session_id2, "", "");
+
+  // Check that session limit has been removed.
+  loginAdmin();
+  login("user1", "pwd", default_db_name_);
+  switchToAdmin();
+}
+
+TEST_F(SessionLimitTest, LicenseChangeWithRestart) {
+  auto claims = Licensing::Claims();
+  claims.edition = "free";
+  claims.expires_at = 99999999999;
+  claims.num_sessions = 1;
+  Licensing::License license(claims);
+  DBHandlerTestFixture::createDBHandler(license);
+  sql("DROP USER IF EXISTS user1");
+
+  // Check that we can only create one session.
+  sql("CREATE USER user1 (password='pwd', is_super='true')");
+  executeLambdaAndAssertException([&] { login("user1", "pwd", default_db_name_); },
+                                  "Too many active sessions");
 }
 
 int main(int argc, char** argv) {

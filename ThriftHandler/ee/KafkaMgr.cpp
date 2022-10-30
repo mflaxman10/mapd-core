@@ -776,7 +776,7 @@ void KafkaMgr::shareOrUnshareDashboards(const rapidjson::Document& document,
 void KafkaMgr::set_license_key(const rapidjson::Document& document) {
   try {
     TLicenseInfo _return;
-    if (db_handler_->license_claims_.inStandardPeriod()) {
+    if (db_handler_->license_claims_->inStandardPeriod()) {
       TSessionId session;
       const auto user_name = document[K_USER_NAME].GetString();
       const auto db_name = document[K_DB_NAME].GetString();
@@ -787,8 +787,8 @@ void KafkaMgr::set_license_key(const rapidjson::Document& document) {
     } else {
       // if license is not in valid period we simply set the license without
       // checking/validating user and return
-      db_handler_->license_claims_.setNewClaims(document[K_LICENSE_KEY].GetString(),
-                                                db_handler_->base_data_path_);
+      db_handler_->license_claims_->setNewClaims(document[K_LICENSE_KEY].GetString(),
+                                                 db_handler_->base_data_path_);
       return;
     }
 

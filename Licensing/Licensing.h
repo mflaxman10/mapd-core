@@ -60,17 +60,15 @@ class License {
   Claims claims_;
   boost::filesystem::path license_path_;
   void setNewClaims(const std::string& token, const std::string& base_data_path);
-  bool inStandardPeriod();
-  bool inValidPeriod();
-  bool inRemindPeriod();
-  bool inSoftExpirationPeriod();
+  bool inStandardPeriod() const;
+  bool inValidPeriod() const;
+  bool inRemindPeriod() const;
+  bool inSoftExpirationPeriod() const;
   void updateClaimsFromPath(const std::string& license_path,
                             bool ignore_expiration = false);
   void updateClaims(const std::string& token, bool ignore_expiration = false);
-  Claims getClaims();
-  std::string getSignedClaims(const std::string& nonce);
-
- private:
+  Claims getClaims() const;
+  virtual std::string getSignedClaims(const std::string& nonce);
 };
 
 }  // namespace Licensing

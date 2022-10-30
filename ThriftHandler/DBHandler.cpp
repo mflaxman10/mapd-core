@@ -215,7 +215,7 @@ struct ForceDisconnect : public std::runtime_error {
 }  // namespace
 
 void DBHandler::check_license() {
-  if (!license_claims_.inValidPeriod()) {
+  if (!license_claims_->inValidPeriod()) {
     THROW_DB_EXCEPTION("License invalid");
   }
 }
@@ -272,16 +272,9 @@ DBHandler::DBHandler(const std::vector<LeafHostInfo>& db_leaves,
     , authMetadata_(authMetadata)
     , system_parameters_(system_parameters)
     , legacy_syntax_(legacy_syntax)
-    , license_claims_(license_claims)
+    , license_claims_(std::make_unique<Licensing::License>(license_claims))
     , dispatch_queue_(
           std::make_unique<QueryDispatchQueue>(system_parameters.num_executors))
-    , sessions_store_(Catalog_Namespace::SessionsStore::create(
-          base_data_path,
-          1,
-          idle_session_duration * 60,
-          max_session_duration * 60,
-          system_parameters.num_sessions,
-          [this](auto& session_ptr) { disconnect_impl(session_ptr); }))
     , super_user_rights_(false)
     , idle_session_duration_(idle_session_duration * 60)
     , max_session_duration_(max_session_duration * 60)
@@ -304,10 +297,10 @@ DBHandler::DBHandler(const std::vector<LeafHostInfo>& db_leaves,
     , udf_filename_(udf_filename)
     , clang_path_(clang_path)
     , clang_options_(clang_options)
-
-{
+    , max_num_sessions_(-1) {
   LOG(INFO) << "HeavyDB Server " << MAPD_RELEASE;
   initialize(is_new_db);
+  resetSessionsStore();
 }
 
 void DBHandler::initialize(const bool is_new_db) {
@@ -315,7 +308,7 @@ void DBHandler::initialize(const bool is_new_db) {
     // FIXME(andrew): remove `_NOOP` once delayed initialization with rendering is
     // supported
 #ifdef HAVE_LICENSING_NOOP
-    if (license_claims_.inValidPeriod()) {
+    if (license_claims_->inValidPeriod()) {
       initialized_ = true;
     } else {
       LOG(INFO) << "Valid license not found, server initialization delayed until valid "
@@ -333,7 +326,7 @@ void DBHandler::initialize(const bool is_new_db) {
   }
 
 #ifdef HAVE_LICENSING
-  auto claims = license_claims_.getClaims();
+  auto claims = license_claims_->getClaims();
   if (claims.num_gpus > -1) {
     if (system_parameters_.num_gpus > -1) {
       system_parameters_.num_gpus =
@@ -391,11 +384,11 @@ void DBHandler::initialize(const bool is_new_db) {
           std::min(system_parameters_.gpu_buffer_mem_bytes, max_gpu_mem_bytes);
     }
   }
+#endif  // HAVE_LICENSING
 
   // number of sessions can be changed dynamically at run time, so we can at
   // least enforce those restrictions on initial launch
   update_dynamic_restrictions();
-#endif
 
   bool is_rendering_enabled = enable_rendering_;
   if (system_parameters_.num_gpus == 0) {
@@ -643,15 +636,26 @@ void DBHandler::initialize(const bool is_new_db) {
   }
 }
 
-#ifdef HAVE_LICENSING
 void DBHandler::update_dynamic_restrictions() {
-  auto claims = license_claims_.getClaims();
+  // claims.num_sessions is the maximum number of sessions available from the licence.
+  // system_parameters_.num_sessions is the maximum number of sessions available from the
+  // command line.
+  // We want the minimum of the two, but for both "-1" is used as an uninitialized value
+  // that implies an unlimited amount, and "0" is used as an initialized value that
+  // implies an unlimited amount, so we can't just take the minimum or the unlimited
+  // values will take precident.
+  const auto& claims = license_claims_->getClaims();
   if (claims.num_sessions > -1) {
-    if (system_parameters_.num_sessions > -1) {
-      system_parameters_.num_sessions =
-          std::min(system_parameters_.num_sessions, claims.num_sessions);
+    // If the license has a number of sessions then use that as a baseline.
+    max_num_sessions_ = claims.num_sessions;
+  }
+  if (system_parameters_.num_sessions > 0) {
+    if (claims.num_sessions > 0) {
+      // Both license and cmd line specify a limit.  Take the smaller of the two.
+      max_num_sessions_ = std::min(system_parameters_.num_sessions, claims.num_sessions);
     } else {
-      system_parameters_.num_sessions = claims.num_sessions;
+      // License specifies unlimited, cmd line specifies tighter limit.
+      max_num_sessions_ = system_parameters_.num_sessions;
     }
   }
   if (claims.edition == "free") {
@@ -661,7 +665,6 @@ void DBHandler::update_dynamic_restrictions() {
     string_leaves_.clear();
   }
 }
-#endif
 
 DBHandler::~DBHandler() {
   shutdown();
@@ -745,7 +748,7 @@ void DBHandler::krb5_connect(TKrb5Session& session,
                              const std::string& dbname) {
   logger::set_new_request_id();
   auto stdlog = STDLOG();  // session set by connect_impl()
-  if (!license_claims_.inValidPeriod()) {
+  if (!license_claims_->inValidPeriod()) {
     THROW_DB_EXCEPTION("License invalid");
   }
   std::shared_ptr<Catalog> cat = nullptr;
@@ -787,7 +790,7 @@ void DBHandler::connect(TSessionId& session_id,
   logger::set_new_request_id();
   auto stdlog = STDLOG();  // session set by connect_impl()
   stdlog.appendNameValuePairs("client", getConnectionInfo().toString());
-  if (!license_claims_.inValidPeriod()) {
+  if (!license_claims_->inValidPeriod()) {
     stdlog.appendNameValuePairs("exception", "License invalid");
     THROW_DB_EXCEPTION("License invalid");
   }
@@ -7797,7 +7800,7 @@ void DBHandler::set_license_key(TLicenseInfo& _return,
   check_read_only("set_license_key");
 
   // Only validate session if time period is valid and not in reminder or grace period
-  if (license_claims_.inValidPeriod()) {
+  if (license_claims_->inValidPeriod()) {
     auto stdlog = STDLOG(get_session_ptr(request_info.sessionId()));
     auto session_ptr = stdlog.getConstSessionInfo();
     if (g_cluster && !leaf_aggregator_.leafCount()) {
@@ -7810,11 +7813,11 @@ void DBHandler::set_license_key(TLicenseInfo& _return,
     }
   }
   try {
-    license_claims_.setNewClaims(key, base_data_path_);
-    _return.claims.push_back(license_claims_.getSignedClaims(nonce));
+    license_claims_->setNewClaims(key, base_data_path_);
+    _return.claims.push_back(license_claims_->getSignedClaims(nonce));
 
 #ifdef HAVE_CUDA
-    if (license_claims_.getClaims().num_gpus == 0) {
+    if (license_claims_->getClaims().num_gpus == 0) {
       cpu_mode_only_ = true;
       executor_device_type_ = ExecutorDeviceType::CPU;
       render_handler_.reset(nullptr);
@@ -7827,9 +7830,7 @@ void DBHandler::set_license_key(TLicenseInfo& _return,
     }
 #endif  // HAVE_CUDA
 
-#ifdef HAVE_LICENSING
-    void update_dynamic_restrictions();
-#endif
+    update_dynamic_restrictions();
 
     if (leaf_aggregator_.leafCount() > 0) {
       leaf_aggregator_.set_license_key_leaf(key, nonce);
@@ -7837,6 +7838,25 @@ void DBHandler::set_license_key(TLicenseInfo& _return,
   } catch (const std::exception& e) {
     THROW_DB_EXCEPTION(std::string("License error: ") + e.what());
   }
+
+  resetSessionsStore();
+}
+
+void DBHandler::resetSessionsStore() {
+  if (sessions_store_) {
+    // Disconnect any existing sessions.
+    auto sessions = sessions_store_->getAllSessions();
+    for (auto session : sessions) {
+      sessions_store_->disconnect(session->get_session_id());
+    }
+  }
+  sessions_store_ = Catalog_Namespace::SessionsStore::create(
+      base_data_path_,
+      1,
+      idle_session_duration_,
+      max_session_duration_,
+      max_num_sessions_,
+      [this](auto& session_ptr) { disconnect_impl(session_ptr); });
 }
 
 void DBHandler::get_license_claims(TLicenseInfo& _return,
@@ -7846,7 +7866,7 @@ void DBHandler::get_license_claims(TLicenseInfo& _return,
   SET_REQUEST_ID(request_info.requestId());
   auto stdlog = STDLOG(get_session_ptr(request_info.sessionId(), false));
   try {
-    _return.claims.push_back(license_claims_.getSignedClaims(nonce));
+    _return.claims.push_back(license_claims_->getSignedClaims(nonce));
   } catch (const std::exception& e) {
     THROW_DB_EXCEPTION(std::string("License error: ") + e.what());
   }

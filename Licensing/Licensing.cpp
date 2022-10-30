@@ -62,7 +62,7 @@ void License::setNewClaims(const std::string& token_in,
 #endif  // HAVE_LICENSING
 }
 
-bool License::inStandardPeriod() {
+bool License::inStandardPeriod() const {
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.not_before < cur_ts && cur_ts < claims_.remind_start &&
@@ -72,7 +72,7 @@ bool License::inStandardPeriod() {
 #endif  // HAVE_LICENSING
 }
 
-bool License::inValidPeriod() {
+bool License::inValidPeriod() const {
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.not_before < cur_ts && cur_ts < claims_.expires_at;
@@ -81,7 +81,7 @@ bool License::inValidPeriod() {
 #endif  // HAVE_LICENSING
 }
 
-bool License::inRemindPeriod() {
+bool License::inRemindPeriod() const {
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.remind_start < cur_ts && cur_ts < claims_.expires_at;
@@ -90,7 +90,7 @@ bool License::inRemindPeriod() {
 #endif  // HAVE_LICENSING
 }
 
-bool License::inSoftExpirationPeriod() {
+bool License::inSoftExpirationPeriod() const {
 #if defined(HAVE_LICENSING) && !defined(OMNISCI_TEST)
   auto cur_ts = static_cast<long int>(std::time(0));
   return claims_.soft_exp < cur_ts && cur_ts < claims_.expires_at;
@@ -254,7 +254,7 @@ void License::updateClaims(const std::string& token, bool ignore_expiration) {
 #endif
 }
 
-Claims License::getClaims() {
+Claims License::getClaims() const {
 #ifndef _WIN32
   heavyai::shared_lock<heavyai::shared_mutex> read_lock(claims_mutex_);
 #endif

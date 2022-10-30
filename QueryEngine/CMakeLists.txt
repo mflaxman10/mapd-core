@@ -155,6 +155,17 @@ set(query_engine_source_files
   TableFunctions/TableFunctionManager.h
   Utils/SegmentTree.h)
 
+set(SHARED_SQL_TYPES_H_AND_DEPS
+  ${CMAKE_SOURCE_DIR}/Shared/sqltypes.h
+  ${CMAKE_SOURCE_DIR}/Shared/funcannotations.h
+  ${CMAKE_SOURCE_DIR}/Shared/Datum.h
+  ${CMAKE_SOURCE_DIR}/Shared/InlineNullValues.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/DateAdd.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/DateTruncate.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/ExtractFromTime.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/Utils/FlatBuffer.h
+  )
+
 set(query_engine_cuda_source_files
   TopKSort.cu
   InPlaceSortImpl.cu
@@ -271,7 +282,7 @@ if(ENABLE_OMNIVERSE_CONNECTOR)
 endif()
 
 add_custom_command(
-  DEPENDS RuntimeFunctions.h RuntimeFunctions.cpp GeoOpsRuntime.cpp DecodersImpl.h JoinHashTable/Runtime/JoinHashTableQueryRuntime.cpp ${CMAKE_SOURCE_DIR}/Utils/StringLike.cpp GroupByRuntime.cpp TopKRuntime.cpp ${CMAKE_SOURCE_DIR}/Geospatial/Utm.h
+  DEPENDS RuntimeFunctions.h RuntimeFunctions.cpp GeoOpsRuntime.cpp DecodersImpl.h JoinHashTable/Runtime/JoinHashTableQueryRuntime.cpp ${CMAKE_SOURCE_DIR}/Utils/StringLike.cpp GroupByRuntime.cpp TopKRuntime.cpp ${CMAKE_SOURCE_DIR}/Geospatial/Utm.h ${SHARED_SQL_TYPES_H_AND_DEPS}
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/RuntimeFunctions.bc
   COMMAND ${llvm_clangpp_cmd}
   ARGS -std=c++17 ${RT_OPT_FLAGS} -c -emit-llvm
@@ -282,7 +293,7 @@ add_custom_command(
   ${CMAKE_CURRENT_SOURCE_DIR}/RuntimeFunctions.cpp)
 
 add_custom_command(
-  DEPENDS GeosRuntime.cpp GeosRuntime.h ${CMAKE_SOURCE_DIR}/Geospatial/Compression.cpp
+  DEPENDS GeosRuntime.cpp GeosRuntime.h ${CMAKE_SOURCE_DIR}/Geospatial/Compression.cpp ${SHARED_SQL_TYPES_H_AND_DEPS}
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/GeosRuntime.bc
   COMMAND ${llvm_clangpp_cmd}
   ARGS -DNO_BOOST -std=c++17 ${RT_OPT_FLAGS} -c -emit-llvm

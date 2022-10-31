@@ -5,10 +5,9 @@
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
 
-namespace gfx {
+#include "GfxDriver/Resources/Types.h"
 
-class BufferWrapper;
-class Material;
+namespace gfx {
 
 //
 // PBRMaterialDescriptor
@@ -104,6 +103,11 @@ class PBRMaterialManager {
 
   // Get the required size of the material properties buffer for all Materials
   uint64_t getBufferDataSize() const;
+
+  // Create a pre-sized buffer suitable for use as a properties buffer
+  BufferWrapperUqPtr createBuffer(
+      ResourceManager& resource_mgr,
+      BufferAccessType access_type = BufferAccessType::kHostVisible) const;
 
   // Fill a buffer with properties for all materials, which will be used
   // by the shader

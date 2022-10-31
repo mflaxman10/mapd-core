@@ -6,6 +6,7 @@
 
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/LayoutBuffer.h"
+#include "GfxDriver/Resources/ResourceManager.h"
 
 namespace gfx {
 
@@ -64,6 +65,8 @@ class LightManager::Impl {
 
   int getNumLights() const;
   uint64_t getBufferDataSize() const;
+  BufferWrapperUqPtr createBuffer(ResourceManager& resource_mgr,
+                                  BufferAccessType access_type) const;
 
   void updateBufferData(BufferWrapper& buffer);
   void bindToMaterial(Material& material, BufferWrapper& buffer);
@@ -134,6 +137,15 @@ uint64_t LightManager::Impl::getBufferDataSize() const {
   return lights_.size() * sizeof(LightBufferData);
 }
 
+BufferWrapperUqPtr LightManager::Impl::createBuffer(ResourceManager& resource_mgr,
+                                                    BufferAccessType access_type) const {
+  return resource_mgr.createBuffer("Lights SSBO",
+                                   {BufferType::kShaderStorageBuffer,
+                                    getBufferDataSize(),
+                                    BufferUsageBits::kTransferDestBit,
+                                    access_type});
+}
+
 void LightManager::Impl::updateBufferData(BufferWrapper& buffer) {
   CHECK_EQ(buffer.getType(), BufferType::kShaderStorageBuffer);
   auto buffer_size = getBufferDataSize();
@@ -185,6 +197,11 @@ int LightManager::getNumLights() const {
 
 uint64_t LightManager::getBufferDataSize() const {
   return impl_->getBufferDataSize();
+}
+
+BufferWrapperUqPtr LightManager::createBuffer(ResourceManager& resource_mgr,
+                                              BufferAccessType access_type) const {
+  return impl_->createBuffer(resource_mgr, access_type);
 }
 
 void LightManager::updateBufferData(BufferWrapper& buffer) {

@@ -5,6 +5,7 @@
 #include "GfxDriver/Pipeline/Material.h"
 #include "GfxDriver/Resources/BufferWrapper.h"
 #include "GfxDriver/Resources/LayoutBuffer.h"
+#include "GfxDriver/Resources/ResourceManager.h"
 
 namespace gfx {
 
@@ -80,6 +81,8 @@ class PBRMaterialManager::Impl {
 
   int getNumMaterials() const;
   uint64_t getBufferDataSize() const;
+  BufferWrapperUqPtr createBuffer(ResourceManager& resource_mgr,
+                                  BufferAccessType access_type) const;
 
   void updateBufferData(BufferWrapper& buffer);
   void bindToMaterial(Material& material, BufferWrapper& buffer);
@@ -199,6 +202,16 @@ uint64_t PBRMaterialManager::Impl::getBufferDataSize() const {
   return materials_.size() * sizeof(PBMaterialBufferData);
 }
 
+BufferWrapperUqPtr PBRMaterialManager::Impl::createBuffer(
+    ResourceManager& resource_mgr,
+    BufferAccessType access_type) const {
+  return resource_mgr.createBuffer("Material SSBO",
+                                   {gfx::BufferType::kShaderStorageBuffer,
+                                    getBufferDataSize(),
+                                    gfx::BufferUsageBits::kTransferDestBit,
+                                    access_type});
+}
+
 void PBRMaterialManager::Impl::updateBufferData(BufferWrapper& buffer) {
   auto buffer_size = getBufferDataSize();
   if (buffer.getNumBytes() < buffer_size) {
@@ -263,6 +276,11 @@ int PBRMaterialManager::getNumMaterials() const {
 
 uint64_t PBRMaterialManager::getBufferDataSize() const {
   return impl_->getBufferDataSize();
+}
+
+BufferWrapperUqPtr PBRMaterialManager::createBuffer(ResourceManager& resource_mgr,
+                                                    BufferAccessType access_type) const {
+  return impl_->createBuffer(resource_mgr, access_type);
 }
 
 void PBRMaterialManager::updateBufferData(BufferWrapper& buffer) {

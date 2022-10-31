@@ -4,10 +4,9 @@
 
 #include <glm/vec3.hpp>
 
-namespace gfx {
+#include "GfxDriver/Resources/Types.h"
 
-class Material;
-class BufferWrapper;
+namespace gfx {
 
 //
 // LightDescriptor
@@ -76,6 +75,11 @@ class LightManager {
 
   // Get the required size of the light properties buffer for all lights
   uint64_t getBufferDataSize() const;
+
+  // Create a pre-sized buffer suitable for use as a light data buffer
+  BufferWrapperUqPtr createBuffer(
+      ResourceManager& resource_mgr,
+      BufferAccessType access_type = BufferAccessType::kHostVisible) const;
 
   // Fill a SSBO with properties for all lights, to be used by the shader
   void updateBufferData(BufferWrapper& buffer);

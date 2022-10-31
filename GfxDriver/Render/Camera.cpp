@@ -3,6 +3,7 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include "GfxDriver/Resources/BufferWrapper.h"
+#include "GfxDriver/Resources/ResourceManager.h"
 
 namespace gfx {
 
@@ -301,6 +302,15 @@ void Camera::updateBufferData(BufferWrapper& buffer) {
 
 uint64_t Camera::getBufferDataSize() {
   return sizeof(ProjectionBufferData);
+}
+
+BufferWrapperUqPtr Camera::createBuffer(ResourceManager& resource_mgr,
+                                        BufferAccessType access_type) {
+  return resource_mgr.createBuffer("Projection UBO",
+                                   {BufferType::kUniformBuffer,
+                                    getBufferDataSize(),
+                                    BufferUsageBits::kTransferDestBit,
+                                    access_type});
 }
 
 }  // namespace gfx

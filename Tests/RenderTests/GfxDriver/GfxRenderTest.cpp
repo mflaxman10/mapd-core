@@ -1573,13 +1573,6 @@ TEST_F(RenderTest, PBRMaterialTest) {
 
   instances_ssbo->updateSubData(instances_host_buffer.data(), buffer_size, 0);
 
-  auto material_ssbo =
-      resource_mgr.createBuffer("Material SSBO",
-                                {gfx::BufferType::kShaderStorageBuffer,
-                                 cook_torrance_materials.getBufferDataSize(),
-                                 gfx::BufferUsageBits::kTransferDestBit,
-                                 gfx::BufferAccessType::kHostVisible});
-
   // Model matrices
   struct ModelMatrices {
     glm::mat4 model_tm{1};
@@ -1595,12 +1588,6 @@ TEST_F(RenderTest, PBRMaterialTest) {
                                  gfx::BufferAccessType::kHostVisible});
   model_matrices_ubo->updateSubData(&model_matrices, sizeof(ModelMatrices), 0);
 
-  auto projection_ubo = resource_mgr.createBuffer("Projection UBO",
-                                                  {gfx::BufferType::kUniformBuffer,
-                                                   Camera::getBufferDataSize(),
-                                                   gfx::BufferUsageBits::kTransferDestBit,
-                                                   gfx::BufferAccessType::kHostVisible});
-
   // Camera
   auto camera =
       std::make_unique<Camera>(Camera::Projection::kOrthographic, Camera::Type::kLookAt);
@@ -1611,6 +1598,7 @@ TEST_F(RenderTest, PBRMaterialTest) {
                          10.f,
                          0.f);
 
+  auto projection_ubo = Camera::createBuffer(resource_mgr);
   camera->updateBufferData(*projection_ubo);
 
   LightManager lightmgr;
@@ -1623,10 +1611,7 @@ TEST_F(RenderTest, PBRMaterialTest) {
   point_light_desc = std::make_unique<LightDescriptor>(
       lightmgr.addPointLight({-5, 35, -5}, {0.8, 0.2, 0.0}, 2000.0, true));
 
-  auto light_data_ssbo = resource_mgr.createBuffer("Lights",
-                                                   {BufferType::kShaderStorageBuffer,
-                                                    lightmgr.getBufferDataSize(),
-                                                    BufferUsageBits::kTransferDestBit});
+  auto light_data_ssbo = lightmgr.createBuffer(resource_mgr);
   lightmgr.updateBufferData(*light_data_ssbo);
 
   //
@@ -1646,8 +1631,11 @@ TEST_F(RenderTest, PBRMaterialTest) {
   material->bindExternalUniformBufferToBlock("MODEL_MATRICES_UBO_TYPE",
                                              model_matrices_ubo.get());
 
-  lightmgr.bindToMaterial(*material, *light_data_ssbo);
+  auto material_ssbo =
+      cook_torrance_materials.createBuffer(resource_mgr, BufferAccessType::kDeviceLocal);
   cook_torrance_materials.bindToMaterial(*material, *material_ssbo);
+
+  lightmgr.bindToMaterial(*material, *light_data_ssbo);
 
   // RenderPass and Framebuffer
   auto [attachment_mgr, textures] =

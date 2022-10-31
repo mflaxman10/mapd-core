@@ -9,9 +9,9 @@
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
-namespace gfx {
+#include "GfxDriver/Resources/Types.h"
 
-class BufferWrapper;
+namespace gfx {
 
 //
 // Camera
@@ -85,6 +85,11 @@ class Camera {
 
   // Get required size of the projection properties UBO
   static uint64_t getBufferDataSize();
+
+  // Create a pre-sized buffer suitable for use as a projection UBO
+  static BufferWrapperUqPtr createBuffer(
+      ResourceManager& resource_mgr,
+      BufferAccessType access_type = BufferAccessType::kHostVisible);
 
   // Fill UBO with current properties
   void updateBufferData(BufferWrapper& buffer);

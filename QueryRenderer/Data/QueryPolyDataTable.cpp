@@ -704,7 +704,7 @@ void SqlQueryPolyDataTableJSON::updateFromJSONObjInternal(const JSONLocation& js
 
     RUNTIME_EX_ASSERT(
         !all_table_info_->phys_tables.empty() &&
-            !all_table_info_->phys_tables[0].table_name.empty(),
+            !all_table_info_->phys_tables[0].table_name.table_name.empty(),
         RapidJSONUtils::createJsonParseError(
             key_loc,
             "Poly data object \"" + name_ + "\" has a \"" +

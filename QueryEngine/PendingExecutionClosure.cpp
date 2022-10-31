@@ -3,6 +3,7 @@
 #include <boost/algorithm/string/join.hpp>
 
 #include "QueryEngine/RelAlgVisitor.h"
+#include "Shared/FullyQualifiedTableName.h"
 
 PendingExecutionClosure::PendingExecutionClosure(
     const int64_t id,
@@ -257,45 +258,33 @@ namespace {
 // tables requiring a write lock. Note that the two sets may not be disjoint, as modify
 // nodes typically have an underlying scan node. When taking locks, check the write lock
 // set first.
-struct FullyQualifiedTableName {
-  std::string db_name;
-  std::string table_name;
-
-  bool operator<(const FullyQualifiedTableName& other) const {
-    if (db_name != other.db_name) {
-      return db_name < other.db_name;
-    }
-    return table_name < other.table_name;
-  }
-};
-
 class RelAlgTableNameVisitor
-    : public RelAlgVisitor<std::pair<std::set<FullyQualifiedTableName>,
-                                     std::set<FullyQualifiedTableName>>> {
-  using TableNameModifyMap =
-      std::pair<std::set<FullyQualifiedTableName>, std::set<FullyQualifiedTableName>>;
+    : public RelAlgVisitor<std::pair<std::set<shared::FullyQualifiedTableName>,
+                                     std::set<shared::FullyQualifiedTableName>>> {
+  using TableNameModifyMap = std::pair<std::set<shared::FullyQualifiedTableName>,
+                                       std::set<shared::FullyQualifiedTableName>>;
 
   TableNameModifyMap visitScan(const RelScan* scan_node) const override {
     auto td = scan_node->getTableDescriptor();
     if (td) {
       return std::make_pair(
-          std::set<FullyQualifiedTableName>{
+          std::set<shared::FullyQualifiedTableName>{
               {scan_node->getCatalog().name(), td->tableName}},
-          std::set<FullyQualifiedTableName>{});
+          std::set<shared::FullyQualifiedTableName>{});
     }
-    return std::make_pair(std::set<FullyQualifiedTableName>{},
-                          std::set<FullyQualifiedTableName>{});
+    return std::make_pair(std::set<shared::FullyQualifiedTableName>{},
+                          std::set<shared::FullyQualifiedTableName>{});
   }
 
   TableNameModifyMap visitModify(const RelModify* modify_node) const override {
     auto td = modify_node->getTableDescriptor();
     if (td) {
-      return std::make_pair(std::set<FullyQualifiedTableName>{},
-                            std::set<FullyQualifiedTableName>{
+      return std::make_pair(std::set<shared::FullyQualifiedTableName>{},
+                            std::set<shared::FullyQualifiedTableName>{
                                 {modify_node->getCatalog().name(), td->tableName}});
     }
-    return std::make_pair(std::set<FullyQualifiedTableName>{},
-                          std::set<FullyQualifiedTableName>{});
+    return std::make_pair(std::set<shared::FullyQualifiedTableName>{},
+                          std::set<shared::FullyQualifiedTableName>{});
   }
 
  private:
@@ -307,8 +296,8 @@ class RelAlgTableNameVisitor
     return rtn_map;
   }
   TableNameModifyMap defaultResult() const final {
-    return std::make_pair(std::set<FullyQualifiedTableName>{},
-                          std::set<FullyQualifiedTableName>{});
+    return std::make_pair(std::set<shared::FullyQualifiedTableName>{},
+                          std::set<shared::FullyQualifiedTableName>{});
   }
 };
 }  // namespace
@@ -325,7 +314,7 @@ PendingExecutionClosure::TableStepLocks::TableStepLocks(const RelAlgNode& ra_roo
   // TODO(adb): Rework the visitor logic to ensure both sets are disjoint. Perhaps we can
   // even take locking information from the aggregator.
   auto [read_lock_tables, write_lock_tables] = RelAlgTableNameVisitor().visit(&ra_root);
-  std::vector<FullyQualifiedTableName> table_names;
+  std::vector<shared::FullyQualifiedTableName> table_names;
   table_names.insert(table_names.end(), read_lock_tables.begin(), read_lock_tables.end());
   table_names.insert(
       table_names.end(), write_lock_tables.begin(), write_lock_tables.end());

@@ -236,7 +236,6 @@ bool QueryResultCache::hasQueryCache(const std::string& sql_str) {
 }
 
 HitTestCacheResults QueryResultCache::getQueryCacheResults(
-    const Catalog_Namespace::Catalog& catalog,
     const ResultCacheId cache_id,
     const int64_t rowid_to_unpack/*,
     const ResultSet::GeoReturnType geo_return_type*/) const {
@@ -293,14 +292,17 @@ HitTestCacheResults QueryResultCache::getQueryCacheResults(
         CHECK_EQ(hittest_table_info.col_rowid_map.size(), 1u);
         auto rowid_item = hittest_table_info.col_rowid_map.begin();
         const auto& rowid_col_name = rowid_item->first;
-        auto cd =
-            catalog.getMetadataForColumn(hittest_table_info.getTableId(), rowid_col_name);
-        CHECK(cd) << hittest_table_info.getTableNameRef() << ":" << rowid_col_name;
+        const auto& table_key = hittest_table_info.getTableKeyRef();
+        auto catalog =
+            Catalog_Namespace::SysCatalog::instance().getCatalog(table_key.db_id);
+        CHECK(catalog);
+        auto cd = catalog->getMetadataForColumn(table_key.table_id, rowid_col_name);
+        CHECK(cd) << table_key << ":" << rowid_col_name;
 
         // gets the column name from the view if it directly aliases the table/column for
         // a rowid column
         auto column_name =
-            view.getAliasedColumn(hittest_table_info.getTableId(), cd->columnId);
+            view.getAliasedColumn(hittest_table_info.getTableKeyRef(), cd->columnId);
         if (column_name) {
           view_info.col_rowid_map[*column_name] = rowid_item->second;
         }

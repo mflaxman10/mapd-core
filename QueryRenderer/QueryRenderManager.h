@@ -133,7 +133,6 @@ class QueryRenderManager {
   // future if we need this enum it needs to be handled differently.
   // stay
   HitTestCacheResults getQueryCacheResults(
-      const Catalog_Namespace::Catalog& cat,
       const ResultCacheId cache_id,
       const int64_t rowid_to_unpack/*,
       const ResultSet::GeoReturnType geo_return_type*/) const;

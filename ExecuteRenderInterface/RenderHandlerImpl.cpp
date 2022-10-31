@@ -11,6 +11,7 @@
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/ThriftUtils.h"
 #include "QueryRenderer/Utils/StringUtils.h"
+#include "Shared/DbObjectKeys.h"
 #include "Shared/Rendering/HitTestTypes.h"
 #include "ThriftHandler/DBHandler.h"
 #include "gen-cpp/calciteserver_types.h"
@@ -18,12 +19,14 @@
 namespace {
 
 std::string build_hittest_projection_query(
-    const Catalog_Namespace::Catalog& cat,
-    const QueryRenderer::TableId table_id,
+    const shared::TableKey& table_key,
     const std::unordered_map<std::string, int64_t> rowid_info,
     const std::vector<std::string>& col_names) {
-  auto td = cat.getMetadataForTable(table_id);
-  CHECK(td) << "Table doesn't exist for table_id: " << table_id;
+  const auto catalog =
+      Catalog_Namespace::SysCatalog::instance().getCatalog(table_key.db_id);
+  CHECK(catalog);
+  const auto td = catalog->getMetadataForTable(table_key.table_id);
+  CHECK(td) << "Table doesn't exist for " << table_key;
 
   // TODO(alex): fix potential SQL injection issues?
   auto projection = boost::algorithm::join(col_names, ", ");
@@ -39,7 +42,8 @@ std::string build_hittest_projection_query(
 
   // TODO(croot): what about non-projection queries?
   // TODO(croot): what about poly tables?
-  return "SELECT " + projection + " FROM " + td->tableName + " WHERE " + filter;
+  return "SELECT " + projection + " FROM " + catalog->name() + "." + td->tableName +
+         " WHERE " + filter;
 }
 
 #ifdef MAPD_EDITION_EE
@@ -362,7 +366,6 @@ void RenderHandler::Impl::get_result_row_for_pixel(
   };
 
   total_time = measure<>::execution([&]() {
-    auto& cat = session_info->getCatalog();
     CHECK(render_manager_);
 
     _return.pixel = pixel;
@@ -447,7 +450,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
         // to get the enum declaration! In the future if we need this enum it needs to
         // be handled differently.
         auto hittest_cache_results = render_manager_->getQueryCacheResults(
-            cat, cache_id, row_id /*, ResultSet::GeoReturnType::WktString*/);
+            cache_id, row_id /*, ResultSet::GeoReturnType::WktString*/);
 
         // TODO(croot): use c++17 structured bindings to flatten this
         auto& query_str = hittest_cache_results.query_str;
@@ -528,13 +531,13 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                 expr->collect_column_var(colvar_set, false);
                 if (!colvar_set.empty()) {
                   col_var = *(colvar_set.begin());
-                  const auto table_id = col_var->getColumnKey().table_id;
-                  if (static_cast<size_t>(std::count_if(
-                          colvar_set.begin(),
-                          colvar_set.end(),
-                          [table_id](const auto col_var_ptr) {
-                            return col_var_ptr->getColumnKey().table_id == table_id;
-                          })) != colvar_set.size()) {
+                  const auto table_key = col_var->getTableKey();
+                  if (static_cast<size_t>(
+                          std::count_if(colvar_set.begin(),
+                                        colvar_set.end(),
+                                        [&table_key](const auto col_var_ptr) {
+                                          return col_var_ptr->getTableKey() == table_key;
+                                        })) != colvar_set.size()) {
                     throw std::runtime_error(
                         "Column \"" + colName + "\" from the query \"" + query_str +
                         "\" references columns from separate tables. Hit-testing "
@@ -606,10 +609,10 @@ void RenderHandler::Impl::get_result_row_for_pixel(
             // generates legacy expressions, this isn't necessary currently.
             auto table_ptr_to_use = &(*all_table_info.begin());
             if (col_var) {
-              auto& all_table_by_id =
-                  all_table_info.get<::QueryRenderer::HitTestTableInfo::IdTag>();
-              auto table_itr = all_table_by_id.find(col_var->getColumnKey().table_id);
-              if (table_itr != all_table_by_id.end()) {
+              auto& all_table_by_key =
+                  all_table_info.get<::QueryRenderer::HitTestTableInfo::KeyTag>();
+              auto table_itr = all_table_by_key.find(col_var->getTableKey());
+              if (table_itr != all_table_by_key.end()) {
                 table_ptr_to_use = &(*table_itr);
               }
             }
@@ -626,7 +629,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
               // be to handle the embedded, hierarchical nature of all the sql
               // expression possibilities, but it may not be all that bad. My
               // regex-foo is just not very strong.
-              QueryRenderer::ProjHitTestColSqlBuilder sql_builder(cat, *expr, colName);
+              QueryRenderer::ProjHitTestColSqlBuilder sql_builder(*expr, colName);
               unused_projected_cols[table_ptr_to_use].emplace_back(sql_builder.build());
             } else {
               if (projectAsMatch.empty()) {
@@ -634,12 +637,11 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                 // requesting a column that exists in multiple tables from the query. To
                 // resolve this arbitrary column, the user would need to supply the
                 // column like this: <table>.<column>, but this is not supported yet.
-                auto table_itr =
-                    std::find_if(all_table_info.begin(),
-                                 all_table_info.end(),
-                                 [&cat, &colName](const auto table_info_ptr) {
-                                   return table_info_ptr.hasColumn(cat, colName);
-                                 });
+                auto table_itr = std::find_if(all_table_info.begin(),
+                                              all_table_info.end(),
+                                              [&colName](const auto table_info_ptr) {
+                                                return table_info_ptr.hasColumn(colName);
+                                              });
 
                 if (table_itr == all_table_info.end()) {
                   throw std::runtime_error(
@@ -695,8 +697,8 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                 // is determined by checking whether the result_target is just a simple
                 // alias of a column in a physical table or if the result target is
                 // actually referenced by a view.
-                auto owning_col_name = hittest_table_info.table_info.getOwningColName(
-                    cat, *rowid_item.first);
+                auto owning_col_name =
+                    hittest_table_info.table_info.getOwningColName(*rowid_item.first);
 
                 if (owning_col_name) {
                   // verified that a rowid column belongs to this particular table.
@@ -730,6 +732,7 @@ void RenderHandler::Impl::get_result_row_for_pixel(
 
               // all rowid columns must be accounted for
               if (col_rowid_map_copy.size() != hittest_table_info.col_rowid_map.size()) {
+                const auto& table_name = hittest_table_info.getTableNameRef();
                 throw std::runtime_error(
                     "Not all rowid columns are accounted for when hit-testing query "
                     "\"" +
@@ -737,16 +740,15 @@ void RenderHandler::Impl::get_result_row_for_pixel(
                     std::to_string(hittest_table_info.col_rowid_map.size()) +
                     " rowid columns expected, but found " +
                     std::to_string(col_rowid_map_copy.size()) +
-                    " rowid columns in the result for table \"" +
-                    hittest_table_info.getTableNameRef() + "\".");
+                    " rowid columns in the result for table \"" + table_name.table_name +
+                    "\" in catalog \"" + table_name.db_name + "\".");
               }
 
               hittest_query_str = build_hittest_projection_query(
-                  cat, hittest_table_info.getTableId(), col_rowid_map_copy, item.second);
+                  hittest_table_info.getTableKeyRef(), col_rowid_map_copy, item.second);
             } else {
               hittest_query_str =
-                  build_hittest_projection_query(cat,
-                                                 hittest_table_info.getTableId(),
+                  build_hittest_projection_query(hittest_table_info.getTableKeyRef(),
                                                  hittest_table_info.col_rowid_map,
                                                  item.second);
             }
@@ -874,16 +876,15 @@ std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
   // grabs all the selected-from tables, even views. This is used by the renderer to
   // resolve view hit-testing.
   // NOTE: the same table name could exist in both the primary and resolved tables.
-  // TODO 12 Apr 2021 MAT need to include the returned schema for correct behaviour
-  // this is just to keep it compiling for now as explore the QE path
+
   auto& primary_tables = thrift_plan_result.primary_accessed_objects.tables_selected_from;
   for (auto& name : primary_tables) {
-    render_info.table_names.insert(name[0]);
+    render_info.table_names.emplace(name[1], name[0]);
   }
   auto& resolved_tables =
       thrift_plan_result.resolved_accessed_objects.tables_selected_from;
   for (auto& name : resolved_tables) {
-    render_info.table_names.insert(name[0]);
+    render_info.table_names.emplace(name[1], name[0]);
   }
 
   if (query_lock_state) {

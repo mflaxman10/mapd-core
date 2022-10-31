@@ -403,11 +403,14 @@ SQLSelectedTableContainer RenderQueryRunner::getReferencedTablesPostQueryRun(
   // builds the list of tables/views and resolves views
   SQLSelectedTablesBuilder table_builder{*this, sql_selected_tables};
 
-  const auto& cat = render_info_.render_session_key.getSessionInfo().getCatalog();
   for (const auto& table_name : render_info_.table_names) {
-    const auto tablemeta = cat.getMetadataForTable(table_name);
-    CHECK(tablemeta) << "Cant get metadata for table \"" << table_name << "\"";
-    table_builder.push_back(cat, *tablemeta);
+    const auto cat =
+        Catalog_Namespace::SysCatalog::instance().getCatalog(table_name.db_name);
+    CHECK(cat);
+    const auto table_meta = cat->getMetadataForTable(table_name.table_name);
+    CHECK(table_meta) << "Cant get metadata for table: \"" << table_name.table_name
+                      << "\" in catalog: \"" << table_name.db_name << "\"";
+    table_builder.push_back(*cat, *table_meta);
   }
 
   return sql_selected_tables;

@@ -23,7 +23,7 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
   if (render_query_output.numResultRows() > 0) {
     // Builds up the rowid bit-shift offsets from all the rowid columns in the sql.
     auto const& selected_phys_tables = render_query_output.getSqlSelectedPhysicalTables();
-    auto const& id_lookup = selected_phys_tables.get<SelectedTableInfo::IdTag>();
+    auto const& key_lookup = selected_phys_tables.get<SelectedTableInfo::KeyTag>();
 
     // rowid_regex captures "rowid", "rowid0", "rowid1" right now, as our shaders only
     // handle 3 separate rowids.
@@ -65,8 +65,8 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
                                 std::to_string(colvar_set.size()) + " columns.");
 
           auto col_target = *colvar_set.begin();
-          auto table_id = col_target->getColumnKey().table_id;
-          if (table_id < 0) {
+          const auto table_key = col_target->getTableKey();
+          if (table_key.table_id < 0) {
             // apparently ColumnVar Expr objects can have negative table ids. I'm not sure
             // exactly the use case, but it can happen in at least 1 place -
             // i.e. RelAlgTranslator::translateInput(). The only noticeable time I've hit
@@ -83,11 +83,10 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
           }
 
           // Double check that we have the table info for this rowid in the query.
-          auto itr = id_lookup.find(table_id);
-          if (itr == id_lookup.end()) {
-            CHECK(false) << "Cannot find table id " << table_id
-                         << " in used tables of size " << id_lookup.size()
-                         << ". Query: " << sql_str;
+          auto itr = key_lookup.find(table_key);
+          if (itr == key_lookup.end()) {
+            CHECK(false) << "Cannot find " << table_key << " in used tables of size "
+                         << key_lookup.size() << ". Query: " << sql_str;
           }
 
           columns.push_back(target.get());
@@ -124,7 +123,8 @@ RowIdHitTestOffsetData::RowIdHitTestOffsetData(
             RUNTIME_EX_ASSERT(
                 selected_phys_tables.size() == 1,
                 "Could not calculate the total number of rows for table \"" +
-                    itr->table_name + "\" referenced in query \"" + sql_str +
+                    itr->table_name.table_name + "\" in catalog \"" +
+                    itr->table_name.db_name + "\" referenced in query \"" + sql_str +
                     "\". A total number of rows is required for hit-testing queries "
                     "with " +
                     std::to_string(selected_phys_tables.size()) + " tables referenced.");

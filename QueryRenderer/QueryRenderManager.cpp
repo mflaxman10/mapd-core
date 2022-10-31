@@ -479,7 +479,6 @@ std::tuple<int32_t, int64_t, std::string, int16_t> QueryRenderManager::getIdAt(
 }
 
 HitTestCacheResults QueryRenderManager::getQueryCacheResults(
-    const Catalog_Namespace::Catalog& cat,
     const ResultCacheId cache_id,
     const int64_t rowid_to_unpack/*,
     const ResultSet::GeoReturnType geo_return_type*/) const {
@@ -496,7 +495,7 @@ HitTestCacheResults QueryRenderManager::getQueryCacheResults(
   // manages the current per-user rendered id state. This offsetting logic can all be
   // handled there. See: https://jira.omnisci.com/browse/BE-3260
   auto rtn = global_context_->getRenderQueryCacheMap().getQueryCacheResults(
-      cat, cache_id, rowid_to_unpack + 1 /*, geo_return_type*/);
+      cache_id, rowid_to_unpack + 1 /*, geo_return_type*/);
 
   // Reapply the -1 offset now.
   OffsetAllRowIds rowid_offsetter{-1};

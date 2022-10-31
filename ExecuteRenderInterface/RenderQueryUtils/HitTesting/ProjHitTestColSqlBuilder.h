@@ -46,10 +46,8 @@ namespace QueryRenderer {
  */
 class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
  public:
-  ProjHitTestColSqlBuilder(const Catalog_Namespace::Catalog& cat,
-                           const Analyzer::Expr& root,
-                           const std::string& col_name)
-      : ScalarExprVisitor<std::string>(), cat_(cat), root_(root), col_name_(col_name) {}
+  ProjHitTestColSqlBuilder(const Analyzer::Expr& root, const std::string& col_name)
+      : ScalarExprVisitor<std::string>(), root_(root), col_name_(col_name) {}
 
   // non-copyable
   ProjHitTestColSqlBuilder() = delete;
@@ -60,9 +58,6 @@ class ProjHitTestColSqlBuilder : public ScalarExprVisitor<std::string> {
   std::string build() const { return visit(&root_) + " as " + col_name_; }
 
  private:
-  // catalog reference, for getting table/column metadata when useful
-  const Catalog_Namespace::Catalog& cat_;
-
   // root Expr to recurse
   const Analyzer::Expr& root_;
 

@@ -122,7 +122,9 @@ void BaseQueryDataTableSQLJSON::updateFromJSONObjInternal(const JSONLocation& js
     // TODO(croot): should we throw a deprecation warning? Also, remove support for this
     // very old poly structure
     all_table_info_->phys_tables.emplace_back(
-        QueryResultCache::kEmptyCacheId, db_table_loc.getString(), 0);
+        shared::TableKey{},
+        shared::FullyQualifiedTableName{"", db_table_loc.getString()},
+        0);
   }
   // TODO(croot): call the query parse cb to get at all the tables used in the query here?
 

@@ -55,7 +55,6 @@ class QueryResultCache {
   bool hasQueryCache(const std::string& sql_str);
 
   HitTestCacheResults getQueryCacheResults(
-      const Catalog_Namespace::Catalog& cat,
       const ResultCacheId cache_id,
       const int64_t rowid_to_unpack/*,
       const ResultSet::GeoReturnType geoReturnType*/) const;

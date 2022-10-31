@@ -41,9 +41,9 @@ static void handle_multi_index_push_front(T& container,
 void SQLSelectedTablesBuilder::push_back(const Catalog_Namespace::Catalog& cat,
                                          const TableDescriptor& td) {
   if (td.isView) {
-    auto [view_tables, view_cols] = resolveView(td);
+    auto [view_tables, view_cols] = resolveView(cat, td);
     sql_selected_tables.views.emplace_back(
-        td, std::move(view_tables), std::move(view_cols));
+        td, std::move(view_tables), std::move(view_cols), cat);
   } else {
     sql_selected_tables.phys_tables.emplace_back(td, cat);
   }
@@ -51,7 +51,8 @@ void SQLSelectedTablesBuilder::push_back(const Catalog_Namespace::Catalog& cat,
 
 std::pair<SQLSelectedTablesBuilder::ViewUsedTables,
           SQLSelectedTablesBuilder::ViewColumnTargets>
-SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
+SQLSelectedTablesBuilder::resolveView(const Catalog_Namespace::Catalog& cat,
+                                      const TableDescriptor& td) {
   auto& render_info = parent_render_query_runner.getRenderInfo();
   RenderInfo my_render_info(
       render_info.render_session_key,
@@ -69,7 +70,7 @@ SQLSelectedTablesBuilder::resolveView(const TableDescriptor& td) {
   // NOTE: table read locks should have been acquired somewhere up the callstack
   auto query_ra = RenderQueryRunner::parseToRAAndAcquireTableLocks(
       parent_render_query_runner.getRenderHandler(),
-      "SELECT * FROM " + td.tableName + " LIMIT 0",
+      "SELECT * FROM " + cat.name() + "." + td.tableName + " LIMIT 0",
       my_render_info,
       nullptr);
 

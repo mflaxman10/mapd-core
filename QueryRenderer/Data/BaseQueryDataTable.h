@@ -100,7 +100,7 @@ class BaseQueryDataTableSQL {
     CHECK(all_table_info_);
     return (all_table_info_->phys_tables.empty()
                 ? ""
-                : (*all_table_info_).phys_tables[0].table_name);
+                : (*all_table_info_).phys_tables[0].table_name.getSqlReference());
   }
   const SQLSelectedTableContainer& getAllTableInfoRef() const {
     CHECK(all_table_info_);

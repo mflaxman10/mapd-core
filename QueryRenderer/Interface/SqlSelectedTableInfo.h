@@ -12,6 +12,8 @@
 
 #include "QueryRenderer/Interface/RenderQueryInterfaceDeclarations.h"
 #include "QueryRenderer/Interface/TableTypes.h"
+#include "Shared/DbObjectKeys.h"
+#include "Shared/FullyQualifiedTableName.h"
 
 namespace QueryRenderer {
 
@@ -19,11 +21,12 @@ namespace QueryRenderer {
  * SelectedTableInfo: interface class for table info maintained by the renderer
  */
 struct SelectedTableInfo {
-  TableId table_id;
-  std::string table_name;
+  shared::TableKey table_key;
+  shared::FullyQualifiedTableName table_name;
 
-  explicit SelectedTableInfo(TableId table_id, const std::string& table_name)
-      : table_id(table_id), table_name(table_name) {}
+  explicit SelectedTableInfo(const shared::TableKey& table_key,
+                             const shared::FullyQualifiedTableName& table_name)
+      : table_key(table_key), table_name(table_name) {}
   virtual ~SelectedTableInfo() {}
 
   bool operator==(const SelectedTableInfo& other) const;
@@ -32,8 +35,7 @@ struct SelectedTableInfo {
   /**
    * Returns true if the selected from table has a column
    */
-  virtual bool hasColumn(const Catalog_Namespace::Catalog& cat,
-                         const std::string& col) const = 0;
+  virtual bool hasColumn(const std::string& col) const = 0;
 
   /**
    * Given the result_target (which should be a TargetEntry for a resulting column from
@@ -57,10 +59,9 @@ struct SelectedTableInfo {
    * the "my_col" column references multiple columns.
    */
   virtual boost::optional<std::string> getOwningColName(
-      const Catalog_Namespace::Catalog& cat,
       const Analyzer::TargetEntry& result_target) const = 0;
 
-  struct IdTag;
+  struct KeyTag;
   struct NameTag;
 };
 
@@ -71,21 +72,20 @@ using SelectedTableContainer = ::boost::multi_index_container<
         ::boost::multi_index::random_access<>,
 
         ::boost::multi_index::hashed_unique<
-            ::boost::multi_index::tag<typename T::IdTag>,
-            ::boost::multi_index::
-                member<SelectedTableInfo, TableId, &SelectedTableInfo::table_id>>>>;
+            ::boost::multi_index::tag<typename T::KeyTag>,
+            ::boost::multi_index::member<SelectedTableInfo,
+                                         shared::TableKey,
+                                         &SelectedTableInfo::table_key>>>>;
 
 struct PhysicalTableInfo : public SelectedTableInfo {
   PhysicalTableInfo(const TableDescriptor& td, const Catalog_Namespace::Catalog& cat);
-  explicit PhysicalTableInfo(TableId table_id,
-                             const std::string& table_name,
+  explicit PhysicalTableInfo(const shared::TableKey& table_key,
+                             const shared::FullyQualifiedTableName& table_name,
                              const int64_t num_rows);
 
-  bool hasColumn(const Catalog_Namespace::Catalog& cat,
-                 const std::string& col) const override;
+  bool hasColumn(const std::string& col) const override;
 
   boost::optional<std::string> getOwningColName(
-      const Catalog_Namespace::Catalog& cat,
       const Analyzer::TargetEntry& result_target) const override;
 
   int64_t num_rows;
@@ -95,24 +95,23 @@ using PhysicalTableInfoContainer = SelectedTableContainer<PhysicalTableInfo>;
 
 struct ViewTableInfo : public SelectedTableInfo {
   ViewTableInfo(const TableDescriptor& td,
-                std::unordered_set<std::string>&& target_tables,
-                TargetEntries&& target_columns);
+                std::unordered_set<shared::FullyQualifiedTableName>&& target_tables,
+                TargetEntries&& target_columns,
+                const Catalog_Namespace::Catalog& cat);
 
-  bool hasColumn(const Catalog_Namespace::Catalog& cat,
-                 const std::string& col) const override;
+  bool hasColumn(const std::string& col) const override;
 
   boost::optional<std::string> getOwningColName(
-      const Catalog_Namespace::Catalog& cat,
       const Analyzer::TargetEntry& result_target) const override;
 
   /**
    * Returns the column name in a view if it aliases a specific physical column.
    * Otherwise it returns an undefined string.
    */
-  boost::optional<std::string> getAliasedColumn(const TableId table_id,
+  boost::optional<std::string> getAliasedColumn(const shared::TableKey& table_key,
                                                 const ColumnId col_id) const;
 
-  std::unordered_set<std::string> target_table_names;
+  std::unordered_set<shared::FullyQualifiedTableName> target_table_names;
   TargetEntries target_entries;
 };
 

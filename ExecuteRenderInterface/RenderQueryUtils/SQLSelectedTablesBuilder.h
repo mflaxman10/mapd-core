@@ -56,7 +56,9 @@ struct SQLSelectedTablesBuilder {
    *
    * NOTE: read locks for the view's tables must be acquired before calling.
    */
-  std::pair<ViewUsedTables, ViewColumnTargets> resolveView(const TableDescriptor& td);
+  std::pair<ViewUsedTables, ViewColumnTargets> resolveView(
+      const Catalog_Namespace::Catalog& cat,
+      const TableDescriptor& td);
 };
 
 }  // namespace QueryRenderer

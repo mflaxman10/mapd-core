@@ -4,6 +4,8 @@
 
 #include "QueryRenderer/Interface/RenderQueryInterfaceDeclarations.h"
 #include "QueryRenderer/Interface/SqlSelectedTableInfo.h"
+#include "Shared/DbObjectKeys.h"
+#include "Shared/FullyQualifiedTableName.h"
 
 namespace QueryRenderer {
 
@@ -11,14 +13,15 @@ struct HitTestTableInfo {
   const SelectedTableInfo& table_info;
   std::unordered_map<std::string, int64_t> col_rowid_map;
 
-  inline TableId getTableId() const { return table_info.table_id; }
-  inline const std::string& getTableNameRef() const { return table_info.table_name; }
-  inline bool hasColumn(const Catalog_Namespace::Catalog& cat,
-                        const std::string& col) const {
-    return table_info.hasColumn(cat, col);
+  inline const shared::TableKey& getTableKeyRef() const { return table_info.table_key; }
+  inline const shared::FullyQualifiedTableName& getTableNameRef() const {
+    return table_info.table_name;
+  }
+  inline bool hasColumn(const std::string& col) const {
+    return table_info.hasColumn(col);
   }
 
-  struct IdTag;
+  struct KeyTag;
   struct NameTag;
 };
 
@@ -28,14 +31,15 @@ using HitTestTableContainer = ::boost::multi_index_container<
         ::boost::multi_index::random_access<>,
 
         ::boost::multi_index::hashed_unique<
-            ::boost::multi_index::tag<HitTestTableInfo::IdTag>,
-            ::boost::multi_index::
-                const_mem_fun<HitTestTableInfo, TableId, &HitTestTableInfo::getTableId>>,
+            ::boost::multi_index::tag<HitTestTableInfo::KeyTag>,
+            ::boost::multi_index::const_mem_fun<HitTestTableInfo,
+                                                const shared::TableKey&,
+                                                &HitTestTableInfo::getTableKeyRef>>,
 
         ::boost::multi_index::hashed_unique<
             ::boost::multi_index::tag<HitTestTableInfo::NameTag>,
             ::boost::multi_index::const_mem_fun<HitTestTableInfo,
-                                                const std::string&,
+                                                const shared::FullyQualifiedTableName&,
                                                 &HitTestTableInfo::getTableNameRef>>>>;
 
 struct HitTestCacheResults {

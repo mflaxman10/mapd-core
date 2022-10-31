@@ -50,18 +50,25 @@ inline bool function_name_match(const std::string& function_name,
 std::string ProjHitTestColSqlBuilder::visitColumnVar(
     const Analyzer::ColumnVar* expr) const {
   const auto& column_key = expr->getColumnKey();
-  const auto td = cat_.getMetadataForTable(column_key.table_id);
-  if (td) {
-    const auto cd = cat_.getMetadataForColumn(column_key.table_id, column_key.column_id);
-    if (cd) {
-      return td->tableName + "." + cd->columnName;
+  const auto cat = Catalog_Namespace::SysCatalog::instance().getCatalog(column_key.db_id);
+  if (cat) {
+    const auto td = cat->getMetadataForTable(column_key.table_id);
+    if (td) {
+      const auto cd =
+          cat->getMetadataForColumn(column_key.table_id, column_key.column_id);
+      if (cd) {
+        return cat->name() + "." + td->tableName + "." + cd->columnName;
+      }
+      THROW_VISITOR_ERROR(expr,
+                          "Invalid column id " + std::to_string(column_key.column_id) +
+                              " in expr \"" + expr->toString() + "\".");
     }
     THROW_VISITOR_ERROR(expr,
-                        "Invalid column id " + std::to_string(column_key.column_id) +
+                        "Invalid table id " + std::to_string(column_key.table_id) +
                             " in expr \"" + expr->toString() + "\".");
   }
   THROW_VISITOR_ERROR(expr,
-                      "Invalid table id " + std::to_string(column_key.table_id) +
+                      "Invalid database id " + std::to_string(column_key.db_id) +
                           " in expr \"" + expr->toString() + "\".");
 }
 

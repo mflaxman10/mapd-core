@@ -64,6 +64,9 @@ struct ResourceTrackingData {
 // SemaphoreHandle
 using SemaphoreHandle = uint64_t;
 
+// DeviceAddress
+using DeviceAddress = uint64_t;
+
 // Resource wrappers
 class PrimitiveAssembly;
 using PrimitiveAssemblyUqPtr = std::unique_ptr<PrimitiveAssembly>;

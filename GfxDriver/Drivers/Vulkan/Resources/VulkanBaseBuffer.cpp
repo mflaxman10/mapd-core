@@ -12,16 +12,20 @@ namespace gfx {
 namespace {
 
 void apply_usage_bits_to_flags(VkFlags& flags, const BufferUsageBits usage) {
-  if ((usage & BufferUsageBits::kTransferDestBit) != BufferUsageBits::kNone) {
+  if (any_bits_set(usage & BufferUsageBits::kTransferDestBit)) {
     flags |= VK_BUFFER_USAGE_TRANSFER_DST_BIT;
   }
 
-  if ((usage & BufferUsageBits::kTransferSrcBit) != BufferUsageBits::kNone) {
+  if (any_bits_set(usage & BufferUsageBits::kTransferSrcBit)) {
     flags |= VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
   }
 
-  if ((usage & BufferUsageBits::kStorageBufferBit) != BufferUsageBits::kNone) {
+  if (any_bits_set(usage & BufferUsageBits::kStorageBufferBit)) {
     flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
+  }
+
+  if (any_bits_set(usage & BufferUsageBits::kDeviceAddressBit)) {
+    flags |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
   }
 }
 
@@ -193,7 +197,8 @@ void VulkanBaseBuffer::createInternal(const void* data, uint64_t num_bytes) {
   vulkan_allocation_ = vk_device.getMemoryManager().alloc(
       vk_memory_requirements_,
       buffer_access_type_to_memory_properties_bits(access_type),
-      enable_export);
+      enable_export,
+      buffer_info.usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
 
   // bind memory to buffer
   vkBindBufferMemory(vk_device.getHandle(),
@@ -276,6 +281,18 @@ void VulkanBaseBuffer::getData(void* data, const uint64_t num_bytes) {
 
     vk_device.getStagingContext().getBufferData(*this, data, num_bytes);
   }
+}
+
+DeviceAddress VulkanBaseBuffer::getDeviceAddress() const {
+  CHECK(resource_handle_);
+  CHECK(any_bits_set(state_.usage & BufferUsageBits::kDeviceAddressBit));
+  auto const& vk_device = static_cast<const VulkanDeviceContext&>(getDeviceContext());
+  CHECK(any_bits_set(vk_device.getCapabilityBits() &
+                     DeviceCapabilityBits::kBufferDeviceAddress));
+  VkBufferDeviceAddressInfo info = {};
+  info.sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO;
+  info.buffer = reinterpret_cast<VkBuffer>(resource_handle_);
+  return vk_device.getFunctions().vkGetBufferDeviceAddress(vk_device.getHandle(), &info);
 }
 
 }  // namespace gfx

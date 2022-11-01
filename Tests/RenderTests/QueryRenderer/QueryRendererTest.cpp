@@ -237,9 +237,12 @@ TEST_F(QueryRendererTest, DrawAntialiasedQuadTest) {
   vertex_buffer->createWithLayout(
       vertex_data.data(), vertex_data.size() * sizeof(float), buffer_layout);
 
-  auto index_buffer_wrapper = resource_mgr.createIndexBuffer(
-      "DrawQuadTest",
-      {index_data, gfx::BufferAccessType::kDeviceLocal, gfx::BufferAccessFreq::kStatic});
+  auto index_buffer_wrapper =
+      resource_mgr.createIndexBuffer("DrawQuadTest",
+                                     {index_data,
+                                      gfx::BufferUsageBits::kTransferDestBit,
+                                      gfx::BufferAccessType::kDeviceLocal,
+                                      gfx::BufferAccessFreq::kStatic});
   auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());
   PrimitiveAssemblyAttrInfo attr_info{
       {vertex_buffer, buffer_layout},

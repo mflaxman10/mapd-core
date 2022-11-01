@@ -74,7 +74,8 @@ class VulkanMemoryMgr {
 
   allocation_ptr alloc(const VkMemoryRequirements& requirements,
                        VkMemoryPropertyFlags properties,
-                       bool enable_export);
+                       bool enable_export,
+                       bool enable_device_address = false);
   void free(allocation_ptr allocation);
 
   uint64_t getPeakMemoryUsage() const;

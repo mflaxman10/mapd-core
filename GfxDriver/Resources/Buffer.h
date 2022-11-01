@@ -37,6 +37,9 @@ class Buffer : public Resource {
 
   virtual void getData(void* data, const uint64_t num_bytes) = 0;
 
+  // returns 0 if invalid
+  virtual DeviceAddress getDeviceAddress() const = 0;
+
   virtual void markDirty() {}
 
  protected:

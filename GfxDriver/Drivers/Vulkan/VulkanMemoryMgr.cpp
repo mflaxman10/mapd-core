@@ -2,9 +2,9 @@
 
 #include <fcntl.h>
 
+#include "GfxDriver/Drivers/Vulkan/VulkanPlatformUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
 #include "GfxDriver/RenderError.h"
-
 #define COUT_DEBUG 0
 #if COUT_DEBUG
 #include <iostream>
@@ -87,7 +87,8 @@ VulkanMemoryMgr::~VulkanMemoryMgr() {
 VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
     const VkMemoryRequirements& requirements,
     VkMemoryPropertyFlags properties,
-    bool enable_export) {
+    bool enable_export,
+    bool enable_device_address) {
   std::lock_guard<std::mutex> auto_lock(allocation_lock_);
 
   VkDeviceMemory mem_handle;
@@ -109,15 +110,21 @@ VulkanMemoryMgr::allocation_ptr VulkanMemoryMgr::alloc(
   */
 
   VkMemoryAllocateInfo alloc_info = {};
-  alloc_info.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+  VkStructChainBuilder alloc_info_chain(VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+                                        &alloc_info);
   alloc_info.allocationSize = requirements.size;
   alloc_info.memoryTypeIndex = findProperties(requirements.memoryTypeBits, properties);
 
   VkExportMemoryAllocateInfo export_info = {};
   if (enable_export) {
-    export_info.sType = VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO;
     export_info.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT;
-    alloc_info.pNext = &export_info;
+    alloc_info_chain.add(VK_STRUCTURE_TYPE_EXPORT_MEMORY_ALLOCATE_INFO, &export_info);
+  }
+
+  VkMemoryAllocateFlagsInfo flags_info = {};
+  if (enable_device_address) {
+    flags_info.flags = VK_MEMORY_ALLOCATE_DEVICE_ADDRESS_BIT;
+    alloc_info_chain.add(VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_FLAGS_INFO, &flags_info);
   }
 
   CHECK_VKRESULT(vkAllocateMemory(device_.getHandle(), &alloc_info, nullptr, &mem_handle),

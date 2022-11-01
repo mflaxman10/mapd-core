@@ -740,7 +740,9 @@ DeviceContextUqPtr VulkanPlatform::createDeviceContext(const heavyai::UUID uuid,
       features_chain.add(
           VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
           &accel_features);
+    }
 
+    if (any_bits_set(capability_bits & DeviceCapabilityBits::kBufferDeviceAddress)) {
       vk12_features.bufferDeviceAddress = VK_TRUE;
     }
 

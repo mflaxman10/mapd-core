@@ -187,7 +187,7 @@ TEST_F(UntypedPPLLTest, CountFragmentsTest) {
   // sphere mesh
   auto mesh = build_uv_sphere(20, 10);
   auto [buffer_layout, vertex_buffer_wrapper, index_buffer_wrapper] =
-      mesh->buildResources(resource_mgr);
+      mesh->buildResources(resource_mgr, "Test");
 
   auto* vertex_buffer = static_cast<VertexBuffer*>(vertex_buffer_wrapper.get());
   auto* index_buffer = static_cast<IndexBuffer*>(index_buffer_wrapper.get());

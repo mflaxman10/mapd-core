@@ -431,6 +431,37 @@ TYPED_TEST(TypedDeviceContextTest, ResourcePtrBufferWrapperTest) {
   }
 }
 
+TYPED_TEST(TypedDeviceContextTest, GetBufferDeviceAddressTest) {
+  static constexpr uint64_t kBufferSize = 64;
+  bool did_test_run = false;
+  for (auto& device : this->device_contexts_) {
+    if (any_bits_set(device->getCapabilityBits() &
+                     DeviceCapabilityBits::kBufferDeviceAddress)) {
+      auto& resource_mgr = device->getResourceManager();
+      BufferWrapperUqPtr buffer;
+      std::string tracking_string("GetBufferDeviceAddressTest");
+      ASSERT_NO_THROW(buffer =
+                          resource_mgr.createBuffer(tracking_string,
+                                                    {BufferType::kVertexBuffer,
+                                                     kBufferSize,
+                                                     BufferUsageBits::kDeviceAddressBit,
+                                                     BufferAccessType::kDeviceLocal,
+                                                     BufferAccessFreq::kStatic}));
+      ASSERT_NE(nullptr, buffer);
+      EXPECT_EQ(buffer->getTrackingData().origin, tracking_string);
+      auto address = buffer->getBuffer().getDeviceAddress();
+      EXPECT_GT(address, 0ul);
+      EXPECT_NO_THROW(resource_mgr.destroyBuffer(std::move(buffer)));
+      EXPECT_EQ(nullptr, buffer);
+    }
+    did_test_run = true;
+  }
+  if (!did_test_run) {
+    // flag test as skipped if no devices support the capability
+    GTEST_SKIP() << "No devices support buffer device address capability";
+  }
+}
+
 ImageUsageBits pixel_format_to_image_usage_bits(PixelFormat format) {
   switch (format) {
     case PixelFormat::kR8:

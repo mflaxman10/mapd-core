@@ -122,14 +122,15 @@ class MeshImpl : public Mesh {
   }
 
   VertexResources buildVertexResources(ResourceManager& resource_mgr,
-                                       const std::string& name) const override {
+                                       const std::string& name,
+                                       BufferUsageBits extra_usage_bits) const override {
     auto vertex_buffer_wrapper =
         resource_mgr.createBuffer(name + " VBO",
                                   {BufferType::kVertexBuffer,
                                    0,
                                    // because we'll be using the createWithLayout()
                                    // method, we need usage set to TransferDestBit.
-                                   BufferUsageBits::kTransferDestBit,
+                                   BufferUsageBits::kTransferDestBit | extra_usage_bits,
                                    BufferAccessType::kDeviceLocal,
                                    BufferAccessFreq::kDynamic});
 
@@ -148,11 +149,13 @@ class MeshImpl : public Mesh {
   }
 
   IndexedResources buildResources(ResourceManager& resource_mgr,
-                                  const std::string& name = "Test") const override {
+                                  const std::string& name,
+                                  BufferUsageBits extra_usage_bits) const override {
     auto [buffer_layout, vertex_buffer_wrapper] =
-        buildVertexResources(resource_mgr, name);
-    auto index_buffer_wrapper =
-        resource_mgr.createIndexBuffer(name + " IBO", {this->getIndices()});
+        buildVertexResources(resource_mgr, name, extra_usage_bits);
+    auto index_buffer_wrapper = resource_mgr.createIndexBuffer(
+        name + " IBO",
+        {this->getIndices(), BufferUsageBits::kTransferDestBit | extra_usage_bits});
 
     return {std::move(buffer_layout),
             std::move(vertex_buffer_wrapper),

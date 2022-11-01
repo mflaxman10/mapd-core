@@ -41,6 +41,8 @@ template <typename T>
 struct IndexBufferDataCreateInfo : public IndexBufferCreateInfo {
   IndexBufferDataCreateInfo(
       const std::vector<T>& items,
+      // setting transfer dest because 'items' will be transferred
+      const BufferUsageBits usage = BufferUsageBits::kTransferDestBit,
       const BufferAccessType access_type = BufferAccessType::kDeviceLocal,
       const BufferAccessFreq access_freq = BufferAccessFreq::kDynamic)
       : IndexBufferCreateInfo{type_traits::get_associated_index_type<T>::value(),
@@ -48,8 +50,7 @@ struct IndexBufferDataCreateInfo : public IndexBufferCreateInfo {
                               // 'items' and the buffer size won't be set until after the
                               // transfer is complete
                               0,
-                              // setting transfer dest because 'items' will be transferred
-                              BufferUsageBits::kTransferDestBit,
+                              usage,
                               access_type,
                               access_freq}
       , items{items} {}

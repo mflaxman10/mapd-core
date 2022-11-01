@@ -133,7 +133,8 @@ enum class BufferUsageBits {
   kNone = 0,
   kTransferSrcBit = 1 << 0,
   kTransferDestBit = 1 << 1,
-  kStorageBufferBit = 1 << 2
+  kStorageBufferBit = 1 << 2,
+  kDeviceAddressBit = 1 << 3
 };
 
 enum class BufferAttrType : uint8_t {

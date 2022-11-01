@@ -117,12 +117,16 @@ class Mesh {
                           const float scale) = 0;
 
   // Build the vertex buffer only
-  virtual VertexResources buildVertexResources(ResourceManager& resource_mgr,
-                                               const std::string& name) const = 0;
+  virtual VertexResources buildVertexResources(
+      ResourceManager& resource_mgr,
+      const std::string& name,
+      BufferUsageBits extra_usage_bits = BufferUsageBits::kNone) const = 0;
 
   // Build vertex buffer and index buffer
-  virtual IndexedResources buildResources(ResourceManager& resource_mgr,
-                                          const std::string& name = "Test") const = 0;
+  virtual IndexedResources buildResources(
+      ResourceManager& resource_mgr,
+      const std::string& name,
+      BufferUsageBits extra_usage_bits = BufferUsageBits::kNone) const = 0;
 };
 
 template <uint32_t NUM_ATTRS>

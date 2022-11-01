@@ -313,13 +313,16 @@ VulkanDeviceFunctions::VulkanDeviceFunctions(
   CHECK(vkCmdWriteTimestamp2);
 
   // Optional functions
-  if (any_bits_set(capability_bits & DeviceCapabilityBits::kRaytracing)) {
+  if (any_bits_set(capability_bits & DeviceCapabilityBits::kBufferDeviceAddress)) {
     vkGetBufferDeviceAddress = (PFN_vkGetBufferDeviceAddress)vkGetDeviceProcAddr(vk_device, "vkGetBufferDeviceAddress");
+  }
+
+  if (any_bits_set(capability_bits & DeviceCapabilityBits::kRaytracing)) {
     vkCreateAccelerationStructureKHR = (PFN_vkCreateAccelerationStructureKHR)vkGetDeviceProcAddr(vk_device, "vkCreateAccelerationStructureKHR");
     vkDestroyAccelerationStructureKHR = (PFN_vkDestroyAccelerationStructureKHR)vkGetDeviceProcAddr(vk_device, "vkDestroyAccelerationStructureKHR");
-    vkGetAccelerationStructureBuildSizesKHR = (PFN_vkGetAccelerationStructureBuildSizesKHR)vkGetDeviceProcAddr(vk_device, "vkGetAccelerationStructureDeviceAddressKHR");
-    vkGetAccelerationStructureDeviceAddressKHR = (PFN_vkGetAccelerationStructureDeviceAddressKHR)vkGetDeviceProcAddr(vk_device, "vkCmdBuildAccelerationStructuresKHR");
-    vkCmdBuildAccelerationStructuresKHR = (PFN_vkCmdBuildAccelerationStructuresKHR)vkGetDeviceProcAddr(vk_device, "vkBuildAccelerationStructuresKHR");
+    vkGetAccelerationStructureBuildSizesKHR = (PFN_vkGetAccelerationStructureBuildSizesKHR)vkGetDeviceProcAddr(vk_device, "vkGetAccelerationStructureBuildSizesKHR");
+    vkGetAccelerationStructureDeviceAddressKHR = (PFN_vkGetAccelerationStructureDeviceAddressKHR)vkGetDeviceProcAddr(vk_device, "vkGetAccelerationStructureDeviceAddressKHR");
+    vkCmdBuildAccelerationStructuresKHR = (PFN_vkCmdBuildAccelerationStructuresKHR)vkGetDeviceProcAddr(vk_device, "vkCmdBuildAccelerationStructuresKHR");
     vkBuildAccelerationStructuresKHR = (PFN_vkBuildAccelerationStructuresKHR)vkGetDeviceProcAddr(vk_device, "vkBuildAccelerationStructuresKHR");
     vkCmdTraceRaysKHR = (PFN_vkCmdTraceRaysKHR)vkGetDeviceProcAddr(vk_device, "vkCmdTraceRaysKHR");
     vkGetRayTracingShaderGroupHandlesKHR = (PFN_vkGetRayTracingShaderGroupHandlesKHR)vkGetDeviceProcAddr(vk_device, "vkGetRayTracingShaderGroupHandlesKHR");

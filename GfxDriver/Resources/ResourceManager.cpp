@@ -3,11 +3,11 @@
 #include <iomanip>
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
@@ -138,10 +138,6 @@ void ResourceManager::destroyHostVisibleBuffer(
     }
     destroyBuffer(std::move(buffer_wrapper->source_buffer_wrapper_));
   }
-}
-
-void ResourceManager::destroyPipeline(resource_ptr<Pipeline> pipeline) {
-  removeResource(unlockResourcePtr(pipeline), ResourceType::kPipeline);
 }
 
 void ResourceManager::destroyPipeline(resource_ptr<GraphicsPipeline> pipeline) {

@@ -7,10 +7,10 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "QueryRenderer/Data/Types.h"
 #include "QueryRenderer/GlobalRenderContext.h"

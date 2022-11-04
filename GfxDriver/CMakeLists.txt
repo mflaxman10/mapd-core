@@ -42,7 +42,8 @@ list(APPEND GFXDRIVER_SOURCES
   Pipeline/Material.cpp
   Pipeline/PipelineDescriptor.cpp
   Pipeline/PrimitiveAssembly.cpp
-  Pipeline/BufferLayoutManager.cpp)
+  Pipeline/BufferLayoutManager.cpp
+  Pipeline/PushConstantRanges.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Commands/MemoryArena.cpp
@@ -135,10 +136,12 @@ list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/Resources/VulkanFramebuffer.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
+  Drivers/Vulkan/Pipeline/VulkanPipelineManager.cpp
   Drivers/Vulkan/Pipeline/VulkanComputePipeline.cpp
   Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.cpp
   Drivers/Vulkan/Pipeline/VulkanMaterial.cpp
-  Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp)
+  Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.cpp
+  Drivers/Vulkan/Pipeline/Utils.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/Commands/FenceManager.cpp

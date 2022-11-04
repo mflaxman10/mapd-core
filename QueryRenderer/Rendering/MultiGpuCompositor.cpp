@@ -1,8 +1,8 @@
 #include "QueryRenderer/Rendering/MultiGpuCompositor.h"
 
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -361,9 +361,8 @@ void MultiGpuCompositor::initPipelines() {
     CHECK(accumulator_pipeline_descriptor_);
   }
 
-  accumulator_pipeline_descriptor_->clearPushConstantRanges();
-  accumulator_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStageBits::kFragment, 0, sizeof(int32_t));
+  accumulator_pipeline_descriptor_->push_constant_ranges.set(
+      {gfx::PushConstantRange{gfx::ShaderStageBits::kFragment, 0, sizeof(int32_t)}});
 
   //
   // pipelines

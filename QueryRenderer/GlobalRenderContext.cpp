@@ -6,10 +6,10 @@
 #include "GfxDriver/DriverInstance.h"
 #include "GfxDriver/GfxContext.h"
 #include "GfxDriver/Objects/TileBuilder.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "QueryRenderer/Cache/ResultCache.h"
@@ -354,13 +354,11 @@ void GlobalRenderContext::initCachesAndResources(
       gfx::PPLLResources::PipelineResources tile_stats_resources;
       tile_stats_resources.material =
           rsrc_mgr.createMaterial("PPLL Fragment Tile Stats", ppll_tile_stats_cache);
-      std::vector<gfx::PushConstantRange> tile_stats_push_constants = {
-          gfx::PushConstantRange(gfx::ShaderStageBits::kCompute, 0u, sizeof(uint32_t))};
-      tile_stats_resources.pipeline =
-          rsrc_mgr.createComputePipeline("PPLL Fragment Tile Stats",
-                                         *tile_stats_resources.material,
-                                         {},
-                                         tile_stats_push_constants);
+      tile_stats_resources.pipeline = rsrc_mgr.createComputePipeline(
+          "PPLL Fragment Tile Stats",
+          *tile_stats_resources.material,
+          {},
+          {gfx::PushConstantRange(gfx::ShaderStageBits::kCompute, 0u, sizeof(uint32_t))});
       tile_stats_resources.pipeline->create();
 
       // Debug viz pipeline

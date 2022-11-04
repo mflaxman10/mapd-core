@@ -1,8 +1,8 @@
 #include "QueryRenderer/Rendering/DistributedCompositor.h"
 
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/Enums.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -114,9 +114,8 @@ void DistributedCompositor::initResources() {
 
   compositor_pipeline_descriptor_->setEnableMultisample(true);
 
-  accumulator_pipeline_descriptor_->clearPushConstantRanges();
-  accumulator_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStageBits::kFragment, 0, sizeof(int32_t));
+  accumulator_pipeline_descriptor_->push_constant_ranges.set(
+      {gfx::PushConstantRange{gfx::ShaderStageBits::kFragment, 0, sizeof(int32_t)}});
 
   //
   // pipelines

@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "GfxDriver/Pipeline/PushConstantRanges.h"
 #include "GfxDriver/Resources/Types.h"
 #include "GfxDriver/ShaderCompiler/Types.h"
 #include "Logger/Logger.h"
@@ -67,16 +68,6 @@ static constexpr std::array<std::string_view, 3> stencil_func_to_string = {"ALWA
 static constexpr std::array<std::string_view, 1> point_sprite_coord_origin_to_string = {
     "LOWER_LEFT"};
 
-struct PushConstantRange {
-  explicit PushConstantRange(ShaderStageBits shader_stages,
-                             uint32_t offset,
-                             uint32_t size)
-      : shader_stages{shader_stages}, offset{offset}, size{size} {}
-  ShaderStageBits shader_stages;
-  uint32_t offset;
-  uint32_t size;
-};
-
 class PipelineDescriptor {
  public:
   PipelineDescriptor();
@@ -120,22 +111,6 @@ class PipelineDescriptor {
   void setPointSpriteCoordOrigin(PointSpriteCoordOrigin value) {
     point_sprite_coord_origin_ = value;
   }
-  void clearPushConstantRanges() { push_constant_ranges_.clear(); }
-  void insertPushConstantRange(ShaderStageBits shader_stages,
-                               uint32_t offset,
-                               uint32_t size) {
-    // Ensure size < min guaranteed size (iGPU only supports 128 bytes)
-    CHECK_LE(offset + size, 128u);
-    push_constant_ranges_.emplace_back(shader_stages, offset, size);
-  }
-  // Pass a vector of PushConstantRanges and overwrite existing ranges
-  void setPushConstantRanges(const std::vector<PushConstantRange>& new_ranges) {
-    for (auto const& range : new_ranges) {
-      // Ensure size < min guaranteed size (iGPU only supports 128 bytes)
-      CHECK_LE(range.offset + range.size, 128u);
-    }
-    push_constant_ranges_ = new_ranges;
-  }
 
   uint32_t subpass_index_;
   bool enable_blend_;
@@ -164,7 +139,7 @@ class PipelineDescriptor {
   int32_t stencil_func_ref_;
   uint32_t stencil_func_mask_;
   PointSpriteCoordOrigin point_sprite_coord_origin_;
-  std::vector<PushConstantRange> push_constant_ranges_;
+  PushConstantRanges push_constant_ranges;
 };
 
 }  // namespace gfx

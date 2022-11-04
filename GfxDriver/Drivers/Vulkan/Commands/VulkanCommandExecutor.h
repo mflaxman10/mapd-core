@@ -12,7 +12,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanRenderPass.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
-#include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 
 namespace gfx {
 

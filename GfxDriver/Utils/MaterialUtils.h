@@ -3,8 +3,9 @@
 #include <functional>
 #include <string>
 
+#include "GfxDriver/Pipeline/Pipeline.h"
+#include "GfxDriver/Pipeline/PushConstantRanges.h"
 #include "GfxDriver/Pipeline/Types.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "GfxDriver/Types.h"
@@ -19,6 +20,6 @@ CreateComputePassResult create_compute_pass(
     const std::string& resource_name,
     const BuilderCallback builder_cb = nullptr,
     const std::vector<SpecializationMapEntry>& specializations = {},
-    const std::vector<PushConstantRange>& push_constant_ranges = {});
+    const PushConstantRanges& push_constant_ranges = {});
 
 }  // namespace gfx

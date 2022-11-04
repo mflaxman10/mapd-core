@@ -5,8 +5,8 @@
 
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"

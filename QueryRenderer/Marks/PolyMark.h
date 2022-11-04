@@ -45,7 +45,7 @@ class PolyMark : public BaseMark {
   enum PPLLSpecialization { kDefaultComposite, kOverflowComposite };
 
   static const uint32_t kTileIndexPushConstantOffset{4};
-  static std::vector<gfx::PushConstantRange> capture_and_comp_push_constants;
+  static gfx::PushConstantRanges capture_and_comp_push_constants;
   int outline_pipeline_index_;
   gfx::PipelineDescriptorUqPtr pipeline_descriptors_[4];
 

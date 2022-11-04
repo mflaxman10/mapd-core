@@ -4,8 +4,8 @@
 #include <boost/algorithm/string/replace.hpp>
 
 #include "GfxDriver/Commands/CommandList.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Data/QueryDataTable.h"

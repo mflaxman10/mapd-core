@@ -7,10 +7,10 @@
 #include "GfxDriver/Commands/CommandList.h"
 #include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Render/PPLLConstants.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
@@ -345,7 +345,7 @@ void PolyMark::updateShader() {
   setPropsDirty();
 }
 
-std::vector<gfx::PushConstantRange> PolyMark::capture_and_comp_push_constants = {
+gfx::PushConstantRanges PolyMark::capture_and_comp_push_constants = {
     // batch offset push constant, offset = 0, size = 4
     gfx::PushConstantRange(gfx::ShaderStageBits::kVertex, 0u, sizeof(uint32_t)),
     // tile index push constant, offset = 4, size = 4
@@ -364,8 +364,8 @@ void PolyMark::buildPipelineDescriptors() {
           std::make_unique<gfx::PipelineDescriptor>();
       pipeline_descriptors_[kCaptureFragmentsPipeline] =
           std::make_unique<gfx::PipelineDescriptor>();
-      pipeline_descriptors_[kCaptureFragmentsPipeline]->setPushConstantRanges(
-          capture_and_comp_push_constants);
+      pipeline_descriptors_[kCaptureFragmentsPipeline]->push_constant_ranges =
+          capture_and_comp_push_constants;
       pipeline_descriptors_[kOutlinePPLLPipeline] =
           std::make_unique<gfx::PipelineDescriptor>();
       CHECK(pipeline_descriptors_[kCountFragmentsPipeline]);
@@ -414,10 +414,10 @@ void PolyMark::buildPipelineDescriptors() {
     pipeline_descriptors_[kCover]->setStencilOp(
         gfx::StencilOp::kZero, gfx::StencilOp::kZero, gfx::StencilOp::kZero);
     pipeline_descriptors_[kCover]->setColorMask(true);
-    pipeline_descriptors_[kCover]->clearPushConstantRanges();
+    pipeline_descriptors_[kCover]->push_constant_ranges.clear();
     if (prop_buf_loc_state_.ssbo_props.size()) {
       // Add push constant for ssbo index
-      pipeline_descriptors_[kCover]->insertPushConstantRange(
+      pipeline_descriptors_[kCover]->push_constant_ranges.insert(
           ShaderStageBits::kVertex, 0, sizeof(uint32_t));
     }
   }
@@ -428,8 +428,8 @@ void PolyMark::buildPipelineDescriptors() {
   pipeline_descriptors_[outline_pipeline_index_]->setEnableMultisample(
       needsMultisampleEnabled());
   pipeline_descriptors_[outline_pipeline_index_]->setEnableDepthTest(true);
-  pipeline_descriptors_[outline_pipeline_index_]->clearPushConstantRanges();
-  pipeline_descriptors_[outline_pipeline_index_]->insertPushConstantRange(
+  pipeline_descriptors_[outline_pipeline_index_]->push_constant_ranges.clear();
+  pipeline_descriptors_[outline_pipeline_index_]->push_constant_ranges.insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
 }
 

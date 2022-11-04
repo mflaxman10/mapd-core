@@ -5,9 +5,9 @@
 #include "Tests/RenderTests/GfxDriver/GfxDriverTestFixtures.h"
 
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Resources/BufferLayout.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/VertexBuffer.h"
 #include "GfxInterop/InteropBufferManager.h"
 #include "GfxInterop/Utils/CudaErrorCheck.h"

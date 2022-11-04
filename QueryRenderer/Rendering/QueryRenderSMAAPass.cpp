@@ -5,10 +5,10 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
@@ -255,9 +255,8 @@ QueryRenderSMAAPass::QueryRenderSMAAPass(const GlobalRenderContext& global_ctx,
 
   blending_weight_pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
   blending_weight_pipeline_descriptor_->setEnableBlend(false);
-  blending_weight_pipeline_descriptor_->clearPushConstantRanges();
-  blending_weight_pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStageBits::kFragment, 0, sizeof(uint32_t));
+  blending_weight_pipeline_descriptor_->push_constant_ranges.set(
+      {gfx::PushConstantRange{gfx::ShaderStageBits::kFragment, 0, sizeof(uint32_t)}});
 
   neighborhood_blend_first_pipeline_descriptor_ =
       std::make_unique<gfx::PipelineDescriptor>();

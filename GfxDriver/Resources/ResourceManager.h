@@ -4,12 +4,13 @@
 #include <string_view>
 #include <vector>
 
+#include "GfxDriver/Pipeline/Pipeline.h"
+#include "GfxDriver/Pipeline/PushConstantRanges.h"
 #include "GfxDriver/Pipeline/Types.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
 #include "GfxDriver/Resources/IndirectDrawBuffer.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "GfxDriver/Resources/ResourcePtr.h"
 #include "GfxDriver/Resources/TextureSamplerState.h"
@@ -144,9 +145,8 @@ class ResourceManager {
       std::string_view resource_tracking_string,
       const Material& material,
       const std::vector<SpecializationMapEntry>& specializations = {},
-      const std::vector<PushConstantRange>& push_constant_ranges = {}) = 0;
+      const PushConstantRanges& push_constant_ranges = {}) = 0;
 
-  virtual void destroyPipeline(resource_ptr<Pipeline> pipeline);
   virtual void destroyPipeline(resource_ptr<GraphicsPipeline> pipeline);
   virtual void destroyPipeline(resource_ptr<ComputePipeline> pipeline);
 

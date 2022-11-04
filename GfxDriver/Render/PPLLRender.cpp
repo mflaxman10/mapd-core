@@ -5,8 +5,8 @@
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Objects/TileBuilder.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Render/PPLLUtils.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
@@ -551,10 +551,11 @@ void PPLLRender::captureAndComposite(
         // The only upper bound we have is max fragments per pixel so use that
         // only build a new specialization if the old one is non-existent or was too small
         if (current_comp_specialization_size_ < fragment_stats_.max_fragments_per_pixel) {
-          pipeline_resources_[PipelineType::kComposite].pipeline->createSpecialization(
-              kOverflowComposite,
-              &fragment_stats_.max_fragments_per_pixel,
-              sizeof(uint32_t));
+          static_cast<ComputePipeline*>(
+              pipeline_resources_[PipelineType::kComposite].pipeline)
+              ->createSpecialization(kOverflowComposite,
+                                     &fragment_stats_.max_fragments_per_pixel,
+                                     sizeof(uint32_t));
           current_comp_specialization_size_ = fragment_stats_.max_fragments_per_pixel;
           if constexpr (kPrintPPLLStats) {
             print_stat("  new specialization size", current_comp_specialization_size_);

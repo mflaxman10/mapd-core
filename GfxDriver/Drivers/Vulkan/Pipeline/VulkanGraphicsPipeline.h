@@ -1,6 +1,6 @@
 #pragma once
 
-#include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 
 #include <vulkan/vulkan.h>
 #include <vector>

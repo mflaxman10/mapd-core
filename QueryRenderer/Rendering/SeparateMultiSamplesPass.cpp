@@ -4,11 +4,11 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
 #include "GfxDriver/Resources/Enums.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
@@ -165,9 +165,8 @@ SeparateMultiSamplesPass::SeparateMultiSamplesPass(const GlobalRenderContext& gl
     , initialized_{false} {
   pipeline_descriptor_ = std::make_unique<gfx::PipelineDescriptor>();
   pipeline_descriptor_->setEnableBlend(false);
-  pipeline_descriptor_->clearPushConstantRanges();
-  pipeline_descriptor_->insertPushConstantRange(
-      gfx::ShaderStageBits::kFragment, 0, sizeof(uint32_t));
+  pipeline_descriptor_->push_constant_ranges.set(
+      {gfx::PushConstantRange{gfx::ShaderStageBits::kFragment, 0, sizeof(uint32_t)}});
 }
 
 SeparateMultiSamplesPass::~SeparateMultiSamplesPass() {

@@ -12,7 +12,7 @@ CreateComputePassResult create_compute_pass(
     const std::string& resource_name,
     const BuilderCallback builder_cb,
     const std::vector<SpecializationMapEntry>& specializations,
-    const std::vector<PushConstantRange>& push_constant_ranges) {
+    const PushConstantRanges& push_constant_ranges) {
   auto subgroup_size_str = std::to_string(device.getLimits().subgroup_size);
 
   // Material

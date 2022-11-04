@@ -5,9 +5,9 @@
 #include "GfxDriver/Commands/CommandExecutor.h"
 #include "GfxDriver/Commands/CommandImpls.h"
 #include "GfxDriver/DeviceContext.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/RenderError.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/RenderPass.h"
 #include "Logger/Logger.h"
 

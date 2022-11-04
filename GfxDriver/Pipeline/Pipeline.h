@@ -31,7 +31,7 @@ class Pipeline : public Resource {
       : Resource(device_ctx, resource_tracking_string, ResourceType::kPipeline)
       , material_{material} {};
   Pipeline() = delete;
-  ~Pipeline() override {}
+  ~Pipeline() override = default;
 
   virtual Type getType() const = 0;
 
@@ -42,12 +42,8 @@ class Pipeline : public Resource {
   // Vulkan compute pipelines only
   virtual ResourceHandle getPipelineHandle(const uint32_t specialization_id) const = 0;
 
-  // create a specialization of the pipeline
-  // If a pipeline handle exists for `specialization_id`
-  // it will be destroyed and replaced by a new pipeline
-  virtual void createSpecialization(const uint32_t specialization_id,
-                                    const void* specialization_data,
-                                    const uint64_t data_size) {}
+  // Resource
+  ResourceHandle getResourceHandle() const override { return getPipelineHandle(0u); }
 
  protected:
   const Material& material_;
@@ -70,7 +66,7 @@ class GraphicsPipeline : public Pipeline {
       : Pipeline(device_ctx, resource_tracking_string, material)
       , pipeline_descriptor_{pipeline_descriptor}
       , primitive_assembly_{primitive_assembly} {};
-  ~GraphicsPipeline() override {}
+  ~GraphicsPipeline() override = default;
 
   Type getType() const override { return Type::kGraphics; }
 
@@ -103,6 +99,7 @@ class ComputePipeline : public Pipeline {
                            std::string_view resource_tracking_string,
                            const Material& material)
       : Pipeline(device_ctx, resource_tracking_string, material) {}
+  ~ComputePipeline() override = default;
 
   Type getType() const override { return Type::kCompute; }
 
@@ -110,6 +107,13 @@ class ComputePipeline : public Pipeline {
   // Creates an unspecialized pipeline, using default values for any specialization
   // constants Destroys all existing pipeline resources
   virtual void create() = 0;
+
+  // create a specialization of the pipeline
+  // If a pipeline handle exists for `specialization_id`
+  // it will be destroyed and replaced by a new pipeline
+  virtual void createSpecialization(const uint32_t specialization_id,
+                                    const void* specialization_data,
+                                    const uint64_t data_size) = 0;
 };
 
 }  // namespace gfx

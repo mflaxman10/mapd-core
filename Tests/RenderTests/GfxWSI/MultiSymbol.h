@@ -8,7 +8,7 @@
 #include <glm/vec4.hpp>
 
 #include "GfxDriver/Pipeline/Material.h"
-#include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/ShaderCompiler/Library.h"
 #include "QueryRenderer/Marks/Enums.h"
 #include "Tests/RenderTests/GfxWSI/Background.h"

@@ -13,12 +13,12 @@
 #include "GfxDriver/Colors/GlmUtils.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanPlatform.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/Render/Camera.h"
 #include "GfxDriver/Render/LightManager.h"
 #include "GfxDriver/Render/PBRMaterialManager.h"
 #include "GfxDriver/Resources/BufferLayout.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/Texture.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
@@ -526,7 +526,8 @@ TEST_F(RenderTest, PushConstantTest) {
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
       "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.insertPushConstantRange(ShaderStageBits::kVertex, 0, sizeof(uint32_t));
+  pipeline_desc.push_constant_ranges.insert(
+      ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "Test", *material, pipeline_desc, primitive_assembly.get());
 
@@ -611,7 +612,7 @@ TEST_F(RenderTest, DepthTest) {
 
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableDepthTest(true);
-  pipeline_desc.insertPushConstantRange(
+  pipeline_desc.push_constant_ranges.insert(
       ShaderStageBits::kVertex, 0, sizeof(glm::vec3) + sizeof(float));
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "Test", *material, pipeline_desc, mesh_data.pa.get());
@@ -802,7 +803,7 @@ TEST_F(RenderTest, SubpassTest) {
   // 2 pass pipeline (1st pass, stencil write)
   //
   PipelineDescriptor pipeline_desc_multi_1;
-  pipeline_desc_multi_1.insertPushConstantRange(
+  pipeline_desc_multi_1.push_constant_ranges.insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_multi_1.setEnableDepthTest(false);
@@ -825,7 +826,7 @@ TEST_F(RenderTest, SubpassTest) {
   //
   PipelineDescriptor pipeline_desc_multi_2;
   pipeline_desc_multi_2.setSubpassIndex(1);
-  pipeline_desc_multi_2.insertPushConstantRange(
+  pipeline_desc_multi_2.push_constant_ranges.insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_multi_2.setEnableDepthTest(true);
@@ -847,7 +848,7 @@ TEST_F(RenderTest, SubpassTest) {
   // 1 pass pipeline (color + depth + stencil test)
   //
   PipelineDescriptor pipeline_desc_single;
-  pipeline_desc_single.insertPushConstantRange(
+  pipeline_desc_single.push_constant_ranges.insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_single.setEnableDepthTest(true);

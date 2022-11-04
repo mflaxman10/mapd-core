@@ -1,11 +1,12 @@
 #pragma once
 
-#include "GfxDriver/Resources/Pipeline.h"
+#include "GfxDriver/Pipeline/Pipeline.h"
 
-#include <vulkan/vulkan.h>
 #include <vector>
 
-#include "GfxDriver/Pipeline/PipelineDescriptor.h"
+#include <vulkan/vulkan.h>
+
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPipelineManager.h"
 
 namespace gfx {
 
@@ -16,12 +17,10 @@ class VulkanComputePipeline : public ComputePipeline {
       std::string_view resource_tracking_string,
       const Material& material,
       const std::vector<SpecializationMapEntry>& specializations,
-      const std::vector<PushConstantRange>& push_constant_ranges);
+      const PushConstantRanges& push_constant_ranges);
   ~VulkanComputePipeline() override;
 
-  ResourceHandle getResourceHandle() const final { return getPipelineHandle(0u); }
   ResourceHandle getPipelineHandle(const uint32_t specialization_id) const final;
-
   ResourceHandle getLayout() const final;
 
   void create() final;
@@ -30,16 +29,11 @@ class VulkanComputePipeline : public ComputePipeline {
                             const uint64_t data_size) final;
 
  private:
-  std::map<uint32_t, VkPipeline> pipeline_map_;
+  std::unique_ptr<VulkanPipelineManager> pipeline_mgr_;
   VkPipelineLayout pipeline_layout_;
-  std::vector<VkSpecializationMapEntry> specialization_map_;
-  uint64_t specialization_data_size_;
-  std::vector<VkPushConstantRange> push_constants_;
 
   void cleanupResourceBase() final;
   void makeEmpty() final;
-
-  void destroyPipelinesAndLayout();
 };
 
 }  // namespace gfx

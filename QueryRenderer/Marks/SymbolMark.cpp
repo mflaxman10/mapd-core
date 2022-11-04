@@ -2,9 +2,9 @@
 
 #include <boost/algorithm/string/find.hpp>
 
+#include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PipelineDescriptor.h"
 #include "GfxDriver/RenderLogger.h"
-#include "GfxDriver/Resources/Pipeline.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "QueryRenderer/Marks/MarkProjectionShaderPolicy.h"
@@ -801,9 +801,8 @@ void SymbolMark::buildPipelineDescriptors() {
 
   pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
   pipeline_descriptor_->setEnableDepthTest(true);
-  pipeline_descriptor_->clearPushConstantRanges();
-  pipeline_descriptor_->insertPushConstantRange(
-      ShaderStageBits::kVertex, 0, sizeof(uint32_t));
+  pipeline_descriptor_->push_constant_ranges.set(
+      {gfx::PushConstantRange{ShaderStageBits::kVertex, 0, sizeof(uint32_t)}});
 }
 
 void SymbolMark::buildPipelines(PerGpuData& per_gpu_data) {

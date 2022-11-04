@@ -9,5 +9,6 @@ using PipelineDescriptorUqPtr = std::unique_ptr<PipelineDescriptor>;
 
 struct PrimitiveAssemblyAttrInfo;
 struct PushConstantRange;
+class PushConstantRanges;
 
 }  // namespace gfx

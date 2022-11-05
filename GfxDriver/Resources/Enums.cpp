@@ -37,6 +37,10 @@ std::string to_string(const ResourceType value) {
       return "Pipeline";
     case ResourceType::kRenderPass:
       return "RenderPass";
+    case ResourceType::kAccelerationStructureBuffer:
+      return "AccelerationStructureBuffer";
+    case ResourceType::kAccelerationStructure:
+      return "AccelerationStructure";
   }
   return "";
 }
@@ -338,10 +342,22 @@ std::string to_string(const BufferType value) {
       return "INDIRECT_DRAW_INDEX";
     case BufferType::kShaderStorageBuffer:
       return "SHADER_STORAGE";
+    case BufferType::kAccelerationStructureBuffer:
+      return "RAY_ACCELERATION_STRUCTURE";
     case BufferType::kUnspecified:
       return "UNSPECIFIED";
     case BufferType::kCOUNT:
       CHECK(false);
+  }
+  return "";
+}
+
+std::string to_string(const AccelerationStructureType type) {
+  switch (type) {
+    case AccelerationStructureType::kBottomLevel:
+      return "BLAS";
+    case AccelerationStructureType::kTopLevel:
+      return "TLAS";
   }
   return "";
 }

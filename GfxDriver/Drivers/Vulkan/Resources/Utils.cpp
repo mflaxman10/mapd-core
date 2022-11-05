@@ -284,4 +284,16 @@ ImageLayout image_usage_bits_to_final_layout(ImageUsageBits bits) {
   return usage_storage ? ImageLayout::kGeneral : ImageLayout::kShaderReadOnly;
 }
 
+VkAccelerationStructureTypeKHR accel_struct_type_to_vk_accel_struct_type(
+    AccelerationStructureType type) {
+  switch (type) {
+    case AccelerationStructureType::kBottomLevel:
+      return VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR;
+    case AccelerationStructureType::kTopLevel:
+      return VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR;
+  }
+  UNREACHABLE();
+  return VK_ACCELERATION_STRUCTURE_TYPE_GENERIC_KHR;
+}
+
 }  // namespace gfx

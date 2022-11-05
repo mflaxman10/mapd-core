@@ -158,6 +158,9 @@ class CommandExecutor : boost::noncopyable {
                                uint32_t group_count_y,
                                uint32_t group_count_z) = 0;
 
+  virtual void buildAccelerationStructure(const void* build_geometry_info,
+                                          const void* build_ranges_info) = 0;
+
   virtual void insertLabel(const std::string_view name) = 0;
   virtual void pushLabel(const std::string_view name) = 0;
   virtual void popLabel() = 0;

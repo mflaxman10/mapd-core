@@ -7,6 +7,7 @@
 #include "GfxDriver/Pipeline/Pipeline.h"
 #include "GfxDriver/Pipeline/PushConstantRanges.h"
 #include "GfxDriver/Pipeline/Types.h"
+#include "GfxDriver/Resources/AccelerationStructure.h"
 #include "GfxDriver/Resources/Framebuffer.h"
 #include "GfxDriver/Resources/HostVisibleBufferWrapper.h"
 #include "GfxDriver/Resources/IndexBuffer.h"
@@ -176,6 +177,21 @@ class ResourceManager {
   virtual MaterialUqPtr cloneMaterial(const Material& material_to_clone) const = 0;
 
   //
+  // Acceleration structures
+  //
+
+  virtual AccelerationStructure::BuilderUqPtr createAccelerationStructureBuilder()
+      const = 0;
+  virtual resource_ptr<AccelerationStructure> createTopLevelAccelerationStructure(
+      std::string_view resource_tracking_string,
+      const AccelerationStructure::Builder& builder,
+      BufferWrapper& instances_buffer) = 0;
+  virtual resource_ptr<AccelerationStructure> createBottomLevelAccelerationStructure(
+      std::string_view resource_tracking_string,
+      const AccelerationStructure::Builder& builder) = 0;
+  virtual void destroyAccelerationStructure(resource_ptr<AccelerationStructure>) = 0;
+
+  //
   // stats
   //
 
@@ -189,6 +205,7 @@ class ResourceManager {
     uint32_t num_buffers[static_cast<uint32_t>(BufferType::kCOUNT)];
     uint32_t num_pipelines;
     uint32_t num_render_passes;
+    uint32_t num_acceleration_structures;
     uint64_t bytes_used_textures;
     uint64_t bytes_used_buffers[static_cast<uint32_t>(BufferType::kCOUNT)];
 

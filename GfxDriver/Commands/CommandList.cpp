@@ -374,6 +374,12 @@ CommandList& CommandList::dispatchCompute(Pipeline& pipeline,
   return *this;
 }
 
+CommandList& CommandList::buildAccelerationStructure(const void* build_geometry_info,
+                                                     const void* build_ranges_info) {
+  addCommand<CmdBuildAccelerationStructure>(build_geometry_info, build_ranges_info);
+  return *this;
+}
+
 CommandList& CommandList::insertLabel(const std::string_view name) {
   if constexpr (kEnableCommandLabels) {
     addCommand<CmdInsertLabel>(name);

@@ -43,6 +43,10 @@ class ShaderReflection {
   void addSampler(std::string_view name, int set, int binding, int array_size);
   void addStorageImage(std::string_view name, int set, int binding, int array_size);
   void addUniformBuffer(std::string_view name, int set, int binding, int block_size);
+  void addAccelerationStructure(std::string_view name,
+                                int set,
+                                int binding,
+                                int block_size);
   void addShaderStorageBuffer(std::string_view name,
                               int set,
                               int binding,
@@ -64,6 +68,7 @@ class ShaderReflection {
   bool hasStorageImage(std::string_view name) const;
   bool hasUniformBuffer(std::string_view name) const;
   bool hasShaderStorageBuffer(std::string_view name) const;
+  bool hasAccelerationStructure(std::string_view name) const;
   bool hasUniformBufferAttr(std::string_view name) const;
   bool hasShaderStorageBufferAttr(std::string_view name) const;
   bool hasFragmentShaderOutputLocation(int location) const;
@@ -82,6 +87,10 @@ class ShaderReflection {
   int getShaderStorageBufferSet(std::string_view name) const;
   int getShaderStorageBufferBinding(std::string_view name) const;
   int getShaderStorageBufferBlockSize(std::string_view name) const;
+  int getAccelerationStructureSet(std::string_view name) const;
+  int getAccelerationStructureBinding(std::string_view name) const;
+  int getAccelerationStructureSize(std::string_view name) const;
+
   const ItemInfo& getUniformBufferAttrItemInfo(std::string_view name) const;
   const ItemInfo& getShaderStorageBufferAttrItemInfo(std::string_view name) const;
 
@@ -90,6 +99,7 @@ class ShaderReflection {
   const NameVector getAllShaderStorageBufferNames() const;
   const NameVector getAllSamplerNames() const;
   const NameVector getAllStorageImageNames() const;
+  const NameVector getAllAccelerationStructureNames() const;
   const NameVector getAllUniformBufferAttrNames() const;
   const NameVector getAllShaderStorageBufferAttrNames() const;
 
@@ -128,6 +138,7 @@ class ShaderReflection {
   NameToItemInfoMap storage_images_;
   NameToItemInfoMap uniform_buffers_;
   NameToItemInfoMap shader_storage_buffers_;
+  NameToItemInfoMap acceleration_structures_;
   NameToItemInfoMap vertex_attr_locations_;
   NameToItemInfoMap uniform_buffer_attrs_;
   NameToItemInfoMap shader_storage_buffer_attrs_;

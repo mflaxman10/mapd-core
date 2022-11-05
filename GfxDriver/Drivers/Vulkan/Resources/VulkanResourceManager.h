@@ -102,6 +102,20 @@ class VulkanResourceManager : public ResourceManager {
                                ShaderCacheShPtrVector& caches) const final;
   MaterialUqPtr cloneMaterial(const Material& material_to_clone) const final;
 
+  resource_ptr<AccelerationStructure> createAccelerationStructure(
+      std::string_view resource_tracking_string,
+      AccelerationStructureType type);
+
+  AccelerationStructure::BuilderUqPtr createAccelerationStructureBuilder() const final;
+  resource_ptr<AccelerationStructure> createTopLevelAccelerationStructure(
+      std::string_view resource_tracking_string,
+      const AccelerationStructure::Builder& builder,
+      BufferWrapper& instances_buffer) final;
+  resource_ptr<AccelerationStructure> createBottomLevelAccelerationStructure(
+      std::string_view resource_tracking_string,
+      const AccelerationStructure::Builder& builder) final;
+  void destroyAccelerationStructure(resource_ptr<AccelerationStructure>) final;
+
   void logImageResourceDetails() final;
 
  private:

@@ -46,6 +46,9 @@ class VulkanMaterial : public Material {
                                       const BufferWrapper* ssbo) final;
   void bindExternalUniformBufferToBlock(std::string_view block_name,
                                         const BufferWrapper* ubo) final;
+  void setAccelerationStructureAttribute(
+      std::string_view attr_name,
+      const AccelerationStructure& accel_structure) final;
 
   //
   // VulkanMaterial
@@ -75,6 +78,8 @@ class VulkanMaterial : public Material {
     VkWriteDescriptorSet* writer = nullptr;
     VkDescriptorBufferInfo buffer_info;
     std::vector<VkDescriptorImageInfo> image_infos;
+    std::vector<VkAccelerationStructureKHR> accel_structure_handles;
+    VkWriteDescriptorSetAccelerationStructureKHR accel_structure_info;
   };
 
   // Map binding to WriterInfo
@@ -99,6 +104,8 @@ class VulkanMaterial : public Material {
   void setBufferInfoForBuffer(const BufferWrapper* buffer, uint32_t binding);
   void setImageInfoForImage(VkImageView image_view, VkSampler sampler, uint32_t binding);
   void setImageInfoForTextureVector(const std::vector<resource_ptr<Texture>>& textures,
+                                    uint32_t binding);
+  void setAccelerationStructureInfo(const AccelerationStructure& accel_structure,
                                     uint32_t binding);
 };
 

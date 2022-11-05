@@ -43,6 +43,9 @@ BufferWrapperUqPtr ResourceManager::createBuffer(
     case BufferType::kIndirectDrawIndexBuffer:
       buffer_wrapper = std::make_unique<IndirectDrawIndexBuffer>(std::move(buffer));
       break;
+    case BufferType::kAccelerationStructureBuffer:
+      buffer_wrapper = std::make_unique<BufferWrapper>(std::move(buffer));
+      break;
     default:
       CHECK(false) << "Unsupported BufferType (" << create_info.buffer_type
                    << ") in createBuffer";
@@ -187,16 +190,22 @@ const ResourceManager::Stats ResourceManager::getStats() const {
         case ResourceType::kPixelBuffer:
         case ResourceType::kIndirectDrawVertexBuffer:
         case ResourceType::kIndirectDrawIndexBuffer:
-        case ResourceType::kShaderStorageBuffer: {
+        case ResourceType::kShaderStorageBuffer:
+        case ResourceType::kAccelerationStructureBuffer: {
           auto const buffer = static_cast<Buffer*>(resource.get());
           auto const buffer_type_index = static_cast<int>(buffer->getType());
           stats.num_buffers[buffer_type_index]++;
           stats.bytes_used_buffers[buffer_type_index] += buffer->getNumBytes();
         } break;
+        case ResourceType::kAccelerationStructure:
+          stats.num_acceleration_structures++;
+          break;
         case ResourceType::kPipeline:
           stats.num_pipelines++;
+          break;
         case ResourceType::kRenderPass:
           stats.num_render_passes++;
+          break;
       }
     }
   }

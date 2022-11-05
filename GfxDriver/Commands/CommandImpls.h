@@ -345,6 +345,16 @@ struct CmdDispatchCompute final : public Command<CmdDispatchCompute> {
   void executeImpl(CommandExecutor& executor);
 };
 
+struct CmdBuildAccelerationStructure final
+    : public Command<CmdBuildAccelerationStructure> {
+  const void* build_geometry_info;
+  const void* build_ranges_info;
+  CmdBuildAccelerationStructure(const void* build_geometry_info,
+                                const void* build_ranges_info)
+      : build_geometry_info{build_geometry_info}, build_ranges_info{build_ranges_info} {}
+  void executeImpl(CommandExecutor& executor);
+};
+
 struct CmdInsertLabel final : public Command<CmdInsertLabel> {
   const std::string_view name;
   CmdInsertLabel(const std::string_view name) : name{name} {}

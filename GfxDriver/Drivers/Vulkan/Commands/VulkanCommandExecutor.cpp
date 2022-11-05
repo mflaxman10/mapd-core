@@ -820,6 +820,21 @@ void VulkanCommandExecutor::dispatchCompute(Pipeline& pipeline,
   vkCmdDispatch(vk_cmd_buffer, group_count_x, group_count_y, group_count_z);
 }
 
+void VulkanCommandExecutor::buildAccelerationStructure(const void* build_geometry_info,
+                                                       const void* build_ranges_info) {
+  CHECK(active_buffer_);
+  CHECK(active_buffer_->getState() == VulkanCommandBuffer::State::kRecording);
+  auto vk_cmd_buffer = active_buffer_->getHandle();
+
+  device_funcs_.vkCmdBuildAccelerationStructuresKHR(
+      vk_cmd_buffer,
+      1,
+      static_cast<const VkAccelerationStructureBuildGeometryInfoKHR*>(
+          build_geometry_info),
+      static_cast<const VkAccelerationStructureBuildRangeInfoKHR* const*>(
+          build_ranges_info));
+}
+
 void VulkanCommandExecutor::insertLabel(const std::string_view name) {
   CHECK(active_buffer_);
   active_buffer_->insertLabel(name);

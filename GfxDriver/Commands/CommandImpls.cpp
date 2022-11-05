@@ -126,6 +126,10 @@ void CmdDispatchCompute::executeImpl(CommandExecutor& executor) {
       pipeline, specialization_id, group_count_x, group_count_y, group_count_z);
 }
 
+void CmdBuildAccelerationStructure::executeImpl(CommandExecutor& executor) {
+  executor.buildAccelerationStructure(build_geometry_info, build_ranges_info);
+}
+
 void CmdInsertLabel::executeImpl(CommandExecutor& executor) {
   executor.insertLabel(name);
 }

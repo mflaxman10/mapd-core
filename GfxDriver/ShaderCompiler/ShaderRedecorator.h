@@ -31,7 +31,8 @@ class ShaderRedecorator {
     kUniformBuffer,
     kShaderStorageBuffer,
     kSampledImage,
-    kStorageImage
+    kStorageImage,
+    kAccelerationStructure,
   };
 
   void redecorate(spirv_t& spirv,

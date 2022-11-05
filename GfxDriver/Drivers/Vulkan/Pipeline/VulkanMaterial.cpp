@@ -8,6 +8,7 @@
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanTexture.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
 #include "GfxDriver/Drivers/Vulkan/VulkanResult.h"
+#include "GfxDriver/Resources/AccelerationStructure.h"
 #include "GfxDriver/Resources/Buffer.h"
 #include "GfxDriver/Resources/ShaderStorageBuffer.h"
 #include "GfxDriver/Resources/UniformBuffer.h"
@@ -76,14 +77,23 @@ void VulkanMaterial::createDescriptorResources() {
   //
   // build descriptor set layout
   //
-
   std::vector<VkDescriptorSetLayoutBinding> layout_bindings;
 
-  std::array<VkDescriptorPoolSize, 4> pool_sizes{
+  enum DescriptorPools {
+    kUniformBuffer,
+    kStorageBuffer,
+    kCombinedImageSampler,
+    kStorageImage,
+    kAccelerationStructure,
+    kCOUNT
+  };
+
+  std::array<VkDescriptorPoolSize, DescriptorPools::kCOUNT> pool_sizes{
       {{VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 0},
        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 0},
        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 0},
-       {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 0}}};
+       {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 0},
+       {VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR, 0}}};
 
   uint32_t max_binding = 0u;
   for (auto const& cache : shader_caches_) {
@@ -97,6 +107,8 @@ void VulkanMaterial::createDescriptorResources() {
     auto const shader_storage_buffer_names = reflection.getAllShaderStorageBufferNames();
     auto const sampler_names = reflection.getAllSamplerNames();
     auto const storage_image_names = reflection.getAllStorageImageNames();
+    auto const acceleration_structure_names =
+        reflection.getAllAccelerationStructureNames();
 
     // helper lambda
     auto add_layout_binding_for = [&](uint32_t binding,
@@ -129,14 +141,14 @@ void VulkanMaterial::createDescriptorResources() {
     for (auto const& name : uniform_buffer_names) {
       auto binding = reflection.getUniformBufferBinding(name);
       add_layout_binding_for(binding, 1, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER);
-      pool_sizes[0].descriptorCount++;
+      pool_sizes[DescriptorPools::kUniformBuffer].descriptorCount++;
     }
 
     // do shader storage buffers
     for (auto const& name : shader_storage_buffer_names) {
       auto binding = reflection.getShaderStorageBufferBinding(name);
       add_layout_binding_for(binding, 1, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER);
-      pool_sizes[1].descriptorCount++;
+      pool_sizes[DescriptorPools::kStorageBuffer].descriptorCount++;
     }
 
     // do samplers
@@ -145,7 +157,7 @@ void VulkanMaterial::createDescriptorResources() {
       auto array_size = reflection.getSamplerArraySize(name);
       add_layout_binding_for(
           binding, array_size, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER);
-      pool_sizes[2].descriptorCount++;
+      pool_sizes[DescriptorPools::kCombinedImageSampler].descriptorCount++;
     }
 
     // do storage images
@@ -153,7 +165,17 @@ void VulkanMaterial::createDescriptorResources() {
       auto binding = reflection.getStorageImageBinding(name);
       auto array_size = reflection.getStorageImageArraySize(name);
       add_layout_binding_for(binding, array_size, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE);
-      pool_sizes[3].descriptorCount++;
+      pool_sizes[DescriptorPools::kStorageImage].descriptorCount++;
+    }
+
+    // do acceleration structures
+    for (auto const& name : acceleration_structure_names) {
+      auto binding = reflection.getAccelerationStructureBinding(name);
+      auto array_size = reflection.getAccelerationStructureSize(name);
+      add_layout_binding_for(
+          binding, array_size, VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR);
+
+      pool_sizes[kAccelerationStructure].descriptorCount++;
     }
   }
 
@@ -247,6 +269,13 @@ void VulkanMaterial::createDescriptorResources() {
           image_info.sampler = VK_NULL_HANDLE;
         }
         writer.pImageInfo = writer_info.image_infos.data();
+      }
+
+      if (writer.descriptorType == VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR) {
+        writer_info.accel_structure_info.sType =
+            VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET_ACCELERATION_STRUCTURE_KHR;
+        writer_info.accel_structure_info.accelerationStructureCount = 0;
+        writer_info.accel_structure_info.pAccelerationStructures = nullptr;
       }
 
       // Clear buffer info (not strictly necessary for image resources, but safer)
@@ -345,6 +374,21 @@ void VulkanMaterial::bindShaderStorageBufferToBlock(std::string_view block_name,
   }
   CHECK(false) << "Shader Storage Block '" << block_name << "' does not exist in shader '"
                << resource_tracking_string_ << "'.";
+}
+
+void VulkanMaterial::setAccelerationStructureAttribute(
+    std::string_view attr_name,
+    const AccelerationStructure& accel_structure) {
+  for (auto const& cache : shader_caches_) {
+    auto const& reflection = cache->getReflection();
+    auto binding = reflection.getAccelerationStructureBinding(attr_name);
+    if (binding >= 0) {
+      setAccelerationStructureInfo(accel_structure, binding);
+      return;
+    }
+  }
+  CHECK(false) << "Acceleration Structure '" << attr_name
+               << "' does not exist in shader '" << resource_tracking_string_ << "'.";
 }
 
 void VulkanMaterial::bindExternalUniformBufferToBlock(std::string_view block_name,
@@ -482,6 +526,22 @@ void VulkanMaterial::setImageInfoForTextureVector(
     image_info.imageView = vulkan_texture.getImageView();
     image_info.sampler = vulkan_texture.getSampler();
   }
+
+  descriptors_dirty_ = true;
+}
+
+void VulkanMaterial::setAccelerationStructureInfo(
+    const AccelerationStructure& accel_structure,
+    uint32_t binding) {
+  auto& writer_info = getWriterInfoForBinding(binding);
+  auto& accel_structure_info = writer_info.accel_structure_info;
+  writer_info.accel_structure_handles.push_back(
+      reinterpret_cast<VkAccelerationStructureKHR>(accel_structure.getResourceHandle()));
+  accel_structure_info.accelerationStructureCount =
+      writer_info.accel_structure_handles.size();
+  accel_structure_info.pAccelerationStructures =
+      writer_info.accel_structure_handles.data();
+  writer_info.writer->pNext = &accel_structure_info;
 
   descriptors_dirty_ = true;
 }

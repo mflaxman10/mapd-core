@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
+#include "GfxDriver/Drivers/Vulkan/Resources/VulkanAccelerationStructure.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanHostVisibleBufferWrapper.h"
@@ -220,6 +221,44 @@ MaterialUqPtr VulkanResourceManager::createMaterial(
 MaterialUqPtr VulkanResourceManager::cloneMaterial(
     const Material& material_to_clone) const {
   return std::make_unique<VulkanMaterial>(device_ctx_, material_to_clone);
+}
+
+AccelerationStructure::BuilderUqPtr
+VulkanResourceManager::createAccelerationStructureBuilder() const {
+  return std::make_unique<VulkanAccelerationStructureBuilder>(device_ctx_);
+}
+
+resource_ptr<AccelerationStructure> VulkanResourceManager::createAccelerationStructure(
+    std::string_view resource_tracking_string,
+    AccelerationStructureType type) {
+  auto r(std::make_unique<VulkanAccelerationStructure>(
+      device_ctx_, resource_tracking_string, type));
+  return make_resource_ptr<AccelerationStructure>(addResource(std::move(r)));
+}
+
+resource_ptr<AccelerationStructure>
+VulkanResourceManager::createTopLevelAccelerationStructure(
+    std::string_view resource_tracking_string,
+    const AccelerationStructure::Builder& builder,
+    BufferWrapper& instances_buffer) {
+  auto const& vk_builder =
+      static_cast<const VulkanAccelerationStructureBuilder&>(builder);
+  return vk_builder.buildTopLevel(resource_tracking_string, instances_buffer);
+}
+
+resource_ptr<AccelerationStructure>
+VulkanResourceManager::createBottomLevelAccelerationStructure(
+    std::string_view resource_tracking_string,
+    const AccelerationStructure::Builder& builder) {
+  auto const& vk_builder =
+      static_cast<const VulkanAccelerationStructureBuilder&>(builder);
+  return vk_builder.buildBottomLevel(resource_tracking_string);
+}
+
+void VulkanResourceManager::destroyAccelerationStructure(
+    resource_ptr<AccelerationStructure> accel_structure) {
+  removeResource(unlockResourcePtr(accel_structure),
+                 ResourceType::kAccelerationStructure);
 }
 
 void VulkanResourceManager::logImageResourceDetails() {

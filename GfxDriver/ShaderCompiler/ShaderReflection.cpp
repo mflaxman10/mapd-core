@@ -18,6 +18,7 @@ void ShaderReflection::clear() {
   storage_images_.clear();
   uniform_buffers_.clear();
   shader_storage_buffers_.clear();
+  acceleration_structures_.clear();
   uniform_buffer_attrs_.clear();
   shader_storage_buffer_attrs_.clear();
 }
@@ -28,6 +29,7 @@ ShaderReflection& ShaderReflection::operator=(const ShaderReflection& rhs) {
   storage_images_ = rhs.storage_images_;
   uniform_buffers_ = rhs.uniform_buffers_;
   shader_storage_buffers_ = rhs.shader_storage_buffers_;
+  acceleration_structures_ = rhs.acceleration_structures_;
   uniform_buffer_attrs_ = rhs.uniform_buffer_attrs_;
   shader_storage_buffer_attrs_ = rhs.shader_storage_buffer_attrs_;
   return *this;
@@ -79,6 +81,15 @@ void ShaderReflection::addShaderStorageBuffer(std::string_view name,
       name, {set, binding, -1, block_size}, "Shader Storage Buffer");
 }
 
+void ShaderReflection::addAccelerationStructure(std::string_view name,
+                                                int set,
+                                                int binding,
+                                                int size) {
+  validateSet(set);
+  acceleration_structures_.insert_unless_different(
+      name, {set, binding, -1, size}, "Acceleration Structure");
+}
+
 void ShaderReflection::addUniformBufferAttr(std::string_view name,
                                             int set,
                                             int binding,
@@ -121,6 +132,10 @@ bool ShaderReflection::hasUniformBuffer(std::string_view name) const {
 
 bool ShaderReflection::hasShaderStorageBuffer(std::string_view name) const {
   return shader_storage_buffers_.contains(name);
+}
+
+bool ShaderReflection::hasAccelerationStructure(std::string_view name) const {
+  return acceleration_structures_.contains(name);
 }
 
 bool ShaderReflection::hasUniformBufferAttr(std::string_view name) const {
@@ -192,6 +207,18 @@ int ShaderReflection::getShaderStorageBufferBlockSize(std::string_view name) con
   return shader_storage_buffers_.find_or_default(name).block_or_array_size;
 }
 
+int ShaderReflection::getAccelerationStructureSet(std::string_view name) const {
+  return acceleration_structures_.find_or_default(name).set;
+}
+
+int ShaderReflection::getAccelerationStructureBinding(std::string_view name) const {
+  return acceleration_structures_.find_or_default(name).binding_or_location;
+}
+
+int ShaderReflection::getAccelerationStructureSize(std::string_view name) const {
+  return acceleration_structures_.find_or_default(name).block_or_array_size;
+}
+
 const ShaderReflection::ItemInfo& ShaderReflection::getUniformBufferAttrItemInfo(
     std::string_view name) const {
   return uniform_buffer_attrs_.find_or_default(name);
@@ -231,6 +258,15 @@ const ShaderReflection::NameVector ShaderReflection::getAllStorageImageNames() c
   NameVector names;
   for (auto const& storage_image : storage_images_.the_map()) {
     names.emplace_back(storage_image.first);
+  }
+  return names;
+}
+
+const ShaderReflection::NameVector ShaderReflection::getAllAccelerationStructureNames()
+    const {
+  NameVector names;
+  for (auto const& acceleration_structure : acceleration_structures_.the_map()) {
+    names.emplace_back(acceleration_structure.first);
   }
   return names;
 }

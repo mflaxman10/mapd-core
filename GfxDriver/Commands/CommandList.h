@@ -268,6 +268,12 @@ class CommandList : boost::noncopyable {
                                uint32_t group_count_z);
 
   //
+  // Raytracing
+  //
+  CommandList& buildAccelerationStructure(const void* build_geometry_info,
+                                          const void* build_ranges_info);
+
+  //
   // Debug Labels (annotations)
   //
   CommandList& insertLabel(const std::string_view name);

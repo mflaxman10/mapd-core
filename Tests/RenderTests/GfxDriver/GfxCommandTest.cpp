@@ -126,6 +126,9 @@ class MaterialMock : public Material {
                                       const BufferWrapper* ssbo) override {}
   void bindExternalUniformBufferToBlock(std::string_view block_name,
                                         const BufferWrapper* ubo) override {}
+  void setAccelerationStructureAttribute(
+      std::string_view attr_name,
+      const AccelerationStructure& accel_structure) override{};
 };
 
 //
@@ -449,6 +452,11 @@ class ExecutorMock : public CommandExecutor {
                        uint32_t group_count_x,
                        uint32_t group_count_y,
                        uint32_t group_count_z) override {
+    maybe_throw();
+  }
+
+  void buildAccelerationStructure(const void* build_geometry_info,
+                                  const void* build_ranges_info) override {
     maybe_throw();
   }
 

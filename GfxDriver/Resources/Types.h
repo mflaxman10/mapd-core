@@ -21,7 +21,7 @@ class Pipeline;
 class GraphicsPipeline;
 class ComputePipeline;
 class RenderPass;
-
+class AccelerationStructure;
 // resource wrapper classes
 class BufferWrapper;
 class HostVisibleBufferWrapper;

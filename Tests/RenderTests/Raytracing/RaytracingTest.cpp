@@ -5,18 +5,20 @@
 
 #include "GfxDriver/DeviceContext.h"
 #include "GfxDriver/Pipeline/Material.h"
+#include "GfxDriver/Resources/AccelerationStructure.h"
 #include "GfxDriver/Resources/ResourceManager.h"
 #include "GfxDriver/ShaderCompiler/ShaderManager.h"
 #include "Tests/RenderTests/Utils/AttachmentUtils.h"
 #include "Tests/RenderTests/Utils/GoldenImage.h"
+#include "Tests/RenderTests/Utils/MeshUtils.h"
 #include "Tests/RenderTests/Utils/ShaderUtils.h"
 #include "Tests/TestHelpers.h"
 
 namespace GfxDriverTests {
 
 // Render dimensions for all tests (golden images 400x300)
-// static constexpr uint32_t render_width = 400;
-// static constexpr uint32_t render_height = 300;
+static constexpr uint32_t render_width = 400;
+static constexpr uint32_t render_height = 300;
 
 // Flag to force writing of all golden image files
 static constexpr bool regenerate_golden_images = false;
@@ -63,8 +65,8 @@ class RaytracingTestBase
 
 using RaytracingTest = RaytracingTestBase<::testing::Test, VulkanDriver>;
 
-TEST_F(RaytracingTest, DrawOneTriangle) {
-  static constexpr std::string_view kTestName = "DrawOneTriangle";
+TEST_F(RaytracingTest, DrawOneSphere) {
+  static constexpr std::string_view kTestName = "DrawOneSphere";
 
   auto& device = *this->device_contexts_[0];
 
@@ -72,6 +74,19 @@ TEST_F(RaytracingTest, DrawOneTriangle) {
   if (!any_bits_set(device.getCapabilityBits() & DeviceCapabilityBits::kRaytracing)) {
     GTEST_SKIP() << "Device does not support raytracing";
   }
+
+  // Resources
+  auto& resource_mgr = device.getResourceManager();
+
+  auto output_texture = resource_mgr.createTexture(kTestName,
+                                                   render_width,
+                                                   render_height,
+                                                   1,
+                                                   PixelFormat::kRGBA8,
+                                                   1,
+                                                   false,
+                                                   ImageUsageBits::kStorageBit,
+                                                   default_texture_sampler_state_nearest);
 
   // Generate shader spir-v
   auto const& shader_mgr = this->gfx_context_->getShaderManager();
@@ -81,11 +96,80 @@ TEST_F(RaytracingTest, DrawOneTriangle) {
        {"RaytracingTest/DrawOneTriangle.miss"}});
   ASSERT_TRUE(validate_shader_caches(caches));
 
-  // Resources
-  auto& resource_mgr = device.getResourceManager();
-
   // Material
   auto material = resource_mgr.createMaterial(kTestName, caches);
+
+  // Geometry
+  auto sphere = build_uv_sphere(32, 32, true);
+  auto [mesh_layout, mesh_vbo, mesh_ibo] =
+      sphere->buildResources(resource_mgr,
+                             "sphere",
+                             BufferUsageBits::kDeviceAddressBit |
+                                 BufferUsageBits::kAccelerationStructureReadOnlyBit);
+  auto vertex_stride = mesh_layout->getNumBytesPerItem();
+
+  // Create acceleration structure builder
+  auto accel_builder = resource_mgr.createAccelerationStructureBuilder();
+
+  //
+  // Bottom level acceleration structure
+  //
+  resource_ptr<AccelerationStructure> blas;
+  EXPECT_THROW(blas = resource_mgr.createBottomLevelAccelerationStructure("Test BLAS",
+                                                                          *accel_builder),
+               RenderError)
+      << "Expected throw due to no empty BLAS";
+
+  ASSERT_NO_THROW(accel_builder->addTriangleData({*mesh_vbo,
+                                                  sphere->numVertices(),
+                                                  vertex_stride,
+                                                  *mesh_ibo,
+                                                  sphere->numIndices(),
+                                                  nullptr,
+                                                  sphere->numTriangles()}));
+
+  ASSERT_NO_THROW(blas = resource_mgr.createBottomLevelAccelerationStructure(
+                      "Test BLAS", *accel_builder));
+
+  //
+  // Top level acceleration structure
+  //
+  resource_ptr<AccelerationStructure> tlas;
+  BufferWrapperUqPtr instances_buffer;
+  EXPECT_THROW(tlas = resource_mgr.createTopLevelAccelerationStructure(
+                   "Test TLAS", *accel_builder, *instances_buffer),
+               RenderError)
+      << "Expected throw due to no empty TLAS";
+
+  ASSERT_NO_THROW(
+      accel_builder->addInstanceData(glm::mat4x3{1}, blas->getDeviceAddress()));
+
+  // Create required instances buffer
+  // TODO(scb): resolve ownership over this buffer (retain in Builder?)
+  instances_buffer = resource_mgr.createBuffer(
+      "instance data",
+      {BufferType::kShaderStorageBuffer,
+       accel_builder->getInstancesBufferSize(),
+       BufferUsageBits::kTransferDestBit | BufferUsageBits::kDeviceAddressBit |
+           BufferUsageBits::kAccelerationStructureReadOnlyBit});
+
+  ASSERT_NO_THROW(tlas = resource_mgr.createTopLevelAccelerationStructure(
+                      "Test TLAS", *accel_builder, *instances_buffer));
+
+  //
+  // Bind it to the material
+  //
+  ASSERT_NO_THROW(material->setAccelerationStructureAttribute("topLevelAS", *tlas));
+  material->setImageLoadStoreAttribute("image", *output_texture);
+  material->updateDescriptorSets();
+
+  // Cleanup resources
+  resource_mgr.destroyAccelerationStructure(std::move(blas));
+  resource_mgr.destroyAccelerationStructure(std::move(tlas));
+  resource_mgr.destroyBuffer(std::move(instances_buffer));
+  resource_mgr.destroyBuffer(std::move(mesh_vbo));
+  resource_mgr.destroyBuffer(std::move(mesh_ibo));
+  resource_mgr.destroyTexture(std::move(output_texture));
 }
 
 }  // namespace GfxDriverTests

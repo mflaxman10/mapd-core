@@ -42,6 +42,18 @@ std::string execution_model_to_string(spv::ExecutionModel execution_model) {
       return "Fragment";
     case spv::ExecutionModelGeometry:
       return "Geometry";
+    case spv::ExecutionModelRayGenerationKHR:
+      return "RayGeneration";
+    case spv::ExecutionModelIntersectionKHR:
+      return "Intersection";
+    case spv::ExecutionModelAnyHitKHR:
+      return "AnyHit";
+    case spv::ExecutionModelClosestHitKHR:
+      return "ClosestHit";
+    case spv::ExecutionModelMissKHR:
+      return "Miss";
+    case spv::ExecutionModelCallableKHR:
+      return "Callable";
     default:
       return "spv::ExecutionModel(" + std::to_string(execution_model) + ")";
   }
@@ -67,6 +79,8 @@ std::string resource_type_to_string(ShaderRedecorator::ResourceType resource_typ
       return "Sampler";
     case ShaderRedecorator::ResourceType::kStorageImage:
       return "Storage Image";
+    case ShaderRedecorator::ResourceType::kAccelerationStructure:
+      return "Acceleration Structure";
     default:
       return "UNKNOWN";
   }
@@ -412,8 +426,11 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
           if (resource_type == ResourceType::kSampledImage) {
             reflection.addSampler(
                 resource.name, reflection_set, uniform_binding, num_bindings);
-          } else {
+          } else if (resource_type == ResourceType::kStorageImage) {
             reflection.addStorageImage(
+                resource.name, reflection_set, uniform_binding, num_bindings);
+          } else if (resource_type == ResourceType::kAccelerationStructure) {
+            reflection.addAccelerationStructure(
                 resource.name, reflection_set, uniform_binding, num_bindings);
           }
         }
@@ -425,6 +442,8 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
                                  ResourceType::kShaderStorageBuffer);
   reserve_bindings_for_resources(resources.sampled_images, ResourceType::kSampledImage);
   reserve_bindings_for_resources(resources.storage_images, ResourceType::kStorageImage);
+  reserve_bindings_for_resources(resources.acceleration_structures,
+                                 ResourceType::kAccelerationStructure);
 
   // allocate and decorate new bindings
   allocate_and_decorate_bindings_for_buffers(resources.uniform_buffers,
@@ -435,6 +454,8 @@ void ShaderRedecorator::redecorateInternal(spirv_t& spirv,
                                                      ResourceType::kSampledImage);
   allocate_and_decorate_bindings_for_opaque_uniforms(resources.storage_images,
                                                      ResourceType::kStorageImage);
+  allocate_and_decorate_bindings_for_opaque_uniforms(
+      resources.acceleration_structures, ResourceType::kAccelerationStructure);
 
   // Vulkan things that we shouldn't see with our shaders (yet)
   CHECK_EQ(resources.separate_images.size(), 0U);

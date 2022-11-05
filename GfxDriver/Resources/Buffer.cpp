@@ -22,6 +22,8 @@ ResourceType resource_type_from_buffer_type(BufferType buffer_type) {
       return ResourceType::kIndirectDrawIndexBuffer;
     case BufferType::kShaderStorageBuffer:
       return ResourceType::kShaderStorageBuffer;
+    case BufferType::kAccelerationStructureBuffer:
+      return ResourceType::kAccelerationStructureBuffer;
     case BufferType::kUnspecified:
       return ResourceType::kBaseBuffer;
     case BufferType::kCOUNT:

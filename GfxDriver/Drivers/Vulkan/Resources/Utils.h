@@ -34,4 +34,7 @@ VkImageLayout image_layout_to_vk_image_layout(ImageLayout layout,
 
 ImageLayout image_usage_bits_to_final_layout(ImageUsageBits bits);
 
+VkAccelerationStructureTypeKHR accel_struct_type_to_vk_accel_struct_type(
+    AccelerationStructureType type);
+
 }  // namespace gfx

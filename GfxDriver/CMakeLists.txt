@@ -133,7 +133,8 @@ list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/Resources/VulkanResourceManager.cpp
   Drivers/Vulkan/Resources/VulkanShaderModule.cpp
   Drivers/Vulkan/Resources/VulkanTexture.cpp
-  Drivers/Vulkan/Resources/VulkanFramebuffer.cpp)
+  Drivers/Vulkan/Resources/VulkanFramebuffer.cpp
+  Drivers/Vulkan/Resources/VulkanAccelerationStructure.cpp)
 
 list(APPEND GFXDRIVER_SOURCES
   Drivers/Vulkan/Pipeline/VulkanPipelineManager.cpp

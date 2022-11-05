@@ -25,7 +25,9 @@ enum class ResourceType : uint8_t {
   kPixelBuffer,
   kVertexArray,
   kPipeline,
-  kRenderPass
+  kRenderPass,
+  kAccelerationStructureBuffer,
+  kAccelerationStructure
 };
 
 /**
@@ -119,6 +121,7 @@ enum class BufferType : uint8_t {
   kIndirectDrawVertexBuffer,
   kIndirectDrawIndexBuffer,
   kShaderStorageBuffer,
+  kAccelerationStructureBuffer,
   kUnspecified,
   kCOUNT
 };
@@ -134,7 +137,8 @@ enum class BufferUsageBits {
   kTransferSrcBit = 1 << 0,
   kTransferDestBit = 1 << 1,
   kStorageBufferBit = 1 << 2,
-  kDeviceAddressBit = 1 << 3
+  kDeviceAddressBit = 1 << 3,
+  kAccelerationStructureReadOnlyBit = 1 << 4
 };
 
 enum class BufferAttrType : uint8_t {
@@ -187,6 +191,11 @@ enum class IndexBufferDataType {
 };
 
 /**
+ * Acceleration structures
+ **/
+enum class AccelerationStructureType { kBottomLevel, kTopLevel };
+
+/**
  * conversions to string
  **/
 
@@ -204,6 +213,7 @@ std::string to_string(const BufferAttrType value);
 std::string to_string(const ShaderBlockStorageQualifierType value);
 std::string to_string(const IndexBufferDataType value);
 std::string to_string(const BufferType value);
+std::string to_string(const AccelerationStructureType type);
 
 /**
  * other useful helpers for enums
@@ -232,6 +242,7 @@ std::ostream& operator<<(std::ostream& os, const BufferAttrType value);
 std::ostream& operator<<(std::ostream& os, const ShaderBlockStorageQualifierType value);
 std::ostream& operator<<(std::ostream& os, const IndexBufferDataType value);
 std::ostream& operator<<(std::ostream& os, const BufferType value);
+std::ostream& operator<<(std::ostream& os, const AccelerationStructureType value);
 
 }  // namespace gfx
 

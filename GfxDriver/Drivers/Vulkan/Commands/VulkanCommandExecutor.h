@@ -149,13 +149,16 @@ class VulkanCommandExecutor : public CommandExecutor {
                         ShaderStageBits shader_stages,
                         const void* values,
                         uint32_t num_bytes,
-                        uint32_t offset);
+                        uint32_t offset) final;
 
   void dispatchCompute(Pipeline& pipeline,
                        uint32_t specialization_id,
                        uint32_t group_count_x,
                        uint32_t group_count_y,
                        uint32_t group_count_z) final;
+
+  void buildAccelerationStructure(const void* build_geometry_info,
+                                  const void* build_ranges_info) final;
 
   void insertLabel(const std::string_view name) final;
   void pushLabel(const std::string_view name) final;

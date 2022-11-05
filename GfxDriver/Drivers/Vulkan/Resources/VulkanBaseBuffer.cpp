@@ -27,6 +27,10 @@ void apply_usage_bits_to_flags(VkFlags& flags, const BufferUsageBits usage) {
   if (any_bits_set(usage & BufferUsageBits::kDeviceAddressBit)) {
     flags |= VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
   }
+
+  if (any_bits_set(usage & BufferUsageBits::kAccelerationStructureReadOnlyBit)) {
+    flags |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
+  }
 }
 
 VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
@@ -49,8 +53,13 @@ VkFlags get_usage_bits_from_buffer_state(const Buffer::BufferState& state) {
       flags |= VK_BUFFER_USAGE_STORAGE_BUFFER_BIT;
       break;
     case BufferType::kPixelBuffer:
-      CHECK((state.usage & BufferUsageBits::kTransferDestBit) != BufferUsageBits::kNone)
+      CHECK(any_bits_set(state.usage & BufferUsageBits::kTransferDestBit))
           << "Vulkan PixelBuffers must also have TransferDest usage";
+      break;
+    case BufferType::kAccelerationStructureBuffer:
+      CHECK(any_bits_set(state.usage & BufferUsageBits::kDeviceAddressBit))
+          << "Vulkan RayAccelerationStructureBuffers must also have DeviceAddress usage";
+      flags |= VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR;
       break;
     case BufferType::kUnspecified:
       // noop
@@ -177,11 +186,11 @@ void VulkanBaseBuffer::createInternal(const void* data, uint64_t num_bytes) {
   }
 
   // create it
-  VkResult result = vkCreateBuffer(vk_device.getHandle(),
-                                   &buffer_info,
-                                   nullptr,
-                                   reinterpret_cast<VkBuffer*>(&resource_handle_));
-  CHECK_VKRESULT(result, "creating buffer")
+  CHECK_VKRESULT(vkCreateBuffer(vk_device.getHandle(),
+                                &buffer_info,
+                                nullptr,
+                                reinterpret_cast<VkBuffer*>(&resource_handle_)),
+                 "creating buffer");
 
   // name it
   VkBuffer vk_buffer = reinterpret_cast<VkBuffer>(resource_handle_);
@@ -201,10 +210,11 @@ void VulkanBaseBuffer::createInternal(const void* data, uint64_t num_bytes) {
       buffer_info.usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT);
 
   // bind memory to buffer
-  vkBindBufferMemory(vk_device.getHandle(),
-                     reinterpret_cast<VkBuffer>(resource_handle_),
-                     vulkan_allocation_->getHandle(),
-                     0);
+  CHECK_VKRESULT(vkBindBufferMemory(vk_device.getHandle(),
+                                    reinterpret_cast<VkBuffer>(resource_handle_),
+                                    vulkan_allocation_->getHandle(),
+                                    0),
+                 "binding buffer memory");
 
   setSize(num_bytes);
 

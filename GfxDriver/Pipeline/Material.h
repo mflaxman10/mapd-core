@@ -66,6 +66,9 @@ class Material {
                                               const BufferWrapper* ssbo) = 0;
   virtual void bindExternalUniformBufferToBlock(std::string_view block_name,
                                                 const BufferWrapper* ubo) = 0;
+  virtual void setAccelerationStructureAttribute(
+      std::string_view attr_name,
+      const AccelerationStructure& accel_structure) = 0;
 
   bool hasUniformAttribute(std::string_view attr_name) const;
   bool hasVertexAttribute(std::string_view attr_name) const;

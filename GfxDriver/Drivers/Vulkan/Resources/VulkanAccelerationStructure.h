@@ -1,0 +1,58 @@
+#pragma once
+
+#include "GfxDriver/Drivers/Vulkan/VulkanDeviceContext.h"
+#include "GfxDriver/Resources/AccelerationStructure.h"
+
+#include <vulkan/vulkan.h>
+
+namespace gfx {
+
+//
+// VulkanAccelerationStructureBuilder
+//
+class VulkanAccelerationStructureBuilder : public AccelerationStructure::Builder {
+ public:
+  explicit VulkanAccelerationStructureBuilder(const DeviceContext& device);
+  ~VulkanAccelerationStructureBuilder() override = default;
+
+  void addTriangleData(const AccelerationStructure::TriangleData& data) override;
+  resource_ptr<AccelerationStructure> buildBottomLevel(
+      std::string_view resource_tracking_string) const;
+
+  void addInstanceData(const AccelerationStructure::InstanceMatrixType& matrix,
+                       DeviceAddress blas_device_address,
+                       uint8_t visibility_mask = 0XFF,
+                       uint32_t sbt_custom_index = 0u,
+                       uint32_t sbt_record_offset = 0u) override;
+  uint64_t getInstancesBufferSize() const override;
+  resource_ptr<AccelerationStructure> buildTopLevel(
+      std::string_view resource_tracking_string,
+      BufferWrapper& instances_buffer) const;
+
+ private:
+  const VulkanDeviceContext& device_;
+  std::vector<VkAccelerationStructureGeometryKHR> geometry_data_;
+  uint32_t num_triangles_;
+  std::vector<VkAccelerationStructureInstanceKHR> instance_data_;
+};
+
+//
+// VulkanAccelerationStructure
+//
+class VulkanAccelerationStructure : public AccelerationStructure {
+ public:
+  explicit VulkanAccelerationStructure(const DeviceContext& device_ctx,
+                                       std::string_view resource_tracking_string,
+                                       AccelerationStructureType type);
+  ~VulkanAccelerationStructure() override;
+
+  void build(const std::vector<VkAccelerationStructureGeometryKHR>& geometry_data,
+             uint32_t num_primitives,
+             VkAccelerationStructureBuildSizesInfoKHR build_sizes_info);
+
+ protected:
+  void cleanupResourceBase() override;
+  void makeEmpty() override;
+};
+
+}  // namespace gfx

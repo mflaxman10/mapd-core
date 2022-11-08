@@ -116,7 +116,7 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
 
   auto const& vk_render_pass = static_cast<const VulkanRenderPass&>(render_pass);
   auto num_color_attachments =
-      vk_render_pass.getSubpassColorAttachmentCount(pd.subpass_index_);
+      vk_render_pass.getSubpassColorAttachmentCount(pd.getSubpassIndex());
 
   std::vector<VkPipelineColorBlendAttachmentState> color_blend_attachment_states(
       num_color_attachments);
@@ -128,38 +128,39 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
     color_blend_attachment_state = {};
     if (vk_material.hasFragmentShaderOutputLocation(attachment_index)) {
       color_blend_attachment_state.colorWriteMask =
-          pd.color_mask_ ? (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-                            VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT)
-                         : 0U;
+          pd.getEnableColorWrites()
+              ? (VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
+                 VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT)
+              : 0U;
     } else {
       color_blend_attachment_state.colorWriteMask = 0U;
     }
-    if (pd.enable_blend_ && vk_render_pass.subpassColorAttachmentIsBlendable(
-                                pd.subpass_index_, attachment_index)) {
+    if (pd.getEnableBlend() && vk_render_pass.subpassColorAttachmentIsBlendable(
+                                   pd.getSubpassIndex(), attachment_index)) {
       color_blend_attachment_state.blendEnable = VK_TRUE;
       color_blend_attachment_state.srcColorBlendFactor =
-          blend_func_to_vk[static_cast<int>(pd.blend_func_src_)];
+          blend_func_to_vk[static_cast<int>(pd.getBlendFuncSrc())];
       color_blend_attachment_state.dstColorBlendFactor =
-          blend_func_to_vk[static_cast<int>(pd.blend_func_dst_)];
+          blend_func_to_vk[static_cast<int>(pd.getBlendFuncDst())];
       color_blend_attachment_state.colorBlendOp =
-          blend_equation_to_vk[static_cast<int>(pd.blend_equation_)];
-      if (pd.have_alpha_blend_func_) {
+          blend_equation_to_vk[static_cast<int>(pd.getBlendEquation())];
+      if (pd.hasAlphaBlendFunc()) {
         color_blend_attachment_state.srcAlphaBlendFactor =
-            blend_func_to_vk[static_cast<int>(pd.alpha_blend_func_src_)];
+            blend_func_to_vk[static_cast<int>(pd.getAlphaBlendFuncSrc())];
         color_blend_attachment_state.dstAlphaBlendFactor =
-            blend_func_to_vk[static_cast<int>(pd.alpha_blend_func_dst_)];
+            blend_func_to_vk[static_cast<int>(pd.getAlphaBlendFuncDst())];
       } else {
         color_blend_attachment_state.srcAlphaBlendFactor =
-            blend_func_to_vk[static_cast<int>(pd.blend_func_src_)];
+            blend_func_to_vk[static_cast<int>(pd.getBlendFuncSrc())];
         color_blend_attachment_state.dstAlphaBlendFactor =
-            blend_func_to_vk[static_cast<int>(pd.blend_func_dst_)];
+            blend_func_to_vk[static_cast<int>(pd.getBlendFuncDst())];
       }
-      if (pd.have_alpha_blend_equation_) {
+      if (pd.hasAlphaBlendEquation()) {
         color_blend_attachment_state.alphaBlendOp =
-            blend_equation_to_vk[static_cast<int>(pd.alpha_blend_equation_)];
+            blend_equation_to_vk[static_cast<int>(pd.getAlphaBlendEquation())];
       } else {
         color_blend_attachment_state.alphaBlendOp =
-            blend_equation_to_vk[static_cast<int>(pd.blend_equation_)];
+            blend_equation_to_vk[static_cast<int>(pd.getBlendEquation())];
       }
     } else {
       color_blend_attachment_state.blendEnable = VK_FALSE;
@@ -172,20 +173,23 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
   color_blend_state_ci.logicOp = VK_LOGIC_OP_COPY;  // logic blend, not used
   color_blend_state_ci.attachmentCount = num_color_attachments;
   color_blend_state_ci.pAttachments = color_blend_attachment_states.data();
-  color_blend_state_ci.blendConstants[0] = pd.blend_color_[0];  // unless dynamic?
-  color_blend_state_ci.blendConstants[1] = pd.blend_color_[1];
-  color_blend_state_ci.blendConstants[2] = pd.blend_color_[2];
-  color_blend_state_ci.blendConstants[3] = pd.blend_color_[3];
+  auto const& blend_color = pd.getBlendColor();
+  color_blend_state_ci.blendConstants[0] = blend_color[0];  // unless dynamic?
+  color_blend_state_ci.blendConstants[1] = blend_color[1];
+  color_blend_state_ci.blendConstants[2] = blend_color[2];
+  color_blend_state_ci.blendConstants[3] = blend_color[3];
 
   VkStencilOpState stencil_op_state = {};
-  stencil_op_state.failOp = stencil_op_to_vk[static_cast<int>(pd.stencil_op_sfail_)];
-  stencil_op_state.passOp = stencil_op_to_vk[static_cast<int>(pd.stencil_op_dppass_)];
+  stencil_op_state.failOp =
+      stencil_op_to_vk[static_cast<int>(pd.getStencilOpStencilFail())];
+  stencil_op_state.passOp =
+      stencil_op_to_vk[static_cast<int>(pd.getStencilOpDepthPass())];
   stencil_op_state.depthFailOp =
-      stencil_op_to_vk[static_cast<int>(pd.stencil_op_dpfail_)];
-  stencil_op_state.compareOp = stencil_func_to_vk[static_cast<int>(pd.stencil_func_)];
-  stencil_op_state.compareMask = pd.stencil_func_mask_;
-  stencil_op_state.writeMask = pd.stencil_mask_;
-  stencil_op_state.reference = pd.stencil_func_ref_;
+      stencil_op_to_vk[static_cast<int>(pd.getStencilOpDepthFail())];
+  stencil_op_state.compareOp = stencil_func_to_vk[static_cast<int>(pd.getStencilFunc())];
+  stencil_op_state.compareMask = pd.getStencilFuncMask();
+  stencil_op_state.writeMask = pd.getStencilMask();
+  stencil_op_state.reference = pd.getStencilFuncRef();
 
   //
   // depth stencil state
@@ -194,14 +198,14 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
   VkPipelineDepthStencilStateCreateInfo depth_stencil_state_ci = {};
   depth_stencil_state_ci.sType =
       VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
-  depth_stencil_state_ci.depthTestEnable = pd.enable_depth_test_;
-  depth_stencil_state_ci.depthWriteEnable = pd.depth_mask_;
+  depth_stencil_state_ci.depthTestEnable = pd.getEnableDepthTest();
+  depth_stencil_state_ci.depthWriteEnable = pd.getEnableDepthWrites();
   depth_stencil_state_ci.depthCompareOp =
-      depth_func_to_vk[static_cast<int>(pd.depth_func_)];
+      depth_func_to_vk[static_cast<int>(pd.getDepthFunc())];
   depth_stencil_state_ci.depthBoundsTestEnable = VK_FALSE;  // default
   depth_stencil_state_ci.minDepthBounds = 0.0f;             // default
   depth_stencil_state_ci.maxDepthBounds = 1.0f;             // default
-  depth_stencil_state_ci.stencilTestEnable = pd.enable_stencil_test_;
+  depth_stencil_state_ci.stencilTestEnable = pd.getEnableStencilTest();
   depth_stencil_state_ci.front = stencil_op_state;
   depth_stencil_state_ci.back = stencil_op_state;
 
@@ -212,7 +216,7 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
   VkPipelineMultisampleStateCreateInfo multisample_state_ci = {};
   multisample_state_ci.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO;
   multisample_state_ci.rasterizationSamples =
-      pd.enable_multisample_ ? VK_SAMPLE_COUNT_4_BIT : VK_SAMPLE_COUNT_1_BIT;
+      pd.getEnableMultisample() ? VK_SAMPLE_COUNT_4_BIT : VK_SAMPLE_COUNT_1_BIT;
   multisample_state_ci.sampleShadingEnable = VK_FALSE;
   multisample_state_ci.minSampleShading = 0.0f;
   multisample_state_ci.pSampleMask = nullptr;  // enable all samples
@@ -280,7 +284,7 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
   rasterization_state_ci.polygonMode = VK_POLYGON_MODE_FILL;
   rasterization_state_ci.lineWidth = 1.0f;
   rasterization_state_ci.cullMode =
-      face_cull_mode_to_vk[static_cast<int>(pd.face_cull_mode_)];
+      face_cull_mode_to_vk[static_cast<int>(pd.getFaceCullMode())];
   rasterization_state_ci.frontFace = VK_FRONT_FACE_CLOCKWISE;
   rasterization_state_ci.depthBiasEnable = VK_FALSE;
   rasterization_state_ci.depthBiasConstantFactor = 0.0f;  // optional
@@ -298,7 +302,7 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
   pipeline_layout_ci.setLayoutCount = 1;
   pipeline_layout_ci.pSetLayouts = &vk_descriptor_set_layout;
   auto push_constant_ranges =
-      push_constant_ranges_to_vk_push_constant_ranges(pd.push_constant_ranges);
+      push_constant_ranges_to_vk_push_constant_ranges(pd.getPushConstantRanges());
   pipeline_layout_ci.pushConstantRangeCount = push_constant_ranges.size();
   pipeline_layout_ci.pPushConstantRanges = push_constant_ranges.data();
 
@@ -363,7 +367,7 @@ void VulkanGraphicsPipeline::create(const RenderPass& render_pass) {
   pipeline_ci.layout = pipeline_layout_;
   pipeline_ci.renderPass =
       reinterpret_cast<VkRenderPass>(render_pass.getResourceHandle());
-  pipeline_ci.subpass = pd.subpass_index_;
+  pipeline_ci.subpass = pd.getSubpassIndex();
   pipeline_ci.basePipelineHandle = VK_NULL_HANDLE;  // optional
   pipeline_ci.basePipelineIndex = -1;               // optional
 

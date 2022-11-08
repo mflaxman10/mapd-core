@@ -652,8 +652,6 @@ void SymbolMark_Proc::buildPipelineDescriptors() {
 
   pipeline_descriptor_->setBlendEquation(is_binned_heatmap_ ? gfx::BlendEquation::kMax
                                                             : gfx::BlendEquation::kAdd);
-
-  pipeline_descriptor_->setEnableProgramPointSize(!doAngle());
 }
 
 void SymbolMark_Proc::buildPipelines(PerGpuData& per_gpu_data) {

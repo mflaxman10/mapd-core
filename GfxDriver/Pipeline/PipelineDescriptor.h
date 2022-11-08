@@ -33,7 +33,6 @@ enum class BlendFunc : uint8_t {
   kConstantAlpha,
   kOneMinusConstantAlpha
 };
-enum class PointSpriteCoordOrigin : uint8_t { kLowerLeft };
 
 // string_view conversions for enum class above
 static constexpr std::array<std::string_view, 4> face_cull_mode_to_string = {
@@ -65,8 +64,6 @@ static constexpr std::array<std::string_view, 3> stencil_op_to_string = {"KEEP",
 static constexpr std::array<std::string_view, 3> stencil_func_to_string = {"ALWAYS",
                                                                            "EQUAL",
                                                                            "NOT_EQUAL"};
-static constexpr std::array<std::string_view, 1> point_sprite_coord_origin_to_string = {
-    "LOWER_LEFT"};
 
 class PipelineDescriptor {
  public:
@@ -77,11 +74,10 @@ class PipelineDescriptor {
   void setEnableMultisample(bool value) { enable_multisample_ = value; }
   void setEnableDepthTest(bool value) { enable_depth_test_ = value; }
   void setEnableStencilTest(bool value) { enable_stencil_test_ = value; }
-  void setEnableProgramPointSize(bool value) { enable_program_point_size_ = value; }
   void setFaceCullMode(FaceCullMode value) { face_cull_mode_ = value; }
   void setDepthFunc(DepthFunc value) { depth_func_ = value; }
-  void setColorMask(bool value) { color_mask_ = value; }
-  void setDepthMask(bool value) { depth_mask_ = value; }
+  void setEnableColorWrites(bool value) { enable_color_writes_ = value; }
+  void setEnableDepthWrites(bool value) { enable_depth_writes_ = value; }
   void setStencilMask(uint32_t value) { stencil_mask_ = value; }
   void setBlendColor(float r, float g, float b, float a) { blend_color_ = {r, g, b, a}; }
   void setBlendFunc(BlendFunc src, BlendFunc dst) {
@@ -91,12 +87,12 @@ class PipelineDescriptor {
   void setAlphaBlendFunc(BlendFunc src, BlendFunc dst) {
     alpha_blend_func_src_ = src;
     alpha_blend_func_dst_ = dst;
-    have_alpha_blend_func_ = true;
+    has_alpha_blend_func_ = true;
   }
   void setBlendEquation(BlendEquation eqn) { blend_equation_ = eqn; }
   void setAlphaBlendEquation(BlendEquation eqn) {
     alpha_blend_equation_ = eqn;
-    have_alpha_blend_equation_ = true;
+    has_alpha_blend_equation_ = true;
   }
   void setStencilOp(StencilOp sfail, StencilOp dpfail, StencilOp dppass) {
     stencil_op_sfail_ = sfail;
@@ -108,38 +104,67 @@ class PipelineDescriptor {
     stencil_func_ref_ = ref;
     stencil_func_mask_ = mask;
   }
-  void setPointSpriteCoordOrigin(PointSpriteCoordOrigin value) {
-    point_sprite_coord_origin_ = value;
+  void setPushConstantRanges(const PushConstantRanges& value) {
+    push_constant_ranges_ = value;
   }
 
+  inline uint32_t getSubpassIndex() const { return subpass_index_; }
+  inline bool getEnableBlend() const { return enable_blend_; }
+  inline bool getEnableMultisample() const { return enable_multisample_; }
+  inline bool getEnableDepthTest() const { return enable_depth_test_; }
+  inline bool getEnableStencilTest() const { return enable_stencil_test_; }
+  inline FaceCullMode getFaceCullMode() const { return face_cull_mode_; }
+  inline DepthFunc getDepthFunc() const { return depth_func_; }
+  inline bool getEnableColorWrites() const { return enable_color_writes_; }
+  inline bool getEnableDepthWrites() const { return enable_depth_writes_; }
+  inline uint32_t getStencilMask() const { return stencil_mask_; }
+  inline const std::array<float, 4>& getBlendColor() const { return blend_color_; }
+  inline BlendFunc getBlendFuncSrc() const { return blend_func_src_; }
+  inline BlendFunc getBlendFuncDst() const { return blend_func_dst_; }
+  inline BlendEquation getBlendEquation() const { return blend_equation_; }
+  inline bool hasAlphaBlendFunc() const { return has_alpha_blend_func_; }
+  inline BlendFunc getAlphaBlendFuncSrc() const { return alpha_blend_func_src_; }
+  inline BlendFunc getAlphaBlendFuncDst() const { return alpha_blend_func_dst_; }
+  inline bool hasAlphaBlendEquation() const { return has_alpha_blend_equation_; }
+  inline BlendEquation getAlphaBlendEquation() const { return alpha_blend_equation_; }
+  inline StencilOp getStencilOpStencilFail() const { return stencil_op_sfail_; }
+  inline StencilOp getStencilOpDepthFail() const { return stencil_op_dpfail_; }
+  inline StencilOp getStencilOpDepthPass() const { return stencil_op_dppass_; }
+  inline StencilFunc getStencilFunc() const { return stencil_func_; }
+  inline int32_t getStencilFuncRef() const { return stencil_func_ref_; }
+  inline uint32_t getStencilFuncMask() const { return stencil_func_mask_; }
+  inline const PushConstantRanges& getPushConstantRanges() const {
+    return push_constant_ranges_;
+  }
+  inline PushConstantRanges& getPushConstantRanges() { return push_constant_ranges_; }
+
+ private:
   uint32_t subpass_index_;
   bool enable_blend_;
   bool enable_multisample_;
   bool enable_depth_test_;
   bool enable_stencil_test_;
-  bool enable_program_point_size_;
   FaceCullMode face_cull_mode_;
   DepthFunc depth_func_;
-  bool color_mask_;
-  bool depth_mask_;
+  bool enable_color_writes_;
+  bool enable_depth_writes_;
   uint32_t stencil_mask_;
   std::array<float, 4> blend_color_;
   BlendFunc blend_func_src_;
   BlendFunc blend_func_dst_;
   BlendFunc alpha_blend_func_src_;
   BlendFunc alpha_blend_func_dst_;
-  bool have_alpha_blend_func_;
+  bool has_alpha_blend_func_;
   BlendEquation blend_equation_;
   BlendEquation alpha_blend_equation_;
-  bool have_alpha_blend_equation_;
+  bool has_alpha_blend_equation_;
   StencilOp stencil_op_sfail_;
   StencilOp stencil_op_dpfail_;
   StencilOp stencil_op_dppass_;
   StencilFunc stencil_func_;
   int32_t stencil_func_ref_;
   uint32_t stencil_func_mask_;
-  PointSpriteCoordOrigin point_sprite_coord_origin_;
-  PushConstantRanges push_constant_ranges;
+  PushConstantRanges push_constant_ranges_;
 };
 
 }  // namespace gfx
@@ -150,7 +175,6 @@ constexpr std::string_view to_string(const gfx::BlendEquation value);
 constexpr std::string_view to_string(const gfx::StencilOp value);
 constexpr std::string_view to_string(const gfx::StencilFunc value);
 constexpr std::string_view to_string(const gfx::BlendFunc value);
-constexpr std::string_view to_string(const gfx::PointSpriteCoordOrigin value);
 
 std::ostream& operator<<(std::ostream& os, const gfx::FaceCullMode value);
 std::ostream& operator<<(std::ostream& os, const gfx::DepthFunc value);
@@ -158,4 +182,3 @@ std::ostream& operator<<(std::ostream& os, const gfx::BlendEquation value);
 std::ostream& operator<<(std::ostream& os, const gfx::StencilOp value);
 std::ostream& operator<<(std::ostream& os, const gfx::StencilFunc value);
 std::ostream& operator<<(std::ostream& os, const gfx::BlendFunc value);
-std::ostream& operator<<(std::ostream& os, const gfx::PointSpriteCoordOrigin value);

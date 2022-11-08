@@ -12,28 +12,26 @@ PipelineDescriptor::PipelineDescriptor()
     , enable_multisample_{false}
     , enable_depth_test_{false}
     , enable_stencil_test_{false}
-    , enable_program_point_size_{false}
     , face_cull_mode_{FaceCullMode::kNone}
     , depth_func_{DepthFunc::kGreaterOrEqual}
-    , color_mask_{true}
-    , depth_mask_{true}
+    , enable_color_writes_{true}
+    , enable_depth_writes_{true}
     , stencil_mask_{0xFFFFFFFFU}
     , blend_color_{{0.0f, 0.0f, 0.0f, 0.0f}}
     , blend_func_src_{BlendFunc::kOne}
     , blend_func_dst_{BlendFunc::kOneMinusSrcAlpha}
     , alpha_blend_func_src_{BlendFunc::kOne}
     , alpha_blend_func_dst_{BlendFunc::kOneMinusSrcAlpha}
-    , have_alpha_blend_func_{false}
+    , has_alpha_blend_func_{false}
     , blend_equation_{BlendEquation::kAdd}
     , alpha_blend_equation_{BlendEquation::kAdd}
-    , have_alpha_blend_equation_{false}
+    , has_alpha_blend_equation_{false}
     , stencil_op_sfail_{StencilOp::kKeep}
     , stencil_op_dpfail_{StencilOp::kKeep}
     , stencil_op_dppass_{StencilOp::kKeep}
     , stencil_func_{StencilFunc::kAlways}
     , stencil_func_ref_{0}
-    , stencil_func_mask_{0xFFFFFFFF}
-    , point_sprite_coord_origin_{PointSpriteCoordOrigin::kLowerLeft} {}
+    , stencil_func_mask_{0xFFFFFFFF} {}
 
 }  // namespace gfx
 
@@ -59,10 +57,6 @@ constexpr std::string_view to_string(const gfx::StencilOp value) {
 
 constexpr std::string_view to_string(const gfx::StencilFunc value) {
   return gfx::stencil_func_to_string[static_cast<int>(value)];
-}
-
-constexpr std::string_view to_string(const gfx::PointSpriteCoordOrigin value) {
-  return gfx::point_sprite_coord_origin_to_string[static_cast<int>(value)];
 }
 
 std::ostream& operator<<(std::ostream& os, const gfx::FaceCullMode value) {
@@ -91,11 +85,6 @@ std::ostream& operator<<(std::ostream& os, const gfx::StencilFunc value) {
 }
 
 std::ostream& operator<<(std::ostream& os, const gfx::BlendFunc value) {
-  os << to_string(value);
-  return os;
-}
-
-std::ostream& operator<<(std::ostream& os, const gfx::PointSpriteCoordOrigin value) {
   os << to_string(value);
   return os;
 }

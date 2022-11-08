@@ -165,7 +165,6 @@ void PointMark::buildPipelineDescriptors() {
     CHECK(pipeline_descriptor_);
   }
 
-  pipeline_descriptor_->setEnableProgramPointSize(true);
   pipeline_descriptor_->setEnableMultisample(needsMultisampleEnabled());
 }
 

@@ -361,7 +361,7 @@ void MultiGpuCompositor::initPipelines() {
     CHECK(accumulator_pipeline_descriptor_);
   }
 
-  accumulator_pipeline_descriptor_->push_constant_ranges.set(
+  accumulator_pipeline_descriptor_->setPushConstantRanges(
       {gfx::PushConstantRange{gfx::ShaderStageBits::kFragment, 0, sizeof(int32_t)}});
 
   //

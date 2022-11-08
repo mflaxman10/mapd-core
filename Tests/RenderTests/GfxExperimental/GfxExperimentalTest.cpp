@@ -139,7 +139,7 @@ TEST_F(ExperimentalTest, MeshShaderDrawTriangleTest) {
 
   // pipeline
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.face_cull_mode_ = FaceCullMode::kNone;
+  pipeline_desc.setFaceCullMode(FaceCullMode::kNone);
   auto pipeline = resource_mgr.createGraphicsPipeline("Test", *material, pipeline_desc);
 
   pipeline->create(*render_pass);
@@ -237,7 +237,7 @@ TEST_F(ExperimentalTest, MeshShaderWorkgroupIDTest) {
 
   // pipeline
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.face_cull_mode_ = FaceCullMode::kNone;
+  pipeline_desc.setFaceCullMode(FaceCullMode::kNone);
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "meshShaderWorkgroupIDTest", *material, pipeline_desc);
 
@@ -337,7 +337,7 @@ TEST_F(ExperimentalTest, TaskShaderTest) {
 
   // pipeline
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.face_cull_mode_ = FaceCullMode::kNone;
+  pipeline_desc.setFaceCullMode(FaceCullMode::kNone);
   auto pipeline =
       resource_mgr.createGraphicsPipeline("TaskShaderTest", *material, pipeline_desc);
 

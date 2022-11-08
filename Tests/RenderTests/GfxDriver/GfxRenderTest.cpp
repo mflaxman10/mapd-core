@@ -526,7 +526,7 @@ TEST_F(RenderTest, PushConstantTest) {
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
       "Test", PrimitiveTopology::kTriangleList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.push_constant_ranges.insert(
+  pipeline_desc.getPushConstantRanges().insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "Test", *material, pipeline_desc, primitive_assembly.get());
@@ -612,7 +612,7 @@ TEST_F(RenderTest, DepthTest) {
 
   PipelineDescriptor pipeline_desc;
   pipeline_desc.setEnableDepthTest(true);
-  pipeline_desc.push_constant_ranges.insert(
+  pipeline_desc.getPushConstantRanges().insert(
       ShaderStageBits::kVertex, 0, sizeof(glm::vec3) + sizeof(float));
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "Test", *material, pipeline_desc, mesh_data.pa.get());
@@ -803,7 +803,7 @@ TEST_F(RenderTest, SubpassTest) {
   // 2 pass pipeline (1st pass, stencil write)
   //
   PipelineDescriptor pipeline_desc_multi_1;
-  pipeline_desc_multi_1.push_constant_ranges.insert(
+  pipeline_desc_multi_1.getPushConstantRanges().insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_multi_1.setEnableDepthTest(false);
@@ -811,8 +811,8 @@ TEST_F(RenderTest, SubpassTest) {
   pipeline_desc_multi_1.setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
   pipeline_desc_multi_1.setStencilOp(
       gfx::StencilOp::kInvert, gfx::StencilOp::kInvert, gfx::StencilOp::kInvert);
-  pipeline_desc_multi_1.setColorMask(false);
-  pipeline_desc_multi_1.setDepthMask(false);
+  pipeline_desc_multi_1.setEnableColorWrites(false);
+  pipeline_desc_multi_1.setEnableDepthWrites(false);
 
   auto pipeline_multi_pass_1 =
       resource_mgr.createGraphicsPipeline("SubpassTest subpass 1 Pipeline",
@@ -826,7 +826,7 @@ TEST_F(RenderTest, SubpassTest) {
   //
   PipelineDescriptor pipeline_desc_multi_2;
   pipeline_desc_multi_2.setSubpassIndex(1);
-  pipeline_desc_multi_2.push_constant_ranges.insert(
+  pipeline_desc_multi_2.getPushConstantRanges().insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_multi_2.setEnableDepthTest(true);
@@ -834,8 +834,8 @@ TEST_F(RenderTest, SubpassTest) {
   pipeline_desc_multi_2.setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
   pipeline_desc_multi_2.setStencilOp(
       gfx::StencilOp::kKeep, gfx::StencilOp::kKeep, gfx::StencilOp::kKeep);
-  pipeline_desc_multi_2.setColorMask(true);
-  pipeline_desc_multi_2.setDepthMask(true);
+  pipeline_desc_multi_2.setEnableColorWrites(true);
+  pipeline_desc_multi_2.setEnableDepthWrites(true);
 
   auto pipeline_multi_pass_2 =
       resource_mgr.createGraphicsPipeline("SubpassTest subpass 2 Pipeline",
@@ -848,7 +848,7 @@ TEST_F(RenderTest, SubpassTest) {
   // 1 pass pipeline (color + depth + stencil test)
   //
   PipelineDescriptor pipeline_desc_single;
-  pipeline_desc_single.push_constant_ranges.insert(
+  pipeline_desc_single.getPushConstantRanges().insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
   pipeline_desc_multi_1.setFaceCullMode(FaceCullMode::kBack);
   pipeline_desc_single.setEnableDepthTest(true);
@@ -856,8 +856,8 @@ TEST_F(RenderTest, SubpassTest) {
   pipeline_desc_single.setStencilFunc(gfx::StencilFunc::kNotEqual, 1, 1);
   pipeline_desc_single.setStencilOp(
       gfx::StencilOp::kKeep, gfx::StencilOp::kKeep, gfx::StencilOp::kKeep);
-  pipeline_desc_single.setColorMask(true);
-  pipeline_desc_single.setDepthMask(true);
+  pipeline_desc_single.setEnableColorWrites(true);
+  pipeline_desc_single.setEnableDepthWrites(true);
 
   auto pipeline_single_pass =
       resource_mgr.createGraphicsPipeline("SubpassTest single pass Pipeline",
@@ -1260,7 +1260,6 @@ TEST_F(RenderTest, ImageLoadStoreTest) {
                                            *material_draw_pass,
                                            attr_info);
   PipelineDescriptor pipeline_desc_draw_pass;
-  pipeline_desc_draw_pass.setEnableProgramPointSize(true);
   pipeline_desc_draw_pass.setSubpassIndex(kDrawPass);
   auto pipeline_draw_pass =
       resource_mgr.createGraphicsPipeline("ImageLoadStoreTest draw",
@@ -1475,7 +1474,6 @@ TEST_F(RenderTest, FragmentShaderInterlockTest) {
   auto primitive_assembly = resource_mgr.createPrimitiveAssembly(
       kTestName, PrimitiveTopology::kPointList, *material, attr_info);
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableProgramPointSize(true);
 
   auto pipeline = resource_mgr.createGraphicsPipeline(
       kTestName, *material, pipeline_desc, primitive_assembly.get());

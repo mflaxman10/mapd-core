@@ -364,8 +364,8 @@ void PolyMark::buildPipelineDescriptors() {
           std::make_unique<gfx::PipelineDescriptor>();
       pipeline_descriptors_[kCaptureFragmentsPipeline] =
           std::make_unique<gfx::PipelineDescriptor>();
-      pipeline_descriptors_[kCaptureFragmentsPipeline]->push_constant_ranges =
-          capture_and_comp_push_constants;
+      pipeline_descriptors_[kCaptureFragmentsPipeline]->setPushConstantRanges(
+          capture_and_comp_push_constants);
       pipeline_descriptors_[kOutlinePPLLPipeline] =
           std::make_unique<gfx::PipelineDescriptor>();
       CHECK(pipeline_descriptors_[kCountFragmentsPipeline]);
@@ -400,7 +400,7 @@ void PolyMark::buildPipelineDescriptors() {
     pipeline_descriptors_[kStencil]->setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
     pipeline_descriptors_[kStencil]->setStencilOp(
         gfx::StencilOp::kInvert, gfx::StencilOp::kInvert, gfx::StencilOp::kInvert);
-    pipeline_descriptors_[kStencil]->setColorMask(false);
+    pipeline_descriptors_[kStencil]->setEnableColorWrites(false);
 
     //
     // cover
@@ -413,11 +413,11 @@ void PolyMark::buildPipelineDescriptors() {
     pipeline_descriptors_[kCover]->setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
     pipeline_descriptors_[kCover]->setStencilOp(
         gfx::StencilOp::kZero, gfx::StencilOp::kZero, gfx::StencilOp::kZero);
-    pipeline_descriptors_[kCover]->setColorMask(true);
-    pipeline_descriptors_[kCover]->push_constant_ranges.clear();
+    pipeline_descriptors_[kCover]->setEnableColorWrites(true);
+    pipeline_descriptors_[kCover]->getPushConstantRanges().clear();
     if (prop_buf_loc_state_.ssbo_props.size()) {
       // Add push constant for ssbo index
-      pipeline_descriptors_[kCover]->push_constant_ranges.insert(
+      pipeline_descriptors_[kCover]->getPushConstantRanges().insert(
           ShaderStageBits::kVertex, 0, sizeof(uint32_t));
     }
   }
@@ -428,8 +428,8 @@ void PolyMark::buildPipelineDescriptors() {
   pipeline_descriptors_[outline_pipeline_index_]->setEnableMultisample(
       needsMultisampleEnabled());
   pipeline_descriptors_[outline_pipeline_index_]->setEnableDepthTest(true);
-  pipeline_descriptors_[outline_pipeline_index_]->push_constant_ranges.clear();
-  pipeline_descriptors_[outline_pipeline_index_]->push_constant_ranges.insert(
+  pipeline_descriptors_[outline_pipeline_index_]->getPushConstantRanges().clear();
+  pipeline_descriptors_[outline_pipeline_index_]->getPushConstantRanges().insert(
       ShaderStageBits::kVertex, 0, sizeof(uint32_t));
 }
 

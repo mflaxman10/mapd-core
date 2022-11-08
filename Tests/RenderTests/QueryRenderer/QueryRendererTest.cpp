@@ -458,7 +458,6 @@ TEST_F(QueryRendererTest, DrawAntialiasedPointsTest) {
       "DrawPointsTest", PrimitiveTopology::kPointList, *material, attr_info);
 
   PipelineDescriptor pipeline_desc;
-  pipeline_desc.setEnableProgramPointSize(true);
   pipeline_desc.setEnableMultisample(kDoMultiSampling);
   pipeline_desc.setEnableDepthTest(kDoDepthClipping);
   auto pipeline = resource_mgr.createGraphicsPipeline(

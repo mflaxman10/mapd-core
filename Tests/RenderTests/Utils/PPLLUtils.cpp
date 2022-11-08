@@ -19,7 +19,7 @@ CreateStencilPipelineReturn create_stencil_pipeline(
   pipeline_desc->setStencilFunc(gfx::StencilFunc::kAlways, 1, 1);
   pipeline_desc->setStencilOp(
       gfx::StencilOp::kInvert, gfx::StencilOp::kInvert, gfx::StencilOp::kInvert);
-  pipeline_desc->setColorMask(false);
+  pipeline_desc->setEnableColorWrites(false);
   auto pipeline = resource_mgr.createGraphicsPipeline(
       "stencil", material, *pipeline_desc, primitive_assembly.get());
 
@@ -34,7 +34,7 @@ CreateCoverPipelineReturn create_cover_pipeline(ResourceManager& resource_mgr,
   pipeline_desc->setStencilFunc(gfx::StencilFunc::kEqual, 1, 1);
   pipeline_desc->setStencilOp(
       gfx::StencilOp::kZero, gfx::StencilOp::kZero, gfx::StencilOp::kZero);
-  pipeline_desc->setColorMask(true);
+  pipeline_desc->setEnableColorWrites(true);
   auto pipeline =
       resource_mgr.createGraphicsPipeline("stencil", material, *pipeline_desc);
   return {std::move(pipeline_desc), std::move(pipeline)};

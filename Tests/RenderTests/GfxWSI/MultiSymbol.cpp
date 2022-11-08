@@ -202,7 +202,6 @@ void MultiSymbol::initMaterialsAndPipelines() {
   pipeline_desc.setEnableMultisample(num_samples_ > 1);
 
   // Points
-  pipeline_desc.setEnableProgramPointSize(true);
   pipeline_points_ = resource_mgr.createGraphicsPipeline(
       "Points",
       *material_points_,
@@ -211,7 +210,6 @@ void MultiSymbol::initMaterialsAndPipelines() {
   pipeline_points_->create(*render_pass_);
 
   // Geometry shader
-  pipeline_desc.setEnableProgramPointSize(false);
   pipeline_geom_ = resource_mgr.createGraphicsPipeline(
       "Geom",
       *material_geom_,

@@ -148,8 +148,14 @@ class ResourceManager {
       const std::vector<SpecializationMapEntry>& specializations = {},
       const PushConstantRanges& push_constant_ranges = {}) = 0;
 
+  virtual resource_ptr<RaytracingPipeline> createRaytracingPipeline(
+      std::string_view resource_tracking_string,
+      const Material& material,
+      const PushConstantRanges& push_constant_ranges) = 0;
+
   virtual void destroyPipeline(resource_ptr<GraphicsPipeline> pipeline);
   virtual void destroyPipeline(resource_ptr<ComputePipeline> pipeline);
+  virtual void destroyPipeline(resource_ptr<RaytracingPipeline> pipeline);
 
   //
   // pipeline components

@@ -163,7 +163,14 @@ TEST_F(RaytracingTest, DrawOneSphere) {
   material->setImageLoadStoreAttribute("image", *output_texture);
   material->updateDescriptorSets();
 
+  auto pipeline = resource_mgr.createRaytracingPipeline("test", *material, {});
+  pipeline->create();
+
+  auto const& shader_group_handles = pipeline->getShaderGroupHandles();
+  ASSERT_GT(shader_group_handles.size(), 0u);
+
   // Cleanup resources
+  resource_mgr.destroyPipeline(std::move(pipeline));
   resource_mgr.destroyAccelerationStructure(std::move(blas));
   resource_mgr.destroyAccelerationStructure(std::move(tlas));
   resource_mgr.destroyBuffer(std::move(instances_buffer));

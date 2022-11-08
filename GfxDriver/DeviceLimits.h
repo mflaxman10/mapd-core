@@ -12,6 +12,11 @@ struct DeviceLimits {
   uint32_t max_compute_workgroup_count[3] = {0U, 0U, 0U};
   uint32_t subgroup_size = 0U;
 
+  // Raytracing (optional)
+  uint32_t shader_group_handle_size = 0U;
+  uint32_t shader_group_handle_alignment = 0U;
+  uint32_t shader_group_base_alignment = 0U;
+
   // Mesh and Task shaders (optional)
   uint32_t max_draw_mesh_tasks_count = 0U;
   uint32_t mesh_max_output_vertices = 0U;

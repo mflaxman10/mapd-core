@@ -20,6 +20,7 @@ class Buffer;
 class Pipeline;
 class GraphicsPipeline;
 class ComputePipeline;
+class RaytracingPipeline;
 class RenderPass;
 class AccelerationStructure;
 // resource wrapper classes

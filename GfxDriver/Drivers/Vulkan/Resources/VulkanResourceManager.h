@@ -83,6 +83,11 @@ class VulkanResourceManager : public ResourceManager {
       const std::vector<SpecializationMapEntry>& specializations,
       const PushConstantRanges& push_constants) final;
 
+  resource_ptr<RaytracingPipeline> createRaytracingPipeline(
+      std::string_view resource_tracking_string,
+      const Material& material,
+      const PushConstantRanges& push_constant_ranges) final;
+
   PrimitiveAssemblyUqPtr createPrimitiveAssembly(
       std::string_view resource_tracking_string,
       const PrimitiveTopology topology,

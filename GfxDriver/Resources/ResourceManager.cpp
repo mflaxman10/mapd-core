@@ -149,6 +149,9 @@ void ResourceManager::destroyPipeline(resource_ptr<GraphicsPipeline> pipeline) {
 void ResourceManager::destroyPipeline(resource_ptr<ComputePipeline> pipeline) {
   removeResource(unlockResourcePtr(pipeline), ResourceType::kPipeline);
 }
+void ResourceManager::destroyPipeline(resource_ptr<RaytracingPipeline> pipeline) {
+  removeResource(unlockResourcePtr(pipeline), ResourceType::kPipeline);
+}
 
 void ResourceManager::destroyRenderPass(resource_ptr<RenderPass> render_pass) {
   removeResource(unlockResourcePtr(render_pass), ResourceType::kRenderPass);

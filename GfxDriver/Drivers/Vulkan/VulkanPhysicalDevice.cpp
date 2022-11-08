@@ -83,6 +83,11 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
     return;
   }
 
+  // Check for raytracing support
+  bool supports_raytracing =
+      supportsExtension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
+      supportsExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+
   // General properties
   VkPhysicalDeviceProperties2 props2;
   VkStructChainBuilder props_chain(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
@@ -93,6 +98,12 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
                   &properties_.vk11_props);
   props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_PROPERTIES,
                   &properties_.vk12_props);
+
+  // Raytracing properties
+  if (supports_raytracing) {
+    props_chain.add(VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_PROPERTIES_KHR,
+                    &properties_.raytracing_pipeline_props);
+  }
 
   // Mesh and Task shaders (NVidia)
   if (supportsExtension(VK_NV_MESH_SHADER_EXTENSION_NAME)) {
@@ -149,9 +160,8 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
         &properties_.fragment_shader_interlock_features);
   }
 
-  // Raytracing
-  if (supportsExtension(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
-      supportsExtension(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME)) {
+  // Raytracing features
+  if (supports_raytracing) {
     features_chain.add(
         VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR,
         &properties_.raytracing_pipeline_features);
@@ -209,6 +219,12 @@ VulkanPhysicalDevice::VulkanPhysicalDevice(const VkPhysicalDevice device,
 
   limits_.subgroup_size = properties_.vk11_props.subgroupSize;
 
+  if (any_bits_set(capability_bits_ & DeviceCapabilityBits::kRaytracing)) {
+    auto const& rt_props = properties_.raytracing_pipeline_props;
+    limits_.shader_group_handle_size = rt_props.shaderGroupHandleSize;
+    limits_.shader_group_handle_alignment = rt_props.shaderGroupHandleAlignment;
+    limits_.shader_group_base_alignment = rt_props.shaderGroupBaseAlignment;
+  }
   if (any_bits_set(capability_bits_ &
                    DeviceCapabilityBits::kMeshShaders)) {
     auto const& mesh_props = properties_.mesh_shader_props_nv;

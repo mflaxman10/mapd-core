@@ -7,6 +7,7 @@
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanGraphicsPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanMaterial.h"
 #include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanPrimitiveAssembly.h"
+#include "GfxDriver/Drivers/Vulkan/Pipeline/VulkanRaytracingPipeline.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanAccelerationStructure.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanBaseBuffer.h"
 #include "GfxDriver/Drivers/Vulkan/Resources/VulkanFramebuffer.h"
@@ -182,6 +183,15 @@ resource_ptr<ComputePipeline> VulkanResourceManager::createComputePipeline(
                                                  specializations,
                                                  push_constant_ranges));
   return make_resource_ptr<ComputePipeline>(addResource(std::move(r)));
+}
+
+resource_ptr<RaytracingPipeline> VulkanResourceManager::createRaytracingPipeline(
+    std::string_view resource_tracking_string,
+    const Material& material,
+    const PushConstantRanges& push_constant_ranges) {
+  auto r(std::make_unique<VulkanRaytracingPipeline>(
+      device_ctx_, resource_tracking_string, material, push_constant_ranges));
+  return make_resource_ptr<RaytracingPipeline>(addResource(std::move(r)));
 }
 
 PrimitiveAssemblyUqPtr VulkanResourceManager::createPrimitiveAssembly(

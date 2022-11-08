@@ -23,7 +23,7 @@ struct SpecializationMapEntry {
 //
 class Pipeline : public Resource {
  public:
-  enum Type { kGraphics, kCompute };
+  enum Type { kGraphics, kCompute, kRaytracing };
 
   explicit Pipeline(const DeviceContext& device_ctx,
                     std::string_view resource_tracking_string,
@@ -114,6 +114,34 @@ class ComputePipeline : public Pipeline {
   virtual void createSpecialization(const uint32_t specialization_id,
                                     const void* specialization_data,
                                     const uint64_t data_size) = 0;
+};
+
+//
+// RaytracingPipeline class
+//
+class RaytracingPipeline : public Pipeline {
+ public:
+  explicit RaytracingPipeline(const DeviceContext& device_ctx,
+                              std::string_view resource_tracking_string,
+                              const Material& material)
+      : Pipeline(device_ctx, resource_tracking_string, material) {}
+
+  ~RaytracingPipeline() override = default;
+
+  Type getType() const override { return Type::kRaytracing; }
+
+  // TODO(scb): VulkanRaytracingPipelines support dynamic states, most notably
+  // vkCmdSetRayTracingPipelineStackSizeKHR to set the max "depth" of a ray tree
+  // For more information see:
+  // https://registry.khronos.org/vulkan/specs/1.3-extensions/html/vkspec.html#ray-tracing-pipeline-stack
+  // virtual DynamicStateBits getDynamicStateBits() const = 0;
+
+  virtual void create() = 0;
+
+  // Shader group access
+  // Functions valid only after calling create()
+  virtual uint32_t getNumShaderGroups() const = 0;
+  virtual const std::vector<ShaderGroupHandle>& getShaderGroupHandles() const = 0;
 };
 
 }  // namespace gfx

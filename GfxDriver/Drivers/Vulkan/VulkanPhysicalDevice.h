@@ -68,6 +68,10 @@ class VulkanPhysicalDevice : boost::noncopyable {
   }
 
   // Raytracing
+  const VkPhysicalDeviceRayTracingPipelinePropertiesKHR& getRaytracingPipelineProperties()
+      const {
+    return properties_.raytracing_pipeline_props;
+  }
   const VkPhysicalDeviceRayTracingPipelineFeaturesKHR& getRaytracingPipelineFeatures()
       const {
     return properties_.raytracing_pipeline_features;

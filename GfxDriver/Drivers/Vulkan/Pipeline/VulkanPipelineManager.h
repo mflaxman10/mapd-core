@@ -49,7 +49,6 @@ class VulkanPipelineManager {
   std::string name_base_;
   std::map<uint32_t, VkPipeline> pipeline_map_;
   std::vector<VkSpecializationMapEntry> specialization_map_;
-  VkSpecializationInfo specialization_map_info_;
   uint64_t specialization_data_size_;
   std::vector<VkPushConstantRange> push_constants_;
 };

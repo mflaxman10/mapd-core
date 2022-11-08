@@ -21,7 +21,12 @@ QueryDataType LayoutAttrInfo::getTypeFromLayoutAttr(const LayoutAttrInfo& attr_i
 
 InteropBufferMgr::InteropBufferMgr(const CudaMgr_Namespace::CudaMgr* cuda_mgr,
                                    const GlobalRenderContext& global_context)
-    : cuda_mgr_(cuda_mgr), global_context_(global_context) {
+    :
+#ifdef HAVE_CUDA
+    cuda_mgr_(cuda_mgr)
+    ,
+#endif
+    global_context_(global_context) {
 #ifdef HAVE_CUDA
   CHECK(cuda_mgr_);
   CHECK_RENDER_CUDA_ERRORS(cuCtxGetCurrent(&curr_cuda_ctx_), 0);

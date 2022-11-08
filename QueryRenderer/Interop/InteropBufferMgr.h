@@ -52,8 +52,8 @@ class InteropBufferMgr : ::boost::noncopyable {
  private:
 #ifdef HAVE_CUDA
   CUcontext curr_cuda_ctx_;
-#endif  // HAVE_CUDA
   const CudaMgr_Namespace::CudaMgr* cuda_mgr_;
+#endif  // HAVE_CUDA
   const GlobalRenderContext& global_context_;
 
   struct InteropBufferAttrSetModifier {

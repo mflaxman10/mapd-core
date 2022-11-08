@@ -972,12 +972,11 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
   ~PolygonDataConverterImpl() final = default;
 
   void ConvertStage1(DataMgrThrustContext& thrust_context,
-                     const bool use_ppll,
                      uint32_t query_row_count,
                      int8_t* query_output_buffer_base_ptr,
                      uint32_t query_output_buffer_stride,
-                     uint32_t ring_sizes_ptr_buffer_col_idx,
-                     uint32_t render_group_buffer_col_idx,
+                     int32_t ring_sizes_ptr_buffer_col_idx,
+                     int32_t render_group_buffer_col_idx,
                      int32_t rowid_buffer_col_idx,
                      uint32_t& row_count,
                      uint32_t& vert_count,
@@ -1013,8 +1012,9 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
     // GET RENDER GROUP / ROWID PER ROW
     //
 
-    auto sort_value_buffer_col_idx =
-        use_ppll ? rowid_buffer_col_idx : render_group_buffer_col_idx;
+    auto sort_value_buffer_col_idx = render_group_buffer_col_idx >= 0
+                                         ? render_group_buffer_col_idx
+                                         : rowid_buffer_col_idx;
 
     auto get_sort_value_per_row = [&] {
       ::thrust::counting_iterator<uint32_t> row_index_it(0);
@@ -1182,9 +1182,9 @@ class PolygonDataConverterImpl : public PolygonDataConverterInterface {
       uint32_t row_count,
       int8_t* query_output_buffer_base_ptr,
       uint32_t query_output_buffer_stride,
-      uint32_t coords_ptr_buffer_col_idx,
-      uint32_t ring_sizes_ptr_buffer_col_idx,
-      uint32_t bounds_ptr_buffer_col_idx,
+      int32_t coords_ptr_buffer_col_idx,
+      int32_t ring_sizes_ptr_buffer_col_idx,
+      int32_t bounds_ptr_buffer_col_idx,
       const EncodingType coords_encoding,
       const std::vector<uint32_t> per_row_data_buffer_col_idxs,
       const std::vector<uint32_t> per_row_data_buffer_col_offsets,

@@ -225,19 +225,20 @@ OptionalStr inject_poly_columns_for_render(Data_Namespace::DataMgr& data_mgr,
                               "injecting render-dependent columns. Geo column: \"" +
                                   col_name + "\", query: \"" + sql_str + "\"");
 
+            do_sample = true;
+          }
+        }
+
+        // add bounds, if necessary
+        if (generate_bounds || !use_ppll) {
+          if (any_bits_set(insitu_flags & heavyai::InSituFlags::kNonInSitu)) {
             cols_to_check.insert({col_name + "_xmin", "ST_XMin"});
             cols_to_check.insert({col_name + "_xmax", "ST_XMax"});
             cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
             cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
-            do_sample = true;
+          } else {
+            cols_to_check.insert({col_name + "_bounds", "HeavyDB_Geo_PolyBoundsPtr"});
           }
-        } else if (any_bits_set(insitu_flags & heavyai::InSituFlags::kNonInSitu)) {
-          cols_to_check.insert({col_name + "_xmin", "ST_XMin"});
-          cols_to_check.insert({col_name + "_xmax", "ST_XMax"});
-          cols_to_check.insert({col_name + "_ymin", "ST_YMin"});
-          cols_to_check.insert({col_name + "_ymax", "ST_YMax"});
-        } else if (generate_bounds || !use_ppll) {
-          cols_to_check.insert({col_name + "_bounds", "HeavyDB_Geo_PolyBoundsPtr"});
         }
 
         for (auto& item : cols_to_check) {

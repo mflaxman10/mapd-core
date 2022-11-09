@@ -331,9 +331,9 @@ void RenderHandler::Impl::execute_next_render_step(
 std::string RenderHandler::Impl::dump_table_col_names(
     const VegaTableColNamesMap& table_col_names) {
   std::ostringstream oss;
-  for (const auto table_col : table_col_names) {
+  for (const auto& table_col : table_col_names) {
     oss << ":" << table_col.first;
-    for (const auto col : table_col.second) {
+    for (const auto& col : table_col.second) {
       oss << "," << col;
     }
   }

@@ -333,7 +333,7 @@ void setLineVertexBufferDataEntry(
     const auto array_tv = boost::get<ArrayTargetValue>(&tv);
     if (array_tv && array_tv->is_initialized()) {
       const auto& scalar_tv_vector = array_tv->get();
-      for (const ScalarTargetValue scalar_tv : scalar_tv_vector) {
+      for (const ScalarTargetValue& scalar_tv : scalar_tv_vector) {
         vertexDataShPtr->push_back(DataFromTargetValue(&scalar_tv));
         if (ctr == 0) {
           for (size_t i = 0; i < num_duplicate_entries; i++) {
@@ -493,7 +493,7 @@ uint64_t RenderResultProcessor::renderPointsInSitu(RenderInfo& render_info) {
 
   std::vector<QueryDataLayout::AliasInfo> attr_info;
   attr_info.emplace_back("key", SQLTypeInfo(kBIGINT, true), -1, -1);
-  for (const auto te : render_info.targets) {
+  for (const auto& te : render_info.targets) {
     const auto alias = te->get_resname();
     int table_id = -1, col_id = -1;
     const auto target_expr = te->get_expr();

@@ -681,7 +681,7 @@ bool QueryRendererContext::isReadyForRender(const BaseMark& mark) const {
     return true;
   }
   auto mark_scales = mark.getScaleRefs();
-  for (const auto scale : mark_scales) {
+  for (const auto& scale : mark_scales) {
     if (!isReadyForRenderInternal(*scale)) {
       return false;
     }

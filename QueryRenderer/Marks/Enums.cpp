@@ -87,7 +87,7 @@ int convertStringToAngleUnitEnum(const std::string& val) {
 
 std::string to_string(const AngleUnit value) {
   CHECK_NE(value, AngleUnit::kCOUNT);
-  return symbol_angle_unit_strings[static_cast<int>(AngleUnit::kCOUNT)];
+  return symbol_angle_unit_strings[static_cast<int>(value)];
 }
 
 }  // namespace QueryRenderer

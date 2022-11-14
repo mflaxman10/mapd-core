@@ -72,6 +72,8 @@ std::string to_string(DataOutputFormat data_output_format) {
       return "Poly";
     case DataOutputFormat::kLines:
       return "Line";
+    case DataOutputFormat::kMesh2d:
+      return "Mesh2d";
     case DataOutputFormat::kUnsupported:
       return "Unsupported";
   }

@@ -78,6 +78,7 @@ class IndexBuffer : public PrimitiveAssemblyDependency, public BufferWrapper {
   uint32_t getIndexDataTypeByteSize() const { return static_cast<uint32_t>(data_type_); }
 
   void create(const void* data, uint64_t num_bytes) final;
+  void rebuild(const void* data, uint64_t num_bytes) final;
 
   template <typename T>
   void create(const std::vector<T>& indices) {

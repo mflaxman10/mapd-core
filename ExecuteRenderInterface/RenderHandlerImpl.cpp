@@ -893,6 +893,23 @@ std::string RenderHandler::Impl::parseToRelAlgAndAcquireLocks(
   return thrift_plan_result.plan_result;
 }
 
+ExecutionResult RenderHandler::Impl::sqlExecute(
+    const std::shared_ptr<const Catalog_Namespace::SessionInfo>& session_info,
+    const std::string& sql_query_str) {
+  ExecutionResult exec_result;
+  lockmgr::LockedTableDescriptors locks;
+  auto query_state = db_handler_->create_query_state(session_info, sql_query_str);
+  db_handler_->sql_execute_impl(exec_result,
+                                query_state->createQueryStateProxy(),
+                                /*column_format=*/true,
+                                session_info->get_executor_device_type(),
+                                -1,
+                                -1,
+                                /*uses_calcite=*/true,
+                                locks);
+  return exec_result;
+}
+
 void RenderHandler::Impl::dispatch_query_task(
     std::shared_ptr<QueryDispatchQueue::Task> query_task) {
   return db_handler_->dispatch_query_task(std::move(query_task), false);

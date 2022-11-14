@@ -40,6 +40,11 @@ struct LineBufferPtrs {
   QueryIndirectIboShPtr indirect_index_struct;
 };
 
+struct RasterMeshBufferPtrs {
+  QueryVertexBufferShPtr vbo;
+  QueryIndexBufferShPtr ibo;
+};
+
 struct TmpPolyBufferWkPtrs {
   std::weak_ptr<QueryVertexBuffer> verts;
   std::weak_ptr<QueryIndirectVbo> line_draw_struct;
@@ -57,9 +62,16 @@ struct TmpLineBufferWkPtrs {
   std::weak_ptr<QueryIndirectIbo> indirect_index_struct;
 };
 
+struct TmpRasterMeshBufferWkPtrs {
+  std::weak_ptr<QueryVertexBuffer> vbo;
+  std::weak_ptr<QueryIndexBuffer> ibo;
+};
+
 using TmpPolyBufferWkPtrMap = std::unordered_map<std::string, TmpPolyBufferWkPtrs>;
 using TmpLineBufferWkPtrMap = std::unordered_map<std::string, TmpLineBufferWkPtrs>;
 using TmpPolyDrawBatchInfoMap = std::unordered_map<std::string, PolyDrawBatchInfoUqPtr>;
+using TmpRasterMeshBufferWkPtrMap =
+    std::unordered_map<std::string, TmpRasterMeshBufferWkPtrs>;
 
 struct AccumExtentsPipelines {
   gfx::MaterialUqPtr extents_material;
@@ -198,6 +210,12 @@ class RootPerGpuData : private boost::noncopyable {
   bool hasPolyDrawBatchInfoForDataTable(const std::string& data_table_name);
   PolyDrawBatchInfoUqPtr extractPolyDrawBatchInfoForDataTable(
       const std::string& data_table_name);
+
+  TmpRasterMeshBufferWkPtrs* getTmpRasterMeshBuffersForDataTable(
+      const std::string& data_table_name);
+  TmpRasterMeshBufferWkPtrs& createTmpRasterMeshBuffersForDataTable(
+      const std::string& data_table_name);
+
   void releaseLineAndPolyBuffers();
 
   void clearQueryOutputBuffer();
@@ -240,6 +258,7 @@ class RootPerGpuData : private boost::noncopyable {
   TmpPolyBufferWkPtrMap tmp_poly_buffer_wk_ptr_map_;
   TmpLineBufferWkPtrMap tmp_line_buffer_wk_ptr_map_;
   TmpPolyDrawBatchInfoMap tmp_poly_draw_batch_info_map_;
+  TmpRasterMeshBufferWkPtrMap tmp_raster_mesh_buffer_wk_ptr_map_;
 
   std::unique_ptr<ClearQueryOutputBufferResources> clear_query_output_buffer_resources_;
 

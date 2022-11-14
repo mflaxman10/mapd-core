@@ -104,23 +104,22 @@ RenderQueryExecuteData RenderQueryRunnerAgg::executeAggRenderQuery(
   uint64_t num_rows{0};
   CHECK(!render_info_.isInSitu());
   switch (render_query_type) {
-    case RenderQuerySpecialtyType::POLYS: {
+    case RenderQuerySpecialtyType::kPolys: {
       num_rows = RenderResultProcessor::renderPolygonsNonInSitu(
           render_manager_, exe_result, session_info, data_loc, render_info_);
       break;
     }
-    case RenderQuerySpecialtyType::LINES:
+    case RenderQuerySpecialtyType::kLines:
       num_rows = RenderResultProcessor::renderLinesNonInSitu(
           render_manager_, exe_result, session_info, data_loc, render_info_);
       break;
-    case RenderQuerySpecialtyType::NONE:
+    case RenderQuerySpecialtyType::kNone:
       num_rows = RenderResultProcessor::renderPointsNonInSitu(
           exe_result, session_info, data_loc, render_info_);
       break;
-    default: {
-      CHECK(false);
+    case RenderQuerySpecialtyType::kMesh2d:
+      THROW_RUNTIME_EX("Mesh2d rendering is not supported in distributed.");
       break;
-    }
   }
 
   render_timer.render_time_ms += timer_stop(result_processor_clock);

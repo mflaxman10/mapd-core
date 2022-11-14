@@ -376,9 +376,9 @@ SqlQueryLineDataTableJSON::SqlQueryLineDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
     : BaseQueryLineDataTable(DataInputFormat::kSQL)
-    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::LINES)
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kLines)
     , just_initialized_{false} {
-  updateFromJSONObj(json_loc);
+  updateFromJSONObjInternal(json_loc);
 }
 
 SqlQueryLineDataTableJSON::~SqlQueryLineDataTableJSON() {}

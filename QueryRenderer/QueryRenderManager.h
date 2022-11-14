@@ -25,6 +25,7 @@ class RenderCmdQueue;
 class RenderSessionMgr;
 class PolyMgr;
 class LineMgr;
+class RasterMeshMgr;
 class GlobalRenderContext;
 
 class QueryRenderManager {
@@ -114,6 +115,11 @@ class QueryRenderManager {
   LineMgr& getLineMgr() const;
 
   //
+  // RasterMesh
+  //
+  RasterMeshMgr& getRasterMeshMgr() const;
+
+  //
   // Render API
   //
   // move
@@ -170,6 +176,7 @@ class QueryRenderManager {
   std::unique_ptr<RenderSessionMgr> render_session_mgr_;
   std::unique_ptr<PolyMgr> poly_cache_mgr_;
   std::unique_ptr<LineMgr> line_cache_mgr_;
+  std::unique_ptr<RasterMeshMgr> raster_mesh_cache_mgr_;
 
   mutable std::mutex render_mutex_, buffer_mutex_;
   size_t render_mem_bytes_;

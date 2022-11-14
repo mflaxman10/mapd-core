@@ -11,6 +11,7 @@ enum class GeomType {
   kLines,
   kLegacySymbols,
   kWindBarbs,
+  kMesh2d,
   kCOUNT
 };
 

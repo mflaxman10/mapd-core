@@ -1,6 +1,7 @@
 #include "QueryRenderer/Marks/Utils.h"
 
 #include "QueryRenderer/Marks/LineMark.h"
+#include "QueryRenderer/Marks/Mesh2dMark.h"
 #include "QueryRenderer/Marks/PointMark.h"
 #include "QueryRenderer/Marks/PolyMark.h"
 #include "QueryRenderer/Marks/SymbolMark.h"
@@ -46,6 +47,8 @@ BaseMarkUqPtr createMark(const JSONLocation& json_loc, QueryRendererContext& ctx
       return std::make_unique<SymbolMark>(json_loc, ctx);
     case GeomType::kWindBarbs:
       return std::make_unique<WindBarbMark>(json_loc, ctx);
+    case GeomType::kMesh2d:
+      return std::make_unique<Mesh2dMark>(json_loc, ctx);
     case GeomType::kCOUNT:
       CHECK(false) << "Invalid GeomType";
       return nullptr;

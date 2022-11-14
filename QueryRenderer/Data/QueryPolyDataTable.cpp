@@ -468,7 +468,7 @@ SqlQueryPolyDataTableJSON::SqlQueryPolyDataTableJSON(QueryRendererContext& ctx,
                                                      const std::string& name,
                                                      const JSONLocation& json_loc)
     : BaseQueryPolyDataTable(DataInputFormat::kSQL)
-    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::POLYS)
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kPolys)
     , just_initialized_{false}
     , query_type_changed_{true} {
   updateFromJSONObjInternal(json_loc);

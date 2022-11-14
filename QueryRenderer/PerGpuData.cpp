@@ -273,6 +273,28 @@ PolyDrawBatchInfoUqPtr RootPerGpuData::extractPolyDrawBatchInfoForDataTable(
   return tmp;
 }
 
+TmpRasterMeshBufferWkPtrs* RootPerGpuData::getTmpRasterMeshBuffersForDataTable(
+    const std::string& data_table_name) {
+  auto itr = tmp_raster_mesh_buffer_wk_ptr_map_.find(data_table_name);
+  if (itr != tmp_raster_mesh_buffer_wk_ptr_map_.end()) {
+    return &(itr->second);
+  }
+  return nullptr;
+}
+
+TmpRasterMeshBufferWkPtrs& RootPerGpuData::createTmpRasterMeshBuffersForDataTable(
+    const std::string& data_table_name) {
+  // Create the temporary wk pointers and get allocations
+  auto itr = tmp_raster_mesh_buffer_wk_ptr_map_.find(data_table_name);
+  RUNTIME_EX_ASSERT(
+      itr == tmp_raster_mesh_buffer_wk_ptr_map_.end(),
+      "Raster mesh buffers for data table \"" + data_table_name +
+          "\" already allocated. This may be due to a previously failed render");
+  return tmp_raster_mesh_buffer_wk_ptr_map_
+      .insert(std::make_pair(data_table_name, TmpRasterMeshBufferWkPtrs()))
+      .first->second;
+}
+
 void RootPerGpuData::releaseLineAndPolyBuffers() {
   // for each temp map, inactivate the buffer resources
   // note that line indices are optional
@@ -296,6 +318,14 @@ void RootPerGpuData::releaseLineAndPolyBuffers() {
   tmp_line_buffer_wk_ptr_map_.clear();
   tmp_poly_buffer_wk_ptr_map_.clear();
   tmp_poly_draw_batch_info_map_.clear();
+
+  // NOTE: not releasing/setting inactive the raster mesh buffers because the
+  // BaseQueryMeshDataTable instance will take ownership and be responsible for releasing
+  // back to the pool. As such the tmp map here is only used as a conduit to transfer the
+  // buffers between the ExecuteRenderInterface and the BaseQueryMeshDataTable instance.
+  // As such, this tmp map should be empty after the render. This enforces that it is
+  // empty.
+  tmp_raster_mesh_buffer_wk_ptr_map_.clear();
 }
 
 void RootPerGpuData::clearResources() {

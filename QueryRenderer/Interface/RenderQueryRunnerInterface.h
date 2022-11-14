@@ -14,7 +14,7 @@ class Executor;
 namespace QueryRenderer {
 
 class JSONLocation;
-enum class RenderQuerySpecialtyType { NONE = 0, POLYS, LINES };
+enum class RenderQuerySpecialtyType { kNone = 0, kPolys, kLines, kMesh2d };
 
 class RenderQueryRunnerInterface : public boost::noncopyable {
  public:

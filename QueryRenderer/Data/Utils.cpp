@@ -2,10 +2,12 @@
 
 #include "QueryRenderer/Data/QueryDataTable.h"
 #include "QueryRenderer/Data/QueryLineDataTable.h"
+#include "QueryRenderer/Data/QueryMeshDataTable.h"
 #include "QueryRenderer/Data/QueryPolyDataTable.h"
 #include "QueryRenderer/Data/QuerySourceDataTable.h"
 #include "QueryRenderer/QueryRendererContext.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
+#include "Shared/StringTransform.h"
 
 namespace QueryRenderer {
 
@@ -65,9 +67,18 @@ std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
     } else if (format_loc.isObject()) {
       auto format_type_loc = format_loc.getMember(JSONSchema_v1::Data::kTypeProp);
       if (format_type_loc.isValid()) {
-        std::string type = format_type_loc.getString();
+        RUNTIME_EX_ASSERT(format_type_loc.isString(),
+                          RapidJSONUtils::createJsonParseError(
+                              format_type_loc,
+                              "The '" + std::string(JSONSchema_v1::Data::kTypeProp) +
+                                  "' property in the '" +
+                                  std::string(JSONSchema_v1::Data::kFormatProp) +
+                                  "' object must be a string."));
+        std::string type = to_lower(format_type_loc.getString());
         if (type == "lines") {
           output_format = DataOutputFormat::kLines;
+        } else if (type == "raster_mesh2d") {
+          output_format = DataOutputFormat::kMesh2d;
         } else {
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               format_type_loc, "Unsupported table format type \"" + type + "\""));
@@ -78,7 +89,7 @@ std::pair<DataInputFormat, DataOutputFormat> getDataIOFormatsFromJSONObj(
                         RapidJSONUtils::createJsonParseError(
                             format_loc,
                             "The format of a data table is declared as a wrong type. "
-                            "It must be a string (polys) or an object (lines)."));
+                            "It must be a string (polys) or an object (lines/mesh2d)."));
     }
   }
 
@@ -140,6 +151,8 @@ QueryDataTableShPtr createDataTable(const JSONLocation& json_loc,
           return std::make_shared<SqlQueryPolyDataTableJSON>(ctx, table_name, json_loc);
         case DataOutputFormat::kLines:
           return std::make_shared<SqlQueryLineDataTableJSON>(ctx, table_name, json_loc);
+        case DataOutputFormat::kMesh2d:
+          return std::make_shared<SqlQueryMeshDataTableJSON>(ctx, table_name, json_loc);
         default:
           THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
               json_loc,

@@ -25,7 +25,7 @@ class BufferWrapper {
 
   uint64_t getNumBytes() const;
 
-  void rebuild(const void* data, uint64_t num_bytes);
+  virtual void rebuild(const void* data, uint64_t num_bytes);
   void updateSubData(const void* data, uint64_t num_bytes, uint64_t byte_offset);
   void validateUsability(const char* filename, int lineno);
   bool isUsable() const;

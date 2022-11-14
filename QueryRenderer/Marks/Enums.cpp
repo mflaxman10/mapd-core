@@ -23,7 +23,7 @@ inline int convert_string_to_enum(const std::string& val,
 
 // GeomType (Mark type)
 static std::array<std::string, static_cast<int>(GeomType::kCOUNT)> geom_type_strings =
-    {"POINTS", "POLYS", "SYMBOL", "LINES", "LEGACYSYMBOL", "WINDBARB"};
+    {"POINTS", "POLYS", "SYMBOL", "LINES", "LEGACYSYMBOL", "WINDBARB", "MESH2D"};
 
 std::string to_string(const GeomType value) {
   CHECK_NE(value, GeomType::kCOUNT);

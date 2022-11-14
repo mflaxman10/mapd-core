@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ExecuteRenderInterface/RenderHandlerImpl.h"
+#include "ExecuteRenderInterface/RenderQueryUtils/Metadata/RasterMeshMetadata.h"
 #include "ExecuteRenderInterface/RenderQueryUtils/RenderQueryExecutionOptions.h"
 #include "QueryEngine/Descriptors/RelAlgExecutionDescriptor.h"
 #include "QueryRenderer/Enums.h"
@@ -104,6 +105,8 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
   RenderInfo render_info_;
 
   RenderQueryExecutionOptions render_query_exec_opts_;
+
+  std::variant<std::monostate, RasterMeshMetadata> render_result_processor_metadata_;
 
   const DBHandler& getDBHandler() const {
     CHECK(render_handler_.db_handler_);

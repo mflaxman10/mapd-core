@@ -127,6 +127,20 @@
       "class": "geometry"
     },
     {
+      "filename": "mesh2dTemplate.vert",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "vertex"
+    },
+    {
+      "filename": "mesh2dTemplate.frag",
+      "file_path": "./Marks/shaders",
+      "internal_path": "Marks/",
+      "language": "glsl",
+      "class": "fragment"
+    },
+    {
       "filename": "colorConvertSubroutines.glsl",
       "file_path": "./Marks/shaders",
       "internal_path": "Marks/",

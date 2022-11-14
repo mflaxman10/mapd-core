@@ -97,7 +97,7 @@ SqlQueryDataTableJSON::SqlQueryDataTableJSON(QueryRendererContext& ctx,
                                              const std::string& name,
                                              const JSONLocation& json_loc)
     : BaseQueryDataTableVBO(DataInputFormat::kSQL)
-    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::NONE)
+    , BaseQueryDataTableSQLJSON(ctx, name, json_loc, RenderQuerySpecialtyType::kNone)
     , just_initialized_(false) {
   updateFromJSONObjInternal(json_loc);
 }

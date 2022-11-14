@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include "ExecuteRenderInterface/RenderQueryUtils/Metadata/RasterMeshMetadata.h"
 #include "QueryRenderer/QueryRenderManager.h"
 #include "QueryRenderer/Utils/RapidJSONUtils.h"
 
@@ -39,6 +40,13 @@ struct RenderResultProcessor {
                                   const Catalog_Namespace::SessionInfo& session,
                                   const JSONLocation* data_loc,
                                   RenderInfo& render_info);
+
+  static uint64_t processRasterMeshNonInsitu(
+      QueryRenderManager& render_manager,
+      const ExecutionResult& results,
+      const RasterMeshMetadata& raster_mesh_metadata,
+      const JSONLocation& data_loc,
+      RenderInfo& render_info);
 };
 
 }  // namespace QueryRenderer

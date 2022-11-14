@@ -27,6 +27,7 @@ set(QUERY_RENDERER_SOURCES
 
   Cache/LineMgr.cpp
   Cache/PolyMgr.cpp
+  Cache/RasterMeshMgr.cpp
   Cache/ResultCache.cpp
   Cache/RowIdHitTestOffsetData.cpp
 
@@ -34,6 +35,7 @@ set(QUERY_RENDERER_SOURCES
   Data/QueryDataTable.cpp
   Data/QueryPolyDataTable.cpp
   Data/QueryLineDataTable.cpp
+  Data/QueryMeshDataTable.cpp
   Data/QuerySourceDataTable.cpp
   Data/Utils.cpp
   Data/Types.cpp
@@ -144,6 +146,7 @@ list(APPEND QUERY_RENDERER_SOURCES
   Marks/SymbolDefinitions.cpp
   Marks/WindBarbDefinitions.cpp
   Marks/WindBarbMark.cpp
+  Marks/Mesh2dMark.cpp
   Marks/BaseRenderProperty.cpp
   Marks/RenderProperty.cpp
   Marks/RenderPropertyContainer.cpp

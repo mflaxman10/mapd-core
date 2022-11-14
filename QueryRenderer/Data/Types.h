@@ -44,6 +44,7 @@ enum class DataOutputFormat {
   kRows = 0,
   kPolys,
   kLines,
+  kMesh2d,
   kUnsupported  // leave as last enum
 };
 

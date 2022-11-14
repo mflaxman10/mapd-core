@@ -535,17 +535,20 @@ class RenderQueryRunner : public RenderQueryRunnerInterface {
     QueryDataLayoutShPtr vbolayout;
     QueryDataLayoutShPtr ubolayout;
     switch (render_query_type) {
-      case RenderQuerySpecialtyType::POLYS:
-      case RenderQuerySpecialtyType::LINES:
+      case RenderQuerySpecialtyType::kPolys:
+      case RenderQuerySpecialtyType::kLines:
         throw std::runtime_error(
             "Line or poly types are currently not supported for simulating query "
             "execution.");
-      case RenderQuerySpecialtyType::NONE:
+      case RenderQuerySpecialtyType::kNone:
 #ifdef HAVE_CUDA
         std::tie(vbolayout, ubolayout) = runCuda(render_manager_, query_str);
 #else   // !HAVE_CUDA
         std::tie(vbolayout, ubolayout) = runCPUQuery(render_manager_, query_str);
 #endif  // HAVE_CUDA
+        break;
+      case RenderQuerySpecialtyType::kMesh2d:
+        CHECK(false) << "Not implemented";
         break;
     }
     auto tmpresults = std::make_shared<ResultSet>(0, 0, nullptr);

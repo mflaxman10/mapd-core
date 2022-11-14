@@ -9,6 +9,7 @@
 #include "LockMgr/LockMgr.h"
 #include "QueryEngine/RelAlgDag.h"
 #include "QueryEngine/RelAlgExecutor.h"
+#include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "Shared/measure.h"
 #include "ThriftHandler/DBHandler.h"
@@ -99,7 +100,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
     const JSONLocation*,
     const RenderQueryOptions& query_opts,
     const RenderQuerySpecialtyType render_query_type) {
-  CHECK(render_query_type == RenderQuerySpecialtyType::POLYS)
+  CHECK(render_query_type == RenderQuerySpecialtyType::kPolys)
       << "pre-parse of the render-queries are currently only supported for POLYS";
 
   // TODO(croot):
@@ -131,7 +132,7 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
   // ssbo layout when a lines/polys render. Could there ever be a situation where
   // the data from the query for lines/polys could go in the vbo? If so, we need
   // to properly populate the vbo here then too.
-  const bool is_notpolyline_render = render_query_type == RenderQuerySpecialtyType::NONE;
+  const bool is_notpolyline_render = render_query_type == RenderQuerySpecialtyType::kNone;
   return {
       RenderQueryStructure(render_info_.targets,
                            getReferencedTablesPostQueryRun(render_query_type),
@@ -139,6 +140,130 @@ RenderQueryParseData RenderQueryRunner::executeQueryParse(
       RenderQueryBufferLayouts((is_notpolyline_render ? query_data_layout : nullptr),
                                (is_notpolyline_render ? nullptr : query_data_layout))};
 }
+
+namespace {
+
+int64_t get_bigint_from_column(const std::vector<TargetValue>& row,
+                               const uint32_t column_idx) {
+  CHECK_GE(row.size(), column_idx);
+  auto const* scalar_value = boost::get<ScalarTargetValue>(&row[column_idx]);
+  CHECK(scalar_value != nullptr);
+  auto const* int_value = boost::get<int64_t>(scalar_value);
+  CHECK(int_value != nullptr);
+  return *int_value;
+}
+
+std::pair<RasterMeshMetadata, std::string> validate_raster_mesh2d(
+    RenderHandler::Impl& render_handler,
+    const std::shared_ptr<const Catalog_Namespace::SessionInfo>& session_info,
+    const std::string& raster_query_str,
+    const JSONLocation& data_loc) {
+  RasterMeshMetadata raster_mesh_metadata;
+  const auto format_loc = data_loc.getMember(JSONSchema_v1::Data::kFormatProp);
+  CHECK(format_loc.isValid());
+  CHECK(format_loc.isObject());
+
+  auto format_type_loc = format_loc.getMember(JSONSchema_v1::Data::kTypeProp);
+  CHECK(format_type_loc.isValid());
+  CHECK(format_type_loc.isString());
+
+  auto const format_type = to_lower(format_type_loc.getString());
+
+  CHECK(format_type == "raster_mesh2d");
+
+  auto const coords_loc = format_loc.getMember(JSONSchema_v1::Data::kCoordsProp);
+  CHECK(coords_loc.isValid());
+  CHECK(coords_loc.isObject());
+
+  auto const x_loc = coords_loc.getMember(JSONSchema_v1::Data::kXProp);
+  CHECK(x_loc.isValid());
+  CHECK(x_loc.isString());
+  raster_mesh_metadata.x_coord_name = x_loc.getString();
+
+  auto const y_loc = coords_loc.getMember(JSONSchema_v1::Data::kYProp);
+  CHECK(y_loc.isValid());
+  CHECK(y_loc.isString());
+  raster_mesh_metadata.y_coord_name = y_loc.getString();
+
+  auto const count_star_query =
+      "SELECT count(*) as total_count FROM (" + raster_query_str + ")";
+
+  auto const y_dimension_size_query = "SELECT min(total_count), max(total_count) from (" +
+                                      count_star_query + " GROUP BY " +
+                                      raster_mesh_metadata.x_coord_name + ")";
+
+  auto const x_dimension_size_query = "SELECT min(total_count), max(total_count) from (" +
+                                      count_star_query + " GROUP BY " +
+                                      raster_mesh_metadata.y_coord_name + ")";
+
+  auto execute_query = [&](auto const& json_loc,
+                           auto const& query_string) -> std::shared_ptr<ResultSet> {
+    try {
+      return render_handler.sqlExecute(session_info, query_string).getRows();
+    } catch (const std::exception& e) {
+      THROW_RUNTIME_EX(RapidJSONUtils::createJsonParseError(
+          json_loc,
+          "Exception running prequery to determine raster dimensions for query '" +
+              raster_query_str + "'. " + e.what()));
+    }
+  };
+
+  auto count_star_result = execute_query(coords_loc, count_star_query);
+  CHECK(count_star_result);
+  CHECK_EQ(count_star_result->rowCount(), 1u);
+  auto const total_raster_size =
+      get_bigint_from_column(count_star_result->getRowAt(0), 0);
+
+  uint32_t raster_size_x{0};
+  uint32_t raster_size_y{0};
+
+  if (total_raster_size > 0) {
+    auto get_dimension_size_from_query = [&](auto const& json_loc,
+                                             auto const& dimension_size_query,
+                                             auto const dimension_tag) -> uint32_t {
+      auto dimension_size_result = execute_query(json_loc, dimension_size_query);
+      CHECK(dimension_size_result);
+      CHECK_EQ(dimension_size_result->rowCount(), 1u);
+      auto const row = dimension_size_result->getRowAt(0);
+      auto const min_dimension_size = get_bigint_from_column(row, 0);
+      auto const max_dimension_size = get_bigint_from_column(row, 1);
+
+      RUNTIME_EX_ASSERT(
+          min_dimension_size == max_dimension_size,
+          "Inalid raster mesh. Result of raster render query '" + raster_query_str +
+              "' would not be a planar, rectilinear raster grid. The " + dimension_tag +
+              " dimension of the raster is irregular (one scanline in " + dimension_tag +
+              " has " + std::to_string(min_dimension_size) + "pixels, another has " +
+              std::to_string(max_dimension_size) + " pixels)");
+
+      // TODO(croot): should we put limits on the size of the raster that we can process?
+      CHECK_LE(min_dimension_size, std::numeric_limits<uint32_t>::max());
+
+      return static_cast<uint32_t>(min_dimension_size);
+    };
+
+    raster_size_x =
+        get_dimension_size_from_query(coords_loc, x_dimension_size_query, 'X');
+    raster_size_y =
+        get_dimension_size_from_query(coords_loc, y_dimension_size_query, 'Y');
+
+    RUNTIME_EX_ASSERT(
+        raster_size_x * raster_size_y == total_raster_size,
+        "Inalid raster mesh. Result of raster render query '" + raster_query_str +
+            "' would not be planar (calculated the resolution of the raster to be " +
+            std::to_string(raster_size_x) + "x" + std::to_string(raster_size_y) +
+            ", but there are " + std::to_string(total_raster_size) +
+            " total pixels resulting from the query)");
+  }
+
+  raster_mesh_metadata.dimensions = {raster_size_x, raster_size_y};
+
+  return {raster_mesh_metadata,
+          raster_query_str + " ORDER BY " + raster_mesh_metadata.y_coord_name + ", " +
+              raster_mesh_metadata.x_coord_name + " ASC"};
+}
+
+}  // namespace
 
 RenderQueryExecuteData RenderQueryRunner::executeQuery(
     RenderQueryExecuteTimer& render_timer,
@@ -149,6 +274,15 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
     const heavyai::InSituFlags insitu_flags) {
   // reset any layouts from prior executions
   render_info_.reset(query_opts, insitu_flags);
+
+  auto new_query_str = query_str;
+  if (render_query_type == RenderQuerySpecialtyType::kMesh2d) {
+    RUNTIME_EX_ASSERT(getServerRole() == ServerRole::kSingle,
+                      "Mesh rendering is not supported in distributed");
+    CHECK(data_loc);
+    std::tie(render_result_processor_metadata_, new_query_str) = validate_raster_mesh2d(
+        render_handler_, render_info_.getSessionInfoPtr(), query_str, *data_loc);
+  }
 
 #ifndef HAVE_CUDA
   // no CUDA at all
@@ -164,7 +298,7 @@ RenderQueryExecuteData RenderQueryRunner::executeQuery(
   RenderHandler::Impl::QueryLockState query_lock_state;
   auto clock_begin = timer_start();
   auto query_ra = render_handler_.parseToRelAlgAndAcquireLocks(
-      query_str, render_info_, &query_lock_state);
+      new_query_str, render_info_, &query_lock_state);
   render_timer.query_parse_time_ms += timer_stop(clock_begin);
 
   // NOTE: render allocator only really needs to be initialized for in-situ queries, but
@@ -477,7 +611,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
   uint64_t num_rows{0};
   if (render_info_.isInSitu()) {
     switch (render_query_type) {
-      case RenderQuerySpecialtyType::POLYS: {
+      case RenderQuerySpecialtyType::kPolys: {
         num_rows = RenderResultProcessor::renderGeoInSitu(
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kPOLYGONS,
@@ -487,7 +621,7 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             render_info_);
         break;
       }
-      case RenderQuerySpecialtyType::LINES: {
+      case RenderQuerySpecialtyType::kLines: {
         num_rows = RenderResultProcessor::renderGeoInSitu(
             render_manager_,
             RenderResultProcessor::InSituGeoRenderType::kLINES,
@@ -497,35 +631,45 @@ RenderQueryExecuteData RenderQueryRunner::executeRenderQuery(
             render_info_);
         break;
       }
-      case RenderQuerySpecialtyType::NONE: {
+      case RenderQuerySpecialtyType::kNone: {
         num_rows = RenderResultProcessor::renderPointsInSitu(render_info_);
         break;
       }
-      default: {
-        CHECK(false);
+      case RenderQuerySpecialtyType::kMesh2d: {
+        // Unreachable because all mesh2d rendering should be forced non-insitu
+        UNREACHABLE();
         break;
       }
     }
   } else {
     // non-in-situ data
     switch (render_query_type) {
-      case RenderQuerySpecialtyType::POLYS: {
+      case RenderQuerySpecialtyType::kPolys: {
         num_rows = RenderResultProcessor::renderPolygonsNonInSitu(
             render_manager_, exe_result, session_info, data_loc, render_info_);
         break;
       }
-      case RenderQuerySpecialtyType::LINES: {
+      case RenderQuerySpecialtyType::kLines: {
         num_rows = RenderResultProcessor::renderLinesNonInSitu(
             render_manager_, exe_result, session_info, data_loc, render_info_);
         break;
       }
-      case RenderQuerySpecialtyType::NONE: {
+      case RenderQuerySpecialtyType::kNone: {
         num_rows = RenderResultProcessor::renderPointsNonInSitu(
             exe_result, session_info, data_loc, render_info_);
         break;
       }
-      default: {
-        CHECK(false);
+      case RenderQuerySpecialtyType::kMesh2d: {
+        RUNTIME_EX_ASSERT(getServerRole() == ServerRole::kSingle,
+                          "Mesh2d rendering in distributed is not supported");
+        CHECK(std::holds_alternative<RasterMeshMetadata>(
+            render_result_processor_metadata_));
+        num_rows = RenderResultProcessor::processRasterMeshNonInsitu(
+            render_manager_,
+            exe_result,
+            std::get<RasterMeshMetadata>(render_result_processor_metadata_),
+            *data_loc,
+            render_info_);
         break;
       }
     }

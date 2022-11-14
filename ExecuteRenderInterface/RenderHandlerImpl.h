@@ -126,6 +126,13 @@ class RenderHandler::Impl : public boost::noncopyable {
                                            RenderInfo& render_info,
                                            QueryLockState* query_lock_state);
 
+  /**
+   * Parses and executes a standalone sql query
+   */
+  ExecutionResult sqlExecute(
+      const std::shared_ptr<const Catalog_Namespace::SessionInfo>& session_info,
+      const std::string& sql_query_str);
+
  private:
   void disconnect(const TSessionId& session);
 

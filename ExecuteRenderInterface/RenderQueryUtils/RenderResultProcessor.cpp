@@ -9,6 +9,7 @@
 #include "QueryEngine/GpuRtConstants.h"
 #include "QueryRenderer/Cache/LineMgr.h"
 #include "QueryRenderer/Cache/PolyMgr.h"
+#include "QueryRenderer/Cache/RasterMeshMgr.h"
 #include "QueryRenderer/Data/Utils.h"
 #include "QueryRenderer/QueryDataLayout.h"
 #include "QueryRenderer/Utils/ProfUtils.h"
@@ -98,6 +99,7 @@ RenderDataQueryResult getRenderDataTemplate(
     const std::vector<std::shared_ptr<Analyzer::TargetEntry>>& targets,
     const std::vector<unsigned int>& target_column_indices,
     const std::unordered_set<unsigned int>& target_column_indices_to_ignore,
+    const std::unordered_map<std::string, std::string>& target_aliases,
     const size_t entry_count,
     const RowIdStatus& rowid_status,
     const bool uses_result_set,
@@ -135,7 +137,10 @@ RenderDataQueryResult getRenderDataTemplate(
     }
 
     // name
-    const auto alias = targets_meta[i].get_resname();
+    auto alias = targets_meta[i].get_resname();
+    if (auto itr = target_aliases.find(alias); itr != target_aliases.end()) {
+      alias = itr->second;
+    }
 
     // type
     if (static_cast<int>(i) == rowid_status.rowid_idx && uses_result_set) {
@@ -538,9 +543,10 @@ uint64_t RenderResultProcessor::renderPointsInSitu(RenderInfo& render_info) {
 
 size_t ExecutorProcessResultRows(
     const ResultSet& rows,
-    std::function<void(std::vector<TargetValue>&&, const size_t, const size_t)> do_work) {
+    std::function<void(std::vector<TargetValue>&&, const size_t, const size_t)> do_work,
+    const bool force_singlethreaded = false) {
   size_t entry_count = rows.entryCount();
-  if (!DISABLE_MULTI_THREADING && !rows.isTruncated() &&
+  if (!DISABLE_MULTI_THREADING && !force_singlethreaded && !rows.isTruncated() &&
       entry_count > kMinRowCountWorthMultiThreading) {
     const size_t worker_count = cpu_threads();
     std::vector<std::future<void>> threads;
@@ -754,7 +760,8 @@ uint64_t RenderResultProcessor::renderLinesNonInSitu(
   auto data_query_result = getRenderDataTemplate(resultTargets,
                                                  render_info.targets,
                                                  data_query_indices,
-                                                 {},
+                                                 {},  // targets to ignore
+                                                 {},  // extra target aliases
                                                  row_count,
                                                  rowid_status,
                                                  true,   // uses a result set
@@ -2129,6 +2136,7 @@ uint64_t renderResultPolygonsNonInsitu(QueryRenderManager& render_manager,
                             render_info.targets,
                             target_column_indices,
                             physical_column_target_indices_to_ignore,
+                            {},  // extra target aliases
                             0,
                             rowid_status,
                             true,    // uses a result set
@@ -2691,7 +2699,8 @@ uint64_t RenderResultProcessor::renderGeoInSitu(
                             render_info.targets,
                             target_column_indices,
                             target_column_indices_to_ignore,
-                            0,  // not allocating buffer so this can be zero
+                            {},  // extra target aliases
+                            0,   // not allocating buffer so this can be zero
                             RowIdStatus(result_targets.size(), render_info),
                             false,   // in-situ render, so does not use a result set
                             false);  // do NOT allocate local per-row buffer
@@ -3131,7 +3140,8 @@ uint64_t RenderResultProcessor::renderPointsNonInSitu(
   auto data_query_result = getRenderDataTemplate(resultTargets,
                                                  render_info.targets,
                                                  target_column_indices,
-                                                 {},
+                                                 {},  // target columns to ignore
+                                                 {},  // extra target aliases
                                                  row_count,
                                                  rowid_status,
                                                  true,   // uses a result set
@@ -3160,6 +3170,144 @@ uint64_t RenderResultProcessor::renderPointsNonInSitu(
       gpu_idx);
   render_info.render_allocator_map_ptr->setDataLayout(
       data_query_result.render_data_layout);
+
+  render_info.setQueryVboLayout(data_query_result.render_data_layout);
+
+  return row_count;
+}
+
+uint64_t RenderResultProcessor::processRasterMeshNonInsitu(
+    QueryRenderManager& render_manager,
+    const ExecutionResult& results,
+    const RasterMeshMetadata& raster_mesh_metadata,
+    const JSONLocation& data_loc,
+    RenderInfo& render_info) {
+  // TODO(croot): do something more sophisticated (avail mem, etc.) to determine which
+  // gpu to use
+  const int gpu_idx = 0;
+
+  const auto name_loc = data_loc.getMember(JSONSchema_v1::Data::kNameProp);
+  CHECK(name_loc.isString());
+
+  auto const& rows = results.getRows();
+  auto const entry_count = rows->entryCount();
+  auto const row_count = rows->rowCount(entry_count > kMinRowCountWorthMultiThreading);
+  const bool force_singlethreaded = entry_count > row_count;
+
+  auto const raster_width = raster_mesh_metadata.getWidth();
+  auto const raster_height = raster_mesh_metadata.getHeight();
+
+  CHECK_EQ(raster_width * raster_height, row_count)
+      << raster_width << "x" << raster_height << " != " << row_count;
+
+  if (row_count == 0) {
+    return row_count;
+  }
+
+  const auto& result_targets = results.getTargetsMeta();
+  const auto rowid_status = get_rowid_status(result_targets, render_info);
+
+  std::vector<unsigned int> target_column_indices(result_targets.size());
+  std::iota(target_column_indices.begin(), target_column_indices.end(), 0);
+  auto data_query_result = getRenderDataTemplate(
+      result_targets,
+      render_info.targets,
+      target_column_indices,
+      {},  // targert columns to ignore
+      {{raster_mesh_metadata.x_coord_name, "x"},
+       {raster_mesh_metadata.y_coord_name, "y"}},  // extra target aliases
+      row_count,
+      rowid_status,
+      true,   // uses a result set
+      true);  // allocate local row data buffer
+
+  std::function<void(std::vector<TargetValue>&&, const size_t, const size_t)> do_work;
+  if (force_singlethreaded) {
+    do_work = [&](std::vector<TargetValue>&& crt_row,
+                  const size_t row_idx,
+                  const size_t resultrow_entry_idx) {
+      setNonInSituRenderDataEntry(data_query_result,
+                                  crt_row,
+                                  result_targets,
+                                  row_idx,
+                                  resultrow_entry_idx,
+                                  rowid_status,
+                                  data_query_result.align_bytes);
+    };
+  } else {
+    do_work = [&](std::vector<TargetValue>&& crt_row,
+                  const size_t row_idx,
+                  const size_t resultrow_entry_idx) {
+      // we know that resultrow_entry_idx is the row index of the result set
+      setNonInSituRenderDataEntry(data_query_result,
+                                  crt_row,
+                                  result_targets,
+                                  resultrow_entry_idx,
+                                  resultrow_entry_idx,
+                                  rowid_status,
+                                  data_query_result.align_bytes);
+    };
+  }
+
+  ExecutorProcessResultRows(*rows, do_work, force_singlethreaded);
+
+  // Since we know that the input raster result set is in row-major order,
+  // and we know the dimensions, the indices for triangulating the mesh will be in a very
+  // predictable form and can be generated on its own.
+
+  // TODO(croot): multithread this, and/or, generate it in parallel while building the vbo
+  // above
+  auto const num_triangles = (raster_width - 1) * (raster_height - 1) * 2;
+  std::vector<uint32_t> indices(num_triangles * 3);
+
+  uint32_t index_buffer_idx = 0;
+  for (uint32_t y = 0; y < raster_height - 1; ++y) {
+    auto const y_offset = y * raster_width;
+    for (uint32_t x = 0; x < raster_width - 1; ++x) {
+      auto const lower_left_idx = y_offset + x;
+      auto const lower_right_idx = lower_left_idx + 1;
+      auto const upper_left_idx = lower_left_idx + raster_width;
+      auto const upper_right_idx = upper_left_idx + 1;
+      indices[index_buffer_idx++] = lower_left_idx;
+      indices[index_buffer_idx++] = lower_right_idx;
+      indices[index_buffer_idx++] = upper_left_idx;
+      indices[index_buffer_idx++] = upper_left_idx;
+      indices[index_buffer_idx++] = lower_right_idx;
+      indices[index_buffer_idx++] = upper_right_idx;
+    }
+  }
+
+  // create the in-situ buffers
+  auto& raster_mesh_mgr = render_manager.getRasterMeshMgr();
+  auto buffer_ptrs = raster_mesh_mgr.createRasterMeshBuffers(
+      name_loc.getString(),
+      gpu_idx,
+      {data_query_result.num_data_bytes, indices.size() * sizeof(uint32_t)});
+
+  auto interop_handles = raster_mesh_mgr.getCudaHandles(buffer_ptrs, gpu_idx);
+
+#ifdef HAVE_CUDA
+  auto const* cuda_mgr = render_manager.getCudaMgr();
+  cuda_mgr->setContext(gpu_idx);
+  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.vbo_handle.handle),
+               data_query_result.data.get(),
+               interop_handles.vbo_handle.num_bytes);
+
+  cuMemcpyHtoD(reinterpret_cast<CUdeviceptr>(interop_handles.ibo_handle.handle),
+               indices.data(),
+               interop_handles.ibo_handle.num_bytes);
+#else   // !HAVE_CUDA
+  std::memcpy(interop_handles.vbo_handle.handle,
+              data_query_result.data.get(),
+              interop_handles.vbo_handle.num_bytes);
+
+  std::memcpy(interop_handles.ibo_handle.handle,
+              indices.data(),
+              interop_handles.ibo_handle.num_bytes);
+#endif  // HAVE_CUDA
+
+  buffer_ptrs.vbo->setQueryDataLayout(data_query_result.render_data_layout,
+                                      data_query_result.num_data_bytes);
 
   render_info.setQueryVboLayout(data_query_result.render_data_layout);
 

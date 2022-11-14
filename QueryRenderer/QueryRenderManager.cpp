@@ -10,6 +10,7 @@
 #include "QueryRenderer/Cache/HitTestCacheResults.h"
 #include "QueryRenderer/Cache/LineMgr.h"
 #include "QueryRenderer/Cache/PolyMgr.h"
+#include "QueryRenderer/Cache/RasterMeshMgr.h"
 #include "QueryRenderer/Cache/ResultCache.h"
 #include "QueryRenderer/GlobalRenderContext.h"
 #include "QueryRenderer/Interface/RenderQueryRunnerInterface.h"
@@ -101,6 +102,8 @@ QueryRenderManager::QueryRenderManager(Data_Namespace::DataMgr* data_mgr,
       std::make_unique<PolyMgr>(*global_context_, *command_queue_, cuda_mgr);
   line_cache_mgr_ = std::make_unique<LineMgr>(
       *global_context_, *command_queue_, cuda_mgr, buffer_mutex_);
+  raster_mesh_cache_mgr_ =
+      std::make_unique<RasterMeshMgr>(*global_context_, *command_queue_, cuda_mgr);
 
   // Register our atexit handler. This is necessary to ensure that we clear resources
   // and destroy contexts before the ICDs atexit handlers are called.
@@ -275,6 +278,13 @@ PolyMgr& QueryRenderManager::getPolyMgr() const {
 //
 LineMgr& QueryRenderManager::getLineMgr() const {
   return *line_cache_mgr_;
+}
+
+//
+// RasterMesh
+//
+RasterMeshMgr& QueryRenderManager::getRasterMeshMgr() const {
+  return *raster_mesh_cache_mgr_;
 }
 
 //

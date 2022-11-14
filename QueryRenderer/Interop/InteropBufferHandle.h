@@ -21,4 +21,9 @@ struct LineInteropBufferHandles {
   InteropMappedBufferDescriptor ssbo_handle;
 };
 
+struct RasterMeshInteropBufferHandles {
+  InteropMappedBufferDescriptor vbo_handle;
+  InteropMappedBufferDescriptor ibo_handle;
+};
+
 }  // namespace QueryRenderer

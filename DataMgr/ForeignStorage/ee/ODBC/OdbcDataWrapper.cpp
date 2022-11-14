@@ -1216,7 +1216,7 @@ DataPreview OdbcDataWrapper::getDataPreview(size_t max_row_count) const {
   DataPreview preview;
   auto odbc_connection = OdbcConnection::create(getDbConnectionInfo(), user_mapping_);
   auto column_remote_data_vec =
-      odbc_connection->runMultiColumnSelectCmd(getDbSelect(), max_row_count);
+      odbc_connection->runDataPreviewMultiColumnSelectCmd(getDbSelect(), max_row_count);
   auto column_count = column_remote_data_vec.size();
   for (size_t column_index = 0; column_index < column_count; column_index++) {
     const auto& remote_column_description =

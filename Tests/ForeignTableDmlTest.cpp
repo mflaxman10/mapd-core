@@ -2286,6 +2286,8 @@ class OdbcThriftTest : public ThriftTest {
       {"DECIMAL", kDECIMAL},
       {"DOUBLE", kDOUBLE},
       {"TEXT", kTEXT},
+      {"VARCHAR", kTEXT},
+      {"WVARCHAR", kTEXT},
       {"TIME", kTIME},
       {"TIMESTAMP", kTIMESTAMP},
       {"DATE", kDATE},
@@ -2503,20 +2505,26 @@ class OdbcDetectColumnTestParamaterized
     for (const auto& [name, type] : column_types) {
       auto type_name = type;
       static std::regex decimal_regex{"DECIMAL\\((\\d+)\\s*,\\s*(\\d+)\\)"};
-      std::smatch match;
-      if (std::regex_match(type_name, match, decimal_regex)) {
-        CHECK_EQ(match.size(), static_cast<size_t>(3));
+      std::smatch dec_match;
+      if (std::regex_match(type_name, dec_match, decimal_regex)) {
+        CHECK_EQ(dec_match.size(), static_cast<size_t>(3));
         type_name = "DECIMAL";
       }
+      static std::regex varchar_regex{"VARCHAR\\((\\d+)\\s*\\)"};
+      std::smatch var_match;
+      if (std::regex_match(type_name, var_match, varchar_regex)) {
+        CHECK_EQ(var_match.size(), static_cast<size_t>(2));
+        type_name = "VARCHAR";
+      }
       auto it = sql_type_name_to_type_.find(type_name);
-      CHECK(it != sql_type_name_to_type_.end());
+      CHECK(it != sql_type_name_to_type_.end()) << "Remote name [" << type_name << "]";
       SQLTypeInfo type_info{it->second};
       if (type_info.is_string()) {
         type_info.set_compression(kENCODING_DICT);
       } else if (type_info.is_decimal()) {
-        CHECK_EQ(match.size(), static_cast<size_t>(3));
-        type_info.set_precision(std::stoi(match[1]));
-        type_info.set_scale(std::stoi(match[2]));
+        CHECK_EQ(dec_match.size(), static_cast<size_t>(3));
+        type_info.set_precision(std::stoi(dec_match[1]));
+        type_info.set_scale(std::stoi(dec_match[2]));
       } else if (isSnowflakeDsn()) {
         if (type_info.is_integer()) {
           type_info = {kBIGINT};
@@ -2538,6 +2546,55 @@ class OdbcDetectColumnTestParamaterized
             getGeoColumnType(kMULTIPOLYGON)};
   }
 };
+
+TEST_P(OdbcDetectColumnTestParamaterized, VariableLengthCharacterColumn) {
+  //  Test that the dynamic db fsi discovery process works for variable length fields
+  //  with a specific emphasis on postgres.
+
+  //  Postgres allows the declaration of its VARCHAR field with or without a dimension.
+  //  For example VARCHAR or VARCHAR(12600). When declared with a dimension the ODBC
+  //  reports the width appropriately and postgres will throw an error if a pgm
+  //  attempts to insert a string that is longer than the column is wide.
+  //
+  //  When a column width is not defined, the max column width is is very large,
+  //  however the postgres ODBC driver reports the width as 255
+  //
+  //  TEXT fields in postgres can also be of variable length, but do not take a width
+  //  qualifier when created. Again, regardless of the actual width the postgres ODBC
+  //  driver will report a TEXT column width as 8190.
+
+  std::vector<NameTypePair> remote_column_pairs{{"txt_1", "TEXT"}, {"txt_2", "VARCHAR"}};
+  if (wrapper_type_ == "redshift") {
+    // Redshift TEXT columns cannot be created with width and can be up to 256 char wide.
+    // Redshift VARCHAR columns have to be created with width.
+    // In this case the code odbc_driver will correct the detected width of 12600 and
+    // 'narrow' it to the actual max width of the columns - 12505.
+    remote_column_pairs = {{"txt_1", "VARCHAR(12600)"}, {"txt_2", "VARCHAR(12600)"}};
+  }
+  createRemoteTable(default_table_name,
+                    remote_column_pairs,
+                    dsn_,
+                    getDataFilesPath() + "oversized_char_field.csv");
+  auto q = getSqlSelectQuery(remote_column_pairs, dsn_);
+
+  auto result = detect(getSqlSelectQuery(remote_column_pairs, dsn_), "txt_1", dsn_);
+
+  assertExpectedColumns(
+      result, getColumnNames(remote_column_pairs), getColumnTypes(remote_column_pairs));
+
+  // Note the 12505 is the length of the long strings in the csv file
+  std::string long_text_1{"12505"};
+  std::string long_quoted_text_2{"12505"};
+  for (int32_t i = 0; i < 2500; ++i) {
+    long_text_1 += "text1";
+    long_quoted_text_2 += "text2";
+  }
+  std::vector<std::vector<std::string>> reference_result{
+      {long_text_1, "quoted text 2"},
+      {"text1", long_quoted_text_2},
+  };
+  assertExpectedSampleRows(result, reference_result);
+}
 
 TEST_P(OdbcDetectColumnTestParamaterized, ScalarTypes) {
   auto dsn = GetParam();

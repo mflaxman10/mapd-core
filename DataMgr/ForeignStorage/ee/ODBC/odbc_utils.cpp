@@ -18,7 +18,7 @@
 #include <boost/numeric/conversion/cast.hpp>
 #include <boost/range/adaptor/indexed.hpp>
 // Note this sqltypes is from the odbc include directory
-// and should not ne mixed up with the omnisci shared/sqltypes.h
+// and should not be mixed up with the omnisci shared/sqltypes.h
 #include <sqltypes.h>
 
 #include "Catalog/ColumnDescriptor.h"
@@ -26,9 +26,12 @@
 #include "ImportExport/CopyParams.h"
 #include "OdbcDataWrapper.h"
 #include "Shared/DateTimeParser.h"
+#include "Shared/SysDefinitions.h"
 
 namespace {
 bool has_variable_length_input(const SQLTypeInfo type_info) {
+  // SQLTypeInfo is a heavy.ai data structure.  This
+  // function reports on a column in a heavy table.
   return type_info.is_string() || type_info.is_geometry();
 }
 
@@ -64,9 +67,6 @@ class TemporalConverter {
     auto* sql_tm = reinterpret_cast<TEMPORAL_TYPE const*>(raw_sql_tm);
 
     setDateTimeStruct(sql_tm);
-    // Note these are all unsigned values so  just check top of range.
-    // The source of the struct is a db, so a basic range check on days in a month should
-    // be okay.  As the db doesn't bounds check limits
     if (validateDateTime()) {
       std::stringstream e_stream;
       e_stream << "Time conversion error for input structure " << *sql_tm
@@ -228,7 +228,7 @@ using OdbcStatus = std::tuple<bool, std::string>;
 
 // Struct passed to SQLDescribeCol to get column info,
 struct OdbcColumnDesc {
-  // Depending on the type of column names are around 128 long
+  // Depending on the type of dbms, column names are around 128 long
   // With scheme qualification they should still fit into 2048.
   // If the field is too small SQLDescribeCol should return
   // SQL_SUCCESS_WITH_INFO. providing the correct length in a
@@ -253,12 +253,17 @@ struct OdbcColumnDesc {
        << col_type << "]";
     return ss.str();
   }
+  bool isVariableWidthColumn() {
+    // Remote db column type
+    return col_type == SQL_VARCHAR || col_type == SQL_LONGVARCHAR ||
+           col_type == SQL_WLONGVARCHAR || col_type == SQL_WVARCHAR;
+  }
 };
 
 void updateRemoteColumnDetails(foreign_storage::RemoteColumnDescription& rcd,
                                const OdbcColumnDesc& odbc_cd) {
   static const std::map<SQLSMALLINT, SQLLEN> octet_size_lookup{
-      // Note variable length types are note included,
+      // Note variable length types are not included in this map
       {SQL_BIT, 1},
       {SQL_TINYINT, 1},
       {SQL_SMALLINT, 2},
@@ -603,9 +608,9 @@ class OdbcSelectHandle : public OdbcBaseHandle {
     // SQLDescribeCol returns the display size of a column
     // (which isn't needed) rather than its size in bytes
     // or the octet_transfer_size.  To get the size in bytes
-    //  make an extra call to SQLColAttribute using SQL_DESC_OCTET.
-    //  However, some drivers don't honour this call (sqlite) returning
-    //  the display size.  For the moment a hardwired table is used
+    // make an extra call to SQLColAttribute using SQL_DESC_OCTET.
+    // However, some drivers don't honour this call (sqlite) returning
+    // the display size.  For the moment a hardwired table is used
     // instead
     CHECK_STATUS(sqlCallValidation(
         SQLDescribeCol(getRawHandle(),
@@ -756,14 +761,6 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
                        0)));
   }
 
-  void fetchRecordNextBlock() {
-    // The number of records in the block has been pre-calculated It should be the the
-    // same size as the number of records expected by the chunk being filled.  We should
-    // always get the exact number of record back; SQL_NO_DATA is therefore considered an
-    // error.
-    THROW_STATUS(sqlCallValidation(SQLFetchScroll(getRawHandle(), SQL_FETCH_NEXT, 0)));
-  }
-
   void validateIndividualRowReturnCodes() {
     if (rowValidationReturnCode_.size() == 0) {
       return;
@@ -777,6 +774,14 @@ class OdbcMultipleRecordSelectHandle final : public OdbcSelectHandle {
   }
 
  private:
+  void fetchRecordNextBlock() {
+    // The number of records in the block has been pre-calculated It should be the
+    // same size as the number of records expected by the chunk being filled.  We should
+    // always get the exact number of record back; SQL_NO_DATA is therefore considered an
+    // error.
+    THROW_STATUS(sqlCallValidation(SQLFetchScroll(getRawHandle(), SQL_FETCH_NEXT, 0)));
+  }
+
   std::vector<SQLUSMALLINT> rowValidationReturnCode_;
   SQLUINTEGER numRowsFetched_{0};
   int64_t numRowsRequested_;
@@ -986,8 +991,8 @@ int32_t RemoteColumnDescription::getDecimalPrecision() const {
 
 /*
  * OdbcConnectionImpl class.  Manages ODBC api calls.
- * The clase has an environment handle and db connection handlethat are
- * Statment handles are created as locals with methods.
+ * The class has an environment handle and db connection handle
+ * Statement handles are created as locals with methods.
  */
 
 class OdbcConnectionImpl : public OdbcConnection {
@@ -1001,24 +1006,18 @@ class OdbcConnectionImpl : public OdbcConnection {
       std::vector<foreign_storage::RemoteColumnDescription>& remote_column_details)
       override;
 
-  std::pair<size_t, size_t> getColumnWidthAndBatchSize(
-      const OdbcSelectDescriptor& select_desc,
-      const int64_t buffer_byte_size,
-      const size_t max_buffer_size);
-
   void runSelectCmd(const OdbcSelectDescriptor& select_desc,
                     const size_t buffer_byte_size,
                     ResultSetProcessor result_set_processor) override;
 
-  std::vector<ColumnRemoteData> runMultiColumnSelectCmd(const std::string& select_command,
-                                                        size_t row_count) override;
+  std::vector<ColumnRemoteData> runDataPreviewMultiColumnSelectCmd(
+      const std::string& select_command,
+      size_t row_count) override;
 
-  // Used for testing to run arbitraty sql commands.
+  // Used for testing to run arbitrary sql commands.
   void runSqlAllowSuccessWithInfo(const std::string& sql) override;
 
   ~OdbcConnectionImpl() override {}
-
-  size_t getMaxStringLength(const OdbcSelectDescriptor& select_desc);
 
   void getChunkStats(const OdbcSelectDescriptor& select_desc, ChunkStats& stats) override;
 
@@ -1026,7 +1025,18 @@ class OdbcConnectionImpl : public OdbcConnection {
 
   void validateDbmsCompatible();
 
+  size_t getStringWidthForColumn(SQLSMALLINT column_index,
+                                 const std::string& select_command,
+                                 const std::string& col_name,
+                                 size_t row_count,
+                                 int64_t row_offset = 0);
+
  private:
+  std::pair<size_t, size_t> getColumnWidthAndBatchSize(
+      const OdbcSelectDescriptor& select_desc,
+      const int64_t buffer_byte_size,
+      const size_t max_buffer_size);
+  size_t getMaxStringLength(const OdbcSelectDescriptor& select_desc);
   OdbcEnvironmentHandle environment_handle_{};
   OdbcDatabaseHandle db_connectionHandle_;
   std::string dbms_type_name_{};  // will be set to something like SQLite, PostgreSQL
@@ -1451,14 +1461,26 @@ void OdbcConnectionImpl::runSelectCmd(const OdbcSelectDescriptor& select_desc,
 }
 
 namespace {
+
 void set_column_metadata(std::vector<ColumnRemoteData>& column_remote_data_vec,
                          OdbcSingleRecordSelectHandle& single_record_select_handle,
-                         SQLSMALLINT num_columns) {
+                         SQLSMALLINT num_columns,
+                         const std::string& select_command,
+                         OdbcConnectionImpl& odbc_connection,
+                         size_t row_count) {
   for (SQLSMALLINT i = 1; i <= num_columns; i++) {
     OdbcColumnDesc column_definition_in_odbc_types =
         single_record_select_handle.describeCol(i);
+
     auto omnisci_ref_type =
         odbc_to_omnisci_reference_map__.find(column_definition_in_odbc_types.col_type);
+
+    if (column_definition_in_odbc_types.isVariableWidthColumn()) {
+      column_definition_in_odbc_types.column_size =
+          odbc_connection.getStringWidthForColumn(
+              i, select_command, column_definition_in_odbc_types.col_name, row_count);
+    }
+
     auto mapping_found = omnisci_ref_type != odbc_to_omnisci_reference_map__.end();
     if (!mapping_found) {
       const auto& column_name = column_definition_in_odbc_types.col_name;
@@ -1523,9 +1545,29 @@ void fetch_rows(const std::string& select_command,
 }
 }  // namespace
 
-std::vector<ColumnRemoteData> OdbcConnectionImpl::runMultiColumnSelectCmd(
+size_t OdbcConnectionImpl::getStringWidthForColumn(SQLSMALLINT column_index,
+                                                   const std::string& select_command,
+                                                   const std::string& col_name,
+                                                   size_t row_count,
+                                                   int64_t row_offset /*0 default*/) {
+  ColumnDescriptor column_descriptor;
+  RemoteColumnDescription remote_column_descriptor{
+      kINT, 0, 0, "not_needed", col_name, -1, false};
+
+  OdbcSelectDescriptor odbc_select_descriptor{row_offset,
+                                              row_count,
+                                              select_command,
+                                              col_name,
+                                              column_descriptor,
+                                              remote_column_descriptor};
+
+  return getMaxStringLength(odbc_select_descriptor);
+}
+
+std::vector<ColumnRemoteData> OdbcConnectionImpl::runDataPreviewMultiColumnSelectCmd(
     const std::string& select_command,
     size_t row_count) {
+  CHECK(row_count <= shared::kDefaultSampleRowsCount);
   OdbcSingleRecordSelectHandle single_record_select_handle(db_connectionHandle_);
   single_record_select_handle.prepare(select_command);
 
@@ -1535,7 +1577,13 @@ std::vector<ColumnRemoteData> OdbcConnectionImpl::runMultiColumnSelectCmd(
 
   std::vector<ColumnRemoteData> column_remote_data_vec;
   column_remote_data_vec.reserve(num_columns);
-  set_column_metadata(column_remote_data_vec, single_record_select_handle, num_columns);
+
+  set_column_metadata(column_remote_data_vec,
+                      single_record_select_handle,
+                      num_columns,
+                      select_command,
+                      *this,
+                      row_count);
   fetch_rows(select_command, column_remote_data_vec, row_count, db_connectionHandle_);
   return column_remote_data_vec;
 }

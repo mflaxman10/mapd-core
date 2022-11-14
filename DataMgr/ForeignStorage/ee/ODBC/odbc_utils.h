@@ -100,7 +100,7 @@ class OdbcConnection {
   virtual void runSelectCmd(const OdbcSelectDescriptor& select_desc,
                             size_t buffer_byte_size,
                             ResultSetProcessor) = 0;
-  virtual std::vector<ColumnRemoteData> runMultiColumnSelectCmd(
+  virtual std::vector<ColumnRemoteData> runDataPreviewMultiColumnSelectCmd(
       const std::string& select_command,
       size_t row_count) = 0;
   virtual void runSqlAllowSuccessWithInfo(const std::string& sql) = 0;

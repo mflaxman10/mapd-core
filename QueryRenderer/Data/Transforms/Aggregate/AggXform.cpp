@@ -232,7 +232,7 @@ void AggXform::initFromJSONObj(const XformShPtr& ptr, const JSONLocation& obj_lo
     auto op_map_itr =
         operator_name_type_map.find(std::make_tuple(col_name, serialized_op));
     if (op_map_itr == operator_name_type_map.end()) {
-      std::pair<OperatorMap_by_NameAndType::iterator, bool> op_insert;
+      auto op_insert = std::make_pair(op_map_itr, false);
       try {
         switch (op_type) {
           case OpType::kCount:

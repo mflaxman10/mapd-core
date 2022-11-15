@@ -140,7 +140,6 @@ endif()
 # Currently unused libraries commented out here to spare the
 # linker
 set(SpirvCross_LIBRARIES
-  spirv_cross::core
   # spirv_cross::c
   spirv_cross::cpp
   spirv_cross::reflect
@@ -148,4 +147,5 @@ set(SpirvCross_LIBRARIES
   spirv_cross::glsl
   # spirv_cross::hlsl
   # spirv_cross::msl
+  spirv_cross::core
 )

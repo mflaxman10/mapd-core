@@ -891,7 +891,7 @@ TEST_F(VulkanDeviceContextTest, CanCreateImageViews) {
     ResourceHandle view_handle = 0u;
     ASSERT_NO_THROW(view_handle = texture->getViewHandle(kViewId));
     ASSERT_NE(view_handle, 0u);
-    PixelFormat view_format;
+    PixelFormat view_format{};
     ASSERT_NO_THROW(view_format = texture->getViewPixelFormat(kViewId));
     EXPECT_EQ(view_format, kViewPixelFormat);
     EXPECT_EQ(texture->getPixelFormat(), kTexturePixelFormat);
